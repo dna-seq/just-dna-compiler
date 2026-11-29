@@ -2338,6 +2338,35 @@ the touched files green three times running under `-n 4` with 40 extra busy loop
 **Residuals** each regex check still pays a fresh interpreter importing the enricher (2 to 4 s under load). Not filed:
 it is time, not a wrong answer, and regex rows are few.
 
+## RM489 — no public reader lists the `ensembl` lane's records in a GRCh38 window, so a curator cannot search the snapshot by gene or region
+
+**Severity** medium · **Status** open — **a minor**, release for the pm to place · **Owner** enricher (`resolver`) ·
+**Motivating case** S168 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-11-29) · *related* RM431, RM430
+
+**What was seen.** just-module-creator wants its plugin to find candidate variants in the Ensembl snapshot by
+gene or region, beside the verification it does by rsID. On 0.9.0 (and on `main` at `e569e552`) the public reads
+of the lane are `resolver.lookup_loci`, by rsID or an exact `(chrom, start, ref, alt)`, and nothing lists the
+records whose `start` falls in a window. `gene_spans.gene_span` already gives a gene's MANE span, so the gene half
+is the caller's span plus this read. The reporter's rules forbid a range scan over our parquet layout, rightly:
+that layout is ours to change.
+
+**Measured here (2026-11-29, this machine's lane, `homo_sapiens-chr17.parquet`).** The per-chromosome files are
+written sorted by `start` (80 row groups on chr17, contiguous non-overlapping `start` ranges), so a window read
+prunes row groups. BRCA1's MANE span (17:43,044,295-43,125,364) holds 61,008 records, counted by DuckDB in 0.38 s
+cold; the whole chromosome holds 39.9 million. The read is cheap for a gene and needs a bound for a chromosome,
+as the reporter offered.
+
+**Candidate.** The reporter's: `variants_in_region(reference, chrom, start, end, *, limit) -> (rows, truncated)`
+beside `lookup_loci`, inclusive 1-based GRCh38 bounds, `chrom` through `normalize_chrom`, rows as the lane holds
+them (`id`, `chrom`, `start`, `ref`, `alts`) sorted by `start` then `id` (the deterministic-order rule), and a
+`truncated` flag, or the window's count, so a cut list is never read as the whole window. Inject-only, as
+`lookup_loci` is. A new public function beside the old is additive, so a minor (P3). Open for the pm and the
+lead: whether a span bound is a refusal or `limit` alone suffices; whether the remote root RM430 gave the other
+readers reaches this one in the same release; and the `alts` spelling, since the snapshot spells a multi-allelic
+site two ways (`@snapshot-pipe-alt`), so the rows should be per ALT or say which.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

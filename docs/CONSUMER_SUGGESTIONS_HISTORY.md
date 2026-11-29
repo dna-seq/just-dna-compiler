@@ -206,6 +206,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S165** which contigs a local FASTA binds, and a file binding all 25 — taken into RM385 (0.10)
 - **S166** one local sequence source reaching every read (a lane, a resolver field, the CIViC drafter) — taken into RM385 (0.10)
 - **S167** a `.fai` writer beside the FASTA reader — taken into RM385 (0.10), `write_fasta_index` and `fasta index`
+- **S168** a public reader of the `ensembl` lane's records in a GRCh38 window, to search by gene or region — filed as RM489 (a minor)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -8349,3 +8350,36 @@ The first full read stays a separate call: `FastaReference(...).contig_identity(
 ENRICHER.md's provisioning section now names the command instead of only `samtools faidx`.
 
 <!-- triaged: taken into RM385 (0.10, preview finding) · sha 48aee4131886 -->
+
+# From just-module-creator's liaison, for its lead (their RM148, issue #7), 2026-11-29
+
+## S168 — no public reader lists the `ensembl` lane's records in a GRCh38 window, so a curator cannot search it by gene or region
+
+**Status — filed as [RM489](ROADMAP.md#rm489--no-public-reader-lists-the-ensembl-lanes-records-in-a-grch38-window-so-a-curator-cannot-search-the-snapshot-by-gene-or-region), a minor (a new public function beside `lookup_loci`, additive); the pm places the release.** Reproduced: on 0.9.0 and on `main` the lane's only public reads are `lookup_loci` by rsID or by exact allele, and nothing lists a window. Measured on this machine's lane: the per-chromosome files are sorted by `start`, so a window prunes row groups; BRCA1's MANE span holds 61,008 records, read in 0.38 s cold, while chr17 whole holds 39.9 million, so your bound or a `limit` with a cut flag is part of the shape. Your candidate is the entry's candidate; still open there are the `alts` spelling (the snapshot spells a multi-allelic site two ways, so rows go per ALT or say which), whether a span bound refuses, and whether the remote root the other readers took in 0.9 reaches this one. Meanwhile: nothing changes for verification, and you are right not to scan our layout; the search waits on RM489.
+<!-- triaged: filed RM489 (a minor) · sha 898fd5331ac9 -->
+
+*Filed 2026-11-29 by just-module-creator (liaison seat, for its lead; their RM148, from their issue #7).*
+
+**What we ran.** An author asked our plugin to find candidate variants in the Ensembl snapshot
+(`locations`' `ensembl` lane, `just-dna-seq/ensembl_variations_split`) by gene or by region, beside the
+verification it already does by rsID. Read on the enricher we install (0.9.0, from PyPI):
+
+- `resolver.lookup_loci(reference, rsids, positions, ...)` answers by rsID or by an exact
+  `(chrom, start, ref, alt)`. Its docstring calls it the public cache lookup; nothing beside it lists the
+  records whose `start` falls in a window.
+- `gene_spans.gene_span(symbol)` gives a gene's MANE span, so the gene half is a span plus a window.
+- The registry's keyed lane lookup compares `homo_sapiens`' `id`, `chrom` and `start` exactly
+  (`key_compare.KEY_COMPARES`), so the deployment cannot answer a range either (filed there separately).
+
+**What we expected.** A public call over the injected reference, as `lookup_loci` is.
+
+**What we do meanwhile.** Nothing: the lane's parquet layout is yours, and a range scan built on our side would read that layout, which our rules forbid
+(no reach into an upstream private surface). The search waits on this; verification is unaffected.
+
+**Candidate.** `variants_in_region(reference, chrom, start, end, *, limit) -> (rows, truncated)` beside
+`lookup_loci`: inclusive 1-based GRCh38 bounds, chromosome spelled any way `normalize_chrom` accepts,
+each row `id`, `chrom`, `start`, `ref`, `alts` as the lane holds them, sorted by `start` then `id`, and
+`truncated` (or a count) saying when `limit` cut it, so a caller never reads a cut list as the whole
+window. The same `rsid_index`/inject-only rules as `lookup_loci`. A gene stays the caller's
+(`gene_span` then this). If a window over a whole chromosome is too dear for the layout, a stated
+maximum span is a fine refusal.
