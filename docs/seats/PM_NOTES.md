@@ -268,3 +268,8 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   single 2, C6's walk; parked lanes to file: the FASTA provisioning lane, RM265's in-place editing. Reflections owed
   (report-to-kit --behavior) on v0.1.274 (after 12-01), v0.1.287 (after 12-04). Desk #467-#470 updated 11-29. ntfs3 zeroing on /data: check with
   `git hash-object F` vs `git ls-files -s F`; specimens to /data/ntfs3-evidence/.
+- **2026-11-29 (unattended): RM486–RM488 sized** and sent to the lead (`#just-dna-compiler>0.11`, 644568250):
+  RM486 → 0.11 (rewords report text, `@warning-text-is-api`); RM487, RM488 → patch scope on main after the 0.10 merge,
+  into 0.11 if no patch comes first. **RM459's gate is met**: registry S36 shipped in 0.35.0 (PyPI 2026-11-28). 0.11
+  reads 14 items. The lead writes the status tokens on `0.10`. Still waiting: the person's 0.10.0 publish (PyPI 0.9.0
+  as of 2026-11-29 20:58Z); then open 0.11, withdraw desk #467–#470's `default applied:`.
