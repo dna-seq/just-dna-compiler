@@ -2354,24 +2354,10 @@ gate audit has its row).
 
 **Residuals** none yet.
 
-## RM486 — `--no-answer-store` still prints `Answer store … stored=0 live=1` lines, so a bypassed run reads as if the store ran
-
-**Severity** low · **Status** open — **release undecided** (the pm sizes it; the lead, filed 2026-11-28) · **Owner**
-enricher (`answer_store.AnswerUsage.__str__`, the enrichment report) · **Motivating case** the 0.10.0 cut's docs
-pass, re-running ENRICHING's answer-store example · *related* RM468
-
-**What was seen.** With `--no-answer-store`, the enrichment report still prints one `Answer store <source>
-release=unknown stored=0 live=1` line per source. The counts are true (every subject was asked live and no release
-was probed), but the line names a store that was not open, so a reader takes it for a store that missed.
-
-**What it would be.** Say the store was off in that line (or print the live counts under another label), and pin the
-phrase (`@warning-text-is-api`).
-
-**Residuals** none yet.
-
 ## RM487 — `ipd-imgt-hla` shows no help text in `just-dna-enricher --help`
 
-**Severity** low · **Status** open — **release undecided** (the pm sizes it; the lead, filed 2026-11-28) · **Owner**
+**Severity** low · **Status** open — **a patch** (the pm, 2026-11-29: the next patch on `main` after `0.10` merges, version by
+omission; into 0.11 if no patch comes first; the lead, filed 2026-11-28) · **Owner**
 enricher (`cli/cache_commands.py`, `ipd_imgt_hla_app`) · **Motivating case** the 0.10.0 cut's docs pass · *related*
 RM350
 
@@ -2385,7 +2371,8 @@ carries one, so the next group cannot ship blank.
 
 ## RM488 — the wheel-contents sdist test builds the enricher in its source tree, and two xdist workers can build it at once
 
-**Severity** low · **Status** open — **release undecided** (the pm sizes it; the lead, filed 2026-11-28) · **Owner**
+**Severity** low · **Status** open — **a patch** (the pm, 2026-11-29: the next patch on `main` after `0.10` merges, version by
+omission; into 0.11 if no patch comes first; the lead, filed 2026-11-28) · **Owner**
 the enricher suite (`enricher/tests/test_wheel_contents.py`) · **Motivating case** the 0.10.0 cut's second
 `-m network` run under `-n 2`: `test_the_sdist_carries_the_fetched_sources` failed with `uv build` exit 2, then passed
 alone, three of three

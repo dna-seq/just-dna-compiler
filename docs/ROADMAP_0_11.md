@@ -8,7 +8,7 @@ the known issues 0.10's two review rounds placed in 0.11.
 
 | Minor | Theme | Items |
 |---|---|---|
-| **0.11** | an **odd** minor (fixes and decided work, RELEASE_CYCLE.md § Tic/tac), started at 10–20 decided items | RM469; RM459 once the registry reads `KEY_COMPARES`; 0.10's known issues RM472–RM482 |
+| **0.11** | an **odd** minor (fixes and decided work, RELEASE_CYCLE.md § Tic/tac), started at 10–20 decided items | RM469; RM459; 0.10's known issues RM472–RM482; RM486 |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
 
 Everything here is **additive under Principles 3/4/8**; an item waiting on a version belongs in
@@ -26,9 +26,11 @@ Indexed in [RM_TOC.md](RM_TOC.md), which is the complete list and the place to l
 
 # 0.11's scope — fixes and decided work
 
-RM469 (decided fix work, built and held on `build/011-rm469`), RM459 (waits on the registry's S36), and the known
-issues 0.10 ships with, each placed in 0.11 by the pm on 2026-11-28 and filed at the cut: RM472 to RM477 and RM479 to
-RM481 from the two review rounds' known-issue lists, RM478 (R4's second half) and RM482 (single 4's wider walk). The
+RM469 (decided fix work, built and held on `build/011-rm469`), RM459 (unblocked: the registry shipped its S36 in
+just-dna-registry 0.35.0 on 2026-11-28), and the known issues 0.10 ships with, each placed in 0.11 by the pm on
+2026-11-28 and filed at the cut: RM472 to RM477 and RM479 to RM481 from the two review rounds' known-issue lists, RM478
+(R4's second half) and RM482 (single 4's wider walk). RM486, filed after the cut, joined on 2026-11-29 (the pm): it
+rewords report text a reader greps, which is minor-class. That makes 14 items. The
 table above is the list to count from; the pm sizes the minor and says when it starts.
 
 ## RM469 — the pinned-text walk sees only the texts 0.9 added, so a new text in a module older than 0.9 is held by nothing
@@ -50,7 +52,7 @@ entry fails the suite. Filling it is the bulk of the work; the walk is small onc
 
 ## RM459 — with the registry's proxy set and Hugging Face off, a gene lookup on clinpgx, cpic, drug_labels or civic answers could-not-ask
 
-**Severity** low · **Status** open — **a minor, 0.11; waits on the registry** (its S36; moved from 0.10 by the pm, 2026-11-27, under the tic/tac rule) · **Owner** enricher
+**Severity** low · **Status** open — **a minor, 0.11; unblocked** (the registry shipped its S36 in just-dna-registry 0.35.0, 2026-11-28; moved from 0.10 by the pm, 2026-11-27, under the tic/tac rule) · **Owner** enricher
 (`remote.RemoteLane.proxy_compares`, `key_compare.KEY_COMPARES`) · **Motivating case** the RM430 follow-up's readings,
 placed by the pm on 2026-11-18 as a 0.9 known issue, filed at the 0.9.0 cut · *related* RM430, RM454
 
@@ -67,6 +69,10 @@ rsID or position are not affected: their keys are normalized before the query an
 readers do. Once it does, the holder may send those keys to the proxy again. That needs a way to tell a folding proxy
 from an exact one (a field in the lane reply, or a registry version), which is this item's design question, and
 `KEY_COMPARES` stays stable meanwhile: it is now read outside this repository.
+
+**The registry's half shipped, 2026-11-28.** just-dna-registry 0.35.0 (on PyPI, served by both of its servers)
+compares each key column of `POST /lanes/{lane}/{table}` as `KEY_COMPARES` says. What is left here is this item's
+design question: how the holder tells a folding proxy from an exact one before it sends those keys again.
 
 **Residuals** none yet.
 
@@ -245,6 +251,22 @@ line. It does not see module-level constants or type aliases, and five shipped i
 `ALL_SPELLINGS_CLAIMED_CODE` (RM460). The 0.10.0 cut documents those five by hand.
 
 **What it would be.** Widen the walk to every new public module-level name, so the next one fails the suite.
+
+**Residuals** none yet.
+
+## RM486 — `--no-answer-store` still prints `Answer store … stored=0 live=1` lines, so a bypassed run reads as if the store ran
+
+**Severity** low · **Status** open — **a minor, 0.11** (the pm, 2026-11-29: it rewords report text a reader greps, minor-class by
+`@warning-text-is-api`; the lead, filed 2026-11-28) · **Owner**
+enricher (`answer_store.AnswerUsage.__str__`, the enrichment report) · **Motivating case** the 0.10.0 cut's docs
+pass, re-running ENRICHING's answer-store example · *related* RM468
+
+**What was seen.** With `--no-answer-store`, the enrichment report still prints one `Answer store <source>
+release=unknown stored=0 live=1` line per source. The counts are true (every subject was asked live and no release
+was probed), but the line names a store that was not open, so a reader takes it for a store that missed.
+
+**What it would be.** Say the store was off in that line (or print the live counts under another label), and pin the
+phrase (`@warning-text-is-api`).
 
 **Residuals** none yet.
 
