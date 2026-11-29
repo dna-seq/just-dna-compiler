@@ -162,8 +162,8 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 - reflected 2026-11-21: v0.1.206 (the `nothing` button closes the wake, not the turn, kit #481): good, the pm checks
   its pending list after each press; one side effect, a bare press counts a mixed listing's actionable message as
   noise; kit #575.
-- reflect after 2026-11-29: classes/base/BASE.md as of v0.1.259 (an unlocked worktree is said as a paste-ready
-  `unlocked: to delete <command>` line; read 2026-11-22, no concern: the pm makes no worktrees).
+- reflected 2026-11-29: v0.1.259 (the unlocked-worktree paste line): not exercised, the pm makes no worktrees;
+  kit #734.
 - reflected 2026-11-24: v0.1.231 (a claim of done checked from where the person looks, absence with its time):
   neutral to good, the pm already checked live and now says "as of"; kit #624.
 - reflected 2026-11-24: v0.1.224 (only a real fork goes to the person): good, ~20 placements made without asking,
@@ -266,5 +266,5 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   their defaults until the cut. **Next for the pm:** the moment the person publishes 0.10, open 0.11 (odd, fixes):
   ROADMAP_0_11.md with RM469, RM459 (waits on the registry), round 1's 1/5/8/C4 widening, round 2's R1/R2/R4b/R5/R6,
   single 2, C6's walk; parked lanes to file: the FASTA provisioning lane, RM265's in-place editing. Reflections owed
-  (report-to-kit --behavior) on v0.1.259, v0.1.274, v0.1.287. ntfs3 zeroing on /data: check with
+  (report-to-kit --behavior) on v0.1.274 (after 12-01), v0.1.287 (after 12-04). Desk #467-#470 updated 11-29. ntfs3 zeroing on /data: check with
   `git hash-object F` vs `git ls-files -s F`; specimens to /data/ntfs3-evidence/.
