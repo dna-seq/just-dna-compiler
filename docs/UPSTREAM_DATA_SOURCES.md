@@ -30,6 +30,10 @@ house algebra: an unknown is never written as a no).
   `release.json` names the 2026-11-11 dump (`ce7bea0b…`, built 2026-11-17 03:58Z, dataset
   `mitomap_2026-11-09+2026-11-03`). Whether its tables moved, and so its label, only a rebuild says: sent to the lead.
   Built here and published: unchanged since 2026-11-17.
+- **`clinvar` re-read 2026-11-29** (the lead saw it in the 0.10.0 docs pass): ClinVar's weekly is `clinvar_20261122`
+  (monthly `clinvar.vcf.gz` Last-Modified 2026-11-24), the published lane `clinvar_2026-11-15` (built 2026-11-17).
+  One weekly behind, which a weekly source always is between rebuilds: no rebuild now. Re-measured at the 2026-12-01
+  bump; two weeklies behind then goes to the lead as a rebuild, as on 2026-11-17.
 - **Next:** weekly, with the dependency bump; earlier when a lane's builder or a source announces a release.
 
 ## The table (2026-11-07, re-measured 2026-11-17)
