@@ -2,7 +2,29 @@
 
 The liaison's working state, rewritten to the present before each reset.
 
-## State on 2026-11-05 (machine october)
+## Now (2026-11-29, machine october): open items, in order
+
+1. **Weekly bump, Tuesday 2026-12-01** (procedure below, "The dependency bump"; tests at **nice 18** since 2026-11-27,
+   not 19). It takes **polars 2.2.0** into `uv.lock`: every `artifact.digest` moves with tables equal (lead told
+   2026-11-24, the next cut declares a toolchain move). duckdb stays held at 1.5.6 unless RM344 has landed (check
+   ROADMAP/RM_TOC first). Re-measure the lanes: **`clinvar` two weeklies behind then goes to the lead as a rebuild**
+   (2026-11-29: 20261122 live vs published 2026-11-15). GWAS probe, VCF spec, Ensembl (due by 2026-12-04).
+2. **Reflect lines** due 2026-11-29 (base v0.1.259) and 2026-12-01 (base v0.1.266): the nightly retro files them.
+3. **0.9 trial answers:** longevity-loci took it (its liaison, quota permitting; through desk-winternewt/secretary and
+   the embassy); just-dna-lite never answered (no seat; note in their tree says 0.9.0 is out). 0.9 merged to main
+   (pm, 2026-11-27): a finding now becomes a 0.9.x patch. Forward any answer to lead and pm.
+4. **polars-bio** caps `polars<2.2` (0.38.0, read 2026-11-24): just-dna-lite and just-vcf hold on polars 2.1 until it
+   widens; re-read at each polars-bio release. just-vcf's upstream liaison waits for polars-bio too.
+5. **No-AVX2 check recipe** (whale, an Ivy Bridge Xeon, needs `[compat]`): `apt-get download qemu-user`, `dpkg-deb -x`
+   into the scratchpad, `qemu-x86_64 -cpu IvyBridge` (control: AVX2/BMI2/FMA SIGILL). Run QEMU inside
+   `uv run --isolated ... sh -c` so the env lives; xdist workers escape the emulator, so shard by hand.
+6. **The person's, waiting:** delete the old worktrees (paste lines given 2026-11-22 and 2026-11-24, incl.
+   `.worktrees/liaison-deps-2026-11-24` with `branch -D liaison/deps-2026-11-24`, its lock landed as 999469ec);
+   re-save the AlphaGenome download page signed in.
+
+Lesson (twice, 2026-11-24 and 2026-11-26): never type an id into a message before it exists; send, then cite.
+
+## State on 2026-11-05 (machine october), kept as reference
 
 **Kit pin: no longer this seat's step (2026-11-22).** The kit's seat-builder (D193, agent-chat 642569997 and
 642570028) gives the lead the duties `pin-mover automode-rules`; the lead's priming already names it ("No tooling
@@ -140,8 +162,7 @@ the declaration lives in `just_dna_enricher.key_compare`, and told our lead to k
 read at their e0129b8), so a folded gene key or a member of a `;`-joined cell comes back short. Our 0.9 reads Hugging
 Face for those columns meanwhile.
 
-**Push:** origin/main holds every liaison commit through 5611ea91; the notes commits after it wait for the lead's
-next push (a push of mine was refused by auto mode, kit #332). The liaison pushes only its own ledgers and notes, and only as a fast-forward that carries no other seat's
+**Push:** the liaison pushes its own commits to main (every one through 8bea1d6c is on origin). The liaison pushes only its own ledgers and notes, and only as a fast-forward that carries no other seat's
 commit.
 
 **Role change read (v0.1.137, 2026-11-06):** the role adds "An in-house release" (the liaison takes the mechanical
