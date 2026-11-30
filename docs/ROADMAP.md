@@ -2436,7 +2436,7 @@ sentences will already say. It reopens if the reporter still asks for it after t
 
 ## RM491 — `positional_rows_unjoinable` tells a heteroplasmy row naming no variant that it joins by rsID and to run enrich
 
-**Severity** medium · **Status** open — **proposed a patch, for the pm to size** (triage, 2026-11-30) · **Owner** compiler
+**Severity** medium · **Status** open — **a patch** (sized by the pm, 2026-11-30) · **Owner** compiler
 (`positional._check_positional_joinability`) · **Motivating case** S170 in CONSUMER_SUGGESTIONS_HISTORY.md
 (just-module-creator, 2026-11-30, their tester's F180) · *related* RM43, RM131, S31
 
@@ -2468,6 +2468,10 @@ table holding one row of each kind.
 
 **Not proposed.** A strict refusal or a required identity (P8; a 0.4 gene-keyed table must keep compiling). A separate
 warning code would be a new permanent vocabulary member, a minor, and is not needed for the sentence to be true.
+
+**Sized (the pm, 2026-11-30): a patch, as proposed,** built after RM490 and shipped beside it in the first patch after
+0.10.0. A real author hit it, and the warning sends them to a command that cannot help. Same code and phrase, a second
+clause; no new code (that would be a minor and buys nothing here).
 
 **Residuals** none yet.
 
