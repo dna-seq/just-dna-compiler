@@ -2372,6 +2372,61 @@ before its branch.
 
 **Residuals** none yet.
 
+## RM490 — `lookup_variant` keyed by a coordinate asks ClinVar for no call, and the payload lists `clinvar` in `checked` beside an empty `clin_sig`
+
+**Severity** high · **Status** open — **proposed a patch, for the pm to size** (triage, 2026-11-30) · **Owner** enricher
+(`lookup._lookup_clin_sig`) · **Motivating case** S169 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator,
+2026-11-30, their tester's F179) · *related* RM125, RM134, S93
+
+**What was seen.** Reproduced here on 0.9.0 and on `main` (`lookup.py` has no diff between them), offline against this
+machine's Ensembl and ClinVar lanes; `0.10` was read, not run, and changes nothing on this path.
+
+| call | `clin_sig` | `loci` | `checked` | `rsid_candidates` |
+|---|---|---|---|---|
+| `rsid="rs1800562"` (HFE C282Y) | pathogenic, 2 stars | 1 | `{ensembl}` | `[]` |
+| `chrom="6", start=26092913, ref="G", alts="A"` | `[]` | 0 | `{clinvar, ensembl}` | `[rs1800562]` |
+| `rsid="rs199474657"` (m.3243A>G) | pathogenic + likely pathogenic, 3 stars | 1 | `{ensembl}` | `[]` |
+| `chrom="MT", start=3243, ref="A", alts="G"` | `[]` | 0 | `{clinvar, ensembl}` | `[rs199474657]` |
+
+No finding says the ClinVar call was not asked for; the one clinical line left on the position rows is PubMind's
+(conflicting, benign, uncertain for C282Y).
+
+**Why.** `_lookup_clin_sig` builds its alleles from `hint.loci` alone and returns silently when there are none. A
+position-only key never fills `loci` (RM125 records that, by design: the cache links answer a position with rsID
+candidates), so the clinical leg is unreachable for every coordinate-keyed lookup, the case a curator working from a VCF
+or any mtDNA variant is in. `_lookup_pubmind` adds the authored coordinate beside the resolved loci, and its comment
+calls that "a difference from the ClinVar leg" that follows from the source: PubMind's rows mostly carry no rs-number,
+while an rsID lookup fills `loci` for ClinVar. That reasoning holds for an rsID key and misses a position key, where
+`loci` stays empty whatever the source. `lookup_clin_sig` is allele-exact by construction, so the authored allele is
+as good a question for it as a resolved one.
+
+`checked` is not the defect it looks like. It names the **coordinate links** that answered, and
+`test_checked_carries_lane_names_and_the_paths_live_in_snapshots` pins `{ensembl}` on the rsID path with the reason
+written beside it (the clinical leg's ClinVar read is in `snapshots`). So `clinvar` in `checked` on the position row
+says the ClinVar coordinate link answered the position (it did: it found `rs1800562`), not that a call was looked for.
+The reading the reporter took is the natural one, which is why the patch below makes the clinical leg speak for itself.
+
+**Proposed, a patch** (no public name, no field, nothing written; an advisory surface, as RM125 was):
+
+1. `_lookup_clin_sig` asks at the resolved loci first and at the authored `(chrom, start, ref, alts)` as well when the
+   key carries a full allele, as `_lookup_pubmind` does. The docstring of `lookup_variant` already promises clinical
+   calls for a coordinate key.
+2. Its three outcomes each get a sentence naming the alleles: **not asked** (no resolved or authored allele: "clin_sig
+   unchecked: no allele to ask; ask by rsid", naming the candidate when there is one), **asked and held** (the calls,
+   as now), and **asked and none held** ("ClinVar holds no record at 6:26092913 G>A", which with an authored allele
+   says it was read at the author's spelling and not checked against Ensembl, so a differently padded indel is not
+   read as an absence). Today the first and third are both silence.
+3. A test on a populated ClinVar fixture with a position-only key, on the local route and the remote one, red first.
+   RM125 stayed green for a release because every fixture passed an empty cache.
+
+**Not in the patch: `checked` per question.** The reporter's last ask, that `checked` say which question each label
+answered (loci versus `clin_sig`), is a new field beside `checked`, never a change of its meaning: a minor, and a
+residual of this item for the pm to place or decline. The patch makes it less needed, since the clinical leg will say
+what it asked.
+
+**Interim for the consumer.** Pass a single `rsid_candidates` entry back as `rsid=` (with or without the coordinate):
+the row "both keys together" in S169 already returns ClinVar's call.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

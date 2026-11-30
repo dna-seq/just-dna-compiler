@@ -207,6 +207,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S166** one local sequence source reaching every read (a lane, a resolver field, the CIViC drafter) — taken into RM385 (0.10)
 - **S167** a `.fai` writer beside the FASTA reader — taken into RM385 (0.10), `write_fasta_index` and `fasta index`
 - **S168** a public reader of the `ensembl` lane's records in a GRCh38 window, to search by gene or region — filed as RM489 (a minor)
+- **S169** a coordinate-keyed `lookup_variant` asks ClinVar for no call — filed as RM490 (a patch, proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -8383,3 +8384,46 @@ each row `id`, `chrom`, `start`, `ref`, `alts` as the lane holds them, sorted by
 window. The same `rsid_index`/inject-only rules as `lookup_loci`. A gene stays the caller's
 (`gene_span` then this). If a window over a whole chromosome is too dear for the layout, a stated
 maximum span is a fine refusal.
+
+# From just-module-creator's liaison, their tester's F179, 2026-11-30
+
+## S169 — `lookup_variant` keyed by a coordinate lists `clinvar` in `checked` and returns no ClinVar call, for variants ClinVar calls pathogenic
+
+**Status — accepted, filed as [RM490](ROADMAP.md#rm490--lookup_variant-keyed-by-a-coordinate-asks-clinvar-for-no-call-and-the-payload-lists-clinvar-in-checked-beside-an-empty-clin_sig), proposed a patch, for the pm to size.** Reproduced on 0.9.0 and `main` offline against this machine's lanes, all four of your rows. The cause is as you read it: `_lookup_clin_sig` asks only at `hint.loci`, which a position key never fills, and returns silently. `_lookup_pubmind` already adds the authored coordinate; its comment explains the ClinVar leg's difference by the rsID path, and the position path was missed. Proposed: your (a) and (b) together, ask at the resolved loci and at the authored allele, and give the not-asked and none-held outcomes each a sentence naming the alleles (an authored allele is read at your spelling, not checked against Ensembl). On `checked`: it names the coordinate links that answered, pinned by a test on the rsID path, so `clinvar` there says ClinVar's coordinate link found `rs1800562`, not that a call was looked for. A per-question `checked` would be a new field, a minor, kept as RM490's residual. **Meanwhile:** pass a single `rsid_candidates` entry back as `rsid=`; your "both keys" row already returns the call.
+
+*Filed 2026-11-30 by just-module-creator (liaison seat; found by its tester as their F179). Severity for us: high.*
+
+**What we ran.** The installed enricher 0.9.0 (PyPI), in process, with `offline=True` against the
+local Ensembl and ClinVar snapshots (the tester also saw it online and through our MCP tool, which
+passes the hint through unchanged):
+
+| call | `clin_sig` | `loci` | `checked` | `rsid_candidates` |
+|---|---|---|---|---|
+| `lookup_variant(rsid="rs1800562")` (HFE C282Y) | pathogenic, 2 stars | 1 | `{ensembl}` | `[]` |
+| `lookup_variant(chrom="6", start=26092913, ref="G", alts="A")` | `[]` | 0 | `{clinvar, ensembl}` | `[rs1800562]` |
+| both keys together | pathogenic, 2 stars | 1 | `{ensembl}` | `[rs1800562]` |
+| `rsid="rs199474657"` vs `chrom="MT", start=3243, ref="A", alts="G"` (m.3243A>G) | 3-star call vs `[]` | 1 vs 0 | same pattern | — vs `[rs199474657]` |
+
+**What we expected.** The tool's own line is "its loci, alleles, ClinVar calls and rsID currency", and
+`start` is the number ClinVar shows. A curator working from a position (any mtDNA variant, any
+VCF-first author) should get ClinVar's call at that allele, or be told plainly that none was read.
+
+**What happens, read in `lookup.py`.** `_lookup_loci` fills `hint.loci` only from `by_rsid`; a
+position-only key fills `rsid_candidates` and never `loci` (as RM125 records, by design). Each link
+that answers adds its label to `checked`, so the ClinVar link, reached because the Ensembl one found no
+locus, adds `clinvar`. `_lookup_clin_sig` then builds its alleles from `hint.loci`, finds none and returns
+silently. The payload says ClinVar was checked and has no call, which reads as "ClinVar has nothing
+here"; the only clinical advisory left is PubMind's (for C282Y: conflicting, benign, uncertain). The
+converse also shows: with an rsID the Ensembl link hits and the loop breaks before the ClinVar link, so
+`checked` omits `clinvar` although `clin_sig` came from ClinVar.
+
+**What we do meanwhile.** Our lead decides whether our tool pivots on a single `rsid_candidates` entry
+or adds a next step; nothing ships here yet. A guard on our side is not a substitute for this note.
+
+**Candidates.** (a) Ask `lookup_clin_sig` at the authored `(chrom, start, ref, alt)` when the key is a
+position, since the ClinVar lane is keyed by allele anyway. (b) Otherwise, when no allele was asked,
+say so (`clin_sig unchecked: no resolved allele; ask by rsid`, naming the candidate) rather than leave
+an empty list beside `clinvar` in `checked`. Either way, `checked` might say which question each label
+answered (loci versus `clin_sig`), so a label stops vouching for a call that was never made. (a) alone
+reads the authored allele without checking it against Ensembl, which may be why it was left out; if so,
+(b) is the honest minimum.

@@ -55,45 +55,6 @@ observed rather than of what was decided.
 
 ---
 
-## S169 — `lookup_variant` keyed by a coordinate lists `clinvar` in `checked` and returns no ClinVar call, for variants ClinVar calls pathogenic
-
-*Filed 2026-11-30 by just-module-creator (liaison seat; found by its tester as their F179). Severity for us: high.*
-
-**What we ran.** The installed enricher 0.9.0 (PyPI), in process, with `offline=True` against the
-local Ensembl and ClinVar snapshots (the tester also saw it online and through our MCP tool, which
-passes the hint through unchanged):
-
-| call | `clin_sig` | `loci` | `checked` | `rsid_candidates` |
-|---|---|---|---|---|
-| `lookup_variant(rsid="rs1800562")` (HFE C282Y) | pathogenic, 2 stars | 1 | `{ensembl}` | `[]` |
-| `lookup_variant(chrom="6", start=26092913, ref="G", alts="A")` | `[]` | 0 | `{clinvar, ensembl}` | `[rs1800562]` |
-| both keys together | pathogenic, 2 stars | 1 | `{ensembl}` | `[rs1800562]` |
-| `rsid="rs199474657"` vs `chrom="MT", start=3243, ref="A", alts="G"` (m.3243A>G) | 3-star call vs `[]` | 1 vs 0 | same pattern | — vs `[rs199474657]` |
-
-**What we expected.** The tool's own line is "its loci, alleles, ClinVar calls and rsID currency", and
-`start` is the number ClinVar shows. A curator working from a position (any mtDNA variant, any
-VCF-first author) should get ClinVar's call at that allele, or be told plainly that none was read.
-
-**What happens, read in `lookup.py`.** `_lookup_loci` fills `hint.loci` only from `by_rsid`; a
-position-only key fills `rsid_candidates` and never `loci` (as RM125 records, by design). Each link
-that answers adds its label to `checked`, so the ClinVar link, reached because the Ensembl one found no
-locus, adds `clinvar`. `_lookup_clin_sig` then builds its alleles from `hint.loci`, finds none and returns
-silently. The payload says ClinVar was checked and has no call, which reads as "ClinVar has nothing
-here"; the only clinical advisory left is PubMind's (for C282Y: conflicting, benign, uncertain). The
-converse also shows: with an rsID the Ensembl link hits and the loop breaks before the ClinVar link, so
-`checked` omits `clinvar` although `clin_sig` came from ClinVar.
-
-**What we do meanwhile.** Our lead decides whether our tool pivots on a single `rsid_candidates` entry
-or adds a next step; nothing ships here yet. A guard on our side is not a substitute for this note.
-
-**Candidates.** (a) Ask `lookup_clin_sig` at the authored `(chrom, start, ref, alt)` when the key is a
-position, since the ClinVar lane is keyed by allele anyway. (b) Otherwise, when no allele was asked,
-say so (`clin_sig unchecked: no resolved allele; ask by rsid`, naming the candidate) rather than leave
-an empty list beside `clinvar` in `checked`. Either way, `checked` might say which question each label
-answered (loci versus `clin_sig`), so a label stops vouching for a call that was never made. (a) alone
-reads the authored allele without checking it against Ensembl, which may be why it was left out; if so,
-(b) is the honest minimum.
-
 ## S170 — a `heteroplasmy.csv` whose rows name no variant compiles strict, and `positional_rows_unjoinable` says it joins by an rsID it does not have
 
 *Filed 2026-11-30 by just-module-creator (liaison seat; found by its tester as their F180). Severity for us: medium.*
