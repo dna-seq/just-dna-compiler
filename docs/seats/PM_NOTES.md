@@ -277,3 +277,4 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   its three questions (span bound, remote root, per-ALT rows) go to 0.12's interview. Power-down 11-29 night acknowledged.
 - **2026-11-30: RM490 sized** (2e5b0584): a patch, urgent, triage builds it on main; ships in the first patch after
   0.10.0, no re-cut. `checked` per question declined until a second ask after the patch.
+- **2026-11-30: RM491 sized** (a87a5ce4): a patch as proposed, after RM490, same patch.
