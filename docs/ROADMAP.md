@@ -2434,6 +2434,43 @@ re-cut for it (built and handed over, and the consumer has the interim above), b
 known issue. **`checked` per question: declined for now**, without a number: a new field to say what the patch's
 sentences will already say. It reopens if the reporter still asks for it after the patch ships.
 
+## RM491 — `positional_rows_unjoinable` tells a heteroplasmy row naming no variant that it joins by rsID and to run enrich
+
+**Severity** medium · **Status** open — **proposed a patch, for the pm to size** (triage, 2026-11-30) · **Owner** compiler
+(`positional._check_positional_joinability`) · **Motivating case** S170 in CONSUMER_SUGGESTIONS_HISTORY.md
+(just-module-creator, 2026-11-30, their tester's F180) · *related* RM43, RM131, S31
+
+**What was seen.** Reproduced on `main` with a copy of `reference_examples/mt_heteroplasmy` cut to m.3243A>G's three
+blood bins and its `chrom`, `start`, `ref`, `alts` emptied (no `rsid` column). `validate --strict` and `compile --strict`
+both pass and both warn:
+
+> heteroplasmy.csv: 3 of 3 row(s) have no chrom+start, so this table joins by rsID only — a VCF whose ID column is
+> empty matches none of them. no resolution.csv row places them — run `just-dna-enricher enrich` first.
+
+Neither half is true of these rows: they carry no rsID to join by, and enrich has no key to place them by. The reference
+consumer (just-dna-lite's `hf_logic`) joins a positional table by position, else by rsID, so a row with neither is
+selected by no VCF record. Only `heteroplasmy.csv` can hold such a row: its identity columns are optional since 0.5.1 so
+that a 0.4 single-variant table keyed on `gene` still validates (P8), where `pharm_variants` and `haplotypes` require
+`rsid` or `chrom`+`start`.
+
+**What is not a defect.** `fully_resolved: true` quantifies over `VariantRow`s, as its field says, and the CLI's line
+already gives the denominator ("over 2 variant row(s)"); `positional_rows: 3, positional_rows_placed: 0` beside it is the
+published answer for this table. `table_requirements("heteroplasmy.csv")` giving `any_of: []` is the model's truth: an
+`any_of` there would state a requirement the model does not enforce and, under P8, cannot.
+
+**Proposed, a patch** (a warning's text; no code, field or verdict moves): split `unplaced` by whether the row carries an
+`rsid`. Rows with one keep today's sentence and remedy. Rows with neither get their own clause in the same warning,
+naming the count: they name no variant, so no VCF record selects them by either key and nothing can place them; the
+remedy is the author's, to give each row the variant it bins (`rsid`, or `chrom`+`start`). `UNJOINABLE_PHRASE` and the
+code `positional_rows_unjoinable` stay: the code already carries three remedies by branch (not consulted, run enrich,
+contradicting loci), and the finding is the same one, rows that cannot join by position. A test pins both clauses on a
+table holding one row of each kind.
+
+**Not proposed.** A strict refusal or a required identity (P8; a 0.4 gene-keyed table must keep compiling). A separate
+warning code would be a new permanent vocabulary member, a minor, and is not needed for the sentence to be true.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
