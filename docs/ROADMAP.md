@@ -2374,7 +2374,7 @@ before its branch.
 
 ## RM490 — `lookup_variant` keyed by a coordinate asks ClinVar for no call, and the payload lists `clinvar` in `checked` beside an empty `clin_sig`
 
-**Severity** high · **Status** open — **proposed a patch, for the pm to size** (triage, 2026-11-30) · **Owner** enricher
+**Severity** high · **Status** open — **a patch, `urgent`** (sized by the pm, 2026-11-30) · **Owner** enricher
 (`lookup._lookup_clin_sig`) · **Motivating case** S169 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator,
 2026-11-30, their tester's F179) · *related* RM125, RM134, S93
 
@@ -2426,6 +2426,13 @@ what it asked.
 
 **Interim for the consumer.** Pass a single `rsid_candidates` entry back as `rsid=` (with or without the coordinate):
 the row "both keys together" in S169 already returns ClinVar's call.
+
+**Sized (the pm, 2026-11-30): a patch, built now.** Every coordinate-keyed lookup reaches it, a VCF curator's and every
+mtDNA variant's, so it is the common path, not a rare one; and the proposal adds no public name, field or file, so it
+is patch-legal. Built on `main` now and shipped in the first patch after 0.10.0 is published; 0.10.0 itself is not
+re-cut for it (built and handed over, and the consumer has the interim above), but its upgrade note may name it as a
+known issue. **`checked` per question: declined for now**, without a number: a new field to say what the patch's
+sentences will already say. It reopens if the reporter still asks for it after the patch ships.
 
 # Not format scope
 
