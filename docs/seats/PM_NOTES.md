@@ -273,3 +273,5 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   into 0.11 if no patch comes first. **RM459's gate is met**: registry S36 shipped in 0.35.0 (PyPI 2026-11-28). 0.11
   reads 14 items. The lead writes the status tokens on `0.10`. Still waiting: the person's 0.10.0 publish (PyPI 0.9.0
   as of 2026-11-29 20:58Z); then open 0.11, withdraw desk #467–#470's `default applied:`.
+- **2026-11-30: RM489 placed in 0.12** (41e01509), triage's ask from S168: a new public reader is a feature (even minor);
+  its three questions (span bound, remote root, per-ALT rows) go to 0.12's interview. Power-down 11-29 night acknowledged.
