@@ -2340,7 +2340,7 @@ it is time, not a wrong answer, and regex rows are few.
 
 ## RM489 — no public reader lists the `ensembl` lane's records in a GRCh38 window, so a curator cannot search the snapshot by gene or region
 
-**Severity** medium · **Status** open — **a minor**, release for the pm to place · **Owner** enricher (`resolver`) ·
+**Severity** medium · **Status** open — **a minor, 0.12** (the pm, 2026-11-30) · **Owner** enricher (`resolver`) ·
 **Motivating case** S168 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-11-29) · *related* RM431, RM430
 
 **What was seen.** just-module-creator wants its plugin to find candidate variants in the Ensembl snapshot by
@@ -2364,6 +2364,11 @@ them (`id`, `chrom`, `start`, `ref`, `alts`) sorted by `start` then `id` (the de
 lead: whether a span bound is a refusal or `limit` alone suffices; whether the remote root RM430 gave the other
 readers reaches this one in the same release; and the `alts` spelling, since the snapshot spells a multi-allelic
 site two ways (`@snapshot-pipe-alt`), so the rows should be per ALT or say which.
+
+**Placed (the pm, 2026-11-30): 0.12.** A new public reader is a feature, and tic/tac gives features to the even
+minor; 0.11 is the fix minor. Nothing waits on it: the reporter verifies by rsID today and has the gene span. Its
+three open questions (a span bound or `limit` alone, the remote root, per-ALT rows) are decided at 0.12's interview,
+before its branch.
 
 **Residuals** none yet.
 
