@@ -2374,7 +2374,7 @@ before its branch.
 
 ## RM490 — `lookup_variant` keyed by a coordinate asks ClinVar for no call, and the payload lists `clinvar` in `checked` beside an empty `clin_sig`
 
-**Severity** high · **Status** open — **a patch, `urgent`** (sized by the pm, 2026-11-30) · **Owner** enricher
+**Severity** high · **Status** open — **a patch, built on `main` 2026-11-30, uncut** (sized `urgent` by the pm, 2026-11-30; triage-built) · **Owner** enricher
 (`lookup._lookup_clin_sig`) · **Motivating case** S169 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator,
 2026-11-30, their tester's F179) · *related* RM125, RM134, S93
 

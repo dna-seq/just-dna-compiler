@@ -41,6 +41,23 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-11-30 — RM490: a coordinate-keyed `lookup_variant` returns ClinVar's call at the authored allele (patch, enricher only)
+
+- **`lookup.lookup_variant`** (and `hint variant`): the clinical leg asks ClinVar at the authored `(chrom, start, ref,
+  alts)` as well as at the alleles an rsID resolved to, as the PubMind leg already did. A position key fills
+  `rsid_candidates` and never `loci` (RM125), so until now a coordinate-only question asked ClinVar at nothing:
+  `chrom="6", start=26092913, ref="G", alts="A"` (HFE C282Y) returned an empty `clin_sig` beside `clinvar` in
+  `checked`, and the same for m.3243A>G (S169). Each allele is asked once whatever the contig spelling, so both keys
+  together list no record twice.
+- **Two new `info` findings on `clin_sig`**, so an empty list is never silent: `clin_sig unchecked: no allele to ask
+  ClinVar at (give ref and alts, or ask by rsid: …)` when there is no allele to ask, naming the position's rsID
+  candidates; and `clin_sig: ClinVar holds no record at 6:26092913 G>C`, which adds that the allele was read at the
+  author's spelling and not checked against Ensembl when it came from the coordinate alone.
+- **`checked` is unchanged**: it names the coordinate links that answered. A per-question `checked` was declined for now
+  (the pm, 2026-11-30); it reopens if the reporter still asks after this ships.
+- **Tests**: five in `test_remote_snapshots.py` on the real ClinVar slice (HbS, rs334), local and through the proxy; four
+  were red on the old code.
+
 ## 2026-11-27 — RM471: a `provenance_regex` timeout counts the match, not the matching process's start-up (patch, enricher only, for 0.9.1)
 
 - **`literature.regex_matches`**: the child process sends a ready signal before it matches, and the timeout
