@@ -41,6 +41,20 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-11-30 — RM491: a heteroplasmy row naming no variant is no longer told it joins by rsID or to run enrich (patch, compiler only)
+
+- **`positional_rows_unjoinable`** (validate and compile, both modes): rows with no `rsid` and no `chrom`+`start`
+  get their own clause. Only `heteroplasmy.csv` can hold one (its identity is optional since 0.5.1, so a 0.4
+  gene-keyed table keeps compiling), and the old sentence said such a row "joins by rsID only" and advised
+  `just-dna-enricher enrich`, neither true (S170). Now: `… have no chrom+start and no rsid either, so they name no
+  variant: no VCF record selects them by either key and no pass can place them; give each row the variant it is
+  about (rsid, or chrom+start).` A table holding both shapes keeps the rsID sentence and its remedy for the rows with
+  an rsID (`joins by rsID only for N of them`) and adds `The other M name no variant at all …`. The phrase `have no
+  chrom+start` and the warning code are unchanged; nothing is refused. COMPILER.md's warning catalogue carries both
+  shapes.
+- **Tests**: three in `test_positional_joinability.py` on `mt_heteroplasmy` cut to m.3243A>G's blood bins; two were
+  red on the old code.
+
 ## 2026-11-30 — RM490: a coordinate-keyed `lookup_variant` returns ClinVar's call at the authored allele (patch, enricher only)
 
 - **`lookup.lookup_variant`** (and `hint variant`): the clinical leg asks ClinVar at the authored `(chrom, start, ref,

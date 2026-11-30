@@ -168,6 +168,14 @@ def _apply_positional_resolution(
 #: of the field existing.
 UNJOINABLE_PHRASE = "have no chrom+start"
 
+#: The remedy for a positional row naming no variant at all (RM491, S170): only `heteroplasmy.csv` can
+#: hold one, since its identity columns are optional (0.5.1, P8). The remedy is the author's; neither
+#: half of the rsID-join sentence is true of such a row, and no enrich run has a key to place it by.
+_NAMELESS_REMEDY = (
+    "no VCF record selects them by either key and no pass can place them; give each row the variant "
+    "it is about (rsid, or chrom+start)"
+)
+
 
 def _table_row_key(row: Any, genome_build: str) -> str | None:
     """The `variant_key` a 0.4-family row resolves under, exactly as the enricher derives it.
@@ -242,9 +250,14 @@ def _check_positional_joinability(
         if not unplaced:
             continue
         partial = [row for row in unplaced if row.chrom is not None or row.start is not None]
+        # A row with no rsid either names no variant (RM491, S170): `heteroplasmy.csv` allows it, so a
+        # 0.4 gene-keyed table keeps validating (P8). The rsID-join sentence and the enrich remedy are
+        # false of it, so it gets a clause of its own; the remedy is the author's, never a pass's.
+        keyed = [row for row in unplaced if getattr(row, "rsid", None)]
+        nameless = [row for row in unplaced if not getattr(row, "rsid", None)]
         placeable = [
             row
-            for row in unplaced
+            for row in keyed
             if any(
                 r.chrom is not None and r.start is not None
                 for r in resolution_table.get(_table_row_key(row, genome_build) or "", [])
@@ -285,14 +298,25 @@ def _check_positional_joinability(
             if partial
             else ""
         )
-        warnings.append(
-            CodedWarning(
-                "positional_rows_unjoinable",
-                f"{csv_name}: {len(unplaced)} of {len(rows)} row(s) {UNJOINABLE_PHRASE}, so this table "
-                f"joins by rsID only — a VCF whose ID column is empty matches none of them. {detail}."
-                f"{partial_note}",
+        if not keyed:
+            message = (
+                f"{csv_name}: {len(unplaced)} of {len(rows)} row(s) {UNJOINABLE_PHRASE} and no rsid "
+                f"either, so they name no variant: {_NAMELESS_REMEDY}.{partial_note}"
             )
-        )
+        else:
+            scope = f" for {len(keyed)} of them" if nameless else ""
+            tail = (
+                f" The other {len(nameless)} name no variant at all (no rsid and no chrom+start): "
+                f"{_NAMELESS_REMEDY}."
+                if nameless
+                else ""
+            )
+            message = (
+                f"{csv_name}: {len(unplaced)} of {len(rows)} row(s) {UNJOINABLE_PHRASE}, so this table "
+                f"joins by rsID only{scope} — a VCF whose ID column is empty matches none of them. "
+                f"{detail}.{tail}{partial_note}"
+            )
+        warnings.append(CodedWarning("positional_rows_unjoinable", message))
     return warnings
 
 

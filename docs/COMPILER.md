@@ -2255,6 +2255,16 @@ different situations a consumer must not collapse:
 - `resolution.csv names N of them, but at more than one locus or at one the row's own allele
   contradicts, so the compiler leaves them unplaced rather than picking`.
 
+**Rows that name no variant at all** (no `rsid` and no `chrom`+`start`; only `heteroplasmy.csv` can hold
+one, since its identity columns are optional) are counted apart since RM491 (S170), because neither
+half of the sentence above is true of them and no enrich run can place them. When every unplaced row is
+one, the sentence after the phrase reads `… have no chrom+start and no rsid either, so they name no variant:
+no VCF record selects them by either key and no pass can place them; give each row the variant it is about
+(rsid, or chrom+start).` When the table holds both shapes, the rsID clause is scoped (`joins by rsID only for
+N of them`), `{detail}` speaks for those rows, and `The other M name no variant at all (no rsid and no
+chrom+start): …` follows with the same remedy. The phrase and the code `positional_rows_unjoinable` are
+unchanged.
+
 The VRS coverage headline, as its format string, followed by one indented `  {count} allele(s):
 {reason}` line per gap reason, sorted by descending count then reason:
 

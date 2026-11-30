@@ -2436,7 +2436,7 @@ sentences will already say. It reopens if the reporter still asks for it after t
 
 ## RM491 — `positional_rows_unjoinable` tells a heteroplasmy row naming no variant that it joins by rsID and to run enrich
 
-**Severity** medium · **Status** open — **a patch** (sized by the pm, 2026-11-30) · **Owner** compiler
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-11-30, uncut** (sized by the pm, 2026-11-30; triage-built) · **Owner** compiler
 (`positional._check_positional_joinability`) · **Motivating case** S170 in CONSUMER_SUGGESTIONS_HISTORY.md
 (just-module-creator, 2026-11-30, their tester's F180) · *related* RM43, RM131, S31
 
