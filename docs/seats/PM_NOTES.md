@@ -275,3 +275,5 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   as of 2026-11-29 20:58Z); then open 0.11, withdraw desk #467–#470's `default applied:`.
 - **2026-11-30: RM489 placed in 0.12** (41e01509), triage's ask from S168: a new public reader is a feature (even minor);
   its three questions (span bound, remote root, per-ALT rows) go to 0.12's interview. Power-down 11-29 night acknowledged.
+- **2026-11-30: RM490 sized** (2e5b0584): a patch, urgent, triage builds it on main; ships in the first patch after
+  0.10.0, no re-cut. `checked` per question declined until a second ask after the patch.
