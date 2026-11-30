@@ -162,7 +162,9 @@ release that floors 0.9, the lane reply naming the compare per key column; told 
 the declaration lives in `just_dna_enricher.key_compare`, and told our lead to keep that module name stable) (uncommitted in their inbox, their triage told in agent-chat
 641541806), for the lead's RM430 follow-up: their lane lookup compares a key cell exactly (`cast(String).is_in`,
 read at their e0129b8), so a folded gene key or a member of a `;`-joined cell comes back short. Our 0.9 reads Hugging
-Face for those columns meanwhile.
+Face for those columns meanwhile. **S36 shipped** in just-dna-registry 0.35.0 (PyPI 2026-11-28, read 2026-11-30 17:52Z; their 3094e6a): the
+lane reply compares per `KEY_COMPARES` and names it in `compares`; both servers on 0.35.0. Relayed to lead and pm
+(644824651): the Hugging Face route may go when they place it.
 
 **Push:** the liaison pushes its own commits to main (every one through 8bea1d6c is on origin). The liaison pushes only its own ledgers and notes, and only as a fast-forward that carries no other seat's
 commit.
