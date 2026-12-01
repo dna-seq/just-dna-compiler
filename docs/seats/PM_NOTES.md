@@ -278,3 +278,6 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 - **2026-11-30: RM490 sized** (2e5b0584): a patch, urgent, triage builds it on main; ships in the first patch after
   0.10.0, no re-cut. `checked` per question declined until a second ask after the patch.
 - **2026-11-30: RM491 sized** (a87a5ce4): a patch as proposed, after RM490, same patch.
+- **2026-12-01:** RM490 (731c54b4) and RM491 (96c3fb5e) landed on main by triage, uncut; RM490 is in 0.10's known issues (f4fd9c40).
+  Desk moved to fata-morgana-islands/desk (RM75); october's pointer still names winternewt/desk, the secretary asked
+  october-mx/sysadmin to rewrite it, so the pm's desk watcher errors until then. #467–#470 still true as written.
