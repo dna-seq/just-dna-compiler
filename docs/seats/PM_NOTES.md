@@ -282,3 +282,6 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   Desk moved to fata-morgana-islands/desk (RM75); october's pointer still names winternewt/desk, the secretary asked
   october-mx/sysadmin to rewrite it, so the pm's desk watcher errors until then. #467–#470 still true as written.
 - **2026-12-01: RM492, RM493 sized** (be3638b0): patches; RM492's vocab sentence widened in the patch; RM493's per-ALT verdict not placed (gate in the entry).
+- **2026-12-02: RM494 sized** (b316e55c): patch, T = 10,000; AssertionMethod residual not placed. Desk #466 relabelled
+  `interview` (the lead asked); #466–#470 close once 0.10.0 is on PyPI (#494 waits on the person). Desk is now
+  `fata-morgana-islands/desk`; read with `gh -R fata-morgana-islands/desk`.
