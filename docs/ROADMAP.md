@@ -2529,8 +2529,10 @@ alone is necessary, never sufficient, so anything else keeps today's sentence.
 lies outside every spelling of the event", which reads false of a twin. The options are a sentence that widens it
 (patch) or a member of its own (minor). The patch above does not depend on either.
 
-**Sized (the pm, 2026-12-01): a patch, as proposed, with the residual's sentence widened in the same patch** (words;
-no `par_twin` member).
+**Sized (the pm, 2026-12-01): a patch, as proposed, with the residual folded in.** The vocabulary sentence of
+`different_event` is widened in the same patch to cover a twin (words, like the rest); no `par_twin` member, which
+would be a minor and a permanent key bought for a sentence. Built on `main` after RM490/RM491, shipped in the same patch.
+
 
 **Built (2026-12-01).** One predicate, `resolution.pseudoautosomal_twin` (Y only, the partner position, an equal
 `ref`; anything else withholds), and one sentence, `resolution_findings.pseudoautosomal_twin_reading`, read by all
@@ -2579,8 +2581,12 @@ that fits the house rules is a per-ALT verdict parallel to `alts`, as `vrs_id` i
 column, so a minor. It would let RM449's fill judge the authored allele. Unparks on a real module that hits the
 mirrored-site drop, or wherever the pm places it.
 
-**Sized (the pm, 2026-12-01): the sentence is a patch; candidate (a) is not placed.** It takes a number when it
-unparks.
+**Sized (the pm, 2026-12-01): the sentence is a patch**, built on `main` beside RM492. **Candidate (a) is not placed**:
+a per-ALT verdict is a new optional column, a feature for an even minor, and nothing gates on the row verdict today but
+RM449's fill, where no site reaches the drop (0 measured). It unparks, and takes a number then, on a real module that
+hits the mirrored-site drop or a consumer that selects by the authored allele's placement. This entry's closure names it
+under **Residuals**.
+
 
 **Built (2026-12-01).** The `vocab.py` comment, `ResolutionRow.placement_verdict`'s description and SCHEMAS.md now
 say the verdict is about every ALT the row lists, and name the multi-allelic case. No value moves, and no test pinned
