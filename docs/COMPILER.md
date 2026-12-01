@@ -2265,6 +2265,16 @@ N of them`), `{detail}` speaks for those rows, and `The other M name no variant 
 chrom+start): …` follows with the same remedy. The phrase and the code `positional_rows_unjoinable` are
 unchanged.
 
+**`rsid_coordinate_disagrees` on a pseudoautosomal twin** (RM492, S171). When the authored coordinate is on Y, is
+the `par_partner` of a locus the table holds, and carries the same `ref`, the disagreement is one place spelled on
+two contigs rather than a merge or another build. The pinned phrase `(reference disagreement` is followed by ` — Y:{y}
+is the pseudoautosomal twin of X:{x}, one place spelled on two contigs, and the X spelling is the one a GRCh38
+analysis set calls and enrich records: author X:{x})`. The strict refusal, the code and the recorded
+`authored_event=different_event` are unchanged. The same clause follows `positional_identity_contradicted`'s `chrom`
+sentence, replaces the enricher's `may be a dbSNP merge, or a coordinate from another build` hedge, and appears as an
+`info` finding from `lookup_variant` when an rsID's loci are such a pair. The lint's `duplicate of row N — same key
+…` adds `; the two rows differ only as Y:{y} and X:{x}, … keep the X:{x} row` when two same-key rows are twins.
+
 The VRS coverage headline, as its format string, followed by one indented `  {count} allele(s):
 {reason}` line per gap reason, sorted by descending count then reason:
 

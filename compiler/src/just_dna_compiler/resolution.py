@@ -16,7 +16,7 @@ Since 0.8 the parity holds when the table records no `vrs_id`: the ids it does r
 """
 
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from just_dna_format.alleles import (
@@ -32,7 +32,7 @@ from just_dna_format.base import derive_variant_key
 from just_dna_format.findings import CodedWarning
 from just_dna_format.resolution import ResolutionRow, authored_coordinate_key, split_source_loci
 from just_dna_format.spec import VariantRow
-from just_dna_format.vrs import par_partner
+from just_dna_format.vrs import normalize_chrom, par_partner
 
 from just_dna_compiler.ladder import LadderFinding, route
 from just_dna_compiler.resolution_findings import (
@@ -41,6 +41,7 @@ from just_dna_compiler.resolution_findings import (
     expanded_to_multiple_loci,
     locus_cannot_host,
     no_hosting_locus,
+    pseudoautosomal_twin_reading,
     skipped_cross_build,
     unresolved_rsid,
     without_resolution_label,
@@ -664,12 +665,29 @@ def _authored_conflict(row: object, locus: ResolutionRow) -> tuple[str, bool] | 
                     f"coordinate is left unfilled rather than completed from that locus",
                     True,
                 )
-            return (
+            sentence = (
                 f"{getattr(row, 'variant_key', None)}: authored {name}={authored!r} contradicts the "
                 f"resolution table's {name}={against!r}, so the rest of that row's coordinate is left "
-                f"unfilled rather than completed from a locus the row disagrees with",
-                False,
+                f"unfilled rather than completed from a locus the row disagrees with"
             )
+            chrom, start = getattr(row, "chrom", None), getattr(row, "start", None)
+            twin = (
+                pseudoautosomal_twin(
+                    chrom,
+                    start,
+                    getattr(row, "ref", None),
+                    [(locus.chrom, locus.start, locus.ref)],
+                    build=locus.genome_build,
+                )
+                if name == "chrom"
+                else None
+            )
+            if twin:
+                # RM492: the contig is the only difference, and it is one place.
+                sentence += (
+                    f" ({pseudoautosomal_twin_reading(authored=f'Y:{start}', twin=f'{twin[0]}:{twin[1]}')})"
+                )
+            return sentence, False
     return None
 
 
@@ -1590,10 +1608,25 @@ def _verify(v: VariantRow, loci: list[ResolutionRow], ladders: list[LadderFindin
                 "compile without strict."
             )
         else:
+            # A Y spelling of an X locus is one place, not a contradiction to hunt down: the hedge names
+            # the twin and the spelling to author (RM492). The refusal stands, since a Y row selects no
+            # record in a GRCh38 analysis set.
+            twin = pseudoautosomal_twin(
+                v.chrom,
+                v.start,
+                v.ref,
+                ((lo.chrom, lo.start, lo.ref) for lo in loci),
+                build=loci[0].genome_build,
+            )
             message = coordinate_disagrees(
                 subject=v.rsid or coordkey,
                 authored=coordkey,
                 reported=f"the resolution table maps it to {sorted(keys)}",
+                reading=(
+                    pseudoautosomal_twin_reading(authored=f"Y:{v.start}", twin=f"{twin[0]}:{twin[1]}")
+                    if twin
+                    else None
+                ),
             )
             # Since RM364 the table's locus rides `resolution_loci` through a reverse, so the old reason
             # (the position is lost, the compile irreproducible) is false; strict refuses for the
@@ -1632,6 +1665,37 @@ def _folded_place(chrom: str, start: int, genome_build: str) -> tuple[str, int]:
         if partner is not None:
             return partner
     return chrom, start
+
+
+def pseudoautosomal_twin(
+    chrom: str | None,
+    start: int | None,
+    ref: str | None,
+    loci: Iterable[tuple[str | None, int | None, str | None]],
+    *,
+    build: str = "GRCh38",
+) -> tuple[str, int] | None:
+    """The X place an authored Y coordinate is the pseudoautosomal twin of, or `None` (RM492).
+
+    A twin needs both halves of `@par-one-place`: the authored `(chrom, start)` is on Y and is the
+    `par_partner` of one of `loci`, **and** that locus carries the same `ref`, since partner
+    coordinates say "same place", never "same variant". A row with no `ref`, a locus at the partner
+    position with another `ref`, an X coordinate, or a build with no PAR table all answer `None`, the
+    withhold: the caller keeps its own sentence, which is never wrong, only less helpful. Only the Y
+    direction is read, because the X spelling is the one the enricher keeps (`_folded_place` folds the
+    same way); an X row against a Y-only table is not a case any lane writes.
+    """
+    if normalize_chrom(chrom) != "Y" or not ref:
+        return None
+    partner = par_partner(chrom, start, build=build)
+    if partner is None:
+        return None
+    for locus_chrom, locus_start, locus_ref in loci:
+        if (normalize_chrom(locus_chrom), locus_start) == partner and str(
+            locus_ref or ""
+        ).upper() == ref.upper():
+            return partner
+    return None
 
 
 def _answer_label(key: str, loci: list[ResolutionRow], recorded: bool) -> str:

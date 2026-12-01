@@ -41,6 +41,26 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-01 — RM492: a pseudoautosomal variant authored on Y is named as the X locus's twin, not as a merge or a build (patch, compiler and enricher)
+
+- **`rsid_coordinate_disagrees`** (compiler, both modes): when the authored coordinate is on Y, is the PAR partner of a
+  locus the resolution table holds, and has the same `ref`, the reading after the pinned `(reference disagreement`
+  phrase is ` — Y:{y} is the pseudoautosomal twin of X:{x}, one place spelled on two contigs, and the X spelling is the
+  one a GRCh38 analysis set calls and enrich records: author X:{x})`. S171: SHOX's `rs137852556` authored as
+  `Y,640851,C,T` was refused as a bare "reference disagreement" with nothing naming the fix. **The strict refusal stays**
+  (a Y row selects no record in a GRCh38 analysis set), and so do the code and `authored_event=different_event`.
+- **The same clause** follows `positional_identity_contradicted`'s `chrom` sentence for the PGx tables, and replaces the
+  enricher's `may be a dbSNP merge, or a coordinate from another build` hedge where a link places the rsID on X alone.
+- **`lookup_variant`** adds an `info` finding when an rsID's loci are such a pair: `Y:{y} and X:{x} are one
+  pseudoautosomal place spelled on two contigs, not two variants to choose between: author X:{x} …`. `ambiguous` and
+  `loci` do not move.
+- **Lint** (`inspect_rows`): two same-key rows that differ only as twins get `; the two rows differ only as Y:{y} and
+  X:{x}, … keep the X:{x} row` after `duplicate of row N — same key …`. Still an error.
+- **Words in the schema**: the `different_event` member's comment in `vocab.py` and `ResolutionRow.authored_event`'s
+  description say a twin reads `different_event`. No member added.
+- **Tests**: `compiler/tests/test_par_twin_wording.py` and three in `enricher/tests/test_par_selection.py`, on PAR1 and
+  PAR2 (`rs184115031`, where the offset is not zero); a partner position with another `ref` keeps today's sentence.
+
 ## 2026-11-30 — RM491: a heteroplasmy row naming no variant is no longer told it joins by rsID or to run enrich (patch, compiler only)
 
 - **`positional_rows_unjoinable`** (validate and compile, both modes): rows with no `rsid` and no `chrom`+`start`

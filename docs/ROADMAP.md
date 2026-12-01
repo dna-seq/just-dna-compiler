@@ -2477,7 +2477,7 @@ clause; no new code (that would be a minor and buys nothing here).
 
 ## RM492 — a pseudoautosomal variant authored on Y is called a "reference disagreement", and nothing says to author the X spelling
 
-**Severity** low · **Status** open — **proposed, a patch; for the pm to size** · **Owner** compiler (`resolution._verify`,
+**Severity** low · **Status** open — **a patch, built on `main` 2026-12-01, uncut** (sized by the pm, 2026-12-01; triage-built) · **Owner** compiler (`resolution._verify`,
 `resolution._authored_conflict`, `hints._check_duplicate_keys`) and enricher (`resolver.disagreement_message`,
 `lookup.lookup_variant`) · **Motivating case** S171 in CONSUMER_SUGGESTIONS.md (just-module-creator, 2026-12-01, their
 tester's F183) · *related* RM32, RM375, RM380
@@ -2529,7 +2529,20 @@ alone is necessary, never sufficient, so anything else keeps today's sentence.
 lies outside every spelling of the event", which reads false of a twin. The options are a sentence that widens it
 (patch) or a member of its own (minor). The patch above does not depend on either.
 
-**Residuals** none yet.
+**Sized (the pm, 2026-12-01): a patch, as proposed, with the residual's sentence widened in the same patch** (words;
+no `par_twin` member).
+
+**Built (2026-12-01).** One predicate, `resolution.pseudoautosomal_twin` (Y only, the partner position, an equal
+`ref`; anything else withholds), and one sentence, `resolution_findings.pseudoautosomal_twin_reading`, read by all
+five sites. The vocabulary comment and `ResolutionRow.authored_event`'s description now say a twin reads
+`different_event`. One finding from the build: an enrich run whose Ensembl answer lists both contigs, as the
+snapshot does, finds no disagreement at all (the Y locus is among the rsID's loci) and writes only the verdict, so
+the enricher's hedge matters for a link that places the rsID on X alone, as ClinVar does. Tests:
+`compiler/tests/test_par_twin_wording.py` (the strict refusal, the positional sentence, the predicate's six cases,
+lint) and three in `enricher/tests/test_par_selection.py` (enrich then a strict compile, the X-only hedge, lookup),
+each on PAR1 and PAR2 where it applies; every behaviour test was red on the old code.
+
+**Residuals** none.
 
 ## RM493 — `placement_verdict`'s vocabulary says "this allele", while a row's verdict is over every ALT at the locus
 

@@ -351,7 +351,10 @@ class ResolutionRow(PairedFields):
             "undecided. Written only where the two spellings differ (an indel anchored elsewhere in its "
             "repeat, a coordinate from another release's spelling). The compiler reads `same_event` as "
             "agreement and fills only the cells no spelling changes; `undecided` is no verdict, never "
-            "agreement. Empty when the spellings are identical, the subject authored no coordinate, or "
+            "agreement. A Y coordinate at the pseudoautosomal partner of this X locus, with the same "
+            "`ref`, reads `different_event`: the same place on the other contig, which a GRCh38 analysis "
+            "set does not call, so the compiler names it as that twin and the X spelling to author "
+            "(RM492). Empty when the spellings are identical, the subject authored no coordinate, or "
             "the row predates 0.8 (RM375)."
         ),
         json_schema_extra={**vocabulary("authored_event", VALID_AUTHORED_EVENT_VERDICTS), **since("0.8.0")},

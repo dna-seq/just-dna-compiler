@@ -812,7 +812,11 @@ VALID_PLACEMENT_VERDICTS: frozenset[str] = frozenset({"same_event", "undecided",
 # * `same_event`      — the authored coordinate is another spelling of the locus's event (an indel
 #                       anchored elsewhere inside its repeat, a padded substitution).
 # * `different_event` — the reference was read, or the event is a substitution, and the authored
-#                       coordinate lies outside every spelling of the event.
+#                       coordinate lies outside every spelling of the event on the locus's contig. A Y
+#                       coordinate at the pseudoautosomal partner of an X locus, with the same `ref`,
+#                       reads `different_event` too: the same place on the other contig, which is no
+#                       respelling the compiler can fill and which a GRCh38 analysis set does not call,
+#                       so the compiler names it as that twin and the X spelling to author (RM492).
 # * `undecided`       — nothing this run held could settle it: no reference read (an offline run), a
 #                       symbolic allele, a repeat longer than the read window. Never agreement.
 VALID_AUTHORED_EVENT_VERDICTS: frozenset[str] = frozenset({"same_event", "different_event", "undecided"})

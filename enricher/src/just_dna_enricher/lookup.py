@@ -33,6 +33,7 @@ from typing import Any
 
 import duckdb
 from just_dna_compiler.hints import Alteration, Finding
+from just_dna_compiler.resolution import pseudoautosomal_twin
 from just_dna_format.vrs import normalize_chrom
 
 from just_dna_enricher import clinvar, resolver
@@ -307,6 +308,7 @@ def lookup_variant(
                     f"candidate(s). Reported, never picked — a pick among equals is not a finding",
                 )
             )
+        _note_pseudoautosomal_twins(hint)
         _offer_coordinates(hint)
         _state_position_outcome(hint, rsid)
     finally:
@@ -687,6 +689,37 @@ def _lookup_frequencies(hint: VariantHint, clients: LookupClients, alts: str | N
     # them and the reader could not tell which — the ids ride on the population rows instead.
     if len(answered) == 1:
         hint.vrs_id = found[next(k for k, (_l, a) in asked.items() if a == answered[0])].get("vrs_id")
+
+
+def _note_pseudoautosomal_twins(hint: VariantHint) -> None:
+    """Say which loci are one pseudoautosomal place, and which spelling to author (RM492).
+
+    Ensembl lists a PAR variant on X and on Y, so the ambiguity line reads the two as a pick among
+    equals, and an author who took Y was then refused at a strict compile for a "reference
+    disagreement". They are one place on two contigs; the X spelling is the one a GRCh38 analysis set
+    calls and the one enrich records (`@par-one-place`). `ambiguous` and `loci` do not move: the payload
+    still reports what the source answered, and this only reads it.
+    """
+    for locus in hint.loci:
+        twin = pseudoautosomal_twin(
+            locus.get("chrom"),
+            locus.get("start"),
+            locus.get("ref"),
+            [(other.get("chrom"), other.get("start"), other.get("ref")) for other in hint.loci],
+        )
+        if twin is None:
+            continue
+        y_place, x_place = f"Y:{locus.get('start')}", f"{twin[0]}:{twin[1]}"
+        hint.findings.append(
+            Finding(
+                None,
+                None,
+                "info",
+                f"{y_place} and {x_place} are one pseudoautosomal place spelled on two contigs, not two "
+                f"variants to choose between: author {x_place}, the spelling a GRCh38 analysis set calls and "
+                f"enrich records",
+            )
+        )
 
 
 def _alleles_of(loci: list[dict]) -> list[tuple[str, int, str, str]]:

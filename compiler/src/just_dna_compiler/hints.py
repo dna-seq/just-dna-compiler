@@ -56,6 +56,7 @@ from just_dna_compiler.draft import (
     model_for,
     natural_key,
 )
+from just_dna_compiler.resolution import pseudoautosomal_twin
 
 #: `csv name -> row model` for the tables a **machine** produces: the fact sidecars and
 #: `resolution.csv`. The read-only counterpart to `draft.DRAFTABLE`, which is authored kinds only and
@@ -797,6 +798,28 @@ def _flag_advisory_columns(rows: list[dict[str, str]], model: type[BaseModel], r
         report.findings.append(Finding(None, column, "info", note))
 
 
+def _pseudoautosomal_pair(one: BaseModel, other: BaseModel) -> str | None:
+    """The clause for two same-key rows that differ only as a PAR twin, or `None` (RM492).
+
+    The refusal is right (one place, one row), but "same key" alone leaves the author asking which row
+    to keep. Read under GRCh38, the build whose PAR table `vrs` holds: a lint reads one CSV and knows no
+    module build, and another build's PAR coordinates do not pair at GRCh38's offsets.
+    """
+
+    def place(row: BaseModel) -> tuple[str | None, int | None, str | None]:
+        return getattr(row, "chrom", None), getattr(row, "start", None), getattr(row, "ref", None)
+
+    for y_row, x_row in ((one, other), (other, one)):
+        twin = pseudoautosomal_twin(*place(y_row), [place(x_row)])
+        if twin is not None:
+            y_place, x_place = f"Y:{getattr(y_row, 'start', None)}", f"{twin[0]}:{twin[1]}"
+            return (
+                f"the two rows differ only as {y_place} and {x_place}, one pseudoautosomal place spelled on two "
+                f"contigs (GRCh38): keep the {x_place} row, the spelling a GRCh38 analysis set calls"
+            )
+    return None
+
+
 def _check_duplicate_keys(parsed: list[BaseModel | None], report: HintReport) -> None:
     """Two rows the compiler would reject as the same row. Uses the compiler's own key and its own
     `same_row` predicate (RM356), so a column the model declares distinct-when-stated splits here
@@ -811,11 +834,11 @@ def _check_duplicate_keys(parsed: list[BaseModel | None], report: HintReport) ->
         rows, indices = seen.setdefault(key, ([], []))
         first = same_row(instance, rows)
         if first is not None:
-            report.findings.append(
-                Finding(
-                    index, None, "error", f"duplicate of row {indices[rows.index(first)]} — same key {key}"
-                )
-            )
+            message = f"duplicate of row {indices[rows.index(first)]} — same key {key}"
+            twin = _pseudoautosomal_pair(instance, first)
+            if twin:
+                message += f"; {twin}"
+            report.findings.append(Finding(index, None, "error", message))
         # A refused row stays in its bucket, exactly as at compile: the relation is not transitive, so a
         # gene-less row the lint has flagged still collides with a later gene's row, and the compiler
         # refuses that one too. Skipping it here passed a row the compile then refused.
