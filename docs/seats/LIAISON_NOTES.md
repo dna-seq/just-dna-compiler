@@ -4,21 +4,22 @@ The liaison's working state, rewritten to the present before each reset.
 
 ## Now (2026-11-29, machine october): open items, in order
 
-1. **Weekly bump, Tuesday 2026-12-01** (procedure below, "The dependency bump"; tests at **nice 18** since 2026-11-27,
-   not 19). It takes **polars 2.2.0** into `uv.lock`: every `artifact.digest` moves with tables equal (lead told
-   2026-11-24, the next cut declares a toolchain move). duckdb stays held at 1.5.6 unless RM344 has landed (check
-   ROADMAP/RM_TOC first). Re-measure the lanes: **`clinvar` two weeklies behind then goes to the lead as a rebuild**
-   (2026-11-29: 20261122 live vs published 2026-11-15). GWAS probe, VCF spec, Ensembl (due by 2026-12-04).
+1. **Fourth bump done 2026-12-01** (c579b84c lock, faaba834 ledgers, pushed): fifteen moves, polars 2.2.0 in, duckdb
+   held on 1.5.6 (RM344 open), suite 8364 green, ruff clean. Main had moved by a pm notes commit, so the branch's two
+   commits were cherry-picked (branch unmerged by ancestry, added to desk #515). Sent to the lead (644942826): rebuild
+   clinvar (two weeklies), strchive (v2.29.1), mitomap (dump 2026-11-25); test-code ResourceWarnings, 74 under
+   `-W default`. **Next bump Tuesday 2026-12-08.** Run the suite as the background command itself, never `( ... ) &`
+   inside one: the subshell dies with its parent. Ensembl monthly due by 2026-12-04.
 2. **Reflect lines** due 2026-11-29 (base v0.1.259) and 2026-12-01 (base v0.1.266): the nightly retro files them.
 3. **0.9 trial answers:** longevity-loci took it (its liaison, quota permitting; through desk-winternewt/secretary and
    the embassy); just-dna-lite never answered (no seat; note in their tree says 0.9.0 is out). 0.9 merged to main
    (pm, 2026-11-27): a finding now becomes a 0.9.x patch. Forward any answer to lead and pm.
-4. **polars-bio** caps `polars<2.2` (0.38.0, read 2026-11-24): just-dna-lite and just-vcf hold on polars 2.1 until it
+4. **polars-bio** caps `polars<2.2` (0.38.0, re-read 2026-12-01 02:53Z; our lock is on 2.2.0 since that day): just-dna-lite and just-vcf hold on polars 2.1 until it
    widens; re-read at each polars-bio release. just-vcf's upstream liaison waits for polars-bio too.
 5. **No-AVX2 check recipe** (whale, an Ivy Bridge Xeon, needs `[compat]`): `apt-get download qemu-user`, `dpkg-deb -x`
    into the scratchpad, `qemu-x86_64 -cpu IvyBridge` (control: AVX2/BMI2/FMA SIGILL). Run QEMU inside
    `uv run --isolated ... sh -c` so the env lives; xdist workers escape the emulator, so shard by hand.
-6. **The person's, waiting, on the desk as Your moves since 2026-11-29:** #515 delete the four leftover
+6. **The person's, waiting, on the desk (moved to `fata-morgana-islands/desk` 2026-12-01, same numbers) as Your moves since 2026-11-29:** #515 (five branches since the 12-01 Update) delete the four leftover
    `liaison/*` branches and `.worktrees/liaison-deps-2026-11-24` (one paste line there); #516 re-save the AlphaGenome
    download page signed in, to `data/input/alphagenome_download_page.html`: when done, diff it against
    `docs/vendor/alphagenome_download_page.html.gz`, vendor it dated, update `docs/UPSTREAM_ALPHAGENOME.md`'s verdict.
