@@ -113,3 +113,10 @@ about.
 **Candidates.** (a) Judge the row on the alleles the subject authored (or whose genotypes it names), with
 the whole-site verdict kept if wanted under another name. (b) At least align the vocabulary's sentence
 with the code: "`unplaced`: some ALT at this locus has no witness placement".
+
+**Narrower than the title, 2026-12-01 (a control by our tester after filing).** Not every multi-allelic
+row: one whose every ALT the witness holds reads `same_event`. rs421016 (GBA1, 1:155235252 A>C,G; ClinVar
+holds both A>C and A>G) reads `same_event` on 0.9.0, while rs137852556 (C>A,G,T; ClinVar C>T and C>G, not
+C>A) and rs137852552 (X:641037 C>A,T; ClinVar C>T only) read `unplaced`. So the rule is the one
+`compare_placements` states, every ALT at the site, and the defect is a row reading `unplaced` because of
+an ALT the module does not author. The candidates stand.

@@ -2475,6 +2475,99 @@ clause; no new code (that would be a minor and buys nothing here).
 
 **Residuals** none yet.
 
+## RM492 — a pseudoautosomal variant authored on Y is called a "reference disagreement", and nothing says to author the X spelling
+
+**Severity** low · **Status** open — **proposed, a patch; for the pm to size** · **Owner** compiler (`resolution._verify`,
+`resolution._authored_conflict`, `hints._check_duplicate_keys`) and enricher (`resolver.disagreement_message`,
+`lookup.lookup_variant`) · **Motivating case** S171 in CONSUMER_SUGGESTIONS.md (just-module-creator, 2026-12-01, their
+tester's F183) · *related* RM32, RM375, RM380
+
+**What was seen.** Reproduced on `main` at PAR2, where the partner offset is not zero: a copy of
+`reference_examples/par_boundary` with `rs184115031` authored as `Y,56960499,A,G`, its resolution row (X:155773979 A>G)
+carrying `authored_event=different_event`, `judged_coordinate=Y:56960499:A`. That is what an enrich writes:
+`events.authored_event(("Y", 56960499, "A", "G"), <the X locus>)` returns exactly that pair, since the contig is compared
+by `normalize_chrom` and `names_event` is then asked with `chrom="Y"` over the X locus's ALTs. `compile --strict`
+refuses:
+
+> rs184115031 authored as Y:56960499:A, but the resolution table maps it to ['X:155773979:A'] (reference
+> disagreement). The authored value is kept and the table's position is carried beside it, so the next compile reaches
+> this same finding: strict builds only on an authored pair the table agrees with. Fix one of the two, or compile
+> without strict.
+
+Best effort warns with the first sentence and keeps the row at Y. The enricher's own check says "(reference
+disagreement — may be a dbSNP merge, or a coordinate from another build)", and `lookup_variant(rsid="rs137852556")`
+calls X:640851 and Y:640851 "a pick among equals", which is where the author learned that Y would do. None of these
+readings is the case: the two are one place spelled on two contigs (`vrs.par_partner`), and the enricher records the
+X spelling on purpose (RM32, `@par-one-place`). Nobody tells the author that the fix is the X spelling.
+
+**What is right and stays.** The refusal: selecting X follows the sources (ClinVar holds no PAR record on Y, gnomAD v4
+excludes the Y PAR), and a standard GRCh38 analysis set masks the Y PAR and calls it on X, so a row on Y alone selects
+no record there. The verdict `different_event` stays too. `same_event` would make `_verify` return silently while
+`_authored_conflict` still compares `chrom`, so the two readers would split, and strict would build a Y row a standard
+VCF never selects. A member of its own (`par_twin`) is a new closed-vocabulary member, a minor, and the sentence does
+not need one.
+
+**Proposed, a patch** (words only; no code, verdict, field or strict outcome moves). One guard for every clause: the
+authored `(chrom, start)` is the `par_partner` of a locus the table holds **and** the `ref` is equal. Position agreement
+alone is necessary, never sufficient, so anything else keeps today's sentence.
+
+1. `_verify`: the hedge slot `coordinate_disagrees` already has names it: "(reference disagreement — Y:56960499 is the
+   pseudoautosomal twin of X:155773979, one place on two contigs, and the table records the X spelling, which a GRCh38
+   analysis set calls: author X:155773979)". The pinned `(reference disagreement` phrase, the code
+   `rsid_coordinate_disagrees` and the refusal's tail stay. It is read in the compiler, so a table already written with
+   `different_event` gets it too.
+2. The same clause in `_authored_conflict` (the positional tables' `chrom` contradiction) and in the enricher's
+   `disagreement_message`, in place of the dbSNP-merge/build hedge, which is wrong for a twin.
+3. `lookup_variant`: where the loci are exactly a twin pair, a sentence saying so and naming the X spelling as the one
+   enrich records, beside the ambiguity line. The payload's `ambiguous` and `loci` do not move.
+4. Lint's `duplicate of row N — same key …` gets a clause when the two rows differ only as twins: one place spelled on X
+   and Y, keep the X row. The refusal stays; it is right for one place.
+5. Tests: PAR1 (`rs137852556`, offset 0) and PAR2 (`rs184115031`) for every clause, red first, and a non-twin pair
+   (the partner position with another `ref`) that keeps today's sentence.
+
+**For the pm, a residual.** `vocab.VALID_AUTHORED_EVENT_VERDICTS` says `different_event` means "the authored coordinate
+lies outside every spelling of the event", which reads false of a twin. The options are a sentence that widens it
+(patch) or a member of its own (minor). The patch above does not depend on either.
+
+**Residuals** none yet.
+
+## RM493 — `placement_verdict`'s vocabulary says "this allele", while a row's verdict is over every ALT at the locus
+
+**Severity** low · **Status** open — **proposed, a patch (the sentence), with a minor residual; for the pm to size** ·
+**Owner** format (`vocab.VALID_PLACEMENT_VERDICTS`, `ResolutionRow.placement_verdict`) and enricher
+(`placement.compare_placements`) · **Motivating case** S172 in CONSUMER_SUGGESTIONS.md (just-module-creator, 2026-12-01,
+their tester's F185) · *related* RM267, RM448, RM449, RM453
+
+**What was seen.** Confirmed on `reference_examples/hfe_hemochromatosis/resolution.csv`:
+- every witnessed single-ALT row reads `same_event`;
+- every multi-ALT row reads `unplaced`, among them `rs1800562` at 6:26092913 G>A,T, which ClinVar holds as G>A;
+- across the reference examples' resolution tables, 122 of the 203 witnessed multi-ALT rows read `unplaced`
+  (measured 2026-12-01).
+
+The code does what `compare_placements` says: a written row reads `same_event` only when every ALT it lists was placed
+the same by a witness, "so no allele reads as confirmed that was not". The vocabulary comment and the field's
+description say instead that `unplaced` means the witness holds no placement of "this allele", and a reader takes that
+for the allele the module is about.
+
+**One correction to the report.** Something does read the cell today. RM449/RM453's mirrored-indel fill in
+`resolution.py` (one genotype that reads as an insertion and as a deletion at one position) fills only the spellings
+the witness placed `same_event`, when it placed some. A multi-ALT spelling there whose authored ALT the witness holds
+reads `unplaced` and would be dropped for the wrong reason. That is reachable in principle, but no mirror site with a
+multi-ALT row occurs in the reference examples' tables (0, measured 2026-12-01).
+
+**Proposed, a patch** (words; no value moves). The vocabulary comment and the field description say what the code does:
+`unplaced` means some ALT at this locus has no witness placement (the witness may hold the others), and a row reads
+`same_event` only when every ALT it lists does. The generated field page follows from the description.
+
+**For the pm: candidate (a), a verdict per allele.** Judging the row on the alleles a subject authors changes what a
+written cell means. The enricher writes a resolution row per locus, before it knows which genotypes any table names,
+and the per-ALT answer is already discarded when the row's verdict is formed, so no reader can recover it. The shape
+that fits the house rules is a per-ALT verdict parallel to `alts`, as `vrs_id` is (`@vrsid-per-alt`): a new optional
+column, so a minor. It would let RM449's fill judge the authored allele. Unparks on a real module that hits the
+mirrored-site drop, or wherever the pm places it.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
