@@ -7,7 +7,7 @@ The liaison's working state, rewritten to the present before each reset.
 1. **Fourth bump done 2026-12-01** (c579b84c lock, faaba834 ledgers, pushed): fifteen moves, polars 2.2.0 in, duckdb
    held on 1.5.6 (RM344 open), suite 8364 green, ruff clean. Main had moved by a pm notes commit, so the branch's two
    commits were cherry-picked (branch unmerged by ancestry, added to desk #515). Sent to the lead (644942826): rebuild
-   clinvar (two weeklies), strchive (v2.29.1), mitomap (dump 2026-11-25); test-code ResourceWarnings, 74 under
+   clinvar (two weeklies), strchive (v2.29.1), mitomap (dump 2026-11-25); the lead built clinvar_2026-11-29 and strchive_v2.29.1 (uploads wait on desk #528; mitomap on desk #495), and fixed the test-code ResourceWarnings (9057c2dd), 74 under
    `-W default`. **Next bump Tuesday 2026-12-08.** Run the suite as the background command itself, never `( ... ) &`
    inside one: the subshell dies with its parent. Ensembl monthly re-checked 2026-12-01 (nothing fired; trigger 5 restated to dbSNP past 157), next 2027-01-04.
 2. **Reflect lines** due 2026-11-29 (base v0.1.259) and 2026-12-01 (base v0.1.266): the nightly retro files them.
