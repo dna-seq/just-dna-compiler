@@ -2477,7 +2477,7 @@ clause; no new code (that would be a minor and buys nothing here).
 
 ## RM492 — a pseudoautosomal variant authored on Y is called a "reference disagreement", and nothing says to author the X spelling
 
-**Severity** low · **Status** open — **proposed, a patch; for the pm to size** · **Owner** compiler (`resolution._verify`,
+**Severity** low · **Status** open — **a patch** (sized by the pm, 2026-12-01) · **Owner** compiler (`resolution._verify`,
 `resolution._authored_conflict`, `hints._check_duplicate_keys`) and enricher (`resolver.disagreement_message`,
 `lookup.lookup_variant`) · **Motivating case** S171 in CONSUMER_SUGGESTIONS.md (just-module-creator, 2026-12-01, their
 tester's F183) · *related* RM32, RM375, RM380
@@ -2529,11 +2529,15 @@ alone is necessary, never sufficient, so anything else keeps today's sentence.
 lies outside every spelling of the event", which reads false of a twin. The options are a sentence that widens it
 (patch) or a member of its own (minor). The patch above does not depend on either.
 
+**Sized (the pm, 2026-12-01): a patch, as proposed, with the residual folded in.** The vocabulary sentence of
+`different_event` is widened in the same patch to cover a twin (words, like the rest); no `par_twin` member, which
+would be a minor and a permanent key bought for a sentence. Built on `main` after RM490/RM491, shipped in the same patch.
+
 **Residuals** none yet.
 
 ## RM493 — `placement_verdict`'s vocabulary says "this allele", while a row's verdict is over every ALT at the locus
 
-**Severity** low · **Status** open — **proposed, a patch (the sentence), with a minor residual; for the pm to size** ·
+**Severity** low · **Status** open — **a patch** (the sentence; sized by the pm, 2026-12-01) ·
 **Owner** format (`vocab.VALID_PLACEMENT_VERDICTS`, `ResolutionRow.placement_verdict`) and enricher
 (`placement.compare_placements`) · **Motivating case** S172 in CONSUMER_SUGGESTIONS.md (just-module-creator, 2026-12-01,
 their tester's F185) · *related* RM267, RM448, RM449, RM453
@@ -2565,6 +2569,12 @@ and the per-ALT answer is already discarded when the row's verdict is formed, so
 that fits the house rules is a per-ALT verdict parallel to `alts`, as `vrs_id` is (`@vrsid-per-alt`): a new optional
 column, so a minor. It would let RM449's fill judge the authored allele. Unparks on a real module that hits the
 mirrored-site drop, or wherever the pm places it.
+
+**Sized (the pm, 2026-12-01): the sentence is a patch**, built on `main` beside RM492. **Candidate (a) is not placed**:
+a per-ALT verdict is a new optional column, a feature for an even minor, and nothing gates on the row verdict today but
+RM449's fill, where no site reaches the drop (0 measured). It unparks, and takes a number then, on a real module that
+hits the mirrored-site drop or a consumer that selects by the authored allele's placement. This entry's closure names it
+under **Residuals**.
 
 **Residuals** none yet.
 
