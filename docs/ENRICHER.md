@@ -5873,6 +5873,19 @@ than a second opinion restated here, and the drafter survives one anyway, since 
 published carries them. The two shortfalls are reported apart: `--max-citations` is a choice this run
 made, an unusable id is a defect in the source.
 
+**The `--max-citations` cap is spent on the narrowest papers first, and a framework is named, never dropped
+(RM494, S173).** `var_citations.txt` has no citation type, so a submitter's classification framework arrives
+as a citation like any other: ACMG/AMP 2015 (`25741868`) is linked to 900,244 variations in `clinvar_2026-11-15`
+and Karbassi 2016 (`26467025`) to 45,041. Ordered by the PMID string, as `citations_for` returns them, the
+framework took one of the three slots on 102,358 of the 170,699 variations with more than three citations. The
+drafter now reads each PMID's breadth (how many variations ClinVar links it to) off the same table and keeps a
+variation's PMIDs in ascending breadth, the PMID breaking ties. Rows citing a PMID linked to 10,000 or more
+variations are reported in one sentence, aggregated by PMID (`… more likely the classification method a
+submitter used than a study of the variant: 25741868 (900,244 variations, 29 row(s)) …`). They are kept, not
+dropped: `studies.csv` is mandatory grounding, so on a SHOX draft dropping them would leave 29 variants with no
+study at all, and a count is evidence about a paper, never a verdict on a row. ClinVar's own marker, an
+`AssertionMethod` attribute in its XML, is unprobed and would be a builder of its own.
+
 **The snapshot is found, then provisioned — `--snapshot` used to be required (0.5).** `_resolve_snapshot`
 runs the ladder `enrich()` uses: an explicit path is taken as given (the inject-only escape hatch, and
 what an air-gapped run passes), else the cache locations, else the published snapshot is downloaded unless

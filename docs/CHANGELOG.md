@@ -41,6 +41,18 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-01 — RM494: `clinvar_draft` spends `--max-citations` on the narrowest papers and names the frameworks it kept (patch, enricher only)
+
+- **Ordering**: a variation's PMIDs are now kept in ascending breadth (how many variations ClinVar links each PMID
+  to, read off the same citations table), the PMID breaking ties, where they were kept in PMID-string order.
+  ACMG/AMP 2015 (`25741868`, 900,244 variations) used to take one of the three slots on 102,358 of the 170,699
+  variations with more than three citations (S173).
+- **A drafting warning**, aggregated by PMID: `N drafted studies.csv row(s) cite a PMID ClinVar links to 10,000 or
+  more variations, more likely the classification method a submitter used than a study of the variant: 25741868
+  (900,244 variations, K row(s)), …; review them before keeping.` The rows are kept: `studies.csv` is mandatory
+  grounding, and a count is evidence about a paper, not a verdict on a row.
+- **Tests**: three in `test_clinvar_draft.py`, on a citations fixture with one broad and one narrow PMID.
+
 ## 2026-12-01 — RM493: `placement_verdict`'s documentation says the verdict is over every ALT the row lists (patch, words only)
 
 - **`ResolutionRow.placement_verdict`'s description, `vocab.VALID_PLACEMENT_VERDICTS`' comment and SCHEMAS.md** said
