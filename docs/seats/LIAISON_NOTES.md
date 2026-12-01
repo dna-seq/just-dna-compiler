@@ -9,7 +9,7 @@ The liaison's working state, rewritten to the present before each reset.
    commits were cherry-picked (branch unmerged by ancestry, added to desk #515). Sent to the lead (644942826): rebuild
    clinvar (two weeklies), strchive (v2.29.1), mitomap (dump 2026-11-25); test-code ResourceWarnings, 74 under
    `-W default`. **Next bump Tuesday 2026-12-08.** Run the suite as the background command itself, never `( ... ) &`
-   inside one: the subshell dies with its parent. Ensembl monthly due by 2026-12-04.
+   inside one: the subshell dies with its parent. Ensembl monthly re-checked 2026-12-01 (nothing fired; trigger 5 restated to dbSNP past 157), next 2027-01-04.
 2. **Reflect lines** due 2026-11-29 (base v0.1.259) and 2026-12-01 (base v0.1.266): the nightly retro files them.
 3. **0.9 trial answers:** longevity-loci took it (its liaison, quota permitting; through desk-winternewt/secretary and
    the embassy); just-dna-lite never answered (no seat; note in their tree says 0.9.0 is out). 0.9 merged to main
@@ -36,7 +36,7 @@ Until then the liaison reacts to a release announcement and leaves the pin alone
 (the lead moved it to v0.1.259 the same day, 7595689e). reflect after 2026-11-29: classes/base/BASE.md as of v0.1.259 (an unlocked worktree is said as a paste-ready `unlocked: to delete <cmd>` line). reflect after 2026-12-01: classes/base/BASE.md as of v0.1.266 (a diary beside the notes, "Your own reset", `watchdog.sh forward`, the watchdog's typed wake prompt). Duckdb's ledger read mark is `2.0.1` since 2026-11-20 (01b9405d).
 
 **Ledgers:** `docs/UPSTREAM_GA4GH_VRS.md`, `docs/UPSTREAM_POLARS.md`, `docs/UPSTREAM_DUCKDB.md`, `docs/UPSTREAM_ENSEMBL.md` (a standing watch with no clone or watcher, handed over by the lead
-2026-11-04; re-checked by hand monthly, next 2026-12-04). Read marks:
+2026-11-04; re-checked by hand monthly, next 2027-01-04). Read marks:
 ga4gh.vrs 2.3.3 (pre-releases read through 2.4.0-a6), polars `py-2.2.0`, duckdb `2.0.1`. Installed (`uv.lock`):
 2.3.3, 2.1.0, 1.5.6 (since the 2026-11-17 bump). `mkdocs.yml` `not_in_nav` carries `UPSTREAM_*.md`.
 `docs/UPSTREAM_DATA_SOURCES.md` (since 2026-11-07, the maintainer's ask): one row per cache lane, available /
