@@ -2597,6 +2597,54 @@ ALTs held by ClinVar, reads `same_event`.
 and unparks when a real module hits RM449's mirrored-site drop of a multi-ALT spelling, or when a consumer selects by
 the authored allele's placement (the pm, 2026-12-01).
 
+## RM494 — `clinvar_draft` spends its `--max-citations` slots on classification-method papers, drafted as studies of the variant
+
+**Severity** medium · **Status** open — **a patch, proposed; for the pm to size** · **Owner** enricher
+(`clinvar.citations_for`, `clinvar_draft._study_rows`) · **Motivating case** S173 in CONSUMER_SUGGESTIONS.md
+(just-module-creator, 2026-12-01, their tester's F184) · *related* RM118, S54
+
+**What was seen.** Confirmed from the code and measured on the local ClinVar snapshot (`clinvar_2026-11-15`,
+citations built 2026-11-17, 4,210,619 PubMed links over 2,580,575 variations):
+
+- `citations_for` returns each variation's PMIDs **ordered by the PMID string** (for determinism, P7), and
+  `_study_rows` keeps the first `--max-citations` (default 3). Nothing weighs what a paper is about, so the
+  ACMG/AMP 2015 guideline (`25741868`) sorts ahead of most papers published since 2015 and takes a slot.
+- **How broad the papers are.** ClinVar links `25741868` to 900,244 variations and Karbassi 2016 (`26467025`) to
+  45,041. One PMID, `28492532`, is linked to 2,033,909. 2 PMIDs are linked to 100,000 or more variations, 8 to
+  10,000 or more and 54 to 1,000 or more.
+- **How often the cap is spent on one.** Of the 170,699 variations with more than three citations, 102,358 have a
+  PMID linked to 10,000 or more variations among the first three the drafter keeps.
+- `var_citations.txt` carries no citation type. Its columns are `AlleleID`, `VariationID`, `rs`, `nsv`,
+  `citation_source`, `citation_id` and `organization_ids` (header read 2026-12-01 off the 2026-11-07 download). So
+  the table the drafter reads cannot tell an assertion-method citation from evidence.
+
+**Why it matters.** As S173 says: the row reads as cited while it witnesses nothing about the variant, the
+literature pass confirms the PMID exists, and the slot is lost to a paper about the variant. It is S54's shape one
+layer down (`@tautology-zero`).
+
+**Proposed, a patch** (the drafter's choice and its report; nothing is refused, and no field, column or file moves):
+
+1. **Spend the cap on the narrowest papers first.** Order each variation's PMIDs by how many variations ClinVar
+   links the PMID to, ascending, with the PMID as the tie-break, so a re-draft stays deterministic (P7). The count
+   comes from the same citations table, in the same query. A methods paper is then kept only where the variation
+   has no more specific citation.
+2. **Say what was kept.** One drafting finding, aggregated by PMID (never one line per row): "N drafted row(s) cite
+   a PMID ClinVar links to more than T variations, likely a classification method rather than a study of the
+   variant: 25741868 (900,244 variations) on K rows …; review before keeping". **Reported, never dropped**: a
+   fan-out is evidence about the paper, not a verdict (`@multiplicity-is-a-finding`, `@refutation-withholds`).
+   T is the pm's to set. The measured shape gives 10,000 (8 PMIDs) or 1,000 (54 PMIDs).
+3. Tests on a citations fixture holding one broad and one narrow PMID for a variation, red first: the narrow one
+   is drafted under a cap of 1, and the finding names the broad one with its count.
+
+**Not proposed in the patch.** (b) a curated list of method PMIDs to drop. That is a judgement held in code, it
+refuses rows the source links, and it goes stale with every new framework. ClinVar's own marker for an
+assertion-method citation is in its XML: an SCV's `AttributeSet` of type `AssertionMethod` carries the citation.
+That is **unprobed** here. Reading it would mean a builder over the XML and a new column on the citations
+parquet, a minor, and the route that would let the drafter drop a methods citation on the source's word instead of
+on a count. It is a residual for the pm to place or decline.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

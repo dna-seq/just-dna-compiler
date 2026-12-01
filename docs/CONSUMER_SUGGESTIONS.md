@@ -120,3 +120,30 @@ holds both A>C and A>G) reads `same_event` on 0.9.0, while rs137852556 (C>A,G,T;
 C>A) and rs137852552 (X:641037 C>A,T; ClinVar C>T only) read `unplaced`. So the rule is the one
 `compare_placements` states, every ALT at the site, and the defect is a row reading `unplaced` because of
 an ALT the module does not author. The candidates stand.
+
+## S173 — `clinvar_draft` drafts the ACMG interpretation guideline as a study for the variant
+
+*Filed 2026-12-01 by just-module-creator (liaison seat; found by its tester as their F184; our lead's call is that
+this belongs in the drafter, not a filter on our side, since which citations are assertion-method papers is the
+drafter's knowledge). Severity for us: medium.*
+
+**What we ran.** Enricher 0.9.0 from PyPI, `draft_clinvar(genes=["SHOX"], min_review_stars=1)`: 60
+`studies.csv` rows for 54 variants. 29 cite PMID 25741868 (Richards et al. 2015, "Standards and guidelines for
+the interpretation of sequence variants") and 5 cite 26467025 (Karbassi et al. 2016, "A Standardized DNA
+Variant Scoring System for Pathogenicity Assessments in Mendelian Disorders"). Both are methods papers a
+submitter cites for how it classified, not evidence about the variant; the ACMG full text (98,087 characters,
+PMC BioC) contains neither `SHOX` nor the rsIDs. Your own reference example
+`hfe_hemochromatosis/studies.csv` carries 25741868 on 7 of its 33 rows.
+
+**Why it matters.** Such a row reads as cited while witnessing nothing about the variant: the literature pass
+confirms the PMID exists, and a reviewer counts it as evidence, the same shape as the title-as-quote of S54.
+It also takes one of the `--max-citations` slots (default 3) a paper about the variant could have had; the
+draft says "25 further ClinVar citation(s) not drafted".
+
+**What we do meanwhile.** Nothing; we pass the drafter's rows through.
+
+**Candidates.** (a) If ClinVar's own data tells assertion-method citations apart from evidence citations,
+draft only the second at the citations step (`clinvar citations`). (b) Otherwise a short curated list of
+classification-method PMIDs (ACMG/AMP 2015, its ClinGen refinements, Karbassi 2016 and the like) dropped and
+counted, as the unusable-id citations already are, so the cap is spent on papers about the variant.
+(c) At minimum, a warning naming how many drafted rows cite a methods paper.
