@@ -4,7 +4,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## Retro items
 
-- Retro of 2026-11-27, desk #486: #487 (a committed Codex launch script with the brief preamble), #488 (a committed land-a-build script with the keep-both CHANGELOG/ROADMAP resolver) and #490 (no reply turn for a build-still-running notice) go ahead after their 3-day term (2026-12-01) unless refused; then each is `unattended`, built while the person is away. #489 (shorter merge reports, one daily removal line) is a habit item and waits for the person's yes.
+- Retro of 2026-11-27, desk #486: #487 (a committed Codex launch script with the brief preamble; **done** 2026-12-01, e87e5040: `.claude/codex-build.sh prepare|brief|run|wait` and `.claude/codex-brief-preamble.md`, filled with RELEASE/BRANCH/CLASS/ROADMAP/DATE/PARALLEL; the codex-builder agent calls it; drop it when the kit ships its launcher), #488 (a committed land-a-build script with the keep-both CHANGELOG/ROADMAP resolver) and #490 (no reply turn for a build-still-running notice) go ahead after their 3-day term (2026-12-01) unless refused; then each is `unattended`, built while the person is away. #489 (shorter merge reports, one daily removal line) is a habit item and waits for the person's yes.
 
 ## First seating (2026-11-03): the handout's first work
 
