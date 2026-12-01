@@ -166,7 +166,8 @@ def test_a_partial_grch37_coordinate_is_withheld_whole(tmp_path):
     put a number in a column nothing can place. Both provenance cells go, or neither.
     """
     kept_ids = set(_frame(build_snapshot(EVIDENCE, VARIANTS, PROFILES, tmp_path / "ref"))["variant_id"])
-    rows = list(csv.DictReader(VARIANTS.open(newline="", encoding="utf-8"), delimiter="\t"))
+    with VARIANTS.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle, delimiter="\t"))
     target = next(r for r in rows if int(r["variant_id"]) in kept_ids and parse_rsids(r["variant_aliases"]))
     maimed = dict(target, chromosome="", reference_build="GRCh37", start="10188305")
     variants = tmp_path / "VariantSummaries.tsv"
@@ -229,7 +230,8 @@ def test_a_combination_profile_is_distinguished_from_a_dangling_one(built, tmp_p
     assert built.dropped["combination_profile"] == 1
     assert built.dropped["no_variant_record"] == 0
 
-    rows = list(csv.DictReader(EVIDENCE.open(newline="", encoding="utf-8"), delimiter="\t"))
+    with EVIDENCE.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle, delimiter="\t"))
     dangling = dict(
         rows[0],
         evidence_id="9999903",
@@ -291,7 +293,8 @@ def test_a_variant_with_both_camps_is_counted_and_never_collapsed(tmp_path):
     Constructed, because no accepted CIViC variant carries both camps: under `ACCEPTED` the contested
     count over the whole database is zero.
     """
-    rows = list(csv.DictReader(EVIDENCE.open(newline="", encoding="utf-8"), delimiter="\t"))
+    with EVIDENCE.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle, delimiter="\t"))
     risk = next(
         r for r in rows if r["significance"] == "Predisposition" and r["evidence_direction"] == "Supports"
     )
@@ -349,7 +352,8 @@ def test_a_build_with_no_release_named_records_an_unknown_dataset_not_a_guess(tm
 
 def test_a_missing_column_fails_the_build_rather_than_the_row(tmp_path):
     """CIViC changing its release layout is a build-shaped failure, caught before any output."""
-    rows = list(csv.DictReader(VARIANTS.open(newline="", encoding="utf-8"), delimiter="\t"))
+    with VARIANTS.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle, delimiter="\t"))
     fields = [f for f in rows[0] if f != "allele_registry_id"]
     variants = tmp_path / "VariantSummaries.tsv"
     with variants.open("w", newline="", encoding="utf-8") as handle:
@@ -363,7 +367,8 @@ def test_a_missing_column_fails_the_build_rather_than_the_row(tmp_path):
 
 def test_a_pmid_is_only_read_where_the_source_really_is_pubmed(built):
     """`citation_id` is namespaced by `source_type`; an ASCO abstract id lives in the same column."""
-    rows = list(csv.DictReader(EVIDENCE.open(newline="", encoding="utf-8"), delimiter="\t"))
+    with EVIDENCE.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle, delimiter="\t"))
     by_id = {int(r["evidence_id"]): r for r in rows}
     for row in _frame(built).iter_rows(named=True):
         source = by_id[row["evidence_id"]]

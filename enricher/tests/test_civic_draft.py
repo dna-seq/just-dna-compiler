@@ -49,7 +49,8 @@ def spec(tmp_path):
 
 
 def _rows(path: Path) -> list[dict]:
-    return list(csv.DictReader(path.open(newline="", encoding="utf-8")))
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
 
 
 # ── the guard that is derived rather than restated ────────────────────────────────────────────────

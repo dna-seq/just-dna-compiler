@@ -746,9 +746,8 @@ def test_a_uniform_locus_reaches_every_genotype_row_and_an_ambiguous_one_withhol
     by_locus: dict[str, set[bool | None]] = {}
     for record in df.iter_rows(named=True):
         by_locus.setdefault(record["key"][0], set()).add(record["tradeoff"])
-    lpa = [
-        r for r in csv.DictReader((tmp_path / "spec" / "variants.csv").open()) if r["rsid"] == "rs10455872"
-    ]
+    with (tmp_path / "spec" / "variants.csv").open() as handle:
+        lpa = [r for r in csv.DictReader(handle) if r["rsid"] == "rs10455872"]
     assert df.filter(pl.col("key").list.first() == "rs10455872").height == len(lpa)
     assert by_locus == {"rs10455872": {True}, "rs3184504": {None}}
 
