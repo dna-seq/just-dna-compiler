@@ -194,6 +194,11 @@ No `artifact.digest`, `content_signature`, parquet schema or warning moves, so `
 answers that a 0.9.0 artifact's content does not change on a recompile. A module that states one of 0.10's new
 authored fields moves its signature by that edit, never by the recompile.
 
+That holds with polars 2.1.0. polars 2.2.0, released after the cut, writes its own version into every parquet
+footer as 2.x does, so a recompile under it moves every `artifact.digest` while the tables stay equal (checked
+2026-11-24 and again in the 2026-12-01 dependency bump); `compilation.toolchain` records which polars wrote the
+artifact, and [FAQ.md](FAQ.md) says why a toolchain change moves a digest.
+
 For derived tables, `needs_rederive("0.9.0", "0.10.0", table)` answers `True` for `sources.csv` (RM294's and RM350's
 new licence rows) and `literature.csv` (RM471), `False` for `resolution.csv` and the rest. RM385 changes no table a
 0.9 run wrote: an offline run given a FASTA answers placements 0.9 could not ask, which a plain run fills.
