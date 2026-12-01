@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-01 — RM493: `placement_verdict`'s documentation says the verdict is over every ALT the row lists (patch, words only)
+
+- **`ResolutionRow.placement_verdict`'s description, `vocab.VALID_PLACEMENT_VERDICTS`' comment and SCHEMAS.md** said
+  `unplaced` means the witness holds no placement of "this allele". The enricher judges a row over every ALT it lists
+  (`placement.compare_placements`), so a multi-allelic row whose witness holds only the allele a module is about reads
+  `unplaced`: HFE's `rs1800562` at 6:26092913 G>A,T, which ClinVar holds as G>A (S172). The words now say so. **No value
+  moves**; a per-ALT verdict is a recorded residual, not placed.
+
 ## 2026-12-01 — RM492: a pseudoautosomal variant authored on Y is named as the X locus's twin, not as a merge or a build (patch, compiler and enricher)
 
 - **`rsid_coordinate_disagrees`** (compiler, both modes): when the authored coordinate is on Y, is the PAR partner of a

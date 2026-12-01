@@ -795,10 +795,15 @@ VALID_RESOLUTION_STATUS: frozenset[str] = frozenset({"resolved", "not_found", "a
 # There is no `different_event` member on purpose: a placement two authorities disagree about is
 # withheld, so that answer never reaches a written row.
 #
-# * `same_event`  — the witness places the same event (one VRS id, or one left-aligned spelling).
+# * `same_event`  — the witness places the same event (one VRS id, or one left-aligned spelling) for every
+#                   ALT the row lists.
 # * `undecided`   — the witness placed it in another spelling and nothing this run held could settle
 #                   whether the two are one event (no sequence: an offline run). Never agreement.
-# * `unplaced`    — the witness was asked and holds no placement of this allele: one witness only.
+# * `unplaced`    — the witness was asked and some ALT this row lists has no placement by it, so the row
+#                   does not read as confirmed: one witness only. The verdict is over **every** ALT at the
+#                   locus, never one allele (`placement.compare_placements`, RM493): a multi-allelic row
+#                   whose witness holds the allele a module is about but not another ALT reads `unplaced`
+#                   (HFE's `rs1800562` at 6:26092913 G>A,T, which ClinVar holds as G>A only).
 VALID_PLACEMENT_VERDICTS: frozenset[str] = frozenset({"same_event", "undecided", "unplaced"})
 
 # ── Authored-event verdict (0.8, RM375) ──────────────────────────────────────────────────────────

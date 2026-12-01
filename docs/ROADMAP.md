@@ -2546,7 +2546,7 @@ each on PAR1 and PAR2 where it applies; every behaviour test was red on the old 
 
 ## RM493 — `placement_verdict`'s vocabulary says "this allele", while a row's verdict is over every ALT at the locus
 
-**Severity** low · **Status** open — **proposed, a patch (the sentence), with a minor residual; for the pm to size** ·
+**Severity** low · **Status** open — **a patch, built on `main` 2026-12-01, uncut** (the sentence; sized by the pm, 2026-12-01; triage-built) ·
 **Owner** format (`vocab.VALID_PLACEMENT_VERDICTS`, `ResolutionRow.placement_verdict`) and enricher
 (`placement.compare_placements`) · **Motivating case** S172 in CONSUMER_SUGGESTIONS.md (just-module-creator, 2026-12-01,
 their tester's F185) · *related* RM267, RM448, RM449, RM453
@@ -2579,7 +2579,17 @@ that fits the house rules is a per-ALT verdict parallel to `alts`, as `vrs_id` i
 column, so a minor. It would let RM449's fill judge the authored allele. Unparks on a real module that hits the
 mirrored-site drop, or wherever the pm places it.
 
-**Residuals** none yet.
+**Sized (the pm, 2026-12-01): the sentence is a patch; candidate (a) is not placed.** It takes a number when it
+unparks.
+
+**Built (2026-12-01).** The `vocab.py` comment, `ResolutionRow.placement_verdict`'s description and SCHEMAS.md now
+say the verdict is about every ALT the row lists, and name the multi-allelic case. No value moves, and no test pinned
+the old words. The S172 addendum (their tester's control, the same day) agrees: `rs421016` at 1:155235252 A>C,G, both
+ALTs held by ClinVar, reads `same_event`.
+
+**Residuals.** Candidate (a), a per-ALT verdict parallel to `alts` (a new optional column, a minor). It is not placed,
+and unparks when a real module hits RM449's mirrored-site drop of a multi-ALT spelling, or when a consumer selects by
+the authored allele's placement (the pm, 2026-12-01).
 
 # Not format scope
 

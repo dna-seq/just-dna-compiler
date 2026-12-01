@@ -319,9 +319,12 @@ class ResolutionRow(PairedFields):
     placement_verdict: str | None = Field(
         default=None,
         description=(
-            "What `placement_witness` answered: same_event|undecided|unplaced. `undecided` is a "
-            "respelling nothing this run held could settle; `unplaced` means the witness holds no "
-            "placement of this allele, so the row has one witness only. Empty when nobody was asked."
+            "What `placement_witness` answered about every ALT this row lists: same_event|undecided|"
+            "unplaced. `same_event` only when the witness placed each ALT as the same event; `undecided` "
+            "when one is a respelling nothing this run held could settle; `unplaced` when some ALT has no "
+            "placement by the witness (it may hold the others), so the row has one witness only. A "
+            "multi-allelic row whose witness holds only the allele a module is about reads `unplaced` "
+            "(RM493). Empty when nobody was asked."
         ),
         json_schema_extra={**vocabulary("placement_verdict", VALID_PLACEMENT_VERDICTS), **since("0.8.0")},
     )
