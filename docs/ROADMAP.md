@@ -2599,7 +2599,7 @@ the authored allele's placement (the pm, 2026-12-01).
 
 ## RM494 — `clinvar_draft` spends its `--max-citations` slots on classification-method papers, drafted as studies of the variant
 
-**Severity** medium · **Status** open — **a patch, proposed; for the pm to size** · **Owner** enricher
+**Severity** medium · **Status** open — **a patch** (sized by the pm, 2026-12-02) · **Owner** enricher
 (`clinvar.citations_for`, `clinvar_draft._study_rows`) · **Motivating case** S173 in CONSUMER_SUGGESTIONS.md
 (just-module-creator, 2026-12-01, their tester's F184) · *related* RM118, S54
 
@@ -2642,6 +2642,13 @@ assertion-method citation is in its XML: an SCV's `AttributeSet` of type `Assert
 That is **unprobed** here. Reading it would mean a builder over the XML and a new column on the citations
 parquet, a minor, and the route that would let the drafter drop a methods citation on the source's word instead of
 on a count. It is a residual for the pm to place or decline.
+
+**Sized (the pm, 2026-12-02): a patch, as proposed, with T = 10,000.** The ordering does the work whatever T is;
+T only decides which PMIDs the finding names, and 8 papers each linked to 10,000+ variations are methods by any
+reading, where 1,000 (54 PMIDs) reaches large cohort studies that are evidence. **The `AssertionMethod` residual is not
+placed**: a new builder and column (a minor) to replace a count with the source's word. It unparks, with a probe of the
+XML first, if a real draft still keeps a methods citation after the reorder, or a consumer asks to drop them; this
+entry's closure names it under **Residuals**.
 
 **Residuals** none yet.
 
