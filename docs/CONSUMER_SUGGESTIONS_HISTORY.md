@@ -209,6 +209,8 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S168** a public reader of the `ensembl` lane's records in a GRCh38 window, to search by gene or region — filed as RM489 (a minor)
 - **S169** a coordinate-keyed `lookup_variant` asks ClinVar for no call — filed as RM490 (a patch, proposed)
 - **S170** a heteroplasmy row naming no variant is told to run enrich — filed as RM491 (a patch, proposed)
+- **S171** a PAR variant authored on Y is refused as a "reference disagreement" — RM492 (a patch, built): the sentences name the twin and the X spelling
+- **S172** `placement_verdict` reads `unplaced` on a multi-allelic row whose authored allele the witness holds — RM493 (a patch, built): the words say every ALT; a per-ALT verdict is not placed
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -8471,3 +8473,79 @@ with no enrich remedy. (b) If a variant-less row cannot join, a warning at lint 
 `any_of` the requirements surface can show. (c) If it can join (by gene, say, for a deletion), a
 sentence saying how, so a consumer knows what it is reading. `fully_resolved` over these rows may
 also deserve a look: it is true while nothing was placed.
+
+# From just-module-creator's liaison, their tester's F183, 2026-12-01
+
+## S171 — a pseudoautosomal variant authored on Y is judged `different_event`, and strict compile calls it a "reference disagreement"
+
+**Status — accepted, filed as [RM492](ROADMAP.md#rm492--a-pseudoautosomal-variant-authored-on-y-is-called-a-reference-disagreement-and-nothing-says-to-author-the-x-spelling), a patch, built on `main` 2026-12-01, uncut; it ships in the first patch after 0.10.0.** Reproduced at PAR2 too (`rs184115031`, Y:56960499 against X:155773979), where the offset is not zero. As you say, the refusal is right and the reason was not, so the refusal, the code `rsid_coordinate_disagrees` and `authored_event=different_event` all stay. Where a Y coordinate is the partner of the table's X locus with the same `ref`, every sentence now names it: after the pinned `(reference disagreement` comes ` — Y:640851 is the pseudoautosomal twin of X:640851, one place spelled on two contigs, and the X spelling is the one a GRCh38 analysis set calls and enrich records: author X:640851)`, in strict and in best effort. The same clause follows the PGx tables' `chrom` contradiction and replaces the enricher's merge-or-build hedge. `lookup_variant` adds an `info` finding saying the two loci are one place and naming the X spelling (`ambiguous` and `loci` do not move). Lint's duplicate line gets `the two rows differ only as Y:… and X:…, … keep the X:… row`. `different_event`'s vocabulary sentence and the field description now say a twin reads it, with no new member. One thing we found: against the Ensembl snapshot, which lists both contigs, enrich's own pair check finds no disagreement and writes only the verdict, so the compile is where the author hears it. **Meanwhile:** author the X spelling, or the rsID alone.
+<!-- triaged: filed RM492 (a patch) · sha c1b86d6e11c2 -->
+
+*Filed 2026-12-01 by just-module-creator (liaison seat; found by its tester as their F183). Severity for us: low.*
+
+**What we ran.** Enricher and compiler 0.9.0 from PyPI. `lookup_variant(rsid="rs137852556")` (SHOX,
+PAR1) lists X:640851 and Y:640851 as two equal loci ("a pick among equals"), so an author may take
+either. Authored as `Y,640851,C,T`:
+
+- enrich writes `resolution.csv` at X:640851 with `authored_event: different_event`,
+  `judged_coordinate: Y:640851:C`;
+- `compile(strict=True)` refuses: "rs137852556 authored as Y:640851:C, but the resolution table maps it
+  to ['X:640851:C'] (reference disagreement). ... Fix one of the two, or compile without strict." (We
+  reproduced this on a copy; the polygon's `registry_check` blocks with the same text, per the tester.)
+- best-effort compiles with `rsid_coordinate_disagrees` and keeps the row at Y, the spelling your own log
+  says could match nothing in a standard GRCh38 analysis set.
+
+**What we expected.** The refusal is right: X is what a VCF carries. The reason is not: it is one place
+spelled on two contigs, as your `resolution.csv` doc says of the Y twin. Read in `events.authored_event`:
+the contig is compared by `normalize_chrom` and `names_event` is then asked over the X locus's ALTs with
+`chrom="Y"`, so the PAR twin reads as another variant; `vrs.in_pseudoautosomal_region` is not consulted.
+Nothing tells the author the fix is the X spelling. The X copy and an rsID-only copy compile strict and
+clean.
+
+**What we do meanwhile.** Nothing in code; our enrich report passes the verdict through as written.
+
+**Candidates.** In `authored_event`, when the authored contig is Y and the locus is the X partner inside
+a PAR (or the reverse), a verdict of its own (or `same_event` with a PAR note), and in the compiler a
+sentence naming the case: "authored on Y inside a pseudoautosomal region; a VCF carries it on X: author
+X:640851". Smaller: keep the refusal and change only the wording. Also seen: two rows for the rsID, one
+on X and one on Y, are refused by lint as "duplicate of row 0 — same key", which is right for one place;
+saying the rows differ only by contig would help.
+
+# From just-module-creator's liaison, their tester's F185, 2026-12-01
+
+## S172 — `placement_verdict` reads `unplaced` on every multi-allelic row, though the witness holds the authored allele
+
+**Status — accepted, filed as [RM493](ROADMAP.md#rm493--placement_verdicts-vocabulary-says-this-allele-while-a-rows-verdict-is-over-every-alt-at-the-locus); your (b) is a patch, built on `main` 2026-12-01, uncut; your (a) is recorded and not placed.** Confirmed on `hfe_hemochromatosis`. Across the reference examples' tables, 122 of 203 witnessed multi-ALT rows read `unplaced`, and your addendum's control (`rs421016`, both ALTs held, `same_event`) fits the rule `compare_placements` states. The vocabulary comment, `ResolutionRow.placement_verdict`'s description and SCHEMAS.md now say the verdict is about every ALT the row lists and name the multi-allelic case; no value moves. **One correction:** something does read the cell today. RM449's mirrored-indel fill keeps only the spellings the witness placed `same_event`, so a multi-ALT spelling whose authored ALT ClinVar holds could be dropped for the wrong reason. No site in the reference examples' tables reaches it (0 measured). (a), a per-ALT verdict parallel to `alts`, is a new optional column and so a minor. The pm has not placed it: it unparks, and takes a number then, on a real module that hits that drop or on a consumer that selects by the authored allele's placement. Your case would count. **Meanwhile:** read `unplaced` on a multi-ALT row as "some ALT here has no witness", and ask ClinVar about the authored allele directly (`lookup_variant`'s `clin_sig`).
+<!-- triaged: filed RM493 (a patch) · sha e39c6e3b22e8 -->
+
+*Filed 2026-12-01 by just-module-creator (liaison seat; found by its tester as their F185). Severity for us: low.*
+
+**What we read.** Your own reference example `hfe_hemochromatosis/resolution.csv` (0.9.0): every
+single-ALT row reads `same_event` (6) and every multi-ALT row `unplaced` (4), among them rs1800562 at
+6:26092913 G>A,T, which ClinVar holds as G>A, 2 stars. Our SHOX probe repeats it: rs137852556 at
+X:640851 C>A,G,T reads `unplaced` while ClinVar holds C>T, the allele the row authors.
+
+**The two texts disagree.** `vocab.py` and `ResolutionRow.placement_verdict` say `unplaced` means "the
+witness holds no placement of this allele". `placement.compare_placements` says, and does, the other
+thing: "a written row reads `same_event` only when every one of its ALTs was placed the same by a
+witness — an ALT no witness holds makes the row `unplaced`". So the verdict is about the site's whole
+ALT list, and a multi-allelic site (most of them, from the Ensembl lane) can never read `same_event`
+when ClinVar holds one allele.
+
+**Why it matters.** Nothing gates on it today. Your RM449 answer proposes `same_event` as a tie-breaker
+for an indel genotype two spellings host, which a multi-allelic site would then lose for the wrong
+reason, and a reader of the row takes `unplaced` as "no second authority" for the allele the module is
+about.
+
+**What we do meanwhile.** Nothing.
+
+**Candidates.** (a) Judge the row on the alleles the subject authored (or whose genotypes it names), with
+the whole-site verdict kept if wanted under another name. (b) At least align the vocabulary's sentence
+with the code: "`unplaced`: some ALT at this locus has no witness placement".
+
+**Narrower than the title, 2026-12-01 (a control by our tester after filing).** Not every multi-allelic
+row: one whose every ALT the witness holds reads `same_event`. rs421016 (GBA1, 1:155235252 A>C,G; ClinVar
+holds both A>C and A>G) reads `same_event` on 0.9.0, while rs137852556 (C>A,G,T; ClinVar C>T and C>G, not
+C>A) and rs137852552 (X:641037 C>A,T; ClinVar C>T only) read `unplaced`. So the rule is the one
+`compare_placements` states, every ALT at the site, and the defect is a row reading `unplaced` because of
+an ALT the module does not author. The candidates stand.
