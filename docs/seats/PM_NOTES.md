@@ -281,3 +281,4 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 - **2026-12-01:** RM490 (731c54b4) and RM491 (96c3fb5e) landed on main by triage, uncut; RM490 is in 0.10's known issues (f4fd9c40).
   Desk moved to fata-morgana-islands/desk (RM75); october's pointer still names winternewt/desk, the secretary asked
   october-mx/sysadmin to rewrite it, so the pm's desk watcher errors until then. #467–#470 still true as written.
+- **2026-12-01: RM492, RM493 sized** (be3638b0): patches; RM492's vocab sentence widened in the patch; RM493's per-ALT verdict not placed (gate in the entry).
