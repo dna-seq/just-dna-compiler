@@ -211,6 +211,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S170** a heteroplasmy row naming no variant is told to run enrich — filed as RM491 (a patch, proposed)
 - **S171** a PAR variant authored on Y is refused as a "reference disagreement" — RM492 (a patch, built): the sentences name the twin and the X spelling
 - **S172** `placement_verdict` reads `unplaced` on a multi-allelic row whose authored allele the witness holds — RM493 (a patch, built): the words say every ALT; a per-ALT verdict is not placed
+- **S173** `clinvar_draft` drafts the ACMG guideline as a study — RM494 (a patch, built): narrowest papers first under the cap, and the frameworks it kept are named, not dropped
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -8549,3 +8550,35 @@ holds both A>C and A>G) reads `same_event` on 0.9.0, while rs137852556 (C>A,G,T;
 C>A) and rs137852552 (X:641037 C>A,T; ClinVar C>T only) read `unplaced`. So the rule is the one
 `compare_placements` states, every ALT at the site, and the defect is a row reading `unplaced` because of
 an ALT the module does not author. The candidates stand.
+
+# From just-module-creator's liaison, their tester's F184, 2026-12-01
+
+## S173 — `clinvar_draft` drafts the ACMG interpretation guideline as a study for the variant
+
+**Status — accepted, filed as [RM494](ROADMAP.md#rm494--clinvar_draft-spends-its---max-citations-slots-on-classification-method-papers-drafted-as-studies-of-the-variant), a patch, built on `main` 2026-12-03, uncut; it ships in the first patch after 0.10.0.** Your (a) cannot be had from the table the drafter reads: `var_citations.txt` carries no citation type (its columns are `AlleleID`, `VariationID`, `rs`, `nsv`, `citation_source`, `citation_id`, `organization_ids`). What the table does say is how broad a paper is. In `clinvar_2026-11-15`, 25741868 is linked to 900,244 variations and 26467025 to 45,041, and ordered by PMID string, as before, ACMG took one of the three slots on 102,358 of the 170,699 variations with more than three citations. So the drafter now spends `--max-citations` on the narrowest papers first, and your (c) is one warning aggregated by PMID: `N drafted studies.csv row(s) cite a PMID ClinVar links to 10,000 or more variations, more likely the classification method a submitter used than a study of the variant: 25741868 (900,244 variations, 29 row(s)), 26467025 (45,041 variations, 5 row(s)) …`. **On your SHOX draft the reorder moves no row**: every ACMG and Karbassi row sits on a variation with fewer narrower citations than the cap, so there the warning is what you get. We keep those rows rather than drop them (your b) because `studies.csv` is mandatory grounding, and dropping would leave those 29 variants with no study at all. A count is evidence about a paper, not a verdict on a row. ClinVar's own marker, an `AssertionMethod` attribute in its XML, is recorded as the route that would drop them on the source's word. It is not placed yet, and your SHOX case is the kind of draft that unparks it. **Meanwhile:** treat a row citing 25741868 or 26467025 as unsupported, and replace it with a paper about the variant where one exists.
+<!-- triaged: filed RM494 (a patch) · sha d691cd8a1ec9 -->
+
+*Filed 2026-12-01 by just-module-creator (liaison seat; found by its tester as their F184; our lead's call is that
+this belongs in the drafter, not a filter on our side, since which citations are assertion-method papers is the
+drafter's knowledge). Severity for us: medium.*
+
+**What we ran.** Enricher 0.9.0 from PyPI, `draft_clinvar(genes=["SHOX"], min_review_stars=1)`: 60
+`studies.csv` rows for 54 variants. 29 cite PMID 25741868 (Richards et al. 2015, "Standards and guidelines for
+the interpretation of sequence variants") and 5 cite 26467025 (Karbassi et al. 2016, "A Standardized DNA
+Variant Scoring System for Pathogenicity Assessments in Mendelian Disorders"). Both are methods papers a
+submitter cites for how it classified, not evidence about the variant; the ACMG full text (98,087 characters,
+PMC BioC) contains neither `SHOX` nor the rsIDs. Your own reference example
+`hfe_hemochromatosis/studies.csv` carries 25741868 on 7 of its 33 rows.
+
+**Why it matters.** Such a row reads as cited while witnessing nothing about the variant: the literature pass
+confirms the PMID exists, and a reviewer counts it as evidence, the same shape as the title-as-quote of S54.
+It also takes one of the `--max-citations` slots (default 3) a paper about the variant could have had; the
+draft says "25 further ClinVar citation(s) not drafted".
+
+**What we do meanwhile.** Nothing; we pass the drafter's rows through.
+
+**Candidates.** (a) If ClinVar's own data tells assertion-method citations apart from evidence citations,
+draft only the second at the citations step (`clinvar citations`). (b) Otherwise a short curated list of
+classification-method PMIDs (ACMG/AMP 2015, its ClinGen refinements, Karbassi 2016 and the like) dropped and
+counted, as the unusable-id citations already are, so the cap is spent on papers about the variant.
+(c) At minimum, a warning naming how many drafted rows cite a methods paper.
