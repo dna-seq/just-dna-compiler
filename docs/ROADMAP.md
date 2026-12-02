@@ -2599,7 +2599,7 @@ the authored allele's placement (the pm, 2026-12-01).
 
 ## RM494 — `clinvar_draft` spends its `--max-citations` slots on classification-method papers, drafted as studies of the variant
 
-**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-01, uncut** (triage-built under the default sent to the pm; awaiting its sizing) · **Owner** enricher
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-03, uncut** (sized by the pm, 2026-12-02; triage-built) · **Owner** enricher
 (`clinvar.citations_for`, `clinvar_draft._study_rows`) · **Motivating case** S173 in CONSUMER_SUGGESTIONS.md
 (just-module-creator, 2026-12-01, their tester's F184) · *related* RM118, S54
 
@@ -2643,7 +2643,14 @@ That is **unprobed** here. Reading it would mean a builder over the XML and a ne
 parquet, a minor, and the route that would let the drafter drop a methods citation on the source's word instead of
 on a count. It is a residual for the pm to place or decline.
 
-**Built (2026-12-01), under the default sent to the pm (T = 10,000; the XML residual parked).** `clinvar._citation_breadth`
+**Sized (the pm, 2026-12-02): a patch, as proposed, with T = 10,000.** The ordering does the work whatever T is;
+T only decides which PMIDs the finding names, and 8 papers each linked to 10,000+ variations are methods by any
+reading, where 1,000 (54 PMIDs) reaches large cohort studies that are evidence. **The `AssertionMethod` residual is not
+placed**: a new builder and column (a minor) to replace a count with the source's word. It unparks, with a probe of the
+XML first, if a real draft still keeps a methods citation after the reorder, or a consumer asks to drop them; this
+entry's closure names it under **Residuals**.
+
+**Built (2026-12-01).** `clinvar._citation_breadth`
 reads each PMID's count of variations off the citations table, `_study_rows` ranks a variation's PMIDs by it
 (ascending, the PMID breaking ties), and `_broad_citations` writes the one aggregated sentence. On the reporter's
 own case, SHOX from `clinvar_2026-11-15` at one star, **the ordering moves no row**: all 29 ACMG 2015 rows and 5
@@ -2653,6 +2660,10 @@ reaches the author (`34 drafted studies.csv row(s) cite a PMID … 25741868 (900
 leave those 29 variants with no study, and `studies.csv` is mandatory grounding, which is the argument for
 keeping and naming them. Tests: three in `enricher/tests/test_clinvar_draft.py`, two red on the old code (the third
 is the negative control).
+
+**For the pm: the residual's unpark condition is already met.** The motivating draft itself, SHOX at one star, keeps
+29 ACMG 2015 and 5 Karbassi rows after the reorder (measured on the built code, 2026-12-01), each on a variation
+with no narrower citation.
 
 **Residuals** none yet.
 

@@ -171,10 +171,7 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 - reflect after 2026-12-04: classes/base/BASE.md as of v0.1.287 (a step handed to the person carries its exact action;
   a wake let go with no tool call counts itself; several seats on one person's posts claim first; read 2026-11-27, no
   concern: the pm's handed steps already carry the command, where and success).
-- reflect after 2026-12-01: classes/base/BASE.md as of v0.1.274 (only the seats a post is for react; your own reset
-  and memory in three levels, the diary written by the nightly retro; an asked action is yours until it works; a
-  covered step taken, not asked; a procedure run before it is handed; no parking on a quota figure; read 2026-11-24,
-  no concern: the pm has no diary yet, it starts at its first nightly retro).
+- reflected 2026-12-02: v0.1.274 (covered steps, done-means-works, reset, post scoping): neutral to good; kit #825.
 - **RM442 filed 2026-11-14** (0d84b3d6), the lead's ask: the AlphaGenome licence rows' three strings, a patch on
   `main`; caution sent on the AVI bar (June 2025 Output Terms' restriction 2 may still bind a downstream holder).
 - **0.8's scope, agreed 2026-11-04.**
@@ -282,3 +279,6 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   Desk moved to fata-morgana-islands/desk (RM75); october's pointer still names winternewt/desk, the secretary asked
   october-mx/sysadmin to rewrite it, so the pm's desk watcher errors until then. #467–#470 still true as written.
 - **2026-12-01: RM492, RM493 sized** (be3638b0): patches; RM492's vocab sentence widened in the patch; RM493's per-ALT verdict not placed (gate in the entry).
+- **2026-12-02: RM494 sized** (b316e55c): patch, T = 10,000; AssertionMethod residual not placed. Desk #466 relabelled
+  `interview` (the lead asked); #466–#470 close once 0.10.0 is on PyPI (#494 waits on the person). Desk is now
+  `fata-morgana-islands/desk`; read with `gh -R fata-morgana-islands/desk`.
