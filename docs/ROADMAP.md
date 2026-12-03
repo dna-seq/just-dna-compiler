@@ -2665,6 +2665,33 @@ is the negative control).
 29 ACMG 2015 and 5 Karbassi rows after the reorder (measured on the built code, 2026-12-01), each on a variation
 with no narrower citation.
 
+**Placed (the pm, 2026-12-03): the `AssertionMethod` residual unparks, a minor for 0.12, filed as its own item.** The
+gate in the 12-02 paragraph is met, so the XML was probed first, as that paragraph asked. **A pilot, on the efetch
+API (`db=clinvar&rettype=vcv`), not on the bulk XML release a builder would read:** 10 VCV records, 2026-12-03. Six
+are one-star SHOX variations whose only `var_citations.txt` link is 25741868 or 26467025 (1034222, 1184887, 1224417,
+4948585, 1806919, 36773, out of 75 one-star SHOX variations citing 25741868; not checked against the 29 drafted
+rows). Four carry a broad PMID beside narrower ones (29994, 162841, 1172352, 3235137). What it showed:
+
+- In all six, the one PubMed link sits only inside an SCV's `AttributeSet` whose `Attribute Type="AssertionMethod"`
+  is "ACMG Guidelines, 2015" (or Karbassi's for 26467025). Those variations have **no evidence citation at all**:
+  `var_citations.txt` flattens a lab's method citation into the same list as evidence.
+- In the four mixed records, 25741868, 26467025 and 28492532 appear only as method citations, never as
+  evidence. No PMID appears on both sides in any of the ten. The marker sits on a citation's occurrence in one SCV,
+  so the column is per (variation, PMID) and is derived from the occurrences, not stamped per PMID.
+- 162841 also carries 24033266 as a lab's method citation. ClinVar links that paper to far fewer variations than
+  T, so the RM494 count finding never names it. The source's word reaches method papers the count cannot.
+
+**Placement.** A builder over the XML and a new column on the citations parquet is minor-class, and it carries a real
+fork that is the maintainer's. That puts it in 0.12, the next even minor, beside RM489. Its first step is to probe the
+**bulk** XML release (`@two-surfaces-two-denominators`), since the pilot read the API. **The fork goes to 0.12's
+interview:**
+
+- **Drop** a method-only citation from the draft. The variation then drafts with no `studies.csv` row, and its
+  mandatory grounding is missing.
+- **Keep it, named by the source's word.** The row still reads as cited while it witnesses nothing about the variant.
+
+Triage files the item and RM494's closure names it under **Residuals**.
+
 **Residuals** none yet.
 
 # Not format scope

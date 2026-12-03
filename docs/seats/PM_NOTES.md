@@ -282,3 +282,9 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 - **2026-12-02: RM494 sized** (b316e55c): patch, T = 10,000; AssertionMethod residual not placed. Desk #466 relabelled
   `interview` (the lead asked); #466–#470 close once 0.10.0 is on PyPI (#494 waits on the person). Desk is now
   `fata-morgana-islands/desk`; read with `gh -R fata-morgana-islands/desk`.
+- **2026-12-03: RM494's AssertionMethod residual placed in 0.12** (a minor, beside RM489), its gate met by the SHOX
+  draft (triage, 645612280). A pilot over 10 VCV records via efetch: the marker separates method from evidence citations
+  per occurrence, and no PMID appeared on both sides. The bulk XML is unprobed and is the item's first step. Triage
+  files it as its own RM. **0.12's interview** gains one question: drop a method-only citation (the row loses its
+  `studies.csv` grounding) or keep it named by the source's word (the row still reads as cited). The desk is now
+  `fogbank-isles/desk`; the machine pointer was moved by agents-kit/tooling. Read it with `gh -R fogbank-isles/desk`.
