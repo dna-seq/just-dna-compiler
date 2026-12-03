@@ -54,3 +54,43 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
+
+# From just-module-creator's liaison, their tester's F184, 2026-12-03
+
+## S174 — on the SHOX draft, ClinVar's XML names each drafted ACMG/Karbassi PMID as the assertion method, which RM494's count cannot say
+
+*Filed 2026-12-03 by just-module-creator (liaison seat, at our lead's request; follows S173 / RM494, our F184). Your
+RM494 entry says the `AssertionMethod` route unparks "if a real draft still keeps a methods citation after the
+reorder", and your triage reply named our SHOX draft as that kind of case. RM494 leaves its 34 ACMG/Karbassi rows in
+place and warns, so this is that case, with the XML read.*
+
+**What we ran.** `efetch db=clinvar rettype=vcv` on two variations from our SHOX draft (drafted by `draft_from_clinvar`
+on enricher 0.9.0; 29 of its 60 `studies.csv` rows cite 25741868, 5 cite 26467025):
+
+- **VCV000933226** (rs201157428, `NM_000451.4(SHOX):c.-19G>A`), drafted with 25741868. In the record, 25741868 occurs
+  once: the `<Citation>` inside the submission's `<AttributeSet>` whose `<Attribute Type="AssertionMethod">` reads
+  `ACMG Guidelines, 2015`.
+- **VCV001807413** (rs2522102328, `NM_000451.4(SHOX):c.454C>T (p.Gln152Ter)`), drafted with 26467025. It too occurs
+  once, under `<Attribute Type="AssertionMethod">Athena Diagnostics Criteria</Attribute>`.
+
+On both records the only other PubMed id is 20301394, the GeneReviews chapter attached to the trait
+(`<Citation Type="review" Abbrev="GeneReviews">`), not to the variant.
+
+**What it shows.**
+
+1. The source says which PMID is the method, per submission. Your reply called a count "evidence about a paper, not a
+   verdict on a row"; the marker is that verdict.
+2. It does not depend on T: it names a lab's own criteria (here Athena's, cited through Karbassi 2016) the same way it
+   names ACMG's, whatever the paper's breadth.
+3. Your grounding concern holds on these records: without the method citation, neither variation has a PubMed id
+   about the variant. Dropping the row leaves a variant with no study, not a better study.
+
+**Asked.** Place the `AssertionMethod` route. On what to do with a citation that is only an assertion method, the two
+options from S173 still stand: (a) leave it out of `studies.csv` and report every variation left with no study as a
+finding, so the author fills the gap or drops the variant; or (b) keep the row and mark it as the source's assertion
+method, so a consumer tells it from evidence by the source's word instead of by a count. We lean to (a): a row grounded
+on a method paper reads as evidence it is not, and the finding tells the author exactly which variants need a paper.
+Whether a variant with no study may stay in a module is your rule, so (b) is the fallback if it may not.
+
+**Ours meanwhile.** Nothing filtered (our lead's call of 2026-12-01 stands). F184 stays open in our ledger until this
+lands.
