@@ -288,3 +288,7 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   files it as its own RM. **0.12's interview** gains one question: drop a method-only citation (the row loses its
   `studies.csv` grounding) or keep it named by the source's word (the row still reads as cited). The desk is now
   `fogbank-isles/desk`; the machine pointer was moved by agents-kit/tooling. Read it with `gh -R fogbank-isles/desk`.
+- **2026-12-03: triage filed the residual as RM495** (e2eaae22; S174 from just-module-creator is its motivating case), a minor
+  in 0.12, and RM494 names it under Residuals. **0.12's interview** has RM489's three questions plus RM495's drop-or-keep. For
+  that question: grounding is checked per table, not per variant, so "drop" lets a variant with no study compile silently.
+  RM495 puts that finding at draft time.
