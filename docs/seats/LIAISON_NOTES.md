@@ -19,11 +19,11 @@ The liaison's working state, rewritten to the present before each reset.
 5. **No-AVX2 check recipe** (whale, an Ivy Bridge Xeon, needs `[compat]`): `apt-get download qemu-user`, `dpkg-deb -x`
    into the scratchpad, `qemu-x86_64 -cpu IvyBridge` (control: AVX2/BMI2/FMA SIGILL). Run QEMU inside
    `uv run --isolated ... sh -c` so the env lives; xdist workers escape the emulator, so shard by hand.
-6. **The person's, waiting, on the desk (moved to `fata-morgana-islands/desk` 2026-12-01, same numbers) as Your moves since 2026-11-29:** #515 (five branches since the 12-01 Update) delete the four leftover
+6. **The person's, waiting, on the desk (`fogbank-isles/desk` since the org rename of 2026-12-03, formerly `fata-morgana-islands/desk`; same numbers) as Your moves since 2026-11-29:** #515 (five branches since the 12-01 Update) delete the four leftover
    `liaison/*` branches and `.worktrees/liaison-deps-2026-11-24` (one paste line there); #516 re-save the AlphaGenome
    download page signed in, to `data/input/alphagenome_download_page.html`: when done, diff it against
    `docs/vendor/alphagenome_download_page.html.gz`, vendor it dated, update `docs/UPSTREAM_ALPHAGENOME.md`'s verdict.
-   #348 (VCF filing) still open, default stands.
+   #348 (VCF filing) still open, default stands. #515 re-confirmed still holding 2026-12-03.
 
 Lesson (twice, 2026-11-24 and 2026-11-26): never type an id into a message before it exists; send, then cite.
 
