@@ -17,7 +17,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 4. **Trust register** (`docs/TRUST.md`): the maintainer, 2026-11-08: "lowprio, PM to reask after 1.0".
    Not started; handed to the pm to ask again after the 1.0 cut.
 5. **Scope files are the pm's**: noted. `docs/ROADMAP_0_8.md`, `docs/ROADMAP_1_0.md`, `docs/proposals/`.
-6. **The kit pin**: this seat moves it (`bin/move-to-tag.py`), on a release announcement that needs it or a fix waited on.
+6. **The kit pin**: this seat moves it (`bin/move-to-tag.py`), on a release announcement that needs it or a fix waited on. After each move, compare `.claude/`'s vendored triage tools with the pinned kit's `classes/triage/` (`schema/tests/test_triage_tools.py` goes red on drift; re-copy, and bring any new module they import). Moved v0.1.295 → v0.1.326 on 2026-12-02/03; the re-copy is 9f379f97.
 
 ## Standing rules from the person
 
