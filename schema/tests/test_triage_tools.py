@@ -195,7 +195,7 @@ def _pinned_kit() -> pathlib.Path | None:
 
 
 @pytest.mark.skipif(_pinned_kit() is None, reason="no pinned seats kit on this machine (CI has none)")
-@pytest.mark.parametrize("tool", ["triage-state.py", "triage-archive.py", "triage_conf.py"])
+@pytest.mark.parametrize("tool", ["triage-state.py", "triage-archive.py", "triage_conf.py", "ledger_markdown.py"])
 def test_the_vendored_tools_are_the_kits_byte_for_byte(tool):
     """`.claude/` carries the kit's ledger and archiver only so CI can lint the real documents.
 
@@ -219,7 +219,7 @@ def test_the_archiver_refuses_a_document_whose_fences_are_broken(tmp_path):
     (docs / "CONSUMER_SUGGESTIONS_HISTORY.md").write_text("# History\n")
     claude = tmp_path / ".claude"
     claude.mkdir()
-    for tool in ("triage-state.py", "triage-archive.py", "triage_conf.py"):
+    for tool in ("triage-state.py", "triage-archive.py", "triage_conf.py", "ledger_markdown.py"):
         (claude / tool).write_bytes((CLAUDE / tool).read_bytes())
 
     # The kit's archiver takes its documents from the environment; outside a clone it names the
