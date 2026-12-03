@@ -2692,6 +2692,59 @@ interview:**
 
 Triage files the item and RM494's closure names it under **Residuals**.
 
+**Residuals** RM495 (ClinVar's `AssertionMethod` marker read off the XML, a minor for 0.12).
+
+## RM495 — the citations table cannot tell a submitter's assertion-method citation from evidence, though ClinVar's XML marks each one
+
+**Severity** medium · **Status** open — **a minor, 0.12** (the pm, 2026-12-03) · **Owner** enricher (the ClinVar
+citations builder, `clinvar.citations_for`, `clinvar_draft._study_rows`) · **Motivating case** S174 in
+CONSUMER_SUGGESTIONS.md (just-module-creator, 2026-12-03, their tester's F184) · *related* RM494 (its residual), RM489
+(0.12 beside it), S173
+
+**What was seen.** RM494 orders a variation's PMIDs by breadth and names the broad ones, but it decides by a count.
+ClinVar says the same thing by its own word, per occurrence, in its XML:
+
+- **S174, two VCV records** (`efetch db=clinvar rettype=vcv`, 2026-12-03): VCV000933226 (SHOX `c.-19G>A`) cites
+  25741868 once, inside an SCV's `<AttributeSet>` whose `<Attribute Type="AssertionMethod">` reads `ACMG Guidelines,
+  2015`; VCV001807413 (SHOX `c.454C>T`) cites 26467025 once, under `Athena Diagnostics Criteria`. The only other PMID
+  on either is 20301394, a GeneReviews chapter on the trait.
+- **The pm's pilot, ten VCV records** (same API, 2026-12-03; RM494's Placed paragraph): in six one-star SHOX
+  variations the one PubMed link is an assertion method only, so they have **no evidence citation at all**; in four
+  mixed records 25741868, 26467025 and 28492532 appear only as method citations; no PMID is on both sides in any of
+  the ten; and 162841 carries 24033266 as a lab's method, a paper far below RM494's T = 10,000 that the count never
+  names.
+- `var_citations.txt`, which the builder reads, has no column for this (RM494: its seven columns, read 2026-12-01).
+
+**Why it matters.** A drafted `studies.csv` row on a method citation reads as evidence about the variant and is not.
+The marker sits on an occurrence in one SCV, so it is a fact per (variation, PMID), derived from the occurrences, and
+it reaches a lab's own criteria paper, which no breadth threshold can.
+
+**What the code says about grounding** (read off `compiler/src/just_dna_compiler/compiler/validate.py`, the
+grounding block, 2026-12-03; not run). Grounding is checked per **table**: `studies.csv` must exist when
+`variants.csv` does, and must hold at least one row. No check asks whether each variant is named by a study. So a
+variant drafted with no study row compiles silently, and the S174 option (a) below needs its finding at draft time,
+since nothing later would say it.
+
+**Proposed, a minor** (the pm placed it in 0.12; nothing built):
+
+1. **Probe the bulk XML release first** (`@two-surfaces-two-denominators`): both reads so far used the efetch API.
+   Name the file a builder would read, check that the `AttributeSet`/`Citation` nesting is the same there, and measure
+   genome-wide how many (variation, PMID) links are method-only, evidence-only and both.
+2. **A derived column on the citations parquet**, per (variation, PMID), saying whether every occurrence is an
+   assertion method, none is, or some are. Three states, so a PMID cited both ways is not decided by the builder. A
+   derived parquet column, so no authored surface moves for this step.
+3. **The drafter reads it.** What it does with a method-only citation is the fork for **0.12's interview**:
+   - **(a) leave it out** of `studies.csv`, and report every variation left with no study as one aggregated finding,
+     so the author finds a paper or drops the variant. S174 leans here. It costs grounding: the variant then has no
+     study, and per the paragraph above nothing at compile time says so.
+   - **(b) keep the row, marked as the source's assertion method**, so a consumer tells it from evidence on the
+     source's word. It keeps grounding, but the row still reads as cited, and the mark is a new optional `StudyRow`
+     column (authored, minor-legal, full cost under the authoring gate).
+4. RM494's breadth ordering and finding stay either way: they cover a drafter with no XML-derived column, and the
+   column covers what a count cannot.
+
+**Not proposed.** A curated list of method PMIDs, for RM494's reasons.
+
 **Residuals** none yet.
 
 # Not format scope
