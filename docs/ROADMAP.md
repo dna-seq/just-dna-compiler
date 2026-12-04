@@ -2749,7 +2749,7 @@ since nothing later would say it.
 
 ## RM496 — the literature pass searches an article's body and never its supplementary files, then settles a supplement quote as missed
 
-**Severity** medium · **Status** open — **a minor, release undecided; a patch half proposed; for the pm to size** ·
+**Severity** medium · **Status** open — **the honest half in 0.11, the supplement search in 0.12** (sized by the pm, 2026-12-04) ·
 **Owner** enricher (`literature`), format (`literature.settled_quotes`, `VALID_QUOTE_SOURCE`) · **Motivating case**
 S175 in CONSUMER_SUGGESTIONS.md ([dna-seq/just-dna-compiler#53](https://github.com/dna-seq/just-dna-compiler/issues/53),
 just-dna-curation, 2026-11-29) · *related* RM256, RM257, RM258, RM361
@@ -2786,11 +2786,22 @@ publishes those quotes as missed, so the count reads as an authoring defect wher
 **Not proposed.** The reporter's option 2 alone (a declared `supplement` source, reported as searched elsewhere):
 it records the author's claim rather than checking it, which the reporter also ranks lower.
 
+**Sized (the pm, 2026-12-04): no patch. The honest half goes in 0.11 and the supplement search in 0.12.**
+`literature.settled_quotes(quotes_authored, quotes_found, quote_source)` reads only the row. So an article read at pass
+time cannot stop a `fulltext` miss settling unless the row says so: a new optional column on `literature.csv`, or a new
+`quote_source` member. Either one is minor-class. Writing `quotes_found` as unknown on such an article fits a patch, and
+is declined: it throws away the quotes that were found in the body. **Half 1 is a fix, so it goes in 0.11**, an odd
+minor, with its shape (a column, or a member) for the lead or triage to choose, as the more complete one. If a route
+with no new column or member turns up, it lands on `main` as a patch instead. **Half 2 is a feature with open
+questions, so it goes in 0.12**: which file types are read, the runtime dependencies, an archive size limit, the
+supplement's licence, and whether `quote_source` stays per article. Those questions go to 0.12's interview. They are
+the enricher's own choices except the dependency weight and the licence reading, which are the real fork.
+
 **Residuals** none yet.
 
 ## RM497 — a module with two weight scales can say so only in `weighting.note`, so a consumer sums them
 
-**Severity** medium · **Status** open — **a minor, release undecided; a design fork for the maintainer** ·
+**Severity** medium · **Status** open — **a minor, 0.12; its fork goes to 0.12's interview** (sized by the pm, 2026-12-04) ·
 **Owner** format (`VariantRow.weight`, `Weighting`) · **Motivating case** S176 in
 CONSUMER_SUGGESTIONS.md ([dna-seq/just-dna-compiler#54](https://github.com/dna-seq/just-dna-compiler/issues/54),
 just-dna-curation, 2026-11-29) · *related* RM92, S36, RM90
@@ -2821,6 +2832,11 @@ in one module, by the author's choice, already stated in prose.
   choosing between two numbers.
 
 **Nothing to build before the fork.** A consumer fix (render per scale) needs the field first, as the reporter says.
+
+**Sized (the pm, 2026-12-04): a minor, 0.12, its fork in 0.12's interview.** It reopens a decision the maintainer
+made (RM92) and each arm has a real cost, so it is an even minor's item under tic/tac. If the answer is "widen",
+the pm's recommendation for the interview is option 1, a per-row `weight_scale` id: it names rows the way the table
+already does, where option 2 adds a selector grammar. The reporter can split the module today with nothing built.
 
 **Residuals** none yet.
 

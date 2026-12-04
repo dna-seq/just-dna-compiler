@@ -295,3 +295,13 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   in 0.12, and RM494 names it under Residuals. **0.12's interview** has RM489's three questions plus RM495's drop-or-keep. For
   that question: grounding is checked per table, not per variant, so "drop" lets a variant with no study compile silently.
   RM495 puts that finding at draft time.
+- **2026-12-04: desk #468 and #470 rewritten** after the person misread them. Each was filed as a per-item form
+  (`form:items`) whose items were (a)/(b) choices, so the yes/no buttons picked nothing, and neither card said what
+  its terms meant: "unmatched genes" undefined, STRchive and its grade unexplained. **Lesson: a card explains every
+  term it asks about, and an items form has yes/no items where yes keeps the default.** The front preselecting "no" is
+  kit #917 (the person's words). #466–#470 close on their 30-day term (about 12-26) unless the pm withdraws them first.
+  The person was reading them, so ask before acting on them.
+- **2026-12-04: RM496 and RM497 sized**, triage's ask (646577992). RM496 has no patch half:
+  `settled_quotes` reads the row only. The honest half goes in **0.11** (15 items) and the supplement search in
+  **0.12**. RM497 goes in **0.12**, and its RM92 fork goes to the interview. **0.12's interview** now holds RM489 ×3,
+  RM495, RM496's dependency and licence questions, and RM497.
