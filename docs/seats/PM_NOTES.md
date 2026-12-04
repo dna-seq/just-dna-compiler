@@ -172,6 +172,9 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   a wake let go with no tool call counts itself; several seats on one person's posts claim first; read 2026-11-27, no
   concern: the pm's handed steps already carry the command, where and success).
 - reflected 2026-12-02: v0.1.274 (covered steps, done-means-works, reset, post scoping): neutral to good; kit #825.
+- reflect after 2026-12-11: classes/base/BASE.md as of v0.1.329 (an issue or desk item named for a person is a
+  link; the person's corrections go to the shared CORRECTIONS.md; a turn that only read counts itself; a leaked secret's
+  rotate notice carries the six-mark gate). Read 2026-12-04 as adversary, no concern: RMn names are not forge items.
 - **RM442 filed 2026-11-14** (0d84b3d6), the lead's ask: the AlphaGenome licence rows' three strings, a patch on
   `main`; caution sent on the AVI bar (June 2025 Output Terms' restriction 2 may still bind a downstream holder).
 - **0.8's scope, agreed 2026-11-04.**
