@@ -330,3 +330,6 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 - **2026-12-04, the re-cut is done (0.10 at 7221b38f):** RM498, #469's code, RM490–RM494, RM487, RM488, and RM499
   (ClinVar-GKM froze v1/1.2; the lead filed it from the re-cut's live run and held it in under the hold rule, so it
   needs no pm sizing). Waiting on the person's publish through desk #494; then open 0.11 from `docs/ROADMAP_0_11.md`.
+- **2026-12-04, desk #466 closed by the mover as dispatched** (#467–#470 all answered). The stray `**Withdrawn:**`
+  comment stays above that close; the offer to delete it is dropped, since the close says what happened, and
+  nothing goes to the desk for it.
