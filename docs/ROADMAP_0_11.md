@@ -8,7 +8,7 @@ the known issues 0.10's two review rounds placed in 0.11.
 
 | Minor | Theme | Items |
 |---|---|---|
-| **0.11** | an **odd** minor (fixes and decided work, RELEASE_CYCLE.md § Tic/tac), started at 10–20 decided items | RM469; RM459; 0.10's known issues RM472–RM482; RM486 |
+| **0.11** | an **odd** minor (fixes and decided work, RELEASE_CYCLE.md § Tic/tac), started at 10–20 decided items | RM469; RM459; 0.10's known issues RM472–RM482; RM486; RM496's honest half |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
 
 Everything here is **additive under Principles 3/4/8**; an item waiting on a version belongs in
@@ -30,7 +30,9 @@ RM469 (decided fix work, built and held on `build/011-rm469`), RM459 (unblocked:
 just-dna-registry 0.35.0 on 2026-11-28), and the known issues 0.10 ships with, each placed in 0.11 by the pm on
 2026-11-28 and filed at the cut: RM472 to RM477 and RM479 to RM481 from the two review rounds' known-issue lists, RM478
 (R4's second half) and RM482 (single 4's wider walk). RM486, filed after the cut, joined on 2026-11-29 (the pm): it
-rewords report text a reader greps, which is minor-class. That makes 14 items. The
+rewords report text a reader greps, which is minor-class. RM496's honest half joined on 2026-12-04 (the pm, sized
+in 197d7d51 on `main`, where its entry was filed): a `fulltext` miss on an article with supplementary files stops
+settling. That makes 15 items. The
 table above is the list to count from; the pm sizes the minor and says when it starts.
 
 ## RM469 — the pinned-text walk sees only the texts 0.9 added, so a new text in a module older than 0.9 is held by nothing
@@ -268,6 +270,58 @@ was probed), but the line names a store that was not open, so a reader takes it 
 
 **What it would be.** Say the store was off in that line (or print the live counts under another label), and pin the
 phrase (`@warning-text-is-api`).
+
+**Residuals** none yet.
+
+## RM496 — the literature pass searches an article's body and never its supplementary files, then settles a supplement quote as missed
+
+**Severity** medium · **Status** open — **a minor, the honest half in 0.11, the supplement search in 0.12** (sized by the pm, 2026-12-04) ·
+**Owner** enricher (`literature`), format (`literature.settled_quotes`, `VALID_QUOTE_SOURCE`) · **Motivating case**
+S175 in CONSUMER_SUGGESTIONS.md ([dna-seq/just-dna-compiler#53](https://github.com/dna-seq/just-dna-compiler/issues/53),
+just-dna-curation, 2026-11-29) · *related* RM256, RM257, RM258, RM361
+
+**What was seen.** Read off the code and probed live on the reporter's paper, 2026-12-04:
+
+- The pass searches one text per article: the Europe PMC or PMC body (`quote_source = fulltext`), else the abstract
+  (`abstract`). Nothing in `enricher/src/just_dna_enricher/literature.py` asks for supplementary material.
+- **A miss against `fulltext` is settled.** `settled_quotes` counts every quote of a `fulltext` row as looked for "in
+  the whole text", so a quote copied from a supplementary table is published as checked and absent. That is the same
+  shape RM256 fixed for the abstract (a text that is not the whole article settling misses), one layer further out.
+- PMID 36474045 (Aragam 2022) is open access (`PMC9729111`, CC BY, Europe PMC `hasSuppl=Y`). Its full-text XML lists
+  four `<supplementary-material>` items, `MOESM1`–`MOESM3` PDFs and `MOESM4_ESM.xlsx`, the workbook the reporter
+  quotes. Europe PMC's `/{PMCID}/supplementaryFiles?includeInlineImage=false` answered 200 with a 27 MB zip; the same
+  route without the parameter answered 500 once.
+- Reading an `.xlsx` needs `openpyxl`, which the enricher carries only as a `[dev]` extra for the ACMG builder.
+
+**Why it matters.** Every module whose anchor rows quote a GWAS supplement (where per-variant effect sizes live)
+publishes those quotes as missed, so the count reads as an authoring defect where the tool simply did not look.
+
+**Proposed, for the pm to size:**
+
+1. **A patch, the honest half.** A `fulltext` miss on an article Europe PMC flags with supplementary files stops
+   settling: the quote is unchecked, as an abstract miss is, and the pass names the articles where that happened. If
+   that needs the flag stored on `literature.csv`, it is a new optional column and the half moves to the minor; if it
+   can be read at pass time only, it stays a patch (the record would then not carry why).
+2. **A minor, the reporter's option 1.** The pass also fetches open-access supplementary files and searches their
+   text, recording a new `quote_source` member `supplement` (a closed vocabulary gaining a member: minor). Open
+   questions: which file types are read (PDF and spreadsheet text), the dependency (`openpyxl`, and a PDF text
+   reader) at the enricher's runtime rather than in `[dev]`, size limits for archives like this one, the licence of a
+   supplement (per article, `@per-article-terms`), and whether `quote_source` stays per article when one quote is
+   found in the body and another in a supplement.
+
+**Not proposed.** The reporter's option 2 alone (a declared `supplement` source, reported as searched elsewhere):
+it records the author's claim rather than checking it, which the reporter also ranks lower.
+
+**Sized (the pm, 2026-12-04): no patch. The honest half goes in 0.11 and the supplement search in 0.12.**
+`literature.settled_quotes(quotes_authored, quotes_found, quote_source)` reads only the row. So an article read at pass
+time cannot stop a `fulltext` miss settling unless the row says so: a new optional column on `literature.csv`, or a new
+`quote_source` member. Either one is minor-class. Writing `quotes_found` as unknown on such an article fits a patch, and
+is declined: it throws away the quotes that were found in the body. **Half 1 is a fix, so it goes in 0.11**, an odd
+minor, with its shape (a column, or a member) for the lead or triage to choose, as the more complete one. If a route
+with no new column or member turns up, it lands on `main` as a patch instead. **Half 2 is a feature with open
+questions, so it goes in 0.12**: which file types are read, the runtime dependencies, an archive size limit, the
+supplement's licence, and whether `quote_source` stays per article. Those questions go to 0.12's interview. They are
+the enricher's own choices except the dependency weight and the licence reading, which are the real fork.
 
 **Residuals** none yet.
 
