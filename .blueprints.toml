@@ -74,6 +74,11 @@ cmd = "sh kit:drivers/git/watch-remote.sh --path docs/CONSUMER_SUGGESTIONS.md"
 [seat.triage.watch.desk]
 cmd = "sh kit:bin/py.sh kit:classes/desk/watch-answers.py just-dna-compiler triage"
 
+# This repository's GitHub issues, where a consumer may file instead of writing the inbox: each event a line.
+# Missing until 2026-12-04, so #53 and #54 (2026-11-29) sat unheard for five days.
+[seat.triage.watch.issues]
+cmd = "sh kit:bin/py.sh kit:drivers/github/watch-issues.py --origin"
+
 [seat.triage.zulip]
 pool = "~/.config/agent-seat-blueprints/zulip/pool"
 
