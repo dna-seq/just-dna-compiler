@@ -13,6 +13,7 @@ that convention. A string an operator is asked to type is pinned against the tre
 """
 
 import ast
+import inspect
 from pathlib import Path
 
 import just_dna_enricher
@@ -22,6 +23,7 @@ from just_dna_compiler.compiler import _FACT_TABLES
 from just_dna_enricher import cli as enricher_cli
 from just_dna_enricher import licensing
 from just_dna_enricher.caches import CACHE_LANES, LANES_BY_NAME
+from just_dna_enricher.gene_validity import enrich_validity_assertions
 from just_dna_enricher.producers import (
     ALL_PRODUCER_COMMANDS,
     ALL_PRODUCER_SOURCES,
@@ -211,15 +213,17 @@ _LICENCE_WRITERS = frozenset({"merge_sources_file", "record_source_terms", "reco
 def _calls(path: Path) -> set[str]:
     """Every function name a module (or a package's modules) calls, by bare or attribute name."""
     files = [path] if path.is_file() else sorted(path.rglob("*.py"))
+    return set().union(*(_call_names(file.read_text(encoding="utf-8")) for file in files))
+
+
+def _call_names(source: str) -> set[str]:
     names: set[str] = set()
-    for file in files:
-        for node in ast.walk(ast.parse(file.read_text(encoding="utf-8"))):
-            if isinstance(node, ast.Call):
-                func = node.func
-                if isinstance(func, ast.Name):
-                    names.add(func.id)
-                elif isinstance(func, ast.Attribute):
-                    names.add(func.attr)
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name):
+                names.add(node.func.id)
+            elif isinstance(node.func, ast.Attribute):
+                names.add(node.func.attr)
     return names
 
 
@@ -271,7 +275,10 @@ def test_every_release_lane_names_a_real_lane_and_a_declared_source() -> None:
 @pytest.mark.parametrize("module", _MODULES)
 def test_a_derived_pass_writes_its_licence_rows_through_the_one_helper(module: str) -> None:
     """Every licence write in a derived pass is `record_table_sources`, and a pass reading a lane makes one."""
-    writes = _calls(_module_source(module)) & _LICENCE_WRITERS
+    calls = _calls(_module_source(module))
+    if enrich_validity_assertions.__name__ in calls:
+        calls.update(_call_names(inspect.getsource(enrich_validity_assertions)))
+    writes = calls & _LICENCE_WRITERS
     assert writes <= {"record_table_sources"}, f"{module} writes licence rows through {sorted(writes)}"
     declared = any(
         p.release_lanes for group in DERIVED_PRODUCERS.values() for p in group if p.module == module

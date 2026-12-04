@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-04 — RM498: STRchive locus grades travel in gene_validity.csv (a minor, for 0.10)
+
+`strchive-validity` writes one assertion per catalogue locus for the module’s genes, beside ClinGen
+and GenCC assertions. The locus ID distinguishes the three HOXA13 records for the same disease.
+STRchive’s `Provisional` maps to `provisional`, meaning the locus awaits curation. A new word stays
+in `classification_raw` and the pass warns. Each producer refreshes only its own assertions and terms.
+This replaces RM294’s separate table before publication.
+
 ## 2026-12-04 — desk #469: a mirrored site whose every spelling is claimed counts under its own code (a minor, for 0.10)
 
 When the module's own coordinate rows claim every spelling of a mirrored insertion and deletion, the rsID row is
@@ -53,30 +61,30 @@ replace or drop the rsID-only row (the maintainer, reversing the question's defa
 ## 2026-11-28 — `v0.10.0`: format, compiler and enricher 0.10.0 (a minor, the `0.10` branch)
 
 **Cut on 2026-11-28 from the `0.10` branch**, built from 2026-11-27 to 2026-11-28: an even minor. A release says
-which derived tables an enricher upgrade asks you to re-derive (RM399, RM441); four optional authored additions
-(RM435's `effect_direction`, RM265's `panel_provenance:`, RM302's lay and concise conclusions, RM294's
-`repeat_grades.csv`); offline left-alignment against an operator's own GRCh38 FASTA (RM385); a host-wide store of
+which derived tables an enricher upgrade asks you to re-derive (RM399, RM441); three optional authored additions
+(RM435’s study effect direction, RM265’s panel provenance, RM302’s conclusion registers); STRchive assertions
+in `gene_validity.csv` (RM294, RM498); offline left-alignment against an operator’s own GRCh38 FASTA
+(RM385, with S167 for indexing); a host-wide store of
 live answers keyed by the release that answered (RM468); HLA names checked against a pinned IPD-IMGT/HLA release
 (RM350); and RM460's warning code. **RM471**, the enricher patch built on `main` for a 0.9.1 that was never cut,
 ships inside 0.10.0 on the pm's word. The upgrade note is [INTEGRATION_0_10.md](INTEGRATION_0_10.md). Publishing to
 PyPI is the maintainer's, and the tag `v0.10.0` follows it; `0.10` merges into `main` after the publish.
 
 - **Versions and floors (one number per cut):** all three packages are `0.10.0`, every intra-workspace floor (and the
-  enricher's `compat` extra's) is `>=0.10.0`, since the compiler and the enricher import
-  `just_dna_format.repeat_grades`. No third-party floor moved; `uv lock` moved the three workspace versions only.
+  enricher's `compat` extra's) is `>=0.10.0`. No third-party floor moved; `uv lock` moved the three workspace versions only.
   PyPI's latest at the cut is 0.9.0 for all three.
 - **Old-reader breaks: raise the format floor first.** Eight new closed-vocabulary members (six warning codes, the
-  `repeat_grade` source layer, the `hla_allele_assignment` verification check), listed by a test against `v0.9.0`;
-  new fields on `extra="forbid"` authored models, which a 0.9 compiler refuses in a reversed 0.10 module; and a 0.9
-  compiler's `table_file_near_miss` on `repeat_grades.csv`. The manifest's two new keys are not breaks.
+  `provisional` classification and the `hla_allele_assignment` verification check), listed by a test against
+  `v0.9.0`; new fields on `extra="forbid"` authored models, which a 0.9 compiler refuses in a reversed 0.10
+  module. A 0.9 reader ignores the new manifest key.
   [INTEGRATION_0_10 § 1.0](INTEGRATION_0_10.md#10-what-a-09-reader-refuses) has the table.
 - **The release record** (`RELEASE_RECORDS["0.10.0"]`, measured from 0.9.0, both sides on polars 2.1.0 and Python
-  3.14.8): 22 of 22 reference modules move `manifest_fields` only (the keys `panel_provenance` and `repeat_grades`,
-  null where unstated, declared as additions); every other axis 0/22. A first BEFORE tree resolved polars 2.2.0
+  3.14.8): 22 of 22 reference modules move `manifest_fields` only (the new key `panel_provenance`, null where unstated);
+  every other axis 0/22. A first BEFORE tree resolved polars 2.2.0
   unpinned and moved every digest under `toolchain_differs`; rebuilt with the toolchain held, no digest moved.
 - **The derivation record** (`DERIVATION_RECORDS["0.10.0"]`, S164): `needs_rederive("0.9.0", "0.10.0", table)` is
-  `True` for `sources.csv` (RM294, RM350) and `literature.csv` (RM471), `False` elsewhere; RM385 and RM460 are named as
-  reaching no derived table, with why.
+  `True` for `sources.csv` (RM294, RM350, RM498), `gene_validity.csv` (RM294, RM498) and `literature.csv` (RM471), `False` elsewhere.
+  The record explains why RM385 and RM460 reach no derived table.
 - **Gates at the cut:** the network gates (`test_prerelease_gates.py`, 28) and every `-m network` test (46) green on
   the cut tree; the live `ipd_imgt_hla` rebuild at 3.66.0 byte-identical to the build before round 1's parser fix and
   read back through `load_lists`; an offline enrich of `pathogenic_clinvar` (339 rows, 17 indels) against NCBI's

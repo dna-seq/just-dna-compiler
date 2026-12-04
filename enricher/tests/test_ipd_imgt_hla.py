@@ -374,26 +374,11 @@ def test_mixed_case_gene_is_assigned(
     assert record["findings"] == 0 and f"A*{allele}" in record["detail"]
 
 
-@pytest.mark.parametrize("table", ["allele_function.csv", "repeat_alleles.csv"])
 @pytest.mark.parametrize("mode", ["best_effort", "strict"])
-def test_scaffold_withholds_only_its_pass(
-    table: str, mode: str, tmp_path: Path, no_ambient_caches: Path
-) -> None:
+def test_scaffold_withholds_hla_assignment(mode: str, tmp_path: Path, no_ambient_caches: Path) -> None:
+    table = "allele_function.csv"
     (tmp_path / table).write_text(stub_template(table))
-    if table == "allele_function.csv":
-        (tmp_path / "repeat_alleles.csv").write_text(
-            "gene,repeat_unit,conclusion,measure_min\nHTT,CAG,HD,1\n"
-        )
-    else:
-        shutil.copy(EXAMPLE / "allele_function.csv", tmp_path)
     result = enrich(tmp_path, offline=True, mode=mode)
     (hla,) = records(tmp_path)
-    grades = result.repeat_grades
-    if table == "allele_function.csv":
-        assert hla["skipped"] == "unsupported" and result.hla_assignment.findings is None
-        assert grades.could_not_ask == [("HTT", "CAG")]
-        why = hla["detail"]
-    else:
-        assert hla["skipped"] == "offline" and not grades.covered and not grades.missing
-        why = grades.reason
-    assert table in why and TEMPLATE_PLACEHOLDER in why
+    assert hla["skipped"] == "unsupported" and result.hla_assignment.findings is None
+    assert table in hla["detail"] and TEMPLATE_PLACEHOLDER in hla["detail"]

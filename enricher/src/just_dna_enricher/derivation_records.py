@@ -147,13 +147,17 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     "0.8.10": (),
     # RM454 restores mixed-case constraint rows. RM404/412/430/431/437/443/458/461–467/470 add routes, gates or parity checks.
     "0.9.0": (_correction("gene_metrics.csv", "RM454"), _correction(SOURCES_CSV, "RM454")),
-    # RM294's grade pass and RM350's HLA check each write a licence row a 0.9 run never wrote; repeat_grades.csv itself
-    # is first produced here, so it answers from 0.10.0 on. RM471 answers a provenance_regex that a loaded machine
-    # left null in quotes_found. RM385 lets an offline run given a FASTA answer placements 0.9 could not ask, which a
-    # plain run fills without a re-derive, and an online run reads the same bases as before (S164 asked it be stated).
-    # RM460 changes compiled output (the format's record). RM399/435/441/265/302/468 add records, authored fields and
-    # a store of answers already given.
-    "0.10.0": (_correction(SOURCES_CSV, "RM294", "RM350"), _correction("literature.csv", "RM471")),
+    # RM294/RM498 add STRchive assertions and terms. RM350 adds HLA attribution. RM471 answers a
+    # provenance_regex that a loaded machine left null in quotes_found. RM385 lets an offline run
+    # given a FASTA answer placements 0.9 could not ask. A plain run fills them, and an online run
+    # reads the same bases as before (S164). S167 indexes that FASTA without changing its bases.
+    # RM460 and desk #469 change compiled warning counts. RM399/RM441 describe derivations, RM435,
+    # RM265 and RM302 add authored fields, and RM468 stores answers already given.
+    "0.10.0": (
+        _correction("gene_validity.csv", "RM294", "RM498"),
+        _correction(SOURCES_CSV, "RM294", "RM350", "RM498"),
+        _correction("literature.csv", "RM471"),
+    ),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag

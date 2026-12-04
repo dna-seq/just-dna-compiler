@@ -42,7 +42,6 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `gene_metrics` | `GeneMetricsRow` (the 0.5 gene-constraint table) | `vocab` |
 | `literature` | `LiteratureRow` (the 0.5 citation table) | `base`, `normalize`, `spelling`, `vocab` |
 | `sources` | `SourceRow` (the 0.5 data-source licensing table) | `vocab` |
-| `repeat_grades` | `RepeatGradeRow` (STRchive locus–disease evidence, 0.10) | `base`, `binning`, `normalize`, `vocab` |
 | `gene_validity` | `GeneValidityRow` (the 0.6 gene–disease validity table, RM24) | `base`, `normalize`, `vocab` |
 | `assertions` | `ClinicalAssertionRow` (the 0.6 clinical-assertion table, RM25) | `base`, `normalize`, `spelling`, `vocab` |
 | `gwas` | `GwasEffectRow` (the 0.6 GWAS-effect table, RM90) | `base`, `normalize`, `spec`, `vocab` |
@@ -107,10 +106,10 @@ existence and identifiers exactly like a study-grounded one. `sources.csv` does 
 either: it records a *dataset's* terms and attribution, which answers where a table came from, never
 why a bound is where it is. `resolution.csv` is compiler *input*, produced by the enricher, not authored
 annotation (see [§ resolution table](#the-resolution-table-05-provisional)) — and the same is true of
-the **fifteen** derived-fact sidecars `frequencies.csv` / `gene_metrics.csv` / `literature.csv` /
+the **fourteen** derived-fact sidecars `frequencies.csv` / `gene_metrics.csv` / `literature.csv` /
 `gene_validity.csv` / `clinical_assertions.csv` / `gwas_effects.csv` / `clin_sig_concordance.csv` /
 `clin_sig_authority_calls.csv` / `expression_effects.csv` / `locus_to_gene.csv` /
-`colocalisations.csv` / `consequences.csv` / `ld_pairs.csv` / `repeat_grades.csv` / `sources.csv`, which are therefore absent
+`colocalisations.csv` / `consequences.csv` / `ld_pairs.csv` / `sources.csv`, which are therefore absent
 from the table below. **The number is `len(_FACT_TABLES)`** — stated here so a release that lands a
 sidecar moves it by one, rather than left to be recounted off a list that has gone stale twice.
 Since 0.7 an author corrects them through `overrides.csv`, which *is* authored and therefore *is* in
@@ -119,11 +118,10 @@ merge path and is the one derived table a human is told to write. `clin_sig_auth
 excluded for the opposite reason: it records what each archive published, and an author answers the
 question a conflict asks rather than rewriting the answer an archive gave. `ld_pairs.csv` (0.8, RM331)
 is out because there is nothing of the author's to correct: it is a reference panel's r², and a wrong
-`ancestry` is fixed on the study row, after which the pass asks again. STRchive owns the association
-grade recorded in `repeat_grades.csv`. `resolution.csv` *is*
+`ancestry` is fixed on the study row, after which the pass asks again. `resolution.csv` *is*
 covered — see [§ the authored overlay](#the-authored-overlay-07-rm124--overridescsv).
 
-**`sources.csv` is the one of those fifteen a human is expected to write, and 0.5.4 stopped pretending
+**`sources.csv` is the one of those fourteen a human is expected to write, and 0.5.4 stopped pretending
 otherwise (S21).** The others are produced by an enricher pass, so an author never starts one by
 hand; this one the schema tells them to write — a source read **by hand** leaves no `source` cell
 anywhere for the compiler's coverage check to find, so declaring it as a row here is the only route
@@ -284,7 +282,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_EVIDENCE_LEVELS` | 6 (closed) |  |
   | `VALID_FREQUENCY_STATUS` | 3 (closed) |  |
   | `VALID_FULLTEXT_STATUS` | 4 (closed) | how the literature pass's fulltext question ended (RM258; `retired`, a 410, RM361); a null cell is the fourth reading, *not asked* |
-  | `VALID_GENE_VALIDITY` | 9 (closed) |  |
+  | `VALID_GENE_VALIDITY` | 10 (closed) | `provisional` is STRchive’s pending curation |
   | `VALID_IMPACTS` | 4 (closed) | VEP's impact class on one transcript, `consequences.csv.impact` (RM236) |
   | `VALID_INHERITANCE_MODE` | 9 (closed) |  |
   | `VALID_LD_PAIR_STATUS` | 6 (closed) | what `ld_pairs.csv.status` says about a (proxy, lead, panel) pair; only `resolved` carries an r² (RM331) |
@@ -300,7 +298,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_SAMPLE_UNITS` | 2 (closed) | what a `StudyRow.sample_size` counts — people, or lives where a study counts each participant's parents (RM325) |
   | `VALID_SIGNIFICANCE` | 4 (closed) |  |
   | `VALID_SUPERPOPULATIONS` | 5 (closed) | the 1000 Genomes superpopulation codes: what `StudyRow.ancestry` binds, and — plus `multi` — `pgs.VALID_TRAINING_ANCESTRY`, derived from it so the codes are one list (RM328) |
-  | `VALID_SOURCE_LAYERS` | 15 (closed) | `repeat_grade` records STRchive’s association grades (0.10, RM294) |
+  | `VALID_SOURCE_LAYERS` | 14 (closed) | |
   | `VALID_VERIFICATION_CHECKS` | 28 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
@@ -1498,18 +1496,6 @@ facts rather than annotation: injected, hashed by facts, and compiled into their
 parquets. All are standalone `BaseModel`s with `extra="forbid"`, for the same reason `ResolutionRow`
 is.
 
-**STRchive association grades (0.10, RM294).** `repeat_grades.csv` compiles to
-`repeat_grades.parquet`. The key is `(gene, repeat_unit, locus_id, grade)`. `repeat_key` returns the
-gene comparison key and repeat unit used to join to the authored repeat. `locus_id` identifies
-STRchive’s disease record. Each member of
-the record’s evidence list occupies its own row. Genes compare through `gene_key`, and the row
-retains the first authored gene spelling. `grade` is open and preserves the word after trimming cell padding. Known words are
-`Definitive`, `Strong`, `Moderate`, `Limited`, `Disputed`, `Refuted` and `Provisional`
-(STRchive’s *not yet curated*). An empty grade means the matched record supplied no word.
-`repeat_grade_signature` hashes the key and `dataset`, the columns `REPEAT_GRADE_FACT_FIELDS` lists in order. The descriptive disease label and
-the provenance fields `source`, `status` and `fetched_at` sit outside that signature.
-The manifest's `RepeatGrades` block records the signature, sources, datasets and row count.
-
 **An article read and not used belongs in `literature.csv`, uncited (RM147).** A row no study, bin
 or pharm row cites is kept in the CSV and dropped from the artifact with `literature_row_uncited` —
 shipped for a citation the author deleted, and the same shape answers the opposite case: a paper
@@ -1521,7 +1507,7 @@ than about the service the author reached it through. Nothing is owed to the lic
 reading an abstract.
 
 Most are machine-produced and human-*overridable* through `overrides.csv`. The exceptions include
-STRchive’s verbatim grades and the reference panel’s r² in `ld_pairs.csv`. `sources.csv` is
+the reference panel’s r² in `ld_pairs.csv`. `sources.csv` is
 machine-produced and human-**authored**, because a source a curator read by hand has no pass to write
 its row (see above) — which is why it is the only one with a `draft`/`template` route and a natural
 key. `clin_sig_authority_calls.csv` is another exception and a different one: it records what an
@@ -1717,6 +1703,11 @@ gene causes *this* disease and how sure a curating body is. Facts: `gene`, `gene
 `assertion_id?`, `dataset`. Outside the fact set: `disease_label?` and `report_url?` plus the usual
 `source?`/`status?`/`fetched_at?`.
 
+- **STRchive (0.10, RM498)** supplies one assertion per matching gene and locus, with `submitter=STRchive`
+  and the catalogue ID in `assertion_id`. Distinct loci remain separate currency groups even for the same
+  disease. A single MONDO ID or inheritance mode fills its cell. Several values or none leave it empty.
+  `provisional` means STRchive has yet to curate the locus. It sits outside the strength ladder. ClinGen and
+  GenCC never write it. An unrecognised grade leaves `classification` empty and its word in `classification_raw`.
 - **A table, not columns on `gene_metrics.csv`, because the grain is `gene × disease × inheritance
   mode`.** Dosage sensitivity went the other way in 0.5 for exactly that reason — a haploinsufficiency
   rating is one value per gene — while *RYR1* carries a definitive assertion for malignant hyperthermia
@@ -2030,7 +2021,7 @@ grammar was rejected. The meaning of both is the named table's own:
 | `consequences.csv` | `variant_key` | `transcript` |
 
 Each derived sidecar outside `OVERRIDABLE_TABLES` is out for its own reason.
-`repeat_grades.csv` preserves STRchive’s own evidence words for a named disease association. `sources.csv` /
+`sources.csv` /
 `licensing.csv` has its own merge path and is the one derived table the schema tells a human to
 hand-write, so an overlay over it would put a second spelling of the licence position beside the first.
 `clin_sig_authority_calls.csv` is excluded for the opposite reason: it records what each archive
@@ -2093,7 +2084,7 @@ changed, so `gene_validity.signature` does not move and no existing module recom
 
 The group is `(gene, disease_id, moi, submitter)` — the source's grain **minus `dataset`**, because a
 re-curation is by definition a later release of the same claim and including it would answer "nothing
-was superseded" every time. Two edges **withhold**: a tie on `classification_date`, or any member of
+was superseded" every time. STRchive groups also include its locus ID because distinct loci can share that whole tuple. Two edges **withhold**: a tie on `classification_date`, or any member of
 the group stating none, leaves no row current and none superseded. A group of one is current, dated or
 not. The manifest then publishes the current rows' classifications, an unorderable group contributes
 all of its own, and `manifest.gene_validity.superseded_count` says how many rows a later curation
@@ -2634,14 +2625,9 @@ row's own cells alone.
 
 ## The hash family — the complete roster
 
-Twenty-two functions, in three groups, and **the rule that fixes the number is stated here rather than
-the number being restated elsewhere**: it is one `*_signature` per derived sidecar, plus the shared
-`fact_signature` they are built on, plus the two identity halves, plus the three on the verification
-side. So a release that lands a new sidecar moves this count by one and nothing else has to be edited
-to agree. RM130 landed two at once (0.7), RM194/RM200 landed a tenth sidecar, RM333/RM236 three
-more and RM331 one (0.8), and RM294 adds the repeat-grade sidecar (0.10). The fact-signature family is now **seventeen** where older prose says nine — a reader counting to nine and
-stopping would miss `module_binding` and `pow_digest` entirely, which is the reason this section
-exists at all.
+Twenty-one functions, in three groups. The fact-signature family is now **sixteen**, with
+one function per derived sidecar, including resolution, plus the shared `fact_signature`.
+The remaining five cover content and byte identity and verification.
 
 **Content and byte identity** — `content_signature` (`integrity.py`) over the authored rows,
 independent of the reference that resolved them and of the module's name and display metadata; and
@@ -2653,7 +2639,7 @@ bytes, from this compiler*.
 built on it: `frequency_signature`, `gene_metrics_signature`, `literature_signature`,
 `gene_validity_signature`, `clinical_assertion_signature`, `gwas_effect_signature`,
 `clin_sig_concordance_signature`, `clin_sig_authority_call_signature`, `expression_effect_signature`,
-`locus_to_gene_signature`, `colocalisation_signature`, `consequence_signature`, `ld_pair_signature`, `repeat_grade_signature`,
+`locus_to_gene_signature`, `colocalisation_signature`, `consequence_signature`, `ld_pair_signature`,
 `source_signature`, `resolution_signature`. Each hashes a **normalized fact tuple** rather than raw bytes, which is the
 whole point — these tables are multi-producer (enricher, human, `reverse`), so a raw-bytes hash would be
 unstable across producers writing the same facts. It is also why none of them appears in

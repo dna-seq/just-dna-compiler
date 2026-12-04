@@ -658,7 +658,7 @@ class GeneValidity(BaseModel):
     classifications: list[str] = Field(
         default_factory=list,
         description=(
-            "Sorted union of the strengths present **on the current rows** — a claim whose curation "
+            "Sorted union of the classifications present **on the current rows** — a claim whose curation "
             "was superseded by a later one contributes only the later verdict (RM108). Before 0.7 "
             "this spanned every row, so a re-curated claim published a pair as far apart as "
             "['definitive', 'refuted'] and nothing said which stood. A group nothing can order (a tie "
@@ -779,25 +779,6 @@ class OpenTargetsTable(BaseModel):
     )
     row_count: int = Field(default=0, description="Rows in the table")
     variant_count: int = Field(default=0, description="Distinct `variant_key`s the rows reach")
-
-
-class RepeatGrades(BaseModel):
-    """Summary of the STRchive associations carried in repeat_grades.parquet."""
-
-    signature: str | None = Field(
-        default=None, json_schema_extra=since("0.10.0"), description="Fact hash of the repeat grades"
-    )
-    sources: list[str] = Field(
-        default_factory=list, json_schema_extra=since("0.10.0"), description="Sources named by the rows"
-    )
-    datasets: list[str] = Field(
-        default_factory=list,
-        json_schema_extra=since("0.10.0"),
-        description="Snapshot releases named by the rows",
-    )
-    row_count: int = Field(
-        default=0, json_schema_extra=since("0.10.0"), description="Number of rows in the table"
-    )
 
 
 class LdPairs(BaseModel):
@@ -2109,9 +2090,6 @@ class ModuleManifest(BaseModel):
         default=None,
         json_schema_extra=since("0.8.0"),
         description="Summary of the per-transcript consequence sidecar (0.8, RM236), when the module carries one.",
-    )
-    repeat_grades: RepeatGrades | None = Field(
-        default=None, json_schema_extra=since("0.10.0"), description="STRchive repeat association grades"
     )
     ld_pairs: LdPairs | None = Field(
         default=None,

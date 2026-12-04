@@ -292,8 +292,8 @@ every change by surface, and [SCHEMAS.md](SCHEMAS.md) holds the columns.
 
 ## 6. What 0.10 added, and what to re-derive
 
-A recompile under 0.10 moves no `artifact.digest` and no `content_signature`: every manifest gains two
-keys, `panel_provenance` and `repeat_grades`, null where the module states neither. 0.10 does have
+A recompile under 0.10 moves no `artifact.digest` and no `content_signature`: every manifest gains
+`panel_provenance`, null where unstated. 0.10 does have
 old-reader breaks ([INTEGRATION_0_10.md](INTEGRATION_0_10.md) § 1.0): a 0.9 `just-dna-format` refuses a
 manifest counting one of the new warning codes, so raise the format tier first again. What a module
 can now carry:
@@ -303,8 +303,9 @@ can now carry:
   back to `conclusion`.
 - **`effect_direction`** in `studies.parquet` (`increase` or `decrease`), where a study states one. The
   column is absent when no row does.
-- **`repeat_grades.parquet`** and the manifest's `repeat_grades` summary: STRchive's evidence grade for
-  each repeat the module carries, verbatim (`Definitive`, `Refuted`, …).
+- **`gene_validity.parquet`** carries STRchive locus assertions. Filter on `submitter=STRchive`, identify
+  the locus by `assertion_id`, and read its original grade in `classification_raw`. The normalized
+  `provisional` member means STRchive has yet to curate the locus. A 0.9 row reader refuses this member.
 - **`manifest.panel_provenance`**: the genes a panel was drafted from, including the ones that yielded
   no row.
 
@@ -315,16 +316,17 @@ whether an enricher upgrade changes how one is derived. It is the enricher-side 
 ```python
 from just_dna_enricher.derivation_records import needs_rederive, rederive_reasons
 
-for table in ("sources.csv", "literature.csv", "resolution.csv"):
+for table in ("sources.csv", "gene_validity.csv", "literature.csv", "resolution.csv"):
     print(table, needs_rederive("0.9.0", "0.10.0", table))
 print(rederive_reasons("0.9.0", "0.10.0", "sources.csv").changes[0][1].items)
 ```
 
 ```text
 sources.csv True
+gene_validity.csv True
 literature.csv True
 resolution.csv False
-('RM294', 'RM350')
+('RM294', 'RM350', 'RM498')
 ```
 
 The answer is three-valued: `None` means a release in the interval has no record, so keep whatever

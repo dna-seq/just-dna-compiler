@@ -99,9 +99,6 @@ WITHHELD_COLUMNS: frozenset[str] = (
     frozenset(authored_field_names(RepeatAlleleRow)) - set(DRAFTED_COLUMNS) - set(_STUBBED)
 )
 
-#: How a MONDO id is spelled as a `trait_efo_id`. STRchive publishes the bare numeric part.
-_MONDO_PREFIX = "MONDO_"
-
 #: How many refused loci a note names before it becomes a count — the aggregation rule this tier
 #: applies everywhere, so a catalogue whose spelling has drifted does not print one sentence per locus.
 _REFUSAL_LIMIT = 5
@@ -146,30 +143,6 @@ WITHHELD_REASONS: tuple[str, ...] = (
 )
 
 
-def _trait_curie(locus: StrchiveLocus) -> str | None:
-    """The MONDO id as a `trait_efo_id`, and `None` where the locus names more than one.
-
-    Three ids is not an ambiguity this pass may resolve: FMR1 carries `0010383`, `0010706` and
-    `0010382` — fragile X syndrome, FXTAS and FXPOI — and they are three diseases sharing one repeat,
-    not three names for one. Picking the first would state a trait the author never chose, and the
-    shipped `fmr1_cgg_repeat` module leaves `trait_efo_id` empty for exactly that reason.
-    """
-    if len(locus.mondo) != 1:
-        return None
-    raw = locus.mondo[0].strip()
-    # STRchive publishes the bare digits today. Prefixing blindly would turn a future `MONDO:0007739`
-    # into `MONDO_MONDO:0007739`, which the `trait_efo_id` validator rejects — and the row would then
-    # be reported `invalid` rather than drafted, for a change in the source's spelling rather than in
-    # its content. Storing a source's value verbatim stops where the encoding itself is what is being
-    # translated, and a CURIE prefix is exactly that.
-    stripped = raw
-    for prefix in (_MONDO_PREFIX, "MONDO:"):
-        if stripped.upper().startswith(prefix.upper()):
-            stripped = stripped[len(prefix) :]
-            break
-    return f"{_MONDO_PREFIX}{stripped}" if stripped else None
-
-
 def _partial(locus: StrchiveLocus, motif: str) -> tuple[PartialRow | None, list[str]]:
     """One locus at one motif spelling → the row this provider is willing to append.
 
@@ -183,7 +156,7 @@ def _partial(locus: StrchiveLocus, motif: str) -> tuple[PartialRow | None, list[
         # the key, so a blank one fails on type instead of falling back (`@requiredness-three-shapes`).
         "measure_kind": "repeat_count",
         "unresolved": False,
-        "trait_efo_id": _trait_curie(locus),
+        "trait_efo_id": locus.disease_id.replace(":", "_", 1) if locus.disease_id else None,
     }
     cells = {name: value for name, value in cells.items() if value is not None}
     missing = missing_required(_PROVIDER.table, cells, _STUBBED)

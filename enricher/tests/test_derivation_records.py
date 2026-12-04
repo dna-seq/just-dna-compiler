@@ -184,17 +184,12 @@ def test_missing_latest_record_still_counts(monkeypatch: pytest.MonkeyPatch) -> 
     assert newest_rederive_release("resolution.csv") == installed
 
 
-def test_newest_cannot_date_a_table_before_its_first_release() -> None:
-    newest = newest_rederive_release("repeat_grades.csv")
-    assert newest is None or parse_version(newest) >= parse_version("0.10.0")
+def test_strchive_changes_the_existing_validity_table() -> None:
+    causes = rederive_reasons("0.9.0", "0.10.0", "gene_validity.csv").changes
+    assert {item for _, change in causes for item in change.items} == {"RM294", "RM498"}
 
 
-def test_repeat_grades_withhold_before_their_first_release() -> None:
-    table = "repeat_grades.csv"
-    assert needs_rederive("0.8.9", "0.8.10", table) is None
-    assert needs_rederive("0.8.10", "0.8.10", table) is None
-    assert rederive_reasons("0.8.9", "0.8.10", table).unknown_releases == ("0.8.10",)
-    assert needs_rederive("0.10.0", "0.10.0", table) is False
+def test_an_authored_table_has_no_derivation_record() -> None:
     with pytest.raises(ValueError, match="variants.csv"):
         newest_rederive_release("variants.csv")
 

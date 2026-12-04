@@ -21,7 +21,6 @@ from just_dna_enricher.grch37 import BuildDiagnosis
 from just_dna_enricher.identifiers import RsidStatus
 from just_dna_enricher.ipd_imgt_hla import HlaAssignmentCheck
 from just_dna_enricher.placement import PlacementCheck
-from just_dna_enricher.repeat_grades import RepeatGradeResult
 from just_dna_enricher.resolver import AlleleMismatch, PairCheck
 from just_dna_enricher.sequences import RefCheck, RefMismatch, SpellingCheck
 from just_dna_enricher.vrs import MintResult
@@ -368,7 +367,6 @@ class EnrichmentResult:
     answer_usage: list[AnswerUsage] = field(default_factory=list)
     """Live subjects asked and stored subjects served, per endpoint and release."""
 
-    repeat_grades: RepeatGradeResult | None = None
     hla_assignment: HlaAssignmentCheck | None = None
 
     @property

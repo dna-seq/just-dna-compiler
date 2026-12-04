@@ -6,9 +6,8 @@ have to check, and what do I have to change?* § 1 is the surface delta, item by
 the changes it implies, by surface. § 3 is the same list cut per consumer. § 4 lists the known issues 0.10 ships with.
 
 **What 0.10 is.** An even minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac): a release can
-say which derived tables an enricher upgrade asks you to re-derive (RM399, RM441); four optional authored additions (a
-study's effect direction, RM435; `panel_provenance:`, RM265; lay and concise conclusion wordings, RM302; STRchive's
-evidence grade beside the repeat loci, RM294); offline left-alignment against an operator's own GRCh38 FASTA (RM385);
+say which derived tables an enricher upgrade asks you to re-derive (RM399, RM441); three optional authored additions (RM435, RM265, RM302),
+and STRchive locus assertions in gene validity (RM294, RM498); offline left-alignment against an operator's own GRCh38 FASTA (RM385);
 a host-wide store of live answers keyed by the release that answered (RM468); HLA allele names checked against a
 pinned IPD-IMGT/HLA release (RM350); and the warning code RM449 named for 0.9 (RM460). RM471, an enricher patch built
 on `main` for a 0.9.1 that was never cut, ships inside 0.10.0. All three packages move.
@@ -28,7 +27,7 @@ dependencies = [
 ```
 
 **Raise the format floor first.** 0.10 has old-reader breaks (§ 1.0): a format reader older than 0.10 refuses a
-manifest that counts one of the new warning codes, a licence row on the new source layer, and a verification record
+manifest that counts one of the new warning codes, a gene-validity row graded `provisional`, and a verification record
 of the new check. Any service that reads modules (a catalog, a validator, a server) moves to format 0.10 before
 anything it reads is compiled or enriched by 0.10.
 
@@ -55,7 +54,7 @@ fields below validate against closed vocabularies. The table is checked against 
 
 | Closed vocabulary and field binding | New member |
 | --- | --- |
-| `VALID_SOURCE_LAYERS`, `source_layer` | `repeat_grade` |
+| `VALID_GENE_VALIDITY`, `gene_validity` | `provisional` |
 | `VALID_VERIFICATION_CHECKS`, `verification_check` | `hla_allele_assignment` |
 | `VALID_WARNING_CODES`, `warning_code` | `hla_allele_deleted` |
 | `VALID_WARNING_CODES`, `warning_code` | `hla_allele_not_assigned` |
@@ -64,23 +63,16 @@ fields below validate against closed vocabularies. The table is checked against 
 | `VALID_WARNING_CODES`, `warning_code` | `rsid_genotype_reads_as_two_events` |
 | `VALID_WARNING_CODES`, `warning_code` | `study_effect_direction_disagrees_with_size` |
 
-### 1.0.1 The other two breaks: new authored fields, and one filename
+### 1.0.1 New authored fields
 
 **New fields on authored models that forbid unknown fields.** A 0.9 compiler or validator refuses a module that uses
 one of them, as `extra="forbid"` refuses any column or key it does not know. That reaches a consumer when it reverses a
 0.10 module and recompiles it with 0.9, or validates 0.10 specs with a 0.9 format. The fields are
 `panel_provenance:` in `module_spec.yaml` (RM265), `effect_direction` on `studies.csv` (RM435), and
 `conclusion_lay` and `conclusion_concise` on `variants.csv`, `diplotypes.csv`, `pharm_variants.csv` and the measure-bin
-tables (RM302). INTEGRATION_0_7 counted `VerificationRecord.producer` the same way. A module that states none of them
-is read by 0.9 as before.
+tables (RM302). INTEGRATION_0_7 counted `VerificationRecord.producer` the same way. A module that omits them needs no authored-field migration.
 
-**The manifest's new keys are not breaks.** `ModuleManifest` ignores unknown keys, so a 0.9 reader reads
-`manifest.panel_provenance` and `manifest.repeat_grades` as absent.
-
-**A 0.9 compiler warns `table_file_near_miss` on `repeat_grades.csv`.** Its similarity to `repeat_alleles.csv` is
-exactly 0.8, the filename check's inclusive cutoff, so 0.9 reads the new derived table as a misspelling. The warning
-is harmless (the table is not read), but a consumer that fails a build on warnings will fail there. A registry that
-lists recognised tables recognises `repeat_grades.csv` at its own bump.
+**The manifest gains `panel_provenance`.** A 0.9 reader ignores that optional key.
 
 ### 1.1 Which tables an enricher upgrade asks you to re-derive (RM399, RM441, S156, S161)
 
@@ -91,7 +83,7 @@ table=None)` (three-valued: `True`, `False`, or `None` when a release in the int
 the newest enricher release whose derivation of that table could have changed). Both queries walk every published
 release in between, so an unlisted release withholds an all-clear rather than being skipped. The records cover a
 reference lane moving (0.8.0's Ensembl switch, RM372) and a declared correction (0.8.5's rsID correction, RM438), and
-each table answers only from the release that first produced it (`repeat_grades.csv` from 0.10.0).
+each table answers only from the release that first produced it.
 
 The format's `release_records.needs_recompile` still answers the compiled-output question; the two are separate
 questions, and a consumer asks both.
@@ -139,7 +131,7 @@ tables it read; an unavailable list records it skipped. The lists come from a ne
 publisher: the curators ask that their data not be mirrored. A run that reads it writes their citations into
 `sources.csv`.
 
-### 1.5 The four optional authored additions
+### 1.5 Optional authored fields and derived gene validity
 
 - **`studies.csv` `effect_direction`** (RM435): a study can state that its effect allele increases or decreases the
   trait without a size. Stating it moves `content_signature`; a blank column keeps it, and `studies.parquet` omits the
@@ -155,11 +147,10 @@ publisher: the curators ask that their data not be mirrored. A run that reads it
   bins, beside `conclusion` (the detailed wording). The model is `ConclusionRegisters`. A stated register enters
   `content_signature` and survives reverse; leaving both blank keeps both the signature and the artifact digest.
   Neither enters a key; `language` is reserved.
-- **`repeat_grades.csv`** (RM294), a derived table `enrich` fills for the repeats a module carries: STRchive's evidence
-  grade (`Definitive`, `Refuted`, `Provisional`, …, verbatim), the disease, the catalogue record and its release. It
-  compiles to `repeat_grades.parquet` and the manifest's `repeat_grades` summary; a grade whose repeat key left the
-  module warns. The licence row's layer is `repeat_grade` (an old-reader break, § 1.0). Its fact columns are
-  `just_dna_format.repeat_grades.REPEAT_GRADE_FACT_FIELDS`.
+
+STRchive's grade arrives as `gene_validity.csv` rows (RM294, RM498). The submitter is `STRchive`,
+and `assertion_id` identifies its locus. `provisional` is a new closed-vocabulary member that a 0.9
+reader refuses. It means STRchive has yet to curate the locus and sits outside the strength ladder.
 
 ### 1.6 RM460's warning code for a mirrored site
 
@@ -182,15 +173,14 @@ under `strict` are 0.9's.
 ### 1.8 Names added, documented
 
 The tier references name every public definition added since `v0.9.0` (round 1's C6, a test over all three packages),
-and four module-level names that walk does not see yet (RM482): `FASTA_SCHEME`, `VALID_FASTA_CONTIG_STATUS`
-([ENRICHER.md](ENRICHER.md)), `StoreSetting` ([ENRICHER.md](ENRICHER.md)) and `REPEAT_GRADE_FACT_FIELDS`
-([SCHEMAS.md](SCHEMAS.md)).
+and three module-level names that walk does not see yet (RM482): `FASTA_SCHEME`, `VALID_FASTA_CONTIG_STATUS`
+and `StoreSetting` ([ENRICHER.md](ENRICHER.md)).
 
 ### 1.9 What a recompile moves
 
 `release_records.RELEASE_RECORDS["0.10.0"]`, measured at the cut against compiler 0.9.0 on the 22 reference modules
 with polars 2.1.0 on both sides, records one axis moving: `manifest_fields`, because every 0.10 manifest carries the
-two new keys `panel_provenance` and `repeat_grades` (null where the module states neither), declared as additions.
+new `panel_provenance` key (null where unstated), declared as an addition.
 No `artifact.digest`, `content_signature`, parquet schema or warning moves, so `needs_recompile(stamp, "0.10.0")`
 answers that a 0.9.0 artifact's content does not change on a recompile. A module that states one of 0.10's new
 authored fields moves its signature by that edit, never by the recompile.
@@ -200,8 +190,8 @@ footer as 2.x does, so a recompile under it moves every `artifact.digest` while 
 2026-11-24 and again in the 2026-12-01 dependency bump); `compilation.toolchain` records which polars wrote the
 artifact, and [FAQ.md](FAQ.md) says why a toolchain change moves a digest.
 
-For derived tables, `needs_rederive("0.9.0", "0.10.0", table)` answers `True` for `sources.csv` (RM294's and RM350's
-new licence rows) and `literature.csv` (RM471), `False` for `resolution.csv` and the rest. RM385 changes no table a
+For derived tables, `needs_rederive("0.9.0", "0.10.0", table)` answers `True` for `sources.csv` (RM294, RM350, RM498),
+`gene_validity.csv` (RM294, RM498) and `literature.csv` (RM471), `False` for `resolution.csv` and the rest. RM385 changes no table a
 0.9 run wrote: an offline run given a FASTA answers placements 0.9 could not ask, which a plain run fills.
 
 ---
@@ -212,8 +202,7 @@ new licence rows) and `literature.csv` (RM471), `False` for `resolution.csv` and
 
 1. **Format first, everywhere a module is read** (§ 1.0): raise `just-dna-format>=0.10.0` in every reader before any
    0.10-compiled or 0.10-enriched module reaches it.
-2. **Then the compiler and the enricher**, all on `>=0.10.0`. The compiler floors format 0.10 because it imports
-   `just_dna_format.repeat_grades`, and the enricher floors both.
+2. **Then the compiler and the enricher**, all on `>=0.10.0`.
 3. **`uv lock`**, regenerated, committed with the floors.
 4. **Ask both release questions for what you hold**: `needs_recompile(stamp, "0.10.0")` for compiled output (§ 1.9),
    `needs_rederive(from, "0.10.0", table)` for each derived table (§ 1.1).
@@ -223,18 +212,15 @@ new licence rows) and `literature.csv` (RM471), `False` for `resolution.csv` and
 
 ### Changes, by surface
 
-1. **If you read `warnings_summary`, `sources.csv` layers or `verification.json` checks as closed sets** (§ 1.0): add
+1. **If you read `warnings_summary`, gene-validity classifications or `verification.json` checks as closed sets** (§ 1.0): add
    the new members, or raise the format floor and read the vocabularies from it.
-2. **If you fail a build on compiler warnings and still run a 0.9 compiler anywhere** (§ 1.0.1): `repeat_grades.csv`
-   trips `table_file_near_miss` there.
-3. **If you subtract `compilation.carried` before showing warnings** (§ 1.6): `rsid_genotype_reads_as_two_events` is
+2. **If you subtract `compilation.carried` before showing warnings** (§ 1.6): `rsid_genotype_reads_as_two_events` is
    not carried, and reaches the author.
-4. **If you draft panels from ClinVar in Python** (§ 1.5): carry `ClinVarDraftResult.panel_provenance` into the spec
+3. **If you draft panels from ClinVar in Python** (§ 1.5): carry `ClinVarDraftResult.panel_provenance` into the spec
    you write.
-5. **If you list recognised table files** (§ 1.0.1): add `repeat_grades.csv`.
-6. **If your runs must not touch an egress budget twice** (§ 1.3): nothing to do, the store is on; set
+4. **If your runs must not touch an egress budget twice** (§ 1.3): nothing to do, the store is on; set
    `JUST_DNA_ANSWER_STORE=` where it must be off, and expect one release request per source per run.
-7. **If you run enrich offline on indels** (§ 1.2): pass `--sequence-uri fasta+file:///…` with an indexed GRCh38 FASTA;
+5. **If you run enrich offline on indels** (§ 1.2): pass `--sequence-uri fasta+file:///…` with an indexed GRCh38 FASTA;
    without one, those placements stay withheld as in 0.9.
 
 ---
@@ -257,13 +243,13 @@ The consumer most of 0.10's enricher work was built for (S156, S157, S161, S162,
    (§ 1.1); keep the rule for a `None` answer.
 3. **Share one FASTA-backed proxy** across its re-derive runs (S157, S166, § 1.2), and one answer store per host or
    one per worker as its layout wants (§ 1.3).
-4. **Recognise `repeat_grades.csv`** at its own bump (§ 1.0.1).
+4. **Read STRchive grades from gene-validity rows** by submitter and locus ID (§ 1.5).
 
 **Check**
 
 5. Its ClinVar-scale re-derive, held for this release: with the store on, a first run asks each source's release
    before its first answer, and a re-run under unchanged releases asks nothing live (§ 1.3).
-6. `manifest.panel_provenance` and `manifest.repeat_grades` are new optional keys it may surface (§ 1.0.1).
+6. `manifest.panel_provenance` is a new optional key it may surface (§ 1.0.1).
 
 ### just-dna-lite (reference consumer, the annotating engine)
 
@@ -291,8 +277,8 @@ The consumer most of 0.10's enricher work was built for (S156, S157, S161, S162,
 
 1. **Carry `ClinVarDraftResult.panel_provenance`** into the spec its ClinVar draft writes (§ 1.5), as its own note on the
    preview asked.
-2. **Teach the four optional additions** (§ 1.5): `panel_provenance:` in place of `panel:`'s three fields,
-   `effect_direction`, the two registers, and that `repeat_grades.csv` is derived, never authored.
+2. **Teach the optional authored fields** (§ 1.5): `panel_provenance:` in place of `panel:`'s three fields,
+   `effect_direction` and the two registers. Run `strchive-validity` for derived locus grades.
 
 **Check**
 
