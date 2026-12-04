@@ -70,7 +70,10 @@ cache_app = typer.Typer(
 )
 
 
-ipd_imgt_hla_app = typer.Typer(no_args_is_help=True)
+ipd_imgt_hla_app = typer.Typer(
+    help="Build the IPD-IMGT/HLA allele-name snapshot the HLA name check reads, on each host, at a pinned release.",
+    no_args_is_help=True,
+)
 
 
 @ipd_imgt_hla_app.command("build")

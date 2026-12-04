@@ -41,6 +41,19 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-04 — RM488: the wheel-contents tests build the enricher once per run, whatever the worker count (a patch, ships in the 0.10.0 re-cut)
+
+`uv build` writes into the enricher's source tree, so two xdist workers building at once could read each other's
+half-written tree (one failure in the first 0.10.0 cut's `-n 2` network run, passing alone). The fixture now takes a
+`flock` on one directory per run, the first worker builds there and the rest read that build. Tests only; the dists
+are unchanged. Three runs green: twice under `-n 3`, once serially.
+
+## 2026-12-04 — RM487: `ipd-imgt-hla` says what it is in `just-dna-enricher --help` (a patch, ships in the 0.10.0 re-cut)
+
+RM350's command group was registered with no help text, so the root `--help` listed it blank. It now reads "Build the
+IPD-IMGT/HLA allele-name snapshot the HLA name check reads, on each host, at a pinned release.", and a test walks every
+group the root app registers, so the next one cannot ship without a line (seen failing first on `ipd-imgt-hla`).
+
 ## 2026-12-04 — desk #469: a mirrored site whose every spelling is claimed counts under its own code (a minor, for 0.10)
 
 When the module's own coordinate rows claim every spelling of a mirrored insertion and deletion, the rsID row is
