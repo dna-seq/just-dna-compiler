@@ -2747,6 +2747,83 @@ since nothing later would say it.
 
 **Residuals** none yet.
 
+## RM496 — the literature pass searches an article's body and never its supplementary files, then settles a supplement quote as missed
+
+**Severity** medium · **Status** open — **a minor, release undecided; a patch half proposed; for the pm to size** ·
+**Owner** enricher (`literature`), format (`literature.settled_quotes`, `VALID_QUOTE_SOURCE`) · **Motivating case**
+S175 in CONSUMER_SUGGESTIONS.md ([dna-seq/just-dna-compiler#53](https://github.com/dna-seq/just-dna-compiler/issues/53),
+just-dna-curation, 2026-11-29) · *related* RM256, RM257, RM258, RM361
+
+**What was seen.** Read off the code and probed live on the reporter's paper, 2026-12-04:
+
+- The pass searches one text per article: the Europe PMC or PMC body (`quote_source = fulltext`), else the abstract
+  (`abstract`). Nothing in `enricher/src/just_dna_enricher/literature.py` asks for supplementary material.
+- **A miss against `fulltext` is settled.** `settled_quotes` counts every quote of a `fulltext` row as looked for "in
+  the whole text", so a quote copied from a supplementary table is published as checked and absent. That is the same
+  shape RM256 fixed for the abstract (a text that is not the whole article settling misses), one layer further out.
+- PMID 36474045 (Aragam 2022) is open access (`PMC9729111`, CC BY, Europe PMC `hasSuppl=Y`). Its full-text XML lists
+  four `<supplementary-material>` items, `MOESM1`–`MOESM3` PDFs and `MOESM4_ESM.xlsx`, the workbook the reporter
+  quotes. Europe PMC's `/{PMCID}/supplementaryFiles?includeInlineImage=false` answered 200 with a 27 MB zip; the same
+  route without the parameter answered 500 once.
+- Reading an `.xlsx` needs `openpyxl`, which the enricher carries only as a `[dev]` extra for the ACMG builder.
+
+**Why it matters.** Every module whose anchor rows quote a GWAS supplement (where per-variant effect sizes live)
+publishes those quotes as missed, so the count reads as an authoring defect where the tool simply did not look.
+
+**Proposed, for the pm to size:**
+
+1. **A patch, the honest half.** A `fulltext` miss on an article Europe PMC flags with supplementary files stops
+   settling: the quote is unchecked, as an abstract miss is, and the pass names the articles where that happened. If
+   that needs the flag stored on `literature.csv`, it is a new optional column and the half moves to the minor; if it
+   can be read at pass time only, it stays a patch (the record would then not carry why).
+2. **A minor, the reporter's option 1.** The pass also fetches open-access supplementary files and searches their
+   text, recording a new `quote_source` member `supplement` (a closed vocabulary gaining a member: minor). Open
+   questions: which file types are read (PDF and spreadsheet text), the dependency (`openpyxl`, and a PDF text
+   reader) at the enricher's runtime rather than in `[dev]`, size limits for archives like this one, the licence of a
+   supplement (per article, `@per-article-terms`), and whether `quote_source` stays per article when one quote is
+   found in the body and another in a supplement.
+
+**Not proposed.** The reporter's option 2 alone (a declared `supplement` source, reported as searched elsewhere):
+it records the author's claim rather than checking it, which the reporter also ranks lower.
+
+**Residuals** none yet.
+
+## RM497 — a module with two weight scales can say so only in `weighting.note`, so a consumer sums them
+
+**Severity** medium · **Status** open — **a minor, release undecided; a design fork for the maintainer** ·
+**Owner** format (`VariantRow.weight`, `Weighting`) · **Motivating case** S176 in
+CONSUMER_SUGGESTIONS.md ([dna-seq/just-dna-compiler#54](https://github.com/dna-seq/just-dna-compiler/issues/54),
+just-dna-curation, 2026-11-29) · *related* RM92, S36, RM90
+
+**What was seen.** A downstream coronary module authors `weight` on two scales: −ln(OR) per effect-allele copy on its
+anchor GWAS leads, an expert's hand-set scale on its legacy rows. Its `weighting.note` says not to sum them; the
+just-dna-lite report sums every row's weight into one header number. Nothing a reader can parse says which row is on
+which scale.
+
+**What the format decided before** (RM92, shipped 0.6.0, `history/ROADMAP_HISTORY_0_6.md`): `Weighting` is
+module-wide free text (`scale`, `method`, `note`) **by design**: "a weighting methodology is module-wide, and
+repeating it on every row is exactly the authoring burden the human-authorable gate exists to price." A per-row
+*precedence* rule was refused because it "puts two methodologies in one summable column"; "a consumer picks a table
+wholesale rather than blending row by row." This module is the case that premise did not foresee: two methodologies
+in one module, by the author's choice, already stated in prose.
+
+**The fork (the maintainer's):**
+
+- **Keep RM92's premise:** one module, one scale. The answer is to split the module by scale, today, with nothing
+  built. Its cost: S36 refused a split when the criterion was source coverage, because membership churns with every
+  new paper. Here the criterion is a curation tier, which may churn less, but a legacy row promoted to an anchor still
+  moves between modules.
+- **Widen it:** label the scale where it varies. Either the reporter's option 1 (an optional `weight_scale` id on
+  `variants.csv`, with `weighting.scales` naming each id's formula, cap and whether it sums with others), or option 2
+  (`weighting.scales` with row selectors, no new column). Both are minor-legal (new optional column or field). Option
+  1 is explicit per row and survives reordering; option 2 spares the table but makes a selector grammar, a second way
+  to name rows. A label differs from the refused precedence rule: it says which scale a number is on rather than
+  choosing between two numbers.
+
+**Nothing to build before the fork.** A consumer fix (render per scale) needs the field first, as the reporter says.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
