@@ -99,7 +99,7 @@ target-version = "py313"
 # item is evidence about the moment the reply was written, not a sample anyone should run today, so the
 # formatter has no standing over it for the same reason it has none over a commit message.
 #
-# The three `.claude/` triage files are the seats kit's, copied byte for byte so CI can lint the inbox
+# The four `.claude/` triage files are the seats kit's, copied byte for byte so CI can lint the inbox
 # documents; `test_the_vendored_tools_are_the_kits_byte_for_byte` fails when they drift. Formatting them
 # here would be the drift, so the kit's own gates govern them.
 extend-exclude = [
@@ -108,6 +108,7 @@ extend-exclude = [
     ".claude/triage-state.py",
     ".claude/triage-archive.py",
     ".claude/triage_conf.py",
+    ".claude/ledger_markdown.py",
 ]
 # Not enforced as a lint (E501 is deliberately unselected) but enforced as formatting: `ruff format
 # --check .` runs in CI beside `ruff check .`, so this is the width the tree is actually at rather than
