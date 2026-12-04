@@ -2893,7 +2893,30 @@ new member of `VALID_GENE_VALIDITY` in a release. Until that release, the pass k
 and warns with the word it met. The warning is the signal to extend the list, and nothing is dropped or forced onto a
 grade.
 
-**Residuals** none yet.
+**Built (2026-12-04, on the `0.10` branch, for the 0.10.0 re-cut).** Codex built it (7a9f073b); the lead's read and
+an independent review changed three things (7a9f073b's own message, 235dc5f8). `just-dna-enricher strchive-validity
+SPEC` writes one `gene_validity.csv` row per STRchive locus whose gene the module names, every locus of that gene
+(ARX's two, HOXA13's three), where 0.10's table joined `repeat_alleles.csv` on (gene, repeat_unit):
+`assertion_id` is STRchive's locus id, `submitter` `STRchive`, `classification_raw` the word verbatim, and
+`provisional` a new member outside the strength ladder (`ORDERED_GENE_VALIDITY` leaves it out). A word outside the
+list, or several words on one locus, keeps the row with `classification` empty and the pass's unmapped-wording
+warning. The ClinGen/GenCC pass and this one share the table under one spec lock: each merges, `--rederive`
+(new on `gene-validity` too) replaces only its own source's rows for the module's genes, and each relabels or
+retires only its own licence row (`record_table_sources(owned_source=)`); an export or catalogue with no
+assertions is could-not-ask. Currency groups STRchive rows by locus (keyed on `submitter`). `repeat_grades.csv`'s
+whole surface is gone from the three tiers, `enrich` no longer runs a STRchive pass, and the `repeat_grade` source
+layer is gone. Decided by the build: the pass is its own command, as `gene-validity` is, so `enrich` never fills
+grades. Verified on all 82 loci of the cached `strchive_v2.26.0`: every id and word survives, a second run is
+byte-identical, and compile → reverse → compile keeps the digest.
+
+**Residuals**
+- A locus whose `inheritance` lists two modes (3 in v2.26.0) or none (2) keeps one row with `moi` empty, which the
+  column documents as "the source has no such concept"; no cell says the source gave two. Not filed: no reader asks.
+- `disease_id` is empty for a locus with no MONDO term (10) or several (FMR1); `disease_label` keeps STRchive's name.
+- `report_url` stays empty: RM294 built no locus URL and STRchive's page address is not in the catalogue.
+- `strchive-validity --offline` with no local snapshot exits 1, where `gene-validity --offline` is a no-op with a
+  warning (ENRICHER.md says so).
+- None of these was filed as an item.
 
 # Not format scope
 

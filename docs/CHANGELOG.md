@@ -58,9 +58,12 @@ group the root app registers, so the next one cannot ship without a line (seen f
 
 `strchive-validity` writes one assertion per catalogue locus for the module’s genes, beside ClinGen
 and GenCC assertions. The locus ID distinguishes the three HOXA13 records for the same disease.
-STRchive’s `Provisional` maps to `provisional`, meaning the locus awaits curation. A new word stays
-in `classification_raw` and the pass warns. Each producer refreshes only its own assertions and terms.
-This replaces RM294’s separate table before publication.
+STRchive’s `Provisional` maps to `provisional`, meaning the locus awaits curation, not a weak grade. A new word, or
+several on one locus, stays in `classification_raw` with the grade empty, and the pass warns. Each producer
+refreshes only its own assertions and terms (`--rederive` is new on `gene-validity` too), and an export with no
+assertions is could-not-ask. This replaces RM294’s separate table before publication (the maintainer, desk #470:
+"No table = no NEW table"): `repeat_grades.csv`, its manifest field and signature, the `repeat_grade` source layer
+and the STRchive pass inside `enrich` are gone, and grades now come only from `strchive-validity`.
 
 ## 2026-12-04 — desk #469: a mirrored site whose every spelling is claimed counts under its own code (a minor, for 0.10)
 
