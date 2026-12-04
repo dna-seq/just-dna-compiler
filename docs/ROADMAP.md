@@ -2887,6 +2887,11 @@ lead's [#535](https://github.com/fogbank-isles/desk/issues/535) plan has it. The
 [#494](https://github.com/fogbank-isles/desk/issues/494), then names the new cut. The open questions above (the key,
 the two-mode loci, the loci without MONDO, joining by gene) are the build's to settle, as the more complete behaviour.
 
+**A grade word STRchive adds later (the maintainer, 2026-12-04): "extend the list further".** Each new word becomes a
+new member of `VALID_GENE_VALIDITY` in a release. Until that release, the pass keeps the row, leaves the grade empty,
+and warns with the word it met. The warning is the signal to extend the list, and nothing is dropped or forced onto a
+grade.
+
 **Residuals** none yet.
 
 # Not format scope
