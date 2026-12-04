@@ -327,3 +327,6 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 - **2026-12-04, the rule refined by the person:** "Do not hold cut if I named release urgent, hold otherwise." 0.10.0
   is not urgent, so the re-cut holds for RM487/RM488 again; the lead was asked to add this to RELEASE_CYCLE.md step 9
   (2bbcfe1f holds the first half).
+- **2026-12-04, the re-cut is done (0.10 at 7221b38f):** RM498, #469's code, RM490–RM494, RM487, RM488, and RM499
+  (ClinVar-GKM froze v1/1.2; the lead filed it from the re-cut's live run and held it in under the hold rule, so it
+  needs no pm sizing). Waiting on the person's publish through desk #494; then open 0.11 from `docs/ROADMAP_0_11.md`.
