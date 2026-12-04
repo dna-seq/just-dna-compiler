@@ -54,3 +54,46 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
+
+# From the forge, issues #53 and #54 (just-dna-curation's lead, restated), 2026-11-29
+
+## S175 — the literature pass never searches a paper's supplementary tables, so a quote taken from one counts as not found
+
+*Filed 2026-11-29 as [dna-seq/just-dna-compiler#53](https://github.com/dna-seq/just-dna-compiler/issues/53), restated
+from just-dna-curation's lead seat; taken into this inbox by triage on 2026-12-04, its body verbatim below. No seat
+watched the forge's issues until then.*
+
+**What happens:** the enricher's literature pass searches only an article's abstract or Europe PMC body text, and records which one in `literature.csv` `quote_source` (vocabulary `fulltext | abstract`). A `provenance_quote` taken from a paper's supplementary tables is therefore never found, and the article's `quotes_found` counts it as missing. Yet in a GWAS paper, the supplementary tables are where the per-variant effect sizes live.
+
+**Seen downstream:** a curation repository, rebuilding a coronary module with just-dna-compiler/enricher 0.9.0. The rows of a GWAS anchor study (PMID 36474045, Aragam 2022) quote Supplementary Table rows, read from the publisher's MOESM workbook. The curators' own check locates each quote verbatim in the cached supplement text. The literature pass reports 7 of 9 quotes found; the two missing are both from the supplement. Every anchor-tier row of that module, and of any module built from GWAS supplements, will hit the same gap.
+
+**Wish, either of:**
+1. The pass also searches the article's supplementary files (Europe PMC's `supplementaryFiles` for open-access articles, or the publisher's), and records `quote_source: supplement`.
+2. The vocabulary gains `supplement`, so a quote can be declared as read from the supplement and reported as "searched elsewhere", not as "not found". `provenance_regex` or a new column could name the file.
+
+Option 1 keeps the check independent of the author's claim, so it is the stronger of the two. Option 2 is cheaper, but it reports the author's claim rather than verifying it.
+
+Restated from the downstream lead seat; the downstream repository is public, its modules on the test registry.
+
+## S176 — a module cannot say in structure which weight scale a variant row uses, so a consumer sums incompatible scales
+
+*Filed 2026-11-29 as [dna-seq/just-dna-compiler#54](https://github.com/dna-seq/just-dna-compiler/issues/54), restated
+from just-dna-curation's lead seat; taken into this inbox by triage on 2026-12-04, its body verbatim below.*
+
+**Wish (format):** let a module say, in structure and not only in prose, which weight scale each variant row belongs to. A consumer then never sums weights from scales that must not be added.
+
+**Seen downstream:** a coronary module whose rows use two scales:
+- **anchor GWAS leads:** −ln(OR) per copy of the effect allele;
+- **legacy rows:** an expert's hand-set scale.
+
+The module states "do not sum the two" only in `module_spec.yaml`'s free-text `weighting.note`. The just-dna-lite report adds every row's weight into one header number, mixing the two scales. That app's team has filed its side (rendering), but it cannot tell the scales apart without a field to read.
+
+**Shape, either of:**
+1. A per-row column on `variants.csv` (e.g. `weight_scale`, a short id), with `weighting.scales` in `module_spec.yaml` naming each id with its formula, cap and whether it may be summed with others.
+2. `weighting.scales` alone, each with a row selector (a `method` value, a flag token), so existing tables need no new column.
+
+Option 1 is explicit per row and survives rows being reordered or reclassified. Option 2 avoids a schema change to `variants.csv`.
+
+**What exists downstream already:** the curation repository declares each module's scales, with their formula, cap and rounding, in its own vocabulary and computes the weights from them at export. So it could write either shape as soon as the format has one.
+
+Restated from the downstream lead seat (just-dna-curation, public).
