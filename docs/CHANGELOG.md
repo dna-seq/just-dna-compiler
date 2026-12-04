@@ -41,6 +41,58 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-04 — `v0.10.0`: format, compiler and enricher 0.10.0 (a minor, the `0.10` branch, cut again)
+
+**Cut on 2026-12-04 from the `0.10` branch, the second cut of 0.10.0.** The first, on 2026-11-28, was never tagged or
+published; the maintainer placed two changes inside 0.10.0 before its publish (desk #470: STRchive's grade goes into
+`gene_validity.csv` and `repeat_grades.csv` never ships, RM498; desk #469: the all-spellings mirrored case moves to
+`rsid_genotype_reads_as_two_events`), and the re-cut also takes the patches built on `main` since (RM490 to RM494),
+RM487, RM488 and RM499. An even minor: a release says which derived tables an enricher upgrade asks you to re-derive
+(RM399, RM441); three optional authored additions (RM435's study effect direction, RM265's panel provenance, RM302's
+conclusion registers); STRchive's grades as `gene_validity.csv` rows (RM498); offline left-alignment against an
+operator's own GRCh38 FASTA (RM385, with S167 for indexing); a host-wide store of live answers keyed by the release
+that answered (RM468); HLA names checked against a pinned IPD-IMGT/HLA release (RM350); and RM460's warning code.
+**RM471**, the enricher patch built on `main` for a 0.9.1 that was never cut, ships inside 0.10.0 on the pm's word. The
+upgrade note is [INTEGRATION_0_10.md](INTEGRATION_0_10.md). Publishing to PyPI is the maintainer's, and the tag
+`v0.10.0` follows it; `0.10` merges into `main` after the publish.
+
+- **Versions and floors (one number per cut):** all three packages are `0.10.0`, every intra-workspace floor (and the
+  enricher's `compat` extra's) is `>=0.10.0`. No third-party floor moved. PyPI's latest at the cut is 0.9.0 for all
+  three.
+- **Old-reader breaks: raise the format floor first.** Eight new closed-vocabulary members (six warning codes, the
+  `provisional` classification and the `hla_allele_assignment` verification check), listed by a test against
+  `v0.9.0`; new fields on `extra="forbid"` authored models, which a 0.9 compiler refuses in a reversed 0.10
+  module. A 0.9 reader ignores the new manifest key.
+  [INTEGRATION_0_10 § 1.0](INTEGRATION_0_10.md#10-what-a-09-reader-refuses) has the table.
+- **The release record** (`RELEASE_RECORDS["0.10.0"]`, measured from 0.9.0, re-measured at this cut with both sides on
+  polars 2.2.0, the lock's): 22 of 22 reference modules move `manifest_fields` only (the new key `panel_provenance`,
+  null where unstated); every other axis 0/22, `sweep --release 0.10.0` green. RM491, RM492 and desk #469 fire on
+  none of the reference modules.
+- **The derivation record** (`DERIVATION_RECORDS["0.10.0"]`, S164): `needs_rederive("0.9.0", "0.10.0", table)` is
+  `True` for `sources.csv` (RM350) and `literature.csv` (RM471), `False` elsewhere; STRchive's `gene_validity.csv` rows
+  (RM498) come from the new `strchive-validity` command, run plainly. The record explains why RM385 and RM460 reach no
+  derived table.
+- **Reviews:** the consumers' preview ran on the first batch (`992e85b1`); two review rounds ran (the last on
+  `12975c1d`), neither found a blocker. RM498, built after them, had its own independent read before it merged; its
+  four findings were fixed (235dc5f8).
+- **Known issues** ([INTEGRATION_0_10 § 4](INTEGRATION_0_10.md#4-known-issues)), each filed for 0.11: RM472 to RM477
+  and RM479 to RM481 from the two rounds, RM478 and RM482. None returns a wrong answer. RM459 is carried from 0.9.
+  RM490, a known issue of the first cut, is fixed inside this one.
+- **Residuals:** `ROADMAP_0_10.md` closed into [history/](history/ROADMAP_0_10.md); the items' records are in
+  [ROADMAP_HISTORY § The 0.10 minor](ROADMAP_HISTORY.md#the-010-minor), each with its `**Residuals**`.
+  [ROADMAP_0_11.md](ROADMAP_0_11.md) holds 0.11's fifteen items and the methylation minor. INTEGRATION_0_9 moved to
+  [history/](history/INTEGRATION_0_9.md).
+- **Gates at this cut:** the suite (8710 passed, 152 skipped, none red, with RM499 in), strict docs, the network gates
+  (`test_prerelease_gates.py`, 28) and the `-m network` tests green; the live run's two reds were ClinVar-GKM's line
+  move (RM499, fixed) and one Open Targets listing timeout that passed on re-run.
+
+## 2026-12-04 — RM499: the ClinVar-GKM lane reads line v1/1.3 (a patch, ships in the 0.10.0 re-cut)
+
+ClinVar-GKM froze `v1/1.2` on 2026-12-03 and publishes `v1/1.3` (release 2026-11-29), so the lane's pin moves. The two
+tables it reads, `allele` and `variation`, have the same definitions in both lines' manifests, and the licence is the
+same. Without it a 0.10.0 host would refuse the lane with RM470's "frozen, superseded by v1/1.3" and nothing to
+upgrade to. Found by the re-cut's live network run.
+
 ## 2026-12-04 — RM488: the wheel-contents tests build the enricher once per run, whatever the worker count (a patch, ships in the 0.10.0 re-cut)
 
 `uv build` writes into the enricher's source tree, so two xdist workers building at once could read each other's
@@ -144,51 +196,6 @@ replace or drop the rsID-only row (the maintainer, reversing the question's defa
   (the pm, 2026-11-30); it reopens if the reporter still asks after this ships.
 - **Tests**: five in `test_remote_snapshots.py` on the real ClinVar slice (HbS, rs334), local and through the proxy; four
   were red on the old code.
-
-## 2026-11-28 — `v0.10.0`: format, compiler and enricher 0.10.0 (a minor, the `0.10` branch)
-
-**Cut on 2026-11-28 from the `0.10` branch**, built from 2026-11-27 to 2026-11-28: an even minor. A release says
-which derived tables an enricher upgrade asks you to re-derive (RM399, RM441); three optional authored additions
-(RM435’s study effect direction, RM265’s panel provenance, RM302’s conclusion registers); STRchive assertions
-in `gene_validity.csv` (RM294, RM498); offline left-alignment against an operator’s own GRCh38 FASTA
-(RM385, with S167 for indexing); a host-wide store of
-live answers keyed by the release that answered (RM468); HLA names checked against a pinned IPD-IMGT/HLA release
-(RM350); and RM460's warning code. **RM471**, the enricher patch built on `main` for a 0.9.1 that was never cut,
-ships inside 0.10.0 on the pm's word. The upgrade note is [INTEGRATION_0_10.md](INTEGRATION_0_10.md). Publishing to
-PyPI is the maintainer's, and the tag `v0.10.0` follows it; `0.10` merges into `main` after the publish.
-
-- **Versions and floors (one number per cut):** all three packages are `0.10.0`, every intra-workspace floor (and the
-  enricher's `compat` extra's) is `>=0.10.0`. No third-party floor moved; `uv lock` moved the three workspace versions only.
-  PyPI's latest at the cut is 0.9.0 for all three.
-- **Old-reader breaks: raise the format floor first.** Eight new closed-vocabulary members (six warning codes, the
-  `provisional` classification and the `hla_allele_assignment` verification check), listed by a test against
-  `v0.9.0`; new fields on `extra="forbid"` authored models, which a 0.9 compiler refuses in a reversed 0.10
-  module. A 0.9 reader ignores the new manifest key.
-  [INTEGRATION_0_10 § 1.0](INTEGRATION_0_10.md#10-what-a-09-reader-refuses) has the table.
-- **The release record** (`RELEASE_RECORDS["0.10.0"]`, measured from 0.9.0, both sides on polars 2.1.0 and Python
-  3.14.8): 22 of 22 reference modules move `manifest_fields` only (the new key `panel_provenance`, null where unstated);
-  every other axis 0/22. A first BEFORE tree resolved polars 2.2.0
-  unpinned and moved every digest under `toolchain_differs`; rebuilt with the toolchain held, no digest moved.
-- **The derivation record** (`DERIVATION_RECORDS["0.10.0"]`, S164): `needs_rederive("0.9.0", "0.10.0", table)` is
-  `True` for `sources.csv` (RM350) and `literature.csv` (RM471), `False` elsewhere; STRchive's `gene_validity.csv` rows
-  (RM498) come from the new `strchive-validity` command, run plainly.
-  The record explains why RM385 and RM460 reach no derived table.
-- **Gates at the cut:** the network gates (`test_prerelease_gates.py`, 28) and every `-m network` test (46) green on
-  the cut tree; the live `ipd_imgt_hla` rebuild at 3.66.0 byte-identical to the build before round 1's parser fix and
-  read back through `load_lists`; an offline enrich of `pathogenic_clinvar` (339 rows, 17 indels) against NCBI's
-  `GCF_000001405.40` FASTA writes the same files at round 1's merge (`12975c1d`) and at the cut, clock fields aside,
-  so round 2's R3 change to the window reader moved nothing on real data.
-- **The consumers' preview ran** on the first batch (`992e85b1`), before round 1; its findings S163, S165 and S166
-  were built on `0.10`. Two review rounds ran (the last on `12975c1d`), neither found a blocker; the fixes the pm placed
-  in 0.10 are the round 1 and round 2 headings below.
-- **Known issues** ([INTEGRATION_0_10 § 4](INTEGRATION_0_10.md#4-known-issues)), each filed for 0.11 with the kit's
-  allocator: RM472 to RM477 and RM479 to RM481 from the two rounds, RM478 (R4's skip-to-failure flag) and RM482 (single
-  4's wider walk). None returns a wrong answer. RM459 is carried from 0.9.
-- **Residuals:** `ROADMAP_0_10.md` closed into [history/](history/ROADMAP_0_10.md); the ten items' records and RM471's
-  are in [ROADMAP_HISTORY § The 0.10 minor](ROADMAP_HISTORY.md#the-010-minor), each with its `**Residuals**`.
-  [ROADMAP_0_11.md](ROADMAP_0_11.md) opens with RM469, RM459, RM472 to RM482 and the methylation minor.
-  INTEGRATION_0_9 moved to [history/](history/INTEGRATION_0_9.md).
-- **Suite at the cut:** 8693 passed, 152 skipped, none red, so no test is red by design: the tag tests take each package's version beside the tags, so 0.10.0 in code with no `v0.10.0` tag yet passes, and the cross-tier floor guard red on `0.10` cleared when the floors moved. Strict docs build green.
 
 ## 2026-11-28 — 0.10 review round 2: re-derive records account for missing releases and each table’s history (a minor, cut as `v0.10.0`)
 

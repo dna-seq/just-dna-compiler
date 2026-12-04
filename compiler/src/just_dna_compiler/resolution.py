@@ -49,6 +49,7 @@ from just_dna_compiler.resolution_findings import (
 
 logger = logging.getLogger(__name__)
 
+
 @dataclass
 class ResolutionOutcome:
     """What resolution produced, split by how badly each finding bites.

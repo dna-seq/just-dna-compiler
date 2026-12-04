@@ -209,10 +209,20 @@ the record, and the gate reading it, reflect the current checks (S78).
 
 ### STRchive's grade for each repeat
 
-Run the dedicated pass against a locally provisioned STRchive lane:
+Run the dedicated pass against a locally provisioned STRchive lane. `enrich` does not run it. On a copy of
+`reference_examples/htt_repeat_expansion`, offline:
 
 ```bash
 just-dna-enricher strchive-validity ./my_module --offline
+```
+
+```text
+STRchive: 1 matched genes, 0 without a locus
+```
+
+```text
+gene,gene_id,disease_id,disease_label,moi,classification,classification_raw,classification_date,submitter,assertion_id,report_url,dataset,source,status,fetched_at
+HTT,,MONDO:0007739,Huntington disease,autosomal_dominant,definitive,Definitive,,STRchive,HD_HTT,,strchive_v2.26.0,strchive,resolved,2026-12-04T19:21:52Z
 ```
 
 The pass writes one `gene_validity.csv` row per STRchive locus for the module’s genes, including genes

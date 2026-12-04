@@ -10,7 +10,9 @@ say which derived tables an enricher upgrade asks you to re-derive (RM399, RM441
 and STRchive locus assertions in gene validity (RM294, RM498); offline left-alignment against an operator's own GRCh38 FASTA (RM385);
 a host-wide store of live answers keyed by the release that answered (RM468); HLA allele names checked against a
 pinned IPD-IMGT/HLA release (RM350); and the warning code RM449 named for 0.9 (RM460). RM471, an enricher patch built
-on `main` for a 0.9.1 that was never cut, ships inside 0.10.0. All three packages move.
+on `main` for a 0.9.1 that was never cut, ships inside 0.10.0, and so do RM490 to RM494, the patches built on `main`
+after the first cut, and RM487 and RM488: 0.10.0 was cut again on 2026-12-04, before anything was published, for
+RM498 and desk #469 (the maintainer). All three packages move.
 
 **Status: cut as 0.10.0 on 2026-11-28, on the branch `cut/v0.10.0` (off `0.10`).** All three packages are `0.10.0`,
 every intra-workspace floor is `>=0.10.0`, and no third-party floor moved. Publishing to PyPI is the maintainer's; the
@@ -169,6 +171,21 @@ under `strict` are 0.9's.
 - **`regex_matches` starts its timeout at the child's ready signal** (RM471), so a loaded machine no longer records a
   trivial `provenance_regex` as not checked; the start-up has its own 60 s allowance and warning.
 - **CI checks out the full history with tags**, so the tag tests run there (round 2's R4; RM478 in § 4).
+- **`lookup_variant` keyed by a coordinate asks ClinVar at the authored allele** (RM490, S169), and an empty
+  `clin_sig` now comes with an `info` finding saying why (`clin_sig unchecked: no allele to ask ClinVar at …` or
+  `clin_sig: ClinVar holds no record at …`). `checked` is unchanged. Older than 0.10; a 0.9 caller's workaround
+  (passing an `rsid_candidates` entry back as `rsid=`) still works.
+- **Warning texts a consumer may grep** (codes unchanged, nothing newly refused): `positional_rows_unjoinable` gives a
+  heteroplasmy row with no rsID and no position its own clause, "name no variant" (RM491, S170);
+  `rsid_coordinate_disagrees` and `positional_identity_contradicted` add a pseudoautosomal-twin reading after their
+  pinned phrases, naming the X spelling to author (RM492, S171), and `lookup_variant` an `info` finding for such a
+  pair. COMPILER.md's catalogue carries both.
+- **`clinvar_draft` keeps a variation's narrowest papers first under `--max-citations`** and warns, aggregated by PMID,
+  on a drafted citation ClinVar links to 10,000 or more variations (RM494, S173); the rows are kept.
+- **The ClinVar-GKM lane reads line `v1/1.3`** (RM499): ClinVar-GKM froze `v1/1.2` on 2026-12-03. The tables the lane
+  reads are defined the same; a host's next `cache rebuild --only clinvar_gkm` builds from the new line.
+- **Words only:** `placement_verdict` is documented as judged over every ALT the row lists (RM493, S172); no value
+  moves. `ipd-imgt-hla` has a help line in the root `--help` (RM487).
 
 ### 1.8 Names added, documented
 
@@ -291,8 +308,7 @@ The consumer most of 0.10's enricher work was built for (S156, S157, S161, S162,
 
 ## 4. Known issues
 
-What 0.10 ships with, known and not fixed. Each line names its item in [ROADMAP_0_11.md](ROADMAP_0_11.md), RM490 excepted
-(a patch, in [ROADMAP.md](ROADMAP.md));
+What 0.10 ships with, known and not fixed. Each line names its item in [ROADMAP_0_11.md](ROADMAP_0_11.md);
 [RM_TOC.md](RM_TOC.md) has its state. None returns a wrong answer; each withholds, warns too little, or costs time.
 
 - **RM472** — the answer store keeps an anchored indel's raw REST record, so a replay on a host with no sequence
@@ -314,10 +330,6 @@ What 0.10 ships with, known and not fixed. Each line names its item in [ROADMAP_
   `rsid_genotype_reads_as_two_events`; older than 0.10.
 - **RM482** — the public-name walk sees classes and functions only; constants and type aliases are documented by hand
   (§ 1.8).
-- **RM490** — `lookup_variant` keyed by a coordinate (`chrom`, `start`, `ref`, `alts`) never asks ClinVar: `clin_sig`
-  comes back empty with no finding saying why, while `checked` lists `clinvar` (the coordinate link that found the
-  rsID, not a clinical call). Older than 0.10 (0.9.0 does the same). Until the fix, pass the returned
-  `rsid_candidates` back as `rsid=`, which asks ClinVar. Fixed in the first patch after 0.10.0.
 - **Carried, unchanged:** with the proxy set and Hugging Face off, gene lookups on clinpgx, cpic, drug_labels and civic
   answer could-not-ask (RM459, 0.11's: the registry's half shipped in just-dna-registry 0.35.0, the enricher's is to come, [INTEGRATION_0_9 § 4](history/INTEGRATION_0_9.md#4-known-issues));
   placement readers that bypass `usable_loci` (RM388, parked); the enricher does not say what compile will refuse

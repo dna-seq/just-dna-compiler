@@ -17,7 +17,7 @@ carries them. An allele with no SPDI expression (GRCh37- or transcript-only name
 GRCh38 primary assembly (one T2T accession) are dropped too; the build counts each class.
 
 **Where the bytes come from.** On 2026-11-26 the published Parquet set had moved from the frozen
-`v1/1.1` line to `https://data.clinvar-gkm.org/v1/1.2/parquet/`. The set is **overwritten in place
+`v1/1.1` line to `https://data.clinvar-gkm.org/v1/1.2/parquet/`, and on 2026-12-03 to `v1/1.3` (RM499). The set is **overwritten in place
 every week**, with no dated or archived copies (docs/probes/LANES_0_8.md §3.1).
 So a release cannot be pinned by URL. The pin is `(source_release, sha256)` from the set's own
 `manifest.json`, and the builder refuses bytes that do not match it: a file overwritten between the
@@ -83,8 +83,10 @@ logger = logging.getLogger(__name__)
 #: `(source, layer)` row.
 CLINVAR_GKM_SOURCE = "clinvar_gkm"
 
-#: The current line as of 2026-11-26. Its predecessor v1/1.1 keeps a frozen index and no Parquet.
-CLINVAR_GKM_BASE_URL = "https://data.clinvar-gkm.org/v1/1.2"
+#: The current line as of 2026-12-03 (RM499). v1/1.2 is frozen, its manifest still answering with 2026-11-22; v1/1.1
+#: keeps a frozen index and no Parquet. 1.3 changed no definition of the two tables this lane reads (`allele`,
+#: `variation`): its manifest's `tables` differ from 1.2's only in `changeEvent` and `root_values`.
+CLINVAR_GKM_BASE_URL = "https://data.clinvar-gkm.org/v1/1.3"
 PARQUET_MANIFEST_URL = f"{CLINVAR_GKM_BASE_URL}/parquet/manifest.json"
 RELEASE_INDEX_URL = f"{CLINVAR_GKM_BASE_URL}/index.json"
 ALLELE_FILE = "allele.parquet"

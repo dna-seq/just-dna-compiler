@@ -6,7 +6,6 @@ from just_dna_format.spelling import gene_key
 
 from just_dna_enricher.download import ensure_strchive_snapshot
 from just_dna_enricher.gene_validity import (
-    GeneValidityError,
     GeneValidityResult,
     GeneValidityUnavailable,
     ValidityAssertion,
