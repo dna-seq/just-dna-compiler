@@ -2840,9 +2840,9 @@ already does, where option 2 adds a selector grammar. The reporter can split the
 
 **Residuals** none yet.
 
-## RM498 — STRchive's locus grade moves into `gene_validity.csv`, and 0.10.0's `repeat_grades.csv` is deprecated
+## RM498 — STRchive's locus grade moves into `gene_validity.csv`, and `repeat_grades.csv` leaves 0.10.0 before it is published
 
-**Severity** low · **Status** open — **a minor, for 0.11 on the maintainer's answer; for the pm to place** · **Owner**
+**Severity** low · **Status** open — **a minor, 0.10: the 0.10.0 cut is redone** (placed by the pm, 2026-12-04, on the maintainer's word) · **Owner**
 format (`VALID_GENE_VALIDITY`, `GeneValidityRow`, `repeat_grades`), enricher (the STRchive pass) · **Motivating case**
 the maintainer's answer on desk [#470](https://github.com/fogbank-isles/desk/issues/470), 2026-12-04, relayed there by
 the pm · *related* RM294 (which shipped `repeat_grades.csv` in 0.10.0), RM24 (`gene_validity.csv`), RM276
@@ -2877,6 +2877,15 @@ words verbatim) are reversed by this answer.
    (`disease_id` empty, which the row model allows).
 5. **The deprecation.** `repeat_grades.csv` warns in 0.11 when present, and the 1.0 cleanup tracker carries its
    removal (row added with this filing). `manifest.repeat_grades` and `integrity`'s signature for it go at 1.0 too.
+
+**Placed (the pm, 2026-12-04): in 0.10, before the publish, so the cut is redone.** The maintainer, in the pm's session:
+"No, neither goes to 1.0 because release wasn't cut and published. All is fixed within 0.10.0. If release is published
+in github already as gh release it is to replaced." On 2026-12-04, `v0.10.0` has no tag on the origin, no GitHub
+release, and no PyPI upload (PyPI's newest is 0.9.0). So `repeat_grades.csv` never ships: no deprecation and no 1.0
+tracker row (that row is removed here). The lead builds it on the `0.10` branch and cuts 0.10.0 again, as the
+lead's [#535](https://github.com/fogbank-isles/desk/issues/535) plan has it. The publish question,
+[#494](https://github.com/fogbank-isles/desk/issues/494), then names the new cut. The open questions above (the key,
+the two-mode loci, the loci without MONDO, joining by gene) are the build's to settle, as the more complete behaviour.
 
 **Residuals** none yet.
 
@@ -2989,10 +2998,6 @@ reach authored tables — which is this item — an author warned off `outranks`
 Principle 3 says a deprecation belongs in a minor only where its audience can act on it. **The warning
 ships with the replacement, in whichever minor extends the overlay to authored tables; the removal is
 here.** That ordering is the item's own upgrade line under RM52.
-
-### `repeat_grades.csv` — STRchive's grade has moved into `gene_validity.csv` ([RM498](#rm498--strchives-locus-grade-moves-into-gene_validitycsv-and-0100s-repeat_gradescsv-is-deprecated))
-
-Shipped in 0.10.0 (RM294) as a derived table of its own. The maintainer's answer on desk #470 (2026-12-04) moves STRchive's grade into `gene_validity.csv`, so the table is deprecated in 0.11 and **removed at 1.0**: `repeat_grades.csv`, `RepeatGradeRow`, `manifest.repeat_grades` and the table's signature. Removing a table a published module may carry is major-only (P3).
 
 ### `module.version` — refusing a digitless version
 

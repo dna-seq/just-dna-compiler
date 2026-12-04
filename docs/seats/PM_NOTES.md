@@ -311,3 +311,7 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   answered "1"**, the shipped default; labelled taken. **#469**: the pm's default broke one-code-per-fix (the case
   belongs under `rsid_genotype_reads_as_two_events`). The person has not yet said to withdraw it and place the switch
   in 0.11.
+- **2026-12-04, the person: "All is fixed within 0.10.0"** (the release is not published, so no 1.0 and no 0.11 for
+  these). RM498 is placed in **0.10**, the cut redone, its 1.0 tracker row removed. #469's fix (the all-spellings case
+  moves to `rsid_genotype_reads_as_two_events`) also goes in 0.10; their answer is relayed on #469. On 12-04 there is
+  no v0.10.0 tag, no GitHub release and no PyPI upload.
