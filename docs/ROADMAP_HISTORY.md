@@ -1196,12 +1196,13 @@ root index of 2026-12-03 names `v1/1.3` current (schema 1.3.0, release 2026-11-2
 200 with 2026-11-22. Left alone, every 0.10.0 host would refuse the lane with "upgrade the enricher" and no upgrade to
 take.
 
-**Built.** `CLINVAR_GKM_BASE_URL` moves to `v1/1.3`. Checked first on the two manifests: the definitions of the two
-tables the lane reads, `allele` and `variation`, are equal between 1.2 and 1.3 (the `tables` map differs only in
-`changeEvent` and `root_values`, which it never reads), the builder and table spec are the same (`gkm-bundle-parquet`
-2.0.0, table spec 2.0), and the licence block is identical. The live manifest test passes on 1.3. One offline test
-compared the recorded slice's line with the pin; it now relabels the recorded index to the pinned line. No full
-rebuild was run (the two files are 2.3 GB); the next `cache rebuild --only clinvar_gkm` builds from 1.3.
+**Built.** `CLINVAR_GKM_BASE_URL` moves to `v1/1.3`. The manifests alone do not settle it: their `tables` entries
+carry only file, rows, size and hash, and `table_spec`'s column-set hash moved between 1.2 and 1.3. What does: the
+Parquet footers of `allele.parquet` and `variation.parquet` read on both lines have the same seven columns each, with
+equal types including nested fields; the builder (`gkm-bundle-parquet` 2.0.0) and the licence block are the same. A
+full build from 1.3 at the cut tree ran clean: 310,998 indel rows from 4,620,812 alleles, 219,863 with an rsID,
+`clinvar_gkm_2026-11-29`, both files verified against the manifest. The live manifest test passes on 1.3. One offline
+test compared the recorded slice's line with the pin; it now relabels the recorded index to the pinned line.
 
 **Residuals** won't fix — the line moved twice in eight days, and each move is a release of this repository; following
 the root index's `current` instead would take a schema change silently, which the pin exists to refuse. The pm may

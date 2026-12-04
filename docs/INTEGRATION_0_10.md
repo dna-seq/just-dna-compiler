@@ -183,7 +183,7 @@ under `strict` are 0.9's.
 - **`clinvar_draft` keeps a variation's narrowest papers first under `--max-citations`** and warns, aggregated by PMID,
   on a drafted citation ClinVar links to 10,000 or more variations (RM494, S173); the rows are kept.
 - **The ClinVar-GKM lane reads line `v1/1.3`** (RM499): ClinVar-GKM froze `v1/1.2` on 2026-12-03. The tables the lane
-  reads are defined the same; a host's next `cache rebuild --only clinvar_gkm` builds from the new line.
+  reads have the same Parquet columns; a host's next `cache rebuild --only clinvar_gkm` builds from the new line.
 - **Words only:** `placement_verdict` is documented as judged over every ALT the row lists (RM493, S172); no value
   moves. `ipd-imgt-hla` has a help line in the root `--help` (RM487).
 
@@ -262,7 +262,8 @@ The consumer most of 0.10's enricher work was built for (S156, S157, S161, S162,
    (§ 1.1); keep the rule for a `None` answer.
 3. **Share one FASTA-backed proxy** across its re-derive runs (S157, S166, § 1.2), and one answer store per host or
    one per worker as its layout wants (§ 1.3).
-4. **Read STRchive grades from gene-validity rows** by submitter and locus ID (§ 1.5).
+4. **Read STRchive grades from gene-validity rows** by submitter and locus ID (§ 1.5). They come only from
+   `strchive-validity`; `enrich` does not run it, so a re-derive that wants them runs that command too.
 
 **Check**
 

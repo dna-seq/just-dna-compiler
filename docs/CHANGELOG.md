@@ -89,8 +89,8 @@ upgrade note is [INTEGRATION_0_10.md](INTEGRATION_0_10.md). Publishing to PyPI i
 ## 2026-12-04 — RM499: the ClinVar-GKM lane reads line v1/1.3 (a patch, ships in the 0.10.0 re-cut)
 
 ClinVar-GKM froze `v1/1.2` on 2026-12-03 and publishes `v1/1.3` (release 2026-11-29), so the lane's pin moves. The two
-tables it reads, `allele` and `variation`, have the same definitions in both lines' manifests, and the licence is the
-same. Without it a 0.10.0 host would refuse the lane with RM470's "frozen, superseded by v1/1.3" and nothing to
+tables it reads, `allele` and `variation`, have the same columns and types in both lines' Parquet, the licence is the
+same, and a full build from 1.3 ran clean (310,998 indel rows). Without it a 0.10.0 host would refuse the lane with RM470's "frozen, superseded by v1/1.3" and nothing to
 upgrade to. Found by the re-cut's live network run.
 
 ## 2026-12-04 — RM488: the wheel-contents tests build the enricher once per run, whatever the worker count (a patch, ships in the 0.10.0 re-cut)
