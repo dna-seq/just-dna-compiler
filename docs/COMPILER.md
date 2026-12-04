@@ -2316,6 +2316,8 @@ analysis set calls and enrich records: author X:{x})`. The strict refusal, the c
 sentence, replaces the enricher's `may be a dbSNP merge, or a coordinate from another build` hedge, and appears as an
 `info` finding from `lookup_variant` when an rsID's loci are such a pair. The lint's `duplicate of row N — same key
 …` adds `; the two rows differ only as Y:{y} and X:{x}, … keep the X:{x} row` when two same-key rows are twins.
+`resolution.pseudoautosomal_twin(chrom, start, ref, loci, build=)` decides the twin (the X place, or `None`);
+`resolution_findings.pseudoautosomal_twin_reading(authored=, twin=)` only words the clause.
 
 The VRS coverage headline, as its format string, followed by one indented `  {count} allele(s):
 {reason}` line per gap reason, sorted by descending count then reason:
