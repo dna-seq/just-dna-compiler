@@ -324,3 +324,6 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   landed during - also absorbed. In short, minor waits for inprogress minor fixes and absorbs, isn't delayed for
   patches". So the pm's ask that the lead build RM487/RM488 before the re-cut was withdrawn: they ride only if landed
   by then. The lead was asked to record the rule in RELEASE_CYCLE.md.
+- **2026-12-04, the rule refined by the person:** "Do not hold cut if I named release urgent, hold otherwise." 0.10.0
+  is not urgent, so the re-cut holds for RM487/RM488 again; the lead was asked to add this to RELEASE_CYCLE.md step 9
+  (2bbcfe1f holds the first half).
