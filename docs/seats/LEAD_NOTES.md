@@ -48,9 +48,11 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   desk #469 case to `rsid_genotype_reads_as_two_events` (ALL_SPELLINGS_CLAIMED_CODE removed); 26e3cc06 adds RM496's
   honest half to ROADMAP_0_11 (main's ROADMAP.md copy goes at the merge, its RM_TOC anchor moves). RM498 (STRchive's
   grade into `gene_validity.csv`, `provisional`, `repeat_grades.csv` removed wholly) builds in Codex worktree
-  `.worktrees/010-rm498` (brief and log in the session scratchpad, `codex-rm498/`). Then: the lead's own read plus one
-  independent read of the RM498 diff, write RM498's Built/Residuals (its entry is on main's ROADMAP.md; at the cut it
-  goes to ROADMAP_HISTORY on 0.10 and RM294's closed record gets a pointer), a new cut branch `cut/v0.10.0-2` (0.9's
+  `.worktrees/010-rm498`. **Built and on `0.10` at e4594444 (pushed, 2026-12-04):** main merged in (ae06696a; RM490-RM494
+  ride, the maintainer), RM487+RM488 (7b8771a3; the maintainer: a non-urgent cut holds for unbuilt patches, RELEASE_CYCLE
+  6d70711e), RM498 (cee57d45, fixes after an independent review 235dc5f8, Built 0232108c, RM294 pointer e4594444); full
+  suite 8707 passed before the review fixes, touched suites 1472 after. **Next, the re-cut:** move RM487, RM488,
+  RM490-RM494, RM498 to ROADMAP_HISTORY (RM_TOC rows to shipped); INTEGRATION_0_10's known issues lose RM490; a new cut branch `cut/v0.10.0-2` (0.9's
   precedent): CHANGELOG cut heading re-dated with the post-cut entries under it, INTEGRATION_0_10 and the
   DERIVATION_RECORDS entry re-checked, the release record re-measured (BEFORE pinned `--with polars==<lock>`), suite at
   8 workers, strict docs, prerelease and `-m network` gates, CI dispatched on the cut branch, dists and SHA256SUMS
