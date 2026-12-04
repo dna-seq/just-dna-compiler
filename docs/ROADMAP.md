@@ -2374,7 +2374,7 @@ before its branch.
 
 ## RM490 — `lookup_variant` keyed by a coordinate asks ClinVar for no call, and the payload lists `clinvar` in `checked` beside an empty `clin_sig`
 
-**Severity** high · **Status** open — **a patch, built on `main` 2026-11-30, uncut** (sized `urgent` by the pm, 2026-11-30; triage-built) · **Owner** enricher
+**Severity** high · **Status** open — **a patch, built on `main` 2026-11-30; ships in the 0.10.0 re-cut** (the maintainer, 2026-12-04) (sized `urgent` by the pm, 2026-11-30; triage-built) · **Owner** enricher
 (`lookup._lookup_clin_sig`) · **Motivating case** S169 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator,
 2026-11-30, their tester's F179) · *related* RM125, RM134, S93
 
@@ -2436,7 +2436,7 @@ sentences will already say. It reopens if the reporter still asks for it after t
 
 ## RM491 — `positional_rows_unjoinable` tells a heteroplasmy row naming no variant that it joins by rsID and to run enrich
 
-**Severity** medium · **Status** open — **a patch, built on `main` 2026-11-30, uncut** (sized by the pm, 2026-11-30; triage-built) · **Owner** compiler
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-11-30; ships in the 0.10.0 re-cut** (the maintainer, 2026-12-04) (sized by the pm, 2026-11-30; triage-built) · **Owner** compiler
 (`positional._check_positional_joinability`) · **Motivating case** S170 in CONSUMER_SUGGESTIONS_HISTORY.md
 (just-module-creator, 2026-11-30, their tester's F180) · *related* RM43, RM131, S31
 
@@ -2477,7 +2477,7 @@ clause; no new code (that would be a minor and buys nothing here).
 
 ## RM492 — a pseudoautosomal variant authored on Y is called a "reference disagreement", and nothing says to author the X spelling
 
-**Severity** low · **Status** open — **a patch, built on `main` 2026-12-01, uncut** (sized by the pm, 2026-12-01; triage-built) · **Owner** compiler (`resolution._verify`,
+**Severity** low · **Status** open — **a patch, built on `main` 2026-12-01; ships in the 0.10.0 re-cut** (the maintainer, 2026-12-04) (sized by the pm, 2026-12-01; triage-built) · **Owner** compiler (`resolution._verify`,
 `resolution._authored_conflict`, `hints._check_duplicate_keys`) and enricher (`resolver.disagreement_message`,
 `lookup.lookup_variant`) · **Motivating case** S171 in CONSUMER_SUGGESTIONS.md (just-module-creator, 2026-12-01, their
 tester's F183) · *related* RM32, RM375, RM380
@@ -2548,7 +2548,7 @@ each on PAR1 and PAR2 where it applies; every behaviour test was red on the old 
 
 ## RM493 — `placement_verdict`'s vocabulary says "this allele", while a row's verdict is over every ALT at the locus
 
-**Severity** low · **Status** open — **a patch, built on `main` 2026-12-01, uncut** (the sentence; sized by the pm, 2026-12-01; triage-built) ·
+**Severity** low · **Status** open — **a patch, built on `main` 2026-12-01; ships in the 0.10.0 re-cut** (the maintainer, 2026-12-04) (the sentence; sized by the pm, 2026-12-01; triage-built) ·
 **Owner** format (`vocab.VALID_PLACEMENT_VERDICTS`, `ResolutionRow.placement_verdict`) and enricher
 (`placement.compare_placements`) · **Motivating case** S172 in CONSUMER_SUGGESTIONS.md (just-module-creator, 2026-12-01,
 their tester's F185) · *related* RM267, RM448, RM449, RM453
@@ -2599,7 +2599,7 @@ the authored allele's placement (the pm, 2026-12-01).
 
 ## RM494 — `clinvar_draft` spends its `--max-citations` slots on classification-method papers, drafted as studies of the variant
 
-**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-03, uncut** (sized by the pm, 2026-12-02; triage-built) · **Owner** enricher
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-03; ships in the 0.10.0 re-cut** (the maintainer, 2026-12-04) (sized by the pm, 2026-12-02; triage-built) · **Owner** enricher
 (`clinvar.citations_for`, `clinvar_draft._study_rows`) · **Motivating case** S173 in CONSUMER_SUGGESTIONS.md
 (just-module-creator, 2026-12-01, their tester's F184) · *related* RM118, S54
 

@@ -315,3 +315,7 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   these). RM498 is placed in **0.10**, the cut redone, its 1.0 tracker row removed. #469's fix (the all-spellings case
   moves to `rsid_genotype_reads_as_two_events`) also goes in 0.10; their answer is relayed on #469. On 12-04 there is
   no v0.10.0 tag, no GitHub release and no PyPI upload.
+- **2026-12-04, the person: "yes, should"**: RM490–RM494, built on main for the first patch, ship in the 0.10.0
+  re-cut. The pm adds RM487 and RM488, the two small unbuilt patches on the `0.10` branch, as the more complete set.
+  #468 answered "yes 1, yes 2" (relayed; the front's copy is stuck in the secretary's inbox, out of quota). The interview
+  is fully answered.
