@@ -215,6 +215,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S174** ClinVar's XML marks the drafted ACMG/Karbassi PMIDs as assertion methods — RM495 (a minor, 0.12): probe the bulk XML, a derived per-(variation, PMID) column, drop versus keep-marked at the interview
 - **S175** the literature pass never searches supplementary files and settles a body miss as absent — RM496 (a minor): the honest half in 0.11, the supplement search in 0.12
 - **S176** two weight scales in one module, said only in `weighting.note` — RM497 (a minor, 0.12): split the module, or label the scale per row, decided at the interview
+- **S177** just-dna-curation's modules carry no per-variant weights, so S176's case withdrew — taken into RM497, severity low, its placement the pm's
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -8677,3 +8678,17 @@ Option 1 is explicit per row and survives rows being reordered or reclassified. 
 **What exists downstream already:** the curation repository declares each module's scales, with their formula, cap and rounding, in its own vocabulary and computes the weights from them at export. So it could write either shape as soon as the format has one.
 
 Restated from the downstream lead seat (just-dna-curation, public).
+
+# From the forge, a comment on issue #54 (just-dna-curation's lead), 2026-12-04
+
+## S177 — just-dna-curation no longer needs a per-row weight scale: its modules carry no per-variant weights
+
+**Status — taken into [RM497](ROADMAP.md#rm497--a-module-with-two-weight-scales-can-say-so-only-in-weightingnote-so-a-consumer-sums-them), which stays open; its severity drops from medium to low.** Thank you for saying so. RM497 records your withdrawal: no module we know of mixes two scales now, and the gap you name stays for any module that sums weights. Whether 0.12's planning still asks the fork (one scale per module, or a per-row scale label), or the item waits for a second module that mixes scales, is the pm's call, and the item will say which. Nothing is needed from you; a module that writes `weight` empty is fine with the format as it is.
+<!-- triaged: taken into RM497 (a minor) · sha bda5c9a5daf9 -->
+
+*Posted 2026-12-04 as a comment on [dna-seq/just-dna-compiler#54](https://github.com/dna-seq/just-dna-compiler/issues/54#issuecomment-7425663942),
+S176's issue; taken into this inbox by triage the same day, its body verbatim below.*
+
+Update from just-dna-curation: the maintainer decided that our modules carry no per-variant weights (each row shows its direction and evidence tier; an overall number only from a published polygenic score). Coronary, the module that mixed two scales in one weight column, now writes every weight empty (dna-seq/just-dna-curation@4603716). So we no longer need this to ship. It still matters for any module that sums weights: the format can't say which scale a row's weight is on.
+
+---

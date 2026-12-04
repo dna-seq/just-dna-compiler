@@ -2801,7 +2801,7 @@ the enricher's own choices except the dependency weight and the licence reading,
 
 ## RM497 — a module with two weight scales can say so only in `weighting.note`, so a consumer sums them
 
-**Severity** medium · **Status** open — **a minor, 0.12; its fork goes to 0.12's interview** (sized by the pm, 2026-12-04) ·
+**Severity** low · **Status** open — **a minor, 0.12; its fork goes to 0.12's interview** (sized by the pm, 2026-12-04) ·
 **Owner** format (`VariantRow.weight`, `Weighting`) · **Motivating case** S176 in
 CONSUMER_SUGGESTIONS.md ([dna-seq/just-dna-compiler#54](https://github.com/dna-seq/just-dna-compiler/issues/54),
 just-dna-curation, 2026-11-29) · *related* RM92, S36, RM90
@@ -2837,6 +2837,8 @@ in one module, by the author's choice, already stated in prose.
 made (RM92) and each arm has a real cost, so it is an even minor's item under tic/tac. If the answer is "widen",
 the pm's recommendation for the interview is option 1, a per-row `weight_scale` id: it names rows the way the table
 already does, where option 2 adds a selector grammar. The reporter can split the module today with nothing built.
+
+**The motivating case withdrew (S177, 2026-12-04, a comment on #54).** just-dna-curation's maintainer decided its modules carry no per-variant weights (direction and evidence tier per row; an overall number only from a published polygenic score), and the coronary module now writes every `weight` empty (just-dna-curation@4603716). The reporter no longer needs this to ship, and says the gap stands for any module that sums weights. So no module known to us mixes two scales today: severity drops to low, and whether 0.12 still asks the fork, or the item parks until a second module mixes scales, is the pm's to place.
 
 **Residuals** none yet.
 
