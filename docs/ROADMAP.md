@@ -2367,7 +2367,9 @@ root `--help` lists `ipd-imgt-hla` with an empty description, where every other 
 **What it would be.** A one-line help naming the lane and that it is per host, and a test that every registered group
 carries one, so the next group cannot ship blank.
 
-**Residuals** none yet.
+**Built (2026-12-04, on the `0.10` branch, for the 0.10.0 re-cut).** The group's `typer.Typer` gets its `help=`; `test_every_command_group_says_what_it_is_in_the_root_help` (enricher/tests/test_cli_rendering.py) walks `app.registered_groups` and failed first on `ipd-imgt-hla` alone.
+
+**Residuals** none.
 
 ## RM488 — the wheel-contents sdist test builds the enricher in its source tree, and two xdist workers can build it at once
 
@@ -2385,7 +2387,9 @@ the dists (the cut's were built and checked apart).
 **What it would be.** Build once per session in a fixture shared across the file's tests, or pin the file to one
 worker (`xdist_group`).
 
-**Residuals** none yet.
+**Built (2026-12-04, on the `0.10` branch, for the 0.10.0 re-cut).** The `built` fixture builds once per run under a directory `flock` in a directory every xdist worker of that run shares (the base temp's parent under xdist, the base temp itself without), and later workers read that build. The flake itself was not reproduced on demand (it was an ordering race); the shared build removes the second concurrent `uv build` that caused it.
+
+**Residuals** none.
 
 ## RM489 — no public reader lists the `ensembl` lane's records in a GRCh38 window, so a curator cannot search the snapshot by gene or region
 
