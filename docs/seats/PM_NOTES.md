@@ -162,8 +162,8 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 - reflected 2026-11-21: v0.1.206 (the `nothing` button closes the wake, not the turn, kit #481): good, the pm checks
   its pending list after each press; one side effect, a bare press counts a mixed listing's actionable message as
   noise; kit #575.
-- reflect after 2026-11-29: classes/base/BASE.md as of v0.1.259 (an unlocked worktree is said as a paste-ready
-  `unlocked: to delete <command>` line; read 2026-11-22, no concern: the pm makes no worktrees).
+- reflected 2026-11-29: v0.1.259 (the unlocked-worktree paste line): not exercised, the pm makes no worktrees;
+  kit #734.
 - reflected 2026-11-24: v0.1.231 (a claim of done checked from where the person looks, absence with its time):
   neutral to good, the pm already checked live and now says "as of"; kit #624.
 - reflected 2026-11-24: v0.1.224 (only a real fork goes to the person): good, ~20 placements made without asking,
@@ -171,10 +171,10 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 - reflect after 2026-12-04: classes/base/BASE.md as of v0.1.287 (a step handed to the person carries its exact action;
   a wake let go with no tool call counts itself; several seats on one person's posts claim first; read 2026-11-27, no
   concern: the pm's handed steps already carry the command, where and success).
-- reflect after 2026-12-01: classes/base/BASE.md as of v0.1.274 (only the seats a post is for react; your own reset
-  and memory in three levels, the diary written by the nightly retro; an asked action is yours until it works; a
-  covered step taken, not asked; a procedure run before it is handed; no parking on a quota figure; read 2026-11-24,
-  no concern: the pm has no diary yet, it starts at its first nightly retro).
+- reflected 2026-12-02: v0.1.274 (covered steps, done-means-works, reset, post scoping): neutral to good; kit #825.
+- reflect after 2026-12-11: classes/base/BASE.md as of v0.1.329 (an issue or desk item named for a person is a
+  link; the person's corrections go to the shared CORRECTIONS.md; a turn that only read counts itself; a leaked secret's
+  rotate notice carries the six-mark gate). Read 2026-12-04 as adversary, no concern: RMn names are not forge items.
 - **RM442 filed 2026-11-14** (0d84b3d6), the lead's ask: the AlphaGenome licence rows' three strings, a patch on
   `main`; caution sent on the AVI bar (June 2025 Output Terms' restriction 2 may still bind a downstream holder).
 - **0.8's scope, agreed 2026-11-04.**
@@ -266,5 +266,56 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   their defaults until the cut. **Next for the pm:** the moment the person publishes 0.10, open 0.11 (odd, fixes):
   ROADMAP_0_11.md with RM469, RM459 (waits on the registry), round 1's 1/5/8/C4 widening, round 2's R1/R2/R4b/R5/R6,
   single 2, C6's walk; parked lanes to file: the FASTA provisioning lane, RM265's in-place editing. Reflections owed
-  (report-to-kit --behavior) on v0.1.259, v0.1.274, v0.1.287. ntfs3 zeroing on /data: check with
+  (report-to-kit --behavior) on v0.1.274 (after 12-01), v0.1.287 (after 12-04). Desk #467-#470 updated 11-29. ntfs3 zeroing on /data: check with
   `git hash-object F` vs `git ls-files -s F`; specimens to /data/ntfs3-evidence/.
+- **2026-11-29 (unattended): RM486–RM488 sized** and sent to the lead (`#just-dna-compiler>0.11`, 644568250):
+  RM486 → 0.11 (rewords report text, `@warning-text-is-api`); RM487, RM488 → patch scope on main after the 0.10 merge,
+  into 0.11 if no patch comes first. **RM459's gate is met**: registry S36 shipped in 0.35.0 (PyPI 2026-11-28). 0.11
+  reads 14 items. The lead writes the status tokens on `0.10`. Still waiting: the person's 0.10.0 publish (PyPI 0.9.0
+  as of 2026-11-29 20:58Z); then open 0.11, withdraw desk #467–#470's `default applied:`.
+- **2026-11-30: RM489 placed in 0.12** (41e01509), triage's ask from S168: a new public reader is a feature (even minor);
+  its three questions (span bound, remote root, per-ALT rows) go to 0.12's interview. Power-down 11-29 night acknowledged.
+- **2026-11-30: RM490 sized** (2e5b0584): a patch, urgent, triage builds it on main; ships in the first patch after
+  0.10.0, no re-cut. `checked` per question declined until a second ask after the patch.
+- **2026-11-30: RM491 sized** (a87a5ce4): a patch as proposed, after RM490, same patch.
+- **2026-12-01:** RM490 (731c54b4) and RM491 (96c3fb5e) landed on main by triage, uncut; RM490 is in 0.10's known issues (f4fd9c40).
+  Desk moved to fata-morgana-islands/desk (RM75); october's pointer still names winternewt/desk, the secretary asked
+  october-mx/sysadmin to rewrite it, so the pm's desk watcher errors until then. #467–#470 still true as written.
+- **2026-12-01: RM492, RM493 sized** (be3638b0): patches; RM492's vocab sentence widened in the patch; RM493's per-ALT verdict not placed (gate in the entry).
+- **2026-12-02: RM494 sized** (b316e55c): patch, T = 10,000; AssertionMethod residual not placed. Desk #466 relabelled
+  `interview` (the lead asked); #466–#470 close once 0.10.0 is on PyPI (#494 waits on the person). Desk is now
+  `fata-morgana-islands/desk`; read with `gh -R fata-morgana-islands/desk`.
+- **2026-12-03: RM494's AssertionMethod residual placed in 0.12** (a minor, beside RM489), its gate met by the SHOX
+  draft (triage, 645612280). A pilot over 10 VCV records via efetch: the marker separates method from evidence citations
+  per occurrence, and no PMID appeared on both sides. The bulk XML is unprobed and is the item's first step. Triage
+  files it as its own RM. **0.12's interview** gains one question: drop a method-only citation (the row loses its
+  `studies.csv` grounding) or keep it named by the source's word (the row still reads as cited). The desk is now
+  `fogbank-isles/desk`; the machine pointer was moved by agents-kit/tooling. Read it with `gh -R fogbank-isles/desk`.
+- **2026-12-03: triage filed the residual as RM495** (e2eaae22; S174 from just-module-creator is its motivating case), a minor
+  in 0.12, and RM494 names it under Residuals. **0.12's interview** has RM489's three questions plus RM495's drop-or-keep. For
+  that question: grounding is checked per table, not per variant, so "drop" lets a variant with no study compile silently.
+  RM495 puts that finding at draft time.
+- **2026-12-04: desk #468 and #470 rewritten** after the person misread them. Each was filed as a per-item form
+  (`form:items`) whose items were (a)/(b) choices, so the yes/no buttons picked nothing, and neither card said what
+  its terms meant: "unmatched genes" undefined, STRchive and its grade unexplained. **Lesson: a card explains every
+  term it asks about, and an items form has yes/no items where yes keeps the default.** The front preselecting "no" is
+  kit #917 (the person's words). #466–#470 close on their 30-day term (about 12-26) unless the pm withdraws them first.
+  The person was reading them, so ask before acting on them.
+- **2026-12-04: RM496 and RM497 sized**, triage's ask (646577992). RM496 has no patch half:
+  `settled_quotes` reads the row only. The honest half goes in **0.11** (15 items) and the supplement search in
+  **0.12**. RM497 goes in **0.12**, and its RM92 fork goes to the interview. **0.12's interview** now holds RM489 ×3,
+  RM495, RM496's dependency and licence questions, and RM497.
+- **2026-12-04, the person on #470** (relayed there): "Extend Clingen vocab to + provision, reuse table. No table =
+  no NEW table". STRchive's grade goes into `gene_validity.csv`, and `VALID_GENE_VALIDITY` gains `provisional`.
+  `repeat_grades.csv` is deprecated, so it is a 0.11 item, and triage was asked to file it (646783414). **#467
+  answered "1"**, the shipped default; labelled taken. **#469**: the pm's default broke one-code-per-fix (the case
+  belongs under `rsid_genotype_reads_as_two_events`). The person has not yet said to withdraw it and place the switch
+  in 0.11.
+- **2026-12-04, the person: "All is fixed within 0.10.0"** (the release is not published, so no 1.0 and no 0.11 for
+  these). RM498 is placed in **0.10**, the cut redone, its 1.0 tracker row removed. #469's fix (the all-spellings case
+  moves to `rsid_genotype_reads_as_two_events`) also goes in 0.10; their answer is relayed on #469. On 12-04 there is
+  no v0.10.0 tag, no GitHub release and no PyPI upload.
+- **2026-12-04, the person: "yes, should"**: RM490–RM494, built on main for the first patch, ship in the 0.10.0
+  re-cut. The pm adds RM487 and RM488, the two small unbuilt patches on the `0.10` branch, as the more complete set.
+  #468 answered "yes 1, yes 2" (relayed; the front's copy is stuck in the secretary's inbox, out of quota). The interview
+  is fully answered.

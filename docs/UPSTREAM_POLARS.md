@@ -143,6 +143,11 @@ The verdict above stands. Every entry that could reach us was checked against th
   column null in every row, panics on 2.2.0 ("validity mask length must match the number of values"); 2.1.0
   returns nulls. We call none of `concat_list`, `list.any` or `median` (grepped). No open issue on polars'
   tracker carries the message (searched 19:03Z); filing it is just-vcf's, on its person's word.
+  **Filed by another user meanwhile** (pointed out by just-vcf's upstream liaison, read live 2026-11-29 19:01Z):
+  pola-rs/polars#31086 (2026-11-24 23:44Z, open, the same panic text), and its fix #31088 "Use the stored length of
+  scalar columns in concat_list" (open, approved, not merged; `list.eval` on an all-null column returns a scalar
+  column whose logical length gave a 1-bit mask for N rows). just-vcf's repro panics at the same frame, so very
+  likely one defect. Still does not reach us; re-read at the next polars release.
 
 **Sorted: breaks us in the digest only, as every 2.x release does** (the 2.0/2.1 verdict above). Our lock takes
 2.2.0 at the weekly bump of 2026-12-01; the release after it moves every `artifact.digest` with the content equal,

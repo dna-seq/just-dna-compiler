@@ -2297,6 +2297,26 @@ different situations a consumer must not collapse:
 - `resolution.csv names N of them, but at more than one locus or at one the row's own allele
   contradicts, so the compiler leaves them unplaced rather than picking`.
 
+**Rows that name no variant at all** (no `rsid` and no `chrom`+`start`; only `heteroplasmy.csv` can hold
+one, since its identity columns are optional) are counted apart since RM491 (S170), because neither
+half of the sentence above is true of them and no enrich run can place them. When every unplaced row is
+one, the sentence after the phrase reads `… have no chrom+start and no rsid either, so they name no variant:
+no VCF record selects them by either key and no pass can place them; give each row the variant it is about
+(rsid, or chrom+start).` When the table holds both shapes, the rsID clause is scoped (`joins by rsID only for
+N of them`), `{detail}` speaks for those rows, and `The other M name no variant at all (no rsid and no
+chrom+start): …` follows with the same remedy. The phrase and the code `positional_rows_unjoinable` are
+unchanged.
+
+**`rsid_coordinate_disagrees` on a pseudoautosomal twin** (RM492, S171). When the authored coordinate is on Y, is
+the `par_partner` of a locus the table holds, and carries the same `ref`, the disagreement is one place spelled on
+two contigs rather than a merge or another build. The pinned phrase `(reference disagreement` is followed by ` — Y:{y}
+is the pseudoautosomal twin of X:{x}, one place spelled on two contigs, and the X spelling is the one a GRCh38
+analysis set calls and enrich records: author X:{x})`. The strict refusal, the code and the recorded
+`authored_event=different_event` are unchanged. The same clause follows `positional_identity_contradicted`'s `chrom`
+sentence, replaces the enricher's `may be a dbSNP merge, or a coordinate from another build` hedge, and appears as an
+`info` finding from `lookup_variant` when an rsID's loci are such a pair. The lint's `duplicate of row N — same key
+…` adds `; the two rows differ only as Y:{y} and X:{x}, … keep the X:{x} row` when two same-key rows are twins.
+
 The VRS coverage headline, as its format string, followed by one indented `  {count} allele(s):
 {reason}` line per gap reason, sorted by descending count then reason:
 

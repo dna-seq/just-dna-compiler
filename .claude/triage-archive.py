@@ -41,9 +41,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # triage_conf, beside this script
 import triage_conf as conf  # noqa: E402
 
-PREFIX = conf.text("PREFIX", "S")
-INBOX = conf.path("INBOX", "docs/FEEDBACK.md", here=True)  # this worktree's, where the reply was written (#262)
-HISTORY = conf.path("HISTORY", None, here=True) or (INBOX.with_name(f"{INBOX.stem}_HISTORY{INBOX.suffix}") if INBOX else None)
+PREFIX, INBOX, HISTORY = conf.local_documents(here=True)
 _need = conf.need
 INBOX = _need(INBOX, "INBOX")  # the archive always needs the inbox
 LEDGER = HERE / "triage-state.py"

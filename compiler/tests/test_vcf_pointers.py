@@ -137,8 +137,10 @@ def test_the_reported_case_mt_heteroplasmy_as_it_shipped(tmp_path: Path) -> None
     findings = _pointer_findings(validate_spec(spec).warnings)
     assert len(findings) == 1, findings  # one aggregated line, not one per row
     collision = findings[0]
-    heteroplasmy_rows = len(list(csv.DictReader((spec / "heteroplasmy.csv").open())))
-    variant_rows = len(list(csv.DictReader((spec / "variants.csv").open())))
+    with (spec / "heteroplasmy.csv").open() as handle:
+        heteroplasmy_rows = len(list(csv.DictReader(handle)))
+    with (spec / "variants.csv").open() as handle:
+        variant_rows = len(list(csv.DictReader(handle)))
     assert f"heteroplasmy.csv source_field=AF ({heteroplasmy_rows} row(s))" in collision
     assert f"variants.csv callable_from=DP ({variant_rows} row(s))" in collision
     assert VCF_COLLISION_REASONS["AF"] in collision
@@ -202,7 +204,8 @@ def test_the_reported_case_a_pointer_at_a_value_list_with_no_rule(tmp_path: Path
     findings = _pointer_findings(validate_spec(spec).warnings)
     assert len(findings) == 1, findings
     finding = findings[0]
-    rows = len(list(csv.DictReader((spec / "repeat_alleles.csv").open())))
+    with (spec / "repeat_alleles.csv").open() as handle:
+        rows = len(list(csv.DictReader(handle)))
     assert "repeat_alleles.csv source_field=FORMAT/AD (Number=R" in finding
     assert VCF_NUMBER_MEANINGS["R"] in finding
     assert f"{rows} row(s), source_element empty" in finding
@@ -421,7 +424,8 @@ def test_the_count_is_authored_rows_even_when_the_rsids_expand(tmp_path: Path) -
     genuinely expands; `mt_heteroplasmy` is coordinate-authored and would never have shown it."""
     spec = _copy_spec(_EXAMPLES / "pathogenic_clinvar", tmp_path / "clinvar")
     _rewrite(spec / "variants.csv", callable_from="DP")
-    authored = len(list(csv.DictReader((spec / "variants.csv").open())))
+    with (spec / "variants.csv").open() as handle:
+        authored = len(list(csv.DictReader(handle)))
 
     result = compile_module(spec, tmp_path / "out")
     assert result.success, result.errors

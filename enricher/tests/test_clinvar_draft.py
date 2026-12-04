@@ -14,6 +14,7 @@ import pytest
 from just_dna_compiler.compiler import compile_module
 from just_dna_compiler.draft import PartialRow, RowOutcome
 from just_dna_enricher.clinvar_draft import (
+    _BROAD_CITATION_VARIATIONS,
     _MATCH_ON,
     DEFAULT_CLIN_SIG,
     ClinVarDraftResult,
@@ -1245,3 +1246,62 @@ def test_an_indel_record_is_drafted_with_its_own_coordinate_and_a_substitution_k
     ]
     assert any("1 indel rsID(s) (rs1057516393)" in w and "(RM449)" in w for w in result.warnings)
     assert is_indel_record(_S158[0]) and is_indel_record(_S158[1]) and not is_indel_record(_panel_record())
+
+
+# ── RM494: the cap is spent on the narrowest papers first, and a broad one is named ──────────────
+
+#: ACMG/AMP 2015, the framework S173 found drafted as a study on 29 of a SHOX draft's 60 rows.
+_ACMG_2015 = "25741868"
+#: Two real PALB2 papers stand in for studies of the variant; only their breadth in the fixture matters.
+_NARROW = ("31206626", "33471991")
+
+
+def _cite(snapshot: Path, links: list[tuple[str, str]]) -> None:
+    """Write the snapshot's citations table, plus enough other variations citing ACMG 2015 to make it a
+    framework by the drafter's bar, as ClinVar's 900,244 are."""
+    others = [(str(9_000_000 + i), _ACMG_2015) for i in range(_BROAD_CITATION_VARIATIONS)]
+    rows = links + others
+    (snapshot / "citations").mkdir()
+    pl.DataFrame({"variation_id": [v for v, _ in rows], "pmid": [p for _, p in rows]}).write_parquet(
+        snapshot / "citations" / "citations.parquet"
+    )
+
+
+def _studies(spec: Path) -> list[dict]:
+    with (spec / "studies.csv").open(encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+def test_the_cap_takes_the_narrow_paper_and_names_the_framework_it_kept(tmp_path: Path) -> None:
+    """Ordered by the PMID string, `25741868` sorts ahead of `31206626` and took the one slot."""
+    snapshot = _snapshot_of(tmp_path, _PALB2)
+    first, second, third = (r["variation_id"] for r in _PALB2)
+    _cite(snapshot, [(first, _ACMG_2015), (first, _NARROW[0]), (second, _ACMG_2015), (third, _NARROW[1])])
+    spec = _spec_dir(tmp_path)
+    result = draft_gene_panel(spec, ["PALB2"], snapshot=snapshot, max_citations=1)
+    cited = {(row["rsid"], row["pmid"]) for row in _studies(spec)}
+    by_variation = {r["variation_id"]: r["rsid"] for r in _PALB2}
+    assert cited == {
+        (by_variation[first], _NARROW[0]),
+        (by_variation[second], _ACMG_2015),
+        (by_variation[third], _NARROW[1]),
+    }, "the narrow paper wins the slot; the framework is kept only where nothing narrower exists"
+    (named,) = [w for w in result.warnings if "classification method" in w]
+    assert f"{_ACMG_2015} ({_BROAD_CITATION_VARIATIONS + 2:,} variations, 1 row(s))" in named
+    assert named.startswith("1 drafted studies.csv row(s)")
+    assert [w for w in result.warnings if "--max-citations 1)" in w], "the capped one is still counted"
+
+
+def test_no_framework_drafted_means_no_sentence(tmp_path: Path) -> None:
+    snapshot = _snapshot_of(tmp_path, _PALB2)
+    first = _PALB2[0]["variation_id"]
+    _cite(snapshot, [(first, _ACMG_2015), (first, _NARROW[0])])
+    result = draft_gene_panel(_spec_dir(tmp_path), ["PALB2"], snapshot=snapshot, max_citations=1)
+    assert not [w for w in result.warnings if "classification method" in w]
+
+
+def test_breadth_orders_and_the_pmid_breaks_ties() -> None:
+    records = [{**_RECORD, "variation_id": "1"}]
+    links = {"1": ["40000000", "30000000", "20000000"]}
+    rows, dropped, _ = _study_rows(records, links, 2, set(), {"40000000": 1, "30000000": 1, "20000000": 5})
+    assert [r.pmid for r in rows] == ["30000000", "40000000"] and dropped == 1

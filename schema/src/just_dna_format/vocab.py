@@ -809,10 +809,15 @@ VALID_RESOLUTION_STATUS: frozenset[str] = frozenset({"resolved", "not_found", "a
 # There is no `different_event` member on purpose: a placement two authorities disagree about is
 # withheld, so that answer never reaches a written row.
 #
-# * `same_event`  — the witness places the same event (one VRS id, or one left-aligned spelling).
+# * `same_event`  — the witness places the same event (one VRS id, or one left-aligned spelling) for every
+#                   ALT the row lists.
 # * `undecided`   — the witness placed it in another spelling and nothing this run held could settle
 #                   whether the two are one event (no sequence: an offline run). Never agreement.
-# * `unplaced`    — the witness was asked and holds no placement of this allele: one witness only.
+# * `unplaced`    — the witness was asked and some ALT this row lists has no placement by it, so the row
+#                   does not read as confirmed: one witness only. The verdict is over **every** ALT at the
+#                   locus, never one allele (`placement.compare_placements`, RM493): a multi-allelic row
+#                   whose witness holds the allele a module is about but not another ALT reads `unplaced`
+#                   (HFE's `rs1800562` at 6:26092913 G>A,T, which ClinVar holds as G>A only).
 VALID_PLACEMENT_VERDICTS: frozenset[str] = frozenset({"same_event", "undecided", "unplaced"})
 
 # ── Authored-event verdict (0.8, RM375) ──────────────────────────────────────────────────────────
@@ -826,7 +831,11 @@ VALID_PLACEMENT_VERDICTS: frozenset[str] = frozenset({"same_event", "undecided",
 # * `same_event`      — the authored coordinate is another spelling of the locus's event (an indel
 #                       anchored elsewhere inside its repeat, a padded substitution).
 # * `different_event` — the reference was read, or the event is a substitution, and the authored
-#                       coordinate lies outside every spelling of the event.
+#                       coordinate lies outside every spelling of the event on the locus's contig. A Y
+#                       coordinate at the pseudoautosomal partner of an X locus, with the same `ref`,
+#                       reads `different_event` too: the same place on the other contig, which is no
+#                       respelling the compiler can fill and which a GRCh38 analysis set does not call,
+#                       so the compiler names it as that twin and the X spelling to author (RM492).
 # * `undecided`       — nothing this run held could settle it: no reference read (an offline run), a
 #                       symbolic allele, a repeat longer than the read window. Never agreement.
 VALID_AUTHORED_EVENT_VERDICTS: frozenset[str] = frozenset({"same_event", "different_event", "undecided"})

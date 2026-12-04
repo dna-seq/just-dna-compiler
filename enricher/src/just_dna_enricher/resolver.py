@@ -20,12 +20,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import duckdb
-from just_dna_compiler.resolution import LocusSpelling, site_verdicts
+from just_dna_compiler.resolution import LocusSpelling, pseudoautosomal_twin, site_verdicts
 from just_dna_compiler.resolution_findings import (
     coordinate_disagrees,
     expanded_to_multiple_loci,
     locus_cannot_host,
     no_hosting_locus,
+    pseudoautosomal_twin_reading,
     resolution_not_injected,
     skipped_cross_build,
     unresolved_rsid,
@@ -1110,16 +1111,28 @@ def coordinate_disagreement(
     """
     if coordinate_verdict(chrom, start, ref, loci) is not False:
         return None
-    return disagreement_message(rsid, chrom, start, loci)
+    return disagreement_message(rsid, chrom, start, loci, ref=ref)
 
 
-def disagreement_message(rsid: str, chrom: str | None, start: int | None, loci: Sequence[dict]) -> str:
-    """The sentence a `False` verdict is reported as, in one place so the two callers cannot drift."""
+def disagreement_message(
+    rsid: str, chrom: str | None, start: int | None, loci: Sequence[dict], *, ref: str | None = None
+) -> str:
+    """The sentence a `False` verdict is reported as, in one place so the two callers cannot drift.
+
+    A Y coordinate that is the pseudoautosomal twin of a locus (same `ref` at the partner position) is
+    read as that, not as a merge or another build (RM492): one place on two contigs, and the X spelling
+    is the one to author. The verdict stays `False`, as the compiler's refusal does.
+    """
     places = sorted({_place(lo.get("chrom"), lo.get("start")) for lo in loci})
-    return (
-        f"{rsid} authored at {_place(chrom, start)}, but Ensembl maps {rsid} to {places} "
-        f"(reference disagreement — may be a dbSNP merge, or a coordinate from another build)."
+    twin = pseudoautosomal_twin(
+        chrom, start, ref, ((lo.get("chrom"), lo.get("start"), lo.get("ref")) for lo in loci)
     )
+    reading = (
+        pseudoautosomal_twin_reading(authored=_place(chrom, start), twin=f"{twin[0]}:{twin[1]}")
+        if twin
+        else "may be a dbSNP merge, or a coordinate from another build"
+    )
+    return f"{rsid} authored at {_place(chrom, start)}, but Ensembl maps {rsid} to {places} (reference disagreement — {reading})."
 
 
 def check_rsid_coordinates(
@@ -1190,7 +1203,7 @@ def check_rsid_coordinates(
             if any((key, column) in answered for column in _COORDINATE_FIELDS):
                 answered_count += 1
                 continue
-            disagreements.append(disagreement_message(rsid, chrom, start, loci))
+            disagreements.append(disagreement_message(rsid, chrom, start, loci, ref=ref))
     return PairCheck(
         disagreements=disagreements,
         subjects=subjects,

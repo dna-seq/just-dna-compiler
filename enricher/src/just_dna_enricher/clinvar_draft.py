@@ -37,7 +37,8 @@ silently changes which variant the row *is*.
 
 import csv
 import logging
-from collections.abc import Iterable, Sequence
+from collections import defaultdict
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -54,7 +55,7 @@ from just_dna_format.vrs import in_pseudoautosomal_region, normalize_chrom
 from pydantic import ValidationError
 
 from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG
-from just_dna_enricher.clinvar import citations_for, clinvar_dataset_label, select_by_gene
+from just_dna_enricher.clinvar import _citation_breadth, citations_for, clinvar_dataset_label, select_by_gene
 from just_dna_enricher.clinvar_gkm import bare_digest
 from just_dna_enricher.download import ensure_clinvar_snapshot
 from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
@@ -543,11 +544,19 @@ def _superseded_rsid_rows(path: Path, ambiguous: set[str]) -> list[str]:
 DEFAULT_MAX_CITATIONS = 3
 
 
+#: A PMID ClinVar links to this many variations or more is reported as a likely classification method
+#: rather than a study of the variant (RM494). Measured on `clinvar_2026-11-15`: 8 PMIDs reach it, among
+#: them ACMG/AMP 2015 (900,244) and Karbassi 2016 (45,041); the next tier down, 1,000, holds 54 and
+#: reaches large evidence papers. A report's bar, never a drop: nothing is refused for crossing it.
+_BROAD_CITATION_VARIATIONS = 10_000
+
+
 def _study_rows(
     records: Sequence[dict],
     links: dict[str, list[str]],
     limit: int,
     coordinate_only: set[str],
+    breadth: Mapping[str, int] | None = None,
 ) -> tuple[list[StudyRow], int, int]:
     """ClinVar's own literature links → `studies.csv` rows, deduplicated per (variant, pmid).
 
@@ -563,6 +572,12 @@ def _study_rows(
     published carries them, so the drafter must survive one too. Returns the counts so the caller can
     report both reasons apart: a citation over the `--max-citations` cap is a choice, an unusable one
     is a defect in the source.
+
+    **The cap is spent on the narrowest papers first (RM494).** `breadth` is how many variations ClinVar
+    links each PMID to; a variation's PMIDs are taken in ascending breadth, the PMID as the tie-break so
+    a re-draft writes the same rows (P7). Ordered by the PMID alone, ACMG/AMP 2015 sorted ahead of most
+    later papers and took a slot on 102,358 of the 170,699 variations with more than three citations.
+    A broad paper is still drafted where the variation has fewer narrower citations than the cap.
     """
     rows: list[StudyRow] = []
     seen: set[tuple] = set()
@@ -588,7 +603,8 @@ def _study_rows(
                 "ref": (record.get("ref") or "").strip() or None,
             }
         )
-        for pmid in pmids[:limit]:
+        ranked = sorted(pmids, key=lambda pmid: ((breadth or {}).get(pmid, 0), pmid))
+        for pmid in ranked[:limit]:
             key = (rsid, coordinate.get("chrom"), coordinate.get("start"), pmid)
             if key in seen:
                 continue
@@ -599,6 +615,34 @@ def _study_rows(
                 unusable += 1
         dropped += max(0, len(pmids) - limit)
     return rows, dropped, unusable
+
+
+def _broad_citations(studies: Sequence[StudyRow], breadth: Mapping[str, int]) -> str | None:
+    """One sentence naming the drafted rows whose PMID ClinVar links to `_BROAD_CITATION_VARIATIONS` or more
+    variations, aggregated by PMID (RM494), or `None`.
+
+    Such a paper is usually the framework a submitter classified with (S173: ACMG/AMP 2015 on 29 of a SHOX
+    draft's 60 rows), so the row reads as cited while it witnesses nothing about the variant. It is
+    reported and kept: a count is evidence about the paper, not a verdict on the row, and the author is
+    the one who reads it (`@refutation-withholds`). Counted over the rows this run drafted, which the
+    narrowest-first cap already limited to variations with fewer narrower citations than the cap.
+    """
+    rows_by_pmid: dict[str, int] = defaultdict(int)
+    for row in studies:
+        if breadth.get(row.pmid, 0) >= _BROAD_CITATION_VARIATIONS:
+            rows_by_pmid[row.pmid] += 1
+    if not rows_by_pmid:
+        return None
+    named = ", ".join(
+        f"{pmid} ({breadth[pmid]:,} variations, {count} row(s))"
+        for pmid, count in sorted(rows_by_pmid.items(), key=lambda item: (-breadth[item[0]], item[0]))
+    )
+    return (
+        f"{sum(rows_by_pmid.values())} drafted studies.csv row(s) cite a PMID ClinVar links to "
+        f"{_BROAD_CITATION_VARIATIONS:,} or more variations, more likely the classification method a "
+        f"submitter used than a study of the variant: {named}. Each was kept only because its variation "
+        f"has fewer narrower citations than --max-citations; review them before keeping."
+    )
 
 
 def _resolve_snapshot(snapshot: Path | None, *, offline: bool, download: bool) -> tuple[Path, list[str]]:
@@ -878,7 +922,11 @@ def draft_gene_panel(
             "(a published snapshot now carries the table, so re-provisioning an empty cache also gets it)."
         )
     else:
-        studies, dropped, unusable = _study_rows(records, links, max_citations, ambiguous)
+        breadth = _citation_breadth(reference, {pmid for pmids in links.values() for pmid in pmids})
+        studies, dropped, unusable = _study_rows(records, links, max_citations, ambiguous, breadth)
+        broad = _broad_citations(studies, breadth)
+        if broad:
+            warnings.append(broad)
         if studies:
             reports.append(
                 append_rows(

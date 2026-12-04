@@ -206,6 +206,15 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S165** which contigs a local FASTA binds, and a file binding all 25 — taken into RM385 (0.10)
 - **S166** one local sequence source reaching every read (a lane, a resolver field, the CIViC drafter) — taken into RM385 (0.10)
 - **S167** a `.fai` writer beside the FASTA reader — taken into RM385 (0.10), `write_fasta_index` and `fasta index`
+- **S168** a public reader of the `ensembl` lane's records in a GRCh38 window, to search by gene or region — filed as RM489 (a minor)
+- **S169** a coordinate-keyed `lookup_variant` asks ClinVar for no call — filed as RM490 (a patch, proposed)
+- **S170** a heteroplasmy row naming no variant is told to run enrich — filed as RM491 (a patch, proposed)
+- **S171** a PAR variant authored on Y is refused as a "reference disagreement" — RM492 (a patch, built): the sentences name the twin and the X spelling
+- **S172** `placement_verdict` reads `unplaced` on a multi-allelic row whose authored allele the witness holds — RM493 (a patch, built): the words say every ALT; a per-ALT verdict is not placed
+- **S173** `clinvar_draft` drafts the ACMG guideline as a study — RM494 (a patch, built): narrowest papers first under the cap, and the frameworks it kept are named, not dropped
+- **S174** ClinVar's XML marks the drafted ACMG/Karbassi PMIDs as assertion methods — RM495 (a minor, 0.12): probe the bulk XML, a derived per-(variation, PMID) column, drop versus keep-marked at the interview
+- **S175** the literature pass never searches supplementary files and settles a body miss as absent — RM496 (a minor): the honest half in 0.11, the supplement search in 0.12
+- **S176** two weight scales in one module, said only in `weighting.note` — RM497 (a minor, 0.12): split the module, or label the scale per row, decided at the interview
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -8349,3 +8358,322 @@ The first full read stays a separate call: `FastaReference(...).contig_identity(
 ENRICHER.md's provisioning section now names the command instead of only `samtools faidx`.
 
 <!-- triaged: taken into RM385 (0.10, preview finding) · sha 48aee4131886 -->
+
+# From just-module-creator's liaison, for its lead (their RM148, issue #7), 2026-11-29
+
+## S168 — no public reader lists the `ensembl` lane's records in a GRCh38 window, so a curator cannot search it by gene or region
+
+**Status — filed as [RM489](ROADMAP.md#rm489--no-public-reader-lists-the-ensembl-lanes-records-in-a-grch38-window-so-a-curator-cannot-search-the-snapshot-by-gene-or-region), a minor (a new public function beside `lookup_loci`, additive); the pm places the release.** Reproduced: on 0.9.0 and on `main` the lane's only public reads are `lookup_loci` by rsID or by exact allele, and nothing lists a window. Measured on this machine's lane: the per-chromosome files are sorted by `start`, so a window prunes row groups; BRCA1's MANE span holds 61,008 records, read in 0.38 s cold, while chr17 whole holds 39.9 million, so your bound or a `limit` with a cut flag is part of the shape. Your candidate is the entry's candidate; still open there are the `alts` spelling (the snapshot spells a multi-allelic site two ways, so rows go per ALT or say which), whether a span bound refuses, and whether the remote root the other readers took in 0.9 reaches this one. Meanwhile: nothing changes for verification, and you are right not to scan our layout; the search waits on RM489.
+<!-- triaged: filed RM489 (a minor) · sha 898fd5331ac9 -->
+
+*Filed 2026-11-29 by just-module-creator (liaison seat, for its lead; their RM148, from their issue #7).*
+
+**What we ran.** An author asked our plugin to find candidate variants in the Ensembl snapshot
+(`locations`' `ensembl` lane, `just-dna-seq/ensembl_variations_split`) by gene or by region, beside the
+verification it already does by rsID. Read on the enricher we install (0.9.0, from PyPI):
+
+- `resolver.lookup_loci(reference, rsids, positions, ...)` answers by rsID or by an exact
+  `(chrom, start, ref, alt)`. Its docstring calls it the public cache lookup; nothing beside it lists the
+  records whose `start` falls in a window.
+- `gene_spans.gene_span(symbol)` gives a gene's MANE span, so the gene half is a span plus a window.
+- The registry's keyed lane lookup compares `homo_sapiens`' `id`, `chrom` and `start` exactly
+  (`key_compare.KEY_COMPARES`), so the deployment cannot answer a range either (filed there separately).
+
+**What we expected.** A public call over the injected reference, as `lookup_loci` is.
+
+**What we do meanwhile.** Nothing: the lane's parquet layout is yours, and a range scan built on our side would read that layout, which our rules forbid
+(no reach into an upstream private surface). The search waits on this; verification is unaffected.
+
+**Candidate.** `variants_in_region(reference, chrom, start, end, *, limit) -> (rows, truncated)` beside
+`lookup_loci`: inclusive 1-based GRCh38 bounds, chromosome spelled any way `normalize_chrom` accepts,
+each row `id`, `chrom`, `start`, `ref`, `alts` as the lane holds them, sorted by `start` then `id`, and
+`truncated` (or a count) saying when `limit` cut it, so a caller never reads a cut list as the whole
+window. The same `rsid_index`/inject-only rules as `lookup_loci`. A gene stays the caller's
+(`gene_span` then this). If a window over a whole chromosome is too dear for the layout, a stated
+maximum span is a fine refusal.
+
+# From just-module-creator's liaison, their tester's F179, 2026-11-30
+
+## S169 — `lookup_variant` keyed by a coordinate lists `clinvar` in `checked` and returns no ClinVar call, for variants ClinVar calls pathogenic
+
+**Status — accepted, filed as [RM490](ROADMAP.md#rm490--lookup_variant-keyed-by-a-coordinate-asks-clinvar-for-no-call-and-the-payload-lists-clinvar-in-checked-beside-an-empty-clin_sig), proposed a patch, for the pm to size.** Reproduced on 0.9.0 and `main` offline against this machine's lanes, all four of your rows. The cause is as you read it: `_lookup_clin_sig` asks only at `hint.loci`, which a position key never fills, and returns silently. `_lookup_pubmind` already adds the authored coordinate; its comment explains the ClinVar leg's difference by the rsID path, and the position path was missed. Proposed: your (a) and (b) together, ask at the resolved loci and at the authored allele, and give the not-asked and none-held outcomes each a sentence naming the alleles (an authored allele is read at your spelling, not checked against Ensembl). On `checked`: it names the coordinate links that answered, pinned by a test on the rsID path, so `clinvar` there says ClinVar's coordinate link found `rs1800562`, not that a call was looked for. A per-question `checked` would be a new field, a minor, kept as RM490's residual. **Meanwhile:** pass a single `rsid_candidates` entry back as `rsid=`; your "both keys" row already returns the call.
+<!-- triaged: filed RM490 (a patch) · sha 32432523c52f -->
+
+*Filed 2026-11-30 by just-module-creator (liaison seat; found by its tester as their F179). Severity for us: high.*
+
+**What we ran.** The installed enricher 0.9.0 (PyPI), in process, with `offline=True` against the
+local Ensembl and ClinVar snapshots (the tester also saw it online and through our MCP tool, which
+passes the hint through unchanged):
+
+| call | `clin_sig` | `loci` | `checked` | `rsid_candidates` |
+|---|---|---|---|---|
+| `lookup_variant(rsid="rs1800562")` (HFE C282Y) | pathogenic, 2 stars | 1 | `{ensembl}` | `[]` |
+| `lookup_variant(chrom="6", start=26092913, ref="G", alts="A")` | `[]` | 0 | `{clinvar, ensembl}` | `[rs1800562]` |
+| both keys together | pathogenic, 2 stars | 1 | `{ensembl}` | `[rs1800562]` |
+| `rsid="rs199474657"` vs `chrom="MT", start=3243, ref="A", alts="G"` (m.3243A>G) | 3-star call vs `[]` | 1 vs 0 | same pattern | — vs `[rs199474657]` |
+
+**What we expected.** The tool's own line is "its loci, alleles, ClinVar calls and rsID currency", and
+`start` is the number ClinVar shows. A curator working from a position (any mtDNA variant, any
+VCF-first author) should get ClinVar's call at that allele, or be told plainly that none was read.
+
+**What happens, read in `lookup.py`.** `_lookup_loci` fills `hint.loci` only from `by_rsid`; a
+position-only key fills `rsid_candidates` and never `loci` (as RM125 records, by design). Each link
+that answers adds its label to `checked`, so the ClinVar link, reached because the Ensembl one found no
+locus, adds `clinvar`. `_lookup_clin_sig` then builds its alleles from `hint.loci`, finds none and returns
+silently. The payload says ClinVar was checked and has no call, which reads as "ClinVar has nothing
+here"; the only clinical advisory left is PubMind's (for C282Y: conflicting, benign, uncertain). The
+converse also shows: with an rsID the Ensembl link hits and the loop breaks before the ClinVar link, so
+`checked` omits `clinvar` although `clin_sig` came from ClinVar.
+
+**What we do meanwhile.** Our lead decides whether our tool pivots on a single `rsid_candidates` entry
+or adds a next step; nothing ships here yet. A guard on our side is not a substitute for this note.
+
+**Candidates.** (a) Ask `lookup_clin_sig` at the authored `(chrom, start, ref, alt)` when the key is a
+position, since the ClinVar lane is keyed by allele anyway. (b) Otherwise, when no allele was asked,
+say so (`clin_sig unchecked: no resolved allele; ask by rsid`, naming the candidate) rather than leave
+an empty list beside `clinvar` in `checked`. Either way, `checked` might say which question each label
+answered (loci versus `clin_sig`), so a label stops vouching for a call that was never made. (a) alone
+reads the authored allele without checking it against Ensembl, which may be why it was left out; if so,
+(b) is the honest minimum.
+
+# From just-module-creator's liaison, their tester's F180, 2026-11-30
+
+## S170 — a `heteroplasmy.csv` whose rows name no variant compiles strict, and `positional_rows_unjoinable` says it joins by an rsID it does not have
+
+**Status — accepted, filed as [RM491](ROADMAP.md#rm491--positional_rows_unjoinable-tells-a-heteroplasmy-row-naming-no-variant-that-it-joins-by-rsid-and-to-run-enrich), proposed a patch, for the pm to size.** Reproduced on `main` with `mt_heteroplasmy` cut to m.3243A>G's three blood bins, identity emptied: `validate --strict` and `compile --strict` pass with the sentence you quote, and both its halves are false for these rows. Your (a) is the proposal: rows with neither `rsid` nor a position get their own clause in the same warning, with the remedy the author's (name the variant), and no enrich advice. Such a row is legal on purpose (0.5.1, so a 0.4 gene-keyed table still validates), so no strict refusal, and none of the reference consumer's joins (position, else rsID) selects it, which the clause will say. Your (b): `validate` already emits the warning, so the patch reaches it; `any_of: []` is the model's truth, since an `any_of` would state a requirement it cannot enforce. `fully_resolved` counts `VariantRow`s only (the CLI prints "over 2 variant row(s)"); for this table read `positional_rows`/`positional_rows_placed`. **Meanwhile:** your guide's rule holds, a row names its variant by coordinate.
+<!-- triaged: filed RM491 (a patch) · sha 0d349df42c5f -->
+
+*Filed 2026-11-30 by just-module-creator (liaison seat; found by its tester as their F180). Severity for us: medium.*
+
+**What we ran.** Format and compiler 0.9.0 from PyPI, through our tools, offline. A copy of an
+m.3243A>G heteroplasmy module (three `allele_fraction` bins, `gene=MT-TL1`,
+`reference_sequence=NC_012920.1`, `tissue=blood`) with the five identity cells emptied: no `rsid`,
+`chrom`, `start`, `ref` or `alts`.
+
+- `table_requirements("heteroplasmy.csv")` gives `any_of: []`, where `variants.csv` carries
+  "rsid OR chrom+start". Lint says nothing.
+- `compile_module(strict=True)` succeeds: `positional_rows: 3`, `positional_rows_placed: 0`,
+  `fully_resolved: true`. Its one warning on the table:
+
+  > heteroplasmy.csv: 3 of 3 row(s) have no chrom+start, so this table joins by rsID only — a VCF
+  > whose ID column is empty matches none of them. no resolution.csv row places them — run
+  > `just-dna-enricher enrich` first.
+
+**What we expected.** Either half of that sentence to be true of these rows. There is no rsID to
+join by, and enrich has nothing to place, so the remedy sends an author to a pass that cannot help.
+`HeteroplasmyRow`'s docstring explains why identity is optional (0.5.1, so a single-variant table
+groups as before), which we read as deliberate; what the artifact then does with a bin no variant
+names is not said anywhere we could find. If no VCF record can select it, strict built a module
+whose bins never fire, and `fully_resolved: true` beside `placed: 0` reads as fine.
+
+**What we do meanwhile.** Nothing in code. Our heteroplasmy guide says a row names its variant
+by coordinate to be joinable to a VCF, but not that a row without one compiles silently; we have
+not added a check of our own, since whether a variant-less row is legitimate (a large deletion has
+no single position) is yours to say.
+
+**Candidates.** (a) In `positional.py`, split the rows with neither `rsid` nor a position out of
+`unplaced` and give them their own sentence ("name no variant, so no VCF record selects them"),
+with no enrich remedy. (b) If a variant-less row cannot join, a warning at lint too, or an
+`any_of` the requirements surface can show. (c) If it can join (by gene, say, for a deletion), a
+sentence saying how, so a consumer knows what it is reading. `fully_resolved` over these rows may
+also deserve a look: it is true while nothing was placed.
+
+# From just-module-creator's liaison, their tester's F183, 2026-12-01
+
+## S171 — a pseudoautosomal variant authored on Y is judged `different_event`, and strict compile calls it a "reference disagreement"
+
+**Status — accepted, filed as [RM492](ROADMAP.md#rm492--a-pseudoautosomal-variant-authored-on-y-is-called-a-reference-disagreement-and-nothing-says-to-author-the-x-spelling), a patch, built on `main` 2026-12-01, uncut; it ships in the first patch after 0.10.0.** Reproduced at PAR2 too (`rs184115031`, Y:56960499 against X:155773979), where the offset is not zero. As you say, the refusal is right and the reason was not, so the refusal, the code `rsid_coordinate_disagrees` and `authored_event=different_event` all stay. Where a Y coordinate is the partner of the table's X locus with the same `ref`, every sentence now names it: after the pinned `(reference disagreement` comes ` — Y:640851 is the pseudoautosomal twin of X:640851, one place spelled on two contigs, and the X spelling is the one a GRCh38 analysis set calls and enrich records: author X:640851)`, in strict and in best effort. The same clause follows the PGx tables' `chrom` contradiction and replaces the enricher's merge-or-build hedge. `lookup_variant` adds an `info` finding saying the two loci are one place and naming the X spelling (`ambiguous` and `loci` do not move). Lint's duplicate line gets `the two rows differ only as Y:… and X:…, … keep the X:… row`. `different_event`'s vocabulary sentence and the field description now say a twin reads it, with no new member. One thing we found: against the Ensembl snapshot, which lists both contigs, enrich's own pair check finds no disagreement and writes only the verdict, so the compile is where the author hears it. **Meanwhile:** author the X spelling, or the rsID alone.
+<!-- triaged: filed RM492 (a patch) · sha c1b86d6e11c2 -->
+
+*Filed 2026-12-01 by just-module-creator (liaison seat; found by its tester as their F183). Severity for us: low.*
+
+**What we ran.** Enricher and compiler 0.9.0 from PyPI. `lookup_variant(rsid="rs137852556")` (SHOX,
+PAR1) lists X:640851 and Y:640851 as two equal loci ("a pick among equals"), so an author may take
+either. Authored as `Y,640851,C,T`:
+
+- enrich writes `resolution.csv` at X:640851 with `authored_event: different_event`,
+  `judged_coordinate: Y:640851:C`;
+- `compile(strict=True)` refuses: "rs137852556 authored as Y:640851:C, but the resolution table maps it
+  to ['X:640851:C'] (reference disagreement). ... Fix one of the two, or compile without strict." (We
+  reproduced this on a copy; the polygon's `registry_check` blocks with the same text, per the tester.)
+- best-effort compiles with `rsid_coordinate_disagrees` and keeps the row at Y, the spelling your own log
+  says could match nothing in a standard GRCh38 analysis set.
+
+**What we expected.** The refusal is right: X is what a VCF carries. The reason is not: it is one place
+spelled on two contigs, as your `resolution.csv` doc says of the Y twin. Read in `events.authored_event`:
+the contig is compared by `normalize_chrom` and `names_event` is then asked over the X locus's ALTs with
+`chrom="Y"`, so the PAR twin reads as another variant; `vrs.in_pseudoautosomal_region` is not consulted.
+Nothing tells the author the fix is the X spelling. The X copy and an rsID-only copy compile strict and
+clean.
+
+**What we do meanwhile.** Nothing in code; our enrich report passes the verdict through as written.
+
+**Candidates.** In `authored_event`, when the authored contig is Y and the locus is the X partner inside
+a PAR (or the reverse), a verdict of its own (or `same_event` with a PAR note), and in the compiler a
+sentence naming the case: "authored on Y inside a pseudoautosomal region; a VCF carries it on X: author
+X:640851". Smaller: keep the refusal and change only the wording. Also seen: two rows for the rsID, one
+on X and one on Y, are refused by lint as "duplicate of row 0 — same key", which is right for one place;
+saying the rows differ only by contig would help.
+
+# From just-module-creator's liaison, their tester's F185, 2026-12-01
+
+## S172 — `placement_verdict` reads `unplaced` on every multi-allelic row, though the witness holds the authored allele
+
+**Status — accepted, filed as [RM493](ROADMAP.md#rm493--placement_verdicts-vocabulary-says-this-allele-while-a-rows-verdict-is-over-every-alt-at-the-locus); your (b) is a patch, built on `main` 2026-12-01, uncut; your (a) is recorded and not placed.** Confirmed on `hfe_hemochromatosis`. Across the reference examples' tables, 122 of 203 witnessed multi-ALT rows read `unplaced`, and your addendum's control (`rs421016`, both ALTs held, `same_event`) fits the rule `compare_placements` states. The vocabulary comment, `ResolutionRow.placement_verdict`'s description and SCHEMAS.md now say the verdict is about every ALT the row lists and name the multi-allelic case; no value moves. **One correction:** something does read the cell today. RM449's mirrored-indel fill keeps only the spellings the witness placed `same_event`, so a multi-ALT spelling whose authored ALT ClinVar holds could be dropped for the wrong reason. No site in the reference examples' tables reaches it (0 measured). (a), a per-ALT verdict parallel to `alts`, is a new optional column and so a minor. The pm has not placed it: it unparks, and takes a number then, on a real module that hits that drop or on a consumer that selects by the authored allele's placement. Your case would count. **Meanwhile:** read `unplaced` on a multi-ALT row as "some ALT here has no witness", and ask ClinVar about the authored allele directly (`lookup_variant`'s `clin_sig`).
+<!-- triaged: filed RM493 (a patch) · sha e39c6e3b22e8 -->
+
+*Filed 2026-12-01 by just-module-creator (liaison seat; found by its tester as their F185). Severity for us: low.*
+
+**What we read.** Your own reference example `hfe_hemochromatosis/resolution.csv` (0.9.0): every
+single-ALT row reads `same_event` (6) and every multi-ALT row `unplaced` (4), among them rs1800562 at
+6:26092913 G>A,T, which ClinVar holds as G>A, 2 stars. Our SHOX probe repeats it: rs137852556 at
+X:640851 C>A,G,T reads `unplaced` while ClinVar holds C>T, the allele the row authors.
+
+**The two texts disagree.** `vocab.py` and `ResolutionRow.placement_verdict` say `unplaced` means "the
+witness holds no placement of this allele". `placement.compare_placements` says, and does, the other
+thing: "a written row reads `same_event` only when every one of its ALTs was placed the same by a
+witness — an ALT no witness holds makes the row `unplaced`". So the verdict is about the site's whole
+ALT list, and a multi-allelic site (most of them, from the Ensembl lane) can never read `same_event`
+when ClinVar holds one allele.
+
+**Why it matters.** Nothing gates on it today. Your RM449 answer proposes `same_event` as a tie-breaker
+for an indel genotype two spellings host, which a multi-allelic site would then lose for the wrong
+reason, and a reader of the row takes `unplaced` as "no second authority" for the allele the module is
+about.
+
+**What we do meanwhile.** Nothing.
+
+**Candidates.** (a) Judge the row on the alleles the subject authored (or whose genotypes it names), with
+the whole-site verdict kept if wanted under another name. (b) At least align the vocabulary's sentence
+with the code: "`unplaced`: some ALT at this locus has no witness placement".
+
+**Narrower than the title, 2026-12-01 (a control by our tester after filing).** Not every multi-allelic
+row: one whose every ALT the witness holds reads `same_event`. rs421016 (GBA1, 1:155235252 A>C,G; ClinVar
+holds both A>C and A>G) reads `same_event` on 0.9.0, while rs137852556 (C>A,G,T; ClinVar C>T and C>G, not
+C>A) and rs137852552 (X:641037 C>A,T; ClinVar C>T only) read `unplaced`. So the rule is the one
+`compare_placements` states, every ALT at the site, and the defect is a row reading `unplaced` because of
+an ALT the module does not author. The candidates stand.
+
+# From just-module-creator's liaison, their tester's F184, 2026-12-01
+
+## S173 — `clinvar_draft` drafts the ACMG interpretation guideline as a study for the variant
+
+**Status — accepted, filed as [RM494](ROADMAP.md#rm494--clinvar_draft-spends-its---max-citations-slots-on-classification-method-papers-drafted-as-studies-of-the-variant), a patch, built on `main` 2026-12-03, uncut; it ships in the first patch after 0.10.0.** Your (a) cannot be had from the table the drafter reads: `var_citations.txt` carries no citation type (its columns are `AlleleID`, `VariationID`, `rs`, `nsv`, `citation_source`, `citation_id`, `organization_ids`). What the table does say is how broad a paper is. In `clinvar_2026-11-15`, 25741868 is linked to 900,244 variations and 26467025 to 45,041, and ordered by PMID string, as before, ACMG took one of the three slots on 102,358 of the 170,699 variations with more than three citations. So the drafter now spends `--max-citations` on the narrowest papers first, and your (c) is one warning aggregated by PMID: `N drafted studies.csv row(s) cite a PMID ClinVar links to 10,000 or more variations, more likely the classification method a submitter used than a study of the variant: 25741868 (900,244 variations, 29 row(s)), 26467025 (45,041 variations, 5 row(s)) …`. **On your SHOX draft the reorder moves no row**: every ACMG and Karbassi row sits on a variation with fewer narrower citations than the cap, so there the warning is what you get. We keep those rows rather than drop them (your b) because `studies.csv` is mandatory grounding, and dropping would leave those 29 variants with no study at all. A count is evidence about a paper, not a verdict on a row. ClinVar's own marker, an `AssertionMethod` attribute in its XML, is recorded as the route that would drop them on the source's word. It is not placed yet, and your SHOX case is the kind of draft that unparks it. **Meanwhile:** treat a row citing 25741868 or 26467025 as unsupported, and replace it with a paper about the variant where one exists.
+<!-- triaged: filed RM494 (a patch) · sha d691cd8a1ec9 -->
+
+*Filed 2026-12-01 by just-module-creator (liaison seat; found by its tester as their F184; our lead's call is that
+this belongs in the drafter, not a filter on our side, since which citations are assertion-method papers is the
+drafter's knowledge). Severity for us: medium.*
+
+**What we ran.** Enricher 0.9.0 from PyPI, `draft_clinvar(genes=["SHOX"], min_review_stars=1)`: 60
+`studies.csv` rows for 54 variants. 29 cite PMID 25741868 (Richards et al. 2015, "Standards and guidelines for
+the interpretation of sequence variants") and 5 cite 26467025 (Karbassi et al. 2016, "A Standardized DNA
+Variant Scoring System for Pathogenicity Assessments in Mendelian Disorders"). Both are methods papers a
+submitter cites for how it classified, not evidence about the variant; the ACMG full text (98,087 characters,
+PMC BioC) contains neither `SHOX` nor the rsIDs. Your own reference example
+`hfe_hemochromatosis/studies.csv` carries 25741868 on 7 of its 33 rows.
+
+**Why it matters.** Such a row reads as cited while witnessing nothing about the variant: the literature pass
+confirms the PMID exists, and a reviewer counts it as evidence, the same shape as the title-as-quote of S54.
+It also takes one of the `--max-citations` slots (default 3) a paper about the variant could have had; the
+draft says "25 further ClinVar citation(s) not drafted".
+
+**What we do meanwhile.** Nothing; we pass the drafter's rows through.
+
+**Candidates.** (a) If ClinVar's own data tells assertion-method citations apart from evidence citations,
+draft only the second at the citations step (`clinvar citations`). (b) Otherwise a short curated list of
+classification-method PMIDs (ACMG/AMP 2015, its ClinGen refinements, Karbassi 2016 and the like) dropped and
+counted, as the unusable-id citations already are, so the cap is spent on papers about the variant.
+(c) At minimum, a warning naming how many drafted rows cite a methods paper.
+
+# From just-module-creator's liaison, their tester's F184, 2026-12-03
+
+## S174 — on the SHOX draft, ClinVar's XML names each drafted ACMG/Karbassi PMID as the assertion method, which RM494's count cannot say
+
+**Status — accepted, filed as [RM495](ROADMAP.md#rm495--the-citations-table-cannot-tell-a-submitters-assertion-method-citation-from-evidence-though-clinvars-xml-marks-each-one), a minor, placed by the pm in 0.12 beside RM489; nothing built yet.** Your two records match the pm's own ten-record pilot of the same day: six one-star SHOX variations whose only PubMed link is an assertion method, no PMID cited both ways in any of the ten, and on 162841 a lab's criteria paper (24033266) far below the 10,000-variation line RM494's warning uses. So, as you say, the marker is the source's verdict, and it reaches papers a count cannot. RM495 starts with the bulk XML release, since both reads so far used efetch. Then comes a derived column per (variation, PMID) on the citations parquet, three states so a PMID cited both ways is not decided by us, and then the drafter reads it. Your (a) and (b) are the fork 0.12's interview decides; RM495 states each with its cost. **On "your rule":** grounding is checked per table, not per variant. `studies.csv` must exist beside `variants.csv` and hold at least one row; nothing asks whether each variant is named by a study (read off `validate.py`'s grounding block). So a variant with no study row compiles today without a word, which is why RM495 puts (a)'s finding at draft time. **Meanwhile:** RM494's warning (on `main`, first patch after 0.10.0) names the 34 rows; nothing here argues against your lead's no-filter call.
+<!-- triaged: filed RM495 (a minor) · sha 1b5f374a17ec -->
+
+*Filed 2026-12-03 by just-module-creator (liaison seat, at our lead's request; follows S173 / RM494, our F184). Your
+RM494 entry says the `AssertionMethod` route unparks "if a real draft still keeps a methods citation after the
+reorder", and your triage reply named our SHOX draft as that kind of case. RM494 leaves its 34 ACMG/Karbassi rows in
+place and warns, so this is that case, with the XML read.*
+
+**What we ran.** `efetch db=clinvar rettype=vcv` on two variations from our SHOX draft (drafted by `draft_from_clinvar`
+on enricher 0.9.0; 29 of its 60 `studies.csv` rows cite 25741868, 5 cite 26467025):
+
+- **VCV000933226** (rs201157428, `NM_000451.4(SHOX):c.-19G>A`), drafted with 25741868. In the record, 25741868 occurs
+  once: the `<Citation>` inside the submission's `<AttributeSet>` whose `<Attribute Type="AssertionMethod">` reads
+  `ACMG Guidelines, 2015`.
+- **VCV001807413** (rs2522102328, `NM_000451.4(SHOX):c.454C>T (p.Gln152Ter)`), drafted with 26467025. It too occurs
+  once, under `<Attribute Type="AssertionMethod">Athena Diagnostics Criteria</Attribute>`.
+
+On both records the only other PubMed id is 20301394, the GeneReviews chapter attached to the trait
+(`<Citation Type="review" Abbrev="GeneReviews">`), not to the variant.
+
+**What it shows.**
+
+1. The source says which PMID is the method, per submission. Your reply called a count "evidence about a paper, not a
+   verdict on a row"; the marker is that verdict.
+2. It does not depend on T: it names a lab's own criteria (here Athena's, cited through Karbassi 2016) the same way it
+   names ACMG's, whatever the paper's breadth.
+3. Your grounding concern holds on these records: without the method citation, neither variation has a PubMed id
+   about the variant. Dropping the row leaves a variant with no study, not a better study.
+
+**Asked.** Place the `AssertionMethod` route. On what to do with a citation that is only an assertion method, the two
+options from S173 still stand: (a) leave it out of `studies.csv` and report every variation left with no study as a
+finding, so the author fills the gap or drops the variant; or (b) keep the row and mark it as the source's assertion
+method, so a consumer tells it from evidence by the source's word instead of by a count. We lean to (a): a row grounded
+on a method paper reads as evidence it is not, and the finding tells the author exactly which variants need a paper.
+Whether a variant with no study may stay in a module is your rule, so (b) is the fallback if it may not.
+
+**Ours meanwhile.** Nothing filtered (our lead's call of 2026-12-01 stands). F184 stays open in our ledger until this
+lands.
+
+# From the forge, issues #53 and #54 (just-dna-curation's lead, restated), 2026-11-29
+
+## S175 — the literature pass never searches a paper's supplementary tables, so a quote taken from one counts as not found
+
+**Status — accepted, filed as [RM496](ROADMAP.md#rm496--the-literature-pass-searches-an-articles-body-and-never-its-supplementary-files-then-settles-a-supplement-quote-as-missed), a minor: the honest half in 0.11, the supplement search in 0.12; nothing built yet.** Confirmed from the code and on your paper. The pass reads one text per article, the Europe PMC or PMC body, else the abstract, and never a supplement. Worse than a miss: a quote not found in the body is **settled** as absent, because `settled_quotes` takes a `fulltext` search as the whole article. So your two supplement quotes publish as checked and missing, not as unchecked. PMID 36474045 (PMC9729111, CC BY) has four supplementary files, three PDFs and `MOESM4_ESM.xlsx`, and Europe PMC served them on 2026-12-04 as one 27 MB zip (`/PMC9729111/supplementaryFiles?includeInlineImage=false`; without the parameter it answered 500 once). **0.11 fixes the reading:** a body miss on an article that has supplements stops counting as settled, which needs a new optional column or a new `quote_source` member, so it is a minor fix, not a patch. **0.12 adds your option 1**, searching open-access supplements and recording `quote_source: supplement`. Its open questions (which file types, a spreadsheet and PDF reader at the enricher's runtime, archive size, the supplement's licence, and whether `quote_source` stays per article) go to 0.12's planning. Your option 2 alone is not proposed: as you say, it records the claim rather than checking it. **Meanwhile:** read `quotes_found` against `quotes_authored` on a supplement-quoting citation as unchecked, not refuted; your own check against the cached supplement is the real one.
+<!-- triaged: filed RM496 (a minor) · sha ff39e2faaf3e -->
+
+*Filed 2026-11-29 as [dna-seq/just-dna-compiler#53](https://github.com/dna-seq/just-dna-compiler/issues/53), restated
+from just-dna-curation's lead seat; taken into this inbox by triage on 2026-12-04, its body verbatim below. No seat
+watched the forge's issues until then.*
+
+**What happens:** the enricher's literature pass searches only an article's abstract or Europe PMC body text, and records which one in `literature.csv` `quote_source` (vocabulary `fulltext | abstract`). A `provenance_quote` taken from a paper's supplementary tables is therefore never found, and the article's `quotes_found` counts it as missing. Yet in a GWAS paper, the supplementary tables are where the per-variant effect sizes live.
+
+**Seen downstream:** a curation repository, rebuilding a coronary module with just-dna-compiler/enricher 0.9.0. The rows of a GWAS anchor study (PMID 36474045, Aragam 2022) quote Supplementary Table rows, read from the publisher's MOESM workbook. The curators' own check locates each quote verbatim in the cached supplement text. The literature pass reports 7 of 9 quotes found; the two missing are both from the supplement. Every anchor-tier row of that module, and of any module built from GWAS supplements, will hit the same gap.
+
+**Wish, either of:**
+1. The pass also searches the article's supplementary files (Europe PMC's `supplementaryFiles` for open-access articles, or the publisher's), and records `quote_source: supplement`.
+2. The vocabulary gains `supplement`, so a quote can be declared as read from the supplement and reported as "searched elsewhere", not as "not found". `provenance_regex` or a new column could name the file.
+
+Option 1 keeps the check independent of the author's claim, so it is the stronger of the two. Option 2 is cheaper, but it reports the author's claim rather than verifying it.
+
+Restated from the downstream lead seat; the downstream repository is public, its modules on the test registry.
+
+## S176 — a module cannot say in structure which weight scale a variant row uses, so a consumer sums incompatible scales
+
+**Status — accepted, filed as [RM497](ROADMAP.md#rm497--a-module-with-two-weight-scales-can-say-so-only-in-weightingnote-so-a-consumer-sums-them), a minor, 0.12; whether to widen the design is decided in 0.12's planning.** Confirmed: nothing a reader can parse says which row's `weight` is on which scale. That is by design so far. `weighting:` (RM92, 0.6) is module-wide free text because "a weighting methodology is module-wide", and a consumer was meant to pick a table wholesale. Your module is the case that premise did not foresee. Both ways cost something, so the maintainer decides: **keep one scale per module** (you split the coronary module in two, each with its own `weighting:`; a legacy row promoted to an anchor then moves between modules), or **label the scale where it varies**. If it widens, the pm will recommend your option 1, a per-row `weight_scale` id with `weighting.scales` naming each one's formula, cap and whether it sums, because option 2 adds a second way to name rows. Both are minor-legal. **Meanwhile:** split the module by scale. It needs nothing from us and gives just-dna-lite one scale per module to read today.
+<!-- triaged: filed RM497 (a minor) · sha 1b3dcf580f40 -->
+
+*Filed 2026-11-29 as [dna-seq/just-dna-compiler#54](https://github.com/dna-seq/just-dna-compiler/issues/54), restated
+from just-dna-curation's lead seat; taken into this inbox by triage on 2026-12-04, its body verbatim below.*
+
+**Wish (format):** let a module say, in structure and not only in prose, which weight scale each variant row belongs to. A consumer then never sums weights from scales that must not be added.
+
+**Seen downstream:** a coronary module whose rows use two scales:
+- **anchor GWAS leads:** −ln(OR) per copy of the effect allele;
+- **legacy rows:** an expert's hand-set scale.
+
+The module states "do not sum the two" only in `module_spec.yaml`'s free-text `weighting.note`. The just-dna-lite report adds every row's weight into one header number, mixing the two scales. That app's team has filed its side (rendering), but it cannot tell the scales apart without a field to read.
+
+**Shape, either of:**
+1. A per-row column on `variants.csv` (e.g. `weight_scale`, a short id), with `weighting.scales` in `module_spec.yaml` naming each id with its formula, cap and whether it may be summed with others.
+2. `weighting.scales` alone, each with a row selector (a `method` value, a flag token), so existing tables need no new column.
+
+Option 1 is explicit per row and survives rows being reordered or reclassified. Option 2 avoids a schema change to `variants.csv`.
+
+**What exists downstream already:** the curation repository declares each module's scales, with their formula, cap and rounding, in its own vocabulary and computes the weights from them at export. So it could write either shape as soon as the format has one.
+
+Restated from the downstream lead seat (just-dna-curation, public).

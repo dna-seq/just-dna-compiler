@@ -91,10 +91,36 @@ def path(var: str, default: str | None, here: bool = False) -> pathlib.Path | No
     if os.environ.get(var):
         return pathlib.Path(os.environ[var]).resolve()
     root = worktree_root() if here else clone_root()
-    got = table().get(KEYS[var])
-    if got:
-        return (root / str(got)).resolve() if root else None
-    return (root / default).resolve() if root and default else None
+    return table_path(root, table(), var, default)
+
+
+def table_path(root, settings, var, default):
+    value = settings.get(KEYS[var]) or default
+    if root and value:
+        return (root / str(value)).resolve()
+    return value if isinstance(value, pathlib.Path) and value.is_absolute() else None
+
+
+def documents(root, settings):
+    """Prefix, inbox and history for one repository, without consulting the caller's environment."""
+    prefix = str(settings.get("prefix") or "S")
+    inbox = table_path(root, settings, "INBOX", "docs/FEEDBACK.md")
+    history = table_path(root, settings, "HISTORY", None)
+    if history is None and inbox is not None:
+        history = inbox.with_name(f"{inbox.stem}_HISTORY{inbox.suffix}")
+    return prefix, inbox, history
+
+
+def local_documents(*, here=False):
+    """The triage commands also accept environment overrides, paths relative to their caller."""
+    variables = ("PREFIX", "INBOX", "HISTORY")
+    settings = {} if all(os.environ.get(v) for v in variables) else dict(table())
+    root = worktree_root() if here else clone_root()
+    for var in variables:
+        value = os.environ.get(var)
+        if value:
+            settings[KEYS[var]] = value if var == "PREFIX" else pathlib.Path(value).resolve()
+    return documents(root, settings)
 
 
 def need(p: pathlib.Path | None, var: str) -> pathlib.Path:

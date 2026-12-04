@@ -50,6 +50,77 @@ replace or drop the rsID-only row (the maintainer, reversing the question's defa
 `resolution.ALL_SPELLINGS_CLAIMED_CODE`, which held the old choice, is gone; it was never published.
 `rsid_no_hosting_locus` keeps the row whose candidate loci all contradict its genotype.
 
+## 2026-12-01 — RM494: `clinvar_draft` spends `--max-citations` on the narrowest papers and names the frameworks it kept (patch, enricher only)
+
+- **Ordering**: a variation's PMIDs are now kept in ascending breadth (how many variations ClinVar links each PMID
+  to, read off the same citations table), the PMID breaking ties, where they were kept in PMID-string order.
+  ACMG/AMP 2015 (`25741868`, 900,244 variations) used to take one of the three slots on 102,358 of the 170,699
+  variations with more than three citations (S173).
+- **A drafting warning**, aggregated by PMID: `N drafted studies.csv row(s) cite a PMID ClinVar links to 10,000 or
+  more variations, more likely the classification method a submitter used than a study of the variant: 25741868
+  (900,244 variations, K row(s)), …; review them before keeping.` The rows are kept: `studies.csv` is mandatory
+  grounding, and a count is evidence about a paper, not a verdict on a row.
+- **Tests**: three in `test_clinvar_draft.py`, on a citations fixture with one broad and one narrow PMID.
+
+## 2026-12-01 — RM493: `placement_verdict`'s documentation says the verdict is over every ALT the row lists (patch, words only)
+
+- **`ResolutionRow.placement_verdict`'s description, `vocab.VALID_PLACEMENT_VERDICTS`' comment and SCHEMAS.md** said
+  `unplaced` means the witness holds no placement of "this allele". The enricher judges a row over every ALT it lists
+  (`placement.compare_placements`), so a multi-allelic row whose witness holds only the allele a module is about reads
+  `unplaced`: HFE's `rs1800562` at 6:26092913 G>A,T, which ClinVar holds as G>A (S172). The words now say so. **No value
+  moves**; a per-ALT verdict is a recorded residual, not placed.
+
+## 2026-12-01 — RM492: a pseudoautosomal variant authored on Y is named as the X locus's twin, not as a merge or a build (patch, compiler and enricher)
+
+- **`rsid_coordinate_disagrees`** (compiler, both modes): when the authored coordinate is on Y, is the PAR partner of a
+  locus the resolution table holds, and has the same `ref`, the reading after the pinned `(reference disagreement`
+  phrase is ` — Y:{y} is the pseudoautosomal twin of X:{x}, one place spelled on two contigs, and the X spelling is the
+  one a GRCh38 analysis set calls and enrich records: author X:{x})`. S171: SHOX's `rs137852556` authored as
+  `Y,640851,C,T` was refused as a bare "reference disagreement" with nothing naming the fix. **The strict refusal stays**
+  (a Y row selects no record in a GRCh38 analysis set), and so do the code and `authored_event=different_event`.
+- **The same clause** follows `positional_identity_contradicted`'s `chrom` sentence for the PGx tables, and replaces the
+  enricher's `may be a dbSNP merge, or a coordinate from another build` hedge where a link places the rsID on X alone.
+- **`lookup_variant`** adds an `info` finding when an rsID's loci are such a pair: `Y:{y} and X:{x} are one
+  pseudoautosomal place spelled on two contigs, not two variants to choose between: author X:{x} …`. `ambiguous` and
+  `loci` do not move.
+- **Lint** (`inspect_rows`): two same-key rows that differ only as twins get `; the two rows differ only as Y:{y} and
+  X:{x}, … keep the X:{x} row` after `duplicate of row N — same key …`. Still an error.
+- **Words in the schema**: the `different_event` member's comment in `vocab.py` and `ResolutionRow.authored_event`'s
+  description say a twin reads `different_event`. No member added.
+- **Tests**: `compiler/tests/test_par_twin_wording.py` and three in `enricher/tests/test_par_selection.py`, on PAR1 and
+  PAR2 (`rs184115031`, where the offset is not zero); a partner position with another `ref` keeps today's sentence.
+
+## 2026-11-30 — RM491: a heteroplasmy row naming no variant is no longer told it joins by rsID or to run enrich (patch, compiler only)
+
+- **`positional_rows_unjoinable`** (validate and compile, both modes): rows with no `rsid` and no `chrom`+`start`
+  get their own clause. Only `heteroplasmy.csv` can hold one (its identity is optional since 0.5.1, so a 0.4
+  gene-keyed table keeps compiling), and the old sentence said such a row "joins by rsID only" and advised
+  `just-dna-enricher enrich`, neither true (S170). Now: `… have no chrom+start and no rsid either, so they name no
+  variant: no VCF record selects them by either key and no pass can place them; give each row the variant it is
+  about (rsid, or chrom+start).` A table holding both shapes keeps the rsID sentence and its remedy for the rows with
+  an rsID (`joins by rsID only for N of them`) and adds `The other M name no variant at all …`. The phrase `have no
+  chrom+start` and the warning code are unchanged; nothing is refused. COMPILER.md's warning catalogue carries both
+  shapes.
+- **Tests**: three in `test_positional_joinability.py` on `mt_heteroplasmy` cut to m.3243A>G's blood bins; two were
+  red on the old code.
+
+## 2026-11-30 — RM490: a coordinate-keyed `lookup_variant` returns ClinVar's call at the authored allele (patch, enricher only)
+
+- **`lookup.lookup_variant`** (and `hint variant`): the clinical leg asks ClinVar at the authored `(chrom, start, ref,
+  alts)` as well as at the alleles an rsID resolved to, as the PubMind leg already did. A position key fills
+  `rsid_candidates` and never `loci` (RM125), so until now a coordinate-only question asked ClinVar at nothing:
+  `chrom="6", start=26092913, ref="G", alts="A"` (HFE C282Y) returned an empty `clin_sig` beside `clinvar` in
+  `checked`, and the same for m.3243A>G (S169). Each allele is asked once whatever the contig spelling, so both keys
+  together list no record twice.
+- **Two new `info` findings on `clin_sig`**, so an empty list is never silent: `clin_sig unchecked: no allele to ask
+  ClinVar at (give ref and alts, or ask by rsid: …)` when there is no allele to ask, naming the position's rsID
+  candidates; and `clin_sig: ClinVar holds no record at 6:26092913 G>C`, which adds that the allele was read at the
+  author's spelling and not checked against Ensembl when it came from the coordinate alone.
+- **`checked` is unchanged**: it names the coordinate links that answered. A per-question `checked` was declined for now
+  (the pm, 2026-11-30); it reopens if the reporter still asks after this ships.
+- **Tests**: five in `test_remote_snapshots.py` on the real ClinVar slice (HbS, rs334), local and through the proxy; four
+  were red on the old code.
+
 ## 2026-11-28 — `v0.10.0`: format, compiler and enricher 0.10.0 (a minor, the `0.10` branch)
 
 **Cut on 2026-11-28 from the `0.10` branch**, built from 2026-11-27 to 2026-11-28: an even minor. A release says

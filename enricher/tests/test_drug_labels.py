@@ -167,12 +167,8 @@ def test_the_star_tokens_are_gene_qualified_and_not_the_authored_key_verbatim(
     column, so the join composes them. This is the measurement behind that composition.
     """
     gene, drug = _CORPUS["cyp2c19_star_alleles"]
-    authored = {
-        row["haplotype_name"]
-        for row in csv.DictReader(
-            (_EXAMPLES / "cyp2c19_star_alleles" / "haplotypes.csv").open(encoding="utf-8")
-        )
-    }
+    with (_EXAMPLES / "cyp2c19_star_alleles" / "haplotypes.csv").open(encoding="utf-8") as handle:
+        authored = {row["haplotype_name"] for row in csv.DictReader(handle)}
     tokens = {token for row in index.labels for token in row.variants if token.startswith(gene)}
     assert tokens, "the slice must name star alleles for this gene"
     assert not (tokens & authored), "the two spellings must differ, or there is nothing to compose"
@@ -241,15 +237,14 @@ def test_an_allele_no_label_names_is_answered_at_the_gene_tier_and_counted(
     }
     # From `diplotypes.csv` rather than `haplotypes.csv`: the subjects are the claims that name a
     # drug, and the definition table carries alleles no diplotype row uses.
-    authored = {
-        allele
-        for row in csv.DictReader(
-            (_EXAMPLES / "cyp2c19_star_alleles" / "diplotypes.csv").open(encoding="utf-8")
-        )
-        if row["drug"].strip() == drug and row["gene"].strip() == gene
-        for allele in (row["haplotype_a"], row["haplotype_b"])
-        if allele.strip()
-    }
+    with (_EXAMPLES / "cyp2c19_star_alleles" / "diplotypes.csv").open(encoding="utf-8") as handle:
+        authored = {
+            allele
+            for row in csv.DictReader(handle)
+            if row["drug"].strip() == drug and row["gene"].strip() == gene
+            for allele in (row["haplotype_a"], row["haplotype_b"])
+            if allele.strip()
+        }
     spec = _module(tmp_path, "cyp2c19_star_alleles")
     result = check_drug_labels(spec, snapshot=index, declared_use="non_commercial", write=False)
 
@@ -518,13 +513,12 @@ def test_a_pair_no_agency_labels_is_withheld_rather_than_called_clear(
     spec = _module(tmp_path, "cyp2c9_warfarin_grch37")
     result = check_drug_labels(spec, snapshot=index, declared_use="non_commercial", write=False)
 
-    authored_pairs = {
-        (row["gene"], row["drug"])
-        for row in csv.DictReader(
-            (_EXAMPLES / "cyp2c9_warfarin_grch37" / "pharm_variants.csv").open(encoding="utf-8")
-        )
-        if row["drug"].strip() and row["gene"].strip()
-    }
+    with (_EXAMPLES / "cyp2c9_warfarin_grch37" / "pharm_variants.csv").open(encoding="utf-8") as handle:
+        authored_pairs = {
+            (row["gene"], row["drug"])
+            for row in csv.DictReader(handle)
+            if row["drug"].strip() and row["gene"].strip()
+        }
     unlabelled = {pair for pair in authored_pairs if not _labels_for(*pair)}
     assert unlabelled, "the corpus must state a pair the slice does not label"
     assert {(s.gene, s.drug) for s, _note in result.withheld} == unlabelled

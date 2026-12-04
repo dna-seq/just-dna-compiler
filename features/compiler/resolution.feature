@@ -225,6 +225,21 @@ Feature: Resolution from the injected table
     # twin of this code adds the dbSNP merge reading, which is the one the compiler cannot check.
 
   # source: compiler/src/just_dna_compiler/resolution.py
+  # anchor: _verify
+  # text: compiler/src/just_dna_compiler/resolution_findings.py
+  @code:rsid_coordinate_disagrees @actionable @ladder
+  Scenario: an rsID authored on the Y spelling of a pseudoautosomal locus the table keeps on X
+    Given a variants.csv row authoring rs184115031 at Y:56960499 with ref A
+    And a resolution table that keeps it at X:155773979 with ref A, recording authored_event different_event
+    When the module is compiled in best_effort mode
+    Then a warning fires containing "(reference disagreement"
+    And it names the coordinate "is the pseudoautosomal twin of" the X locus and says to author X:155773979
+    When the module is compiled in strict mode
+    Then the refusal stands
+    # One place on two contigs (`@par-one-place`, RM492): the refusal is right, since a GRCh38 analysis set
+    # calls the region on X, and the sentence says which spelling to author instead of a merge or a build.
+
+  # source: compiler/src/just_dna_compiler/resolution.py
   # anchor: placement_disagreements
   @code:rsid_placements_disagree @actionable @ladder
   Scenario: one rsID is placed two ways by two subjects of one resolution.csv

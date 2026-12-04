@@ -1510,3 +1510,83 @@ def test_a_key_of_only_blanks_is_a_wrong_request_once_read_as_its_column_compare
         str(wrong.value)
         == "civic: a remote lookup needs a value for every key it names; rsid holds only blanks"
     )
+
+
+# ── RM490 (S169): a coordinate-keyed lookup asks ClinVar at the authored allele ───────────────────
+
+#: HbS (rs334, 11:5227002 T>A): ClinVar calls it pathogenic, and the slice carries it. A position key
+#: never fills `loci` (RM125), so before RM490 the clinical leg asked at nothing and said nothing.
+_HBS = {"chrom": "11", "start": 5227002, "ref": "T", "alts": "A"}
+
+
+def _calls_at(clinvar_root: Path, *alleles: tuple[str, int, str, str]) -> list[dict]:
+    """What ClinVar's own reader holds at these alleles, the expected side computed by the lane's reader."""
+    found = clinvar.lookup_clin_sig(clinvar_root, list(alleles))
+    return [record for allele in alleles for record in found.get(allele, [])]
+
+
+def _offline_local(clinvar_root: Path, tmp_path: Path, **question: Any):
+    return lookup_variant(
+        offline=True, ensembl_cache=tmp_path / "no-ensembl", clinvar_cache=clinvar_root, **question
+    )
+
+
+def test_a_position_key_returns_clinvars_call_at_the_authored_allele(
+    no_ambient_caches, clinvar_root: Path, tmp_path: Path
+) -> None:
+    expected = _calls_at(clinvar_root, ("11", 5227002, "T", "A"))
+    assert expected, "the slice carries HbS, so an empty answer cannot pass"
+    hint = _offline_local(clinvar_root, tmp_path, **_HBS)
+    assert hint.loci == [] and "rs334" in hint.rsid_candidates  # still a position key, as RM125 says
+    assert hint.clin_sig == expected
+    advised = [a for a in hint.alterations if a.column == "clin_sig"]
+    assert [a.after for a in advised] == [r["clin_sig"] for r in expected]
+    assert not any(a.applied for a in advised)  # offered, never written
+
+
+def test_a_position_key_answered_remotely_returns_the_same_call(
+    no_ambient_caches, clinvar_root: Path, ensembl_root: Path, tmp_path: Path
+) -> None:
+    expected = _offline_local(clinvar_root, tmp_path, **_HBS).clin_sig
+    assert expected
+    proxy = _Proxy({"clinvar": clinvar_root, "ensembl": ensembl_root})
+    with _with_proxy(RemoteSnapshots(proxy_url=PROXY, huggingface=False), proxy) as holder:
+        hint, _ensembl = _ask(tmp_path, holder, **_HBS)
+    assert hint.clin_sig == expected
+
+
+def test_both_keys_ask_each_allele_once_whatever_the_contig_spelling(
+    no_ambient_caches, clinvar_root: Path, tmp_path: Path
+) -> None:
+    by_rsid = _offline_local(clinvar_root, tmp_path, rsid="rs334").clin_sig
+    assert by_rsid
+    both = _offline_local(clinvar_root, tmp_path, rsid="rs334", **{**_HBS, "chrom": "chr11"})
+    assert both.clin_sig == by_rsid  # the authored T>A is one of the resolved alleles: no record twice
+
+
+def test_an_allele_clinvar_does_not_hold_is_said_to_be_read_at_the_authors_spelling(
+    no_ambient_caches, clinvar_root: Path, tmp_path: Path
+) -> None:
+    hint = _offline_local(clinvar_root, tmp_path, **{**_HBS, "alts": "C"})
+    assert hint.clin_sig == []
+    held = [
+        f for f in hint.findings if f.column == "clin_sig" and f.message.startswith("clin_sig: ClinVar holds")
+    ]
+    assert [f.message for f in held] == [
+        "clin_sig: ClinVar holds no record at 11:5227002 T>C, read at the spelling you gave and not checked "
+        "against Ensembl, so a differently padded or normalized spelling of the same event is not ruled out"
+    ]
+
+
+def test_a_position_without_an_allele_says_clinvar_was_not_asked_and_names_the_candidate(
+    no_ambient_caches, clinvar_root: Path, tmp_path: Path
+) -> None:
+    hint = _offline_local(clinvar_root, tmp_path, chrom="11", start=5227002)
+    assert hint.clin_sig == []
+    unasked = [f for f in hint.findings if f.column == "clin_sig" and "unchecked" in f.message]
+    assert "rs334" in hint.rsid_candidates  # the position's candidates, every one named
+    assert [f.message for f in unasked] == [
+        "clin_sig unchecked: no allele to ask ClinVar at (give ref and alts, or ask by rsid: "
+        f"{', '.join(hint.rsid_candidates)})"
+    ]
+    assert unasked[0].level == "info"

@@ -24,7 +24,7 @@ goes to triage, which does.
   updated 2026-10-20), #853 (a gVCF example fix), #283 (a strict SAM/VCF draft, updated 2026-07-08), and two from
   2022 (#527, #430). Re-listed with the weekly bump; one that merges reaches the watcher. **Re-listed 2026-11-17:** the same five open,
   none updated since 2026-10-20, no 4.6 file on any branch, `master` still at `510c107`. **Re-listed 2026-11-24:** unchanged; the
-  same five open, `master` at `510c107` (2026-08-11), no `VCFv4.6` on `master`, no branch named for one.
+  same five open, `master` at `510c107` (2026-08-11), no `VCFv4.6` on `master`, no branch named for one. **Re-listed 2026-12-01 02:31Z:** `master` still at `510c107`; no open PR updated since 2026-10-21.
 
 ## What we point at
 
