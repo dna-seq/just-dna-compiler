@@ -2840,6 +2840,46 @@ already does, where option 2 adds a selector grammar. The reporter can split the
 
 **Residuals** none yet.
 
+## RM498 — STRchive's locus grade moves into `gene_validity.csv`, and 0.10.0's `repeat_grades.csv` is deprecated
+
+**Severity** low · **Status** open — **a minor, for 0.11 on the maintainer's answer; for the pm to place** · **Owner**
+format (`VALID_GENE_VALIDITY`, `GeneValidityRow`, `repeat_grades`), enricher (the STRchive pass) · **Motivating case**
+the maintainer's answer on desk [#470](https://github.com/fogbank-isles/desk/issues/470), 2026-12-04, relayed there by
+the pm · *related* RM294 (which shipped `repeat_grades.csv` in 0.10.0), RM24 (`gene_validity.csv`), RM276
+
+**The decision.** "Extend Clingen vocab to + provision, reuse table. No table = no NEW table" (the maintainer,
+2026-12-04). Read by the pm: STRchive's evidence grade maps onto the existing gene–disease validity vocabulary, which
+gains one member, `provisional`; its rows go into the existing `gene_validity.csv`, tagged as STRchive's; 0.10.0's
+`repeat_grades.csv` is deprecated in 0.11 and removed at 1.0. Both desk #470 defaults (a table of its own; STRchive's
+words verbatim) are reversed by this answer.
+
+**What was measured** (the cached STRchive release `strchive_v2.26.0`, `STRchive-loci.json`, read 2026-12-04):
+
+- 82 loci, each with exactly one `evidence` word: Definitive 46, Limited 14, Moderate 8, **Provisional 6**, Strong 4,
+  Disputed 3, Refuted 1. Every word but Provisional already has a `VALID_GENE_VALIDITY` member;
+  `GeneValidityRow.classification_raw` keeps the source's spelling beside the normalized one.
+- STRchive's `id` is unique per locus (82 of 82). Two genes carry several loci: ARX two (two diseases), **HOXA13
+  three for one disease** (MONDO:0007698, AD, all Limited).
+- `mondo` is empty on 10 loci; `inheritance` is a list, two-valued (`AD`, `AR`) on 3 loci and empty on 2.
+
+**Open for the build** (the pm named the first two):
+
+1. **The key.** `GeneValidityRow` keys on `assertion_id` when the source publishes one, else on (gene, disease_id,
+   moi, submitter, dataset). The fallback collapses HOXA13's three loci into one row, so STRchive's `id` must be the
+   `assertion_id`, and `submitter` names STRchive. What chooses which loci a module gets also changes: 0.10's table
+   joins the module's own `repeat_alleles.csv` on (gene, repeat_unit), where `gene_validity.csv` is filled by gene.
+2. **A word STRchive adds later** is withheld (the cell empty, `classification_raw` verbatim) with a warning, never
+   dropped and never forced onto a grade (`@two-vocabularies-that-do-not-meet-withhold`). STRchive's grade field is
+   open upstream.
+3. **What `provisional` means.** 0.10's module doc says STRchive's Provisional means "not yet curated". ClinGen and
+   GenCC never write it, so the member's description says it is STRchive's and what it is not (a weak grade).
+4. `moi` from a two-valued `inheritance` (one row per mode, or `undetermined`), and a locus with no `mondo`
+   (`disease_id` empty, which the row model allows).
+5. **The deprecation.** `repeat_grades.csv` warns in 0.11 when present, and the 1.0 cleanup tracker carries its
+   removal (row added with this filing). `manifest.repeat_grades` and `integrity`'s signature for it go at 1.0 too.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
@@ -2949,6 +2989,10 @@ reach authored tables — which is this item — an author warned off `outranks`
 Principle 3 says a deprecation belongs in a minor only where its audience can act on it. **The warning
 ships with the replacement, in whichever minor extends the overlay to authored tables; the removal is
 here.** That ordering is the item's own upgrade line under RM52.
+
+### `repeat_grades.csv` — STRchive's grade has moved into `gene_validity.csv` ([RM498](#rm498--strchives-locus-grade-moves-into-gene_validitycsv-and-0100s-repeat_gradescsv-is-deprecated))
+
+Shipped in 0.10.0 (RM294) as a derived table of its own. The maintainer's answer on desk #470 (2026-12-04) moves STRchive's grade into `gene_validity.csv`, so the table is deprecated in 0.11 and **removed at 1.0**: `repeat_grades.csv`, `RepeatGradeRow`, `manifest.repeat_grades` and the table's signature. Removing a table a published module may carry is major-only (P3).
 
 ### `module.version` — refusing a digitless version
 
