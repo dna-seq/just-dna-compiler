@@ -42,6 +42,9 @@ def enrich_strchive_validity(
             loaded = load_strchive_catalogue(reference)
         except (OSError, StrchiveError) as exc:
             raise GeneValidityUnavailable(str(exc)) from exc
+        if not loaded.loci:
+            # An empty catalogue is a failed read, never "no locus for these genes" (`@rederive-never-shortens`).
+            raise GeneValidityUnavailable("the STRchive catalogue holds no loci, so it was not read")
 
         symbols = {gene_key(gene) for gene in genes}
         assertions = []

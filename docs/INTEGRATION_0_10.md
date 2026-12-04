@@ -190,8 +190,10 @@ footer as 2.x does, so a recompile under it moves every `artifact.digest` while 
 2026-11-24 and again in the 2026-12-01 dependency bump); `compilation.toolchain` records which polars wrote the
 artifact, and [FAQ.md](FAQ.md) says why a toolchain change moves a digest.
 
-For derived tables, `needs_rederive("0.9.0", "0.10.0", table)` answers `True` for `sources.csv` (RM294, RM350, RM498),
-`gene_validity.csv` (RM294, RM498) and `literature.csv` (RM471), `False` for `resolution.csv` and the rest. RM385 changes no table a
+For derived tables, `needs_rederive("0.9.0", "0.10.0", table)` answers `True` for `sources.csv` (RM350) and
+`literature.csv` (RM471), `False` for `gene_validity.csv`, `resolution.csv` and the rest. STRchive's rows in
+`gene_validity.csv` (RM498) come from a new command, `strchive-validity`, which a plain run of it fills; a
+`--rederive` of the ClinGen or GenCC pass never produces them. RM385 changes no table a
 0.9 run wrote: an offline run given a FASTA answers placements 0.9 could not ask, which a plain run fills.
 
 ---
@@ -267,8 +269,9 @@ The consumer most of 0.10's enricher work was built for (S156, S157, S161, S162,
 
 **Check**
 
-1. Its wrapped enricher CLI gains `fasta index`, `--sequence-uri` on more commands, `--no-answer-store`, and the
-   `ipd_imgt_hla` lane under `cache rebuild` (§ 1.2–1.4).
+1. Its wrapped enricher CLI gains `fasta index`, `--sequence-uri` on more commands, `--no-answer-store`, the
+   `ipd_imgt_hla` lane under `cache rebuild` (§ 1.2–1.4), `strchive-validity` (STRchive's grades into
+   `gene_validity.csv`; `enrich` does not run it) and `--rederive` on `gene-validity`.
 2. A pipeline that ran enrichments in parallel against one cache base shares one answer store file (§ 1.3).
 
 ### just-module-creator (the MCP authoring plugin)

@@ -167,7 +167,8 @@ PyPI is the maintainer's, and the tag `v0.10.0` follows it; `0.10` merges into `
   every other axis 0/22. A first BEFORE tree resolved polars 2.2.0
   unpinned and moved every digest under `toolchain_differs`; rebuilt with the toolchain held, no digest moved.
 - **The derivation record** (`DERIVATION_RECORDS["0.10.0"]`, S164): `needs_rederive("0.9.0", "0.10.0", table)` is
-  `True` for `sources.csv` (RM294, RM350, RM498), `gene_validity.csv` (RM294, RM498) and `literature.csv` (RM471), `False` elsewhere.
+  `True` for `sources.csv` (RM350) and `literature.csv` (RM471), `False` elsewhere; STRchive's `gene_validity.csv` rows
+  (RM498) come from the new `strchive-validity` command, run plainly.
   The record explains why RM385 and RM460 reach no derived table.
 - **Gates at the cut:** the network gates (`test_prerelease_gates.py`, 28) and every `-m network` test (46) green on
   the cut tree; the live `ipd_imgt_hla` rebuild at 3.66.0 byte-identical to the build before round 1's parser fix and

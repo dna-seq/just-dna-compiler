@@ -491,7 +491,13 @@ def enrich_gene_validity(
         else:
             assertions, released = parse_gencc(text, unmapped=unmapped)
             dataset = release_dataset(VALIDITY_LANES[1], released)
-
+        if not assertions:
+            # No release of either export is empty, so one that parses to nothing (cut after its header) is a
+            # failed read: could-not-ask, never an answer `--rederive` may empty the source's rows with
+            # (`@rederive-never-shortens`; the RM498 review).
+            raise GeneValidityUnavailable(
+                f"the {source} export parsed to no assertions, so it was not read; the table is left as it was"
+            )
         return assertions, dataset
 
     return enrich_validity_assertions(

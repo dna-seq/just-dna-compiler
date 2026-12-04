@@ -184,9 +184,12 @@ def test_missing_latest_record_still_counts(monkeypatch: pytest.MonkeyPatch) -> 
     assert newest_rederive_release("resolution.csv") == installed
 
 
-def test_strchive_changes_the_existing_validity_table() -> None:
-    causes = rederive_reasons("0.9.0", "0.10.0", "gene_validity.csv").changes
-    assert {item for _, change in causes for item in change.items} == {"RM294", "RM498"}
+def test_strchive_rows_need_no_rederive_of_the_validity_table() -> None:
+    """RM498's STRchive rows come from a new command that a plain run of it fills; ClinGen's and GenCC's rows derive
+    as in 0.9, so a `--rederive` of their pass would produce nothing new (the RM498 review)."""
+    assert needs_rederive("0.9.0", "0.10.0", "gene_validity.csv") is False
+    causes = rederive_reasons("0.9.0", "0.10.0", "sources.csv").changes
+    assert {item for _, change in causes for item in change.items} == {"RM350"}
 
 
 def test_an_authored_table_has_no_derivation_record() -> None:

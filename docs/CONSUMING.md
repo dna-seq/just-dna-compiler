@@ -323,10 +323,10 @@ print(rederive_reasons("0.9.0", "0.10.0", "sources.csv").changes[0][1].items)
 
 ```text
 sources.csv True
-gene_validity.csv True
+gene_validity.csv False
 literature.csv True
 resolution.csv False
-('RM294', 'RM350', 'RM498')
+('RM350',)
 ```
 
 The answer is three-valued: `None` means a release in the interval has no record, so keep whatever

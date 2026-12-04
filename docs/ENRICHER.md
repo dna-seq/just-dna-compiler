@@ -1826,7 +1826,7 @@ from just_dna_enricher.derivation_records import (
 needs_rederive("0.8.4", "0.8.5", "resolution.csv")   # True
 needs_rederive("0.8.9", "0.8.10", "resolution.csv")  # False
 needs_rederive("0.7.3", "0.8.0", "sources.csv")      # True
-needs_rederive("0.9.0", "0.10.0", "gene_validity.csv")  # True (STRchive locus assertions)
+needs_rederive("0.9.0", "0.10.0", "literature.csv")  # True (RM471)
 rederive_reasons("0.8.4", "0.8.5", "resolution.csv").changes[0][1].items  # ("RM438",)
 newest_rederive_release("resolution.csv")  # includes releases whose effects are unknown
 ```
@@ -1945,7 +1945,7 @@ service* below). Pre-provisioning is therefore a deployment step, not an optimiz
 | **MANE** ❓ | `mane/` | `$JUST_DNA_MANE_CACHE` | **none, by design** | **never published** | the transcript numbering frame — summary, changed Select accessions, excluded genes (RM168) |
 | **ClinPGx drug labels** 🔒 | `drug_labels/` | `$JUST_DNA_DRUG_LABELS_CACHE` | `ensure_drug_labels_snapshot` | `just-dna-seq/clinpgx_drug_labels` — repo not created yet | what five regulators say about a gene/drug pair (`clinpgx check-labels`) |
 | **IPD-IMGT/HLA** ✅ | `ipd_imgt_hla/` | `$JUST_DNA_IPD_IMGT_HLA_CACHE` | `ensure_ipd_imgt_hla_snapshot` (curators' repository) | never mirrored, at the curators' request | HLA allele assignment (`enrich`) |
-| **STRchive** ✅ | `strchive/` | `$JUST_DNA_STRCHIVE_CACHE` | `ensure_strchive_snapshot` | `just-dna-seq/strchive` — MIT, repo not created yet | repeat-locus bands (`check-repeat-bands`, `draft-repeats`) |
+| **STRchive** ✅ | `strchive/` | `$JUST_DNA_STRCHIVE_CACHE` | `ensure_strchive_snapshot` | `just-dna-seq/strchive` — MIT, repo not created yet | repeat-locus bands and association grades (`check-repeat-bands`, `draft-repeats`, `strchive-validity`) |
 | **ACMG SF** ❓ | `acmg_sf/` | `$JUST_DNA_ACMG_CACHE` | **none, by design** | **never published** | the secondary-findings list (`check-acmg`) |
 | **MITOMAP** ✅ | `mitomap/` | `$JUST_DNA_MITOMAP_CACHE` | `ensure_mitomap_snapshot` | `just-dna-seq/mitomap` — CC BY 3.0, repo not created yet | curated mtDNA variants, both `mmutation` and `rtmutation` (RM171) |
 | **MITOMAP miss** ⛓ | `mitomap_miss/` | `$JUST_DNA_MITOMAP_MISS_CACHE` | **none — derived** | **not published, deliberately** | what MITOMAP publishes and the ClinVar cache does not (`draft-panel --source mitomap-miss`) |
@@ -5708,8 +5708,8 @@ catalogue file and returns a `GeneValidityResult`. `StrchiveLocus.disease_id` gi
 Each matching locus supplies an assertion ID and one row. The pass retains the original evidence
 word and reports unknown wording through the gene-validity pass’s aggregated warning. The normalized
 cell then stays empty until a release adds the word. The current catalogue gives at most one grade per
-locus. If a future record gives several, the pass names the locus and refuses the write: the row has
-one raw wording and one classification. A single stated inheritance mode maps to the shared vocabulary. With two modes,
+locus. If a future record gives several, the row is kept with the words joined by `; ` in
+`classification_raw`, `classification` empty and the same unmapped-wording warning, never one word picked. A single stated inheritance mode maps to the shared vocabulary. With two modes,
 neither represents the whole assertion, so the cell stays empty, as it does when no mode is given.
 
 Both producers use `enrich_validity_assertions` to merge the existing table in deterministic order.

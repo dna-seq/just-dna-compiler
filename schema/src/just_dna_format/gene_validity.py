@@ -324,8 +324,9 @@ SUPERSEDED: str = "superseded"
 def currency_group(row: "GeneValidityRow") -> tuple:
     """The group a row's currency is decided within. See `CURRENCY_GROUP_FIELDS`."""
     group = tuple(getattr(row, name) for name in CURRENCY_GROUP_FIELDS)
-    # STRchive IDs identify separate loci, even when they share disease, gene and MOI.
-    if row.source == "strchive" and row.assertion_id:
+    # STRchive IDs identify separate loci, even when they share disease, gene and MOI. Keyed on `submitter`, which
+    # is inside the fact set, never on `source`: a hand copy of the rows (`source` manual) groups the same way.
+    if row.submitter == "STRchive" and row.assertion_id:
         return (*group, row.assertion_id)
     return group
 

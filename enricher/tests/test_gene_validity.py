@@ -19,6 +19,7 @@ from just_dna_enricher.gene_validity import (
     DEFAULT_CLINGEN_VALIDITY_URL,
     DEFAULT_GENCC_URL,
     GeneValidityError,
+    GeneValidityUnavailable,
     enrich_gene_validity,
     map_classification,
     map_inheritance,
@@ -27,6 +28,7 @@ from just_dna_enricher.gene_validity import (
 )
 from just_dna_enricher.locations import STRCHIVE_CACHE_VAR
 from just_dna_enricher.strchive_build import build_strchive_snapshot
+from just_dna_enricher.strchive_validity import enrich_strchive_validity
 from just_dna_format.gene_validity import GeneValidityRow
 from just_dna_format.layout import SOURCES_CSV, preferred_spelling, resolve_sidecar
 from just_dna_format.sources import SourceRow
@@ -476,7 +478,10 @@ def test_strchive_validity_shares_the_sidecar(
     clingen()
     # ClinGen just wrote a fresh licence after its previous one was retired.
     clinical_terms = [r for r in _validity_records(licence) if r["source"] == "clingen"]
-    (lane.out_dir / "STRchive-loci.json").write_text("[]")
+    # A catalogue that answers, with no locus for this module's genes: STRchive's rows go and ClinGen's stay. (An
+    # empty catalogue is a failed read instead, `test_an_empty_strchive_catalogue_is_could_not_ask`.)
+    elsewhere = [dict(record, gene="NOT_A_MODULE_GENE") for record in records[:1]]
+    (lane.out_dir / "STRchive-loci.json").write_text(json.dumps(elsewhere))
     run = CliRunner().invoke(app, ["strchive-validity", str(spec), "--offline", "--rederive"])
     assert run.exit_code == 0, run.output
     assert {r["source"] for r in _validity_records(sidecar)} == {"clingen"}
@@ -588,3 +593,42 @@ def test_clinical_pass_leaves_other_producers_licence_untouched(tmp_path: Path) 
     (spec / _LICENCE_CSV).write_text("source,layer,license,dataset\nstrchive,gene_validity,MIT,\n")
     enrich_gene_validity(spec, export_text=_CLINGEN_CSV)
     assert {r["dataset"] for r in _validity_records(spec / _LICENCE_CSV) if r["source"] == "strchive"} == {""}
+
+
+@pytest.mark.parametrize(
+    ("source", "full", "empty"),
+    [
+        ("clingen", _CLINGEN_CSV, "\n".join(_CLINGEN_CSV.splitlines()[:6]) + "\n"),
+        ("gencc", _GENCC_CSV, _GENCC_HEADER),
+    ],
+)
+def test_an_export_with_no_assertions_is_could_not_ask_and_rederive_keeps_the_rows(
+    tmp_path: Path, source: str, full: str, empty: str
+) -> None:
+    """An export cut after its header parses to no assertions. No real release is empty, so that is a failed read,
+    never an answer: `--rederive` must not empty the source's rows or retire its licence row
+    (`@rederive-never-shortens`; the RM498 review, reproduced on both exports before the fix)."""
+    spec = _spec(tmp_path, ["RYR1", "HBB"])
+    enrich_gene_validity(spec, source=source, export_text=full)
+    sidecar, licence = spec / "gene_validity.csv", spec / _LICENCE_CSV
+    before = [sidecar.read_bytes(), licence.read_bytes()]
+    with pytest.raises(GeneValidityUnavailable, match="no assertions"):
+        enrich_gene_validity(spec, source=source, export_text=empty, rederive=True)
+    assert [sidecar.read_bytes(), licence.read_bytes()] == before
+
+
+def test_an_empty_strchive_catalogue_is_could_not_ask(tmp_path: Path) -> None:
+    """A catalogue with no loci is a failed read, so `--rederive` keeps STRchive's rows (`@rederive-never-shortens`)."""
+    spec = _spec(tmp_path, ["ATXN2"])
+    catalogue = tmp_path / "STRchive-loci.json"
+    records = json.loads(
+        (Path(__file__).resolve().parents[2] / "assets" / "strchive_validity_slice.json").read_text()
+    )
+    catalogue.write_text(json.dumps([r for r in records if r["gene"] == "ATXN2"]))
+    enrich_strchive_validity(spec, catalogue=catalogue, offline=True)
+    sidecar = spec / "gene_validity.csv"
+    before = sidecar.read_bytes()
+    catalogue.write_text("[]")
+    with pytest.raises(GeneValidityUnavailable, match="no loci"):
+        enrich_strchive_validity(spec, catalogue=catalogue, offline=True, rederive=True)
+    assert sidecar.read_bytes() == before
