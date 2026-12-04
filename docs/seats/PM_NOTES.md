@@ -305,3 +305,9 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   `settled_quotes` reads the row only. The honest half goes in **0.11** (15 items) and the supplement search in
   **0.12**. RM497 goes in **0.12**, and its RM92 fork goes to the interview. **0.12's interview** now holds RM489 ×3,
   RM495, RM496's dependency and licence questions, and RM497.
+- **2026-12-04, the person on #470** (relayed there): "Extend Clingen vocab to + provision, reuse table. No table =
+  no NEW table". STRchive's grade goes into `gene_validity.csv`, and `VALID_GENE_VALIDITY` gains `provisional`.
+  `repeat_grades.csv` is deprecated, so it is a 0.11 item, and triage was asked to file it (646783414). **#467
+  answered "1"**, the shipped default; labelled taken. **#469**: the pm's default broke one-code-per-fix (the case
+  belongs under `rsid_genotype_reads_as_two_events`). The person has not yet said to withdraw it and place the switch
+  in 0.11.
