@@ -185,9 +185,10 @@ reported, never asked about, and they never freeze scope.
    - **A minor absorbs what lands while its cut is open, and waits only for minor-sized fixes in progress** (the
      maintainer, 2026-12-04, at the 0.10.0 re-cut): "Rule is: if a minor sized fix lands or is inprogress during
      minor cut open, minor absorbs it (due to cost of minor), patches can land separately, but if also landed during
-     - also absorbed. In short, minor waits for inprogress minor fixes and absorbs, isn't delayed for patches". So a
-     patch already landed (on `main`, merged into the minor branch) rides the cut, and an unbuilt patch never holds
-     it: it goes in the first patch after. "Open" runs until the publish: a cut built and not yet published is
+     - also absorbed. In short, minor waits for inprogress minor fixes and absorbs, isn't delayed for patches". A
+     patch already landed (on `main`, merged into the minor branch) rides the cut. Refined the same day: "Do not hold
+     cut if I named release urgent, hold otherwise." So an unbuilt patch holds the cut too, built into it first,
+     unless the maintainer named the release urgent; then it goes in the first patch after. "Open" runs until the publish: a cut built and not yet published is
      redone to take a minor-sized fix (0.10.0 was cut again on 2026-12-04 for RM498 and desk #469).
 10. **After the publish** (added 2026-11-05: at 0.8.0 the tag, the GitHub release and the docs refresh were
     all missing hours after the publish). Once the maintainer has published, the lead does all three
