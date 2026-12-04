@@ -195,7 +195,9 @@ def _pinned_kit() -> pathlib.Path | None:
 
 
 @pytest.mark.skipif(_pinned_kit() is None, reason="no pinned seats kit on this machine (CI has none)")
-@pytest.mark.parametrize("tool", ["triage-state.py", "triage-archive.py", "triage_conf.py", "ledger_markdown.py"])
+@pytest.mark.parametrize(
+    "tool", ["triage-state.py", "triage-archive.py", "triage_conf.py", "ledger_markdown.py"]
+)
 def test_the_vendored_tools_are_the_kits_byte_for_byte(tool):
     """`.claude/` carries the kit's ledger and archiver only so CI can lint the real documents.
 
