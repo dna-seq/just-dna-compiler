@@ -44,21 +44,19 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 ## In flight
 
 - **0.10.0 is cut AGAIN, 2026-12-04 (the maintainer, via the pm 646787838: "All is fixed within 0.10.0").** Nothing
-  of the first cut is tagged or published, and it never will be: do NOT tag f92a6eaf. On `0.10`: 50923c9f moves the
-  desk #469 case to `rsid_genotype_reads_as_two_events` (ALL_SPELLINGS_CLAIMED_CODE removed); 26e3cc06 adds RM496's
-  honest half to ROADMAP_0_11 (main's ROADMAP.md copy goes at the merge, its RM_TOC anchor moves). RM498 (STRchive's
-  grade into `gene_validity.csv`, `provisional`, `repeat_grades.csv` removed wholly) builds in Codex worktree
-  `.worktrees/010-rm498`. **Built and on `0.10` at e4594444 (pushed, 2026-12-04):** main merged in (ae06696a; RM490-RM494
-  ride, the maintainer), RM487+RM488 (7b8771a3; the maintainer: a non-urgent cut holds for unbuilt patches, RELEASE_CYCLE
-  6d70711e), RM498 (cee57d45, fixes after an independent review 235dc5f8, Built 0232108c, RM294 pointer e4594444); full
-  suite 8707 passed before the review fixes, touched suites 1472 after. **Next, the re-cut:** move RM487, RM488,
-  RM490-RM494, RM498 to ROADMAP_HISTORY (RM_TOC rows to shipped); INTEGRATION_0_10's known issues lose RM490; a new cut branch `cut/v0.10.0-2` (0.9's
-  precedent): CHANGELOG cut heading re-dated with the post-cut entries under it, INTEGRATION_0_10 and the
-  DERIVATION_RECORDS entry re-checked, the release record re-measured (BEFORE pinned `--with polars==<lock>`), suite at
-  8 workers, strict docs, prerelease and `-m network` gates, CI dispatched on the cut branch, dists and SHA256SUMS
-  rebuilt from the new merge commit, release notes draft re-checked. Then a new Your move on desk #494 (posted
-  2026-12-04: hold, old dists renamed to `.worktrees/cut-0100/dist-superseded-2026-11-28/`). #535 told; the registry
-  and module-creator told in agent-chat (646789360). #528's snapshots are unaffected (the pass reads the same lane).
+  of the first cut is tagged or published, and it never will be: do NOT tag f92a6eaf. **The re-cut is built** on
+  `cut/v0.10.0-2` (worktree `.worktrees/cut-0100-2`, locked; head 90ec4dee, pushed), off `0.10` e4594444: main merged
+  in (RM490-RM494), RM487, RM488, RM498 (+review fixes), the desk #469 code move, and RM499 (ClinVar-GKM froze v1/1.2
+  on 2026-12-03; the pin moved to v1/1.3, found by the re-cut's live network run). Release record re-measured on
+  polars 2.2.0 both sides (`data/interim/cut/before22`, `sweep --release 0.10.0` green). Gates: suite 8710 passed,
+  strict docs, prerelease gates 28, `-m network` green but GKM (fixed) and one Open Targets timeout (passed on re-run).
+  CI run 47408018785 on 90ec4dee (the first, 47407462037, failed ruff: fixed, and main's ruff fixed too, e8bc4ba5).
+  **Dists** at 90ec4dee in `.worktrees/dist-0100-2/dist/` (detached worktree, locked) with SHA256SUMS, twine 7.0.0
+  passes all six, clean-venv install smoke-tested. Release notes draft: `.worktrees/cut-0100-2/data/interim/cut/
+  release_notes_0_10_0.md`. **Next:** CI green -> merge `cut/v0.10.0-2` into `0.10` (--no-ff; tree must equal
+  90ec4dee's), push; then a new Your move on desk #494 naming `.worktrees/dist-0100-2/dist` and the new sums. After
+  the publish: tag `v0.10.0` on THAT merge commit, then the after-publish steps below (merge 0.10 into main also drops
+  main's ROADMAP.md copies of RM487/488/490-494/498 and RM496, and the RM_TOC.md reservation rows RM472-RM488, RM499).
 - **Unattended since ~13:00Z 2026-11-28 (again 2026-11-29 evening; october lost power 10:40-17:09 CET that day, nothing lost here, dists re-checked against SHA256SUMS); on the desk:** #494 (publish 0.10.0 to PyPI, S1, Your move posted with the sha check) and #495 (upload the MITOMAP snapshot, S3, Your move posted). The `pypi` watcher wakes the lead on the publish; then the after-publish steps below, with the GitHub release notes drafted at `.worktrees/cut-0100/data/interim/cut/release_notes_0_10_0.md` (check every claim again before posting). Filed on `0.10` after the cut (docs only, dists unchanged): RM483, RM484 parked for the pm (homes of RM385's and RM265's residuals, f32d7038), RM486-RM488 (09aefae1), then placed by the pm 2026-11-29 (8d2e6416, pushed): RM486 into 0.11 (14 items now), RM487 and RM488 the next patch on main after the 0.10 merge, RM459 unblocked (registry S36 shipped in its 0.35.0); RM485 released unused (the litvar finding was wrong). RM490 (a patch, urgent, triage building it off main; ships in the first patch after 0.10.0) named in 0.10's known issues with its interim, INTEGRATION_0_10 § 4 and the drafted release notes (f4fd9c40, pushed; the pm, 2026-11-30). The liaison told of ClinVar clinvar_2026-11-22 vs our lane's 2026-11-15. The classifier's denial of the docs-pass agent's `cache pull --groups` refusal examples is filed on the kit as #718. Reservation rows RM472-RM488 stay uncommitted in the primary checkout's `docs/RM_TOC.md` until `0.10` merges into main.
 - **SUPERSEDED 2026-12-04 by the re-cut above (kept for its gates and after-publish order): 0.10.0 cut built, 2026-11-28.** `cut/v0.10.0` (8879846a) merged into `0.10`
   (f92a6eaf), both pushed; `0.10` merges into `main` only after the publish (0.9's order). Gates: suite 8693 passed,
