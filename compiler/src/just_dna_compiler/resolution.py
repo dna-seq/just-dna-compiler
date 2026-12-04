@@ -48,11 +48,6 @@ from just_dna_compiler.resolution_findings import (
 
 logger = logging.getLogger(__name__)
 
-# Desk #469: option 1 counts the unpositioned rsID row; option 2 counts the mirrored-site finding
-# (`rsid_genotype_reads_as_two_events`). Only the sentence about all spellings being claimed uses this choice.
-ALL_SPELLINGS_CLAIMED_CODE = "rsid_no_hosting_locus"
-
-
 @dataclass
 class ResolutionOutcome:
     """What resolution produced, split by how badly each finding bites.
@@ -236,11 +231,9 @@ def resolve_from_table(
                         f"{', '.join(_expansion_key(lo, genome_build) for lo in claimed)}, because the module "
                         f"authors that coordinate row with the same genotype, which picks that event (RM449)"
                     )
-                    warnings.append(
-                        CodedWarning("rsid_genotype_reads_as_two_events", sentence)
-                        if usable
-                        else CodedWarning(ALL_SPELLINGS_CLAIMED_CODE, sentence)
-                    )
+                    # Coded by its fix even where every spelling is claimed and the row keeps no position:
+                    # replace or drop the rsID-only row, as at every mirrored site (desk #469, the maintainer).
+                    warnings.append(CodedWarning("rsid_genotype_reads_as_two_events", sentence))
                 kept_ids = {id(lo) for lo in usable}
                 undecided = [lo for lo in undecided if id(lo) in kept_ids]
                 for locus in undecided:

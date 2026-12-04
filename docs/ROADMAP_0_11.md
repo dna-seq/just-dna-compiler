@@ -248,7 +248,8 @@ the 0.10.0 cut) · **Owner** the suite (round 1's C6 walk over new public names 
 **What was seen.** Round 1's C6 added a walk refusing a new public class or function with no docstring or reference
 line. It does not see module-level constants or type aliases, and five shipped in 0.10 that way: `FASTA_SCHEME` and
 `VALID_FASTA_CONTIG_STATUS` (RM385), `StoreSetting` (RM468), `REPEAT_GRADE_FACT_FIELDS` (RM294) and
-`ALL_SPELLINGS_CLAIMED_CODE` (RM460). The 0.10.0 cut documents those five by hand.
+`ALL_SPELLINGS_CLAIMED_CODE` (RM460; removed before the publish, desk #469). The 0.10.0 cut documents the rest by
+hand.
 
 **What it would be.** Widen the walk to every new public module-level name, so the next one fails the suite.
 

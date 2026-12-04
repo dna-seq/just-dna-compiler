@@ -167,7 +167,8 @@ A genotype that reads as an insertion at one spelling and a deletion at the othe
 `rsid_genotype_reads_as_two_events` in `compilation.warnings_summary` (an old-reader break, § 1.0). The code is not in
 `CARRIED_WARNING_CODES`: replacing the rsID row with the intended event's coordinate clears it, so a catalog that
 subtracts `compilation.carried` still shows it to the author. Where authored coordinates claim every spelling, the
-sentence keeps `rsid_no_hosting_locus` (`ALL_SPELLINGS_CLAIMED_CODE`). The texts, the filled rows and the treatment
+sentence carries the same code, though the rsID row keeps no position (desk #469): 0.9 counted it under
+`rsid_no_hosting_locus`. The texts, the filled rows and the treatment
 under `strict` are 0.9's.
 
 ### 1.7 Smaller changes
@@ -181,9 +182,9 @@ under `strict` are 0.9's.
 ### 1.8 Names added, documented
 
 The tier references name every public definition added since `v0.9.0` (round 1's C6, a test over all three packages),
-and five module-level names that walk does not see yet (RM482): `FASTA_SCHEME`, `VALID_FASTA_CONTIG_STATUS`
-([ENRICHER.md](ENRICHER.md)), `StoreSetting` ([ENRICHER.md](ENRICHER.md)), `ALL_SPELLINGS_CLAIMED_CODE`
-([COMPILER.md](COMPILER.md)) and `REPEAT_GRADE_FACT_FIELDS` ([SCHEMAS.md](SCHEMAS.md)).
+and four module-level names that walk does not see yet (RM482): `FASTA_SCHEME`, `VALID_FASTA_CONTIG_STATUS`
+([ENRICHER.md](ENRICHER.md)), `StoreSetting` ([ENRICHER.md](ENRICHER.md)) and `REPEAT_GRADE_FACT_FIELDS`
+([SCHEMAS.md](SCHEMAS.md)).
 
 ### 1.9 What a recompile moves
 

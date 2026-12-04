@@ -180,6 +180,18 @@ Feature: Resolution from the injected table
 
   # source: compiler/src/just_dna_compiler/resolution.py
   # anchor: resolve_from_table
+  @code:rsid_genotype_reads_as_two_events @actionable @both_modes
+  Scenario: authored coordinates claim every spelling of a mirrored site
+    Given a mirrored insertion and deletion
+    And coordinate rows claiming both spellings with the rsID row's genotype
+    When the module is compiled
+    Then the rsID row keeps no position
+    And the warning still says the module "authors that coordinate row with the same genotype"
+    # Coded by its fix, not by what the row became: the fix is the same, replace or drop the rsID-only row
+    # (desk #469, the maintainer).
+
+  # source: compiler/src/just_dna_compiler/resolution.py
+  # anchor: resolve_from_table
   @code:rsid_no_hosting_locus @actionable @both_modes
   Scenario: every candidate locus contradicts the genotype
     Given an rsID all of whose loci reject the authored genotype

@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-04 — desk #469: a mirrored site whose every spelling is claimed counts under its own code (a minor, for 0.10)
+
+When the module's own coordinate rows claim every spelling of a mirrored insertion and deletion, the rsID row is
+left with no position, and the sentence naming the claimed keys now carries `rsid_genotype_reads_as_two_events`
+instead of `rsid_no_hosting_locus`. A warning code names its fix, and the fix is the one every mirrored site takes:
+replace or drop the rsID-only row (the maintainer, reversing the question's default before 0.10.0 is published).
+`resolution.ALL_SPELLINGS_CLAIMED_CODE`, which held the old choice, is gone; it was never published.
+`rsid_no_hosting_locus` keeps the row whose candidate loci all contradict its genotype.
+
 ## 2026-11-28 — `v0.10.0`: format, compiler and enricher 0.10.0 (a minor, the `0.10` branch)
 
 **Cut on 2026-11-28 from the `0.10` branch**, built from 2026-11-27 to 2026-11-28: an even minor. A release says

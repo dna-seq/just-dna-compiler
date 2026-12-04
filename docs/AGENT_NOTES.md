@@ -415,7 +415,8 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   `findings.classify` refuses a part-classified channel. So each sentence borrows the code of what the
   row became, `rsid_no_hosting_locus` or `rsid_expanded_to_multiple_loci`, through 0.9. RM460 gives
   the fill sentences `rsid_genotype_reads_as_two_events` in 0.10. When authored coordinates claim every
-  spelling, the skipped fill still counts under `rsid_no_hosting_locus` (`@warning-code-names-the-finding`).
+  spelling, the skipped fill counts there too, though the row keeps no position: a code names its fix, not what
+  the row became (desk #469, the maintainer; `@warning-code-names-the-finding`).
 
 - `@rsid-not-per-allele` — **An rsID is position/multi-allelic-level, not per-allele.** One rsID (`rs33922842`) legitimately spans
   pathogenic + benign + uncertain alleles at one locus, so clinical identity keys on `variant_key`+

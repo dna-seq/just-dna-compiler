@@ -252,9 +252,9 @@ authored coordinate row's exact `(variant_key, genotype)` is not filled: the coo
 the warning names the key. Since 0.10 the mirrored-site fill sentences carry
 `rsid_genotype_reads_as_two_events` in both compile modes (RM460). The finding is actionable even when
 a witness narrows the fill to one spelling. Replacing the rsID-only row with the intended event’s
-coordinate clears the ambiguity. Where authored rows claim every spelling,
-the sentence naming the claimed keys carries `rsid_no_hosting_locus` because the rsID row has no position.
-`resolution.ALL_SPELLINGS_CLAIMED_CODE` holds that code (desk #469 chose it); it decides that one sentence only.
+coordinate clears the ambiguity. Where authored rows claim every spelling, the rsID row keeps
+no position, and the sentence naming the claimed keys still carries `rsid_genotype_reads_as_two_events`: a code
+names its fix, and the fix is the same (desk #469, the maintainer).
 A positional row was already left unplaced where two loci host it. It is a corrected derivation:
 an artifact compiled before 0.8.9 may hold the claim on both spellings. S158 is the report.
 
@@ -2259,8 +2259,8 @@ At a mirrored site the code for a sentence depends on what it reports (RM460, 0.
 | Code | Fragments in the published warning |
 |---|---|
 | `rsid_genotype_reads_as_two_events` | “opposite events spelled with the same strings” when narrowed to the witnessed spelling. When both are kept, the sentence says “a second source places both under this rsID”, “placed neither as the same event”, “no second source was asked” or “could not decide whether either is the same event”. |
-| `rsid_genotype_reads_as_two_events` | “which picks that event” when an authored coordinate claims a spelling and the rsID row still has a position. |
-| `rsid_no_hosting_locus` | “which picks that event” when authored coordinates claim all spellings and the rsID row stays unpositioned. A row whose candidates all contradict its genotype still says “position remains unset”. |
+| `rsid_genotype_reads_as_two_events` | “which picks that event” when an authored coordinate claims a spelling, whether the rsID row keeps a position or, every spelling claimed, stays unpositioned. |
+| `rsid_no_hosting_locus` | “position remains unset” when every candidate locus contradicts the row's genotype. |
 | `rsid_expanded_to_multiple_loci` | “expanded to” counts the separate finding about actual row expansion. A site narrowed to one locus has only the mirrored-site finding. |
 
 **Retired phrases.** A consumer may still grep manifests compiled before the retirement, so the text

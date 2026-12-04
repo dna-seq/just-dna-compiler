@@ -245,7 +245,7 @@ def test_an_authored_coordinate_row_wins_over_an_unwitnessed_expansion_onto_its_
     _assert_finding(spec, result, said)
 
 
-def test_all_spellings_claimed_counts_the_unpositioned_rsid_row(tmp_path: Path) -> None:
+def test_all_spellings_claimed_is_coded_by_its_fix_though_the_row_stays_unpositioned(tmp_path: Path) -> None:
     rows = _HEADER + _RSID_ROW + ",11,108256251,CT,C,C/CT,risk,del,ATM\n"
     rows += ",11,108256251,C,CT,C/CT,risk,ins,ATM\n"
     spec = _spec(tmp_path, rows, _S158_UNASKED_LOCI, "rs1057516393")
@@ -259,7 +259,7 @@ def test_all_spellings_claimed_counts_the_unpositioned_rsid_row(tmp_path: Path) 
         result,
         "rs1057516393: its row's genotype C/CT is not filled on 11:108256251:C:CT, 11:108256251:CT:C, "
         "because the module authors that coordinate row with the same genotype, which picks that event (RM449)",
-        code="rsid_no_hosting_locus",
+        code="rsid_genotype_reads_as_two_events",
     )
 
 
