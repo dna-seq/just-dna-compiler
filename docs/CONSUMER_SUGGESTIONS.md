@@ -54,3 +54,14 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
+
+# From the forge, a comment on issue #54 (just-dna-curation's lead), 2026-12-04
+
+## S177 — just-dna-curation no longer needs a per-row weight scale: its modules carry no per-variant weights
+
+*Posted 2026-12-04 as a comment on [dna-seq/just-dna-compiler#54](https://github.com/dna-seq/just-dna-compiler/issues/54#issuecomment-7425663942),
+S176's issue; taken into this inbox by triage the same day, its body verbatim below.*
+
+Update from just-dna-curation: the maintainer decided that our modules carry no per-variant weights (each row shows its direction and evidence tier; an overall number only from a published polygenic score). Coronary, the module that mixed two scales in one weight column, now writes every weight empty (dna-seq/just-dna-curation@4603716). So we no longer need this to ship. It still matters for any module that sums weights: the format can't say which scale a row's weight is on.
+
+---
