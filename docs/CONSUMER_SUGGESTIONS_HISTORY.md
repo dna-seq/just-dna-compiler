@@ -213,6 +213,8 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S172** `placement_verdict` reads `unplaced` on a multi-allelic row whose authored allele the witness holds — RM493 (a patch, built): the words say every ALT; a per-ALT verdict is not placed
 - **S173** `clinvar_draft` drafts the ACMG guideline as a study — RM494 (a patch, built): narrowest papers first under the cap, and the frameworks it kept are named, not dropped
 - **S174** ClinVar's XML marks the drafted ACMG/Karbassi PMIDs as assertion methods — RM495 (a minor, 0.12): probe the bulk XML, a derived per-(variation, PMID) column, drop versus keep-marked at the interview
+- **S175** the literature pass never searches supplementary files and settles a body miss as absent — RM496 (a minor): the honest half in 0.11, the supplement search in 0.12
+- **S176** two weight scales in one module, said only in `weighting.note` — RM497 (a minor, 0.12): split the module, or label the scale per row, decided at the interview
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -8626,3 +8628,52 @@ Whether a variant with no study may stay in a module is your rule, so (b) is the
 
 **Ours meanwhile.** Nothing filtered (our lead's call of 2026-12-01 stands). F184 stays open in our ledger until this
 lands.
+
+# From the forge, issues #53 and #54 (just-dna-curation's lead, restated), 2026-11-29
+
+## S175 — the literature pass never searches a paper's supplementary tables, so a quote taken from one counts as not found
+
+**Status — accepted, filed as [RM496](ROADMAP.md#rm496--the-literature-pass-searches-an-articles-body-and-never-its-supplementary-files-then-settles-a-supplement-quote-as-missed), a minor: the honest half in 0.11, the supplement search in 0.12; nothing built yet.** Confirmed from the code and on your paper. The pass reads one text per article, the Europe PMC or PMC body, else the abstract, and never a supplement. Worse than a miss: a quote not found in the body is **settled** as absent, because `settled_quotes` takes a `fulltext` search as the whole article. So your two supplement quotes publish as checked and missing, not as unchecked. PMID 36474045 (PMC9729111, CC BY) has four supplementary files, three PDFs and `MOESM4_ESM.xlsx`, and Europe PMC served them on 2026-12-04 as one 27 MB zip (`/PMC9729111/supplementaryFiles?includeInlineImage=false`; without the parameter it answered 500 once). **0.11 fixes the reading:** a body miss on an article that has supplements stops counting as settled, which needs a new optional column or a new `quote_source` member, so it is a minor fix, not a patch. **0.12 adds your option 1**, searching open-access supplements and recording `quote_source: supplement`. Its open questions (which file types, a spreadsheet and PDF reader at the enricher's runtime, archive size, the supplement's licence, and whether `quote_source` stays per article) go to 0.12's planning. Your option 2 alone is not proposed: as you say, it records the claim rather than checking it. **Meanwhile:** read `quotes_found` against `quotes_authored` on a supplement-quoting citation as unchecked, not refuted; your own check against the cached supplement is the real one.
+<!-- triaged: filed RM496 (a minor) · sha ff39e2faaf3e -->
+
+*Filed 2026-11-29 as [dna-seq/just-dna-compiler#53](https://github.com/dna-seq/just-dna-compiler/issues/53), restated
+from just-dna-curation's lead seat; taken into this inbox by triage on 2026-12-04, its body verbatim below. No seat
+watched the forge's issues until then.*
+
+**What happens:** the enricher's literature pass searches only an article's abstract or Europe PMC body text, and records which one in `literature.csv` `quote_source` (vocabulary `fulltext | abstract`). A `provenance_quote` taken from a paper's supplementary tables is therefore never found, and the article's `quotes_found` counts it as missing. Yet in a GWAS paper, the supplementary tables are where the per-variant effect sizes live.
+
+**Seen downstream:** a curation repository, rebuilding a coronary module with just-dna-compiler/enricher 0.9.0. The rows of a GWAS anchor study (PMID 36474045, Aragam 2022) quote Supplementary Table rows, read from the publisher's MOESM workbook. The curators' own check locates each quote verbatim in the cached supplement text. The literature pass reports 7 of 9 quotes found; the two missing are both from the supplement. Every anchor-tier row of that module, and of any module built from GWAS supplements, will hit the same gap.
+
+**Wish, either of:**
+1. The pass also searches the article's supplementary files (Europe PMC's `supplementaryFiles` for open-access articles, or the publisher's), and records `quote_source: supplement`.
+2. The vocabulary gains `supplement`, so a quote can be declared as read from the supplement and reported as "searched elsewhere", not as "not found". `provenance_regex` or a new column could name the file.
+
+Option 1 keeps the check independent of the author's claim, so it is the stronger of the two. Option 2 is cheaper, but it reports the author's claim rather than verifying it.
+
+Restated from the downstream lead seat; the downstream repository is public, its modules on the test registry.
+
+## S176 — a module cannot say in structure which weight scale a variant row uses, so a consumer sums incompatible scales
+
+**Status — accepted, filed as [RM497](ROADMAP.md#rm497--a-module-with-two-weight-scales-can-say-so-only-in-weightingnote-so-a-consumer-sums-them), a minor, 0.12; whether to widen the design is decided in 0.12's planning.** Confirmed: nothing a reader can parse says which row's `weight` is on which scale. That is by design so far. `weighting:` (RM92, 0.6) is module-wide free text because "a weighting methodology is module-wide", and a consumer was meant to pick a table wholesale. Your module is the case that premise did not foresee. Both ways cost something, so the maintainer decides: **keep one scale per module** (you split the coronary module in two, each with its own `weighting:`; a legacy row promoted to an anchor then moves between modules), or **label the scale where it varies**. If it widens, the pm will recommend your option 1, a per-row `weight_scale` id with `weighting.scales` naming each one's formula, cap and whether it sums, because option 2 adds a second way to name rows. Both are minor-legal. **Meanwhile:** split the module by scale. It needs nothing from us and gives just-dna-lite one scale per module to read today.
+<!-- triaged: filed RM497 (a minor) · sha 1b3dcf580f40 -->
+
+*Filed 2026-11-29 as [dna-seq/just-dna-compiler#54](https://github.com/dna-seq/just-dna-compiler/issues/54), restated
+from just-dna-curation's lead seat; taken into this inbox by triage on 2026-12-04, its body verbatim below.*
+
+**Wish (format):** let a module say, in structure and not only in prose, which weight scale each variant row belongs to. A consumer then never sums weights from scales that must not be added.
+
+**Seen downstream:** a coronary module whose rows use two scales:
+- **anchor GWAS leads:** −ln(OR) per copy of the effect allele;
+- **legacy rows:** an expert's hand-set scale.
+
+The module states "do not sum the two" only in `module_spec.yaml`'s free-text `weighting.note`. The just-dna-lite report adds every row's weight into one header number, mixing the two scales. That app's team has filed its side (rendering), but it cannot tell the scales apart without a field to read.
+
+**Shape, either of:**
+1. A per-row column on `variants.csv` (e.g. `weight_scale`, a short id), with `weighting.scales` in `module_spec.yaml` naming each id with its formula, cap and whether it may be summed with others.
+2. `weighting.scales` alone, each with a row selector (a `method` value, a flag token), so existing tables need no new column.
+
+Option 1 is explicit per row and survives rows being reordered or reclassified. Option 2 avoids a schema change to `variants.csv`.
+
+**What exists downstream already:** the curation repository declares each module's scales, with their formula, cap and rounding, in its own vocabulary and computes the weights from them at export. So it could write either shape as soon as the format has one.
+
+Restated from the downstream lead seat (just-dna-curation, public).

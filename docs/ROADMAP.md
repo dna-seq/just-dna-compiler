@@ -2749,7 +2749,7 @@ since nothing later would say it.
 
 ## RM496 — the literature pass searches an article's body and never its supplementary files, then settles a supplement quote as missed
 
-**Severity** medium · **Status** open — **the honest half in 0.11, the supplement search in 0.12** (sized by the pm, 2026-12-04) ·
+**Severity** medium · **Status** open — **a minor, the honest half in 0.11, the supplement search in 0.12** (sized by the pm, 2026-12-04) ·
 **Owner** enricher (`literature`), format (`literature.settled_quotes`, `VALID_QUOTE_SOURCE`) · **Motivating case**
 S175 in CONSUMER_SUGGESTIONS.md ([dna-seq/just-dna-compiler#53](https://github.com/dna-seq/just-dna-compiler/issues/53),
 just-dna-curation, 2026-11-29) · *related* RM256, RM257, RM258, RM361
