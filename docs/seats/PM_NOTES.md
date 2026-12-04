@@ -319,3 +319,8 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   re-cut. The pm adds RM487 and RM488, the two small unbuilt patches on the `0.10` branch, as the more complete set.
   #468 answered "yes 1, yes 2" (relayed; the front's copy is stuck in the secretary's inbox, out of quota). The interview
   is fully answered.
+- **2026-12-04, the person's rule for an open minor cut** (cut, not yet published): "if a minor sized fix lands or is
+  inprogress during minor cut open, minor absorbs it (due to cost of minor), patches can land separately, but if also
+  landed during - also absorbed. In short, minor waits for inprogress minor fixes and absorbs, isn't delayed for
+  patches". So the pm's ask that the lead build RM487/RM488 before the re-cut was withdrawn: they ride only if landed
+  by then. The lead was asked to record the rule in RELEASE_CYCLE.md.
