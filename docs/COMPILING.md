@@ -207,7 +207,7 @@ Its output directory holds `meta.parquet` and `meta_resolved.parquet` beside the
 
 ## New authored fields in 0.10
 
-Four optional additions, none of them a new table you author. A module that states none of them
+Three optional authored additions. A module that states none of them
 compiles to the same bytes as under 0.9; a 0.9 compiler or validator refuses one that states any of them
 ([INTEGRATION_0_10.md](INTEGRATION_0_10.md) § 1.0.1).
 
@@ -219,8 +219,9 @@ compiles to the same bytes as under 0.9; a 0.9 compiler or validator refuses one
 - **`conclusion_lay`** and **`conclusion_concise`**, beside `conclusion` on variants, diplotypes,
   pharmacogenomic variants and the measure-bin tables: the same claim worded for a lay reader and for a
   table cell. `requirements variants.csv` lists both as optional.
-- **`repeat_grades.csv`** is derived, never authored: `enrich` fills it
-  ([Resolve, draft and enrich](ENRICHING.md#strchives-grade-for-each-repeat)).
+
+STRchive locus grades compile from the existing derived `gene_validity.csv` into
+`gene_validity.parquet`. A 0.9 reader refuses the new `provisional` classification.
 
 On a scratch copy of `reference_examples/pathogenic_clinvar`, the dry run prints the block to paste:
 

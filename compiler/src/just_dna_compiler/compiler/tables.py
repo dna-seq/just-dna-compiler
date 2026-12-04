@@ -42,7 +42,6 @@ from just_dna_format.model_organisms import ModelOrganismRow
 from just_dna_format.overrides import OverrideRow, overlay_coherence_errors
 from just_dna_format.pgs import PgsRow
 from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, HaplotypeRow, PharmVariantRow
-from just_dna_format.repeat_grades import RepeatGradeRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spelling import comparison_key
 from pydantic import BaseModel
@@ -398,7 +397,6 @@ _FACT_TABLES: tuple[tuple[str, str, type[BaseModel]], ...] = (
     ("colocalisations.csv", "colocalisations.parquet", ColocalisationRow),
     ("consequences.csv", "consequences.parquet", ConsequenceRow),
     ("ld_pairs.csv", "ld_pairs.parquet", LdPairRow),
-    ("repeat_grades.csv", "repeat_grades.parquet", RepeatGradeRow),
     ("sources.csv", "sources.parquet", SourceRow),
 )
 

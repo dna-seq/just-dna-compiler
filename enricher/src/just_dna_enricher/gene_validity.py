@@ -59,12 +59,14 @@ from just_dna_enricher.gene_metrics import GeneMetricsEnrichmentError, module_ge
 from just_dna_enricher.licensing import (
     CLINGEN_TERMS,
     GENCC_TERMS,
+    STRCHIVE_TERMS,
     record_table_sources,
     require_sources_file,
     sidecar_path,
     table_datasets,
 )
 from just_dna_enricher.net import EndpointRetired, raise_if_retired, release_dataset, stated_release
+from just_dna_enricher.transaction import spec_lock
 
 logger = logging.getLogger(__name__)
 
@@ -87,28 +89,32 @@ VALID_VALIDITY_SOURCES: frozenset[str] = frozenset({CLINGEN_SOURCE, GENCC_SOURCE
 _CLINGEN_HEADER_FIRST_CELL = "GENE SYMBOL"
 _CLINGEN_RELEASE_PREFIX = "FILE CREATED:"
 
-#: Submitter wording → `vocab.VALID_GENE_VALIDITY`. Keyed on the lowercased, whitespace-collapsed
-#: value so a submitter's capitalization drift cannot break it, and holding **both** spellings of the
-#: three verdicts the two sources phrase differently (`Disputed` / `Disputed Evidence`).
+_ALL_SOURCES = VALID_VALIDITY_SOURCES | {STRCHIVE_TERMS.source}
+
+#: Each wording names its normalized grade and the sources that publish it. Keys are lowercased
+#: with whitespace collapsed. ClinGen and GenCC use different spellings for some verdicts
+#: (`Disputed` / `Disputed Evidence`).
 #:
 #: A wording this map does not know maps to `None` with a warning, exactly as `clingen.decode_rating`
 #: handles an unrecognized dosage code: an unknown value means the source published a classification
 #: this release does not model, and guessing at where it sits on the ladder would be worse than
 #: recording nothing. `classification_raw` keeps it visible either way.
-CLASSIFICATION_BY_WORDING: dict[str, str] = {
-    "definitive": "definitive",
-    "strong": "strong",
-    "moderate": "moderate",
-    "limited": "limited",
-    "supportive": "supportive",
-    "disputed": "disputed",
-    "disputed evidence": "disputed",
-    "refuted": "refuted",
-    "refuted evidence": "refuted",
-    "no known disease relationship": "no_known_disease_relationship",
-    "no reported evidence": "no_known_disease_relationship",
-    "animal model only": "animal_model_only",
+_CLASSIFICATIONS: dict[str, tuple[str, frozenset[str]]] = {
+    "definitive": ("definitive", _ALL_SOURCES),
+    "strong": ("strong", _ALL_SOURCES),
+    "moderate": ("moderate", _ALL_SOURCES),
+    "limited": ("limited", _ALL_SOURCES),
+    "disputed": ("disputed", _ALL_SOURCES),
+    "refuted": ("refuted", _ALL_SOURCES),
+    "provisional": ("provisional", frozenset({STRCHIVE_TERMS.source})),
+    "supportive": ("supportive", VALID_VALIDITY_SOURCES),
+    "disputed evidence": ("disputed", VALID_VALIDITY_SOURCES),
+    "refuted evidence": ("refuted", VALID_VALIDITY_SOURCES),
+    "no known disease relationship": ("no_known_disease_relationship", VALID_VALIDITY_SOURCES),
+    "no reported evidence": ("no_known_disease_relationship", VALID_VALIDITY_SOURCES),
+    "animal model only": ("animal_model_only", VALID_VALIDITY_SOURCES),
 }
+CLASSIFICATION_BY_WORDING: dict[str, str] = {word: grade for word, (grade, _) in _CLASSIFICATIONS.items()}
 
 #: Submitter wording → `vocab.VALID_INHERITANCE_MODE`. ClinGen's two-letter codes and GenCC's HPO term
 #: labels are the same facts spelled two ways; both are keys here so the column means one thing.
@@ -125,9 +131,11 @@ INHERITANCE_BY_WORDING: dict[str, str] = {
     "xl": "x_linked",
     "x-linked": "x_linked",
     "x-linked inheritance": "x_linked",
+    "xd": "x_linked_dominant",
     "xld": "x_linked_dominant",
     "x-linked dominant": "x_linked_dominant",
     "x-linked dominant inheritance": "x_linked_dominant",
+    "xr": "x_linked_recessive",
     "xlr": "x_linked_recessive",
     "x-linked recessive": "x_linked_recessive",
     "x-linked recessive inheritance": "x_linked_recessive",
@@ -219,11 +227,13 @@ class GeneValidityResult:
     #: different thing: the archive did not say enough to tell, rather than the archive having moved
     #: on. The house algebra withholds here rather than picking a winner from an identifier.
     undecidable: list[str] = field(default_factory=list)
-    #: The pass did not run because the deployment is offline and neither submitter has a snapshot.
+    #: The ClinGen/GenCC export pass did not run because it is offline without an injected export.
     skipped_offline: bool = False
 
 
-def map_classification(wording: str | None, *, unmapped: set[str] | None = None) -> str | None:
+def map_classification(
+    wording: str | None, *, unmapped: set[str] | None = None, source: str | None = None
+) -> str | None:
     """A submitter's own classification wording → a `VALID_GENE_VALIDITY` member, or `None`.
 
     `None` for blank and for a wording this release does not model; the caller collects the unknown
@@ -233,6 +243,8 @@ def map_classification(wording: str | None, *, unmapped: set[str] | None = None)
     if not text:
         return None
     mapped = CLASSIFICATION_BY_WORDING.get(text)
+    if mapped is not None and source is not None and source not in _CLASSIFICATIONS[text][1]:
+        mapped = None
     if mapped is None and unmapped is not None:
         unmapped.add(f"classification={wording!r}")
     return mapped
@@ -322,7 +334,9 @@ def parse_clingen_validity(
                 disease_id=record.get("DISEASE ID (MONDO)") or None,
                 disease_label=record.get("DISEASE LABEL") or None,
                 moi=map_inheritance(record.get("MOI"), unmapped=unmapped),
-                classification=map_classification(record.get("CLASSIFICATION"), unmapped=unmapped),
+                classification=map_classification(
+                    record.get("CLASSIFICATION"), unmapped=unmapped, source=CLINGEN_SOURCE
+                ),
                 classification_raw=record.get("CLASSIFICATION") or None,
                 classification_date=read_curation_date(record.get("CLASSIFICATION DATE"), unmapped=unmapped),
                 # The curating panel, not "ClinGen": a module reading this column wants to know which
@@ -383,7 +397,9 @@ def parse_gencc(text: str, *, unmapped: set[str] | None = None) -> tuple[list[Va
                 disease_id=(record.get("disease_curie") or "").strip() or None,
                 disease_label=(record.get("disease_title") or "").strip() or None,
                 moi=map_inheritance(record.get("moi_title"), unmapped=unmapped),
-                classification=map_classification(record.get("classification_title"), unmapped=unmapped),
+                classification=map_classification(
+                    record.get("classification_title"), unmapped=unmapped, source=GENCC_SOURCE
+                ),
                 classification_raw=(record.get("classification_title") or "").strip() or None,
                 classification_date=read_curation_date(record.get("submitted_as_date"), unmapped=unmapped),
                 submitter=(record.get("submitter_title") or "").strip() or None,
@@ -419,14 +435,15 @@ def enrich_gene_validity(
     mode: str = "best_effort",
     offline: bool = False,
     write: bool = True,
+    rederive: bool = False,
     export_text: str | None = None,
     url: str | None = None,
 ) -> GeneValidityResult:
-    """Add curated gene–disease assertions to `gene_validity.csv` for the genes `variants.csv` names.
+    """Add curated gene–disease assertions to `gene_validity.csv` for the module's genes.
 
     Existing rows are authoritative and merged, never clobbered — the standing rule for every pass,
-    and the standing consequence with it: to regenerate after a machinery change, delete the file
-    first. Two rows are the same row when `_merge_key` says so: the source's own `assertion_id` where
+    and `rederive` refreshes this source for the genes it answers. Two rows are the same when
+    `_merge_key` says so: the source's own `assertion_id` where
     it publishes one, else `(gene, disease_id, moi, submitter, dataset)` — the source's own grain
     rather than a convenience, because ClinGen carries 59 (gene, disease) pairs whose two rows differ
     only by mode of inheritance, and GenCC carries the same pair from several submitters at different
@@ -449,12 +466,10 @@ def enrich_gene_validity(
             f"{sorted(VALID_VALIDITY_SOURCES)}. HPO is deliberately absent — see this module's "
             f"docstring for the two reasons, both established by probe."
         )
-    output_path = sidecar_path(spec_dir, "gene_validity.csv", error=GeneValidityError)
-    if write:
-        # Fail on a placeholder or half-edited licence table now, before the fetch (S98, RM231).
-        require_sources_file(spec_dir, error=GeneValidityError)
-
     if offline and export_text is None:
+        sidecar_path(spec_dir, "gene_validity.csv", error=GeneValidityError)
+        if write:
+            require_sources_file(spec_dir, error=GeneValidityError)
         logger.warning(
             "Gene-validity pass skipped: --offline. Neither ClinGen nor GenCC publishes a snapshot, "
             "so this pass is a no-op offline rather than a failure. Inject the export with "
@@ -462,28 +477,99 @@ def enrich_gene_validity(
         )
         return GeneValidityResult(rows=[], skipped_offline=True, source=source)
 
-    existing_rows: list[GeneValidityRow] = []
-    if output_path.exists():
-        parsed, errors, _ = load_csv_rows(output_path, GeneValidityRow, output_path.name)
-        if errors:
-            raise GeneValidityError(f"existing {output_path.name} is invalid: {errors[0]}")
-        existing_rows = parsed
-
-    unmapped: set[str] = set()
-    text = (
-        export_text
-        if export_text is not None
-        else fetch_validity_export(
-            url or (DEFAULT_CLINGEN_VALIDITY_URL if source == CLINGEN_SOURCE else DEFAULT_GENCC_URL)
+    def read_export(_genes: list[str], unmapped: set[str]) -> tuple[list[ValidityAssertion], str]:
+        text = (
+            export_text
+            if export_text is not None
+            else fetch_validity_export(
+                url or (DEFAULT_CLINGEN_VALIDITY_URL if source == CLINGEN_SOURCE else DEFAULT_GENCC_URL)
+            )
         )
-    )
-    if source == CLINGEN_SOURCE:
-        assertions, released = parse_clingen_validity(text, unmapped=unmapped)
-        dataset = release_dataset(VALIDITY_LANES[0], released)
-    else:
-        assertions, released = parse_gencc(text, unmapped=unmapped)
-        dataset = release_dataset(VALIDITY_LANES[1], released)
+        if source == CLINGEN_SOURCE:
+            assertions, released = parse_clingen_validity(text, unmapped=unmapped)
+            dataset = release_dataset(VALIDITY_LANES[0], released)
+        else:
+            assertions, released = parse_gencc(text, unmapped=unmapped)
+            dataset = release_dataset(VALIDITY_LANES[1], released)
 
+        return assertions, dataset
+
+    return enrich_validity_assertions(
+        spec_dir, source=source, read=read_export, mode=mode, rederive=rederive, write=write
+    )
+
+
+def enrich_validity_assertions(
+    spec_dir: Path,
+    *,
+    source: str,
+    read: Callable[[list[str], set[str]], tuple[list[ValidityAssertion], str]],
+    mode: str,
+    rederive: bool,
+    write: bool,
+) -> GeneValidityResult:
+    """Merge one producer's assertions under the same directory lock for both writers."""
+    with spec_lock(spec_dir, enabled=write, error=GeneValidityError):
+        output_path = sidecar_path(spec_dir, "gene_validity.csv", error=GeneValidityError)
+        if write:
+            # Fail on a placeholder or half-edited licence table now, before the fetch (S98, RM231).
+            require_sources_file(spec_dir, error=GeneValidityError)
+
+        existing_rows: list[GeneValidityRow] = []
+        if output_path.exists():
+            parsed, errors, _ = load_csv_rows(output_path, GeneValidityRow, output_path.name)
+            if errors:
+                raise GeneValidityError(f"existing {output_path.name} is invalid: {errors[0]}")
+            existing_rows = parsed
+
+        unmapped: set[str] = set()
+        genes = _module_genes(spec_dir)
+        assertions, dataset = read(genes, unmapped)
+        if rederive:
+            answered = {gene_key(gene) for gene in genes}
+            existing_rows = [
+                row for row in existing_rows if row.source != source or gene_key(row.gene) not in answered
+            ]
+        result = _merge_assertions(existing_rows, genes, assertions, dataset, source, unmapped)
+        if mode == "strict" and result.missing:
+            raise GeneValidityError(
+                f"strict gene-validity enrichment: {len(result.missing)} gene(s) have no {source} "
+                f"assertion: {result.missing}. Both submitters curate a subset by design, so this is "
+                f"usually correct rather than an error — use mode='best_effort'."
+            )
+        if write:
+            # Attribute the rows this producer contributed inside the table commit (RM231).
+            _write_gene_validity_csv(
+                result.rows,
+                output_path,
+                # Each source's licence row labelled by the release every committed row it answered
+                # states, or withheld when they differ (RM373, `licensing.record_table_sources`).
+                before_commit=lambda: record_table_sources(
+                    table_datasets(
+                        (row for row in result.rows if row.source == source),
+                        release=lambda row: stated_release(
+                            row.dataset, *VALIDITY_LANES, STRCHIVE_TERMS.source
+                        ),
+                    ),
+                    "gene_validity",
+                    spec_dir,
+                    error=GeneValidityError,
+                    # A routine merge declares nothing, so it retires no licence row (RM383).
+                    answered_every_row=rederive,
+                    owned_source=source,
+                ),
+            )
+        return result
+
+
+def _merge_assertions(
+    existing_rows: list[GeneValidityRow],
+    genes: list[str],
+    assertions: list[ValidityAssertion],
+    dataset: str,
+    source: str,
+    unmapped: set[str],
+) -> GeneValidityResult:
     by_gene: dict[str, list[ValidityAssertion]] = {}
     for assertion in assertions:
         by_gene.setdefault(gene_key(assertion.gene), []).append(assertion)
@@ -493,7 +579,7 @@ def enrich_gene_validity(
     out: list[GeneValidityRow] = list(existing_rows)
     covered: list[str] = []
     missing: list[str] = []
-    for gene in _module_genes(spec_dir):
+    for gene in genes:
         found = by_gene.get(gene_key(gene), [])
         if not found:
             missing.append(gene)
@@ -564,7 +650,7 @@ def enrich_gene_validity(
             len(undecidable),
             undecidable[:5] + (["..."] if len(undecidable) > 5 else []),
         )
-    result = GeneValidityResult(
+    return GeneValidityResult(
         rows=out,
         covered=sorted(set(covered)),
         missing=sorted(set(missing)),
@@ -574,39 +660,12 @@ def enrich_gene_validity(
         superseded=superseded,
         undecidable=undecidable,
     )
-    if mode == "strict" and result.missing:
-        raise GeneValidityError(
-            f"strict gene-validity enrichment: {len(result.missing)} gene(s) have no {source} "
-            f"assertion: {result.missing}. Both submitters curate a subset by design, so this is "
-            f"usually correct rather than an error — use mode='best_effort'."
-        )
-    if write:
-        # The pass consulted a source, so the module records its terms. Both are CC0 and neither can
-        # taint anything at this layer — which is exactly why the row is worth writing: what it carries
-        # is the attribution both submitters ask for, and a source recorded nowhere is a source the
-        # module cannot account for. Inside the table's commit (S98, RM231).
-        _write_gene_validity_csv(
-            out,
-            output_path,
-            # Each source's licence row labelled by the release every committed row it answered
-            # states, or withheld when they differ (RM373, `licensing.record_table_sources`).
-            before_commit=lambda: record_table_sources(
-                table_datasets(out, release=lambda row: stated_release(row.dataset, *VALIDITY_LANES)),
-                "gene_validity",
-                spec_dir,
-                error=GeneValidityError,
-                # A routine merge declares nothing, so it retires no licence row (RM383).
-                answered_every_row=False,
-            ),
-        )
-    return result
 
 
 def _module_genes(spec_dir: Path) -> list[str]:
     """The module's gene symbols, failing as *this* pass rather than as the one it borrows from.
 
-    `gene_metrics.module_genes` is the right function — the gene set is "what `variants.csv` says this
-    module is about", and a second copy would be a second answer — but it reports an invalid
+    `gene_metrics.module_genes` reads the shared roster of authored gene-bearing tables. It reports an invalid
     `variants.csv` as a `GeneMetricsEnrichmentError`, which no caller of this pass is catching. The CLI
     command then printed a pydantic traceback where a diagnosis belongs, on the commonest authoring
     mistake there is. Same re-raise `licensing.sidecar_path` performs for `SidecarCollision`, and for

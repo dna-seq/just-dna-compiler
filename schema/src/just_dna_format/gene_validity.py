@@ -3,7 +3,7 @@
 `gene_validity.csv` is the fifth derived-fact sidecar, and the second keyed on a gene rather than a
 variant. `gene_metrics.csv` answers *how constrained is this gene*; this one answers *does variation
 in this gene cause this disease, and how sure is anyone*. Filled by `just-dna-enricher`'s gene-validity
-pass (ClinGen gene–disease validity, GenCC's aggregate of nineteen submitters), consumed and hashed by
+passes (ClinGen expert panels, GenCC submitters and STRchive loci), consumed and hashed by
 the compiler, never fetched by it.
 
 **Why a table and not columns on `gene_metrics.csv`.** The grain is `gene × disease term × mode of
@@ -156,8 +156,10 @@ class GeneValidityRow(BaseModel):
     classification: str | None = Field(
         default=None,
         description=(
-            "Strength of the gene–disease assertion: definitive|strong|moderate|limited|supportive|"
-            "disputed|refuted|no_known_disease_relationship|animal_model_only. Normalized from the "
+            "Classification of the gene–disease assertion: definitive|strong|moderate|limited|supportive|"
+            "disputed|refuted|no_known_disease_relationship|animal_model_only|provisional. STRchive's "
+            "provisional means the locus has yet to be curated by STRchive's process; it is not a weak "
+            "grade, and ClinGen and GenCC never write it. Normalized from the "
             "submitter's own wording at the enricher boundary. Empty where the source asserts an "
             "association without grading it — which is NOT `no_known_disease_relationship`, a graded "
             "verdict against. A FACT, never this workspace's opinion."
@@ -218,7 +220,7 @@ class GeneValidityRow(BaseModel):
         json_schema_extra=since("0.6.0"),
         default=None,
         description=(
-            "The licensed data source this assertion came from: clingen|gencc|manual|reversed (open). "
+            "The licensed data source this assertion came from: clingen|gencc|strchive|manual|reversed (open). "
             "Joins `sources.csv.source`. It names the SOURCE, never the route — the release and the "
             "route are `dataset`'s job, which is why that column is inside the fact set and this is not."
         ),
@@ -321,7 +323,11 @@ SUPERSEDED: str = "superseded"
 
 def currency_group(row: "GeneValidityRow") -> tuple:
     """The group a row's currency is decided within. See `CURRENCY_GROUP_FIELDS`."""
-    return tuple(getattr(row, name) for name in CURRENCY_GROUP_FIELDS)
+    group = tuple(getattr(row, name) for name in CURRENCY_GROUP_FIELDS)
+    # STRchive IDs identify separate loci, even when they share disease, gene and MOI.
+    if row.source == "strchive" and row.assertion_id:
+        return (*group, row.assertion_id)
+    return group
 
 
 def classify_currency(rows: "Sequence[GeneValidityRow]") -> list[str | None]:

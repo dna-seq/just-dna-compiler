@@ -1180,6 +1180,7 @@ def record_table_sources(
     *,
     error: type[Exception],
     answered_every_row: bool = False,
+    owned_source: str | None = None,
     declared_use: str = "unstated",
 ) -> list[SourceRow]:
     """Record the terms of every source a derived table's rows came from, `dataset` labelled by the table.
@@ -1196,6 +1197,9 @@ def record_table_sources(
     holds rows from releases nobody recorded, so its label can only be kept or withdrawn, while a derived
     table's rows each name their release, so recomputing the label from them is always the honest answer.
     The row is the pass's own (a derived layer is machine-written), so no curator's cell is overwritten.
+
+    A producer sharing a layer supplies only its own releases and names its `owned_source`
+    to limit retirement to the same source.
 
     **`answered_every_row` is the caller's declaration that this commit is the pass's whole answer**
     (RM383): an `enrich --rederive`, or a table rewritten whole on every run. Then a row of the pass's own
@@ -1221,7 +1225,11 @@ def record_table_sources(
     def owned(row: SourceRow) -> bool:
         # Only the rows this call writes: a source with no terms constant (`manual`) gets no row from
         # it, so a curator's hand-written row for one is never touched, relabelled or retired.
-        return row.layer == layer and row.source in TERMS_BY_SOURCE
+        return (
+            row.layer == layer
+            and row.source in TERMS_BY_SOURCE
+            and (owned_source is None or row.source == owned_source)
+        )
 
     stale = [
         r for r in recorded if owned(r) and r.source in labels and (r.dataset or None) != labels[r.source]

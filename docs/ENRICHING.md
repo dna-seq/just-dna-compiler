@@ -209,21 +209,17 @@ the record, and the gate reading it, reflect the current checks (S78).
 
 ### STRchive's grade for each repeat
 
-Since 0.10, for a module with `repeat_alleles.csv`, `enrich` also fills the derived `repeat_grades.csv`
-from the STRchive lane: the catalogue's evidence grade for each repeat, verbatim, with the disease, the
-record and its release. On a copy of `reference_examples/htt_repeat_expansion`, offline:
+Run the dedicated pass against a locally provisioned STRchive lane:
 
-```text
-  repeat grades: 1 matched, 0 without a STRchive record, 0 contested, 1 row(s) added
+```bash
+just-dna-enricher strchive-validity ./my_module --offline
 ```
 
-```text
-gene,repeat_unit,locus_id,grade,disease,dataset,source,status,fetched_at
-HTT,CAG,HD_HTT,Definitive,Huntington disease,strchive_v2.26.0,strchive,resolved,2026-11-28T10:08:49Z
-```
-
-The run adds a `strchive,repeat_grade` row to the licence table, and the compile emits
-`repeat_grades.parquet` and a `repeat_grades` summary in the manifest.
+The pass writes one `gene_validity.csv` row per STRchive locus for the module’s genes, including genes
+named only in repeat tables. The source’s locus ID, disease label and evidence word travel together.
+The row uses the lane’s release label and records STRchive’s MIT terms at the gene-validity layer.
+Run `gene-validity` before or after this command. Each command’s `--rederive` refreshes its own
+source’s assertions for the genes it can answer.
 
 ## 2. Draft — rows from a source
 

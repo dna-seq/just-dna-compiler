@@ -26,6 +26,7 @@ from just_dna_enricher.licensing import LicenseRefusal, sidecar_path, sources_pa
 from just_dna_enricher.literature import DoiCitation, LiteratureEnrichmentError, enrich_literature
 from just_dna_enricher.pgx import PgxEnrichmentError, enrich_pgx
 from just_dna_enricher.sequences import summarize_ref_mismatches
+from just_dna_enricher.strchive_validity import enrich_strchive_validity
 
 
 @app.command("enrich")
@@ -155,21 +156,6 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
     typer.echo(
         f"rows: {len(result.rows)}  fully_resolved: {result.fully_resolved}  sources: {result.sources}"
     )
-    grades = result.repeat_grades
-    if grades is not None and (grades.subjects or grades.reason):
-        if grades.reason and not grades.subjects:
-            typer.echo(f"  repeat grades: skipped ({grades.reason})")
-        elif grades.could_not_ask:
-            typer.echo(
-                f"  repeat grades: could not ask STRchive about {grades.subjects} repeat key(s) "
-                f"({grades.reason})"
-            )
-        else:
-            typer.echo(
-                f"  repeat grades: {len(grades.covered)} matched, {len(grades.missing)} without a STRchive record, "
-                f"{len(grades.contested)} contested, {grades.added} row(s) added"
-            )
-
     if result.hla_assignment and result.hla_assignment.assigned_summary:
         typer.echo(result.hla_assignment.assigned_summary)
     for usage in result.answer_usage:
@@ -395,6 +381,25 @@ def dosage_(
         typer.secho(f"  not in the ClinGen curation list: {result.missing}", fg=typer.colors.YELLOW)
 
 
+@app.command("strchive-validity")
+def strchive_validity_(
+    spec_dir: Path = typer.Argument(..., exists=True, file_okay=False, help="Module spec directory"),
+    offline: bool = typer.Option(False, "--offline", help="Read only the local STRchive snapshot."),
+    rederive: bool = typer.Option(
+        False, "--rederive", help="Refresh STRchive assertions for the module's genes."
+    ),
+) -> None:
+    """Write STRchive's locus grades into gene_validity.csv for the genes the module names."""
+    try:
+        result = enrich_strchive_validity(spec_dir, offline=offline, rederive=rederive)
+    except GeneValidityError as exc:
+        typer.secho(f"STRchive validity failed: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"STRchive: {len(result.covered)} matched genes, {len(result.missing)} without a locus")
+    if result.unmapped:
+        typer.echo(f"Wordings this release does not model: {result.unmapped}", err=True)
+
+
 @app.command("gene-validity")
 def gene_validity_(
     spec_dir: Path = typer.Argument(..., exists=True, file_okay=False, help="Module spec directory"),
@@ -411,9 +416,12 @@ def gene_validity_(
         "--offline",
         help="No-op with a warning: neither ClinGen nor GenCC publishes an offline snapshot.",
     ),
+    rederive: bool = typer.Option(
+        False, "--rederive", help="Refresh only the selected source for the module's genes."
+    ),
     url: str | None = typer.Option(None, "--url", help="Override the submitter's export URL."),
 ) -> None:
-    """Fill gene_validity.csv with curated gene-disease assertions for the genes variants.csv names.
+    """Fill gene_validity.csv with curated gene-disease assertions for the genes the module names.
 
     One row per (gene, disease, mode of inheritance, submitter) — the source's own grain. Mode of
     inheritance is in the key because 59 ClinGen (gene, disease) pairs carry two curations that differ
@@ -421,13 +429,15 @@ def gene_validity_(
     which is the thing it exists to publish.
     """
     try:
-        result = enrich_gene_validity(spec_dir, source=source, mode=_mode(strict), offline=offline, url=url)
+        result = enrich_gene_validity(
+            spec_dir, source=source, mode=_mode(strict), offline=offline, url=url, rederive=rederive
+        )
     except GeneValidityError as exc:
         typer.secho(f"GENE VALIDITY FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
     if result.skipped_offline:
         typer.secho(
-            "skipped: --offline (no gene-validity submitter publishes an offline snapshot)",
+            "skipped: --offline (neither ClinGen nor GenCC publishes an offline snapshot)",
             fg=typer.colors.YELLOW,
         )
         return

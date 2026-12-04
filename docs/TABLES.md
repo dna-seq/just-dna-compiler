@@ -199,14 +199,12 @@ The count is the consumer's call (ExpansionHunter, adVNTR, a span genotyper) and
 state the motif it counted. The symptom of a mismatch is a plausible wrong answer rather than a miss:
 a count against a different unit length bins cleanly into the wrong band.
 
-## repeat_grades.csv
+## gene_validity.csv
 
-One row records STRchive’s evidence for one locus–disease association at a repeat the module
-carries. `just-dna-enricher enrich` writes it. Joining ARX on the authored motif can return both
-EIEE1 and PRTS, so keep the catalogue record ID when displaying a grade. STRchive owns the
-wording and can introduce a new grade. An empty grade on a row means the record stated none.
-If a repeat has no row, consult the enrichment report to distinguish a catalogue miss from a
-snapshot the pass could not read.
+One row carries one source assertion about a gene and disease. Read the submitter and assertion ID
+alongside the classification. STRchive, for example, publishes three HOXA13 loci for the same
+disease. Each locus has its own ID. STRchive's `Provisional` means it has yet to curate that
+locus. A word the enricher cannot interpret survives in `classification_raw`.
 
 ## heteroplasmy.csv
 

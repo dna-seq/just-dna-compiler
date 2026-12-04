@@ -492,7 +492,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `ipd_imgt_hla` | HLA allele assignment, withdrawal and release-specific absence | format PGx grammar, compiler table registry |
 | `ipd_imgt_hla_build` | Fetch the tagged IPD lists and licence, verify the release, and install the verbatim files per host | `httpx`, format snapshot |
 | `strchive` | RM165: the STRchive repeat-locus catalogue — the `repeat_alleles.csv` band cross-check (offline, reports only) | format `binning`, compiler `load_csv_rows` |
-| `repeat_grades` | Records each STRchive association grade for an authored repeat key (RM294) | `strchive`, `licensing`, format `repeat_grades` |
+| `strchive_validity` | Records locus assertions for the module’s genes (RM498) | `strchive`, `gene_validity` |
 | `strchive_build` | RM165 builder: download `STRchive-loci.json` + `release.json`. Core `httpx` only, no parquet and no `[dev]` extra | `httpx` |
 | `strchive_draft` | RM165: STRchive → `repeat_alleles.csv` **partial** rows — identity only, bands left to a human | `strchive`, compiler `draft` |
 | `ensembl` | live Ensembl REST (the beta GraphQL leg was retired on 2026-11-04), tenacity | `httpx`, `tenacity` |
@@ -1826,7 +1826,7 @@ from just_dna_enricher.derivation_records import (
 needs_rederive("0.8.4", "0.8.5", "resolution.csv")   # True
 needs_rederive("0.8.9", "0.8.10", "resolution.csv")  # False
 needs_rederive("0.7.3", "0.8.0", "sources.csv")      # True
-needs_rederive("0.8.9", "0.8.10", "repeat_grades.csv")  # None (first produced in 0.10.0)
+needs_rederive("0.9.0", "0.10.0", "gene_validity.csv")  # True (STRchive locus assertions)
 rederive_reasons("0.8.4", "0.8.5", "resolution.csv").changes[0][1].items  # ("RM438",)
 newest_rederive_release("resolution.csv")  # includes releases whose effects are unknown
 ```
@@ -4925,9 +4925,11 @@ stated reason, so a strict mode would refuse nothing.
 
 ## Gene–disease validity (`gene_validity.py`, online only) — RM24
 
-`enrich_gene_validity(spec_dir, *, source, mode, offline, write, export_text, url)` takes the `gene`
-column of `variants.csv` and writes `gene_validity.csv`: one row per **(gene, disease, mode of
-inheritance, submitter)**. `just-dna-enricher gene-validity spec/ [--source clingen|gencc]`.
+`enrich_gene_validity(spec_dir, *, source, mode, offline, write, rederive, export_text, url)` reads the
+module’s authored genes and writes the selected source’s assertions to `gene_validity.csv`.
+Use `just-dna-enricher gene-validity spec/ [--source clingen|gencc]`. A routine merge keeps existing
+assertions. `--rederive` replaces this source’s answers for the genes requested. The separate
+`strchive-validity` command contributes one assertion per catalogue locus to the same table.
 
 The question `gene_metrics.csv` cannot answer. Constraint says how intolerant of variation a gene
 *looks* in a population sample; ClinGen's dosage rating says whether losing a copy causes disease;
@@ -5698,35 +5700,24 @@ records no label at all rather than inventing one out of a date — an unlabelle
 unlabelled. There is no `--offline` (the off-switch is passing `--catalogue` instead of downloading)
 and no `--use` (MIT grants the fetch, so the gate would answer the same on every run).
 
-### Recording STRchive’s association grades (`repeat_grades.py`, 0.10)
+### Recording STRchive’s association grades (`strchive_validity.py`, 0.10)
 
-The Python pass `enrich_repeat_grades` returns a `RepeatGradeResult`.
-`RepeatGradeResult.subjects` counts each covered, missing or unanswerable repeat key once.
+`just-dna-enricher strchive-validity spec/` reads the STRchive lane and may provision it online.
+The CLI callback is `strchive_validity_`. `--offline` requires a local catalogue. `enrich_strchive_validity` accepts a snapshot directory or
+catalogue file and returns a `GeneValidityResult`. `StrchiveLocus.disease_id` gives the MONDO CURIE when the record names exactly one disease. It matches the same genes as ClinGen and GenCC.
+Each matching locus supplies an assertion ID and one row. The pass retains the original evidence
+word and reports unknown wording through the gene-validity pass’s aggregated warning. The normalized
+cell then stays empty until a release adds the word. The current catalogue gives at most one grade per
+locus. If a future record gives several, the pass names the locus and refuses the write: the row has
+one raw wording and one classification. A single stated inheritance mode maps to the shared vocabulary. With two modes,
+neither represents the whole assertion, so the cell stays empty, as it does when no mode is given.
 
-`just-dna-enricher enrich spec/` consults STRchive once for the distinct `(gene, repeat_unit)`
-keys in `repeat_alleles.csv`. It uses the local STRchive cache lane and may provision it when
-online. `--offline` reads a local snapshot, including a bare `STRchive-loci.json`.
-The join accepts either the reference or the gene motif spelling and carries the module’s spelling
-into every output row.
-
-* A match writes one row per catalogue record and evidence word. Two disease records sharing a
-  motif both survive. A matched record stating no evidence still has a row with an empty grade.
-* A key absent from a readable catalogue appears in `missing` and loses any old grade rows.
-* The pass reports each module key that reaches multiple catalogue records once as contested.
-* A load error in `repeat_alleles.csv` skips the grade pass with its reason, including under `--strict`.
-* If the catalogue cannot be read, the report lists the keys under `could_not_ask` and gives the
-  reason. Existing grade and licence rows survive.
-
-Each answered repeat takes the current records, disease labels and evidence words from STRchive.
-The join compares genes through `gene_key` and keeps the first authored spelling. It trims padding
-from each evidence word. An ordinary run preserves the timestamp of an identical answer, and
-`--rederive` records the fresh lookup time. A repeat removed from the module keeps its sidecar rows
-for the compiler’s `derived_row_orphan` warning.
-
-The grade table commits with STRchive’s MIT terms at layer `repeat_grade`. The licence row names
-the release shared by the committed rows. It stays unlabelled for mixed or unlabelled releases.
-A full re-answer retires a licence row for a source whose last grade disappeared. The grade describes the association independently of the module’s tier
-and the author’s bands.
+Both producers use `enrich_validity_assertions` to merge the existing table in deterministic order.
+Each commits its own licence row with the table. A routine run keeps recorded assertions. On
+`--rederive`, the selected source replaces its rows for genes it answered and retires its licence
+only if it has no rows left. An unreadable catalogue leaves both files in place. The STRchive rows
+carry the lane’s release label, or the bare lane name for an unlabelled file. Its MIT licence row
+withholds the release for bare files or mixed releases.
 
 ### Drafting the identity half (`strchive_draft.py`) — `draft-repeats`
 
@@ -5756,7 +5747,7 @@ neither is silently discarded.
 carrying one of those two grades is now named in a note, in both modes and never as a gate; a
 `Provisional` locus (STRchive's *not yet curated*) is named apart and never called weak. The grade is
 read off the catalogue file by a private reader; with no file to read, the note says the grades were
-unread rather than implying none is doubted. A later `enrich` run records the grade in `repeat_grades.csv` (RM294).
+unread rather than implying none is doubted. Run `strchive-validity` to record the grade on the locus assertion in `gene_validity.csv` (RM498).
 
 What the thin row is still worth is the part an author cannot get from anywhere else: the list of
 loci, the motif in the orientation the catalogue publishes, and the MONDO id. On HTT the provider
@@ -6859,7 +6850,6 @@ and `EnsemblResolver` are the latter, and are exempt from the contract suite for
 | `litvar` | `LitvarError` | `LitvarUnavailable`, `LitvarRetired` (under the one before it) |
 | `mitomap` | `MitomapError` | `MitomapUnavailable`, `MitomapRetired` (under the one before it; a 410, RM361) |
 | `pgx` | `PgxEnrichmentError` | — |
-| `repeat_grades` | `RepeatGradeError` | — |
 | `ipd_imgt_hla_build` | `IpdHlaUnavailable` | `IpdHlaRetired` (404/410 on the tagged file) |
 | `strchive` | `StrchiveError` | `StrchiveUnavailable`, `StrchiveRetired` (under the one before it; a 410, RM361) |
 

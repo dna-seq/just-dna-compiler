@@ -173,6 +173,17 @@ class StrchiveLocus:
     locus_structure: tuple[tuple[str, int | None, str], ...]
     disease: str | None
     evidence: tuple[str, ...] = ()
+    inheritance: tuple[str, ...] = ()
+
+    @property
+    def disease_id(self) -> str | None:
+        """A single MONDO CURIE. FMR1 names several diseases, so no one ID represents its locus."""
+        if len(self.mondo) != 1:
+            return None
+        identifier = self.mondo[0]
+        if identifier.upper().startswith(("MONDO:", "MONDO_")):
+            identifier = identifier[6:]
+        return f"MONDO:{identifier}" if identifier else None
 
     @property
     def motifs(self) -> tuple[str, ...]:
@@ -299,6 +310,7 @@ def parse_locus(record: dict) -> StrchiveLocus:
         locus_structure=structure,
         disease=(record.get("disease") or "").strip() or None,
         evidence=_strings(record.get("evidence")),
+        inheritance=_strings(record.get("inheritance")),
     )
 
 

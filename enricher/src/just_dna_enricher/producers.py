@@ -150,21 +150,21 @@ DERIVED_PRODUCERS: dict[str, tuple[DerivedProducer, ...]] = {
             ),
         ),
     ),
-    "repeat_grades.csv": (
-        DerivedProducer(
-            table="repeat_grades.csv",
-            command="enrich",
-            module="repeat_grades",
-            sources=(STRCHIVE_TERMS.source,),
-            release_lanes=((STRCHIVE_TERMS.source, "strchive"),),
-        ),
-    ),
     "gene_validity.csv": (
         DerivedProducer(
             table="gene_validity.csv",
             command="gene-validity",
             module="gene_validity",
             sources=(CLINGEN_TERMS.source, GENCC_TERMS.source),
+            shares_table_because="Each submitter grades a gene–disease association.",
+        ),
+        DerivedProducer(
+            table="gene_validity.csv",
+            command="strchive-validity",
+            module="strchive_validity",
+            sources=(STRCHIVE_TERMS.source,),
+            release_lanes=((STRCHIVE_TERMS.source, "strchive"),),
+            shares_table_because="STRchive grades the association at an individual repeat locus.",
         ),
     ),
     "clinical_assertions.csv": (
