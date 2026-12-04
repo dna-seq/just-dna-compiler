@@ -182,6 +182,8 @@ under `strict` are 0.9's.
   pair. COMPILER.md's catalogue carries both.
 - **`clinvar_draft` keeps a variation's narrowest papers first under `--max-citations`** and warns, aggregated by PMID,
   on a drafted citation ClinVar links to 10,000 or more variations (RM494, S173); the rows are kept.
+- **The ClinVar-GKM lane reads line `v1/1.3`** (RM499): ClinVar-GKM froze `v1/1.2` on 2026-12-03. The tables the lane
+  reads are defined the same; a host's next `cache rebuild --only clinvar_gkm` builds from the new line.
 - **Words only:** `placement_verdict` is documented as judged over every ALT the row lists (RM493, S172); no value
   moves. `ipd-imgt-hla` has a help line in the root `--help` (RM487).
 

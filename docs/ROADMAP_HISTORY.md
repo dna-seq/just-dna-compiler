@@ -1182,6 +1182,31 @@ byte-identical, and compile → reverse → compile keeps the digest.
 - `strchive-validity --offline` with no local snapshot exits 1, where `gene-validity --offline` is a no-op with a
   warning (ENRICHER.md says so).
 
+## RM499 — ClinVar-GKM moved its Parquet set to v1/1.3, so 0.10.0 would ship pinned to a frozen line
+
+**SHIPPED 2026-12-04 on the `cut/v0.10.0-2` branch, cut 2026-12-04 as `v0.10.0` — a patch, held into the re-cut (the
+maintainer: a non-urgent cut holds for unbuilt patches).**
+
+**Severity** medium · **Status** shipped in the 0.10.0 re-cut · **Owner** enricher (`clinvar_gkm`) · **Motivating
+case** the re-cut's `-m network` run, 2026-12-04 · *related* RM470, RM305
+
+**What was seen.** `test_the_live_manifest_still_reads_and_names_a_release` failed with `ClinVarGkmRetired: ClinVar-GKM
+line v1/1.2 is frozen, superseded by v1/1.3`: RM470's frozen-line check doing its job one week after it shipped. The
+root index of 2026-12-03 names `v1/1.3` current (schema 1.3.0, release 2026-11-29); `v1/1.2`'s manifest still answers
+200 with 2026-11-22. Left alone, every 0.10.0 host would refuse the lane with "upgrade the enricher" and no upgrade to
+take.
+
+**Built.** `CLINVAR_GKM_BASE_URL` moves to `v1/1.3`. Checked first on the two manifests: the definitions of the two
+tables the lane reads, `allele` and `variation`, are equal between 1.2 and 1.3 (the `tables` map differs only in
+`changeEvent` and `root_values`, which it never reads), the builder and table spec are the same (`gkm-bundle-parquet`
+2.0.0, table spec 2.0), and the licence block is identical. The live manifest test passes on 1.3. One offline test
+compared the recorded slice's line with the pin; it now relabels the recorded index to the pinned line. No full
+rebuild was run (the two files are 2.3 GB); the next `cache rebuild --only clinvar_gkm` builds from 1.3.
+
+**Residuals** won't fix — the line moved twice in eight days, and each move is a release of this repository; following
+the root index's `current` instead would take a schema change silently, which the pin exists to refuse. The pm may
+weigh following `current` while the read tables' definitions are unchanged.
+
 # The 0.9 minor
 
 Built on the `0.9` branch from 2026-11-16 and cut as `v0.9.0` on 2026-11-26: the enricher reads its reference data wherever it lives. A first cut on 2026-11-19 was never published; the rescope of 2026-11-26 built that cut's known issues and residuals in 0.9 instead (RM454, RM458, RM461 to RM467), and the cut was redone; RM470, found by the redone cut's network gate, was folded in last. The scope, the two trial rules and both review rounds' sortings are the closed

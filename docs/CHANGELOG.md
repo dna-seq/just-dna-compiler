@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-04 — RM499: the ClinVar-GKM lane reads line v1/1.3 (a patch, ships in the 0.10.0 re-cut)
+
+ClinVar-GKM froze `v1/1.2` on 2026-12-03 and publishes `v1/1.3` (release 2026-11-29), so the lane's pin moves. The two
+tables it reads, `allele` and `variation`, have the same definitions in both lines' manifests, and the licence is the
+same. Without it a 0.10.0 host would refuse the lane with RM470's "frozen, superseded by v1/1.3" and nothing to
+upgrade to. Found by the re-cut's live network run.
+
 ## 2026-12-04 — RM488: the wheel-contents tests build the enricher once per run, whatever the worker count (a patch, ships in the 0.10.0 re-cut)
 
 `uv build` writes into the enricher's source tree, so two xdist workers building at once could read each other's
