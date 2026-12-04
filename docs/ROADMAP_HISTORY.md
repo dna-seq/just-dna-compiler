@@ -566,7 +566,11 @@ Round 1 (2026-11-28): the enricher reference and docstrings distinguish an empty
 
 **SHIPPED 2026-11-28 on `0.10` (3a1af6e9, merged f77cb518), cut 2026-11-28 as `v0.10.0` — a minor.**
 
-**Residuals** RM482
+**Replaced before the publish by [RM498](ROADMAP.md#rm498--strchives-locus-grade-moves-into-gene_validitycsv-and-repeat_gradescsv-leaves-0100-before-it-is-published)**
+(the maintainer, desk #470, 2026-12-04): that cut was never published, and `repeat_grades.csv` never shipped.
+STRchive's grade travels as `gene_validity.csv` rows instead. What follows records the table as it was built.
+
+**Residuals** RM482, RM498
 
 **In 0.10's scope, the pm (2026-11-28)**: [desk #467](https://github.com/winternewt/desk/issues/467) built on its default (all three in), the lead building; an answer before the cut still moves it.
 
