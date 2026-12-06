@@ -1,5 +1,8 @@
-"""Fences in a ledger document. A heading inside a snippet belongs to the snippet."""
+"""Headings and fences in ledger documents. A heading inside a snippet belongs to the snippet."""
 import re
+
+DECISION_HEAD = re.compile(r"## D([1-9][0-9]*) — (.+) \(([0-9]{4}-[0-9]{2}-[0-9]{2})((?:[;,][^\r\n]*)?\)[ \t]*\r?\n?)")
+
 
 # A fenced block opens on ``` or ~~~ indented up to three spaces, and closes on a run of the same
 # character at least as long carrying no info string. Everything inside is somebody's snippet.
