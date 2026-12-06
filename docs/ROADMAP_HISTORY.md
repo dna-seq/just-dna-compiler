@@ -30,11 +30,1189 @@ up.
 
 
 
+# The 0.10 minor
+
+Built on the `0.10` branch from 2026-11-27, first cut on 2026-11-28 and cut again as `v0.10.0` on 2026-12-04 before
+anything was published: an even minor, the re-derive signals (RM399, RM441), three optional authored additions (RM435,
+RM265, RM302), STRchive's grades as `gene_validity.csv` rows (RM498, which replaced RM294's table before the publish),
+offline left-alignment against a local FASTA (RM385), the live-answer store (RM468), the IPD-IMGT/HLA lane (RM350) and
+RM460's warning code, with desk #469's case moved to it. RM471, a patch built on `main` for a 0.9.1 that was never cut,
+ships inside 0.10.0 on the pm's word; RM490 to RM494, the patches built on `main` after the first cut, and RM487 and
+RM488 ride the re-cut on the maintainer's word (2026-12-04). The scope, the consumers' preview and
+both review rounds' placements are the closed [history/ROADMAP_0_10.md](history/ROADMAP_0_10.md); the known issues
+0.10 ships with are in [INTEGRATION_0_10.md § 4](INTEGRATION_0_10.md#4-known-issues), each an `RMn` in
+[ROADMAP_0_11.md](ROADMAP_0_11.md).
+
+## RM399 — a release cannot declare that a reference snapshot it reads moved, so `needs_recompile` says nothing about re-deriving
+
+**SHIPPED 2026-11-27 on `0.10` (d019f0b9, merged 87ed1229), cut 2026-11-28 as `v0.10.0` — a minor.**
+
+**Residuals** RM478
+
+**In 0.10's scope, the pm (2026-11-16)**: [desk #326](https://github.com/winternewt/desk/issues/326), item 2, applied on its default. 0.10 is a small minor right after 0.9. The status line below predates this.
+
+**0.9, the pm (2026-11-07).** A real consumer's sweep (S132) read the 0.7 → 0.8 record and heard nothing of a corrected derivation that moved about 38% of insertions on the two chromosomes it measured. Principle 3 asks each release to declare its corrections readable offline, and 0.8 did so in prose only. Near free (P9: format tier, no authored column). Whether the 0.8.0 entry can carry the new field as well is the build's to check; if it can, the registry's sweep across 0.7 → 0.8 says re-derive. Shape, by the fewer-entities rule: a field beside the five axes before a record of its own; a new change kind breaks old readers (INTEGRATION_0_8 § 1.11), so it comes last.
+
+**Severity** medium · **Status** open — **a minor, 0.9** · **Owner** format
+(`release_records.py`, `vocab.VALID_RELEASE_CHANGE_KINDS`) with the enricher's default lanes as its subject ·
+**Motivating case** S132 in CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry's lead, 2026-11-07) · *related*
+RM372, RM267, RM126, RM181, RM398
+
+**The gap.** `needs_recompile("0.7.0", "0.8.0")` declares 35 changes and none names RM372's snapshot switch,
+`resolution.csv` or a placement. That is the record doing its job: its five axes describe what the compiler
+does with a given spec, and a re-derivation changes the spec's derived input, for which the record has no axis.
+But 0.8 corrected a derivation there: RM267's insertions now land on dbSNP's event, and the registry measured
+roughly 38% of insertions on chr22 and chr9 as naming a different event across the switch. Principle 3 says a
+corrected derivation ships in any release but never silently, declared readable offline. 0.8 declares it in
+prose (INTEGRATION_0_8 § 1.29, the CHANGELOG), and a consumer's sweep, which reads the record, hears nothing.
+
+**What it would be.** A release states, beside its compiled-output changes, which reference lanes its enricher
+now reads at a different release (lane, old label, new label, the items the move corrects), and a reader asking
+across a span learns "re-derive" as well as "recompile". Whether that is a member of `release_records`, a field
+beside the five axes, or its own small record is the design question, and RM181's provenance tracker is a
+different one (what an *edit* moved about a module, not what a *release* moved about its inputs). Nothing here
+changes RM372's lane or any digest.
+
+**Sizing.** A new optional field or vocabulary member in the format tier: a minor, and an old-reader break if
+it is a new change kind, as `toolchain` was (INTEGRATION_0_8 § 1.11). P9: near free; no authored column.
+
+**Built (2026-11-27, on the `0.10` branch).** The enricher's release records declare the
+0.8.0 Ensembl lane move against `resolution.csv`, with RM372, RM267 and the split snapshot's
+release label. The predecessor had no label. A reader can see the move across 0.7 to 0.8
+offline. This required no format or compiler change. **The shape question above is answered**: the route lives in the enricher (`just_dna_enricher.derivation_records`), the package that moves, by the pm's 2026-11-16 call under RM441; the format's release records stay about compiled output.
+Round 1 (2026-11-28): the enricher reference names the change record that identifies a snapshot move.
+Round 2 (2026-11-28): the 0.8.0 record includes the licence row RM383 retires when the committed resolution table or rewritten authority calls no longer name its source.
+
+## RM441 — a release record has no axis for a correction to a derived table, so 0.8.5's reads as "nothing moved" although RM438 corrected `resolution.csv`
+
+**SHIPPED 2026-11-27 on `0.10` (d019f0b9, merged 87ed1229), cut 2026-11-28 as `v0.10.0` — a minor.**
+
+**Residuals** won't fix — a derivation correction's table-wide reach keeps `requires` at `None` until a consumer shows it costing a needless re-derive (decided 2026-11-12, ask 2; RM467's subject list narrows a run meanwhile) · RM478
+
+**In 0.10's scope, the pm (2026-11-16)**: [desk #326](https://github.com/winternewt/desk/issues/326), item 2, applied on its default. 0.10 is a small minor right after 0.9. The status line below predates this.
+
+**S161 (just-dna-registry, 2026-11-19), triage:** the same route read from the other side. The registry keeps a
+re-derived `resolution.csv` when a later gate refuses the compile, and must discard it on any enricher version move,
+because nothing says a release changed no derivation: 0.8.9 → 0.8.10 moved none (RM455 is bookkeeping) and the rule
+still costs a 12.5–37 h re-run. The route answers it only if every release's record states its derive answer, a
+measured "nothing to re-derive" included, so a span with no re-derive entry reads as *keep*, and a release with no
+record stays *cannot say*. A per-row reach for a correction, which S161 and S160 both ask for, is ask 2 here and
+RM467.
+**Severity** low · **Status** open — **a minor, 0.9** (built with RM399, one design) · **Owner**
+format (`vocab.VALID_RELEASE_OUTPUT_AXES`, `release_records`) + compiler (`sweep`) · **Motivating case** S153
+(CONSUMER_SUGGESTIONS_HISTORY.md), S156, S161 · *related* RM399, RM438, RM201, RM120
+
+**The gap.** `VALID_RELEASE_OUTPUT_AXES` is `parquet_schema`, `parquet_bytes`, `content_signature`,
+`manifest_fields` and `warnings`. Every one is compiled output, and the sweep measures them by compiling the
+reference modules with their committed sidecars. A correction to what the enricher derives (`resolution.csv`, the
+fact sidecars) is invisible on that instrument. 0.8.5's record is a measured zero on every axis, and its commit
+says RM438's correction "is enricher output the record does not measure". The registry decides what a release
+changed by reading the record (`release_records.needs_recompile`), so it reads 0.8.5 as moving nothing, and so does
+every consumer that sweeps by the record. RM438 is the kind of change the record exists for: a published value was
+wrong, and only some modules can carry it.
+
+**The three asks, and the design points under each.**
+1. **An axis for derived tables.** A new member of a closed vocabulary is minor-legal (P3) and not a patch. One
+   catch is in the code: `RECOMPILE_DRIVING_AXES` is the vocabulary minus `NON_RECOMPILE_AXES` ("a new axis joins
+   the driving set unless it is explicitly excluded"). A derived-table axis added naively would tell a consumer to
+   *recompile*, when the action a derived-table correction calls for is to *re-derive* (`enrich(rederive=True)`)
+   and then recompile. It needs its own route, a third set or a field saying the action, and not membership in
+   the recompile set.
+2. **A `requires` that reaches the right modules.** Today's grammar is presence of dotted manifest paths. RM438's
+   reach, a module with a coordinate-authored row and no `rsid`, is not spellable in it, so its honest value is
+   `None` ("the reach could not be stated", which a consumer keeps). Whether the manifest should carry a path that
+   makes it spellable is a second question, priced on its own.
+3. **RM438 declared.** Records ship inside the package, so the declaration goes in the next release's record, not
+   an amended 0.8.5. Until the axis exists, the measured and declared halves of a record must agree
+   (`@a-record-written-in-two-passes-drifts-between-them`). So a `correction` on a compiled axis that the sweep
+   measured as zero is not an honest stopgap.
+
+**Meanwhile.** Nothing published needs it. On registry production no row moves, and the five modules still on
+pre-0.8 tables are being re-derived on 0.8.5 by hand. The gap is for the next derived-table correction.
+
+**Sizing (pm, 2026-11-12): 0.9, one design with RM399.** RM399 is the same gap from the other side: a release moved
+a lane the enricher reads (0.8's snapshot switch), and the record could not say "re-derive". Here the enricher's own
+derivation was corrected (RM438), and it cannot say so either. Two fields for one action would be two entities where
+one serves (fewer entities), so the record gains **one route**: a reader across a span learns "re-derive", with the
+cause named (a lane moved, or a derivation corrected) and the items behind it. Under the asks:
+
+1. **Not a recompile axis.** The route is its own set or field, never a member of `RECOMPILE_DRIVING_AXES`, as the
+   entry says; a test holds that "re-derive" is never answered as "recompile".
+2. **`requires` stays `None` for RM438**, the honest "the reach could not be stated". A manifest path to make such a
+   reach spellable is not part of this item; it comes back only when a consumer shows `None` costing it a needless
+   re-derivation.
+3. **RM438 is the route's first declaration**, in the record of the release that ships the route, beside RM399's
+   0.8 snapshot switch if the build can reach the 0.8.0 entry. Until then the CHANGELOG and INTEGRATION_0_8 carry it
+   in prose, and no compiled axis gets a correction the sweep measured as zero.
+
+**A fourth ask, S156 (the registry, 2026-11-16; triage).** The registry's convergence check needs, from the
+installed packages and offline, the newest enricher release whose output for a derived table could differ, so that
+a text-only enricher patch does not send every module with a reason through a re-derivation. Today nothing says it:
+`RELEASE_RECORDS` covers compiled output only, and an enricher-only patch has no record (0.8.1, 0.8.7). One fact
+for the design: the records live in `just_dna_format`, and an enricher-only patch does not release the format, so
+"every enricher release carries a record" needs either a format release per enricher patch or records that live in
+the enricher. A per-table "newest version whose derivation could differ", kept in the enricher beside
+`CACHE_LANES`, is readable from the package that moved. The route this item adds answers "re-derive" across a span,
+so the build answers S156 from the same place rather than with a second mechanism; which side holds it is the pm's
+call in the design. Public surface either way: a minor, as the rest of the item.
+
+**The pm's call (2026-11-16): the enricher holds it.** The fact is about enricher releases, so it ships in the
+package that moves: a per-table "newest enricher version whose derivation could differ", beside `CACHE_LANES`, read
+offline from the installed enricher. A record in `just_dna_format` would force a format release for every enricher
+patch, the opposite of the small patches the maintainer asked for. The release records in the format stay about
+compiled output. It rides with RM441 and RM399, one design, in the minor desk #326 places them in (0.10 as proposed).
+
+**Preview finding (S164, just-dna-registry, 2026-11-27, at `992e85b1`): two things for the cut and one gap.**
+(1) The `0.10.0` `DERIVATION_RECORDS` entry is written at the cut (RELEASE_CYCLE's cut step; `test_derivation_records`
+asserts the installed version has one), and **it must state RM385 and RM460 either way**: an offline run with a local
+FASTA now left-aligns indels it left undecided, and RM460 marks mirrored-site fills, so whether either reaches a
+derived table is declared, with `()` if neither does, as 0.8.10's is. (2) **No stamp names the oldest enricher that
+wrote a row still in a table.** A host reads `from_release` off `verification.json`; the document's `producer` is
+rewritten by every write, and each record's own `producer` (0.7) is replaced too, since `merge_records` is newest-wins
+per check. After a gap-fill over rows an older enricher wrote, both name the new enricher, so
+`needs_rederive(producer, installed)` can answer `False` over rows a declared correction reaches. Each `resolution.csv`
+row carries `fetched_at`, a time, never a version. Read on the branch, not measured by a gap-fill run. Whether to add a per-table "oldest writer" stamp, and where it lives (a derived-CSV
+column, a record field, or a statement that a host keeps its own), is the pm's to size; until then the registry was
+told to pass the oldest version its catalog knows wrote the table.
+
+**Built (2026-11-27, on the `0.10` branch).** RM438's correction is recorded against 0.8.5.
+The same span query reports the affected table, the cause and the items for either kind of
+change. A fully examined span can establish that a kept table is reusable (S161), and the newest
+release that could change a given table is derived from those entries (S156). Every enricher
+release since 0.8.0 has an entry. The cut test checks the tagged and installed versions.
+Round 1 (2026-11-28): the enricher reference names the result type that carries known changes and uncovered releases.
+Round 2 (2026-11-28): both queries walk consecutive enricher releases, withhold on missing records and respect the first release that produced each table, checked against every consecutive tag pair.
+
+## RM435 — a study row has no direction of its own, so a study that prints its allele and direction but no size puts the direction in free text
+
+**SHIPPED 2026-11-27 on `0.10` (457e8989, merged 520e19f6), cut 2026-11-28 as `v0.10.0` — a minor.**
+
+**Residuals** RM478
+
+**In 0.10's scope, the pm (2026-11-16)**: [desk #326](https://github.com/winternewt/desk/issues/326), item 2, applied on its default. 0.10 is a small minor right after 0.9. The status line below predates this.
+
+**Severity** low · **Status** open — **a minor, 0.9** · **Owner** format
+(`spec.StudyRow`) + compiler (the study parquet) · **Motivating case** S148 (CONSUMER_SUGGESTIONS_HISTORY.md) ·
+*related* RM91, RM148
+
+**The gap.** A replication table often prints the effect allele, the direction and the P with no effect size: a
+look-up in an independent cohort, or a meta-analysis that pools the P and gives each arm's direction without a
+pooled estimate. `StudyRow` has `effect_allele` (RM91), and the direction rides on the sign of `effect_size` read
+through `effect_measure`. With no size there is no sign. `VariantRow.direction` is the module's call over every
+study, not this study's finding. So the study's own direction goes in `conclusion`, free text, which nothing checks
+against `effect_allele` or `effect_size`.
+
+**The precedent is already in the schema.** `GwasEffectRow.effect_direction` (since 0.6) is exactly this field on
+the derived GWAS table: `increase|decrease` (`VALID_EFFECT_DIRECTIONS`), relative to the row's effect allele, and
+"**not clinical direction**". Its description says folding the two together would overload one field with two axes
+(P5). The reporter's candidate takes the variant row's vocabulary (`protective|risk|…`). The precedent says the
+study-level field should instead be `effect_direction` with the same members and the same meaning. A study reports
+which way the allele moves the measured trait. Whether that is protective is the module's call, which
+`VariantRow.direction` already makes. Same name, same vocabulary, one meaning across the two tables.
+
+**The ask, in that shape.** Optional `StudyRow.effect_direction`, meaningful only with `effect_allele`, plus a check
+when `effect_size` is also stated. The check is a sign test for a signed measure (`beta`) and a test against 1 for a
+ratio (`OR`, `HR`, `RR`), and it warns on disagreement. That warning is what the reporter names as making two fields
+that can contradict safe. A new optional column is minor-legal (P3, P8), and on the authored layer it is full cost
+(P9). The case for paying it is that today the value is written anyway, into a cell nothing can read. It reaches the
+study parquet like the other 0.3 columns, through the three touch points `@three-touch-points` names.
+
+**Sizing (pm, 2026-11-12): 0.9.** It is a leftover of longevitymap v2, the last zone the maintainer named: the
+reporter is the seat building that module, and the value is being written today into a cell nothing reads, so the
+cost is paid either way. Built in the precedent's shape only: the name `effect_direction`, `VALID_EFFECT_DIRECTIONS`,
+the warning on a stated size that disagrees, and nothing from `VariantRow.direction`'s vocabulary.
+
+**Built (2026-11-27, on the `0.10` branch).** `StudyRow.effect_direction` records the study's
+`increase` or `decrease` relative to its effect allele, including when no size was reported. It
+round-trips through the study parquet and participates in authored identity when stated. A missing
+allele and a direction that contradicts a comparable estimate warn in both modes. Measures with no
+known scale and estimates at the null withhold. Clinical interpretation stays on `VariantRow`, and
+the compiler leaves directions unstated when the author supplied none.
+Round 1 (2026-11-28): the compiler omits the parquet column when every study leaves the direction blank.
+
+## RM265 — the `panel:` deprecation has no "accepted" signal: on the replaced branch the warning fires whether or not you need the three fields it tells you to keep the block for
+
+**SHIPPED 2026-11-28 on `0.10` (ab7a6b2b, merged d257f4e4), cut 2026-11-28 as `v0.10.0` — a minor.**
+
+**Residuals** RM484
+
+**In 0.10's scope, the pm (2026-11-16)**: [desk #326](https://github.com/winternewt/desk/issues/326), item 2, applied on its default. 0.10 is a small minor right after 0.9. The status line below predates this.
+
+**Stays in 0.9, the pm (2026-11-05)**: a real run hits it: S114 found the warning on every compile of just-dna-lite's three ClinVar panel modules. The status line below predates this.
+
+**Severity** medium · **Status** open — **a minor, release undecided** · **Owner** compiler / format
+(`panel:`, the licence row) · **Motivating case** [S114](CONSUMER_SUGGESTIONS_HISTORY.md#s114--the-panel_block_deprecated-replaced-branch-warns-whether-or-not-you-need-the-three-fields-it-says-to-keep-the-block-for-so-there-is-no-way-to-signal-accepted)
+
+**What was confirmed.** Reproduced against all three just-dna-lite ClinVar panel modules and against
+the code. `panel_block_deprecated` fires on the `replaced=True` branch (`compiler.py:4231`) for a
+module that has done everything the migration asks — its `clinvar/annotation` licence row carries a
+non-empty `dataset`, so the block's one machine reader (the enricher's clin_sig cross-check) is
+migrated. The message's closing clause, correct since S69, is that `genes`, `significance` and
+`reference_sha256` "have no replacement anywhere — keep the block until 1.0 if you need them recorded."
+But keeping the block *is* the permanent warning: the block emits `panel_block_deprecated` whether or
+not those fields are wanted, and there is no key to say "accepted, I need the three, stop." A consumer
+who needs them warns forever; a consumer who wants a clean compile drops provenance the format itself
+says has no home. The two outcomes are "warn forever" and "lose data".
+
+**The design question this records.** Is `panel:` deprecated *as a whole*, or only its reader? P3
+deprecates in a minor only where the audience can **act** — the replacement exists and the deprecated
+thing is not still the only record — and for these three fields on the replaced branch no replacement
+exists, which is the state P3 forbids. Two candidate fixes, and the naive one is not free:
+
+- **Give the three fields a non-deprecated home** — a small `panel_provenance:` sub-block, or three
+  keys beside `dataset` on the licence row. This is the P3-clean answer: it completes the replacement,
+  so the deprecation becomes actionable. Cost is P9-full if authored (a `panel_provenance:` block the
+  rare author writes) or P9-half if it rides the machine-written licence row; additive either way, so
+  **minor**. It is a schema-shape decision — where the fields live, whether the gene *denominator*
+  (S114's one lossy field: `cardio` requested 327 genes, 297 matched a variant, the 30 that matched
+  none are absent from `variants.csv`) is a list or a count — and belongs in the version interview,
+  not an unattended pass.
+- **Fire `panel_block_deprecated` only on the `replaced=False` branch** (patch). Tempting and **not
+  free**: it silences a *true* statement on exactly the modules that keep the block for the three
+  fields, so they compile clean until 1.0 removes the block under `extra="forbid"` and the data with
+  it. P3 requires a major to ship its upgrade procedure; theirs would read "lose the data." So this
+  mitigates the noise at the cost of hiding the loss — a stopgap, not the resolution.
+
+**Related.** The idea-book's § D19 (this file) raised the same two candidates against the pre-S69
+message; S114 is its sharpened, corpus-backed form. The stale RM4 row in
+[ROADMAP_1_0.md](ROADMAP_1_0.md) § the upgrade tracker still tells the author "delete it, nothing
+replaces it, consumer: no action needed" — corrected there in the same triage pass as a doc fix,
+since that tracker is the procedure P3 turns on.
+
+**Shape, the pm (2026-11-28), on [desk #468](https://github.com/winternewt/desk/issues/468)'s default and the lead's
+proposal.** `panel_provenance:` holds `genes`, `genes_unmatched` (the requested genes that drafted no row),
+`significance` and `reference_sha256`; `source` and `reference` stay on the licence row, which already holds them.
+Outside `content_signature`, manifest-only as `panel:` is, written back by `reverse`. **draft-panel writes no YAML**
+(drafting appends and never mutates an authored file, and a re-dump drops the author's comments): it prints the
+block for the author to paste, and the printed block is the merged one. It reads `module_spec.yaml` when present,
+unions `genes` with the block there, recomputes `genes_unmatched` against `variants.csv` after this run's rows, and
+refuses a different `reference_sha256`, naming both. Editing the file in place is a parked item, **unparked when** an
+author reports a block lost between runs.
+
+**Built (2026-11-28, on the `0.10` branch).** The optional `panel_provenance:` block preserves
+the requested and unmatched genes, significance predicate and exact reference digest through
+compile and reverse, outside both identity hashes. Validate and compile warn about contradictory
+unmatched lists and give the migration steps for `panel:`. ClinVar `draft-panel` prints the merged
+block on real and dry runs and refuses conflicting snapshot pins before appending rows. The 0.9
+manifest reader ignores the new top-level field. It accepts a consistent panel and rejects a
+manifest carrying either new code in `compilation.warnings_summary`, whose vocabulary it validates.
+The author still pastes the snippet into the YAML. Round 1 (2026-11-28): the draft merges genes from
+both blocks, keeps an authored pin when the snapshot omits its digest, refuses conflicting pins before
+writing, and warns that `genes_unmatched` may overstate when a row leaves its gene unnamed (C2).
+Round 1 (2026-11-28): The panel cross-check collects distinct variant genes through the shared gene comparison.
+Round 1 (2026-11-28): the enricher reference names the helpers that read a draft panel’s spec and compare its build.
+
+## RM385 — offline enrich cannot left-align an indel, because `--offline` turns off the reference as well as the network
+
+**SHIPPED 2026-11-27 on `0.10` (848fbbfb, 3cb28e20, 67644a70 and ad409c26, merged f53fd4e9, d23fd638, 135eed6d and 0ded96cd), cut 2026-11-28 as `v0.10.0` — a minor.**
+
+**Residuals** RM483 · RM472 · RM476 · RM477 · RM479 · RM480 · RM482
+
+**In 0.10's scope, the pm (2026-11-16)**: [desk #326](https://github.com/winternewt/desk/issues/326), item 2, applied on its default. 0.10 is a small minor right after 0.9. The status line below predates this.
+
+**RM407's residual (the lead, 2026-11-07).** RM407 (0.8.1) cut an indel's VRS mint to one seqrepo read per locus; a local reference here removes those reads altogether.
+
+**S157 (the registry, 2026-11-16; triage): the online case of the same seam.** With the network up, a deployment
+holding a local GRCh38 reference still reads every base over REST; the registry measured a re-derivation at 6.9 h
+with `verify_ref=True` against 3.4 h without, the same table. RM404 (0.9) answers the online half with its
+`sequences=` parameter. What stays here: the offline run, where `offline` outranks an injected proxy (RM404's
+answer 5 to the lead's critic), and the lane with three stages the registry would prefer over a passed URI (open
+question 2). One fact for open question 1: a local seqrepo needs `biocommons.seqrepo`, which the enricher's core
+dependencies leave out on purpose, so the seqrepo route is a new dependency (or an extra) where a FASTA reader
+would not be.
+
+**0.9, by the maintainer's word (2026-11-05)**, relayed by the lead; entry written by the pm.
+
+**Severity** low · **Status** open — **a minor, 0.9** · **Owner** enricher (`sequences.py`) · **Motivating
+case** the registry's catalog sweep enriches offline by default, so on 0.8 its indels must be enriched online
+(the lead's advice for the registry's M12, 2026-11-05); and S132 (the registry's 0.8 replay, 2026-11-07), where
+an offline re-derivation left 23 subjects `undecided` that a local reference would have turned into `respelled`;
+and S157 (the registry, 2026-11-16), the online case · *related* RM273, RM270, RM381, RM382, RM404
+
+**The gap.** Every reference base the enricher reads goes through `SequenceProxy`: left-aligning an indel
+(`_left_align`, RM273), minting an indel's VRS id, and the reference-allele check. Its default is the public
+seqrepo REST service, and `offline=True` makes every read return `None`. So an offline run has no reference
+at all, and an indel's caller spelling is withheld rather than produced. Two things are joined here that need
+not be: *no network* and *no reference*. `create_dataproxy` already accepts a local seqrepo
+(`seqrepo+file:///…`), and `SequenceProxy.uri` is a setting, but `offline` short-circuits before the URI is
+looked at, so a local reference cannot serve an offline run today.
+
+**What it would be.** An offline run reads a local reference when one is configured, and only withholds when
+none is. "No reference configured" stays a named could-not-ask, never an absence (`@unreachable-not-absent`).
+
+**Open questions, for 0.9's interview.**
+
+1. **Which local reference.** A local seqrepo is what `create_dataproxy` already reads, but it is large and
+   needs its own tool to build. A GRCh38 FASTA is the form deployments already hold, and would need a small
+   reader of our own. Measure both before choosing (`@probe-the-real-file`).
+2. **Where it is configured.** A setting beside the other cache lanes, with the three stages a lane owes
+   (`CACHE_SURFACE.md`), or a URI the operator passes. The fewer-entities rule weighs toward the URI.
+
+**The trial (the pm, 2026-11-27; run on Codex against the local Ensembl GRCh38 primary-assembly FASTA and its `.fai`).**
+Replaying the committed answers of the reference modules offline, through the enricher's own `left_normalize`,
+`verify_reference_alleles` and `VrsMinter.mint` behind a small FASTA reader (`get_sequence`, `get_metadata`):
+
+- **198 of 198** distinct GRCh38 indels (199 observations, five modules) reproduced their committed left-aligned spelling
+  and VRS id; three historical spellings from module READMEs moved to their recorded leftmost coordinates; all 432
+  reference-allele subjects of the five whole tables agreed with their committed record.
+- **Cost:** 0.57 ms per input for all three operations, 27 µs mean per FASTA read; 16 ms to open; peak RSS 157 MiB.
+- **The FASTA's identity is not the refget sequence on 15 of 25 chromosomes.** Every length matches, but the
+  whole-sequence digest matches only on 4, 5, 8, 11, 14, 15, 18, 19, 20 and MT; 15 of the 198 indels sit on a
+  mismatched chromosome (and still read the right bases at their loci). A full digest pass costs 25 s.
+- No local seqrepo snapshot exists on this machine, so that half was not measured.
+
+**Decided from it (the pm; the entry's two questions were the pm's).** (1) **A FASTA, not seqrepo**: the familiar file a
+deployment already holds reproduced every committed answer, and seqrepo's size and extra dependency buy nothing the
+trial needed. (2) **A URI, not a cache lane** (the recorded preference): the lookups need no lane, and a lane's three
+stages are cost without a consumer asking for provisioning. (3) **Identity is checked per contig, never assumed**: at
+first use the reader digests each contig it is asked for and binds a `ga4gh:SQ` only where the digest matches the
+refget table (the result cached beside the FASTA, keyed by its size and mtime); a missing or mismatched contig is
+could-not-read, named with its reason (`@unreachable-not-absent`), never answered. (4) The reports name the source
+actually used: the REF attestation's hardcoded `source="seqrepo"`, the CLI's combined offline/GRCh37 skip notice and
+the minter's "rerun online" advice each say the local reference where it answered. Offline stays network-free: the
+explicit local reader is the one sequence source the offline gate admits.
+
+**Preview finding (S165, just-dna-registry, 2026-11-27, at `992e85b1`): a host needs to ask which contigs a FASTA
+binds, and a file that binds all 25.** The registry reproduced the 10 of 25 (4, 5, 8, 11, 14, 15, 18, 19, 20, MT) on
+the Ensembl primary assembly; its first digest pass took about 155 s at nice 19 beside a test suite. It decides at
+planning whether a module's indels can be left-aligned offline, and today only `local_read_problem(chrom, build)`
+answers, as a sentence. **Asked:** a structured per-contig answer (`FastaReference` naming the contigs that bound, or
+a field on the run's check), a public addition legal in 0.10; and the name of a published GRCh38 FASTA that binds all
+25, for the operator guide. Nobody has measured one. `REFGET_GRCh38` was fetched from the public seqrepo REST, whose
+GRCh38 sequences are NCBI's RefSeq ones, so that set is the candidate to measure first; the reader keys contigs as
+`1` to `22`, `X`, `Y`, `MT` (`chr` accepted) through `normalize_chrom`, so a FASTA headed `NC_000001.11` binds nothing
+until renamed, which the guide must say or the reader must map.
+
+**S166 (just-dna-registry, 2026-11-28), item 1, the pm: host-provisioned in 0.10, no lane.** The registry asked whether
+the FASTA is a `CACHE_LANES` lane or the host's to place, and named either answer as workable. Host-provisioned:
+decision (2) above stands, since the file is NCBI's own download with nothing of ours to build or publish, and a lane
+would mirror about 3 GB that the source already serves. INTEGRATION_0_10 names `GCF_000001405.40` (it binds all 25),
+the unpack and `.fai` steps, and the first full digest pass (393 s here, cached after). A lane is filed as a parked
+item, **unparked when** a host asks `prepare_caches` to place the file, or a second host provisions it by hand. Items 2
+and 3 (`sequences=` on `EnsemblResolver` and on `civic_draft`) are the lead's preview fixes on `0.10`.
+
+**Preview finding (S167, just-dna-registry, 2026-11-28, at `135eed6d`): nothing in the enricher writes the `.fai` its
+reader needs.** ENRICHER.md tells a host to index the FASTA with `samtools faidx` "or any writer of the same
+five-column `.fai`", and a host that runs only the enricher has no `samtools`, `pysam` or `pyfaidx`. `fasta.py`
+already owns the index's rules (it refuses a `.fai` whose line endings or wrap width disagree with the file), so the
+writer belongs beside the reader. **Asked**, either of: (1) `fasta.write_index(path)`, writing `<path>.fai` for an
+uncompressed FASTA and refusing one it could not then read (mixed wrap widths, a gzip); (2) a provisioning step that
+indexes when the `.fai` is missing and then does the first full read, so `.refget.json` is written at provisioning.
+A public addition, legal in 0.10; the lead builds it on `0.10`. Item 1 above leaves provisioning with the host, so
+(1) fits it as it stands; whether (2) comes as a call the host makes after (1) is the build's to settle. Not blocking:
+until it lands the registry would carry `pyfaidx` for this one file.
+
+**Built (2026-11-28, on the `0.10` branch).** For S167 the host can call
+`write_fasta_index(path)` or run `just-dna-enricher fasta index PATH` on its unpacked FASTA.
+The writer checks each contig's wrapping and line endings before replacing the index. On the MT
+fixture it reproduces the committed samtools index byte for byte. The first digest read remains a
+separate operation.
+Round 1 (2026-11-28): the index takes ordinary file permissions under the operator’s umask.
+
+**Built (2026-11-27, on the `0.10` branch).** The enricher reads an operator's indexed,
+uncompressed GRCh38 FASTA by URI online or offline. It verifies and caches identity per contig,
+shares the reference across alignment, minting and REF checks, and names the witness and unread
+contigs in reports. Seqrepo remains disabled offline. This adds neither provisioning nor a GRCh37
+reference and requires no format or compiler change.
+Round 1 (2026-11-28): the enricher reference names the local FASTA reader and the methods that verify and read a contig.
+Round 2 (2026-11-28): an incomplete FASTA interval withholds alignment, including a deletion whose anchor fits but whose REF extends past the contig, and only complete reads enter the sequence memo (R3).
+
+**Preview finding S165, built (2026-11-27).** The reader and proxy expose the indexed name,
+expected accession, computed digest and binding status per requested GRCh38 primary. The same
+verdict supplies the reason for a withheld local read. Versioned RefSeq headers use the existing
+enricher accession map and go through the same digest and duplicate-name checks. The lead will
+measure which published FASTA binds all 25 and name it in the enricher reference.
+
+**Preview finding S166, built (2026-11-28).** A shared Ensembl resolver and the CIViC drafter now
+accept the host's GRCh38 proxy for indel anchors. CIViC reads its left-alignment windows through
+the same proxy. The run passes its own sequence view to the resolver it builds, while a host's
+resolver keeps its source across runs. `draft-panel --source civic`, CPIC `draft` and the
+`civic reproduce` reference check accept `--sequence-uri`. FASTA provisioning stays with the host.
+No cache lane was added.
+
+## RM302 — one `conclusion` serves every place a report shows it; a table cell, a details card and an explanatory mode want different wordings
+
+**SHIPPED 2026-11-28 on `0.10` (ad489349, merged 393b39ec), cut 2026-11-28 as `v0.10.0` — a minor.**
+
+**Residuals** RM28 · RM474
+
+**Built (2026-11-28, on the `0.10` branch).** Variants, diplotypes, pharmacogenomic variants and
+all measure bins carry optional author-written lay and concise wordings of their detailed conclusion.
+Each stated register enters the content signature and survives compile, reverse and recompile.
+Omitting both preserves existing signatures and artifact bytes. Neither register enters a key.
+The annotation key includes genotype since RM80, and the compiler refuses duplicate variant/genotype
+pairs. `language` is reserved. Studies retain their own finding, and tools supply no register text.
+Round 1 (2026-11-28): the schema reference identifies `ConclusionRegisters` as the shared model for the two optional wordings.
+
+**In 0.10's scope, the pm (2026-11-28)**: [desk #467](https://github.com/winternewt/desk/issues/467) built on its default (all three in), the lead building; an answer before the cut still moves it.
+
+**Parked, the pm (2026-11-16)**, out of `ROADMAP_0_9.md`, under the maintainer's rule for smaller minors (2026-11-15: "lets make em smaller"), [desk #326](https://github.com/winternewt/desk/issues/326) item 3, applied on its default. **Unparks when** a consumer's report shows a conclusion in a second register (a table cell, a card, an explanation) and asks for the authored wording rather than its own, or an author writes two registers into one `conclusion`, when a scope the maintainer highlights touches it, or when the roadmap is empty. The maintainer had placed it in 0.9 by name (the next paragraph); [desk #347](https://github.com/winternewt/desk/issues/347) asks whether it stays parked, gets a 0.11 with the other two, or goes into 0.10. Parked is that question's default.
+
+**0.9, decided 2026-11-04 by the maintainer, after the final measuring run.** v2 never uses the two registers, because its `conclusion` is already lay (R-VOICE-1), so they leave 0.8. The shape decided earlier the same day (two columns on four kinds, inside `content_signature`, and `language` reserved) stands for when the item is built.
+
+**Decided 2026-11-04 by the maintainer: two optional columns, `conclusion_lay` and `conclusion_concise`.** They go on `VariantRow`, `DiplotypeRow`, `PharmVariantRow` and the bin kinds, but not `StudyRow`, because a study's finding is not the report's claim. Both are **inside `content_signature`**, as authored claim text. The name `language` is reserved now, as a separate axis from register. Tools never write a register; that was decided on 2026-09-27.
+
+**Severity** medium · **Status** open — **a minor, 0.10** (desk #467, the pm, 2026-11-28); principle decided, shape kept
+open (see *Decided*) · **Owner** format (the authored models) + compiler (the parquet columns) ·
+**Motivating case** the maintainer, 2026-09-27: a report shows a variant's conclusion in a table, in a details card and in
+an explanatory mode, and one text cannot be right for all three · *related* RM7, RM28, the "not format
+scope" note on lay-language rendering
+
+**For longevitymap v2 (2026-11-03):** v2 writes for three readers (citizen, geneticist, ageing researcher), which is the register question. See [the group](history/ROADMAP_0_8.md#longevitymap-v2--what-its-requirements-need-from-the-format-taken-into-08-as-a-priority-2026-11-03).
+
+**The ask.** Today every annotation carries one `conclusion`, the detailed wording. The report needs up
+to three **registers** of the same claim: **detailed** (today's text), **lay** (a simpler explanation for
+someone without the background), and **concise** (scientifically accurate but very brief, for a table
+cell). They are one claim written three ways, never three claims.
+
+**Where `conclusion` lives today**, all authored: `VariantRow` (required), every `MeasureBinRow` kind
+(required), `DiplotypeRow` (required), `PharmVariantRow` (required) and `StudyRow` (optional). It is
+also inside `annotations.parquet`'s key, `(variant_key, conclusion, negatives)` (USE_CASES § the S-key
+rework), which constrains every option below.
+
+**What the charter already settles.**
+
+- **Legal as a minor** (P3/P8): new optional columns or a new optional table. `conclusion` itself stays
+  what it is and stays required; it becomes the *detailed* register by declaration, not by rename (a
+  rename is a removal plus an addition, major-only).
+- **Not in any key.** A register is a rendering of the claim the key already identifies. Keying on it
+  would split one effect into several rows whenever an author adds a lay text, the dedup failure the
+  annotations key exists to prevent.
+- **Not the refused "lay-language rendering".** That note (§ Not format scope) is about *generating*
+  patient prose from a CURIE, a presentation job. This is text a curator writes and signs, which is
+  annotation data like `conclusion` is. The entry adds a line there so the two are not read as one.
+- **Priced at full** (P9): every option is authored text, the most expensive layer. The argument for
+  paying is that a consumer cannot derive a correct lay or concise wording from the detailed one
+  without an LLM in the loop, which the charter keeps out of every tier.
+
+**Decided by the maintainer, 2026-09-27.**
+
+- **Tools never write a register; authors and curators may, if they see fit.** No drafter, enricher
+  pass or compiler step fills, rewrites or derives a lay or concise wording, and none is required: a
+  module with only `conclusion` is complete. This is the line the § Not format scope note on
+  lay-language rendering draws from the other side.
+- **Shape: kept open, with two columns as the default.** Unless something below changes it, the build
+  is option 1: two optional columns on the carrying kinds.
+- **The exception is meta-conclusions.** If [RM28](ROADMAP.md#rm28--meta-conclusions-the-predicate-half)
+  lands its own table, the registers may belong there instead (a meta-conclusion is the claim a report
+  most needs in lay words), and the two items then decide the shape together.
+
+**Design options, as they stood before the decision.**
+
+1. **Two optional columns on each carrying kind** (`conclusion_lay`, `conclusion_concise`, names to be
+   audited under P5). Simplest to read and to author row by row; costs two columns on five kinds, and
+   every future register is another column on all five.
+2. **One optional side table** (`conclusions.csv`: the row's key, a closed `register` vocabulary, the
+   text). One CSV, one concern: an author who writes no registers never sees it, a new register is a
+   vocabulary member rather than a column, and the key is the carrying row's own. Costs a join for
+   every consumer and a key per carrying kind.
+3. **A register vocabulary with `detailed` implicit** either way, so `conclusion` never has to move.
+
+**Open questions.**
+
+- Which of the five kinds need registers. `StudyRow.conclusion` is a study's finding, not the report's
+  claim, and may not.
+- Does `content_signature` include the registers? They are authored claim text, so the default reading
+  is yes; the counter-argument is that a lay rewording does not change what the module asserts
+  (`@provenance-beside-a-claim-is-outside-content-identity` decides it).
+- Language is a **separate axis** from register (P5: no overloaded fields). A lay text in German is
+  register `lay`, language `de`; a design that folds the two into one vocabulary would have to be
+  unwound when a second language arrives. Reserve the language axis's name now if it is expected.
+- Does the reference consumer (just-dna-lite) need all three, or `concise` first? That orders the build.
+- Should drafting ever fill a register? The house answer so far is that a provider fills facts, never
+  prose; a register is prose.
+
+## RM350 — HLA allele names are checked for grammar only; whether the allele exists is IPD-IMGT/HLA's list, and no lane reads it
+
+**SHIPPED 2026-11-28 on `0.10` (16154b7e, merged 2ac61764), cut 2026-11-28 as `v0.10.0` — a minor.**
+
+**Residuals** RM473 · RM475
+
+**In 0.10's scope, the pm (2026-11-28)**: [desk #467](https://github.com/winternewt/desk/issues/467) built on its default (all three in), the lead building; an answer before the cut still moves it.
+
+**Parked, the pm (2026-11-16)**, out of `ROADMAP_0_9.md`, under the maintainer's rule for smaller minors (2026-11-15: "lets make em smaller"), [desk #326](https://github.com/winternewt/desk/issues/326) item 3, applied on its default. **Unparks when** an author or a consumer reports an HLA allele name in a module that IPD-IMGT/HLA never assigned; the licence probe this entry starts with needs nothing built and may run meanwhile, when a scope the maintainer highlights touches it, or when the roadmap is empty. The maintainer had placed it in 0.9 by name (the next paragraph); [desk #347](https://github.com/winternewt/desk/issues/347) asks whether it stays parked, gets a 0.11 with the other two, or goes into 0.10. Parked is that question's default.
+
+**0.9, filed 2026-11-04 by the lead**: RM334's residual, placed in 0.9 by the maintainer's RM334 decision ("grammar now, the list in 0.9").
+
+**Severity** low · **Status** open — **a minor, 0.10** (desk #467, the pm, 2026-11-28), licence probed · **Owner** enricher (a new lane) · **Motivating case** RM334 · *related* RM334
+
+RM334 refuses a malformed HLA name on `allele_function.csv`; a well-formed name that IPD-IMGT/HLA never assigned
+passes. The list is the witness. Its terms are unprobed, so the first step is the licence probe
+(`@probe-the-real-file`), then a lane through CACHE_SURFACE.md's checklist.
+
+**The licence probe (the pm, 2026-11-28; `ANHIG/IMGTHLA`, branch `Latest`, release 3.66.0 of 2026-10-14).**
+`LICENCE.md`: Creative Commons Attribution-NoDerivs on every copyrightable part; copying, distribution and
+**commercial use allowed** with the three papers cited; the curators are "strongly opposed to the mirroring of the
+data" and a **modified** version needs their permission first. The witness is `Allelelist.txt` (47,425 names,
+`AlleleID,Allele`, 970 KB, a `# version:` header) beside `Deleted_alleles.txt` (291 names with why each went:
+identical to, renamed as). The reference module `hla_alleles`' three names (`A*02:01`, `B*57:01`, `DRB1*15:01`)
+each prefix several assigned alleles at a field boundary.
+
+**Decided from it (the pm).** In 0.10, as a lane fetched **per host** from the curators' own repository at a
+release tag and **never published** (its publish stage absent, with the curators' mirroring request as the
+reason; `@gated-source-caches`): no derived copy leaves the host, and the commercial use the terms allow needs
+only the citation, which its `SourceRow` carries. The answer has three arms and a fourth state: **assigned** (the
+name prefixes a listed allele at a field boundary, an expression suffix read as the grammar reads it),
+**deleted** (on `Deleted_alleles.txt`, its description quoted), **not assigned in release N** (a finding that
+names the release), and **could not ask** when no list is present (`@unreachable-not-absent`), never "not
+assigned". A warning, never a `strict` refusal: a name newer than the host's list is the likely reading.
+
+**Built (2026-11-28, on the `0.10` branch).** The per-host `ipd_imgt_hla` lane fetches the
+curators' tagged lists, validates both in-band versions, and retains their original bytes and licence.
+`enrich` records assignments, exact deletions, release-specific misses, or the reason it could not
+ask. Only a comparison that ran writes the citation notice. The build adds no publisher, derived
+parquet, authored field or strict refusal. The lead runs the live build after merge.
+Round 1 (2026-11-28): The HLA check names its input table, joins mixed-case genes at the stated allele resolution, explains an unreadable input in either mode, and refuses an IPD section missing its header at EOF.
+Round 1 (2026-11-28): the enricher reference and docstrings distinguish an empty HLA roster, an answered assignment check and a check with no usable reference.
+
+## RM294 — STRchive's evidence grade has no place in the module, so a Refuted locus is doubted only in a draft note
+
+**SHIPPED 2026-11-28 on `0.10` (3a1af6e9, merged f77cb518), cut 2026-11-28 as `v0.10.0` — a minor.**
+
+**Replaced before the publish by [RM498](ROADMAP_HISTORY.md#rm498--strchives-locus-grade-moves-into-gene_validitycsv-and-repeat_gradescsv-leaves-0100-before-it-is-published)**
+(the maintainer, desk #470, 2026-12-04): that cut was never published, and `repeat_grades.csv` never shipped.
+STRchive's grade travels as `gene_validity.csv` rows instead. What follows records the table as it was built.
+
+**Residuals** RM482, RM498
+
+**In 0.10's scope, the pm (2026-11-28)**: [desk #467](https://github.com/winternewt/desk/issues/467) built on its default (all three in), the lead building; an answer before the cut still moves it.
+
+**Parked, the pm (2026-11-16)**, out of `ROADMAP_0_9.md`, under the maintainer's rule for smaller minors (2026-11-15: "lets make em smaller"), [desk #326](https://github.com/winternewt/desk/issues/326) item 3, applied on its default. **Unparks when** an author or a consumer asks for STRchive's own grade beside the module's tier, or a locus STRchive grades Refuted reaches a published module, when a scope the maintainer highlights touches it, or when the roadmap is empty. The maintainer had placed it in 0.9 by name (the next paragraph); [desk #347](https://github.com/winternewt/desk/issues/347) asks whether it stays parked, gets a 0.11 with the other two, or goes into 0.10. Parked is that question's default.
+
+**0.9, decided 2026-11-04.** The maintainer chose one tier column with the scale declared per module, so a source's own grade cannot sit beside the module's tier. This item waits for 0.9, where a separate home for a source's grade can be weighed (a machine-written side table, or the manifest's provenance block).
+
+**Severity** low · **Status** open — **a minor, 0.10** (desk #467, the pm, 2026-11-28) · **Owner** format / enricher ·
+**Motivating case** RM276's minor half, split off when the warning shipped on 2026-09-27 · *related*
+RM276, RM170, RM165
+
+**For longevitymap v2 (2026-11-03):** a source's evidence grade travelling into a module is the same column family as RM324's tier. See [the group](history/ROADMAP_0_8.md#longevitymap-v2--what-its-requirements-need-from-the-format-taken-into-08-as-a-priority-2026-11-03).
+
+RM276 names a drafted locus STRchive grades `Refuted` or `Disputed`, in a note the drafting run prints
+once. Nothing in the module keeps it, so the next reader of `repeat_alleles.csv` sees `DMD`'s bands
+with no trace of the source's doubt. Carrying it is a minor: an authored column costs full price (P9),
+and STRchive's vocabulary is open upstream (`combobox: true`), so a closed `frozenset` would have to be
+priced against a source that adds members. The alternatives to weigh first are a derived sidecar
+(half price) or the manifest's provenance block, and whether RM170's CIViC answer already fixed the
+shape. Decide on the `0.8` branch.
+
+**Built (2026-11-28, on the `0.10` branch).** The enricher writes each matching STRchive
+locus–disease grade to `repeat_grades.csv`, with the module’s motif spelling and the snapshot
+release. The compiler checks the repeat key and round-trips the table. The module’s tier, repeat
+bands, RM170 checks and RM276 draft note keep their own meanings. No authored column was added.
+Round 1 (2026-11-28): the upgrade note lists the closed members added since v0.9.0, including
+`repeat_grade`, and records the older compiler’s filename warning.
+Round 1 (2026-11-28): Enrich refreshes answered grades and their terms, honors `--rederive`, counts contested repeats once, strips evidence padding, and reports unreadable subjects, with the same gene comparison across repeat checks, PGx rosters and ACMG findings.
+Round 1 (2026-11-28): the tier references name the repeat-grade pass, its subject count and the manifest’s `RepeatGrades` summary.
+
+## RM460 — RM449's warning code `rsid_genotype_reads_as_two_events` was promised for 0.9 and not built, so a mirrored site still borrows two older codes
+
+**SHIPPED 2026-11-27 on `0.10` (e9dd3951, merged b37c11ac), cut 2026-11-28 as `v0.10.0` — a minor.**
+
+**Residuals** RM481 · RM482
+
+**Severity** low · **Status** open — **a minor, 0.10** · **Owner** format (`vocab.VALID_WARNING_CODES`) + compiler
+(`resolution`, the mirrored-site sentences) · **Motivating case** found by the 0.9.0 cut builder (2026-11-19):
+RM449's closure says "0.9 adds `rsid_genotype_reads_as_two_events` and moves these sentences to it", and
+`git diff main...0.9` touches no compiler file and no vocabulary · *related* RM449, RM453, RM378
+
+**Not in 0.9, placed by the pm (2026-11-19).** It was never in 0.9's scope: a new closed-vocabulary code in format
+and compiler is an old-reader break, and 0.9 was scoped to the enricher with both review rounds closed, so a code added
+at the cut would ship unreviewed. 0.9.0 keeps the borrowed codes, exactly as 0.8.10 ships them.
+
+**Which sentences the code would carry, after RM453** (read at the 0.9.0 cut, `compiler/resolution.py`). RM449 (0.8.9)
+had two borrowings: `rsid_no_hosting_locus` where its "witnessed neither" arm left a row unpositioned, and
+`rsid_expanded_to_multiple_loci` where it filled one or more loci. RM453 (0.8.10) fills both spellings where neither
+was witnessed, so the settlement of a mirrored site now leaves no row unpositioned and every one of its sentences
+borrows `rsid_expanded_to_multiple_loci`. What is left for the new code is the fill of a mirrored site: both spellings
+kept (witnessed both ways, or witnessed neither), or narrowed to the witnessed one. **One arm still borrows
+`rsid_no_hosting_locus`**, and the design must decide it: where authored coordinate rows claim every spelling of the
+site, the rsID row's expansion is dropped onto none of them, so the rsID row writes no position and its RM449 sentence
+is counted as no hosting locus. Until the code exists, `warnings_summary` counts a site narrowed to one locus as an
+expansion.
+
+**What it would be.** One new member of `VALID_WARNING_CODES`, the sentences moved to it, and a `features/`
+scenario. A new member of a closed vocabulary is minor-legal (P3) and an **old-reader break**: a format reader older
+than the release refuses a `warnings_summary` key it does not know (measured on `hboc_palb2` at 0.8.9), so the
+INTEGRATION file of the minor that ships it tells consumers to raise their format floor first, as INTEGRATION_0_8 § 1
+did. The release record declares the `warnings` move. Whether the site witnessed both ways is then refused under
+`--strict` is RM449's open question and stays separate.
+
+**Built (2026-11-27, on the `0.10` branch).** The mirrored-site fill sentences now carry
+`rsid_genotype_reads_as_two_events`, including a partial fill beside an authored coordinate. A real
+multi-row expansion still has its own finding. Desk #469 received no answer, so its default (option 1)
+applies: when authored coordinates claim every spelling, the sentence stays under `rsid_no_hosting_locus`
+because the rsID row has no position. The one-line switch is `ALL_SPELLINGS_CLAIMED_CODE` in
+`compiler/src/just_dna_compiler/resolution.py`. This changes the summary keys only. Escalating a site
+witnessed both ways under `--strict` remains RM449's separate question. The integration note and the
+release record's `warnings` axis belong to the cut.
+Round 2 (2026-11-28): Every mirrored-site fill finding is actionable because a coordinate row identifies
+the event, and the tests pin what an empty placement verdict and a recorded `undecided` each mean.
+
+## RM468 — the live clients keep no answers between runs, so a re-run under unchanged source releases spends the same egress again
+
+**SHIPPED 2026-11-27 on `0.10` (85189b83 and a6438487, merged 992e85b1 and 6e14e21c), cut 2026-11-28 as `v0.10.0` — a minor.**
+
+**Residuals** won't fix — direct VRS metadata and out-of-window reads bypass `SequenceProxy.subsequence` and stay live, and ClinVar's bulk release and the ClinVar-GKM probes stay outside E-utilities by design · RM472 · RM476 · RM482
+
+**Severity** medium · **Status** open — **a minor, 0.10** (the pm, 2026-11-26, beside RM399 and RM441: a design of its own, not a leftover of 0.9's build) · **Owner** enricher (the live clients:
+Ensembl REST, E-utilities, ClinVar, the sequence proxy) · **Motivating case** S162 in CONSUMER_SUGGESTIONS_HISTORY.md
+(just-dna-registry, 2026-11-19) · *related* RM467, RM441, RM38
+
+**What was seen.** ENRICHER.md states it as an open question: the live clients are paced only, and persistence is the
+sidecars and the published snapshots. A held module re-run after a fix, a second module sharing rsIDs, or a sweep
+resumed in a new run asks the same questions again. A run killed mid-way does resume from its staged answers
+(`--keep-staging` says so); that covers one table, not a second run or a second module.
+
+**What it would be.** A persistent store of online answers, keyed by the source and the release that answered (the
+Ensembl release, the ClinVar release, the dbSNP build), so a moved release invalidates exactly its own answers; an
+answer whose source states no release is not stored. A location setting like the snapshot lanes' (`JUST_DNA_*_CACHE`),
+and a report saying which answers came from the store.
+
+**Design points.** A stored negative must keep the house's distinctions: answered-absent is storable, could-not-ask
+never is (`@unreachable-not-absent`). A licence-gated source's answers inherit its terms, so the store is per host
+and never published (`@gated-source-caches`). Ensembl REST's release lags the snapshot's (RM447), so the key is the
+release REST states, never the snapshot's. A new setting and a new lane-like location: a minor.
+
+**Preview finding (S163, just-dna-registry, 2026-11-27, at `992e85b1`): outside `enrich()` a client keeps its first
+release label for life, and a host cannot hand its clients a store.** Confirmed by reading the branch: each live client
+creates its own `AnswerRun` (`ensembl.py:215`, `eutils.py:133`, `grch37.py:113`, `ld_pairs.py:145`, `sequences.py:121`),
+`AnswerRun.release` probes once per run, and `current()` falls back to the client's run when no `answer_run()` is
+active. `lookup.py`, `hints.py` and `clients.py` open none, so on a long-lived host (one `LookupClients` per process
+behind `/hint`) the label never moves after the first probe, new answers are stored under it, and `AnswerRun._usage`
+grows for the life of the process. 0.9.0 asked per call. The store is found only through `answer_store_path(None)`,
+the environment or `.env`; `enrich(answer_store=)` takes one, `LookupClients` does not. **The fix must reach, in 0.10
+before the first review round:** a release observed per run or per call, never per client lifetime; a store a host
+passes to the bundle (S163's three settlements: `lookup.*` opening a run per call, `LookupClients(answer_store=...)`,
+or `answer_run` documented as public for a host to open per request); and bounded counters. Which shape is the
+lead's to build and the pm's to size; a public `LookupClients` field is minor-legal here.
+
+**Built (2026-11-27, on the `0.10` branch).** The enricher keeps per-subject Ensembl REST and
+E-utilities answers in a per-host SQLite file under the release the endpoint states. GRCh37 probes
+its own server and remote seqrepo intervals use their refget accession. Shared clients take a fresh
+release observation and report for each enrichment run. Empty settings, the Python off switch and
+the CLI flag bypass persistence. The store has no snapshot or publish stage. The ClinVar currency
+probe still reads the live VCF header, and ClinVar-GKM reads its own distribution.
+Round 1 (2026-11-28): the answer-store docstrings and enricher reference describe how a run counts subjects and handles an unknown release.
+
+**Preview finding S163, built (2026-11-27).** Direct client calls and lookups now scope release
+observations and counters to the call. `LookupClients(answer_store=...)` selects the host's store
+or disables persistence. A host-opened `answer_run` takes precedence and shares one probe per
+queried source across the batch. Remote seqrepo still uses the refget accession without a probe.
+
+## RM471 — a `provenance_regex` timeout counted the matching process's start-up, and the AVI interrupt test timed a stop the machine's load decides
+
+**SHIPPED 2026-11-27 on `main` (ce5745ed, documented b967ca77), cut 2026-11-28 as `v0.10.0` — a patch, folded into the minor's cut by the pm (no 0.9.1).**
+
+**Residuals** won't fix — each regex check still pays a fresh interpreter importing the enricher, which costs time and never a wrong answer
+
+**Severity** low · **Status** open — **a patch, built on `main` 2026-11-27, uncut, for 0.9.1** · **Owner** enricher
+(`literature.regex_matches`) and the enricher suite · **Motivating case** the lead's 0.10 suite run, 2026-11-27, at a
+load average of 40 to 57 on 16 threads: `test_literature.py::test_a_regex_locator_matches_the_fulltext` (`assert None
+is True`) and `test_an_interrupt_stops_a_bulk_build.py::test_an_interrupt_stops_the_alphagenome_build_mid_contig`
+("the build took 5.17s to stop"), each green alone and both on `main` too · *related* RM409, RM421
+
+**What was seen.** The regex half was parked here without a number ("the regex timeout counts the worker's start-up";
+unparks when that bound guards a real regex), and a real run met it. `regex_matches` timed the match with a `join` on
+its child, so the child's start-up was charged to the 5 s: under `forkserver` (Python 3.14's default here) that child
+imports `just_dna_enricher.literature`, measured at 2 to 4 s per call at a load of 69. A trivial pattern then reads
+as **not checked** on a loaded machine, in an enrich run as much as in the test, and the catastrophic-pattern test's
+0.25 s could run out before the pattern started, so it passed whether the bound worked or not. The AVI test held the
+stop to `BOUND` (4.0 s, widened from 1.0 at 0.8.7), which load decides; the stand-ins it stops sleep in wall-clock
+time.
+
+**The fix.** The child sends a ready signal over a pipe once its imports are done, and the match's timeout starts
+there. Its start-up has its own allowance (60 s) and its own warning ("the matching process did not start"); the
+"exceeded" warning now means the pattern ran. Measured at a load of about 52 with a 1 s timeout on a trivial pattern:
+the old code answered `None` once in five calls, the new one `True` five times, one of them after 1.7 s of start-up. The AVI
+test asks the stand-in `tabix` processes instead of the clock: an in-flight stand-in that exits 0 was read to its
+end, which is the old behaviour, and a stopped one exits nonzero on its closed pipe. With `_stopped` disabled the test
+fails on that check ("streamed to the end"). Tests: `test_a_regex_timeout_counts_the_match_not_the_start.py`, three;
+the touched files green three times running under `-n 4` with 40 extra busy loops (load 50 to 88).
+
+## RM487 — `ipd-imgt-hla` shows no help text in `just-dna-enricher --help`
+
+**SHIPPED 2026-12-04 on `0.10` (7303d7a3, merged 7b8771a3), cut 2026-12-04 as `v0.10.0` — a patch, held into the re-cut (the maintainer: a non-urgent cut holds for unbuilt patches).**
+
+**Severity** low · **Status** shipped in the 0.10.0 re-cut — **a patch** (the pm, 2026-11-29: the next patch on `main` after `0.10` merges, version by
+omission; into 0.11 if no patch comes first; the lead, filed 2026-11-28) · **Owner**
+enricher (`cli/cache_commands.py`, `ipd_imgt_hla_app`) · **Motivating case** the 0.10.0 cut's docs pass · *related*
+RM350
+
+**What was seen.** RM350's command group is registered as `typer.Typer(no_args_is_help=True)` with no `help=`, so the
+root `--help` lists `ipd-imgt-hla` with an empty description, where every other group says what it is.
+
+**What it would be.** A one-line help naming the lane and that it is per host, and a test that every registered group
+carries one, so the next group cannot ship blank.
+
+**Built (2026-12-04, on the `0.10` branch, for the 0.10.0 re-cut).** The group's `typer.Typer` gets its `help=`; `test_every_command_group_says_what_it_is_in_the_root_help` (enricher/tests/test_cli_rendering.py) walks `app.registered_groups` and failed first on `ipd-imgt-hla` alone.
+
+**Residuals** none
+
+## RM488 — the wheel-contents sdist test builds the enricher in its source tree, and two xdist workers can build it at once
+
+**SHIPPED 2026-12-04 on `0.10` (67625732, merged 7b8771a3), cut 2026-12-04 as `v0.10.0` — a patch, held into the re-cut.**
+
+**Severity** low · **Status** shipped in the 0.10.0 re-cut — **a patch** (the pm, 2026-11-29: the next patch on `main` after `0.10` merges, version by
+omission; into 0.11 if no patch comes first; the lead, filed 2026-11-28) · **Owner**
+the enricher suite (`enricher/tests/test_wheel_contents.py`) · **Motivating case** the 0.10.0 cut's second
+`-m network` run under `-n 2`: `test_the_sdist_carries_the_fetched_sources` failed with `uv build` exit 2, then passed
+alone, three of three
+
+**What was seen.** Two tests in the file run `uv build` on `enricher/` (each into its own `tmp_path`), and the build
+writes intermediate files inside the source tree. Under xdist, two workers can build at once and one sees the other's
+half-written tree. The first run of the same tests under `-n 2` passed, so it is an ordering flake, never a defect in
+the dists (the cut's were built and checked apart).
+
+**What it would be.** Build once per session in a fixture shared across the file's tests, or pin the file to one
+worker (`xdist_group`).
+
+**Built (2026-12-04, on the `0.10` branch, for the 0.10.0 re-cut).** The `built` fixture builds once per run under a directory `flock` in a directory every xdist worker of that run shares (the base temp's parent under xdist, the base temp itself without), and later workers read that build. The flake itself was not reproduced on demand (it was an ordering race); the shared build removes the second concurrent `uv build` that caused it.
+
+**Residuals** none
+
+## RM490 — `lookup_variant` keyed by a coordinate asks ClinVar for no call, and the payload lists `clinvar` in `checked` beside an empty `clin_sig`
+
+**SHIPPED 2026-11-30 on `main` (731c54b4), merged into `0.10` (ae06696a), cut 2026-12-04 as `v0.10.0` — a patch, folded into the re-cut (the maintainer, 2026-12-04).**
+
+**Severity** high · **Status** shipped in the 0.10.0 re-cut — **a patch, built on `main` 2026-11-30; ships in the 0.10.0 re-cut** (the maintainer, 2026-12-04) (sized `urgent` by the pm, 2026-11-30; triage-built) · **Owner** enricher
+(`lookup._lookup_clin_sig`) · **Motivating case** S169 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator,
+2026-11-30, their tester's F179) · *related* RM125, RM134, S93
+
+**What was seen.** Reproduced here on 0.9.0 and on `main` (`lookup.py` has no diff between them), offline against this
+machine's Ensembl and ClinVar lanes; `0.10` was read, not run, and changes nothing on this path.
+
+| call | `clin_sig` | `loci` | `checked` | `rsid_candidates` |
+|---|---|---|---|---|
+| `rsid="rs1800562"` (HFE C282Y) | pathogenic, 2 stars | 1 | `{ensembl}` | `[]` |
+| `chrom="6", start=26092913, ref="G", alts="A"` | `[]` | 0 | `{clinvar, ensembl}` | `[rs1800562]` |
+| `rsid="rs199474657"` (m.3243A>G) | pathogenic + likely pathogenic, 3 stars | 1 | `{ensembl}` | `[]` |
+| `chrom="MT", start=3243, ref="A", alts="G"` | `[]` | 0 | `{clinvar, ensembl}` | `[rs199474657]` |
+
+No finding says the ClinVar call was not asked for; the one clinical line left on the position rows is PubMind's
+(conflicting, benign, uncertain for C282Y).
+
+**Why.** `_lookup_clin_sig` builds its alleles from `hint.loci` alone and returns silently when there are none. A
+position-only key never fills `loci` (RM125 records that, by design: the cache links answer a position with rsID
+candidates), so the clinical leg is unreachable for every coordinate-keyed lookup, the case a curator working from a VCF
+or any mtDNA variant is in. `_lookup_pubmind` adds the authored coordinate beside the resolved loci, and its comment
+calls that "a difference from the ClinVar leg" that follows from the source: PubMind's rows mostly carry no rs-number,
+while an rsID lookup fills `loci` for ClinVar. That reasoning holds for an rsID key and misses a position key, where
+`loci` stays empty whatever the source. `lookup_clin_sig` is allele-exact by construction, so the authored allele is
+as good a question for it as a resolved one.
+
+`checked` is not the defect it looks like. It names the **coordinate links** that answered, and
+`test_checked_carries_lane_names_and_the_paths_live_in_snapshots` pins `{ensembl}` on the rsID path with the reason
+written beside it (the clinical leg's ClinVar read is in `snapshots`). So `clinvar` in `checked` on the position row
+says the ClinVar coordinate link answered the position (it did: it found `rs1800562`), not that a call was looked for.
+The reading the reporter took is the natural one, which is why the patch below makes the clinical leg speak for itself.
+
+**Proposed, a patch** (no public name, no field, nothing written; an advisory surface, as RM125 was):
+
+1. `_lookup_clin_sig` asks at the resolved loci first and at the authored `(chrom, start, ref, alts)` as well when the
+   key carries a full allele, as `_lookup_pubmind` does. The docstring of `lookup_variant` already promises clinical
+   calls for a coordinate key.
+2. Its three outcomes each get a sentence naming the alleles: **not asked** (no resolved or authored allele: "clin_sig
+   unchecked: no allele to ask; ask by rsid", naming the candidate when there is one), **asked and held** (the calls,
+   as now), and **asked and none held** ("ClinVar holds no record at 6:26092913 G>A", which with an authored allele
+   says it was read at the author's spelling and not checked against Ensembl, so a differently padded indel is not
+   read as an absence). Today the first and third are both silence.
+3. A test on a populated ClinVar fixture with a position-only key, on the local route and the remote one, red first.
+   RM125 stayed green for a release because every fixture passed an empty cache.
+
+**Not in the patch: `checked` per question.** The reporter's last ask, that `checked` say which question each label
+answered (loci versus `clin_sig`), is a new field beside `checked`, never a change of its meaning: a minor, and a
+residual of this item for the pm to place or decline. The patch makes it less needed, since the clinical leg will say
+what it asked.
+
+**Interim for the consumer.** Pass a single `rsid_candidates` entry back as `rsid=` (with or without the coordinate):
+the row "both keys together" in S169 already returns ClinVar's call.
+
+**Sized (the pm, 2026-11-30): a patch, built now.** Every coordinate-keyed lookup reaches it, a VCF curator's and every
+mtDNA variant's, so it is the common path, not a rare one; and the proposal adds no public name, field or file, so it
+is patch-legal. Built on `main` now and shipped in the first patch after 0.10.0 is published; 0.10.0 itself is not
+re-cut for it (built and handed over, and the consumer has the interim above), but its upgrade note may name it as a
+known issue. **`checked` per question: declined for now**, without a number: a new field to say what the patch's
+sentences will already say. It reopens if the reporter still asks for it after the patch ships.
+
+**Residuals** won't fix — `checked` per question, declined for now by the pm (2026-11-30, above); it reopens if the reporter still asks after the patch ships
+
+## RM491 — `positional_rows_unjoinable` tells a heteroplasmy row naming no variant that it joins by rsID and to run enrich
+
+**SHIPPED 2026-11-30 on `main` (96c3fb5e), merged into `0.10` (ae06696a), cut 2026-12-04 as `v0.10.0` — a patch, folded into the re-cut (the maintainer, 2026-12-04).**
+
+**Severity** medium · **Status** shipped in the 0.10.0 re-cut — **a patch, built on `main` 2026-11-30; ships in the 0.10.0 re-cut** (the maintainer, 2026-12-04) (sized by the pm, 2026-11-30; triage-built) · **Owner** compiler
+(`positional._check_positional_joinability`) · **Motivating case** S170 in CONSUMER_SUGGESTIONS_HISTORY.md
+(just-module-creator, 2026-11-30, their tester's F180) · *related* RM43, RM131, S31
+
+**What was seen.** Reproduced on `main` with a copy of `reference_examples/mt_heteroplasmy` cut to m.3243A>G's three
+blood bins and its `chrom`, `start`, `ref`, `alts` emptied (no `rsid` column). `validate --strict` and `compile --strict`
+both pass and both warn:
+
+> heteroplasmy.csv: 3 of 3 row(s) have no chrom+start, so this table joins by rsID only — a VCF whose ID column is
+> empty matches none of them. no resolution.csv row places them — run `just-dna-enricher enrich` first.
+
+Neither half is true of these rows: they carry no rsID to join by, and enrich has no key to place them by. The reference
+consumer (just-dna-lite's `hf_logic`) joins a positional table by position, else by rsID, so a row with neither is
+selected by no VCF record. Only `heteroplasmy.csv` can hold such a row: its identity columns are optional since 0.5.1 so
+that a 0.4 single-variant table keyed on `gene` still validates (P8), where `pharm_variants` and `haplotypes` require
+`rsid` or `chrom`+`start`.
+
+**What is not a defect.** `fully_resolved: true` quantifies over `VariantRow`s, as its field says, and the CLI's line
+already gives the denominator ("over 2 variant row(s)"); `positional_rows: 3, positional_rows_placed: 0` beside it is the
+published answer for this table. `table_requirements("heteroplasmy.csv")` giving `any_of: []` is the model's truth: an
+`any_of` there would state a requirement the model does not enforce and, under P8, cannot.
+
+**Proposed, a patch** (a warning's text; no code, field or verdict moves): split `unplaced` by whether the row carries an
+`rsid`. Rows with one keep today's sentence and remedy. Rows with neither get their own clause in the same warning,
+naming the count: they name no variant, so no VCF record selects them by either key and nothing can place them; the
+remedy is the author's, to give each row the variant it bins (`rsid`, or `chrom`+`start`). `UNJOINABLE_PHRASE` and the
+code `positional_rows_unjoinable` stay: the code already carries three remedies by branch (not consulted, run enrich,
+contradicting loci), and the finding is the same one, rows that cannot join by position. A test pins both clauses on a
+table holding one row of each kind.
+
+**Not proposed.** A strict refusal or a required identity (P8; a 0.4 gene-keyed table must keep compiling). A separate
+warning code would be a new permanent vocabulary member, a minor, and is not needed for the sentence to be true.
+
+**Sized (the pm, 2026-11-30): a patch, as proposed,** built after RM490 and shipped beside it in the first patch after
+0.10.0. A real author hit it, and the warning sends them to a command that cannot help. Same code and phrase, a second
+clause; no new code (that would be a minor and buys nothing here).
+
+**Residuals** none
+
+## RM492 — a pseudoautosomal variant authored on Y is called a "reference disagreement", and nothing says to author the X spelling
+
+**SHIPPED 2026-12-01 on `main` (a8f07b53), merged into `0.10` (ae06696a), cut 2026-12-04 as `v0.10.0` — a patch, folded into the re-cut (the maintainer, 2026-12-04).**
+
+**Severity** low · **Status** shipped in the 0.10.0 re-cut — **a patch, built on `main` 2026-12-01; ships in the 0.10.0 re-cut** (the maintainer, 2026-12-04) (sized by the pm, 2026-12-01; triage-built) · **Owner** compiler (`resolution._verify`,
+`resolution._authored_conflict`, `hints._check_duplicate_keys`) and enricher (`resolver.disagreement_message`,
+`lookup.lookup_variant`) · **Motivating case** S171 in CONSUMER_SUGGESTIONS.md (just-module-creator, 2026-12-01, their
+tester's F183) · *related* RM32, RM375, RM380
+
+**What was seen.** Reproduced on `main` at PAR2, where the partner offset is not zero: a copy of
+`reference_examples/par_boundary` with `rs184115031` authored as `Y,56960499,A,G`, its resolution row (X:155773979 A>G)
+carrying `authored_event=different_event`, `judged_coordinate=Y:56960499:A`. That is what an enrich writes:
+`events.authored_event(("Y", 56960499, "A", "G"), <the X locus>)` returns exactly that pair, since the contig is compared
+by `normalize_chrom` and `names_event` is then asked with `chrom="Y"` over the X locus's ALTs. `compile --strict`
+refuses:
+
+> rs184115031 authored as Y:56960499:A, but the resolution table maps it to ['X:155773979:A'] (reference
+> disagreement). The authored value is kept and the table's position is carried beside it, so the next compile reaches
+> this same finding: strict builds only on an authored pair the table agrees with. Fix one of the two, or compile
+> without strict.
+
+Best effort warns with the first sentence and keeps the row at Y. The enricher's own check says "(reference
+disagreement — may be a dbSNP merge, or a coordinate from another build)", and `lookup_variant(rsid="rs137852556")`
+calls X:640851 and Y:640851 "a pick among equals", which is where the author learned that Y would do. None of these
+readings is the case: the two are one place spelled on two contigs (`vrs.par_partner`), and the enricher records the
+X spelling on purpose (RM32, `@par-one-place`). Nobody tells the author that the fix is the X spelling.
+
+**What is right and stays.** The refusal: selecting X follows the sources (ClinVar holds no PAR record on Y, gnomAD v4
+excludes the Y PAR), and a standard GRCh38 analysis set masks the Y PAR and calls it on X, so a row on Y alone selects
+no record there. The verdict `different_event` stays too. `same_event` would make `_verify` return silently while
+`_authored_conflict` still compares `chrom`, so the two readers would split, and strict would build a Y row a standard
+VCF never selects. A member of its own (`par_twin`) is a new closed-vocabulary member, a minor, and the sentence does
+not need one.
+
+**Proposed, a patch** (words only; no code, verdict, field or strict outcome moves). One guard for every clause: the
+authored `(chrom, start)` is the `par_partner` of a locus the table holds **and** the `ref` is equal. Position agreement
+alone is necessary, never sufficient, so anything else keeps today's sentence.
+
+1. `_verify`: the hedge slot `coordinate_disagrees` already has names it: "(reference disagreement — Y:56960499 is the
+   pseudoautosomal twin of X:155773979, one place on two contigs, and the table records the X spelling, which a GRCh38
+   analysis set calls: author X:155773979)". The pinned `(reference disagreement` phrase, the code
+   `rsid_coordinate_disagrees` and the refusal's tail stay. It is read in the compiler, so a table already written with
+   `different_event` gets it too.
+2. The same clause in `_authored_conflict` (the positional tables' `chrom` contradiction) and in the enricher's
+   `disagreement_message`, in place of the dbSNP-merge/build hedge, which is wrong for a twin.
+3. `lookup_variant`: where the loci are exactly a twin pair, a sentence saying so and naming the X spelling as the one
+   enrich records, beside the ambiguity line. The payload's `ambiguous` and `loci` do not move.
+4. Lint's `duplicate of row N — same key …` gets a clause when the two rows differ only as twins: one place spelled on X
+   and Y, keep the X row. The refusal stays; it is right for one place.
+5. Tests: PAR1 (`rs137852556`, offset 0) and PAR2 (`rs184115031`) for every clause, red first, and a non-twin pair
+   (the partner position with another `ref`) that keeps today's sentence.
+
+**For the pm, a residual.** `vocab.VALID_AUTHORED_EVENT_VERDICTS` says `different_event` means "the authored coordinate
+lies outside every spelling of the event", which reads false of a twin. The options are a sentence that widens it
+(patch) or a member of its own (minor). The patch above does not depend on either.
+
+**Sized (the pm, 2026-12-01): a patch, as proposed, with the residual folded in.** The vocabulary sentence of
+`different_event` is widened in the same patch to cover a twin (words, like the rest); no `par_twin` member, which
+would be a minor and a permanent key bought for a sentence. Built on `main` after RM490/RM491, shipped in the same patch.
+
+
+**Built (2026-12-01).** One predicate, `resolution.pseudoautosomal_twin` (Y only, the partner position, an equal
+`ref`; anything else withholds), and one sentence, `resolution_findings.pseudoautosomal_twin_reading`, read by all
+five sites. The vocabulary comment and `ResolutionRow.authored_event`'s description now say a twin reads
+`different_event`. One finding from the build: an enrich run whose Ensembl answer lists both contigs, as the
+snapshot does, finds no disagreement at all (the Y locus is among the rsID's loci) and writes only the verdict, so
+the enricher's hedge matters for a link that places the rsID on X alone, as ClinVar does. Tests:
+`compiler/tests/test_par_twin_wording.py` (the strict refusal, the positional sentence, the predicate's six cases,
+lint) and three in `enricher/tests/test_par_selection.py` (enrich then a strict compile, the X-only hedge, lookup),
+each on PAR1 and PAR2 where it applies; every behaviour test was red on the old code.
+
+**Residuals** none
+
+## RM493 — `placement_verdict`'s vocabulary says "this allele", while a row's verdict is over every ALT at the locus
+
+**SHIPPED 2026-12-01 on `main` (b7273704), merged into `0.10` (ae06696a), cut 2026-12-04 as `v0.10.0` — a patch, folded into the re-cut (the maintainer, 2026-12-04).**
+
+**Severity** low · **Status** shipped in the 0.10.0 re-cut — **a patch, built on `main` 2026-12-01; ships in the 0.10.0 re-cut** (the maintainer, 2026-12-04) (the sentence; sized by the pm, 2026-12-01; triage-built) ·
+**Owner** format (`vocab.VALID_PLACEMENT_VERDICTS`, `ResolutionRow.placement_verdict`) and enricher
+(`placement.compare_placements`) · **Motivating case** S172 in CONSUMER_SUGGESTIONS.md (just-module-creator, 2026-12-01,
+their tester's F185) · *related* RM267, RM448, RM449, RM453
+
+**What was seen.** Confirmed on `reference_examples/hfe_hemochromatosis/resolution.csv`:
+- every witnessed single-ALT row reads `same_event`;
+- every multi-ALT row reads `unplaced`, among them `rs1800562` at 6:26092913 G>A,T, which ClinVar holds as G>A;
+- across the reference examples' resolution tables, 122 of the 203 witnessed multi-ALT rows read `unplaced`
+  (measured 2026-12-01).
+
+The code does what `compare_placements` says: a written row reads `same_event` only when every ALT it lists was placed
+the same by a witness, "so no allele reads as confirmed that was not". The vocabulary comment and the field's
+description say instead that `unplaced` means the witness holds no placement of "this allele", and a reader takes that
+for the allele the module is about.
+
+**One correction to the report.** Something does read the cell today. RM449/RM453's mirrored-indel fill in
+`resolution.py` (one genotype that reads as an insertion and as a deletion at one position) fills only the spellings
+the witness placed `same_event`, when it placed some. A multi-ALT spelling there whose authored ALT the witness holds
+reads `unplaced` and would be dropped for the wrong reason. That is reachable in principle, but no mirror site with a
+multi-ALT row occurs in the reference examples' tables (0, measured 2026-12-01).
+
+**Proposed, a patch** (words; no value moves). The vocabulary comment and the field description say what the code does:
+`unplaced` means some ALT at this locus has no witness placement (the witness may hold the others), and a row reads
+`same_event` only when every ALT it lists does. The generated field page follows from the description.
+
+**For the pm: candidate (a), a verdict per allele.** Judging the row on the alleles a subject authors changes what a
+written cell means. The enricher writes a resolution row per locus, before it knows which genotypes any table names,
+and the per-ALT answer is already discarded when the row's verdict is formed, so no reader can recover it. The shape
+that fits the house rules is a per-ALT verdict parallel to `alts`, as `vrs_id` is (`@vrsid-per-alt`): a new optional
+column, so a minor. It would let RM449's fill judge the authored allele. Unparks on a real module that hits the
+mirrored-site drop, or wherever the pm places it.
+
+**Sized (the pm, 2026-12-01): the sentence is a patch**, built on `main` beside RM492. **Candidate (a) is not placed**:
+a per-ALT verdict is a new optional column, a feature for an even minor, and nothing gates on the row verdict today but
+RM449's fill, where no site reaches the drop (0 measured). It unparks, and takes a number then, on a real module that
+hits the mirrored-site drop or a consumer that selects by the authored allele's placement. This entry's closure names it
+under **Residuals**.
+
+
+**Built (2026-12-01).** The `vocab.py` comment, `ResolutionRow.placement_verdict`'s description and SCHEMAS.md now
+say the verdict is about every ALT the row lists, and name the multi-allelic case. No value moves, and no test pinned
+the old words. The S172 addendum (their tester's control, the same day) agrees: `rs421016` at 1:155235252 A>C,G, both
+ALTs held by ClinVar, reads `same_event`.
+
+**Residuals** won't fix — candidate (a), a per-ALT verdict parallel to `alts` (a new optional column, a minor), is not
+placed: it unparks when a real module hits RM449's mirrored-site drop of a multi-ALT spelling, or when a consumer
+selects by the authored allele's placement (the pm, 2026-12-01).
+
+## RM494 — `clinvar_draft` spends its `--max-citations` slots on classification-method papers, drafted as studies of the variant
+
+**SHIPPED 2026-12-01 on `main` (d7a8390e), merged into `0.10` (ae06696a), cut 2026-12-04 as `v0.10.0` — a patch, folded into the re-cut (the maintainer, 2026-12-04).**
+
+**Severity** medium · **Status** shipped in the 0.10.0 re-cut — **a patch, built on `main` 2026-12-03; ships in the 0.10.0 re-cut** (the maintainer, 2026-12-04) (sized by the pm, 2026-12-02; triage-built) · **Owner** enricher
+(`clinvar.citations_for`, `clinvar_draft._study_rows`) · **Motivating case** S173 in CONSUMER_SUGGESTIONS.md
+(just-module-creator, 2026-12-01, their tester's F184) · *related* RM118, S54
+
+**What was seen.** Confirmed from the code and measured on the local ClinVar snapshot (`clinvar_2026-11-15`,
+citations built 2026-11-17, 4,210,619 PubMed links over 2,580,575 variations):
+
+- `citations_for` returns each variation's PMIDs **ordered by the PMID string** (for determinism, P7), and
+  `_study_rows` keeps the first `--max-citations` (default 3). Nothing weighs what a paper is about, so the
+  ACMG/AMP 2015 guideline (`25741868`) sorts ahead of most papers published since 2015 and takes a slot.
+- **How broad the papers are.** ClinVar links `25741868` to 900,244 variations and Karbassi 2016 (`26467025`) to
+  45,041. One PMID, `28492532`, is linked to 2,033,909. 2 PMIDs are linked to 100,000 or more variations, 8 to
+  10,000 or more and 54 to 1,000 or more.
+- **How often the cap is spent on one.** Of the 170,699 variations with more than three citations, 102,358 have a
+  PMID linked to 10,000 or more variations among the first three the drafter keeps.
+- `var_citations.txt` carries no citation type. Its columns are `AlleleID`, `VariationID`, `rs`, `nsv`,
+  `citation_source`, `citation_id` and `organization_ids` (header read 2026-12-01 off the 2026-11-07 download). So
+  the table the drafter reads cannot tell an assertion-method citation from evidence.
+
+**Why it matters.** As S173 says: the row reads as cited while it witnesses nothing about the variant, the
+literature pass confirms the PMID exists, and the slot is lost to a paper about the variant. It is S54's shape one
+layer down (`@tautology-zero`).
+
+**Proposed, a patch** (the drafter's choice and its report; nothing is refused, and no field, column or file moves):
+
+1. **Spend the cap on the narrowest papers first.** Order each variation's PMIDs by how many variations ClinVar
+   links the PMID to, ascending, with the PMID as the tie-break, so a re-draft stays deterministic (P7). The count
+   comes from the same citations table, in the same query. A methods paper is then kept only where the variation
+   has no more specific citation.
+2. **Say what was kept.** One drafting finding, aggregated by PMID (never one line per row): "N drafted row(s) cite
+   a PMID ClinVar links to more than T variations, likely a classification method rather than a study of the
+   variant: 25741868 (900,244 variations) on K rows …; review before keeping". **Reported, never dropped**: a
+   fan-out is evidence about the paper, not a verdict (`@multiplicity-is-a-finding`, `@refutation-withholds`).
+   T is the pm's to set. The measured shape gives 10,000 (8 PMIDs) or 1,000 (54 PMIDs).
+3. Tests on a citations fixture holding one broad and one narrow PMID for a variation, red first: the narrow one
+   is drafted under a cap of 1, and the finding names the broad one with its count.
+
+**Not proposed in the patch.** (b) a curated list of method PMIDs to drop. That is a judgement held in code, it
+refuses rows the source links, and it goes stale with every new framework. ClinVar's own marker for an
+assertion-method citation is in its XML: an SCV's `AttributeSet` of type `AssertionMethod` carries the citation.
+That is **unprobed** here. Reading it would mean a builder over the XML and a new column on the citations
+parquet, a minor, and the route that would let the drafter drop a methods citation on the source's word instead of
+on a count. It is a residual for the pm to place or decline.
+
+**Sized (the pm, 2026-12-02): a patch, as proposed, with T = 10,000.** The ordering does the work whatever T is;
+T only decides which PMIDs the finding names, and 8 papers each linked to 10,000+ variations are methods by any
+reading, where 1,000 (54 PMIDs) reaches large cohort studies that are evidence. **The `AssertionMethod` residual is not
+placed**: a new builder and column (a minor) to replace a count with the source's word. It unparks, with a probe of the
+XML first, if a real draft still keeps a methods citation after the reorder, or a consumer asks to drop them; this
+entry's closure names it under **Residuals**.
+
+**Built (2026-12-01).** `clinvar._citation_breadth`
+reads each PMID's count of variations off the citations table, `_study_rows` ranks a variation's PMIDs by it
+(ascending, the PMID breaking ties), and `_broad_citations` writes the one aggregated sentence. On the reporter's
+own case, SHOX from `clinvar_2026-11-15` at one star, **the ordering moves no row**: all 29 ACMG 2015 rows and 5
+Karbassi rows sit on variations with fewer narrower citations than the cap. So for S173 the finding is what
+reaches the author (`34 drafted studies.csv row(s) cite a PMID … 25741868 (900,244 variations, 29 row(s)),
+26467025 (45,041 variations, 5 row(s))`). Genome-wide, the ordering is what changes rows. Dropping instead would
+leave those 29 variants with no study, and `studies.csv` is mandatory grounding, which is the argument for
+keeping and naming them. Tests: three in `enricher/tests/test_clinvar_draft.py`, two red on the old code (the third
+is the negative control).
+
+**For the pm: the residual's unpark condition is already met.** The motivating draft itself, SHOX at one star, keeps
+29 ACMG 2015 and 5 Karbassi rows after the reorder (measured on the built code, 2026-12-01), each on a variation
+with no narrower citation.
+
+**Placed (the pm, 2026-12-03): the `AssertionMethod` residual unparks, a minor for 0.12, filed as its own item.** The
+gate in the 12-02 paragraph is met, so the XML was probed first, as that paragraph asked. **A pilot, on the efetch
+API (`db=clinvar&rettype=vcv`), not on the bulk XML release a builder would read:** 10 VCV records, 2026-12-03. Six
+are one-star SHOX variations whose only `var_citations.txt` link is 25741868 or 26467025 (1034222, 1184887, 1224417,
+4948585, 1806919, 36773, out of 75 one-star SHOX variations citing 25741868; not checked against the 29 drafted
+rows). Four carry a broad PMID beside narrower ones (29994, 162841, 1172352, 3235137). What it showed:
+
+- In all six, the one PubMed link sits only inside an SCV's `AttributeSet` whose `Attribute Type="AssertionMethod"`
+  is "ACMG Guidelines, 2015" (or Karbassi's for 26467025). Those variations have **no evidence citation at all**:
+  `var_citations.txt` flattens a lab's method citation into the same list as evidence.
+- In the four mixed records, 25741868, 26467025 and 28492532 appear only as method citations, never as
+  evidence. No PMID appears on both sides in any of the ten. The marker sits on a citation's occurrence in one SCV,
+  so the column is per (variation, PMID) and is derived from the occurrences, not stamped per PMID.
+- 162841 also carries 24033266 as a lab's method citation. ClinVar links that paper to far fewer variations than
+  T, so the RM494 count finding never names it. The source's word reaches method papers the count cannot.
+
+**Placement.** A builder over the XML and a new column on the citations parquet is minor-class, and it carries a real
+fork that is the maintainer's. That puts it in 0.12, the next even minor, beside RM489. Its first step is to probe the
+**bulk** XML release (`@two-surfaces-two-denominators`), since the pilot read the API. **The fork goes to 0.12's
+interview:**
+
+- **Drop** a method-only citation from the draft. The variation then drafts with no `studies.csv` row, and its
+  mandatory grounding is missing.
+- **Keep it, named by the source's word.** The row still reads as cited while it witnesses nothing about the variant.
+
+Triage files the item and RM494's closure names it under **Residuals**.
+
+**Residuals** RM495 (ClinVar's `AssertionMethod` marker read off the XML, a minor for 0.12).
+
+## RM498 — STRchive's locus grade moves into `gene_validity.csv`, and `repeat_grades.csv` leaves 0.10.0 before it is published
+
+**SHIPPED 2026-12-04 on `0.10` (7a9f073b, merged cee57d45; review fixes 235dc5f8), cut 2026-12-04 as `v0.10.0` — a minor, the re-cut's reason (the maintainer, desk #470).**
+
+**Severity** low · **Status** shipped in the 0.10.0 re-cut — **a minor, 0.10: the 0.10.0 cut is redone** (placed by the pm, 2026-12-04, on the maintainer's word) · **Owner**
+format (`VALID_GENE_VALIDITY`, `GeneValidityRow`, `repeat_grades`), enricher (the STRchive pass) · **Motivating case**
+the maintainer's answer on desk [#470](https://github.com/fogbank-isles/desk/issues/470), 2026-12-04, relayed there by
+the pm · *related* RM294 (which shipped `repeat_grades.csv` in 0.10.0), RM24 (`gene_validity.csv`), RM276
+
+**The decision.** "Extend Clingen vocab to + provision, reuse table. No table = no NEW table" (the maintainer,
+2026-12-04). Read by the pm: STRchive's evidence grade maps onto the existing gene–disease validity vocabulary, which
+gains one member, `provisional`; its rows go into the existing `gene_validity.csv`, tagged as STRchive's; 0.10.0's
+`repeat_grades.csv` is deprecated in 0.11 and removed at 1.0. Both desk #470 defaults (a table of its own; STRchive's
+words verbatim) are reversed by this answer.
+
+**What was measured** (the cached STRchive release `strchive_v2.26.0`, `STRchive-loci.json`, read 2026-12-04):
+
+- 82 loci, each with exactly one `evidence` word: Definitive 46, Limited 14, Moderate 8, **Provisional 6**, Strong 4,
+  Disputed 3, Refuted 1. Every word but Provisional already has a `VALID_GENE_VALIDITY` member;
+  `GeneValidityRow.classification_raw` keeps the source's spelling beside the normalized one.
+- STRchive's `id` is unique per locus (82 of 82). Two genes carry several loci: ARX two (two diseases), **HOXA13
+  three for one disease** (MONDO:0007698, AD, all Limited).
+- `mondo` is empty on 10 loci; `inheritance` is a list, two-valued (`AD`, `AR`) on 3 loci and empty on 2.
+
+**Open for the build** (the pm named the first two):
+
+1. **The key.** `GeneValidityRow` keys on `assertion_id` when the source publishes one, else on (gene, disease_id,
+   moi, submitter, dataset). The fallback collapses HOXA13's three loci into one row, so STRchive's `id` must be the
+   `assertion_id`, and `submitter` names STRchive. What chooses which loci a module gets also changes: 0.10's table
+   joins the module's own `repeat_alleles.csv` on (gene, repeat_unit), where `gene_validity.csv` is filled by gene.
+2. **A word STRchive adds later** is withheld (the cell empty, `classification_raw` verbatim) with a warning, never
+   dropped and never forced onto a grade (`@two-vocabularies-that-do-not-meet-withhold`). STRchive's grade field is
+   open upstream.
+3. **What `provisional` means.** 0.10's module doc says STRchive's Provisional means "not yet curated". ClinGen and
+   GenCC never write it, so the member's description says it is STRchive's and what it is not (a weak grade).
+4. `moi` from a two-valued `inheritance` (one row per mode, or `undetermined`), and a locus with no `mondo`
+   (`disease_id` empty, which the row model allows).
+5. **The deprecation.** `repeat_grades.csv` warns in 0.11 when present, and the 1.0 cleanup tracker carries its
+   removal (row added with this filing). `manifest.repeat_grades` and `integrity`'s signature for it go at 1.0 too.
+
+**Placed (the pm, 2026-12-04): in 0.10, before the publish, so the cut is redone.** The maintainer, in the pm's session:
+"No, neither goes to 1.0 because release wasn't cut and published. All is fixed within 0.10.0. If release is published
+in github already as gh release it is to replaced." On 2026-12-04, `v0.10.0` has no tag on the origin, no GitHub
+release, and no PyPI upload (PyPI's newest is 0.9.0). So `repeat_grades.csv` never ships: no deprecation and no 1.0
+tracker row (that row is removed here). The lead builds it on the `0.10` branch and cuts 0.10.0 again, as the
+lead's [#535](https://github.com/fogbank-isles/desk/issues/535) plan has it. The publish question,
+[#494](https://github.com/fogbank-isles/desk/issues/494), then names the new cut. The open questions above (the key,
+the two-mode loci, the loci without MONDO, joining by gene) are the build's to settle, as the more complete behaviour.
+
+**A grade word STRchive adds later (the maintainer, 2026-12-04): "extend the list further".** Each new word becomes a
+new member of `VALID_GENE_VALIDITY` in a release. Until that release, the pass keeps the row, leaves the grade empty,
+and warns with the word it met. The warning is the signal to extend the list, and nothing is dropped or forced onto a
+grade.
+
+**Built (2026-12-04, on the `0.10` branch, for the 0.10.0 re-cut).** Codex built it (7a9f073b); the lead's read and
+an independent review changed three things (7a9f073b's own message, 235dc5f8). `just-dna-enricher strchive-validity
+SPEC` writes one `gene_validity.csv` row per STRchive locus whose gene the module names, every locus of that gene
+(ARX's two, HOXA13's three), where 0.10's table joined `repeat_alleles.csv` on (gene, repeat_unit):
+`assertion_id` is STRchive's locus id, `submitter` `STRchive`, `classification_raw` the word verbatim, and
+`provisional` a new member outside the strength ladder (`ORDERED_GENE_VALIDITY` leaves it out). A word outside the
+list, or several words on one locus, keeps the row with `classification` empty and the pass's unmapped-wording
+warning. The ClinGen/GenCC pass and this one share the table under one spec lock: each merges, `--rederive`
+(new on `gene-validity` too) replaces only its own source's rows for the module's genes, and each relabels or
+retires only its own licence row (`record_table_sources(owned_source=)`); an export or catalogue with no
+assertions is could-not-ask. Currency groups STRchive rows by locus (keyed on `submitter`). `repeat_grades.csv`'s
+whole surface is gone from the three tiers, `enrich` no longer runs a STRchive pass, and the `repeat_grade` source
+layer is gone. Decided by the build: the pass is its own command, as `gene-validity` is, so `enrich` never fills
+grades. Verified on all 82 loci of the cached `strchive_v2.26.0`: every id and word survives, a second run is
+byte-identical, and compile → reverse → compile keeps the digest.
+
+**Residuals** won't fix — four small gaps, none filed because no reader asks:
+- A locus whose `inheritance` lists two modes (3 in v2.26.0) or none (2) keeps one row with `moi` empty, which the
+  column documents as "the source has no such concept"; no cell says the source gave two. Not filed: no reader asks.
+- `disease_id` is empty for a locus with no MONDO term (10) or several (FMR1); `disease_label` keeps STRchive's name.
+- `report_url` stays empty: RM294 built no locus URL and STRchive's page address is not in the catalogue.
+- `strchive-validity --offline` with no local snapshot exits 1, where `gene-validity --offline` is a no-op with a
+  warning (ENRICHER.md says so).
+
+## RM499 — ClinVar-GKM moved its Parquet set to v1/1.3, so 0.10.0 would ship pinned to a frozen line
+
+**SHIPPED 2026-12-04 on the `cut/v0.10.0-2` branch, cut 2026-12-04 as `v0.10.0` — a patch, held into the re-cut (the
+maintainer: a non-urgent cut holds for unbuilt patches).**
+
+**Severity** medium · **Status** shipped in the 0.10.0 re-cut · **Owner** enricher (`clinvar_gkm`) · **Motivating
+case** the re-cut's `-m network` run, 2026-12-04 · *related* RM470, RM305
+
+**What was seen.** `test_the_live_manifest_still_reads_and_names_a_release` failed with `ClinVarGkmRetired: ClinVar-GKM
+line v1/1.2 is frozen, superseded by v1/1.3`: RM470's frozen-line check doing its job one week after it shipped. The
+root index of 2026-12-03 names `v1/1.3` current (schema 1.3.0, release 2026-11-29); `v1/1.2`'s manifest still answers
+200 with 2026-11-22. Left alone, every 0.10.0 host would refuse the lane with "upgrade the enricher" and no upgrade to
+take.
+
+**Built.** `CLINVAR_GKM_BASE_URL` moves to `v1/1.3`. The manifests alone do not settle it: their `tables` entries
+carry only file, rows, size and hash, and `table_spec`'s column-set hash moved between 1.2 and 1.3. What does: the
+Parquet footers of `allele.parquet` and `variation.parquet` read on both lines have the same seven columns each, with
+equal types including nested fields; the builder (`gkm-bundle-parquet` 2.0.0) and the licence block are the same. A
+full build from 1.3 at the cut tree ran clean: 310,998 indel rows from 4,620,812 alleles, 219,863 with an rsID,
+`clinvar_gkm_2026-11-29`, both files verified against the manifest. The live manifest test passes on 1.3. One offline
+test compared the recorded slice's line with the pin; it now relabels the recorded index to the pinned line.
+
+**Residuals** won't fix — the line moved twice in eight days, and each move is a release of this repository; following
+the root index's `current` instead would take a schema change silently, which the pin exists to refuse. The pm may
+weigh following `current` while the read tables' definitions are unchanged.
+
 # The 0.9 minor
 
 Built on the `0.9` branch from 2026-11-16 and cut as `v0.9.0` on 2026-11-26: the enricher reads its reference data wherever it lives. A first cut on 2026-11-19 was never published; the rescope of 2026-11-26 built that cut's known issues and residuals in 0.9 instead (RM454, RM458, RM461 to RM467), and the cut was redone; RM470, found by the redone cut's network gate, was folded in last. The scope, the two trial rules and both review rounds' sortings are the closed
 [history/ROADMAP_0_9.md](history/ROADMAP_0_9.md); the known issues 0.9 ships with are in
-[INTEGRATION_0_9.md § 4](INTEGRATION_0_9.md#4-known-issues).
+[INTEGRATION_0_9.md § 4](history/INTEGRATION_0_9.md#4-known-issues).
 
 ## RM430 — no snapshot reader takes a remote root: a URL collapses in `Path`, and every resolve, release read and connector checks the local disk
 

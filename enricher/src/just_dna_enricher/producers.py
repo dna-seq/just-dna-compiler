@@ -40,6 +40,7 @@ from just_dna_enricher.licensing import (
     GWAS_CATALOG_TERMS,
     OPENTARGETS_TERMS,
     PUBMIND_TERMS,
+    STRCHIVE_TERMS,
 )
 
 
@@ -112,6 +113,7 @@ DERIVED_PRODUCERS: dict[str, tuple[DerivedProducer, ...]] = {
                 "placement_agreement",
                 "genome_build_agreement",
                 "dataset_currency",
+                "hla_allele_assignment",
                 "published_refutation",
                 "evidence_status_currency",
             ),
@@ -154,6 +156,15 @@ DERIVED_PRODUCERS: dict[str, tuple[DerivedProducer, ...]] = {
             command="gene-validity",
             module="gene_validity",
             sources=(CLINGEN_TERMS.source, GENCC_TERMS.source),
+            shares_table_because="Each submitter grades a gene–disease association.",
+        ),
+        DerivedProducer(
+            table="gene_validity.csv",
+            command="strchive-validity",
+            module="strchive_validity",
+            sources=(STRCHIVE_TERMS.source,),
+            release_lanes=((STRCHIVE_TERMS.source, "strchive"),),
+            shares_table_because="STRchive grades the association at an individual repeat locus.",
         ),
     ),
     "clinical_assertions.csv": (

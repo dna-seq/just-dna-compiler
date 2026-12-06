@@ -113,7 +113,7 @@ the **fourteen** derived-fact sidecars `frequencies.csv` / `gene_metrics.csv` / 
 from the table below. **The number is `len(_FACT_TABLES)`** — stated here so a release that lands a
 sidecar moves it by one, rather than left to be recounted off a list that has gone stale twice.
 Since 0.7 an author corrects them through `overrides.csv`, which *is* authored and therefore *is* in
-the table — **except three**. `sources.csv` the overlay deliberately does not cover: it has its own
+the table — with the following exceptions. `sources.csv` the overlay deliberately does not cover: it has its own
 merge path and is the one derived table a human is told to write. `clin_sig_authority_calls.csv` is
 excluded for the opposite reason: it records what each archive published, and an author answers the
 question a conflict asks rather than rewriting the answer an archive gave. `ld_pairs.csv` (0.8, RM331)
@@ -133,7 +133,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
 
 | File | Model (module) | Role |
 |---|---|---|
-| `module_spec.yaml` | `spec.ModuleSpecConfig` (`ModuleInfo`, `Defaults`) | identity / display / defaults / `panel` (deprecated, RM4) / `authorship` / `license` / `weighting` (0.6, RM92) / `authority_precedence` (0.7, RM134) |
+| `module_spec.yaml` | `spec.ModuleSpecConfig` (`ModuleInfo`, `Defaults`) | identity / display / defaults / `panel` (deprecated, RM4) / `panel_provenance` (0.10, RM265) / `authorship` / `license` / `weighting` (0.6, RM92) / `authority_precedence` (0.7, RM134) |
 | `variants.csv` | `spec.VariantRow` | SNP-core annotations (the weights table) |
 | `studies.csv` | `spec.StudyRow` | grounding evidence (PMID/DOI + provenance) |
 | `resolution.csv` | `resolution.ResolutionRow` | injected rsid↔coord facts (0.5; enricher-produced) |
@@ -257,6 +257,8 @@ reason its `source` column is inside its fact set while everywhere else `source`
   they are `authoring_reference()` and the constants themselves (`@fieldnames-from-model`); what a
   hand-kept table can carry without rotting is the count, the openness and what the set is *for*.
   Walked by `test_schemas_vocabulary_roster.py`, so a new vocabulary joins by existing.
+  For the members added since v0.9.0 and the records an older reader rejects, see the
+  [0.10 upgrade note](INTEGRATION_0_10.md).
 
   | constant | members | what it constrains |
   |---|---|---|
@@ -275,12 +277,12 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_DECLARED_USE` | 3 (closed) |  |
   | `VALID_DIRECTIONS` | 5 (closed) |  |
   | `VALID_DOSAGE_SENSITIVITY` | 6 (closed) |  |
-  | `VALID_EFFECT_DIRECTIONS` | 2 (closed) | which way a GWAS or expression effect moves; `increase`/`decrease` only, with absence as the third state |
+  | `VALID_EFFECT_DIRECTIONS` | 2 (closed) | which way a study, GWAS or expression effect moves its measured trait; `increase`/`decrease` only, with absence as the third state |
   | `VALID_ELEMENT_RULES` | 8 (closed) | the composition rules a `Display` element may declare |
   | `VALID_EVIDENCE_LEVELS` | 6 (closed) |  |
   | `VALID_FREQUENCY_STATUS` | 3 (closed) |  |
   | `VALID_FULLTEXT_STATUS` | 4 (closed) | how the literature pass's fulltext question ended (RM258; `retired`, a 410, RM361); a null cell is the fourth reading, *not asked* |
-  | `VALID_GENE_VALIDITY` | 9 (closed) |  |
+  | `VALID_GENE_VALIDITY` | 10 (closed) | `provisional` is STRchive’s pending curation |
   | `VALID_IMPACTS` | 4 (closed) | VEP's impact class on one transcript, `consequences.csv.impact` (RM236) |
   | `VALID_INHERITANCE_MODE` | 9 (closed) |  |
   | `VALID_LD_PAIR_STATUS` | 6 (closed) | what `ld_pairs.csv.status` says about a (proxy, lead, panel) pair; only `resolved` carries an r² (RM331) |
@@ -296,11 +298,11 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_SAMPLE_UNITS` | 2 (closed) | what a `StudyRow.sample_size` counts — people, or lives where a study counts each participant's parents (RM325) |
   | `VALID_SIGNIFICANCE` | 4 (closed) |  |
   | `VALID_SUPERPOPULATIONS` | 5 (closed) | the 1000 Genomes superpopulation codes: what `StudyRow.ancestry` binds, and — plus `multi` — `pgs.VALID_TRAINING_ANCESTRY`, derived from it so the codes are one list (RM328) |
-  | `VALID_SOURCE_LAYERS` | 14 (closed) | `clin_sig_authority_call` since 0.8 (RM379): each consulted authority of the concordance record |
-  | `VALID_VERIFICATION_CHECKS` | 27 (closed) |  |
+  | `VALID_SOURCE_LAYERS` | 14 (closed) | |
+  | `VALID_VERIFICATION_CHECKS` | 28 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_WARNING_CODES` | 84 (closed) | every code a compile may stamp on a finding (members in `RETIRED_WARNING_CODES` are no longer emitted); the catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_WARNING_CODES` | 90 (closed) | every code a compile may stamp on a finding (members in `RETIRED_WARNING_CODES` are no longer emitted); the catalogue with texts is in [COMPILER.md](COMPILER.md) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -332,12 +334,12 @@ reason its `source` column is inside its fact set while everywhere else `source`
   `PairedFields` mixin reads every model's declaration; `AuthoredModel` inherits it, and so do the fact
   rows that carry a pair (`ResolutionRow`, `GwasEffectRow`, `ColocalisationRow`,
   `ClinSigAuthorityCallRow`). `paired_fields(model)` is the reader, and it adds the element-rule pairs
-  derived from `VCF_POINTER_COMPANIONS` rather than restating them. An entry marked `refuse=False` is a
-  pair a published module may already hold half-stated (`effect_size` without `effect_measure` on
-  `variants.csv`/`studies.csv`, both 0.3): never refused, reported by the compiler as
-  `paired_field_half_stated`. Every refusing entry on an authored model either was refused before RM366
-  declared it or names only 0.8 columns, and `test_paired_fields.py` asserts that set as an equality, so
-  a new refusal on a published column fails there rather than in a consumer's module.
+  derived from `VCF_POINTER_COMPANIONS` rather than restating them. An entry marked `refuse=False`
+  keeps the row and reports `paired_field_half_stated`. This preserves published rows stating
+  `effect_size` without `effect_measure` and study evidence stating a direction without an effect allele.
+  Every refusing entry on an authored model either was refused before RM366 declared it or names only
+  0.8 columns, and `test_paired_fields.py` asserts that set as an equality, so a new refusal on a
+  published column fails there rather than in a consumer's module.
 - **`vocab.TEMPLATE_PLACEHOLDER` (`<<REPLACE>>`, 0.5).** The cell a generated template writes where a
   human must decide. Refused by a recursive `mode="before"` guard on every authored row and on
   `module_spec.yaml`, so an unreplaced stub is diagnosed by column and row instead of surfacing as a
@@ -370,8 +372,9 @@ reason its `source` column is inside its fact set while everywhere else `source`
   the disease id and must not invent phenotype ids from names.
 
 - **Reserved namespace (`vocab.RESERVED_NAMES_0_4`).** Only names expected to become real module
-  columns later (P5) — today `{reference_db, callable_element, quality_element}`, each with a reason
-  in `RESERVED_NAME_REASONS`. (`tradeoff` was reserved from 2026-11-03 until 0.8 computed it on
+  columns later (P5). Each has a reason in `RESERVED_NAME_REASONS`. The reserved name `language`
+  distinguishes the language of a text from its register. A German lay explanation has register
+  `lay` and language `de`. (`tradeoff` was reserved from 2026-11-03 until 0.8 computed it on
   `meta_resolved.parquet`; it moved to `MISPLACED_COLUMN_REASONS`, the map for a column real on a
   generated table and never authored.) It is *not* a catalogue of barred names (`extra="forbid"` already
   rejects any unknown column). (`callable_from` was reserved for RM6 and is now **built**, so it left
@@ -529,6 +532,15 @@ buys a diagnosis where there would otherwise be a generic rejection.
 
 Only the load-bearing fields are listed; read the model for the full set and validators. `?` = optional.
 
+On variants, diplotypes, pharmacogenomic variants and every measure bin, `conclusion` is the required
+detailed wording of the report's claim. An author may write the same claim for a lay reader in
+`conclusion_lay` or for a table cell in `conclusion_concise`. Both optional fields come from `base.ConclusionRegisters`
+and can be set independently.
+Blank cells leave it unstated, and tools never supply the prose. Both registers are authored text
+inside `content_signature` and neither participates in a key. A module that omits both keeps its
+existing content signature and artifact digest. A study's `conclusion` records the study's own finding.
+Meta-conclusions have their own scope under RM28.
+
 **`VariantRow` → `variants.csv`.** Required `genotype`, `state`, `conclusion`.
 
 **`direction` and `stat_significance` are one pair, and the description says what that means
@@ -615,6 +627,14 @@ free text and verbatim, as on `gwas_effects.csv`; `StudyRow` only (the `VariantR
 `outcome_healthspan`/`outcome_lifespan`/`outcome_exceptional` (from `phenotype_class` through
 `vocab.OUTCOME_STRIP_CELLS`), both Kleene and neither authored; COMPILER.md § Locus-level columns has
 the rules.
+
+**`effect_direction?` (0.10, RM435).** A study can record whether its `effect_allele` increases
+or decreases the measured trait even when the paper gives no effect size. The closed vocabulary
+is the same `increase`/`decrease` used by `GwasEffectRow`. A direction with no allele draws
+`paired_field_half_stated` and the row survives. With a stated size and measure,
+`study_effect_direction_disagrees_with_size` warns when the estimate points the other way.
+The null is zero for `beta`, `log(OR)` and `log(HR)`, and one for `OR`, `HR` and `RR`.
+An estimate at the null, `NR` or another measure with no known scale yields no verdict.
 
 **The pmid/doi pair (0.8, RM336) — one rule on every table that cites.** `pmid` never holds a DOI: a
 cell whose only identifier is a DOI is refused, naming the DOI, the way RM50 refuses a PMC id, because
@@ -921,8 +941,11 @@ both modes. The gene decides, never the name's shape: every other gene keeps the
 haplotype-name rule. The refusal was legal under Principle 3 because the published-module scan of
 2026-11-04 found no `allele_function.csv` row with an `HLA-` gene (INTEGRATION_0_8 records it). G and P
 group designations (`*01:01:01G`, `*01:01P`) are outside the grammar PT2 decided and are refused too.
-Whether the allele exists in IPD-IMGT/HLA's list is not checked here; the maintainer put that enricher
-lane in 0.9.
+In 0.10 the enricher recognizes the gene prefix case-insensitively and checks IPD-form names against
+a pinned IPD-IMGT/HLA release. Earlier releases accepted general haplotype names under a lowercase or
+mixed-case prefix, so those rows still validate.
+The authored grammar and the value carried through compile and reverse stay the same.
+See [the enricher reference](ENRICHER.md#hla-allele-assignments-on-this-host-rm350).
 
 **`negatives?` and `category?` on `DiplotypeRow` (0.8, RM322)** are `VariantRow`'s columns of the same
 names, copied with their descriptions: free text, outside the key, and `category` binds no vocabulary
@@ -1483,11 +1506,11 @@ contributed nothing records no source (RM142), and the consultation is a fact ab
 than about the service the author reached it through. Nothing is owed to the licensing table for
 reading an abstract.
 
-All but three are machine-produced and human-*overridable* through `overrides.csv` (the third,
-`ld_pairs.csv`, is a reference panel's r², with nothing of the author's in it; § the LD-pair table). `sources.csv` is
+Most are machine-produced and human-*overridable* through `overrides.csv`. The exceptions include
+the reference panel’s r² in `ld_pairs.csv`. `sources.csv` is
 machine-produced and human-**authored**, because a source a curator read by hand has no pass to write
 its row (see above) — which is why it is the only one with a `draft`/`template` route and a natural
-key. `clin_sig_authority_calls.csv` is the other exception and a different one: it records what an
+key. `clin_sig_authority_calls.csv` is another exception and a different one: it records what an
 archive published, and an author does not get to rewrite that. Its parent **is** overridable, because
 an overlay row against a contested subject is precisely how an author answers the question the record
 asks.
@@ -1680,6 +1703,11 @@ gene causes *this* disease and how sure a curating body is. Facts: `gene`, `gene
 `assertion_id?`, `dataset`. Outside the fact set: `disease_label?` and `report_url?` plus the usual
 `source?`/`status?`/`fetched_at?`.
 
+- **STRchive (0.10, RM498)** supplies one assertion per matching gene and locus, with `submitter=STRchive`
+  and the catalogue ID in `assertion_id`. Distinct loci remain separate currency groups even for the same
+  disease. A single MONDO ID or inheritance mode fills its cell. Several values or none leave it empty.
+  `provisional` means STRchive has yet to curate the locus. It sits outside the strength ladder. ClinGen and
+  GenCC never write it. An unrecognised grade leaves `classification` empty and its word in `classification_raw`.
 - **A table, not columns on `gene_metrics.csv`, because the grain is `gene × disease × inheritance
   mode`.** Dosage sensitivity went the other way in 0.5 for exactly that reason — a haploinsufficiency
   rating is one value per gene — while *RYR1* carries a definitive assertion for malignant hyperthermia
@@ -1992,7 +2020,8 @@ grammar was rejected. The meaning of both is the named table's own:
 | `colocalisations.csv` | `study_locus_id` | `right_study_locus_id` |
 | `consequences.csv` | `variant_key` | `transcript` |
 
-Each derived sidecar outside `OVERRIDABLE_TABLES` is out for its own reason. `sources.csv` /
+Each derived sidecar outside `OVERRIDABLE_TABLES` is out for its own reason.
+`sources.csv` /
 `licensing.csv` has its own merge path and is the one derived table the schema tells a human to
 hand-write, so an overlay over it would put a second spelling of the licence position beside the first.
 `clin_sig_authority_calls.csv` is excluded for the opposite reason: it records what each archive
@@ -2055,7 +2084,7 @@ changed, so `gene_validity.signature` does not move and no existing module recom
 
 The group is `(gene, disease_id, moi, submitter)` — the source's grain **minus `dataset`**, because a
 re-curation is by definition a later release of the same claim and including it would answer "nothing
-was superseded" every time. Two edges **withhold**: a tie on `classification_date`, or any member of
+was superseded" every time. STRchive groups also include its locus ID because distinct loci can share that whole tuple. Two edges **withhold**: a tie on `classification_date`, or any member of
 the group stating none, leaves no row current and none superseded. A group of one is current, dated or
 not. The manifest then publishes the current rows' classifications, an unorderable group contributes
 all of its own, and `manifest.gene_validity.superseded_count` says how many rows a later curation
@@ -2599,14 +2628,9 @@ row's own cells alone.
 
 ## The hash family — the complete roster
 
-Twenty-one functions, in three groups, and **the rule that fixes the number is stated here rather than
-the number being restated elsewhere**: it is one `*_signature` per derived sidecar, plus the shared
-`fact_signature` they are built on, plus the two identity halves, plus the three on the verification
-side. So a release that lands a new sidecar moves this count by one and nothing else has to be edited
-to agree. RM130 landed two at once (0.7), RM194/RM200 landed a tenth sidecar, RM333/RM236 three
-more and RM331 one (0.8), which is why the fact-signature family is now **sixteen** where older prose says nine — a reader counting to nine and
-stopping would miss `module_binding` and `pow_digest` entirely, which is the reason this section
-exists at all.
+Twenty-one functions, in three groups. The fact-signature family is now **sixteen**, with
+one function per derived sidecar, including resolution, plus the shared `fact_signature`.
+The remaining five cover content and byte identity and verification.
 
 **Content and byte identity** — `content_signature` (`integrity.py`) over the authored rows,
 independent of the reference that resolved them and of the module's name and display metadata; and
@@ -2722,6 +2746,10 @@ do not), `populations`/`variant_count` on `frequency`, `genes` on `gene_metrics`
 and the derived `commercial_use` / `redistribution`). All six are out of `artifact.digest`.
 `compilation.toolchain` (0.8, RM342) records the Python and polars that wrote the bytes; see
 § identity & integrity for how a comparison reads it.
+
+`compilation.carried` contains the warning sentences that no edit to the spec directory clears.
+In 0.10, `rsid_genotype_reads_as_two_events` counts in `compilation.warnings_summary` and its
+sentences are actionable. The author can identify the event by coordinate.
 
 **`stats` describes the module, not `variants.csv`.** `Stats` is the card/detail block a catalog
 facets on — `variant_count`, `study_count`, `gene_count`/`genes`, `categories` and the three ClinVar
@@ -2874,7 +2902,7 @@ module's can outweigh its data) while `display` is inlined into every card a cat
 `verify_manifest(check_readme=True)` re-hashes it, and `just-dna-compiler verify --check-readme` is
 the CLI surface.
 
-`Display` is the base of `spec.ModuleInfo`; `GenePanelSpec` and `Contribution` are authored via
+`Display` is the base of `spec.ModuleInfo`; `GenePanelSpec`, `PanelProvenance` and `Contribution` are authored via
 `ModuleSpecConfig`. Everything else in `manifest.py` is manifest-only, never authored into a CSV.
 
 **`GenePanelSpec` is deprecated in 0.6 and removed at 1.0 (RM4).** The compile-time materialization it
@@ -2885,6 +2913,23 @@ release out of the `dataset` column of the module's licence row, written by the 
 provenance claim belongs with the tool that copied the data, not in a block an author has to keep in
 step by hand. A module carrying `panel:` still validates and still compiles, with a deprecation warning,
 and deleting the block moves neither `artifact.digest` nor `content_signature`.
+
+**Panel provenance (0.10, RM265).** The optional top-level `panel_provenance:` block in
+`module_spec.yaml` records the gene selection used to draft a panel. A module migrating from
+`panel:` can copy `genes`, `significance` and `reference_sha256` directly. The licence row
+carries the source and release label in `source` and `dataset`.
+
+| Key | Meaning | Default |
+|---|---|---|
+| `genes` | Requested gene symbols, including genes that yielded no row | `[]` |
+| `genes_unmatched` | Requested genes with no corresponding gene in `variants.csv` | `[]` |
+| `significance` | The significance calls used to select rows | `[]` |
+| `reference_sha256` | Digest of the exact reference resource used for drafting | `null` (unknown) |
+
+The compiler copies the block into `manifest.panel_provenance`, and reverse restores it to the
+spec. It sits outside both `content_signature` and `artifact.digest`. The 0.9 manifest reader
+ignores this top-level field. A manifest carrying either new panel warning code needs a 0.10
+reader because 0.9 validates the keys in `compilation.warnings_summary`.
 
 ## Generated authoring reference & aggregation
 
@@ -3002,7 +3047,7 @@ and deleting the block moves neither `artifact.digest` nor `content_signature`.
   is the *complement* of a finite set rather than a finite set: pre-0.4 dropped every unknown key
   silently, so "what moved from warn to reject" is every name a model does not declare. What is
   enumerable is the other side — **every authored surface closes its namespace**: the `module_spec.yaml`
-  blocks (`ModuleSpecConfig` top level, `ModuleInfo`, `Defaults`, `GenePanelSpec` for `panel:`,
+  blocks (`ModuleSpecConfig` top level, `ModuleInfo`, `Defaults`, `GenePanelSpec` for `panel:`, `PanelProvenance` for `panel_provenance:`,
   `Contribution` for an `authorship:` entry) and every row model, whether it inherits `extra="forbid"`
   from `AuthoredModel` or sets it directly as the generated sidecars do (`ResolutionRow`, `SourceRow`,
   `FrequencyRow`, `GeneMetricsRow`, `LiteratureRow`). The legal key list for each is what this payload

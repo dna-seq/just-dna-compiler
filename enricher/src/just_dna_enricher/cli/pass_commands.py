@@ -11,7 +11,7 @@ from just_dna_enricher.assertions import (
     ClinicalAssertionError,
     enrich_clinical_assertions,
 )
-from just_dna_enricher.cli._shared import _mode, _use, app
+from just_dna_enricher.cli._shared import NoAnswerStore, SequenceURI, _mode, _use, app, sequence_source
 from just_dna_enricher.clingen import DEFAULT_CLINGEN_URL, ClinGenError, enrich_dosage_sensitivity
 from just_dna_enricher.currency import unchecked_sentences
 from just_dna_enricher.enrich import EnrichmentError, enrich
@@ -26,6 +26,7 @@ from just_dna_enricher.licensing import LicenseRefusal, sidecar_path, sources_pa
 from just_dna_enricher.literature import DoiCitation, LiteratureEnrichmentError, enrich_literature
 from just_dna_enricher.pgx import PgxEnrichmentError, enrich_pgx
 from just_dna_enricher.sequences import summarize_ref_mismatches
+from just_dna_enricher.strchive_validity import enrich_strchive_validity
 
 
 @app.command("enrich")
@@ -33,6 +34,7 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
     spec_dir: Path = typer.Argument(..., exists=True, file_okay=False, help="Module spec directory"),
     strict: bool = typer.Option(False, "--strict/--best-effort", help="Fail unless every variant resolves."),
     offline: bool = typer.Option(False, "--offline", help="Cache-only: never touch the network."),
+    sequence_uri: SequenceURI = None,
     ensembl_cache: Path | None = typer.Option(
         None, "--ensembl-cache", help="Explicit Ensembl cache dir/.duckdb."
     ),
@@ -114,6 +116,7 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
         "removed by default; a killed run leaves them either way, and the next run resumes "
         "from them.",
     ),
+    no_answer_store: NoAnswerStore = False,
 ) -> None:
     """Resolve a spec's variants into resolution.csv beside the spec. Exit 1 in strict mode if unresolved."""
     try:
@@ -121,6 +124,8 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
             spec_dir,
             mode=_mode(strict),
             offline=offline,
+            sequences=sequence_source(sequence_uri, offline),
+            answer_store=False if no_answer_store else None,
             ensembl_cache=ensembl_cache,
             clinvar_cache=clinvar_cache,
             clinvar_gkm_cache=clinvar_gkm_cache,
@@ -151,6 +156,10 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
     typer.echo(
         f"rows: {len(result.rows)}  fully_resolved: {result.fully_resolved}  sources: {result.sources}"
     )
+    if result.hla_assignment and result.hla_assignment.assigned_summary:
+        typer.echo(result.hla_assignment.assigned_summary)
+    for usage in result.answer_usage:
+        typer.echo(str(usage))
     if result.unresolved:
         typer.secho(f"  unresolved: {result.unresolved}", fg=typer.colors.YELLOW, err=True)
     if result.par_twins_dropped:
@@ -174,16 +183,19 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
     # whole module is re-authored from rs-numbers.
     for line in summarize_build_diagnoses(result.build_diagnoses):
         typer.secho(f"  old-assembly coordinate: {line}", fg=typer.colors.RED, err=True)
-    # Unconditional on `ref_mismatches`, because gating it on them made it unreachable: offline
-    # skips the reference check too, so the list is always empty in exactly the runs this notice is
-    # about. Which is the point worth saying — an offline run checked neither, and silence here would
-    # read as "checked, all clear" (S4).
+    if result.ref_check is not None:
+        check = result.ref_check
+        if check.not_checked == "offline":
+            typer.echo("  reference-allele check not run: --offline with no local FASTA")
+        elif check.source == "fasta":
+            if check.not_checked:
+                typer.echo(f"  reference-allele check with local FASTA not run: {check.not_checked}")
+            else:
+                typer.echo(f"  reference-allele check: compared {check.subjects} row(s) against local FASTA")
+            for reason in check.unread_reasons:
+                typer.echo(f"  {reason}")
     if result.build_not_diagnosed == "skipped_offline":
-        typer.secho(
-            "  reference-allele check and wrong-build diagnosis not run: --offline (both need a "
-            "live sequence service, and neither has a local equivalent)",
-            fg=typer.colors.CYAN,
-        )
+        typer.echo("  wrong-build diagnosis not run: --offline (requires the GRCh37 service)")
     for stale in result.stale_rsids:
         typer.secho(f"  stale rsid: {stale}", fg=typer.colors.YELLOW, err=True)
     for conflict in result.clin_sig_conflicts:
@@ -369,6 +381,25 @@ def dosage_(
         typer.secho(f"  not in the ClinGen curation list: {result.missing}", fg=typer.colors.YELLOW)
 
 
+@app.command("strchive-validity")
+def strchive_validity_(
+    spec_dir: Path = typer.Argument(..., exists=True, file_okay=False, help="Module spec directory"),
+    offline: bool = typer.Option(False, "--offline", help="Read only the local STRchive snapshot."),
+    rederive: bool = typer.Option(
+        False, "--rederive", help="Refresh STRchive assertions for the module's genes."
+    ),
+) -> None:
+    """Write STRchive's locus grades into gene_validity.csv for the genes the module names."""
+    try:
+        result = enrich_strchive_validity(spec_dir, offline=offline, rederive=rederive)
+    except GeneValidityError as exc:
+        typer.secho(f"STRchive validity failed: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    typer.echo(f"STRchive: {len(result.covered)} matched genes, {len(result.missing)} without a locus")
+    if result.unmapped:
+        typer.echo(f"Wordings this release does not model: {result.unmapped}", err=True)
+
+
 @app.command("gene-validity")
 def gene_validity_(
     spec_dir: Path = typer.Argument(..., exists=True, file_okay=False, help="Module spec directory"),
@@ -385,9 +416,12 @@ def gene_validity_(
         "--offline",
         help="No-op with a warning: neither ClinGen nor GenCC publishes an offline snapshot.",
     ),
+    rederive: bool = typer.Option(
+        False, "--rederive", help="Refresh only the selected source for the module's genes."
+    ),
     url: str | None = typer.Option(None, "--url", help="Override the submitter's export URL."),
 ) -> None:
-    """Fill gene_validity.csv with curated gene-disease assertions for the genes variants.csv names.
+    """Fill gene_validity.csv with curated gene-disease assertions for the genes the module names.
 
     One row per (gene, disease, mode of inheritance, submitter) — the source's own grain. Mode of
     inheritance is in the key because 59 ClinGen (gene, disease) pairs carry two curations that differ
@@ -395,13 +429,15 @@ def gene_validity_(
     which is the thing it exists to publish.
     """
     try:
-        result = enrich_gene_validity(spec_dir, source=source, mode=_mode(strict), offline=offline, url=url)
+        result = enrich_gene_validity(
+            spec_dir, source=source, mode=_mode(strict), offline=offline, url=url, rederive=rederive
+        )
     except GeneValidityError as exc:
         typer.secho(f"GENE VALIDITY FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
     if result.skipped_offline:
         typer.secho(
-            "skipped: --offline (no gene-validity submitter publishes an offline snapshot)",
+            "skipped: --offline (neither ClinGen nor GenCC publishes an offline snapshot)",
             fg=typer.colors.YELLOW,
         )
         return
@@ -775,6 +811,8 @@ def ld_pairs_(
         f"rows: {len(result.rows)}  written this run: {len(result.written)}  requests: {result.requests}  "
         f"release: {result.dataset or '-'}"
     )
+    for usage in result.answer_usage:
+        typer.echo(str(usage))
     for status in sorted(statuses):
         typer.echo(f"  {status}: {statuses[status]}")
 

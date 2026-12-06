@@ -1,0 +1,101 @@
+[
+  {
+    "id": "OPDM5_ABCD3",
+    "gene": "ABCD3",
+    "mondo": [
+      "0025193"
+    ],
+    "disease": "Oculopharyngodistal myopathy type 5",
+    "inheritance": [
+      "AD"
+    ],
+    "evidence": [
+      "Moderate"
+    ]
+  },
+  {
+    "id": "SCA2_ATXN2",
+    "gene": "ATXN2",
+    "mondo": [
+      "0008458"
+    ],
+    "disease": "Spinocerebellar ataxia type 2",
+    "inheritance": [
+      "AD",
+      "AR"
+    ],
+    "evidence": [
+      "Definitive"
+    ]
+  },
+  {
+    "id": "SCA37_DAB1",
+    "gene": "DAB1",
+    "mondo": [
+      "0014410"
+    ],
+    "disease": "Spinocerebellar ataxia type 37",
+    "inheritance": [
+      "AD"
+    ],
+    "evidence": [
+      "Strong"
+    ]
+  },
+  {
+    "id": "FRA12A_DIP2B",
+    "gene": "DIP2B",
+    "mondo": [
+      "0007634"
+    ],
+    "disease": "Intellectual developmental disorder, FRA12A type",
+    "inheritance": [
+      "AD"
+    ],
+    "evidence": [
+      "Disputed"
+    ]
+  },
+  {
+    "id": "HFG_HOXA13-I",
+    "gene": "HOXA13",
+    "mondo": [
+      "0007698"
+    ],
+    "disease": "Hand-foot-genital syndrome 1",
+    "inheritance": [
+      "AD"
+    ],
+    "evidence": [
+      "Limited"
+    ]
+  },
+  {
+    "id": "HFG_HOXA13-II",
+    "gene": "HOXA13",
+    "mondo": [
+      "0007698"
+    ],
+    "disease": "Hand-foot-genital syndrome 2",
+    "inheritance": [
+      "AD"
+    ],
+    "evidence": [
+      "Limited"
+    ]
+  },
+  {
+    "id": "HFG_HOXA13-III",
+    "gene": "HOXA13",
+    "mondo": [
+      "0007698"
+    ],
+    "disease": "Hand-foot-genital syndrome 3",
+    "inheritance": [
+      "AD"
+    ],
+    "evidence": [
+      "Limited"
+    ]
+  }
+]

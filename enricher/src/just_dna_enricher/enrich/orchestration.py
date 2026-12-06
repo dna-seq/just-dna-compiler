@@ -34,7 +34,8 @@ from just_dna_format.spec import VariantRow
 from just_dna_format.vocab import ALLELE_PATTERN
 from just_dna_format.vrs import normalize_chrom, par_partner, refget_accession
 
-from just_dna_enricher import clinvar
+from just_dna_enricher import clinvar, ipd_imgt_hla
+from just_dna_enricher.answer_store import StoreSetting, enrichment_answer_run
 from just_dna_enricher.civic_citations import check_evidence_status_currency, read_studies
 from just_dna_enricher.civic_refutation import RefutationFinding, compare_refutations
 from just_dna_enricher.clients import LookupClients
@@ -103,7 +104,6 @@ from just_dna_enricher.ensembl import (
     BatchResolver,
     EnsemblResolver,
     RsidResolver,
-    _grch38_base_reader,
 )
 from just_dna_enricher.eutils import EutilsClient, EutilsError
 from just_dna_enricher.events import authored_event
@@ -281,8 +281,13 @@ def enrich(
     release_probes: Mapping[str, ReleaseProbe] | None = None,
     clients: LookupClients | None = None,
     sequences: SequenceProxy | None = None,
+    answer_store: StoreSetting = None,
 ) -> EnrichmentResult:
     """Resolve a spec's variants into `resolution.csv`. See the module docstring for the chain/modes.
+
+    Online answers use the configured per-host SQLite store. `answer_store` accepts an AnswerStore,
+    a file or existing directory, or False to disable it. Each call checks fresh release labels
+    even when clients are shared, and returns the per-source counts in `answer_usage`.
 
     The chain is: existing rows → Ensembl cache → ClinVar cache (`use_clinvar`, stamps
     `source="clinvar"`) → live Ensembl → live gnomAD (`use_gnomad`, stamps `source="gnomad"`). Each
@@ -399,16 +404,15 @@ def enrich(
     resolver the caller gives (`resolver=` or `clients.ensembl`) is not altered: `enrich` never reaches
     into a caller's resolver, which reads an indel's anchor base through whatever it holds. So a caller
     passing both its own resolver and a proxy, who wants the resolver's reads to go through that proxy,
-    gives the resolver the proxy itself; a stock `EnsemblResolver` builds a default proxy for that read,
-    and 0.9 has no public parameter to point it elsewhere. A `SequenceProxy` reading a
+    constructs `EnsemblResolver(sequences=proxy)` and calls `enrich(..., resolver=resolver, sequences=proxy)`.
+    With the field unset, the resolver builds its default proxy on first use. A `SequenceProxy` reading a
     local seqrepo (`uri="seqrepo+file://…"`, which needs `biocommons.seqrepo` installed beside the
     enricher) is how a host reads locally with the network up.
     One proxy may be shared by parallel runs; its memo is locked, and holds answers only: the run reads
     the proxy through a view of its own, which holds the failures the run sees (a failed build, a read
     that raised or came back empty), so the next run sharing the proxy asks again. Under `offline=True`
-    it is **not used**:
-    offline outranks it as it outranks an injected client (`@gated-source-caches`), and the run warns
-    once (`OFFLINE_OUTRANKS_SEQUENCES`) and reads no sequence, exactly as an offline run with none.
+    only a fasta+file URI can supply bases. Any other injected source receives the
+    OFFLINE_OUTRANKS_SEQUENCES notice and the run reads no sequence.
     """
     spec_dir = Path(spec_dir)
     # The bundle's fields fill only what no explicit argument gave; a caller's client is never closed,
@@ -418,15 +422,18 @@ def enrich(
         gnomad_client = gnomad_client if gnomad_client is not None else clients.gnomad
         grch37_client = grch37_client if grch37_client is not None else clients.grch37
     eutils = clients.eutils if clients is not None else None
-    if offline and sequences is not None:
+    if offline and sequences is not None and not getattr(sequences, "local_fasta", False):
         logger.warning(OFFLINE_OUTRANKS_SEQUENCES)
         sequences = None
     if isinstance(rederive_subjects, str):
         rederive_subjects = (rederive_subjects,)
     # The lock spans the whole window — from the read of the recorded table to the commit — so it is
     # taken here and not inside the run. A `write=False` caller touches no file and takes none.
-    with spec_lock(spec_dir, enabled=write, error=EnrichmentError):
-        return _run_enrichment(
+    with (
+        spec_lock(spec_dir, enabled=write, error=EnrichmentError),
+        enrichment_answer_run(answer_store) as answers,
+    ):
+        result = _run_enrichment(
             spec_dir,
             mode=mode,
             offline=offline,
@@ -459,6 +466,10 @@ def enrich(
             eutils=eutils,
             sequences=sequences,
         )
+        result.answer_usage = answers.report()
+        for usage in result.answer_usage:
+            logger.info("%s", usage)
+        return result
 
 
 def _grch38_window(
@@ -791,6 +802,7 @@ def _run_enrichment(
     check_subjects = (
         [v for v in subjects if _subject_key(v) not in covered] if verify_written_only else subjects
     )
+
     # The progress unit. Constructed here because this is the first moment `total` is knowable, and it
     # reports `(0, total)` immediately so a caller rendering a bar has the denominator before any work
     # starts. Subjects that share an rsID settle together, which is why the map is built once.
@@ -1136,7 +1148,7 @@ def _run_enrichment(
             if resolver is not None:
                 client = resolver
             elif caller_sequences:
-                client = EnsemblResolver(_read_base=_grch38_base_reader(sequences.subsequence))
+                client = EnsemblResolver(sequences=sequences)
             else:
                 client = EnsemblResolver()
             ensembl_link = client
@@ -1948,9 +1960,9 @@ def _run_enrichment(
 
     # Validation pass: does the authored data agree with the genome? (Reported, never repaired.)
     if not verify_ref:
-        ref_check = RefCheck([], 0, "not_requested")
+        ref_check = RefCheck([], 0, "not_requested", source=sequences.source)
     elif verify_written_only and not check_rows:
-        ref_check = RefCheck([], 0, "nothing_to_check")
+        ref_check = RefCheck([], 0, "nothing_to_check", source=sequences.source)
     else:
         ref_check = verify_reference_alleles(check_rows, sequences=sequences, offline=offline)
     ref_mismatches = ref_check.mismatches
@@ -2426,12 +2438,15 @@ def _run_enrichment(
             )
 
     sources = sorted({r.source for r in out if r.source})
+    hla = ipd_imgt_hla.check_module_names(spec_dir, offline=offline, download=download)
     result = EnrichmentResult(
+        hla_assignment=hla,
         rows=out,
         unresolved=sorted(set(unresolved)),
         sources=sources,
         mode=mode,
         ref_mismatches=ref_mismatches,
+        ref_check=ref_check,
         clin_sig_conflicts=clin_sig_conflicts,
         clin_sig_not_checked=clin_sig_not_checked,
         clin_sig_comparison=clin_sig_comparison,
@@ -2712,8 +2727,18 @@ def _run_enrichment(
         # document, so recording per check would pay it once per check for one guarantee. It goes after
         # `resolution.csv` and before the licence rows for no reason but reading order; the binding is
         # over the **authored** files, which none of these writes touch.
+        if (
+            hla is not None
+            and hla.release is not None
+            and hla.notice is not None
+            and hla.licence_text is not None
+        ):
+            ipd_imgt_hla.record_attribution(
+                spec_dir, hla.release, hla.notice, hla.licence_text, error=EnrichmentError
+            )
         record_verification(
             _verification_records(
+                hla=hla,
                 offline=offline,
                 verify_ref=verify_ref,
                 ref_check=ref_check,

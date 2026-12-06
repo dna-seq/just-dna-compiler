@@ -6,10 +6,14 @@ and the anchor bases are GRCh38 reference bases read from Ensembl's sequence end
 not counts: the expected anchored rows follow from them by the VCF left-anchor rule.
 """
 
+from unittest.mock import Mock
+
 import httpx
+import pytest
 from just_dna_enricher.ensembl import EnsemblResolver, _loci_from_rest
-from just_dna_enricher.sequences import _left_align
+from just_dna_enricher.sequences import SequenceProxy, _left_align
 from just_dna_format.vocab import ALLELE_PATTERN
+from just_dna_format.vrs import refget_accession
 
 _GRCH38_BASES = {("9", 133257521): "T", ("2", 201232808): "T", ("7", 94431047): "A"}
 
@@ -114,6 +118,24 @@ def test_resolve_rsid_answers_the_anchored_locus() -> None:
     )
 
 
+def test_shared_resolver_retries_an_anchor_through_its_sequence_source(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    chrom, pos = _INSERTION["seq_region_name"], _INSERTION["end"]
+    proxy = Mock(spec=SequenceProxy)
+    proxy.subsequence.return_value = None
+    monkeypatch.setattr("just_dna_enricher.ensembl.SequenceProxy", Mock(side_effect=AssertionError))
+    resolver = EnsemblResolver(sequences=proxy)
+    resolver._client = httpx.Client(transport=_rest_only({"mappings": [_INSERTION]}))
+
+    assert resolver.resolve_rsid("rs8176719") == (None, "ensembl-rest")
+    proxy.subsequence.return_value = _read_base(chrom, pos)
+    loci, *_ = _loci_from_rest({"mappings": [_INSERTION]}, _read_base)
+    assert resolver.resolve_rsid("rs8176719") == (loci, "ensembl-rest")
+    interval = (refget_accession(chrom), pos - 1, pos)
+    assert {call.args for call in proxy.subsequence.call_args_list} == {interval}
+
+
 def test_an_answer_with_every_locus_withheld_is_unchecked_not_empty() -> None:
     """The fourth outcome: `None` loci WITH a source. `[]` would read as "Ensembl has no locus"."""
     resolver = EnsemblResolver()
@@ -146,9 +168,9 @@ def _apply(first: int, seq: str, pos: int, ref: str, alt: str) -> str:
     return seq[:i] + alt + seq[i + len(ref) :]
 
 
-def test_rs72613567_is_moved_to_vcf_spelling() -> None:
-    clipped = lambda c, s, e: _window_over({"4": _CHR4})(c, max(s, _CHR4[0]), e)  # noqa: E731
-    assert _left_align("4", 87310241, "A", "AA", clipped) == ("4", 87310240, "T", "TA")
+def test_rs72613567_is_moved_to_vcf_spelling(recorded_alignment_window: None) -> None:
+    read = _window_over({"4": _CHR4})
+    assert _left_align("4", 87310241, "A", "AA", read) == ("4", 87310240, "T", "TA")
     assert _apply(*_CHR4, 87310241, "A", "AA") == _apply(*_CHR4, 87310240, "T", "TA")
 
 
@@ -156,9 +178,9 @@ def test_an_unreadable_window_withholds_rather_than_guessing() -> None:
     assert _left_align("4", 87310241, "A", "AA", lambda _c, _s, _e: None) is None
 
 
-def test_rs77944059_deletion_moves_to_the_leftmost_equivalent() -> None:
+def test_rs77944059_deletion_moves_to_the_leftmost_equivalent(recorded_alignment_window: None) -> None:
     """RM273 named 166204473 as the left-aligned spelling; the reference says 166204470."""
-    read = lambda c, s, e: _window_over({"2": _CHR2})(c, max(s, _CHR2[0]), e)  # noqa: E731
+    read = _window_over({"2": _CHR2})
     left = _left_align("2", 166204477, "ACAAA", "A", read)
     assert left == ("2", 166204470, "GAAAC", "G")
     haplotype = _apply(*_CHR2, 166204477, "ACAAA", "A")
@@ -166,6 +188,6 @@ def test_rs77944059_deletion_moves_to_the_leftmost_equivalent() -> None:
     assert _apply(*_CHR2, 166204473, "ACAAA", "A") == haplotype  # also equivalent, just not leftmost
 
 
-def test_an_already_left_aligned_row_is_unchanged() -> None:
-    read = lambda c, s, e: _window_over({"4": _CHR4})(c, max(s, _CHR4[0]), e)  # noqa: E731
+def test_an_already_left_aligned_row_is_unchanged(recorded_alignment_window: None) -> None:
+    read = _window_over({"4": _CHR4})
     assert _left_align("4", 87310240, "T", "TA", read) == ("4", 87310240, "T", "TA")

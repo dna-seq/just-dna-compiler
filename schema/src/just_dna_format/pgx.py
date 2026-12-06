@@ -26,12 +26,13 @@ from pydantic import Field, ValidationInfo, field_validator, model_validator
 from just_dna_format.base import (
     CASE_INSENSITIVE_ALLELE,
     AuthoredModel,
+    ConclusionRegisters,
     since,
     stamped_identity_field,
     vocabulary,
 )
 from just_dna_format.spec import CitationPair, validate_pmid_cell
-from just_dna_format.spelling import ChromCell
+from just_dna_format.spelling import ChromCell, gene_key
 from just_dna_format.vocab import (
     VALID_PHENOTYPE_CATEGORIES,
     VALID_RECOMMENDATION_STRENGTH,
@@ -73,17 +74,18 @@ HAPLOTYPE_NAME_PATTERN: re.Pattern[str] = re.compile(r"^\S+$")
 # resolution and is refused; the pre-2010 colon-less spelling (`*1501`) is refused because it reads as
 # one field. No quantifier here nests, so the pattern is linear-time (Principle 1's ReDoS clause).
 # The gene decides, never the shape of the name: a non-HLA allele keeps the rule above whatever it
-# looks like. Whether an allele EXISTS in IPD-IMGT/HLA's list is a separate question, an enricher lane
-# the maintainer put in 0.9.
+# looks like. Whether an allele EXISTS in IPD-IMGT/HLA's list is a separate question, answered by the
+# per-host IPD-IMGT/HLA enricher lane (RM350).
 HLA_GENE_PREFIX: str = "HLA-"
-HLA_ALLELE_PATTERN: re.Pattern[str] = re.compile(r"\*[0-9]{2,}(?::[0-9]{2,}){1,3}[NLSCAQ]?")
+HLA_ALLELE_PATTERN: re.Pattern[str] = re.compile(
+    r"\*(?P<fields>[0-9]{2,}(?::[0-9]{2,}){1,3})(?P<suffix>[NLSCAQ]?)"
+)
 
 
 def is_hla_gene(gene: str) -> bool:
     """Whether `gene` is an HLA gene, whose alleles are typed by IPD-IMGT/HLA name rather than defined
-    by variants. The one statement of the prefix: the grammar below reads it, and so does the
-    compiler's used-but-not-defined check, which exempts such a gene (RM351)."""
-    return gene.startswith(HLA_GENE_PREFIX)
+    by variants. Gene lookups and the compiler's definition exemption compare through the same key."""
+    return gene_key(gene).startswith(gene_key(HLA_GENE_PREFIX))
 
 
 def hla_allele_refusal(gene: str, allele: str) -> str | None:
@@ -91,7 +93,9 @@ def hla_allele_refusal(gene: str, allele: str) -> str | None:
 
     The one statement of the rule: the model's validator raises it, and a drafter skips on it, so the
     two cannot disagree (`@drafting-scaffold`). Every gene outside `HLA-` answers `None`."""
-    if not is_hla_gene(gene) or HLA_ALLELE_PATTERN.fullmatch(allele):
+    # Up to 0.9 only this literal prefix opted into the stricter authored grammar.
+    # A spelling newly recognized by the lookup must still load its published alleles (P3).
+    if not gene.startswith(HLA_GENE_PREFIX) or HLA_ALLELE_PATTERN.fullmatch(allele):
         return None
     return (
         f"{gene} is an HLA gene, so its allele must follow IPD-IMGT/HLA nomenclature: `*`, "
@@ -349,7 +353,7 @@ class AlleleFunctionRow(AuthoredModel):
         return check_vocab(v, VALID_FUNCTION_STATUS, "function_status")
 
 
-class DiplotypeRow(AuthoredModel):
+class DiplotypeRow(ConclusionRegisters):
     """Canonical fallback: a diplotype (haplotype pair) → phenotype. The pair is canonicalized
     (`haplotype_a <= haplotype_b`) so a lookup is order-independent; multiple rows per pair are
     allowed (a pleiotropic diplotype affecting several traits).
@@ -395,7 +399,7 @@ class DiplotypeRow(AuthoredModel):
         json_schema_extra=since("0.4.0"), default=None, description="Metabolizer phenotype, e.g. PM/NM"
     )
     conclusion: str = Field(
-        json_schema_extra=since("0.4.0"), description="Human-readable interpretation for this diplotype"
+        json_schema_extra=since("0.4.0"), description="Detailed interpretation for this diplotype"
     )
 
     # ── Optional PharmGKB drug context (item 9) — a diplotype → drug response. Diplotype-keyed, so it
@@ -505,7 +509,7 @@ class DiplotypeRow(AuthoredModel):
         return self
 
 
-class PharmVariantRow(CitationPair, AuthoredModel):
+class PharmVariantRow(CitationPair, ConclusionRegisters):
     """Single-variant PharmGKB drug-response annotation (item 9) — `pharm_variants.csv`.
 
     A **distinct rowtype** rather than columns on `VariantRow`, so the SNP core stays free of the
@@ -714,7 +718,9 @@ class PharmVariantRow(CitationPair, AuthoredModel):
         default=None,
         description="Optional trait ontology id(s), for cross-module join",
     )
-    conclusion: str = Field(json_schema_extra=since("0.4.0"), description="Human-readable interpretation")
+    conclusion: str = Field(
+        json_schema_extra=since("0.4.0"), description="Detailed interpretation for this drug response"
+    )
 
     @field_validator("phenotype_category")
     @classmethod
