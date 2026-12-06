@@ -1,0 +1,56 @@
+AlphaGenome download page, re-read 2026-12-06: the artifact classification
+==========================================================================
+
+Source URL : https://deepmind.google.com/science/alphagenome/terms (the saved page's own canonical link)
+Saved from a signed-in browser by the maintainer on 2026-12-06 (desk question 516), as
+`Terms of Use _ AlphaGenome.html`. The complete page is NOT vendored: it carries the signed-in
+account's name and email in its header, and this repository is public. It stays in the git-ignored
+`data/input/`. What is vendored is the page's own classification, verbatim, as
+`alphagenome_download_page_2026-12-06.json`: the value of the embedded-JSON key `aXiXPb`, which holds
+both download sections. The untouched page, for anyone re-checking against a copy of their own:
+  sha256 : 2af61d028c534176fee51211e216b89d4196ced0385573a67f600a96ed90954c
+  bytes  : 5,983,794
+
+The 2026-09-10 copy (`alphagenome_download_page.html.gz`, `alphagenome_download_page.txt`) stays as it
+is: it is what `alphagenome_avi`'s SourceRow was read from, and the tests read the undated files.
+
+THE TWO SECTIONS, as the page names them:
+
+  "Permissive Use Downloadable artifacts"                       (7 files)
+      AlphaGenome 1 Variant effect scores
+        - AVI SNV scores               avi_scores_snvs_tabix.zip                      88.5 GB
+      AlphaGenome 1 motifs ("TF-MoDISco and compendium motif metadata lookup tables")
+        - Motifs README                motifs/MOTIFS_README.md                         24 KB
+        - Source motifs                motifs/source_motifs.parquet                   286 MB
+        - Raw ISM PHRED30 norms        motifs/source_motif_phred30_norms_raw_ism.parquet    5 MB
+        - Active ISM PHRED30 norms     motifs/source_motif_phred30_norms_active_ism.parquet 4 MB
+        - Compendium motifs            motifs/compendium_motifs.parquet                 2 MB
+        - Compendium motif annotations motifs/compendium_motif_annotations.parquet      1 MB
+
+  "Downloadable artifacts for non-commercial use only"          (56 files)
+      - AlphaGenome 1 SNV merged splicing scores  combined_splicing_snvs_tabix.zip       20.6 GB
+      - AVI SNV feature importance scores         avi_feature_importances_snvs_tabix.zip 283.9 GB
+      - AlphaGenome 2 predictions                 v2/alphagenome2_predictions.zip         3.2 GB
+      - AlphaGenome 1 motifs ("TF-MoDISco motif lookup tables and genome-wide motif instance
+        archives"): MOTIFS_README.md again, and 52 motif-instance tar archives (active and raw ISM,
+        unique and per-modality, PHRED30-filtered or not, each in an "optimized" and a full-precision
+        form), from 172 MB to 459 GB each. The full list is in the JSON.
+
+WHAT MOVED SINCE 2026-09-10:
+
+  1. AVI SNV scores are still in the Permissive section: same file name, same 88.5 GB. Only the
+     description now says "AlphaGenome 1 Variant Impact scores" where it said "AVI scores".
+  2. The Permissive heading lost its tail: it read "Permissive Use Downloadable artifacts for
+     commercial and non-commercial use" and now reads "Permissive Use Downloadable artifacts". The
+     Additional Terms (re-saved the same day, word for word the 2026-11-06 text) grant commercial use
+     to what sits in the "Permissive Use Downloadable Artifact" section of the website, by section
+     name, so the shorter heading names the same section.
+  3. New in the Permissive section: six motif lookup tables (the README and five parquet files).
+  4. New in the non-commercial section: AlphaGenome 2 predictions, and the motif-instance archives.
+  5. `MOTIFS_README.md` is listed in BOTH sections, at the same URL (its internal ids differ:
+     `permissive_motifs_readme`, `restricted_motifs_readme`). Recorded as found, not resolved.
+  6. The two non-commercial AlphaGenome 1 artifacts keep their file names and sizes; the splicing
+     one is now titled "AlphaGenome 1 SNV merged splicing scores".
+
+READ AGAINST THE TERMS: `alphagenome_avi`'s commercial_use=True still rests on what the page says.
+`redistribution` is untouched by this page, as it was in September.
