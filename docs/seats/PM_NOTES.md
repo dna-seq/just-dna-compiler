@@ -338,3 +338,5 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   is RM489 ×3, RM495, RM496's dependency and licence questions. Open with the person: RELEASE_CYCLE step 9 says the
   minor merges into `main` at the cut, the lead merges after the publish; recommended aligning the text to practice,
   no answer yet.
+- **2026-12-06 (unattended):** the step 9 question went to the desk as #605 (default: merge after the publish, the lead
+  rewords step 9); the lead told. PM.md now names ROADMAP_0_11.md (1617798f, the lead's catch).
