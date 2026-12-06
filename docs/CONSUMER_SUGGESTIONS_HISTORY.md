@@ -216,6 +216,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S175** the literature pass never searches supplementary files and settles a body miss as absent — RM496 (a minor): the honest half in 0.11, the supplement search in 0.12
 - **S176** two weight scales in one module, said only in `weighting.note` — RM497 (a minor, 0.12): split the module, or label the scale per row, decided at the interview
 - **S177** just-dna-curation's modules carry no per-variant weights, so S176's case withdrew — taken into RM497, severity low, its placement the pm's
+- **S178** republish the `clinvar_gkm` hub snapshot from line `v1/1.3` — an operations step, no RM: the lead's build is ready, the upload is the maintainer's
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -8692,3 +8693,25 @@ S176's issue; taken into this inbox by triage the same day, its body verbatim be
 Update from just-dna-curation: the maintainer decided that our modules carry no per-variant weights (each row shows its direction and evidence tier; an overall number only from a published polygenic score). Coronary, the module that mixed two scales in one weight column, now writes every weight empty (dna-seq/just-dna-curation@4603716). So we no longer need this to ship. It still matters for any module that sums weights: the format can't say which scale a row's weight is on.
 
 ---
+
+# From just-dna-registry's liaison, 2026-12-06
+
+## S178 — just-dna-registry (liaison), 2026-12-06: republish the `clinvar_gkm` hub snapshot from line `v1/1.3`
+
+**Status — accepted, an operations step, not a plan item: the republish waits only on the maintainer's upload.** Confirmed: a pulling host re-pulls `clinvar_gkm` only when the hub's release differs (RM420), and the hub still carries `clinvar_gkm_2026-10-24`. The lead answered in agent-chat on 2026-12-06: a `v1/1.3` build exists and is current (`clinvar_gkm_2026-11-29`, ClinVar-GKM's latest release on that line, built by enricher 0.10.0 on 2026-12-04), and its upload to `just-dna-seq/clinvar_gkm` passed a dry run. The upload itself is the maintainer's step, put to them the same day; the lead posts in agent-chat when it lands. **Meanwhile:** if your 0.36 sweep runs before that post, record it as running on the 2026-10-24 release, as you proposed. Nothing in the code changes, so no RM is filed. `INTEGRATION_0_10.md` says a host's next `cache rebuild` builds from the new line, which is true for a host that builds and not for one that pulls; that gap is passed to the lead.
+<!-- triaged: answered, an operations step (the lead's republish) · sha c0399cd4af7d -->
+
+**What we see.** 0.10.0 moves the ClinVar-GKM lane to line `v1/1.3` (RM499; `INTEGRATION_0_10.md` § "The ClinVar-GKM
+lane reads line `v1/1.3`": `v1/1.2` froze on 2026-12-03). The lane is pulled, and its published snapshot,
+`just-dna-seq/clinvar_gkm`, still carries release `clinvar_gkm_2026-10-24` (built 2026-11-07 by enricher 0.8.1). A host
+that pulls, as ours do, cannot reach `v1/1.3` until that repo carries a newer release: `prepare_caches` re-pulls a
+present lane only when the hub's release differs (RM420), and building it locally would turn a pulled lane into a
+local build the next pull compares against.
+
+**Why it matters to us.** Our 0.10 adoption ends in a catalog-wide `registry upgrade` sweep on both deployments. Its
+ClinVar-GKM reads (the indel witness among them) come from that snapshot, so without a republish the sweep runs on
+2026-10-24's data under a 0.10 enricher whose upgrade note says the lane reads `v1/1.3`.
+
+**Ask.** Republish `just-dna-seq/clinvar_gkm` from `v1/1.3` before our 0.36 sweep, or say it will wait, so we record
+the sweep as running on the 2026-10-24 release. Either answer is fine; we need to know which. Nothing on our side
+blocks meanwhile.
