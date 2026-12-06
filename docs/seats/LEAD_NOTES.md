@@ -54,12 +54,13 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   release record's evidence and DERIVATION_RECORDS' 0.10.0 comment do not name RM487, RM488, RM490-RM494, RM499.
   **Next:** build 0.11 (unattended), starting with RM469's held branch.
 
-- clinvar and strchive behind source (liaison, 2026-12-01, 644942826): rebuilt 2026-12-01 into `data/caches/rebuild-2026-12-01/` (clinvar_2026-11-29: 4,613,278 records, 4,211,599 citation links, 27 files; strchive_v2.29.1: 82 loci, pinned, the unpinned build discarded), uploads rehearsed by dry run. `blocked: desk #528` (the person's upload, kit #529): `uv run just-dna-enricher clinvar publish data/caches/rebuild-2026-12-01/clinvar`, then `strchive publish data/caches/rebuild-2026-12-01/strchive`. After: `cache pull --only clinvar --only strchive`; rebuild clinvar again if a newer weekly lands first. mitomap's dump is still 2026-11-25, so #495's rebuild stays current.
-
+- clinvar and strchive uploaded by the person 2026-12-06 (desk #528 Done): clinvar_2026-11-29 and strchive_v2.29.1 on
+  the hub, both pulled into the cache base (the old built-here strchive v2.26.0 moved aside to
+  `/data/just-dna-cache/strchive.aside-v2.26.0`, the person's to delete); mitomap_miss rebuilt against the new ClinVar.
 - mitomap uploaded by the person 2026-12-06 (desk #495, they marked it done): just-dna-seq/mitomap holds
   mitomap_2026-11-24+2026-11-03 (hub 18:38Z); pulled into the cache base, and mitomap_miss rebuilt there from it
   (`mitomap miss --out /data/just-dna-cache/mitomap_miss`; 689 photocopies, 2 rated, 401 unrated misses, against
-  clinvar 2026-11-15). Rebuild it again once #528's ClinVar upload lands. The superseded builds in
+  clinvar 2026-11-15). The superseded builds in
   `data/caches/rebuild-2026-11-24/` and `rebuild-2026-11-28/` are the person's to delete.
 - Leftover local branches `build/RM341` and `build/RM343`: cherry-picked onto `main`, so `-d` refuses them;
   `-D` is the person's.
