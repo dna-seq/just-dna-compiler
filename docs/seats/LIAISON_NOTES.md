@@ -11,19 +11,22 @@ The liaison's working state, rewritten to the present before each reset.
    `-W default`. **Next bump Tuesday 2026-12-08.** Run the suite as the background command itself, never `( ... ) &`
    inside one: the subshell dies with its parent. Ensembl monthly re-checked 2026-12-01 (nothing fired; trigger 5 restated to dbSNP past 157), next 2027-01-04.
 2. **Reflect lines** due 2026-11-29 (base v0.1.259) and 2026-12-01 (base v0.1.266): the nightly retro files them.
-3. **0.9 trial answers:** longevity-loci took it (its liaison, quota permitting; through desk-winternewt/secretary and
-   the embassy); just-dna-lite never answered (no seat; note in their tree says 0.9.0 is out). 0.9 merged to main
-   (pm, 2026-11-27): a finding now becomes a 0.9.x patch. Forward any answer to lead and pm.
+3. **0.10.0 on PyPI 2026-12-06 16:47Z** (all three packages; the lead told the registry and module-creator leads,
+   647524278). Told by this seat the same day: just-dna-lite by an uncommitted note in its tree,
+   `docs/UPSTREAM_RELEASE_0_10_from_just-dna-compiler.md` (its lock on 0.9.0 at 85a04e5); longevity-loci through
+   desk-winternewt/secretary and the embassy (647534812). 0.10.0 floors polars `>=1.42`, so polars-bio's cap blocks no
+   one's upgrade. Forward any answer to lead and pm.
 4. **polars-bio** caps `polars<2.2` (0.38.0, re-read 2026-12-01 02:53Z; our lock is on 2.2.0 since that day): just-dna-lite and just-vcf hold on polars 2.1 until it
    widens; re-read at each polars-bio release. just-vcf's upstream liaison waits for polars-bio too.
 5. **No-AVX2 check recipe** (whale, an Ivy Bridge Xeon, needs `[compat]`): `apt-get download qemu-user`, `dpkg-deb -x`
    into the scratchpad, `qemu-x86_64 -cpu IvyBridge` (control: AVX2/BMI2/FMA SIGILL). Run QEMU inside
    `uv run --isolated ... sh -c` so the env lives; xdist workers escape the emulator, so shard by hand.
-6. **The person's, waiting, on the desk (`fogbank-isles/desk` since the org rename of 2026-12-03, formerly `fata-morgana-islands/desk`; same numbers) as Your moves since 2026-11-29:** #515 (five branches since the 12-01 Update) delete the four leftover
-   `liaison/*` branches and `.worktrees/liaison-deps-2026-11-24` (one paste line there); #516 re-save the AlphaGenome
-   download page signed in, to `data/input/alphagenome_download_page.html`: when done, diff it against
-   `docs/vendor/alphagenome_download_page.html.gz`, vendor it dated, update `docs/UPSTREAM_ALPHAGENOME.md`'s verdict.
-   #348 (VCF filing) still open, default stands. #515 re-confirmed still holding 2026-12-03.
+6. **The person's, waiting, on the desk (`fogbank-isles/desk` since the org rename of 2026-12-03, same numbers):**
+   #516 re-save the AlphaGenome download page signed in, to `data/input/alphagenome_download_page.html`: when done,
+   diff it against `docs/vendor/alphagenome_download_page.html.gz`, vendor it dated, update
+   `docs/UPSTREAM_ALPHAGENOME.md`'s verdict. #348 (VCF filing) still open, default stands. #515 done by the person
+   (2026-12-05/06): one branch left, `liaison/deps-2026-12-01`, both commits on main by `git cherry`; the desk refused
+   a Done of mine (the person's Done stands), so it is the person's to `-D` whenever; mention it only if asked.
 
 Lesson (twice, 2026-11-24 and 2026-11-26): never type an id into a message before it exists; send, then cite.
 
