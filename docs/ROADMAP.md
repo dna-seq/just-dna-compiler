@@ -2801,7 +2801,7 @@ the enricher's own choices except the dependency weight and the licence reading,
 
 ## RM497 — a module with two weight scales can say so only in `weighting.note`, so a consumer sums them
 
-**Severity** low · **Status** open — **a minor, 0.12; its fork goes to 0.12's interview** (sized by the pm, 2026-12-04) ·
+**Severity** low · **Status** open — **a minor, parked until a second module mixes two weight scales** (the pm, 2026-12-06; was 0.12's interview) ·
 **Owner** format (`VariantRow.weight`, `Weighting`) · **Motivating case** S176 in
 CONSUMER_SUGGESTIONS.md ([dna-seq/just-dna-compiler#54](https://github.com/dna-seq/just-dna-compiler/issues/54),
 just-dna-curation, 2026-11-29) · *related* RM92, S36, RM90
@@ -2839,6 +2839,12 @@ the pm's recommendation for the interview is option 1, a per-row `weight_scale` 
 already does, where option 2 adds a selector grammar. The reporter can split the module today with nothing built.
 
 **The motivating case withdrew (S177, 2026-12-04, a comment on #54).** just-dna-curation's maintainer decided its modules carry no per-variant weights (direction and evidence tier per row; an overall number only from a published polygenic score), and the coronary module now writes every `weight` empty (just-dna-curation@4603716). The reporter no longer needs this to ship, and says the gap stands for any module that sums weights. So no module known to us mixes two scales today: severity drops to low, and whether 0.12 still asks the fork, or the item parks until a second module mixes scales, is the pm's to place.
+
+**Placed (the pm, 2026-12-06): parked, out of 0.12's interview.** With the coronary module's weights empty, no module
+known to us puts two scales in one `weight` column, so RM92's premise has no case against it and the fork would be
+asked over a hypothetical. **Unparks when** a module authors `weight` on two scales, or its author says they want to
+and cannot. Either can happen with this unbuilt (just-dna-curation did exactly that, stating it in `weighting.note`),
+so the gate is honest (the gate audit has its row). If it unparks, the recommendation above stands: option 1.
 
 **Residuals** none yet.
 
@@ -3430,6 +3436,7 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM450** — a snapshot pull takes no lock (parked 2026-11-18) | a pull seen to leave a wrong file or record, or a host that runs two pulls into one cache | **Sound.** Either can happen while it is parked; nothing needs the lock to exist first. |
 | **RM15** / **RM69** / **RM52** and the 1.0 queue | a major-version bump | **Sound, and not this kind of gate.** A release boundary is a schedule, not a satisfier. |
 | **RM457** — a public read of a lead parquet's row grain | a second consumer maps the grain by hand, or asks for the read | **Sound.** A consumer can meet the gap with the read unbuilt; just-dna-lite did (S159). Parked 2026-11-26. |
+| **RM497** — a scale label for `weight` where one module mixes two | a module authors `weight` on two scales, or its author asks to | **Sound.** A module can mix scales and say so in `weighting.note` with the label unbuilt; just-dna-curation's coronary module did (S176) before withdrawing it (S177). Parked 2026-12-06. |
 
 **What the sweep did not find, stated so it is not re-run for a while.** No gate anywhere is parked on
 a *consumer report that would have to describe the unbuilt thing* — the `Sn` inbox is a channel

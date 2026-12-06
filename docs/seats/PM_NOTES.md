@@ -333,3 +333,8 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 - **2026-12-04, desk #466 closed by the mover as dispatched** (#467–#470 all answered). The stray `**Withdrawn:**`
   comment stays above that close; the offer to delete it is dropped, since the close says what happened, and
   nothing goes to the desk for it.
+- **2026-12-06, 0.10.0 published** (PyPI 16:47Z). **0.11 opened** to the lead (647522914): the 15 items in
+  `ROADMAP_0_11.md`, all decided, no interview. **RM497 parked** (S177: its only case withdrew), so 0.12's interview
+  is RM489 ×3, RM495, RM496's dependency and licence questions. Open with the person: RELEASE_CYCLE step 9 says the
+  minor merges into `main` at the cut, the lead merges after the publish; recommended aligning the text to practice,
+  no answer yet.
