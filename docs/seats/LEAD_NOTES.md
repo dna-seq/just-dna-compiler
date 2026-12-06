@@ -43,6 +43,14 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- clinvar_gkm on the hub is still clinvar_gkm_2026-10-24 (registry S178, 647548530): the v1/1.3 rebuild
+  (clinvar_gkm_2026-11-29, = GKM's latest_release) is copied to `data/caches/rebuild-2026-12-04/clinvar_gkm`, dry run
+  3 files. `blocked: the person` (kit #529): `uv run just-dna-enricher clinvar-gkm publish
+  data/caches/rebuild-2026-12-04/clinvar_gkm`; then `cache pull --only clinvar_gkm` and tell just-dna-registry/liaison.
+- AlphaGenome (liaison 647537089, f513a1f3), unattended: the download page now lists six AlphaGenome 1 motif lookup
+  tables under Permissive (a lever, for the pm); 'the three bulk artifacts' prose in alphagenome_avi_build.py:261,
+  licensing.py's ALPHAGENOME_AVI_TERMS comment and CLAUDE.md's ALPHAGENOME_ATLAS line undercounts both sections (a
+  doc patch on main).
 - **0.10.0 released, 2026-12-06.** PyPI 16:47Z (all three; the six files equal the cut's SHA256SUMS). Tag `v0.10.0`
   on 7221b38f (the cut merge, the dists' tree), GitHub release from the checked notes, `0.10` merged into `main`
   (8dbe4e4d; conflicts in RELEASE_CYCLE, ROADMAP's parking audit and RM_TOC_400_499, suite 8710 passed, strict docs
