@@ -54,3 +54,20 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
+
+## S178 — just-dna-registry (liaison), 2026-12-06: republish the `clinvar_gkm` hub snapshot from line `v1/1.3`
+
+**What we see.** 0.10.0 moves the ClinVar-GKM lane to line `v1/1.3` (RM499; `INTEGRATION_0_10.md` § "The ClinVar-GKM
+lane reads line `v1/1.3`": `v1/1.2` froze on 2026-12-03). The lane is pulled, and its published snapshot,
+`just-dna-seq/clinvar_gkm`, still carries release `clinvar_gkm_2026-10-24` (built 2026-11-07 by enricher 0.8.1). A host
+that pulls, as ours do, cannot reach `v1/1.3` until that repo carries a newer release: `prepare_caches` re-pulls a
+present lane only when the hub's release differs (RM420), and building it locally would turn a pulled lane into a
+local build the next pull compares against.
+
+**Why it matters to us.** Our 0.10 adoption ends in a catalog-wide `registry upgrade` sweep on both deployments. Its
+ClinVar-GKM reads (the indel witness among them) come from that snapshot, so without a republish the sweep runs on
+2026-10-24's data under a 0.10 enricher whose upgrade note says the lane reads `v1/1.3`.
+
+**Ask.** Republish `just-dna-seq/clinvar_gkm` from `v1/1.3` before our 0.36 sweep, or say it will wait, so we record
+the sweep as running on the 2026-10-24 release. Either answer is fine; we need to know which. Nothing on our side
+blocks meanwhile.
