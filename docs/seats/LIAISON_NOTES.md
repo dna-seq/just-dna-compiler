@@ -21,12 +21,12 @@ The liaison's working state, rewritten to the present before each reset.
 5. **No-AVX2 check recipe** (whale, an Ivy Bridge Xeon, needs `[compat]`): `apt-get download qemu-user`, `dpkg-deb -x`
    into the scratchpad, `qemu-x86_64 -cpu IvyBridge` (control: AVX2/BMI2/FMA SIGILL). Run QEMU inside
    `uv run --isolated ... sh -c` so the env lives; xdist workers escape the emulator, so shard by hand.
-6. **The person's, waiting, on the desk (`fogbank-isles/desk` since the org rename of 2026-12-03, same numbers):**
-   #516 re-save the AlphaGenome download page signed in, to `data/input/alphagenome_download_page.html`: when done,
-   diff it against `docs/vendor/alphagenome_download_page.html.gz`, vendor it dated, update
-   `docs/UPSTREAM_ALPHAGENOME.md`'s verdict. #348 (VCF filing) still open, default stands. #515 done by the person
-   (2026-12-05/06): one branch left, `liaison/deps-2026-12-01`, both commits on main by `git cherry`; the desk refused
-   a Done of mine (the person's Done stands), so it is the person's to `-D` whenever; mention it only if asked.
+6. **The person's, waiting, on the desk (`fogbank-isles/desk`):** #348 (VCF filing) still open, default stands.
+   #515 done by the person (one branch left, `liaison/deps-2026-12-01`, both commits on main; theirs to `-D`).
+   #516 done 2026-12-06: page re-read, AVI still Permissive, vendored as its classification only (f513a1f3);
+   the motif-table lever and the stale "three artifacts" prose sent to the lead (647537089). Told the person that
+   the 2026-09-10 `alphagenome_download_page.html.gz`, tracked in this public repo, carries their name and email;
+   removing it rewrites history, theirs.
 
 Lesson (twice, 2026-11-24 and 2026-11-26): never type an id into a message before it exists; send, then cite.
 
