@@ -69,6 +69,7 @@ from just_dna_enricher.locations import (
     default_opentargets_cache_dir,
     default_strchive_cache_dir,
     env_value,
+    ipd_imgt_hla_reference_with_reason,
     manifest_attests,
     manifest_coverage,
     parquet_footer_ok,
@@ -76,7 +77,6 @@ from just_dna_enricher.locations import (
     pulled_from,
     pulled_groups,
     read_snapshot_manifest,
-    resolve_ipd_imgt_hla_reference,
     snapshot_record_missing,
 )
 from just_dna_enricher.resolver import EnsemblReferenceError
@@ -1764,7 +1764,9 @@ def ensure_ipd_imgt_hla_snapshot(
     source: Path | None = None,
 ) -> Path:
     """Reuse the host's release, fetching a missing pair directly from the curators."""
-    held = resolve_ipd_imgt_hla_reference(ipd_imgt_hla_cache)
+    held, reason = ipd_imgt_hla_reference_with_reason(ipd_imgt_hla_cache)
+    if reason is not None:
+        raise ipd_imgt_hla_build.IpdHlaUnavailable(reason)
     if held is not None:
         return held
     directory = Path(

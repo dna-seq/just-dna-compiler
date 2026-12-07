@@ -13,13 +13,14 @@ from just_dna_format.spelling import gene_key
 
 from just_dna_enricher.download import ensure_ipd_imgt_hla_snapshot
 from just_dna_enricher.ipd_imgt_hla_build import AlleleLists, IpdHlaUnavailable, load_lists
+from just_dna_enricher.ipd_imgt_hla_snapshot import IpdHlaSnapshotError
 from just_dna_enricher.licensing import (
     IPD_IMGT_HLA_TERMS,
     effective_declared_use,
     merge_sources_file,
     withdraw_stale_dataset,
 )
-from just_dna_enricher.locations import resolve_ipd_imgt_hla_reference
+from just_dna_enricher.locations import ipd_imgt_hla_reference_with_reason
 from just_dna_enricher.net import could_not_ask_reason
 from just_dna_enricher.verification import examples
 
@@ -131,15 +132,18 @@ def check_names(
     """
     if not names:
         return None
-    reference = resolve_ipd_imgt_hla_reference()
+    reference, problem = ipd_imgt_hla_reference_with_reason()
     try:
-        if reference is None and download and not offline:
+        if reference is None and problem is None and download and not offline:
             declared, _ = effective_declared_use(directory, IPD_IMGT_HLA_TERMS, "unstated")
             reference = ensure_ipd_imgt_hla_snapshot(declared_use=declared)
         if reference is not None:
             return compare(names, load_lists(reference))
-        reason = "offline" if offline else "no_reference"
-        why = "no local snapshot"
+        reason = "offline" if offline and problem is None else "no_reference"
+        why = problem or "no local snapshot"
+    except IpdHlaSnapshotError as exc:
+        reason = "no_reference"
+        why = str(exc)
     except (IpdHlaUnavailable, OSError) as exc:
         reason = could_not_ask_reason(exc)
         why = str(exc)
