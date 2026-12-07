@@ -2490,6 +2490,33 @@ so the gate is honest (the gate audit has its row). If it unparks, the recommend
 
 **Residuals** none yet.
 
+## RM500 — a CPIC draft given a FASTA whose contig fails its digest says the reference could not be read, and never names the FASTA
+
+**Severity** low · **Status** open — **a patch, on `main`** (proposed by triage 2026-12-07; the pm sizes) ·
+**Owner** enricher (`pgx_draft._reference_reader`, `cpic_notation.NOT_SPELLED_EXPLANATION`) · **Motivating case** S179 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-07) · *related* RM253, RM385, S180
+
+**What was seen.** `just-dna-enricher draft <dir> --gene UGT1A1 --use non-commercial --offline` prints the same
+warning with `--sequence-uri` naming Ensembl's `Homo_sapiens.GRCh38.dna.primary_assembly.fa` and with no FASTA at
+all (reproduced 2026-12-07 on `main`): "6 defining allele(s) … not spelled — … the reference could not be read this
+run (offline, an unreachable sequence service, or a contig with no refget accession)". UGT1A1 is on chromosome 2,
+which that file does not bind (its digest differs from the refget accession), and none of the three causes the
+sentence lists is that one.
+
+**What the CIViC drafter already does.** `civic_draft`'s reader adds `SequenceProxy.local_read_problem` to a set
+whenever a local-FASTA read returns nothing, and its anchored-indel withhold appends those sentences. The CPIC
+reader (`pgx_draft._reference_reader`) collects nothing, so the per-reason warning in `_haplotype_rows` has no
+detail to give.
+
+**The fix.** Collect at the reader, as CIViC does (`bases is None and sequences.local_fasta`), and append the
+collected sentences to the `reference_unreadable` warning after its fixed text, which stays as it is (a warning's
+text is an API). Collected at the reader rather than per reason code: `reference_unreadable` is also returned for a
+repeat run clipped by the read window and for a failed left-align on a FASTA that binds, and those must not gain a
+FASTA sentence. Tests: a contig that fails its digest gains the detail; offline with no FASTA reads byte for byte as
+today; a FASTA that binds adds nothing.
+
+**Residuals** none at filing.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

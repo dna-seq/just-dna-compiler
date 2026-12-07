@@ -59,6 +59,9 @@ observed rather than of what was decided.
 
 ## S179 — A CPIC draft given a FASTA that does not bind says the reference could not be read, and never names the FASTA
 
+**Status — accepted, filed as RM500, a patch on `main` (the pm sizes it).** Reproduced on `main` 2026-12-07: `just-dna-enricher draft <dir> --gene UGT1A1 --use non-commercial --offline` prints the same three-cause warning with `--sequence-uri` naming Ensembl's primary assembly and with no FASTA. The fix takes your second way: the CPIC reader collects `local_read_problem` for a local-FASTA read that returns nothing, as `civic_draft` does, and the `reference_unreadable` warning appends those sentences after its fixed text, which stays word for word for anyone grepping it. It is collected at the reader rather than per reason, because the same reason also covers a repeat run clipped by the read window and a failed left-align on a FASTA that binds. Your 0.48.28 note is the right meanwhile; once the patch ships, the enricher's own warning names the contig.
+<!-- triaged: filed RM500 (a patch) · sha 441a543fd6a1 -->
+
 *Against enricher 0.10.0 from PyPI, through just-module-creator 0.48.27's `draft_from_cpic(sequence_uri=...)`.*
 
 **What we ran.** Our tester drafted UGT1A1 from CPIC with `offline=true` three ways
@@ -83,6 +86,9 @@ answers (`574e749`, from `SequenceProxy.contig_identity()`), so our authors see 
 API or CLI draft still gets the three wrong causes.
 
 ## S180 — ENRICHING.md's FASTA section does not say that Ensembl's GRCh38 FASTA binds only 10 of 25 contigs
+
+**Status — accepted, fixed on `main` in `0f33cb34`, text only.** Measured here 2026-12-07 with `SequenceProxy.contig_identity()`: Ensembl's `Homo_sapiens.GRCh38.dna.primary_assembly.fa` binds 10 of 25 (4, 5, 8, 11, 14, 15, 18, 19, 20, MT), the same 15 failing as yours, and NCBI's `GCF_000001405.40` binds 25. The section now names Ensembl's file and UCSC's `hg38.fa` (10 of 25, S165's figure) as binding 10, and says the Ensembl MT file in the example binds because MT is one of its 10. The cause is not established, so the doc gives none: a per-contig letter count over NCBI's 3 GB file did not finish here in 15 minutes, and one file's counts would show a correlation at best. It is on `main` now; no package moves.
+<!-- triaged: answered, a docs fix on main (0f33cb34) · sha 64f7ea262d2b -->
 
 *Against `docs/ENRICHING.md` at `v0.10.0`.*
 
