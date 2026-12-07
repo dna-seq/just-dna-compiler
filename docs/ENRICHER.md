@@ -785,6 +785,11 @@ agreed, but only ten whole sequences matched. The reader saves the computed dige
 and invalidates them when the size or modification time of the FASTA or index changes. On a read-only
 volume it logs once and shares the digests in memory across readers in the process.
 
+Both `.fai` and `.refget.json` take the process umask on creation (`0644` under umask `022`)
+and keep their existing mode on replacement. The digest sidecars written by 0.10 are `0600`,
+so re-hashing leaves those files private. To share one with the reference's group, run
+`chmod g+r` on the `.refget.json` file once. Later cache refreshes keep that permission.
+
 To plan an offline run, ask about the chromosomes its indels use. With a local FASTA, the mapping
 is keyed by canonical chromosome (`MT` for `chrM`). Each frozen `FastaContigIdentity` gives `chrom`,
 `fasta_name` (the name in the index), `expected_accession`, `found_digest` and `status`.
@@ -832,8 +837,6 @@ refget digest. The reader skips alt, patch and unplaced contigs. Unpack the FAST
 `<path>.fai` beside it and prints the index path and contig count. `samtools faidx PATH` writes the
 equivalent five-column index. Python hosts can call `just_dna_enricher.fasta.write_fasta_index(path)`
 to get the index path. A malformed FASTA raises `FastaConfigurationError` and preserves any existing index.
-Each successful write gives the index the permissions of an ordinary file created under the process’s
-umask, including when rebuilding an existing index.
 
 Indexing reads the FASTA once. The first full `contig_identity()` pass took 393 s here and later
 calls read the cached digests. UCSC's `hg38.fa` and

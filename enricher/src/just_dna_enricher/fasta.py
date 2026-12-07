@@ -12,7 +12,6 @@ from functools import lru_cache
 from pathlib import Path
 from typing import BinaryIO
 from urllib.parse import unquote, urlsplit
-from uuid import uuid4
 
 from ga4gh.core import digests
 from just_dna_format.layout import atomic_writer
@@ -227,21 +226,9 @@ def write_fasta_index(path: Path) -> Path:
                     f"before first contig, line 1: compressed FASTA is unsupported: {path}"
                 )
             entries = _scan_index(stream)
-        # A shared reference index takes ordinary creation permissions under the operator's umask.
-        # Only clean up after exclusive creation succeeds: a colliding name belongs to another writer.
-        part_path = index.with_name(f".{index.name}.{uuid4().hex}.part")
-        part = part_path.open("x", encoding="utf-8", newline="\n")  # noqa: SIM115 — closed before replace
-        try:
-            with part:
-                for entry in entries:
-                    part.write(
-                        f"{entry.name}\t{entry.length}\t{entry.offset}\t{entry.bases}\t{entry.width}\n"
-                    )
-                part.flush()
-                os.fsync(part.fileno())
-            part_path.replace(index)
-        finally:
-            part_path.unlink(missing_ok=True)
+        with atomic_writer(index, newline="\n") as handle:
+            for entry in entries:
+                handle.write(f"{entry.name}\t{entry.length}\t{entry.offset}\t{entry.bases}\t{entry.width}\n")
     except OSError as exc:
         raise FastaConfigurationError(f"cannot index FASTA {path}: {exc}") from exc
     return index
