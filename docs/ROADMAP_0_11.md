@@ -431,17 +431,30 @@ supplement's licence, and whether `quote_source` stays per article. Those questi
 the enricher's own choices except the dependency weight and the licence reading, which are the real fork.
 
 **Built (2026-12-07, on the `0.11` branch).** Half 1 adds the optional `supplementary_files` flag
-to the per-article row. The manifest and pass now settle a body miss only on an explicit false.
-The pass names the affected articles, reads the flag on a re-run, and leaves the files themselves
-unsearched.
+to the per-article row. The manifest and pass settle a body miss only on an authored false.
+The pass names the affected articles and leaves the supplementary files unsearched. For INTEGRATION,
+upgrade readers before writing the column and recompile pre-0.11 pins to correct the manifest's
+`literature.quotes_checked`. An old pin already means unknown, so that correction needs no online
+back-fill.
 
-**Residuals** Half 2 is sized for 0.12. Fetching and searching supplements, choosing PDF and
-spreadsheet readers and their runtime dependencies, setting archive size limits, checking reuse
+**Fixed in review round 1 (2026-12-07).** A blank flag on a cited pin rides spare capacity in an
+existing Europe PMC PMID search. If that batch fails, only the required IDs are retried. A pass
+with no PMID lookup has no supplement lookup either. The pass records affirmative search, preprint
+or JATS evidence and preserves a stored true when a later lookup returns `N`. Both article routes
+use the public client surface and accept 0.10 text-only implementations.
+
+**Residuals** A reliable search or preprint negative still needs a recorded real payload checked
+against the article. Pins beyond the spare batch capacity, or handled by a client without a known
+batch size, can remain blank. A false written by the unreleased RM496 build is indistinguishable
+from an authored false. Anyone who ran that build must clear or correct that cell if its absence
+claim came only from Europe PMC. Half 2 is sized for 0.12. Fetching and searching supplements,
+choosing PDF and spreadsheet readers and their runtime dependencies, setting archive size limits, checking reuse
 terms per supplement, adding `supplement` to `quote_source`, and recording the search source when
 body and supplement both yield hits all remain for that minor. The 0.11 cut owes the upgrade note
 for pre-0.11 rows and manifests, and the release records for the corrected literature derivation.
-Full-suite verification of the regex workers and the local HTTP fixtures needs a host that permits
-Unix-domain and loopback sockets. The asynchronous HTTPX network-fence check also timed out here.
+Full-suite verification of the regex workers, local HTTP fixtures and loopback reachability needs
+a host that permits Unix-domain and loopback sockets. The asynchronous HTTPX network-fence
+check also timed out in this sandbox.
 
 # After 0.10: the methylation minor, undated
 

@@ -1725,8 +1725,8 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   fields, so `list(LiteratureRow.model_fields)` is exactly right, and the renderer is generic.
   Corollary the docs now state: **merge-not-clobber means a re-run does not back-fill** the new licence
   columns onto rows written before 0.6 — delete the sidecar to re-derive. RM496 gives the supplement
-  flag its own merge rule. A blank leaves body misses unchecked, so an online re-run asks for that
-  field on cited pins and can settle their recorded misses without fetching the body again.
+  flag its own merge rule. A blank leaves body misses unchecked. Cited pins can share spare places in a PMID lookup
+  to record positive evidence. That evidence explains a miss and leaves it unchecked.
 
 - `@the-tier-that-answered-is-part-of-the-answer` — **A coverage number that does not name the
   granularity it was measured at is two numbers pretending to be one (RM167).** LitVar2 indexes the

@@ -22,6 +22,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from just_dna_enricher import literature
 from just_dna_enricher.clients import LookupClients
 from just_dna_enricher.eutils import EutilsClient, EutilsSettings
 from just_dna_enricher.literature import (
@@ -510,3 +511,57 @@ def test_live_a_biorxiv_preprint_is_checked_and_its_quote_found(tmp_path: Path) 
     result = enrich_literature(spec, eutils=_NeverAsked(), bioc=_NeverAsked())
     [checked] = result.doi_citations
     assert (checked.exists, checked.fulltext_status, checked.quotes_found) == (True, "retrieved", 1)
+
+
+@pytest.mark.parametrize(("search_flag", "listing_flag"), [("N", None), (None, False)])
+def test_preprint_negative_leaves_body_miss_unsettled(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, search_flag: str | None, listing_flag: bool | None
+) -> None:
+    record = _DOI_SEARCH[_PREPRINT]["resultList"]["result"][0]
+    monkeypatch.setitem(record, "hasSuppl", search_flag)
+    monkeypatch.setitem(_REPO_METADATA["metadata"], "hasSupplements", listing_flag)
+    spec = _spec(
+        tmp_path / "s", f"rsid,pmid,doi,provenance_quote\nrs334,{PMID_NONE},{_PREPRINT},{_NOT_IN_TEXT}\n"
+    )
+    [checked] = _run(spec).doi_citations
+    assert checked.supplementary_files is None
+    assert checked.quotes_checked() == 0
+    assert _records(spec)["provenance_quote"].skipped == "no_reference"
+
+
+def test_pass_uses_text_only_preprint_client(tmp_path: Path) -> None:
+    client = _epmc()
+    calls: list[str] = []
+
+    class TextOnlyClient:
+        record_for_doi = staticmethod(client.record_for_doi)
+
+        def fetch_preprint_fulltext(self, preprint_id: str) -> str:
+            calls.append(preprint_id)
+            return _NOT_IN_TEXT
+
+    spec = _spec(
+        tmp_path / "s", f"rsid,pmid,doi,provenance_quote\nrs334,{PMID_NONE},{_PREPRINT},{_NOT_IN_TEXT}\n"
+    )
+    [checked] = _run(spec, europepmc=TextOnlyClient()).doi_citations
+    assert calls == [_REPO_METADATA["id"]]
+    assert (checked.quotes_found, checked.supplementary_files) == (checked.quotes_authored, None)
+
+
+def test_public_article_result_and_text_only_delegation() -> None:
+    pmc = next(r for r in _EPMC_SEARCH["resultList"]["result"] if r.get("pmcid"))
+    preprint_id = _REPO_METADATA["id"]
+    client = _epmc()
+    article = client.fetch_article(pmc["pmcid"])
+    preprint = client.fetch_article(preprint_id, preprint=True)
+    assert article.text == client.fetch_fulltext(pmc["pmcid"])
+    assert preprint.text == client.fetch_preprint_fulltext(preprint_id)
+    assert preprint.supplementary_files is _REPO_METADATA["metadata"]["hasSupplements"]
+
+    class CustomArticles(EuropePmcClient):
+        def fetch_article(self, identifier: str, *, preprint: bool = False) -> literature.ArticleText | None:
+            return {pmc["pmcid"]: article, preprint_id: None}[identifier]
+
+    custom = CustomArticles()
+    assert custom.fetch_fulltext(pmc["pmcid"]) == article.text
+    assert custom.fetch_preprint_fulltext(preprint_id) is None
