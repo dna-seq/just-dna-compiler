@@ -237,8 +237,11 @@ def write_fasta_index(path: Path) -> Path:
     return index
 
 
-def _stamp(stat: os.stat_result) -> tuple[int, int]:
-    return stat.st_size, stat.st_mtime_ns
+type _FileStamp = tuple[int, int, int, int]
+
+
+def _stamp(stat: os.stat_result) -> _FileStamp:
+    return stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino
 
 
 @dataclass
@@ -254,7 +257,7 @@ _STATES_LOCK = threading.Lock()
 
 
 @lru_cache(maxsize=64)
-def _cache_state(path: Path, fasta_stamp: tuple[int, int], index_stamp: tuple[int, int]) -> _CacheState:
+def _cache_state(path: Path, fasta_stamp: _FileStamp, index_stamp: _FileStamp) -> _CacheState:
     return _CacheState()
 
 
@@ -310,7 +313,7 @@ class FastaReference:
         self._digests = self._load_cache()
 
     def current(self) -> bool:
-        """Whether the FASTA and its index still have their opening sizes and modification times."""
+        """Whether both the FASTA and its index still match their opening file stamps."""
         return self.stamp == _stamp(self.path.stat()) and self.index_stamp == _stamp(self.index.stat())
 
     def _load_cache(self) -> dict[str, str]:

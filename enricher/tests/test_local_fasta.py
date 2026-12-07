@@ -7,6 +7,7 @@ import json
 import os
 import shutil
 import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import FrozenInstanceError, replace
@@ -73,8 +74,12 @@ def _mt_deletion() -> tuple[tuple[str, int, str, str], str]:
 
 
 def _change_one_base(fasta: Path) -> None:
-    header, sep, body = fasta.read_bytes().partition(b"\n")
-    fasta.write_bytes(header + sep + (b"A" if body[:1] != b"A" else b"C") + body[1:])
+    with fasta.open("r+b") as stream:
+        stream.readline()
+        offset = stream.tell()
+        first = stream.read(1)
+        stream.seek(offset)
+        stream.write(b"A" if first != b"A" else b"C")
 
 
 def _mt_with_headers(fasta: Path, headers: list[str]) -> None:
@@ -382,6 +387,60 @@ def test_digests_persist_and_expire(fasta: Path, monkeypatch: pytest.MonkeyPatch
     assert counted.call_count == 2
     assert cache.read_bytes() != first_write
     assert oct(S_IMODE(cache.stat().st_mode)) == oct(0o644)
+
+
+@pytest.mark.parametrize("replace_file", [False, True], ids=["in-place", "replace"])
+def test_identity_after_edit_with_restored_mtime(fasta: Path, replace_file: bool) -> None:
+    uri = _proxy(fasta).uri
+    reader = FastaReference(uri)
+    original = reader.contig_identity("MT")["MT"]
+    assert original.status == "bound"
+    before = fasta.stat()
+    if replace_file:
+        replacement = fasta.with_suffix(".new")
+        shutil.copyfile(fasta, replacement)
+        _change_one_base(replacement)
+        replacement.replace(fasta)
+    else:
+        _change_one_base(fasta)
+    os.utime(fasta, ns=(before.st_atime_ns, before.st_mtime_ns))
+    after = fasta.stat()
+    if not replace_file and after.st_ctime_ns == before.st_ctime_ns:
+        # Give a coarse filesystem clock a tick before restoring the mtime again.
+        time.sleep(1.1)
+        os.utime(fasta, ns=(before.st_atime_ns, before.st_mtime_ns))
+        after = fasta.stat()
+        if after.st_ctime_ns == before.st_ctime_ns:
+            pytest.skip("filesystem preserves ctime across this in-place edit and mtime restore")
+    assert (after.st_size, after.st_mtime_ns) == (before.st_size, before.st_mtime_ns)
+    assert (after.st_ino != before.st_ino) == replace_file
+
+    observed = FastaReference(uri).contig_identity("MT")["MT"]
+    assert observed.status == "digest_mismatch"
+    assert observed.found_digest != original.found_digest
+    assert observed.found_digest == "SQ." + digests.sha512t24u(_bases(fasta))
+    assert not reader.current()
+
+
+def test_old_identity_cache_rehashes_once(fasta: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    uri = _proxy(fasta).uri
+    reader = FastaReference(uri)
+    digest = "SQ." + digests.sha512t24u(_bases(fasta))
+    stamps = {}
+    for key, path in (("fasta", fasta), ("fai", reader.index)):
+        stat = path.stat()
+        stamps[key] = [stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino]
+    cached = {REFGET_GRCh38["MT"]: digest}
+    old_stamps = {key: stamp[:2] for key, stamp in stamps.items()}
+    reader.cache.write_text(json.dumps(old_stamps | {"digests": cached}))
+    counted = Mock(wraps=digests.sha512t24u)
+    monkeypatch.setattr(digests, "sha512t24u", counted)
+
+    assert FastaReference(uri).contig_identity("MT")["MT"].found_digest == digest
+    counted.assert_called_once()
+    assert json.loads(reader.cache.read_bytes()) == stamps | {"digests": cached}
+    assert FastaReference(uri).contig_identity("MT")["MT"].found_digest == digest
+    counted.assert_called_once()
 
 
 def test_read_only_reference_works_in_memory(

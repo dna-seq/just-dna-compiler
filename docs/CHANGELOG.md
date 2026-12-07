@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-07 — RM480: the FASTA identity cache detects an edited base under a restored mtime (a minor, for 0.11)
+
+A fresh reader re-hashes the requested contig when the FASTA's change time or inode changes,
+even if its size and modification time match the cached values. The same check covers the index.
+Readers refresh older two-field caches on first use.
+
 ## 2026-12-07 — RM479: an unreadable local FASTA withholds the affected read (a minor, for 0.11)
 
 Removing an open FASTA during enrichment now leaves the affected REF checks unread and indels

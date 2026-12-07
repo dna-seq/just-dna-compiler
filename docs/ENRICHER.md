@@ -782,9 +782,19 @@ chromosome fold accepts names such as `chr1` and `1`, or `chrM` and `MT`. The re
 the versioned GRCh38 primary RefSeq names, including `NC_000001.11` and `NC_012920.1`. The index
 may contain alt, patch and unplaced contigs. Two entries naming the same primary are ambiguous and
 the reader refuses the index. In the Ensembl primary assembly trial all 25 chromosome lengths
-agreed, but only ten whole sequences matched. The reader saves the computed digests atomically in `<path.fa>.refget.json`
-and invalidates them when the size or modification time of the FASTA or index changes. On a read-only
-volume it logs once and shares the digests in memory across readers in the process. Concurrent
+agreed, but only ten whole sequences matched.
+
+The reader saves computed digests atomically in `<path.fa>.refget.json`. It records the size,
+modification time (mtime), status-change time (ctime) and inode number of both the FASTA and its
+index, with both times in nanoseconds. A change to any of these values invalidates the cached digests.
+Restoring the mtime after a same-size in-place edit still exposes the edit if ctime advances.
+Replacing or restoring a file with a different inode also triggers a re-hash. On a filesystem
+where ctime stays the same, a same-size in-place edit with the mtime restored can go undetected.
+A copy or restore that reproduces all four values can likewise leave stale digests in use.
+
+Older caches record only size and mtime. The reader re-hashes each requested contig once and
+writes the new key when it saves the digest. On a read-only volume it logs once and shares
+the digests in memory across readers in the process. Concurrent
 requests for the same contig share one hash. Different contigs can hash in parallel, including while
 a completed digest is being written. One writer collects the digests that arrive during publication
 and saves them before it finishes.
