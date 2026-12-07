@@ -71,6 +71,13 @@ gets the same warning as for `conclusion`. Validate and compile append the field
 `conclusion_names_other_genotype` text. The same slip in two fields gives two warnings, and a hint
 points to each affected cell.
 
+## 2026-12-07 — RM481: each mirrored site gets one fill warning (a minor, for 0.11)
+
+When an authored coordinate row claims the deletion at `11:108256251:CT:C`, the compiler reports
+that it skipped the rsID row's fill on that deletion. Earlier it could also say that it filled both
+spellings. The compiler now counts each mirrored position once under
+`rsid_genotype_reads_as_two_events` for that rsID, even when several authored genotypes occur there.
+
 ## 2026-12-07 — RM469: the warning-text walk covers every enricher module (a minor, the `0.11` branch)
 
 A warning added to an older enricher module now fails the suite until its stable fragment is in

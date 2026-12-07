@@ -241,16 +241,17 @@ against the **union** of every locus a key resolves to, never per-expanded-row, 
 position, `C>CT` and `CT>C` both hold the strings `C` and `CT`, so an rsID row's `C/CT` is hosted by both,
 yet it means an inserted T on one and a deleted T on the other. The fill reads `ResolutionRow.placement_verdict`
 there: the spellings a second source placed as `same_event` are filled, and the others are not. If both are
-witnessed, the rsID names both events, so both stay, and a warning says so once
-per rsID in both modes. If none is (`unplaced` on every spelling, RM453, 0.8.10), that is no evidence for
-either: both stay, under a warning saying the source asked "placed neither as the same event". 0.8.9 left that
+witnessed, the rsID names both events, so both stay, and a warning says so in both compile modes. If none is (`unplaced` on every
+spelling, RM453, 0.8.10), that is no evidence for either: both stay, under a warning saying the source asked "placed neither as the same event". 0.8.9 left that
 row unpositioned instead. If no second source was asked at all (`placement_verdict` empty at the site), both
 stay as before 0.8.9, and the warning says so. A site whose only recorded verdict is `undecided` (the witness
 could not judge, as a run with no reference sequence writes) reads the same way: both stay, under a sentence
 saying the source asked "could not decide whether either is the same event". Whatever the witness, an expansion member re-keyed onto an
 authored coordinate row's exact `(variant_key, genotype)` is not filled: the coordinate row picks its event, and
-the warning names the key. Since 0.10 the mirrored-site fill sentences carry
-`rsid_genotype_reads_as_two_events` in both compile modes (RM460). The finding is actionable even when
+the warning names the key. Since 0.11 the compiler chooses that warning after the claimed rows have
+been filtered out. Each mirrored position under an rsID gets one finding in the summary. If genotypes
+at that position fill different spellings, the finding gives the fill for each genotype. Since 0.10 the mirrored-site
+fill sentences carry `rsid_genotype_reads_as_two_events` in both compile modes (RM460). The finding is actionable even when
 a witness narrows the fill to one spelling. Replacing the rsID-only row with the intended event’s
 coordinate clears the ambiguity. Where authored rows claim every spelling, the rsID row keeps
 no position, and the sentence naming the claimed keys still carries `rsid_genotype_reads_as_two_events`: a code
