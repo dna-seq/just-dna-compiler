@@ -87,7 +87,18 @@ from an exact one (a field in the lane reply, or a registry version), which is t
 compares each key column of `POST /lanes/{lane}/{table}` as `KEY_COMPARES` says. What is left here is this item's
 design question: how the holder tells a folding proxy from an exact one before it sends those keys again.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** The holder sends folded and joined keys and checks
+each reply's `compares` against the local column's `described` text. If any requested fold or split
+is unconfirmed, the whole lookup falls to Hugging Face. With that route off, the refusal names the
+column and the needed and reported comparisons. Whole-cell exact keys still work with older proxies.
+The holder uses the lane reply directly and makes no registry version request.
+
+**Residuals** The registry's small JSON/CSV reader advertises `case-insensitively` for gene and symbol.
+Its STRchive and ACMG tables are outside the remote lane roster. The remote tables with declared folds
+or splits are parquet. Registry 0.35.0 reports `by gene_key` but lowercases stored gene symbols,
+whereas the local reader applies Unicode case folding. For example, a stored `ſLCO1B1` lowercases
+to `ſlco1b1` and folds to `slco1b1`. The holder trusts the stated comparison. Matching such spellings on the proxy
+requires its parquet filter to perform the fold it reports.
 
 ## RM472 — the answer store keeps an anchored indel's raw REST record, so a replay with no sequence service withholds what the live run anchored
 
