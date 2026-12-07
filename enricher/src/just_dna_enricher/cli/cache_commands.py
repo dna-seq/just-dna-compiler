@@ -192,8 +192,9 @@ def cache_status_() -> None:
             # Neither present nor absent: something is at the place the lane looks and it is not a
             # snapshot. A pull or build will be refused here (`prepare` never deletes), so the line
             # says what to do instead of pointing at a command that will decline.
+            reason = f" ({status.occupied_reason})" if status.occupied_reason else ""
             typer.secho(
-                f"  {lane.name:13} occupied {status.looked_in} holds no {lane.name} snapshot; "
+                f"  {lane.name:13} occupied {status.looked_in} holds no {lane.name} snapshot{reason}; "
                 f"move it aside (or `cache prune --only {lane.name}` if it is a retired file)",
                 fg=typer.colors.RED,
             )

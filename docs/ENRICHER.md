@@ -503,6 +503,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `opentargets_build` | **`[dev]`** builder (0.8, RM333): one pinned Platform release (26.09) mirrored from EBI's FTP over https → the flattened lane snapshot + `release.json`; `subset_snapshot` cuts a regional or test slice | `polars` (lazy), `httpx` |
 | `ipd_imgt_hla` | HLA allele assignment, withdrawal and release-specific absence | format PGx grammar, compiler table registry |
 | `ipd_imgt_hla_build` | Fetch the tagged IPD lists and licence, verify the release, and install the verbatim files per host | `httpx`, format snapshot |
+| `ipd_imgt_hla_snapshot` | Read the installed lists and licence, checking their bytes against the recorded digests | format integrity and snapshot |
 | `strchive` | RM165: the STRchive repeat-locus catalogue — the `repeat_alleles.csv` band cross-check (offline, reports only) | format `binning`, compiler `load_csv_rows` |
 | `strchive_validity` | Records locus assertions for the module’s genes (RM498) | `strchive`, `gene_validity` |
 | `strchive_build` | RM165 builder: download `STRchive-loci.json` + `release.json`. Core `httpx` only, no parquet and no `[dev]` extra | `httpx` |
@@ -2007,10 +2008,16 @@ headers. Their original bytes live under `data/`. The root carries the tagged li
 `ipd-imgt-hla build` with the path to `Allelelist.txt` beside `Deleted_alleles.txt` and `LICENCE.md`.
 
 For Python callers, `locations.default_ipd_imgt_hla_cache_dir` gives the default lane directory.
-`resolve_ipd_imgt_hla_reference` returns the selected directory if both lists, the licence and the
-release record exist, or `None` if any file is missing. `IpdHlaClient.fetch` reads a file from the
-pinned tag. `load_lists` verifies the installed files against the snapshot before returning
-`AlleleLists`, which carries the assigned names, deletion descriptions and attribution.
+On every resolve, `resolve_ipd_imgt_hla_reference` hashes both lists against the per-file
+`source_sha256` map in `release.json` and the installed `LICENSE.txt` against `license_sha256`.
+It returns the selected directory when the files match, or `None` otherwise.
+`locations.ipd_imgt_hla_reference_with_reason` also returns the reason a copy failed verification. For a damaged copy,
+`cache status` reports `occupied` and names the snapshot path and the failed file. `cache pull`
+and `cache prepare` report the same reason and leave the files available for inspection. Move the
+damaged copy aside and run `cache pull --only ipd_imgt_hla` to provision a fresh copy.
+`enrich` records `no_reference` and that reason for the HLA check, including offline.
+`IpdHlaClient.fetch` reads a file from the pinned tag. `load_lists` parses the bytes it verified
+and checks the lists’ release before returning the assigned names, deletion descriptions and attribution.
 
 For a module naming HLA alleles, `enrich` reads `allele_function.csv`, compares the gene symbol
 case-insensitively and preserves the allele fields and expression suffix. The verification detail
@@ -6907,7 +6914,7 @@ and `EnsemblResolver` are the latter, and are exempt from the contract suite for
 | `litvar` | `LitvarError` | `LitvarUnavailable`, `LitvarRetired` (under the one before it) |
 | `mitomap` | `MitomapError` | `MitomapUnavailable`, `MitomapRetired` (under the one before it; a 410, RM361) |
 | `pgx` | `PgxEnrichmentError` | — |
-| `ipd_imgt_hla_build` | `IpdHlaUnavailable` | `IpdHlaRetired` (404/410 on the tagged file) |
+| `ipd_imgt_hla_snapshot`, `ipd_imgt_hla_build` | `IpdHlaUnavailable` | `IpdHlaSnapshotError` (local payload verification failed), `IpdHlaRetired` (404/410 on the tagged file) |
 | `strchive` | `StrchiveError` | `StrchiveUnavailable`, `StrchiveRetired` (under the one before it; a 410, RM361) |
 
 **Three surfaces raise a declared family instead of one type (RM288, 0.8).** `cpic_build.ERRORS`,

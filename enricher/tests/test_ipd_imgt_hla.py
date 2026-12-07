@@ -16,7 +16,12 @@ from just_dna_enricher.caches import LANES_BY_NAME
 from just_dna_enricher.cli import app
 from just_dna_enricher.enrich import enrich
 from just_dna_enricher.licensing import IPD_IMGT_HLA_TERMS, read_sources_file, write_sources_csv
-from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME, read_release
+from just_dna_format.snapshot import (
+    RELEASE_FILENAME,
+    SNAPSHOT_DATA_DIRNAME,
+    SNAPSHOT_LICENSE_FILENAME,
+    read_release,
+)
 from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
 from typer.testing import CliRunner
 
@@ -68,6 +73,87 @@ def test_operator_build_status_and_terms(
     assert "present" in line and LABEL in line and lane.unpublished in line
     (out / SNAPSHOT_DATA_DIRNAME / "Deleted_alleles.txt").unlink()
     assert lane.resolve() is None
+
+
+@pytest.fixture(
+    params=["truncate", "edit release", "delete", "licence", "unreadable release", "extra digest"]
+)
+def corrupt_snapshot(
+    request: pytest.FixtureRequest,
+    ipd_files: Path,
+    tmp_path: Path,
+    no_ambient_caches: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> tuple[Path, str, str]:
+    lane = LANES_BY_NAME[LANE]
+    out = tmp_path / LANE
+    build(out, ipd_files)
+    monkeypatch.setenv(lane.env_var, str(out))
+    assert lane.resolve() == out
+    active, deleted = builder.IPD_ALLELE_FILES
+    payload = out / SNAPSHOT_DATA_DIRNAME
+    record = out / RELEASE_FILENAME
+    release = json.loads(record.read_bytes())
+    if request.param == "truncate":
+        path = payload / active
+        path.write_bytes(path.read_bytes()[:-1])
+    elif request.param == "edit release":
+        path = payload / deleted
+        release["source_sha256"][deleted] = release["source_sha256"][active]
+        record.write_text(json.dumps(release))
+    elif request.param == "delete":
+        path = payload / deleted
+        path.unlink()
+    elif request.param == "licence":
+        path = out / SNAPSHOT_LICENSE_FILENAME
+        path.write_bytes(path.read_bytes()[:-1])
+    elif request.param == "unreadable release":
+        path = record
+        record.write_text("{")
+    else:
+        path = payload / "other.txt"
+        release["source_sha256"][path.name] = release["source_sha256"][active]
+        record.write_text(json.dumps(release))
+    return out, path.name, request.param
+
+
+def test_resolver_withholds_corrupt_payload(corrupt_snapshot: tuple[Path, str, str]) -> None:
+    out, _, _ = corrupt_snapshot
+    assert LANES_BY_NAME[LANE].resolve(out) is None
+
+
+def assert_payload_reason(text: str, snapshot: tuple[Path, str, str]) -> None:
+    directory, filename, damage = snapshot
+    assert f"IPD-IMGT/HLA snapshot at {directory}: " in text
+    if damage in {"delete", "unreadable release"}:
+        assert f"{filename} is missing or unreadable" in text
+    elif damage == "extra digest":
+        assert f"{RELEASE_FILENAME} records unexpected list {filename}" in text
+    else:
+        assert f"{filename} has no matching digest in {RELEASE_FILENAME}" in text
+
+
+@pytest.mark.parametrize("command", ["status", "pull", "prepare"])
+def test_cache_reports_corrupt_payload(command: str, corrupt_snapshot: tuple[Path, str, str]) -> None:
+    args = ["cache", command]
+    if command != "status":
+        args.extend(["--only", LANE])
+    result = CliRunner().invoke(app, args)
+    (line,) = [s for s in result.output.splitlines() if s.strip().startswith(LANE)]
+    assert_payload_reason(line, corrupt_snapshot)
+    assert ("occupied" if command == "status" else "FAILED") in line
+    assert result.exit_code == (0 if command == "status" else 1)
+
+
+def test_enrich_withholds_corrupt_payload(corrupt_snapshot: tuple[Path, str, str], tmp_path: Path) -> None:
+    spec = tmp_path / "spec"
+    shutil.copytree(EXAMPLE, spec)
+    result = enrich(spec, offline=True)
+    (record,) = records(spec)
+    assert_payload_reason(record["detail"], corrupt_snapshot)
+    assert record["skipped"] == "no_reference"
+    assert result.hla_assignment.findings is None and record["release"] is None
+    assert LANE not in {row.source for row in read_sources_file(spec)}
 
 
 @pytest.mark.parametrize("mode", ["best_effort", "strict"])
