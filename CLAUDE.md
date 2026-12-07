@@ -48,8 +48,8 @@ edited as routine work (a sixth, `docs/seats/`, is live: the seats' primings and
   (its `status` column is a **two-token grammar**); `rm171_diff_strategy` (**read before touching the
   MITOMAP lanes** — the increment against ClinVar, never the photocopies, and why `VUS*` is withheld);
   `CLINPGX_ARCHIVES` (**a retired filename still answers 200**, so the builder refuses the old member
-  names); `ALPHAGENOME_ATLAS` (the three bulk artifacts are **not one licence** — only the AVI scores
-  are commercially usable; §2.6 names the four things the Terms need that `SourceRow` cannot say);
+  names); `ALPHAGENOME_ATLAS` (the bulk artifacts are **not one licence** — of the three it probed only the
+  AVI scores are commercially usable, and the page has listed more of both kinds since; §2.6 names the four things the Terms need that `SourceRow` cannot say);
   `GENOMI_SURVEY` (the competitor read of genomi — a *runtime*, not a format; its thirteen-record
   curated catalogue is a `variants.csv` in Python, §7 is a **run** compile refusal rather than a sketch,
   and §8 ranks the seven real annotation gaps, all priced as derived sidecars); `CLAWBIO_SURVEY`
