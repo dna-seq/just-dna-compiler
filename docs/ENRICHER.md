@@ -3041,11 +3041,18 @@ you can also put `--no-answer-store` before the command, for example
 `just-dna-enricher --no-answer-store enrich --rederive ./my_module`. The usual resolver chain and
 `--offline` still decide whether a live client is consulted.
 
-`EnrichmentResult.answer_usage` and the CLI report one line per source and release, for example
+`EnrichmentResult.answer_usage` records counts per source and release. With the store enabled,
+the CLI prints one line per record, for example
 `Answer store https://rest.ensembl.org release=ensembl_116 stored=2 live=0`. Counts are subjects
 served from SQLite and subjects asked live. Release probes, HTTP retries and in-memory hits do not
 increment either count. Each seqrepo accession used has its own release line. The `ld-pairs` command
 also reports this split, and its `requests` count excludes pairs served from SQLite.
+
+With the store off by setting, the report prints one line per source asked live, for example
+`Live lookups (answer store off) https://rest.ensembl.org live=2`. The seqrepo line sums the live
+counts across accessions. In Python, `AnswerUsage.store_enabled` records the setting, and
+`answer_usage_lines(result.answer_usage)` yields the same lines as the CLI. A configured store
+that fails still logs its SQLite warning and reports the usual stored and live counts.
 
 `EutilsClient.db_build` reads the requested database's build and returns `None` if it cannot
 establish one. A caller asking `esummary("clinvar", ...)` uses the ClinVar database's own build.

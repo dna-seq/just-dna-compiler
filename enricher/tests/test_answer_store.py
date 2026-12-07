@@ -189,10 +189,17 @@ def test_corrupt_store_warns_once_and_completes_live(store: Path, caplog: pytest
     store.write_bytes(b"unreadable as sqlite")
     server = Eutils()
     client = server.client()
-    with answer_run():
-        for uid in ["334", "3216883"]:
+    subjects = ["334", "3216883"]
+    with answer_run() as run:
+        for uid in subjects:
             assert client.esummary("snp", [uid])[uid]["uid"] == uid
-    assert sum("answer store" in r.message.lower() for r in caplog.records) == 1
+    (warning,) = [r.message for r in caplog.records if r.name == "just_dna_enricher.answer_store"]
+    assert warning.startswith(f"Answer store {store} unavailable (")
+    assert warning.endswith("). Continuing live.")
+    assert [str(usage) for usage in run.report()] == [
+        f"Answer store {client.settings.base_url.rstrip('/')}?db=snp release={_BUILD['snp'][0]} "
+        f"stored=0 live={len(subjects)}"
+    ]
     assert store.read_bytes() == b"unreadable as sqlite"
 
 

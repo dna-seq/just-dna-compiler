@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-07 — RM486: a bypassed answer store reports live counts per source (a minor, for 0.11)
+
+With `--no-answer-store` or an empty `JUST_DNA_ANSWER_STORE`, the enrichment report prints
+`Live lookups (answer store off)` with each source and its live subject count. Seqrepo reads
+across accessions share one line. With the store enabled, readers can still grep `Answer store `
+for the per-release counts, including a cold store's misses.
+
 ## 2026-12-07 — RM477: atomic sidecar writes preserve file permissions (a minor, for 0.11)
 
 `layout.atomic_writer` gives a new file mode `0o666 & ~umask` and keeps the mode of a file it
