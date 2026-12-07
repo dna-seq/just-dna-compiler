@@ -50,9 +50,13 @@ Rewritten 2026-12-07 (unattended run, the person away since about 2026-12-02).
   registered; walk 175, full suite 8802, strict docs clean, Grok PASS. Its worktree `.worktrees/rm469-fill` is
   unlocked (branch `build/011-rm469` still checked out there). **Batch started 2026-12-07**, one item per build,
   two at once, briefs in `data/interim/lead-011/items/RMnnn.md` (git-ignored), worktrees `.worktrees/011-rmNNN` on
-  `build/011-rmNNN`, logs in the session scratchpad `out/rmNNN/`. **Merged into 0.11** (pushed, 7fc26315): RM476,
-  RM459, RM474, RM477. Reviewing: RM472, RM481 (suites + Grok). Building: RM478, RM479. Left: RM480, RM486 (after
-  RM472), RM482, RM473, RM475, RM496. To tell the liaison for the registry: RM459's residual, registry 0.35 says
+  `build/011-rmNNN`, logs in the session scratchpad `out/rmNNN/`. **Merged into 0.11** (pushed, 63072f53): RM469,
+  RM476, RM459, RM474, RM477, RM481, RM472, RM478, RM479, RM486, RM482, RM480; full suite green at f0e5f7b6 (8891).
+  Left: RM473 (merged with 0.11 in its worktree, suites running, Grok PASS), RM475 and RM496 building. Then: strict
+  docs build alone on 0.11, notes, retro (due: 2026-12-01). Lesson: run schema/tests too per build (the C6 walk
+  caught RM479's undocumented methods only on 0.11, fixed in f0e5f7b6). Open question for the cut: RM482's build
+  flagged INTEGRATION_0_10's status line (re-cut 2026-12-04) and § 1.9's polars version as possibly stale; left as
+  published, unverified. To tell the liaison for the registry: RM459's residual, registry 0.35 says
   `by gene_key` but lowercases where `gene_key` casefolds (differs only on non-ASCII symbols).
   Per build: diff vs item, suite at nice 18 outside the sandbox, strict docs alone, Grok pass/fail, merge into `0.11`
   (merge `0.11` into a second enricher build first: `emitted_texts.py` conflicts). Decided by the lead, recorded in
