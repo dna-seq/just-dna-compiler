@@ -266,7 +266,14 @@ different trigger.
 **What it would be.** An `OSError` from the reference's `stat` or read is a could-not-ask for that read, with a reason
 naming the file, as an outage of a remote sequence service already is.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** A failed stat, open or read of the indexed FASTA
+withholds the affected interval and reports the file and error class. Enrich records unread REF
+checks and withholds indel mints. Ensembl anchoring and the sequence reads used by CIViC and CPIC
+drafting take the same could-not-ask path. Explicit configuration checks retain their existing
+refusals. The FASTA identity cache and the format and compiler contracts are unchanged.
+
+**Residuals** CIViC and CPIC have coverage at their shared `subsequence` boundary. Enrich and
+Ensembl have end-to-end unlink tests.
 
 ## RM480 — the FASTA identity cache is keyed on size and mtime only, so an edited base under a restored mtime reads as bound
 

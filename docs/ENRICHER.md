@@ -824,6 +824,14 @@ at the contig length includes the final base. An interval outside those bounds r
 with the chromosome and its verified length. `SequenceProxy.subsequence` returns `None` for that
 read and memoizes only complete answers. This length check also applies to replies from seqrepo.
 
+If the FASTA or its index disappears or becomes unreadable, the affected read returns `None`,
+even for a previously memoized interval whose file stamps can no longer be checked. The diagnostic
+names the file and the filesystem error class. A run remembers the failed interval and can still
+read other intervals if access returns. A later run can retry the same interval. If every REF read
+fails, enrich records the check as `unreachable`, including under `--offline`. Ensembl withholds a
+locus whose anchor it cannot read. An invalid FASTA URI still raises `FastaConfigurationError`
+(a `ValueError`) when the reference is opened.
+
 Indel alignment reads the upstream flank and the entire REF span together. On GRCh38, an input such
 as `MT:16599 A>AA` therefore has no normalized spelling. The same applies to a deletion anchored at
 the last MT base whose REF extends beyond it. The placement witness leaves a comparison that needs

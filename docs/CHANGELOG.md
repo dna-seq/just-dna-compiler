@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-07 — RM479: an unreadable local FASTA withholds the affected read (a minor, for 0.11)
+
+Removing an open FASTA during enrichment now leaves the affected REF checks unread and indels
+that need the reference unminted. The reason names the file and the filesystem error class. Ensembl
+withholds a locus that needs the missing anchor, and CIViC and CPIC drafting withhold results that
+need those bases. A later run can read the restored reference through the same proxy.
+
 ## 2026-12-07 — RM477: atomic sidecar writes preserve file permissions (a minor, for 0.11)
 
 `layout.atomic_writer` gives a new file mode `0o666 & ~umask` and keeps the mode of a file it

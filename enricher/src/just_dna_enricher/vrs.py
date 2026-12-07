@@ -320,7 +320,7 @@ class VrsMinter:
         """The underlying data proxy, or `None` when offline or unreachable (a normal outcome —
         the caller leaves the indel's id unset, exactly as it leaves an unresolved position unset)."""
         assert self.sequences is not None
-        proxy = self.sequences.proxy()
+        proxy = self.sequences.reference_for_read()
         if isinstance(proxy, FastaReference) and proxy is not self._local_reference:
             self._metadata.clear()
             self._normalized.clear()
@@ -423,7 +423,15 @@ class VrsMinter:
 
     def _mint_normalized(self, chrom: str, start: int, ref: str, alt: str, build: str) -> str | None:
         """Justify an indel/MNV against the reference and mint its id, or return `None`."""
-        proxy = self._data_proxy()
+        key = (chrom, start, ref.upper(), alt.upper(), build)
+        try:
+            proxy = self._data_proxy()
+        except OSError as exc:
+            assert self.sequences is not None
+            if not self.sequences.local_fasta:
+                raise
+            self._failures[key] = self.sequences.local_io_problem(exc)
+            return None
         if proxy is None:
             return None
         try:
@@ -432,7 +440,6 @@ class VrsMinter:
             return None
         if accession is None:
             return None
-        key = (chrom, start, ref.upper(), alt.upper(), build)
         if key in self._normalized:
             return self._normalized[key]
         allele = models.Allele(
@@ -452,7 +459,9 @@ class VrsMinter:
         except Exception as exc:
             assert self.sequences is not None
             self._failures.pop(key, None)
-            if self.sequences.local_fasta:
+            if self.sequences.local_fasta and isinstance(exc, OSError):
+                self._failures[key] = self.sequences.local_io_problem(exc)
+            elif self.sequences.local_fasta:
                 self._failures[key] = f"local FASTA could not normalize an allele on {chrom} ({exc})"
             elif isinstance(exc, OSError):
                 self._failures[key] = f"an indel/MNV whose seqrepo reference was unreachable ({exc})"

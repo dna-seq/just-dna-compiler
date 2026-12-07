@@ -24,7 +24,7 @@ from just_dna_enricher.civic_draft import CivicDraftResult
 from just_dna_enricher.cli import app
 from just_dna_enricher.clinvar_gkm_build import GRCH38_ACCESSIONS
 from just_dna_enricher.cpic_notation import Notation, spell
-from just_dna_enricher.enrich.orchestration import _grch38_window
+from just_dna_enricher.enrich.orchestration import _grch38_window, enrich
 from just_dna_enricher.ensembl import _grch38_base_reader
 from just_dna_enricher.fasta import FastaConfigurationError, FastaReference, _Entry
 from just_dna_enricher.pgx_draft import PgxDraftResult, _reference_reader
@@ -256,6 +256,105 @@ def test_bad_configuration_refused_at_build(fasta: Path, fault: str) -> None:
         SequenceProxy(uri=uri, offline=True).proxy()
 
 
+def test_bad_fasta_uri_still_refuses_a_subsequence() -> None:
+    sequences = SequenceProxy(uri="fasta+file://relative/local.fa")
+    with pytest.raises(FastaConfigurationError, match="expected a local absolute path"):
+        sequences.subsequence(REFGET_GRCh38["MT"], 0, 1)
+
+
+def test_enrich_withholds_when_its_open_fasta_is_unlinked(fasta: Path, no_ambient_caches: Path) -> None:
+    spec = fasta.parent / "module"
+    shutil.copytree(_MODULE, spec)
+    sequences = _proxy(fasta)
+    assert sequences.proxy() is not None
+    fasta.unlink()
+
+    result = enrich(spec, sequences=sequences, offline=True)
+    check = result.ref_check
+    assert check is not None
+    assert (check.source, check.not_checked, check.subjects, check.mismatches) == (
+        "fasta",
+        "unreachable",
+        0,
+        [],
+    )
+    assert check.unread == len(_rows())
+    assert all(str(fasta) in reason and "FileNotFoundError" in reason for reason in check.unread_reasons)
+    record = next(
+        r for r in read_verification(spec / "verification.json").records if r.check == "reference_allele"
+    )
+    assert record.skipped == "unreachable" and "FileNotFoundError" in record.detail
+
+
+def test_indel_mint_withholds_when_its_open_fasta_is_unlinked(fasta: Path) -> None:
+    locus, expected = _mt_deletion()
+    sequences = _proxy(fasta)
+    minter = VrsMinter(sequences=sequences, offline=True)
+    assert minter.mint(*locus) == (expected, "normalized")
+    fasta.unlink()
+    assert minter.mint(*locus) == (None, None)
+    why = minter.why_not(*locus)
+    assert str(fasta) in why and "FileNotFoundError" in why
+
+
+@pytest.mark.parametrize("stage", ["index-stat", "first-open", "reopen", "read"])
+def test_fasta_io_error_withholds_only_that_read(
+    fasta: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, stage: str
+) -> None:
+    sequences = _proxy(fasta)
+    run = held_by_one_run(sequences)
+    accession = REFGET_GRCh38["MT"]
+    expected = _bases(fasta).decode()
+    if stage != "first-open":
+        assert sequences.subsequence(accession, 0, 1) == expected[:1]
+    path = Path(f"{fasta}.fai") if stage == "index-stat" else fasta
+    if stage == "reopen":
+        stamp = fasta.stat()
+        os.utime(fasta, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 1_000_000_000))
+    index_bytes = path.read_bytes() if stage == "index-stat" else None
+    with monkeypatch.context() as patch:
+        if stage == "index-stat":
+            path.unlink()
+            error = FileNotFoundError
+        elif stage == "read":
+            error = OSError
+            patch.setattr(_Entry, "read", Mock(side_effect=error("device error")))
+        else:
+            error = PermissionError
+            patch.setattr(Path, "open", Mock(side_effect=error("access denied")))
+        start = 1 if stage == "read" else 0
+        assert run.subsequence(accession, start, start + 1) is None
+        assert any(
+            "local FASTA read failed" in msg and str(path) in msg and error.__name__ in msg
+            for msg in caplog.messages
+        )
+    if index_bytes is not None:
+        path.write_bytes(index_bytes)
+    reason = run.local_read_problem("MT", "GRCh38", (start, start + 1))
+    assert str(path) in reason and error.__name__ in reason
+    assert run.subsequence(accession, start, start + 1) is None
+    assert run.subsequence(accession, 2, 3) == expected[2:3]
+    assert sequences.subsequence(accession, start, start + 1) == expected[start : start + 1]
+
+
+def test_fasta_programming_error_propagates(fasta: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sequences = _proxy(fasta)
+    monkeypatch.setattr(_Entry, "read", Mock(side_effect=RuntimeError("unexpected read defect")))
+    with pytest.raises(RuntimeError, match="unexpected read defect"):
+        sequences.subsequence(REFGET_GRCh38["MT"], 0, 1)
+
+
+def test_indel_mint_reports_the_original_metadata_error(fasta: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    locus, _ = _mt_deletion()
+    sequences = _proxy(fasta)
+    minter = VrsMinter(sequences=sequences, offline=True)
+    with monkeypatch.context() as patch:
+        patch.setattr(sequences.proxy(), "get_metadata", Mock(side_effect=PermissionError("denied")))
+        assert minter.mint(*locus) == (None, None)
+    why = minter.why_not(*locus)
+    assert str(fasta) in why and "PermissionError" in why
+
+
 def test_digests_persist_and_expire(fasta: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     counted = Mock(wraps=digests.sha512t24u)
     monkeypatch.setattr(digests, "sha512t24u", counted)
@@ -470,7 +569,11 @@ def test_a_partial_ref_at_the_contig_end_is_unread(fasta: Path) -> None:
     assert (check.not_checked, check.unread, check.mismatches) == ("unreachable", 1, [])
 
 
-_DATA_READERS = (SequenceProxy.subsequence, _WindowedReference.get_sequence)
+# Each raw reader and the entry point through which its caller requests a window.
+_DATA_READERS = {
+    SequenceProxy._subsequence: SequenceProxy.subsequence,
+    _WindowedReference.get_sequence: _WindowedReference.get_sequence,
+}
 _WINDOW_CONSUMERS = (_left_align, indel_spellings, spell)
 
 
@@ -507,7 +610,7 @@ def test_every_window_reader_has_a_boundary_case() -> None:
     }
 
 
-@pytest.mark.parametrize("reader", _DATA_READERS, ids=lambda fn: fn.__qualname__)
+@pytest.mark.parametrize("reader", _DATA_READERS.values(), ids=lambda fn: fn.__qualname__)
 def test_every_data_proxy_reader_requires_the_whole_interval(
     fasta: Path, reader: Callable[..., object]
 ) -> None:

@@ -142,6 +142,18 @@ def test_shared_resolver_retries_an_anchor_through_its_sequence_source(
     assert {call.args for call in proxy.subsequence.call_args_list} == {interval}
 
 
+def test_ensembl_withholds_an_anchor_after_the_fasta_is_unlinked(
+    fasta: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    sequences = SequenceProxy(uri="fasta+" + fasta.as_uri())
+    assert sequences.proxy() is not None
+    fasta.unlink()
+    resolver = EnsemblResolver(sequences=sequences)
+    with httpx.Client(transport=_rest_only({"mappings": [_INSERTION]})) as client:
+        resolver._client = client
+        assert resolver.resolve_rsid("rs8176719") == (None, "ensembl-rest")
+    assert any(str(fasta) in message and "FileNotFoundError" in message for message in caplog.messages)
+
 _INDELS = {"rs8176719": _INSERTION, "rs3834129": _DELETION, "rs3917": _MULTI_INSERTION}
 
 
