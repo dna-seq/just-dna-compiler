@@ -70,9 +70,20 @@ Answer store https://eutils.ncbi.nlm.nih.gov/entrez/eutils?db=snp release=Build2
 Answer store seqrepo+https://services.genomicmedlab.org/seqrepo release=SQ.0iKlIQk2oZLoeOG9P1riRU6hvL5Ux8TV stored=1 live=0
 ```
 
-To bypass the store for one command, pass `--no-answer-store` (before or after `enrich`, as in
-`just-dna-enricher --no-answer-store enrich --rederive ./my_module`). To turn it off for the shell, use
-`export JUST_DNA_ANSWER_STORE=`. [Store settings and keys](ENRICHER.md#the-live-answer-store).
+To bypass the store for one command, pass `--no-answer-store` before or after `enrich`. Repeating
+the scoped run above with that flag shows how many subjects each source was asked live:
+
+```bash
+just-dna-enricher enrich ./my_module --rederive-subject rs1800562 --verify-written-only --no-answer-store
+```
+
+```text
+Live lookups (answer store off) https://eutils.ncbi.nlm.nih.gov/entrez/eutils?db=snp live=1
+Live lookups (answer store off) seqrepo+https://services.genomicmedlab.org/seqrepo live=1
+```
+
+To turn the store off for the shell, use `export JUST_DNA_ANSWER_STORE=`.
+[Store settings and keys](ENRICHER.md#the-live-answer-store).
 
 Every row now names the release that answered it in `source_release`
 (`ensembl-variation-2026_07_13-vep116.0` for the split snapshot, `clinvar_<date>` for ClinVar,

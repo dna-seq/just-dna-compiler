@@ -24,6 +24,7 @@ from just_dna_enricher.locations import ipd_imgt_hla_reference_with_reason
 from just_dna_enricher.net import could_not_ask_reason
 from just_dna_enricher.verification import examples
 
+#: Reports HLA allele-name findings and checks skipped for lack of readable input.
 logger = logging.getLogger(__name__)
 
 

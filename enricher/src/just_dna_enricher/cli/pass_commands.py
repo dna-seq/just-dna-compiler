@@ -6,6 +6,7 @@ from pathlib import Path
 
 import typer
 
+from just_dna_enricher.answer_store import answer_usage_lines
 from just_dna_enricher.assertions import (
     ASSERTION_GENOME_BUILD,
     ClinicalAssertionError,
@@ -158,8 +159,8 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
     )
     if result.hla_assignment and result.hla_assignment.assigned_summary:
         typer.echo(result.hla_assignment.assigned_summary)
-    for usage in result.answer_usage:
-        typer.echo(str(usage))
+    for line in answer_usage_lines(result.answer_usage):
+        typer.echo(line)
     if result.unresolved:
         typer.secho(f"  unresolved: {result.unresolved}", fg=typer.colors.YELLOW, err=True)
     if result.par_twins_dropped:
@@ -811,8 +812,8 @@ def ld_pairs_(
         f"rows: {len(result.rows)}  written this run: {len(result.written)}  requests: {result.requests}  "
         f"release: {result.dataset or '-'}"
     )
-    for usage in result.answer_usage:
-        typer.echo(str(usage))
+    for line in answer_usage_lines(result.answer_usage):
+        typer.echo(line)
     for status in sorted(statuses):
         typer.echo(f"  {status}: {statuses[status]}")
 

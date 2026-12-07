@@ -37,6 +37,8 @@ from just_dna_enricher.ensembl import (
     _RestBatchWitness,
 )
 from just_dna_enricher.net import RETRY_ATTEMPTS_ENV, PacingGate
+from just_dna_enricher.sequences import DEFAULT_SEQREPO_URI, SequenceProxy
+from just_dna_format.vrs import refget_accession
 from typer.testing import CliRunner
 
 
@@ -449,15 +451,34 @@ def test_a_failed_or_partly_anchored_get_is_not_replayed(
 
 
 @pytest.mark.usefixtures("no_ambient_caches")
+@pytest.mark.parametrize("bypass", ["command-flag", "global-flag", "environment"])
 def test_cli_enrich_shows_store_counts_and_can_bypass_an_existing_file(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bypass: str
 ) -> None:
     store = tmp_path / "store.sqlite"
     monkeypatch.setenv("JUST_DNA_ANSWER_STORE", str(store))
     monkeypatch.setattr("just_dna_enricher.enrich.orchestration.ensure_snapshot", lambda *_: None)
-    rsid = "rs1801133"
+    subjects = ["rs1801133", "rs429358"]
     (tmp_path / "module_spec.yaml").write_text(_YAML)
-    (tmp_path / "variants.csv").write_text(f"rsid,genotype,state,conclusion\n{rsid},A/G,risk,c\n")
+    variants = []
+    ref_by_accession = {}
+    for rsid in subjects:
+        mapping = _RECORDS[rsid]["mappings"][0]
+        alleles = mapping["allele_string"].split("/")
+        genotype = "/".join(sorted(alleles))
+        variants.append(f"{rsid},{genotype},risk,c\n")
+        accession = refget_accession(mapping["seq_region_name"])
+        assert accession is not None
+        ref_by_accession[accession] = alleles[0]
+    (tmp_path / "variants.csv").write_text("rsid,genotype,state,conclusion\n" + "".join(variants))
+
+    class Proxy:
+        def get_sequence(self, name: str, start: int, end: int) -> str:
+            return ref_by_accession[name.removeprefix("ga4gh:")] * (end - start)
+
+    monkeypatch.setattr(
+        "just_dna_enricher.cli.pass_commands.sequence_source", lambda *_: SequenceProxy(_proxy=Proxy())
+    )
     server = _Ensembl()
 
     def handle(request: httpx.Request) -> httpx.Response:
@@ -473,17 +494,42 @@ def test_cli_enrich_shows_store_counts_and_can_bypass_an_existing_file(
         "--rederive",
         "--no-gnomad",
         "--no-clinvar",
-        "--no-verify-ref",
+        "--no-vrs",
         "--no-verify-clinsig",
         "--no-verify-rsids",
         "--no-verify-datasets",
     ]
-    for flags, live in [([], True), ([], False), (["--no-answer-store"], True)]:
+    endpoint = EnsemblSettings().rest_endpoint
+    runner = CliRunner()
+    for live in (True, False):
         server.requests.clear()
-        result = CliRunner().invoke(app, [*args, *flags])
+        result = runner.invoke(app, args)
         assert result.exit_code == 0, (result.output, result.exception)
-        assert server.requests == (["POST 1"] if live else [])
-        assert f"stored={int(not live)} live={int(live)}" in result.output
+        assert server.requests == ([f"POST {len(subjects)}"] if live else [])
+        assert {line for line in result.stdout.splitlines() if line.startswith("Answer store ")} == {
+            f"Answer store {endpoint} release=ensembl_116 stored={0 if live else len(subjects)} "
+            f"live={len(subjects) if live else 0}",
+            *(
+                f"Answer store {DEFAULT_SEQREPO_URI} release={accession} stored={int(not live)} live={int(live)}"
+                for accession in ref_by_accession
+            ),
+        }
+
+    if bypass == "environment":
+        monkeypatch.setenv("JUST_DNA_ANSWER_STORE", "")
+    elif bypass == "command-flag":
+        args.append("--no-answer-store")
+    else:
+        args.insert(0, "--no-answer-store")
+    server.requests.clear()
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, (result.output, result.exception)
+    assert server.requests == [f"POST {len(subjects)}"]
+    assert [line for line in result.stdout.splitlines() if line.startswith("Live lookups")] == [
+        f"Live lookups (answer store off) {endpoint} live={len(subjects)}",
+        f"Live lookups (answer store off) {DEFAULT_SEQREPO_URI} live={len(ref_by_accession)}",
+    ]
+    assert not any(line.startswith("Answer store ") for line in result.stdout.splitlines())
 
 
 @pytest.mark.parametrize("batch_size", [1, 2])

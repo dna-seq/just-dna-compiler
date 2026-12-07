@@ -55,6 +55,20 @@ that need the reference unminted. The reason names the file and the filesystem e
 withholds a locus that needs the missing anchor, and CIViC and CPIC drafting withhold results that
 need those bases. A later run can read the restored reference through the same proxy.
 
+## 2026-12-07 — RM486: a bypassed answer store reports live counts per source (a minor, for 0.11)
+
+With `--no-answer-store` or an empty `JUST_DNA_ANSWER_STORE`, the enrichment report prints
+`Live lookups (answer store off)` with each source and its live subject count. Seqrepo reads
+across accessions share one line. With the store enabled, readers can still grep `Answer store `
+for the per-release counts, including a cold store's misses.
+
+## 2026-12-07 — RM482: the public-name walk checks constants and type aliases (a minor, for 0.11)
+
+C6 now checks public module-level assignments and type aliases in all three packages against
+`v0.9.0`. A name can be documented in its tier reference, in a `#:` comment immediately above
+the definition, or in a string literal immediately below it. Classes and functions still need
+both their own docstring and a tier-reference mention.
+
 ## 2026-12-07 — RM477: atomic sidecar writes preserve file permissions (a minor, for 0.11)
 
 `layout.atomic_writer` gives a new file mode `0o666 & ~umask` and keeps the mode of a file it

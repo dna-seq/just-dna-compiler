@@ -426,7 +426,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `concordance` | **0.7** (RM130): the other half of that check — the two verdicts, the per-authority calls behind them, and the writer that puts `clin_sig_concordance.csv` + `clin_sig_authority_calls.csv` beside the spec | format `concordance`, compiler `load_csv_rows` |
 | `clin_sig` | **0.7**: the one raw-significance → `VALID_CLIN_SIG` normalizer, shared by every source that reports one. Dependency-free on purpose, so a runtime pass reads it without the `[dev]` extra | format `VALID_CLIN_SIG` |
 | `net` | shared HTTP politeness: `PacingGate`, `batched`, `dedupe`, `attempt_floor`, and **`stream_to_file`** — the one body every bulk download in this package uses, atomic, translated and retried (RM187), with a 120 s timeout by default (RM421) | `httpx`, `tenacity` |
-| `_once` | Gives concurrent callers the result of one release probe, contig digest or reference build | standard library |
+| `_once` | `Once.result(compute)` shares one release probe, contig digest or reference build among callers of the same `Once` instance | standard library |
 | `answer_store` | Per-host online subject answers, release observations and per-run counts (RM468) | `sqlite3`, `locations` |
 | `eutils` | NCBI E-utilities client (esummary), shared by the literature and rsID checks | `httpx`, `tenacity` |
 | `literature` | pass 4: a module's citations (`studies.csv` + binning `pmid`s) → `literature.csv` (PubMed + Europe PMC), fulltext quote match, per-article licence, PMCID→PMID | `httpx`, `tenacity` |
@@ -492,7 +492,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `vrs` | GA4GH VRS allele-id minting onto `resolution.csv` (substitutions stdlib, indels normalized) | `ga4gh.vrs` |
 | `fasta` | FASTA index writer, indexed local GRCh38 reads and the per-contig digest cache | `ga4gh.core`, format |
 | `_refseq` | Versioned GRCh38 chromosome names shared by the FASTA reader and the CIViC and ClinVar GKM builders | stdlib |
-| `sequences` | reference-sequence access (cached), the reference-allele check, and the one left-alignment every pass uses (`left_normalize`, `normalize_locus`, `spelling_verdict`; RM270 writes a fill left-aligned with it) | `ga4gh.vrs` |
+| `sequences` | reference-sequence access (cached), the reference-allele check, and the one left-alignment every pass uses (`left_normalize`, `normalize_locus`, `spelling_verdict`; RM270 writes a fill left-aligned with it); `SequenceProxy.reference_for_read()` opens or rechecks the reference and hands a read the filesystem's own `OSError`, and `SequenceProxy.local_io_problem(exc)` words that error as the read's could-not-ask reason (RM479) | `ga4gh.vrs` |
 | `placement` | **0.8** (RM267): where the run's own link placed each rsID against where ClinVar and ClinVar-GKM place it, and, online, where Ensembl REST places a snapshot indel neither holds — by VRS id, else the left-aligned spelling; a disagreement withholds the rsID | `sequences`, `clinvar`, `clinvar_gkm` |
 | `locations` | cache-location resolution — **one `resolve`/`default_dir`/`env_var` triple per lane in `CACHE_LANES`**, paired by a test rather than counted here — plus `.env` and the pull record. The snapshot layout names and `read_release` are imported from `just_dna_format.snapshot` since 0.8 (RM303) and stay importable from here | `platformdirs`, `python-dotenv` |
 | `download` | HuggingFace **snapshot** download, footer-checked and atomic — **one `ensure_*` per lane whose `publish_repo` is set**, which is the registry's own answer to which lanes may be pulled rather than a second list. A lane with no repo is operator-built; see *The caches* | `huggingface_hub` (lazy) |
@@ -1870,9 +1870,10 @@ A backwards span raises `ValueError`.
 | `None` | No matching change is known and some of the span is uncovered. Keeping the table on the strength of this answer would treat missing evidence as a measurement. |
 
 `rederive_reasons` returns a `RederiveReasons` record with two tuples in release order. Each pair
-in `.changes` gives the enricher release and a frozen `DerivationChange` with its table, cause
-and roadmap items. For `lane_moved`, it also gives the cache lane and its old and new release labels. In 0.8.0 the old Ensembl snapshot stated no
-label, so `old_release` is `None` even though the move is known. For `derivation_corrected`, the
+in `.changes` gives the enricher release and a frozen `DerivationChange` with its table, a cause from
+`VALID_ENRICHER_DERIVATION_CAUSES` and the `RoadmapItem` identifiers that explain the change.
+Each stated upstream release is a nonblank `ReleaseLabel`. A `lane_moved` change also gives the
+cache lane and its old and new release labels. In 0.8.0 the old Ensembl snapshot stated no label, so `old_release` is `None` even though the move is known. For `derivation_corrected`, the
 items identify the corrected calculation. The licence table is keyed as `sources.csv` and can
 also be queried as `licensing.csv`. The reach is table-wide. For RM438, for example, the reader
 knows to inspect coordinate-authored rows with a back-filled rsID, but the record supplies no row selector.
@@ -2008,14 +2009,17 @@ headers. Their original bytes live under `data/`. The root carries the tagged li
 `ipd-imgt-hla build` with the path to `Allelelist.txt` beside `Deleted_alleles.txt` and `LICENCE.md`.
 
 For Python callers, `locations.default_ipd_imgt_hla_cache_dir` gives the default lane directory.
-On every resolve, `resolve_ipd_imgt_hla_reference` hashes both lists against the per-file
+On every resolve, `locations.resolve_ipd_imgt_hla_reference` hashes both lists against the per-file
 `source_sha256` map in `release.json` and the installed `LICENSE.txt` against `license_sha256`.
 It returns the selected directory when the files match, or `None` otherwise.
 `locations.ipd_imgt_hla_reference_with_reason` also returns the reason a copy failed verification. For a damaged copy,
 `cache status` reports `occupied` and names the snapshot path and the failed file. `cache pull`
 and `cache prepare` report the same reason and leave the files available for inspection. Move the
 damaged copy aside and run `cache pull --only ipd_imgt_hla` to provision a fresh copy.
-`enrich` records `no_reference` and that reason for the HLA check, including offline.
+`enrich` records `no_reference` and that reason for the HLA check, including offline. The check itself is `ipd_imgt_hla_snapshot.read_payload`, which returns the release and the verified
+bytes, and `ipd_imgt_hla_snapshot.payload_problem`, which returns the first file that fails, or `None`;
+`load_lists` reads through it before returning `AlleleLists`, which carries the assigned names, deletion
+descriptions and attribution.
 `IpdHlaClient.fetch` reads a file from the pinned tag. `load_lists` parses the bytes it verified
 and checks the lists’ release before returning the assigned names, deletion descriptions and attribution.
 
@@ -3056,11 +3060,18 @@ you can also put `--no-answer-store` before the command, for example
 `just-dna-enricher --no-answer-store enrich --rederive ./my_module`. The usual resolver chain and
 `--offline` still decide whether a live client is consulted.
 
-`EnrichmentResult.answer_usage` and the CLI report one line per source and release, for example
+`EnrichmentResult.answer_usage` records counts per source and release. With the store enabled,
+the CLI prints one line per record, for example
 `Answer store https://rest.ensembl.org release=ensembl_116 stored=2 live=0`. Counts are subjects
 served from SQLite and subjects asked live. Release probes, HTTP retries and in-memory hits do not
 increment either count. Each seqrepo accession used has its own release line. The `ld-pairs` command
 also reports this split, and its `requests` count excludes pairs served from SQLite.
+
+With the store off by setting, the report prints one line per source asked live, for example
+`Live lookups (answer store off) https://rest.ensembl.org live=2`. The seqrepo line sums the live
+counts across accessions. In Python, `AnswerUsage.store_enabled` records the setting, and
+`answer_usage_lines(result.answer_usage)` yields the same lines as the CLI. A configured store
+that fails still logs its SQLite warning and reports the usual stored and live counts.
 
 `EutilsClient.db_build` reads the requested database's build and returns `None` if it cannot
 establish one. A caller asking `esummary("clinvar", ...)` uses the ClinVar database's own build.

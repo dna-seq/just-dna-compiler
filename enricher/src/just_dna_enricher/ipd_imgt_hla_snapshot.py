@@ -11,6 +11,7 @@ from just_dna_format.snapshot import (
     read_release,
 )
 
+#: Snapshot filenames for the current allele names and the deleted allele names, respectively.
 IPD_ALLELE_FILES: tuple[str, str] = ("Allelelist.txt", "Deleted_alleles.txt")
 
 
