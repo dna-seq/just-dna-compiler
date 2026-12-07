@@ -49,8 +49,11 @@ Rewritten 2026-12-07 (unattended run, the person away since about 2026-12-02).
   a2bcecdb and pushed. **RM469**: its held branch `build/011-rm469` (worktree `.worktrees/rm469-fill`, locked) has
   0.11 merged in (effe16c8) and its registry filled with the 19 emissions 0.10 added, one stale entry dropped
   (cda5ef00; that commit's subject says 21 and body 20, the count is 19: say so in the merge into 0.11). The walk
-  passes (171). Pending before the merge into 0.11 and push: the full suite (log in the session scratchpad), the
-  strict docs build, a Grok pass/fail read. Then the next 0.11 items in the scope's order: RM459 (its design
+  passes (171); the full suite passed at cda5ef00 (8798). The Grok pass/fail read FAILED it on two checked
+  findings: the walk misses `x.warnings.append` / `.extend` (about 70 sites), and one false pin (download's
+  "Ensembl group "). Its third, the forwarded `%s`, is RM469's recorded design, not acted on. Round 2 is a Codex
+  build in that worktree (brief: its `data/interim/brief.md`; log in the scratchpad `rm469-b/out`). After it:
+  read the diff, walk + full suite + strict docs, a second Grok read, then merge into `0.11` and push. Then the next 0.11 items in the scope's order: RM459 (its design
   question: how the holder tells a folding proxy from an exact one), RM472-RM482, RM486, RM496's honest half;
   as a Codex batch (`.claude/codex-build.sh`), each in its own worktree, merged into `0.11`.
 - **For the first patch (unattended):** the 0.10.0 release record's evidence and DERIVATION_RECORDS' 0.10.0
