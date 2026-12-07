@@ -48,9 +48,14 @@ Rewritten 2026-12-07 (unattended run, the person away since about 2026-12-02).
 - **0.11 build, in progress.** Branch `0.11` (worktree `.worktrees/011`, locked) at 0a98cbc9, pushed. **RM469
   merged** (2026-12-07): round 2 (c4a8d5ff) widened the walk to attribute receivers and `extend`, 70 occurrences
   registered; walk 175, full suite 8802, strict docs clean, Grok PASS. Its worktree `.worktrees/rm469-fill` is
-  unlocked (branch `build/011-rm469` still checked out there). **Next**, in the scope's order: RM459 (its design
-  question: how the holder tells a folding proxy from an exact one), RM472-RM482, RM486, RM496's honest half; as a
-  Codex batch (`.claude/codex-build.sh`), each in its own worktree, merged into `0.11`. Lessons from RM469: the
+  unlocked (branch `build/011-rm469` still checked out there). **Batch started 2026-12-07**, one item per build,
+  two at once, briefs in `data/interim/lead-011/items/RMnnn.md` (git-ignored), worktrees `.worktrees/011-rmNNN` on
+  `build/011-rmNNN`, logs in the session scratchpad `out/rmNNN/`. Building: RM476, RM459. Prepared: RM474, RM477,
+  RM481, RM478. Then RM482, RM473, RM475, RM496; RM472, RM486, RM479, RM480 only after RM476 merges (same locks).
+  Per build: diff vs item, suite at nice 18 outside the sandbox, strict docs alone, Grok pass/fail, merge into `0.11`
+  (merge `0.11` into a second enricher build first: `emitted_texts.py` conflicts). Decided by the lead, recorded in
+  the briefs: RM459 trusts the registry 0.35 reply's `compares` per column (a field already in the reply); RM496 is a
+  new optional `literature.csv` column, unknown withholds a fulltext miss; RM472 stores the anchored answer. Lessons from RM469: the
   Codex sandbox's full-suite result is noise (sockets refused), so always re-run it outside; run the strict docs build
   alone, never beside the suite (its first `uv run --group docs` in a fresh worktree spends about 20 min installing
   the theme on NTFS); search the clone with `git grep`, never `grep -r` (about 75 stray `.worktrees/` folders).
