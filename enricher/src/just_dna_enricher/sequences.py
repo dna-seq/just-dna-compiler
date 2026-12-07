@@ -169,6 +169,7 @@ class SequenceProxy:
             raise
 
     def local_io_problem(self, exc: OSError) -> str:
+        """The could-not-ask reason for a local FASTA read that raised `exc`: the file and the error class (RM479)."""
         path = exc.filename or unquote(urlsplit(self.uri).path)
         return f"local FASTA read failed for {path} ({type(exc).__name__}: {exc.strerror or exc})"
 
