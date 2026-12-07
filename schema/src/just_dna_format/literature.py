@@ -82,6 +82,8 @@ from just_dna_format.vocab import (
 # signature on disk — a correction a release has to declare — so the question is named here rather
 # than settled by a test fix.
 #
+# `supplementary_files` is outside the signature: it records the archive's coverage at lookup time.
+#
 # What remains is stable identity: which article this is, and whether the registry has it.
 LITERATURE_FACT_FIELDS: tuple[str, ...] = (
     "pmid",
@@ -220,9 +222,17 @@ class LiteratureRow(BaseModel):
         description=(
             "What the quotes were matched against: fulltext|abstract. Null when neither could be "
             "retrieved. A hit is conclusive from either, but a *miss* is only conclusive against "
-            "fulltext — which is why the two are recorded rather than collapsed."
+            "fulltext when `supplementary_files` is false."
         ),
         json_schema_extra={**vocabulary("quote_source", VALID_QUOTE_SOURCE), **since("0.5.0")},
+    )
+    supplementary_files: bool | None = Field(
+        default=None,
+        json_schema_extra=since("0.11.0"),
+        description=(
+            "Whether the source reports supplementary material for this article. Null when unknown. "
+            "A fulltext miss settles a quote only when this is false."
+        ),
     )
     fulltext_status: str | None = Field(
         default=None,
@@ -329,14 +339,8 @@ class LiteratureRow(BaseModel):
     def quotes_checked(self) -> int:
         """How many of this citation's quotes a retrieved text SETTLED, found or missed (RM256, S109).
 
-        The denominator `quotes_found` is read against, in the same unit — quotes, not citations. A
-        miss settles a quote only against fulltext: an abstract is not the body, so a quote absent
-        from it may still be in the article. Hence the three arms:
-
-        * `quotes_found` null — nothing was retrievable, or a `provenance_regex` could not be evaluated
-          (RM361), so nothing is settled: `0`.
-        * `quote_source == "fulltext"` — every quote was looked for in the whole text: all of them.
-        * anything else (`abstract`, or a count with no `quote_source`) — only the hits are settled.
+        Hits settle in either source. A miss settles only after a fulltext search of an article
+        explicitly recorded as having no supplementary files. A null count settles nothing.
 
         **One rule for both tiers.** The enricher's pass report and the compiler's manifest block both
         read it from here; the manifest once summed `quotes_found` over rows without it, so an
@@ -347,18 +351,28 @@ class LiteratureRow(BaseModel):
         carries is a staleness question answered elsewhere — the compiler's `quote_counter_stale`
         warning, and the enricher's `unexamined` count — and a stale row settles what it recorded.
         """
-        return settled_quotes(self.quotes_authored, self.quotes_found, self.quote_source)
+        return settled_quotes(
+            self.quotes_authored,
+            self.quotes_found,
+            self.quote_source,
+            supplementary_files=self.supplementary_files,
+        )
 
 
-def settled_quotes(quotes_authored: int | None, quotes_found: int | None, quote_source: str | None) -> int:
-    """The arithmetic behind `LiteratureRow.quotes_checked`, for a citation that has no row (RM349).
+def settled_quotes(
+    quotes_authored: int | None,
+    quotes_found: int | None,
+    quote_source: str | None,
+    *,
+    supplementary_files: bool | None = None,
+) -> int:
+    """Count quotes that the searched text settled, including for a DOI-only citation.
 
-    A `pmid=NONE` citation is matched by the enricher against a preprint's text and never written to
-    `literature.csv` (its key is a PubMed id), so the pass needs the same three arms without a row.
-    One function, so the two cannot disagree about what an abstract settled.
+    Omitting `supplementary_files` means unknown, as on a pre-0.11 row. Only hits settle in
+    that case. A fulltext miss settles only when the source explicitly reports no supplements.
     """
     if quotes_found is None:
         return 0
-    if quote_source == "fulltext":
-        return quotes_authored or 0
+    if quote_source == "fulltext" and supplementary_files is False:
+        return quotes_authored if quotes_authored is not None else quotes_found
     return quotes_found

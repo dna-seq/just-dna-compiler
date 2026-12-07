@@ -564,6 +564,7 @@ def _run(spec: Path, bioc_handler, **kw):
         payload = json.loads(json.dumps(_EPMC_SEARCH))
         for record in payload["resultList"]["result"]:
             record["isOpenAccess"] = "N"  # BioC is the only fulltext rung
+            record["hasSuppl"] = "N"  # a completed body search can settle a regex miss
         return httpx.Response(200, json=payload)
 
     eutils = EutilsClient(settings=EutilsSettings(email=None), gate=_gate())

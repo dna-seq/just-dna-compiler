@@ -298,9 +298,15 @@ class DoiCitation:
     fulltext_status: str | None = None
     europepmc_id: str | None = None
     license: str | None = None
+    supplementary_files: bool | None = None
 
     def quotes_checked(self) -> int:
-        return settled_quotes(self.quotes_authored, self.quotes_found, self.quote_source)
+        return settled_quotes(
+            self.quotes_authored,
+            self.quotes_found,
+            self.quote_source,
+            supplementary_files=self.supplementary_files,
+        )
 
 
 @dataclass
@@ -361,6 +367,9 @@ class LiteratureResult:
     mode: str = "best_effort"
     skipped_offline: bool = False
 
+    # Current, count-matched pins with actual body misses, kept for the grouped report.
+    fulltext_misses: list[LiteratureRow] = field(default_factory=list)
+
     @property
     def subject_rows(self) -> list[LiteratureRow]:
         """The rows this run's questions were about: a row for a citation the module still makes.
@@ -392,19 +401,18 @@ class LiteratureResult:
         once, so a citation-granular sentence has to put it in one bucket and be wrong about the
         other.
         """
-        if self.quotes_authored == 0 and self.quotes_without_pmid:
-            return _doi_quote_coverage(self)
-        if self.quotes_authored == 0:
+        if not self.quotes_authored and not self.quotes_without_pmid:
             return (
                 f"no provenance quotes authored across {len(self.cited)} citation(s) — nothing to "
                 f"check against fulltext"
             )
+        parts = []
+        if self.quotes_authored:
+            parts.append(self._pmid_coverage())
         if self.quotes_without_pmid:
-            # The quotes on `pmid=NONE` rows (RM349) are a second clause rather than a share of the
-            # first: they reach their text by DOI, through Europe PMC, and a reader acts on the two
-            # gaps differently.
-            return f"{self._pmid_coverage()}; {_doi_quote_coverage(self)}"
-        return self._pmid_coverage()
+            parts.append(_doi_quote_coverage(self))
+        parts.extend(_fulltext_gap_details(self))
+        return "; ".join(parts)
 
     def _pmid_coverage(self) -> str:
         """The coverage sentence for the quotes a PubMed id reaches, as it read before RM349."""
@@ -417,7 +425,7 @@ class LiteratureResult:
             f"checked {self.quotes_checked} of {self.quotes_authored} authored quote(s) against "
             f"retrieved text"
         ]
-        unretrievable = self.quotes_unchecked - self.quotes_unexamined
+        unretrievable = self.quotes_unchecked - self.quotes_unexamined - _pmid_fulltext_gap(self)
         if unretrievable:
             # An abstract miss lives here rather than in the checked count, and the clause says so: a
             # hit in an abstract settles a quote, a miss does not, so the two searches are not the
@@ -435,6 +443,12 @@ class LiteratureResult:
 
 
 # ── Europe PMC ──────────────────────────────────────────────────────────────────────────────────
+
+
+@dataclass(frozen=True)
+class _ArticleText:
+    text: str
+    supplementary_files: bool | None = None
 
 
 @dataclass
@@ -494,7 +508,7 @@ class EuropePmcClient:
         return self._fetch(f"{self.base_url.rstrip('/')}/{path}", params)
 
     def lookup(self, pmids: list[str]) -> dict[str, dict]:
-        """`pmid -> {pmcid, doi, is_open_access, license, abstract}` for the ids Europe PMC knows.
+        """`pmid -> {pmcid, doi, is_open_access, in_epmc, supplementary_files, license, abstract}` for the ids Europe PMC knows.
 
         Ids it does not know are simply **absent from the result**, with no error marker — which is why
         this is not an existence check. A caller must read a miss here as "not retrievable", never as
@@ -552,6 +566,7 @@ class EuropePmcClient:
                     "doi": record.get("doi"),
                     # The API answers with the strings 'Y'/'N', not booleans.
                     "is_open_access": _yes_no(record.get("isOpenAccess")),
+                    "supplementary_files": _yes_no(record.get("hasSuppl")),
                     # `inEPMC` is NOT a fulltext signal: a record can be in Europe PMC with
                     # `isOpenAccess=N`, and `fullTextXML` then answers 404. Probed on PMID 23788249.
                     "in_epmc": _yes_no(record.get("inEPMC")),
@@ -595,6 +610,10 @@ class EuropePmcClient:
         and a 200 whose body does not parse as XML are *unreachable*, and the caller asks again on a
         later run.
         """
+        article = self._pmc_article(pmcid)
+        return article.text if article is not None else None
+
+    def _pmc_article(self, pmcid: str) -> _ArticleText | None:
         try:
             response = self._get(f"{pmcid}/fullTextXML")
         except httpx.HTTPStatusError as exc:
@@ -604,13 +623,13 @@ class EuropePmcClient:
             raise FulltextUnavailable(
                 f"Europe PMC could not be reached for {pmcid}'s fulltext: {exc}"
             ) from exc
-        text = extract_text(response.text)
-        if text is None:
+        article = _jats_article(response.text)
+        if article is None:
             # A 200 that is not JATS (a maintenance page) is the fourth leg: withheld, never `absent`.
             raise FulltextUnavailable(
                 f"Europe PMC answered 200 for {pmcid}'s fulltext with a body that does not parse"
             )
-        return text
+        return article
 
     def fulltext(self, pmcid: str) -> str | None:
         """`fetch_fulltext` with its two negative answers folded into one `None`, as before 0.8.
@@ -633,7 +652,7 @@ class EuropePmcClient:
         them here unrestricted. Only a record whose own `doi` is the one asked about is taken: the
         search is a query, and a query's first hit need not be the work (`@existence-not-identity`).
 
-        Returns `{id, source, pmcid, is_open_access, license, abstract, title, preprint_id}`.
+        Returns `{id, source, pmcid, is_open_access, supplementary_files, license, abstract, title, preprint_id}`.
         `preprint_id` is the `PPR` id when the record says Europe PMC holds the preprint's full text
         (its `fullTextIdList`), and `None` otherwise, so a caller asks the repository only where there
         is something to fetch: probed 2026-11-04, the repository's answer for a preprint with no text
@@ -663,6 +682,7 @@ class EuropePmcClient:
                     "source": record.get("source"),
                     "pmcid": record.get("pmcid"),
                     "is_open_access": _yes_no(record.get("isOpenAccess")),
+                    "supplementary_files": _yes_no(record.get("hasSuppl")),
                     # Verbatim, and `None` when absent: unknown terms are unknown, never unlicensed.
                     "license": record.get("license") or None,
                     "abstract": record.get("abstractText"),
@@ -688,9 +708,14 @@ class EuropePmcClient:
         5xx here then means an outage rather than the repository's "no such copy", which shares it.
         A 200 that is not the list is the fourth leg and withholds too (`@client-exception-contract`).
         """
+        article = self._preprint_article(preprint_id)
+        return article.text if article is not None else None
+
+    def _preprint_article(self, preprint_id: str) -> _ArticleText | None:
         try:
             listing = self._fetch(self.repo_url, {"pprId": preprint_id, "type": "METADATA"})
-            files = listing.json().get("files") or []
+            payload = listing.json()
+            files = payload.get("files") or []
             xml = next(
                 (f for f in files if isinstance(f, dict) and f.get("type") == "xml" and f.get("filename")),
                 None,
@@ -718,14 +743,18 @@ class EuropePmcClient:
             raise FulltextUnavailable(
                 f"Europe PMC's preprint repository answered for {preprint_id} with no readable file list: {exc}"
             ) from exc
-        text = extract_text(response.text)
-        if text is None:
+        article = _jats_article(response.text)
+        if article is None:
             # A 200 that is not JATS (a maintenance page) is the fourth leg: withheld, never `absent`.
             raise FulltextUnavailable(
                 f"Europe PMC's preprint repository answered 200 for {preprint_id}'s JATS with a body that "
                 f"does not parse"
             )
-        return text
+        metadata = payload.get("metadata")
+        flag = metadata.get("hasSupplements") if isinstance(metadata, dict) else None
+        if article.supplementary_files is None and isinstance(flag, bool):
+            return _ArticleText(article.text, flag)
+        return article
 
 
 @dataclass(frozen=True)
@@ -1197,9 +1226,13 @@ def extract_text(xml: str) -> str | None:
     text would silently glue words together and break matches that should succeed.
 
     **A document that parses is not yet an article** (RM361): a maintenance page served as XHTML is
-    well-formed XML, and reading its text as the article's would make every quote a miss against a
-    fulltext, which settles it. Only a root element named `article` is JATS.
+    well-formed XML, and searching it would record misses against a body the pass never read. Only a root element named `article` is JATS.
     """
+    article = _jats_article(xml)
+    return article.text if article is not None else None
+
+
+def _jats_article(xml: str) -> _ArticleText | None:
     try:
         root = ET.fromstring(xml)
     except ET.ParseError as exc:
@@ -1208,7 +1241,11 @@ def extract_text(xml: str) -> str | None:
     if root.tag.rsplit("}", 1)[-1] != "article":
         logger.warning("Fulltext parsed as XML with a <%s> root, not a JATS <article>", root.tag)
         return None
-    return _WHITESPACE.sub(" ", " ".join(root.itertext())).strip()
+    # An element is positive evidence. Silence in the XML cannot rule out an external supplement.
+    has_supplement = root.find(".//{*}supplementary-material") is not None
+    return _ArticleText(
+        _WHITESPACE.sub(" ", " ".join(root.itertext())).strip(), True if has_supplement else None
+    )
 
 
 # ── quote / regex matching ──────────────────────────────────────────────────────────────────────
@@ -1324,7 +1361,7 @@ def _citations(studies: list[StudyRow], table_pmids: list[str] | None = None) ->
 
 def _ask_fulltext(
     epmc: "EuropePmcClient", bioc: "PmcBiocClient", pmcid: str | None, is_open: bool | None
-) -> tuple[str | None, str]:
+) -> tuple[_ArticleText | None, str]:
     """The fulltext question for one article, and how it ended: `(text, fulltext_status)` (RM258).
 
     Europe PMC first when it calls the article open, then PMC's BioC service, which serves author
@@ -1338,13 +1375,13 @@ def _ask_fulltext(
     unanswered: list[str] = []
     if is_open:
         try:
-            text = epmc.fetch_fulltext(pmcid)
+            article = epmc._pmc_article(pmcid)
         except FulltextUnavailable as exc:
             logger.warning("Europe PMC fulltext for %s was not answered (%s)", pmcid, exc)
             unanswered.append(could_not_ask_reason(exc))
         else:
-            if text is not None:
-                return text, "retrieved"
+            if article is not None:
+                return article, "retrieved"
     try:
         text = bioc.fetch_fulltext(pmcid)
     except FulltextUnavailable as exc:
@@ -1352,7 +1389,7 @@ def _ask_fulltext(
         unanswered.append(could_not_ask_reason(exc))
     else:
         if text is not None:
-            return text, "retrieved"
+            return _ArticleText(text), "retrieved"
     return None, aggregate_reason(unanswered) if unanswered else "absent"
 
 
@@ -1398,7 +1435,9 @@ def enrich_literature(
     `resolution.csv`, with the same consequence: to regenerate after a machinery change you must delete
     the file first. **That includes the licence columns** (RM46): rows written before 0.6 carry no
     `license`, and re-running will not back-fill them, because merge-not-clobber cannot tell an
-    absent value from a curator's deliberate blank. Delete the sidecar to re-derive.
+    absent value from a curator's deliberate blank. Delete the sidecar to re-derive licence terms.
+    An unknown `supplementary_files` flag is asked about on the next online run so the pinned
+    quote counts can be interpreted without fetching the article again (RM496).
 
     `--offline` makes this a no-op with a warning. There is no offline literature snapshot and there
     will not be one; once `literature.csv` is written it *is* the pin, and later compiles read it
@@ -1532,6 +1571,12 @@ def enrich_literature(
         if check_fulltext
         else []
     )
+    # A missing source flag is independent of the pinned body, quote counts and identifiers.
+    backfill = {
+        row.pmid: row
+        for row in existing.values()
+        if row.pmid in have and row.pmid in citations and row.supplementary_files is None
+    }
     fetched_at = now_utc_iso()
     result = LiteratureResult(
         rows=[row for row in existing.values() if row.pmid not in stale_pins],
@@ -1559,7 +1604,7 @@ def enrich_literature(
     result.doi_citations = [
         DoiCitation(doi=key, quotes_authored=_quote_count(doi_cited[key])) for key in sorted(doi_cited)
     ]
-    if wanted or titled or reask or ask_dois:
+    if wanted or titled or reask or ask_dois or backfill:
         owned_eutils = eutils is None
         client = eutils or EutilsClient()
         summaries: dict = {}
@@ -1583,7 +1628,12 @@ def enrich_literature(
         bioc = bioc or PmcBiocClient(gate=client.gate)
         try:
             # Guarded: a run whose only questions are about DOI-only citations has no PMID to look up.
-            indexed = epmc.lookup(wanted) if wanted else {}
+            indexed = epmc.lookup([*wanted, *backfill]) if wanted or backfill else {}
+            for pmid, row in backfill.items():
+                answer = indexed.get(pmid, {}).get("supplementary_files")
+                if answer is not None:
+                    row.supplementary_files = answer
+                    row.fetched_at = fetched_at
             for pmid in wanted:
                 summary = summaries.get(pmid, {})
                 exists = not is_missing(summary)
@@ -1591,6 +1641,10 @@ def enrich_literature(
                 epmc_record = indexed.get(pmid, {})
                 doi = ids.get("doi") or epmc_record.get("doi")
                 pmcid = ids.get("pmcid") or epmc_record.get("pmcid")
+                previous = existing.get((pmid,))
+                supplements = epmc_record.get("supplementary_files")
+                if supplements is None and previous is not None:
+                    supplements = previous.supplementary_files
                 is_open = epmc_record.get("is_open_access") if epmc_record else None
                 # Verbatim from Europe PMC; rights derived at read time so a mapping correction
                 # reaches rows already written (`licensing.article_terms`).
@@ -1624,7 +1678,9 @@ def enrich_literature(
                     # closed or fails on it (RM257, S110). Any PMCID qualifies: an article outside
                     # the service's set costs one paced request answering "no copy". How the question
                     # ended is recorded, so an outage is asked again rather than pinned (RM258).
-                    text, fulltext_status = _ask_fulltext(epmc, bioc, pmcid, is_open)
+                    article, fulltext_status = _ask_fulltext(epmc, bioc, pmcid, is_open)
+                    text = article.text if article is not None else None
+                    supplements = _supplement_flag(supplements, article)
                     if text is not None:
                         result.fulltext_checked.append(pmid)
                         quote_source = "fulltext"
@@ -1656,6 +1712,7 @@ def enrich_literature(
                         pmcid=pmcid,
                         exists=exists,
                         is_open_access=is_open,
+                        supplementary_files=supplements,
                         license=license_name,
                         share_alike=terms.share_alike,
                         commercial_use=terms.commercial_use,
@@ -1682,13 +1739,14 @@ def enrich_literature(
             # `quote_source` and the status; a request that fails again leaves the row as it was,
             # marked `unreachable`, so the next run asks again.
             for row in reask:
-                text, status = _ask_fulltext(epmc, bioc, row.pmcid, row.is_open_access)
+                article, status = _ask_fulltext(epmc, bioc, row.pmcid, row.is_open_access)
                 update: dict[str, object] = {"fulltext_status": status}
-                if text is not None:
+                if article is not None:
+                    update["supplementary_files"] = _supplement_flag(row.supplementary_files, article)
                     quotes = [s for s in citations[row.pmid] if s.provenance_quote or s.provenance_regex]
                     update |= {
                         "quote_source": "fulltext",
-                        "quotes_found": _quotes_found(quotes, text, regex_timeout=regex_timeout),
+                        "quotes_found": _quotes_found(quotes, article.text, regex_timeout=regex_timeout),
                     }
                     result.fulltext_checked.append(row.pmid)
                 if all(getattr(row, name) == value for name, value in update.items()):
@@ -1824,8 +1882,10 @@ def _check_doi_citation(
     quote_source: str | None = None
     status: str | None = None
     record: dict | None = None
+    article: _ArticleText | None = None
     if check_fulltext and quotes:
-        text, status, record = _ask_doi_fulltext(epmc, bioc, doi)
+        article, status, record = _ask_doi_fulltext(epmc, bioc, doi)
+        text = article.text if article is not None else None
         if text:
             quote_source = "fulltext"
         elif record and record.get("abstract"):
@@ -1844,13 +1904,21 @@ def _check_doi_citation(
         quote_source=quote_source,
         fulltext_status=status,
         europepmc_id=record.get("id") if record else None,
+        supplementary_files=_supplement_flag(record.get("supplementary_files") if record else None, article),
         license=record.get("license") if record else None,
     )
 
 
+def _supplement_flag(flag: bool | None, article: _ArticleText | None) -> bool | None:
+    """Positive evidence in either source wins. Only an explicit negative rules out supplements."""
+    if article is None or article.supplementary_files is None or flag is True:
+        return flag
+    return article.supplementary_files
+
+
 def _ask_doi_fulltext(
     epmc: "EuropePmcClient", bioc: "PmcBiocClient", doi: str
-) -> tuple[str | None, str, dict | None]:
+) -> tuple[_ArticleText | None, str, dict | None]:
     """The fulltext question for a DOI-only citation: `(text, fulltext_status, Europe PMC record)`.
 
     `fulltext_status` means what it means on a `LiteratureRow` (RM258): `retrieved`, `absent` (Europe
@@ -1871,7 +1939,7 @@ def _ask_doi_fulltext(
     if not record.get("preprint_id"):
         return None, "absent", record
     try:
-        text = epmc.fetch_preprint_fulltext(record["preprint_id"])
+        text = epmc._preprint_article(record["preprint_id"])
     except FulltextUnavailable as exc:
         logger.warning("Preprint text for %s was not answered (%s)", doi, exc)
         return None, could_not_ask_reason(exc), record
@@ -1976,6 +2044,7 @@ def _tally_quotes(result: LiteratureResult, citations: dict[str, list[StudyRow]]
     an *edited* quote at the same count still inherits the old verdict here; what catches that is the
     attestation's own binding, which perishes the moment `studies.csv` changes.
     """
+    result.fulltext_misses = []
     found = checked = unchecked = unexamined = 0
     noncommercial: list[str] = []
     for row in result.subject_rows:
@@ -1998,6 +2067,8 @@ def _tally_quotes(result: LiteratureResult, citations: dict[str, list[StudyRow]]
         # the pass report and the published counters cannot disagree about what an abstract settled.
         settled = row.quotes_checked()
         found += row.quotes_found or 0
+        if row.quote_source == "fulltext" and row.quotes_found is not None and pinned > settled:
+            result.fulltext_misses.append(row)
         checked += settled
         unchecked += pinned - settled
     result.noncommercial_quoted = sorted(noncommercial, key=int)
@@ -2421,9 +2492,34 @@ def _doi_quotes_unsettled(result: LiteratureResult) -> int:
     return sum(c.quotes_authored - c.quotes_checked() for c in result.doi_citations)
 
 
+def _pmid_fulltext_gap(result: LiteratureResult) -> int:
+    return sum((r.quotes_authored or 0) - r.quotes_checked() for r in result.fulltext_misses)
+
+
+def _fulltext_gap_details(result: LiteratureResult) -> list[str]:
+    articles = [(r.pmid, r.supplementary_files) for r in result.fulltext_misses]
+    articles.extend(
+        (c.doi, c.supplementary_files)
+        for c in result.doi_citations
+        if c.quote_source == "fulltext"
+        and c.quotes_found is not None
+        and c.quotes_authored > c.quotes_checked()
+    )
+    details = []
+    for flag, reason in (
+        (True, "supplementary files were not searched for"),
+        (None, "supplementary file status is unknown for"),
+    ):
+        names = [name for name, answer in articles if answer is flag]
+        if names:
+            details.append(f"fulltext misses remain unchecked because {reason} {examples(names)}")
+    return details
+
+
 def _all_quote_gaps(result: LiteratureResult) -> str:
     """The PMID quotes' gaps and the DOI-only quotes' gaps, each named in its own clause."""
     parts = [_quote_gap_detail(result) if result.quotes_unchecked else "", _doi_quote_gap(result)]
+    parts.extend(_fulltext_gap_details(result))
     return "; ".join(part for part in parts if part)
 
 
@@ -2442,6 +2538,8 @@ def _doi_quote_gap(result: LiteratureResult) -> str:
         # route is asked again too (RM361), so it is counted with it rather than as absent.
         if c.fulltext_status in (UNREACHABLE, RETIRED):
             unreachable += unsettled
+        elif c.quote_source == "fulltext" and c.quotes_found is not None:
+            continue  # named with the PMID body misses in _fulltext_gap_details
         elif c.quote_source == "abstract":
             abstract += unsettled
         else:
@@ -2542,7 +2640,7 @@ def _quote_gap_detail(result: LiteratureResult) -> str:
     declining to refetch a pinned citation, and only the second is cleared by deleting the sidecar.
     """
     parts = []
-    unretrievable = result.quotes_unchecked - result.quotes_unexamined
+    unretrievable = result.quotes_unchecked - result.quotes_unexamined - _pmid_fulltext_gap(result)
     if unretrievable:
         parts.append(
             f"{unretrievable} in articles whose fulltext could not be read (or only an abstract "

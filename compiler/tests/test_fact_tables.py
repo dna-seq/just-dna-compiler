@@ -280,14 +280,14 @@ def test_an_abstract_miss_is_not_published_as_a_checked_quote(tmp_path: Path) ->
     see it: two abstract misses and two fulltext misses publish the same three counters. The
     quote-level denominator is what separates them.
     """
-    header = "pmid,doi,pmcid,exists,is_open_access,quotes_authored,quotes_found,quote_source,source,status,fetched_at\n"
+    header = "pmid,doi,pmcid,exists,is_open_access,quotes_authored,quotes_found,quote_source,supplementary_files,source,status,fetched_at\n"
     spec = _spec(tmp_path, literature=True)
 
     def compile_with(first: str, second: str, out: str):
         (spec / "literature.csv").write_text(
             header
-            + f"12345678,10.1234/2013/999990,,true,false,1,{first},pubmed,resolved,\n"
-            + f"23456789,10.1000/example,,true,false,1,{second},pubmed,resolved,\n",
+            + f"12345678,10.1234/2013/999990,,true,false,1,{first},false,pubmed,resolved,\n"
+            + f"23456789,10.1000/example,,true,false,1,{second},false,pubmed,resolved,\n",
             encoding="utf-8",
         )
         result = compile_module(spec, tmp_path / out, resolve_with_ensembl=False)
@@ -1833,3 +1833,25 @@ def test_row_count_is_family_independent(tmp_path: Path) -> None:
     variant_led = validate_spec(examples / "hfe_hemochromatosis").stats
     assert "table_rows" not in variant_led, "the premise: this module has no kind tables"
     assert variant_led["row_count"] >= variant_led["variant_count"] + variant_led["study_count"] > 0
+
+
+@pytest.mark.parametrize("flag", ["true", "false", ""])
+def test_supplementary_files_round_trip(tmp_path: Path, flag: str) -> None:
+    spec = _spec(tmp_path, literature=True)
+    with (spec / "literature.csv").open(newline="") as stream:
+        rows = list(csv.DictReader(stream))
+    for row in rows:
+        row["supplementary_files"] = flag
+    with (spec / "literature.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    first = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False)
+    assert first.success, first.errors
+    reverse_module(tmp_path / "out", tmp_path / "rev")
+    with (tmp_path / "rev" / "literature.csv").open(newline="") as stream:
+        actual = {(r["pmid"], r["supplementary_files"].lower()) for r in csv.DictReader(stream)}
+    assert actual == {(r["pmid"], flag) for r in rows}
+    second = compile_module(tmp_path / "rev", tmp_path / "again", resolve_with_ensembl=False)
+    assert second.success, second.errors
+    assert first.manifest.artifact.digest == second.manifest.artifact.digest

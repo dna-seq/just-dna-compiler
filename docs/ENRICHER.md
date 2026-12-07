@@ -5173,6 +5173,17 @@ a licence**: the service's own note says the file is "available for text mining"
 terms, so `is_open_access` and `license` stay what Europe PMC said. A BioC hit is `quote_source=fulltext`,
 because that column records how far the search reached and not which host served it.
 
+**A body miss settles only when the source reports no supplementary files (RM496, 0.11).**
+The pass reads Europe PMC’s `hasSuppl` from the article search, including when BioC serves the body.
+A JATS `<supplementary-material>` element also establishes presence. The preprint repository’s file
+listing can answer through `metadata.hasSupplements`. Silence leaves the flag blank. Hits in the
+body or abstract count in every case. The report names articles whose body misses remain unchecked
+because their supplementary files were outside the search.
+
+An online run batches cited pins with an unanswered flag into the article lookup. It can fill
+`supplementary_files` without fetching the body again or replacing the pinned identifiers and quote
+counts. On a re-derivation a new answer replaces the old flag and silence preserves it.
+
 **An outage is asked again; an absent copy is not (RM258, 0.8).** Both clients now have a three-way
 `fetch_fulltext`: text, `None` for a service that holds no copy (a 404, or BioC's plain-text "no result"
 200 and only that body), and `FulltextUnavailable` for a request that never got an answer (a 5xx, a 429,
