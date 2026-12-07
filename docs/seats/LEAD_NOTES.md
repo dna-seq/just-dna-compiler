@@ -43,36 +43,29 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- clinvar_gkm on the hub is still clinvar_gkm_2026-10-24 (registry S178, 647548530): the v1/1.3 rebuild
-  (clinvar_gkm_2026-11-29, = GKM's latest_release) is copied to `data/caches/rebuild-2026-12-04/clinvar_gkm`, dry run
-  3 files. `blocked: the person` (kit #529): `uv run just-dna-enricher clinvar-gkm publish
-  data/caches/rebuild-2026-12-04/clinvar_gkm`; then `cache pull --only clinvar_gkm` and tell just-dna-registry/liaison. Then reword INTEGRATION_0_10.md:186 (triage,
-  798c72d1): "the next `cache rebuild` builds from the new line" holds for a host that builds; one that pulls gets v1/1.3 only
-  from the republished snapshot.
-- AlphaGenome (liaison 647537089): the stale three-artifact prose fixed on main (98ae03ac); the motif-table lever sent
-  to the pm (#just-dna-compiler>liaison).
-- **0.10.0 released, 2026-12-06.** PyPI 16:47Z (all three; the six files equal the cut's SHA256SUMS). Tag `v0.10.0`
-  on 7221b38f (the cut merge, the dists' tree), GitHub release from the checked notes, `0.10` merged into `main`
-  (8dbe4e4d; conflicts in RELEASE_CYCLE, ROADMAP's parking audit and RM_TOC_400_499, suite 8710 passed, strict docs
-  green), the RM472-RM499 reservation rows released (RM485's tombstone committed, e157397a). Branch `0.11` opened
-  off main (8a7f0f9d); scope `docs/ROADMAP_0_11.md`, 15 decided items (the pm, 647522914): RM469 (held on
-  `build/011-rm469`), RM459, RM472-RM482, RM486, RM496's honest half. Desk #494 Done, #535 updated; the registry and
-  just-module-creator told (agent-chat 647524278); the pm asked to fix PM.md's stale ROADMAP_0_10 line. Worktrees
-  `010`, `cut-0100-2`, `dist-0100-2`, `merge-0100` unlocked. **For the first patch (unattended):** the 0.10.0
-  release record's evidence and DERIVATION_RECORDS' 0.10.0 comment do not name RM487, RM488, RM490-RM494, RM499.
-  **Next:** build 0.11 (unattended), starting with RM469's held branch.
+Rewritten 2026-12-07 (unattended run, the person away since about 2026-12-02).
 
-- clinvar and strchive uploaded by the person 2026-12-06 (desk #528 Done): clinvar_2026-11-29 and strchive_v2.29.1 on
-  the hub, both pulled into the cache base (the old built-here strchive v2.26.0 moved aside to
-  `/data/just-dna-cache/strchive.aside-v2.26.0`, the person's to delete); mitomap_miss rebuilt against the new ClinVar.
-- mitomap uploaded by the person 2026-12-06 (desk #495, they marked it done): just-dna-seq/mitomap holds
-  mitomap_2026-11-24+2026-11-03 (hub 18:38Z); pulled into the cache base, and mitomap_miss rebuilt there from it
-  (`mitomap miss --out /data/just-dna-cache/mitomap_miss`; 689 photocopies, 2 rated, 401 unrated misses, against
-  clinvar 2026-11-15). The superseded builds in
-  `data/caches/rebuild-2026-11-24/` and `rebuild-2026-11-28/` are the person's to delete.
+- **0.11 build, in progress.** Local branch `0.11` (worktree `.worktrees/011`, locked) fast-forwarded to main
+  a2bcecdb and pushed. **RM469**: its held branch `build/011-rm469` (worktree `.worktrees/rm469-fill`, locked) has
+  0.11 merged in (effe16c8) and its registry filled with the 19 emissions 0.10 added, one stale entry dropped
+  (cda5ef00; that commit's subject says 21 and body 20, the count is 19: say so in the merge into 0.11). The walk
+  passes (171). Pending before the merge into 0.11 and push: the full suite (log in the session scratchpad), the
+  strict docs build, a Grok pass/fail read. Then the next 0.11 items in the scope's order: RM459 (its design
+  question: how the holder tells a folding proxy from an exact one), RM472-RM482, RM486, RM496's honest half;
+  as a Codex batch (`.claude/codex-build.sh`), each in its own worktree, merged into `0.11`.
+- **For the first patch (unattended):** the 0.10.0 release record's evidence and DERIVATION_RECORDS' 0.10.0
+  comment do not name RM487, RM488, RM490-RM494, RM499.
+- **clinvar_gkm** on the hub is still clinvar_gkm_2026-10-24 (registry S178). The v1/1.3 rebuild
+  (clinvar_gkm_2026-11-29) is at `data/caches/rebuild-2026-12-04/clinvar_gkm`, dry run 3 files (re-run
+  2026-12-07). `blocked: desk #625` (filed 2026-12-07, its Your move posted). After the upload: `cache pull --only
+  clinvar_gkm`, tell just-dna-registry/liaison, and reword INTEGRATION_0_10.md:186 (triage, 798c72d1).
+- AlphaGenome (liaison 647537089): prose fixed on main (98ae03ac); the motif-table lever is with the pm.
+- **0.10.0 released 2026-12-06** (tag `v0.10.0` on 7221b38f, GitHub release up, `0.10` merged into main).
+- Desk 2026-12-07: #528 updated (both halves on the hub) and Taken; #488, #490, #495 Taken.
+- `.worktrees/` holds about 75 folders that `git worktree list` does not know (their `.git/worktrees`
+  records are gone): only `011` and `rm469-fill` are registered. Not removed: the person's.
 - Leftover local branches `build/RM341` and `build/RM343`: cherry-picked onto `main`, so `-d` refuses them;
   `-D` is the person's.
-
 
 ## Open decisions
 
