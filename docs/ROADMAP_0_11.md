@@ -170,7 +170,18 @@ bookkeeping, not the work. The cost is latency and a store disabled by one busy 
 **What it would be.** Per-key once-cells for the identity and the release probe, a retry before `_failed`, and an AST
 walk refusing I/O inside a `with lock:` block.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** Each SQLite operation owns its connection and retries
+a busy answer once before the store falls back to live lookups. A run shares each source's release
+observation, including an unknown release. FASTA readers share a contig's hash and can hash other
+contigs during an atomic cache write. Sequence proxy construction and FASTA freshness checks run
+outside the interval memo's lock. Real-thread tests cover these paths and an enricher-wide AST test
+checks named lock scopes. The answer formats and FASTA cache key retain their 0.10 definitions.
+
+**Residuals** The AST rule follows one same-module call and cannot resolve dynamic callbacks, aliases
+or imported helpers. The thread tests exercise the release callback and both proxy factories directly.
+FASTA write coordination covers threads sharing the process's cache state. Independent processes
+can still replace each other's sidecar updates and have to rehash a contig. The separate change to
+detect same-size edits with a restored mtime belongs to RM480.
 
 ## RM477 — `layout.atomic_writer` writes every sidecar 0600, so a second account cannot read what the first wrote
 

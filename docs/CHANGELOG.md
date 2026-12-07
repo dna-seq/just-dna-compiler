@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-07 — RM476: independent release probes and FASTA hashes can run together (a minor, for 0.11)
+
+Concurrent lookups in one run share the release probe for each source. A slow probe leaves other
+sources free to answer. The live answer store retries a busy SQLite transaction once and can serve
+a cached answer while another connection waits to write. Local FASTA readers hash different contigs
+in parallel and share the digest for each contig. Building a sequence proxy or checking its local
+reference leaves its interval memo available to other threads.
+
 ## 2026-12-07 — RM469: the warning-text walk covers every enricher module (a minor, the `0.11` branch)
 
 A warning added to an older enricher module now fails the suite until its stable fragment is in
