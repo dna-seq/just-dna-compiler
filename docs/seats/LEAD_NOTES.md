@@ -45,17 +45,19 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 Rewritten 2026-12-07 (unattended run, the person away since about 2026-12-02).
 
-- **0.11 build, in progress.** Local branch `0.11` (worktree `.worktrees/011`, locked) fast-forwarded to main
-  a2bcecdb and pushed. **RM469**: its held branch `build/011-rm469` (worktree `.worktrees/rm469-fill`, locked) has
-  0.11 merged in (effe16c8) and its registry filled with the 19 emissions 0.10 added, one stale entry dropped
-  (cda5ef00; that commit's subject says 21 and body 20, the count is 19: say so in the merge into 0.11). The walk
-  passes (171); the full suite passed at cda5ef00 (8798). The Grok pass/fail read FAILED it on two checked
-  findings: the walk misses `x.warnings.append` / `.extend` (about 70 sites), and one false pin (download's
-  "Ensembl group "). Its third, the forwarded `%s`, is RM469's recorded design, not acted on. Round 2 is a Codex
-  build in that worktree (brief: its `data/interim/brief.md`; log in the scratchpad `rm469-b/out`). After it:
-  read the diff, walk + full suite + strict docs, a second Grok read, then merge into `0.11` and push. Then the next 0.11 items in the scope's order: RM459 (its design
-  question: how the holder tells a folding proxy from an exact one), RM472-RM482, RM486, RM496's honest half;
-  as a Codex batch (`.claude/codex-build.sh`), each in its own worktree, merged into `0.11`.
+- **0.11 build, in progress.** Branch `0.11` (worktree `.worktrees/011`, locked) at 0a98cbc9, pushed. **RM469
+  merged** (2026-12-07): round 2 (c4a8d5ff) widened the walk to attribute receivers and `extend`, 70 occurrences
+  registered; walk 175, full suite 8802, strict docs clean, Grok PASS. Its worktree `.worktrees/rm469-fill` is
+  unlocked (branch `build/011-rm469` still checked out there). **Next**, in the scope's order: RM459 (its design
+  question: how the holder tells a folding proxy from an exact one), RM472-RM482, RM486, RM496's honest half; as a
+  Codex batch (`.claude/codex-build.sh`), each in its own worktree, merged into `0.11`. Lessons from RM469: the
+  Codex sandbox's full-suite result is noise (sockets refused), so always re-run it outside; run the strict docs build
+  alone, never beside the suite (its first `uv run --group docs` in a fresh worktree spends about 20 min installing
+  the theme on NTFS); search the clone with `git grep`, never `grep -r` (about 75 stray `.worktrees/` folders).
+- **Kit v0.1.344:** `move-to-tag.py --take v0.1.344` refused (the machine pin is at v0.1.343; v0.1.344 is held for
+  the machine's daily Claude batch, due 2026-12-08 05:05 CET). Run the take again after the batch.
+- **Retro** of 2026-11-28 to 11-30 filed as desk #626 (#627 cut script, #628 Codex template, #629 quiet-wake line;
+  #489 carried). Mark at 2026-11-30; 2026-12-01 is next. Use `$BLUEPRINTS_KIT`, never a versioned kit path.
 - **First patch, on main:** DERIVATION_RECORDS' 0.10.0 comment now names RM487, RM488, RM490-RM494, RM499
   (23dccfcf); none moves a derived table (RM499 moves the build pin; a pull reads the hub's snapshot). The
   published 0.10.0 release record is left as tagged: no record was ever edited after its tag, and its claims hold.
