@@ -11,6 +11,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
+from stat import S_IMODE
 from typing import BinaryIO, TextIO
 from unittest.mock import Mock
 
@@ -270,7 +271,9 @@ def test_digests_persist_and_expire(fasta: Path, monkeypatch: pytest.MonkeyPatch
     with ThreadPoolExecutor(max_workers=4) as pool:
         slices = list(pool.map(lambda i: proxy.subsequence(accession, i, i + 5), range(70)))
     assert slices == [bases[i : i + 5].decode() for i in range(70)]
-    assert Path(f"{fasta}.refget.json").is_file()
+    cache = Path(f"{fasta}.refget.json")
+    cache.chmod(0o644)
+    first_write = cache.read_bytes()
     assert counted.call_count == 1
     assert _proxy(fasta).subsequence(accession, 5, 8) == bases[5:8].decode()
     assert counted.call_count == 1
@@ -278,6 +281,8 @@ def test_digests_persist_and_expire(fasta: Path, monkeypatch: pytest.MonkeyPatch
     os.utime(fasta, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
     assert proxy.subsequence(accession, 0, 5) == bases[:5].decode()
     assert counted.call_count == 2
+    assert cache.read_bytes() != first_write
+    assert oct(S_IMODE(cache.stat().st_mode)) == oct(0o644)
 
 
 def test_read_only_reference_works_in_memory(

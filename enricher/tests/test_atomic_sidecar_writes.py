@@ -21,6 +21,8 @@ import ast
 import csv
 import importlib
 import inspect
+import os
+import stat
 from pathlib import Path
 
 import pytest
@@ -153,6 +155,67 @@ def test_atomic_writer_emits_the_same_bytes_as_open(tmp_path: Path) -> None:
 
     assert atomic.read_bytes() == naive.read_bytes()
     assert b"\r\n" in atomic.read_bytes(), "the CRLF terminator csv.writer emits must survive"
+
+
+@pytest.mark.parametrize(
+    ("mask", "existing"), [(0o022, None), (0o027, None), (0o077, 0o644), (0o022, 0o640), (0o022, 0o600)]
+)
+def test_atomic_writer_mode(tmp_path: Path, mask: int, existing: int | None) -> None:
+    target = tmp_path / "resolution.csv"
+    previous = os.umask(mask)
+    try:
+        if existing is not None:
+            target.touch()
+            target.chmod(existing)
+        with atomic_writer(target) as handle:
+            handle.write("subject,rsid\n")
+        expected = 0o666 & ~mask if existing is None else existing
+        assert oct(stat.S_IMODE(target.stat().st_mode)) == oct(expected)
+    finally:
+        os.umask(previous)
+
+
+def test_atomic_writer_callers_leave_permissions_to_layout() -> None:
+    root = Path(__file__).resolve().parents[2]
+    for path in root.glob("*/src/**/*.py"):
+        source = path.read_text(encoding="utf-8")
+        if "atomic_writer" not in source:
+            continue
+        tree = ast.parse(source)
+        names = {"atomic_writer"}
+        names.update(
+            alias.asname
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom)
+            for alias in node.names
+            if alias.name == "atomic_writer" and alias.asname
+        )
+        for call in (node for node in ast.walk(tree) if isinstance(node, ast.Call)):
+            name = call.func.id if isinstance(call.func, ast.Name) else getattr(call.func, "attr", None)
+            if name in names:
+                assert len(call.args) <= 1 and {kw.arg for kw in call.keywords} <= {
+                    "path",
+                    "encoding",
+                    "newline",
+                    "before_commit",
+                }, f"{path.relative_to(root)}:{call.lineno}: {ast.unparse(call)}"
+
+
+def test_new_file_mode_without_procfs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    read_bytes = Path.read_bytes
+
+    def without_status(path: Path) -> bytes:
+        if path == Path("/proc/self/status"):
+            raise FileNotFoundError(path)
+        return read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", without_status)
+    previous = os.umask(0o027)
+    try:
+        target = atomic_write_text(tmp_path / "verification.json", "{}")
+        assert oct(stat.S_IMODE(target.stat().st_mode)) == oct(0o640)
+    finally:
+        os.umask(previous)
 
 
 def test_atomic_write_text_creates_parent_and_replaces(tmp_path: Path) -> None:

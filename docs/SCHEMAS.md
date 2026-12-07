@@ -63,6 +63,10 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `reference` | Drift-proof authoring reference generated from live models | spec/binning/pgx/pgs/manifest/normalize/vocab |
 | `aggregate` | Cross-version log/provenance union | `manifest` |
 
+`layout.atomic_writer` and `layout.atomic_write_text` keep the mode bits of an existing file
+when they replace it. A new file gets `0o666 & ~umask`, so a process with umask `022` writes
+a `0644` file. The writer sets the mode on the staged file before the atomic rename.
+
 ## The authored surface — one CSV = one concern
 
 A module is a directory. `module_spec.yaml` carries identity/display/defaults; each data CSV is one

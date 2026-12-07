@@ -20,6 +20,9 @@ move, because only they have a machine that knows where to put them.
 """
 
 import os
+import stat
+import subprocess
+import sys
 import tempfile
 from collections.abc import Callable, Iterator, Sized
 from contextlib import contextmanager
@@ -259,6 +262,19 @@ def nothing_to_write(path: Path, rows: Sized) -> bool:
     return not rows and not Path(path).exists()
 
 
+def _current_umask() -> int:
+    """Read the live mask without temporarily changing permissions for other threads."""
+    try:
+        status = Path("/proc/self/status").read_bytes()
+    except OSError:
+        status = b""
+    for line in status.splitlines():
+        if line.startswith(b"Umask:"):
+            return int(line.split()[1], 8)
+    # On systems without Linux's Umask field, a child can inspect its inherited mask safely.
+    return int(subprocess.check_output([sys.executable, "-I", "-S", "-c", "import os; print(os.umask(0))"]))
+
+
 @contextmanager
 def atomic_writer(
     path: Path,
@@ -272,6 +288,8 @@ def atomic_writer(
 
     The `csv.DictWriter` half of the same guarantee — the writers pass `newline=""` exactly as they do
     to `open`, so routing one through this changes the emitted bytes not at all.
+
+    The staged file takes the mode of the file it replaces, or `0o666 & ~umask` for a new file.
 
     On any exception the partial temp file is removed and `path` is left untouched, which is the
     property that makes this safe to wrap around a writer that can raise mid-table: today a row whose
@@ -306,6 +324,11 @@ def atomic_writer(
         with tmp:
             yield tmp
             tmp.flush()
+            try:
+                mode = stat.S_IMODE(path.stat().st_mode)
+            except FileNotFoundError:
+                mode = 0o666 & ~_current_umask()
+            os.fchmod(tmp.fileno(), mode)
             os.fsync(tmp.fileno())
         if before_commit is not None:
             before_commit()

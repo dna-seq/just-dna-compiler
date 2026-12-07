@@ -201,7 +201,7 @@ detect same-size edits with a restored mtime belongs to RM480.
 
 ## RM477 — `layout.atomic_writer` writes every sidecar 0600, so a second account cannot read what the first wrote
 
-**Severity** low · **Status** open — **a minor, 0.11** (a known issue of 0.10, review round 2's R2, placed by the pm
+**Severity** low · **Status** built — **a minor, 0.11** (a known issue of 0.10, review round 2's R2, placed by the pm
 2026-11-28: fixed at the writer, the class; filed at the 0.10.0 cut) · **Owner** format (`layout.atomic_writer`) ·
 **Motivating case** 0.10 review round 2, R2 (two of three runs; ran) · *related* RM385
 
@@ -214,7 +214,14 @@ it writes is 0600.
 **What it would be.** The writer takes the mode of the file it replaces, or the process umask for a new one, for every
 caller at once. A test reads the mode back for each writer.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** The shared writer preserves the target's mode bits
+on replacement and applies the current umask on creation. C7 gave a fresh `.fai` ordinary creation
+permissions, but its separate rename also reapplied those permissions on a rebuild. `fasta index`
+now uses the shared writer. Tests read the modes back, refresh the refget cache on a real FASTA,
+and walk all three source trees for caller overrides. Existing `0600` files keep their mode until
+an operator shares them with `chmod`.
+
+**Residuals** none.
 
 ## RM478 — the tag tests skip when the clone has no tags, and nothing turns that skip into a failure in CI
 
