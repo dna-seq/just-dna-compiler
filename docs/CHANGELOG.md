@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-07 — RM472: the answer store replays anchored Ensembl indels without a sequence read (a minor, for 0.11)
+
+A host that shares an Ensembl answer store can now replay an insertion or deletion with the same
+position and alleles the live resolver returned, even without a sequence service. The store keeps
+the padded alleles beside the raw REST mapping and checks the assembly and contig accession on
+replay. A raw-only 0.10 entry gains its anchor on the first successful sequence read. If that read
+is unavailable, the diagnostic names the rsID, the source and the reason it still needs a read.
+
 ## 2026-12-07 — RM476: independent release probes and FASTA hashes can run together (a minor, for 0.11)
 
 Concurrent lookups in one run share the release probe for each source. A slow probe leaves other

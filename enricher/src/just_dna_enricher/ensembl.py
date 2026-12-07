@@ -16,9 +16,12 @@ rsID and returned nothing. `ensembl-graphql` survives only as a `resolution.csv`
 written before 0.8 may carry.
 """
 
+import json
 import logging
 import threading
 from collections.abc import Callable, Iterable, Iterator, Sequence
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
@@ -188,6 +191,79 @@ class _RestBatchWitness(Protocol):
     def _resolve_rsids_rest(self, rsids: Sequence[str]) -> Iterator[tuple[str, RsidAnswer]]: ...
 
 
+# A lookup that returns findings collects the same replay diagnosis the resolver logs. Keep
+# this local to the call: the host can share one resolver between concurrent lookups.
+_REPLAY_REASONS: ContextVar[list[str] | None] = ContextVar("ensembl_replay_reasons", default=None)
+
+
+@contextmanager
+def _capture_replay_reasons() -> Iterator[list[str]]:
+    """Collect stored-anchor diagnostics for the variant hint that made this call."""
+    reasons: list[str] = []
+    token = _REPLAY_REASONS.set(reasons)
+    try:
+        yield reasons
+    finally:
+        _REPLAY_REASONS.reset(token)
+
+
+type _BaseReader = Callable[[str, int], str | None]
+type _PlacedAlleles = tuple[int, list[str]]
+
+
+@dataclass
+class _RestAnchors:
+    """The sequence-dependent part of one variation, committed with its raw answer."""
+
+    answers: SourceAnswers
+    rsid: str
+    replay: bool
+    pending: dict[str, tuple[dict, bool]] = field(default_factory=dict)
+    reasons: set[str] = field(default_factory=set)
+
+    def place(
+        self, chrom: str, start: int, alleles: list[str], read_base: _BaseReader
+    ) -> _PlacedAlleles | None:
+        # A 0.10 writer may replace the raw record. Bind the companion to the actual
+        # mapping so neither an older writer nor a concurrent replay can leave a stale join.
+        key = "anchors/" + json.dumps([self.rsid, chrom, start, alleles], separators=(",", ":"))
+        accession = refget_accession(chrom, _ASSEMBLY)
+        saved = self.answers.read([key], count_subjects=False).get(key) if self.replay else None
+        if (
+            saved is not None
+            and accession is not None
+            and saved["assembly"] == _ASSEMBLY
+            and saved["accession"] == accession
+        ):
+            return saved["start"], saved["alleles"]
+
+        try:
+            placed = _anchor_rest_alleles(chrom, start, alleles, read_base)
+        except (OSError, httpx.HTTPError, EnsemblError):
+            if not self.replay:
+                raise
+            # REST already answered. Only the fallback sequence read failed.
+            placed = None
+        if placed is not None and accession is not None:
+            pos, padded = placed
+            self.pending[key] = (
+                {"assembly": _ASSEMBLY, "accession": accession, "start": pos, "alleles": padded},
+                False,
+            )
+        elif self.replay and placed is None:
+            if saved is None:
+                self.reasons.add(
+                    f"Ensembl REST ({self.answers.source}) for {self.rsid}: the stored answer predates the anchored form "
+                    "and needs a sequence read"
+                )
+            else:
+                self.reasons.add(
+                    f"Ensembl REST ({self.answers.source}) for {self.rsid}: the stored anchor belongs to a different "
+                    "reference and needs a sequence read"
+                )
+        return placed
+
+
 @dataclass
 class EnsemblResolver(Withholding):
     """Resolve a bare rsID to its GRCh38 loci via live Ensembl REST.
@@ -232,6 +308,10 @@ class EnsemblResolver(Withholding):
                 source = self.sequences if self.sequences is not None else SequenceProxy()
                 self._read_base = _grch38_base_reader(source.subsequence)
             return self._read_base
+
+    def _read_anchor_base(self, chrom: str, pos: int) -> str | None:
+        """Open the reader only when a mapping actually needs a sequence read."""
+        return self._base_reader()(chrom, pos)
 
     def _http(self) -> httpx.Client:
         if self._client is None:
@@ -286,7 +366,7 @@ class EnsemblResolver(Withholding):
     def _resolve_one(self, rsid: str, answers: SourceAnswers) -> RsidAnswer:
         found = answers.read([rsid])
         if rsid in found:
-            return self._record_answer(rsid, found[rsid])
+            return self._record_answer(rsid, found[rsid], answers, replay=True)
         if self._held():
             logger.info("V1 REST for %s not asked: Ensembl's Retry-After has not passed", rsid)
             return None, None
@@ -300,23 +380,38 @@ class EnsemblResolver(Withholding):
             return SourceAnswers(run, source, release, f"/variation/{self.settings.species}/")
 
     def _record_answer(
-        self, rsid: str, record: dict | None, answers: SourceAnswers | None = None
+        self, rsid: str, record: dict | None, answers: SourceAnswers, *, replay: bool = False
     ) -> RsidAnswer:
         if record is None:  # the stored explicit no-record answer
             return [], "ensembl-rest"
+        anchors = (
+            _RestAnchors(answers, rsid, replay)
+            if answers.run.store is not None and answers.release is not None
+            else None
+        )
         try:
-            parsed = _loci_from_rest(record, self._base_reader())
+            parsed = _loci_from_rest(record, self._read_anchor_base, anchors=anchors)
         except (httpx.HTTPError, EnsemblError) as exc:
             logger.warning("V1 REST for %s could not be placed: %s", rsid, exc)
             return None, None
+        if anchors is not None and anchors.reasons:
+            reasons = sorted(anchors.reasons)
+            for reason in reasons:
+                logger.warning("%s", reason)
+            collected = _REPLAY_REASONS.get()
+            if collected is not None:
+                collected.extend(reasons)
         result = self._rest_answer(rsid, parsed)
         if (
-            answers is not None
+            anchors is not None
             and isinstance(record.get("mappings"), list)
             and "error" not in record
             and parsed[1] == 0  # every needed anchor was available
         ):
-            answers.write({rsid: (record, result[0] == [])})
+            rows = anchors.pending
+            if not replay:
+                rows[rsid] = (record, result[0] == [])
+            answers.write(rows)
         return result
 
     def _live_rsid(self, rsid: str, answers: SourceAnswers) -> RsidAnswer:
@@ -378,7 +473,7 @@ class EnsemblResolver(Withholding):
             records = self._live_batch(missing, answers) if missing else {}
             for rsid in chunk:
                 if rsid in found:
-                    yield rsid, self._record_answer(rsid, found[rsid])
+                    yield rsid, self._record_answer(rsid, found[rsid], answers, replay=True)
                 elif records is None:
                     yield rsid, (None, None)
                 elif rsid not in records:
@@ -595,7 +690,7 @@ def _grch38_base_reader(
     """A `read_base` for `anchor_indel`: `None` off the refget table (a patch contig) or when unreadable."""
 
     def read_base(chrom: str, pos: int) -> str | None:
-        accession = refget_accession(chrom)
+        accession = refget_accession(chrom, _ASSEMBLY)
         if accession is None or pos < 1:
             return None
         return subsequence(accession, pos - 1, pos)
@@ -636,7 +731,7 @@ def _placeable_alleles(ref: str | None, alts: Iterable[str]) -> tuple[str, list[
 
 
 def _loci_from_rest(
-    payload: dict, read_base: Callable[[str, int], str | None]
+    payload: dict, read_base: _BaseReader, *, anchors: _RestAnchors | None = None
 ) -> tuple[list[dict], int, int, int]:
     """Parse Ensembl REST /variation mappings into GRCh38 loci, deterministically ordered.
 
@@ -658,6 +753,7 @@ def _loci_from_rest(
     withheld = 0
     unplaceable = 0
     off_primary = 0
+    place = anchors.place if anchors is not None else _anchor_rest_alleles
     for m in payload.get("mappings", []):
         if m.get("assembly_name") != _ASSEMBLY:
             continue
@@ -671,7 +767,7 @@ def _loci_from_rest(
             off_primary += 1
             continue
         if "-" in alleles:
-            anchored = _anchor_rest_alleles(chrom, start, alleles, read_base)
+            anchored = place(chrom, start, alleles, read_base)
             if anchored is None:
                 withheld += 1
                 continue
