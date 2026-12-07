@@ -46,7 +46,9 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 - clinvar_gkm on the hub is still clinvar_gkm_2026-10-24 (registry S178, 647548530): the v1/1.3 rebuild
   (clinvar_gkm_2026-11-29, = GKM's latest_release) is copied to `data/caches/rebuild-2026-12-04/clinvar_gkm`, dry run
   3 files. `blocked: the person` (kit #529): `uv run just-dna-enricher clinvar-gkm publish
-  data/caches/rebuild-2026-12-04/clinvar_gkm`; then `cache pull --only clinvar_gkm` and tell just-dna-registry/liaison.
+  data/caches/rebuild-2026-12-04/clinvar_gkm`; then `cache pull --only clinvar_gkm` and tell just-dna-registry/liaison. Then reword INTEGRATION_0_10.md:186 (triage,
+  798c72d1): "the next `cache rebuild` builds from the new line" holds for a host that builds; one that pulls gets v1/1.3 only
+  from the republished snapshot.
 - AlphaGenome (liaison 647537089, f513a1f3), unattended: the download page now lists six AlphaGenome 1 motif lookup
   tables under Permissive (a lever, for the pm); 'the three bulk artifacts' prose in alphagenome_avi_build.py:261,
   licensing.py's ALPHAGENOME_AVI_TERMS comment and CLAUDE.md's ALPHAGENOME_ATLAS line undercounts both sections (a
