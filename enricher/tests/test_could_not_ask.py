@@ -564,7 +564,8 @@ def _run(spec: Path, bioc_handler, **kw):
         payload = json.loads(json.dumps(_EPMC_SEARCH))
         for record in payload["resultList"]["result"]:
             record["isOpenAccess"] = "N"  # BioC is the only fulltext rung
-            record["hasSuppl"] = "N"  # a completed body search can settle a regex miss
+            # 'N' is unprobed, so it is no negative (0.11 review round 1): a body miss stays unsettled.
+            record["hasSuppl"] = "N"
         return httpx.Response(200, json=payload)
 
     eutils = EutilsClient(settings=EutilsSettings(email=None), gate=_gate())
@@ -626,11 +627,13 @@ def test_an_undecided_regex_leaves_the_count_unsettled(
     assert (result.quotes_checked, result.quotes_unchecked) == (0, 1)
 
 
-def test_a_decided_regex_still_settles(tmp_path: Path) -> None:
+def test_a_decided_regex_is_a_found_count_of_zero(tmp_path: Path) -> None:
+    """A regex that finished is a count (0), never the undecided `None`; the miss settles only on an authored false."""
     spec = _spec(tmp_path / "s", f"rsid,pmid,provenance_regex\nrs334,{_REAL},zzz-not-here-zzz\n")
     # A generous bound: a loaded machine must not turn this decided regex into an undecided one.
     [row] = _run(spec, lambda request: httpx.Response(200, json=_BIOC_CLINVAR), regex_timeout=120.0).rows
-    assert (row.quote_source, row.quotes_found, row.quotes_checked()) == ("fulltext", 0, 1)
+    assert (row.quote_source, row.quotes_found, row.supplementary_files) == ("fulltext", 0, None)
+    assert row.quotes_checked() == 0, "Europe PMC's 'N' is not a negative, so the body miss is not settled"
 
 
 def test_every_quote_tally_goes_through_the_one_count() -> None:

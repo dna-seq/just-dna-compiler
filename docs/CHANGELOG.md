@@ -49,6 +49,14 @@ from every optional table kind, and a format test checks those columns against t
 validators (RM475). Each new enricher diagnostic occurrence must name a test that asserts its
 fragment. Only the unpinned occurrences recorded at this review are exempt (RM469).
 
+## 2026-12-07 — 0.11 review round 1, (a) and (b): pinned citations share an existing supplement lookup and unverified negatives stay blank (a minor, for 0.11)
+
+A complete literature pin now costs no request for supplementary files. A pin can pick up a
+positive flag alongside a new PMID. If the shared search fails, only the required PMIDs are asked
+again. Europe PMC’s negative flags leave the column blank and preserve an earlier true on
+re-derivation. Only an authored false settles a body miss. Injected 0.10 clients and public
+fulltext overrides keep supplying their text for both PMC articles and preprints.
+
 ## 2026-12-07 — RM475: HLA assignment checks cover haplotype definitions and both diplotype members (a minor, for 0.11)
 
 `enrich` checks names in all three PGx name-bearing tables against the pinned IPD-IMGT/HLA

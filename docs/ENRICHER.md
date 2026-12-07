@@ -5203,16 +5203,25 @@ a licence**: the service's own note says the file is "available for text mining"
 terms, so `is_open_access` and `license` stay what Europe PMC said. A BioC hit is `quote_source=fulltext`,
 because that column records how far the search reached and not which host served it.
 
-**A body miss settles only when the source reports no supplementary files (RM496, 0.11).**
-The pass reads Europe PMC’s `hasSuppl` from the article search, including when BioC serves the body.
-A JATS `<supplementary-material>` element also establishes presence. The preprint repository’s file
-listing can answer through `metadata.hasSupplements`. Silence leaves the flag blank. Hits in the
-body or abstract count in every case. The report names articles whose body misses remain unchecked
-because their supplementary files were outside the search.
+**A body miss settles only on an authored `supplementary_files=false` (RM496, 0.11).**
+The literature pass writes `true` when Europe PMC returns `hasSuppl=Y` in a PMID or DOI search,
+when a preprint file listing carries `metadata.hasSupplements=true`, or when the JATS body contains
+a `<supplementary-material>` element. A search flag of `N`, a preprint flag of `false`, and silence
+all leave the field blank. None establishes that the body was the whole work. Body and abstract hits
+still count. The report names articles whose body misses remain unchecked.
 
-An online run batches cited pins with an unanswered flag into the article lookup. It can fill
-`supplementary_files` without fetching the body again or replacing the pinned identifiers and quote
-counts. On a re-derivation a new answer replaces the old flag and silence preserves it.
+Cited pins with a blank flag can share spare places in a PMID search the pass already needs.
+A complete pre-0.11 pin costs no supplement request. If the shared search fails, the pass retries
+the required PMIDs on their own. A positive back-fill preserves the pinned identifiers and quote
+counts, and a re-derivation that obtains no supplement evidence preserves the stored flag. If you
+ran the review build that wrote Europe PMC negatives as `false`, clear those cells before recompiling.
+The stored value alone cannot distinguish them from authored negatives.
+
+`EuropePmcClient.fetch_article` returns an `ArticleText` with the normalized body and its
+`supplementary_files` flag, or `None` for an absent copy. Pass a PMCID for an article, or the
+repository ID and `preprint=True` for a preprint. The public `fetch_fulltext` and
+`fetch_preprint_fulltext` methods return the text from that same retrieval. The pass honours a
+caller's text-only override or 0.10 client. Its text contributes no supplement evidence of its own.
 
 **An outage is asked again; an absent copy is not (RM258, 0.8).** Both clients now have a three-way
 `fetch_fulltext`: text, `None` for a service that holds no copy (a 404, or BioC's plain-text "no result"

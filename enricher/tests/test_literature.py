@@ -16,12 +16,14 @@ carry three quirks a fabricated fixture would have smoothed over:
 import csv
 import json
 import time
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
 from just_dna_compiler.compiler import _literature_block, compile_module
+from just_dna_enricher.cli import app, pass_commands
 from just_dna_enricher.eutils import EutilsClient, EutilsSettings
 from just_dna_enricher.literature import (
     CrossrefClient,
@@ -42,6 +44,7 @@ from just_dna_enricher.net import PacingGate
 from just_dna_format import verification as verification_module
 from just_dna_format.layout import VERIFICATION_JSON
 from just_dna_format.verification import read_verification
+from typer.testing import CliRunner
 
 
 @pytest.fixture(autouse=True)
@@ -286,7 +289,8 @@ def test_a_quote_absent_from_the_article_is_reported_as_checked_and_not_found(tm
         tmp_path / "s",
         f"rsid,pmid,provenance_quote\nrs334,{_REAL},this sentence is certainly not in the paper\n",
     )
-    result = _run(spec, search=_supplement_search("N"))
+    (spec / "literature.csv").write_text(f"pmid,supplementary_files\n{_REAL},false\n")
+    result = _run(spec)
 
     assert result.rows[0].quotes_found == 0  # zero: checked, not found
     assert result.quotes_unchecked == 0
@@ -915,7 +919,8 @@ def test_a_quote_the_article_does_not_carry_is_a_finding(tmp_path: Path) -> None
         tmp_path / "s",
         f"rsid,pmid,provenance_quote\nrs334,{_REAL},this sentence is certainly not in the paper\n",
     )
-    result = _run(spec, search=_supplement_search("N"))
+    (spec / "literature.csv").write_text(f"pmid,supplementary_files\n{_REAL},false\n")
+    result = _run(spec)
 
     quote = _records(spec)["provenance_quote"]
     assert (quote.subjects, quote.findings) == (1, 1)
@@ -1159,7 +1164,8 @@ def test_a_quote_removed_since_the_pin_is_re_checked_not_misattributed(tmp_path:
         f"rs334,{_REAL},this sentence is certainly not in the paper\n"
     )
     spec = _spec(tmp_path / "s", both)
-    first = _run(spec, search=_supplement_search("N"))
+    (spec / "literature.csv").write_text(f"pmid,supplementary_files\n{_REAL},false\n")
+    first = _run(spec)
     assert (first.quotes_checked, first.quotes_found) == (2, 1)
     assert _records(spec)["provenance_quote"].findings == 1
 
@@ -1462,15 +1468,17 @@ def test_fulltext_miss_coverage_matches_the_manifest(tmp_path: Path, answer: str
     assert compiled.success, compiled.errors
     block = compiled.manifest.literature
     hits = sum(quote_matches(quote, body) for quote in quotes)
-    expected = len(quotes) if answer == "N" else hits
-    assert result.quotes_checked == block.quotes_checked == expected
+    with (spec / "literature.csv").open(newline="") as stream:
+        [written] = csv.DictReader(stream)
+    assert written["supplementary_files"] == ("true" if answer == "Y" else "")
+    assert result.quotes_checked == block.quotes_checked == hits
     assert result.quotes_found == block.quotes_found == hits
-    assert result.quotes_unchecked == len(quotes) - expected
-    assert result.rows[0].supplementary_files is {"Y": True, "N": False, None: None}[answer]
+    assert result.quotes_unchecked == len(quotes) - hits
+    assert result.rows[0].supplementary_files is (True if answer == "Y" else None)
     assert "nothing retrievable" not in result.coverage
     if answer == "Y":
         assert f"supplementary files were not searched for {_REAL}" in result.coverage
-    elif answer is None:
+    else:
         assert "supplementary file status is unknown" in result.coverage
 
 
@@ -1480,13 +1488,22 @@ def test_rerun_backfills_only_the_supplement_flag_on_a_pinned_row(tmp_path: Path
         "pmid,quotes_authored,quotes_found,quote_source,source,doi\n"
         f"{_REAL},1,0,fulltext,manual,10.0000/hand-corrected\n"
     )
-    search = _supplement_search("N")
+    search = _supplement_search("Y")
+    # A pin's title check only needs PubMed.
+    assert _run(spec, search=search).rows[0].supplementary_files is None
+    with (spec / "studies.csv").open("a") as stream:
+        stream.write(f"rs334,{_PAYWALLED},\n")
     result = _run(spec, search=search)
     with (spec / "literature.csv").open(newline="") as stream:
-        [written] = csv.DictReader(stream)
-    assert written["supplementary_files"].lower() == "false"
+        written = {r["pmid"]: r for r in csv.DictReader(stream)}[_REAL]
+    assert written["supplementary_files"] == "true"
     assert (written["source"], written["doi"]) == ("manual", "10.0000/hand-corrected")
-    assert result.quotes_checked == 1
+    assert (written["quotes_authored"], written["quotes_found"], written["quote_source"]) == (
+        "1",
+        "0",
+        "fulltext",
+    )
+    assert result.quotes_checked == 0
     assert result.fulltext_checked == []
 
 
@@ -1515,12 +1532,104 @@ def test_report_groups_pinned_supplement_misses_by_reason(tmp_path: Path) -> Non
     assert set(result.coverage.split("supplementary files were not searched for ")[1].split(", ")) == affected
 
 
-@pytest.mark.parametrize("new_answer, expected", [("N", False), (None, True)])
-def test_stale_pin_keeps_its_flag_until_the_source_answers(
-    tmp_path: Path, new_answer: str | None, expected: bool
-) -> None:
+@pytest.mark.parametrize("new_answer", ["N", None])
+def test_stale_pin_keeps_its_flag_until_the_source_answers(tmp_path: Path, new_answer: str | None) -> None:
     spec = _spec(tmp_path / "s", f"rsid,pmid,provenance_quote\nrs334,{_REAL},variant interpretations\n")
     (spec / "literature.csv").write_text(f"pmid,quotes_authored,supplementary_files\n{_REAL},0,true\n")
     search = _supplement_search(new_answer)
     result = _run(spec, search=search)
-    assert result.rows[0].supplementary_files is expected
+    assert result.rows[0].supplementary_files is True
+    with (spec / "literature.csv").open(newline="") as stream:
+        assert next(csv.DictReader(stream))["supplementary_files"] == "true"
+
+
+@pytest.mark.parametrize("new_citation", [False, True], ids=["complete-pin", "new-citation"])
+def test_pre_011_pin_during_an_outage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, new_citation: bool
+) -> None:
+    spec = _spec(tmp_path / "s", f"rsid,pmid\nrs334,{_REAL}\n")
+    _run(spec)
+    pin = spec / "literature.csv"
+    with pin.open(newline="") as stream:
+        [row] = csv.DictReader(stream)
+    del row["supplementary_files"]
+    with pin.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=row)
+        writer.writeheader()
+        writer.writerow(row)
+
+    queries: list[str] = []
+
+    def outage(request: httpx.Request) -> httpx.Response:
+        queries.append(request.url.params["query"])
+        return httpx.Response(503)
+
+    epmc = EuropePmcClient(
+        min_request_interval=0, _client=httpx.Client(transport=httpx.MockTransport(outage))
+    )
+    monkeypatch.setattr(
+        pass_commands,
+        "enrich_literature",
+        partial(enrich_literature, eutils=_eutils() if new_citation else None, europepmc=epmc),
+    )
+    command = ["literature", str(spec)]
+    if not new_citation:
+        completed = CliRunner().invoke(app, command)
+        assert (completed.exit_code, queries) == (0, [])
+        with pin.open(newline="") as stream:
+            assert next(csv.DictReader(stream)) == {**row, "supplementary_files": ""}
+        return
+
+    before = pin.read_bytes()
+    with (spec / "studies.csv").open("a") as stream:
+        stream.write(f"rs334,{_PAYWALLED}\n")
+    failed = CliRunner().invoke(app, command)
+    assert failed.exit_code == 1
+    assert "LITERATURE FAILED: Europe PMC could not be asked" in failed.output
+    assert set(queries[0].split(" OR ")) == {f"EXT_ID:{pmid}" for pmid in (_REAL, _PAYWALLED)}
+    assert queries[-1] == f"EXT_ID:{_PAYWALLED}"
+    assert pin.read_bytes() == before
+
+
+@pytest.mark.parametrize("batch_size", [1, 2], ids=["full-batch", "mixed-batch"])
+def test_an_incidental_pmid_cannot_fail_a_wanted_lookup(tmp_path: Path, batch_size: int) -> None:
+    spec = _spec(tmp_path / "s", f"rsid,pmid\nrs334,{_PAYWALLED}\nrs334,{_REAL}\n")
+    (spec / "literature.csv").write_text(f"pmid,exists\n{_REAL},true\n")
+    queries: list[set[str]] = []
+
+    def search(request: httpx.Request) -> httpx.Response:
+        ids = {q.removeprefix("EXT_ID:") for q in request.url.params["query"].split(" OR ")}
+        queries.append(ids)
+        if _REAL in ids:
+            return httpx.Response(503)
+        return httpx.Response(200, json=_supplement_search("Y"))
+
+    epmc = EuropePmcClient(
+        batch_size=batch_size,
+        min_request_interval=0,
+        _client=httpx.Client(transport=httpx.MockTransport(search)),
+    )
+    result = enrich_literature(spec, eutils=_eutils(), europepmc=epmc, crossref=_crossref())
+    assert queries[0] == ({_PAYWALLED, _REAL} if batch_size > 1 else {_PAYWALLED})
+    assert queries[-1] == {_PAYWALLED}
+    assert all(_PAYWALLED in ids for ids in queries)
+    assert {r.pmid for r in result.rows if r.exists and r.supplementary_files is None} == {_REAL, _PAYWALLED}
+
+
+def test_pass_uses_overridden_public_fulltext(tmp_path: Path) -> None:
+    quote = _title_of(_PAYWALLED)
+    calls: list[str] = []
+
+    class CustomClient(EuropePmcClient):
+        def fetch_fulltext(self, pmcid: str) -> str:
+            calls.append(pmcid)
+            return quote
+
+    recorded = _epmc()
+    client = CustomClient(gate=recorded.gate, _client=recorded._client)
+    spec = _spec(tmp_path / "s", "rsid,pmid,provenance_quote\n")
+    with (spec / "studies.csv").open("a", newline="") as stream:
+        csv.writer(stream).writerow(("rs334", _REAL, quote))
+    [row] = enrich_literature(spec, eutils=_eutils(), europepmc=client, crossref=_crossref()).rows
+    assert calls == [row.pmcid]
+    assert (row.quotes_found, row.supplementary_files) == (row.quotes_authored, None)

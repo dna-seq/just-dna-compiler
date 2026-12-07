@@ -214,6 +214,11 @@ def _yes_no(flag: object) -> bool | None:
     return {"Y": True, "N": False}.get(said)
 
 
+def _supplement_presence(flag: object) -> bool | None:
+    """Only the affirmative search and preprint flags have been verified against real articles."""
+    return True if flag is True else None
+
+
 def _fulltext_absent_or_raise(exc: httpx.HTTPStatusError, service: str, subject: str) -> None:
     """Return when `exc` is a service's "no copy" answer (a 404); raise the right error otherwise (RM361).
 
@@ -446,7 +451,9 @@ class LiteratureResult:
 
 
 @dataclass(frozen=True)
-class _ArticleText:
+class ArticleText:
+    """Normalized article body and the supplement evidence obtained while retrieving it."""
+
     text: str
     supplementary_files: bool | None = None
 
@@ -566,7 +573,7 @@ class EuropePmcClient:
                     "doi": record.get("doi"),
                     # The API answers with the strings 'Y'/'N', not booleans.
                     "is_open_access": _yes_no(record.get("isOpenAccess")),
-                    "supplementary_files": _yes_no(record.get("hasSuppl")),
+                    "supplementary_files": _supplement_presence(_yes_no(record.get("hasSuppl"))),
                     # `inEPMC` is NOT a fulltext signal: a record can be in Europe PMC with
                     # `isOpenAccess=N`, and `fullTextXML` then answers 404. Probed on PMID 23788249.
                     "in_epmc": _yes_no(record.get("inEPMC")),
@@ -610,10 +617,16 @@ class EuropePmcClient:
         and a 200 whose body does not parse as XML are *unreachable*, and the caller asks again on a
         later run.
         """
-        article = self._pmc_article(pmcid)
+        article = self.fetch_article(pmcid)
         return article.text if article is not None else None
 
-    def _pmc_article(self, pmcid: str) -> _ArticleText | None:
+    def fetch_article(self, identifier: str, *, preprint: bool = False) -> ArticleText | None:
+        """Fetch a PMCID's JATS body and supplement evidence, or a preprint repository ID's with
+        `preprint=True`. A missing copy returns `None`; an outage raises `FulltextUnavailable`.
+        """
+        if preprint:
+            return self._preprint_article(identifier)
+        pmcid = identifier
         try:
             response = self._get(f"{pmcid}/fullTextXML")
         except httpx.HTTPStatusError as exc:
@@ -682,7 +695,7 @@ class EuropePmcClient:
                     "source": record.get("source"),
                     "pmcid": record.get("pmcid"),
                     "is_open_access": _yes_no(record.get("isOpenAccess")),
-                    "supplementary_files": _yes_no(record.get("hasSuppl")),
+                    "supplementary_files": _supplement_presence(_yes_no(record.get("hasSuppl"))),
                     # Verbatim, and `None` when absent: unknown terms are unknown, never unlicensed.
                     "license": record.get("license") or None,
                     "abstract": record.get("abstractText"),
@@ -708,10 +721,10 @@ class EuropePmcClient:
         5xx here then means an outage rather than the repository's "no such copy", which shares it.
         A 200 that is not the list is the fourth leg and withholds too (`@client-exception-contract`).
         """
-        article = self._preprint_article(preprint_id)
+        article = self.fetch_article(preprint_id, preprint=True)
         return article.text if article is not None else None
 
-    def _preprint_article(self, preprint_id: str) -> _ArticleText | None:
+    def _preprint_article(self, preprint_id: str) -> ArticleText | None:
         try:
             listing = self._fetch(self.repo_url, {"pprId": preprint_id, "type": "METADATA"})
             payload = listing.json()
@@ -752,8 +765,8 @@ class EuropePmcClient:
             )
         metadata = payload.get("metadata")
         flag = metadata.get("hasSupplements") if isinstance(metadata, dict) else None
-        if article.supplementary_files is None and isinstance(flag, bool):
-            return _ArticleText(article.text, flag)
+        if _supplement_presence(flag) is True:
+            return ArticleText(article.text, True)
         return article
 
 
@@ -1232,7 +1245,7 @@ def extract_text(xml: str) -> str | None:
     return article.text if article is not None else None
 
 
-def _jats_article(xml: str) -> _ArticleText | None:
+def _jats_article(xml: str) -> ArticleText | None:
     try:
         root = ET.fromstring(xml)
     except ET.ParseError as exc:
@@ -1243,7 +1256,7 @@ def _jats_article(xml: str) -> _ArticleText | None:
         return None
     # An element is positive evidence. Silence in the XML cannot rule out an external supplement.
     has_supplement = root.find(".//{*}supplementary-material") is not None
-    return _ArticleText(
+    return ArticleText(
         _WHITESPACE.sub(" ", " ".join(root.itertext())).strip(), True if has_supplement else None
     )
 
@@ -1359,9 +1372,21 @@ def _citations(studies: list[StudyRow], table_pmids: list[str] | None = None) ->
     return out
 
 
+def _client_article(epmc: EuropePmcClient, identifier: str, *, preprint: bool = False) -> ArticleText | None:
+    """Use the public article reader while respecting a caller's 0.10 text-only implementation."""
+    if not isinstance(epmc, EuropePmcClient) and hasattr(epmc, "fetch_article"):
+        return epmc.fetch_article(identifier, preprint=preprint)
+    fetch_text = epmc.fetch_preprint_fulltext if preprint else epmc.fetch_fulltext
+    base_fetch = EuropePmcClient.fetch_preprint_fulltext if preprint else EuropePmcClient.fetch_fulltext
+    if fetch_text == base_fetch.__get__(epmc):
+        return epmc.fetch_article(identifier, preprint=preprint)
+    text = fetch_text(identifier)
+    return ArticleText(text) if text is not None else None
+
+
 def _ask_fulltext(
     epmc: "EuropePmcClient", bioc: "PmcBiocClient", pmcid: str | None, is_open: bool | None
-) -> tuple[_ArticleText | None, str]:
+) -> tuple[ArticleText | None, str]:
     """The fulltext question for one article, and how it ended: `(text, fulltext_status)` (RM258).
 
     Europe PMC first when it calls the article open, then PMC's BioC service, which serves author
@@ -1375,7 +1400,7 @@ def _ask_fulltext(
     unanswered: list[str] = []
     if is_open:
         try:
-            article = epmc._pmc_article(pmcid)
+            article = _client_article(epmc, pmcid)
         except FulltextUnavailable as exc:
             logger.warning("Europe PMC fulltext for %s was not answered (%s)", pmcid, exc)
             unanswered.append(could_not_ask_reason(exc))
@@ -1389,7 +1414,7 @@ def _ask_fulltext(
         unanswered.append(could_not_ask_reason(exc))
     else:
         if text is not None:
-            return _ArticleText(text), "retrieved"
+            return ArticleText(text), "retrieved"
     return None, aggregate_reason(unanswered) if unanswered else "absent"
 
 
@@ -1404,6 +1429,38 @@ def _needs_reask(row: LiteratureRow) -> bool:
     if row.fulltext_status in (UNREACHABLE, RETIRED):
         return True
     return row.fulltext_status is None and row.quote_source != "fulltext"
+
+
+def _lookup_with_backfill(
+    epmc: EuropePmcClient, wanted: list[str], backfill: dict[str, LiteratureRow], fetched_at: str
+) -> dict[str, dict]:
+    """Fill spare places in the final required batch. Only a required lookup can fail the pass."""
+    if not wanted:
+        return {}
+    if not backfill or not hasattr(epmc, "batch_size"):
+        return epmc.lookup(wanted)
+    size = epmc.batch_size
+    check_batch_size(type(epmc).__name__, size)
+    remainder = len(wanted) % size
+    if not remainder:
+        return epmc.lookup(wanted)
+
+    complete, last = wanted[:-remainder], wanted[-remainder:]
+    indexed = epmc.lookup(complete) if complete else {}
+    pins = list(backfill)[: size - remainder]
+    try:
+        shared = epmc.lookup(last + pins)
+    except LiteratureUnavailable:
+        # The failure could be specific to an incidental PMID. Keep the earlier batches and ask
+        # only what this pass needs. That lookup has the usual outage contract.
+        shared = epmc.lookup(last)
+    else:
+        for pmid in pins:
+            if shared.get(pmid, {}).get("supplementary_files") is True:
+                backfill[pmid].supplementary_files = True
+                backfill[pmid].fetched_at = fetched_at
+    indexed.update(shared)
+    return indexed
 
 
 def enrich_literature(
@@ -1436,8 +1493,8 @@ def enrich_literature(
     the file first. **That includes the licence columns** (RM46): rows written before 0.6 carry no
     `license`, and re-running will not back-fill them, because merge-not-clobber cannot tell an
     absent value from a curator's deliberate blank. Delete the sidecar to re-derive licence terms.
-    An unknown `supplementary_files` flag is asked about on the next online run so the pinned
-    quote counts can be interpreted without fetching the article again (RM496).
+    Cited pins with an unknown `supplementary_files` flag can share a PMID lookup the pass is
+    already making. Only positive supplement evidence fills the flag (RM496).
 
     `--offline` makes this a no-op with a warning. There is no offline literature snapshot and there
     will not be one; once `literature.csv` is written it *is* the pin, and later compiles read it
@@ -1604,7 +1661,7 @@ def enrich_literature(
     result.doi_citations = [
         DoiCitation(doi=key, quotes_authored=_quote_count(doi_cited[key])) for key in sorted(doi_cited)
     ]
-    if wanted or titled or reask or ask_dois or backfill:
+    if wanted or titled or reask or ask_dois:
         owned_eutils = eutils is None
         client = eutils or EutilsClient()
         summaries: dict = {}
@@ -1627,13 +1684,7 @@ def enrich_literature(
         owned_bioc = bioc is None
         bioc = bioc or PmcBiocClient(gate=client.gate)
         try:
-            # Guarded: a run whose only questions are about DOI-only citations has no PMID to look up.
-            indexed = epmc.lookup([*wanted, *backfill]) if wanted or backfill else {}
-            for pmid, row in backfill.items():
-                answer = indexed.get(pmid, {}).get("supplementary_files")
-                if answer is not None:
-                    row.supplementary_files = answer
-                    row.fetched_at = fetched_at
+            indexed = _lookup_with_backfill(epmc, wanted, backfill, fetched_at)
             for pmid in wanted:
                 summary = summaries.get(pmid, {})
                 exists = not is_missing(summary)
@@ -1882,7 +1933,7 @@ def _check_doi_citation(
     quote_source: str | None = None
     status: str | None = None
     record: dict | None = None
-    article: _ArticleText | None = None
+    article: ArticleText | None = None
     if check_fulltext and quotes:
         article, status, record = _ask_doi_fulltext(epmc, bioc, doi)
         text = article.text if article is not None else None
@@ -1909,7 +1960,7 @@ def _check_doi_citation(
     )
 
 
-def _supplement_flag(flag: bool | None, article: _ArticleText | None) -> bool | None:
+def _supplement_flag(flag: bool | None, article: ArticleText | None) -> bool | None:
     """Positive evidence in either source wins. Only an explicit negative rules out supplements."""
     if article is None or article.supplementary_files is None or flag is True:
         return flag
@@ -1918,7 +1969,7 @@ def _supplement_flag(flag: bool | None, article: _ArticleText | None) -> bool | 
 
 def _ask_doi_fulltext(
     epmc: "EuropePmcClient", bioc: "PmcBiocClient", doi: str
-) -> tuple[_ArticleText | None, str, dict | None]:
+) -> tuple[ArticleText | None, str, dict | None]:
     """The fulltext question for a DOI-only citation: `(text, fulltext_status, Europe PMC record)`.
 
     `fulltext_status` means what it means on a `LiteratureRow` (RM258): `retrieved`, `absent` (Europe
@@ -1939,7 +1990,7 @@ def _ask_doi_fulltext(
     if not record.get("preprint_id"):
         return None, "absent", record
     try:
-        text = epmc._preprint_article(record["preprint_id"])
+        text = _client_article(epmc, record["preprint_id"], preprint=True)
     except FulltextUnavailable as exc:
         logger.warning("Preprint text for %s was not answered (%s)", doi, exc)
         return None, could_not_ask_reason(exc), record
