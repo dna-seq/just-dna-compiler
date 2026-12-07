@@ -404,7 +404,7 @@ is what makes it checkable. **When adding a field that answers a question, find 
 | `Sources.commercial_use` / `.redistribution` (manifest) | `null` = undetermined, never permitted |
 | `LiteratureRow.exists`, `.doi_exists` | `False` is a fact — the citation does not resolve. `None` is never-checked |
 | `LiteratureRow.quotes_found` | `None` = nothing retrievable to check against; `0` = something *was* read and the quote was not in it |
-| `LiteratureRow.quote_source` | a **hit** is conclusive from either source; a **miss** is conclusive only against fulltext |
+| `LiteratureRow.quote_source`, `.supplementary_files` | A hit settles in either text. A miss settles only against `fulltext` with `supplementary_files=false`. A blank flag means the source has given no answer. |
 | `VALID_FREQUENCY_STATUS` | `not_found` (locus covered, allele absent) vs `not_covered` (the source's scope excludes the locus) |
 | `FrequencyRow.allele_frequency` | `None` when `AN` is 0 — "no information", not "frequency zero" |
 | `vrs.in_pseudoautosomal_region` / `.par_partner` / `.contig_length` / `.sole_build_naming_contig` | `None` = cannot say; a caller must not read it as `False` |
@@ -1654,7 +1654,7 @@ hundred with the same DOI repeated — the same argument that put gene constrain
 the one that keeps the file readable by the human the DSL exists for. Facts: `pmid`, `doi?`, `pmcid?`,
 `exists?`. Everything else is provenance or time-varying state: `doi_exists?`, `doi_checked?`,
 `is_open_access?`, `license?`, `share_alike?`, `commercial_use?`, `redistribution?`,
-`quotes_authored?`, `quotes_found?`, `quote_source?`, `fulltext_status?` (0.8), `source?`, `status?`,
+`quotes_authored?`, `quotes_found?`, `quote_source?`, `supplementary_files?` (0.11), `fulltext_status?` (0.8), `source?`, `status?`,
 `fetched_at?`.
 
 - **No `dataset` column**, unlike its two siblings. gnomAD ships numbered releases; PubMed and Europe
@@ -1706,7 +1706,12 @@ the one that keeps the file readable by the human the DSL exists for. Facts: `pm
   abstract-only `0` is the third state, and the manifest missed it until RM256** (S109): it is neither
   null nor a verdict, so `quotes_unchecked`, which counts null *citations*, could not see it. The block
   now publishes `quotes_checked`, the quotes a retrieved text settled, from the one rule both tiers read
-  (`LiteratureRow.quotes_checked`): fulltext settles every quote, an abstract only its hits.
+  (`LiteratureRow.quotes_checked`). A hit settles in either text. A miss settles only for
+  `quote_source=fulltext` and `supplementary_files=false`.
+- **`supplementary_files` records what the source says about the article** (0.11, RM496). True means
+  the source flags supplementary material, false means it explicitly reports none, and a blank means
+  unknown, including on rows written before 0.11. The flag is independent of which text was searched
+  and is outside `literature_signature`.
 
 **`GeneValidityRow` — one row per curated gene–disease assertion (0.6, RM24).** The question
 `gene_metrics.csv` cannot answer: constraint says how intolerant of variation a gene looks and dosage

@@ -430,7 +430,18 @@ questions, so it goes in 0.12**: which file types are read, the runtime dependen
 supplement's licence, and whether `quote_source` stays per article. Those questions go to 0.12's interview. They are
 the enricher's own choices except the dependency weight and the licence reading, which are the real fork.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** Half 1 adds the optional `supplementary_files` flag
+to the per-article row. The manifest and pass now settle a body miss only on an explicit false.
+The pass names the affected articles, reads the flag on a re-run, and leaves the files themselves
+unsearched.
+
+**Residuals** Half 2 is sized for 0.12. Fetching and searching supplements, choosing PDF and
+spreadsheet readers and their runtime dependencies, setting archive size limits, checking reuse
+terms per supplement, adding `supplement` to `quote_source`, and recording the search source when
+body and supplement both yield hits all remain for that minor. The 0.11 cut owes the upgrade note
+for pre-0.11 rows and manifests, and the release records for the corrected literature derivation.
+Full-suite verification of the regex workers and the local HTTP fixtures needs a host that permits
+Unix-domain and loopback sockets. The asynchronous HTTPX network-fence check also timed out here.
 
 # After 0.10: the methylation minor, undated
 

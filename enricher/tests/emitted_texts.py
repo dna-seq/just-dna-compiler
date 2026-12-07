@@ -443,6 +443,8 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("literature", "Literature: ", context="Literature: %s"),
     Text("literature", "Europe PMC could not be asked for DOI"),
     Text("literature", "Preprint text for"),
+    Carried("literature", "supplementary files were not searched for", "test_literature.py"),
+    Carried("literature", "supplementary file status is unknown", "test_literature.py"),
     Text("literature", "the matching process did not start within"),
     Text("litvar", "short of what the index claims", "test_litvar.py"),
     Text("litvar", "LitVar could not answer for"),

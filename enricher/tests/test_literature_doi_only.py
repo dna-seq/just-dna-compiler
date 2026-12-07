@@ -353,7 +353,7 @@ def test_a_quote_in_the_preprint_body_is_found(tmp_path: Path) -> None:
     assert result.coverage.startswith("checked 1 of 1 quote(s) on pmid NONE")
 
 
-def test_a_quote_the_preprint_does_not_carry_is_a_finding(tmp_path: Path) -> None:
+def test_a_preprint_body_miss_with_recorded_supplements_is_unsettled(tmp_path: Path) -> None:
     spec = _spec(
         tmp_path / "s", f"rsid,pmid,doi,provenance_quote\nrs334,{PMID_NONE},{_PREPRINT},{_NOT_IN_TEXT}\n"
     )
@@ -361,7 +361,11 @@ def test_a_quote_the_preprint_does_not_carry_is_a_finding(tmp_path: Path) -> Non
     [checked] = result.doi_citations
     assert (checked.quotes_found, checked.fulltext_status) == (0, "retrieved")
     record = _records(spec)["provenance_quote"]
-    assert (record.skipped, record.subjects, record.findings) == (None, 1, 1)
+    assert checked.quotes_checked() == 0
+    assert checked.supplementary_files is _REPO_METADATA["metadata"]["hasSupplements"]
+    assert record.skipped == "no_reference"
+    assert f"supplementary files were not searched for {_PREPRINT}" in record.detail
+    assert f"supplementary files were not searched for {_PREPRINT}" in result.coverage
 
 
 def test_a_preprint_with_no_text_asks_no_repository_and_falls_back_to_the_abstract(tmp_path: Path) -> None:

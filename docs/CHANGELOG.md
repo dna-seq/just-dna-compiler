@@ -60,6 +60,15 @@ time it resolves the local snapshot. A truncated list used to show as present un
 tried to read it. Now `cache status`, `cache pull` and `cache prepare` identify the snapshot and the
 file that failed verification. `enrich` withholds the HLA assignment and records the same reason.
 
+## 2026-12-07 — RM496: a fulltext miss settles only when the article has no supplementary files (a minor, for 0.11)
+
+The literature pass records the source’s answer in the optional `supplementary_files` column and
+names articles whose supplementary files it did not search when a body quote is missing. Hits still
+count. A row written by 0.10 or earlier has an unknown flag, so a 0.11 reader settles only its hits.
+Earlier manifests can overstate `literature.quotes_checked`. Upgrade the reader before writing the
+new column. Re-run literature enrichment to fill the flag where the source answers, then recompile
+to publish the corrected denominator.
+
 ## 2026-12-07 — RM479: an unreadable local FASTA withholds the affected read (a minor, for 0.11)
 
 Removing an open FASTA during enrichment now leaves the affected REF checks unread and indels
