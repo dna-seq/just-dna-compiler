@@ -1,4 +1,4 @@
-"""Does a `conclusion` name a genotype other than its own row's? (RM279)
+"""Does a conclusion register name a genotype other than its own row's? (RM279, RM474)
 
 `conclusion` is required free text, and nothing compared it with the other cells on its row, so a
 module whose `C/C` and `A/A` conclusions were swapped compiled green under `--strict`. This reads the
@@ -31,9 +31,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from just_dna_format.alleles import GENOTYPE_SEPARATORS, split_genotype
+from just_dna_format.base import ConclusionRegisters
 from just_dna_format.spec import VariantRow
 
 _BASES = frozenset("ACGT")
+_REGISTER_FIELDS = ("conclusion", *ConclusionRegisters.model_fields)
 
 #: Two bases, bare or joined by a genotype separator, standing alone — `GG-carriers` and `(TT)`
 #: qualify, `-174GG` and `rs123A` do not. The separators are the leaf's, never a copy of them.
@@ -49,7 +51,7 @@ _AFTER_RSID: re.Pattern[str] = re.compile(r"rs\d+\s*[(/]?\s*$", re.IGNORECASE)
 
 @dataclass(frozen=True)
 class ConclusionMismatch:
-    """One row whose conclusion names genotypes at its locus and never its own.
+    """One register whose wording names genotypes at its locus and never its row's own.
 
     `named` holds the genotypes as sorted base pairs (`AG`), and `named_rows` the indices of the other
     rows at the locus carrying one of them — which is how a swapped pair shows up as two findings
@@ -59,6 +61,7 @@ class ConclusionMismatch:
     genotype: str
     named: tuple[str, ...]
     named_rows: tuple[int, ...]
+    register: str = "conclusion"
 
 
 def _locus(row: VariantRow) -> tuple[str, ...]:
@@ -74,9 +77,7 @@ def _pair(genotype: str) -> str | None:
     return "".join(sorted(a.upper() for a in alleles))
 
 
-def _named_genotypes(row: VariantRow, alleles: frozenset[str]) -> set[str]:
-    text = row.conclusion
-    genes = {g.strip() for g in re.split(r"[,;|]", row.gene or "") if g.strip()}
+def _named_genotypes(text: str, alleles: frozenset[str], genes: set[str]) -> set[str]:
     named: set[str] = set()
     for match in _GENOTYPE_TOKEN.finditer(text):
         first, second = match.group(1), match.group(2)
@@ -92,7 +93,7 @@ def _named_genotypes(row: VariantRow, alleles: frozenset[str]) -> set[str]:
 
 
 def conclusion_genotype_mismatches(rows: Sequence[VariantRow | None]) -> list[ConclusionMismatch]:
-    """Every row whose conclusion names a genotype of its own locus and never its own, in row order.
+    """Every mismatching cell in row order, detailed conclusion first and then RM302's registers.
 
     `None` entries (rows that failed validation) keep their index and are skipped, so a caller's row
     numbers stay the caller's. Only two-base diploid genotypes are judged; a haploid or symbolic row
@@ -120,9 +121,17 @@ def conclusion_genotype_mismatches(rows: Sequence[VariantRow | None]) -> list[Co
         if own is None:
             continue
         locus = _locus(row)
-        named = _named_genotypes(row, frozenset(alleles[locus] & _BASES))
-        if not named or own in named:
-            continue
-        others = sorted(i for pair in named for i in pairs.get(locus, {}).get(pair, []) if i != index)
-        found.append(ConclusionMismatch(index, row.genotype, tuple(sorted(named)), tuple(others)))
+        locus_bases = frozenset(alleles[locus] & _BASES)
+        genes = {g.strip() for g in re.split(r"[,;|]", row.gene or "") if g.strip()}
+        for register in _REGISTER_FIELDS:
+            text = getattr(row, register)
+            if not text:
+                continue
+            named = _named_genotypes(text, locus_bases, genes)
+            if not named or own in named:
+                continue
+            others = sorted(i for pair in named for i in pairs[locus].get(pair, []) if i != index)
+            found.append(
+                ConclusionMismatch(index, row.genotype, tuple(sorted(named)), tuple(others), register)
+            )
     return found

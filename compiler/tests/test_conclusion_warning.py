@@ -8,7 +8,10 @@ import csv
 import io
 from pathlib import Path
 
+import pytest
 from just_dna_compiler.compiler import compile_module, validate_spec
+from just_dna_compiler.hints import inspect_rows
+from just_dna_format.base import ConclusionRegisters
 
 _YAML = (
     "schema_version: '1.0'\n"
@@ -51,13 +54,19 @@ _POSITIONS = {
 }
 
 
-def _spec(directory: Path, rows: list[tuple[str, str, str, str, str]]) -> Path:
+def _spec(
+    directory: Path, rows: list[tuple[str, str, str, str, str]], registers: dict[str, list[str]] | None = None
+) -> Path:
     directory.mkdir(parents=True)
     (directory / "module_spec.yaml").write_text(_YAML, encoding="utf-8")
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator="\n")
-    writer.writerow(["rsid", "chrom", "start", "ref", "alts", "genotype", "state", "conclusion", "gene"])
-    writer.writerows((rsid, *_POSITIONS[rsid], *rest) for rsid, *rest in rows)
+    registers = registers or {}
+    writer.writerow(
+        ["rsid", "chrom", "start", "ref", "alts", "genotype", "state", "conclusion", "gene", *registers]
+    )
+    for i, (rsid, *rest) in enumerate(rows):
+        writer.writerow((rsid, *_POSITIONS[rsid], *rest, *(texts[i] for texts in registers.values())))
     (directory / "variants.csv").write_text(buf.getvalue(), encoding="utf-8")
     # One citation grounding the module as a whole (RM47: a row naming no variant is not an orphan).
     (directory / "studies.csv").write_text("rsid,pmid\n,32067586\n", encoding="utf-8")
@@ -79,6 +88,7 @@ def test_a_swapped_pair_warns_under_a_strict_compile_that_stays_green(tmp_path: 
 
     [finding] = _findings(compiled.warnings)
     assert "2 variants.csv row(s)" in finding and "look swapped" in finding
+    assert finding.endswith("Register: conclusion.")
     assert "rs17514846 C/C names A/A" in finding and "rs17514846 A/A names C/C" in finding
     # Parity by check: the pre-flight carries the same finding, and the compile carries it once.
     assert _findings(checked.warnings) == _findings(compiled.warnings)
@@ -105,3 +115,52 @@ def test_a_correct_module_is_quiet(tmp_path: Path) -> None:
     assert compiled.success, compiled.errors
     assert _findings(compiled.warnings) == []
     assert "conclusion_names_other_genotype" not in compiled.manifest.compilation.warnings_summary
+
+
+@pytest.mark.parametrize(
+    "slips",
+    [(), *((name,) for name in ConclusionRegisters.model_fields), tuple(ConclusionRegisters.model_fields)],
+    ids=["clean", *ConclusionRegisters.model_fields, "both"],
+)
+def test_each_register_reports_its_own_copy(tmp_path: Path, slips: tuple[str, ...]) -> None:
+    texts = [text for _, _, _, text, _ in _CORRECT]
+    registers = {name: texts.copy() for name in ConclusionRegisters.model_fields}
+    for name in slips:
+        registers[name][0] = texts[-1]
+    spec = _spec(tmp_path / "spec", _CORRECT, registers)
+    checked = validate_spec(spec, strict=True)
+    compiled = compile_module(spec, tmp_path / "out", strict=True)
+    assert checked.valid and compiled.success and compiled.manifest, (checked.errors, compiled.errors)
+    findings = _findings(checked.warnings)
+    assert findings == _findings(compiled.warnings) == _findings(compiled.manifest.compilation.warnings)
+    assert {w.rsplit("Register: ", 1)[-1] for w in findings} == {f"{name}." for name in slips}
+    assert all("as if copied from that row" in w for w in findings)
+    assert compiled.manifest.compilation.warnings_summary.get("conclusion_names_other_genotype", 0) == len(
+        slips
+    )
+
+
+def test_authoring_hint_points_to_each_mismatching_cell(tmp_path: Path) -> None:
+    texts = [text for _, _, _, text, _ in _CORRECT]
+    registers = {name: [texts[-1], *texts[1:]] for name in ConclusionRegisters.model_fields}
+    spec = _spec(tmp_path / "spec", _CORRECT, registers)
+    report = inspect_rows("variants.csv", (spec / "variants.csv").read_text(encoding="utf-8"))
+    findings = [f for f in report.findings if "names genotype" in f.message]
+    assert {(f.row, f.column) for f in findings} == {(0, name) for name in registers}
+    assert all(f.message.startswith(f"{f.column} names genotype") for f in findings)
+
+
+@pytest.mark.parametrize("same_register", [True, False], ids=["swapped", "separate-copies"])
+def test_reciprocal_rows_are_swapped_only_within_a_register(tmp_path: Path, same_register: bool) -> None:
+    texts = [text for _, _, _, text, _ in _CORRECT]
+    registers = {name: [""] * len(texts) for name in ConclusionRegisters.model_fields}
+    first = "conclusion_lay"
+    second = first if same_register else "conclusion_concise"
+    registers[first][0] = texts[-1]
+    registers[second][-1] = texts[0]
+    result = validate_spec(_spec(tmp_path / "spec", _CORRECT, registers))
+    assert result.valid, result.errors
+    warnings = _findings(result.warnings)
+    assert {w.rsplit("Register: ", 1)[-1] for w in warnings} == {f"{first}.", f"{second}."}
+    reason = "look swapped" if same_register else "as if copied from that row"
+    assert all(reason in w for w in warnings)

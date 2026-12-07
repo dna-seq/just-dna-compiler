@@ -135,7 +135,7 @@ asks of every lane: the files' digests against `release.json`'s `source_sha256`,
 
 ## RM474 — the genotype-mismatch check reads `conclusion` only, so a register that names the wrong genotype goes unchecked
 
-**Severity** low · **Status** open — **a minor, 0.11** (a known issue of 0.10, review round 1's single 8, placed by the
+**Severity** low · **Status** built for `0.11` — **a minor, 0.11** (a known issue of 0.10, review round 1's single 8, placed by the
 pm 2026-11-28; filed at the 0.10.0 cut) · **Owner** compiler (`conclusion.py`, the genotype-mismatch check) ·
 **Motivating case** 0.10 review round 1 (Argon; read at `conclusion.py:77`) · *related* RM302
 
@@ -146,7 +146,12 @@ passes. A register is the author's own wording of the same claim, so the check o
 **What it would be.** Run the check over every stated register, and name the register in the warning. Pin the
 phrase (`@warning-text-is-api`).
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** The shared check reads the detailed conclusion and
+each optional wording declared by RM302's register model. Validate and compile group warnings by
+register and reason. A swapped pair requires reciprocal rows in the same register. Hints point to
+the affected cell. The change only diagnoses authored wording and adds no field or refusal.
+
+**Residuals** none.
 
 ## RM475 — the HLA name check reads `allele_function.csv` only, while diplotype and haplotype names carry HLA names too
 

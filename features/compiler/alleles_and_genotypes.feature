@@ -75,10 +75,12 @@ Feature: Alleles, genotypes and contig ploidy
   Scenario: two conclusions at one site are swapped
     Given a variants.csv whose C/C row's conclusion is about AA
     And whose A/A row's conclusion is about CC
+    And whose A/C row repeats the AA wording in both conclusion_lay and conclusion_concise
     When the module is compiled with --strict
     Then the compile succeeds
     And a warning says the two conclusions "look swapped"
     And a row carrying its neighbour's sentence is reported "as if copied from that row"
+    And the A/C row gives two such warnings, one naming conclusion_lay and one naming conclusion_concise
     # RM279 shipped this rule as a hint, so an author who never ran `hint` got a green --strict compile
     # on a swapped pair taken from a real module. It warns rather than refuses: ten of ten real over one
     # corpus is a measurement, not a licence, and the conclusion may be right and the genotype wrong.
