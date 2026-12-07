@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-07 — RM475: HLA assignment checks cover haplotype definitions and both diplotype members (a minor, for 0.11)
+
+`enrich` checks names in all three PGx name-bearing tables against the pinned IPD-IMGT/HLA
+release. The verification record lists the tables read. A deleted or unassigned name counts once,
+and its warning identifies every authored row that uses it.
+
 ## 2026-12-07 — RM480: the FASTA identity cache detects an edited base under a restored mtime (a minor, for 0.11)
 
 A fresh reader re-hashes the requested contig when the FASTA's change time or inode changes,

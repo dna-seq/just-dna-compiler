@@ -955,7 +955,10 @@ group designations (`*01:01:01G`, `*01:01P`) are outside the grammar PT2 decided
 In 0.10 the enricher recognizes the gene prefix case-insensitively and checks IPD-form names against
 a pinned IPD-IMGT/HLA release. Earlier releases accepted general haplotype names under a lowercase or
 mixed-case prefix, so those rows still validate.
-The authored grammar and the value carried through compile and reverse stay the same.
+The PGx models declare their haplotype-name columns in `HAPLOTYPE_NAME_COLUMNS`. Their name
+validators and the enricher's assignment check use the same declaration. In 0.11 the check also
+reads IPD-form names from haplotype definitions and diplotype pairs. These tables retain their
+general haplotype-name grammar and their existing compile and reverse behavior.
 See [the enricher reference](ENRICHER.md#hla-allele-assignments-on-this-host-rm350).
 
 **`negatives?` and `category?` on `DiplotypeRow` (0.8, RM322)** are `VariantRow`'s columns of the same

@@ -182,7 +182,14 @@ read, so the narrower answer is stated, not hidden.
 **What it would be.** Derive the roster from every column an HLA gene or the HLA grammar can reach
 (`@roster-is-as-wide-as-the-tables-it-reads`), and publish the wider list of tables read.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** The assignment check derives its table and column
+roster from the PGx models' name validators. It checks allele-function names, haplotype names and
+both members of each diplotype, counts distinct names and reports the table and row of every
+occurrence of a deleted or unassigned name. The record lists the tables read. The authored
+grammar and RM351's compiler definition exemption keep their existing behavior.
+
+**Residuals** The HLA cases pass. Full-suite verification still needs a host that allows the
+enricher tests' local HTTP servers, multiprocessing sockets and async transport fence test.
 
 ## RM476 — three locks new in 0.10 are held across I/O, and one busy SQLite answer turns the answer store off for the run
 

@@ -401,6 +401,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Forwarded("identifiers", "%s"),
     Text("identifiers", "The recorded PGS Catalog release"),
     Text("identifiers", "its identifiers were not checked"),
+    Carried("ipd_imgt_hla", "Authored rows for ", "test_ipd_imgt_hla.py"),
     Text("ipd_imgt_hla", "hla_allele_deleted", "test_ipd_imgt_hla.py"),
     Text("ipd_imgt_hla", "hla_allele_not_assigned", "test_ipd_imgt_hla.py"),
     Forwarded("ipd_imgt_hla", "%s: %s"),
