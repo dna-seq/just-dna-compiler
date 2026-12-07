@@ -2527,7 +2527,7 @@ call a signature the old code lacks, so they were not run against it.
 
 ## RM501 — offline, a re-derivation turns a merged rsID's recorded placement into `not_found`, calls it a lost allele, and strict names the wrong remedy
 
-**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-07; the pm sizes) ·
+**Severity** medium · **Status** open — **a minor, in 0.11; the route (merge history in a lane, else keep the recorded rows) waits on the pm's trial** (proposed by triage 2026-12-07; placed by the pm 2026-12-07) ·
 **Owner** enricher (`enrich/orchestration.py`'s rsID branch and re-derivation carry-forward, `rederive_words.drift_case`), compiler (`resolution_step.unplaced_refusal`) · **Motivating case** S181 in
 CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry, 2026-12-07) · *related* RM453, RM393, RM394, RM98, S182
 
@@ -2556,11 +2556,13 @@ placement that became no placement, and a strict sentence that names a `not_foun
 absent from the snapshot read; dbSNP may have merged or retired it, `@rsid-absent-two-readings`) instead of an
 incomplete reference.
 
+**Placed (the pm, 2026-12-07): in 0.11.** 0.11 is the fix minor and its cut is open, so a minor-sized fix that holds a consumer's upgrade joins it. Part (3), the drift arm and the strict sentence, is decided and built either way. Between (1) and (2) the pm takes (1), which reopens no recorded rule, if its trial (running 2026-12-07) finds an offline merge-history source of reasonable size and open terms; else (2) goes to the person's desk, since it reopens answered-and-absent-replaces.
+
 **Residuals** none yet.
 
 ## RM502 — a re-derivation re-picks an `ambiguous` rsID in string order, renaming a recorded label for no change in the data, and strict's remedy names a file a sweep cannot edit
 
-**Severity** medium · **Status** open — **a patch, proposed for parts 1–3; part 4 reopens a recorded decision** (proposed by triage 2026-12-07; the pm sizes) ·
+**Severity** medium · **Status** open — **parts 1–3 a patch, decided, riding the 0.11 cut; part 4 blocked: desk #645, no default** (proposed by triage 2026-12-07; placed by the pm 2026-12-07) ·
 **Owner** enricher (`resolver._lookup_rsid_candidates`, `enrich/orchestration.py`'s coordinate back-fill), compiler (`resolution.ambiguous_refusals`) · **Motivating case** S182 in
 CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry, 2026-12-07) · *related* RM438, RM394, RM501
 
@@ -2587,6 +2589,8 @@ other pick is numeric, the lowest number (the id dbSNP keeps when it merges), no
 sentence names `overrides.csv` instead of a hand edit of `resolution.csv`. (4) For the pm, since it reopens the
 decision above: when every candidate names the same event (one VRS id) and the row is authored by coordinate, is the
 label still a pick strict must refuse? Parts 1–2 change re-derived bytes only where the label would otherwise move.
+
+**Placed (the pm, 2026-12-07).** Parts 1–3 are a patch on `main`, decided as proposed, built before the 0.11 cut (the hold rule) and riding it. Part 4 reopens strict's refusal of a pick among equals, so it is the person's: [desk #645](https://github.com/fogbank-isles/desk/issues/645), recommending acceptance when every candidate names one VRS id and the row is authored by position, with no default (strict keeps refusing until answered).
 
 **Residuals** none yet.
 
