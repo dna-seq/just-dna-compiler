@@ -2966,10 +2966,28 @@ goes live on a warm run. A changed build makes only that source's old rows ineli
 release bypasses the store for that source for the run. An Ensembl batch sends only its missing rsIDs,
 and an E-utilities batch sends only its missing UIDs.
 
+For a one-sided Ensembl indel, 0.11 stores the anchor position and the padded REF and ALT alleles
+beside the raw REST record. They commit together once every required anchor is available. Each
+anchored mapping belongs to the requested rsID, chromosome, REST start and original allele list
+under the same endpoint, species and Ensembl release.
+
+The resolver checks the stored assembly and the chromosome’s refget accession against its current
+GRCh38 binding. The accession identifies the sequence bytes. A local FASTA must verify its contig
+against that accession to supply a base, so a replay can use the matching answer on a host with
+a different FASTA path or no sequence service. The usual Ensembl release probe still runs.
+
+A 0.10 SQLite file opens in place. If it has only the raw mapping, or the stored anchor belongs to
+another reference, the resolver reads the padding base and saves the refreshed anchor on success.
+When the base is unavailable it withholds the affected mapping. The log and the variant hint name
+the rsID, Ensembl REST and why the stored answer needs a sequence read. Other placeable mappings
+of that rsID still contribute their loci.
+
 `AnswerStore.read` returns the stored answers by key for the requested source and release. `AnswerStore.write`
 persists a batch of answers together, including any explicit absences. `SourceAnswers` scopes these
-operations to a source in the active run. `SourceAnswers.read` counts stored hits, `SourceAnswers.asked`
-counts subjects sent live, and `SourceAnswers.write` saves answers when the release is known.
+operations to a source in the active run. `SourceAnswers.read` counts stored subjects by default.
+The resolver passes `count_subjects=False` for an anchor because the variation already counted as a
+hit. `SourceAnswers.asked` counts subjects sent live, and `SourceAnswers.write` saves answers when
+the release is known.
 
 The scope of a lookup determines its release-probe cost.
 

@@ -199,12 +199,12 @@ class SourceAnswers:
     release: str | None
     prefix: str = ""
 
-    def read(self, keys: Sequence[str]) -> dict[str, Any]:
-        """Return and count stored answers for these keys. A missing key still needs a lookup."""
+    def read(self, keys: Sequence[str], *, count_subjects: bool = True) -> dict[str, Any]:
+        """Read prefixed keys. A companion of an already counted subject passes count_subjects=False."""
         if not keys or self.release is None or self.run.store is None:
             return {}
         found = self.run.store.read(self.source, self.release, [self.prefix + k for k in keys])
-        if found:
+        if found and count_subjects:
             self.run.count(self.source, self.release, stored=len(found))
         return {k.removeprefix(self.prefix): v for k, v in found.items()}
 

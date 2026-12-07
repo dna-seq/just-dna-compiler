@@ -115,7 +115,15 @@ local FASTA (RM385), so the case needs a store shared with a host that has none.
 **What it would be.** Store the anchored answer beside the raw one, or record that the replay needs a sequence read and
 say so in the could-not-ask reason. Either keeps the store's promise that a replay answers what the live run answered.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** The resolver saves each one-sided mapping’s anchor
+position and padded alleles in the same SQLite transaction as the raw REST answer. GET and batch
+replay use those alleles when the assembly and refget accession match. A 0.10 raw-only entry opens
+in place and acquires its anchor after a successful sequence read. An unavailable read leaves the
+mapping withheld and the diagnostic names its rsID, source and reason. The store uses additional
+keys in its existing table. A replay still needs the normal REST release probe, and a live record
+with a missing anchor is still ineligible for storage.
+
+**Residuals** none.
 
 ## RM473 — a corrupt IPD-IMGT/HLA snapshot reads as present, so status, pull and prepare report a lane enrich then cannot read
 
