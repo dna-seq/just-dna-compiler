@@ -36,7 +36,7 @@ def _read_name_locations(
 ) -> _NameLocations:
     locations: _NameLocations = {}
     for filename, _, model in _TABLE_KINDS:
-        columns = getattr(model, "HAPLOTYPE_NAME_COLUMNS", ())
+        columns = model.HAPLOTYPE_NAME_COLUMNS
         if not columns or "gene" not in model.model_fields or not (directory / filename).exists():
             continue
         try:

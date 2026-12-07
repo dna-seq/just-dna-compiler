@@ -1156,22 +1156,6 @@ def _indel_direction(locus: ResolutionRow) -> str | None:
 
 
 @dataclass
-class MirroredSettlement:
-    """The witness-only settlement record from RM449, retained for callers that construct it."""
-
-    kept: list[ResolutionRow]
-    sentences: list[str] = field(default_factory=list)
-    #: `chrom:start (spellings)` of each mirrored site a second source witnessed both ways: kept, and said.
-    both_ways: list[str] = field(default_factory=list)
-    #: The same, for a mirrored site no second source was asked about: kept as before, and said.
-    unasked: list[str] = field(default_factory=list)
-    #: The same, for a mirrored site the second source judged `undecided` and nothing more: kept, and said.
-    undecided: list[str] = field(default_factory=list)
-    #: The same, for a mirrored site where the witness placed no spelling as `same_event` (RM453): kept, and said.
-    unplaced: list[str] = field(default_factory=list)
-
-
-@dataclass
 class _MirroredFill:
     loci: list[ResolutionRow]
     filled: list[ResolutionRow]

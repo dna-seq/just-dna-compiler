@@ -347,7 +347,9 @@ to `extend` contributes one entry per element at the call's line. Any other argu
 one entry for its literal wording or forwarded expression.
 The catalogue lives in `enricher/tests/emitted_texts.py`. The walk includes
 package initializers and skips the generated Atlas bindings under `just_dna_enricher/generated/`.
-An entry with a test filename points to an assertion on those words or their named constant. An entry without one records the emission site. For a call that forwards
+Each new occurrence names a test that asserts its fragment or its named constant. The historical
+exemptions identify individual calls by module, description and occurrence number within that
+description. Pinning or removing an exempt occurrence retires its key. For a call that forwards
 all its wording, the entry identifies the template or expression and the caller supplies the words.
 
 The division of labour with the compiler is a consequence of Principle 2, not a coincidence: a check
@@ -2035,7 +2037,8 @@ and checks the lists’ release before returning the assigned names, deletion de
 
 For each authored table whose model pairs a gene with a haplotype name, `enrich` checks that
 name when the gene has the `HLA-` prefix (case-insensitive) and the name matches RM334's grammar.
-It reads `allele_function.csv`'s `allele`, `haplotypes.csv`'s `haplotype_name`, and both
+The check reads `HAPLOTYPE_NAME_COLUMNS` directly on every registered table kind. An empty
+declaration skips the table. It reads `allele_function.csv`'s `allele`, `haplotypes.csv`'s `haplotype_name`, and both
 `haplotype_a` and `haplotype_b` in `diplotypes.csv`. It preserves the allele fields and
 expression suffix. A haplotype with an unstated gene stays outside the check.
 The verification detail names each table successfully read. A load error, including a scaffold placeholder, skips

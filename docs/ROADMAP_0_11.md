@@ -61,7 +61,16 @@ an entry, and a forwarded iterable owes one for its expression. The registry rec
 visible occurrences. Only the skipped-group diagnostic claims the assertion on “Ensembl group
 cadd: skipped”. This round changes tests and documentation only.
 
-**Residuals** None from the warning-list changes. CLI refusal texts outside the walk (98 stderr lines before a nonzero exit, 70 distinct message expressions, and 15 `BadParameter` sites): won't fix, the pm (2026-11-27): no consumer is known to grep CLI stderr: the consumers call the Python API, and a CLI caller acts on the exit code; a report of one grepping a refusal text reopens it as its own item (`@absence-is-weighted-by-the-base-rate`).
+**Fixed in review round 1 (2026-12-07).** The registry contained 417 unpinned occurrences.
+Their keys are now written out, with repeated calls numbered separately within each module and
+description. Tests require a pin for every other occurrence and fail if an exemption survives
+after its entry disappears or gains a pin.
+
+**Residuals** The historical entries still lack registered assertion pins. Exception messages
+and CLI output stay outside the emission walk. For CLI refusals (98 stderr lines before a
+nonzero exit, 70 distinct message expressions, and 15 `BadParameter` sites), the pm decided
+on 2026-11-27 that callers act on exit codes. A report of a consumer grepping a CLI refusal
+reopens it as its own item (`@absence-is-weighted-by-the-base-rate`).
 
 ## RM459 — with the registry's proxy set and Hugging Face off, a gene lookup on clinpgx, cpic, drug_labels or civic answers could-not-ask
 
@@ -188,8 +197,15 @@ both members of each diplotype, counts distinct names and reports the table and 
 occurrence of a deleted or unassigned name. The record lists the tables read. The authored
 grammar and RM351's compiler definition exemption keep their existing behavior.
 
-**Residuals** The HLA cases pass. Full-suite verification still needs a host that allows the
-enricher tests' local HTTP servers, multiprocessing sockets and async transport fence test.
+**Fixed in review round 1 (2026-12-07).** Every model in the optional table registry declares its
+haplotype-name columns, including an empty tuple for kinds without names. The enricher reads the
+declaration directly. The format test compares it with the fields bound to validators that call
+`validate_haplotype_name`.
+
+**Residuals** The HLA cases pass. Full-suite verification still needs a host that allows local
+HTTP servers, multiprocessing sockets and the async HTTP transport fence test. In this review
+the enricher suite had 15 failures and 80 setup errors from socket permissions, and the async
+fence test stalled.
 
 ## RM476 — three locks new in 0.10 are held across I/O, and one busy SQLite answer turns the answer store off for the run
 
@@ -331,7 +347,13 @@ position. The review's deletion gets “is not filled on 11:108256251:CT:C” an
 the insertion. This changes the warning and its count only. The RM449 fill rule still determines
 which rows reach the artifact.
 
-**Residuals** none.
+**Fixed in review round 1 (2026-12-07).** The mixed-fill test pins the whole sentence in
+validation and in the manifest. The compiler warning catalogue gives the frame and both fills.
+The unused `MirroredSettlement` record was removed.
+
+**Residuals** When genotype fills differ at one site, the unclaimed genotype gets its filled
+spellings only. The sentence omits the placement verdict and the coordinate-row remedy for it.
+The review leaves that wording for a separate decision.
 
 ## RM482 — the public-name walk sees classes and functions, so a new constant or type alias ships undocumented
 

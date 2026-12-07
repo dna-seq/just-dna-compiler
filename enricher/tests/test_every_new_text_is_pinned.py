@@ -1,6 +1,6 @@
 """The registry covers logger calls, Finding messages, _warn_once, warnings.warn and warning-list updates.
 
-Each occurrence consumes one registry row. Only rows with a named test owe an assert there.
+Each occurrence consumes one registry row. Every occurrence outside the frozen historical exemptions owes a pin.
 A caller catches exceptions by type. Their messages and CLI output are outside the emission walk.
 Earlier pins on wording supplied by helpers or exceptions still owe their module literal and test assert.
 """
@@ -9,6 +9,7 @@ import ast
 import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Iterator
+from dataclasses import replace
 from functools import cache
 from pathlib import Path
 
@@ -16,7 +17,15 @@ import just_dna_enricher
 import pytest
 from just_dna_enricher.atlas_protos import OUT_DIR
 
-from enricher.tests.emitted_texts import EMITTED_TEXTS, NEW_TEXTS, Carried, Forwarded, Text
+from enricher.tests.emitted_texts import (
+    EMITTED_TEXTS,
+    HISTORICALLY_UNPINNED,
+    Carried,
+    Forwarded,
+    Text,
+    keyed_texts,
+    texts_requiring_pins,
+)
 
 _PACKAGE = Path(just_dna_enricher.__file__).resolve().parent
 _TESTS = Path(__file__).resolve().parent
@@ -134,7 +143,20 @@ def test_the_fragments_are_still_their_modules_words(module: str) -> None:
     assert found == registered, f"{module} no longer says {registered - found}"
 
 
-@pytest.mark.parametrize("text", NEW_TEXTS, ids=lambda t: f"{t.module}:{t.fragment}")
+def test_only_the_historically_unpinned_occurrences_lack_a_pin() -> None:
+    assert {
+        key for key, text in keyed_texts(EMITTED_TEXTS) if text.pinned_in is None
+    } == HISTORICALLY_UNPINNED
+
+
+def test_a_new_unpinned_occurrence_requires_a_pin_even_when_its_words_are_exempt() -> None:
+    extra = replace(EMITTED_TEXTS[0], pinned_in=None)
+    assert texts_requiring_pins((*EMITTED_TEXTS, extra)) == (*texts_requiring_pins(EMITTED_TEXTS), extra)
+
+
+@pytest.mark.parametrize(
+    "text", texts_requiring_pins(EMITTED_TEXTS), ids=lambda t: f"{t.module}:{t.fragment}"
+)
 def test_a_test_asserts_the_fragment(text: Text) -> None:
     assert text.pinned_in is not None and text.pinned_in != Path(__file__).name
     literals, names = _pins(text.pinned_in)

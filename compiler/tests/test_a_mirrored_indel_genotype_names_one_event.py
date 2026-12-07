@@ -280,10 +280,13 @@ def test_one_site_reports_different_genotype_fills_together(tmp_path: Path) -> N
     spec = _spec(tmp_path, rows, _S158_UNASKED_LOCI, "rs1057516393")
     result = compile_module(spec, tmp_path / "out", strict=True)
     assert result.success, result.errors
-    (warning,) = [w for w in result.warnings if w.startswith("rs1057516393: at 11:108256251")]
-    assert "C/CT fills C>CT and is not filled on 11:108256251:CT:C" in warning
-    assert "which picks that event" in warning
-    assert "CT/CT fills C>CT, CT>C" in warning
+    _assert_finding(
+        spec,
+        result,
+        "rs1057516393: at 11:108256251, where an insertion and a deletion share allele spellings, "
+        "C/CT fills C>CT and is not filled on 11:108256251:CT:C because the module authors that "
+        "coordinate row with the same genotype, which picks that event, CT/CT fills C>CT, CT>C (RM449)",
+    )
     assert result.warnings_summary["rsid_genotype_reads_as_two_events"] == 1
 
 
