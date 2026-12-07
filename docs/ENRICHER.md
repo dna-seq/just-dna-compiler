@@ -2013,21 +2013,28 @@ release record exist, or `None` if any file is missing. `IpdHlaClient.fetch` rea
 pinned tag. `load_lists` verifies the installed files against the snapshot before returning
 `AlleleLists`, which carries the assigned names, deletion descriptions and attribution.
 
-For a module naming HLA alleles, `enrich` reads `allele_function.csv`, compares the gene symbol
-case-insensitively and preserves the allele fields and expression suffix. The verification detail
-names the table that supplied the roster. A load error, including a scaffold placeholder, skips
+For each authored table whose model pairs a gene with a haplotype name, `enrich` checks that
+name when the gene has the `HLA-` prefix (case-insensitive) and the name matches RM334's grammar.
+It reads `allele_function.csv`'s `allele`, `haplotypes.csv`'s `haplotype_name`, and both
+`haplotype_a` and `haplotype_b` in `diplotypes.csv`. It preserves the allele fields and
+expression suffix. A haplotype with an unstated gene stays outside the check.
+The verification detail names each table successfully read. A load error, including a scaffold placeholder, skips
 the HLA check with the reason in both modes. For a readable roster, `enrich` consults this release and records
 `hla_allele_assignment` in `verification.json`. An exact assignment or a longer assignment with
 the same complete fields witnesses the name. A stated expression suffix must match. A live assignment
 wins if the deleted list also contains that name. An exact deleted name gets the curators' description.
 A name absent from both lists gets a warning naming the release, since a newer release may assign it.
-Both findings warn under `--strict`. With no usable list, the record says why the check could not ask.
+Both findings warn under `--strict`. Each distinct name counts once. The warning and verification
+detail give each affected name's CSV and row wherever it occurs, counting the header as row 1.
+With no usable list, the record says why the check could not ask.
 `--offline` reads a provisioned copy. A module without HLA names makes no request and emits no HLA record.
 
 In Python, `ipd_imgt_hla.authored_names` reads the roster and `check_names` checks it against
 the release. An empty roster returns `None`. With names to check, `HlaAssignmentCheck.findings`
 is zero when all are assigned, positive for deleted or unassigned names, and `None` when the
-reference could not answer. `check_module_names` also records the tables read or an input error.
+reference could not answer. Use `check_module_names` for a module's tables read, row locations
+and input errors. Callers passing a set of names directly to `check_names` or `compare` get
+the release findings for those names.
 
 After an answered check, `record_attribution` credits IPD-IMGT/HLA at the PGx checks' `annotation` layer.
 Its notice carries the curators' three citations and their two conditions, cut from the tagged licence, whose whole text
@@ -7328,7 +7335,7 @@ the checks `enrich()` puts whose findings then survived nowhere at all:
 | `placement_agreement` | `detail=` — up to `DETAIL_LIMIT` disagreements naming both placements, the one-witness count over every placed rsID, and the undecided respellings; and **per row** in `resolution.csv` as `placement_witness` / `placement_verdict` |
 | `rsid_currency` | **per row in `resolution.csv`** — `rsid_status` and `rsid_current` are columns of the written file |
 | `genome_build_agreement` | count only, but its subjects *are* `reference_allele`'s mismatches, so the candidate rows are reachable |
-| `hla_allele_assignment` | `detail=` names the roster table and gives counts and examples by outcome, with the release and deleted-name descriptions when available |
+| `hla_allele_assignment` | `detail=` names the tables read, gives counts and examples by outcome, and locates each finding by table and row, with the release and deleted-name descriptions when available |
 | `clinical_significance` | `detail=` since S70, grouped on `opposed`. Before that: the logger, and nothing else |
 
 The conflicts always existed at runtime — `compare_clin_sig` returns them and every one is logged —

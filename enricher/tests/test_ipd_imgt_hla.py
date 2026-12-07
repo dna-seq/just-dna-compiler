@@ -9,6 +9,7 @@ from pathlib import Path
 import httpx
 import pytest
 from just_dna_compiler.compiler import compile_module, reverse_module
+from just_dna_compiler.compiler.tables import _TABLE_KINDS
 from just_dna_compiler.draft import stub_template
 from just_dna_enricher import ipd_imgt_hla
 from just_dna_enricher import ipd_imgt_hla_build as builder
@@ -16,6 +17,7 @@ from just_dna_enricher.caches import LANES_BY_NAME
 from just_dna_enricher.cli import app
 from just_dna_enricher.enrich import enrich
 from just_dna_enricher.licensing import IPD_IMGT_HLA_TERMS, read_sources_file, write_sources_csv
+from just_dna_format.pgx import validate_haplotype_name
 from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME, read_release
 from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
 from typer.testing import CliRunner
@@ -108,10 +110,17 @@ def test_enrich_outcomes_and_attribution(
         (missing,) = [s for s in logs if "not assigned in release" in s]
         (withdrawn,) = [s for s in logs if "deleted HLA allele" in s]
         assert missing.startswith(f"hla_allele_not_assigned: {len(absent)} HLA allele")
-        assert set(missing.rsplit(": ", 1)[1].split(", ")) == absent
+        assert set(missing.splitlines()[0].rsplit(": ", 1)[1].split(", ")) == absent
         assert withdrawn.startswith(f"hla_allele_deleted: {len(deleted)} deleted HLA allele")
         assert LABEL in missing
         assert "Renamed, after review" in withdrawn and all(name in withdrawn for name in deleted)
+        with table.open() as stream:
+            for number, row in enumerate(csv.DictReader(stream), start=2):
+                name = row["gene"][4:] + row["allele"]
+                if name in deleted | absent:
+                    location = f"Authored rows for {name}: allele_function.csv row {number}"
+                    assert location in (withdrawn if name in deleted else missing)
+                    assert location in rec["detail"]
         rows = [r for r in read_sources_file(spec) if r.source == LANE]
         (row,) = rows
         assert row.layer == "annotation" and row.commercial_use is True
@@ -123,6 +132,79 @@ def test_enrich_outcomes_and_attribution(
             and "FUNDING" not in row.notice
             and "mirroring" in row.notice
         )
+
+
+@pytest.mark.parametrize("table", ["haplotypes.csv", "diplotypes.csv", "all"])
+def test_assignment_reads_haplotype_names_and_locates_each_finding(
+    table: str,
+    ipd_files: Path,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    spec = tmp_path / "spec"
+    spec.mkdir()
+    out = tmp_path / LANE
+    build(out, ipd_files)
+    monkeypatch.setenv(LANES_BY_NAME[LANE].env_var, str(out))
+    with (EXAMPLE / "allele_function.csv").open() as stream:
+        known = {row["gene"]: row["allele"] for row in csv.DictReader(stream)}
+    allele = known["HLA-B"]
+    missing = allele + ":99"
+    deleted = "A*03:12"
+    expected_locations: dict[str, list[str]] = {}
+    assigned = {"B" + allele}
+    if table in {"haplotypes.csv", "all"}:
+        (spec / "haplotypes.csv").write_text(
+            "gene,haplotype_name,rsid,allele\n"
+            f"HLA-B,{allele},rs2395029,G\n"
+            f"hla-b,{missing},rs2395029,G\n"
+            f",{missing},rs2395029,G\nCYP2C19,{missing},rs2395029,G\nHLA-B,*1,rs2395029,G\n"
+        )
+        expected_locations["B" + missing] = ["haplotypes.csv row 3"]
+    if table in {"diplotypes.csv", "all"}:
+        (spec / "diplotypes.csv").write_text(
+            "gene,haplotype_a,haplotype_b,conclusion\n"
+            f"HLA-B,{allele},{missing},pair\n"
+            f"HLA-A,*03:12,{known['HLA-A']},pair\n"
+            f"HLA-B,{missing},{missing},pair\n"
+            f"HLA-B,*01:99,{allele},pair\n"
+        )
+        assigned.add("A" + known["HLA-A"])
+        expected_locations.setdefault("B" + missing, []).extend(
+            ["diplotypes.csv row 2", "diplotypes.csv row 4"]
+        )
+        expected_locations[deleted] = ["diplotypes.csv row 3"]
+        expected_locations["B*01:99"] = ["diplotypes.csv row 5"]
+    if table == "all":
+        shutil.copyfile(EXAMPLE / "allele_function.csv", spec / "allele_function.csv")
+        assigned.update(gene[4:] + name for gene, name in known.items())
+
+    enrich(spec, offline=True)
+    (rec,) = records(spec)
+    # Independently walk the fields whose model validator actually calls the PGx name rule.
+    roster = {
+        filename
+        for filename, _, model in _TABLE_KINDS
+        if "gene" in model.model_fields
+        if any(
+            validate_haplotype_name.__name__ in v.func.__code__.co_names
+            for v in model.__pydantic_decorators__.field_validators.values()
+        )
+    }
+    published, *details = rec["detail"].splitlines()
+    assert published.startswith("Names read from ")
+    assert set(published.removeprefix("Names read from ").removesuffix(".").split(", ")) == (
+        roster if table == "all" else {table}
+    )
+    assert set(details[0].split(": ", 1)[1].split(", ")) == assigned
+    assert rec["subjects"] == len(assigned | expected_locations.keys())
+    assert rec["findings"] == len(expected_locations)
+    for name, locations in expected_locations.items():
+        prefix = f"Authored rows for {name}: "
+        (line,) = [line for line in details if line.startswith(prefix)]
+        assert line in caplog.text
+        assert sorted(line.removeprefix(prefix).split(", ")) == sorted(locations)
 
 
 @pytest.mark.parametrize("has_names", [True, False])
@@ -292,7 +374,12 @@ def test_checked_hla_module_round_trips(
     monkeypatch.setenv(LANES_BY_NAME[LANE].env_var, str(out))
     spec = tmp_path / "spec"
     shutil.copytree(EXAMPLE, spec)
+    (spec / "haplotypes.csv").write_text("gene,haplotype_name,rsid,allele\nHLA-B,*57:01,rs2395029,G\n")
+    (spec / "diplotypes.csv").write_text(
+        "gene,haplotype_a,haplotype_b,conclusion\nHLA-A,*04:01,*02:01,Pair with an unassigned name\n"
+    )
     enrich(spec, offline=True)
+    assert "Authored rows for A*04:01: diplotypes.csv row 2" in records(spec)[0]["detail"]
     original = compile_module(spec, tmp_path / "first", strict=True)
     assert original.success, original.errors
     reverse_module(tmp_path / "first", tmp_path / "reverse")
@@ -382,3 +469,12 @@ def test_scaffold_withholds_hla_assignment(mode: str, tmp_path: Path, no_ambient
     (hla,) = records(tmp_path)
     assert hla["skipped"] == "unsupported" and result.hla_assignment.findings is None
     assert table in hla["detail"] and TEMPLATE_PLACEHOLDER in hla["detail"]
+
+
+def test_unreadable_diplotypes_withholds_the_partial_roster(tmp_path: Path) -> None:
+    shutil.copyfile(EXAMPLE / "allele_function.csv", tmp_path / "allele_function.csv")
+    (tmp_path / "diplotypes.csv").write_text(stub_template("diplotypes.csv"))
+    check = ipd_imgt_hla.check_module_names(tmp_path, offline=True, download=False)
+    assert check is not None and check.findings is None and check.skipped == "unsupported"
+    assert "Names read from allele_function.csv." in check.detail
+    assert "Could not check HLA assignments: diplotypes.csv is invalid" in check.detail
