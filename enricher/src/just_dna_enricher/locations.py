@@ -153,13 +153,16 @@ CIVIC_SUBDIR: str = "civic"
 #: like STRchive's.
 ACMG_SUBDIR: str = "acmg_sf"
 
+#: Directory for the host's IPD-IMGT/HLA allele-name snapshot under the cache base.
+IPD_IMGT_HLA_SUBDIR: str = "ipd_imgt_hla"
+#: Environment variable that selects the host's IPD-IMGT/HLA snapshot directory.
+IPD_IMGT_HLA_CACHE_VAR: str = "JUST_DNA_IPD_IMGT_HLA_CACHE"
+#: Snapshot filenames for the current allele names and the deleted allele names, respectively.
+IPD_ALLELE_FILES: tuple[str, str] = ("Allelelist.txt", "Deleted_alleles.txt")
+
 #: STRchive's is a **JSON catalogue**: `STRchive-loci.json` + `release.json`, also no `data/`. It is
 #: the upstream file verbatim beside the provenance of the fetch, because a repeat catalogue is read
 #: whole rather than queried. MIT-licensed, so unlike the two beside it this one may be published.
-IPD_IMGT_HLA_SUBDIR: str = "ipd_imgt_hla"
-IPD_IMGT_HLA_CACHE_VAR: str = "JUST_DNA_IPD_IMGT_HLA_CACHE"
-IPD_ALLELE_FILES: tuple[str, str] = ("Allelelist.txt", "Deleted_alleles.txt")
-
 STRCHIVE_SUBDIR: str = "strchive"
 
 #: The regulator drug labels are a **second** ClinPGx archive with its own release cadence, so they
@@ -231,7 +234,9 @@ ENSEMBL_RSID_INDEX_SUBDIR: str = "ensembl_rsid_index"
 # variable reads the registry. The base moves every lane's default directory. The answer store
 # also lives under that base, but its own override points to a private SQLite file outside the lanes.
 CACHE_BASE_VAR: str = "JUST_DNA_PIPELINES_CACHE_DIR"
+#: Environment variable that selects the live answer store path. An empty value disables it.
 ANSWER_STORE_VAR = "JUST_DNA_ANSWER_STORE"
+#: SQLite filename used for the live answer store under the cache base.
 ANSWER_STORE_FILENAME = "live-answers.sqlite3"
 ENSEMBL_CACHE_VAR: str = "JUST_DNA_ENSEMBL_CACHE"
 CLINVAR_CACHE_VAR: str = "JUST_DNA_CLINVAR_CACHE"

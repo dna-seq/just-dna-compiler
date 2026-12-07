@@ -70,6 +70,7 @@ cache_app = typer.Typer(
 )
 
 
+#: The ipd-imgt-hla command group for building a host's allele-name snapshot.
 ipd_imgt_hla_app = typer.Typer(
     help="Build the IPD-IMGT/HLA allele-name snapshot the HLA name check reads, on each host, at a pinned release.",
     no_args_is_help=True,

@@ -32,8 +32,11 @@ from just_dna_enricher.net import (
 )
 from just_dna_enricher.transaction import spec_lock
 
+#: IPD-IMGT/HLA release fetched when the operator omits the pin.
 DEFAULT_PIN = "3.66.0"
+#: Base URL for the curators' release-tagged allele files and licence.
 RAW_REPOSITORY = "https://raw.githubusercontent.com/ANHIG/IMGTHLA"
+#: Dotted release-number pattern shared by the requested pin and the file header check.
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 LICENCE = "LICENCE.md"
 

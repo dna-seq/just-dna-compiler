@@ -426,7 +426,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `concordance` | **0.7** (RM130): the other half of that check — the two verdicts, the per-authority calls behind them, and the writer that puts `clin_sig_concordance.csv` + `clin_sig_authority_calls.csv` beside the spec | format `concordance`, compiler `load_csv_rows` |
 | `clin_sig` | **0.7**: the one raw-significance → `VALID_CLIN_SIG` normalizer, shared by every source that reports one. Dependency-free on purpose, so a runtime pass reads it without the `[dev]` extra | format `VALID_CLIN_SIG` |
 | `net` | shared HTTP politeness: `PacingGate`, `batched`, `dedupe`, `attempt_floor`, and **`stream_to_file`** — the one body every bulk download in this package uses, atomic, translated and retried (RM187), with a 120 s timeout by default (RM421) | `httpx`, `tenacity` |
-| `_once` | Gives concurrent callers the result of one release probe, contig digest or reference build | standard library |
+| `_once` | `Once.result(compute)` shares one release probe, contig digest or reference build among callers of the same `Once` instance | standard library |
 | `answer_store` | Per-host online subject answers, release observations and per-run counts (RM468) | `sqlite3`, `locations` |
 | `eutils` | NCBI E-utilities client (esummary), shared by the literature and rsID checks | `httpx`, `tenacity` |
 | `literature` | pass 4: a module's citations (`studies.csv` + binning `pmid`s) → `literature.csv` (PubMed + Europe PMC), fulltext quote match, per-article licence, PMCID→PMID | `httpx`, `tenacity` |
@@ -1869,9 +1869,10 @@ A backwards span raises `ValueError`.
 | `None` | No matching change is known and some of the span is uncovered. Keeping the table on the strength of this answer would treat missing evidence as a measurement. |
 
 `rederive_reasons` returns a `RederiveReasons` record with two tuples in release order. Each pair
-in `.changes` gives the enricher release and a frozen `DerivationChange` with its table, cause
-and roadmap items. For `lane_moved`, it also gives the cache lane and its old and new release labels. In 0.8.0 the old Ensembl snapshot stated no
-label, so `old_release` is `None` even though the move is known. For `derivation_corrected`, the
+in `.changes` gives the enricher release and a frozen `DerivationChange` with its table, a cause from
+`VALID_ENRICHER_DERIVATION_CAUSES` and the `RoadmapItem` identifiers that explain the change.
+Each stated upstream release is a nonblank `ReleaseLabel`. A `lane_moved` change also gives the
+cache lane and its old and new release labels. In 0.8.0 the old Ensembl snapshot stated no label, so `old_release` is `None` even though the move is known. For `derivation_corrected`, the
 items identify the corrected calculation. The licence table is keyed as `sources.csv` and can
 also be queried as `licensing.csv`. The reach is table-wide. For RM438, for example, the reader
 knows to inspect coordinate-authored rows with a back-filled rsID, but the record supplies no row selector.
