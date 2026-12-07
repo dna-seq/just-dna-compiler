@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-07 — RM459: folded and joined gene lookups can use the registry’s proxy (a minor, for 0.11)
+
+The enricher accepts a proxy gene lookup when every reply describes the same comparison the
+local reader uses, including membership in a semicolon-joined cell. If a reply omits that
+description or gives another, the holder asks Hugging Face for the whole lookup. With Hugging
+Face off it reports could-not-ask and gives the reason. Whole-cell exact lookups still work
+with registries older than 0.35.
+
 ## 2026-12-07 — RM469: the warning-text walk covers every enricher module (a minor, the `0.11` branch)
 
 A warning added to an older enricher module now fails the suite until its stable fragment is in

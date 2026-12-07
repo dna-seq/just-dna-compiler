@@ -11,7 +11,6 @@ import json
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
 import duckdb
 import httpx
@@ -315,7 +314,7 @@ def test_a_gene_inside_a_multi_gene_label_answers_alike_on_both_routes(
 # One walk over `REMOTE_LANES`. Each lane's probe asks its keyed function the same keys on the local route
 # and through a holder, including a key spelled in another case than the snapshot stores it and, where the
 # lane has one, a key inside a `;`-joined cell, and returns both answers. The walk asserts they are equal
-# on Hugging Face, and again with the registry's proxy in front, which compares a whole cell exactly.
+# on Hugging Face, and again with the registry's proxy in front.
 
 ENSEMBL_SPLIT = _ASSETS / "ensembl_split_multialt" / "split" / "data" / "homo_sapiens-split.parquet"
 CONSTRAINT_SLICE = _ASSETS / "gnomad_v4.1_constraint_slice.tsv"
@@ -627,6 +626,8 @@ def test_every_keyed_reader_declares_its_tables_and_keys() -> None:
     # holder reads `RS334` as `rs334` too, and the proxy is still asked (the cell is compared whole).
     assert tables["clinvar_gkm"] == {clinvar_gkm.REMOTE_WITNESS_TABLE}
     assert REMOTE_LANES["civic"].compare("civic", "rsid") is civic_draft._RSID
+    assert REMOTE_LANES["civic"].proxy_compares("civic", ["rsid"])
+    assert not REMOTE_LANES["civic"].proxy_compares("civic", ["rsid", "gene"])
     assert REMOTE_LANES["clinpgx"].compare("annotations", "rsid") is clinpgx._RSID
     assert REMOTE_LANES["clinvar_gkm"].compare(clinvar_gkm.REMOTE_WITNESS_TABLE, "rsid") is clinvar_gkm._RSID
     for rsid in (civic_draft._RSID, clinpgx._RSID, clinvar_gkm._RSID):
@@ -654,8 +655,7 @@ def test_every_remote_lane_has_a_probe() -> None:
     assert set(_PROBES) == set(REMOTE_LANES)
 
 
-def _published_probe(request: pytest.FixtureRequest, lane: str, hub: Any) -> Path:
-    """The lane's snapshot, published on the loopback hub before the probe asks it."""
+def _probe_root(request: pytest.FixtureRequest, lane: str) -> Path:
     root = {
         "ensembl": "ensembl_root",
         "clinvar": "clinvar_root",
@@ -666,9 +666,7 @@ def _published_probe(request: pytest.FixtureRequest, lane: str, hub: Any) -> Pat
         "civic": "civic_root",
         "clinvar_gkm": "gkm_root",
     }.get(lane)
-    path = OPENTARGETS_SLICE if root is None else request.getfixturevalue(root)
-    hub.publish(SNAPSHOT_REPO_IDS[lane], path, COMMIT)
-    return path
+    return OPENTARGETS_SLICE if root is None else request.getfixturevalue(root)
 
 
 @pytest.mark.parametrize("lane", sorted(REMOTE_LANES))
@@ -677,7 +675,7 @@ def test_the_remote_compare_is_the_local_compare_on_every_lane(
 ) -> None:
     """The same keys, a key in another case and one inside a joined cell among them, answer alike on both
     routes (the pm, 6e52b9a1: the remote compare is not the local compare, fixed as a class)."""
-    _published_probe(request, lane, loopback_hub)
+    loopback_hub.publish(SNAPSHOT_REPO_IDS[lane], _probe_root(request, lane), COMMIT)
     with RemoteSnapshots(hf_base_url=loopback_hub.base_url, declared_use="non_commercial") as holder:
         recorder = _Recorder(holder)
         _root, local, remote_answer = _PROBES[lane](request, recorder)
@@ -686,12 +684,20 @@ def test_the_remote_compare_is_the_local_compare_on_every_lane(
     assert {answer.route.route for _table, _keys, answer in recorder.asked} == {"hf"}
 
 
-def _registry_rows(root: Path, table: str, keys: dict[str, list]) -> list[dict]:
+def _pin_fixture(holder: RemoteSnapshots, lane: str, root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Let the HF reader query the fixture parquet without a socket."""
+    files = tuple(str(p.relative_to(root)) for p in root.glob("data/*.parquet"))
+    holder._pins[lane] = remote._Pin(str(root), COMMIT, files, None, {}, duckdb.connect())
+    monkeypatch.setattr(holder, "_file_url", lambda pin, path: str(Path(pin.repo) / path))
+
+
+def _registry_rows(
+    root: Path, lane: str, table: str, keys: dict[str, list], *, describes: bool
+) -> list[dict]:
     """The registry's lane filter (its `services/lanes.py` `_parquet_rows`), over the snapshot's files.
 
-    It compares a whole cell exactly: a list column by its elements, anything else cast to a string, a
-    position as an integer, `chrom` as bare or `chr`-prefixed, and `chrom[i]` with `start[i]` paired when
-    more than one of each is given."""
+    The older registry uses whole-cell equality. A 0.35 reply also applies the declared fold or split.
+    Both compare positions as integers and accept bare or prefixed chromosomes."""
     files = sorted(
         str(p) for p in (root / "data").glob("*.parquet") if remote.table_name(f"data/{p.name}") == table
     )
@@ -713,6 +719,13 @@ def _registry_rows(root: Path, table: str, keys: dict[str, list]) -> list[dict]:
             clause = pl.col("chrom").cast(pl.String).is_in([f for v in values for f in forms(v)])
         elif column == "start":
             clause = pl.col(position).is_in([int(v) for v in values])
+        elif describes and not (compare := key_compare.lane_compare(lane, table, column)).cell_exact:
+            members = (
+                pl.col(column).str.split(compare.separator) if compare.separator else pl.concat_list(column)
+            )
+            clause = members.list.eval(
+                pl.element().str.strip_chars().str.to_lowercase().is_in(values)
+            ).list.any()
         elif isinstance(schema[column], pl.List):
             clause = (
                 pl.col(column)
@@ -726,55 +739,91 @@ def _registry_rows(root: Path, table: str, keys: dict[str, list]) -> list[dict]:
 
 
 @pytest.mark.parametrize("lane", sorted(REMOTE_LANES))
-def test_the_proxy_answers_every_lane_it_compares_alike_and_is_not_asked_where_it_cannot(
-    lane: str, request: pytest.FixtureRequest, httpfs, loopback_hub
+@pytest.mark.parametrize("describes", [False, True], ids=["pre-0.35", "0.35"])
+def test_the_proxy_answers_every_lane_whose_reply_matches_the_local_compare(
+    lane: str, describes: bool, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """The proxy leg, walked over `REMOTE_LANES` through an `httpx.MockTransport` that compares as the
-    registry does (the pm's RM431 reading 6). A key the lane compares exactly is answered by the proxy; a
-    folded or joined one is not sent to it, and Hugging Face answers, so the answer equals the local one."""
-    root = _published_probe(request, lane, loopback_hub)
+    """Both registry generations receive the same requests. Only 0.35 can attest a fold or split."""
+    root = _probe_root(request, lane)
+    spec = REMOTE_LANES[lane]
     proxied: list[tuple[str, dict[str, list]]] = []
 
     def registry(http: httpx.Request) -> httpx.Response:
         _lane, table = http.url.path.split("/")[-2:]
         keys = json.loads(http.content)["keys"]
         proxied.append((table, keys))
-        rows = _registry_rows(root, table, keys)
-        return httpx.Response(
-            200, json={"lane": lane, "table": table, "served_from": "local", "rows": rows, "truncated": False}
-        )
+        rows = _registry_rows(root, lane, table, keys, describes=describes)
+        reply = {"lane": lane, "table": table, "served_from": "local", "rows": rows, "truncated": False}
+        if describes:
+            reply["compares"] = {
+                col: "with or without the `chr` prefix"
+                if col == "chrom"
+                else spec.compare(table, col).described
+                for col in keys
+            }
+        return httpx.Response(200, json=reply)
 
-    holder = RemoteSnapshots(
-        proxy_url=PROXY, hf_base_url=loopback_hub.base_url, declared_use="non_commercial"
-    )
+    holder = RemoteSnapshots(proxy_url=PROXY, declared_use="non_commercial")
+    _pin_fixture(holder, lane, root, monkeypatch)
     holder._proxy.close()
     holder._proxy = httpx.Client(transport=httpx.MockTransport(registry))
     with holder:
         recorder = _Recorder(holder)
         _root, local, remote_answer = _PROBES[lane](request, recorder)
     assert remote_answer == local
-    spec = REMOTE_LANES[lane]
     # Per ask, never per table: civic and clinpgx ask one table twice, by gene (folded) and by rsID (exact).
     asked = [(table, tuple(sorted(keys)), answer.route.route) for table, keys, answer in recorder.asked]
     expected = [
-        (table, columns, "proxy" if spec.proxy_compares(table, set(columns) - {"chrom", "start"}) else "hf")
+        (
+            table,
+            columns,
+            "proxy" if describes or all(spec.compare(table, col).cell_exact for col in columns) else "hf",
+        )
         for table, columns, _route in asked
     ]
     assert asked == expected
     assert {(table, tuple(sorted(keys))) for table, keys in proxied} == {
-        (table, columns) for table, columns, route in expected if route == "proxy"
+        (table, columns) for table, columns, _ in expected
     }
-    assert all(spec.compare(table, column).cell_exact for table, keys in proxied for column in keys), (
-        "no key the lane folds or splits reaches the proxy"
-    )
     assert all(
         values == spec.compare(table, column).parameter(values)
         for table, keys in proxied
         for column, values in keys.items()
         if not spec.compare(table, column).exact and column not in ("chrom", "start")
     ), "a key read in another spelling (an rsID) reaches the proxy as the snapshot spells it"
-    if any(not spec.proxy_compares(table, columns) for table, columns, _ in asked):
-        assert any(route == "hf" for *_, route in asked), "the lane's folded key went to the Hub"
+
+
+@pytest.mark.parametrize("split", [False, True], ids=["mismatch", "second-reply-missing"])
+def test_one_untrusted_reply_sends_the_whole_gene_lookup_to_hf(
+    split: bool, civic_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    genes = _civic_values(civic_root, "gene")[:2]
+    expected = civic_draft.lookup_genes(civic_root, genes)
+    assert set(expected) == set(genes)
+    asked: list[list[str]] = []
+    if split:
+        monkeypatch.setattr(remote, "PROXY_MAX_KEY_VALUES", 1)
+
+    def proxy(request: httpx.Request) -> httpx.Response:
+        asked.append(json.loads(request.content)["keys"]["gene"])
+        # A row identifiable as the proxy's must disappear even if its chunk was trusted.
+        body = {"lane": "civic", "table": "civic", "rows": [{"route": "proxy"}], "truncated": False}
+        if not split:
+            body["compares"] = {"gene": "case-insensitively"}
+        elif len(asked) == 1:
+            body["compares"] = {"gene": "by gene_key"}
+        return httpx.Response(200, json=body)
+
+    with RemoteSnapshots(proxy_url=PROXY) as holder:
+        _pin_fixture(holder, "civic", civic_root, monkeypatch)
+        holder._proxy.close()
+        holder._proxy = httpx.Client(transport=httpx.MockTransport(proxy))
+        answer = holder.lookup("civic", "civic", {"gene": genes})
+    folded = key_compare.lane_compare("civic", "civic", "gene").parameter(genes)
+    assert asked == ([[gene] for gene in folded] if split else [folded])
+    assert answer.route.route == "hf"
+    assert {"route": "proxy"} not in answer.rows
+    assert civic_draft._genes_from_rows(answer.rows, genes) == expected
 
 
 def test_constraint_gene_spelling_returns_the_snapshot_record(constraint_root: Path) -> None:

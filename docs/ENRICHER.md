@@ -2763,6 +2763,14 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
   replies to one lookup state 2 releases (…); withheld`). `served_from` is withheld when any reply leaves it
   unstated, so `local` beside an unstated reply is `None` (review round 2, F); when every reply states its place
   and they differ, the places are joined in sorted order (`local, remote:<repo>`), since each served its part.
+  Since 0.11 (RM459), the holder sends folded and joined keys too. For each requested column whose
+  local compare folds or splits a stored cell, every reply must state the local
+  `KeyCompare.described` string byte for byte in `compares[column]`. One missing or different
+  description discards the whole proxy lookup, including earlier chunks. The holder asks Hugging
+  Face for all the original keys. With Hugging Face off, it raises `SnapshotRouteUnavailable` on
+  the proxy, naming the column, the needed compare and what the proxy said. A pre-0.35 registry
+  omits `compares` and therefore gives could-not-ask for those keys with Hugging Face off.
+  A column with a whole-cell exact comparison needs no declaration in the reply.
 - **Hugging Face** is read through duckdb's `httpfs`, never through `hf://` (duckdb resolves that to
   `huggingface.co` itself, past `hf_base_url` and the test fence, and a glob over plain HTTP is
   refused). The first read of a lane in a holder asks `GET {hub}/api/datasets/{repo}/revision/main` for
@@ -2852,7 +2860,7 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     every column, in one total order. With the raising reader's semantics (`_snapshot_rows`): an absent or
     unreadable snapshot raises `CivicDraftError` naming it. Remotely: table `civic`, keys `gene` and `rsid`,
     each as asked: the holder reads them as the local reader does (an rsID as the snapshot spells one). A gene is compared by its `key_compare.KEY_COMPARES` entry on every
-    route, so `brca1` answers on Hugging Face as it does locally; the proxy is not asked for a gene (below).
+    route, so `brca1` answers on Hugging Face as it does locally.
   - `clinvar_gkm.lookup_variants(reference, positions) -> dict[tuple[str, int], list[dict]]` and
     `clinvar_gkm.lookup_rsids(reference, rsids) -> dict[str, list[dict]]`: every placement the witness holds at
     each position (contig as `clinvar_gkm.normalize_chrom` spells it) or under each rsID (as `by_rsid` reads
@@ -2871,7 +2879,7 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     `ClinPgxEnrichmentError`. Remotely (lane `clinpgx`, eligible since RM430, gated by ClinPGx's no-sale terms):
     table `annotations`, keys `rsid` and `gene`, each as asked (the holder reads them as the local reader does). A gene is
     compared by its `key_compare.KEY_COMPARES` entry on every route, member by member of the `;`-joined cell (399 of 16,117
-    rows on the 2026-08 snapshot name several); the proxy is not asked for a gene (below).
+    rows on the 2026-08 snapshot name several).
   - `drug_labels.lookup_genes(reference, genes) -> dict[str, list[dict]]` (the pm's reading 4): every
     regulator's label naming each gene, keyed as asked, every column of `drug_labels.parquet` (`LABEL_COLUMNS`,
     unparsed), in one total order. A label names a gene when a member of its `genes` cell does (`CYP2C9; VKORC1`
@@ -2880,7 +2888,7 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     `DrugLabelUnavailable`, an unreadable one `DrugLabelError`. Remotely (lane `drug_labels`, eligible since
     RM430, gated by ClinPGx's no-sale terms): table `drug_labels`, key `genes` (each gene as asked).
     A gene is compared by its `key_compare.KEY_COMPARES` entry on every route, member by member of the cell (361 of 1,433
-    labels on the 2026-08 snapshot name several); the proxy is not asked for a gene (below).
+    labels on the 2026-08 snapshot name several).
   - **The remote compare is the local compare** (the pm, 2026-11-18, fixed as a class).
     `key_compare.KEY_COMPARES` declares snapshot lookup keys by lane, payload table and column.
     `lane_compare(lane, table, column)` reads a declaration. `KeyCompare.fold` compares a gene using
@@ -2902,10 +2910,10 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     ClinPGx and the drug labels compare the members of their semicolon-joined gene cells.
   - **Remote routes.** `RemoteLane.compare(table, column)` reads the same declaration. `exact` means
     the raw key matches the cell byte for byte. `cell_exact` means the input can be normalized before an
-    exact cell comparison, so an rsID can still go to the proxy. `RemoteLane.proxy_compares(table, columns)`
-    checks the requested columns. A gene lookup requiring a cell fold or split goes to Hugging Face.
-    With Hugging Face off, the holder reports that the lookup could not be asked and gives the comparison's
-    `described` text. Local-only keys in the registry do not extend the proxy protocol.
+    exact cell comparison. An rsID can therefore use an older proxy. Folded gene keys require the
+    proxy to state `by gene_key`. Joined gene keys require `by gene_key, member by member of a ';'-joined cell`.
+    The holder checks each requested column against its own declaration, including on a split lookup.
+    Local-only keys in the registry do not extend the proxy protocol.
     The tests walk every declared key and compare the local and remote answers over fixture snapshots.
 - **`remote_url(base, *parts)`** builds every URL a holder asks; the root `conftest.py` wraps it, so a
   test that would hand duckdb a host other than this machine is refused and recorded like a socket reach.

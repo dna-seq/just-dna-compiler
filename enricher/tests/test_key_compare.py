@@ -7,7 +7,6 @@ import duckdb
 import pytest
 from just_dna_enricher import clinvar_build, key_compare
 from just_dna_enricher.ensembl_rsid_index_build import build_rsid_index
-from just_dna_enricher.remote import RemoteSnapshots, SnapshotRouteUnavailable
 from just_dna_enricher.resolver import lookup_loci
 from just_dna_format.spelling import gene_key
 
@@ -106,16 +105,17 @@ def test_rsid_spelling_reaches_the_pinned_index(
     assert not warnings
 
 
-@pytest.mark.parametrize(("lane", "table"), [("constraint", "gnomad_constraint"), ("clinvar", "clinvar")])
-def test_a_proxy_only_folded_gene_lookup_withholds_the_answer(lane: str, table: str) -> None:
-    with (
-        RemoteSnapshots(proxy_url="http://127.0.0.1:9", huggingface=False) as holder,
-        pytest.raises(SnapshotRouteUnavailable) as refused,
-    ):
-        holder.lookup(lane, table, {"gene": ["A1BG"]})
-    assert refused.value.route is None
-    assert str(refused.value) == (
-        f"{lane}: no remote route was asked: the registry's proxy compares a whole cell exactly, and "
-        f"{lane}/{table} compares gene by gene_key, as its local reader does, so the proxy is not asked, "
-        "and Hugging Face is off"
-    )
+def test_each_declared_compare_pins_its_wire_description() -> None:
+    declared = {
+        (compare.fold, compare.separator, compare.rsid, compare.normalize is not None, compare.described)
+        for tables in key_compare.KEY_COMPARES.values()
+        for columns in tables.values()
+        for compare in columns.values()
+    }
+    assert declared == {
+        (False, None, False, False, "exactly"),
+        (False, None, False, True, "with the key normalized"),
+        (False, None, True, False, "as an rsID (`RS334` is `rs334`)"),
+        (True, None, False, False, "by gene_key"),
+        (True, ";", False, False, "by gene_key, member by member of a ';'-joined cell"),
+    }
