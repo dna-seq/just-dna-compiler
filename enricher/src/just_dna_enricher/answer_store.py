@@ -7,7 +7,7 @@ import logging
 import sqlite3
 import threading
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import closing, contextmanager
 from contextvars import ContextVar
@@ -132,9 +132,28 @@ class AnswerUsage:
     release: str | None
     stored: int = 0
     live: int = 0
+    store_enabled: bool = True
 
     def __str__(self) -> str:
+        if not self.store_enabled:
+            return _off_line(self.source, self.live)
         return f"Answer store {self.source} release={self.release or 'unknown'} stored={self.stored} live={self.live}"
+
+
+def _off_line(source: str, live: int) -> str:
+    return f"Live lookups (answer store off) {source} live={live}"
+
+
+def answer_usage_lines(records: Sequence[AnswerUsage]) -> Iterator[str]:
+    """Keep enabled-store lines per release. Sum a bypassed source's live counts across releases."""
+    off_counts: Counter[str] = Counter()
+    for record in records:
+        if record.store_enabled:
+            yield str(record)
+        else:
+            off_counts[record.source] += record.live
+    for source in sorted(off_counts):
+        yield _off_line(source, off_counts[source])
 
 
 class AnswerRun:
@@ -181,7 +200,7 @@ class AnswerRun:
         with self._lock:
             key = (source, release)
             if key not in self._usage:
-                self._usage[key] = AnswerUsage(source, release)
+                self._usage[key] = AnswerUsage(source, release, store_enabled=self.store is not None)
             self._usage[key].stored += stored
             self._usage[key].live += live
 

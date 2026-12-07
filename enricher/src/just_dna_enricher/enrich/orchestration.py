@@ -35,7 +35,7 @@ from just_dna_format.vocab import ALLELE_PATTERN
 from just_dna_format.vrs import normalize_chrom, par_partner, refget_accession
 
 from just_dna_enricher import clinvar, ipd_imgt_hla
-from just_dna_enricher.answer_store import StoreSetting, enrichment_answer_run
+from just_dna_enricher.answer_store import StoreSetting, answer_usage_lines, enrichment_answer_run
 from just_dna_enricher.civic_citations import check_evidence_status_currency, read_studies
 from just_dna_enricher.civic_refutation import RefutationFinding, compare_refutations
 from just_dna_enricher.clients import LookupClients
@@ -467,8 +467,8 @@ def enrich(
             sequences=sequences,
         )
         result.answer_usage = answers.report()
-        for usage in result.answer_usage:
-            logger.info("%s", usage)
+        for line in answer_usage_lines(result.answer_usage):
+            logger.info("%s", line)
         return result
 
 

@@ -331,7 +331,7 @@ hand.
 
 ## RM486 — `--no-answer-store` still prints `Answer store … stored=0 live=1` lines, so a bypassed run reads as if the store ran
 
-**Severity** low · **Status** open — **a minor, 0.11** (the pm, 2026-11-29: it rewords report text a reader greps, minor-class by
+**Severity** low · **Status** built — **a minor, 0.11** (the pm, 2026-11-29: it rewords report text a reader greps, minor-class by
 `@warning-text-is-api`; the lead, filed 2026-11-28) · **Owner**
 enricher (`answer_store.AnswerUsage.__str__`, the enrichment report) · **Motivating case** the 0.10.0 cut's docs
 pass, re-running ENRICHING's answer-store example · *related* RM468
@@ -343,7 +343,13 @@ was probed), but the line names a store that was not open, so a reader takes it 
 **What it would be.** Say the store was off in that line (or print the live counts under another label), and pin the
 phrase (`@warning-text-is-api`).
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** A run with the store off by setting prints
+`Live lookups (answer store off)` once per source with its live subject count. The report groups
+seqrepo accessions for display. The structured usage records retain their releases. A configured
+store keeps its per-release wording, including its existing warning if SQLite fails. This change
+is confined to enricher reporting.
+
+**Residuals** none.
 
 ## RM496 — the literature pass searches an article's body and never its supplementary files, then settles a supplement quote as missed
 
