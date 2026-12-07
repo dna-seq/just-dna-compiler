@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-07 — RM474: the genotype-mismatch check reads every stated conclusion register (a minor, for 0.11)
+
+An author who copies another genotype's wording into `conclusion_lay` or `conclusion_concise` now
+gets the same warning as for `conclusion`. Validate and compile append the field name to the existing
+`conclusion_names_other_genotype` text. The same slip in two fields gives two warnings, and a hint
+points to each affected cell.
+
 ## 2026-12-07 — RM469: the warning-text walk covers every enricher module (a minor, the `0.11` branch)
 
 A warning added to an older enricher module now fails the suite until its stable fragment is in
