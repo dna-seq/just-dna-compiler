@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-11-28 (second batch). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-07 (0.11's batch merged). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -45,30 +45,33 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 Rewritten 2026-12-07 (unattended run, the person away since about 2026-12-02).
 
-- **0.11 build, in progress.** Branch `0.11` (worktree `.worktrees/011`, locked) at 0a98cbc9, pushed. **RM469
-  merged** (2026-12-07): round 2 (c4a8d5ff) widened the walk to attribute receivers and `extend`, 70 occurrences
-  registered; walk 175, full suite 8802, strict docs clean, Grok PASS. Its worktree `.worktrees/rm469-fill` is
-  unlocked (branch `build/011-rm469` still checked out there). **Batch started 2026-12-07**, one item per build,
-  two at once, briefs in `data/interim/lead-011/items/RMnnn.md` (git-ignored), worktrees `.worktrees/011-rmNNN` on
-  `build/011-rmNNN`, logs in the session scratchpad `out/rmNNN/`. **Merged into 0.11** (pushed, 63072f53): RM469,
-  RM476, RM459, RM474, RM477, RM481, RM472, RM478, RM479, RM486, RM482, RM480; full suite green at f0e5f7b6 (8891).
-  Left: RM473 (merged with 0.11 in its worktree, suites running, Grok PASS), RM475 and RM496 building. Then: strict
-  docs build alone on 0.11, notes, retro (due: 2026-12-01). Lesson: run schema/tests too per build (the C6 walk
-  caught RM479's undocumented methods only on 0.11, fixed in f0e5f7b6). Open question for the cut: RM482's build
-  flagged INTEGRATION_0_10's status line (re-cut 2026-12-04) and § 1.9's polars version as possibly stale; left as
-  published, unverified. To tell the liaison for the registry: RM459's residual, registry 0.35 says
-  `by gene_key` but lowercases where `gene_key` casefolds (differs only on non-ASCII symbols).
-  Per build: diff vs item, suite at nice 18 outside the sandbox, strict docs alone, Grok pass/fail, merge into `0.11`
-  (merge `0.11` into a second enricher build first: `emitted_texts.py` conflicts). Decided by the lead, recorded in
-  the briefs: RM459 trusts the registry 0.35 reply's `compares` per column (a field already in the reply); RM496 is a
-  new optional `literature.csv` column, unknown withholds a fulltext miss; RM472 stores the anchored answer. Lessons from RM469: the
-  Codex sandbox's full-suite result is noise (sockets refused), so always re-run it outside; run the strict docs build
-  alone, never beside the suite (its first `uv run --group docs` in a fresh worktree spends about 20 min installing
-  the theme on NTFS); search the clone with `git grep`, never `grep -r` (about 75 stray `.worktrees/` folders).
+- **0.11's 15 items are all merged** (2026-12-07): `0.11` at 9c847e04, pushed (worktree `.worktrees/011`, locked:
+  the open minor). RM469, RM476, RM459, RM474, RM477, RM481, RM472, RM478, RM479, RM486, RM482, RM480, RM473, RM475,
+  RM496, each a Codex build reviewed against its brief (`data/interim/lead-011/items/RMnnn.md`, git-ignored), suites
+  outside the sandbox, Grok pass/fail, landed with `.claude/land-build.sh`; main merged in after (9c847e04). Full
+  suite 8955 passed / 151 skipped, strict docs clean, both at 9c847e04. Next for 0.11: the pm's call on the cut
+  (preview, review round, INTEGRATION_0_11).
+  - **INTEGRATION_0_11 must say (RM496):** a pre-0.11 `quote_source=fulltext` row has a blank `supplementary_files`,
+    so a 0.11 reader settles only its hits until literature enrichment is re-run (an online run back-fills the flag
+    without refetching); manifests compiled before 0.11 may overstate `literature.quotes_checked`; upgrade the
+    reader (format) before writing the column.
+  - **Open for the cut:** RM482's build flagged INTEGRATION_0_10's status line (re-cut 2026-12-04) and § 1.9's
+    polars version as possibly stale; unverified, left as published.
+  - **Lessons:** run schema/tests per build (the C6 walk caught RM479 only on 0.11, f0e5f7b6); the sandbox suite is
+    noise; strict docs alone, never beside a suite; `git grep`, never `grep -r` (stray `.worktrees/`); merge the
+    target into a build branch first when a sibling landed (desk #642 proposes the script do it); Codex leaves lists
+    uncapped and narrows registries (desk #643).
+  - **Worktrees unlocked for the person:** 011-rm476, 459, 474, 477, 481, 472, 478, 479, 486, 482, 480, 473, 475, 496
+    and rm469-fill; each `git -C /data/sources/just-dna-compiler worktree remove .worktrees/NAME && git -C
+    /data/sources/just-dna-compiler branch -d build/NAME` (rm469-fill's branch is `build/011-rm469`).
+- **Test fence (6f8e2c77, main):** test_enrich_transaction read the real cache and reached clinvar-gkm.org after the
+  pull; module now `no_ambient_caches`. A guard for every enrich-running module offered to the pm (647826587).
+- **Retro** of 2026-12-01 filed as desk #641 (#642, #643 new; #627, #628, #629, #489 carried). Mark at 2026-12-01;
+  12-02 to 12-06 skipped as unsteered; 2026-12-07 is next. Use `$BLUEPRINTS_KIT`, never a versioned kit path.
+- **RM459's residual** told to just-dna-registry/liaison (647806551; their lead holds it): registry 0.35 says
+  `by gene_key` but lowercases where `gene_key` casefolds (non-ASCII symbols only).
 - **Kit v0.1.344:** `move-to-tag.py --take v0.1.344` refused (the machine pin is at v0.1.343; v0.1.344 is held for
   the machine's daily Claude batch, due 2026-12-08 05:05 CET). Run the take again after the batch.
-- **Retro** of 2026-11-28 to 11-30 filed as desk #626 (#627 cut script, #628 Codex template, #629 quiet-wake line;
-  #489 carried). Mark at 2026-11-30; 2026-12-01 is next. Use `$BLUEPRINTS_KIT`, never a versioned kit path.
 - **First patch, on main:** DERIVATION_RECORDS' 0.10.0 comment now names RM487, RM488, RM490-RM494, RM499
   (23dccfcf); none moves a derived table (RM499 moves the build pin; a pull reads the hub's snapshot). The
   published 0.10.0 release record is left as tagged: no record was ever edited after its tag, and its claims hold.
