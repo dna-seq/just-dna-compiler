@@ -24,11 +24,12 @@ from just_dna_enricher.civic_build import CivicDownload
 from just_dna_enricher.civic_draft import CivicDraftResult
 from just_dna_enricher.cli import app
 from just_dna_enricher.clinvar_gkm_build import GRCH38_ACCESSIONS
-from just_dna_enricher.cpic_notation import Notation, spell
+from just_dna_enricher.cpic import CpicDefiningVariant
+from just_dna_enricher.cpic_notation import NOT_SPELLED_EXPLANATION, Notation, spell
 from just_dna_enricher.enrich.orchestration import _grch38_window, enrich
 from just_dna_enricher.ensembl import _grch38_base_reader
 from just_dna_enricher.fasta import FastaConfigurationError, FastaReference, _Entry
-from just_dna_enricher.pgx_draft import PgxDraftResult, _reference_reader
+from just_dna_enricher.pgx_draft import PgxDraftResult, _haplotype_rows, _reference_reader
 from just_dna_enricher.placement import compare_placements
 from just_dna_enricher.sequences import (
     SequenceProxy,
@@ -543,6 +544,76 @@ def test_cpic_draft_cli_shares_the_selected_sequence_source(
 def test_cpic_reads_notation_bases_from_the_local_fasta_offline(fasta: Path) -> None:
     read = _reference_reader(_proxy(fasta), offline=True)
     assert read("MT", 1, 10) == _bases(fasta)[:10].decode()
+
+
+def _cpic_insertion(chrom: str, start: int, allele: str = "*2") -> CpicDefiningVariant:
+    """A CPIC `INS<bases>` value, which needs the reference's anchor base to be spelled."""
+    return CpicDefiningVariant("TESTG", allele, None, chrom, start, "INSA", unusable="notation")
+
+
+def _not_spelled_line(warnings: list[str]) -> str:
+    (line,) = [w for w in warnings if "not spelled" in w]
+    return line
+
+
+@pytest.mark.parametrize(
+    ("variants", "changed", "reasons"),
+    [
+        ([_cpic_insertion("MT", 100)], True, ["MT digest mismatch"]),
+        ([_cpic_insertion("2", 233760235)], False, ["no such contig 2"]),
+        (
+            [_cpic_insertion("MT", 100), _cpic_insertion("2", 233760235, "*3")],
+            True,
+            ["MT digest mismatch", "no such contig 2"],
+        ),
+    ],
+    ids=["digest_mismatch", "absent", "two_contigs"],
+)
+def test_cpic_unreadable_names_what_the_local_fasta_could_not_serve(
+    fasta: Path, variants: list[CpicDefiningVariant], changed: bool, reasons: list[str]
+) -> None:
+    """RM500 (S179): the withhold names the FASTA's own reason, after its fixed text, as CIViC's does."""
+    if changed:
+        _change_one_base(fasta)
+    sequences = _proxy(fasta)
+    unread: set[str] = set()
+    rows, warnings = _haplotype_rows(
+        variants, _reference_reader(sequences, offline=True, unread=unread), unread=unread
+    )
+    assert not rows
+    line = _not_spelled_line(warnings)
+    fixed, _, detail = line.partition(" The local FASTA could not serve the read: ")
+    assert f"{NOT_SPELLED_EXPLANATION['reference_unreadable']}. e.g. " in fixed
+    expected = sorted(
+        sequences.local_read_problem(v.chrom, "GRCh38", (v.start - 1, v.start)) for v in variants
+    )
+    assert detail == ", ".join(expected) + "."
+    assert [r for r in reasons if r in detail] == reasons
+    assert [detail.index(e) for e in expected] == sorted(detail.index(e) for e in expected)
+
+
+def test_cpic_unreadable_without_a_fasta_reads_as_before() -> None:
+    """Offline with no FASTA nothing is read, so the line is the fixed text and nothing more."""
+    variant = _cpic_insertion("2", 233760235)
+    unread: set[str] = set()
+    read = _reference_reader(SequenceProxy(offline=True), offline=True, unread=unread)
+    _, warnings = _haplotype_rows([variant], read, unread=unread)
+    assert not unread
+    assert _not_spelled_line(warnings) == (
+        f"TESTG: 1 defining allele(s) in CPIC's notation not spelled — "
+        f"{NOT_SPELLED_EXPLANATION['reference_unreadable']}. e.g. *2=INSA."
+    )
+
+
+def test_cpic_spelling_on_a_bound_fasta_collects_nothing(fasta: Path) -> None:
+    unread: set[str] = set()
+    rows, warnings = _haplotype_rows(
+        [_cpic_insertion("MT", 100)],
+        _reference_reader(_proxy(fasta), offline=True, unread=unread),
+        unread=unread,
+    )
+    assert rows and not unread
+    assert not [w for w in warnings if "not spelled" in w]
 
 
 def test_civic_reproduce_checks_placed_refs_through_the_selected_source(

@@ -153,7 +153,9 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     # given a FASTA answer placements 0.9 could not ask. A plain run fills them, and an online run
     # reads the same bases as before (S164). S167 indexes that FASTA without changing its bases.
     # RM460 and desk #469 change compiled warning counts. RM399/RM441 describe derivations, RM435,
-    # RM265 and RM302 add authored fields, and RM468 stores answers already given.
+    # RM265 and RM302 add authored fields, and RM468 stores answers already given. RM487 adds CLI help, RM488
+    # isolates a test build, RM490 changes a lookup's payload, RM491–RM493 change words, and RM494 orders drafted
+    # citations, which are authored rows. RM499 moves the ClinVar-GKM build pin; a pull reads the hub's snapshot.
     "0.10.0": (
         _correction(SOURCES_CSV, "RM350"),
         _correction("literature.csv", "RM471"),

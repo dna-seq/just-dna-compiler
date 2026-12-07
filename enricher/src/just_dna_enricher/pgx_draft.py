@@ -69,6 +69,7 @@ from just_dna_enricher.enrich import EnrichmentError, source_build_mismatch
 from just_dna_enricher.licensing import CPIC_TERMS, LicenseRefusal, check_declared_use, effective_declared_use
 from just_dna_enricher.locations import resolve_cpic_reference
 from just_dna_enricher.sequences import SequenceProxy, held_by_one_run
+from just_dna_enricher.verification import examples
 
 #: This provider's registry entry (RM228).
 _PROVIDER = DRAFT_PROVIDERS["cpic"]
@@ -140,8 +141,16 @@ def _no_reference(chrom: str, start: int, end: int) -> str | None:
     return None
 
 
-def _reference_reader(sequences: SequenceProxy, *, offline: bool) -> ReadWindow:
-    """GRCh38 bases over 1-based `[start, end]`, or `None` when unreadable. Only FASTA serves offline."""
+def _reference_reader(
+    sequences: SequenceProxy, *, offline: bool, unread: set[str] | None = None
+) -> ReadWindow:
+    """GRCh38 bases over 1-based `[start, end]`, or `None` when unreadable. Only FASTA serves offline.
+
+    A local-FASTA read that returns nothing adds the reader's own explanation to `unread`
+    (`SequenceProxy.local_read_problem`: a contig whose digest fails, one the file lacks), as the CIViC
+    drafter's reader does (RM500). Collected here, at the read, and never inferred from a reason code:
+    `reference_unreadable` also covers a repeat run clipped by the window on a FASTA that binds.
+    """
 
     sequences = held_by_one_run(sequences)
 
@@ -154,7 +163,10 @@ def _reference_reader(sequences: SequenceProxy, *, offline: bool) -> ReadWindow:
             return None
         if accession is None:
             return None
-        return sequences.subsequence(accession, start - 1, end)
+        bases = sequences.subsequence(accession, start - 1, end)
+        if bases is None and sequences.local_fasta and unread is not None:
+            unread.add(sequences.local_read_problem(chrom, CPIC_GENOME_BUILD, (start - 1, end)))
+        return bases
 
     return read_window
 
@@ -181,6 +193,7 @@ def _haplotype_rows(
     read_window: ReadWindow = _no_reference,
     *,
     whole_gene: list[CpicDefiningVariant] | None = None,
+    unread: set[str] | None = None,
 ) -> tuple[list[HaplotypeRow], list[str]]:
     """CPIC's defining variants → `haplotypes.csv` rows, skipping what the grammar cannot hold.
 
@@ -188,6 +201,8 @@ def _haplotype_rows(
     default reader reads nothing, so a caller with no sequence access withholds those rows, by reason.
     `whole_gene` is every defining variant CPIC publishes for the gene, before an `--allele` filter: a
     locus is read as a delins from all of its rows, never from the ones a filter happened to keep.
+    `unread` is the set `read_window` filled with the local FASTA's own reasons for a read it could not
+    serve; the `reference_unreadable` line appends them after its fixed text (RM500), which stays as it is.
     """
     rows: list[HaplotypeRow] = []
     warnings: list[str] = []
@@ -278,9 +293,12 @@ def _haplotype_rows(
     for reason, entries in sorted(not_spelled.items()):
         shown = ", ".join(entries[:3])
         rest = f" (+{len(entries) - 3} more)" if len(entries) > 3 else ""
+        detail = ""
+        if reason == "reference_unreadable" and unread:
+            detail = f" The local FASTA could not serve the read: {examples(sorted(unread))}."
         warnings.append(
             f"{gene}: {len(entries)} defining allele(s) in CPIC's notation not spelled — "
-            f"{NOT_SPELLED_EXPLANATION[reason]}. e.g. {shown}{rest}."
+            f"{NOT_SPELLED_EXPLANATION[reason]}. e.g. {shown}{rest}.{detail}"
         )
     return rows, warnings
 
@@ -620,8 +638,13 @@ def draft_gene(
         published = [a for a in published if (_draft_name(a.allele) or a.allele) in selected]
         defining = [v for v in defining if (_draft_name(v.allele) or v.allele) in selected]
 
-    read_window = _reference_reader(sequences or SequenceProxy(offline=offline), offline=offline)
-    haplotypes, haplotype_warnings = _haplotype_rows(defining, read_window, whole_gene=whole_gene)
+    unread: set[str] = set()
+    read_window = _reference_reader(
+        sequences or SequenceProxy(offline=offline), offline=offline, unread=unread
+    )
+    haplotypes, haplotype_warnings = _haplotype_rows(
+        defining, read_window, whole_gene=whole_gene, unread=unread
+    )
     warnings.extend(haplotype_warnings)
 
     function_rows: list[AlleleFunctionRow] = []
