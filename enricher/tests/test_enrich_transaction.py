@@ -30,6 +30,11 @@ from just_dna_format.resolution import ResolutionRow
 #: The licence sidecar's current filename, derived rather than named: it has two spellings and the
 #: preferred one is `licensing.csv`, so a literal `sources.csv` here would assert the absence of a file
 #: nothing writes — a test that passes without discriminating.
+# Every test here runs `enrich`, whose currency check asks the source of any snapshot a lane finds on the
+# developer's base: a re-derivation reached data.clinvar-gkm.org the day that base gained the lane
+# (`@test-no-credential`). No test in this module means to read a real snapshot.
+pytestmark = pytest.mark.usefixtures("no_ambient_caches")
+
 _LICENCE_CSV = preferred_spelling(SOURCES_CSV)
 
 _YAML = (
