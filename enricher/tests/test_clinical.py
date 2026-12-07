@@ -876,7 +876,6 @@ def _read_variants(spec: Path) -> list[VariantRow]:
         return [VariantRow(**{k: v for k, v in row.items() if v}) for row in csv.DictReader(handle)]
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_verifying_fresh_subjects_keeps_carried_concordance(snapshot: Path, tmp_path: Path) -> None:
     spec = _spec(tmp_path / "partial", "benign", "A/T")
     options = {"offline": True, "clinvar_cache": snapshot}
@@ -908,7 +907,6 @@ def test_verifying_fresh_subjects_keeps_carried_concordance(snapshot: Path, tmp_
             assert list(csv.DictReader(handle)) == []
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_enrich_cli_accepts_repeated_subject_keys(snapshot: Path, tmp_path: Path) -> None:
     from just_dna_enricher.cli import app
     from typer.testing import CliRunner

@@ -4,3 +4,9 @@
 - 2026-11-28: 0.10.0 cut: roadmap closed, release record measured (rebuilt once on the lock's polars), upgrade note and changelog written; the PyPI publish and the MITOMAP upload filed on the desk for the person.
 - 2026-11-29: waited on the person's PyPI publish; the pm's two placements applied across the roadmap files; five kit releases read, the pin held.
 - 2026-11-30: power-down, then idle on the PyPI publish and the MITOMAP upload; RM490's known-issue line added to the upgrade note and release notes.
+- 2026-12-01: Codex launch and land scripts committed (desk #487, #488); ClinVar and STRchive rebuilt for upload; tests close the CSVs they read; 0.10's upgrade note names polars 2.2.0.
+- 2026-12-02: quiet; waited on the person's PyPI publish.
+- 2026-12-03: kit pin moved to v0.1.326 and the vendored triage tools re-copied with the module they import.
+- 2026-12-04: 0.10.0 re-cut on a second branch (CI's ruff job green, docs pass re-run); RM499's evidence corrected against the Parquet footers.
+- 2026-12-05: quiet; waited on the re-cut's publish.
+- 2026-12-06: 0.10.0 released and merged into main, 0.11 opened; the ClinVar, STRchive and MITOMAP uploads landed and the cache followed.

@@ -149,6 +149,16 @@ still says the same words. Entries name the test that pins the wording where one
 lives in the tests; built 2026-11-27 and held on its branch until 0.11 opened.
 The walk now also counts warnings appended through an attribute and warnings added with `extend`.
 
+## 2026-12-07 — RM503: no enricher test reads the developer's cache base unless it says why (a test-only patch on `main`, uncut)
+
+- **The enricher suite's cache fence, `no_ambient_caches`, is autouse.** Every test runs with the cache base and every
+  lane's variable pointing at an empty directory. A test that means to read the developer's snapshots carries
+  `@pytest.mark.ambient_caches(reason=...)`, and the bare marker fails the test. Nothing outside the tests changes.
+  Before, a test that named no lane read whatever the base held, and on 2026-12-07 one asked data.clinvar-gkm.org
+  about the snapshot it found.
+- **A ClinVar draft test counted every warning naming `--max-citations`** (20b360f4), and RM494 added a second one; it
+  runs only where a local ClinVar snapshot exists.
+
 ## 2026-12-07 — RM500: a CPIC draft names what the local FASTA could not serve (an enricher patch on `main`, uncut)
 
 - **`draft --gene` (and `pgx_draft.draft_gene`) with `--sequence-uri fasta+file://…`:** when a notation could not be

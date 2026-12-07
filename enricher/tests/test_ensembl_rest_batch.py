@@ -308,7 +308,6 @@ class _OneAtATime:
         return self.inner.resolve_rsid(rsid)
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 @pytest.mark.parametrize("batching", [True, False])
 def test_the_live_link_asks_its_misses_in_one_batch_and_a_host_resolver_one_at_a_time(
     tmp_path: Path, batching: bool
@@ -345,7 +344,6 @@ def test_the_live_link_asks_its_misses_in_one_batch_and_a_host_resolver_one_at_a
     assert result.unreachable_rsids == []
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_shared_resolver_rechecks_release_and_reports_only_this_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -450,7 +448,6 @@ def test_a_failed_or_partly_anchored_get_is_not_replayed(
     assert paths == ["/info/data", f"/variation/human/{rsid}"] * 2
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 @pytest.mark.parametrize("bypass", ["command-flag", "global-flag", "environment"])
 def test_cli_enrich_shows_store_counts_and_can_bypass_an_existing_file(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bypass: str

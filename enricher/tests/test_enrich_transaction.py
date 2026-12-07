@@ -30,10 +30,6 @@ from just_dna_format.resolution import ResolutionRow
 #: The licence sidecar's current filename, derived rather than named: it has two spellings and the
 #: preferred one is `licensing.csv`, so a literal `sources.csv` here would assert the absence of a file
 #: nothing writes — a test that passes without discriminating.
-# Every test here runs `enrich`, whose currency check asks the source of any snapshot a lane finds on the
-# developer's base: a re-derivation reached data.clinvar-gkm.org the day that base gained the lane
-# (`@test-no-credential`). No test in this module means to read a real snapshot.
-pytestmark = pytest.mark.usefixtures("no_ambient_caches")
 
 _LICENCE_CSV = preferred_spelling(SOURCES_CSV)
 
@@ -784,7 +780,6 @@ def test_the_written_columns_are_derived_from_the_model(tmp_path: Path) -> None:
     assert reloaded == [full]
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_selected_rederive_reasks_one_subject_and_preserves_carried_csv_bytes(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -806,7 +801,6 @@ def test_selected_rederive_reasks_one_subject_and_preserves_carried_csv_bytes(
     assert _table(spec).read_bytes().splitlines(keepends=True)[2:] == carried
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_selected_keys_leave_unasked_gaps_unresolved_and_unanswered_recordings_intact(tmp_path: Path) -> None:
     spec = _spec(tmp_path / "spec")
     old = _recorded("rs7412", "19", 42, "C", "T")
@@ -823,7 +817,6 @@ def test_selected_keys_leave_unasked_gaps_unresolved_and_unanswered_recordings_i
         assert _table(spec).read_bytes() == before
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_selected_rederive_keeps_legacy_column_order_and_multiline_cells(tmp_path: Path) -> None:
     from just_dna_compiler.compiler import load_csv_rows
 
@@ -854,7 +847,6 @@ def test_selected_write_refuses_a_new_nonnullable_column_that_breaks_carried_rec
     assert _table(spec).read_bytes() == original
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_selected_subject_replaces_all_its_loci_and_keeps_the_other_group(tmp_path: Path) -> None:
     spec = _spec(tmp_path / "spec")
     groups = {}

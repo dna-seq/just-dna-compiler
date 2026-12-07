@@ -1368,6 +1368,9 @@ def test_every_lane_declares_its_order_of_magnitude() -> None:
     assert all(isinstance(lane.approx_mb, int) and lane.approx_mb >= 1 for lane in CACHE_LANES)
 
 
+@pytest.mark.ambient_caches(
+    reason="measures each declared size against the snapshots this machine really holds"
+)
 def test_a_declared_size_is_within_an_order_of_magnitude_of_every_snapshot_this_box_holds() -> None:
     """The canary that keeps `approx_mb` from becoming the stale table it replaces (S97).
 

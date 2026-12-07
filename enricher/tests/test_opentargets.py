@@ -395,6 +395,9 @@ def test_compile_reverse_compile_keeps_every_new_value(module: Path, tmp_path: P
     assert m1["gwas_effects"]["signature"] == m2["gwas_effects"]["signature"]
 
 
+@pytest.mark.ambient_caches(
+    reason="compares the slice with the whole Open Targets release this machine provisioned"
+)
 def test_the_slice_answers_as_the_whole_release_does(module: Path, tmp_path: Path) -> None:
     """`subset_snapshot`'s promise, checked where the whole release is provisioned (skipped elsewhere)."""
     full = resolve_opentargets_reference()
@@ -620,6 +623,9 @@ RS646776_ROW = {
 }
 
 
+@pytest.mark.ambient_caches(
+    reason="runs against the whole Open Targets release this machine provisioned, when it holds one"
+)
 def test_rs646776_gets_rows_for_every_set_it_is_a_member_of(tmp_path: Path) -> None:
     """Against a slice cut at run time from the whole release (skipped where it is not provisioned).
 
@@ -1043,6 +1049,9 @@ def test_a_key_with_a_stated_allele_is_still_answered_beside_a_no_alt_row(module
 APOE = _ROOT / "reference_examples" / "apoe_epsilon"
 
 
+@pytest.mark.ambient_caches(
+    reason="runs against the whole Open Targets release this machine provisioned, when it holds one"
+)
 def test_apoe_rows_with_no_alt_get_rows_against_the_whole_release(tmp_path: Path) -> None:
     """The motivating case, against the whole release (skipped where it is not provisioned with rsIDs).
 

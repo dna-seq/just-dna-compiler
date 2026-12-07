@@ -398,6 +398,7 @@ def _provisioned() -> list[tuple[str, Path]]:
     ]
 
 
+@pytest.mark.ambient_caches(reason="reads every snapshot this machine provisioned into the release model")
 def test_every_provisioned_snapshot_reads_into_the_model() -> None:
     """The published spellings are the input side's whole case; read what this machine actually holds.
 

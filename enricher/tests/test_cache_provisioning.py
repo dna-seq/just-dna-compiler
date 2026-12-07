@@ -115,6 +115,10 @@ def test_the_cache_base_places_all_three_where_the_resolvers_look(
     ):
         shutil.copytree(built, base / subdir)
     monkeypatch.setenv("JUST_DNA_PIPELINES_CACHE_DIR", str(base))
+    # A lane's own variable outranks the base, and the suite's fence sets each one (RM503): empty reads
+    # as unset, so the base is what answers.
+    for env_var in (locations.ACMG_CACHE_VAR, locations.STRCHIVE_CACHE_VAR, locations.DRUG_LABELS_CACHE_VAR):
+        monkeypatch.setenv(env_var, "")
 
     assert locations.resolve_acmg_reference() == base / locations.ACMG_SUBDIR
     assert locations.resolve_strchive_reference() == base / locations.STRCHIVE_SUBDIR

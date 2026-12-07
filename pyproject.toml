@@ -197,6 +197,7 @@ addopts = "-vvv --import-mode=importlib"
 tmp_path_retention_policy = "failed"
 markers = [
     "integration: needs external data/network (an Ensembl reference cache or HuggingFace). Set JUST_DNA_ENSEMBL_CACHE to run resolver tests; skipped otherwise.",
+    "ambient_caches(reason): an enricher test that reads the developer's real cache base, which every other enricher test is fenced from (`no_ambient_caches`, RM503). The reason is required.",
 ]
 filterwarnings = [
     # **A deprecation is an error here — but read the next paragraph before trusting it.**

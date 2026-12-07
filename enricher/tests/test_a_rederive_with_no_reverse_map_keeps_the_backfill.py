@@ -16,13 +16,9 @@ import shutil
 from pathlib import Path
 
 import polars as pl
-import pytest
 from just_dna_compiler.compiler import compile_module
 from just_dna_enricher.enrich import enrich
 from just_dna_format.manifest import read_manifest
-
-#: "No snapshot" means no ambient one either: a developer's cache base would answer for a missing lane.
-pytestmark = pytest.mark.usefixtures("no_ambient_caches")
 
 _EXAMPLE = Path(__file__).parents[2] / "reference_examples" / "hfe_hemochromatosis"
 #: The columns a carried row must keep: the back-filled identity and the provenance that names it.

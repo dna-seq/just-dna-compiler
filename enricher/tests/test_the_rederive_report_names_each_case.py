@@ -158,7 +158,6 @@ def test_the_run_declares_every_carry_reason_and_defaults_only_to_the_one_that_c
 _HFE = _ROOT / "reference_examples" / "hfe_hemochromatosis"
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_a_rederive_with_no_snapshot_names_each_carried_group_by_its_reason(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:

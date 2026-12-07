@@ -27,9 +27,6 @@ from just_dna_enricher.enrich import enrich
 from just_dna_format.layout import SOURCES_CSV, preferred_spelling
 from just_dna_format.sources import SourceRow
 
-#: "No snapshot" means no ambient one either: a developer's cache base would answer for a missing lane.
-pytestmark = pytest.mark.usefixtures("no_ambient_caches")
-
 _EXAMPLE = Path(__file__).parents[2] / "reference_examples" / "mt_common_deletion"
 _LICENCE_CSV = preferred_spelling(SOURCES_CSV)
 #: The split release's two loci (`homo_sapiens-chrMT.parquet`, ensembl-variation-2026_07_13-vep116.0).
