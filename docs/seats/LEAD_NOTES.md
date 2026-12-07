@@ -50,8 +50,10 @@ Rewritten 2026-12-07 (unattended run, the person away since about 2026-12-02).
   registered; walk 175, full suite 8802, strict docs clean, Grok PASS. Its worktree `.worktrees/rm469-fill` is
   unlocked (branch `build/011-rm469` still checked out there). **Batch started 2026-12-07**, one item per build,
   two at once, briefs in `data/interim/lead-011/items/RMnnn.md` (git-ignored), worktrees `.worktrees/011-rmNNN` on
-  `build/011-rmNNN`, logs in the session scratchpad `out/rmNNN/`. Building: RM476, RM459. Prepared: RM474, RM477,
-  RM481, RM478. Then RM482, RM473, RM475, RM496; RM472, RM486, RM479, RM480 only after RM476 merges (same locks).
+  `build/011-rmNNN`, logs in the session scratchpad `out/rmNNN/`. **Merged into 0.11** (pushed, 7fc26315): RM476,
+  RM459, RM474, RM477. Reviewing: RM472, RM481 (suites + Grok). Building: RM478, RM479. Left: RM480, RM486 (after
+  RM472), RM482, RM473, RM475, RM496. To tell the liaison for the registry: RM459's residual, registry 0.35 says
+  `by gene_key` but lowercases where `gene_key` casefolds (differs only on non-ASCII symbols).
   Per build: diff vs item, suite at nice 18 outside the sandbox, strict docs alone, Grok pass/fail, merge into `0.11`
   (merge `0.11` into a second enricher build first: `emitted_texts.py` conflicts). Decided by the lead, recorded in
   the briefs: RM459 trusts the registry 0.35 reply's `compares` per column (a field already in the reply); RM496 is a
