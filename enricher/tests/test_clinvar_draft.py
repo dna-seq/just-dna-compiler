@@ -524,7 +524,8 @@ def test_a_citation_that_is_not_a_pmid_is_skipped_and_counted_not_raised() -> No
 def test_the_two_citation_shortfalls_are_reported_apart(tmp_path: Path) -> None:
     """A cap is a choice this run made; an unusable id is a defect in the source. Different sentences."""
     result = draft_gene_panel(tmp_path, ["MTHFR"], snapshot=_SNAPSHOT, max_citations=1)
-    capped = [w for w in result.warnings if "--max-citations" in w]
+    # The cap's own sentence: since RM494 the broad-citation warning names --max-citations too.
+    capped = [w for w in result.warnings if "further ClinVar citation(s) not drafted (--max-citations" in w]
     unusable = [w for w in result.warnings if "is not a\nPMID" in w or "is not a PMID" in w]
     assert len(capped) == 1
     assert not unusable, "MTHFR has no malformed citation; the sentence must not appear anyway"
