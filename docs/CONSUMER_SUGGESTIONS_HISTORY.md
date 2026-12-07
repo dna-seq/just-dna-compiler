@@ -221,6 +221,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S180** ENRICHING.md's FASTA section never says Ensembl's GRCh38 file binds 10 of 25 contigs — fixed on `main` (`0f33cb34`), text only, no RM
 - **S181** offline, a re-derivation writes `not_found` over a merged rsID's recorded placement, calls it `lost_allele`, and strict blames the reference — filed RM501, a minor (proposed), severity medium
 - **S182** a re-derivation re-picks an `ambiguous` rsID in string order and strict's remedy names a hand edit; `overrides.csv` settles it today — filed RM502, a patch for parts 1–3 (proposed), severity medium
+- **S183** online, a local FASTA replaces the remote reference on every contig, so a contig it does not bind gets no bases where a run without the FASTA reads it — filed RM504, a patch (proposed), severity medium
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -8886,3 +8887,43 @@ coordinate and VRS id are unambiguous. Under strict, a duplicate label on one ev
 
 **Meanwhile.** The registry holds pathogenic out of the 0.36 sweep, and its 2.0.0 stays current. We publish
 nothing over a strict refusal.
+
+# From just-module-creator's liaison, 2026-12-07
+
+## S183 — Online, a local FASTA replaces the remote reference for every contig, so a contig it does not bind is read from nowhere
+
+**Status — accepted, filed as RM504, a patch (proposed; the pm sizes it).** Your reading is right, on `main` as on 0.10.0: `SequenceProxy.proxy()` returns `FastaReference` for a `fasta+file:` URI and builds `create_dataproxy` only otherwise, and `subsequence` reads through that one proxy, so one URI is one source online too. RM385 decided only the offline case (a FASTA is the one source the offline gate admits); the online one was never decided, so this is a gap, not a choice. Chromosomes 3 and 7 are both among the 15 that Ensembl's file does not bind, which accounts for both rows of your table. RM504 proposes your ask 1: online, a contig the FASTA does not bind is read from `DEFAULT_SEQREPO_URI`; an interval outside a bound contig stays the FASTA's answer; offline is unchanged; and the report names what answered (`fasta+seqrepo` when both did, the `+` join `witness_source` already reads), with RM500's FASTA sentence added only when nothing answered. ENRICHING.md's FASTA section would then say the online behaviour; if the pm declines the fall-through, it states your ask 2 instead. Until it ships, an online run reads every contig its FASTA does not bind better without the FASTA; your warning's "treated as if no FASTA were given" is right offline and wrong online, as you say.
+<!-- triaged: filed RM504 (a patch) · sha 250df7580257 -->
+
+*Against enricher 0.10.0 from PyPI, through just-module-creator 0.48.28's `enrich_module` and
+`draft_from_civic(sequence_uri=...)`, online. Related: S165 (which contigs a FASTA binds), S179/RM500 and S180.*
+
+**What we ran.** Our tester ran the same two calls online twice: with no `sequence_uri`, and with Ensembl's
+`Homo_sapiens.GRCh38.dna.primary_assembly.fa` (15 of 25 primaries fail their refget digest, as S180 measured).
+
+| call, online | no `sequence_uri` | Ensembl's FASTA |
+|---|---|---|
+| `enrich` on a CFTR module with a shifted indel (chr7) | `vrs_minted: 3`, `ref_checked: 2`, the indel gets `ga4gh:VA.1XMYiWeH-zAzuRLwPcJGQaQ1MHV5Sf0n` | `vrs_minted: 2`, `ref_checked: 0`, `ref_not_checked: unreachable` ("local FASTA: 7 digest mismatch"), the indel has no VRS id |
+| CIViC draft, `--gene VHL` (chr3) | 204 `variants.csv` rows | 170 rows; `anchor_base_unreadable: 39` ("local FASTA: 3 digest mismatch"); the 34 missing rows are all indels |
+
+**What we read.** `SequenceProxy.proxy()` returns `FastaReference(self.uri)` whenever the URI is a local FASTA,
+and builds `create_dataproxy` only otherwise. `offline` is not consulted on the FASTA path. So a networked run that
+is given a FASTA reads nothing remote, and a contig whose digest fails gets no bases at all. ENRICHING.md's FASTA
+section (after `0f33cb34`) says a run given Ensembl's or UCSC's file "leaves the other 15 contigs unread", which
+is accurate, but it does not say that this holds online too, where the same run without the file would have read
+them.
+
+**Why it matters.** Passing a FASTA reads as "use local bases where I have them". An author who adds it to a
+networked run, to save requests or to be safe, loses indel rows and reference checks on exactly the contigs the
+file cannot serve, and nothing tells them the run would have done better without it.
+
+**Ask, either way.**
+1. Online, read a contig the FASTA does not bind from the remote reference (`DEFAULT_SEQREPO_URI`, or a second
+   URI), and name the source per contig in the report, so `ref_checked` and minting match a run with no FASTA on
+   those contigs. Offline stays as it is.
+2. If one URI meaning one source is deliberate, say so in ENRICHING.md's FASTA section: online, a FASTA replaces
+   the remote reference on every contig, so a contig it does not bind is read from nowhere, and a run that can
+   reach the network does better without a partial FASTA. RM500's new withhold text could then say the same.
+
+Our own warning says a row on an unread contig is "treated as if no FASTA were given", which is true offline
+only; that wording is ours to fix, and is tracked on our side.

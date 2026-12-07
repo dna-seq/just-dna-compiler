@@ -2654,6 +2654,33 @@ comparison was per test, the enricher suite before and after on a machine holdin
 
 **Residuals** none. The compiler and format suites read no cache base.
 
+## RM504 — online, a local FASTA replaces the remote reference on every contig, so a contig it does not bind is read from nowhere
+
+**Severity** medium · **Status** open — **a patch, proposed** (proposed by triage 2026-12-07; the pm sizes) ·
+**Owner** enricher (`sequences.SequenceProxy.proxy`, `SequenceProxy.subsequence`, `RefCheck.source`) · **Motivating case** S183 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-07) · *related* RM385, RM500, S165, S180
+
+**What was seen.** Online, with Ensembl's `Homo_sapiens.GRCh38.dna.primary_assembly.fa` as `sequence_uri`, an `enrich`
+of a CFTR module (chr7) minted 2 VRS ids and checked 0 REFs (`unreachable`, "local FASTA: 7 digest mismatch") where
+the same run with no FASTA minted 3 and checked 2; a CIViC draft for VHL (chr3) wrote 170 rows instead of 204, the 34
+missing all indels. Neither chromosome is one of the 10 that file binds.
+
+**The cause (read on `main`, 2026-12-07).** `SequenceProxy.proxy()` returns `FastaReference(self.uri)` whenever the URI
+is a local FASTA and reaches `create_dataproxy` only otherwise; `subsequence` reads through that one proxy, and
+`offline` is never consulted on the FASTA path. So one URI is one source: a contig the FASTA cannot serve (its digest
+fails, or the file lacks it) has no reader online either. RM385 decided the offline case (the FASTA is the one source
+the offline gate admits) and never the online one; ENRICHING.md's "leaves the other 15 contigs unread" is true online
+too and does not say so.
+
+**Proposed fix.** Online, a contig the FASTA does not bind is read from `DEFAULT_SEQREPO_URI`, built lazily as today, so
+a run given a partial FASTA does no worse than a run given none. Only an identity problem falls through: an interval
+outside a bound contig's verified length stays the FASTA's answer (`ValueError`, no bases). Offline is unchanged. The
+reports name what answered: `RefCheck.source` and the witness become `fasta+seqrepo` when both did (the `+` join
+`VerificationRecord.witness_source` already parses), and the local-read sentences CIViC and CPIC collect (RM500) are
+added only when no source answered. ENRICHING.md's FASTA section says the online behaviour. Tests: a stub seqrepo
+answers an unbound contig online (bases, a minted id, a REF compared, the source named as both); offline the same
+contig still reads nothing and names the FASTA's reason; a bound contig never reaches the stub.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
