@@ -2054,6 +2054,10 @@ facts. `stamped_identity_field` takes `first_seen` as a **required** argument, s
 column is still one an older reader refuses and the guard walks `model_fields`, which does not
 distinguish them.
 
+The first-seen tests measure each declaration against the model at its release tag. A shallow
+checkout can make an old field look new, so the tests skip that measurement locally. CI requires
+full history and release tags for the comparison. [Release cycle](RELEASE_CYCLE.md#minors)
+
 A consumer still cannot be told *which* release it is missing without also knowing its own — that
 pairing is theirs. This supplies the half nobody outside this repo can compute.
 

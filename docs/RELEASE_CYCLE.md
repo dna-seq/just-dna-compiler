@@ -172,6 +172,10 @@ reported, never asked about, and they never freeze scope.
 7. **Release-gate sweep**: the release's INTEGRATION file covers every new warning code, manifest field,
    parquet and verify reason; every new code has a `features/` scenario; every closed item states its
    `**Residuals**`; the docs site builds under `--strict`.
+   Both Python jobs in CI check out full history and tags and set `JUST_DNA_REQUIRE_TAGS=1`.
+   If the checkout is shallow or has no `vX.Y.Z` tags, the shared `release_tags` fixture fails
+   each test that requests it. With the flag unset, a local run skips comparisons that need the
+   missing history and still runs checks it can make from the working tree.
 8. **Docs pass** (added 2026-11-04): every command in the user guides (GETTING_STARTED, COMPILING,
    CONSUMING, ENRICHING, index) is re-run against the release branch, and the release's new surfaces are
    added to them with commands that were run. The doc map in `CLAUDE.md` and the docs-site navigation are

@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-07 — RM478: CI fails when release tags are unavailable (a minor, for 0.11)
+
+Both Python jobs set `JUST_DNA_REQUIRE_TAGS=1`. A shallow checkout or one without release tags
+now fails the tests that read tagged source, including the package and dependency-floor checks.
+Local runs can still skip comparisons when their checkout lacks the history.
+
 ## 2026-12-07 — RM469: the warning-text walk covers every enricher module (a minor, the `0.11` branch)
 
 A warning added to an older enricher module now fails the suite until its stable fragment is in
