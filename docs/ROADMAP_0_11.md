@@ -238,7 +238,7 @@ what the cache does and does not notice.
 
 ## RM481 — one mirrored site gets two contradictory sentences, "is not filled" and "so both are filled as before"
 
-**Severity** low · **Status** open — **a minor, 0.11** (a known issue of 0.10, review round 2's single 2, placed by the
+**Severity** low · **Status** built — **a minor, 0.11** (a known issue of 0.10, review round 2's single 2, placed by the
 pm 2026-11-28; older than 0.10; filed at the 0.10.0 cut) · **Owner** compiler (`resolution`, the mirrored-site
 settlement) · **Motivating case** 0.10 review round 2 (Grok; ran on `11:108256251:CT:C`) · *related* RM460, RM449
 
@@ -250,7 +250,13 @@ contradiction now sits under one code; it is older than 0.10.
 **What it would be.** Settle after the filter, one sentence per site, and a test asserting that no site is named by
 two sentences of that code.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** The compiler now chooses the warning after removing
+expansion members claimed by authored coordinate rows. It counts one finding per rsID and mirrored
+position. The review's deletion gets “is not filled on 11:108256251:CT:C” and the rsID row fills
+the insertion. This changes the warning and its count only. The RM449 fill rule still determines
+which rows reach the artifact.
+
+**Residuals** none.
 
 ## RM482 — the public-name walk sees classes and functions, so a new constant or type alias ships undocumented
 
