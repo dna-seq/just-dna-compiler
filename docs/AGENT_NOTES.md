@@ -1193,9 +1193,10 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   the number, and if it does, say in the code why the new home is the right one.**
 
   **Register a new enricher text in `enricher/tests/emitted_texts.py` (RM469, for 0.11).** Choose
-  the words a consumer can grep after the arguments have been filled in. If a test asserts them,
-  name its file in the entry. A call that only forwards a message records its placeholder or
-  expression. The walk checks every package module and reports an extra emission or a missing one,
+  the words a consumer can grep after the arguments have been filled in. Each new entry names
+  the file whose test asserts its fragment. Remove a historical exemption once its pin lands.
+  A call that only forwards a message records its placeholder or expression. The walk checks
+  every package module and reports an extra emission or a missing one,
   including a missing call whose words still occur elsewhere. Every `_warn_once` text also owes a pin.
 
 - `@warning-code-names-the-finding` — **A warning code is a permanent published key, so it names the

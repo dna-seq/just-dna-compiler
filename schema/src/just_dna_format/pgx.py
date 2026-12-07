@@ -547,6 +547,8 @@ class PharmVariantRow(CitationPair, ConclusionRegisters):
     Inherits `AuthoredModel` (reserved-namespace guard + shared `rsid`/`evidence_level`/
     `trait_efo_id`/`genotype` validators)."""
 
+    HAPLOTYPE_NAME_COLUMNS: ClassVar[tuple[str, ...]] = ()
+
     #: What makes two rows the same row — the full ClinPGx key, each member earned by real data
     #: (`@clinpgx-full-key`): PharmGKB publishes one annotation *per genotype*, and one
     #: variant+drug then carries several distinct annotations differing by category, with

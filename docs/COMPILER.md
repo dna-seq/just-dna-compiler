@@ -2259,6 +2259,7 @@ At a mirrored site the code for a sentence depends on what it reports (RM460, 0.
 |---|---|
 | `rsid_genotype_reads_as_two_events` | “opposite events spelled with the same strings” when narrowed to the witnessed spelling. When both are kept, the sentence says “a second source places both under this rsID”, “placed neither as the same event”, “no second source was asked” or “could not decide whether either is the same event”. |
 | `rsid_genotype_reads_as_two_events` | “which picks that event” when an authored coordinate claims a spelling, whether the rsID row keeps a position or, every spelling claimed, stays unpositioned. |
+| `rsid_genotype_reads_as_two_events` | When genotypes at one site have different fills, the sentence lists each genotype’s outcome in order. For example, “rs1057516393: at 11:108256251, where an insertion and a deletion share allele spellings, C/CT fills C>CT and is not filled on 11:108256251:CT:C because the module authors that coordinate row with the same genotype, which picks that event, CT/CT fills C>CT, CT>C (RM449)”. A genotype with no remaining spelling reads “fills no spelling”. |
 | `rsid_no_hosting_locus` | “position remains unset” when every candidate locus contradicts the row's genotype. |
 | `rsid_expanded_to_multiple_loci` | “expanded to” counts the separate finding about actual row expansion. A site narrowed to one locus has only the mirrored-site finding. |
 

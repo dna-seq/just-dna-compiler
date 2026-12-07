@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-07 — 0.11 review round 1, C4, C6 and S4: mixed-fill wording is pinned, HLA tables declare their name fields, and new enricher texts require pins (a minor, for 0.11)
+
+The compiler warning catalogue now gives the complete sentence for different genotype fills at
+one mirrored site (RM481). The HLA assignment check reads an explicit name-column declaration
+from every optional table kind, and a format test checks those columns against the model’s
+validators (RM475). Each new enricher diagnostic occurrence must name a test that asserts its
+fragment. Only the unpinned occurrences recorded at this review are exempt (RM469).
+
 ## 2026-12-07 — RM475: HLA assignment checks cover haplotype definitions and both diplotype members (a minor, for 0.11)
 
 `enrich` checks names in all three PGx name-bearing tables against the pinned IPD-IMGT/HLA

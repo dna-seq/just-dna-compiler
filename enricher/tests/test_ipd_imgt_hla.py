@@ -17,7 +17,7 @@ from just_dna_enricher.caches import LANES_BY_NAME
 from just_dna_enricher.cli import app
 from just_dna_enricher.enrich import enrich
 from just_dna_enricher.licensing import IPD_IMGT_HLA_TERMS, read_sources_file, write_sources_csv
-from just_dna_format.pgx import validate_haplotype_name
+from just_dna_format.pgx import DiplotypeRow, validate_haplotype_name
 from just_dna_format.snapshot import (
     RELEASE_FILENAME,
     SNAPSHOT_DATA_DIRNAME,
@@ -52,6 +52,12 @@ def build(out: Path, files: Path) -> None:
 def records(spec: Path) -> list[dict]:
     (path,) = spec.rglob("verification.json")
     return [r for r in json.loads(path.read_text())["records"] if r["check"] == "hla_allele_assignment"]
+
+
+def test_a_missing_name_declaration_cannot_silently_skip_a_table(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delattr(DiplotypeRow, "HAPLOTYPE_NAME_COLUMNS")
+    with pytest.raises(AttributeError, match="HAPLOTYPE_NAME_COLUMNS"):
+        ipd_imgt_hla.authored_names(EXAMPLE, error=ValueError)
 
 
 def test_operator_build_status_and_terms(
