@@ -6,6 +6,7 @@ and the anchor bases are GRCh38 reference bases read from Ensembl's sequence end
 not counts: the expected anchored rows follow from them by the VCF left-anchor rule.
 """
 
+from pathlib import Path
 from unittest.mock import Mock
 
 import httpx
@@ -134,6 +135,19 @@ def test_shared_resolver_retries_an_anchor_through_its_sequence_source(
     assert resolver.resolve_rsid("rs8176719") == (loci, "ensembl-rest")
     interval = (refget_accession(chrom), pos - 1, pos)
     assert {call.args for call in proxy.subsequence.call_args_list} == {interval}
+
+
+def test_ensembl_withholds_an_anchor_after_the_fasta_is_unlinked(
+    fasta: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    sequences = SequenceProxy(uri="fasta+" + fasta.as_uri())
+    assert sequences.proxy() is not None
+    fasta.unlink()
+    resolver = EnsemblResolver(sequences=sequences)
+    with httpx.Client(transport=_rest_only({"mappings": [_INSERTION]})) as client:
+        resolver._client = client
+        assert resolver.resolve_rsid("rs8176719") == (None, "ensembl-rest")
+    assert any(str(fasta) in message and "FileNotFoundError" in message for message in caplog.messages)
 
 
 def test_an_answer_with_every_locus_withheld_is_unchecked_not_empty() -> None:

@@ -37,6 +37,8 @@ import threading
 from collections import OrderedDict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from inspect import getattr_static
+from urllib.parse import unquote, urlsplit
 
 from ga4gh.vrs.dataproxy import create_dataproxy
 from just_dna_format.alleles import IUPAC_AMBIGUITY_CODES, trim_allele
@@ -54,6 +56,7 @@ from just_dna_enricher.answer_store import AnswerRun, SourceAnswers
 from just_dna_enricher.fasta import (
     _CHROM,
     FASTA_SCHEME,
+    FastaConfigurationError,
     FastaContigIdentity,
     FastaReference,
     _interval_problem,
@@ -154,6 +157,21 @@ class SequenceProxy:
             return None
         return self.proxy().contig_identity(chroms)
 
+    def reference_for_read(self) -> object | None:
+        """Open or recheck the reference, preserving an I/O failure's original type for the reader."""
+        try:
+            return self.proxy()
+        except FastaConfigurationError as exc:
+            # Explicit configuration checks report an unusable indexed FASTA as a ValueError.
+            # A read against the same file needs the filesystem cause, including on a rebuild.
+            if isinstance(exc.__cause__, OSError):
+                raise exc.__cause__ from None
+            raise
+
+    def local_io_problem(self, exc: OSError) -> str:
+        path = exc.filename or unquote(urlsplit(self.uri).path)
+        return f"local FASTA read failed for {path} ({type(exc).__name__}: {exc.strerror or exc})"
+
     def local_read_problem(self, chrom: str, build: str, interval: tuple[int, int] | None = None) -> str:
         """Explain a withheld local read using the identity check the reader itself performs."""
         if not refget_supports_build(build):
@@ -164,8 +182,10 @@ class SequenceProxy:
         if not self.local_fasta:
             return f"local FASTA: could not read the requested interval on {chrom}"
         try:
-            length = self.proxy().get_metadata(accession)["length"]
-        except (OSError, ValueError) as exc:
+            length = self.reference_for_read().get_metadata(accession)["length"]
+        except OSError as exc:
+            return self.local_io_problem(exc)
+        except ValueError as exc:
             return str(exc)
         if interval is not None:
             problem = _interval_problem(chrom, *interval, length)
@@ -214,10 +234,22 @@ class SequenceProxy:
 
     def subsequence(self, accession: str, start: int, end: int) -> str | None:
         """Uppercased reference bases over the interbase interval `[start, end)`, or `None`."""
-        if self.offline and not self.local_fasta:
-            return None
-        # A changed FASTA must earn the accession again, even for a memoized interval.
-        local = self.proxy() if self.local_fasta else None
+        if self.local_fasta:
+            bases, _ = self._local_subsequence(accession, start, end)
+            return bases
+        return None if self.offline else self._subsequence(accession, start, end, None)
+
+    def _local_subsequence(self, accession: str, start: int, end: int) -> tuple[str | None, str | None]:
+        try:
+            # A changed FASTA must earn the accession again, even for a memoized interval.
+            local = self.reference_for_read()
+            return self._subsequence(accession, start, end, local), None
+        except OSError as exc:
+            reason = self.local_io_problem(exc)
+            logger.warning("%s", reason)
+            return None, reason
+
+    def _subsequence(self, accession: str, start: int, end: int, local: FastaReference | None) -> str | None:
         key = (accession, start, end)
         with self._lock:
             if key in self._cache:
@@ -240,11 +272,14 @@ class SequenceProxy:
             proxy = local if local is not None else self.proxy()
             if proxy is None:
                 return None
+            # Local validation can withhold an interval. Only the external data proxy has an
+            # open-ended exception surface. Local I/O errors go back to the per-read handler.
+            read_errors = ValueError if local is not None else Exception
             try:
                 if answers is not None:
                     answers.asked()
                 fetched = proxy.get_sequence(f"ga4gh:{accession}", start, end)
-            except Exception as exc:
+            except read_errors as exc:
                 logger.warning("Sequence read failed for %s:[%d,%d) (%s)", accession, start, end, exc)
                 return None
             if fetched is None:
@@ -269,9 +304,9 @@ class SequenceProxy:
 class _RunSequences(SequenceProxy):
     """One run's view of a `SequenceProxy`: the proxy's answers, and this run's failures (RM404).
 
-    Every read goes through the viewed proxy's public `proxy()` and `subsequence()`, so its memo, its
-    lock and any subclass's own reads are the ones used. What the view adds is the run's memory of what
-    failed: a key whose read came back `None` is not asked again by this run. For a stock
+    Reads use the viewed proxy's memo and lock and respect a caller's own read methods. For a stock
+    local FASTA the view also keeps the I/O reason with the failed interval. A key whose read came
+    back `None` is not asked again by this run. For a stock
     `SequenceProxy`, whose reads go through its data proxy, a run that found none (offline, or
     `create_dataproxy` raised) asks for it no more and reads nothing more, so a failed build costs one
     attempt per run. (A REST seqrepo's data proxy is built without touching the network, so a service
@@ -291,13 +326,12 @@ class _RunSequences(SequenceProxy):
             uri=getattr(viewed, "uri", DEFAULT_SEQREPO_URI), offline=getattr(viewed, "offline", False)
         )
         self._viewed = viewed
-        kind = type(viewed)
         self._stock = (
-            getattr(kind, "proxy", None) is SequenceProxy.proxy
-            and getattr(kind, "subsequence", None) is SequenceProxy.subsequence
+            getattr_static(viewed, "proxy", None) is SequenceProxy.proxy
+            and getattr_static(viewed, "subsequence", None) is SequenceProxy.subsequence
         )
         self._no_data_proxy = False
-        self._unread: set[tuple[str, int, int]] = set()
+        self._unread: dict[tuple[str, int, int], str | None] = {}
 
     def __repr__(self) -> str:
         return f"_RunSequences({self._viewed!r})"
@@ -313,16 +347,27 @@ class _RunSequences(SequenceProxy):
         key = (accession, start, end)
         if key in self._unread or (self._stock and self._no_data_proxy):
             return None
-        bases = _complete_bases(accession, start, end, self._viewed.subsequence(accession, start, end))
+        reason = None
+        if self.local_fasta and self._stock:
+            bases, reason = self._viewed._local_subsequence(accession, start, end)
+        else:
+            bases = _complete_bases(accession, start, end, self._viewed.subsequence(accession, start, end))
         if bases is not None:
             return bases
         # A stock proxy holding no data proxy after a failed read found none: offline, or the build
         # failed. Read off its field rather than asked again, which would be a second build attempt.
-        if self._stock and self._viewed._proxy is None:
+        if self._stock and not self.local_fasta and self._viewed._proxy is None:
             self._no_data_proxy = True
         else:
-            self._unread.add(key)
+            self._unread[key] = reason
         return None
+
+    def local_read_problem(self, chrom: str, build: str, interval: tuple[int, int] | None = None) -> str:
+        if interval is not None and refget_supports_build(build):
+            accession = refget_accession(chrom, build)
+            if accession and (reason := self._unread.get((accession, *interval))):
+                return reason
+        return super().local_read_problem(chrom, build, interval)
 
 
 def held_by_one_run(sequences: SequenceProxy, *, offline: bool = False) -> SequenceProxy:
@@ -777,7 +822,7 @@ def verify_reference_alleles(
             else set()
         )
         return RefCheck([], 0, "unsupported", source=sequences.source, unread_reasons=tuple(sorted(reasons)))
-    if sequences.proxy() is None:
+    if not sequences.local_fasta and sequences.proxy() is None:
         logger.info("Reference-allele check skipped: no sequence access this run.")
         # `offline` is a choice and `unreachable` is a failure, and only the second is worth a re-run.
         # Read off the proxy rather than the argument, so an injected offline proxy is described by
