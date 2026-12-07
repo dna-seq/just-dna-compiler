@@ -2527,7 +2527,7 @@ call a signature the old code lacks, so they were not run against it.
 
 ## RM501 — offline, a re-derivation turns a merged rsID's recorded placement into `not_found`, calls it a lost allele, and strict names the wrong remedy
 
-**Severity** medium · **Status** open — **a minor, in 0.11; the route (merge history in a lane, else keep the recorded rows) waits on the pm's trial** (proposed by triage 2026-12-07; placed by the pm 2026-12-07) ·
+**Severity** medium · **Status** open — **a minor, in 0.11, route (1): a dbSNP lane of merged and unsupported rsIDs** (proposed by triage 2026-12-07; placed by the pm 2026-12-07) ·
 **Owner** enricher (`enrich/orchestration.py`'s rsID branch and re-derivation carry-forward, `rederive_words.drift_case`), compiler (`resolution_step.unplaced_refusal`) · **Motivating case** S181 in
 CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry, 2026-12-07) · *related* RM453, RM393, RM394, RM98, S182
 
@@ -2557,6 +2557,35 @@ absent from the snapshot read; dbSNP may have merged or retired it, `@rsid-absen
 incomplete reference.
 
 **Placed (the pm, 2026-12-07): in 0.11.** 0.11 is the fix minor and its cut is open, so a minor-sized fix that holds a consumer's upgrade joins it. Part (3), the drift arm and the strict sentence, is decided and built either way. Between (1) and (2) the pm takes (1), which reopens no recorded rule, if its trial (running 2026-12-07) finds an offline merge-history source of reasonable size and open terms; else (2) goes to the person's desk, since it reopens answered-and-absent-replaces.
+
+**The trial (the pm, 2026-12-07; a subagent, scripts in the scratchpad, every number measured unless marked).** Is there
+an offline source of dbSNP's merge history, and what does it cost?
+
+- **Not in our lane's inputs.** The Ensembl core parquet carries `chrom, start, ref, alt, id, row_idx`; the
+  `ensembl_rsid_index` builder makes `rs, chrom, start` from it; the hub's `groups/clinical` `var_synonyms` holds no
+  rsID synonym on chrX or chr6 (COSMIC, ClinVar, UniProt, OMIM, PhenCode and PharmGKB ids only).
+- **Ensembl 116's `variation_synonym` dump** (2.49 GB, 28 min to download) holds case 1 under "Archive dbSNP", but
+  it is dbSNP 156: 0 of dbSNP 157's 587,364 new merges, and mapping its ids to a current rsID needs `variation.txt.gz`
+  (7.0 GB, listed). Rejected.
+- **dbSNP 157's own files** (NCBI `snp/latest_release/JSON`, 2025-01-15; NCBI places no restriction on use, matching
+  `_DBSNP_TERMS`): `refsnp-merged.json.bz2` (814 MB) gives 21,585,672 records; chains collapse in 6 rounds to an
+  `rs → merged_into` parquet of **110 MB**, a lookup 9 ms; 20,153 old rsIDs end with more than one target and 4,454
+  name none. `refsnp-unsupported.json.bz2` (117 MB) gives an `rs → (seq_id, pos, ref, alt, build)` parquet of
+  **47 MB** (`seq_id` not yet filtered to GRCh38; 22,464 records with no alt). About 12 min to build both, under load.
+  A strict superset of Ensembl's archive, and the same dbSNP build as the snapshot.
+- **The two cases differ.** `rs869312410` is a merge (build 152, into `rs868923658`, which the snapshot holds at
+  `X:101398784`). `rs2152382691` was never merged: dbSNP 157 lists it **unsupported** (its only ClinVar observation
+  lost), last at NC_000006.12 position 56464724 (1-based) C>A. Live Ensembl still answers it only because live REST
+  is release 116 on dbSNP 156 (`/info/variation`); it stops when Ensembl imports 157.
+- Not measured: whether every merge target is in the snapshot (case 1's is).
+
+**Route, decided from it (the pm; (1) reopens no recorded rule, so it is the pm's).** One lane built from dbSNP's
+merged and unsupported files, pinned to the snapshot's dbSNP build, with the three stages a lane owes
+(`CACHE_SURFACE.md`) and its `SourceRow`. Offline, an rsID the snapshot lacks is asked of it: a merged one resolves
+through its final target in the snapshot, `merged` with `rsid_current`; one with several targets is `ambiguous` among
+them, under RM502's rules; an unsupported one is placed from dbSNP's own last record as `withdrawn` (the existing
+member, so no old-reader break), its reason naming dbSNP's "unsupported" class; a target the snapshot lacks stays
+`not_found` with that reason. Part (3) as written. Route (2) is not taken, so answered-and-absent-replaces stands.
 
 **Residuals** none yet.
 
