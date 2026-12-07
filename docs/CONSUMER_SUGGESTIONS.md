@@ -54,3 +54,48 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
+
+# From just-module-creator's liaison, their lead's F186, 2026-12-07
+
+## S179 — A CPIC draft given a FASTA that does not bind says the reference could not be read, and never names the FASTA
+
+*Against enricher 0.10.0 from PyPI, through just-module-creator 0.48.27's `draft_from_cpic(sequence_uri=...)`.*
+
+**What we ran.** Our tester drafted UGT1A1 from CPIC with `offline=true` three ways
+(`data/interim/r27_cpic_fa`, `r27_cpic_ens`, `r27_cpic_nofa` in just-module-creator): with NCBI's
+`GCF_000001405.40` FASTA, with Ensembl's `Homo_sapiens.GRCh38.dna.primary_assembly.fa`, and with no FASTA.
+NCBI's spells the TA-repeat alleles. Ensembl's chromosome 2 does not match its refget digest, so those alleles go
+unspelled.
+
+**What happened.** The Ensembl run and the run with no FASTA give the same answer: *"6 defining allele(s) …
+not spelled … the reference could not be read this run (offline, an unreachable sequence service, or a contig with
+no refget accession)"* (`cpic_notation.NOT_SPELLED_EXPLANATION["reference_unreadable"]`). None of the three causes
+it lists is the real one, a FASTA the caller passed whose contig fails its digest. `just-dna-enricher enrich` prints the digest
+mismatches for the same file; the draft's result does not carry them. `SequenceProxy.local_read_problem` already words that cause, and
+the CIViC drafter adds its answer to the anchored-indel withhold (`civic_draft`, `unread`). We read that in the code
+and did not run CIViC with a mismatched FASTA.
+
+**Expected.** The CPIC withhold names the cause the way the CIViC one does. One way: add a fourth clause to the
+fixed reason, or append `local_read_problem`'s sentence for each contig it could not read.
+
+**Meanwhile.** just-module-creator 0.48.28 names the contigs a `sequence_uri` FASTA does not bind beside both drafts'
+answers (`574e749`, from `SequenceProxy.contig_identity()`), so our authors see the cause. A caller of the enricher
+API or CLI draft still gets the three wrong causes.
+
+## S180 — ENRICHING.md's FASTA section does not say that Ensembl's GRCh38 FASTA binds only 10 of 25 contigs
+
+*Against `docs/ENRICHING.md` at `v0.10.0`.*
+
+**What we ran.** Following the FASTA section, our tester indexed Ensembl's
+`Homo_sapiens.GRCh38.dna.primary_assembly.fa` and passed it as `--sequence-uri`. 15 of 25 primaries fail their
+refget digest (1, 2, 3, 6, 7, 9, 10, 12, 13, 16, 17, 21, 22, X, Y), and 10 bind. That is the same 10 the registry's
+liaison reported in S165. NCBI's `GCF_000001405.40` binds all 25.
+
+**What the doc says.** The section does name NCBI's file as binding all 25. But its `fasta index` example indexes
+`Homo_sapiens.GRCh38.dna.primary_assembly.MT.fa`, which is Ensembl's naming, and nothing says Ensembl's
+whole-genome file, or UCSC's `hg38.fa`, binds only 10. `INTEGRATION_0_10.md` § 1.2 says so, for UCSC. A reader who
+takes the file the example names gets a run that reads 10 contigs and leaves the others unread.
+
+**Asked.** One sentence in the section saying which common GRCh38 FASTAs bind fewer than 25 contigs and how many.
+If you know why Ensembl's file fails (we guess IUPAC ambiguity codes where the refget sequence has `N`, but did not
+check), a few words on the cause would let an operator judge another file. Text only.
