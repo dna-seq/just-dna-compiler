@@ -19,6 +19,7 @@ from typing import Any
 from just_dna_enricher._once import Once
 from just_dna_enricher.locations import ANSWER_STORE_FILENAME, answer_store_path
 
+#: Reports store failures and release probes that fall back to live lookups.
 logger = logging.getLogger(__name__)
 
 

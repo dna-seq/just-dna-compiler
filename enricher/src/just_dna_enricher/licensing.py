@@ -130,6 +130,7 @@ class SourceTerms:
 # axis exists for the sources this workspace does NOT yet reach: OMIM and dbNSFP are academic-use-only,
 # which bars passing the data on at all — something `commercial_use=False` alone understates, since
 # CC BY-NC forbids sale while expressly allowing sharing.
+#: Licence and attribution recorded when a module uses the IPD-IMGT/HLA snapshot.
 IPD_IMGT_HLA_TERMS = SourceTerms(
     source="ipd_imgt_hla",
     license="CC BY-ND",

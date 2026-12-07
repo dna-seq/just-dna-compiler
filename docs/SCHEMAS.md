@@ -11,6 +11,13 @@ fetches** (CONSTITUTION Principle 2) and holds no transform logic; compilation l
 > network tier), **[CONSTITUTION.md](CONSTITUTION.md)** (the invariants every model upholds).
 > `__init__.py` carries no re-exports by design — import from the submodule where a symbol lives.
 
+The C6 test compares public Python definitions in each tier's source with the same module at
+`v0.9.0`. A new class, function or public method needs its own docstring and a mention in
+inline code or a code block in the tier reference. For a new module-level assignment or type
+alias, a reference mention, a standalone `#:` comment on the line above, or a string literal
+on the line below the complete definition suffices. Source documentation must contain text.
+When two modules in a tier define the same name, qualify it with the module in the reference.
+
 ## Read beside this: the 2026-09-11 code-first re-derivation
 
 **A second reading of this tier, written from the code alone on 2026-09-11, is in

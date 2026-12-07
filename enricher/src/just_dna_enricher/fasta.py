@@ -21,6 +21,7 @@ from just_dna_format.vrs import REFGET_GRCh38, refget_accession
 from just_dna_enricher._once import Once
 from just_dna_enricher._refseq import GRCH38_ACCESSIONS
 
+#: Reports when a FASTA digest can only be kept in memory.
 logger = logging.getLogger(__name__)
 
 FASTA_SCHEME = "fasta+file:"

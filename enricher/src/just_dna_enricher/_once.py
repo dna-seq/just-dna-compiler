@@ -13,6 +13,7 @@ class Once[T]:
         self._future: Future[T] | None = None
 
     def result(self, compute: Callable[[], T]) -> T:
+        """Return the shared result, computing it if this caller is first or a previous attempt raised."""
         with self._lock:
             future = self._future
             if future is None:

@@ -710,7 +710,7 @@ RECOMMENDED_QTL_STUDY_TYPES: frozenset[str] = frozenset({"eqtl", "sqtl", "pqtl",
 # same vocabulary and a fact-table module importing the authored-DSL module to reach a shared
 # constant is the wrong direction of dependency. `spec.py` re-exports it, the same backward-compat
 # pattern `VALID_CLIN_SIG` and `VALID_DIRECTIONS` already use, so no importer had to change.
-# Null effect on each recommended scale. NR names no scale, so it supplies no comparison.
+#: Null effect on each recommended scale. NR names no scale, so it supplies no comparison.
 EFFECT_MEASURE_NULLS: dict[str, float | None] = {
     "OR": 1,
     "HR": 1,

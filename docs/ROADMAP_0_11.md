@@ -314,7 +314,16 @@ hand.
 
 **What it would be.** Widen the walk to every new public module-level name, so the next one fails the suite.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** C6 now compares public module-level assignments,
+annotated assignments and type aliases with their definitions at `v0.9.0` in all three packages.
+The defining tier's reference or adjacent source documentation covers a binding. Imported names,
+loop and comprehension targets, class fields and function locals stay outside the assignment walk.
+The flagged names gained documentation in place. The existing checks for classes and functions
+also found `Once` and `Once.result`, now documented in the enricher reference and at the method.
+
+**Residuals** none. The build's release-record check flagged two lines of `INTEGRATION_0_10.md` as possibly
+stale (the status line's cut date, § 1.9's polars version); the lead left that note as published and filed the
+question in its notes rather than edit it inside this item.
 
 ## RM486 — `--no-answer-store` still prints `Answer store … stored=0 live=1` lines, so a bypassed run reads as if the store ran
 

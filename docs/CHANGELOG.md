@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-07 — RM482: the public-name walk checks constants and type aliases (a minor, for 0.11)
+
+C6 now checks public module-level assignments and type aliases in all three packages against
+`v0.9.0`. A name can be documented in its tier reference, in a `#:` comment immediately above
+the definition, or in a string literal immediately below it. Classes and functions still need
+both their own docstring and a tier-reference mention.
+
 ## 2026-12-07 — RM477: atomic sidecar writes preserve file permissions (a minor, for 0.11)
 
 `layout.atomic_writer` gives a new file mode `0o666 & ~umask` and keeps the mode of a file it
