@@ -33,6 +33,10 @@ Rules for this build:
 - A new warning code needs a scenario in `features/` (`schema/tests/test_feature_corpus.py` fails without one) and a
   pinned fragment of its text (`@warning-text-is-api`, `@warning-code-names-the-finding`).
 - A new authored field declares its first release (`@a-generic-refusal-cannot-name-its-own-cause`).
+- Every warning or refusal text the enricher emits is registered in `enricher/tests/emitted_texts.py` (RM469; the walk
+  `enricher/tests/test_every_new_text_is_pinned.py` holds the two equal): a text you add, reword or remove changes its
+  entry there, in the module's source order, with `pinned_in` only where an assert in that test file contains the
+  fragment.
 - Finish with: `nice -n 18 uv run pytest -n @PARALLEL@ -q` over the tiers you touched (schema/tests, compiler/tests,
   enricher/tests as relevant), then `uv run --group docs properdocs build --strict -f mkdocs.yml` if you touched docs,
   and report: every file changed, the test results (counts), what you decided where the brief left you a choice and
