@@ -56,8 +56,9 @@ Rewritten 2026-12-07 (unattended run, the person away since about 2026-12-02).
   read the diff, walk + full suite + strict docs, a second Grok read, then merge into `0.11` and push. Then the next 0.11 items in the scope's order: RM459 (its design
   question: how the holder tells a folding proxy from an exact one), RM472-RM482, RM486, RM496's honest half;
   as a Codex batch (`.claude/codex-build.sh`), each in its own worktree, merged into `0.11`.
-- **For the first patch (unattended):** the 0.10.0 release record's evidence and DERIVATION_RECORDS' 0.10.0
-  comment do not name RM487, RM488, RM490-RM494, RM499.
+- **First patch, on main:** DERIVATION_RECORDS' 0.10.0 comment now names RM487, RM488, RM490-RM494, RM499
+  (23dccfcf); none moves a derived table (RM499 moves the build pin; a pull reads the hub's snapshot). The
+  published 0.10.0 release record is left as tagged: no record was ever edited after its tag, and its claims hold.
 - **clinvar_gkm** on the hub is still clinvar_gkm_2026-10-24 (registry S178). The v1/1.3 rebuild
   (clinvar_gkm_2026-11-29) is at `data/caches/rebuild-2026-12-04/clinvar_gkm`, dry run 3 files (re-run
   2026-12-07). `blocked: desk #625` (filed 2026-12-07, its Your move posted). After the upload: `cache pull --only
