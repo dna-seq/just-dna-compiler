@@ -55,7 +55,13 @@ and walk every hand-written enricher module in both directions. Existing assert 
 files, and repeated calls each owe an entry. CLI output and exception messages stay outside the walk.
 Held on its branch until 0.11 opened, then merged into `0.11` (2026-12-07). It adds no runtime text or package version bump.
 
-**Residuals** CLI refusal texts outside the walk (98 stderr lines before a nonzero exit, 70 distinct message expressions, and 15 `BadParameter` sites): won't fix, the pm (2026-11-27): no consumer is known to grep CLI stderr: the consumers call the Python API, and a CLI caller acts on the exit code; a report of one grepping a refusal text reopens it as its own item (`@absence-is-weighted-by-the-base-rate`).
+**Built (2026-12-07, on the `build/011-rm469` branch).** The walk now counts `append` and `extend`
+on a warning list reached by name or attribute. Each list or tuple element passed to `extend` owes
+an entry, and a forwarded iterable owes one for its expression. The registry records the newly
+visible occurrences. Only the skipped-group diagnostic claims the assertion on “Ensembl group
+cadd: skipped”. This round changes tests and documentation only.
+
+**Residuals** None from the warning-list changes. CLI refusal texts outside the walk (98 stderr lines before a nonzero exit, 70 distinct message expressions, and 15 `BadParameter` sites): won't fix, the pm (2026-11-27): no consumer is known to grep CLI stderr: the consumers call the Python API, and a CLI caller acts on the exit code; a report of one grepping a refusal text reopens it as its own item (`@absence-is-weighted-by-the-base-rate`).
 
 ## RM459 — with the registry's proxy set and Hugging Face off, a gene lookup on clinpgx, cpic, drug_labels or civic answers could-not-ask
 

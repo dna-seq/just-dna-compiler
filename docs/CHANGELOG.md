@@ -47,6 +47,7 @@ A warning added to an older enricher module now fails the suite until its stable
 `enricher/tests/emitted_texts.py`. Removing a registered emission also fails, even when another call
 still says the same words. Entries name the test that pins the wording where one exists. The change
 lives in the tests; built 2026-11-27 and held on its branch until 0.11 opened.
+The walk now also counts warnings appended through an attribute and warnings added with `extend`.
 
 ## 2026-12-04 — `v0.10.0`: format, compiler and enricher 0.10.0 (a minor, the `0.10` branch, cut again)
 

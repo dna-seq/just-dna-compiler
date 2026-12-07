@@ -33,13 +33,17 @@ class Carried(Text):
 EMITTED_TEXTS: tuple[Text, ...] = (
     Text("acmg", "gene-condition rows"),
     Text("acmg", " rows (source "),
+    Text("acmg", " disagreement(s) could not be settled against it"),
     Text("acmg", "acmg_sf checked against v"),
     Text("acmg_build", "is trailing prose in the Gene column, skipped"),
     Text("acmg_build", "gene-condition rows"),
     Text("acmg_build", "wrote ACMG SF v"),
     Text("alphagenome_avi_build", " knots"),
     Text("alphagenome_avi_build", "written: the Output Terms extraction was not found at"),
+    Forwarded("alphagenome_check", "note"),
     Forwarded("alphagenome_check", "%s"),
+    Forwarded("alphagenome_check", "note"),
+    Forwarded("alphagenome_check", "note"),
     Text("alphagenome_check", "atlas refinement failed for"),
     Text("answer_store", "Continuing live"),
     Text("answer_store", "stated no usable release. Bypassing the answer store for this run"),
@@ -57,9 +61,36 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("civic_build", "CIViC disease label(s) map to more than one DOID"),
     Text("civic_citations", "studies.csv could not be read"),
     Text("civic_citations", "CIViC snapshot at"),
+    Text(
+        "civic_citations",
+        "No authored row maps onto a CIViC variant and no --variant-id was given, so CIViC's API was "
+        "not asked. Build a snapshot with `just-dna-enricher civic build --release <date> "
+        "--submitted`, or name the variant directly with --variant-id.",
+    ),
     Text("civic_citations", "CIViC was not asked about variant"),
     Text("civic_citations", "CIViC's answer for variant"),
+    Text(
+        "civic_citations",
+        " for the items citing this paper, so the row was written with no confidence rather than with "
+        "one of them.",
+    ),
+    Text("civic_citations", "); their citations are unknown rather than absent."),
     Text("civic_citations", "CIViC's answer for variant"),
+    Text(
+        "civic_draft",
+        "No CIViC snapshot found, so nothing was drafted from it. Build one with `just-dna-enricher "
+        "civic build --release <date>`, or point at one with $JUST_DNA_CIVIC_CACHE. Nobody-asked is "
+        "not the same as the source having nothing.",
+    ),
+    Forwarded("civic_draft", "_withheld_warnings(result.withheld, contested_names, unread)"),
+    Forwarded("civic_draft", "_refuted_warning(result.refuted_beside_claim, result.refutation_basis)"),
+    Forwarded(
+        "civic_draft",
+        "record_draft_provenance(provider=_PROVIDER, sources=consulted, spec_dir=spec_dir, "
+        "dataset=result.dataset, covered=True, drafted=any((outcome.status == 'added' for report in "
+        "result.reports for outcome in report.outcomes)), declared_use=declared_use, "
+        "error=CivicDraftError)",
+    ),
     Text("civic_refutation", "CIViC refutation check skipped: no snapshot provisioned this run"),
     Text("civic_refutation", "the refutation check is skipped this run. Build one"),
     Text("civic_refutation", "holds no rows; the refutation check is skipped"),
@@ -73,38 +104,86 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("clinical", "compared against the whole locus"),
     Text("clinical", "its leg of the clin_sig concordance check reads unchecked"),
     Text("clinical", "no authority could be consulted"),
+    Text("clinpgx", "ClinPGx cross-check skipped: the module carries no pharm_variants.csv."),
+    Text("clinpgx", ", recorded by an earlier run; pass --use to declare otherwise."),
+    Forwarded("clinpgx", "reason"),
     Forwarded("clinpgx", "%s"),
     Text("clinpgx", "Could not provision the ClinPGx snapshot"),
+    Text(
+        "clinpgx",
+        ". Build one with `just-dna-enricher clinpgx build --out <dir>`, or point at it with "
+        "$JUST_DNA_CLINPGX_CACHE.",
+    ),
+    Forwarded("clinpgx", "note"),
     Forwarded("clinpgx", "%s"),
+    Text(
+        "clinpgx",
+        " and this row names no phenotype_category or annotation_id, so its level was not checked.",
+    ),
     Text("clinpgx", "ClinPGx evidence-level difference"),
+    Forwarded("clinpgx", "str(withheld)"),
     Text("clinpgx", "ClinPGx evidence level not compared"),
+    Text(
+        "clinpgx",
+        ". A miss is not a defect — the snapshot is a point-in-time slice and a curator may annotate "
+        "what ClinPGx has not.",
+    ),
     Text("clinpgx_build", "ClinPGx archive"),
     Forwarded("clinpgx_build", "%s"),
     Text("clinpgx_build", "ClinPGx snapshot"),
     Text("clinpgx_draft", "annotation(s) skipped:", "test_clinpgx_draft.py"),
     Text("clinpgx_draft", "annotation(s) drafted with an empty `gene`"),
     Text("clinpgx_draft", "the recorded ClinPGx terms are not pinned"),
+    Forwarded(
+        "clinpgx_draft",
+        "record_draft_provenance(provider=_PROVIDER, sources=[CLINPGX_TERMS.source], "
+        "spec_dir=spec_dir, dataset=release.dataset, covered=True, drafted=any((report.added for "
+        "report in reports)), declared_use=declared_use, error=ClinPgxEnrichmentError, "
+        "license_texts={CLINPGX_TERMS.source: license_text} if license_text else None)",
+    ),
     Text("clinvar", ": not in ", "test_remote_snapshots.py"),
     Text("clinvar_build", "citation(s) filed under PubMed whose id is not a PMID"),
     Text("clinvar_build", "PubMed citation link(s)"),
     Text("clinvar_build", "Could not hash"),
     Text("clinvar_build", "Built ClinVar snapshot"),
     Text("clinvar_draft", "could not provision the published ClinVar snapshot"),
+    Forwarded("clinvar_draft", "warning"),
+    Text("clinvar_draft", "The snapshot does not state a source_sha256, so "),
+    Text("clinvar_draft", "name no gene, so genes_unmatched may overstate"),
     Forwarded("clinvar_draft", "build_warning"),
     Text("clinvar_draft", "rsID(s) name more than one allele here"),
     Text("clinvar_draft", "indel rsID(s) (", "test_clinvar_draft.py"),
     Text("clinvar_draft", "neither an rsID nor a complete coordinate"),
+    Forwarded("clinvar_draft", "_superseded_rsid_rows(report.path, ambiguous | set(framed))"),
     Text("clinvar_draft", "no citations table in the snapshot"),
+    Forwarded("clinvar_draft", "broad"),
     Text("clinvar_draft", "further ClinVar citation(s) not drafted (--max-citations"),
     Text("clinvar_draft", "the id ClinVar filed under PubMed is not a PMID"),
+    Forwarded("clinvar_draft", "_refusal_summary(report.invalid)"),
     Text("clinvar_draft", "unreplaced genotype placeholder", "test_clinvar_draft.py"),
+    Forwarded(
+        "clinvar_draft",
+        "_genotype_worklist([record_by_signature[signature] for signature, _ in genotype_stubs if "
+        "signature in record_by_signature])",
+    ),
     Text("clinvar_draft", "alleles this run cannot state", "test_clinvar_draft.py"),
+    Forwarded(
+        "clinvar_draft",
+        "_state_stub_warnings(_open_stubs(report, 'state', stubbed_by_signature), record_by_signature)",
+    ),
     Text("clinvar_draft", "heteroplasmy.csv", "test_clinvar_draft.py"),
     Text("clinvar_draft", "this snapshot does not say which ClinVar release it carries"),
-    Forwarded("clinvar_draft", "warning"),
-    Text("clinvar_draft", "The snapshot does not state a source_sha256, so "),
-    Text("clinvar_draft", "name no gene, so genes_unmatched may overstate"),
-    Forwarded("clinvar_draft", "broad"),
+    Forwarded(
+        "clinvar_draft",
+        "record_draft_provenance(provider=_PROVIDER, sources=[CLINVAR_TERMS.source], "
+        "spec_dir=spec_dir, dataset=dataset, covered=True, drafted=bool(report.added), "
+        "declared_use=declared_use, error=ClinVarDraftError, stale_warning=lambda superseded, ds: "
+        "f\"this module already recorded rows drafted from {superseded}, and these came from {ds or 'a "
+        "snapshot that does not state its release'} — so the licence row's dataset has been cleared "
+        "rather than re-labelled: it cannot name two releases, and naming one would be a claim about "
+        "rows that did not come from it. The consequence is that the clin_sig cross-check now runs "
+        'over the whole table again.")',
+    ),
     Text("clinvar_gkm", "ClinVar-GKM's release index could not be read"),
     Text("clinvar_gkm_build", "indel rows from"),
     Text("concordance", "Wrote the clinical-significance concordance record"),
@@ -147,16 +226,23 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("download", "Ensembl group %s: skipped — ", "test_ensembl_groups.py"),
     Text("download", "Pulling the Ensembl ", "test_ensembl_groups.py"),
     Text("download", "an earlier release's ", "test_ensembl_groups.py"),
-    Text("download", "Ensembl group ", "test_ensembl_groups.py"),
+    Text("download", "Ensembl group "),
     Text("download", "selected by an earlier pull, was not re-pulled", "test_ensembl_groups.py"),
     Text("download", "snapshot from HuggingFace Hub"),
     Text("download", "the snapshot carries no release label"),
     Text("download", "Download complete"),
+    Text("drug_labels", "drug-label cross-check skipped: the module carries neither "),
+    Text("drug_labels", ", recorded by an earlier run; pass --use to declare otherwise."),
+    Forwarded("drug_labels", "reason"),
     Forwarded("drug_labels", "%s"),
+    Forwarded("drug_labels", "note"),
+    Forwarded("drug_labels", "note"),
     Forwarded("drug_labels", "%s"),
+    Forwarded("drug_labels", "note"),
     Forwarded("drug_labels", "%s"),
     Text("drug_labels", "Regulator-label difference"),
     Text("drug_labels", "Drug labels not compared"),
+    Forwarded("drug_labels", "note"),
     Forwarded("drug_labels", "%s"),
     Text("drug_labels_build", "Drug-label snapshot"),
     Text(
@@ -253,7 +339,15 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Carried("ensembl_rsid_index_build", ", and the Ensembl core at ", "test_ensembl_rsid_index.py"),
     Carried("ensembl_rsid_index_build", " cannot be pinned: ", "test_ensembl_rsid_index.py"),
+    Text("expression", "; distance_to_gene will be null"),
+    Forwarded("expression", "note"),
+    Text("expression", " — distance_to_gene will be null for every row"),
+    Forwarded("expression", "note"),
+    Text("expression", ", recorded by an earlier run; pass --use to declare otherwise."),
+    Forwarded("expression", "refusal"),
     Text("expression", "expression pass"),
+    Forwarded("expression", "mismatch"),
+    Forwarded("expression", "note"),
     Text("fasta", "keeping FASTA digests in memory"),
     Text("frequencies", "whose genome_build is not"),
     Text("frequencies", "Frequency enrichment skipped: --offline"),
@@ -408,6 +502,17 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("mane_build", "Could not hash"),
     Text("mitomap_build", "Could not hash"),
     Text("mitomap_build", "Built MITOMAP snapshot"),
+    Text(
+        "mitomap_draft",
+        " MITOMAP citation(s) were refused by studies.csv's own model and were not written.",
+    ),
+    Forwarded("mitomap_draft", "_notes(result, drafted, incomplete)"),
+    Forwarded(
+        "mitomap_draft",
+        "record_draft_provenance(provider=_PROVIDER, sources=[MITOMAP_TERMS.source], "
+        "spec_dir=spec_dir, dataset=result.dataset, covered=covered, drafted=bool(result.added), "
+        "declared_use=declared_use, error=MitomapDraftError)",
+    ),
     Text("mitomap_miss_build", "Built the MITOMAP-miss snapshot"),
     Text("net", "is not an integer"),
     Text("net", "retrying in", "test_retry_logging.py"),
@@ -428,10 +533,15 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("opentargets", "Open Targets pass withheld consequences for"),
     Text("opentargets_build", "Built Open Targets"),
     Text("pgs", "The PGS Catalog served ancestry category"),
+    Forwarded("pgx", "note"),
     Forwarded("pgx", "%s"),
     Text("pgx", "recorded by an earlier run"),
+    Forwarded("pgx", "note"),
     Forwarded("pgx", "%s"),
+    Forwarded("pgx", "tautological"),
     Forwarded("pgx", "%s"),
+    Forwarded("pgx", "note"),
+    Forwarded("pgx", "notes"),
     Text("pgx", "PGx allele-function difference"),
     Text("pgx_draft", "is not a star-allele string or an HGVS-named allele", context=": "),
     Text("pgx_draft", "no usable locus", "test_pgx_draft.py"),
@@ -440,18 +550,85 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("pgx_draft", "recorded by an earlier run"),
     Forwarded("pgx_draft", ": "),
     Text("pgx_draft", "`*1` is always kept", "test_pgx_draft.py"),
+    Forwarded("pgx_draft", "haplotype_warnings"),
     Text("pgx_draft", "is not a star-allele string or an HGVS-named allele", context=": allele "),
     Text("pgx_draft", "allele skipped"),
     Text("pgx_draft", "diplotype(s)"),
     Text("pgx_draft", "bound rather than a value", "test_pgx_draft.py"),
     Text("pgx_draft", "nothing drafted for"),
+    Forwarded("pgx_draft", "drug_warnings"),
+    Forwarded(
+        "pgx_draft",
+        "record_draft_provenance(provider=_PROVIDER, sources=[CPIC_TERMS.source], spec_dir=spec_dir, "
+        "dataset=cpic_dataset, covered=True, drafted=any((report.added for report in reports)), "
+        "declared_use=declared_use, error=CpicError)",
+    ),
     Text("pharmvar_build", "PharmVar snapshot"),
     Text("placement", "ClinVar reference at"),
     Text("placement", "ClinVar-GKM snapshot at"),
     Text("pubmind_build", "Built the PubMind snapshot"),
     Text("pubmind_build", "Could not hash"),
+    Forwarded("pubmind_draft", "provisioning"),
     Forwarded("pubmind_draft", "build_warning"),
     Text("pubmind_draft", "--use non-commercial", "test_pubmind_draft.py"),
+    Forwarded("pubmind_draft", "_withheld_warnings(withheld, contested, min_confidence, clin_sig, indels)"),
+    Text(
+        "pubmind_draft",
+        ". Both readings are wrong to write — a joined pair is not a symbol any lookup resolves, and "
+        "choosing between them is the gene model this pass goes to ClinVar precisely to avoid "
+        "inventing. The row is drafted; the coordinate is its identity, and `gene` is yours to fill if"
+        " you want one.",
+    ),
+    Text(
+        "pubmind_draft",
+        ". That is an absence in their corpus, not a benign call and not a disagreement — and it is "
+        "only the positions ClinVar records: a PubMind verdict somewhere ClinVar has no record for "
+        "cannot be reached by gene at all, because nothing here maps a bare coordinate to one.",
+    ),
+    Text("pubmind_draft", "nothing matched; no rows drafted"),
+    Forwarded("pubmind_draft", "_refusal_summary(report.invalid)"),
+    Text(
+        "pubmind_draft",
+        " table carries no PMID, and their API withholds per-record detail. Grounding evidence is "
+        "mandatory, so add it by hand, or draft the same genes from ClinVar, which publishes its "
+        "literature links.",
+    ),
+    Text(
+        "pubmind_draft",
+        " row(s) carry an unreplaced genotype placeholder and will not compile until you decide the "
+        "zygosity each finding is about.",
+    ),
+    Forwarded(
+        "pubmind_draft",
+        "_genotype_worklist([record_by_signature[signature] for signature, _ in genotype_stubs if "
+        "signature in record_by_signature], source=PUBMIND_LABEL)",
+    ),
+    Text(
+        "pubmind_draft",
+        "). The alleles are withheld rather than guessed: draft the gene each row records, or `hint "
+        "variant`, will state them.",
+    ),
+    Forwarded(
+        "pubmind_draft",
+        "_state_stub_warnings(_open_stubs(report, 'state', stubbed_by_signature), record_by_signature,"
+        " source=PUBMIND_LABEL)",
+    ),
+    Text(
+        "pubmind_draft",
+        "), so the licence row records no dataset: nothing downstream can tell these rows were copied "
+        "out of it. Rebuild it with `just-dna-enricher pubmind build`, which writes the release file "
+        "this reads.",
+    ),
+    Forwarded(
+        "pubmind_draft",
+        "record_draft_provenance(provider=_PROVIDER, sources=[PUBMIND_SOURCE], spec_dir=spec_dir, "
+        "dataset=dataset, covered=True, drafted=bool(report.added), declared_use=declared_use, "
+        'error=PubMindDraftError, stale_warning=lambda superseded, ds: f"this module already recorded '
+        "rows drafted from {superseded}, and these came from {ds or 'a snapshot that does not state "
+        "its release'} — so the licence row's dataset has been cleared rather than re-labelled: it "
+        "cannot name two releases, and naming one would be a claim about rows that did not come from "
+        'it.")',
+    ),
     Text("remote", "; asking Hugging Face", "test_remote_snapshots.py"),
     Text("remote", "the proxy could not answer (", "test_remote_snapshots.py"),
     Text("remote", " row(s) over ", "test_remote_snapshots.py"),
@@ -490,9 +667,25 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("sequences", "no refget table for build(s)"),
     Text("sequences", "Reference-allele check skipped: no sequence access this run"),
     Forwarded("sequences", "%s"),
+    Forwarded("strchive", "note"),
+    Forwarded("strchive", "note"),
     Forwarded("strchive", "%s"),
     Text("strchive", "Repeat-band difference"),
     Text("strchive", "Repeat bands not compared"),
+    Text(
+        "strchive_draft",
+        "No STRchive catalogue was provisioned, so nothing was drafted from it. Build one with "
+        "`just-dna-enricher strchive build --release <tag>`, or pass a downloaded STRchive-loci.json. "
+        "Nobody-asked is not the same as the source having nothing.",
+    ),
+    Forwarded("strchive_draft", "_notes(result, incomplete)"),
+    Forwarded("strchive_draft", "_evidence_notes(offered, _evidence_by_locus(loaded.path))"),
+    Forwarded(
+        "strchive_draft",
+        "record_draft_provenance(provider=_PROVIDER, sources=[STRCHIVE_TERMS.source], "
+        "spec_dir=spec_dir, dataset=result.dataset, covered=covered, drafted=bool(result.drafted), "
+        "declared_use=declared_use, error=StrchiveDraftError)",
+    ),
     Text("transaction", "came from a gap-filling run and are not seeded"),
     Text("transaction", "recorded under a different genome build", "test_enrich_transaction.py"),
     Text("transaction", "a previous run was interrupted after the sources answered"),

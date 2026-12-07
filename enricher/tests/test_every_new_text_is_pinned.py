@@ -1,4 +1,4 @@
-"""The registry covers each logger call, Finding, _warn_once and warnings append/warn in the package.
+"""The registry covers logger calls, Finding messages, _warn_once, warnings.warn and warning-list updates.
 
 Each occurrence consumes one registry row. Only rows with a named test owe an assert there.
 A caller catches exceptions by type. Their messages and CLI output are outside the emission walk.
@@ -44,34 +44,50 @@ def _literals(tree: ast.AST) -> list[str]:
 
 
 def _emissions(tree: ast.Module) -> list[tuple[int, list[str]]]:
-    """`(line, literal pieces)` of every logger call, `_warn_once`, `Finding`, and `warnings` append or warn in
-    `tree`. `locations._warn_once` is a logger warning said once per process (review round 2, E)."""
+    """Collect logger messages, `_warn_once`, `Finding`, `warnings.warn` and warning-list updates.
+
+    For `append` and `extend`, the receiver's bare name or final attribute must contain `warning`.
+    Extending with a list or tuple literal emits each element at the call's line. Other arguments
+    contribute one emission. Each emission uses its literal pieces or its unparsed expression.
+    """
     found = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
             continue
-        func, text = node.func, None
-        if (isinstance(func, ast.Name) and func.id == "_warn_once") or (
-            isinstance(func, ast.Attribute) and func.attr == "_warn_once"
-        ):
-            text = node.args[0] if node.args else None
-        elif isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
-            if (
-                func.attr in _LEVELS
-                and func.value.id in ("logger", "logging")
-                or (func.attr == "append" and "warning" in func.value.id)
-                or (func.attr == "warn" and func.value.id == "warnings")
+        match node.func:
+            case (
+                ast.Name(id="_warn_once")
+                | ast.Attribute(attr="_warn_once")
+                | ast.Attribute(value=ast.Name(id="warnings"), attr="warn")
             ):
-                text = node.args[0] if node.args else None
-        elif isinstance(func, ast.Name) and func.id == "Finding":
-            text = (
-                node.args[3]
-                if len(node.args) > 3
-                else next((k.value for k in node.keywords if k.arg == "message"), None)
-            )
-        if text is not None:
+                texts = node.args[:1]
+            case ast.Attribute(value=ast.Name(id="logger" | "logging"), attr=level) if level in _LEVELS:
+                texts = node.args[:1]
+            case ast.Attribute(value=ast.Name(id=name) | ast.Attribute(attr=name), attr=method) if (
+                "warning" in name and method in ("append", "extend")
+            ):
+                texts = node.args[:1]
+                if method == "extend" and texts and isinstance(texts[0], (ast.List, ast.Tuple)):
+                    texts = texts[0].elts
+            case ast.Name(id="Finding"):
+                texts = node.args[3:4] or [kw.value for kw in node.keywords if kw.arg == "message"]
+            case _:
+                continue
+        for text in texts:
             found.append((node.lineno, _literal(text) or [ast.unparse(text)]))
     return found
+
+
+@pytest.mark.parametrize("brackets", ["[]", "()"], ids=["list", "tuple"])
+def test_extend_literal_emits_each_element_at_the_call(brackets: str) -> None:
+    elements = brackets[0] + '"skipped", f"no rows in {path}", reason' + brackets[1]
+    tree = ast.parse(f"report.warnings.extend({elements})\nreport.warnings.rows.extend({elements})")
+    call_line = tree.body[0].lineno
+    assert _emissions(tree) == [
+        (call_line, ["skipped"]),
+        (call_line, ["no rows in "]),
+        (call_line, ["reason"]),
+    ]
 
 
 @cache
