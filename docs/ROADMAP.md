@@ -2525,6 +2525,71 @@ call a signature the old code lacks, so they were not run against it.
 
 **Residuals** none.
 
+## RM501 — offline, a re-derivation turns a merged rsID's recorded placement into `not_found`, calls it a lost allele, and strict names the wrong remedy
+
+**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-07; the pm sizes) ·
+**Owner** enricher (`enrich/orchestration.py`'s rsID branch and re-derivation carry-forward, `rederive_words.drift_case`), compiler (`resolution_step.unplaced_refusal`) · **Motivating case** S181 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry, 2026-12-07) · *related* RM453, RM393, RM394, RM98, S182
+
+**What was seen.** The registry re-derived `just-dna-seq/cardio@2.0.0` and `just-dna-seq/pathogenic@2.0.0` offline
+against `ensembl-variation-2026_07_13-vep116.0`. `rs869312410` (recorded at `X:101398784 C>T`) and `rs2152382691`
+(recorded at `6:56464724 C>A`) came back with no position, the drift line called both `lost_allele`, and the strict
+compile refused them as "unresolved genomic positions … inject a complete Ensembl reference". Reproduced 2026-12-07 on
+our copy of the same snapshot: neither rsID is in it, and `X:101398784` holds `C>A/G/T` under `rs868923658`, the rsID
+dbSNP merged `rs869312410` into (build 152).
+
+**The mechanism, read in the code.** Offline with the snapshot read, an rsID the snapshot lacks takes the branch that
+writes `status="not_found", source="cache"`. The re-derivation lets an answered subject replace its recorded rows
+("only an *answered* one (including answered-and-absent, which does write a `not_found` row) replaces"), so the live
+placement is dropped. The snapshot is built from Ensembl's VCF, which names a variant by its current rsID only;
+live Ensembl answers a merged rsID through its synonyms (RM401 matches `synonyms`). So the snapshot's absence is
+narrower than Ensembl's (`@probe-names-the-table`), and RM453 is the same gap on the ClinVar witness. The drift
+arm: the fresh side has no alleles, so `covers(old, new)` is `False` and `covers(new, old)` is vacuously `True`,
+which `drift_case` reads as `lost_allele`, a sentence about an allele dropped from a placement that still exists.
+
+**What it needs, in the reporter's order.** (1) dbSNP's merge history in the Ensembl lane or the rsID index, so
+offline resolves a merged rsID as live does and reports it merged with `rsid_current` (a lane change, so a minor at
+least). (2) Failing that, a snapshot absence over a recorded live placement is not an answer about the rsID: keep the
+recorded rows, with their own carry reason (the reporter's `not_reasked`), never `lost_allele`. This reopens the
+recorded rule that answered-and-absent replaces, for the snapshot link only. (3) Either way, a drift arm for a
+placement that became no placement, and a strict sentence that names a `not_found` row's real causes (the rsID is
+absent from the snapshot read; dbSNP may have merged or retired it, `@rsid-absent-two-readings`) instead of an
+incomplete reference.
+
+**Residuals** none yet.
+
+## RM502 — a re-derivation re-picks an `ambiguous` rsID in string order, renaming a recorded label for no change in the data, and strict's remedy names a file a sweep cannot edit
+
+**Severity** medium · **Status** open — **a patch, proposed for parts 1–3; part 4 reopens a recorded decision** (proposed by triage 2026-12-07; the pm sizes) ·
+**Owner** enricher (`resolver._lookup_rsid_candidates`, `enrich/orchestration.py`'s coordinate back-fill), compiler (`resolution.ambiguous_refusals`) · **Motivating case** S182 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry, 2026-12-07) · *related* RM438, RM394, RM501
+
+**What was seen.** Re-deriving `just-dna-seq/pathogenic@2.0.0` offline, 14 coordinate- or VRS-authored rows in SURF1
+(chr9 `133351945`–`133356399`) came back `ambiguous` between two current rsIDs, one an `rs2130…` id dbSNP created in
+2022, and strict refused the module. 6 rows moved their recorded rsID to the `rs2130…` member and read `renamed`.
+Reproduced 2026-12-07 with a one-row probe module at `9:133352059 A>G`: the snapshot holds `A>G` under both
+`rs2130004034` and `rs782482707`; offline enrich writes `rsid=rs2130004034, status=ambiguous`, and `compile --strict`
+refuses.
+
+**The mechanism.** `_lookup_rsid_candidates` orders candidates `ORDER BY … t.id`, a string sort, and the back-fill
+takes `cands[0]`: `"rs2130004034" < "rs782482707"` as text. A re-derivation picks afresh, so a recorded rsID that is
+still a candidate loses to whichever sorts first. Strict refusing an `ambiguous` row is a recorded decision
+(COMPILER.md § Resolution: "a pick among equals rather than a finding"); the remedy it names, "Resolve it by hand in
+resolution.csv", is wrong for a table a re-derivation rewrites.
+
+**What settles it today, run.** An `overrides.csv` update on `resolution.csv` (`subject` the variant_key, `member`
+`0`, `field` `rsid` and `field` `status`) compiles under strict, survives `enrich --rederive` (the table goes back to
+`ambiguous`, the overlay still applies) and gives the same `artifact.digest` on both laps; the artifact carries the
+overlay's rsID. It is the author's file: a catalog sweep cannot write one.
+
+**The fix, proposed.** (1) A re-derivation keeps the recorded rsID when it is still among the candidates. (2) Any
+other pick is numeric, the lowest number (the id dbSNP keeps when it merges), not lexicographic. (3) The strict
+sentence names `overrides.csv` instead of a hand edit of `resolution.csv`. (4) For the pm, since it reopens the
+decision above: when every candidate names the same event (one VRS id) and the row is authored by coordinate, is the
+label still a pick strict must refuse? Parts 1–2 change re-derived bytes only where the label would otherwise move.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
