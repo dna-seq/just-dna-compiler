@@ -2492,7 +2492,7 @@ so the gate is honest (the gate audit has its row). If it unparks, the recommend
 
 ## RM500 — a CPIC draft given a FASTA whose contig fails its digest says the reference could not be read, and never names the FASTA
 
-**Severity** low · **Status** open — **a patch, on `main`** (proposed by triage 2026-12-07; the pm sizes) ·
+**Severity** low · **Status** open — **a patch, built on `main` 2026-12-07, uncut** (proposed by triage 2026-12-07; the pm sizes; triage-built) ·
 **Owner** enricher (`pgx_draft._reference_reader`, `cpic_notation.NOT_SPELLED_EXPLANATION`) · **Motivating case** S179 in
 CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-07) · *related* RM253, RM385, S180
 
@@ -2515,7 +2515,15 @@ repeat run clipped by the read window and for a failed left-align on a FASTA tha
 FASTA sentence. Tests: a contig that fails its digest gains the detail; offline with no FASTA reads byte for byte as
 today; a FASTA that binds adds nothing.
 
-**Residuals** none at filing.
+**Built (2026-12-07).** `pgx_draft._reference_reader` takes an `unread` set and adds
+`local_read_problem(chrom, "GRCh38", interval)` for every local-FASTA read that returns nothing; `draft_gene` passes the
+same set to `_haplotype_rows`, whose `reference_unreadable` line appends "The local FASTA could not serve the read: …"
+(`verification.examples`, sorted) after the unchanged fixed text. Tests in `enricher/tests/test_local_fasta.py`: a
+contig whose digest fails, a contig the file lacks, both at once (sorted), no FASTA offline (the line byte for byte
+as before) and a binding FASTA (nothing collected). The failing case was the CLI reproduction above; the new tests
+call a signature the old code lacks, so they were not run against it.
+
+**Residuals** none.
 
 # Not format scope
 

@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-07 — RM500: a CPIC draft names what the local FASTA could not serve (an enricher patch on `main`, uncut)
+
+- **`draft --gene` (and `pgx_draft.draft_gene`) with `--sequence-uri fasta+file://…`:** when a notation could not be
+  spelled because the local FASTA could not serve the read, the `reference_unreadable` line now appends the FASTA's own
+  reason, "The local FASTA could not serve the read: local FASTA: 2 digest mismatch (found …, expected …)", as the
+  CIViC drafter already did. Before, a FASTA whose contig fails its refget digest (Ensembl's chromosome 2, for
+  UGT1A1) got the same three causes as a run with no FASTA, none of them true (S179). The fixed sentence is unchanged,
+  so a grep for it still matches; a run with no FASTA prints exactly what it did.
+
 ## 2026-12-04 — `v0.10.0`: format, compiler and enricher 0.10.0 (a minor, the `0.10` branch, cut again)
 
 **Cut on 2026-12-04 from the `0.10` branch, the second cut of 0.10.0.** The first, on 2026-11-28, was never tagged or
