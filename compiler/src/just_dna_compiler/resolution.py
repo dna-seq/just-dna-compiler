@@ -16,7 +16,7 @@ Since 0.8 the parity holds when the table records no `vrs_id`: the ids it does r
 """
 
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from just_dna_format.alleles import (
@@ -32,7 +32,7 @@ from just_dna_format.base import derive_variant_key
 from just_dna_format.findings import CodedWarning
 from just_dna_format.resolution import ResolutionRow, authored_coordinate_key, split_source_loci
 from just_dna_format.spec import VariantRow
-from just_dna_format.vrs import par_partner
+from just_dna_format.vrs import normalize_chrom, par_partner
 
 from just_dna_compiler.ladder import LadderFinding, route
 from just_dna_compiler.resolution_findings import (
@@ -41,6 +41,7 @@ from just_dna_compiler.resolution_findings import (
     expanded_to_multiple_loci,
     locus_cannot_host,
     no_hosting_locus,
+    pseudoautosomal_twin_reading,
     skipped_cross_build,
     unresolved_rsid,
     without_resolution_label,
@@ -196,11 +197,9 @@ def resolve_from_table(
                 usable, rejected, undecided = _hostable_loci(loci, v.genotype)
                 mirrored = _mirrored_sites(usable, v.genotype)
                 settled = _settle_mirrored_spellings(v.rsid, v.genotype, usable)
-                # RM449's sentences borrow the nearest existing code by what the row became (the pm, 2026-11-18):
-                # a code added in a patch is an old-reader break, since `warnings_summary` validates its keys
-                # against the closed vocabulary. No position written is `rsid_no_hosting_locus`; one or more
-                # loci filled is `rsid_expanded_to_multiple_loci`. 0.9 gives them their own code.
-                warnings.extend(CodedWarning("rsid_expanded_to_multiple_loci", s) for s in settled.sentences)
+                warnings.extend(
+                    CodedWarning("rsid_genotype_reads_as_two_events", s) for s in settled.sentences
+                )
                 for site in settled.both_ways:
                     both_ways.setdefault(v.rsid, {}).setdefault(site, None)
                 for site in settled.unasked:
@@ -234,12 +233,9 @@ def resolve_from_table(
                         f"{', '.join(_expansion_key(lo, genome_build) for lo in claimed)}, because the module "
                         f"authors that coordinate row with the same genotype, which picks that event (RM449)"
                     )
-                    # Borrowed codes until 0.9, by what the row became (see the settlement above).
-                    warnings.append(
-                        CodedWarning("rsid_expanded_to_multiple_loci", sentence)
-                        if usable
-                        else CodedWarning("rsid_no_hosting_locus", sentence)
-                    )
+                    # Coded by its fix even where every spelling is claimed and the row keeps no position:
+                    # replace or drop the rsID-only row, as at every mirrored site (desk #469, the maintainer).
+                    warnings.append(CodedWarning("rsid_genotype_reads_as_two_events", sentence))
                 kept_ids = {id(lo) for lo in usable}
                 undecided = [lo for lo in undecided if id(lo) in kept_ids]
                 for locus in undecided:
@@ -389,7 +385,7 @@ def resolve_from_table(
     for rsid, sites in both_ways.items():
         warnings.append(
             CodedWarning(
-                "rsid_expanded_to_multiple_loci",
+                "rsid_genotype_reads_as_two_events",
                 f"{rsid}: its row's genotype reads as an insertion and as a deletion at {'; '.join(sites)}, "
                 f"and a second source places both under this rsID, so the row's one claim is filled on two "
                 f"opposite events (RM449). If it is about one of them, replace the rsID row with a row "
@@ -400,7 +396,7 @@ def resolve_from_table(
     for rsid, sites in unasked.items():
         warnings.append(
             CodedWarning(
-                "rsid_expanded_to_multiple_loci",
+                "rsid_genotype_reads_as_two_events",
                 f"{rsid}: its row's genotype reads as an insertion and as a deletion at {'; '.join(sites)}, "
                 f"and no second source was asked where either is placed (`placement_verdict` is empty: an "
                 f"offline run, a ClinVar fill, or a table written before 0.8), so both are filled as before "
@@ -412,7 +408,7 @@ def resolve_from_table(
     for rsid, sites in undecided_sites.items():
         warnings.append(
             CodedWarning(
-                "rsid_expanded_to_multiple_loci",
+                "rsid_genotype_reads_as_two_events",
                 f"{rsid}: its row's genotype reads as an insertion and as a deletion at {'; '.join(sites)}, "
                 f"and the second source asked {UNDECIDED_PHRASE} (`placement_verdict` is `undecided`: a run "
                 f"with no reference sequence, such as an offline one), so both are filled as before (RM449). "
@@ -424,7 +420,7 @@ def resolve_from_table(
     for rsid, sites in unplaced_sites.items():
         warnings.append(
             CodedWarning(
-                "rsid_expanded_to_multiple_loci",
+                "rsid_genotype_reads_as_two_events",
                 f"{rsid}: its row's genotype reads as an insertion and as a deletion at {'; '.join(sites)}, "
                 f"and the second source asked placed neither as the same event (`placement_verdict` is "
                 f"`unplaced`: it holds no counterpart under this rsID), so both are filled as before (RM453). "
@@ -664,12 +660,29 @@ def _authored_conflict(row: object, locus: ResolutionRow) -> tuple[str, bool] | 
                     f"coordinate is left unfilled rather than completed from that locus",
                     True,
                 )
-            return (
+            sentence = (
                 f"{getattr(row, 'variant_key', None)}: authored {name}={authored!r} contradicts the "
                 f"resolution table's {name}={against!r}, so the rest of that row's coordinate is left "
-                f"unfilled rather than completed from a locus the row disagrees with",
-                False,
+                f"unfilled rather than completed from a locus the row disagrees with"
             )
+            chrom, start = getattr(row, "chrom", None), getattr(row, "start", None)
+            twin = (
+                pseudoautosomal_twin(
+                    chrom,
+                    start,
+                    getattr(row, "ref", None),
+                    [(locus.chrom, locus.start, locus.ref)],
+                    build=locus.genome_build,
+                )
+                if name == "chrom"
+                else None
+            )
+            if twin:
+                # RM492: the contig is the only difference, and it is one place.
+                sentence += (
+                    f" ({pseudoautosomal_twin_reading(authored=f'Y:{start}', twin=f'{twin[0]}:{twin[1]}')})"
+                )
+            return sentence, False
     return None
 
 
@@ -1265,10 +1278,9 @@ def _settle_mirrored_spellings(rsid: str, genotype: str, usable: list[Resolution
     names both events (ClinVar files the HBB frameshifts both ways under one rsID), so the
     one-to-many expansion stands as `@membership-union` has it; but one rsID row then claims two
     events, which `@rsid-not-per-allele` says a clinical claim should not, so the site is returned in
-    `both_ways` and the fill says so once per rsID (both modes, never escalated in 0.8; refusing it is a
-    minor's question; under the borrowed `rsid_expanded_to_multiple_loci` until 0.9 adds
-    `rsid_genotype_reads_as_two_events`). Where no second source was asked at all (`placement_verdict` empty everywhere at
-    the site), "not asked" is not "witnessed neither": the expansion stays as before 0.8.9, returned in
+    `both_ways` and the fill reports `rsid_genotype_reads_as_two_events` once per rsID in both modes.
+    Where no second source was asked at all (`placement_verdict` empty everywhere at the site), "not asked"
+    is not "witnessed neither": the expansion stays as before 0.8.9, returned in
     `unasked` and said once per rsID. A site whose only recorded verdict is `undecided` (the witness could
     not judge, as a run with no reference sequence writes) reads the same way, returned in `undecided`
     under its own sentence, since its table does record a verdict. So does one where the witness placed no
@@ -1590,10 +1602,25 @@ def _verify(v: VariantRow, loci: list[ResolutionRow], ladders: list[LadderFindin
                 "compile without strict."
             )
         else:
+            # A Y spelling of an X locus is one place, not a contradiction to hunt down: the hedge names
+            # the twin and the spelling to author (RM492). The refusal stands, since a Y row selects no
+            # record in a GRCh38 analysis set.
+            twin = pseudoautosomal_twin(
+                v.chrom,
+                v.start,
+                v.ref,
+                ((lo.chrom, lo.start, lo.ref) for lo in loci),
+                build=loci[0].genome_build,
+            )
             message = coordinate_disagrees(
                 subject=v.rsid or coordkey,
                 authored=coordkey,
                 reported=f"the resolution table maps it to {sorted(keys)}",
+                reading=(
+                    pseudoautosomal_twin_reading(authored=f"Y:{v.start}", twin=f"{twin[0]}:{twin[1]}")
+                    if twin
+                    else None
+                ),
             )
             # Since RM364 the table's locus rides `resolution_loci` through a reverse, so the old reason
             # (the position is lost, the compile irreproducible) is false; strict refuses for the
@@ -1632,6 +1659,37 @@ def _folded_place(chrom: str, start: int, genome_build: str) -> tuple[str, int]:
         if partner is not None:
             return partner
     return chrom, start
+
+
+def pseudoautosomal_twin(
+    chrom: str | None,
+    start: int | None,
+    ref: str | None,
+    loci: Iterable[tuple[str | None, int | None, str | None]],
+    *,
+    build: str = "GRCh38",
+) -> tuple[str, int] | None:
+    """The X place an authored Y coordinate is the pseudoautosomal twin of, or `None` (RM492).
+
+    A twin needs both halves of `@par-one-place`: the authored `(chrom, start)` is on Y and is the
+    `par_partner` of one of `loci`, **and** that locus carries the same `ref`, since partner
+    coordinates say "same place", never "same variant". A row with no `ref`, a locus at the partner
+    position with another `ref`, an X coordinate, or a build with no PAR table all answer `None`, the
+    withhold: the caller keeps its own sentence, which is never wrong, only less helpful. Only the Y
+    direction is read, because the X spelling is the one the enricher keeps (`_folded_place` folds the
+    same way); an X row against a Y-only table is not a case any lane writes.
+    """
+    if normalize_chrom(chrom) != "Y" or not ref:
+        return None
+    partner = par_partner(chrom, start, build=build)
+    if partner is None:
+        return None
+    for locus_chrom, locus_start, locus_ref in loci:
+        if (normalize_chrom(locus_chrom), locus_start) == partner and str(
+            locus_ref or ""
+        ).upper() == ref.upper():
+            return partner
+    return None
 
 
 def _answer_label(key: str, loci: list[ResolutionRow], recorded: bool) -> str:

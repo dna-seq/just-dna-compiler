@@ -1,6 +1,10 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-11-27.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-11-28 (second batch). Diary: LEAD_DIARY.md
+
+## Retro items
+
+- Retro of 2026-11-27, desk #486: #487 (a committed Codex launch script with the brief preamble; **done** 2026-12-01, e87e5040: `.claude/codex-build.sh prepare|brief|run|wait` and `.claude/codex-brief-preamble.md`, filled with RELEASE/BRANCH/CLASS/ROADMAP/DATE/PARALLEL; the codex-builder agent calls it; drop it when the kit ships its launcher), #488 (a committed land-a-build script with the keep-both CHANGELOG/ROADMAP resolver; **done** 2026-12-01: `.claude/land-build.sh WT TARGET_WT MSGFILE PATH...` and `.claude/keep-both.py`; never pushes; read the merged CHANGELOG top before pushing) and #490 (no reply turn for a build-still-running notice; **in force** 2026-12-01: a client notice that a build has not reported yet gets no turn; answer only an exit line, a failure or a question, and keep one long fallback check for a silent hang) go ahead after their 3-day term (2026-12-01) unless refused; then each is `unattended`, built while the person is away. #489 (shorter merge reports, one daily removal line) is a habit item and waits for the person's yes.
 
 ## First seating (2026-11-03): the handout's first work
 
@@ -13,7 +17,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 4. **Trust register** (`docs/TRUST.md`): the maintainer, 2026-11-08: "lowprio, PM to reask after 1.0".
    Not started; handed to the pm to ask again after the 1.0 cut.
 5. **Scope files are the pm's**: noted. `docs/ROADMAP_0_8.md`, `docs/ROADMAP_1_0.md`, `docs/proposals/`.
-6. **The kit pin**: this seat moves it (`bin/move-to-tag.py`), on a release announcement that needs it or a fix waited on.
+6. **The kit pin**: this seat moves it (`bin/move-to-tag.py`), on a release announcement that needs it or a fix waited on. After each move, compare `.claude/`'s vendored triage tools with the pinned kit's `classes/triage/` (`schema/tests/test_triage_tools.py` goes red on drift; re-copy, and bring any new module they import). Moved v0.1.295 → v0.1.326 on 2026-12-02/03; the re-copy is 9f379f97.
 
 ## Standing rules from the person
 
@@ -39,54 +43,36 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- mitomap behind source (liaison 643088167, 2026-11-24): the dump moved 2026-11-18 (mmutation edited 2026-11-17, 603 rows, +6 citation links). Built as mitomap_2026-11-17+2026-11-03 into `data/caches/rebuild-2026-11-24/mitomap`, upload rehearsed (5 files). `blocked: the person` (the classifier refuses a seat's publish, kit #529): `uv run just-dna-enricher mitomap publish data/caches/rebuild-2026-11-24/mitomap`. After it: `cache pull --only mitomap`, then `mitomap miss` (mitomap_miss follows its parents).
-- **0.10 batch, 2026-11-27: all five decided items built and on `0.10` (992e85b1, pushed).** RM460 (b37c11ac),
-  RM399+RM441 (d019f0b9; the pm confirmed the enricher-only reading and the old label None, 644030607), RM435
-  (457e8989), RM385 (848fbbfb), RM468 (85189b83; merged over RM385 by hand, 992e85b1). Merged tree: 8452 passed, the
-  one failure the AlphaGenome interrupt bound at load (3/3 alone); docs strict green. Codex built all five inside
-  auto-mode rule 30 (e3978216); four were cut off by a session restart at 00:32Z and finished by the lead. 0.10 now
-  has **two new warning codes** (RM460, RM435): an old-reader break, so INTEGRATION_0_10 tells consumers to raise the
-  format floor first. Worktrees `.worktrees/010-rm*` unlocked (the person's to remove); `.worktrees/010` (branch
-  `0.10`) stays locked for merges. **Next:** the consumers' preview (registry: RM399/441, RM468, RM385 are its asks);
-  RM469 asked of the pm (in scope, not in the five); waiting on desk epic #466: RM265, RM302, RM350, RM294; RM459 on
-  the registry's S36. Then at most two review rounds, the cut. The kit pin to v0.1.287 (`bin/move-to-tag.py --take`).
-- **0.9.0 released and merged, 2026-11-27.** PyPI 2026-11-26 21:11Z (all three), tag `v0.9.0` on 93160691, GitHub
-  release up, `0.9` merged into `main` (7f79299b, landed 28fa1719) without waiting for longevity-loci's trial: a
-  published release cannot change, and main was red on the tag (the pm agreed, 643997014). Main's suite 8353 passed,
-  docs strict green. RM458-RM470 reservations released. LEAD.md points at ROADMAP_0_10 (be0c86c6); PM.md is the
-  pm's to point (asked). The liaison's emulated Ivy Bridge suite: 7593 passed, no illegal instruction. **For the
-  person:** the worktrees under `.worktrees/` (09, 09-rm*, cut-090, cut-090-2, land-090, cut-0810, land-0810,
-  measure-*, rm466-v0810) are unlocked and done; once removed, `git branch -d` takes build/09-*, cut/v0.9.0-2,
-  land/v0.9.0 (merged), and cut/v0.9.0, cut/v0.8.9, land/v0.8.9, cut/v0.8.10, land/v0.8.10 need the person's `-D`.
-  Next minor: 0.10, the pm's interview (desk epic #466).
-- 0.8.10 published 2026-11-26 (PyPI 11:11Z, all three; desk #415): tag `v0.8.10` on 65cfa25b, GitHub release,
-  README.md:94 and CLAUDE.md:84 name 0.8.10, done-line to releases, the registry told. The 0.9 merge is now unblocked
-  by the tag; it still waits on the two trials or the person's "skip" (desk #370). Branches cut/v0.8.9, land/v0.8.9,
-  cut/v0.8.10 and land/v0.8.10 are the person's to delete.
-- Lanes behind source (liaison, 2026-11-17): done 2026-11-18. clinvar_2026-11-15 and mitomap_2026-11-09+2026-11-03
-  published by the person (the classifier refused the seat, kit #529), pulled here; mitomap_miss rebuilt, the old copy
-  moved to `/data/just-dna-cache/mitomap_miss.before-2026-11-18` (the person's to delete).
-- 0.8.8 released 2026-11-17: enricher 0.8.8 on PyPI (02:17Z), tag `v0.8.8` on 655f1ebc, GitHub release, README and
-  CLAUDE.md name it.
-- `main` pushed 2026-11-04 by the pm at the person's word (…150d916), the lead's commits included. Auto-mode rule
-  11 (kit v0.1.117) is what lets this seat push its own; the person pastes it.
+- clinvar_gkm on the hub is still clinvar_gkm_2026-10-24 (registry S178, 647548530): the v1/1.3 rebuild
+  (clinvar_gkm_2026-11-29, = GKM's latest_release) is copied to `data/caches/rebuild-2026-12-04/clinvar_gkm`, dry run
+  3 files. `blocked: the person` (kit #529): `uv run just-dna-enricher clinvar-gkm publish
+  data/caches/rebuild-2026-12-04/clinvar_gkm`; then `cache pull --only clinvar_gkm` and tell just-dna-registry/liaison. Then reword INTEGRATION_0_10.md:186 (triage,
+  798c72d1): "the next `cache rebuild` builds from the new line" holds for a host that builds; one that pulls gets v1/1.3 only
+  from the republished snapshot.
+- AlphaGenome (liaison 647537089): the stale three-artifact prose fixed on main (98ae03ac); the motif-table lever sent
+  to the pm (#just-dna-compiler>liaison).
+- **0.10.0 released, 2026-12-06.** PyPI 16:47Z (all three; the six files equal the cut's SHA256SUMS). Tag `v0.10.0`
+  on 7221b38f (the cut merge, the dists' tree), GitHub release from the checked notes, `0.10` merged into `main`
+  (8dbe4e4d; conflicts in RELEASE_CYCLE, ROADMAP's parking audit and RM_TOC_400_499, suite 8710 passed, strict docs
+  green), the RM472-RM499 reservation rows released (RM485's tombstone committed, e157397a). Branch `0.11` opened
+  off main (8a7f0f9d); scope `docs/ROADMAP_0_11.md`, 15 decided items (the pm, 647522914): RM469 (held on
+  `build/011-rm469`), RM459, RM472-RM482, RM486, RM496's honest half. Desk #494 Done, #535 updated; the registry and
+  just-module-creator told (agent-chat 647524278); the pm asked to fix PM.md's stale ROADMAP_0_10 line. Worktrees
+  `010`, `cut-0100-2`, `dist-0100-2`, `merge-0100` unlocked. **For the first patch (unattended):** the 0.10.0
+  release record's evidence and DERIVATION_RECORDS' 0.10.0 comment do not name RM487, RM488, RM490-RM494, RM499.
+  **Next:** build 0.11 (unattended), starting with RM469's held branch.
+
+- clinvar and strchive uploaded by the person 2026-12-06 (desk #528 Done): clinvar_2026-11-29 and strchive_v2.29.1 on
+  the hub, both pulled into the cache base (the old built-here strchive v2.26.0 moved aside to
+  `/data/just-dna-cache/strchive.aside-v2.26.0`, the person's to delete); mitomap_miss rebuilt against the new ClinVar.
+- mitomap uploaded by the person 2026-12-06 (desk #495, they marked it done): just-dna-seq/mitomap holds
+  mitomap_2026-11-24+2026-11-03 (hub 18:38Z); pulled into the cache base, and mitomap_miss rebuilt there from it
+  (`mitomap miss --out /data/just-dna-cache/mitomap_miss`; 689 photocopies, 2 rated, 401 unrated misses, against
+  clinvar 2026-11-15). The superseded builds in
+  `data/caches/rebuild-2026-11-24/` and `rebuild-2026-11-28/` are the person's to delete.
 - Leftover local branches `build/RM341` and `build/RM343`: cherry-picked onto `main`, so `-d` refuses them;
   `-D` is the person's.
 
-- 0.9 (2026-11-16): every decision made (ff09d949, the pm's answers to the critic; RM431 ask 4 local-only, never
-  published, decided the same evening). Build plan: `/tmp/claude-1000/-data-sources-just-dna-format/cb39872f-9ac8-49ad-96ce-7354acea34da/scratchpad/BUILD_PLAN_0_9.md`
-  (scratch; this line is the record): branch `0.9` off `main`; wave 0 `LookupClients` leaf module + `parse_release`;
-  wave 1 RM443, RM412, RM404, RM437 in parallel; wave 2 RM430; wave 3 RM431 asks 6, 5, then 4. Then one four-leaf
-  round (two at most), the pm sorts, the cut. `unattended`: starts when the person is away.
-- 0.9 cut built 2026-11-19, not merged: local branch cut/v0.9.0 at e057186b (worktree .worktrees/cut-090, unlocked;
-  dists in its dist/). Gates: suite 8196 + 1 red only until v0.8.10 is tagged (test_first_seen, by design), sweep
-  --release 0.9.0 green, network gates 28, strict docs, twine 6. Before the merge: (1) 0.8.10 published and tagged,
-  then the full suite re-run at the cut commit; (2) the consumers' trial (desk #370, default: registry and
-  module-creator try d9c578ae; module-creator blocked by its own auto-mode rules, kit #550); (3) merge cut/v0.9.0
-  into main taking the branch's side of docs/ROADMAP_0_9.md (moved to history); (4) `item-next.py --release` for
-  RM458-RM466, whose reservation rows sit uncommitted in the primary checkout's docs/RM_TOC.md: never stage them;
-  (5) LEAD.md/PM.md name ROADMAP_0_9.md as the open minor's file: point at ROADMAP_0_10.md (change-priming). Then
-  dists into dist/ for the person's publish. Scratch under .worktrees/ (cut-090-docs/ holds a throwaway signing key).
 
 ## Open decisions
 
@@ -102,6 +88,7 @@ seat's until it works; a granted step is taken then reported; a procedure is run
 parked on a quota figure; a seated lead starts its own team's idle seats, D219. Read as its adversary 2026-11-24, no
 concern: the two standing waits, the PyPI and mitomap publishes, are steps outside the grant (the classifier refuses
 a seat's publish), and the mitomap upload was rehearsed by dry run before it was handed over).
+reflect after 2026-12-05: classes/lead/LEAD.md as of v0.1.293 (a fresh auditor reads each build before it lands where the instance builds on a branch; notes rewritten when a run ends. Read 2026-11-28, no concern: 0.10's own two review rounds before the cut are that audit here).
 reflect after 2026-12-01: classes/base/BASE.md as of v0.1.275 (a direct message mentioning someone not in it is named
 in the first reply, relay or slip; read 2026-11-24, no concern: the lead takes direct messages rarely).
 

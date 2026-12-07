@@ -151,7 +151,8 @@ def test_the_cpic_provider_warns_and_still_drafts(tmp_path: Path) -> None:
     # message and never checked that the coordinate the message warns about was written — and with
     # the fixture's location key misspelled, it was not. `94781859` is CPIC's GRCh38 position for
     # `rs4244285`; the point of the warning is that it lands in a module declaring GRCh37.
-    haplotypes = list(csv.DictReader((spec / "haplotypes.csv").open()))
+    with (spec / "haplotypes.csv").open() as handle:
+        haplotypes = list(csv.DictReader(handle))
     starred = [r for r in haplotypes if r["allele"] == "A"]
     assert [(r["chrom"], r["start"], r["rsid"]) for r in starred] == [("10", "94781859", "rs4244285")]
 

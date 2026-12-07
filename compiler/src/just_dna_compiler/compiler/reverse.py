@@ -9,7 +9,7 @@ from typing import Any
 
 import polars as pl
 import yaml
-from just_dna_format.base import derive_variant_key
+from just_dna_format.base import ConclusionRegisters, derive_variant_key
 from just_dna_format.integrity import sha256_file
 from just_dna_format.layout import sidecar_relative_names, sidecar_write_path
 from just_dna_format.manifest import (
@@ -83,6 +83,7 @@ REVERSE_RECONSTRUCTED: frozenset[str] = frozenset(
         "schema_version",
         "genome_build",
         "panel",
+        "panel_provenance",
         "authorship",
         "license",
         "weighting",
@@ -136,6 +137,7 @@ REVERSE_MANIFEST_RECONSTRUCTED: frozenset[str] = frozenset(
         "meta_selectors",
         "authorship",
         "panel",
+        "panel_provenance",
         "stats",
         # The fact sidecars' summaries: each table is re-emitted from its parquet and re-summarized.
         "frequency",
@@ -614,6 +616,8 @@ def reverse_module(
     # The advisory blocks, copied through from the manifest the compile copied them into, and each
     # written only when the module carried it, so a module without one reverses to a spec without one.
     if manifest is not None:
+        if manifest.panel_provenance is not None:
+            spec["panel_provenance"] = manifest.panel_provenance.model_dump(mode="json", exclude_unset=True)
         if manifest.panel is not None:
             spec["panel"] = manifest.panel.model_dump(mode="json", exclude_none=True)
         if manifest.authorship:
@@ -663,6 +667,7 @@ def reverse_module(
                     "gene": row.get("gene", ""),
                     "phenotype": row.get("phenotype", ""),
                     "category": row.get("category", ""),
+                    **{name: _scalar_cell(row.get(name)) for name in ConclusionRegisters.model_fields},
                 }
         _write_variants_csv(
             weights_df,
@@ -1158,6 +1163,7 @@ VARIANTS_CSV_FIELDS: tuple[str, ...] = (
     "weight",
     "state",
     "conclusion",
+    *ConclusionRegisters.model_fields,
     "negatives",
     "priority",
     "gene",
@@ -1280,7 +1286,7 @@ def _write_variants_csv(
                 if row.get("phased"):
                     genotype_str = "|".join(genotype_list)
                 else:
-                    genotype_str = "/".join(sorted(genotype_list))
+                    genotype_str = "/".join(sorted(genotype_list, key=str.casefold))
             else:
                 genotype_str = "/".join(genotype_list) if genotype_list else ""
             # Probe the annotation on the same key the table was built with, whichever generation of
@@ -1313,6 +1319,7 @@ def _write_variants_csv(
                     "gene": ann.get("gene", ""),
                     "phenotype": ann.get("phenotype", ""),
                     "category": ann.get("category", ""),
+                    **{name: ann.get(name, "") for name in ConclusionRegisters.model_fields},
                     # Tri-state (True/False/None → true/false/empty), so an authored False survives.
                     "clinvar": _scalar_cell(row.get("clinvar")),
                     "pathogenic": _scalar_cell(row.get("pathogenic")),
@@ -1390,6 +1397,7 @@ STUDIES_CSV_FIELDS: tuple[str, ...] = (
     "stratum_level",
     "proxy_rsid",
     "effect_unit",
+    "effect_direction",
 )
 
 
@@ -1440,5 +1448,6 @@ def _write_studies_csv(studies_df: pl.DataFrame, output_path: Path) -> None:
                     "stratum_level": _scalar_cell(row.get("stratum_level")),
                     "proxy_rsid": _scalar_cell(row.get("proxy_rsid")),
                     "effect_unit": _scalar_cell(row.get("effect_unit")),
+                    "effect_direction": _scalar_cell(row.get("effect_direction")),
                 }
             )

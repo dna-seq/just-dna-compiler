@@ -404,6 +404,7 @@ RESERVED_NAMES_0_4: frozenset[str] = frozenset(
         # module may pin it explicitly, e.g. a specific PharmVar release). Annotation-side addressing,
         # not a measurement — a real future axis.
         "reference_db",
+        "language",
         # The two element-rule columns RM54 did *not* build (0.6). `source_element` shipped on the
         # binning tables; these are its companions on `VariantRow`'s two pointers, withheld because no
         # module points either at a multi-valued field and an authored column costs full price. They
@@ -434,6 +435,10 @@ RESERVED_NAMES_0_4: frozenset[str] = frozenset(
 # Why each reserved name is withheld — surfaced verbatim in the author-time error so the author gets a
 # *diagnosis* ("here is what the name is reserved for; a release may claim it"), not a bare rejection.
 RESERVED_NAME_REASONS: dict[str, str] = {
+    "language": (
+        "names the language of the register text, a separate axis from register "
+        "(a German lay text has register lay and language de)"
+    ),
     "reference_db": (
         "names which reference database the app should join this annotation against — reserved so a "
         "module can pin its join target explicitly instead of relying on the implicit default"
@@ -539,6 +544,7 @@ VALID_GENE_VALIDITY: frozenset[str] = frozenset(
         "refuted",
         "no_known_disease_relationship",
         "animal_model_only",
+        "provisional",  # STRchive has yet to curate the locus; outside the strength ladder.
     }
 )
 
@@ -698,15 +704,23 @@ VALID_IMPACTS: frozenset[str] = frozenset({"HIGH", "MODERATE", "LOW", "MODIFIER"
 RECOMMENDED_QTL_STUDY_TYPES: frozenset[str] = frozenset({"eqtl", "sqtl", "pqtl", "tuqtl", "sceqtl", "gwas"})
 
 # `effect_measure` is intentionally NOT a closed vocabulary (kept permissive so PGS-Catalog
-# `weight_type` additions survive). These are the recommended values, for documentation only.
+# `weight_type` additions survive). The recommended values describe known scales without restricting the field.
 #
 # **Lives here rather than in `spec.py`, where it was defined until 0.6**, because `gwas.py` binds the
 # same vocabulary and a fact-table module importing the authored-DSL module to reach a shared
 # constant is the wrong direction of dependency. `spec.py` re-exports it, the same backward-compat
 # pattern `VALID_CLIN_SIG` and `VALID_DIRECTIONS` already use, so no importer had to change.
-RECOMMENDED_EFFECT_MEASURES: frozenset[str] = frozenset(
-    {"OR", "HR", "RR", "beta", "log(OR)", "log(HR)", "NR"}
-)
+# Null effect on each recommended scale. NR names no scale, so it supplies no comparison.
+EFFECT_MEASURE_NULLS: dict[str, float | None] = {
+    "OR": 1,
+    "HR": 1,
+    "RR": 1,
+    "beta": 0,
+    "log(OR)": 0,
+    "log(HR)": 0,
+    "NR": None,
+}
+RECOMMENDED_EFFECT_MEASURES: frozenset[str] = frozenset(EFFECT_MEASURE_NULLS)
 
 # ── The 0.8 `StudyRow` batch (PROPOSAL_0_8_PT2 §3 items 11–15) ──────────────────────────────────
 # What `StudyRow.sample_size` counts (RM325). A parental-lifespan study counts LIVES, two parents per
@@ -795,10 +809,15 @@ VALID_RESOLUTION_STATUS: frozenset[str] = frozenset({"resolved", "not_found", "a
 # There is no `different_event` member on purpose: a placement two authorities disagree about is
 # withheld, so that answer never reaches a written row.
 #
-# * `same_event`  — the witness places the same event (one VRS id, or one left-aligned spelling).
+# * `same_event`  — the witness places the same event (one VRS id, or one left-aligned spelling) for every
+#                   ALT the row lists.
 # * `undecided`   — the witness placed it in another spelling and nothing this run held could settle
 #                   whether the two are one event (no sequence: an offline run). Never agreement.
-# * `unplaced`    — the witness was asked and holds no placement of this allele: one witness only.
+# * `unplaced`    — the witness was asked and some ALT this row lists has no placement by it, so the row
+#                   does not read as confirmed: one witness only. The verdict is over **every** ALT at the
+#                   locus, never one allele (`placement.compare_placements`, RM493): a multi-allelic row
+#                   whose witness holds the allele a module is about but not another ALT reads `unplaced`
+#                   (HFE's `rs1800562` at 6:26092913 G>A,T, which ClinVar holds as G>A only).
 VALID_PLACEMENT_VERDICTS: frozenset[str] = frozenset({"same_event", "undecided", "unplaced"})
 
 # ── Authored-event verdict (0.8, RM375) ──────────────────────────────────────────────────────────
@@ -812,7 +831,11 @@ VALID_PLACEMENT_VERDICTS: frozenset[str] = frozenset({"same_event", "undecided",
 # * `same_event`      — the authored coordinate is another spelling of the locus's event (an indel
 #                       anchored elsewhere inside its repeat, a padded substitution).
 # * `different_event` — the reference was read, or the event is a substitution, and the authored
-#                       coordinate lies outside every spelling of the event.
+#                       coordinate lies outside every spelling of the event on the locus's contig. A Y
+#                       coordinate at the pseudoautosomal partner of an X locus, with the same `ref`,
+#                       reads `different_event` too: the same place on the other contig, which is no
+#                       respelling the compiler can fill and which a GRCh38 analysis set does not call,
+#                       so the compiler names it as that twin and the X spelling to author (RM492).
 # * `undecided`       — nothing this run held could settle it: no reference read (an offline run), a
 #                       symbolic allele, a repeat longer than the read window. Never agreement.
 VALID_AUTHORED_EVENT_VERDICTS: frozenset[str] = frozenset({"same_event", "different_event", "undecided"})
@@ -998,6 +1021,7 @@ VALID_VERIFICATION_CHECKS: frozenset[str] = frozenset(
         # `test_verification_record.py` guards the *membership* equality rather than any block's
         # arithmetic — so a number here is a claim nothing walks. The enricher asserts this block
         # against `enrich._verification_records` instead.
+        "hla_allele_assignment",  # RM350: authored HLA names against a tagged IPD release — `enrich`
         "reference_allele",  # authored `ref` vs the actual reference sequence — `enrich`
         "rsid_currency",  # authored rsID vs dbSNP (live / merged / absent) — `enrich`
         "clinical_significance",  # authored `clin_sig` vs ClinVar's own, allele-exactly — `enrich`
@@ -1685,6 +1709,8 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "sidecar_spelling_deprecated",  # a machine-written sidecar under a superseded filename
         "module_version_coerced",  # `module.version` was read as SemVer from another spelling
         "panel_block_deprecated",  # `panel:` is deprecated in 0.6 and removed at 1.0
+        "panel_unmatched_not_requested",  # a `panel_provenance` unmatched gene that was never requested (RM265)
+        "panel_unmatched_has_rows",  # a `panel_provenance` unmatched gene that has rows in variants.csv (RM265)
         "log_file_not_shipped",  # a file under `logs/` that discovery leaves behind, with why (RM337)
         # ── coordinates and the genome build ──
         "non_grch38_variant_keys",  # VRS identity is GRCh38-only, so rows are coordinate-keyed
@@ -1699,12 +1725,13 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "rsid_unresolved",  # an rsID the resolution table does not place
         "rsid_without_resolution_label",  # coordinate-authored rows the table knows no rsID for
         "rsid_expanded_to_multiple_loci",  # one authored row became several, because the source says so
+        "rsid_genotype_reads_as_two_events",  # the same genotype spells an insertion and a deletion at one site
         "rsid_ambiguous",  # the table marks the rsID ambiguous; the pick is a pick
         "rsid_coordinate_disagrees",  # an authored rsID+coordinate pair the table contradicts
         "rsid_placements_disagree",  # one rsID placed two ways by two subjects of one table (RM374)
         "locus_hosting_undecidable",  # whether a locus can host the genotype could not be decided
         "locus_cannot_host_genotype",  # a locus contradicts the authored genotype and was dropped
-        "rsid_no_hosting_locus",  # every candidate locus contradicts the authored genotype
+        "rsid_no_hosting_locus",  # no position filled: loci contradict the genotype or are all claimed
         # ── VRS ──
         "vrs_id_unverifiable",  # a recorded `ga4gh:VA.` this tier cannot recompute
         "vrs_coverage_incomplete",  # alleles in resolution.csv that carry no VA at all
@@ -1732,6 +1759,8 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "measurement_spans_bins",  # a measurement whose interval straddles a boundary (RM56)
         "deprecated_bin_modifier",  # a bin column deprecated in 0.6 and removed at 1.0
         # ── PGx tables ──
+        "hla_allele_deleted",  # IPD records a withdrawal and its reason
+        "hla_allele_not_assigned",  # no assignment at this resolution in the pinned release
         "star_allele_undefined",  # a star allele used but never defined in haplotypes.csv
         "diplotype_definitions_identical",  # diplotype rows naming haplotypes defined identically
         "diplotype_phase_ambiguous",  # diplotype rows indistinguishable without phase
@@ -1739,9 +1768,10 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "study_variant_orphan",  # a studies.csv row naming a variant the module does not carry
         "duplicate_study_citation",  # two study rows on one (variant, pmid)
         "p_value_encodings_disagree",  # `p_value` and `p_value_num` are two readings of one number
+        "study_effect_direction_disagrees_with_size",  # direction and estimate point opposite ways
         "study_effect_allele_not_at_locus",  # a study's `effect_allele` is not among the resolved alleles
         "phenotype_class_unrecognized",  # a study's `phenotype_class` outside the recommended set (RM326)
-        "paired_field_half_stated",  # a column whose companion is empty, on a published pair (RM366)
+        "paired_field_half_stated",  # a stated column whose advisory companion is empty
         "citation_not_in_pubmed",  # a `pmid` PubMed has no record of
         "literature_row_uncited",  # a literature row nothing in the module cites — kept in the CSV
         "quote_counter_stale",  # `quotes_authored` disagrees with the quotes that cite it

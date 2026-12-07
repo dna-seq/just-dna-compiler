@@ -1915,4 +1915,43 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "again at the redone cut (2026-11-26, after the rescope), with the same result."
         ),
     ),
+    "0.10.0": ReleaseRecord(
+        version="0.10.0",
+        previous="0.9.0",
+        axes={
+            "parquet_schema": False,
+            "parquet_bytes": False,
+            "content_signature": False,
+            "manifest_fields": True,
+            "warnings": False,
+        },
+        manifest_fields=["panel_provenance"],
+        declared=[
+            DeclaredChange(
+                axis="manifest_fields",
+                target="panel_provenance",
+                kind="addition",
+                detail=(
+                    "RM265: the manifest carries a module's `panel_provenance:` block (the requested genes, the "
+                    "unmatched ones, the significance filter and the reference pin). Every 0.10 manifest has the "
+                    "key, null where the module states no block, so the field path appears on every recompile; "
+                    "nothing an earlier artifact published changes. A 0.9 reader ignores the key."
+                ),
+                item="RM265",
+            ),
+        ],
+        evidence=(
+            "22 reference module(s) compiled under 0.9.0 and 0.10.0 from one spec root, so the compiler is the "
+            "only variable; modules moved per axis: content_signature 0/22, manifest_fields 22/22, parquet_bytes "
+            "0/22, parquet_schema 0/22, warnings 0/22. Re-measured at the re-cut (2026-12-04), both sides on "
+            "polars 2.2.0, the lock's (the first cut's measurement held 2.1.0 on both sides, after an unpinned "
+            "BEFORE had moved every digest under `toolchain_differs`); no digest moved. The panel_provenance key is new, "
+            "present as null. No reference module states one of 0.10's new authored fields (`effect_direction`, "
+            "the two conclusion registers, `panel_provenance:`), so a module that does moves `content_signature` "
+            "by its own edit (RM435, RM302, RM265). RM460 and desk #469 change warning counts on mirrored sites "
+            "absent from this corpus. RM294/RM498 and RM350 change enricher inputs, as can RM471. RM385 and "
+            "S167 add offline sequence and FASTA index routes, RM468 caches live answers, and RM399/RM441 "
+            "describe derived-table changes. None changes these fixed-input compilations."
+        ),
+    ),
 }

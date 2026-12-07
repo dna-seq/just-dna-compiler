@@ -258,10 +258,12 @@ def _require_polars() -> None:
 
 
 def check_input_is_the_avi_artifact(source: Path) -> None:
-    """Refuse a file from the other two bulk artifacts, by name, before anything is read.
+    """Refuse a file from another bulk artifact, by name, before anything is read.
 
-    Not a courtesy check. The three artifacts are **not one licence**: only AVI is in the Permissive
-    class, and the merged splicing and SHAP files are non-commercial-only. A lane whose `SourceRow`
+    Not a courtesy check. The download page's artifacts are **not one licence**: AVI is in the
+    Permissive class (with AlphaGenome 1's motif lookup tables, as the page read on 2026-12-06), and
+    the merged splicing and SHAP files, AlphaGenome 2's predictions and the motif-instance archives
+    are non-commercial-only. `FOREIGN_ARTIFACTS` names the two that could pass for AVI. A lane whose `SourceRow`
     describes AVI, silently filled from the splicing file, would publish terms that do not govern
     its bytes — which is the failure `@a-hosts-terms-are-not-its-contents-terms` names from the
     other direction. The name is what an operator actually has; the schema check below catches the

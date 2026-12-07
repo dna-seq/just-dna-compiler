@@ -9,6 +9,7 @@ from just_dna_format.base import merge_key
 from just_dna_format.resolution import RESOLUTION_FACT_FIELDS, ResolutionRow
 from just_dna_format.vrs import PRIMARY_CONTIG_LENGTHS, contig_length, split_vrs_ids
 
+from just_dna_enricher.answer_store import AnswerUsage
 from just_dna_enricher.civic_citations import EvidenceStatusCheck
 from just_dna_enricher.civic_refutation import RefutationFinding
 from just_dna_enricher.clinical import ClinSigComparison, ClinSigConflict, ConcordanceRecord
@@ -18,9 +19,10 @@ from just_dna_enricher.enrich.rederive_words import DRIFT_CASES, DRIFT_PHRASES, 
 from just_dna_enricher.events import Mint, ReadWindow, alleles_of, covers, no_mint
 from just_dna_enricher.grch37 import BuildDiagnosis
 from just_dna_enricher.identifiers import RsidStatus
+from just_dna_enricher.ipd_imgt_hla import HlaAssignmentCheck
 from just_dna_enricher.placement import PlacementCheck
 from just_dna_enricher.resolver import AlleleMismatch, PairCheck
-from just_dna_enricher.sequences import RefMismatch, SpellingCheck
+from just_dna_enricher.sequences import RefCheck, RefMismatch, SpellingCheck
 from just_dna_enricher.vrs import MintResult
 
 
@@ -360,6 +362,12 @@ class EnrichmentResult:
 
     reasked: list[str] | None = None
     """Sorted recorded variant keys compared for drift. A gap-fill run returns None."""
+
+    ref_check: RefCheck | None = None
+    answer_usage: list[AnswerUsage] = field(default_factory=list)
+    """Live subjects asked and stored subjects served, per endpoint and release."""
+
+    hla_assignment: HlaAssignmentCheck | None = None
 
     @property
     def fully_resolved(self) -> bool:

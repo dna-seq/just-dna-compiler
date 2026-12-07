@@ -20,6 +20,8 @@ from just_dna_enricher.clinvar import clinvar_dataset_label
 from just_dna_enricher.currency import CurrencyCheck, summarize_currency
 from just_dna_enricher.grch37 import BuildDiagnosisResult
 from just_dna_enricher.identifiers import RsidStatus
+from just_dna_enricher.ipd_imgt_hla import HlaAssignmentCheck
+from just_dna_enricher.licensing import IPD_IMGT_HLA_TERMS
 from just_dna_enricher.placement import PlacementCheck
 from just_dna_enricher.resolver import PairCheck
 from just_dna_enricher.sequences import RefCheck, summarize_ref_mismatches
@@ -111,6 +113,7 @@ def _verification_records(
     placement: PlacementCheck,
     currency: CurrencyCheck | None,
     rsid_unanswered: tuple[str, str] | None = None,
+    hla: HlaAssignmentCheck | None = None,
     written_only: bool = False,
 ) -> list[VerificationRecord]:
     """The checks this pass puts, as records `verification.json` can carry (RM45).
@@ -139,7 +142,7 @@ def _verification_records(
     # Reference allele. The reason comes off the check, which is the only thing that knows whether the
     # sequence service answered — `offline` is the caller's request, not the outcome.
     if not verify_ref:
-        records.append(skipped("reference_allele", "not_requested"))
+        records.append(skipped("reference_allele", "not_requested", witness_source=ref_check.source))
     elif ref_check.not_checked is not None:
         # The detail follows the reason rather than assuming one: `unsupported` is not a sequence
         # failure at all — the service was fine and the *assembly* has no refget table, so saying
@@ -148,7 +151,8 @@ def _verification_records(
             skipped(
                 "reference_allele",
                 ref_check.not_checked,
-                detail=(
+                detail="; ".join(ref_check.unread_reasons)
+                or (
                     "no fresh resolution row to compare"
                     if ref_check.not_checked == "nothing_to_check"
                     else "this tier has a refget table for GRCh38 only, so an authored ref on another "
@@ -158,7 +162,7 @@ def _verification_records(
                     if ref_check.unread
                     else "no sequence access this run, so no authored ref was compared"
                 ),
-                source="seqrepo",
+                source=ref_check.source,
             )
         )
     else:
@@ -167,10 +171,11 @@ def _verification_records(
                 "reference_allele",
                 subjects=ref_check.subjects,
                 findings=len(ref_check.mismatches),
-                source="seqrepo",
+                source=ref_check.source,
                 detail="; ".join(
                     [
                         *summarize_ref_mismatches(ref_check.mismatches),
+                        *ref_check.unread_reasons,
                         *(
                             [
                                 f"{ref_check.unread} row(s) outside this denominator: their reference read failed"
@@ -556,6 +561,28 @@ def _verification_records(
                 record.detail = " ".join(
                     filter(None, ("Verification scoped to fresh resolution rows.", record.detail))
                 )
+    if hla is not None:
+        if hla.skipped is not None:
+            records.append(
+                skipped(
+                    "hla_allele_assignment",
+                    hla.skipped,
+                    detail=hla.detail,
+                    source=IPD_IMGT_HLA_TERMS.source,
+                )
+            )
+        else:
+            assert hla.findings is not None
+            records.append(
+                ran(
+                    "hla_allele_assignment",
+                    subjects=hla.subjects,
+                    findings=hla.findings,
+                    release=hla.release,
+                    detail=hla.detail,
+                    source=IPD_IMGT_HLA_TERMS.source,
+                )
+            )
     return records
 
 

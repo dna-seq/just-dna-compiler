@@ -53,3 +53,15 @@ def test_a_wrapped_diagnostic_is_matchable_through_cli_text(tmp_path, cli_text) 
     # And the raw output does NOT contain it, which is why the helper has to exist rather than being a
     # tidy-up. If this ever starts holding, the box stopped wrapping and the helper's reason is gone.
     assert "nothing will fetch it" not in result.output
+
+
+def test_every_command_group_says_what_it_is_in_the_root_help() -> None:
+    """RM487: `ipd-imgt-hla` shipped with no help text, so the root `--help` listed it blank. Walks every group
+    the root app registers, so the next one cannot ship without a line saying what it is."""
+    blank = [
+        group.name
+        for group in app.registered_groups
+        if not (group.help or (group.typer_instance and group.typer_instance.info.help))
+    ]
+    assert app.registered_groups, "the root app registers no command group, so this walk checks nothing"
+    assert blank == [], f"command groups with no help text in the root --help: {blank}"

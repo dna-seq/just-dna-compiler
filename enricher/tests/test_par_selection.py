@@ -22,7 +22,10 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+from just_dna_compiler.compiler import compile_module
 from just_dna_enricher.enrich import enrich, select_par_representative
+from just_dna_enricher.lookup import lookup_variant
+from just_dna_enricher.resolver import coordinate_disagreement
 
 _YAML = "schema_version: '1.0'\nmodule:\n  name: par\n  title: PAR\n  description: d\n  report_title: PAR\n"
 
@@ -227,3 +230,56 @@ def test_an_existing_resolution_row_is_still_authoritative(par_cache: Path, tmp_
     )
     result = enrich(spec, offline=True, ensembl_cache=par_cache)
     assert _loci(result)["rs184115031"] == {("X", 155773979), ("Y", 56960499)}
+
+
+# ── RM492: a Y spelling is named as the twin, not as a merge or a build ─────────────────────────
+
+
+def test_an_authored_y_twin_is_named_through_enrich_and_a_strict_compile(
+    par_cache: Path, tmp_path: Path
+) -> None:
+    """S171's path at PAR2: enrich keeps the X locus and records the Y coordinate `different_event`; the
+    strict compile still refuses, and now says the two are one place and which spelling to author."""
+    spec = _spec(tmp_path)
+    (spec / "variants.csv").write_text(
+        "rsid,chrom,start,ref,alts,genotype,state,conclusion,gene\n"
+        "rs184115031,Y,56960499,A,G,A/G,protective,ClinVar: benign,SPRY3\n",
+        encoding="utf-8",
+    )
+    (spec / "studies.csv").write_text("rsid,pmid\nrs184115031,25741868\n", encoding="utf-8")
+    result = enrich(spec, offline=True, ensembl_cache=par_cache)
+    assert [(r.chrom, r.authored_event) for r in result.rows] == [("X", "different_event")], (
+        "the verdict stays"
+    )
+    refused = compile_module(spec, tmp_path / "out", strict=True)
+    assert not refused.success
+    (error,) = [str(e) for e in refused.errors if "rs184115031 authored as" in str(e)]
+    assert "(reference disagreement — Y:56960499 is the pseudoautosomal twin of X:155773979" in error
+    assert "author X:155773979" in error
+
+
+def test_the_enrichers_disagreement_names_a_twin_a_source_holds_on_x_only() -> None:
+    """A link that places the rsID on X alone (ClinVar files no PAR record on Y) reads an authored Y
+    coordinate as a disagreement; the hedge names the twin rather than a merge or a build. Another
+    `ref` at the partner position keeps the old hedge."""
+    x_only = [_locus("X", 155773979, "A", "G")]
+    twin = coordinate_disagreement("rs184115031", "Y", 56960499, "A", x_only)
+    assert twin is not None and "Y:56960499 is the pseudoautosomal twin of X:155773979" in twin
+    assert "dbSNP merge" not in twin
+    other = coordinate_disagreement("rs184115031", "Y", 56960499, "T", x_only)
+    assert other is not None and "may be a dbSNP merge, or a coordinate from another build" in other
+
+
+def test_lookup_names_the_two_loci_as_one_place(par_cache: Path, tmp_path: Path) -> None:
+    from_x = lookup_variant(
+        rsid="rs184115031", offline=True, ensembl_cache=par_cache, clinvar_cache=tmp_path / "none"
+    )
+    assert {(lo["chrom"], lo["start"]) for lo in from_x.loci} == {("X", 155773979), ("Y", 56960499)}, (
+        "the payload still reports both loci"
+    )
+    (note,) = [f.message for f in from_x.findings if "pseudoautosomal" in f.message]
+    assert "Y:56960499 and X:155773979 are one pseudoautosomal place" in note and "author X:155773979" in note
+    non_par = lookup_variant(
+        rsid="rs376745839", offline=True, ensembl_cache=par_cache, clinvar_cache=tmp_path / "none"
+    )
+    assert not [f for f in non_par.findings if "pseudoautosomal" in f.message]

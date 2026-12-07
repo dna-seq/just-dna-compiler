@@ -10,7 +10,7 @@ Work runs in Claude Code sessions, each holding one seat for its whole run, on t
 2026-11-03. [seats/README.md](seats/README.md) lists the four with their primings. For a release:
 
 - the **pm** sizes each minor and major scope: what goes in, its plan and its proposals
-  ([ROADMAP_0_10.md](ROADMAP_0_10.md), [ROADMAP_1_0.md](ROADMAP_1_0.md), `proposals/`). It writes no code;
+  ([ROADMAP_0_11.md](ROADMAP_0_11.md), [ROADMAP_1_0.md](ROADMAP_1_0.md), `proposals/`). It writes no code;
 - the **lead** executes what the pm settled, working with the maintainer: each `RMn` in a worktree of its
   own, a minor's scope on that minor's branch, everything else on `main`. It merges, prepares a cut
   whole, and tags it once the maintainer has published (publishing stays theirs);
@@ -182,6 +182,15 @@ reported, never asked about, and they never freeze scope.
    compiler fixed), the INTEGRATION file finished, the branch merged into `main`, the dists built and
    checked, and the cache-lane gates green (§ Patches; a lane with a repository and nothing published in
    it blocks the cut). Publishing to PyPI stays the maintainer's; step 10 follows the publish.
+   Write the enricher's `DERIVATION_RECORDS` entry for this release.
+   - **A minor absorbs what lands while its cut is open, and waits only for minor-sized fixes in progress** (the
+     maintainer, 2026-12-04, at the 0.10.0 re-cut): "Rule is: if a minor sized fix lands or is inprogress during
+     minor cut open, minor absorbs it (due to cost of minor), patches can land separately, but if also landed during
+     - also absorbed. In short, minor waits for inprogress minor fixes and absorbs, isn't delayed for patches". A
+     patch already landed (on `main`, merged into the minor branch) rides the cut. Refined the same day: "Do not hold
+     cut if I named release urgent, hold otherwise." So an unbuilt patch holds the cut too, built into it first,
+     unless the maintainer named the release urgent; then it goes in the first patch after. "Open" runs until the publish: a cut built and not yet published is
+     redone to take a minor-sized fix (0.10.0 was cut again on 2026-12-04 for RM498 and desk #469).
 10. **After the publish** (added 2026-11-05: at 0.8.0 the tag, the GitHub release and the docs refresh were
     all missing hours after the publish). Once the maintainer has published, the lead does all three
     without asking:

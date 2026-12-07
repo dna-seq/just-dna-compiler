@@ -515,7 +515,7 @@ def _refuted_warning(refuted: Sequence[tuple[str, str, str]], basis: str | None)
     ]
 
 
-def _withheld_warnings(withheld: dict[str, int], contested: Sequence[str]) -> list[str]:
+def _withheld_warnings(withheld: dict[str, int], contested: Sequence[str], unread: set[str]) -> list[str]:
     """One line per class that actually withheld something, grouped by **reason**.
 
     A class that withheld nothing says nothing: a check that cannot fail must not report a zero, and
@@ -538,11 +538,11 @@ def _withheld_warnings(withheld: dict[str, int], contested: Sequence[str]) -> li
             f"row yourself, or record the decision once you have made it."
         )
     if withheld["anchor_base_unreadable"]:
+        detail = f" {examples(sorted(unread))}." if unread else ""
         lines.append(
             f"{withheld['anchor_base_unreadable']} CIViC row(s) name an insertion or deletion the "
-            f"ClinGen registry states, but the GRCh38 reference base needed to write it VCF-style "
-            f"could not be read. The allele is known; the anchor is not, and it is withheld rather "
-            f"than guessed — a guessed anchor is a wrong `ref` on a right position."
+            f"ClinGen registry states, but the GRCh38 reference could not supply its anchored, "
+            f"left-aligned spelling. The row is withheld rather than guessed.{detail}"
         )
     if withheld["caid_no_identity"]:
         lines.append(
@@ -596,12 +596,17 @@ def draft_panel_from_civic(
     offline: bool = False,
     registry: ClingenAlleleClient | None = None,
     dry_run: bool = False,
+    sequences: SequenceProxy | None = None,
 ) -> CivicDraftResult:
     """Append `direction`-axis rows from the CIViC snapshot, with everything withheld accounted for.
 
     `genes` filters; empty drafts every variant in the snapshot. The gene filter is applied first and
     counted separately from the withholding, because "CIViC has nothing for this gene" and "CIViC has
     something and we would not write it" are different answers an author needs told apart.
+
+    `sequences` reads the GRCh38 bases used to anchor and left-align a one-sided registry indel.
+    The draft shares one proxy across rows and reads bases only when an indel needs them.
+    Under `offline`, only a local FASTA can supply those bases.
 
     **The counts land on the result, never only in a log line.** The snapshot already recorded the
     somatic majority it dropped; this records what it withheld on top, and
@@ -663,20 +668,9 @@ def draft_panel_from_civic(
     registry = registry if registry is not None else ClingenAlleleClient(offline=offline)
     consulted_registry = False
 
-    # The anchor reader, built once per run so its cache is shared. `SequenceProxy` degrades to
-    # `None` offline and on an unreachable service, which is what makes `anchor_base_unreadable` a
-    # real outcome rather than a crash.
-    sequences = held_by_one_run(SequenceProxy(offline=offline))
+    sequences = held_by_one_run(sequences or SequenceProxy(offline=offline), offline=offline)
 
-    def read_base(chrom: str, pos: int) -> str | None:
-        """One GRCh38 reference base at a 1-based position, or `None`."""
-        try:
-            accession = refget_accession(chrom)
-        except UnsupportedBuildError:  # pragma: no cover - GRCh38 is this snapshot's only build
-            return None
-        if accession is None:
-            return None
-        return sequences.subsequence(accession, pos - 1, pos)
+    unread: set[str] = set()
 
     def read_window(chrom: str, start: int, end: int) -> str | None:
         """GRCh38 reference bases over 1-based `[start, end]`, or `None`."""
@@ -686,7 +680,13 @@ def draft_panel_from_civic(
             return None
         if accession is None:
             return None
-        return sequences.subsequence(accession, start - 1, end)
+        bases = sequences.subsequence(accession, start - 1, end)
+        if bases is None and sequences.local_fasta:
+            unread.add(sequences.local_read_problem(chrom, "GRCh38", (start - 1, end)))
+        return bases
+
+    def read_base(chrom: str, pos: int) -> str | None:
+        return read_window(chrom, pos, pos)
 
     variant_partials: list[PartialRow] = []
     study_partials: list[PartialRow] = []
@@ -775,7 +775,7 @@ def draft_panel_from_civic(
                 spec_dir, "studies.csv", study_partials, dry_run=dry_run, before_commit=commit_licence
             )
         )
-    result.warnings.extend(_withheld_warnings(result.withheld, contested_names))
+    result.warnings.extend(_withheld_warnings(result.withheld, contested_names, unread))
     result.warnings.extend(_refuted_warning(result.refuted_beside_claim, result.refutation_basis))
 
     # **A pass that consults a source writes its `SourceRow`; one that contributed nothing writes

@@ -50,6 +50,7 @@ from just_dna_enricher.literature import enrich_literature
 from just_dna_enricher.net import PacingGate
 from just_dna_enricher.opentargets import enrich_opentargets
 from just_dna_enricher.producers import DERIVED_PRODUCERS
+from just_dna_enricher.strchive_validity import enrich_strchive_validity
 from just_dna_format import verification as verification_module
 from just_dna_format.layout import SOURCES_CSV, nothing_to_write, resolve_sidecar
 from just_dna_format.vrs import derive_vrs_allele_id
@@ -193,6 +194,12 @@ def _gene_validity(tmp_path: Path, _cv: Path) -> Path:
     return spec
 
 
+def _strchive_validity(tmp_path: Path, _cv: Path) -> Path:
+    spec = _module(tmp_path)
+    enrich_strchive_validity(spec, offline=True)
+    return spec
+
+
 def _assertions(tmp_path: Path, cv: Path) -> Path:
     spec = _module(tmp_path, resolution__csv=_OFF_BUILD_RESOLUTION)
     enrich_clinical_assertions(spec, offline=True, clinvar_cache=cv)
@@ -245,6 +252,7 @@ def _ld_pairs(tmp_path: Path, _cv: Path) -> Path:
 #: `(table, command) -> the runner giving that pass nothing to answer`. Asserted EQUAL to the registry
 #: below, so a producer added to `DERIVED_PRODUCERS` without a runner here is red rather than unguarded.
 _NOTHING_TO_ANSWER: dict[tuple[str, str], Callable[[Path, Path], Path]] = {
+    ("gene_validity.csv", "strchive-validity"): _strchive_validity,
     ("resolution.csv", "enrich"): _enrich_nothing_asked,
     ("clin_sig_concordance.csv", "enrich"): _enrich_no_clin_sig,
     ("clin_sig_authority_calls.csv", "enrich"): _enrich_no_clin_sig,

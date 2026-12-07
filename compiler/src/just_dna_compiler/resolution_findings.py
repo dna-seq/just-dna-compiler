@@ -180,6 +180,22 @@ def coordinate_disagrees(*, subject: str, authored: str, reported: str, reading:
     return f"{subject} authored as {authored}, but {reported} (reference disagreement{hedge})."
 
 
+def pseudoautosomal_twin_reading(*, authored: str, twin: str) -> str:
+    """The reading of a disagreement whose authored place is the Y spelling of the locus's X place (RM492).
+
+    Not a disagreement about the variant: a pseudoautosomal base is one place spelled on two contigs
+    (`@par-one-place`), and the enricher keeps the X spelling because the sources do (ClinVar files no
+    PAR record on Y, gnomAD v4 excludes the Y PAR) and a GRCh38 analysis set calls the region on X. So
+    the clause says which spelling to author, where the generic hedges (a dbSNP merge, another build)
+    would send the author looking for a defect that is not there. The caller decides the twin
+    (`resolution.pseudoautosomal_twin`); this only words it.
+    """
+    return (
+        f"{authored} is the pseudoautosomal twin of {twin}, one place spelled on two contigs, and the X "
+        f"spelling is the one a GRCh38 analysis set calls and enrich records: author {twin}"
+    )
+
+
 def ambiguous_pick(
     *,
     subject: str,

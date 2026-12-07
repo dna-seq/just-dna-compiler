@@ -24,9 +24,9 @@ import importlib
 import inspect
 import pkgutil
 import re
-import subprocess
 import tomllib
 import typing
+from collections.abc import Callable
 from pathlib import Path
 
 import just_dna_format
@@ -37,11 +37,14 @@ from just_dna_format.reference import _ALL_MODELS
 from just_dna_format.release_records import ReleaseRecord
 from just_dna_format.snapshot import SnapshotRelease
 from just_dna_format.spec import StudyRow, VariantRow
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 _ROOT = Path(__file__).resolve().parents[2]
 
 _SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
+
+#: The open minor accepts authored fields before the cut bumps the package versions.
+_UNCUT = "0.10.0"
 
 #: Releases that exist, plus the uncut one this work lands in. A field may not claim a version that
 #: was never published — the commonest way a hand-edited marker goes wrong is a typo'd number, and
@@ -87,20 +90,13 @@ _RELEASES: frozenset[str] = frozenset(
         "0.8.9",
         # Cut on `main` 2026-11-19, published and tagged 2026-11-26, before 0.9.0 (the lead's order).
         "0.8.10",
-        # Uncut until its tag: the minor the `0.9` branch lands in, which `_UNCUT` names.
         "0.9.0",
+        _UNCUT,
     }
 )
 
-#: The release a field in no tag lands in: the format package's own version, read from its
-#: `pyproject.toml` (where versions live) rather than restated or taken from an installed distribution's
-#: metadata, which lags a bump until the next sync. The cut that bumps it moves this answer with it.
-_UNCUT = tomllib.loads((_ROOT / "schema" / "pyproject.toml").read_text(encoding="utf-8"))["project"][
-    "version"
-]
-
 #: The version each workspace package's `pyproject.toml` names. A cut that moves the enricher alone (0.8.1,
-#: 0.8.7) leaves format's version, `_UNCUT`, on the previous tag, so the release being cut is named by the
+#: 0.8.7) leaves format's version on the previous tag, so the release being cut is named by the
 #: package that moved; under one number per cut, the newest of these is the release.
 _WORKSPACE_VERSIONS = frozenset(
     tomllib.loads((_ROOT / tier / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
@@ -144,6 +140,7 @@ _WRITTEN_DOCUMENTS: tuple[type[BaseModel], ...] = (
 #: walked in its own right.
 _ABSTRACT_BASES: dict[str, str] = {
     "AuthoredModel": "the base every authored row inherits; it declares no field",
+    "ConclusionRegisters": "shared lay and concise wordings; each concrete carrying row is walked",
     "CitationPair": "the `pmid`/`doi` mixin (RM336); every model with `pmid` inherits it and is walked",
     "PairedFields": "the `_PAIRED_FIELDS` validator mixin (RM366); it declares no field, and every model "
     "inheriting it is walked",
@@ -217,37 +214,17 @@ def test_the_registry_really_covers_the_authored_surface() -> None:
 # ── the measurement: each declaration against the release tags (RM365) ──────────────────────────
 
 
-def _git(*args: str) -> str | None:
-    """`git <args>` at the repository root, or `None` where git cannot answer (or is not installed)."""
-    try:
-        done = subprocess.run(["git", *args], cwd=_ROOT, capture_output=True, text=True)
-    except FileNotFoundError:
-        return None
-    return done.stdout if done.returncode == 0 else None
-
-
-def _release_tags() -> list[str]:
-    """`vX.Y.Z` tags in SemVer order — empty where this checkout cannot be measured: no git, no tags,
-    or a shallow clone (CI's default), whose tags, if any, are a partial history that would measure an
-    old field as new."""
-    if (_git("rev-parse", "--is-shallow-repository") or "").strip() != "false":
-        return []
-    listing = _git("tag", "--list", "v*") or ""
-    tags = [tag for tag in listing.split() if _SEMVER.match(tag[1:])]
-    return sorted(tags, key=lambda tag: tuple(int(part) for part in tag[1:].split(".")))
-
-
-def _fields_by_class_at(tag: str) -> dict[str, set[str]]:
+def _fields_by_class_at(tag: str, git_output: Callable[..., str | None]) -> dict[str, set[str]]:
     """`{class name: field names}` for every class in the format package as `tag` has it, read from
     the tag's own sources. A field is an annotated class attribute that is not private, not
     `model_config` and not a `ClassVar`; inherited fields come from bases defined at the same tag,
     which is how `CitationPair` gives `doi` to every model carrying `pmid`."""
-    listing = _git("ls-tree", "-r", "--name-only", tag, "--", "schema/src/just_dna_format/") or ""
+    listing = git_output("ls-tree", "-r", "--name-only", tag, "--", "schema/src/just_dna_format/") or ""
     classes: dict[str, tuple[list[str], set[str]]] = {}
     for path in listing.split():
         if not path.endswith(".py"):
             continue
-        for node in ast.walk(ast.parse(_git("show", f"{tag}:{path}") or "")):
+        for node in ast.walk(ast.parse(git_output("show", f"{tag}:{path}") or "")):
             if not isinstance(node, ast.ClassDef):
                 continue
             own = {
@@ -271,17 +248,18 @@ def _fields_by_class_at(tag: str) -> dict[str, set[str]]:
     return {name: fields(name, frozenset()) for name in classes}
 
 
-def test_the_release_list_is_the_tags_and_the_uncut_one() -> None:
+def test_the_release_list_is_the_tags_and_the_uncut_one(release_tags: list[str]) -> None:
     """`_RELEASES` is a list, so it is held equal to what it lists: it was three patch tags short. The
-    uncut release is whichever version a workspace package names that no tag does yet; format's alone missed
-    an enricher-only cut."""
-    tags = _release_tags()
+    open minor is known before its package bump. Include workspace versions for enricher-only cuts."""
+    tags = release_tags
     if not tags:
         pytest.skip("no full history with release tags here (shallow clone or no git); nothing to measure")
-    assert _RELEASES == {tag[1:] for tag in tags} | _WORKSPACE_VERSIONS
+    assert _RELEASES == {tag[1:] for tag in tags} | _WORKSPACE_VERSIONS | {_UNCUT}
 
 
-def test_every_field_declares_the_first_release_whose_model_carries_it() -> None:
+def test_every_field_declares_the_first_release_whose_model_carries_it(
+    release_tags: list[str], git_output: Callable[..., str | None]
+) -> None:
     """**The measurement the module docstring says the backfill was, as a test (RM365).** Each
     `since()` must equal the first release tag whose model has that field, and a field no tag has
     must declare the uncut release. Nothing else checked a declaration's *value* — a typo'd version
@@ -294,12 +272,12 @@ def test_every_field_declares_the_first_release_whose_model_carries_it() -> None
     major-only. A model removed or renamed outright is outside this walk — the tags hold no registry to
     say which of their classes were authored ones.
     """
-    tags = _release_tags()
+    tags = release_tags
     if not tags:
         pytest.skip("no full history with release tags here (shallow clone or no git); nothing to measure")
     first: dict[tuple[str, str], str] = {}
     for tag in tags:
-        at_tag = _fields_by_class_at(tag)
+        at_tag = _fields_by_class_at(tag, git_output)
         for model in _ALL_MODELS.values():
             for field in at_tag.get(model.__name__, set()):
                 first.setdefault((model.__name__, field), tag[1:])
@@ -387,3 +365,13 @@ def test_the_marker_is_a_plain_dict_a_consumer_can_read_offline() -> None:
     """The point of the ask: any tool rendering our findings answers *when did this column appear*
     without importing our validators or parsing `model_fields` itself."""
     assert since("0.6.5") == {"first_seen": "0.6.5"}
+
+
+def test_panel_provenance_authored_contract() -> None:
+    model = _ALL_MODELS["PanelProvenance"]
+    defaults = {"genes": [], "genes_unmatched": [], "significance": [], "reference_sha256": None}
+    assert model().model_dump() == defaults
+    assert field_first_seen(model) == dict.fromkeys(defaults, "0.10.0")
+    assert field_first_seen(_ALL_MODELS["ModuleSpecConfig"])["panel_provenance"] == "0.10.0"
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        model.model_validate({"source": "clinvar"})

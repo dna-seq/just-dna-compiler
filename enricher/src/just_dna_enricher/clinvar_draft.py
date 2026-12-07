@@ -37,21 +37,29 @@ silently changes which variant the row *is*.
 
 import csv
 import logging
-from collections.abc import Sequence
+from collections import defaultdict
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from just_dna_compiler.compiler import ModuleSubjects
 from just_dna_compiler.draft import DraftReport, PartialRow, append_partial_rows, append_rows
-from just_dna_format.spec import StudyRow, VariantRow
+from just_dna_format.base import DEFAULT_GENOME_BUILD
+from just_dna_format.integrity import SHA256_PREFIX
+from just_dna_format.manifest import PanelProvenance
+from just_dna_format.snapshot import read_release
+from just_dna_format.spec import ModuleSpecConfig, StudyRow, VariantRow
+from just_dna_format.spelling import gene_key
 from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
 from just_dna_format.vrs import in_pseudoautosomal_region, normalize_chrom
 from pydantic import ValidationError
 
 from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG
-from just_dna_enricher.clinvar import citations_for, clinvar_dataset_label, select_by_gene
+from just_dna_enricher.clinvar import _citation_breadth, citations_for, clinvar_dataset_label, select_by_gene
+from just_dna_enricher.clinvar_gkm import bare_digest
 from just_dna_enricher.download import ensure_clinvar_snapshot
 from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
-from just_dna_enricher.enrich import source_build_mismatch
+from just_dna_enricher.enrich.build_declaration import build_mismatch, read_draft_spec
 from just_dna_enricher.licensing import (
     CLINVAR_TERMS,
     check_declared_use,
@@ -83,6 +91,7 @@ class ClinVarDraftResult:
     reports: list[DraftReport] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     skipped: bool = False
+    panel_provenance: PanelProvenance | None = None
 
     @property
     def added(self) -> int:
@@ -535,11 +544,19 @@ def _superseded_rsid_rows(path: Path, ambiguous: set[str]) -> list[str]:
 DEFAULT_MAX_CITATIONS = 3
 
 
+#: A PMID ClinVar links to this many variations or more is reported as a likely classification method
+#: rather than a study of the variant (RM494). Measured on `clinvar_2026-11-15`: 8 PMIDs reach it, among
+#: them ACMG/AMP 2015 (900,244) and Karbassi 2016 (45,041); the next tier down, 1,000, holds 54 and
+#: reaches large evidence papers. A report's bar, never a drop: nothing is refused for crossing it.
+_BROAD_CITATION_VARIATIONS = 10_000
+
+
 def _study_rows(
     records: Sequence[dict],
     links: dict[str, list[str]],
     limit: int,
     coordinate_only: set[str],
+    breadth: Mapping[str, int] | None = None,
 ) -> tuple[list[StudyRow], int, int]:
     """ClinVar's own literature links → `studies.csv` rows, deduplicated per (variant, pmid).
 
@@ -555,6 +572,12 @@ def _study_rows(
     published carries them, so the drafter must survive one too. Returns the counts so the caller can
     report both reasons apart: a citation over the `--max-citations` cap is a choice, an unusable one
     is a defect in the source.
+
+    **The cap is spent on the narrowest papers first (RM494).** `breadth` is how many variations ClinVar
+    links each PMID to; a variation's PMIDs are taken in ascending breadth, the PMID as the tie-break so
+    a re-draft writes the same rows (P7). Ordered by the PMID alone, ACMG/AMP 2015 sorted ahead of most
+    later papers and took a slot on 102,358 of the 170,699 variations with more than three citations.
+    A broad paper is still drafted where the variation has fewer narrower citations than the cap.
     """
     rows: list[StudyRow] = []
     seen: set[tuple] = set()
@@ -580,7 +603,8 @@ def _study_rows(
                 "ref": (record.get("ref") or "").strip() or None,
             }
         )
-        for pmid in pmids[:limit]:
+        ranked = sorted(pmids, key=lambda pmid: ((breadth or {}).get(pmid, 0), pmid))
+        for pmid in ranked[:limit]:
             key = (rsid, coordinate.get("chrom"), coordinate.get("start"), pmid)
             if key in seen:
                 continue
@@ -591,6 +615,34 @@ def _study_rows(
                 unusable += 1
         dropped += max(0, len(pmids) - limit)
     return rows, dropped, unusable
+
+
+def _broad_citations(studies: Sequence[StudyRow], breadth: Mapping[str, int]) -> str | None:
+    """One sentence naming the drafted rows whose PMID ClinVar links to `_BROAD_CITATION_VARIATIONS` or more
+    variations, aggregated by PMID (RM494), or `None`.
+
+    Such a paper is usually the framework a submitter classified with (S173: ACMG/AMP 2015 on 29 of a SHOX
+    draft's 60 rows), so the row reads as cited while it witnesses nothing about the variant. It is
+    reported and kept: a count is evidence about the paper, not a verdict on the row, and the author is
+    the one who reads it (`@refutation-withholds`). Counted over the rows this run drafted, which the
+    narrowest-first cap already limited to variations with fewer narrower citations than the cap.
+    """
+    rows_by_pmid: dict[str, int] = defaultdict(int)
+    for row in studies:
+        if breadth.get(row.pmid, 0) >= _BROAD_CITATION_VARIATIONS:
+            rows_by_pmid[row.pmid] += 1
+    if not rows_by_pmid:
+        return None
+    named = ", ".join(
+        f"{pmid} ({breadth[pmid]:,} variations, {count} row(s))"
+        for pmid, count in sorted(rows_by_pmid.items(), key=lambda item: (-breadth[item[0]], item[0]))
+    )
+    return (
+        f"{sum(rows_by_pmid.values())} drafted studies.csv row(s) cite a PMID ClinVar links to "
+        f"{_BROAD_CITATION_VARIATIONS:,} or more variations, more likely the classification method a "
+        f"submitter used than a study of the variant: {named}. Each was kept only because its variation "
+        f"has fewer narrower citations than --max-citations; review them before keeping."
+    )
 
 
 def _resolve_snapshot(snapshot: Path | None, *, offline: bool, download: bool) -> tuple[Path, list[str]]:
@@ -631,6 +683,79 @@ def _resolve_snapshot(snapshot: Path | None, *, offline: bool, download: bool) -
     return Path(reference), warnings
 
 
+def _draft_panel_provenance(
+    config: ModuleSpecConfig | None,
+    genes: Sequence[str],
+    clin_sig: frozenset[str],
+    reference: Path,
+    warnings: list[str],
+) -> PanelProvenance:
+    """Merge both authored blocks and check their pins before appending any rows.
+
+    Significance describes this run's predicate. Warn if either block states a different one.
+    """
+    release = read_release(reference)
+    stated = release.source_sha256 if release is not None else None
+    digest = bare_digest(stated) if isinstance(stated, str) else None
+    pin = SHA256_PREFIX + digest if digest else None
+    existing_genes: list[str] = []
+    blocks = (config.panel_provenance, config.panel) if config is not None else ()
+    for block in blocks:
+        if block is None:
+            continue
+        existing_genes.extend(block.genes)
+        authored = bare_digest(block.reference_sha256)
+        if authored is not None:
+            if pin is None:
+                pin = block.reference_sha256
+            elif authored != bare_digest(pin):
+                origin = "snapshot" if digest is not None else "other panel block"
+                raise ClinVarDraftError(
+                    f"Authored reference_sha256 {block.reference_sha256} differs from the {origin}'s {pin}."
+                )
+        if "significance" in block.model_fields_set and set(block.significance) != clin_sig:
+            warning = (
+                f"Authored significance differs from this run: {block.significance} vs {sorted(clin_sig)}. "
+                "The printed block uses this run's predicate."
+            )
+            if warning not in warnings:
+                warnings.append(warning)
+    if digest is None:
+        consequence = (
+            "the authored reference_sha256 is kept" if pin is not None else "reference_sha256 is unknown"
+        )
+        warnings.append(f"The snapshot does not state a source_sha256, so {consequence}.")
+    merged: dict[str, str] = {}
+    for gene in [*existing_genes, *genes]:
+        if gene.strip():
+            merged.setdefault(gene_key(gene), gene)
+    return PanelProvenance(genes=list(merged.values()), significance=sorted(clin_sig), reference_sha256=pin)
+
+
+def _record_unmatched(
+    panel: PanelProvenance, variants: Path, projected_genes: Iterable[str], warnings: list[str]
+) -> None:
+    """A requested gene is listed unmatched when no existing or projected row names it.
+
+    A row with an empty `gene` cell names no gene, so it decides nothing (three-valued): the listed genes
+    stay listed, and a warning says how many unnamed rows might carry one of them. Writing an empty list
+    instead would claim every gene matched, a definite answer the evidence does not give.
+    """
+    cells = list(projected_genes)
+    if variants.is_file():
+        with variants.open(encoding="utf-8", newline="") as handle:
+            cells.extend(row.get("gene") or "" for row in csv.DictReader(handle))
+    named = tuple(sorted({cell for cell in cells if cell.strip()}))
+    unnamed = sum(1 for cell in cells if not cell.strip())
+    rows = ModuleSubjects(genes=named)
+    panel.genes_unmatched = [gene for gene in panel.genes if not rows.names_gene(gene)]
+    if unnamed and panel.genes_unmatched:
+        warnings.append(
+            f"{unnamed} variants.csv row(s) name no gene, so genes_unmatched may overstate: any of "
+            f"{len(panel.genes_unmatched)} listed gene(s) could be one of them. Fill the gene cells and re-run."
+        )
+
+
 def draft_gene_panel(
     spec_dir: Path,
     genes: Sequence[str],
@@ -667,16 +792,19 @@ def draft_gene_panel(
     if skip_reason:
         return ClinVarDraftResult(warnings=[skip_reason], skipped=True)
 
-    # **Before the snapshot, not after it** (R2-2). `source_build_mismatch` raises `EnrichmentError`
-    # on a present-but-unreadable `module_spec.yaml` — correctly, since a module whose declaration
-    # cannot be read has no build to draft against — and asking it below meant a spec carrying only
-    # `name:` failed *after* `_resolve_snapshot` had provisioned a published snapshot. It reads one
-    # file beside the spec, so it costs nothing here. The warning is still appended in its old place.
-    build_warning = source_build_mismatch(spec_dir, "the ClinVar snapshot", CLINVAR_GENOME_BUILD)
+    # **Before the snapshot, not after it** (R2-2). Reading the declaration raises `EnrichmentError` on
+    # a present-but-unreadable `module_spec.yaml` — correctly, since a module whose declaration cannot be
+    # read has no build to draft against — and asking it after `_resolve_snapshot` meant a spec carrying
+    # only `name:` failed *after* a published snapshot had been provisioned. It reads one file beside the
+    # spec, so it costs nothing here. Since RM265 the same read supplies the existing panel blocks, and
+    # scaffold placeholders elsewhere are tolerated as S103 decided.
+    config = read_draft_spec(spec_dir, reading=("panel", "panel_provenance"))
+    declared_build = config.genome_build if config is not None else DEFAULT_GENOME_BUILD
+    build_warning = build_mismatch(declared_build, "the ClinVar snapshot", CLINVAR_GENOME_BUILD)
 
-    reference, provisioning_warnings = _resolve_snapshot(snapshot, offline=offline, download=download)
+    reference, warnings = _resolve_snapshot(snapshot, offline=offline, download=download)
+    panel = _draft_panel_provenance(config, genes, clin_sig, reference, warnings)
     records = select_by_gene(reference, list(genes), clin_sig=clin_sig, min_review_stars=min_review_stars)
-    warnings: list[str] = list(provisioning_warnings)
     # The snapshot is built from NCBI's `vcf_GRCh38/clinvar.vcf.gz`, and `_row_cells` writes the full
     # coordinate for any record this pass cannot key by rsID — so a module on another build is about
     # to record GRCh38 positions under its own declaration. See `enrich.source_build_mismatch`;
@@ -755,7 +883,10 @@ def draft_gene_panel(
             f"nothing this format can key on."
         )
     if not partials:
-        return ClinVarDraftResult(warnings=warnings + ["nothing matched; no rows drafted"])
+        _record_unmatched(panel, spec_dir / "variants.csv", (), warnings)
+        return ClinVarDraftResult(
+            warnings=warnings + ["nothing matched; no rows drafted"], panel_provenance=panel
+        )
 
     # The release label is read here rather than at the tail (RM232): the licence row now lands
     # inside each table's commit, so what the row states has to be known before the first write. The
@@ -791,7 +922,11 @@ def draft_gene_panel(
             "(a published snapshot now carries the table, so re-provisioning an empty cache also gets it)."
         )
     else:
-        studies, dropped, unusable = _study_rows(records, links, max_citations, ambiguous)
+        breadth = _citation_breadth(reference, {pmid for pmids in links.values() for pmid in pmids})
+        studies, dropped, unusable = _study_rows(records, links, max_citations, ambiguous, breadth)
+        broad = _broad_citations(studies, breadth)
+        if broad:
+            warnings.append(broad)
         if studies:
             reports.append(
                 append_rows(
@@ -923,4 +1058,10 @@ def draft_gene_panel(
                 ),
             )
         )
-    return ClinVarDraftResult(reports=reports, warnings=warnings)
+    projected_genes = (
+        partial.cells.get("gene") or ""
+        for partial, outcome in zip(partials, report.outcomes, strict=True)
+        if outcome.status == "added"
+    )
+    _record_unmatched(panel, report.path, projected_genes if dry_run else (), warnings)
+    return ClinVarDraftResult(reports=reports, warnings=warnings, panel_provenance=panel)

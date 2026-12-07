@@ -1,0 +1,40 @@
+Repository: just-dna-compiler, a uv workspace of three packages (format in `schema/`, compiler in `compiler/`, enricher
+in `enricher/`). Read `CLAUDE.md` first, then `docs/CONSTITUTION.md` whole: it wins over everything, and this item is
+judged against Principles 3 (additive within a major), 7 (round trip), 8 (requiredness) and 9 (cost by layer).
+This is @CLASS@-class work for **@RELEASE@**, built on the `@BRANCH@` branch; the package versions are NOT bumped here
+(the cut does that). Before acting against a one-line gotcha in CLAUDE.md, read its entry:
+`grep -A40 '^- .@<tag>' docs/AGENT_NOTES.md`.
+
+Rules for this build:
+- You have no network (the root conftest also refuses sockets in tests). Do not commit. Do not edit `docs/RM_TOC*.md`,
+  `docs/seats/`, or anything under `data/` except where this brief says.
+- Tests run as `nice -n 18 uv run pytest <paths> -q`, with at most `-n @PARALLEL@`. Never un-niced.
+- Every new behaviour gets a test shown **failing first** on the unchanged code where that is possible; say in your
+  report which tests you saw fail first and how. Expected values are computed at runtime from real fixtures, never
+  counts pasted from a data dump. Set equality over counts.
+- Code standards are CLAUDE.md's: type hints, pathlib, absolute imports, no inline imports, stdlib logging, pydantic 2,
+  vocabularies as `frozenset[str]` + a validator, the three-valued algebra (None is never False; withhold on unknown,
+  Kleene to combine). Derive a list from its registry, never restate it beside it.
+- Docs in the same change: the tier reference the item touches (`docs/SCHEMAS.md`, `docs/COMPILER.md` or
+  `docs/ENRICHER.md`), and one CHANGELOG entry at the very top of the entries in `docs/CHANGELOG.md` (above the newest
+  entry already there), headed `## @DATE@ — RMnnn: <what now works> (a @CLASS@, for @RELEASE@)`, plain prose in the
+  file's style. In `@ROADMAP@`, under the item's own entry, add a paragraph
+  `**Built (@DATE@, on the \`@BRANCH@\` branch).**` saying what was built and what was not, and fill its
+  `**Residuals**` line. Do not move the entry anywhere.
+- **Residuals names every omission**: each thing this brief asked for that you did not build, each case you left out,
+  and each follow-up the build showed, one by one; `none` only when there is truly none. An omission found later that
+  Residuals did not name is a defect of the build.
+- **An unsettled question is decided, never a stop**: where this brief leaves something open, decide it by the house
+  rules (the Constitution, then CLAUDE.md and its AGENT_NOTES entry, then the nearest precedent in the code), build
+  it, and name the decision and its reason in your report.
+- **A release record lists every item the CHANGELOG names for that release**: if you touch a release record (a
+  DERIVATION_RECORDS entry, an INTEGRATION note, a known-issues list), check it against the CHANGELOG's entries for
+  that release and name any gap in your report.
+- A new warning code needs a scenario in `features/` (`schema/tests/test_feature_corpus.py` fails without one) and a
+  pinned fragment of its text (`@warning-text-is-api`, `@warning-code-names-the-finding`).
+- A new authored field declares its first release (`@a-generic-refusal-cannot-name-its-own-cause`).
+- Finish with: `nice -n 18 uv run pytest -n @PARALLEL@ -q` over the tiers you touched (schema/tests, compiler/tests,
+  enricher/tests as relevant), then `uv run --group docs properdocs build --strict -f mkdocs.yml` if you touched docs,
+  and report: every file changed, the test results (counts), what you decided where the brief left you a choice and
+  why, and anything you could not do.
+

@@ -28,9 +28,10 @@ deferral is filed against the release that will decide it:
   at the time; PT2 re-asked which release each belonged to now that 0.6 is uncut, and took five back:
   RM55's fix, RM72, RM82, RM84 and RM87. It is authoritative for those five, and for three of them the
   probe overturned what the roadmap entry says.
-- **[ROADMAP_0_10.md](ROADMAP_0_10.md)** — items legal in a minor, each waiting on a design question, a
-  corpus or a caller: 0.10's scope and the methylation minor after it. Its predecessor `ROADMAP_0_9.md`, 0.9's
-  scope, closed at the 0.9.0 cut on 2026-11-26 into [history/](history/ROADMAP_0_9.md), as `ROADMAP_0_8.md` had
+- **[ROADMAP_0_11.md](ROADMAP_0_11.md)** — items legal in a minor, each waiting on a design question, a
+  corpus or a caller: 0.11's scope and the methylation minor. Its predecessor `ROADMAP_0_10.md`, 0.10's scope,
+  closed at the 0.10.0 cut on 2026-11-28 into [history/](history/ROADMAP_0_10.md), as `ROADMAP_0_9.md` had at the
+  0.9.0 cut on 2026-11-26 ([history/](history/ROADMAP_0_9.md)) and `ROADMAP_0_8.md`
   at the 0.8.0 cut on 2026-11-05 ([history/](history/ROADMAP_0_8.md)), whose one waiting item, RM28's predicate
   half, moved on then. What follows describes the 0.8 file as it was. **0.8 is a stabilization and competitor-parity release, decided 2026-09-11 with
   the maintainer**; the theme is stated in that file's header and does not itself admit an item. RM10 closed there, folded into RM28. **It succeeded `ROADMAP_0_7.md` at the 0.7
@@ -48,7 +49,7 @@ to [CHANGELOG.md](CHANGELOG.md) / [COMPILER.md](COMPILER.md).
 
 **Status:** **0.9.0 is cut, and not yet tagged or published** — all three packages at `0.9.0`, cut on
 2026-11-19 from the `0.9` branch; publishing is the maintainer's, and the tag `v0.9.0` follows the publish. What a
-consumer checks and changes is [INTEGRATION_0_9.md](INTEGRATION_0_9.md), and the cut's own entry is in
+consumer checks and changes is [INTEGRATION_0_9.md](history/INTEGRATION_0_9.md), and the cut's own entry is in
 [CHANGELOG.md](CHANGELOG.md). The previous cut was **`v0.8.10`** (2026-11-19, all three packages at `0.8.10`),
 the last of ten patches on the 0.8 line, which is published and tagged before 0.9.0 is; PyPI's latest at the
 0.9.0 cut was 0.8.9.
@@ -317,7 +318,7 @@ with their rationale and with the five places the eight filings turned out to un
 there. **An empty list here is not an all-clear** — it means nothing is *filed*, and this file has read
 empty twice before while carrying real work one heading down. The live consumer inbox
 ([CONSUMER_SUGGESTIONS.md](CONSUMER_SUGGESTIONS.md)) is the other half of that question, and
-[ROADMAP_0_10.md](ROADMAP_0_10.md) / [ROADMAP_1_0.md](ROADMAP_1_0.md) hold the deferred items.
+[ROADMAP_0_11.md](ROADMAP_0_11.md) / [ROADMAP_1_0.md](ROADMAP_1_0.md) hold the deferred items.
 Every one of them broke a rule this repo had already written down — which is the finding worth keeping
 out of the item entries and stating once: **the gotcha book is not the thing that catches a
 regression.** In four of the eight the file carrying the violation also carried the rule, sometimes in
@@ -1228,7 +1229,7 @@ unanswered, and a transcribed table shows the columns without showing the semant
 is the shape, never the demand, so what this instance does is **move the entry from parked-on-demand to
 parked-on-shape** — a smaller and much more answerable place to be parked.
 
-**Register cross-reference (2026-09-27).** [RM302](#rm302--one-conclusion-serves-every-place-a-report-shows-it-a-table-cell-a-details-card-and-an-explanatory-mode-want-different-wordings)
+**Register cross-reference (2026-09-27).** [RM302](ROADMAP_HISTORY.md#rm302--one-conclusion-serves-every-place-a-report-shows-it-a-table-cell-a-details-card-and-an-explanatory-mode-want-different-wordings)
 gives `conclusion` optional lay and concise wordings, two columns by default. If this item lands a
 separate meta-conclusion table, the maintainer's steer is that the registers may live there instead,
 so the two are decided together.
@@ -1627,6 +1628,8 @@ has a warning code, which is dropped on the error path today, so part of this is
 **Parked, the pm (2026-11-05)**, out of `ROADMAP_0_9.md`, under the maintainer's rule that a minor takes the zones they name and nothing by default ("'Auto-next minor' was a policy when we didn't have a dedicated decision maker for this"). It reached 0.9 by the move of the items parked on a corpus. **Unparks when** its own gate below is met: the corpus count, when a scope the maintainer highlights touches it, or when the roadmap is empty.
 
 **Moved here from `ROADMAP_0_8.md` at the 0.8.0 cut (2026-11-05)**, unchanged but for the file it sits in: its combination half (the meta-table) shipped in 0.8 ([ROADMAP_HISTORY § RM28](ROADMAP_HISTORY.md#rm28--the-combination-half-the-meta-table)), and the decisions it was built to are in [history/ROADMAP_0_8.md](history/ROADMAP_0_8.md#rm28--meta-conclusions-the-combination-halfs-decisions-shipped-in-08). What waits is the predicate half's remainder (open-world negation, OR, *trans* phase), parked on the corpus below.
+
+**RM302's residual (the lead, 2026-11-28).** RM302 gave variants, diplotypes, pharmacogenomic variants and bins optional lay and concise wordings of their conclusion in 0.10; registers for a `meta.csv` row wait for this item, since a meta-conclusion's predicate half decides what such a row concludes.
 
 **Severity** medium (after the corpus) · **Status** open — **a minor, parked** · *before parking:* parked on a corpus — **and halved on 2026-08-13**:
 the injected-cofactor half closed, the predicate half stays here · **Owner** format (schema + compiler)
@@ -2120,120 +2123,6 @@ field and rides whichever minor is open.
 
 **Residuals** none yet.
 
-## RM302 — one `conclusion` serves every place a report shows it; a table cell, a details card and an explanatory mode want different wordings
-
-**Parked, the pm (2026-11-16)**, out of `ROADMAP_0_9.md`, under the maintainer's rule for smaller minors (2026-11-15: "lets make em smaller"), [desk #326](https://github.com/winternewt/desk/issues/326) item 3, applied on its default. **Unparks when** a consumer's report shows a conclusion in a second register (a table cell, a card, an explanation) and asks for the authored wording rather than its own, or an author writes two registers into one `conclusion`, when a scope the maintainer highlights touches it, or when the roadmap is empty. The maintainer had placed it in 0.9 by name (the next paragraph); [desk #347](https://github.com/winternewt/desk/issues/347) asks whether it stays parked, gets a 0.11 with the other two, or goes into 0.10. Parked is that question's default.
-
-**0.9, decided 2026-11-04 by the maintainer, after the final measuring run.** v2 never uses the two registers, because its `conclusion` is already lay (R-VOICE-1), so they leave 0.8. The shape decided earlier the same day (two columns on four kinds, inside `content_signature`, and `language` reserved) stands for when the item is built.
-
-**Decided 2026-11-04 by the maintainer: two optional columns, `conclusion_lay` and `conclusion_concise`.** They go on `VariantRow`, `DiplotypeRow`, `PharmVariantRow` and the bin kinds, but not `StudyRow`, because a study's finding is not the report's claim. Both are **inside `content_signature`**, as authored claim text. The name `language` is reserved now, as a separate axis from register. Tools never write a register; that was decided on 2026-09-27.
-
-
-**Severity** medium · **Status** open — **a minor, parked**; principle decided, shape kept
-open (see *Decided*) · **Owner** format (the authored models) + compiler (the parquet columns) ·
-**Motivating case** the maintainer, 2026-09-27: a report shows a variant's conclusion in a table, in a details card and in
-an explanatory mode, and one text cannot be right for all three · *related* RM7, RM28, the "not format
-scope" note on lay-language rendering
-
-**For longevitymap v2 (2026-11-03):** v2 writes for three readers (citizen, geneticist, ageing researcher), which is the register question. See [the group](history/ROADMAP_0_8.md#longevitymap-v2--what-its-requirements-need-from-the-format-taken-into-08-as-a-priority-2026-11-03).
-
-**The ask.** Today every annotation carries one `conclusion`, the detailed wording. The report needs up
-to three **registers** of the same claim: **detailed** (today's text), **lay** (a simpler explanation for
-someone without the background), and **concise** (scientifically accurate but very brief, for a table
-cell). They are one claim written three ways, never three claims.
-
-**Where `conclusion` lives today**, all authored: `VariantRow` (required), every `MeasureBinRow` kind
-(required), `DiplotypeRow` (required), `PharmVariantRow` (required) and `StudyRow` (optional). It is
-also inside `annotations.parquet`'s key, `(variant_key, conclusion, negatives)` (USE_CASES § the S-key
-rework), which constrains every option below.
-
-**What the charter already settles.**
-
-- **Legal as a minor** (P3/P8): new optional columns or a new optional table. `conclusion` itself stays
-  what it is and stays required; it becomes the *detailed* register by declaration, not by rename (a
-  rename is a removal plus an addition, major-only).
-- **Not in any key.** A register is a rendering of the claim the key already identifies. Keying on it
-  would split one effect into several rows whenever an author adds a lay text, the dedup failure the
-  annotations key exists to prevent.
-- **Not the refused "lay-language rendering".** That note (§ Not format scope) is about *generating*
-  patient prose from a CURIE, a presentation job. This is text a curator writes and signs, which is
-  annotation data like `conclusion` is. The entry adds a line there so the two are not read as one.
-- **Priced at full** (P9): every option is authored text, the most expensive layer. The argument for
-  paying is that a consumer cannot derive a correct lay or concise wording from the detailed one
-  without an LLM in the loop, which the charter keeps out of every tier.
-
-**Decided by the maintainer, 2026-09-27.**
-
-- **Tools never write a register; authors and curators may, if they see fit.** No drafter, enricher
-  pass or compiler step fills, rewrites or derives a lay or concise wording, and none is required: a
-  module with only `conclusion` is complete. This is the line the § Not format scope note on
-  lay-language rendering draws from the other side.
-- **Shape: kept open, with two columns as the default.** Unless something below changes it, the build
-  is option 1: two optional columns on the carrying kinds.
-- **The exception is meta-conclusions.** If [RM28](ROADMAP.md#rm28--meta-conclusions-the-predicate-half)
-  lands its own table, the registers may belong there instead (a meta-conclusion is the claim a report
-  most needs in lay words), and the two items then decide the shape together.
-
-**Design options, as they stood before the decision.**
-
-1. **Two optional columns on each carrying kind** (`conclusion_lay`, `conclusion_concise`, names to be
-   audited under P5). Simplest to read and to author row by row; costs two columns on five kinds, and
-   every future register is another column on all five.
-2. **One optional side table** (`conclusions.csv`: the row's key, a closed `register` vocabulary, the
-   text). One CSV, one concern: an author who writes no registers never sees it, a new register is a
-   vocabulary member rather than a column, and the key is the carrying row's own. Costs a join for
-   every consumer and a key per carrying kind.
-3. **A register vocabulary with `detailed` implicit** either way, so `conclusion` never has to move.
-
-**Open questions.**
-
-- Which of the five kinds need registers. `StudyRow.conclusion` is a study's finding, not the report's
-  claim, and may not.
-- Does `content_signature` include the registers? They are authored claim text, so the default reading
-  is yes; the counter-argument is that a lay rewording does not change what the module asserts
-  (`@provenance-beside-a-claim-is-outside-content-identity` decides it).
-- Language is a **separate axis** from register (P5: no overloaded fields). A lay text in German is
-  register `lay`, language `de`; a design that folds the two into one vocabulary would have to be
-  unwound when a second language arrives. Reserve the language axis's name now if it is expected.
-- Does the reference consumer (just-dna-lite) need all three, or `concise` first? That orders the build.
-- Should drafting ever fill a register? The house answer so far is that a provider fills facts, never
-  prose; a register is prose.
-
-## RM350 — HLA allele names are checked for grammar only; whether the allele exists is IPD-IMGT/HLA's list, and no lane reads it
-
-**Parked, the pm (2026-11-16)**, out of `ROADMAP_0_9.md`, under the maintainer's rule for smaller minors (2026-11-15: "lets make em smaller"), [desk #326](https://github.com/winternewt/desk/issues/326) item 3, applied on its default. **Unparks when** an author or a consumer reports an HLA allele name in a module that IPD-IMGT/HLA never assigned; the licence probe this entry starts with needs nothing built and may run meanwhile, when a scope the maintainer highlights touches it, or when the roadmap is empty. The maintainer had placed it in 0.9 by name (the next paragraph); [desk #347](https://github.com/winternewt/desk/issues/347) asks whether it stays parked, gets a 0.11 with the other two, or goes into 0.10. Parked is that question's default.
-
-**0.9, filed 2026-11-04 by the lead**: RM334's residual, placed in 0.9 by the maintainer's RM334 decision ("grammar now, the list in 0.9").
-
-**Severity** low · **Status** open — **a minor, parked**, licence unprobed · **Owner** enricher (a new lane) · **Motivating case** RM334 · *related* RM334
-
-RM334 refuses a malformed HLA name on `allele_function.csv`; a well-formed name that IPD-IMGT/HLA never assigned
-passes. The list is the witness. Its terms are unprobed, so the first step is the licence probe
-(`@probe-the-real-file`), then a lane through CACHE_SURFACE.md's checklist.
-
-**Residuals** none yet.
-
-## RM294 — STRchive's evidence grade has no place in the module, so a Refuted locus is doubted only in a draft note
-
-**Parked, the pm (2026-11-16)**, out of `ROADMAP_0_9.md`, under the maintainer's rule for smaller minors (2026-11-15: "lets make em smaller"), [desk #326](https://github.com/winternewt/desk/issues/326) item 3, applied on its default. **Unparks when** an author or a consumer asks for STRchive's own grade beside the module's tier, or a locus STRchive grades Refuted reaches a published module, when a scope the maintainer highlights touches it, or when the roadmap is empty. The maintainer had placed it in 0.9 by name (the next paragraph); [desk #347](https://github.com/winternewt/desk/issues/347) asks whether it stays parked, gets a 0.11 with the other two, or goes into 0.10. Parked is that question's default.
-
-**0.9, decided 2026-11-04.** The maintainer chose one tier column with the scale declared per module, so a source's own grade cannot sit beside the module's tier. This item waits for 0.9, where a separate home for a source's grade can be weighed (a machine-written side table, or the manifest's provenance block).
-
-
-**Severity** low · **Status** open — **a minor, parked** · **Owner** format / enricher ·
-**Motivating case** RM276's minor half, split off when the warning shipped on 2026-09-27 · *related*
-RM276, RM170, RM165
-
-**For longevitymap v2 (2026-11-03):** a source's evidence grade travelling into a module is the same column family as RM324's tier. See [the group](history/ROADMAP_0_8.md#longevitymap-v2--what-its-requirements-need-from-the-format-taken-into-08-as-a-priority-2026-11-03).
-
-RM276 names a drafted locus STRchive grades `Refuted` or `Disputed`, in a note the drafting run prints
-once. Nothing in the module keeps it, so the next reader of `repeat_alleles.csv` sees `DMD`'s bands
-with no trace of the source's doubt. Carrying it is a minor: an authored column costs full price (P9),
-and STRchive's vocabulary is open upstream (`combobox: true`), so a closed `frozenset` would have to be
-priced against a source that adds members. The alternatives to weigh first are a derived sidecar
-(half price) or the manifest's provenance block, and whether RM170's CIViC answer already fixed the
-shape. Decide on the `0.8` branch.
-
 ## RM345 — `SourceRow` cannot state five licence shapes: AlphaGenome's four, and a host licence that defers to owners a row cannot name
 
 **Parked, the pm (2026-11-16)**, out of `ROADMAP_0_9.md`, under the maintainer's rule for smaller minors (2026-11-15: "lets make em smaller"), [desk #326](https://github.com/winternewt/desk/issues/326) item 3, applied on its default. **Unparks when** a module drafts rows from a source whose licence takes one of the five shapes and the compile gate or the registry's publish gate decides it wrong, or the registry asks for one of the shapes as data, when a scope the maintainer highlights touches it, or when the roadmap is empty.
@@ -2420,6 +2309,184 @@ hand-kept table.
 **Parked, the pm (2026-11-16)**, out of 0.9's scope ([desk #326](https://github.com/winternewt/desk/issues/326)).
 **Unparks when** an operator reports a rebuild that downloaded a source only to learn nothing had changed, or a scope
 the maintainer highlights touches it, or the roadmap is empty.
+
+**Residuals** none yet.
+
+## RM483 — no provisioning lane places the reference GRCh38 FASTA, so every host fetches, unpacks and indexes it by hand
+
+**Severity** low · **Status** open — **a minor, parked** (the pm, 2026-11-28) · **Owner** enricher (`prepare_caches`,
+a lane that places the FASTA and its `.fai`) · **Motivating case** S166 item 1 and S167 option 2 (the registry,
+2026-11-27/28), recorded under RM385 in [history/ROADMAP_0_10.md](history/ROADMAP_0_10.md) · *related* RM385
+
+**What 0.10 ships.** RM385 reads an operator's own indexed GRCh38 FASTA (`--sequence-uri fasta+file:///…`), checks
+each contig against its refget digest and caches the digests beside it; S167 added `just-dna-enricher fasta index`.
+The FASTA itself stays host-provisioned, the pm's decision for 0.10: NCBI's `GCF_000001405.40` binds all 25 primaries,
+the first digest pass takes about 393 s, and a published lane would mirror about 3 GB the source already serves. So
+each host downloads, unpacks and indexes it by hand.
+
+**What it would be.** `prepare_caches` (or a lane of its own) fetches the NCBI file, unpacks it, writes the `.fai` and
+does the first full digest pass into `.refget.json`: S167's option (2), which RM385 left as a won't fix for the
+registry to ask for again.
+
+**Parked, the pm (2026-11-28).** **Unparks when** a host asks for it, or a second host provisions a FASTA by hand; either
+can happen while this is parked, so the gate is honest (the gate audit has its row).
+
+**Residuals** none yet.
+
+## RM484 — `draft-panel` prints the merged `panel_provenance:` block for the author to paste; nothing edits `module_spec.yaml` in place
+
+**Severity** low · **Status** open — **a minor, parked** (the pm, 2026-11-28) · **Owner** enricher (`clinvar_draft`,
+`draft-panel`) + format (a YAML round trip that keeps the author's comments) · **Motivating case** RM265's shape
+paragraph (the pm, 2026-11-28) · *related* RM265
+
+**What 0.10 ships.** RM265 moved `genes`, `significance` and `reference_sha256` into `panel_provenance:` and has
+ClinVar `draft-panel` print the merged block (dry run included), which the author pastes into `module_spec.yaml`.
+Writing it in place was left out: the drafters append rows to CSVs and never rewrite the spec, and a YAML rewrite
+must keep the author's comments and key order.
+
+**What it would be.** `draft-panel --write-spec` (or the default) merges the block into `module_spec.yaml` itself,
+keeping comments and order, and refuses where the authored block and the snapshot disagree, as the printed block
+already does.
+
+**Parked, the pm (2026-11-28).** **Unparks when** an author asks to edit the block in place rather than paste
+`draft-panel`'s output, or reports a lost paste; either can happen while this is parked, so the gate is honest (the
+gate audit has its row).
+
+**Residuals** none yet.
+
+## RM489 — no public reader lists the `ensembl` lane's records in a GRCh38 window, so a curator cannot search the snapshot by gene or region
+
+**Severity** medium · **Status** open — **a minor, 0.12** (the pm, 2026-11-30) · **Owner** enricher (`resolver`) ·
+**Motivating case** S168 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-11-29) · *related* RM431, RM430
+
+**What was seen.** just-module-creator wants its plugin to find candidate variants in the Ensembl snapshot by
+gene or region, beside the verification it does by rsID. On 0.9.0 (and on `main` at `e569e552`) the public reads
+of the lane are `resolver.lookup_loci`, by rsID or an exact `(chrom, start, ref, alt)`, and nothing lists the
+records whose `start` falls in a window. `gene_spans.gene_span` already gives a gene's MANE span, so the gene half
+is the caller's span plus this read. The reporter's rules forbid a range scan over our parquet layout, rightly:
+that layout is ours to change.
+
+**Measured here (2026-11-29, this machine's lane, `homo_sapiens-chr17.parquet`).** The per-chromosome files are
+written sorted by `start` (80 row groups on chr17, contiguous non-overlapping `start` ranges), so a window read
+prunes row groups. BRCA1's MANE span (17:43,044,295-43,125,364) holds 61,008 records, counted by DuckDB in 0.38 s
+cold; the whole chromosome holds 39.9 million. The read is cheap for a gene and needs a bound for a chromosome,
+as the reporter offered.
+
+**Candidate.** The reporter's: `variants_in_region(reference, chrom, start, end, *, limit) -> (rows, truncated)`
+beside `lookup_loci`, inclusive 1-based GRCh38 bounds, `chrom` through `normalize_chrom`, rows as the lane holds
+them (`id`, `chrom`, `start`, `ref`, `alts`) sorted by `start` then `id` (the deterministic-order rule), and a
+`truncated` flag, or the window's count, so a cut list is never read as the whole window. Inject-only, as
+`lookup_loci` is. A new public function beside the old is additive, so a minor (P3). Open for the pm and the
+lead: whether a span bound is a refusal or `limit` alone suffices; whether the remote root RM430 gave the other
+readers reaches this one in the same release; and the `alts` spelling, since the snapshot spells a multi-allelic
+site two ways (`@snapshot-pipe-alt`), so the rows should be per ALT or say which.
+
+**Placed (the pm, 2026-11-30): 0.12.** A new public reader is a feature, and tic/tac gives features to the even
+minor; 0.11 is the fix minor. Nothing waits on it: the reporter verifies by rsID today and has the gene span. Its
+three open questions (a span bound or `limit` alone, the remote root, per-ALT rows) are decided at 0.12's interview,
+before its branch.
+
+**Residuals** none yet.
+
+## RM495 — the citations table cannot tell a submitter's assertion-method citation from evidence, though ClinVar's XML marks each one
+
+**Severity** medium · **Status** open — **a minor, 0.12** (the pm, 2026-12-03) · **Owner** enricher (the ClinVar
+citations builder, `clinvar.citations_for`, `clinvar_draft._study_rows`) · **Motivating case** S174 in
+CONSUMER_SUGGESTIONS.md (just-module-creator, 2026-12-03, their tester's F184) · *related* RM494 (its residual), RM489
+(0.12 beside it), S173
+
+**What was seen.** RM494 orders a variation's PMIDs by breadth and names the broad ones, but it decides by a count.
+ClinVar says the same thing by its own word, per occurrence, in its XML:
+
+- **S174, two VCV records** (`efetch db=clinvar rettype=vcv`, 2026-12-03): VCV000933226 (SHOX `c.-19G>A`) cites
+  25741868 once, inside an SCV's `<AttributeSet>` whose `<Attribute Type="AssertionMethod">` reads `ACMG Guidelines,
+  2015`; VCV001807413 (SHOX `c.454C>T`) cites 26467025 once, under `Athena Diagnostics Criteria`. The only other PMID
+  on either is 20301394, a GeneReviews chapter on the trait.
+- **The pm's pilot, ten VCV records** (same API, 2026-12-03; RM494's Placed paragraph): in six one-star SHOX
+  variations the one PubMed link is an assertion method only, so they have **no evidence citation at all**; in four
+  mixed records 25741868, 26467025 and 28492532 appear only as method citations; no PMID is on both sides in any of
+  the ten; and 162841 carries 24033266 as a lab's method, a paper far below RM494's T = 10,000 that the count never
+  names.
+- `var_citations.txt`, which the builder reads, has no column for this (RM494: its seven columns, read 2026-12-01).
+
+**Why it matters.** A drafted `studies.csv` row on a method citation reads as evidence about the variant and is not.
+The marker sits on an occurrence in one SCV, so it is a fact per (variation, PMID), derived from the occurrences, and
+it reaches a lab's own criteria paper, which no breadth threshold can.
+
+**What the code says about grounding** (read off `compiler/src/just_dna_compiler/compiler/validate.py`, the
+grounding block, 2026-12-03; not run). Grounding is checked per **table**: `studies.csv` must exist when
+`variants.csv` does, and must hold at least one row. No check asks whether each variant is named by a study. So a
+variant drafted with no study row compiles silently, and the S174 option (a) below needs its finding at draft time,
+since nothing later would say it.
+
+**Proposed, a minor** (the pm placed it in 0.12; nothing built):
+
+1. **Probe the bulk XML release first** (`@two-surfaces-two-denominators`): both reads so far used the efetch API.
+   Name the file a builder would read, check that the `AttributeSet`/`Citation` nesting is the same there, and measure
+   genome-wide how many (variation, PMID) links are method-only, evidence-only and both.
+2. **A derived column on the citations parquet**, per (variation, PMID), saying whether every occurrence is an
+   assertion method, none is, or some are. Three states, so a PMID cited both ways is not decided by the builder. A
+   derived parquet column, so no authored surface moves for this step.
+3. **The drafter reads it.** What it does with a method-only citation is the fork for **0.12's interview**:
+   - **(a) leave it out** of `studies.csv`, and report every variation left with no study as one aggregated finding,
+     so the author finds a paper or drops the variant. S174 leans here. It costs grounding: the variant then has no
+     study, and per the paragraph above nothing at compile time says so.
+   - **(b) keep the row, marked as the source's assertion method**, so a consumer tells it from evidence on the
+     source's word. It keeps grounding, but the row still reads as cited, and the mark is a new optional `StudyRow`
+     column (authored, minor-legal, full cost under the authoring gate).
+4. RM494's breadth ordering and finding stay either way: they cover a drafter with no XML-derived column, and the
+   column covers what a count cannot.
+
+**Not proposed.** A curated list of method PMIDs, for RM494's reasons.
+
+**Residuals** none yet.
+
+## RM497 — a module with two weight scales can say so only in `weighting.note`, so a consumer sums them
+
+**Severity** low · **Status** open — **a minor, parked until a second module mixes two weight scales** (the pm, 2026-12-06; was 0.12's interview) ·
+**Owner** format (`VariantRow.weight`, `Weighting`) · **Motivating case** S176 in
+CONSUMER_SUGGESTIONS.md ([dna-seq/just-dna-compiler#54](https://github.com/dna-seq/just-dna-compiler/issues/54),
+just-dna-curation, 2026-11-29) · *related* RM92, S36, RM90
+
+**What was seen.** A downstream coronary module authors `weight` on two scales: −ln(OR) per effect-allele copy on its
+anchor GWAS leads, an expert's hand-set scale on its legacy rows. Its `weighting.note` says not to sum them; the
+just-dna-lite report sums every row's weight into one header number. Nothing a reader can parse says which row is on
+which scale.
+
+**What the format decided before** (RM92, shipped 0.6.0, `history/ROADMAP_HISTORY_0_6.md`): `Weighting` is
+module-wide free text (`scale`, `method`, `note`) **by design**: "a weighting methodology is module-wide, and
+repeating it on every row is exactly the authoring burden the human-authorable gate exists to price." A per-row
+*precedence* rule was refused because it "puts two methodologies in one summable column"; "a consumer picks a table
+wholesale rather than blending row by row." This module is the case that premise did not foresee: two methodologies
+in one module, by the author's choice, already stated in prose.
+
+**The fork (the maintainer's):**
+
+- **Keep RM92's premise:** one module, one scale. The answer is to split the module by scale, today, with nothing
+  built. Its cost: S36 refused a split when the criterion was source coverage, because membership churns with every
+  new paper. Here the criterion is a curation tier, which may churn less, but a legacy row promoted to an anchor still
+  moves between modules.
+- **Widen it:** label the scale where it varies. Either the reporter's option 1 (an optional `weight_scale` id on
+  `variants.csv`, with `weighting.scales` naming each id's formula, cap and whether it sums with others), or option 2
+  (`weighting.scales` with row selectors, no new column). Both are minor-legal (new optional column or field). Option
+  1 is explicit per row and survives reordering; option 2 spares the table but makes a selector grammar, a second way
+  to name rows. A label differs from the refused precedence rule: it says which scale a number is on rather than
+  choosing between two numbers.
+
+**Nothing to build before the fork.** A consumer fix (render per scale) needs the field first, as the reporter says.
+
+**Sized (the pm, 2026-12-04): a minor, 0.12, its fork in 0.12's interview.** It reopens a decision the maintainer
+made (RM92) and each arm has a real cost, so it is an even minor's item under tic/tac. If the answer is "widen",
+the pm's recommendation for the interview is option 1, a per-row `weight_scale` id: it names rows the way the table
+already does, where option 2 adds a selector grammar. The reporter can split the module today with nothing built.
+
+**The motivating case withdrew (S177, 2026-12-04, a comment on #54).** just-dna-curation's maintainer decided its modules carry no per-variant weights (direction and evidence tier per row; an overall number only from a published polygenic score), and the coronary module now writes every `weight` empty (just-dna-curation@4603716). The reporter no longer needs this to ship, and says the gap stands for any module that sums weights. So no module known to us mixes two scales today: severity drops to low, and whether 0.12 still asks the fork, or the item parks until a second module mixes scales, is the pm's to place.
+
+**Placed (the pm, 2026-12-06): parked, out of 0.12's interview.** With the coronary module's weights empty, no module
+known to us puts two scales in one `weight` column, so RM92's premise has no case against it and the fork would be
+asked over a hypothetical. **Unparks when** a module authors `weight` on two scales, or its author says they want to
+and cannot. Either can happen with this unbuilt (just-dna-curation did exactly that, stating it in `weighting.note`),
+so the gate is honest (the gate audit has its row). If it unparks, the recommendation above stands: option 1.
 
 **Residuals** none yet.
 
@@ -2957,6 +3024,9 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM450** — a snapshot pull takes no lock (parked 2026-11-18) | a pull seen to leave a wrong file or record, or a host that runs two pulls into one cache | **Sound.** Either can happen while it is parked; nothing needs the lock to exist first. |
 | **RM15** / **RM69** / **RM52** and the 1.0 queue | a major-version bump | **Sound, and not this kind of gate.** A release boundary is a schedule, not a satisfier. |
 | **RM457** — a public read of a lead parquet's row grain | a second consumer maps the grain by hand, or asks for the read | **Sound.** A consumer can meet the gap with the read unbuilt; just-dna-lite did (S159). Parked 2026-11-26. |
+| **RM483** — no lane places the GRCh38 FASTA (parked 2026-11-28) | a host asks for it, or a second host provisions one by hand | **Sound.** Both happen with the lane unbuilt; the registry already provisions its own. |
+| **RM484** — `draft-panel` cannot write the merged block in place (parked 2026-11-28) | an author asks to edit it in place, or reports a lost paste | **Sound.** An author meets the paste today. |
+| **RM497** — a scale label for `weight` where one module mixes two | a module authors `weight` on two scales, or its author asks to | **Sound.** A module can mix scales and say so in `weighting.note` with the label unbuilt; just-dna-curation's coronary module did (S176) before withdrawing it (S177). Parked 2026-12-06. |
 
 **What the sweep did not find, stated so it is not re-run for a while.** No gate anywhere is parked on
 a *consumer report that would have to describe the unbuilt thing* — the `Sn` inbox is a channel
@@ -2979,8 +3049,6 @@ maintainer highlights touches it, or the roadmap is empty. One line each, so the
 - **The S85 warning "recorded as unresolved" fires for an rsID+coordinate pair** (written `authored`/`resolved`; since 0.7) and for an
   rsID-only subject whose placement `--rederive` carries (RM382). Wrong words on a correct table. Unparks on a report of it.
 - **RM391's test fence lets a loopback `HTTPS_PROXY` through.** No proxy is set on any machine that runs the suite. Unparks when one is.
-- **The regex timeout counts the worker's start-up** (0.4 s under forkserver), so `test_literature.py`'s catastrophic-regex test cannot
-  fail. Since 0.7. Unparks when that bound guards a real regex.
 - **A ClinVar witness on another contig reads `unplaced`** (`placement.py` `events.counterparts` needs the same contig). Measured: 0 of
   145 corpus rows. Unparks on the first real one.
 - **`test_acmg.py` depends on the working directory** (fails from `enricher/`). Since 0.7. Unparks when the suite runs per package.
@@ -3572,7 +3640,7 @@ likely to be working on interactively. `_vrs_coverage`'s grouping already exists
   from, and `refresh_sidecar` will not backfill a sidecar that is already present. A conditional
   warning, or carrying `panel` into `manifest.json` the way `weighting` is, would settle it.
   **Update:** S69 shipped the message half (the warning stopped claiming nothing else is lost); the
-  home-for-the-three-fields half is [RM265](ROADMAP_0_10.md#rm265--the-panel-deprecation-has-no-accepted-signal-on-the-replaced-branch-the-warning-fires-whether-or-not-you-need-the-three-fields-it-tells-you-to-keep-the-block-for)
+  home-for-the-three-fields half is [RM265](ROADMAP_HISTORY.md#rm265--the-panel-deprecation-has-no-accepted-signal-on-the-replaced-branch-the-warning-fires-whether-or-not-you-need-the-three-fields-it-tells-you-to-keep-the-block-for)
   (S114), which showed the replaced-branch warning is unclearable for a module that needs them.
 
 ### Absences that pass in silence (compiler)

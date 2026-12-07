@@ -18,7 +18,7 @@ with the date in the name.
 | --- | --- | --- |
 | Additional Terms of Service | "Last Modified: September 8, 2026", `alphagenome_additional_tos.pdf` sha256 `0a1b52c4…` | "Last Modified: November 6, 2026", `alphagenome_additional_tos_2026-11-06.pdf` sha256 `191795b6…`, from `https://storage.googleapis.com/alphagenome/terms/20261106/AlphaGenome%20Services%20Additional%20Terms%20of%20Service%20-%20English.pdf` |
 | Output Terms of Use | "Effective: June 25, 2025", `alphagenome_output_terms.pdf` sha256 `a1293588…` | `alphagenome_output_terms_2026-10-09.pdf` sha256 `3df37d06…`, from `https://storage.googleapis.com/alphagenome/terms/20260909/AlphaGenome-Output-Terms-of-Use.pdf` |
-| Download page (who is in the Permissive class) | saved signed-in 2026-09-10, `alphagenome_download_page.html.gz` | **not re-read**: it is sign-in gated (see below) |
+| Download page (who is in the Permissive class) | saved signed-in 2026-09-10, `alphagenome_download_page.html.gz` | **re-read 2026-12-06** from the maintainer's signed-in save: its classification verbatim in `alphagenome_download_page_2026-12-06.json`, read out in `alphagenome_download_page_2026-12-06.txt` (the whole page stays out of git: it carries the account's name and email). The Additional Terms re-saved the same day are word for word the 2026-11-06 text |
 | Model Parameters Terms of Use | none | not vendored; the new training exception names it, and nothing here uses Model Parameters |
 
 The Output Terms' date is given in three ways, and they are recorded as found: the PDF's URL path says
@@ -77,9 +77,22 @@ These parts are unchanged word for word:
 - `alphagenome_atlas` `commercial_use=False`: Output is still "for non-commercial use only".
 - `redistribution=True` on both rests on the maintainer's 2026-09-10 reading of prohibition 1b's carve-out. That
   text is identical in both new documents.
-- Not measured: the download page that decides membership of the Permissive class. It is sign-in gated and this
-  seat cannot re-fetch it. `commercial_use=True` and the builder's two refusals by name still rest on the
-  2026-09-10 save. A re-save from a signed-in browser is the person's to make.
+- Not measured then: the download page that decides membership of the Permissive class (sign-in gated). Measured
+  2026-12-06, below.
+
+### The download page, re-read 2026-12-06: AVI is still Permissive
+
+- `alphagenome_avi` `commercial_use=True` **holds**: AVI SNV scores (`avi_scores_snvs_tabix.zip`, 88.5 GB) are
+  still in the Permissive section. The heading lost "for commercial and non-commercial use"; the Additional Terms
+  name the section, not the heading's tail, so it is the same class.
+- **The Permissive section grew**: six AlphaGenome 1 motif lookup tables (`MOTIFS_README.md` and five parquet
+  files, 1 to 286 MB) are commercially usable now. A lever, not a defect: sent to the lead.
+- **The non-commercial section grew** to 56 files: AlphaGenome 2 predictions (3.2 GB) and 52 motif-instance
+  archives. `MOTIFS_README.md` sits in both sections at one URL; recorded, not resolved.
+- **Our code:** `alphagenome_avi_build.FOREIGN_ARTIFACTS` refuses two names, and the header check after it refuses
+  any other file, so none of the new non-commercial files can enter the AVI lane. What is stale is prose: "the
+  three bulk artifacts" (`alphagenome_avi_build.py:261`, `licensing.py`'s comment over `ALPHAGENOME_AVI_TERMS`,
+  CLAUDE.md's `ALPHAGENOME_ATLAS` line) now undercounts both sections. Sent to the lead.
 
 ### Who is bound by which training bar
 

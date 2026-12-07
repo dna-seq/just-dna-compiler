@@ -156,6 +156,10 @@ ACMG_SUBDIR: str = "acmg_sf"
 #: STRchive's is a **JSON catalogue**: `STRchive-loci.json` + `release.json`, also no `data/`. It is
 #: the upstream file verbatim beside the provenance of the fetch, because a repeat catalogue is read
 #: whole rather than queried. MIT-licensed, so unlike the two beside it this one may be published.
+IPD_IMGT_HLA_SUBDIR: str = "ipd_imgt_hla"
+IPD_IMGT_HLA_CACHE_VAR: str = "JUST_DNA_IPD_IMGT_HLA_CACHE"
+IPD_ALLELE_FILES: tuple[str, str] = ("Allelelist.txt", "Deleted_alleles.txt")
+
 STRCHIVE_SUBDIR: str = "strchive"
 
 #: The regulator drug labels are a **second** ClinPGx archive with its own release cadence, so they
@@ -224,11 +228,11 @@ ENSEMBL_RSID_INDEX_SUBDIR: str = "ensembl_rsid_index"
 # Named here rather than as a literal inside each resolver (S89, RM184), so `caches.CACHE_LANES`
 # can carry the variable that steers a lane as a field — `env_var` — and a consumer generating a
 # `.env.template`, clearing its test environment, or auditing which caches were provisioned by
-# variable reads the registry instead of hand-keeping fourteen names. `CACHE_BASE_VAR` is the one
-# variable no lane owns: it moves every lane's default directory at once. Every string here is the
-# whole set — a test walks this module for `JUST_DNA_*` values and asserts the lanes claim exactly
-# those, so a resolver reading a variable no lane names fails the walk.
+# variable reads the registry. The base moves every lane's default directory. The answer store
+# also lives under that base, but its own override points to a private SQLite file outside the lanes.
 CACHE_BASE_VAR: str = "JUST_DNA_PIPELINES_CACHE_DIR"
+ANSWER_STORE_VAR = "JUST_DNA_ANSWER_STORE"
+ANSWER_STORE_FILENAME = "live-answers.sqlite3"
 ENSEMBL_CACHE_VAR: str = "JUST_DNA_ENSEMBL_CACHE"
 CLINVAR_CACHE_VAR: str = "JUST_DNA_CLINVAR_CACHE"
 CONSTRAINT_CACHE_VAR: str = "JUST_DNA_GNOMAD_CONSTRAINT_CACHE"
@@ -837,6 +841,19 @@ def env_value(var: str) -> str | None:
     return dotenv_values(path).get(var)
 
 
+def answer_store_path(explicit: Path | None = None) -> Path | None:
+    """An explicit file or existing directory, then the setting (empty disables), then the cache base."""
+    if explicit is not None:
+        return explicit
+    value = env_value(ANSWER_STORE_VAR)
+    if value == "":
+        return None
+    if value is not None:
+        return Path(value)
+    base = env_value(CACHE_BASE_VAR) or user_cache_dir(appname=APPNAME)
+    return Path(base) / ANSWER_STORE_FILENAME
+
+
 def missing_credential_reason(var: str) -> str:
     """Why `$var` is unusable — **absent** and **exported empty** are two states, not one.
 
@@ -1219,6 +1236,24 @@ def _resolve_named_cache(
     if holds_snapshot_payload(search, payload_filename=payload):
         return search
     return None
+
+
+def default_ipd_imgt_hla_cache_dir(*, load_dotenv_file: bool = True) -> Path:
+    """The IPD-IMGT/HLA lane directory under the host's configured cache base."""
+    return _cache_dir(IPD_IMGT_HLA_SUBDIR, load_dotenv_file=load_dotenv_file)
+
+
+def resolve_ipd_imgt_hla_reference(
+    ipd_imgt_hla_cache: Path | None = None,
+    *,
+    load_dotenv_file: bool = True,
+) -> Path | None:
+    """The pair of lists, their licence and their commit record are one snapshot."""
+    default = default_ipd_imgt_hla_cache_dir(load_dotenv_file=load_dotenv_file)
+    directory = Path(ipd_imgt_hla_cache or os.getenv(IPD_IMGT_HLA_CACHE_VAR) or default)
+    files = [directory / SNAPSHOT_DATA_DIRNAME / name for name in IPD_ALLELE_FILES]
+    files.extend((directory / SNAPSHOT_LICENSE_FILENAME, directory / RELEASE_FILENAME))
+    return directory if all(path.is_file() for path in files) else None
 
 
 def default_acmg_cache_dir(*, load_dotenv_file: bool = True) -> Path:

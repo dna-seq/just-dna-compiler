@@ -1235,9 +1235,8 @@ def _facts_of(spec: Path, name: str) -> list[dict]:
     path = spec / name
     if not path.exists():
         return []
-    return [
-        {k: v for k, v in row.items() if k != "fetched_at"} for row in csv.DictReader(path.open(newline=""))
-    ]
+    with path.open(newline="") as handle:
+        return [{k: v for k, v in row.items() if k != "fetched_at"} for row in csv.DictReader(handle)]
 
 
 def _unread(tmp_path: Path, dataset: str, parts_total: dict | None) -> Path:

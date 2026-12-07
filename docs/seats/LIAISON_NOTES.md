@@ -2,7 +2,35 @@
 
 The liaison's working state, rewritten to the present before each reset.
 
-## State on 2026-11-05 (machine october)
+## Now (2026-11-29, machine october): open items, in order
+
+1. **Fourth bump done 2026-12-01** (c579b84c lock, faaba834 ledgers, pushed): fifteen moves, polars 2.2.0 in, duckdb
+   held on 1.5.6 (RM344 open), suite 8364 green, ruff clean. Main had moved by a pm notes commit, so the branch's two
+   commits were cherry-picked (branch unmerged by ancestry, added to desk #515). Sent to the lead (644942826): rebuild
+   clinvar (two weeklies), strchive (v2.29.1), mitomap (dump 2026-11-25); the lead built clinvar_2026-11-29 and strchive_v2.29.1 (uploads wait on desk #528; mitomap on desk #495), and fixed the test-code ResourceWarnings (9057c2dd), 74 under
+   `-W default`. **Next bump Tuesday 2026-12-08.** Run the suite as the background command itself, never `( ... ) &`
+   inside one: the subshell dies with its parent. Ensembl monthly re-checked 2026-12-01 (nothing fired; trigger 5 restated to dbSNP past 157), next 2027-01-04.
+2. **Reflect lines** due 2026-11-29 (base v0.1.259) and 2026-12-01 (base v0.1.266): the nightly retro files them.
+3. **0.10.0 on PyPI 2026-12-06 16:47Z** (all three packages; the lead told the registry and module-creator leads,
+   647524278). Told by this seat the same day: just-dna-lite by an uncommitted note in its tree,
+   `docs/UPSTREAM_RELEASE_0_10_from_just-dna-compiler.md` (its lock on 0.9.0 at 85a04e5); longevity-loci through
+   desk-winternewt/secretary and the embassy (647534812). 0.10.0 floors polars `>=1.42`, so polars-bio's cap blocks no
+   one's upgrade. Forward any answer to lead and pm.
+4. **polars-bio** caps `polars<2.2` (0.38.0, re-read 2026-12-01 02:53Z; our lock is on 2.2.0 since that day): just-dna-lite and just-vcf hold on polars 2.1 until it
+   widens; re-read at each polars-bio release. just-vcf's upstream liaison waits for polars-bio too.
+5. **No-AVX2 check recipe** (whale, an Ivy Bridge Xeon, needs `[compat]`): `apt-get download qemu-user`, `dpkg-deb -x`
+   into the scratchpad, `qemu-x86_64 -cpu IvyBridge` (control: AVX2/BMI2/FMA SIGILL). Run QEMU inside
+   `uv run --isolated ... sh -c` so the env lives; xdist workers escape the emulator, so shard by hand.
+6. **The person's, waiting, on the desk (`fogbank-isles/desk`):** #348 (VCF filing) still open, default stands.
+   #515 done by the person (one branch left, `liaison/deps-2026-12-01`, both commits on main; theirs to `-D`).
+   #516 done 2026-12-06: page re-read, AVI still Permissive, vendored as its classification only (f513a1f3);
+   the motif-table lever and the stale "three artifacts" prose sent to the lead (647537089). Told the person that
+   the 2026-09-10 `alphagenome_download_page.html.gz`, tracked in this public repo, carries their name and email;
+   removing it rewrites history, theirs.
+
+Lesson (twice, 2026-11-24 and 2026-11-26): never type an id into a message before it exists; send, then cite.
+
+## State on 2026-11-05 (machine october), kept as reference
 
 **Kit pin: no longer this seat's step (2026-11-22).** The kit's seat-builder (D193, agent-chat 642569997 and
 642570028) gives the lead the duties `pin-mover automode-rules`; the lead's priming already names it ("No tooling
@@ -11,7 +39,7 @@ Until then the liaison reacts to a release announcement and leaves the pin alone
 (the lead moved it to v0.1.259 the same day, 7595689e). reflect after 2026-11-29: classes/base/BASE.md as of v0.1.259 (an unlocked worktree is said as a paste-ready `unlocked: to delete <cmd>` line). reflect after 2026-12-01: classes/base/BASE.md as of v0.1.266 (a diary beside the notes, "Your own reset", `watchdog.sh forward`, the watchdog's typed wake prompt). Duckdb's ledger read mark is `2.0.1` since 2026-11-20 (01b9405d).
 
 **Ledgers:** `docs/UPSTREAM_GA4GH_VRS.md`, `docs/UPSTREAM_POLARS.md`, `docs/UPSTREAM_DUCKDB.md`, `docs/UPSTREAM_ENSEMBL.md` (a standing watch with no clone or watcher, handed over by the lead
-2026-11-04; re-checked by hand monthly, next 2026-12-04). Read marks:
+2026-11-04; re-checked by hand monthly, next 2027-01-04). Read marks:
 ga4gh.vrs 2.3.3 (pre-releases read through 2.4.0-a6), polars `py-2.2.0`, duckdb `2.0.1`. Installed (`uv.lock`):
 2.3.3, 2.1.0, 1.5.6 (since the 2026-11-17 bump). `mkdocs.yml` `not_in_nav` carries `UPSTREAM_*.md`.
 `docs/UPSTREAM_DATA_SOURCES.md` (since 2026-11-07, the maintainer's ask): one row per cache lane, available /
@@ -138,10 +166,11 @@ release that floors 0.9, the lane reply naming the compare per key column; told 
 the declaration lives in `just_dna_enricher.key_compare`, and told our lead to keep that module name stable) (uncommitted in their inbox, their triage told in agent-chat
 641541806), for the lead's RM430 follow-up: their lane lookup compares a key cell exactly (`cast(String).is_in`,
 read at their e0129b8), so a folded gene key or a member of a `;`-joined cell comes back short. Our 0.9 reads Hugging
-Face for those columns meanwhile.
+Face for those columns meanwhile. **S36 shipped** in just-dna-registry 0.35.0 (PyPI 2026-11-28, read 2026-11-30 17:52Z; their 3094e6a): the
+lane reply compares per `KEY_COMPARES` and names it in `compares`; both servers on 0.35.0. Relayed to lead and pm
+(644824651): the Hugging Face route may go when they place it.
 
-**Push:** origin/main holds every liaison commit through 5611ea91; the notes commits after it wait for the lead's
-next push (a push of mine was refused by auto mode, kit #332). The liaison pushes only its own ledgers and notes, and only as a fast-forward that carries no other seat's
+**Push:** the liaison pushes its own commits to main (every one through 8bea1d6c is on origin). The liaison pushes only its own ledgers and notes, and only as a fast-forward that carries no other seat's
 commit.
 
 **Role change read (v0.1.137, 2026-11-06):** the role adds "An in-house release" (the liaison takes the mechanical

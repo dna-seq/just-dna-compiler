@@ -25,6 +25,7 @@ from just_dna_enricher.caches import LANES_BY_NAME, RebuildRequest
 from just_dna_enricher.cli import app
 from just_dna_enricher.clinvar_gkm import (
     ALLELE_FILE,
+    CLINVAR_GKM_BASE_URL,
     CLINVAR_GKM_SOURCE,
     VARIATION_FILE,
     ClinVarGkmClient,
@@ -390,7 +391,10 @@ def test_latest_release_or_none_logs_why_a_frozen_line_was_withheld(caplog: pyte
 
 @pytest.mark.parametrize("legacy", [False, True], ids=["current", "without-status"])
 def test_latest_release_reads_current_and_legacy_indexes(legacy: bool) -> None:
+    # The slice is v1/1.2's index as served on 2026-11-26; the pin moves with the source's line (RM499), so the
+    # recorded index is relabelled to the pinned line rather than re-recorded beside a 1.2 manifest.
     index = json.loads((SLICE / "index.json").read_bytes())
+    index["line"] = CLINVAR_GKM_BASE_URL.removeprefix(f"{index['base_url']}/")
     if legacy:
         del index["status"]
     client, _ = _line_client(httpx.Response(200, json=index), line=index["line"])

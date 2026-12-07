@@ -19,7 +19,7 @@ The snapshot ships as parquet only (built by `clinvar_build`, `[dev]`); there is
 
 import logging
 from collections import defaultdict
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 
 import duckdb
@@ -385,3 +385,34 @@ def citations_for(reference: Path, variation_ids: list[str]) -> dict[str, list[s
     for variation_id, pmid in rows:
         found[str(variation_id)].append(str(pmid))
     return dict(found)
+
+
+def _citation_breadth(reference: Path, pmids: Collection[str]) -> dict[str, int]:
+    """`pmid -> how many variations ClinVar links it to`, read off the same citations table (RM494).
+
+    The drafter's measure of how specific a paper is. A classification framework is cited by the
+    submitter of every variant it was used on (ACMG/AMP 2015, `25741868`, is linked to 900,244
+    variations in `clinvar_2026-11-15`), while a study of a variant is linked to a handful, and the
+    table carries no citation type to tell the two apart (`var_citations.txt` has none). A count is
+    evidence about the paper, never a verdict: the drafter orders by it and reports it, and drops
+    nothing for it. `{}` when the table is absent or nothing was asked, as `citations_for`.
+    """
+    parquet = Path(reference) / CITATIONS_DIRNAME / "citations.parquet"
+    wanted = sorted(set(pmids))
+    if not parquet.is_file() or not wanted:
+        return {}
+    pattern = str(parquet).replace("'", "''")
+    con = duckdb.connect(":memory:")
+    try:
+        placeholders = ", ".join("?" for _ in wanted)
+        rows = con.execute(
+            f"""
+            SELECT pmid, count(DISTINCT variation_id) FROM read_parquet('{pattern}')
+            WHERE pmid IN ({placeholders})
+            GROUP BY pmid
+            """,
+            wanted,
+        ).fetchall()
+    finally:
+        con.close()
+    return {str(pmid): int(count) for pmid, count in rows}

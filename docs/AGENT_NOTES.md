@@ -413,8 +413,10 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   The warning has no code of its own in 0.8.9: a code added in a patch is an old-reader break
   (`warnings_summary`'s keys are a closed vocabulary), and an uncoded sentence cannot ship because
   `findings.classify` refuses a part-classified channel. So each sentence borrows the code of what the
-  row became, `rsid_no_hosting_locus` or `rsid_expanded_to_multiple_loci`, and 0.9 adds
-  `rsid_genotype_reads_as_two_events` (`@warning-code-names-the-finding`).
+  row became, `rsid_no_hosting_locus` or `rsid_expanded_to_multiple_loci`, through 0.9. RM460 gives
+  the fill sentences `rsid_genotype_reads_as_two_events` in 0.10. When authored coordinates claim every
+  spelling, the skipped fill counts there too, though the row keeps no position: a code names its fix, not what
+  the row became (desk #469, the maintainer; `@warning-code-names-the-finding`).
 
 - `@rsid-not-per-allele` — **An rsID is position/multi-allelic-level, not per-allele.** One rsID (`rs33922842`) legitimately spans
   pathogenic + benign + uncertain alleles at one locus, so clinical identity keys on `variant_key`+
@@ -1712,7 +1714,10 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
 - `@regex-timeout-process` — **A thread-based regex timeout is a trap.** `re` cannot be interrupted, threads cannot be killed, and
   the interpreter joins `ThreadPoolExecutor` threads at exit — so the obvious implementation returns
   `None` on schedule and then hangs the process on the way out. `literature.regex_matches` uses a
-  killable child process. Don't "simplify" it back to a thread.
+  killable child process. Don't "simplify" it back to a thread. **And the clock starts at the child's ready
+  signal, never at `start()` (RM471):** a `join(timeout)` on the child charged its start-up to the match, which under
+  `forkserver` is an interpreter importing the enricher (2 to 4 s at load 69), so a trivial pattern read as having
+  exceeded its bound and a 0.25 s test of a catastrophic pattern passed without the pattern ever running.
 
 - `@literature-writer-derived` — **The enricher's `literature.csv` writer is derived from the model.** `_FIELDNAMES` was a hand-kept
   literal and `_write_literature_csv` a per-column dict — the `SOURCES_FIELDNAMES` shape, which lost

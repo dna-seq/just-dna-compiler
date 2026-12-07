@@ -4,8 +4,16 @@ Every expectation here is computed from the model or the vocabulary rather than 
 member added to either is covered without editing a list — the rule these tests exist to keep.
 """
 
+import json
+from pathlib import Path
+
 import pytest
-from just_dna_format.gene_validity import GENE_VALIDITY_FACT_FIELDS, GeneValidityRow
+from just_dna_format.gene_validity import (
+    CURRENT,
+    GENE_VALIDITY_FACT_FIELDS,
+    GeneValidityRow,
+    classify_currency,
+)
 from just_dna_format.integrity import gene_validity_signature
 from just_dna_format.vocab import (
     ORDERED_GENE_VALIDITY,
@@ -159,3 +167,31 @@ def test_a_row_must_name_its_gene_and_its_release() -> None:
         _row(gene="   ")
     with pytest.raises(ValidationError):
         _row(dataset="")
+
+
+def test_provisional_is_valid_and_off_the_strength_ladder() -> None:
+    assert _row(classification="provisional").classification == "provisional"
+    assert "provisional" not in ORDERED_GENE_VALIDITY
+
+
+def test_hoxa13_locus_ids_identify_independent_current_claims() -> None:
+    fixture = Path(__file__).resolve().parents[2] / "assets" / "strchive_validity_slice.json"
+    loci = [r for r in json.loads(fixture.read_text()) if r["gene"] == "HOXA13"]
+    rows = [
+        GeneValidityRow(
+            gene=locus["gene"],
+            assertion_id=locus["id"],
+            classification=locus["evidence"][0].lower(),
+            disease_id=f"MONDO:{locus['mondo'][0]}",
+            dataset="strchive_v2.26.0",
+            submitter="STRchive",
+            source="strchive",
+        )
+        for locus in loci
+    ]
+    current = {
+        row.assertion_id
+        for row, verdict in zip(rows, classify_currency(rows), strict=True)
+        if verdict == CURRENT
+    }
+    assert current == {locus["id"] for locus in loci}

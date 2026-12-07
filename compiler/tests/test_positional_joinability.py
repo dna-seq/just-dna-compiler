@@ -18,6 +18,7 @@ CSVs, never off a data dump.
 
 import csv
 import io
+import shutil
 from pathlib import Path
 
 import pytest
@@ -28,6 +29,7 @@ from just_dna_compiler.compiler import (
     compile_module,
     validate_spec,
 )
+from just_dna_compiler.compiler.positional import _NAMELESS_REMEDY
 from just_dna_format.base import derive_variant_key
 from just_dna_format.pgx import HaplotypeRow, PharmVariantRow
 
@@ -221,3 +223,74 @@ def test_the_ordinary_no_table_case_still_recommends_enrich(tmp_path: Path) -> N
     spec = _pharm_spec(tmp_path / "bare38", coordinates=False, resolution=False)
     finding = _finding(validate_spec(spec).warnings, "pharm_variants.csv")
     assert finding is not None and "just-dna-enricher enrich" in finding
+
+
+# ── RM491 (S170): a heteroplasmy row naming no variant is not told to join by rsID or run enrich ──
+
+_MT = _EXAMPLES / "mt_heteroplasmy"
+
+
+def _mt_spec(tmp_path: Path, *, rsid_rows: bool) -> Path:
+    """`mt_heteroplasmy` cut to m.3243A>G's blood bins with their identity emptied; with `rsid_rows`,
+    the same bins again under m.3243's rsID and no coordinate, so the table holds both shapes."""
+    spec = tmp_path / "mt"
+    shutil.copytree(_MT, spec)
+    (spec / "verification.json").unlink(missing_ok=True)
+    source = [
+        r
+        for r in _rows(spec / "heteroplasmy.csv")
+        if r["start"] == "3243" and r["tissue"] == "blood" and r["unresolved"] == "false"
+    ]
+    assert source, "the example carries m.3243A>G's blood bins"
+    out = []
+    for r in source:
+        out.append({**r, "rsid": "", "chrom": "", "start": "", "ref": "", "alts": ""})
+    if rsid_rows:
+        out += [{**r, "rsid": "rs199474657", "chrom": "", "start": "", "ref": "", "alts": ""} for r in source]
+    fields = ["rsid", *source[0].keys()]
+    with (spec / "heteroplasmy.csv").open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(out)
+    return spec
+
+
+def _hetero_finding(warnings: list[str]) -> str:
+    hits = [w for w in warnings if w.startswith("heteroplasmy.csv:") and UNJOINABLE_PHRASE in w]
+    assert len(hits) == 1, hits
+    return hits[0]
+
+
+def test_rows_naming_no_variant_get_the_authors_remedy_and_no_rsid_or_enrich_claim(tmp_path: Path) -> None:
+    spec = _mt_spec(tmp_path, rsid_rows=False)
+    n = len(_rows(spec / "heteroplasmy.csv"))
+    finding = _hetero_finding(validate_spec(spec, strict=True).warnings)
+    assert finding == (
+        f"heteroplasmy.csv: {n} of {n} row(s) {UNJOINABLE_PHRASE} and no rsid either, so they name no "
+        f"variant: {_NAMELESS_REMEDY}."
+    )
+    assert "joins by rsID only" not in finding and "enrich" not in finding
+
+
+def test_a_table_holding_both_shapes_keeps_the_enrich_remedy_for_the_rsid_rows_only(tmp_path: Path) -> None:
+    spec = _mt_spec(tmp_path, rsid_rows=True)
+    rows = _rows(spec / "heteroplasmy.csv")
+    keyed = sum(1 for r in rows if r["rsid"])
+    finding = _hetero_finding(validate_spec(spec).warnings)
+    assert finding.startswith(
+        f"heteroplasmy.csv: {len(rows)} of {len(rows)} row(s) {UNJOINABLE_PHRASE}, so this table joins by "
+        f"rsID only for {keyed} of them"
+    )
+    assert "run `just-dna-enricher enrich` first" in finding
+    assert finding.endswith(
+        f"The other {len(rows) - keyed} name no variant at all (no rsid and no chrom+start): {_NAMELESS_REMEDY}."
+    )
+
+
+def test_a_nameless_table_compiles_strict_and_the_compile_says_what_validate_said(tmp_path: Path) -> None:
+    """Legal on purpose (P8: a 0.4 gene-keyed table still compiles), so a warning, never a refusal."""
+    spec = _mt_spec(tmp_path, rsid_rows=False)
+    validated = _hetero_finding(validate_spec(spec, strict=True).warnings)
+    result = compile_module(spec, tmp_path / "out", strict=True)
+    assert result.success, result.errors
+    assert _hetero_finding(result.warnings) == validated

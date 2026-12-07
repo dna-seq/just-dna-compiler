@@ -50,6 +50,8 @@ grepping.
 The allocator writes here. A row below is a number some session has claimed; it moves to its page when
 the entry is written.
 
+- ✖ **RM485** — reserved and released without an item being written. The id is spent rather than free: ids are never reused, so a later reference to RM485 can only mean this.
+
 ## 🔒 The major bucket — unnumbered on purpose, and that is why it hides
 
 Everything needing a **major** lives in one table in

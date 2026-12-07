@@ -42,10 +42,9 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))  # triage_conf, beside this script
 import triage_conf as conf  # noqa: E402
+from ledger_markdown import fenced_lines
 
-PREFIX = conf.text("PREFIX", "S")
-INBOX = conf.path("INBOX", "docs/FEEDBACK.md")
-HISTORY = conf.path("HISTORY", None) or (INBOX.with_name(f"{INBOX.stem}_HISTORY{INBOX.suffix}") if INBOX else None)
+PREFIX, INBOX, HISTORY = conf.local_documents()
 _need = conf.need
 
 # A section is a top-level `## <PREFIX><n>` heading. `###` sub-headings fold into their parent: they
@@ -57,45 +56,6 @@ MARKER_RE = re.compile(r"<!-- *triaged:.*?sha +([0-9a-f]{12}) *-->")
 # A horizontal rule. Only ever stripped from the END of a body, where it is the furniture separating
 # this section from the next one rather than anything the reporter wrote — see `fingerprint`.
 RULE_RE = re.compile(r"^(?:-{3,}|\*{3,}|_{3,})$")
-# A fenced block opens on ``` or ~~~ indented up to three spaces, and closes on a run of the same
-# character at least as long carrying no info string. Everything inside is somebody's snippet.
-FENCE_RE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
-
-
-def fenced_lines(lines: list[str]) -> tuple[set[int], int | None]:
-    """(indices sitting inside a fenced code block, index of an unclosed opening fence or None).
-
-    **A `#` at column 1 inside a fence is a comment in a reporter's snippet, not a heading**, and
-    every span in both tools is bounded by headings. Treating one as a boundary truncates the span
-    — which blinds the ledger to the tail of a section and, because `triage-archive.py` shares
-    `BOUNDARY_RE`, cuts a report in half on the way to the history file. That is not hypothetical:
-    a report can spend a release split across the two documents while the archiver's own
-    verification reports it clean, because a fingerprint covers the reporter's prose and both
-    halves hash the same truncated body. See classes/triage/LOOP.md § 5.
-
-    An unclosed fence is returned rather than raised so the caller can refuse: with no closer the
-    scan swallows the rest of the document, which is a worse failure than the one this fixes.
-    """
-    inside: set[int] = set()
-    fence: str | None = None
-    opened_at: int | None = None
-    for i, line in enumerate(lines):
-        found = FENCE_RE.match(line)
-        if found:
-            run = found.group(1)
-            if fence is None:
-                fence, opened_at = run, i
-                inside.add(i)
-                continue
-            inside.add(i)
-            if run[0] == fence[0] and len(run) >= len(fence) and not found.group(2).strip():
-                fence, opened_at = None, None
-            continue
-        if fence is not None:
-            inside.add(i)
-    return inside, opened_at
-
-
 MARKER_ANY_RE = re.compile(r"<!-- *triaged:")
 
 

@@ -14,7 +14,7 @@ Drafted by the kit's seat-builder (2026-11-03) from the repository's own documen
 |---|---|
 | the charter | `docs/CONSTITUTION.md`, read whole before judging or changing anything; its why in `docs/CONSTITUTION_AMENDMENTS_HISTORY.md` |
 | the plan | `docs/ROADMAP.md` (open items), `docs/RM_TOC.md` (the index of every item and the history); a new id as `CLAUDE.md` says |
-| the scopes | the open minor's file (`docs/ROADMAP_0_10.md` since the 0.9.0 cut, 2026-11-26; a cut moves the closed one to `docs/history/`) and `docs/ROADMAP_1_0.md`, and the design threads in `docs/proposals/`: the pm's, which sizes a minor or a major and writes its plan and proposals; this seat executes what they settle |
+| the scopes | the open minor's file (`docs/ROADMAP_0_11.md` since the 0.10.0 publish, 2026-12-06; a cut moves the closed one to `docs/history/`) and `docs/ROADMAP_1_0.md`, and the design threads in `docs/proposals/`: the pm's, which sizes a minor or a major and writes its plan and proposals; this seat executes what they settle |
 | how an item ships | `docs/RELEASE_CYCLE.md`: one number per cut |
 | what shipped | `docs/CHANGELOG.md` |
 
@@ -33,12 +33,13 @@ including batch when needed. RMS are done in wroktrees, minors have own branches
 - **Orchestrating**: when a scope holds several independent items, this seat runs them as a batch, each in its
   own worktree, and merges each once its tests pass; triage's patches on `main` are triage's own.
 - **Codex builds, this seat merges and checks** (the person, 2026-11-26: "builder agent shall use Astra-6.2 fast
-  custom subagents to build, merging/QC is on Claude"). An item's build runs on GPT-6.2 Astra at Codex's fast service
-  tier, through a custom subagent: a project agent definition in `.claude/agents/` that runs `codex exec -m
-  gpt-6.2-astra -c service_tier=fast -s workspace-write -C <the item's worktree>` with the item's plan and reports
-  what it built (an unattended run of exactly that shape was checked on 2026-11-26). This seat writes the definition
+  custom subagents to build, merging/QC is on Claude"). An item's build runs on GPT-6.2 Astra at Codex's standard
+  service tier, through a custom subagent: a project agent definition in `.claude/agents/` that runs `codex exec -m
+  gpt-6.2-astra -s workspace-write -C <the item's worktree>` with the item's plan and reports what it built (an
+  unattended run of that shape, then with the fast tier, was checked on 2026-11-26). Not the fast tier: the person,
+  2026-11-28, "change codex subagents to non-fast settings, only seats get fast". This seat writes the definition
   once, hands each build to it, then reads every diff against its item and the charter, runs the tests at `nice -n
-  19`, and merges; a build that fails the check goes back to its builder with the finding, or this seat fixes it.
+  18` (the person, 2026-11-27), and merges; a build that fails the check goes back to its builder with the finding, or this seat fixes it.
   Agreed: nothing checks it.
 
 ## Handing to the other seats
