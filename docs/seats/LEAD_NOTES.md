@@ -72,10 +72,9 @@ Rewritten 2026-12-07 (unattended run, the person away since about 2026-12-02).
 - **First patch, on main:** DERIVATION_RECORDS' 0.10.0 comment now names RM487, RM488, RM490-RM494, RM499
   (23dccfcf); none moves a derived table (RM499 moves the build pin; a pull reads the hub's snapshot). The
   published 0.10.0 release record is left as tagged: no record was ever edited after its tag, and its claims hold.
-- **clinvar_gkm** on the hub is still clinvar_gkm_2026-10-24 (registry S178). The v1/1.3 rebuild
-  (clinvar_gkm_2026-11-29) is at `data/caches/rebuild-2026-12-04/clinvar_gkm`, dry run 3 files (re-run
-  2026-12-07). `blocked: desk #625` (filed 2026-12-07, its Your move posted). After the upload: `cache pull --only
-  clinvar_gkm`, tell just-dna-registry/liaison, and reword INTEGRATION_0_10.md:186 (triage, 798c72d1).
+- **clinvar_gkm**: the person uploaded clinvar_gkm_2026-11-29 (v1/1.3) to the hub on 2026-12-07 (desk #625, done);
+  pulled here the same day (`cache status`: present, 17.3 MB). INTEGRATION_0_10 § 1.7 reworded to the pull;
+  just-dna-registry/liaison told (S178).
 - AlphaGenome (liaison 647537089): prose fixed on main (98ae03ac); the motif-table lever is with the pm.
 - **0.10.0 released 2026-12-06** (tag `v0.10.0` on 7221b38f, GitHub release up, `0.10` merged into main).
 - Desk 2026-12-07: #528 updated (both halves on the hub) and Taken; #488, #490, #495 Taken.
