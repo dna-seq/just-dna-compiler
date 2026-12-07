@@ -26,7 +26,7 @@ Indexed in [RM_TOC.md](RM_TOC.md), which is the complete list and the place to l
 
 # 0.11's scope — fixes and decided work
 
-RM469 (decided fix work, built and held on `build/011-rm469`), RM459 (unblocked: the registry shipped its S36 in
+RM469 (decided fix work, built on `build/011-rm469` and merged into `0.11` on 2026-12-07), RM459 (unblocked: the registry shipped its S36 in
 just-dna-registry 0.35.0 on 2026-11-28), and the known issues 0.10 ships with, each placed in 0.11 by the pm on
 2026-11-28 and filed at the cut: RM472 to RM477 and RM479 to RM481 from the two review rounds' known-issue lists, RM478
 (R4's second half) and RM482 (single 4's wider walk). RM486, filed after the cut, joined on 2026-11-29 (the pm): it
@@ -37,7 +37,7 @@ table above is the list to count from; the pm sizes the minor and says when it s
 
 ## RM469 — the pinned-text walk sees only the texts 0.9 added, so a new text in a module older than 0.9 is held by nothing
 
-**Severity** low · **Status** open — **a minor, 0.11** (the pm, 2026-11-27: decided fix work, so the next odd minor under the tic/tac rule; it may be built early on a branch held for 0.11; from RM461's build) · **Owner** enricher
+**Severity** low · **Status** built, merged into `0.11` 2026-12-07 — **a minor, 0.11** (the pm, 2026-11-27: decided fix work, so the next odd minor under the tic/tac rule; it may be built early on a branch held for 0.11; from RM461's build) · **Owner** enricher
 (`test_every_new_text_is_pinned.py`, the emitted texts) · **Motivating case** RM461's fourth point, which its build in
 0.9 did not reach · *related* RM461, RM430
 
@@ -50,7 +50,18 @@ holds only the fragments 0.9's diff added, so a warning text added later to an o
 grep (`@warning-text-is-api`), and the walk over every module held to it by set equality, so a new text with no
 entry fails the suite. Filling it is the bulk of the work; the walk is small once the registry exists.
 
-**Residuals** none yet.
+**Built (2026-11-27, on its own branch, for 0.11).** The tests register a fragment for each emission
+and walk every hand-written enricher module in both directions. Existing assert pins keep their test
+files, and repeated calls each owe an entry. CLI output and exception messages stay outside the walk.
+Held on its branch until 0.11 opened, then merged into `0.11` (2026-12-07). It adds no runtime text or package version bump.
+
+**Built (2026-12-07, on the `build/011-rm469` branch).** The walk now counts `append` and `extend`
+on a warning list reached by name or attribute. Each list or tuple element passed to `extend` owes
+an entry, and a forwarded iterable owes one for its expression. The registry records the newly
+visible occurrences. Only the skipped-group diagnostic claims the assertion on “Ensembl group
+cadd: skipped”. This round changes tests and documentation only.
+
+**Residuals** None from the warning-list changes. CLI refusal texts outside the walk (98 stderr lines before a nonzero exit, 70 distinct message expressions, and 15 `BadParameter` sites): won't fix, the pm (2026-11-27): no consumer is known to grep CLI stderr: the consumers call the Python API, and a CLI caller acts on the exit code; a report of one grepping a refusal text reopens it as its own item (`@absence-is-weighted-by-the-base-rate`).
 
 ## RM459 — with the registry's proxy set and Hugging Face off, a gene lookup on clinpgx, cpic, drug_labels or civic answers could-not-ask
 
