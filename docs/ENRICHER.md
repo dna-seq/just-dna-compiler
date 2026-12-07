@@ -426,6 +426,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `concordance` | **0.7** (RM130): the other half of that check — the two verdicts, the per-authority calls behind them, and the writer that puts `clin_sig_concordance.csv` + `clin_sig_authority_calls.csv` beside the spec | format `concordance`, compiler `load_csv_rows` |
 | `clin_sig` | **0.7**: the one raw-significance → `VALID_CLIN_SIG` normalizer, shared by every source that reports one. Dependency-free on purpose, so a runtime pass reads it without the `[dev]` extra | format `VALID_CLIN_SIG` |
 | `net` | shared HTTP politeness: `PacingGate`, `batched`, `dedupe`, `attempt_floor`, and **`stream_to_file`** — the one body every bulk download in this package uses, atomic, translated and retried (RM187), with a 120 s timeout by default (RM421) | `httpx`, `tenacity` |
+| `_once` | Gives concurrent callers the result of one release probe, contig digest or reference build | standard library |
 | `answer_store` | Per-host online subject answers, release observations and per-run counts (RM468) | `sqlite3`, `locations` |
 | `eutils` | NCBI E-utilities client (esummary), shared by the literature and rsID checks | `httpx`, `tenacity` |
 | `literature` | pass 4: a module's citations (`studies.csv` + binning `pmid`s) → `literature.csv` (PubMed + Europe PMC), fulltext quote match, per-article licence, PMCID→PMID | `httpx`, `tenacity` |
@@ -783,7 +784,10 @@ may contain alt, patch and unplaced contigs. Two entries naming the same primary
 the reader refuses the index. In the Ensembl primary assembly trial all 25 chromosome lengths
 agreed, but only ten whole sequences matched. The reader saves the computed digests atomically in `<path.fa>.refget.json`
 and invalidates them when the size or modification time of the FASTA or index changes. On a read-only
-volume it logs once and shares the digests in memory across readers in the process.
+volume it logs once and shares the digests in memory across readers in the process. Concurrent
+requests for the same contig share one hash. Different contigs can hash in parallel, including while
+a completed digest is being written. One writer collects the digests that arrive during publication
+and saves them before it finishes.
 
 To plan an offline run, ask about the chromosomes its indels use. With a local FASTA, the mapping
 is keyed by canonical chromosome (`MT` for `chrM`). Each frozen `FastaContigIdentity` gives `chrom`,
@@ -2969,7 +2973,8 @@ The scope of a lookup determines its release-probe cost.
   checks the releases again. Remote seqrepo needs zero release probes in every case.
 
 `AnswerRun.current` returns the active run or a fresh one for a standalone call. `AnswerRun.release`
-holds the first probe result for that source, including an unknown release. `AnswerRun.count` adds
+holds the first probe result for that source, including an unknown release. Concurrent callers for
+the same source wait for that probe. Other sources can probe independently. `AnswerRun.count` adds
 subject counts, and `AnswerRun.report` returns one `AnswerUsage` record per source and release.
 `enrichment_answer_run` starts a fresh report even inside an existing run.
 
@@ -2993,8 +2998,11 @@ A subject the source explicitly answers as absent can be served again, including
 no-record response or NCBI's invalid-UID envelope. Refusals, outages, exhausted throttles, unreadable
 bodies and failed sequence reads are asked again. Local seqrepo reads use the existing memory memo.
 VRS normalization can still ask the underlying proxy for metadata or for bases outside its
-prefetched window. A damaged or inaccessible SQLite file logs a warning and the client continues live. SQLite transactions
-and WAL protect simultaneous users on the host. Source terms still apply and the store stays on that host.
+prefetched window. Each store operation opens its own SQLite connection. A busy connection or
+transaction gets one fresh attempt after a 50 ms backoff. Other connections can serve reads during
+the wait. If SQLite is still busy, or the file is damaged or inaccessible, the store logs the reason
+once and the client continues live. Later calls through that store instance bypass SQLite. SQLite
+transactions and WAL protect simultaneous users on the host. Source terms still apply and the store stays on that host.
 
 In Python, `enrich(spec_dir, answer_store=...)` accepts a path, an
 `answer_store.AnswerStore` instance, or `False` to bypass the store. Omit the parameter to use the
@@ -3615,9 +3623,10 @@ evidence that something upstream is wrong and silence a problem the author needs
 Rows with no coordinate, and rows whose `ref` is not plain ACGT (a symbolic allele, RM5), are not
 checked — abstaining beats inventing a verdict. Reads are cached by `(accession, start, end)`, so a
 module asking about one locus repeatedly costs one round trip, and the same `SequenceProxy` is shared
-with indel minting so a run builds one proxy in total (or none, when the caller passes one, RM404). Since
-0.9 its lazy build and its memo are under a lock, so parallel runs may share one proxy; the remote read
-is outside the lock, so a thread waits on another only for the dictionary. **The proxy memoizes answers
+with indel minting so a run builds one proxy in total (or none, when the caller passes one, RM404).
+Parallel runs may share one proxy. Callers that need the same reference build wait for its result.
+Building the reference, checking a local FASTA's stamps and reading bases all leave the interval
+memo's lock free. **The proxy memoizes answers
 only** (0.9, RM404): a failed build, a read that raised and a read that came back empty are held by the run
 that saw them. Call `sequences.held_by_one_run(proxy)` once per run and pass the returned view to its readers.
 Passing that view to `held_by_one_run` again returns the same view. The run asks a failed read once and a
