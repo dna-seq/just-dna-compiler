@@ -87,7 +87,18 @@ from an exact one (a field in the lane reply, or a registry version), which is t
 compares each key column of `POST /lanes/{lane}/{table}` as `KEY_COMPARES` says. What is left here is this item's
 design question: how the holder tells a folding proxy from an exact one before it sends those keys again.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** The holder sends folded and joined keys and checks
+each reply's `compares` against the local column's `described` text. If any requested fold or split
+is unconfirmed, the whole lookup falls to Hugging Face. With that route off, the refusal names the
+column and the needed and reported comparisons. Whole-cell exact keys still work with older proxies.
+The holder uses the lane reply directly and makes no registry version request.
+
+**Residuals** The registry's small JSON/CSV reader advertises `case-insensitively` for gene and symbol.
+Its STRchive and ACMG tables are outside the remote lane roster. The remote tables with declared folds
+or splits are parquet. Registry 0.35.0 reports `by gene_key` but lowercases stored gene symbols,
+whereas the local reader applies Unicode case folding. For example, a stored `ſLCO1B1` lowercases
+to `ſlco1b1` and folds to `slco1b1`. The holder trusts the stated comparison. Matching such spellings on the proxy
+requires its parquet filter to perform the fold it reports.
 
 ## RM472 — the answer store keeps an anchored indel's raw REST record, so a replay with no sequence service withholds what the live run anchored
 
@@ -104,7 +115,15 @@ local FASTA (RM385), so the case needs a store shared with a host that has none.
 **What it would be.** Store the anchored answer beside the raw one, or record that the replay needs a sequence read and
 say so in the could-not-ask reason. Either keeps the store's promise that a replay answers what the live run answered.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** The resolver saves each one-sided mapping’s anchor
+position and padded alleles in the same SQLite transaction as the raw REST answer. GET and batch
+replay use those alleles when the assembly and refget accession match. A 0.10 raw-only entry opens
+in place and acquires its anchor after a successful sequence read. An unavailable read leaves the
+mapping withheld and the diagnostic names its rsID, source and reason. The store uses additional
+keys in its existing table. A replay still needs the normal REST release probe, and a live record
+with a missing anchor is still ineligible for storage.
+
+**Residuals** none.
 
 ## RM473 — a corrupt IPD-IMGT/HLA snapshot reads as present, so status, pull and prepare report a lane enrich then cannot read
 
@@ -124,7 +143,7 @@ asks of every lane: the files' digests against `release.json`'s `source_sha256`,
 
 ## RM474 — the genotype-mismatch check reads `conclusion` only, so a register that names the wrong genotype goes unchecked
 
-**Severity** low · **Status** open — **a minor, 0.11** (a known issue of 0.10, review round 1's single 8, placed by the
+**Severity** low · **Status** built for `0.11` — **a minor, 0.11** (a known issue of 0.10, review round 1's single 8, placed by the
 pm 2026-11-28; filed at the 0.10.0 cut) · **Owner** compiler (`conclusion.py`, the genotype-mismatch check) ·
 **Motivating case** 0.10 review round 1 (Argon; read at `conclusion.py:77`) · *related* RM302
 
@@ -135,7 +154,12 @@ passes. A register is the author's own wording of the same claim, so the check o
 **What it would be.** Run the check over every stated register, and name the register in the warning. Pin the
 phrase (`@warning-text-is-api`).
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** The shared check reads the detailed conclusion and
+each optional wording declared by RM302's register model. Validate and compile group warnings by
+register and reason. A swapped pair requires reciprocal rows in the same register. Hints point to
+the affected cell. The change only diagnoses authored wording and adds no field or refusal.
+
+**Residuals** none.
 
 ## RM475 — the HLA name check reads `allele_function.csv` only, while diplotype and haplotype names carry HLA names too
 
@@ -185,7 +209,7 @@ detect same-size edits with a restored mtime belongs to RM480.
 
 ## RM477 — `layout.atomic_writer` writes every sidecar 0600, so a second account cannot read what the first wrote
 
-**Severity** low · **Status** open — **a minor, 0.11** (a known issue of 0.10, review round 2's R2, placed by the pm
+**Severity** low · **Status** built — **a minor, 0.11** (a known issue of 0.10, review round 2's R2, placed by the pm
 2026-11-28: fixed at the writer, the class; filed at the 0.10.0 cut) · **Owner** format (`layout.atomic_writer`) ·
 **Motivating case** 0.10 review round 2, R2 (two of three runs; ran) · *related* RM385
 
@@ -198,11 +222,18 @@ it writes is 0600.
 **What it would be.** The writer takes the mode of the file it replaces, or the process umask for a new one, for every
 caller at once. A test reads the mode back for each writer.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** The shared writer preserves the target's mode bits
+on replacement and applies the current umask on creation. C7 gave a fresh `.fai` ordinary creation
+permissions, but its separate rename also reapplied those permissions on a rebuild. `fasta index`
+now uses the shared writer. Tests read the modes back, refresh the refget cache on a real FASTA,
+and walk all three source trees for caller overrides. Existing `0600` files keep their mode until
+an operator shares them with `chmod`.
+
+**Residuals** none.
 
 ## RM478 — the tag tests skip when the clone has no tags, and nothing turns that skip into a failure in CI
 
-**Severity** low · **Status** open — **a minor, 0.11** (review round 2's R4, second half, placed by the pm 2026-11-28;
+**Severity** low · **Status** built — **a minor, 0.11** (review round 2's R4, second half, placed by the pm 2026-11-28;
 filed at the 0.10.0 cut) · **Owner** the suite (`conftest.release_tags`) and `.github/workflows/ci.yml` ·
 **Motivating case** 0.10 review round 2, R4 (two of three runs; read) · *related* RM441, RM399, RM435
 
@@ -213,7 +244,13 @@ they run there now, but a checkout that loses the tags again would turn them bac
 
 **What it would be.** An environment flag CI sets, under which an empty tag list fails instead of skipping.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** Both Python jobs set `JUST_DNA_REQUIRE_TAGS=1`,
+which makes an empty `release_tags` result fail fixture setup. The two workspace-version tests that
+read individual tags also request the fixture. Local checks can still use whichever history they
+could read before. The flag checks for an empty list. Each comparison decides which tag it needs
+when the list has entries, including the dependency-floor check for a version still being cut.
+
+**Residuals** none.
 
 ## RM479 — a FASTA removed in the middle of a run raises `FileNotFoundError` where the read should withhold
 
@@ -256,7 +293,7 @@ what the cache does and does not notice.
 
 ## RM481 — one mirrored site gets two contradictory sentences, "is not filled" and "so both are filled as before"
 
-**Severity** low · **Status** open — **a minor, 0.11** (a known issue of 0.10, review round 2's single 2, placed by the
+**Severity** low · **Status** built — **a minor, 0.11** (a known issue of 0.10, review round 2's single 2, placed by the
 pm 2026-11-28; older than 0.10; filed at the 0.10.0 cut) · **Owner** compiler (`resolution`, the mirrored-site
 settlement) · **Motivating case** 0.10 review round 2 (Grok; ran on `11:108256251:CT:C`) · *related* RM460, RM449
 
@@ -268,7 +305,13 @@ contradiction now sits under one code; it is older than 0.10.
 **What it would be.** Settle after the filter, one sentence per site, and a test asserting that no site is named by
 two sentences of that code.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** The compiler now chooses the warning after removing
+expansion members claimed by authored coordinate rows. It counts one finding per rsID and mirrored
+position. The review's deletion gets “is not filled on 11:108256251:CT:C” and the rsID row fills
+the insertion. This changes the warning and its count only. The RM449 fill rule still determines
+which rows reach the artifact.
+
+**Residuals** none.
 
 ## RM482 — the public-name walk sees classes and functions, so a new constant or type alias ships undocumented
 

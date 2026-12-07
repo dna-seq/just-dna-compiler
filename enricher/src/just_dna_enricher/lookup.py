@@ -45,7 +45,7 @@ from just_dna_enricher.clients import CLIENT_FIELDS as CLIENT_FIELDS
 from just_dna_enricher.clients import LookupClients as LookupClients
 from just_dna_enricher.clinvar import lookup_clin_sig
 from just_dna_enricher.clinvar import lookup_loci as clinvar_lookup_loci
-from just_dna_enricher.ensembl import EnsemblResolver
+from just_dna_enricher.ensembl import EnsemblResolver, _capture_replay_reasons
 from just_dna_enricher.eutils import EutilsClient, is_missing
 from just_dna_enricher.gnomad import GnomadClient
 from just_dna_enricher.grch37 import GRCH37_BUILD, Grch37Client, RsidRecovery, recover_rsid
@@ -535,7 +535,13 @@ def _lookup_live_loci(hint: VariantHint, rsid: str | None, clients: LookupClient
     """
     if not rsid or hint.loci:
         return
-    loci, source = clients.ensure("ensembl", EnsemblResolver).resolve_rsid(rsid)
+    with _capture_replay_reasons() as reasons:
+        loci, source = clients.ensure("ensembl", EnsemblResolver).resolve_rsid(rsid)
+    if reasons:
+        for reason in reasons:
+            hint.findings.append(Finding(None, None, "warning", reason))
+        if loci is None:
+            return
     if loci is None and source is not None:
         hint.findings.append(
             Finding(

@@ -20,6 +20,7 @@ from just_dna_compiler.compiler import compile_module, reverse_module
 from just_dna_compiler.compiler.reverse import reconstructed_projection
 from just_dna_compiler.compiler.validate import _validate_spec
 from just_dna_compiler.models import CompilationResult
+from just_dna_format.base import derive_variant_key
 from just_dna_format.findings import CodedWarning
 
 _YAML = (
@@ -229,20 +230,83 @@ def test_a_site_no_second_source_was_asked_about_keeps_the_expansion_and_says_so
     _assert_finding(spec, result, said)
 
 
-def test_an_authored_coordinate_row_wins_over_an_unwitnessed_expansion_onto_its_key(tmp_path: Path) -> None:
+@pytest.mark.parametrize("strict", [True, False])
+def test_an_authored_coordinate_row_wins_over_an_unwitnessed_expansion_onto_its_key(
+    tmp_path: Path, strict: bool
+) -> None:
     """RM449's own remedy, where no witness was asked: the coordinate row picks its event, and the rsID row's
     expansion onto that exact (variant_key, genotype) is dropped and named, never a strict duplicate."""
     rows = _HEADER + _RSID_ROW + ",11,108256251,CT,C,C/CT,risk,del,ATM\n"
     spec = _spec(tmp_path, rows, _S158_UNASKED_LOCI, "rs1057516393")
-    result = compile_module(spec, tmp_path / "out", strict=True)
+    result = compile_module(spec, tmp_path / "out", strict=strict)
     assert result.success, result.errors
     assert _placed(tmp_path / "out") == [
         (None, 108256251, "CT", ("C",), "del"),
         ("rs1057516393", 108256251, "C", ("CT",), "ins"),
     ]
     (said,) = [w for w in result.warnings if "which picks that event (RM449)" in w]
-    assert "11:108256251:CT:C" in said
+    assert "is not filled on 11:108256251:CT:C" in said
+    assert not [w for w in result.warnings if "108256251" in w and "both are filled" in w]
+    assert result.warnings_summary["rsid_genotype_reads_as_two_events"] == 1
     _assert_finding(spec, result, said)
+
+
+@pytest.mark.parametrize("claim_deletion", [False, True])
+def test_two_mirrored_sites_under_one_rsid_are_counted_separately(
+    tmp_path: Path, claim_deletion: bool
+) -> None:
+    # Give the review fixture a second placement to distinguish the site's count from the rsID's.
+    loci = _S158_UNASKED_LOCI + _S158_UNASKED_LOCI.replace("108256251", "5225481")
+    rows = _HEADER + _RSID_ROW
+    if claim_deletion:
+        rows += ",11,108256251,CT,C,C/CT,risk,del,ATM\n"
+    spec = _spec(tmp_path, rows, loci, "rs1057516393")
+    result = compile_module(spec, tmp_path / "out", strict=True)
+    assert result.success, result.errors
+    sites = {f"{r['chrom']}:{r['start']}" for r in csv.DictReader((_RES_HEADER + loci).splitlines())}
+    both_filled = [w for w in result.warnings if "no second source was asked" in w]
+    claimed = [w for w in result.warnings if "which picks that event" in w]
+    expected_claims = {"11:108256251"} if claim_deletion else set()
+    assert Counter(site for w in claimed for site in sites if site in w) == Counter(expected_claims)
+    assert Counter(site for w in both_filled for site in sites if site in w) == Counter(
+        sites - expected_claims
+    )
+    assert result.warnings_summary["rsid_genotype_reads_as_two_events"] == len(sites)
+
+
+def test_one_site_reports_different_genotype_fills_together(tmp_path: Path) -> None:
+    rows = _HEADER + _RSID_ROW + "rs1057516393,,,,,CT/CT,risk,other,ATM\n"
+    rows += ",11,108256251,CT,C,C/CT,risk,del,ATM\n"
+    spec = _spec(tmp_path, rows, _S158_UNASKED_LOCI, "rs1057516393")
+    result = compile_module(spec, tmp_path / "out", strict=True)
+    assert result.success, result.errors
+    (warning,) = [w for w in result.warnings if w.startswith("rs1057516393: at 11:108256251")]
+    assert "C/CT fills C>CT and is not filled on 11:108256251:CT:C" in warning
+    assert "which picks that event" in warning
+    assert "CT/CT fills C>CT, CT>C" in warning
+    assert result.warnings_summary["rsid_genotype_reads_as_two_events"] == 1
+
+
+def test_one_witnessed_spelling_for_two_genotypes_gets_one_finding(tmp_path: Path) -> None:
+    rows = _HEADER + _RSID_ROW + "rs1057516393,,,,,CT/CT,risk,other,ATM\n"
+    spec = _spec(tmp_path, rows, _S158_LOCI, "rs1057516393")
+    result = compile_module(spec, tmp_path / "out", strict=True)
+    assert result.success, result.errors
+    (warning,) = [w for w in result.warnings if _PHRASE in w]
+    assert "C/CT" in warning and "CT/CT" in warning
+    assert "same event, C>CT, is filled and CT>C is not" in warning
+
+
+def test_a_claim_with_a_vrs_key_still_names_its_mirrored_position(tmp_path: Path) -> None:
+    rsid, chrom, start, ref, alt = "rs1057516393", "11", 108256251, "C", "A"
+    loci = _S158_UNASKED_LOCI + _locus(rsid, 2, start, ref, alt, "")
+    rows = _HEADER + _RSID_ROW.replace("C/CT", "C/C") + f",{chrom},{start},{ref},{alt},C/C,risk,sub,ATM\n"
+    spec = _spec(tmp_path, rows, loci, rsid)
+    result = compile_module(spec, tmp_path / "out", strict=True)
+    assert result.success, result.errors
+    (warning,) = [w for w in result.warnings if "which picks that event" in w]
+    key = derive_variant_key(None, chrom, start, ref, alt)
+    assert f"is not filled on {key} ({chrom}:{start})" in warning
 
 
 def test_all_spellings_claimed_is_coded_by_its_fix_though_the_row_stays_unpositioned(tmp_path: Path) -> None:
@@ -430,4 +494,9 @@ def test_pathogenic_clinvar_as_an_offline_enrich_writes_it_compiles_strict(tmp_p
     (spec / "resolution.csv").write_bytes(newline.join(out))
     result = compile_module(spec, tmp_path / "out", strict=True)
     assert result.success, result.errors
-    assert any("rs80356821" in w and "(RM453)" in w for w in result.warnings)
+    (warning,) = [
+        w
+        for w in result.warnings
+        if w.startswith("rs80356821:") and ("is not filled on" in w or "(RM453)" in w)
+    ]
+    assert "is not filled on 11:5226762:C:CAAAG" in warning

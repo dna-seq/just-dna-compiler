@@ -789,6 +789,11 @@ requests for the same contig share one hash. Different contigs can hash in paral
 a completed digest is being written. One writer collects the digests that arrive during publication
 and saves them before it finishes.
 
+Both `.fai` and `.refget.json` take the process umask on creation (`0644` under umask `022`)
+and keep their existing mode on replacement. The digest sidecars written by 0.10 are `0600`,
+so re-hashing leaves those files private. To share one with the reference's group, run
+`chmod g+r` on the `.refget.json` file once. Later cache refreshes keep that permission.
+
 To plan an offline run, ask about the chromosomes its indels use. With a local FASTA, the mapping
 is keyed by canonical chromosome (`MT` for `chrM`). Each frozen `FastaContigIdentity` gives `chrom`,
 `fasta_name` (the name in the index), `expected_accession`, `found_digest` and `status`.
@@ -844,8 +849,6 @@ refget digest. The reader skips alt, patch and unplaced contigs. Unpack the FAST
 `<path>.fai` beside it and prints the index path and contig count. `samtools faidx PATH` writes the
 equivalent five-column index. Python hosts can call `just_dna_enricher.fasta.write_fasta_index(path)`
 to get the index path. A malformed FASTA raises `FastaConfigurationError` and preserves any existing index.
-Each successful write gives the index the permissions of an ordinary file created under the process’s
-umask, including when rebuilding an existing index.
 
 Indexing reads the FASTA once. The first full `contig_identity()` pass took 393 s here and later
 calls read the cached digests. UCSC's `hg38.fa` and
@@ -2775,6 +2778,14 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
   replies to one lookup state 2 releases (…); withheld`). `served_from` is withheld when any reply leaves it
   unstated, so `local` beside an unstated reply is `None` (review round 2, F); when every reply states its place
   and they differ, the places are joined in sorted order (`local, remote:<repo>`), since each served its part.
+  Since 0.11 (RM459), the holder sends folded and joined keys too. For each requested column whose
+  local compare folds or splits a stored cell, every reply must state the local
+  `KeyCompare.described` string byte for byte in `compares[column]`. One missing or different
+  description discards the whole proxy lookup, including earlier chunks. The holder asks Hugging
+  Face for all the original keys. With Hugging Face off, it raises `SnapshotRouteUnavailable` on
+  the proxy, naming the column, the needed compare and what the proxy said. A pre-0.35 registry
+  omits `compares` and therefore gives could-not-ask for those keys with Hugging Face off.
+  A column with a whole-cell exact comparison needs no declaration in the reply.
 - **Hugging Face** is read through duckdb's `httpfs`, never through `hf://` (duckdb resolves that to
   `huggingface.co` itself, past `hf_base_url` and the test fence, and a glob over plain HTTP is
   refused). The first read of a lane in a holder asks `GET {hub}/api/datasets/{repo}/revision/main` for
@@ -2864,7 +2875,7 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     every column, in one total order. With the raising reader's semantics (`_snapshot_rows`): an absent or
     unreadable snapshot raises `CivicDraftError` naming it. Remotely: table `civic`, keys `gene` and `rsid`,
     each as asked: the holder reads them as the local reader does (an rsID as the snapshot spells one). A gene is compared by its `key_compare.KEY_COMPARES` entry on every
-    route, so `brca1` answers on Hugging Face as it does locally; the proxy is not asked for a gene (below).
+    route, so `brca1` answers on Hugging Face as it does locally.
   - `clinvar_gkm.lookup_variants(reference, positions) -> dict[tuple[str, int], list[dict]]` and
     `clinvar_gkm.lookup_rsids(reference, rsids) -> dict[str, list[dict]]`: every placement the witness holds at
     each position (contig as `clinvar_gkm.normalize_chrom` spells it) or under each rsID (as `by_rsid` reads
@@ -2883,7 +2894,7 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     `ClinPgxEnrichmentError`. Remotely (lane `clinpgx`, eligible since RM430, gated by ClinPGx's no-sale terms):
     table `annotations`, keys `rsid` and `gene`, each as asked (the holder reads them as the local reader does). A gene is
     compared by its `key_compare.KEY_COMPARES` entry on every route, member by member of the `;`-joined cell (399 of 16,117
-    rows on the 2026-08 snapshot name several); the proxy is not asked for a gene (below).
+    rows on the 2026-08 snapshot name several).
   - `drug_labels.lookup_genes(reference, genes) -> dict[str, list[dict]]` (the pm's reading 4): every
     regulator's label naming each gene, keyed as asked, every column of `drug_labels.parquet` (`LABEL_COLUMNS`,
     unparsed), in one total order. A label names a gene when a member of its `genes` cell does (`CYP2C9; VKORC1`
@@ -2892,7 +2903,7 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     `DrugLabelUnavailable`, an unreadable one `DrugLabelError`. Remotely (lane `drug_labels`, eligible since
     RM430, gated by ClinPGx's no-sale terms): table `drug_labels`, key `genes` (each gene as asked).
     A gene is compared by its `key_compare.KEY_COMPARES` entry on every route, member by member of the cell (361 of 1,433
-    labels on the 2026-08 snapshot name several); the proxy is not asked for a gene (below).
+    labels on the 2026-08 snapshot name several).
   - **The remote compare is the local compare** (the pm, 2026-11-18, fixed as a class).
     `key_compare.KEY_COMPARES` declares snapshot lookup keys by lane, payload table and column.
     `lane_compare(lane, table, column)` reads a declaration. `KeyCompare.fold` compares a gene using
@@ -2914,10 +2925,10 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     ClinPGx and the drug labels compare the members of their semicolon-joined gene cells.
   - **Remote routes.** `RemoteLane.compare(table, column)` reads the same declaration. `exact` means
     the raw key matches the cell byte for byte. `cell_exact` means the input can be normalized before an
-    exact cell comparison, so an rsID can still go to the proxy. `RemoteLane.proxy_compares(table, columns)`
-    checks the requested columns. A gene lookup requiring a cell fold or split goes to Hugging Face.
-    With Hugging Face off, the holder reports that the lookup could not be asked and gives the comparison's
-    `described` text. Local-only keys in the registry do not extend the proxy protocol.
+    exact cell comparison. An rsID can therefore use an older proxy. Folded gene keys require the
+    proxy to state `by gene_key`. Joined gene keys require `by gene_key, member by member of a ';'-joined cell`.
+    The holder checks each requested column against its own declaration, including on a split lookup.
+    Local-only keys in the registry do not extend the proxy protocol.
     The tests walk every declared key and compare the local and remote answers over fixture snapshots.
 - **`remote_url(base, *parts)`** builds every URL a holder asks; the root `conftest.py` wraps it, so a
   test that would hand duckdb a host other than this machine is refused and recorded like a socket reach.
@@ -2963,10 +2974,28 @@ goes live on a warm run. A changed build makes only that source's old rows ineli
 release bypasses the store for that source for the run. An Ensembl batch sends only its missing rsIDs,
 and an E-utilities batch sends only its missing UIDs.
 
+For a one-sided Ensembl indel, 0.11 stores the anchor position and the padded REF and ALT alleles
+beside the raw REST record. They commit together once every required anchor is available. Each
+anchored mapping belongs to the requested rsID, chromosome, REST start and original allele list
+under the same endpoint, species and Ensembl release.
+
+The resolver checks the stored assembly and the chromosome’s refget accession against its current
+GRCh38 binding. The accession identifies the sequence bytes. A local FASTA must verify its contig
+against that accession to supply a base, so a replay can use the matching answer on a host with
+a different FASTA path or no sequence service. The usual Ensembl release probe still runs.
+
+A 0.10 SQLite file opens in place. If it has only the raw mapping, or the stored anchor belongs to
+another reference, the resolver reads the padding base and saves the refreshed anchor on success.
+When the base is unavailable it withholds the affected mapping. The log and the variant hint name
+the rsID, Ensembl REST and why the stored answer needs a sequence read. Other placeable mappings
+of that rsID still contribute their loci.
+
 `AnswerStore.read` returns the stored answers by key for the requested source and release. `AnswerStore.write`
 persists a batch of answers together, including any explicit absences. `SourceAnswers` scopes these
-operations to a source in the active run. `SourceAnswers.read` counts stored hits, `SourceAnswers.asked`
-counts subjects sent live, and `SourceAnswers.write` saves answers when the release is known.
+operations to a source in the active run. `SourceAnswers.read` counts stored subjects by default.
+The resolver passes `count_subjects=False` for an anchor because the variation already counted as a
+hit. `SourceAnswers.asked` counts subjects sent live, and `SourceAnswers.write` saves answers when
+the release is known.
 
 The scope of a lookup determines its release-probe cost.
 

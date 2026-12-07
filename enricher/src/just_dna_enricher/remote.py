@@ -218,8 +218,8 @@ class RemoteLane:
     `compares`: table -> key column -> `key_compare.KeyCompare`, the lane's entry in
     `key_compare.KEY_COMPARES`, the registry its keyed functions' local SQL is built from, so a remote read
     compares a key as the local one does: by `gene_key`, member by member of a `;`-joined cell. Derived
-    from the lane's name, never restated here. A column it does not name compares the whole cell exactly. The registry's proxy compares every key exactly, so a key with any
-    other compare is not sent to it (`proxy_compares`) and Hugging Face answers it.
+    from the lane's name, never restated here. A column it does not name compares the whole cell exactly.
+    For any other cell comparison, the proxy must state the same comparison in its lane reply.
     """
 
     name: str
@@ -235,13 +235,16 @@ class RemoteLane:
         return lane_compare(self.name, table, column)
 
     def proxy_compares(self, table: str, columns: Iterable[str]) -> bool:
-        """Whether the registry's proxy compares each of `columns` as the local reader does.
+        """Whether these keys can be answered by a proxy that states no comparison (pre-0.35)."""
+        return not self._required_proxy_compares(table, columns)
 
-        It compares a whole cell exactly, so it does only where the lane compares the cell whole
-        (`KeyCompare.cell_exact`), the holder sending each key as the compare reads it (an rsID as the
-        snapshot spells one). Asked for a folded or a joined column it would return fewer rows than the
-        local route and say nothing, an absence where the row exists (`@unreachable-not-absent`)."""
-        return all(self.compare(table, column).cell_exact for column in columns)
+    def _required_proxy_compares(self, table: str, columns: Iterable[str]) -> dict[str, str]:
+        """The cell comparisons the proxy must confirm for this request (RM459)."""
+        return {
+            column: compare.described
+            for column in columns
+            if not (compare := self.compare(table, column)).cell_exact
+        }
 
 
 #: The lanes a holder reads remotely. Each needs a published repo; a lane without one (PharmVar and
@@ -377,29 +380,12 @@ def _batch_column(request: Mapping[str, list[Any]]) -> str:
     return max(request, key=lambda column: (len(request[column]), column == "start", column))
 
 
-def _passed_over(lane: RemoteLane, table: str, wanted: _Keys) -> str | None:
-    """Why the registry's proxy is not asked for `wanted`, or `None` when it is: a key it would compare
-    otherwise than the local reader (`RemoteLane.proxy_compares`), or a request over its own limit
-    (`_proxy_overflow`). Either way Hugging Face is asked instead, and with it off the reason is said."""
-    if not lane.proxy_compares(table, wanted.plain):
-        compared = "; ".join(
-            f"{column} {lane.compare(table, column).described}"
-            for column in sorted(wanted.plain)
-            if not lane.compare(table, column).cell_exact
-        )
-        return (
-            f"the registry's proxy compares a whole cell exactly, and {lane.name}/{table} compares "
-            f"{compared}, as its local reader does, so the proxy is not asked"
-        )
-    return _proxy_overflow(wanted)
-
-
 def _proxy_overflow(wanted: _Keys) -> str | None:
     """Why no request of `wanted` fits the proxy's limit of key values, or `None` when every one does.
 
     The batch column is split to fit, so a request overflows only when its other columns alone fill the
     limit. The limit is the proxy's, never Hugging Face's, so such a request is not wrong on every route:
-    the proxy is passed over and Hugging Face asked, as for a folded key (review round 1, item 6).
+    the proxy is passed over and Hugging Face asked (review round 1, item 6).
     """
     for request in _requests(wanted):
         column = _batch_column(request)
@@ -468,10 +454,17 @@ class _ProxyReply(BaseModel):
     table: str
     rows: list[dict[str, Any]]
     truncated: bool
+    compares: dict[str, object] | None = None
     served_from: str | None = None
     release: str | None = None
     revision: str | None = None
     release_unreadable: bool | None = None
+
+    @field_validator("compares", mode="before")
+    @classmethod
+    def _column_compares(cls, value: object) -> object:
+        """Only an object can attest a column. Other entries cannot invalidate a cell-exact key."""
+        return value if isinstance(value, dict) else None
 
     @field_validator("release_unreadable", mode="before")
     @classmethod
@@ -486,7 +479,7 @@ class _ProxyReply(BaseModel):
         return value if value is None or isinstance(value, str) else None
 
 
-def _proxy_reply(lane: str, table: str, body: object) -> _ProxyReply:
+def _proxy_reply(lane: str, table: str, columns: Iterable[str], body: object) -> _ProxyReply:
     """`body` read as the reply to a request for `lane`'s `table`, or could-not-ask saying what is wrong."""
     try:
         reply = _ProxyReply.model_validate(body)
@@ -504,6 +497,17 @@ def _proxy_reply(lane: str, table: str, body: object) -> _ProxyReply:
             ROUTE_PROXY,
             f"a 200 that is not the reply asked for: it answers {reply.lane}/{reply.table}, not {lane}/{table}",
         )
+    stated = reply.compares or {}
+    for column, needed in REMOTE_LANES[lane]._required_proxy_compares(table, columns).items():
+        if stated.get(column) != needed:
+            said = (
+                f"said {stated[column]!r}"
+                if column in stated
+                else "stated no compare for this column (as on a pre-0.35 registry)"
+            )
+            raise _falling_through(
+                lane, f"{lane}/{table} requires {column} compared {needed}, but the proxy {said}"
+            )
     return reply
 
 
@@ -629,7 +633,7 @@ class RemoteSnapshots:
         spec = REMOTE_LANES[lane]
         wanted = _read_as_compared(spec, table, wanted)
         fell_through: str | None = None
-        passed_over = _passed_over(spec, table, wanted) if self._proxy is not None else None
+        passed_over = _proxy_overflow(wanted) if self._proxy is not None else None
         if passed_over is not None:
             if self.huggingface:  # with it off, the could-not-ask below says so
                 logger.info("%s: %s; asking Hugging Face", lane, passed_over)
@@ -759,7 +763,7 @@ class RemoteSnapshots:
             body = response.json()
         except ValueError as exc:
             raise SnapshotRouteUnavailable(lane, ROUTE_PROXY, "a 200 whose body is not JSON") from exc
-        return _proxy_reply(lane, table, body)
+        return _proxy_reply(lane, table, request, body)
 
     # ── Hugging Face ────────────────────────────────────────────────────────────────────────────
 

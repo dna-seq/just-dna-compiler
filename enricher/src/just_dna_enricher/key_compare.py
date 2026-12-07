@@ -6,7 +6,8 @@ another case, or inside a `;`-joined cell, answered locally and went missing rem
 table and column. Each keyed function builds its local SQL from its entry, and `remote.RemoteLane.compares`
 reads the same entry for the holder, so the two routes cannot compare apart. A leaf: it imports the
 format normalizers and nothing of this package, so a reader, the holder and `clients` can all read
-it without one importing the other.
+it without one importing the other. `KeyCompare.described` is wire text: the holder compares the registry's
+lane reply with it byte for byte. Changing that wording is a cross-repository change.
 """
 
 from collections.abc import Callable, Sequence
@@ -41,8 +42,7 @@ class KeyCompare:
 
     @property
     def described(self) -> str:
-        """How this compares, in words, for a message: `by gene_key`, `member by member of a ';'-joined
-        cell`, both, or `exactly`."""
+        """The comparison in words, used in messages and the registry's `compares` response field."""
         parts = (
             (["by gene_key"] if self.fold else [])
             + (["as an rsID (`RS334` is `rs334`)"] if self.rsid else [])
@@ -62,8 +62,7 @@ class KeyCompare:
 
     @property
     def cell_exact(self) -> bool:
-        """Whether the whole cell is compared byte for byte with the key as `key` reads it: what the
-        registry's proxy compares, when it is sent each key as read (`parameter`)."""
+        """Whether the whole cell is compared byte for byte with the key as `key` reads it."""
         return not self.fold and self.separator is None
 
     def key(self, value: object) -> str:

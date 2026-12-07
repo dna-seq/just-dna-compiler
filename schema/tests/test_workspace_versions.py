@@ -24,8 +24,8 @@ by existing instead of by somebody remembering to add a line.
 
 import ast
 import re
-import subprocess
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -78,15 +78,10 @@ def test_an_intra_workspace_floor_names_its_dependencys_current_version():
     )
 
 
-def _modules_at(tag: str, member: str, top: str) -> set[str] | None:
+def _modules_at(git_output: Callable[..., str | None], tag: str, member: str, top: str) -> set[str] | None:
     """Every importable module of `top` as that git tag has it, or `None` if the tag does not exist."""
-    listing = subprocess.run(
-        ["git", "ls-tree", "-r", "--name-only", tag, f"{member}/src/{top}/"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-    )
-    if listing.returncode != 0:
+    listing = git_output("ls-tree", "-r", "--name-only", tag, f"{member}/src/{top}/")
+    if listing is None:
         return None
     prefix = f"src/{top}/"
     # A package is importable by its directory's name: `compiler/__init__.py` is `compiler`, which
@@ -94,14 +89,16 @@ def _modules_at(tag: str, member: str, top: str) -> set[str] | None:
     # `from just_dna_compiler.compiler import …` read as absent from the release that has it.
     return {
         path.split(prefix, 1)[1][: -len(".py")].replace("/", ".").removesuffix(".__init__")
-        for path in listing.stdout.split()
+        for path in listing.split()
         if path.endswith(".py")
     }
 
 
-def test_a_package_is_a_module_of_the_release_that_ships_it() -> None:
+# Enforce CI's checkout requirement, but use any locally readable individual tag even in a shallow clone.
+@pytest.mark.usefixtures("release_tags")
+def test_a_package_is_a_module_of_the_release_that_ships_it(git_output: Callable[..., str | None]) -> None:
     """Read off the real `v0.8.0` tag: the package, a module inside it, and nothing that is not there."""
-    published = _modules_at("v0.8.0", "compiler", "just_dna_compiler")
+    published = _modules_at(git_output, "v0.8.0", "compiler", "just_dna_compiler")
     if published is None:
         pytest.skip("this clone has no v0.8.0 tag")
     assert {"compiler", "compiler.load", "resolution_findings"} <= published
@@ -109,7 +106,10 @@ def test_a_package_is_a_module_of_the_release_that_ships_it() -> None:
     assert "compiler.no_such_module" not in published
 
 
-def test_a_cross_tier_import_exists_in_the_version_its_floor_names() -> None:
+@pytest.mark.usefixtures("release_tags")
+def test_a_cross_tier_import_exists_in_the_version_its_floor_names(
+    git_output: Callable[..., str | None],
+) -> None:
     """The floor must name a release that actually contains the modules this tier imports from it.
 
     **The floor rule above is necessary and not sufficient, and this is the test that says so.** It
@@ -141,7 +141,7 @@ def test_a_cross_tier_import_exists_in_the_version_its_floor_names() -> None:
             if match is None or match["name"] not in projects:
                 continue
             dependency, floor = match["name"], match["version"]
-            published = _modules_at(f"v{floor}", members[dependency], tops[dependency])
+            published = _modules_at(git_output, f"v{floor}", members[dependency], tops[dependency])
             if published is None:
                 # No such tag: the floor names a version being cut in this very commit, which is the
                 # one case where the tree IS the artifact. Deliberately not extended to "the floor

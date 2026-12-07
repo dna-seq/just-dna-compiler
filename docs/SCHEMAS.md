@@ -63,6 +63,10 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `reference` | Drift-proof authoring reference generated from live models | spec/binning/pgx/pgs/manifest/normalize/vocab |
 | `aggregate` | Cross-version log/provenance union | `manifest` |
 
+`layout.atomic_writer` and `layout.atomic_write_text` keep the mode bits of an existing file
+when they replace it. A new file gets `0o666 & ~umask`, so a process with umask `022` writes
+a `0644` file. The writer sets the mode on the staged file before the atomic rename.
+
 ## The authored surface — one CSV = one concern
 
 A module is a directory. `module_spec.yaml` carries identity/display/defaults; each data CSV is one
@@ -2053,6 +2057,10 @@ gains its `StudyRow` twin only in 0.6.5, so a roster keyed by column name would 
 facts. `stamped_identity_field` takes `first_seen` as a **required** argument, since a compiler-stamped
 column is still one an older reader refuses and the guard walks `model_fields`, which does not
 distinguish them.
+
+The first-seen tests measure each declaration against the model at its release tag. A shallow
+checkout can make an old field look new, so the tests skip that measurement locally. CI requires
+full history and release tags for the comparison. [Release cycle](RELEASE_CYCLE.md#minors)
 
 A consumer still cannot be told *which* release it is missing without also knowing its own — that
 pairing is theirs. This supplies the half nobody outside this repo can compute.
