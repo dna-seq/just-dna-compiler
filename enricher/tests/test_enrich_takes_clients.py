@@ -187,7 +187,6 @@ def _online(spec: Path, root: Path, **kwargs):
 # ── the bundle ──────────────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_every_bundle_client_enrich_reads_is_the_one_asked_and_none_is_closed(tmp_path: Path) -> None:
     """One run that really calls each of the four fields `enrich` reads: ensembl, gnomad, grch37, eutils."""
     spec = _spec(tmp_path)
@@ -214,7 +213,6 @@ def test_every_bundle_client_enrich_reads_is_the_one_asked_and_none_is_closed(tm
     assert clients.eutils.closes == 0 and clients.eutils._client is not None
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 @pytest.mark.parametrize("field", ["ensembl", "gnomad", "grch37"])
 def test_an_explicit_client_wins_over_the_bundles_field(tmp_path: Path, field: str) -> None:
     factory = {"ensembl": lambda: _Resolver(places=False), "gnomad": _Gnomad, "grch37": _Grch37}[field]
@@ -235,7 +233,6 @@ def test_an_explicit_client_wins_over_the_bundles_field(tmp_path: Path, field: s
     assert (explicit.closed, bundled.closed) == (0, 0)
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_an_unset_eutils_field_is_built_and_closed_by_enrich_and_never_stored_on_the_bundle(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -279,7 +276,6 @@ def test_the_wrapper_fetches_each_record_once_through_the_callers_client_and_nev
 # ── the sequence proxy ──────────────────────────────────────────────────────────────────────────
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_the_live_link_enrich_builds_anchors_through_the_passed_proxy(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -302,7 +298,6 @@ def test_the_live_link_enrich_builds_anchors_through_the_passed_proxy(
     assert passed.reads == 1
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 @pytest.mark.parametrize("configured", [True, False], ids=["host-proxy", "default-proxy"])
 def test_enrich_preserves_the_callers_resolver_source(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, configured: bool
@@ -318,7 +313,6 @@ def test_enrich_preserves_the_callers_resolver_source(
     assert run_source.reads == 0
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_offline_outranks_a_passed_proxy_which_is_not_read_and_the_run_says_so_once(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -404,7 +398,6 @@ class _Backend:
         return "" if self.fails == "empty" else "t" * (end - start)
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 @pytest.mark.parametrize("fails", ["build", "raise", "empty"])
 def test_a_shared_proxy_carries_no_failure_into_the_next_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fails: str
@@ -674,7 +667,6 @@ class _Batching(_Resolver):
             yield rsid, self.resolve_rsid(rsid)
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_a_host_resolver_with_the_public_capability_is_asked_in_a_batch(tmp_path: Path) -> None:
     resolver = _Batching()
     result = _online(_spec(tmp_path), tmp_path, resolver=resolver)
@@ -697,7 +689,6 @@ def _written(root: Path) -> dict[str, bytes]:
     return out
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 @pytest.mark.parametrize("example", ["hfe_hemochromatosis", "pathogenic_clinvar"])
 def test_enrich_with_neither_new_argument_writes_what_a_call_naming_each_as_none_writes(
     example: str, ensembl_split_core, tmp_path: Path
@@ -737,7 +728,6 @@ def test_enrich_with_neither_new_argument_writes_what_a_call_naming_each_as_none
     assert written[0] == written[1]
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_verify_written_only_skips_carried_ref_and_dbsnp_even_in_strict_mode(tmp_path: Path) -> None:
     spec = _spec(tmp_path)
     baseline = _online(spec, tmp_path, resolver=_Resolver())

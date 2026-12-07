@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 from just_dna_enricher import locations
+from just_dna_enricher.caches import CACHE_LANES
 
 _PROBE = """
 from just_dna_enricher.locations import default_clinvar_cache_dir, resolve_clinvar_reference
@@ -44,8 +45,19 @@ def dotenv_only_cache(tmp_path_factory) -> tuple[Path, Path]:
     return root, work
 
 
+#: The base and every lane's variable: a probe is a fresh process, so none of them is inherited. The
+#: suite's own fence (`no_ambient_caches`, RM503) sets each one, and a lane variable outranks the base
+#: the `.env` states, which is the very thing these probes read.
+_CACHE_VARS = frozenset({locations.CACHE_BASE_VAR, *(lane.env_var for lane in CACHE_LANES)})
+
+
+def _bare_env() -> dict[str, str]:
+    """This process's environment with no cache variable in it."""
+    return {k: v for k, v in os.environ.items() if k not in _CACHE_VARS}
+
+
 def _run(script: str, cwd: Path) -> dict[str, str]:
-    """Run a probe with `$JUST_DNA_PIPELINES_CACHE_DIR` unset, so only the `.env` can supply it.
+    """Run a probe with no cache variable set, so only the `.env` can supply the base.
 
     **`XDG_CACHE_HOME` is redirected at an empty directory**, which is what makes "nothing supplied a
     base, so the resolve misses" a property of the arrangement rather than of the developer's laptop.
@@ -55,7 +67,7 @@ def _run(script: str, cwd: Path) -> dict[str, str]:
     CLAUDE.md: green on CI, broken on the machine that actually uses the tool. (Linux/XDG; a macOS
     runner would need the same redirection through its own cache variable.)
     """
-    env = {k: v for k, v in os.environ.items() if k != "JUST_DNA_PIPELINES_CACHE_DIR"}
+    env = _bare_env()
     env["XDG_CACHE_HOME"] = tempfile.mkdtemp(prefix="just-dna-empty-cache-")
     done = subprocess.run(
         [sys.executable, "-c", script], cwd=cwd, env=env, capture_output=True, text=True, check=True
@@ -93,7 +105,7 @@ def test_a_real_environment_variable_still_outranks_the_dotenv(dotenv_only_cache
     done = subprocess.run(
         [sys.executable, "-c", _PROBE],
         cwd=work,
-        env={**os.environ, "JUST_DNA_PIPELINES_CACHE_DIR": str(elsewhere)},
+        env={**_bare_env(), locations.CACHE_BASE_VAR: str(elsewhere)},
         capture_output=True,
         text=True,
         check=True,

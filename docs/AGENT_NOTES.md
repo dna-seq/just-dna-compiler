@@ -4012,6 +4012,17 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   because it also validates the *reason* for the spelling: `load_dotenv` skips a variable that is
   merely present, so `setenv(VAR, "")` is the only thing that holds once anything loads `.env`.
 
+  **The same holds for a snapshot, and an opt-in fence protects only the tests their authors thought of**
+  (RM503, 2026-12-07). The enricher conftest's `no_ambient_caches` blanks the cache base and every lane's
+  variable, walked off `CACHE_LANES`. It was opt-in: a test asserting `no_reference`, `unchecked` or `offline`
+  requested it, since ten tests read a real answer on 2026-09-04, the day a colleague pulled every snapshot.
+  On 2026-12-07 the base gained `clinvar_gkm`, and a transaction test that names no lane ran `enrich`, whose
+  currency check asked data.clinvar-gkm.org about the snapshot it found. A per-module fence fixed that module
+  and no other. Since RM503 the fence is **autouse**: a test that means to read the developer's base carries
+  `@pytest.mark.ambient_caches(reason=...)`, and a marker with no reason fails the test. An autouse fence over
+  an AST walk for `enrich()` callers, because a lane is reached by more paths than one function name
+  (`test_no_test_reads_the_real_cache_base.py`).
+
 - `@no-test-reaches-the-real-hub` — **No test reaches the real HuggingFace hub unasked, and none fetches into the
   real cache base under any setting** (RM372, 2026-11-04). `test_rebuild_caches_and_prepare_caches_are_the_cli_loops`
   ran `prepare_caches` on the real Ensembl lane. For months that was harmless by accident: the developer's

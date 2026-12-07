@@ -292,7 +292,6 @@ def test_every_producer_has_a_nothing_to_answer_runner() -> None:
     assert set(_WRITTEN_EMPTY_ON_PURPOSE) <= {table for table, _ in registered}
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 @pytest.mark.parametrize(("table", "command"), sorted(_NOTHING_TO_ANSWER), ids=lambda v: v)
 def test_a_pass_with_nothing_to_answer_writes_no_table(
     table: str, command: str, tmp_path: Path, clinvar_snapshot: Path
@@ -318,7 +317,6 @@ def test_a_pass_with_nothing_to_answer_writes_no_table(
 # ── the predicate's other half: an existing table is still the pass's to empty ──────────────────
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_a_record_that_stopped_being_contested_is_still_cleared(
     tmp_path: Path, clinvar_snapshot: Path
 ) -> None:
@@ -338,7 +336,6 @@ def test_a_record_that_stopped_being_contested_is_still_cleared(
     assert stale.read_text(encoding="utf-8").count("\n") == 1  # the header, and the stale row gone
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_a_record_the_overlay_answers_is_written_empty_so_the_answer_reads_as_vindicated(
     tmp_path: Path, clinvar_snapshot: Path
 ) -> None:

@@ -592,6 +592,9 @@ def test_a_manifest_this_tier_cannot_read_is_a_clinvar_gkm_error_never_a_crash()
 # ── the provisioned snapshot, when this machine holds one ───────────────────────────────────────
 
 
+@pytest.mark.ambient_caches(
+    reason="reads the ClinVar-GKM snapshot this machine provisioned, when it holds one"
+)
 def test_the_provisioned_snapshot_places_the_two_known_insertions() -> None:
     found = resolve_clinvar_gkm_reference()
     if found is None:

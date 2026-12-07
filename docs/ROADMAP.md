@@ -2590,6 +2590,37 @@ label still a pick strict must refuse? Parts 1–2 change re-derived bytes only 
 
 **Residuals** none yet.
 
+## RM503 — the enricher's cache fence is opt-in, so a test that never names a lane reads the developer's real snapshots
+
+**Severity** low · **Status** open — **a patch, built on `main` 2026-12-07, uncut** (sized by the pm, 2026-12-07: test-only, riding the 0.11 cut; the lead built it) ·
+**Owner** enricher tests (`enricher/tests/conftest.py`'s `no_ambient_caches`) · **Motivating case** a transaction
+test reaching data.clinvar-gkm.org on 2026-12-07 · *related* RM372, RM391
+
+**What was seen.** On 2026-12-07 the developer's cache base gained the `clinvar_gkm` lane, and a test in
+`test_enrich_transaction.py` that names no lane ran `enrich`, whose currency check asked the source of the snapshot
+it found there. The network fence refused the reach and the test failed, on the one machine holding the snapshot.
+The fence that would have kept it out, `no_ambient_caches`, was opt-in: a test requested it when it asserted an
+absence (ten did after 2026-09-04, the last time a base filled up). A module-level `usefixtures` fixed that one module
+on `main` (6f8e2c77), and no other.
+
+**The fix (the pm's shape).** `no_ambient_caches` autouse, over an AST walk for `enrich()` callers, since a lane is
+reached by more paths than one function name. A test that means to read the developer's base carries
+`@pytest.mark.ambient_caches(reason=...)`; the reason is required, as a skip names its own.
+
+**Built (2026-12-07).** `no_ambient_caches` is autouse in `enricher/tests/conftest.py`; under the marker it blanks
+nothing and returns `None`, and a marker with no `reason=` fails the test at setup. The marker is registered in
+`pyproject.toml`. Six tests that read a real snapshot when the machine holds one carry it (the declared-size check in
+`test_cache_lanes.py`, the ClinVar-GKM placement, three Open Targets whole-release tests, the `release.json` walk);
+without it they skip. Four ladder tests that arrange the environment themselves now arrange every cache variable: the
+`test_locations.py` probes start their child process with none inherited, and the base-placement test in
+`test_cache_provisioning.py` empties the three lane variables it routes through the base. The ten `usefixtures`
+requests the autouse makes redundant are gone (6f8e2c77's among them). `test_no_test_reads_the_real_cache_base.py`
+holds the three halves: every lane and the base blanked by default, the reasoned opt-out blanking nothing, the bare
+marker failing (in a child pytest); with the fixture not autouse, the default and bare-marker tests fail. The
+comparison was per test, the enricher suite before and after on a machine holding every lane: nothing else moved.
+
+**Residuals** none. The compiler and format suites read no cache base.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

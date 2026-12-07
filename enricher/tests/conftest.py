@@ -39,15 +39,17 @@ per revision and a hub-side refusal of a stale `parent_commit`, installed as the
 `hf_hub_download` reach. A `MagicMock` remembers calls; a publish whose defects are concurrent writers
 needs a repository that can be written to in between.
 
-**And one opt-in fixture, `no_ambient_caches`, for the test that means "no snapshot" about any lane.**
-The PubMind fixture is autouse because *every* lookup test wants it; the general one is not, because
-the integration tests (`test_resolver_integration`, the `_needs_snapshot` drafters) deliberately use
-whatever the developer's base holds and would turn from *run when present* into *always fail*. So a
-test that asserts `no_reference`, `unchecked` or `offline` requests it by name — ten did on
-2026-09-04, the day a colleague pulled every publishable snapshot into the configured base and ten
-tests that had only ever run against an empty one started reading a real answer where they asserted
-an absence. It blanks `CACHE_BASE_VAR` and every lane's `env_var`, walked off `CACHE_LANES` rather
-than listed, so a fifteenth lane is covered the day it is declared.
+**And the fence every test stands behind, `no_ambient_caches`, autouse since RM503.** It blanks
+`CACHE_BASE_VAR` and every lane's `env_var`, walked off `CACHE_LANES` rather than listed, so a new lane
+is covered the day it is declared. Until RM503 a test asked for it by name, and only one that asserted
+`no_reference`, `unchecked` or `offline` thought to: ten did on 2026-09-04, the day a colleague pulled
+every publishable snapshot into the configured base and ten tests that had only ever run against an
+empty one started reading a real answer where they asserted an absence. On 2026-12-07 it happened again
+one layer further off: the base gained `clinvar_gkm`, and a test that never named a lane ran `enrich`,
+whose currency check asked the source of the snapshot it found. Opt-in fences the tests their authors
+thought of; this one fences them all. A test that means to read the developer's base (the resolver
+integration tests, a drafter run against a real snapshot when one is present) carries
+`@pytest.mark.ambient_caches(reason=...)`, and the reason is required, as a skip names its own.
 """
 
 import ast
@@ -238,15 +240,29 @@ def _no_ambient_hf_token(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("HF_TOKEN", "")
 
 
-@pytest.fixture
-def no_ambient_caches(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
-    """Every lane resolves to *nothing*, whatever the developer's `.env` and base hold.
+#: The marker a test carries to read the developer's real cache base (RM503); see `no_ambient_caches`.
+AMBIENT_CACHES_MARKER = "ambient_caches"
+
+
+@pytest.fixture(autouse=True)
+def no_ambient_caches(
+    request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> Path | None:
+    """Every lane resolves to *nothing*, whatever the developer's `.env` and base hold (RM503).
 
     Set, never deleted (`@test-no-credential`): `load_env` keeps a variable that is present, and a
     deleted one is exactly what lets `.env` refill it. The base is blanked too, because the default
     directory is the other half of the ladder and the half that actually holds a pulled snapshot.
-    Returns the directory nothing lives in, for a test that wants to build there afterwards.
+    Returns the directory nothing lives in, for a test that wants to build there afterwards, and
+    `None` under `ambient_caches`, where nothing is blanked. A marker with no reason fails the test.
     """
+    marker = request.node.get_closest_marker(AMBIENT_CACHES_MARKER)
+    if marker is not None:
+        if not marker.kwargs.get("reason"):
+            pytest.fail(
+                f"`@pytest.mark.{AMBIENT_CACHES_MARKER}` needs reason=: why this test reads the real cache base"
+            )
+        return None
     nowhere = tmp_path / "no-ambient-caches"
     monkeypatch.setenv(locations.CACHE_BASE_VAR, str(nowhere))
     for lane in CACHE_LANES:

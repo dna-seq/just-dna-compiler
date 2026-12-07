@@ -94,7 +94,6 @@ def snapshot(tmp_path: Path) -> Path:
     return tmp_path / "cache"
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_a_rederive_over_a_table_rest_filled_off_primary_moves_nothing_and_says_so(
     snapshot: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:

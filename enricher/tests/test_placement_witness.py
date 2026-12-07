@@ -738,7 +738,6 @@ def _rm466_run(root: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, dict[
     return spec, authored
 
 
-@pytest.mark.usefixtures("no_ambient_caches")
 def test_enrich_without_new_arguments_writes_v0810_bytes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
