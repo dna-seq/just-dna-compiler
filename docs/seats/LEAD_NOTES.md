@@ -43,14 +43,16 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-Rewritten 2026-12-07 (unattended run, the person away since about 2026-12-02).
+Rewritten 2026-12-07 (unattended run, the person away since about 2026-12-02); updated the same evening.
 
-- **0.11's 15 items are all merged** (2026-12-07): `0.11` at 9c847e04, pushed (worktree `.worktrees/011`, locked:
-  the open minor). RM469, RM476, RM459, RM474, RM477, RM481, RM472, RM478, RM479, RM486, RM482, RM480, RM473, RM475,
-  RM496, each a Codex build reviewed against its brief (`data/interim/lead-011/items/RMnnn.md`, git-ignored), suites
-  outside the sandbox, Grok pass/fail, landed with `.claude/land-build.sh`; main merged in after (9c847e04). Full
-  suite 8955 passed / 151 skipped, strict docs clean, both at 9c847e04. Next for 0.11: the pm's call on the cut
-  (preview, review round, INTEGRATION_0_11).
+- **0.11 in review round 1 (2026-12-07).** `0.11` at 22733d22 (main merged in: RM503, 20b360f4), pushed, worktree
+  `.worktrees/011` locked (the open minor). All 15 items merged earlier (9c847e04). Round 1 ran on 9c847e04 (the pm's
+  placement 647835706: no preview, odd minor): seats:consensus four-leaf answered with Opus and Sol only (Cursor legs
+  skipped, kit #1014), Grok 4.7 ran after through cursor-grok. No blocker. Classes sent to the pm (647879890, `wait:`);
+  record `.worktrees/review-011-r1/CLASSES.md` (with Grok's addendum). **Next: the pm places each class**; the placed
+  ones get built (branch off `0.11`), then round 2 (the last) on the merged candidate with these as known. C3 (status
+  lines `open` above Built paragraphs in ROADMAP_0_11 and RM_TOC_400_499) is fixed at the cut whatever the placement.
+  Next consensus run: scratch folder **outside `/data/sources`** (the codex relay refuses one under a CLAUDE.md, #749).
   - **INTEGRATION_0_11 must say (RM496):** a pre-0.11 `quote_source=fulltext` row has a blank `supplementary_files`,
     so a 0.11 reader settles only its hits until literature enrichment is re-run (an online run back-fills the flag
     without refetching); manifests compiled before 0.11 may overstate `literature.quotes_checked`; upgrade the
@@ -64,8 +66,9 @@ Rewritten 2026-12-07 (unattended run, the person away since about 2026-12-02).
   - **Worktrees unlocked for the person:** 011-rm476, 459, 474, 477, 481, 472, 478, 479, 486, 482, 480, 473, 475, 496
     and rm469-fill; each `git -C /data/sources/just-dna-compiler worktree remove .worktrees/NAME && git -C
     /data/sources/just-dna-compiler branch -d build/NAME` (rm469-fill's branch is `build/011-rm469`).
-- **Test fence (6f8e2c77, main):** test_enrich_transaction read the real cache and reached clinvar-gkm.org after the
-  pull; module now `no_ambient_caches`. A guard for every enrich-running module offered to the pm (647826587).
+- **RM503 built (b2bc5513, main, uncut; rides the 0.11 cut):** `no_ambient_caches` autouse, opt-out
+  `@pytest.mark.ambient_caches(reason=...)`. pm told (647877504). Also 20b360f4: a ClinVar draft test red on any machine
+  with `data/interim/clinvar` since RM494.
 - **Retro** of 2026-12-01 filed as desk #641 (#642, #643 new; #627, #628, #629, #489 carried). Mark at 2026-12-01;
   12-02 to 12-06 skipped as unsteered; 2026-12-07 is next. Use `$BLUEPRINTS_KIT`, never a versioned kit path.
 - **RM459's residual** told to just-dna-registry/liaison (647806551; their lead holds it): registry 0.35 says
