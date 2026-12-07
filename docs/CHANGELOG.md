@@ -86,6 +86,12 @@ that it skipped the rsID row's fill on that deletion. Earlier it could also say 
 spellings. The compiler now counts each mirrored position once under
 `rsid_genotype_reads_as_two_events` for that rsID, even when several authored genotypes occur there.
 
+## 2026-12-07 — RM478: CI fails when release tags are unavailable (a minor, for 0.11)
+
+Both Python jobs set `JUST_DNA_REQUIRE_TAGS=1`. A shallow checkout or one without release tags
+now fails the tests that read tagged source, including the package and dependency-floor checks.
+Local runs can still skip comparisons when their checkout lacks the history.
+
 ## 2026-12-07 — RM469: the warning-text walk covers every enricher module (a minor, the `0.11` branch)
 
 A warning added to an older enricher module now fails the suite until its stable fragment is in

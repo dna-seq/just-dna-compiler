@@ -233,7 +233,7 @@ an operator shares them with `chmod`.
 
 ## RM478 — the tag tests skip when the clone has no tags, and nothing turns that skip into a failure in CI
 
-**Severity** low · **Status** open — **a minor, 0.11** (review round 2's R4, second half, placed by the pm 2026-11-28;
+**Severity** low · **Status** built — **a minor, 0.11** (review round 2's R4, second half, placed by the pm 2026-11-28;
 filed at the 0.10.0 cut) · **Owner** the suite (`conftest.release_tags`) and `.github/workflows/ci.yml` ·
 **Motivating case** 0.10 review round 2, R4 (two of three runs; read) · *related* RM441, RM399, RM435
 
@@ -244,7 +244,13 @@ they run there now, but a checkout that loses the tags again would turn them bac
 
 **What it would be.** An environment flag CI sets, under which an empty tag list fails instead of skipping.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** Both Python jobs set `JUST_DNA_REQUIRE_TAGS=1`,
+which makes an empty `release_tags` result fail fixture setup. The two workspace-version tests that
+read individual tags also request the fixture. Local checks can still use whichever history they
+could read before. The flag checks for an empty list. Each comparison decides which tag it needs
+when the list has entries, including the dependency-floor check for a version still being cut.
+
+**Residuals** none.
 
 ## RM479 — a FASTA removed in the middle of a run raises `FileNotFoundError` where the read should withhold
 

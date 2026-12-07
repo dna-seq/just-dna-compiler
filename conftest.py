@@ -343,11 +343,14 @@ def git_output() -> Callable[..., str | None]:
 
 @pytest.fixture(scope="session")
 def release_tags(git_output: Callable[..., str | None]) -> list[str]:
-    """`vX.Y.Z` tags in SemVer order — empty where this checkout cannot be measured: no git, no tags,
-    or a shallow clone (CI's default), whose tags, if any, are a partial history that would measure an
-    old field as new."""
-    if (git_output("rev-parse", "--is-shallow-repository") or "").strip() != "false":
-        return []
-    listing = git_output("tag", "--list", "v*") or ""
+    """Return SemVer-ordered release tags from full history. CI requires a measurable checkout."""
+    listing = ""
+    if (git_output("rev-parse", "--is-shallow-repository") or "").strip() == "false":
+        listing = git_output("tag", "--list", "v*") or ""
     tags = [tag for tag in listing.split() if re.fullmatch(r"v\d+\.\d+\.\d+", tag)]
+    if not tags and os.environ.get("JUST_DNA_REQUIRE_TAGS") == "1":
+        pytest.fail(
+            "JUST_DNA_REQUIRE_TAGS=1 requires release tags. Check for a shallow checkout or one without tags.",
+            pytrace=False,
+        )
     return sorted(tags, key=lambda tag: tuple(int(part) for part in tag[1:].split(".")))
