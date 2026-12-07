@@ -20,7 +20,7 @@ import os
 from pathlib import Path
 
 import pytest
-from just_dna_enricher import caches, download, locations, pharmvar
+from just_dna_enricher import caches, download, ipd_imgt_hla_build, locations, pharmvar
 from just_dna_enricher.acmg import load_acmg_snapshot
 from just_dna_enricher.caches import (
     CACHE_LANES,
@@ -961,7 +961,7 @@ def test_a_builder_that_writes_nothing_is_a_failure_not_a_crash(
 
 
 def test_every_lane_names_the_variable_its_own_resolver_reads(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, ipd_files: Path
 ) -> None:
     """`env_var` is a claim about behaviour — *this variable steers this lane* — so it is pinned on
     behaviour, not on a string comparison: point the variable at a directory shaped to satisfy every
@@ -975,10 +975,7 @@ def test_every_lane_names_the_variable_its_own_resolver_reads(
     (probe / "data").mkdir(parents=True)
     (probe / "data" / "probe.parquet").touch()
     (probe / locations.ACMG_SNAPSHOT_FILENAME).touch()
-    for name in locations.IPD_ALLELE_FILES:
-        (probe / locations.SNAPSHOT_DATA_DIRNAME / name).touch()
-    (probe / locations.SNAPSHOT_LICENSE_FILENAME).touch()
-    (probe / locations.RELEASE_FILENAME).touch()
+    ipd_imgt_hla_build.build_snapshot(probe, source=ipd_files / locations.IPD_ALLELE_FILES[0])
     (probe / locations.STRCHIVE_CATALOGUE_FILENAME).touch()
     for lane in CACHE_LANES:
         monkeypatch.delenv(lane.env_var, raising=False)

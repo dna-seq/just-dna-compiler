@@ -40,6 +40,9 @@ from just_dna_format.snapshot import release_label as snapshot_release_label
 from platformdirs import user_cache_dir
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from just_dna_enricher.ipd_imgt_hla_snapshot import IPD_ALLELE_FILES as IPD_ALLELE_FILES
+from just_dna_enricher.ipd_imgt_hla_snapshot import payload_problem
+
 logger = logging.getLogger(__name__)
 
 APPNAME: str = "just-dna-pipelines"
@@ -157,8 +160,6 @@ ACMG_SUBDIR: str = "acmg_sf"
 IPD_IMGT_HLA_SUBDIR: str = "ipd_imgt_hla"
 #: Environment variable that selects the host's IPD-IMGT/HLA snapshot directory.
 IPD_IMGT_HLA_CACHE_VAR: str = "JUST_DNA_IPD_IMGT_HLA_CACHE"
-#: Snapshot filenames for the current allele names and the deleted allele names, respectively.
-IPD_ALLELE_FILES: tuple[str, str] = ("Allelelist.txt", "Deleted_alleles.txt")
 
 #: STRchive's is a **JSON catalogue**: `STRchive-loci.json` + `release.json`, also no `data/`. It is
 #: the upstream file verbatim beside the provenance of the fetch, because a repeat catalogue is read
@@ -1248,17 +1249,26 @@ def default_ipd_imgt_hla_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     return _cache_dir(IPD_IMGT_HLA_SUBDIR, load_dotenv_file=load_dotenv_file)
 
 
-def resolve_ipd_imgt_hla_reference(
+def ipd_imgt_hla_reference_with_reason(
     ipd_imgt_hla_cache: Path | None = None,
     *,
     load_dotenv_file: bool = True,
-) -> Path | None:
-    """The pair of lists, their licence and their commit record are one snapshot."""
+) -> tuple[Path | None, str | None]:
+    """Resolve the installed snapshot and distinguish a corrupt copy from an unprovisioned host."""
     default = default_ipd_imgt_hla_cache_dir(load_dotenv_file=load_dotenv_file)
     directory = Path(ipd_imgt_hla_cache or os.getenv(IPD_IMGT_HLA_CACHE_VAR) or default)
-    files = [directory / SNAPSHOT_DATA_DIRNAME / name for name in IPD_ALLELE_FILES]
-    files.extend((directory / SNAPSHOT_LICENSE_FILENAME, directory / RELEASE_FILENAME))
-    return directory if all(path.is_file() for path in files) else None
+    if not directory.exists() or (directory.is_dir() and not any(directory.iterdir())):
+        return None, None
+    reason = payload_problem(directory)
+    return (None, reason) if reason is not None else (directory, None)
+
+
+def resolve_ipd_imgt_hla_reference(
+    ipd_imgt_hla_cache: Path | None = None, *, load_dotenv_file: bool = True
+) -> Path | None:
+    """Return the selected directory only when the release attests both lists and the licence."""
+    path, _ = ipd_imgt_hla_reference_with_reason(ipd_imgt_hla_cache, load_dotenv_file=load_dotenv_file)
+    return path
 
 
 def default_acmg_cache_dir(*, load_dotenv_file: bool = True) -> Path:

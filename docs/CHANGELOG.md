@@ -47,6 +47,19 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 release. The verification record lists the tables read. A deleted or unassigned name counts once,
 and its warning identifies every authored row that uses it.
 
+## 2026-12-07 — RM480: the FASTA identity cache detects an edited base under a restored mtime (a minor, for 0.11)
+
+A fresh reader re-hashes the requested contig when the FASTA's change time or inode changes,
+even if its size and modification time match the cached values. The same check covers the index.
+Readers refresh older two-field caches on first use.
+
+## 2026-12-07 — RM473: cache commands identify a damaged IPD-IMGT/HLA snapshot (a minor, for 0.11)
+
+The enricher checks both allele lists and their licence against the digests in `release.json` each
+time it resolves the local snapshot. A truncated list used to show as present until an HLA check
+tried to read it. Now `cache status`, `cache pull` and `cache prepare` identify the snapshot and the
+file that failed verification. `enrich` withholds the HLA assignment and records the same reason.
+
 ## 2026-12-07 — RM479: an unreadable local FASTA withholds the affected read (a minor, for 0.11)
 
 Removing an open FASTA during enrichment now leaves the affected REF checks unread and indels

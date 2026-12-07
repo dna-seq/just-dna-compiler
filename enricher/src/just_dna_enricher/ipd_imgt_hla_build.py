@@ -14,12 +14,11 @@ from just_dna_format.snapshot import (
     SNAPSHOT_LICENSE_FILENAME,
     SnapshotRelease,
     begin_snapshot_write,
-    read_release,
 )
 from tenacity import retry
 
+from just_dna_enricher.ipd_imgt_hla_snapshot import IPD_ALLELE_FILES, IpdHlaUnavailable, read_payload
 from just_dna_enricher.licensing import IPD_IMGT_HLA_TERMS, LicenseRefusal, check_declared_use
-from just_dna_enricher.locations import IPD_ALLELE_FILES
 from just_dna_enricher.net import (
     EndpointRetired,
     _jittered_backoff,
@@ -39,10 +38,6 @@ RAW_REPOSITORY = "https://raw.githubusercontent.com/ANHIG/IMGTHLA"
 #: Dotted release-number pattern shared by the requested pin and the file header check.
 VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 LICENCE = "LICENCE.md"
-
-
-class IpdHlaUnavailable(RuntimeError):
-    """The release could not be obtained or its files could not answer the question."""
 
 
 class IpdHlaRetired(IpdHlaUnavailable, EndpointRetired):
@@ -264,14 +259,8 @@ def build_snapshot(
 
 def load_lists(directory: Path) -> AlleleLists:
     """Read both lists and the licence after verifying their digests and the lists' release against the snapshot."""
-    release = read_release(directory)
-    if release is None:
-        raise IpdHlaUnavailable(f"No readable IPD-IMGT/HLA release in {directory}")
-    contents = {name: (directory / SNAPSHOT_DATA_DIRNAME / name).read_bytes() for name in IPD_ALLELE_FILES}
-    digests = {name: sha256_bytes(body) for name, body in contents.items()}
-    contents[LICENCE] = (directory / SNAPSHOT_LICENSE_FILENAME).read_bytes()
-    if digests != release.source_sha256 or sha256_bytes(contents[LICENCE]) != release.license_sha256:
-        raise IpdHlaUnavailable(f"Files in {directory} differ from the recorded IPD-IMGT/HLA release")
+    release, contents = read_payload(directory)
+    contents[LICENCE] = contents.pop(SNAPSHOT_LICENSE_FILENAME)
     lists = _lists(contents, None)
     if lists.release != release.dataset:
         raise IpdHlaUnavailable(

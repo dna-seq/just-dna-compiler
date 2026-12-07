@@ -127,7 +127,7 @@ with a missing anchor is still ineligible for storage.
 
 ## RM473 — a corrupt IPD-IMGT/HLA snapshot reads as present, so status, pull and prepare report a lane enrich then cannot read
 
-**Severity** low · **Status** open — **a minor, 0.11** (a known issue of 0.10, review round 1's single 5, placed by the
+**Severity** low · **Status** built for `0.11` — **a minor, 0.11** (a known issue of 0.10, review round 1's single 5, placed by the
 pm 2026-11-28; filed at the 0.10.0 cut) · **Owner** enricher (`locations.resolve_ipd_imgt_hla_reference`,
 `ipd_imgt_hla_build.load_lists`) · **Motivating case** 0.10 review round 1 (Sol; read at `locations.py:1240-1255`) ·
 *related* RM350
@@ -139,7 +139,13 @@ withholds the HLA check with a reason about the module rather than the snapshot.
 **What it would be.** Judge the lane by its payload, as `@a-derived-lane-has-parents-and-an-absent-parent-is-not-an-empty-result`
 asks of every lane: the files' digests against `release.json`'s `source_sha256`, and a reason that names the snapshot.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** Each resolve verifies the two list digests and the
+licence digest against the installed release record. Status reports a damaged copy as occupied.
+Pull and prepare leave that copy in place and identify the failed file. Enrich records the same
+reason and withholds the HLA finding count. The checks use the digests the builder already wrote.
+To recover, move the damaged copy aside before provisioning it again.
+
+**Residuals** none.
 
 ## RM474 — the genotype-mismatch check reads `conclusion` only, so a register that names the wrong genotype goes unchecked
 
@@ -284,7 +290,7 @@ Ensembl have end-to-end unlink tests.
 
 ## RM480 — the FASTA identity cache is keyed on size and mtime only, so an edited base under a restored mtime reads as bound
 
-**Severity** low · **Status** open — **a minor, 0.11** (a known issue of 0.10, review round 2's R6, placed by the pm
+**Severity** low · **Status** built — **a minor, 0.11** (a known issue of 0.10, review round 2's R6, placed by the pm
 2026-11-28; filed at the 0.10.0 cut) · **Owner** enricher (`fasta.FastaReference._identity`) · **Motivating case**
 0.10 review round 2, R6 (two of three runs; ran) · *related* RM385
 
@@ -296,7 +302,14 @@ it needs a deliberate edit to reach.
 **What it would be.** Add `st_ctime_ns` and `st_ino` to the key, which an in-place edit moves, and say in ENRICHER.md
 what the cache does and does not notice.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** The reader checks size, mtime, ctime and inode for
+both the FASTA and its index before reusing cached digests. An older cache is a miss. The first
+request hashes the contig and, on a writable volume, saves its digest alongside the new stamps for
+both files. Cache hits still use file metadata, so they avoid reading an entire contig again.
+
+**Residuals** A same-size in-place edit with restored mtime is undetectable if the filesystem
+reports the same ctime. A copy or restore that reproduces all four values can also reuse a stale digest.
+The local FASTA tests passed. A green full enricher run still needs a host that permits local sockets.
 
 ## RM481 — one mirrored site gets two contradictory sentences, "is not filled" and "so both are filled as before"
 

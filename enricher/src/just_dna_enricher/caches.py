@@ -91,6 +91,7 @@ from just_dna_enricher.download import (
     ensure_strchive_snapshot,
     pulled_from_elsewhere,
 )
+from just_dna_enricher.ipd_imgt_hla_snapshot import payload_problem
 from just_dna_enricher.licensing import (
     ALPHAGENOME_AVI_TERMS,
     CLINPGX_TERMS,
@@ -388,6 +389,8 @@ class CacheLane:
     payload_filename: str | None = None
     #: A per-host acquire stage reads the curators' release directly and never follows a Hub mirror.
     per_host: bool = False
+    #: Explain a failed resolution at an occupied path when the lane can identify the bad file.
+    occupied_reason: Callable[[Path], str | None] | None = None
 
 
 # ── the adapters ────────────────────────────────────────────────────────────────────────────────
@@ -1420,6 +1423,7 @@ CACHE_LANES: list[CacheLane] = [
         serves="HLA allele name assignments and deletions",
         build_command="ipd-imgt-hla build",
         resolve=resolve_ipd_imgt_hla_reference,
+        occupied_reason=payload_problem,
         default_dir=default_ipd_imgt_hla_cache_dir,
         env_var=IPD_IMGT_HLA_CACHE_VAR,
         rebuild=_rebuild_ipd_imgt_hla,
@@ -1646,6 +1650,8 @@ class LaneStatus:
     size_bytes: int | None = None
     #: Why a `stale` snapshot no longer matches its parents (`CacheLane.stale_reason`); `None` otherwise.
     stale: str | None = None
+    #: The file-specific payload failure at an occupied location, if the resolver reports one.
+    occupied_reason: str | None = None
 
 
 def snapshot_bytes(path: Path) -> int:
@@ -1816,7 +1822,10 @@ def _lane_verdict(lane: CacheLane, path: Path | None, looked_in: Path) -> LaneSt
         unreadable = release is None and release_is_unreadable(path)
         return LaneStatus(lane, "present", looked_in, path, release, unreadable, snapshot_bytes(path))
     occupied = looked_in.is_file() or (looked_in.is_dir() and any(looked_in.iterdir()))
-    return LaneStatus(lane, "occupied" if occupied else "absent", looked_in)
+    if occupied:
+        reason = lane.occupied_reason(looked_in) if lane.occupied_reason is not None else None
+        return LaneStatus(lane, "occupied", looked_in, occupied_reason=reason)
+    return LaneStatus(lane, "absent", looked_in)
 
 
 @dataclass(frozen=True)
