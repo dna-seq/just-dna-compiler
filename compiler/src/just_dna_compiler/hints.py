@@ -901,9 +901,9 @@ def _check_conclusions(
         report.findings.append(
             Finding(
                 hit.row,
-                "conclusion",
+                hit.register,
                 "warning",
-                f"conclusion names genotype {spelled}{where} at this locus and never this row's "
+                f"{hit.register} names genotype {spelled}{where} at this locus and never this row's "
                 f"{hit.genotype} — check that the text belongs to this genotype: two rows' "
                 f"conclusions may be swapped, or one copied from its neighbour",
             )

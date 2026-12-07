@@ -707,10 +707,9 @@ ladder, because the checks that do have one already exist here and in the enrich
 severity the charter assigns it (including the two deliberate exceptions that warn in both modes). A
 hint that could fail a compile would be a third copy of a rule that already lives in two places.
 
-**Two findings are the exception.** The missing-sentinel warning
-(§ 1 above) and, since RM279, a `variants.csv` conclusion that names genotypes at its own locus and
-never its own (`just_dna_compiler.conclusion`) are computed here and nowhere on the compile path. The
-second waits on a warning code, which is minor-class (RM308). Neither can fail anything.
+The missing-sentinel warning (§ 1 above) is specific to hints. The genotype-mismatch hint shares
+its check with `validate` and `compile` (RM279, RM308). It points to the row and conclusion field
+whose wording names another genotype (RM474).
 
 What hints add is *when*: the same verdict, before the author has written the file, plus the allowed
 values and the reason a cell is deliberately left empty. That last part is the load-bearing one — see
@@ -2378,14 +2377,16 @@ classification_date is read as current, both rows stay so the drift is visible, 
 manifest.gene_validity.classifications publishes the current one. A curating body re-curating is not
 an error in your module.
 
-conclusion_names_other_genotype (RM308, 0.8), one sentence per reason — rows naming each other, and a
-row naming a neighbour that does not name it back:
+conclusion_names_other_genotype (RM308, 0.8, extended by RM474 for 0.11). Validate and compile
+check conclusion, conclusion_lay and conclusion_concise independently, skipping empty fields.
+Each register gets a warning for rows that name each other in that register and a separate warning
+for rows that appear to have copied a neighbour's text:
 {n} variants.csv row(s) carry a conclusion that names another genotype at the locus and never the
 row's own, and the rows name each other, so two conclusions look swapped: e.g. {rsid} {genotype} names
-{named}; …. Check which text belongs to which genotype; nothing here is changed.
+{named}; …. Check which text belongs to which genotype; nothing here is changed. Register: {field}.
 {n} variants.csv row(s) carry a conclusion that names another genotype at the locus and never the
 row's own, as if copied from that row: e.g. …. Check that the text belongs to this genotype; nothing
-here is changed.
+here is changed. Register: {field}.
 
 fact_rows_contradict (RM275, 0.8): {table} carries {n} key(s) under which two rows state different
 values: {key} ({fields}); … (+{m} more). The enricher writes this table one row per key, so a consumer

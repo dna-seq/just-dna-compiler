@@ -49,6 +49,7 @@ from just_dna_format.vrs import (
     refget_supports_build,
 )
 
+from just_dna_enricher._once import Once
 from just_dna_enricher.answer_store import AnswerRun, SourceAnswers
 from just_dna_enricher.fasta import (
     _CHROM,
@@ -116,11 +117,9 @@ class SequenceProxy:
 
     **One proxy may be shared across threads and runs (0.9, RM404).** `enrich(sequences=)` takes a
     caller's proxy, and the motivating host runs several `enrich()` calls at once through one. The lazy
-    build and the memo are bookkeeping under one lock; the remote read is not, so threads wait on each
-    other only for a dictionary, never for the network (`@shared-pacing-gate`). The build itself is
-    under the lock, so a second reader arriving while the first is inside `create_dataproxy` waits for
-    it rather than reading `None`. Two threads missing the same key at once may each read it; both get
-    the same bases.
+    build has one cell per reference generation. Concurrent builders share its answer. The memo lock
+    guards the cached intervals and their reference. Opening a reference, checking the FASTA stamps
+    and reading bases all happen outside it. Two callers missing the same interval may both read it.
 
     **It memoizes answers only.** Failed builds and reads that raised, were empty or had the wrong length
     are not stored: a proxy that outlives a run would otherwise carry one run's outage into every later
@@ -136,6 +135,8 @@ class SequenceProxy:
     _proxy: object = None
     _cache: OrderedDict[tuple[str, int, int], str] = field(default_factory=OrderedDict)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
+
+    _build: Once[object] = field(default_factory=Once, init=False, repr=False, compare=False)
 
     @property
     def local_fasta(self) -> bool:
@@ -172,7 +173,7 @@ class SequenceProxy:
                 return problem
         return f"local FASTA: could not read the requested interval on {chrom}"
 
-    def proxy(self):
+    def proxy(self) -> object | None:
         """The underlying `ga4gh.vrs` data proxy, or `None` when offline or unreachable.
 
         `None` is a normal outcome, not an error: an offline run legitimately has no sequence access,
@@ -180,31 +181,36 @@ class SequenceProxy:
         not remembered here: the next call tries again, and a run's view is what holds it (see the
         class docstring).
         """
-        if self.local_fasta:
-            with self._lock:
-                if self._proxy is None or not self._proxy.current():
-                    self._proxy = FastaReference(self.uri)
-                    self._cache.clear()
-                return self._proxy
-        if self.offline:
+        if self.offline and not self.local_fasta:
             return None
         with self._lock:
-            if self._proxy is None:
-                try:
-                    self._proxy = create_dataproxy(self.uri)
-                except Exception as exc:
-                    # What happens, not a promise about a run (review round 2, I): this proxy remembers no
-                    # failure, so its next read builds again; a run's view is what stops asking (`_RunSequences`).
-                    logger.warning(
-                        "Could not reach the sequence service at %s (%s); this read returns no bases, and the "
-                        "build is retried at the proxy's next read. Without bases an indel's VRS id is left "
-                        "unminted and the reference-allele check is not made; a run reading through its own "
-                        "view asks for the build once per run.",
-                        self.uri,
-                        exc,
-                    )
-                    return None
-            return self._proxy
+            proxy, cell = self._proxy, self._build
+        if proxy is not None and (not self.local_fasta or proxy.current()):
+            return proxy
+        return cell.result(self._build_reference)
+
+    def _build_reference(self) -> object | None:
+        if self.local_fasta:
+            built = FastaReference(self.uri)
+        else:
+            try:
+                built = create_dataproxy(self.uri)
+            except Exception as exc:
+                logger.warning(
+                    "Could not reach the sequence service at %s (%s); this read returns no bases, and the "
+                    "build is retried at the proxy's next read. Without bases an indel's VRS id is left "
+                    "unminted and the reference-allele check is not made; a run reading through its own "
+                    "view asks for the build once per run.",
+                    self.uri,
+                    exc,
+                )
+                built = None
+        with self._lock:
+            if self.local_fasta:
+                self._cache.clear()
+            self._proxy = built
+            self._build = Once()
+        return built
 
     def subsequence(self, accession: str, start: int, end: int) -> str | None:
         """Uppercased reference bases over the interbase interval `[start, end)`, or `None`."""

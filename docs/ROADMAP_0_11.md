@@ -87,7 +87,18 @@ from an exact one (a field in the lane reply, or a registry version), which is t
 compares each key column of `POST /lanes/{lane}/{table}` as `KEY_COMPARES` says. What is left here is this item's
 design question: how the holder tells a folding proxy from an exact one before it sends those keys again.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** The holder sends folded and joined keys and checks
+each reply's `compares` against the local column's `described` text. If any requested fold or split
+is unconfirmed, the whole lookup falls to Hugging Face. With that route off, the refusal names the
+column and the needed and reported comparisons. Whole-cell exact keys still work with older proxies.
+The holder uses the lane reply directly and makes no registry version request.
+
+**Residuals** The registry's small JSON/CSV reader advertises `case-insensitively` for gene and symbol.
+Its STRchive and ACMG tables are outside the remote lane roster. The remote tables with declared folds
+or splits are parquet. Registry 0.35.0 reports `by gene_key` but lowercases stored gene symbols,
+whereas the local reader applies Unicode case folding. For example, a stored `ſLCO1B1` lowercases
+to `ſlco1b1` and folds to `slco1b1`. The holder trusts the stated comparison. Matching such spellings on the proxy
+requires its parquet filter to perform the fold it reports.
 
 ## RM472 — the answer store keeps an anchored indel's raw REST record, so a replay with no sequence service withholds what the live run anchored
 
@@ -124,7 +135,7 @@ asks of every lane: the files' digests against `release.json`'s `source_sha256`,
 
 ## RM474 — the genotype-mismatch check reads `conclusion` only, so a register that names the wrong genotype goes unchecked
 
-**Severity** low · **Status** open — **a minor, 0.11** (a known issue of 0.10, review round 1's single 8, placed by the
+**Severity** low · **Status** built for `0.11` — **a minor, 0.11** (a known issue of 0.10, review round 1's single 8, placed by the
 pm 2026-11-28; filed at the 0.10.0 cut) · **Owner** compiler (`conclusion.py`, the genotype-mismatch check) ·
 **Motivating case** 0.10 review round 1 (Argon; read at `conclusion.py:77`) · *related* RM302
 
@@ -135,7 +146,12 @@ passes. A register is the author's own wording of the same claim, so the check o
 **What it would be.** Run the check over every stated register, and name the register in the warning. Pin the
 phrase (`@warning-text-is-api`).
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** The shared check reads the detailed conclusion and
+each optional wording declared by RM302's register model. Validate and compile group warnings by
+register and reason. A swapped pair requires reciprocal rows in the same register. Hints point to
+the affected cell. The change only diagnoses authored wording and adds no field or refusal.
+
+**Residuals** none.
 
 ## RM475 — the HLA name check reads `allele_function.csv` only, while diplotype and haplotype names carry HLA names too
 
@@ -170,7 +186,18 @@ bookkeeping, not the work. The cost is latency and a store disabled by one busy 
 **What it would be.** Per-key once-cells for the identity and the release probe, a retry before `_failed`, and an AST
 walk refusing I/O inside a `with lock:` block.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** Each SQLite operation owns its connection and retries
+a busy answer once before the store falls back to live lookups. A run shares each source's release
+observation, including an unknown release. FASTA readers share a contig's hash and can hash other
+contigs during an atomic cache write. Sequence proxy construction and FASTA freshness checks run
+outside the interval memo's lock. Real-thread tests cover these paths and an enricher-wide AST test
+checks named lock scopes. The answer formats and FASTA cache key retain their 0.10 definitions.
+
+**Residuals** The AST rule follows one same-module call and cannot resolve dynamic callbacks, aliases
+or imported helpers. The thread tests exercise the release callback and both proxy factories directly.
+FASTA write coordination covers threads sharing the process's cache state. Independent processes
+can still replace each other's sidecar updates and have to rehash a contig. The separate change to
+detect same-size edits with a restored mtime belongs to RM480.
 
 ## RM477 — `layout.atomic_writer` writes every sidecar 0600, so a second account cannot read what the first wrote
 

@@ -48,6 +48,29 @@ replaces. The FASTA index and its refget digest cache now use the same writer. S
 by the shared writer in 0.10 are `0600` and keep that mode when rewritten. To share one, use
 `chmod` once to grant its readers access. Subsequent rewrites preserve that choice.
 
+## 2026-12-07 — RM476: independent release probes and FASTA hashes can run together (a minor, for 0.11)
+
+Concurrent lookups in one run share the release probe for each source. A slow probe leaves other
+sources free to answer. The live answer store retries a busy SQLite transaction once and can serve
+a cached answer while another connection waits to write. Local FASTA readers hash different contigs
+in parallel and share the digest for each contig. Building a sequence proxy or checking its local
+reference leaves its interval memo available to other threads.
+
+## 2026-12-07 — RM459: folded and joined gene lookups can use the registry’s proxy (a minor, for 0.11)
+
+The enricher accepts a proxy gene lookup when every reply describes the same comparison the
+local reader uses, including membership in a semicolon-joined cell. If a reply omits that
+description or gives another, the holder asks Hugging Face for the whole lookup. With Hugging
+Face off it reports could-not-ask and gives the reason. Whole-cell exact lookups still work
+with registries older than 0.35.
+
+## 2026-12-07 — RM474: the genotype-mismatch check reads every stated conclusion register (a minor, for 0.11)
+
+An author who copies another genotype's wording into `conclusion_lay` or `conclusion_concise` now
+gets the same warning as for `conclusion`. Validate and compile append the field name to the existing
+`conclusion_names_other_genotype` text. The same slip in two fields gives two warnings, and a hint
+points to each affected cell.
+
 ## 2026-12-07 — RM469: the warning-text walk covers every enricher module (a minor, the `0.11` branch)
 
 A warning added to an older enricher module now fails the suite until its stable fragment is in

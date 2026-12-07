@@ -3,13 +3,16 @@
 import ast
 import gzip
 import hashlib
+import json
 import os
 import shutil
+import threading
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
 from stat import S_IMODE
+from typing import BinaryIO, TextIO
 from unittest.mock import Mock
 
 import polars as pl
@@ -23,7 +26,7 @@ from just_dna_enricher.clinvar_gkm_build import GRCH38_ACCESSIONS
 from just_dna_enricher.cpic_notation import Notation, spell
 from just_dna_enricher.enrich.orchestration import _grch38_window
 from just_dna_enricher.ensembl import _grch38_base_reader
-from just_dna_enricher.fasta import FastaConfigurationError, FastaReference
+from just_dna_enricher.fasta import FastaConfigurationError, FastaReference, _Entry
 from just_dna_enricher.pgx_draft import PgxDraftResult, _reference_reader
 from just_dna_enricher.placement import compare_placements
 from just_dna_enricher.sequences import (
@@ -664,3 +667,106 @@ def test_run_view_withholds_a_short_injected_subsequence(fasta: Path) -> None:
     end = len(bases)
     assert run.subsequence(REFGET_GRCh38["MT"], end - 2, end) == bases[-2:]
     assert run.subsequence(REFGET_GRCh38["MT"], end - 2, end + 1) is None
+
+
+def test_parallel_contigs_hash_once_across_readers(fasta: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    expected = "SQ." + digests.sha512t24u(_bases(fasta))
+    chroms = ["MT", "1"]
+    _mt_with_headers(fasta, chroms)
+    readers = [FastaReference(_proxy(fasta).uri) for _ in range(2)]
+    together = threading.Barrier(len(chroms))
+    called = []
+    digest = _Entry.digest
+
+    def concurrent(entry: _Entry, stream: BinaryIO) -> str:
+        called.append(entry.name)
+        together.wait(3)
+        return digest(entry, stream)
+
+    monkeypatch.setattr(_Entry, "digest", concurrent)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        lookups = [pool.submit(reader.contig_identity, chrom) for reader in readers for chrom in chroms]
+        for lookup in lookups:
+            (record,) = lookup.result().values()
+            assert record.found_digest == expected
+    assert sorted(called) == sorted(chroms)
+    assert json.loads(readers[0].cache.read_bytes())["digests"] == {
+        REFGET_GRCh38[chrom]: expected for chrom in chroms
+    }
+
+
+@pytest.mark.parametrize("work", ["local-build", "current", "remote-build"])
+def test_proxy_memo_lock_is_free_during_reference_io(
+    fasta: Path, monkeypatch: pytest.MonkeyPatch, work: str
+) -> None:
+    proxy = SequenceProxy() if work == "remote-build" else _proxy(fasta)
+    reference = FastaReference(_proxy(fasta).uri)
+    entered, resume = threading.Event(), threading.Event()
+
+    def pause(*_: object) -> FastaReference | bool:
+        entered.set()
+        assert resume.wait(10)
+        return True if work == "current" else reference
+
+    if work == "current":
+        reference = proxy.proxy()
+        monkeypatch.setattr(reference, "current", pause)
+    else:
+        factory = "create_dataproxy" if work == "remote-build" else "FastaReference"
+        monkeypatch.setattr("just_dna_enricher.sequences." + factory, pause)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        result = pool.submit(proxy.proxy)
+        try:
+            assert entered.wait(3)
+            assert proxy._lock.acquire(blocking=False), work
+            proxy._lock.release()
+        finally:
+            resume.set()
+        assert result.result(3) is reference
+
+
+def test_another_contig_can_hash_while_the_sidecar_is_being_written(
+    fasta: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _mt_with_headers(fasta, ["MT", "1"])
+    reader = FastaReference(_proxy(fasta).uri)
+    writing, other_hash, resume = threading.Event(), threading.Event(), threading.Event()
+    dump, digest = json.dump, _Entry.digest
+
+    def pause(value: object, handle: TextIO) -> None:
+        writing.set()
+        assert resume.wait(10)
+        dump(value, handle)
+
+    def observed(entry: _Entry, stream: BinaryIO) -> str:
+        if entry.name == "1":
+            other_hash.set()
+        return digest(entry, stream)
+
+    monkeypatch.setattr(json, "dump", pause)
+    monkeypatch.setattr(_Entry, "digest", observed)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(reader.contig_identity, "MT")
+        assert writing.wait(3)
+        other = pool.submit(reader.contig_identity, "1")
+        try:
+            assert other_hash.wait(3)
+        finally:
+            resume.set()
+        results = first.result() | other.result()
+    assert json.loads(reader.cache.read_bytes())["digests"] == {
+        r.expected_accession: r.found_digest for r in results.values()
+    }
+
+
+def test_fresh_reader_rehashes_after_removing_a_writable_sidecar(fasta: Path) -> None:
+    reader = FastaReference(_proxy(fasta).uri)
+    assert reader.contig_identity("MT")["MT"].status == "bound"
+    stamp = fasta.stat()
+    _change_one_base(fasta)
+    os.utime(fasta, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    reader.cache.unlink()
+    fresh = FastaReference(_proxy(fasta).uri)
+    record = fresh.contig_identity("MT")["MT"]
+    assert record.status == "digest_mismatch"
+    assert record.found_digest == "SQ." + digests.sha512t24u(_bases(fasta))

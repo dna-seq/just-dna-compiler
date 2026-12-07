@@ -6,6 +6,8 @@ import json
 import logging
 import sqlite3
 import threading
+import time
+from collections import defaultdict
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import closing, contextmanager
 from contextvars import ContextVar
@@ -14,9 +16,21 @@ from itertools import batched
 from pathlib import Path
 from typing import Any
 
+from just_dna_enricher._once import Once
 from just_dna_enricher.locations import ANSWER_STORE_FILENAME, answer_store_path
 
 logger = logging.getLogger(__name__)
+
+
+_BUSY_ATTEMPTS = 2
+"""SQLite attempts per access, including the first. HTTP retry settings govern remote services."""
+
+
+def _busy(exc: Exception) -> bool:
+    if not isinstance(exc, sqlite3.Error):
+        return False
+    code = getattr(exc, "sqlite_errorcode", 0)
+    return code & 0xFF == sqlite3.SQLITE_BUSY or str(exc).lower() == "database is locked"
 
 
 class AnswerStore:
@@ -29,24 +43,35 @@ class AnswerStore:
         self._failed = False
 
     def _access[T](self, operation: Callable[[sqlite3.Connection], T], fallback: T) -> T:
-        with self._lock:
-            if not self._failed:
-                try:
-                    path = self.path
-                    if path.is_dir():
-                        path = path / ANSWER_STORE_FILENAME
-                    if not self._ready:
-                        path.parent.mkdir(parents=True, exist_ok=True)
-                    with closing(sqlite3.connect(path, timeout=15)) as db:
-                        if not self._ready:
-                            self._initialize(db)
+        for attempt in range(_BUSY_ATTEMPTS):
+            with self._lock:
+                if self._failed:
+                    return fallback
+                ready = self._ready
+            try:
+                path = self.path
+                if path.is_dir():
+                    path = path / ANSWER_STORE_FILENAME
+                if not ready:
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                with closing(sqlite3.connect(path, timeout=15)) as db:
+                    if not ready:
+                        self._initialize(db)
+                        with self._lock:
                             self._ready = True
-                        with db:
-                            return operation(db)
-                except (OSError, sqlite3.Error, ValueError) as exc:
+                    with db:
+                        return operation(db)
+            except (OSError, sqlite3.Error, ValueError) as exc:
+                if _busy(exc) and attempt + 1 < _BUSY_ATTEMPTS:
+                    time.sleep(0.05)
+                    continue
+                with self._lock:
+                    if self._failed:
+                        return fallback
                     self._failed = True
-                    logger.warning("Answer store %s unavailable (%s). Continuing live.", self.path, exc)
-            return fallback
+                logger.warning("Answer store %s unavailable (%s). Continuing live.", self.path, exc)
+                break
+        return fallback
 
     @staticmethod
     def _initialize(db: sqlite3.Connection) -> None:
@@ -127,7 +152,7 @@ class AnswerRun:
                 else answer_store_path(Path(setting) if setting is not None else None)
             )
             self.store = AnswerStore(path) if path is not None else None
-        self._releases: dict[str, str | None] = {}
+        self._releases: defaultdict[str, Once[str | None]] = defaultdict(Once)
         self._usage: dict[tuple[str, str | None], AnswerUsage] = {}
         self._lock = threading.Lock()
 
@@ -139,13 +164,17 @@ class AnswerRun:
     def release(self, source: str, probe: Callable[[], str | None]) -> str | None:
         """Probe once per source in this run. A missing release stays unknown for the run."""
         with self._lock:
-            if source not in self._releases:
-                self._releases[source] = probe()
-                if self._releases[source] is None and self.store is not None:
-                    logger.warning(
-                        "%s stated no usable release. Bypassing the answer store for this run.", source
-                    )
-            return self._releases[source]
+            cell = self._releases[source]
+
+        def observe() -> str | None:
+            release = probe()
+            if release is None and self.store is not None:
+                logger.warning(
+                    "%s stated no usable release. Bypassing the answer store for this run.", source
+                )
+            return release
+
+        return cell.result(observe)
 
     def count(self, source: str, release: str | None, *, stored: int = 0, live: int = 0) -> None:
         """Add stored and live subject counts to this run's total for the source and release."""
