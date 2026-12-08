@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-08 06:05 CET (RM505 building; item 4 placed). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-08 07:00 CET (RM505 merged; the cut waits on the upload alone). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -74,10 +74,14 @@ Rewritten 2026-12-08 ~04:30 CET (unattended run, the person away since about 202
   outputs (HBB counts, strchive label, manifest JSON), ENRICHING's `dbsnp_history` lane section (needs the hub),
   CONSUMING "What 0.11 added" (`needs_rederive` answers only once DERIVATION_RECORDS["0.11.0"] exists), the links
   to INTEGRATION_0_11 in index/CONSUMING.
-- **RM505: placed by the pm (c5d0659c) as could-not-ask, riding the 0.11 cut; the cut waits on it.** Building since
-  ~06:00 CET in `.worktrees/011-rm505` (Codex, off 0.11 at ef122cb1, the main merge; brief in its
-  `data/interim/brief.md`): on 0.11 because the public `*Unavailable` type is minor scope. The remedy text is
-  "remove the file, then `cache pull --only ensembl`" (the pm wrote `ensembl_variations`; told).
+- **RM505 merged into 0.11** (8c7e68b2; build 07b201b6 by Codex). At merge the lead removed the build's strict
+  exemption (strict refuses core-unreachable subjects like any could-not-ask) and documented `parquet_reads`. Full
+  suite 9236 passed; the 7 red were the corrupt real cache (resolver_integration x2, test_opentargets x3, liaison told
+  648013142) and the two public-name tests, fixed before the merge. CI run 47991635828 dispatched. At the cut:
+  INTEGRATION_0_11 names RM505 (new public `EnsemblReferenceUnavailable`, `ClinVarReferenceUnavailable`), and its
+  Residuals (a ClinVar-only offline run whose own read fails can still write `not_found`) gets an RMn.
+  `.worktrees/011-rm505` unlocked: `git -C /data/sources/just-dna-compiler worktree remove .worktrees/011-rm505 &&
+  git -C /data/sources/just-dna-compiler branch -d build/011-rm505`. Its venv cannot install the docs group (NTFS).
 - **Item 4 placed** (the pm, 648006039): a known issue in INTEGRATION_0_11, next minor, its own RMn filed at the cut
   and named in RM501's Residuals; the `dbsnp_history_release` old-reader note stays (it is in the draft).
 - **The upload:** desk [#647](https://github.com/fogbank-isles/desk/issues/647), the person's one command
