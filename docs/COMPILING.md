@@ -169,6 +169,40 @@ HLA allele off IPD-IMGT/HLA's grammar on `allele_function.csv`:
 such as a preprint. `reference_examples/longevity_studies` cites one that way and validates.
 [INTEGRATION_0_8.md](history/INTEGRATION_0_8.md) § 2 step 13 is the complete list.
 
+### The refusals new in 0.11
+
+0.11 adds no new kind of refusal to `validate`. What changes is what an offline `enrich` writes into
+`resolution.csv`, which tables the withdrawn check reads, and the words of two strict refusals. Each block below was produced by editing a scratch copy of
+`reference_examples/longevity_studies` (the first, of `apoe_epsilon`) and running `validate`.
+
+**In both modes**, an rsID dbSNP lists as unsupported. 0.11's offline enrichment places it from dbSNP's last
+GRCh38 record and marks it `rsid_status=withdrawn`, which refuses under `best_effort` too, so a module 0.10 only
+warned about (an offline `not_found`) now refuses:
+
+```text
+  error: resolution: rs429358: dbSNP has WITHDRAWN rs429358 — the variant itself was retracted, so the annotation resting on it may be describing nothing. Remove the row or re-key it onto a coordinate; this refuses in best_effort too, unlike a merged or absent rsid.
+```
+
+The remedy is the module's: drop the rsID and keep the coordinates. The check now reads every table resolution
+reads, not `variants.csv` alone: each positional table's `variant_key` and a study's `proxy_rsid` too.
+
+**Under `--strict`**, a cache miss now names its likely cause. A miss the dbSNP history snapshot was never asked
+about says so; one it was asked about says "dbSNP history was read and supplied no placement" instead:
+
+```text
+  error: strict compile: 1 variant(s) have unresolved genomic positions after resolution: rs10455872. A partial artifact would not be byte-reproducible; inject a complete Ensembl reference (ensembl_cache=) or compile without strict. 1 rsID(s) are absent from the snapshot read: rs10455872. dbSNP may have merged or retired them. Re-derive with the dbSNP history snapshot.
+```
+
+**Under `--strict`**, an `ambiguous` row names the correction a sweep can apply, two update rows in
+`overrides.csv`:
+
+```text
+  error: strict resolution: rs10455872: the resolution table marks this rsid ambiguous (candidates: rs10455872,rs999999999). The label is a deterministic pick among equals, not a fact; an all-or-nothing artifact should not rest on it. In overrides.csv, add two update rows for table=resolution.csv, subject=rs10455872, member=0: set field=rsid to the chosen rsID and field=status to resolved, or compile without strict.
+```
+
+The pinned phrases of all three are in [COMPILER.md](COMPILER.md)'s warning-text catalogue, and
+[INTEGRATION_0_11.md](INTEGRATION_0_11.md) § 1.1 to § 1.3 has the whole change.
+
 ## New tables in 0.8
 
 Two authored tables are new, and `studies.csv` gained columns. All of them are optional. A module

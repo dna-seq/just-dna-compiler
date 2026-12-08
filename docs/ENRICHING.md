@@ -128,6 +128,10 @@ enriched before the switch and again after it **without** `--rederive` holds two
 rsID, and `compile --strict` refuses it (`rsid_placements_disagree`, see
 [Compile a module](COMPILING.md#the-refusals-new-in-08)).
 
+Since 0.11 a subject whose fresh answer has no position, where the recorded row had one, is reported as
+`lost placement: the fresh answer has no position` (the `DRIFT_CASES` member `lost_placement`), where 0.10 called it
+a lost allele.
+
 ### Three outcomes, not two
 
 A lookup answers with loci, answers with *nothing found*, or **could not be asked**. Those are
@@ -396,6 +400,19 @@ A host that configures its paths itself passes the index's directory as `rsid_in
 `enrich` or `resolver.lookup_loci`, and `caches.lane_status(locations={...})` reports on the paths it
 names rather than on the environment.
 
+Since 0.11 a lane whose directory the operating system refused to inspect is **`unreadable`**, with the path and
+the error, and `cache status`, `pull` and `prepare` go on with the other lanes; `pull` and `prepare` report the
+failed inspection before they provision over a copy they could not check. Run with
+`JUST_DNA_PIPELINES_CACHE_DIR` on a scratch base whose `strchive` directory has mode `000`:
+
+```bash
+just-dna-enricher cache status
+```
+
+```text
+  strchive      unreadable — could not inspect snapshot at <base>/strchive/STRchive-loci.json: [Errno 13] Permission denied: '<base>/strchive/STRchive-loci.json'
+```
+
 ### The Ensembl lane's optional column groups
 
 The split Ensembl snapshot keeps every annotation value (consequence, clinical flags, frequencies, CADD and
@@ -426,7 +443,8 @@ leaving you to guess. A derived lane also names its parents: an absent parent is
 never *an empty result*, and a parent that moved and a parent that is gone are different instructions.
 
 Snapshot builders (`clinvar`, `cpic`, `clinpgx`, `civic`, `mane`, `strchive`, `mitomap`, `gnomad`,
-`pubmind`, `pharmvar`, `acmg`, `alphagenome`, and since 0.8 `clinvar-gkm` and `opentargets`) are the
+`pubmind`, `pharmvar`, `acmg`, `alphagenome`, since 0.8 `clinvar-gkm` and `opentargets`, since 0.10
+`ipd-imgt-hla` and since 0.11 `dbsnp-history`) are the
 operator surface — you build them once and the deployment reads them, rather than every request
 reaching the source. Which of them may be *published* is a licence question answered per source, and
 the command's help says which.
