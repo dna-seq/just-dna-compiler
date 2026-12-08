@@ -154,6 +154,7 @@ def test_ensembl_withholds_an_anchor_after_the_fasta_is_unlinked(
         assert resolver.resolve_rsid("rs8176719") == (None, "ensembl-rest")
     assert any(str(fasta) in message and "FileNotFoundError" in message for message in caplog.messages)
 
+
 _INDELS = {"rs8176719": _INSERTION, "rs3834129": _DELETION, "rs3917": _MULTI_INSERTION}
 
 
