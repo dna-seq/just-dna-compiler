@@ -14,7 +14,8 @@ cut, and so does RM505, a patch the pm placed on the branch: an unreadable Ensem
 could-not-ask. All three packages move.
 
 **Status: drafted on the `0.11` branch, not cut.** The cut waits on the `dbsnp_history` snapshot reaching the hub
-(no cut with an unpublished lane). § 1.8 and the versions below are written at the cut, from its sweep.
+(no cut with an unpublished lane). The versions are bumped to 0.11.0 on the branch and § 1.8 is measured from them
+(2026-12-08).
 
 **Pin the release:**
 
@@ -188,10 +189,21 @@ walk). The new lane's are in [ENRICHER.md](ENRICHER.md).
 
 ### 1.8 What a recompile moves
 
-Measured at the cut (RELEASE_CYCLE § Minors step 9) and written here then: `release_records.RELEASE_RECORDS["0.11.0"]`
-and the enricher's `DERIVATION_RECORDS["0.11.0"]`. Known before the sweep: the `resolution_loci` struct gains
-`dbsnp_history_release` (§ 1.0), so `apoe_epsilon` recompiles to a new digest with an unchanged `content_signature`
-(the docs pass, 2026-12-08).
+`release_records.RELEASE_RECORDS["0.11.0"]`, measured against compiler 0.10.0 on the 22 reference modules with polars
+2.2.0 on both sides, records two axes moving, both additions: `parquet_schema` and `parquet_bytes`, on 20 of the 22.
+Every placement struct (`resolution_loci` in haplotypes, heteroplasmy, pharm_variants and weights, `proxy_loci` in
+studies) gains `dbsnp_history_release` (RM501, § 1.0), null where the history lane placed nothing, and
+`literature.parquet` gains `supplementary_files` (RM496, § 1.4), null on every row a 0.10 enrichment wrote. No
+`content_signature`, manifest field or warning moves. So a recompile under 0.11 moves `artifact.digest` and adds those
+columns while the content a 0.10 artifact published stays the same; `needs_recompile(stamp, "0.11.0")` names the four
+declarations. A module that hits one of 0.11's new refusals (§ 1.2, § 1.3) moves because it now refuses, not because a
+recompile changed it.
+
+For derived tables, `needs_rederive("0.10.0", "0.11.0", table)` answers `True` for `resolution.csv` (RM501's offline
+history placements and withdrawals, RM502's lowest-number pick), `sources.csv` (a placed merge writes the dbSNP licence
+row) and `literature.csv` (RM496's new column, which an online run fills without refetching), and `False` for the rest.
+RM472, RM459 and RM505 answer lookups 0.10 withheld or failed on, which a plain run fills; nothing 0.10 wrote through
+them is wrong.
 
 ---
 

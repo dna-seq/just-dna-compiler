@@ -1954,4 +1954,74 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "describe derived-table changes. None changes these fixed-input compilations."
         ),
     ),
+    "0.11.0": ReleaseRecord(
+        version="0.11.0",
+        previous="0.10.0",
+        axes={
+            "parquet_schema": True,
+            "parquet_bytes": True,
+            "content_signature": False,
+            "manifest_fields": False,
+            "warnings": False,
+        },
+        manifest_fields=[],
+        declared=[
+            DeclaredChange(
+                axis="parquet_schema",
+                target="haplotypes.parquet,heteroplasmy.parquet,pharm_variants.parquet,weights.parquet:resolution_loci",
+                kind="addition",
+                detail=(
+                    "RM501: each placement in the `resolution_loci` struct gains `dbsnp_history_release`, the "
+                    "dbSNP history release that placed a merged or unsupported rsID offline. Null on every "
+                    "placement the history lane did not make, so an earlier artifact's placements carry no "
+                    "value that changes; the struct has one more field."
+                ),
+                item="RM501",
+            ),
+            DeclaredChange(
+                axis="parquet_schema",
+                target="studies.parquet:proxy_loci",
+                kind="addition",
+                detail=(
+                    "RM501: the same `dbsnp_history_release` field on a study's proxy placements, which share "
+                    "the struct."
+                ),
+                item="RM501",
+            ),
+            DeclaredChange(
+                axis="parquet_schema",
+                target="literature.parquet:supplementary_files",
+                kind="addition",
+                detail=(
+                    "RM496: `literature.parquet` carries `supplementary_files`, whether the source reports "
+                    "supplementary material for the article (a fulltext miss settles a quote only when it is "
+                    "false). Null when unknown, as on every row a pre-0.11 enrichment wrote."
+                ),
+                item="RM496",
+            ),
+            DeclaredChange(
+                axis="parquet_bytes",
+                target="parquet_bytes",
+                kind="addition",
+                detail=(
+                    "The same three additions, measured as bytes: every module carrying a placement struct "
+                    "or a literature table moved `artifact.digest` (20 of the 22 reference modules) while "
+                    "`content_signature` stayed put. Both sides were compiled on polars 2.2.0, so the "
+                    "toolchain played no part."
+                ),
+                item="RM501",
+            ),
+        ],
+        evidence=(
+            "22 reference module(s) compiled under 0.10.0 and 0.11.0 from one spec root, so the compiler is the "
+            "only variable; modules moved per axis: content_signature 0/22, manifest_fields 0/22, parquet_bytes "
+            "20/22, parquet_schema 20/22, warnings 0/22. Both sides on polars 2.2.0 and Python 3.14.8, the "
+            "lock's, the BEFORE side from the published 0.10.0 wheels. The schema moves are exactly the "
+            "`dbsnp_history_release` struct field (haplotypes 6, weights 13, pharm_variants 2, heteroplasmy 2, "
+            "studies' proxy_loci 14 modules) and `literature.parquet:supplementary_files` (3 modules); "
+            "hla_alleles and htt_repeat_expansion carry neither and did not move. RM502's ambiguous-pick and "
+            "withdrawn refusals and RM474/RM475/RM481's warnings fire on rows absent from this corpus; RM501's "
+            "placements, RM472, RM505 and RM459 change enricher inputs, not these fixed-input compilations."
+        ),
+    ),
 }
