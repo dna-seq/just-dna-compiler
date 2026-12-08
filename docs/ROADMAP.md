@@ -2601,7 +2601,7 @@ person's step.
 
 ## RM502 — a re-derivation re-picks an `ambiguous` rsID in string order, renaming a recorded label for no change in the data, and strict's remedy names a file a sweep cannot edit
 
-**Severity** medium · **Status** open — **a patch for parts 1–3, built on `main` for the 0.11 cut** · part 4 awaits desk #645, no default (proposed by triage 2026-12-07; placed by the pm 2026-12-07) ·
+**Severity** medium · **Status** open — **a patch for parts 1–3, built on `main` for the 0.11 cut** · **part 4 decided (desk #645, option 1 with a warning), a minor, built on 0.11 for the cut** (proposed by triage 2026-12-07; placed by the pm 2026-12-07; part 4 placed 2026-12-08) ·
 **Owner** enricher (`resolver._lookup_rsid_candidates`, `enrich/orchestration.py`'s coordinate back-fill), compiler (`resolution.ambiguous_refusals`) · **Motivating case** S182 in
 CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry, 2026-12-07) · *related* RM438, RM394, RM501
 
@@ -2637,11 +2637,20 @@ and pick the lowest rs-number when a new choice is needed. The row records all c
 chosen rsID reaches the parquet, with the same strict artifact digest before and after re-derivation.
 Part 4 stays open on the person's desk (#645). Strict continues to refuse a pick among equals.
 
-**Residuals** part 4 only, on [desk #645](https://github.com/fogbank-isles/desk/issues/645): strict still refuses a
-pick among equals until the person answers. Parts 1–3 leave nothing open.
-Also open, placed in the next minor (the pm, 2026-12-08, from 0.11 review round 2's D1): the ambiguous refusal reads
-`variants.csv` only, so an rsID recorded `ambiguous` in another subject table compiles unchallenged. No rule yet
-says it should refuse there. It is decided after #645's answer and is not added to that question.
+**Part 4, decided (the person, [desk #645](https://github.com/fogbank-isles/desk/issues/645), 2026-12-08: "1+warning
+from compiler").** Strict accepts an `ambiguous` row when every candidate rsID names one and the same variant (one VRS
+id) and the row was authored by position. The row still says `ambiguous` and lists every candidate, and the label is
+the lowest-numbered rsID. The compiler warns on each such row in both modes. The warning has its own code, says the
+rsID is dbSNP's unmerged duplicate and not a fact, names the other candidates, and is aggregated by reason. Candidates
+naming different variants still refuse under strict, as before. It changes what strict accepts, so it is minor scope:
+it is built on 0.11 and rides the cut, which already waits on desk #647. Tests: the SURF1 shape (two current rsIDs, one
+VRS id) compiles strict with the warning; two VRS ids still refuse; an rsID-authored row is unchanged; the round trip
+is lap-stable.
+
+**Residuals** placed in the next minor (the pm, 2026-12-08, from 0.11 review round 2's D1): the ambiguous refusal
+reads `variants.csv` only, so an rsID recorded `ambiguous` in another subject table compiles unchallenged. Part 4's
+rule now says what it should do there (refuse unless the candidates share one VRS id). Widening it across subject
+tables is the next minor's, beside RM506–RM510.
 
 ## RM503 — the enricher's cache fence is opt-in, so a test that never names a lane reads the developer's real snapshots
 
