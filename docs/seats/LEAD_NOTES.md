@@ -45,12 +45,19 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 Rewritten 2026-12-08 ~04:30 CET (unattended run, the person away since about 2026-12-02).
 
-- **0.11 at 639570c5, pushed. Every review blocker is in; the cut waits only on the dbsnp_history upload.**
-  Round 2 merged d1a10155 (Codex: K1+D7, K2, D1 withdrawn half, D2, D3, D5; the lead: N1). Full suite 9213 passed,
-  only the two disk-corrupt resolver tests red; strict docs green; Grok 8 of 9 PASS. Item 4's gap (reverse writes no
-  row for a miss, so lap 2's strict refusal names no history cause, never the wrong advice) is under RM501's
-  Residuals, sent to the pm to place (647988823). aca644e3 restored a blank line CI's ruff format check needed.
-  639570c5: C3 status lines, RM501 in the scope (16 items), D4 counts.
+- **0.11 at 277e1f83, pushed. The cut waits on two things: the dbsnp_history upload (desk #647) and the pm's
+  placement of round 2's item 4** (sent 647988823, again 647991473): Grok read FAIL on D2's "a field reverse keeps":
+  reverse writes no row for a miss, so lap 2's strict refusal names no history cause (never the wrong advice); now
+  under RM501's Residuals. Do not cut past the pm's answer.
+  Round 2 merged d1a10155 (Codex: K1+D7, K2, D1 withdrawn half, D2, D3, D5; the lead: N1). 277e1f83 corrects N1: an
+  incomplete history snapshot is could-not-ask in enrichment (a re-derivation keeps recorded placements; reproduced
+  S181's symptom first), status occupied, prepare pulls. Full suite 9211 passed before 277e1f83's docs edits (only
+  the two disk-corrupt resolver tests red), targeted tests after. aca644e3 restored a blank line CI's ruff format
+  check needed; 639570c5: C3 status lines, RM501 in the scope (16 items), D4 counts. CI dispatched on 0.11 (run
+  47975615860, at 639570c5): read it. The snapshot awaiting upload re-checked under 0.11 HEAD (status present, both
+  lookups, dry run 3 files).
+  **Status-line convention:** an item in ROADMAP.md stays `**Status** open — **a minor, built …**` until it ships
+  (the triage counter, `schema/tests/test_triage_tools.py`); ROADMAP_0_11 entries read `built, merged into 0.11`.
 - **The upload:** desk [#647](https://github.com/fogbank-isles/desk/issues/647), the person's one command
   (`dbsnp-history publish` from `.worktrees/011`). After it: `cache pull --only dbsnp_history` here, `cache status`.
   **No cut with an unpublished lane.**
