@@ -56,7 +56,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   - **Guides re-run on 0.11 HEAD: done** (08bf3b7d).
   - **Sweep re-run at e012ae22 (2026-12-08 08:15 CET): green**, `--release 0.11.0` exit 0, the same axes as before
     (content_signature 0/22, parquet bytes and schema 20/22); tree `after-e012ae22`, `gate-e012ae22.txt`. Re-run
-    only if code lands on 0.11 before the cut.
+    only if code lands on 0.11 before the cut. **CI 48007588658 at e012ae22: green** (docs, ruff, pytest 3.13 and 3.14).
   - **After the upload:** `cache pull --only dbsnp_history`, compare the hub's LFS sha256 with the two below, `cache
     status`, ENRICHING's dbsnp_history section (run every command), close ROADMAP_0_11 (items to ROADMAP_HISTORY,
     RM508 included; TOC rows shipped, ROADMAP_0_12 opened with RM506, RM507, RM509, RM510), INTEGRATION_0_11's status
