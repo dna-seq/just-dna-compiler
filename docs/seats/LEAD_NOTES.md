@@ -64,7 +64,8 @@ Rewritten 2026-12-08 ~04:30 CET (unattended run, the person away since about 202
   sha256 with these before calling the lane green. pm told of the trial/build subset counts (647995971, info).
 - **INTEGRATION_0_11 drafted** (81e4be33 on 0.11; the old-reader test now reads it against v0.10.0, empty table). Left for
   the cut: § 1.8 from the sweep, versions, RMns for § 4's known issues in the next minor's roadmap, item 4's line.
-- **CI:** run 47978001869 at 277e1f83 (47975615860 was cancelled by it). Dispatch again at the cut commit.
+- **CI green** at 277e1f83 (run 47978001869: pytest 3.13 and 3.14, ruff, docs site). Dispatch again at the cut commit.
+  Strict docs build green locally at 81e4be33. Docs pass (step 8) running as a find-only agent, report to come.
 - **The upload:** desk [#647](https://github.com/fogbank-isles/desk/issues/647), the person's one command
   (`dbsnp-history publish` from `.worktrees/011`). After it: `cache pull --only dbsnp_history` here, `cache status`.
   **No cut with an unpublished lane.**
@@ -86,9 +87,7 @@ Rewritten 2026-12-08 ~04:30 CET (unattended run, the person away since about 202
     reader (format) before writing the column.
   - **Open for the cut:** RM482's build flagged INTEGRATION_0_10's status line and § 1.9's polars version as possibly
     stale; unverified.
-- **Kit v0.1.344+:** take after the machine's daily batch (05:05 CET 2026-12-08):
-  `sh "$BLUEPRINTS_KIT/bin/py.sh" "$BLUEPRINTS_KIT/bin/move-to-tag.py" --take` with the tag the batch announces;
-  then compare `.claude/`'s vendored triage tools (`schema/tests/test_triage_tools.py`).
+- **Kit pin v0.1.346** since 2026-12-08 05:10 CET; vendored triage tools match it.
 - **Docs build in a fresh worktree:** `uv run --group docs` failed to install mkdocs-material on NTFS (os error 22,
   hardlink and copy both) and left a half-installed package; `uv sync --all-packages --group dev --group docs`
   repaired it. Desk #651 (install the docs group at prepare) would avoid it.
