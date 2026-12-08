@@ -63,6 +63,8 @@ On a shared cache base, `cache status` reports an unreadable lane with its path 
 system's error, and continues with the other lanes. Pull and prepare report the failed inspection
 before provisioning over a copy they could not check. An enrich run with HLA names completes when
 it cannot list the IPD-IMGT/HLA directory. Its verification record says why the check was skipped.
+`draft-panel`, `civic reproduce` and `hint variant` report an unreadable ClinVar, CIViC or PubMind table the same
+way and finish, where they raised; a panel drafted without its citations table says why it has no studies rows.
 
 ## 2026-12-07 — RM475: HLA assignment checks cover haplotype definitions and both diplotype members (a minor, for 0.11)
 
