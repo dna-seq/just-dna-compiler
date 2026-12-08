@@ -16,7 +16,7 @@ nothing for days before a consumer noticed.
 - **Data release: `2026-11-17`** (EFO v3.96.0, genebuild GRCh38.p14; the stats now give `ensemblbuild` and
   `dbsnpbuild` as `-`, where 2026-10-29 said 116 and 156; `GwasClient.release` reads `date` only), from
   <https://www.ebi.ac.uk/gwas/api/search/stats>, which `GwasClient.release` reads (RM373).
-- **Probe: 2026-12-01 02:31Z**, unchanged from 2026-11-24. Before: 2026-11-17 03:50 UTC, 2026-11-11 00:26 UTC; and 2026-11-24, when the news page, re-read the same hour, had **a new post,
+- **Probe: 2026-12-08**, unchanged from 2026-12-01 (data release still `2026-11-17`). Before: 2026-12-01 02:31Z, 2026-11-17 03:50 UTC, 2026-11-11 00:26 UTC; and 2026-11-24, when the news page, re-read the same hour, had **a new post,
   2026-11-19**, "Plans for faster bulk data access" (below). See "The weekly probe" below.
 
 ## What we use of it
@@ -36,13 +36,13 @@ nothing for days before a consumer noticed.
 
 Run with the dependency bump (`docs/seats/LIAISON.md`); the script is three `curl` calls and changes nothing.
 
-| Question | 2026-11-11 | 2026-11-17 | 2026-11-24 | 2026-12-01 |
-| --- | --- | --- | --- | --- |
-| `associations?rs_id=rs1421085&size=500` | 200 | 200 | 200 | 200 |
-| `…&size=501` | 400 (the ceiling is 500, as RM428 measured on 2026-11-10) | 400 | 400 | 400 |
-| no `size` | 200, `page.size` 20, 223 associations | 200, 20, 223 | 200, 20, 223 | 200, 20, 223 |
-| legacy `/singleNucleotidePolymorphisms/rs1421085/associations` | 410 | 410 | 410 | 410 |
-| `/api/search/stats` `date` | `2026-10-29` | `2026-10-29` | `2026-11-17` | `2026-11-17` |
+| Question | 2026-11-11 | 2026-11-17 | 2026-11-24 | 2026-12-01 | 2026-12-08 |
+| --- | --- | --- | --- | --- | --- |
+| `associations?rs_id=rs1421085&size=500` | 200 | 200 | 200 | 200 | 200 |
+| `…&size=501` | 400 (the ceiling is 500, as RM428 measured on 2026-11-10) | 400 | 400 | 400 | 400 |
+| no `size` | 200, `page.size` 20, 223 associations | 200, 20, 223 | 200, 20, 223 | 200, 20, 223 | 200, 20, 223 |
+| legacy `/singleNucleotidePolymorphisms/rs1421085/associations` | 410 | 410 | 410 | 410 | 410 |
+| `/api/search/stats` `date` | `2026-10-29` | `2026-10-29` | `2026-11-17` | `2026-11-17` | `2026-11-17` |
 
 A ceiling below 500, a different default page, or a legacy path answering anything but 410 goes to the lead the
 same day.
