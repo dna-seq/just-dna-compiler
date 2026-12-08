@@ -69,6 +69,11 @@ Rewritten 2026-12-08 ~04:30 CET (unattended run, the person away since about 202
 - **Docs pass (step 8) ran** at 81e4be33 (find-only): every guide command ok except moved digests (0.11's
   `resolution_loci` field), data drift in shown output, and the 0.11 surfaces no guide mentions. Apply at the cut;
   the list is in the 2026-12-08 handoff. fe56d885 fixed INTEGRATION_0_11 (caches.LANE_STATES; the digest move).
+  **The prose half is applied** (9df60ce6 on 0.11: COMPILING "The refusals new in 0.11", ENRICHING `unreadable`,
+  `lost_placement`, the two builders; CI run 47987358639 dispatched). Left for the cut: every digest, the refreshed
+  outputs (HBB counts, strchive label, manifest JSON), ENRICHING's `dbsnp_history` lane section (needs the hub),
+  CONSUMING "What 0.11 added" (`needs_rederive` answers only once DERIVATION_RECORDS["0.11.0"] exists), the links
+  to INTEGRATION_0_11 in index/CONSUMING.
 - **RM505 filed** (551aa870, 649f5923 on main): a corrupt Ensembl core parquet ends enrich in duckdb's raw traceback;
   reproduced with `lookup_loci` on chr1. The pm asked to size it (648005697).
 - **The two item-4 asks opened with `done:`, so neither rang at the pm**; it saw both at 04:26 UTC, and its answer
