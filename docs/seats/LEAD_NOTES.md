@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-07 (0.11's batch merged). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-08 (round 2 merged, the cut next). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -43,50 +43,61 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-Rewritten 2026-12-08 ~04:00 CET (unattended run, the person away since about 2026-12-02).
+Rewritten 2026-12-08 ~04:30 CET (unattended run, the person away since about 2026-12-02).
 
-- **0.11 at 244948f0, pushed.** Holds round 1's fixes (r1a 893dec74, r1b e2699559, r1c d83725d5, pins 6bd4e9b7),
-  main with RM502 (33f6c1df) and RM503, and RM501 (9d4089c3; Grok pass/fail all PASS, its one gap fixed 0066b2ce;
-  `dbsnp-history publish` 244948f0). Full suite 9159 pass on the RM501 branch, only the two disk-corrupt tests red.
-- **Round 2 done** (record `.worktrees/review-011-r2/CLASSES.md`, Grok addendum): no blocker. The pm placed it
-  (647977140): blocks the cut as one fix on 0.11: K1+D5+D7, K2, D1 withdrawn half, D2 clause and reason, D3, and
-  Grok's N1 (new in RM501; told 647979011). **Codex building it** in `.worktrees/011-r2` (brief
-  `data/interim/lead-011/items/R2.md`); N1 to be added by the lead on that branch. At the cut: K3, D4, D6. Known
-  issue: D2's chain case. Next minor: D1's ambiguous half (under RM502, after desk #645).
-- **dbsnp_history lane built** at `data/repro/dbsnp_history` (dbsnp_157; 21,585,672 merged rsIDs, 4,922,330
-  unsupported placements; both cases checked). pm signed off the upload (647976409); desk
-  [#647](https://github.com/fogbank-isles/desk/issues/647) carries the person's one command (`dbsnp-history publish`
-  from `.worktrees/011`). After it: `cache pull --only dbsnp_history`. **No cut with an unpublished lane.**
-- **Known red on this box:** `test_resolver_integration` ×2: 5 of the 25 Ensembl parquets
-  (chr1, 3, 8, 10, 20) differ from the hub at the same size (disk corruption, `#agent-chat>disk flush`). Re-pull once
-  the sysadmin judges the disk. git fsck of this clone clean.
-- **RM502** done on main (pushed), part 4 on desk #645. Triage's `build/rm502` copy is theirs.
-- **At the cut:** C3 (status lines in ROADMAP_0_11, RM_TOC_400_499; RM501's entry moves into ROADMAP_0_11's record);
-  INTEGRATION_0_11 notes: `supplementary_files` (below), LANE_STATES `unreadable`, DRIFT_CASES `lost_placement`,
-  `rsid_status=withdrawn` now emitted offline (refuses both modes), RM496; known issues G1 and the r1b LaneResolver gap (RM473 Residuals).
+- **0.11 at 639570c5, pushed. Every review blocker is in; the cut waits only on the dbsnp_history upload.**
+  Round 2 merged d1a10155 (Codex: K1+D7, K2, D1 withdrawn half, D2, D3, D5; the lead: N1). Full suite 9213 passed,
+  only the two disk-corrupt resolver tests red; strict docs green; Grok 8 of 9 PASS. Item 4's gap (reverse writes no
+  row for a miss, so lap 2's strict refusal names no history cause, never the wrong advice) is under RM501's
+  Residuals, sent to the pm to place (647988823). aca644e3 restored a blank line CI's ruff format check needed.
+  639570c5: C3 status lines, RM501 in the scope (16 items), D4 counts.
+- **The upload:** desk [#647](https://github.com/fogbank-isles/desk/issues/647), the person's one command
+  (`dbsnp-history publish` from `.worktrees/011`). After it: `cache pull --only dbsnp_history` here, `cache status`.
+  **No cut with an unpublished lane.**
+- **The cut, next** (RELEASE_CYCLE § Minors steps 7-9; prep what does not need the upload now):
+  - INTEGRATION_0_11 (not started): old-reader notes: `supplementary_files`, LANE_STATES `unreadable`, DRIFT_CASES
+    `lost_placement` (K3), **`ResolutionRow.dbsnp_history_release`** (new field: a 0.10 reader refuses a 0.11
+    resolution.csv carrying it; an upgrade validator rewrites early-0.11 placed-merge rows), `rsid_status=withdrawn`
+    emitted offline (refuses both modes, every subject table); the behaviour change the pm asked for (a module citing
+    a dbSNP-unsupported rsID now refuses under best_effort; remedy: drop the rsID, keep the coordinates; the liaison
+    tells the registry about pathogenic@2.0.0 / rs2152382691); D6 (`MirroredSettlement` removed in a minor, not
+    restored); RM496's notes (below); known issues: G1, D2's chain case, the r1b LaneResolver gap (RM473 Residuals),
+    item 4's lap-2 clause if the pm places it so; next minor: D1's ambiguous half (RM502, desk #645).
+  - Then step 7 (release-gate sweep), step 8 (docs pass: re-run every user-guide command on 0.11), step 9 (versions,
+    floors, lock, CHANGELOG cut heading, release record, DERIVATION_RECORDS, merge into main, dists,
+    `JUST_DNA_NETWORK_TESTS=1 uv run pytest enricher/tests/test_prerelease_gates.py` green). Publishing is the person's.
   - **INTEGRATION_0_11 must say (RM496):** a pre-0.11 `quote_source=fulltext` row has a blank `supplementary_files`,
     so a 0.11 reader settles only its hits until literature enrichment is re-run (an online run back-fills the flag
     without refetching); manifests compiled before 0.11 may overstate `literature.quotes_checked`; upgrade the
     reader (format) before writing the column.
   - **Open for the cut:** RM482's build flagged INTEGRATION_0_10's status line and § 1.9's polars version as possibly
-    stale; unverified, left as published.
+    stale; unverified.
+- **Kit v0.1.344+:** take after the machine's daily batch (05:05 CET 2026-12-08):
+  `sh "$BLUEPRINTS_KIT/bin/py.sh" "$BLUEPRINTS_KIT/bin/move-to-tag.py" --take` with the tag the batch announces;
+  then compare `.claude/`'s vendored triage tools (`schema/tests/test_triage_tools.py`).
+- **Docs build in a fresh worktree:** `uv run --group docs` failed to install mkdocs-material on NTFS (os error 22,
+  hardlink and copy both) and left a half-installed package; `uv sync --all-packages --group dev --group docs`
+  repaired it. Desk #651 (install the docs group at prepare) would avoid it.
+- **Known red on this box:** `test_resolver_integration` ×2: 5 of the 25 Ensembl parquets
+  (chr1, 3, 8, 10, 20) differ from the hub at the same size (disk corruption, `#agent-chat>disk flush`). Re-pull once
+  the sysadmin judges the disk. git fsck of this clone clean.
+- **RM502** done on main (pushed), part 4 on desk #645. Triage's `build/rm502` copy is theirs.
 - **Lane rebuilds the liaison flagged (647947112, 8862f297):** mitomap's dump moved (2026-12-06; hub holds
   mitomap_2026-11-24+2026-11-03); Open Targets 26.12 staged on FTP, API still 26.09. Unplanned yet: after the cut.
 - **Lessons:** run schema/tests per build; the sandbox suite is noise; strict docs alone, never beside a suite; `git
   grep`, never `grep -r`; merge the target into a build branch first when a sibling landed (desk #642); Codex leaves
   lists uncapped and narrows registries (desk #643), and misses the public-name docs walk (r1b).
 - **Worktrees unlocked for the person:** 011-rm476, 459, 474, 477, 481, 472, 478, 479, 486, 482, 480, 473, 475, 496,
-  rm469-fill, 011-r1a, 011-r1b, 011-r1c, main-rm502, 011-rm501; each `git -C /data/sources/just-dna-compiler worktree remove .worktrees/NAME
+  rm469-fill, 011-r1a, 011-r1b, 011-r1c, main-rm502, 011-rm501, 011-r2; each `git -C /data/sources/just-dna-compiler worktree remove .worktrees/NAME
   && git -C /data/sources/just-dna-compiler branch -d build/NAME` (rm469-fill's branch is `build/011-rm469`).
 - **RM503 built (b2bc5513, main, uncut; rides the 0.11 cut):** `no_ambient_caches` autouse, opt-out
   `@pytest.mark.ambient_caches(reason=...)`. pm told (647877504). Also 20b360f4: a ClinVar draft test red on any machine
   with `data/interim/clinvar` since RM494.
-- **Retro** of 2026-12-01 filed as desk #641 (#642, #643 new; #627, #628, #629, #489 carried). Mark at 2026-12-01;
-  12-02 to 12-06 skipped as unsteered; 2026-12-07 is next. Use `$BLUEPRINTS_KIT`, never a versioned kit path.
+- **Retro** of 2026-12-07 filed as desk [#648](https://github.com/fogbank-isles/desk/issues/648) (#649-#652 new, term 3 days);
+  #627, #628, #629, #489 (epic #626) and #642, #643 (epic #641) still open on their own epics. Mark at 2026-12-07.
+  Use `$BLUEPRINTS_KIT`, never a versioned kit path.
 - **RM459's residual** told to just-dna-registry/liaison (647806551; their lead holds it): registry 0.35 says
   `by gene_key` but lowercases where `gene_key` casefolds (non-ASCII symbols only).
-- **Kit v0.1.344:** `move-to-tag.py --take v0.1.344` refused (the machine pin is at v0.1.343; v0.1.344 is held for
-  the machine's daily Claude batch, due 2026-12-08 05:05 CET). Run the take again after the batch.
 - **First patch, on main:** DERIVATION_RECORDS' 0.10.0 comment now names RM487, RM488, RM490-RM494, RM499
   (23dccfcf); none moves a derived table (RM499 moves the build pin; a pull reads the hub's snapshot). The
   published 0.10.0 release record is left as tagged: no record was ever edited after its tag, and its claims hold.
