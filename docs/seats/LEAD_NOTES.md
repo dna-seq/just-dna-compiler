@@ -43,20 +43,20 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-Rewritten 2026-12-08 ~03:30 CET (unattended run, the person away since about 2026-12-02).
+Rewritten 2026-12-08 ~04:00 CET (unattended run, the person away since about 2026-12-02).
 
 - **0.11 at 244948f0, pushed.** Holds round 1's fixes (r1a 893dec74, r1b e2699559, r1c d83725d5, pins 6bd4e9b7),
   main with RM502 (33f6c1df) and RM503, and RM501 (9d4089c3; Grok pass/fail all PASS, its one gap fixed 0066b2ce;
   `dbsnp-history publish` 244948f0). Full suite 9159 pass on the RM501 branch, only the two disk-corrupt tests red.
-- **Round 2 (the last) running** on 9d4089c3: seats:consensus, SPEC claude:opus, codex:gpt-6.1-sol:medium,
-  cursor:grok-4.7, cursor:gemini-4-carbon; copy `.worktrees/review-011-r2` (brief.md, `_review/`), scratch
-  `/tmp/claude-1000/s/123395055171/scratchpad/review-r2`; result to `.worktrees/review-011-r2/CLASSES.md`.
-  **Next:** read it, send the classes to the pm (`wait:`), build what the pm places, then the cut.
-- **dbsnp_history lane built** at `data/repro/dbsnp_history` (dbsnp_157, 14.5 min; 21,585,672 merged rsIDs,
-  4,922,330 unsupported placements; both cases checked). **Upload waits on the pm's sign-off** (asked 647975598);
-  then a desk item for the person: `uv run just-dna-enricher dbsnp-history publish
-  /data/sources/just-dna-compiler/data/repro/dbsnp_history` from `.worktrees/011` (rehearsed with `--dry-run`: 3
-  files). After it: `cache pull --only dbsnp_history` here. **No cut with an unpublished lane.**
+- **Round 2 done** (record `.worktrees/review-011-r2/CLASSES.md`, Grok addendum): no blocker. The pm placed it
+  (647977140): blocks the cut as one fix on 0.11: K1+D5+D7, K2, D1 withdrawn half, D2 clause and reason, D3, and
+  Grok's N1 (new in RM501; told 647979011). **Codex building it** in `.worktrees/011-r2` (brief
+  `data/interim/lead-011/items/R2.md`); N1 to be added by the lead on that branch. At the cut: K3, D4, D6. Known
+  issue: D2's chain case. Next minor: D1's ambiguous half (under RM502, after desk #645).
+- **dbsnp_history lane built** at `data/repro/dbsnp_history` (dbsnp_157; 21,585,672 merged rsIDs, 4,922,330
+  unsupported placements; both cases checked). pm signed off the upload (647976409); desk
+  [#647](https://github.com/fogbank-isles/desk/issues/647) carries the person's one command (`dbsnp-history publish`
+  from `.worktrees/011`). After it: `cache pull --only dbsnp_history`. **No cut with an unpublished lane.**
 - **Known red on this box:** `test_resolver_integration` ×2: 5 of the 25 Ensembl parquets
   (chr1, 3, 8, 10, 20) differ from the hub at the same size (disk corruption, `#agent-chat>disk flush`). Re-pull once
   the sysadmin judges the disk. git fsck of this clone clean.
