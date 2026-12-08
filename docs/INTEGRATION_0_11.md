@@ -287,19 +287,20 @@ The consumer RM501 (S181) and RM459 were built for.
 
 ## 4. Known issues
 
-What 0.11 ships with, known and not fixed. Each line names its review finding; the cut files each in the next
-minor's roadmap with its `RMn`. None returns a wrong answer; each withholds, warns too little, or costs time.
+What 0.11 ships with, known and not fixed. Each line names its review finding and the `RMn` that carries it into the
+next minor. One records a wrong state: RM508 can write `not_found` where the truth is could-not-ask, and the run
+warns when it does. The rest withhold, warn too little, or cost time.
 
 - **A merge into a target that later became unsupported** has no Ensembl target placement, and the history pass does
-  not follow it into the unsupported archive (round 2's D2, the chain case; RM501's Residuals).
+  not follow it into the unsupported archive (round 2's D2, the chain case; RM506).
 - **The ambiguous refusal reads `variants.csv` only**, so an rsID recorded `ambiguous` in another subject table
   compiles unchallenged (round 2's D1, its ambiguous half; under RM502, decided after desk #645).
 - **The CIViC, ClinVar, PubMind, MITOMAP-miss and CPIC readers still call `LaneResolver.__call__`** in `enrich` and
-  the drafters, so an unreadable lane can read as "no snapshot" (round 1's (c), carried; RM473's Residuals).
-- **Two threads and a FASTA replaced mid-run** can share a stale identity (round 1's G1; older than 0.11).
+  the drafters, so an unreadable lane can read as "no snapshot" (round 1's (c), carried; RM509).
+- **Two threads and a FASTA replaced mid-run** can share a stale identity (round 1's G1; older than 0.11; RM510).
 - **After reverse, strict's refusal for a history miss names no history cause**, because reverse writes no row for a
-  miss (round 2's item 4, from the Grok read; never the wrong advice; RM501's Residuals).
+  miss (round 2's item 4, from the Grok read; never the wrong advice; RM507).
 - **An offline run with ClinVar as its only reference**, whose own ClinVar read fails, warns through the existing
-  ClinVar link but can still record a cache `not_found` for that rsID (RM505's Residuals).
+  ClinVar link but can still record a cache `not_found` for that rsID (RM508).
 - **Carried, unchanged:** placement readers that bypass `usable_loci` (RM388, parked); the enricher does not say what
   compile will refuse (RM390, parked).

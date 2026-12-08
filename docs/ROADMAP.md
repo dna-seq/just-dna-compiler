@@ -2617,14 +2617,14 @@ could-not-ask and a re-derivation keeps the recorded placements (Grok's N1, adde
 
 **Residuals** Whether every final merge target has a placement in the full Ensembl snapshot remains
 unmeasured. A merge into a target that later became unsupported still has no Ensembl target
-placement; following it into the unsupported archive remains open. Widening the ambiguous refusal
+placement; following it into the unsupported archive remains open (RM506, the next minor). Widening the ambiguous refusal
 beyond variants awaits the RM502 part 4 decision. A pre-round placed merge can recover the
 history release from its sidecar, but needs re-derivation for the coordinate release; an already
 reversed pre-round artifact has also lost the merge evidence. Pre-round misses need
 re-derivation to distinguish a previous history read. As before, an unplaced sentinel has no
 parquet locus; its miss diagnosis is available from the derived sidecar. So the strict clause that says whether
 history was read is lap-1 only: after reverse the refusal names no history cause at all (never the
-re-derive advice), because reverse writes no row for a miss (Grok's pass/fail read, round 2, item 4). The full build,
+re-derive advice), because reverse writes no row for a miss (Grok's pass/fail read, round 2, item 4; RM507, the next minor). The full build,
 publication and a live Hub pull were outside this sample run. A one-sided
 unsupported SPDI needs an anchor from the reference to write a VCF-style placement. Where none is
 available the run withholds it. The sample has GRCh37-only reference alleles but no GRCh37-only ALT,
@@ -2797,7 +2797,80 @@ as for every could-not-ask subject (`@unreachable-not-absent`).
 cannot share a valid table. The run keeps the original file and asks for the core to be repaired
 before retrying. ClinVar's matching change covers the public locus reader. A separate case remains in
 `enrich` when ClinVar is the only installed reference and its own read fails offline. The existing
-ClinVar link warns, but the run can still record a cache `not_found` for that rsID.
+ClinVar link warns, but the run can still record a cache `not_found` for that rsID: RM508, for the next minor.
+
+## RM506 — a merge into a target that later became unsupported has no Ensembl placement, and the history pass stops there
+
+**Severity** low · **Status** open — **a minor, the next minor** (a known issue of 0.11, review round 2's D2, its chain
+case; placed by the pm 2026-12-08, filed before the 0.11.0 cut) · **Owner** enricher (the dbSNP history pass,
+`dbsnp_history`) · **Motivating case** 0.11 review round 2 (D2) · *related* RM501
+
+**What was seen.** RM501 places an rsID dbSNP merged by the Ensembl placement of its merge target. When that target was
+itself later withdrawn (it sits in dbSNP's unsupported archive), the Ensembl snapshot has no placement for it, and the
+history pass does not follow the chain from the merged archive into the unsupported one. The rsID stays a miss.
+
+**Direction.** Follow a merge target into the unsupported archive, and place the rsID by that record's last GRCh38
+placement, marked withdrawn as RM501 marks an unsupported rsID, so both compile modes refuse it with the true cause. It
+never returns a wrong answer today: the miss withholds. Whether every final merge target has a placement in the full
+snapshot is unmeasured (RM501's Residuals); measure it first, so the item's size is known.
+
+## RM507 — after reverse, strict's refusal for a history miss names no history cause
+
+**Severity** low · **Status** open — **a minor, the next minor** (a known issue of 0.11, review round 2's item 4 from
+the Grok read; placed by the pm 2026-12-08, filed before the 0.11.0 cut) · **Owner** compiler (reverse, the strict
+refusal for an unresolved rsID) · **Motivating case** 0.11 review round 2, item 4 · *related* RM501
+
+**What was seen.** RM501's strict sentence says when the dbSNP history was read and missed. That holds on lap 1 only:
+reverse writes no `resolution.csv` row for a miss, so after compile → reverse → compile the refusal names no history
+cause at all. It never gives the wrong advice (the re-derive advice is not given either); it gives less.
+
+**Direction.** Carry the fact that the history was asked and missed through reverse, in a place a round trip keeps
+(P7), or derive it on lap 2 from what reverse does keep. Prove lap-stability by asserting the two laps' refusals equal
+(`@lap-stable-means-a-property-of-the-module`).
+
+## RM508 — offline, with ClinVar the only reference and its own read failing, enrich can still record `not_found`
+
+**Severity** low · **Status** open — **a minor, the next minor** (a known issue of 0.11, RM505's Residuals; filed
+before the 0.11.0 cut) · **Owner** enricher (`enrich.orchestration`'s ClinVar link) · **Motivating case** RM505's build
+(2026-12-08) · *related* RM505
+
+**What was seen.** RM505 made an unreadable Ensembl core could-not-ask: offline, the subjects it would have placed are
+named unreachable and no row is written. The ClinVar link has the matching reader change (`ClinVarReferenceUnavailable`),
+but in `enrich`, when ClinVar is the only installed reference and its own read fails offline, the link warns and the run
+can still record a cache `not_found` for that rsID. `not_found` there is asked-and-absent where the truth is
+could-not-ask (`@unreachable-not-absent`).
+
+**Direction.** Give the ClinVar-only path the Ensembl link's treatment: a failed read leaves the subject unreachable,
+no row, a re-derivation keeps its recorded rows, and strict refuses it as any could-not-ask subject. Test with a
+corrupted page in a fixture ClinVar snapshot, as RM505's tests do for the Ensembl core.
+
+## RM509 — five readers still call `LaneResolver.__call__`, so an unreadable lane reads as "no snapshot"
+
+**Severity** low · **Status** open — **a minor, the next minor** (a known issue carried from 0.10 into 0.11: review round
+1's (c), RM473's Residuals; filed before the 0.11.0 cut) · **Owner** enricher (`enrich` and the drafters: the CIViC,
+ClinVar, PubMind, MITOMAP-miss and CPIC readers) · **Motivating case** 0.11 review round 1 (c) · *related* RM473
+
+**What was seen.** 0.11 made `cache status`, `pull` and `prepare` report an unreadable lane (`unreadable`, with the
+path and the operating system's error), and RM473 does the same for a damaged IPD-IMGT/HLA snapshot. In `enrich` and
+the drafters, the CIViC, ClinVar, PubMind, MITOMAP-miss and CPIC readers still call `LaneResolver.__call__`, which logs
+the inspection error and returns `None`. So an unreadable lane there reads as "no snapshot", or as nobody-asked, where
+it is could-not-ask.
+
+**Direction.** Those paths call `.inspect` and record could-not-ask with the failed path and the reason. Then remove
+`__call__`'s silent `None` for an unreadable lane, so the class cannot recur, and hold it with a walk over every caller.
+
+## RM510 — a local FASTA read whose proxy was rebuilt meanwhile is discarded and pinned unread with a misleading reason
+
+**Severity** low · **Status** open — **a minor, the next minor** (a known issue of 0.11, review round 1's G1, older
+than 0.11; placed by the pm 2026-12-07, filed before the 0.11.0 cut) · **Owner** enricher (the sequence proxy and the
+local FASTA read) · **Motivating case** 0.11 review round 1, G1 (Grok; read, not run) · *related* RM385, RM479, RM480
+
+**What was seen.** With two threads reading and the FASTA replaced mid-run, a read whose proxy was rebuilt meanwhile is
+discarded, and the interval is pinned unread for the rest of the run with a reason that does not describe what
+happened. In 0.10.0 since RM385; RM479 changed only the pin's value. Found by reading, not yet run.
+
+**Direction.** Reproduce it first (two threads, a FASTA swapped between them), then either retry the read against the
+rebuilt proxy or withhold it with a reason that says the reference changed during the run.
 
 # Not format scope
 

@@ -170,7 +170,7 @@ Known issue carried from 0.10 for the next minor. In `enrich` and the drafters, 
 ClinVar, PubMind, MITOMAP-miss and CPIC readers still call `LaneResolver.__call__`. It logs
 an inspection error and returns `None`, so an unreadable lane can appear as “no snapshot” or
 “Nobody-asked”. Those paths need to call `.inspect` and record could-not-ask with the failed
-path and the operating system's reason.
+path and the operating system's reason. Filed as RM509, for the next minor.
 
 ## RM474 — the genotype-mismatch check reads `conclusion` only, so a register that names the wrong genotype goes unchecked
 
