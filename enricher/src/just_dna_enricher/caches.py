@@ -102,6 +102,7 @@ from just_dna_enricher.lane_io import (
     entries,
     file_mode,
     inspecting,
+    occupied,
     parquet_files,
     readable_file,
 )
@@ -1903,8 +1904,7 @@ def _lane_verdict(lane: CacheLane, path: Path | None, looked_in: Path) -> LaneSt
         release = lane.release_label(path)
         unreadable = release is None and release_is_unreadable(path)
         return LaneStatus(lane, "present", looked_in, path, release, unreadable, snapshot_bytes(path))
-    occupied = stat.S_ISREG(file_mode(looked_in)) or bool(entries(looked_in))
-    if occupied:
+    if occupied(looked_in):
         reason = lane.occupied_reason(looked_in) if lane.occupied_reason is not None else None
         return LaneStatus(lane, "occupied", looked_in, occupied_reason=reason)
     return LaneStatus(lane, "absent", looked_in)
@@ -2111,8 +2111,8 @@ def _prepare_lane(lane: CacheLane, request: RebuildRequest) -> PrepareOutcome:
     # `cache prune`, never a side effect), so it is refused here, before a build is spent on it.
     target = lane.default_dir()
     with inspecting(target):
-        occupied = bool(entries(target)) or stat.S_ISREG(file_mode(target))
-    if occupied:
+        taken = occupied(target)
+    if taken:
         return PrepareOutcome(
             lane.name,
             False,

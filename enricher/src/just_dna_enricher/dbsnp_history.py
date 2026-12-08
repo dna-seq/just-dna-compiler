@@ -10,11 +10,12 @@ import duckdb
 from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME
 
 from just_dna_enricher.clingen_allele import anchor_indel
-from just_dna_enricher.lane_io import inspected_release
+from just_dna_enricher.lane_io import LaneInspectionError, inspected_release, occupied
 from just_dna_enricher.locations import (
     DBSNP_HISTORY_BUILD,
     HISTORY_MERGED,
     HISTORY_UNSUPPORTED,
+    dbsnp_history_place,
     resolve_dbsnp_history_reference,
 )
 from just_dna_enricher.resolver import _lookup_loci, _lowest_rsid
@@ -138,6 +139,12 @@ def lookup_history(
     """Place Ensembl misses from installed dbSNP history, preserving unknowns on read failures."""
     try:
         history = resolve_dbsnp_history_reference.inspect()
+        if history is None and occupied(place := dbsnp_history_place()):
+            # Status says occupied and prepare pulls over it, but this run cannot read it: a miss is
+            # could-not-ask, so a re-derivation keeps a recorded placement (S181) rather than erasing it.
+            raise LaneInspectionError(
+                place, FileNotFoundError("the dbSNP history snapshot here is incomplete")
+            )
         if history is None:
             logger.info(
                 "Offline resolution would have asked dbsnp_history about %d snapshot miss(es).", len(prior)

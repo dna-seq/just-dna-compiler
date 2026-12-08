@@ -288,11 +288,17 @@ def test_a_cycle_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.mark.parametrize("member", ["data/merged.parquet", "data/unsupported.parquet", "release.json"])
-def test_a_snapshot_missing_a_member_is_absent_not_unreadable(
+def test_a_snapshot_missing_a_member_is_occupied_and_keeps_recorded_placements(
     history: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture, member: str
 ) -> None:
     # Review round 2, N1: a build killed between its members leaves a place that holds no snapshot.
-    # It reads absent, so `cache status` says occupied and `prepare` pulls over it, never unreadable.
+    # Status says occupied and prepare pulls over it, never unreadable; enrichment cannot read it, so a
+    # miss is could-not-ask and a re-derivation keeps the recorded placement instead of erasing it (S181).
+    old = "rs869312410"
+    spec = spec_for(tmp_path, old)
+    snap = _snapshot(tmp_path / "ens", [("X", 101398784, "C", "A", targets(old)[0])])
+    [recorded] = enrich(spec, offline=True, ensembl_cache=snap).rows
+    assert (recorded.status, recorded.chrom, recorded.start) == ("resolved", "X", 101398784)
     (history / member).unlink()
     lane = LANES_BY_NAME["dbsnp_history"]
     assert resolve_dbsnp_history_reference.inspect() is None
@@ -302,13 +308,16 @@ def test_a_snapshot_missing_a_member_is_absent_not_unreadable(
     pulling = dataclasses.replace(lane, terms=None, ensure=lambda **_: asked.append("ensure") or history)
     outcome = prepare_lane(pulling, RebuildRequest(out_dir=tmp_path / "out"))
     assert asked == ["ensure"] and outcome.route == "pulled"
-    spec = spec_for(tmp_path, "rs869312410")
-    snap = _snapshot(tmp_path / "ens", [("X", 101398784, "C", "A", "rs868923658")])
-    with caplog.at_level(logging.INFO):
-        rows = enrich(spec, offline=True, ensembl_cache=snap).rows
-    assert {(r.rsid, r.status) for r in rows} == {("rs869312410", "not_found")}
-    assert any("would have asked dbsnp_history" in m for m in caplog.messages)
-    assert "could not read dbSNP history" not in caplog.text
+    caplog.clear()
+    result = enrich(spec, offline=True, ensembl_cache=snap, rederive=True)
+    assert set(result.unreachable_rsids) == {old}
+    assert any(
+        "could not read dbSNP history for" in m and old in m and "incomplete" in m for m in caplog.messages
+    )
+    [kept] = [
+        r for r in load_csv_rows(spec / "resolution.csv", ResolutionRow, "resolution.csv")[0] if r.rsid == old
+    ]
+    assert (kept.status, kept.chrom, kept.start) == ("resolved", "X", 101398784)
 
 
 def test_an_unreadable_member_is_still_an_inspection_failure(history: Path) -> None:

@@ -5456,7 +5456,10 @@ reference anchor withholds the fresh row. A re-derivation that replaces a placem
 miss reports `lost_placement`.
 
 `resolve_dbsnp_history_reference` locates the tables through the environment override or
-`default_dbsnp_history_cache_dir`. Use `dbsnp-history build --source DIR` for local archives or `cache rebuild --only dbsnp_history`.
+`default_dbsnp_history_cache_dir`. `dbsnp_history_place` names the directory that ladder looks in, whatever it holds: when
+something sits there and no whole snapshot does (a build killed between its members), the offline
+reader treats every miss as could-not-ask rather than absent, so a re-derivation keeps the recorded
+placements; `cache status` calls the same place occupied. Use `dbsnp-history build --source DIR` for local archives or `cache rebuild --only dbsnp_history`.
 For an offline cache rebuild pass `--source dbsnp_history=PATH` pointing at the merged archive beside
 the corresponding unsupported archive. The standalone builder defaults to `data/repro/dbsnp_history`.
 Before either bulk download the builder compares both NCBI `.md5` files with the two known

@@ -51,8 +51,9 @@ an rsID absent from both archives from a failed lookup. Strict asks for the hist
 only for cache misses with no recorded history read. Both reports count their subjects and
 show bounded examples. The history builder checks both archive checksums before downloading
 either archive and verifies the bytes it receives.
-A history snapshot missing one of its members now reads as absent rather than unreadable,
-so `cache status` says the place is occupied and `cache prepare` pulls it again.
+A history snapshot missing one of its members is no longer reported unreadable: `cache status`
+says the place is occupied and `cache prepare` pulls it again, while an offline enrichment treats
+its misses as could-not-ask, so a re-derivation keeps the recorded placements.
 
 ## 2026-12-08 — RM501: offline enrichment places merged and unsupported rsIDs from dbSNP history (0.11, uncut)
 

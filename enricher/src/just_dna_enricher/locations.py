@@ -999,6 +999,16 @@ def _cache_dir(subdir: str, *, load_dotenv_file: bool = True) -> Path:
     return root / subdir
 
 
+def _parquet_cache_place(
+    explicit: Path | None, env_var: str, default_dir: Path, *, load_dotenv_file: bool = True
+) -> Path:
+    """Where the ladder looks, whatever it holds: explicit → `$env_var` → the default dir."""
+    if load_dotenv_file:
+        load_env()
+    candidate = explicit or os.getenv(env_var)
+    return Path(candidate) if candidate else default_dir
+
+
 def _resolve_parquet_cache(
     explicit: Path | None,
     env_var: str,
@@ -1018,11 +1028,7 @@ def _resolve_parquet_cache(
     Six snapshots now share this body; it was copied per snapshot, and the copies had already drifted
     in exactly the way a copy does — the ClinVar one silently lacked the file case its sibling had.
     """
-    if load_dotenv_file:
-        load_env()
-
-    candidate = explicit or os.getenv(env_var)
-    search_dir = Path(candidate) if candidate else default_dir
+    search_dir = _parquet_cache_place(explicit, env_var, default_dir, load_dotenv_file=load_dotenv_file)
 
     with inspecting(search_dir):
         if accept_bare_file and search_dir.suffix == ".parquet" and readable_file(search_dir):
@@ -1074,6 +1080,16 @@ def resolve_dbsnp_history_reference(
     if not all(readable_file(member) for member in members):
         return None
     return root
+
+
+def dbsnp_history_place(dbsnp_history_cache: Path | None = None, *, load_dotenv_file: bool = True) -> Path:
+    """Where `resolve_dbsnp_history_reference` looks, whether or not a whole snapshot is there."""
+    return _parquet_cache_place(
+        dbsnp_history_cache,
+        DBSNP_HISTORY_CACHE_VAR,
+        default_dbsnp_history_cache_dir(load_dotenv_file=load_dotenv_file),
+        load_dotenv_file=load_dotenv_file,
+    )
 
 
 def default_clinpgx_cache_dir(*, load_dotenv_file: bool = True) -> Path:

@@ -2527,7 +2527,7 @@ call a signature the old code lacks, so they were not run against it.
 
 ## RM501 — offline, a re-derivation turns a merged rsID's recorded placement into `not_found`, calls it a lost allele, and strict names the wrong remedy
 
-**Severity** medium · **Status** built, merged into `0.11` 2026-12-07 (round 2's fixes 2026-12-08) — **a minor, in 0.11, route (1): a dbSNP lane of merged and unsupported rsIDs** (proposed by triage 2026-12-07; placed by the pm 2026-12-07) ·
+**Severity** medium · **Status** open — **a minor, in 0.11, built and merged into `0.11` 2026-12-07 (round 2's fixes 2026-12-08), route (1): a dbSNP lane of merged and unsupported rsIDs** (proposed by triage 2026-12-07; placed by the pm 2026-12-07) ·
 **Owner** enricher (`enrich/orchestration.py`'s rsID branch and re-derivation carry-forward, `rederive_words.drift_case`), compiler (`resolution_step.unplaced_refusal`) · **Motivating case** S181 in
 CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry, 2026-12-07) · *related* RM453, RM393, RM394, RM98, S182
 
@@ -2601,8 +2601,9 @@ the history read, absence from both archives gets its own reason, and a failed r
 it could not ask about. The builder checks both remote checksum files before downloading either
 archive and verifies the fetched bytes. The compiler catalogue and tests pin both the historical
 merge remedy and strict's history clause. A snapshot missing one of its three members (a build killed between
-them) reads absent, so `cache status` says occupied and `prepare` pulls over it; only a real
-filesystem error still reads unreadable (Grok's N1, added by the lead).
+them) holds no snapshot, so `cache status` says occupied and `prepare` pulls over it; only a real
+filesystem error still reads unreadable. Enrichment cannot read such a place, so its misses are
+could-not-ask and a re-derivation keeps the recorded placements (Grok's N1, added by the lead).
 
 **Residuals** Whether every final merge target has a placement in the full Ensembl snapshot remains
 unmeasured. A merge into a target that later became unsupported still has no Ensembl target

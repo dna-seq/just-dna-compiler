@@ -70,6 +70,11 @@ def entries(path: Path) -> list[Path]:
         raise LaneInspectionError(path, exc) from exc
 
 
+def occupied(path: Path) -> bool:
+    """Whether something sits at `path`: a file, or a directory with any entry. Missing reads False."""
+    return stat.S_ISREG(file_mode(path)) or bool(entries(path))
+
+
 def parquet_files(directory: Path, error: Callable[[str], Exception] | None = None) -> list[Path]:
     """The `*.parquet` entries of `directory`; empty when it is missing, an inspection error when unlistable."""
     with inspecting(directory, error):
