@@ -272,7 +272,8 @@ class ResolutionRow(PairedFields):
         description=(
             "When a reverse (position→rsid) back-fill hit several candidate rsIDs for the *same exact "
             "allele* (a genuine dbSNP merge), the full sorted candidate list (comma-separated); `rsid` "
-            "carries the deterministic pick (lowest id) and `status` is 'ambiguous'. Empty otherwise. "
+            "keeps the recorded candidate on re-derivation or takes the lowest rs-number otherwise. "
+            "`status` is 'ambiguous'. Empty otherwise. "
             "Provenance — EXCLUDED from resolution_signature (0.5, provisional)."
         ),
     )

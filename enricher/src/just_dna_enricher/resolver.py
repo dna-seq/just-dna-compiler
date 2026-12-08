@@ -730,6 +730,16 @@ def _readable_alleles(cell: str | None) -> bool:
     return bool(called) and all(ALLELE_PATTERN.match(a) for a in called)
 
 
+def _lowest_rsid(candidates: list[str]) -> str:
+    """Pick the lowest rs-number from a nonempty back-fill, keeping the lookup's provenance order.
+
+    Snapshot lookups also accept nonnumeric labels starting with 'rs'. If none has a number,
+    keep the first as before.
+    """
+    numbered = (rid for rid in candidates if _INDEXED_RSID.fullmatch(rid))
+    return min(numbered, key=lambda rid: int(rid[2:]), default=candidates[0])
+
+
 def _hosting_rsids(
     candidates: Mapping[str, Sequence[LocusSpelling]],
     ref: str | None,
@@ -739,7 +749,7 @@ def _hosting_rsids(
     """A position's candidate rsIDs, narrowed to those whose alleles there can host the row (RM438).
 
     The one rule both position→rsID back-fills ask: `resolve_variants`'s `_lookup_rsids_by_position`,
-    which withholds when more than one is left, and `enrich`'s assembly loop, which picks the first and
+    which withholds when more than one is left, and `enrich`'s assembly loop, which picks one and
     marks the row `ambiguous`. `candidates` maps each rsID to its loci at the position, in the order the
     lookup found them (`_lookup_rsid_candidates(candidate_loci=…)`), and that order is kept.
 

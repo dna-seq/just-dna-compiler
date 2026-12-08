@@ -1672,7 +1672,11 @@ enricher writes a single row carrying the deterministic pick while the candidate
 anything is lost but because the label is a pick among equals rather than a finding, and an
 all-or-nothing artifact should not rest on one. (An earlier draft of this analysis concluded ambiguity
 could not be stable — from a hand-written two-row fixture the enricher would never produce. The real
-shape is one row.)
+shape is one row.) On re-derivation the enricher keeps a recorded candidate and otherwise picks the
+lowest rs-number. To settle the choice for strict compilation, author two `update` rows in
+`overrides.csv` targeting `resolution.csv`, with the variant_key as `subject` and `0` as `member`.
+Set `field=rsid` to the chosen candidate and `field=status` to `resolved`. A later re-derivation can
+still report the allele as ambiguous. The compiler reapplies both updates on each build.
 
 **A contradiction is an instability, not a difference of opinion.** An authored coordinate that
 disagrees with the table used to be a warning and nothing more. It has to be stronger: the artifact
@@ -2261,6 +2265,11 @@ At a mirrored site the code for a sentence depends on what it reports (RM460, 0.
 | `rsid_genotype_reads_as_two_events` | “which picks that event” when an authored coordinate claims a spelling, whether the rsID row keeps a position or, every spelling claimed, stays unpositioned. |
 | `rsid_no_hosting_locus` | “position remains unset” when every candidate locus contradicts the row's genotype. |
 | `rsid_expanded_to_multiple_loci` | “expanded to” counts the separate finding about actual row expansion. A site narrowed to one locus has only the mirrored-site finding. |
+
+**Ambiguous rsID under strict (RM502).** The refusal keeps “the resolution table marks this rsid
+ambiguous” and “a deterministic pick among equals, not a fact”. Its remedy begins “In overrides.csv,
+add two update rows” and gives the table, subject and member, followed by “field=rsid to the chosen
+rsID and field=status to resolved”.
 
 **Retired phrases.** A consumer may still grep manifests compiled before the retirement, so the text
 stays listed here after nothing emits it.

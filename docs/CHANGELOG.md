@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-07 — RM502: re-derivation keeps a recorded candidate rsID and strict names the overlay (a patch on `main`, uncut)
+
+At the SURF1 allele `9:133352059 A>G`, the snapshot gives both `rs782482707` and `rs2130004034`.
+A first back-fill now picks the lower number, `rs782482707`. Re-deriving keeps either recorded rsID
+while it still qualifies, so an unchanged label no longer reads `renamed`. If the recorded rsID has
+disappeared, the lowest remaining number wins. Several candidates still give `status=ambiguous`.
+Strict's refusal now tells the author how to update `rsid` and `status` in `overrides.csv`. That
+choice survives re-derivation and gives the same `artifact.digest` on both strict compiles.
+
 ## 2026-12-07 — RM503: no enricher test reads the developer's cache base unless it says why (a test-only patch on `main`, uncut)
 
 - **The enricher suite's cache fence, `no_ambient_caches`, is autouse.** Every test runs with the cache base and every

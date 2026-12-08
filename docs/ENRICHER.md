@@ -1671,8 +1671,11 @@ let an un-rs'd insertion inherit a co-located SNV's rsid. So:
 - **0 allele-exact candidates** → `rsid` stays `null`, `source="authored"` (the coordinate is the
   identity; never guess a label).
 - **1** → attach it (`status="resolved"`).
-- **≥2 for the same allele** (a genuine dbSNP merge) → deterministic pick in `rsid`, `status="ambiguous"`,
-  and the full candidate list in `ResolutionRow.rsid_alternates` — recorded, never silently chosen.
+- **≥2 for the same allele** → `status="ambiguous"`, with every candidate in `rsid_alternates`.
+  On re-derivation, the row keeps the rsID from the `resolution.csv` this run read if it is still a
+  candidate. A first derivation or one whose recorded rsID has disappeared picks the lowest rs-number.
+  At `9:133352059 A>G`, that gives `rs782482707` on a first run and preserves a recorded
+  `rs2130004034` while both qualify (RM502).
 
 **The candidates are narrowed by the row's alleles before they are counted (RM438).** A row with no single
 `alts` matches every rsID at `(chrom, start, ref)`, and dbSNP 157 put a 16 bp insertion (`rs2517910443`) at
