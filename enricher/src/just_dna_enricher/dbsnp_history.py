@@ -19,6 +19,7 @@ from just_dna_enricher.locations import (
 )
 from just_dna_enricher.resolver import _lookup_loci, _lowest_rsid
 from just_dna_enricher.sequences import per_alt_loci
+from just_dna_enricher.verification import examples
 
 #: Offline lookup findings, grouped by their reason for the run.
 logger = logging.getLogger(__name__)
@@ -32,6 +33,7 @@ class HistoryAnswers:
     loci: dict[str, list[dict]] = field(default_factory=dict)
     current: dict[str, str] = field(default_factory=dict)
     alternates: dict[str, str] = field(default_factory=dict)
+    consulted: set[str] = field(default_factory=set)
     unanswered: set[str] = field(default_factory=set)
 
 
@@ -62,7 +64,7 @@ def _read(
         raise ValueError(
             f"history requires dbSNP build {DBSNP_HISTORY_BUILD}, {history} records {release.source_release}"
         )
-    result = HistoryAnswers(release=release.dataset)
+    result = HistoryAnswers(release=release.dataset, consulted=set(prior))
     data = history / SNAPSHOT_DATA_DIRNAME
     merged: dict[str, list[str]] = defaultdict(list)
     for rs, target in _lookup(data, list(prior), HISTORY_MERGED):
@@ -93,7 +95,9 @@ def _read(
             result.alternates[rs] = ",".join(found)
 
     unsupported: dict[str, list[tuple[str, int, str, str]]] = defaultdict(list)
+    seen = set(merged)
     for rs, chrom, start, ref, alts in _lookup(data, list(prior), HISTORY_UNSUPPORTED):
+        seen.add(rs)
         if chrom is None:
             reasons["unsupported record has no GRCh38 chromosome ALT"].append(rs)
             continue
@@ -114,10 +118,13 @@ def _read(
     withdrawn = result.loci.keys() - result.current.keys()
     if withdrawn:
         reasons["dbSNP classifies as unsupported"].extend(sorted(withdrawn))
+    absent = prior.keys() - seen
+    if absent:
+        reasons["absent from both dbSNP history archives"].extend(absent)
     if inspected_release(history) != release:
         raise ValueError(f"{history} changed during the lookup")
     for reason, rsids in reasons.items():
-        logger.warning("dbSNP history: %s (%s)", reason, ", ".join(rsids))
+        logger.warning("dbSNP history: %s (%d rsID(s): %s)", reason, len(rsids), examples(sorted(rsids)))
     return result
 
 
@@ -138,5 +145,10 @@ def lookup_history(
             return HistoryAnswers()
         return _read(history, reference, rsid_index, prior, read_base, rejected)
     except (OSError, ValueError, duckdb.Error) as exc:
-        logger.warning("Offline resolution could not read dbSNP history: %s", exc)
+        logger.warning(
+            "Offline resolution could not read dbSNP history for %d rsID(s): %s. %s",
+            len(prior),
+            examples(sorted(prior)),
+            exc,
+        )
         return HistoryAnswers(unanswered=set(prior))

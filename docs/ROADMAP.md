@@ -2587,23 +2587,45 @@ them, under RM502's rules; an unsupported one is placed from dbSNP's own last re
 member, so no old-reader break), its reason naming dbSNP's "unsupported" class; a target the snapshot lacks stays
 `not_found` with that reason. Part (3) as written. Route (2) is not taken, so answered-and-absent-replaces stands.
 
-**Built (2026-12-08, on `0.11`).** Route (1) reads dbSNP build 157's merged and unsupported
+**Built (2026-12-08, on the `0.11` branch).** Route (1) reads dbSNP build 157's merged and unsupported
 archives through a buildable, publishable and pullable history lane. An offline Ensembl miss can
 place the authored rsID at a final target or record the unsupported variant's last placement as
 withdrawn. Ambiguous merges keep a recorded target still present. Re-derivation names a lost
 placement and the strict compiler names the possible history behind a snapshot miss. The build
-exercised the verbatim sample and rehearsed publication locally.
+exercised the verbatim sample and rehearsed publication locally. Placed merges now carry both
+coordinate and history provenance through reverse. Staleness remedies read the Ensembl coordinate
+release and the dbSNP licence row reads the history release. History findings and strict's
+unplaced refusal give totals and capped examples. Validate and compile read withdrawals under
+every resolution subject key, including a study proxy, in both modes. An answered miss records
+the history read, absence from both archives gets its own reason, and a failed read names the rsIDs
+it could not ask about. The builder checks both remote checksum files before downloading either
+archive and verifies the fetched bytes. The compiler catalogue and tests pin both the historical
+merge remedy and strict's history clause. A snapshot missing one of its three members (a build killed between
+them) reads absent, so `cache status` says occupied and `prepare` pulls over it; only a real
+filesystem error still reads unreadable (Grok's N1, added by the lead).
 
 **Residuals** Whether every final merge target has a placement in the full Ensembl snapshot remains
-unmeasured. The full build, publication and a live Hub pull were outside this sample run. A one-sided
+unmeasured. A merge into a target that later became unsupported still has no Ensembl target
+placement; following it into the unsupported archive remains open. Widening the ambiguous refusal
+beyond variants awaits the RM502 part 4 decision. A pre-round placed merge can recover the
+history release from its sidecar, but needs re-derivation for the coordinate release; an already
+reversed pre-round artifact has also lost the merge evidence. Pre-round misses need
+re-derivation to distinguish a previous history read. As before, an unplaced sentinel has no
+parquet locus; its miss diagnosis is available from the derived sidecar. So the strict clause that says whether
+history was read is lap-1 only: after reverse the refusal names no history cause at all (never the
+re-derive advice), because reverse writes no row for a miss (Grok's pass/fail read, round 2, item 4). The full build,
+publication and a live Hub pull were outside this sample run. A one-sided
 unsupported SPDI needs an anchor from the reference to write a VCF-style placement. Where none is
 available the run withholds it. The sample has GRCh37-only reference alleles but no GRCh37-only ALT,
 and each supplied unsupported record has only one accession. The cycle check closes a real merge
-edge in a test graph. The supplied records carry per-record update builds. The build pin checks the
-highest update build across both inputs, and the digests identify the files. The full test gate still
-needs a host that permits local sockets. The installed Ensembl chromosome 20 parquet failed ZSTD
-decompression on the unchanged branch too. The resolver integration checks passed on the intact
-mitochondrial chromosome.
+edge in a test graph. Local input pairs retain the highest per-record update build check. The remote checksum
+preflight was exercised with a fake transport and digests measured on the two full local archives.
+The current NCBI checksum endpoints and availability of a versioned NCBI directory were not
+probed over the network in this offline round. The full test gate still needs a host that permits
+local sockets for HTTP fixtures and regex subprocesses. The async HTTP network-fence test also
+stalled during event-loop shutdown here. The installed Ensembl cache has reported ZSTD
+decompression failures on chromosomes 20 and 1, including on the unchanged branch.
+The resolver integration checks passed on the intact mitochondrial chromosome.
 
 ## RM502 — a re-derivation re-picks an `ambiguous` rsID in string order, renaming a recorded label for no change in the data, and strict's remedy names a file a sweep cannot edit
 

@@ -1671,6 +1671,7 @@ def _run_enrichment(
                 wider = _wider_answer(
                     offered, [lo for piece, source, _ in written for lo in (piece, source)], genome_build
                 )
+                from_unsupported = v.rsid in history.loci and v.rsid not in history.current
                 for i, (locus, source_locus, aligned) in enumerate(written):
                     witness, verdict = placement.row_columns(v.rsid, source_locus)
                     # RM375: whether the coordinate the module authored (whole, or CPIC's half) spells
@@ -1686,10 +1687,9 @@ def _run_enrichment(
                             genome_build=genome_build,
                             locus_index=i,
                             source=src,
-                            authority="dbsnp" if v.rsid in history.loci else None,
-                            source_release=history.release
-                            if v.rsid in history.loci
-                            else releases.of(src, v.rsid),
+                            authority="dbsnp" if from_unsupported else None,
+                            dbsnp_history_release=history.release if v.rsid in history.loci else None,
+                            source_release=history.release if from_unsupported else releases.of(src, v.rsid),
                             status="ambiguous" if v.rsid in history.alternates else "resolved",
                             rsid_current=history.current.get(v.rsid),
                             rsid_status=("merged" if v.rsid in history.current else "withdrawn")
@@ -1780,6 +1780,7 @@ def _run_enrichment(
                         genome_build=genome_build,
                         source="ensembl" if not offline else "cache",
                         source_release=releases.of("ensembl" if not offline else "cache", v.rsid),
+                        dbsnp_history_release=history.release if v.rsid in history.consulted else None,
                         status="not_found",
                     )
                 )
@@ -2517,14 +2518,16 @@ def _run_enrichment(
         stale_rsids=stale_rsids,
         par_twins_dropped=sorted(par_twins_dropped),
         vrs=mint_result,
-        unreachable_rsids=sorted(unreachable_rsids),
+        unreachable_rsids=sorted(unreachable_rsids | (history.unanswered - history.consulted)),
         unconsulted_rsids=sorted(unconsulted_rsids),
         allele_mismatches=allele_mismatches,
         superseded_answers=superseded_answers,
         # RM272. Reduced to the rsIDs left with no locus from ANY link, and apart from the transient
         # states, so the lists stay disjoint: a snapshot row with no bases that live Ensembl then placed,
         # or that another link placed, is not a permanent absence.
-        unanchored_rsids=sorted(unanchored_rsids - set(rsid_to_loci)),
+        unanchored_rsids=sorted(
+            (unanchored_rsids - set(rsid_to_loci)) | (history.unanswered & history.consulted)
+        ),
         non_nucleotide_rsids=sorted(
             non_nucleotide_rsids - set(rsid_to_loci) - unreachable_rsids - unanchored_rsids
         ),
@@ -2765,7 +2768,6 @@ def _run_enrichment(
                     out,
                     carried=carried_rows,
                     witness_release=witness_release,
-                    ensembl_release=cache_release,
                     recorded={r.source: r.dataset for r in recorded_sources if r.layer == "resolution"},
                 ),
                 "resolution",

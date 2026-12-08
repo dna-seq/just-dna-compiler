@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 from just_dna_enricher import transaction
-from just_dna_enricher.enrich import EnrichmentError, _write_resolution_csv, enrich
+from just_dna_enricher.enrich import _FIELDNAMES, EnrichmentError, _write_resolution_csv, enrich
 from just_dna_enricher.licensing import resolution_authority
 from just_dna_enricher.transaction import (
     LOCK_HELD_MESSAGE,
@@ -737,8 +737,6 @@ def test_the_written_columns_are_derived_from_the_model(tmp_path: Path) -> None:
     raising nothing. Proven on the old writer by subclassing the model with one extra field: header
     and row came back without it. Here the equality is asserted, and a row with every field set is
     written and read back through the model it was written from."""
-    from just_dna_enricher.enrich import _FIELDNAMES
-
     assert _FIELDNAMES == list(ResolutionRow.model_fields)
 
     full = ResolutionRow(
@@ -768,6 +766,7 @@ def test_the_written_columns_are_derived_from_the_model(tmp_path: Path) -> None:
         source_release="ensembl-variation-2026_07_13-vep116.0",
         # Two places, so the cell carries the comma a CSV writer must quote (RM387).
         source_loci="11:5227002,11:5227003",
+        dbsnp_history_release="dbsnp_157",
     )
     # Every field set, so a column the renderer skipped would show as a blank cell on reload.
     assert all(getattr(full, name) is not None for name in ResolutionRow.model_fields)

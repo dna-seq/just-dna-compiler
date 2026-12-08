@@ -92,6 +92,9 @@ def _write_resolution_csv(
         unterminated = next((key for key, record in raw.items() if not record.endswith(("\r", "\n"))), None)
         if unterminated is not None:
             rows = sorted(rows, key=lambda row: id(row) == unterminated)
+    elif not any(row.dbsnp_history_release is not None for row in rows):
+        # Runs that did not read history retain the previous release's exact CSV bytes.
+        fields = [name for name in fields if name != "dbsnp_history_release"]
     with atomic_writer(output_path, newline="", before_commit=before_commit) as f:
         writer = csv.DictWriter(f, fieldnames=fields)
         if header is None:

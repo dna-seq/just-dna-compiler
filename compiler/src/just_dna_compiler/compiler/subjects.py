@@ -64,6 +64,13 @@ MODULE_LOCUS_TABLES: tuple[str, ...] = (
 )
 
 
+#: Which authored key files each subject's resolution rows, in collection order.
+RESOLUTION_SUBJECT_KEYS: dict[str, str] = {
+    **dict.fromkeys(MODULE_LOCUS_TABLES, "variant_key"),
+    "studies.csv": "proxy_rsid",
+}
+
+
 @dataclass(frozen=True)
 class ModuleSubjects:
     """The answer, in the three facets the checks join on, plus whether each is known at all.

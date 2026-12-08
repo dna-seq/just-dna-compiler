@@ -1313,7 +1313,7 @@ the key stays `unresolved`, so `strict` still refuses and `best_effort` still wa
 a source said no — and **`EnrichmentResult.unreachable_rsids`** names them. That list is deliberately
 separate from `unresolved`, which says a key has no position and is silent about why: a key that failed
 because egress broke and one with genuinely no locus to find are the same entry there, and only one of
-them is worth re-running. Empty under `--offline`, since nothing was asked. It warns in **both** modes
+them is worth re-running. Under `--offline` it also names rsIDs whose installed dbSNP history snapshot could not be read. It warns in **both** modes
 and `strict` does not escalate it — no authored edit clears a failed request (P5), and the `not_covered`
 and VRS-coverage findings are the same class. The argument was already four lines below in the same
 function, where the non-GRCh38 branch declines to write `not_found` for precisely this reason.
@@ -1344,7 +1344,7 @@ gets no row. A later link's placement is recorded in `superseded_answers`, with 
 **Three more states are named since 0.8 (RM272)**, each an rsID that is also in `unresolved` and in
 exactly one of these lists, because each has a different remedy:
 
-- `unanchored_rsids` — live Ensembl answered with a one-sided indel whose anchor base could not be read
+- `unanchored_rsids` — live Ensembl or the offline dbSNP unsupported archive supplied a one-sided indel whose anchor base could not be read
   (RM268), so no row is written. **Transient**: re-run where the GRCh38 reference can be read.
 - `non_nucleotide_rsids` — every allele the snapshot and live Ensembl gave is not a base
   (`dbSNP_novariation`, `<.>`, an `N` run; RM271), and the row is written `not_found`. **Permanent**:
@@ -5447,7 +5447,9 @@ the row stays ambiguous. It keeps the recorded current target when available, ot
 lowest rs-number among candidates the authored genotype can host. The full candidate list travels in `rsid_alternates`. An unsupported
 record with a GRCh38 chromosome ALT supplies its own last placement and marks it `withdrawn`.
 Both compile modes refuse it. A merge without a terminal target, a target without an Ensembl
-placement, and an unsupported record without a GRCh38 ALT each get a distinct explanation. One
+placement, an unsupported record without a GRCh38 ALT, and an rsID absent from both history
+archives each get a distinct explanation. Each reason gives the total and up to five rsIDs.
+A read failure also names the affected rsIDs with the same cap. One
 notice covers a missing lane for the run. An unreadable lookup or a one-sided indel without a
 reference anchor withholds the fresh row. A re-derivation that replaces a placement with an answered
 miss reports `lost_placement`.
@@ -5456,14 +5458,21 @@ miss reports `lost_placement`.
 `default_dbsnp_history_cache_dir`. Use `dbsnp-history build --source DIR` for local archives or `cache rebuild --only dbsnp_history`.
 For an offline cache rebuild pass `--source dbsnp_history=PATH` pointing at the merged archive beside
 the corresponding unsupported archive. The standalone builder defaults to `data/repro/dbsnp_history`.
-The build checks the highest update build observed across both archives against 157, hashes both input
+Before either bulk download the builder compares both NCBI `.md5` files with the two known
+build-157 archive digests. It verifies the downloaded bytes against their pinned SHA-256 before
+projection. Local archive pairs need no transport. The build checks the highest update build observed across both archives against 157, hashes both input
 files and commits the release record after both parquets. A merge cycle or a path exceeding 64 edges
 refuses the build. `cache rebuild --only dbsnp_history --publish` downloads, builds and uploads;
 `dbsnp-history publish DIR [--dry-run]` (`dbsnp_history_publish_`) uploads a snapshot already built, as
 `clinvar-gkm publish` does for its lane, and
 `cache pull --only dbsnp_history` acquires a published snapshot. Local placements use the existing
-`cache` link and `dbsnp` authority. For merged rows the resolution licence rows credit Ensembl for
-the coordinates and dbSNP for the merge. A miss alone contributes no dbSNP licence row.
+`cache` link. Unsupported placements carry the dbSNP authority and release. Placed merges carry
+Ensembl as the coordinate authority and its release in `source_release`. The separate
+`dbsnp_history_release` identifies the history lookup and supplies the dbSNP licence label for a
+placed merge. An answered miss also records the history release so strict can tell whether a
+re-derivation with the lane would add evidence. A miss alone contributes no dbSNP licence row.
+Fresh sidecars omit the history column when every row lacks a recorded history read, preserving
+the CSV bytes earlier releases wrote for those runs.
 
 **Report, never repair, and here that is load-bearing.** `weights.parquet` carries both `variant_key`
 and `rsid`; for an rsid-authored row they are the same label. Writing the merged-into id back would be

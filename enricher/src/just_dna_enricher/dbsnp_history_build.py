@@ -16,12 +16,26 @@ from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME, SnapshotRelease, beg
 
 from just_dna_enricher._refseq import GRCH38_ACCESSIONS
 from just_dna_enricher.locations import DBSNP_HISTORY_BUILD, HISTORY_MERGED, HISTORY_UNSUPPORTED
-from just_dna_enricher.net import EndpointRetired, stream_to_file
+from just_dna_enricher.net import EndpointRetired, StreamedFile, stream_to_file
 from just_dna_enricher.transaction import spec_lock
 
 #: Refuse unresolved branches after this many edges from their original rsID.
 MAX_MERGE_EDGES = 64
 _BASE = "https://ftp.ncbi.nlm.nih.gov/snp/latest_release/JSON"
+
+
+# NCBI publishes the MD5 beside each archive. Match both small metadata files before a
+# bulk GET, then check the fetched bytes against the SHA-256 of the same build-157 inputs.
+_ARCHIVE_DIGESTS: dict[str, tuple[str, str]] = {
+    "merged": (
+        "5d9c56c9b8c3412eb0195a63f12e1ebf",
+        "sha256:3ea8d75ecd89d87c571784a74ba09099806ec817eff9dd015a6c3874048dafee",
+    ),
+    "unsupported": (
+        "6ba5f3c2c3c6aa250b0264cab28a556c",
+        "sha256:0f66a5b6ad5d7be3a9d061274eedf2d01c04767871371759bf260972a5e40dd6",
+    ),
+}
 
 
 class DbsnpHistoryError(ValueError):
@@ -32,29 +46,39 @@ class DbsnpHistoryRetired(DbsnpHistoryError, EndpointRetired):
     """NCBI retired the archive endpoint."""
 
 
-def _input(kind: str, source: Path | None, work: Path) -> Path:
+def _local_input(kind: str, source: Path) -> Path:
     name = f"refsnp-{kind}.json"
     suffixes = (".json.bz2", ".json", ".sample.json")
-    if source is not None:
-        if source.is_file():
-            if source.name not in {f"refsnp-merged{suffix}" for suffix in suffixes}:
-                raise ValueError(f"expected the merged archive beside the unsupported archive, got {source}")
-            if kind == "merged":
-                return source
-            return source.with_name(source.name.replace("refsnp-merged", "refsnp-unsupported"))
-        for suffix in suffixes:
-            path = source / f"refsnp-{kind}{suffix}"
-            if path.is_file():
-                return path
-        raise ValueError(f"{source} lacks the {name} archive")
-    path = work / (name + ".bz2")
+    if source.is_file():
+        if source.name not in {f"refsnp-merged{suffix}" for suffix in suffixes}:
+            raise ValueError(f"expected the merged archive beside the unsupported archive, got {source}")
+        if kind == "merged":
+            return source
+        return source.with_name(source.name.replace("refsnp-merged", "refsnp-unsupported"))
+    for suffix in suffixes:
+        path = source / f"refsnp-{kind}{suffix}"
+        if path.is_file():
+            return path
+    raise ValueError(f"{source} lacks the {name} archive")
+
+
+def _fetch(work: Path, filename: str) -> StreamedFile:
     return stream_to_file(
-        path,
-        f"{_BASE}/{path.name}",
+        work / filename,
+        f"{_BASE}/{filename}",
         error_cls=DbsnpHistoryError,
         retired=DbsnpHistoryRetired,
-        what=f"dbSNP {kind} archive",
-    ).path
+        what=f"dbSNP {filename}",
+    )
+
+
+def _check_remote_build(work: Path) -> None:
+    for kind, (expected, _) in _ARCHIVE_DIGESTS.items():
+        checksum = _fetch(work, f"refsnp-{kind}.json.bz2.md5")
+        if checksum.path.read_bytes().split()[:1] != [expected.encode("ascii")]:
+            raise DbsnpHistoryError(
+                f"{kind} archive checksum does not match dbSNP build {DBSNP_HISTORY_BUILD}"
+            )
 
 
 def _unsupported(record: dict[str, Any]) -> Iterable[tuple]:
@@ -124,9 +148,21 @@ def build_snapshot(out_dir: Path, *, source: Path | None = None) -> str:
         work = Path(tmp)
         builds = []
         digests = {}
-        for kind in ("merged", "unsupported"):
-            path = _input(kind, source, work)
-            digests[path.name] = sha256_file(path)
+        if source is None:
+            _check_remote_build(work)
+        for kind, (_, expected) in _ARCHIVE_DIGESTS.items():
+            if source is None:
+                downloaded = _fetch(work, f"refsnp-{kind}.json.bz2")
+                path = downloaded.path
+                digest = f"sha256:{downloaded.sha256}"
+                if digest != expected:
+                    raise DbsnpHistoryError(
+                        f"{kind} archive bytes do not match dbSNP build {DBSNP_HISTORY_BUILD}"
+                    )
+            else:
+                path = _local_input(kind, source)
+                digest = sha256_file(path)
+            digests[path.name] = digest
             builds.append(_project(path, kind, work / f"{kind}.tsv"))
         observed = max(builds)
         if observed != DBSNP_HISTORY_BUILD:

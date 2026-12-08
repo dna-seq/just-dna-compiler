@@ -294,11 +294,11 @@ class EnrichmentResult:
     #
     # `None` — never a coverage of zero — when the pass did not run (`mint_vrs=False`). The house rule.
     vrs: MintResult | None = None
-    # rsIDs the live Ensembl link could not be asked about — a failed request, never an empty answer
+    # rsIDs a live Ensembl request or an installed dbSNP history lookup could not answer
     # (S20). Separate from `unresolved`, which says a key has no position and is silent about why: a
     # row that failed to resolve because egress broke and one with genuinely no locus to find are the
     # same entry there, and only one of them is worth re-running. Same reason `clin_sig_not_checked`
-    # exists beside an empty conflict list. Empty offline, since nothing was asked in the first place.
+    # exists beside an empty conflict list.
     unreachable_rsids: list[str] = field(default_factory=list)
     # rsIDs **no link was consulted about at all** — the `--offline` run on a machine with no Ensembl
     # and no ClinVar cache, where every link is gated off and there is nothing to ask (RM98). A third
@@ -324,7 +324,7 @@ class EnrichmentResult:
     # another, because the remedy differs. Each rsID here is also in `unresolved` (by its key), which is
     # silent about why; the three lists are disjoint.
     #
-    # `unanchored_rsids`: live Ensembl answered with one-sided indels whose anchor base could not be
+    # `unanchored_rsids`: live Ensembl or offline dbSNP supplied one-sided indels whose anchor could not be
     # read (RM268), so no locus was written. **Transient**: a re-run that can read the reference fixes it.
     unanchored_rsids: list[str] = field(default_factory=list)
     # `non_nucleotide_rsids`: every allele Ensembl gave, in the snapshot and live, is not a base

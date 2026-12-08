@@ -637,11 +637,11 @@ def usable_loci(rows: Sequence[ResolutionRow] | None, genome_build: str) -> list
 
 
 def _first_locus(
-    variant: VariantRow,
+    key: str | None,
     resolution: dict[str, list[ResolutionRow]],
     predicate: Callable[[ResolutionRow], bool],
 ) -> ResolutionRow | None:
-    """The first locus recorded for this variant's **authored** key matching `predicate`.
+    """The first locus recorded for this **authored** key matching `predicate`.
 
     One walk behind three reports, so the three cannot disagree about which locus they are describing.
     First-match-only is the original behaviour and is kept: a second withdrawn locus under one key
@@ -655,7 +655,7 @@ def _first_locus(
     Nothing downstream moves: `withdrawn` refuses in both modes either way, so the extra `ambiguous`
     line beside it changes what a reader is told and not what the compile does.
     """
-    return next((lo for lo in resolution.get(variant.variant_key or "", []) if predicate(lo)), None)
+    return next((lo for lo in resolution.get(key or "", ()) if predicate(lo)), None)
 
 
 def withdrawn_refusals(
@@ -676,14 +676,23 @@ def withdrawn_refusals(
 
     Empty for a non-GRCh38 module, where `resolve_from_table` skips resolving wholesale.
     """
+    return withdrawn_key_refusals(
+        (v.variant_key for v in variants if v.variant_key), resolution, genome_build
+    )
+
+
+def withdrawn_key_refusals(
+    keys: Iterable[str], resolution: dict[str, list[ResolutionRow]], genome_build: str
+) -> list[str]:
+    """Read a withdrawal under the authored key, before the fill can change any identity."""
     if genome_build != "GRCh38":
         return []
     out: list[str] = []
-    for v in variants:
-        locus = _first_locus(v, resolution, lambda lo: lo.rsid_status == "withdrawn")
+    for key in dict.fromkeys(keys):
+        locus = _first_locus(key, resolution, lambda row: row.rsid_status == "withdrawn")
         if locus is not None:
             out.append(
-                f"{v.variant_key}: dbSNP has WITHDRAWN {locus.rsid} — the variant itself was "
+                f"{key}: dbSNP has WITHDRAWN {locus.rsid} — the variant itself was "
                 f"retracted, so the annotation resting on it may be describing nothing. Remove the "
                 f"row or re-key it onto a coordinate; this refuses in best_effort too, unlike a "
                 f"merged or absent rsid."
@@ -699,7 +708,7 @@ def _ambiguous_loci(
         return []
     pairs: list[tuple[VariantRow, ResolutionRow]] = []
     for v in variants:
-        locus = _first_locus(v, resolution, lambda lo: lo.status == "ambiguous")
+        locus = _first_locus(v.variant_key, resolution, lambda lo: lo.status == "ambiguous")
         if locus is not None:
             pairs.append((v, locus))
     return pairs
@@ -711,9 +720,14 @@ def ambiguous_refusals(
     """`strict`-only: the table marks this rsid ambiguous, so the pick is deterministic, not a fact."""
     refusals = []
     for v, lo in _ambiguous_loci(variants, resolution, genome_build):
-        candidates = f" (candidates: {lo.rsid_alternates})" if lo.rsid_alternates else ""
+        # The history lane's candidate list is a snapshot observation that reverse does not carry.
+        candidates = (
+            f" (candidates: {lo.rsid_alternates})"
+            if lo.rsid_alternates and not lo.placed_at_merge_target
+            else ""
+        )
         subject = f"table=resolution.csv, subject={v.variant_key}, member={lo.locus_index}"
-        if lo.rsid_status == "merged":
+        if lo.placed_at_merge_target:
             remedy = (
                 f"In overrides.csv, keep the authored rsID. Add update rows for {subject} to record "
                 "the verified target in rsid_current, its chrom, start, ref and alts, and status=resolved"
@@ -739,7 +753,7 @@ def ambiguous_warnings(
         ambiguous_pick(
             subject=v.variant_key,
             observed="rsid resolved as AMBIGUOUS",
-            candidates=lo.rsid_alternates or None,
+            candidates=None if lo.placed_at_merge_target else lo.rsid_alternates or None,
         )
         for v, lo in _ambiguous_loci(variants, resolution, genome_build)
     ]

@@ -41,6 +41,19 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-08 — 0.11 review round 2: merge provenance survives reverse and withdrawals refuse across subject tables (a minor, for 0.11)
+
+RM501 now records which dbSNP history release supplied a merge and which Ensembl release
+placed its target. Compile, reverse and recompile credit both sources and give the same
+instructions for an ambiguous merge. Validate and compile refuse a withdrawn rsID in every
+resolution subject table, including a study's LD proxy. Offline history reports distinguish
+an rsID absent from both archives from a failed lookup. Strict asks for the history snapshot
+only for cache misses with no recorded history read. Both reports count their subjects and
+show bounded examples. The history builder checks both archive checksums before downloading
+either archive and verifies the bytes it receives.
+A history snapshot missing one of its members now reads as absent rather than unreadable,
+so `cache status` says the place is occupied and `cache prepare` pulls it again.
+
 ## 2026-12-08 — RM501: offline enrichment places merged and unsupported rsIDs from dbSNP history (0.11, uncut)
 
 An Ensembl snapshot miss can now resolve through dbSNP build 157. A merge keeps the authored rsID
