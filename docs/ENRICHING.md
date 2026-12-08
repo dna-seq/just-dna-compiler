@@ -241,7 +241,7 @@ STRchive: 1 matched genes, 0 without a locus
 
 ```text
 gene,gene_id,disease_id,disease_label,moi,classification,classification_raw,classification_date,submitter,assertion_id,report_url,dataset,source,status,fetched_at
-HTT,,MONDO:0007739,Huntington disease,autosomal_dominant,definitive,Definitive,,STRchive,HD_HTT,,strchive_v2.26.0,strchive,resolved,2026-12-04T19:21:52Z
+HTT,,MONDO:0007739,Huntington disease,autosomal_dominant,definitive,Definitive,,STRchive,HD_HTT,,strchive_v2.29.1,strchive,resolved,2026-12-08T06:10:48Z
 ```
 
 The pass writes one `gene_validity.csv` row per STRchive locus for the module’s genes, including genes
@@ -281,7 +281,7 @@ every band for you to write:
 
 ```text
   1 of 1 locus/loci state a fractional ref_copies (the reference allele is not a whole number of motif copies). No authored column carries it, so it was read and not written — it is not rounded anywhere.
-added 1 row(s) from 1 strchive locus/loci (strchive_v2.26.0)
+added 1 row(s) from 1 strchive locus/loci (strchive_v2.29.1)
   every drafted row needs its bands and its conclusion written; the placeholder is what stops the module compiling until they are
 ```
 

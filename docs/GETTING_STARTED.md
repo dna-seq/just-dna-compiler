@@ -45,7 +45,7 @@ uv run just-dna-compiler compile reference_examples/apoe_epsilon /tmp/apoe
 
 ```text
 compiled: /tmp/apoe
-digest: sha256:c868099845720b90b62336b8edd4348b72da24c2a80e97be49e1bf1b63d1feec
+digest: sha256:066b9078234b478eeb69914f6ecb3180842216c7cced5544edac5b8d0eef2f85
 content_signature: sha256:343333b67741bec0315d0d43d599be24647ee8162c5baeabf322c62df3190133
 resolution_mode: None  fully_resolved: True (over 0 variant row(s))
 resolution_signature: sha256:a364d9708fcab92b3f436e898ef5b034c70bb718f98bc8c3fc28a8d0b5b980aa
@@ -56,7 +56,8 @@ with a different parquet codec and it moves. `content_signature` covers the **cl
 recompile, a column reordering and a compiler upgrade, and moves only when an authored value changes.
 [Why did my digest move?](FAQ.md) is the long answer, and this module is a live case of it: in 0.8 the
 example gained its licence table and the parquets gained columns (`vrs_id`, `resolution_loci`), so
-`digest` is not the one 0.7 printed, while `content_signature` is unchanged. The third hash,
+`digest` is not the one 0.7 printed, and in 0.11 the placement struct gained `dbsnp_history_release`, so it
+moved again, while `content_signature` is unchanged. The third hash,
 `resolution_signature`, covers the injected `resolution.csv` and is printed whenever the compile read
 one.
 
@@ -84,7 +85,7 @@ uv run just-dna-compiler verify /tmp/apoe --no-require-marketplace
 
 ```text
 verified: /tmp/apoe
-digest: sha256:c868099845720b90b62336b8edd4348b72da24c2a80e97be49e1bf1b63d1feec  files: 3
+digest: sha256:066b9078234b478eeb69914f6ecb3180842216c7cced5544edac5b8d0eef2f85  files: 3
 signature: absent
 ```
 
@@ -143,7 +144,7 @@ uv run just-dna-compiler compile /tmp/apoe-spec /tmp/apoe-again
 ```text
   warning: This module records no closure: nothing in it states that authoring is finished, so a consumer cannot tell a spec still being edited from one its author considers done. Run `just-dna-compiler close <spec-dir>` when the module is complete — closing is a deliberate act, it is never stamped by a passing check, and editing any authored file afterwards drops the closure again. Compiling without one is a warning today; requiring it is filed for 1.0 (RM73).
 compiled: /tmp/apoe-again
-digest: sha256:c868099845720b90b62336b8edd4348b72da24c2a80e97be49e1bf1b63d1feec
+digest: sha256:066b9078234b478eeb69914f6ecb3180842216c7cced5544edac5b8d0eef2f85
 content_signature: sha256:343333b67741bec0315d0d43d599be24647ee8162c5baeabf322c62df3190133
 resolution_mode: None  fully_resolved: True (over 0 variant row(s))
 resolution_signature: sha256:a364d9708fcab92b3f436e898ef5b034c70bb718f98bc8c3fc28a8d0b5b980aa

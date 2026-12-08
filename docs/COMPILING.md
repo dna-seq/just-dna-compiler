@@ -228,7 +228,7 @@ just-dna-compiler compile reference_examples/apoe_klvs_meta ./apoe_klvs_meta
 
 ```text
 compiled: apoe_klvs_meta
-digest: sha256:db38e8e209f6624a139a59009ab4600c6560246027321ed7fc2884313ab16847
+digest: sha256:d28050cdcef3d6d382c0d5991a16734b952cc5403304fb69992c043628ad87b8
 content_signature: sha256:79305ea43a8773e6325f73441b4c0858c3a7669565f8cdaf9f3e13a840a32663
 resolution_mode: best_effort  fully_resolved: True (over 6 variant row(s))
 resolution_signature: sha256:576b454c5050039c6c36f70cbfb1e5c2e91ffb38af5097167662a5636c283c00
@@ -264,7 +264,7 @@ just-dna-enricher draft-panel ./pc_dry --gene HBB --dry-run
 ```
 
 ```text
-would add: variants.csv 98, studies.csv 459 — in pc_dry
+would add: variants.csv 98, studies.csv 460 — in pc_dry
 Paste into module_spec.yaml:
 panel_provenance:
   genes:
@@ -273,7 +273,7 @@ panel_provenance:
   significance:
   - likely_pathogenic
   - pathogenic
-  reference_sha256: sha256:a0984d79c24a6735c6c709142e81672d41c673e3011cafb3ce16d8d5390d6d68
+  reference_sha256: sha256:8cc9d5366fb12f6674d56c06b103780dbb4caeac7d0eb067d82b03ecb066fe8d
 ```
 
 Pasted into a fresh copy of the example, with nothing drafted, the block validates, and `compile` prints the same
@@ -303,15 +303,15 @@ contradicts the size's sign warns, here `increase` on a row whose odds ratio is 
 ```json
 {
   "artifact": {
-    "digest": "sha256:c86809…",
-    "files": [{"name": "haplotypes.parquet", "sha256": "sha256:2beb75…", "size": 12302}, "…"]
+    "digest": "sha256:066b90…",
+    "files": [{"name": "haplotypes.parquet", "sha256": "sha256:106773…", "size": 12888}, "…"]
   },
   "content_signature": "sha256:343333…",
   "compilation": {
     "compile_success": true,
     "compiled_by": null,
-    "compiler_version": "just-dna-compiler 0.10.0",
-    "toolchain": {"polars": "2.1.0", "python": "3.14.8"},
+    "compiler_version": "just-dna-compiler 0.11.0",
+    "toolchain": {"polars": "2.2.0", "python": "3.14.8"},
     "warnings": ["…"]
   }
 }
@@ -346,7 +346,7 @@ just-dna-compiler verify ./out --public-key 'GGorZF2yf8gKfK1XlPoh1c4toqVZmsxoNm3
 
 ```text
 verified: out
-digest: sha256:c868099845720b90b62336b8edd4348b72da24c2a80e97be49e1bf1b63d1feec  files: 3
+digest: sha256:066b9078234b478eeb69914f6ecb3180842216c7cced5544edac5b8d0eef2f85  files: 3
 signature: verified against the pinned key
 ```
 
