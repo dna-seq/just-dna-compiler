@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-08 — RM505: a corrupt Ensembl core leaves coordinate lookups unchecked (a patch, for 0.11)
+
+When a core parquet fails to read, `enrich` now names the affected subjects and continues down the
+resolver chain. Offline, rsIDs left without a placement are reported as unreachable in both modes and stay
+unresolved, so `strict` refuses them as it does any could-not-ask subject. Re-derivation keeps their recorded rows. The warning gives DuckDB’s reason and, when DuckDB identifies
+the file, tells the operator to remove it before running `just-dna-enricher cache pull --only ensembl`.
+Callers of the two local `lookup_loci` readers can catch `EnsemblReferenceUnavailable` and
+`ClinVarReferenceUnavailable` under their respective reference errors.
+
 ## 2026-12-08 — 0.11 review round 2: merge provenance survives reverse and withdrawals refuse across subject tables (a minor, for 0.11)
 
 RM501 now records which dbSNP history release supplied a merge and which Ensembl release

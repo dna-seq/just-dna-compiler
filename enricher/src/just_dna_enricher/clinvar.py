@@ -30,6 +30,7 @@ from just_dna_format.snapshot import clinvar_release_label, read_release, releas
 from just_dna_enricher.key_compare import lane_compare
 from just_dna_enricher.lane_io import parquet_directory, readable_file
 from just_dna_enricher.locations import CITATIONS_DIRNAME
+from just_dna_enricher.parquet_reads import reading_snapshot
 from just_dna_enricher.resolver import (
     _allele_spellings,
     _lookup_rsid_candidates,
@@ -47,6 +48,10 @@ _GENE = lane_compare("clinvar", "clinvar", "gene")
 
 class ClinVarReferenceError(FileNotFoundError):
     """Raised when a provided ClinVar reference has no usable parquet files."""
+
+
+class ClinVarReferenceUnavailable(ClinVarReferenceError):
+    """DuckDB could not read the local ClinVar snapshot during a locus lookup."""
 
 
 def clinvar_dataset_label(reference: Path | None) -> str | None:
@@ -105,6 +110,7 @@ def lookup_loci(
     Signature-identical to `resolver.lookup_loci`, so the enrich chain calls either link with the same
     code. The reverse map reuses `resolver._lookup_rsid_candidates` (allele-aware, all candidates) over
     the `clinvar` view's `rsid` column. Both maps retain the requested spellings of rsIDs and positions.
+    A failed snapshot read raises `ClinVarReferenceUnavailable` with the DuckDB reason and repair instruction.
     Inject-only; never fetches.
     """
     return _lookup_loci(reference, rsids, positions)
@@ -117,11 +123,8 @@ def _lookup_loci(
     candidate_loci: dict[tuple, dict[str, list[LocusSpelling]]] | None = None,
 ) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]]:
     """`lookup_loci`, plus each reverse candidate's alleles into `candidate_loci`: `resolver._lookup_loci`'s twin (RM438)."""
-    con = _connect(reference)
-    try:
+    with reading_snapshot("clinvar", ClinVarReferenceUnavailable), _connect(reference) as con:
         return _loci_over(con, rsids, positions, candidate_loci)
-    finally:
-        con.close()
 
 
 #: What a miss says was searched when the local snapshot was (`_lookup_positions_by_rsid`).

@@ -2742,7 +2742,7 @@ contig still reads nothing and names the FASTA's reason; a bound contig never re
 
 ## RM505 — a corrupt Ensembl core parquet ends an `enrich` that needs coordinates in a raw duckdb traceback, naming no remedy
 
-**Severity** low · **Status** open — **a patch, could-not-ask, riding the 0.11 cut** (proposed by the lead 2026-12-08; placed by the pm 2026-12-08) ·
+**Severity** low · **Status** open — **a patch, could-not-ask, riding the 0.11 cut, built 2026-12-08** (proposed by the lead 2026-12-08; placed by the pm 2026-12-08) ·
 **Owner** enricher (`resolver._lookup_loci`, `resolver.lookup_loci`, `enrich.orchestration`'s Ensembl cache link) ·
 **Motivating case** this machine's cache, 2026-12-08: 5 of the 25 split-core parquets returned bit-flipped pages with no
 read error (`#agent-chat>disk flush`) · *related* RM430, RM431, the 0.11 review round 1 (c) class (an unreadable lane is
@@ -2780,6 +2780,24 @@ online the next link is asked, and offline every subject the link would have pla
 `not_found`, so a re-derivation keeps its recorded rows. The translation to the lane's own `*Unavailable` type stays
 (the client contract). Its message, carried in the could-not-ask warning in both modes, names the lane, the file, the
 reason and `cache pull --only ensembl_variations`. The check-only path keeps its warning.
+
+**Built (2026-12-08, on the `0.11` branch).** Both local locus readers translate a DuckDB read failure
+to their lane's `*ReferenceUnavailable` and retain its cause. Enrichment names the failed Ensembl batch
+once, continues to the next enabled link, and sends only a completed core miss to dbSNP history.
+Offline, both modes withhold a new row for an unreachable rsID and a re-derivation keeps its recorded
+rows. A check-only run records its comparison as unrun. The measured repair is to remove the file
+DuckDB named, then run `just-dna-enricher cache pull --only ensembl`. This patch changes the reader
+and the resolver chain. A pull can keep a damaged file of the listed size, and `cache status`
+does not verify its data pages. The build had made the unreadable core advisory under `strict`; the lead
+removed that exemption at merge, so a subject it left unplaced stays unresolved and `strict` refuses,
+as for every could-not-ask subject (`@unreachable-not-absent`).
+
+**Residuals** A mixed re-derivation can meet a historical header that omits a defaulted column such as
+`locus_index`. If a fresh placement needs that column and a carried row must keep its bytes, the two
+cannot share a valid table. The run keeps the original file and asks for the core to be repaired
+before retrying. ClinVar's matching change covers the public locus reader. A separate case remains in
+`enrich` when ClinVar is the only installed reference and its own read fails offline. The existing
+ClinVar link warns, but the run can still record a cache `not_found` for that rsID.
 
 # Not format scope
 
