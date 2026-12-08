@@ -2726,8 +2726,10 @@ unreadable snapshot as a finding; the core read is the one reader with neither.
 **Proposed fix.** Keep the severity the comment decided (a run that needed the cache and could not read it does not
 go on as if it had none), and change the words and the type: the core read translates a duckdb read failure into an
 enricher error of its own (an `*Unavailable` subclass, as the client contract asks) whose message names the lane, the
-file duckdb named, its reason, and the remedy (`cache pull --only ensembl_variations`, or a `cache status` to see which
-file differs from the hub). The pm decides whether a run that needed coordinates should instead treat the link as
+file duckdb named, its reason, and the remedy: remove that file, then `cache pull --only ensembl`. A plain pull is not
+enough, since it judges a present file by its footer and the published listing (RM339), and a same-size file with
+flipped pages keeps both; nor does `cache status` see it, which is why the corruption here was found by a whole-lane
+hash. The pm decides whether a run that needed coordinates should instead treat the link as
 could-not-ask (the next link is asked online; offline every subject it would have placed is named unreachable, never
 `not_found`), which is the round 1 (c) reading for an unreadable lane directory. Tests: a parquet with a corrupted
 page in a fixture copy of `assets/ensembl_split_multialt` makes `lookup_loci` raise the new type with the file in its
