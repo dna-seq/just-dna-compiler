@@ -20,7 +20,7 @@ from just_dna_enricher.licensing import (
     merge_sources_file,
     withdraw_stale_dataset,
 )
-from just_dna_enricher.locations import ipd_imgt_hla_reference_with_reason
+from just_dna_enricher.locations import inspect_ipd_imgt_hla_reference
 from just_dna_enricher.net import could_not_ask_reason
 from just_dna_enricher.verification import DETAIL_LIMIT, examples
 
@@ -157,8 +157,8 @@ def check_names(
     """
     if not names:
         return None
-    reference, problem = ipd_imgt_hla_reference_with_reason()
     try:
+        reference, problem = inspect_ipd_imgt_hla_reference()
         if reference is None and problem is None and download and not offline:
             declared, _ = effective_declared_use(directory, IPD_IMGT_HLA_TERMS, "unstated")
             reference = ensure_ipd_imgt_hla_snapshot(declared_use=declared)

@@ -7,8 +7,9 @@ from pathlib import Path
 import typer
 import yaml
 
-from just_dna_enricher.civic_draft import draft_panel_from_civic
+from just_dna_enricher.civic_draft import CivicDraftError, draft_panel_from_civic
 from just_dna_enricher.cli._shared import _DRAFT_PRECONDITION_ERRORS, SequenceURI, _use, app, sequence_source
+from just_dna_enricher.clinvar import ClinVarReferenceError
 from just_dna_enricher.clinvar_draft import ClinVarDraftError, ClinVarDraftResult, draft_gene_panel
 from just_dna_enricher.mitomap_draft import SOURCE_LABEL as MITOMAP_MISS_SOURCE
 from just_dna_enricher.mitomap_draft import MitomapDraftError, draft_panel_from_mitomap_miss
@@ -262,7 +263,9 @@ def draft_panel_(
                 dry_run=dry_run,
             )
     except (
+        CivicDraftError,
         ClinVarDraftError,
+        ClinVarReferenceError,
         PubMindDraftError,
         MitomapDraftError,
         *_DRAFT_PRECONDITION_ERRORS,

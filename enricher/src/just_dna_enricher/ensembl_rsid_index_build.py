@@ -48,9 +48,9 @@ from just_dna_format.snapshot import (
     SNAPSHOT_MANIFEST_FILENAME,
     SnapshotRelease,
     begin_snapshot_write,
-    read_release,
 )
 
+from just_dna_enricher.lane_io import inspected_release, inspecting, is_directory, parquet_files
 from just_dna_enricher.locations import read_snapshot_manifest, resolve_ensembl_reference
 
 logger = logging.getLogger(__name__)
@@ -103,8 +103,8 @@ def _moved_parent(index_dir: Path, core: Path) -> str | None:
     """
     current, refusal = _pin_and_refusal(core)
     if current is None:
-        return f"the Ensembl core at {core} cannot be pinned: {refusal}" if Path(core).is_dir() else None
-    release = read_release(index_dir)
+        return f"the Ensembl core at {core} cannot be pinned: {refusal}" if is_directory(Path(core)) else None
+    release = inspected_release(index_dir)
     pinned = (release.parents or {}).get("ensembl") if release is not None else None
     if isinstance(pinned, dict) and {key: pinned.get(key) for key in current} == current:
         return None
@@ -117,7 +117,7 @@ def _moved_parent(index_dir: Path, core: Path) -> str | None:
 def _pin_and_refusal(core: Path) -> tuple[dict[str, str] | None, str]:
     """`(core_pin(core), why it is None)`: the reason is empty when a pin is returned."""
     core = Path(core)
-    if not core.is_dir():
+    if not is_directory(core):
         return None, f"there is no Ensembl snapshot at {core}"
     manifest = read_snapshot_manifest(core / SNAPSHOT_MANIFEST_FILENAME)
     release = (manifest.release_id or "").strip() if manifest is not None else ""
@@ -229,7 +229,10 @@ def build_rsid_index(
     """
     started = time.monotonic()
     core = Path(core)
-    resolved = resolve_ensembl_reference(core, load_dotenv_file=False) if core.is_dir() else None
+    with inspecting(core, RsidIndexError):
+        resolved = (
+            resolve_ensembl_reference.inspect(core, load_dotenv_file=False) if is_directory(core) else None
+        )
     if resolved is None or resolved != core:
         raise RsidIndexError(
             f"no Ensembl snapshot at {core} to index: the rsID index is built from a whole split core "
@@ -238,7 +241,7 @@ def build_rsid_index(
     pin, refusal = _pin_and_refusal(core)
     if pin is None:
         raise RsidIndexError(refusal)
-    sources = sorted((core / SNAPSHOT_DATA_DIRNAME).glob("*.parquet"))
+    sources = sorted(parquet_files(core / SNAPSHOT_DATA_DIRNAME, RsidIndexError))
     out_dir = Path(out_dir)
     staging = out_dir / _STAGING_DIRNAME
     if staging.exists():

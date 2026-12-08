@@ -154,7 +154,22 @@ Pull and prepare leave that copy in place and identify the failed file. Enrich r
 reason and withholds the HLA finding count. The checks use the digests the builder already wrote.
 To recover, move the damaged copy aside before provisioning it again.
 
-**Residuals** none.
+**Fixed in review round 1 (2026-12-07).** Status reports `unreadable` when this account cannot
+inspect a lane, including a failed parent check or size walk. Pull and prepare report the path
+and filesystem error. Enrich withholds the HLA assignment check and records `unreachable` with
+the same reason. The permission tests exercise every registered lane, each pull route, and
+readers that take a snapshot path directly. The existing verification record carries the reason.
+
+**Residuals** Full-tier verification still needs a runner that permits local HTTP listeners and
+Unix sockets for the regex worker. The async HTTP transport test also stalls during event-loop
+shutdown in this sandbox. Each limitation reproduces on the unchanged branch. The local lane
+permission tests run here as a non-root account.
+
+Known issue carried from 0.10 for the next minor. In `enrich` and the drafters, the CIViC,
+ClinVar, PubMind, MITOMAP-miss and CPIC readers still call `LaneResolver.__call__`. It logs
+an inspection error and returns `None`, so an unreadable lane can appear as “no snapshot” or
+“Nobody-asked”. Those paths need to call `.inspect` and record could-not-ask with the failed
+path and the operating system's reason.
 
 ## RM474 — the genotype-mismatch check reads `conclusion` only, so a register that names the wrong genotype goes unchecked
 

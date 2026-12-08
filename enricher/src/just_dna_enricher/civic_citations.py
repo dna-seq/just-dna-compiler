@@ -293,7 +293,7 @@ def _snapshot_variant_ids(reference: Path | None) -> dict[tuple[str, int, str, s
         return out
     try:
         rows = civic_snapshot_rows(reference)
-    except FileNotFoundError as exc:
+    except OSError as exc:
         # Said, never silent (RM432): a mistyped `--civic-snapshot` used to map every variant from the
         # curated table alone while the operator believed the snapshot had been read.
         logger.warning(

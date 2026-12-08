@@ -57,6 +57,13 @@ again. Europe PMC’s negative flags leave the column blank and preserve an earl
 re-derivation. Only an authored false settles a body miss. Injected 0.10 clients and public
 fulltext overrides keep supplying their text for both PMC articles and preprints.
 
+## 2026-12-07 — 0.11 review round 1, (c): cache lanes report failed filesystem inspections (a minor, for 0.11)
+
+On a shared cache base, `cache status` reports an unreadable lane with its path and the operating
+system's error, and continues with the other lanes. Pull and prepare report the failed inspection
+before provisioning over a copy they could not check. An enrich run with HLA names completes when
+it cannot list the IPD-IMGT/HLA directory. Its verification record says why the check was skipped.
+
 ## 2026-12-07 — RM475: HLA assignment checks cover haplotype definitions and both diplotype members (a minor, for 0.11)
 
 `enrich` checks names in all three PGx name-bearing tables against the pinned IPD-IMGT/HLA

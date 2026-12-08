@@ -33,6 +33,7 @@ from just_dna_format.base import merge_key
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.normalize import now_utc_iso
+from just_dna_format.snapshot import RELEASE_FILENAME
 from just_dna_format.snapshot import release_label as snapshot_release_label
 from just_dna_format.spelling import gene_key
 
@@ -47,6 +48,7 @@ from just_dna_enricher.gnomad import (
 )
 from just_dna_enricher.identifiers import _id_bearing_tables, authored_rows
 from just_dna_enricher.key_compare import lane_compare
+from just_dna_enricher.lane_io import LaneInspectionError, parquet_directory, readable_file
 from just_dna_enricher.licensing import (
     record_table_sources,
     require_sources_file,
@@ -236,12 +238,10 @@ def _snapshot_parquet(reference: Path | None) -> str | None:
     if reference is None:
         return None
     reference = Path(reference)
-    if reference.is_file() and reference.suffix == ".parquet":
+    if reference.suffix == ".parquet" and readable_file(reference, GeneMetricsUnavailable):
         return str(reference)
-    for candidate in (reference / "data", reference):
-        if candidate.is_dir() and any(candidate.glob("*.parquet")):
-            return f"{candidate}/*.parquet"
-    return None
+    directory = parquet_directory(reference, GeneMetricsUnavailable)
+    return f"{directory}/*.parquet" if directory is not None else None
 
 
 #: The bare lane label a constraint row carries when its snapshot states no release (`release_dataset`).
@@ -256,7 +256,12 @@ _SNAPSHOT_RELEASE_LABEL = re.compile(r"gnomad_v\d+(?:\.\d+)*_constraint")
 
 def _snapshot_dataset(reference: Path | None) -> str | None:
     """The release a constraint snapshot states (`release.json`'s `dataset`), or `None`."""
-    return snapshot_release_label(reference) if reference is not None and reference.is_dir() else None
+    try:
+        if reference is not None and readable_file(reference / RELEASE_FILENAME):
+            return snapshot_release_label(reference)
+    except LaneInspectionError as exc:
+        logger.warning("%s", exc)
+    return None
 
 
 def enrich_gene_metrics(
@@ -381,7 +386,7 @@ def enrich_gene_metrics(
                     snapshot_key(symbol): record
                     for symbol, record in lookup_snapshot(reference, wanted).items()
                 }
-            except FileNotFoundError as exc:
+            except (FileNotFoundError, GeneMetricsUnavailable) as exc:
                 # Could not read, never "read and found nothing" (RM432): the snapshot was not consulted,
                 # so no row may name its release, and offline the genes are reported as never asked.
                 logger.warning(

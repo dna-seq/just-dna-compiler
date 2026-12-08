@@ -64,6 +64,7 @@ from just_dna_format.snapshot import read_release
 from just_dna_format.spelling import drug_key, gene_key
 
 from just_dna_enricher.key_compare import lane_compare
+from just_dna_enricher.lane_io import readable_file
 from just_dna_enricher.licensing import CLINPGX_TERMS, check_declared_use, effective_declared_use
 from just_dna_enricher.locations import (
     SNAPSHOT_DATA_DIRNAME,
@@ -397,7 +398,7 @@ def load_drug_labels(reference: Path) -> DrugLabelIndex:
     """
     reference = Path(reference)
     parquet = reference / SNAPSHOT_DATA_DIRNAME / LABELS_PARQUET
-    if not parquet.is_file():
+    if not readable_file(parquet, DrugLabelError):
         raise DrugLabelUnavailable(f"no drug-label snapshot at {parquet}")
     # A snapshot whose provenance file is damaged still holds readable labels; losing the label is
     # a weaker outcome than refusing the comparison, and the record says `None`.
@@ -456,7 +457,7 @@ _GENES = lane_compare("drug_labels", REMOTE_LABELS_TABLE, "genes")
 def _labels_connection(reference: Path) -> duckdb.DuckDBPyConnection:
     """A connection exposing the snapshot as `drug_labels`, or the reader's error naming what failed."""
     parquet = Path(reference) / SNAPSHOT_DATA_DIRNAME / LABELS_PARQUET
-    if not parquet.is_file():
+    if not readable_file(parquet, DrugLabelError):
         raise DrugLabelUnavailable(f"no drug-label snapshot at {parquet}")
     con = duckdb.connect(":memory:")
     try:

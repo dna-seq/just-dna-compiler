@@ -28,7 +28,7 @@ import duckdb
 from just_dna_format.snapshot import release_label
 
 from just_dna_enricher.key_compare import lane_compare
-from just_dna_enricher.locations import SNAPSHOT_DATA_DIRNAME
+from just_dna_enricher.lane_io import parquet_directory
 from just_dna_enricher.resolver import _allele_spellings, probe_table
 
 logger = logging.getLogger(__name__)
@@ -76,12 +76,8 @@ def pubmind_dataset_label(reference: Path | None) -> str | None:
 def _connect(reference: Path) -> duckdb.DuckDBPyConnection:
     """Open an in-memory connection exposing a `pubmind` view over the reference's parquet files."""
     reference = Path(reference)
-    data_dir = reference / SNAPSHOT_DATA_DIRNAME
-    if data_dir.is_dir() and any(data_dir.glob("*.parquet")):
-        parquet_glob = data_dir
-    elif reference.is_dir() and any(reference.glob("*.parquet")):
-        parquet_glob = reference
-    else:
+    parquet_glob = parquet_directory(reference, PubMindReferenceError)
+    if parquet_glob is None:
         raise PubMindReferenceError(
             f"no usable PubMind parquet files at {reference}. Build one with "
             f"`just-dna-enricher pubmind build` — the snapshot is operator-built and is never "

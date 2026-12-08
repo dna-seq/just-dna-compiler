@@ -8,7 +8,6 @@ from pathlib import Path
 
 import huggingface_hub
 import typer
-from just_dna_format.snapshot import holds_snapshot_payload
 from just_dna_format.snapshot import release_label as snapshot_release_label
 from just_dna_format.vocab import VALID_DECLARED_USE
 
@@ -33,6 +32,7 @@ from just_dna_enricher.caches import (
 )
 from just_dna_enricher.cli._shared import _use
 from just_dna_enricher.download import SnapshotNotPublished, _FollowHub, _named_groups
+from just_dna_enricher.lane_io import LaneInspectionError, parquet_directory, readable_file
 from just_dna_enricher.licensing import LicenseRefusal, check_declared_use
 from just_dna_enricher.locations import CACHES_DIRNAME, RELEASE_FILENAME, repro_out
 
@@ -188,6 +188,9 @@ def cache_status_() -> None:
                 f"  {lane.name:13} absent   — {lane.serves}; {provision}{publish_note}",
                 fg=typer.colors.YELLOW,
             )
+            continue
+        if status.state == "unreadable":
+            typer.secho(f"  {lane.name:13} unreadable — {status.unreadable_reason}", fg=typer.colors.YELLOW)
             continue
         if status.state == "occupied":
             # Neither present nor absent: something is at the place the lane looks and it is not a
@@ -687,7 +690,16 @@ def _dry_run(
             continue
         typer.echo(f"      published at {lane.publish_repo}: {_published_release(lane.publish_repo)}")
         built = request.out_dir
-        if not holds_snapshot_payload(built, payload_filename=lane.payload_filename):
+        try:
+            held = (
+                readable_file(built / lane.payload_filename)
+                if lane.payload_filename is not None
+                else parquet_directory(built) is not None
+            )
+        except LaneInspectionError as exc:
+            typer.secho(f"      {exc}", fg=typer.colors.YELLOW, err=True)
+            continue
+        if not held:
             typer.echo(
                 f"      the upload's checks need the built bytes: run without --publish to build into "
                 f"{built}, then again with --publish --dry-run to rehearse it"
@@ -769,10 +781,14 @@ def _predicted(lane: CacheLane, request: RebuildRequest) -> tuple[RebuildOutcome
 
 def _held_release(lane: CacheLane) -> str:
     """The release this machine's cache of `lane` states, `absent`, or that it states none."""
-    held = lane.resolve()
-    if held is None:
-        return "absent"
-    return lane.release_label(held) or "a snapshot stating no release"
+    try:
+        held = lane.inspect()
+        if held is None:
+            return "absent"
+        readable_file(held / RELEASE_FILENAME)
+        return lane.release_label(held) or "a snapshot stating no release"
+    except OSError as exc:
+        return str(exc)
 
 
 def _build_plan(request: RebuildRequest) -> str:

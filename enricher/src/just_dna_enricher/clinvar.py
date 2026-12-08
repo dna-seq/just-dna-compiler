@@ -28,6 +28,7 @@ from just_dna_format.snapshot import CLINVAR_DATASET_PREFIX as CLINVAR_DATASET_P
 from just_dna_format.snapshot import clinvar_release_label, read_release, release_label
 
 from just_dna_enricher.key_compare import lane_compare
+from just_dna_enricher.lane_io import parquet_directory, readable_file
 from just_dna_enricher.locations import CITATIONS_DIRNAME
 from just_dna_enricher.resolver import (
     _allele_spellings,
@@ -83,11 +84,7 @@ def clinvar_dataset_label(reference: Path | None) -> str | None:
 def _connect(reference: Path) -> duckdb.DuckDBPyConnection:
     """Open an in-memory connection exposing a `clinvar` view over the reference's parquet files."""
     reference = Path(reference)
-    parquet_glob: Path | None = None
-    if (reference / "data").is_dir() and any((reference / "data").glob("*.parquet")):
-        parquet_glob = reference / "data"
-    elif reference.is_dir() and any(reference.glob("*.parquet")):
-        parquet_glob = reference
+    parquet_glob = parquet_directory(reference, ClinVarReferenceError)
     if parquet_glob is None:
         raise ClinVarReferenceError(f"no usable ClinVar parquet files at {reference}")
     # DuckDB can't bind a parameter inside CREATE VIEW ... read_parquet(). The pattern is a local
@@ -362,7 +359,7 @@ def citations_for(reference: Path, variation_ids: list[str]) -> dict[str, list[s
     Ordered by pmid so a re-draft emits the same rows in the same order (Principle 7).
     """
     parquet = Path(reference) / CITATIONS_DIRNAME / "citations.parquet"
-    if not parquet.is_file() or not variation_ids:
+    if not variation_ids or not readable_file(parquet, ClinVarReferenceError):
         return {}
     wanted = lane_compare("clinvar", "citations", "variation_id").parameter(variation_ids)
     if not wanted:
@@ -399,7 +396,7 @@ def _citation_breadth(reference: Path, pmids: Collection[str]) -> dict[str, int]
     """
     parquet = Path(reference) / CITATIONS_DIRNAME / "citations.parquet"
     wanted = sorted(set(pmids))
-    if not parquet.is_file() or not wanted:
+    if not wanted or not readable_file(parquet, ClinVarReferenceError):
         return {}
     pattern = str(parquet).replace("'", "''")
     con = duckdb.connect(":memory:")
