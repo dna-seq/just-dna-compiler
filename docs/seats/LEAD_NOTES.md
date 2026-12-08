@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-08 08:05 CET (RM508 merged; the cut waits only on the upload). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-08 08:15 CET (sweep green at e012ae22; the cut waits only on the upload). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -54,6 +54,9 @@ The lead's working state, rewritten to the present before each reset. Last rewri
     ClinVar for a pair (probed: it records `authored`). Enricher+compiler suites 7893 passed, the 5 known reds only.
     Strict docs build green at e012ae22. pm told (648037378). Worktree `011-rm508` unlocked.
   - **Guides re-run on 0.11 HEAD: done** (08bf3b7d).
+  - **Sweep re-run at e012ae22 (2026-12-08 08:15 CET): green**, `--release 0.11.0` exit 0, the same axes as before
+    (content_signature 0/22, parquet bytes and schema 20/22); tree `after-e012ae22`, `gate-e012ae22.txt`. Re-run
+    only if code lands on 0.11 before the cut.
   - **After the upload:** `cache pull --only dbsnp_history`, compare the hub's LFS sha256 with the two below, `cache
     status`, ENRICHING's dbsnp_history section (run every command), close ROADMAP_0_11 (items to ROADMAP_HISTORY,
     RM508 included; TOC rows shipped, ROADMAP_0_12 opened with RM506, RM507, RM509, RM510), INTEGRATION_0_11's status
