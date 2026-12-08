@@ -43,6 +43,12 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-08 ~07:00 CET (unattended, session 70f6e9f4):** step 7 (release-gate sweep) ran at 8c7e68b2: gate tests 280
+  passed, strict docs green, no closed format member added, every new enricher member named. INTEGRATION_0_11 now names
+  RM505 and places item 4 as a known issue (23a792d0, 0.11); INTEGRATION_0_10's stale status and polars line fixed
+  (a587f62f, main, merged into 0.11 as 1014e05a). CI dispatched on 0.11. RM482's flag closed. Next: cut prep that needs
+  no hub on `.worktrees/011` (bump + both records, the known-issue RMns from main, digests, archive 0_10).
+
 Rewritten 2026-12-08 ~04:30 CET (unattended run, the person away since about 2026-12-02).
 
 - **0.11 at 277e1f83, pushed. The cut waits on two things: the dbsnp_history upload (desk #647) and the pm's
