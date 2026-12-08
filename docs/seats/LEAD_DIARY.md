@@ -10,3 +10,4 @@
 - 2026-12-04: 0.10.0 re-cut on a second branch (CI's ruff job green, docs pass re-run); RM499's evidence corrected against the Parquet footers.
 - 2026-12-05: quiet; waited on the re-cut's publish.
 - 2026-12-06: 0.10.0 released and merged into main, 0.11 opened; the ClinVar, STRchive and MITOMAP uploads landed and the cache followed.
+- 2026-12-07: 0.11's fifteen items built by Codex and merged; review round 1 placed and its fixes merged; RM501 and RM502 built; the ClinVar-GKM snapshot pulled; RM503 fences tests off the real cache.
