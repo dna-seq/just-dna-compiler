@@ -170,10 +170,8 @@ class RsidStatus:
         annotation itself intact. A withdrawn one is dbSNP repudiating the variant, so the annotation
         may be describing nothing.
 
-        Nothing in this module produces `withdrawn` today: a retraction is byte-identical to a
-        never-assigned id through every live endpoint, so `classify_rsid` reports `absent` and names
-        both readings. The state exists for a curator who has established the retraction by hand, and
-        for a future source that can tell them apart.
+        The live check reports an unserved id as absent. A curator can establish a retraction,
+        and offline resolution records withdrawn when dbSNP places an unsupported historical record.
         """
         return self.state == "withdrawn"
 

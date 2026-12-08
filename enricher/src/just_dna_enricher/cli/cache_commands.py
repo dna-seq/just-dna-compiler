@@ -15,6 +15,7 @@ from just_dna_enricher import ipd_imgt_hla_build
 from just_dna_enricher.caches import (
     _PINNABLE,
     CACHE_LANES,
+    LANES_BY_NAME,
     CacheLane,
     RebuildOutcome,
     RebuildRequest,
@@ -75,6 +76,28 @@ ipd_imgt_hla_app = typer.Typer(
     help="Build the IPD-IMGT/HLA allele-name snapshot the HLA name check reads, on each host, at a pinned release.",
     no_args_is_help=True,
 )
+
+
+#: Standalone local or upstream dbSNP history builder.
+dbsnp_history_app = typer.Typer(help="Build the offline dbSNP history snapshot.", no_args_is_help=True)
+
+
+@dbsnp_history_app.command("build")
+def dbsnp_history_build_(
+    out: Path = typer.Option(repro_out("dbsnp_history"), "--out", file_okay=False),
+    source: Path | None = typer.Option(
+        None,
+        "--source",
+        exists=True,
+        file_okay=False,
+        help="Directory containing the merged and unsupported JSON archives.",
+    ),
+) -> None:
+    """Build the merged-target and GRCh38 unsupported-allele parquets."""
+    outcome = rebuild_lane(LANES_BY_NAME["dbsnp_history"], RebuildRequest(out, source=source))
+    typer.echo(outcome.detail, err=not outcome.built)
+    if not outcome.built:
+        raise typer.Exit(code=1)
 
 
 @ipd_imgt_hla_app.command("build")

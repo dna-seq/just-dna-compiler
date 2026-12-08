@@ -365,6 +365,7 @@ def _lookup_loci(
     candidate_loci: dict[tuple, dict[str, list[LocusSpelling]]] | None = None,
     *,
     rsid_index: Path | None = None,
+    absent: set[str] | None = None,
 ) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]]:
     """`lookup_loci`, plus each reverse candidate's alleles at its position into `candidate_loci` (RM438).
 
@@ -374,7 +375,7 @@ def _lookup_loci(
     index_files = _rsid_index_beside(Path(reference), rsid_index) if rsids else None
     con = _connect(reference)
     try:
-        return _loci_over(con, rsids, positions, non_nucleotide, candidate_loci, index_files)
+        return _loci_over(con, rsids, positions, non_nucleotide, candidate_loci, index_files, absent)
     finally:
         con.close()
 
@@ -482,6 +483,7 @@ def _loci_over(
     non_nucleotide: set[str] | None = None,
     candidate_loci: dict[tuple, dict[str, list[LocusSpelling]]] | None = None,
     rsid_index: Path | None = None,
+    absent: set[str] | None = None,
 ) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]]:
     """The Ensembl reader's queries over a connection exposing `ensembl_variations`: the one copy (RM430).
 
@@ -491,7 +493,7 @@ def _loci_over(
     """
     warnings: list[str] = []
     rsid_to_loci = (
-        _lookup_positions_by_rsid(con, sorted(set(rsids)), warnings, non_nucleotide, rsid_index)
+        _lookup_positions_by_rsid(con, sorted(set(rsids)), warnings, non_nucleotide, rsid_index, absent)
         if rsids
         else {}
     )
@@ -907,6 +909,7 @@ def _lookup_positions_by_rsid(
     warnings: list[str],
     non_nucleotide: set[str] | None = None,
     rsid_index: Path | None = None,
+    absent: set[str] | None = None,
 ) -> dict[str, list[dict]]:
     """Batch lookup: rsid -> [{chrom, start, ref, alts}, ...] (ALL loci, deterministically ordered).
 
@@ -919,6 +922,9 @@ def _lookup_positions_by_rsid(
         return {}
     asked = _ID.spellings(rsids)
     rows = _rsid_rows(con, sorted(asked), rsid_index) if asked else []
+    if absent is not None:
+        present = {row[0] for row in rows}
+        absent.update(rs for rs in rsids if _ID.key(rs) not in present)
     alleles: dict[str, list[tuple[str, int, str, str]]] = defaultdict(list)
     unplaceable: set[str] = set()
     unpositioned: set[str] = set()

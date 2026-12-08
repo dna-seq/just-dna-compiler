@@ -48,6 +48,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import duckdb
 from just_dna_format.snapshot import RELEASE_FILENAME, release_is_unreadable
 from just_dna_format.snapshot import release_label as snapshot_release_label
 
@@ -59,6 +60,7 @@ from just_dna_enricher import (
     clinvar_gkm_build,
     constraint_build,
     cpic_build,
+    dbsnp_history_build,
     drug_labels_build,
     ensembl_rsid_index_build,
     ipd_imgt_hla_build,
@@ -84,6 +86,7 @@ from just_dna_enricher.download import (
     ensure_clinvar_snapshot,
     ensure_constraint_snapshot,
     ensure_cpic_snapshot,
+    ensure_dbsnp_history_snapshot,
     ensure_drug_labels_snapshot,
     ensure_ipd_imgt_hla_snapshot,
     ensure_mitomap_snapshot,
@@ -103,6 +106,7 @@ from just_dna_enricher.lane_io import (
     readable_file,
 )
 from just_dna_enricher.licensing import (
+    _DBSNP_TERMS,
     ALPHAGENOME_AVI_TERMS,
     CLINPGX_TERMS,
     CPIC_TERMS,
@@ -131,6 +135,8 @@ from just_dna_enricher.locations import (
     CONSTRAINT_SUBDIR,
     CPIC_CACHE_VAR,
     CPIC_SUBDIR,
+    DBSNP_HISTORY_CACHE_VAR,
+    DBSNP_HISTORY_SUBDIR,
     DRUG_LABELS_CACHE_VAR,
     DRUG_LABELS_SUBDIR,
     ENSEMBL_CACHE_VAR,
@@ -164,6 +170,7 @@ from just_dna_enricher.locations import (
     default_clinvar_gkm_cache_dir,
     default_constraint_cache_dir,
     default_cpic_cache_dir,
+    default_dbsnp_history_cache_dir,
     default_drug_labels_cache_dir,
     default_ensembl_cache_dir,
     default_ensembl_rsid_index_cache_dir,
@@ -186,6 +193,7 @@ from just_dna_enricher.locations import (
     resolve_clinvar_reference,
     resolve_constraint_reference,
     resolve_cpic_reference,
+    resolve_dbsnp_history_reference,
     resolve_drug_labels_reference,
     resolve_ensembl_reference,
     resolve_ensembl_rsid_index_reference,
@@ -206,6 +214,7 @@ from just_dna_enricher.upload import (
     DEFAULT_CLINVAR_REPO_ID,
     DEFAULT_CONSTRAINT_REPO_ID,
     DEFAULT_CPIC_REPO_ID,
+    DEFAULT_DBSNP_HISTORY_REPO_ID,
     DEFAULT_DRUG_LABELS_REPO_ID,
     DEFAULT_MITOMAP_REPO_ID,
     DEFAULT_STRCHIVE_REPO_ID,
@@ -526,6 +535,14 @@ def _rebuild_constraint(request: RebuildRequest) -> RebuildOutcome:
         f"{result.gene_count} genes from {result.source_rows} transcript rows",
         result.out_dir,
     )
+
+
+def _rebuild_dbsnp_history(request: RebuildRequest) -> RebuildOutcome:
+    try:
+        label = dbsnp_history_build.build_snapshot(request.out_dir, source=request.source)
+    except (ValueError, OSError, EOFError, duckdb.Error) as exc:
+        return RebuildOutcome("dbsnp_history", False, str(exc))
+    return RebuildOutcome("dbsnp_history", True, label, request.out_dir)
 
 
 def _rebuild_clinpgx(request: RebuildRequest) -> RebuildOutcome:
@@ -1163,6 +1180,20 @@ CACHE_LANES: list[CacheLane] = [
         ensure=ensure_constraint_snapshot,
         publish_repo=DEFAULT_CONSTRAINT_REPO_ID,
         terms=None,
+    ),
+    CacheLane(
+        name="dbsnp_history",
+        approx_mb=157,  # 110 MB + 47 MB in the build-157 trial, before the chromosome filter
+        build_command="dbsnp-history build",
+        subdir=DBSNP_HISTORY_SUBDIR,
+        env_var=DBSNP_HISTORY_CACHE_VAR,
+        serves="offline placements for merged and unsupported rsIDs",
+        resolve=resolve_dbsnp_history_reference,
+        default_dir=default_dbsnp_history_cache_dir,
+        rebuild=_rebuild_dbsnp_history,
+        ensure=ensure_dbsnp_history_snapshot,
+        publish_repo=DEFAULT_DBSNP_HISTORY_REPO_ID,
+        terms=_DBSNP_TERMS,
     ),
     CacheLane(
         name="clinpgx",

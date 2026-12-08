@@ -65,6 +65,7 @@ from just_dna_enricher.locations import (
     default_clinvar_gkm_cache_dir,
     default_constraint_cache_dir,
     default_cpic_cache_dir,
+    default_dbsnp_history_cache_dir,
     default_drug_labels_cache_dir,
     default_ensembl_cache_dir,
     default_ipd_imgt_hla_cache_dir,
@@ -170,6 +171,7 @@ SNAPSHOT_FILE_GLOBS: dict[str, str] = {
     "clinvar": _CLINVAR_FILES,
     "constraint": _CONSTRAINT_FILES,
     "clinpgx": _CLINPGX_FILES,
+    "dbsnp_history": "*.parquet",
     "cpic": _CPIC_FILES,
     "drug_labels": _DRUG_LABELS_FILES,
     "civic": _CIVIC_FILES,
@@ -1828,6 +1830,21 @@ def ensure_constraint_snapshot(
         label="gnomAD constraint",
         error_cls=ConstraintReferenceError,
         filename_glob=SNAPSHOT_FILE_GLOBS["constraint"],
+        _follow_hub=_follow_hub,
+    )
+
+
+def ensure_dbsnp_history_snapshot(
+    dbsnp_history_cache: Path | None = None, *, _follow_hub: _FollowHub | None = None
+) -> Path:
+    """Provision the published dbSNP history tables and their release record."""
+    cache_dir = dbsnp_history_cache if dbsnp_history_cache is not None else default_dbsnp_history_cache_dir()
+    return _provision_snapshot(
+        cache_dir,
+        SNAPSHOT_REPO_PREFIXES["dbsnp_history"],
+        label="dbSNP history",
+        error_cls=OpenSnapshotError,
+        filename_glob=SNAPSHOT_FILE_GLOBS["dbsnp_history"],
         _follow_hub=_follow_hub,
     )
 

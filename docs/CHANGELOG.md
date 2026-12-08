@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-08 — RM501: offline enrichment places merged and unsupported rsIDs from dbSNP history (0.11, uncut)
+
+An Ensembl snapshot miss can now resolve through dbSNP build 157. A merge keeps the authored rsID
+and records the target whose coordinates it uses. An unsupported record can supply a last GRCh38
+placement, marked withdrawn so both compile modes refuse it. Re-derivation names a lost placement,
+and the strict compiler explains what a snapshot miss can mean.
+
 ## 2026-12-07 — 0.11 review round 1, C4, C6 and S4: mixed-fill wording is pinned, HLA tables declare their name fields, and new enricher texts require pins (a minor, for 0.11)
 
 The compiler warning catalogue now gives the complete sentence for different genotype fills at

@@ -666,8 +666,7 @@ def withdrawn_refusals(
     A merged or absent rsID leaves the annotation intact — the module is dated, or the label is
     unserved. A *withdrawn* one is dbSNP repudiating the variant, so the annotation may be describing
     something that does not exist; carrying it under `best_effort` would be publishing a claim its own
-    source has retracted. Never produced by the automated check (a retraction is indistinguishable
-    from a never-assigned id through the live API), so it fires only where a curator recorded it.
+    source has retracted. A curator or an offline lookup of a dbSNP unsupported record can supply it.
 
     **Sentences rather than names**, which is where this differs from `unresolved_subjects` beside it.
     That one returns subjects and lets each caller phrase them, because both phrasings are one short
@@ -710,15 +709,26 @@ def ambiguous_refusals(
     variants: list[VariantRow], resolution: dict[str, list[ResolutionRow]], genome_build: str
 ) -> list[str]:
     """`strict`-only: the table marks this rsid ambiguous, so the pick is deterministic, not a fact."""
-    return [
-        f"{v.variant_key}: the resolution table marks this rsid ambiguous"
-        + (f" (candidates: {lo.rsid_alternates})" if lo.rsid_alternates else "")
-        + ". The label is a deterministic pick among equals, not a fact; an "
-        "all-or-nothing artifact should not rest on it. In overrides.csv, add two update rows "
-        f"for table=resolution.csv, subject={v.variant_key}, member={lo.locus_index}: set "
-        "field=rsid to the chosen rsID and field=status to resolved, or compile without strict."
-        for v, lo in _ambiguous_loci(variants, resolution, genome_build)
-    ]
+    refusals = []
+    for v, lo in _ambiguous_loci(variants, resolution, genome_build):
+        candidates = f" (candidates: {lo.rsid_alternates})" if lo.rsid_alternates else ""
+        subject = f"table=resolution.csv, subject={v.variant_key}, member={lo.locus_index}"
+        if lo.rsid_status == "merged":
+            remedy = (
+                f"In overrides.csv, keep the authored rsID. Add update rows for {subject} to record "
+                "the verified target in rsid_current, its chrom, start, ref and alts, and status=resolved"
+            )
+        else:
+            remedy = (
+                f"In overrides.csv, add two update rows for {subject}: set field=rsid to the chosen "
+                "rsID and field=status to resolved"
+            )
+        refusals.append(
+            f"{v.variant_key}: the resolution table marks this rsid ambiguous{candidates}. "
+            "The label is a deterministic pick among equals, not a fact; an all-or-nothing artifact "
+            f"should not rest on it. {remedy}, or compile without strict."
+        )
+    return refusals
 
 
 def ambiguous_warnings(

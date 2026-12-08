@@ -245,7 +245,9 @@ def ploidy_after_resolution(variants: list[VariantRow], genome_build: str) -> li
     return _check_contig_ploidy(variants, genome_build)
 
 
-def unplaced_refusal(variants: list[VariantRow]) -> list[str]:
+def unplaced_refusal(
+    variants: list[VariantRow], table: dict[str, list[ResolutionRow]] | None = None
+) -> list[str]:
     """`strict`'s all-or-nothing aggregate: rows that still carry no position once resolution is done.
 
     Over the rows resolution left, whatever left them unplaced: no table, a table without the key, a
@@ -256,9 +258,27 @@ def unplaced_refusal(variants: list[VariantRow]) -> list[str]:
     unresolved = sorted(v.rsid or v.variant_key for v in variants if v.chrom is None or v.start is None)
     if not unresolved:
         return []
+    misses = sorted(
+        {
+            v.rsid
+            for v in variants
+            if v.rsid
+            and (v.chrom is None or v.start is None)
+            and any(
+                row.status == "not_found" and row.source == "cache"
+                for row in (table or {}).get(v.variant_key or "", ())
+            )
+        }
+    )
+    cause = (
+        f" These rsIDs are absent from the snapshot read: {misses}. "
+        "dbSNP may have merged or retired them. Re-derive with the dbSNP history snapshot."
+        if misses
+        else ""
+    )
     return [
         f"strict compile: {len(unresolved)} variant(s) have unresolved genomic "
         f"positions after resolution: {unresolved}. A partial artifact would not be "
         f"byte-reproducible; inject a complete Ensembl reference (ensembl_cache=) or "
-        f"compile without strict."
+        f"compile without strict.{cause}"
     ]

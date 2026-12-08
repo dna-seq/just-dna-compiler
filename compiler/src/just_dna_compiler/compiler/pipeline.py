@@ -505,7 +505,9 @@ def compile_module(
     # no positions. The pre-flight asks the same function over the same rows (RM367); it used to ask a
     # predicate of its own, which agreed with this one only on GRCh38 with resolution switched on.
     if strict:
-        unplaced = unplaced_refusal(variants)
+        unplaced = unplaced_refusal(
+            variants, resolution_table if resolve_with_ensembl and config.genome_build == "GRCh38" else None
+        )
         if unplaced:
             return CompilationResult(success=False, errors=unplaced, warnings=all_warnings)
 

@@ -11,6 +11,7 @@ adapter fail here until someone states its errors.
 
 from pathlib import Path
 
+import duckdb
 import pytest
 from just_dna_enricher import (
     acmg_build,
@@ -22,6 +23,7 @@ from just_dna_enricher import (
     constraint_build,
     cpic,
     cpic_build,
+    dbsnp_history_build,
     drug_labels_build,
     ensembl_rsid_index_build,
     ipd_imgt_hla_build,
@@ -43,6 +45,17 @@ from just_dna_enricher.licensing import LicenseRefusal
 _FAILURES: dict[str, list[tuple[object, str, Exception]]] = {
     "clinvar": [(clinvar_build, "download_clinvar_vcf", clinvar_build.ClinVarBuildError("x"))],
     "constraint": [(constraint_build, "download_constraint_tsv", constraint_build.ConstraintBuildError("x"))],
+    "dbsnp_history": [
+        (dbsnp_history_build, "build_snapshot", error)
+        for error in (
+            dbsnp_history_build.DbsnpHistoryRetired("archive was retired"),
+            dbsnp_history_build.DbsnpHistoryError("record could not be projected"),
+            ValueError("wrong release"),
+            OSError("unreadable archive"),
+            EOFError("truncated archive"),
+            duckdb.Error("projection failed"),
+        )
+    ],
     "clinpgx": [(clinpgx_build, "download_clinpgx_zip", clinpgx_build.ClinPgxArchiveError("x"))],
     "ipd_imgt_hla": [
         (ipd_imgt_hla_build, "build_snapshot", ipd_imgt_hla_build.IpdHlaUnavailable("release unavailable")),

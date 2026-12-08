@@ -60,6 +60,7 @@ _DRIFT_EXAMPLES: dict[str, tuple[list[ResolutionRow], list[ResolutionRow]]] = {
     "respelled": ([_row("GT", ref="GA")], [_row("T", ref="A", start=101)]),
     "gained_allele": ([_row("A")], [_row("A,T")]),
     "lost_allele": ([_row("A,T")], [_row("A")]),
+    "lost_placement": ([_row("A")], [ResolutionRow(variant_key="rs1", rsid="rs1", genome_build="GRCh38")]),
     "gained_rsid": ([_row("A", rsid=None)], [_row("A")]),
     "renamed": ([_row("A")], [_row("A", rsid="rs2")]),
     "moved": ([_row("A")], [_row("A", start=200)]),
@@ -256,3 +257,10 @@ def test_two_sources_behind_in_one_case_are_two_lines_each_naming_its_lane() -> 
     lines = [currency_remedy(case, lane=source, local=local[source]) for case, source in grouped]
     assert any("--only clinvar`" in line and "gkm_2026" not in line for line in lines)
     assert any("--only clinvar_gkm`" in line and "gkm_2026-06-27" in line for line in lines)
+
+
+def test_a_placement_became_none() -> None:
+    before, after = _DRIFT_EXAMPLES["lost_placement"]
+    case = _drift_case(before, after)
+    assert case == "lost_placement"
+    assert "the fresh answer has no position" in DRIFT_PHRASES[case]

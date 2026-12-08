@@ -513,6 +513,8 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `strchive_draft` | RM165: STRchive → `repeat_alleles.csv` **partial** rows — identity only, bands left to a human | `strchive`, compiler `draft` |
 | `ensembl` | live Ensembl REST (the beta GraphQL leg was retired on 2026-11-04), tenacity | `httpx`, `tenacity` |
 | `key_compare` | **0.9** (the RM430 follow-up): how each keyed function compares a key with a cell on every route, `KeyCompare` (`fold` by `gene_key`, `separator` for a joined cell) and `EXACT`, and `KEY_COMPARES`, the one registry by lane, table and column that the keyed functions' local SQL and the remote holder both read (`lane_compare`). A leaf | format (`spelling`, `vrs`) |
+| `dbsnp_history_build` | `dbsnp_history_build.build_snapshot` projects dbSNP's merged and unsupported archives into two lookup tables | DuckDB, format snapshot |
+| `dbsnp_history` | `lookup_history` returns `HistoryAnswers`. `dbsnp_history.logger` reports unavailable history and groups misses by cause. The lookup reads those tables for offline Ensembl misses and looks up final merge targets in Ensembl | DuckDB, resolver |
 | `ensembl_rsid_index_build` | **0.9** (RM431 ask 4): the Ensembl rsID index, rsID → (chrom, start) sorted by rsID, built in duckdb from the split core on disk (`build_rsid_index`), and `core_pin`, what an index pins of its core (the manifest's `release_id` and a digest of its attested `data/` files). A derived lane, local only; `resolver.lookup_loci` reads it | `duckdb`, `locations` |
 | `upload` | publisher surface — push a compiled module or a reference snapshot to HF (`[dev]`) | `huggingface_hub` (lazy) |
 | `litvar` | RM167: LitVar2/PubTator3 literature coverage per locus, **with the tier that answered** (allele node / position node / absent). Reports only; writes no row and no `SourceRow` | `httpx`, `tenacity`, `clingen_allele` |
@@ -1985,6 +1987,7 @@ service* below). Pre-provisioning is therefore a deployment step, not an optimiz
 | Cache | Subdir | Override | `ensure_*` | Published at | Serves |
 |---|---|---|---|---|---|
 | **Ensembl** | `ensembl_variations/` | `$JUST_DNA_ENSEMBL_CACHE` | `ensure_snapshot` | `just-dna-seq/ensembl_variations_split` (since 0.8; built by prepare-annotations) | rsID → coordinate (`enrich`) |
+| **dbSNP history** ✅ | `dbsnp_history/` | `$JUST_DNA_DBSNP_HISTORY_CACHE` | `ensure_dbsnp_history_snapshot` | `just-dna-seq/dbsnp_history` | historical rsID → final targets or last GRCh38 placement |
 | **Ensembl rsID index** ⛓ | `ensembl_rsid_index/` | `$JUST_DNA_ENSEMBL_RSID_INDEX_CACHE` | **none — derived** | **not published, deliberately** (local only, RM431) | rsID → (chrom, start) over the Ensembl core, so `lookup_loci` by rsID reads a row group or two (`cache rebuild --only ensembl_rsid_index`) |
 | **ClinVar** | `clinvar/` | `$JUST_DNA_CLINVAR_CACHE` | `ensure_clinvar_snapshot` | `just-dna-seq/clinvar` | records + `citations/` (`enrich`, `draft-panel`) |
 | **gnomAD constraint** | `gnomad_constraint/` | `$JUST_DNA_GNOMAD_CONSTRAINT_CACHE` | `ensure_constraint_snapshot` | `just-dna-seq/gnomad_constraint` | v4.1 gene constraint (`gene-metrics`) |
@@ -5437,14 +5440,28 @@ assigned* one (`rs2000000000`). For an author these mean opposite things — fix
 variant itself was retracted and the annotation resting on it may be worthless — so the message names
 both readings and asserts neither. Guessing "typo" would send an author to fix the wrong thing.
 
-**`withdrawn` is nevertheless a real vocabulary member, and refuses in both modes.** Nothing automated
-emits it today, which is a limitation of the API rather than of the model, and the member is kept for
-two reasons: a curator who has established a retraction can record it in `resolution.csv` and have the
-tooling honour it, and a future source that *can* tell the two apart starts producing it without a
-vocabulary change — which Principle 3 would otherwise make a one-way door. Its severity is deliberately
-not `absent`'s: a merged or absent rsID leaves the annotation intact (dated, or unserved), while a
-retracted variant may leave it describing nothing, so `withdrawn` is the one resolution finding fatal
-in `best_effort` too.
+**Offline history (RM501).** When the Ensembl snapshot has no record for an rsID and the other
+local links leave it unresolved, enrichment asks the installed dbSNP history lane. A merge places
+the authored rsID using the final target's Ensembl coordinates. If several targets have placements,
+the row stays ambiguous. It keeps the recorded current target when available, otherwise it takes the
+lowest rs-number among candidates the authored genotype can host. The full candidate list travels in `rsid_alternates`. An unsupported
+record with a GRCh38 chromosome ALT supplies its own last placement and marks it `withdrawn`.
+Both compile modes refuse it. A merge without a terminal target, a target without an Ensembl
+placement, and an unsupported record without a GRCh38 ALT each get a distinct explanation. One
+notice covers a missing lane for the run. An unreadable lookup or a one-sided indel without a
+reference anchor withholds the fresh row. A re-derivation that replaces a placement with an answered
+miss reports `lost_placement`.
+
+`resolve_dbsnp_history_reference` locates the tables through the environment override or
+`default_dbsnp_history_cache_dir`. Use `dbsnp-history build --source DIR` for local archives or `cache rebuild --only dbsnp_history`.
+For an offline cache rebuild pass `--source dbsnp_history=PATH` pointing at the merged archive beside
+the corresponding unsupported archive. The standalone builder defaults to `data/repro/dbsnp_history`.
+The build checks the highest update build observed across both archives against 157, hashes both input
+files and commits the release record after both parquets. A merge cycle or a path exceeding 64 edges
+refuses the build. The publisher is `cache rebuild --only dbsnp_history --publish`, and
+`cache pull --only dbsnp_history` acquires a published snapshot. Local placements use the existing
+`cache` link and `dbsnp` authority. For merged rows the resolution licence rows credit Ensembl for
+the coordinates and dbSNP for the merge. A miss alone contributes no dbSNP licence row.
 
 **Report, never repair, and here that is load-bearing.** `weights.parquet` carries both `variant_key`
 and `rsid`; for an rsid-authored row they are the same label. Writing the merged-into id back would be
@@ -7017,6 +7034,7 @@ caller and `except` order never matters. RM310 was the list shape failing: `cach
 | module | base type | narrowed by |
 |---|---|---|
 | `alphagenome_avi_build` | `AlphaGenomeBuildError` | — |
+| `dbsnp_history_build` | `DbsnpHistoryError` | `DbsnpHistoryRetired` (the archive endpoint retired) |
 | `atlas_protos` | `ProtoFetchError` | — |
 | `civic_build` | `CivicBuildError` | `CivicUnavailable`, `CivicRetired` (under the one before it; a 410, RM361) |
 | `civic_vcf` | `CivicVcfError` | — |
@@ -7190,6 +7208,7 @@ directly to compose passes, inject clients, or run in-process.
 | `mane build` | `mane_build.discover_current_release` + `download_mane_file` + `build_snapshot` (no publish — see *The caches*) |
 | `opentargets build` / `enrich` | `opentargets_build.download_release` + `build_snapshot` (published through `cache rebuild --publish`, RM408) / `opentargets.enrich_opentargets` |
 | `fasta index` | `fasta_commands.fasta_index` calls `fasta.write_fasta_index` |
+| `dbsnp-history build` | `cache_commands.dbsnp_history_build_` runs the dbSNP history rebuild adapter |
 | `ipd-imgt-hla build` | `cache_commands.ipd_imgt_hla_build_` calls `ipd_imgt_hla_build.build_snapshot` |
 | `acmg build` | `acmg_build.build_acmg_snapshot` → `acmg.load_acmg_snapshot` |
 | `draft` | `pgx_draft.draft_gene` |

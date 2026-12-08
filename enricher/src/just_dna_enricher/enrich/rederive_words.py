@@ -29,11 +29,21 @@ from collections.abc import Mapping
 #: event on each side the other does not name, or another build. `undecided`: nothing this run held
 #: could tell (no id and no reference read, or an indel ALT one table keeps), which is never `moved`.
 DRIFT_CASES: frozenset[str] = frozenset(
-    {"respelled", "gained_allele", "lost_allele", "gained_rsid", "renamed", "moved", "undecided"}
+    {
+        "respelled",
+        "lost_placement",
+        "gained_allele",
+        "lost_allele",
+        "gained_rsid",
+        "renamed",
+        "moved",
+        "undecided",
+    }
 )
 
 #: The phrase each case prints after a subject's before → after. Read by `SubjectDrift.__str__` only.
 DRIFT_PHRASES: dict[str, str] = {
+    "lost_placement": "lost placement: the fresh answer has no position",
     "respelled": "respelled: the same events, spelled another way",
     "gained_allele": "gained an allele: every recorded event is still answered, and the source names one more",
     "lost_allele": "lost an allele: every event answered now was recorded, and the source no longer names one",
@@ -54,6 +64,7 @@ RESPELLED_BY_CASE: dict[str, bool | None] = {
 
 def drift_case(
     *,
+    lost_placement: bool = False,
     same_build: bool,
     rsids_before: frozenset[str | None],
     rsids_after: frozenset[str | None],
@@ -68,6 +79,8 @@ def drift_case(
     way still decides a move where the other direction is unknown. An rsID or build change whose events
     are not the same is `moved`, as it was before the arms split, so `respelled` reads exactly as in 0.8.
     """
+    if lost_placement:
+        return "lost_placement"
     if not same_build:
         return "moved"
     events = False if False in (kept, nothing_new) else None if None in (kept, nothing_new) else True

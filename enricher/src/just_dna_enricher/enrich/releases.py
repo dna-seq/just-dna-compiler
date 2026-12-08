@@ -99,6 +99,7 @@ def table_releases(
     carried: set[int],
     witness_release: Mapping[str, str | None],
     recorded: Mapping[str, str | None],
+    ensembl_release: str | None = None,
 ) -> dict[str, list[str | None]]:
     """Every source the committed table names, with the release each row naming it was answered from.
 
@@ -112,6 +113,10 @@ def table_releases(
     for row in rows:
         if row.authority:
             releases.setdefault(row.authority, []).append(row.source_release)
+        if row.placed_at_merge_target:
+            # dbSNP supplied the identity transition, Ensembl supplied the target coordinates.
+            label = recorded.get("ensembl") if id(row) in carried else ensembl_release
+            releases.setdefault("ensembl", []).append(label)
         for witness in filter(None, (row.placement_witness or "").split("+")):
             stated = recorded.get(witness) if id(row) in carried else witness_release.get(witness)
             releases.setdefault(witness, []).append(stated)
@@ -128,7 +133,9 @@ def run_label(label: str | None, rows: Iterable[ResolutionRow], link: str) -> tu
     `…vep116.0`, and nothing here can equate the two. With no label, or no row the link answered,
     nothing is said.
     """
-    answered = [row for row in rows if row.source == link]
+    answered = [
+        row for row in rows if row.source == link and not (link == "cache" and row.authority == "dbsnp")
+    ]
     if label is None or not answered:
         return label, None
     other = sum(1 for row in answered if row.source_release is not None and row.source_release != label)
