@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-08 04:30 CET (snapshot verified, INTEGRATION_0_11 drafted). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-08 05:35 CET (RM505 filed; the pm asks never rang). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -69,13 +69,15 @@ Rewritten 2026-12-08 ~04:30 CET (unattended run, the person away since about 202
 - **Docs pass (step 8) ran** at 81e4be33 (find-only): every guide command ok except moved digests (0.11's
   `resolution_loci` field), data drift in shown output, and the 0.11 surfaces no guide mentions. Apply at the cut;
   the list is in the 2026-12-08 handoff. fe56d885 fixed INTEGRATION_0_11 (caches.LANE_STATES; the digest move).
-- **To file (unattended):** a corrupt Ensembl parquet crashes offline enrich with a raw duckdb traceback
-  (`resolver._rsid_rows`), where it should report could-not-ask; older than 0.11.
+- **RM505 filed** (551aa870, 649f5923 on main): a corrupt Ensembl core parquet ends enrich in duckdb's raw traceback;
+  reproduced with `lookup_loci` on chr1. The pm asked to size it (648005697).
+- **The two item-4 asks opened with `done:`, so neither rang at the pm**; it saw both at 04:26 UTC, and its answer
+  wakes no one. Read the pm's posts in `0.11 review` at each turn; ask again only with `wait:` and a new fact.
 - **The upload:** desk [#647](https://github.com/fogbank-isles/desk/issues/647), the person's one command
   (`dbsnp-history publish` from `.worktrees/011`). After it: `cache pull --only dbsnp_history` here, `cache status`.
   **No cut with an unpublished lane.**
 - **The cut, next** (RELEASE_CYCLE § Minors steps 7-9; prep what does not need the upload now):
-  - INTEGRATION_0_11 (not started): old-reader notes: `supplementary_files`, LANE_STATES `unreadable`, DRIFT_CASES
+  - INTEGRATION_0_11 (drafted, 81e4be33; check at the cut that it holds): old-reader notes: `supplementary_files`, LANE_STATES `unreadable`, DRIFT_CASES
     `lost_placement` (K3), **`ResolutionRow.dbsnp_history_release`** (new field: a 0.10 reader refuses a 0.11
     resolution.csv carrying it; an upgrade validator rewrites early-0.11 placed-merge rows), `rsid_status=withdrawn`
     emitted offline (refuses both modes, every subject table); the behaviour change the pm asked for (a module citing
