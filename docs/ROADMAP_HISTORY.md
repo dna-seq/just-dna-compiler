@@ -40,7 +40,7 @@ RM460's warning code, with desk #469's case moved to it. RM471, a patch built on
 ships inside 0.10.0 on the pm's word; RM490 to RM494, the patches built on `main` after the first cut, and RM487 and
 RM488 ride the re-cut on the maintainer's word (2026-12-04). The scope, the consumers' preview and
 both review rounds' placements are the closed [history/ROADMAP_0_10.md](history/ROADMAP_0_10.md); the known issues
-0.10 ships with are in [INTEGRATION_0_10.md § 4](INTEGRATION_0_10.md#4-known-issues), each an `RMn` in
+0.10 ships with are in [INTEGRATION_0_10.md § 4](history/INTEGRATION_0_10.md#4-known-issues), each an `RMn` in
 [ROADMAP_0_11.md](ROADMAP_0_11.md).
 
 ## RM399 — a release cannot declare that a reference snapshot it reads moved, so `needs_recompile` says nothing about re-deriving

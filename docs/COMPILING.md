@@ -243,7 +243,7 @@ Its output directory holds `meta.parquet` and `meta_resolved.parquet` beside the
 
 Three optional authored additions. A module that states none of them
 compiles to the same bytes as under 0.9; a 0.9 compiler or validator refuses one that states any of them
-([INTEGRATION_0_10.md](INTEGRATION_0_10.md) § 1.0.1).
+([INTEGRATION_0_10.md](history/INTEGRATION_0_10.md) § 1.0.1).
 
 - **`panel_provenance:`** in `module_spec.yaml` records the gene selection a panel was drafted from:
   `genes`, `genes_unmatched`, `significance` and `reference_sha256`. It takes over the three fields of the

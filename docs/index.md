@@ -52,9 +52,9 @@ offline.
 
 </div>
 
-Coming from 0.9? [Integrating 0.10](INTEGRATION_0_10.md) lists what changed, surface by surface, and
-the order to upgrade in. Still on 0.8? Read [Integrating 0.9](history/INTEGRATION_0_9.md) first, and on 0.7
-[Integrating 0.8](history/INTEGRATION_0_8.md) before that.
+Coming from 0.10? [Integrating 0.11](INTEGRATION_0_11.md) lists what changed, surface by surface, and
+the order to upgrade in. Still on 0.9? Read [Integrating 0.10](history/INTEGRATION_0_10.md) first, on 0.8
+[Integrating 0.9](history/INTEGRATION_0_9.md) before that, and on 0.7 [Integrating 0.8](history/INTEGRATION_0_8.md).
 
 ## Authoring a module
 

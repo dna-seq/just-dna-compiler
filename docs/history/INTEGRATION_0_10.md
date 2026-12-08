@@ -39,7 +39,7 @@ S166 were built on `0.10`, and the registry re-ran its socket-tripwire re-derive
 request leaving the host. The second batch (RM265, RM302, RM294, RM350, S167) went to just-module-creator in parallel
 with round 1. Two review rounds ran, the last on `12975c1d`, and found no blocker; their known issues are § 4.
 
-[RM_TOC.md](RM_TOC.md) is the per-item record, and the [CHANGELOG](CHANGELOG.md)'s 0.10 headings carry every change
+[RM_TOC.md](../RM_TOC.md) is the per-item record, and the [CHANGELOG](../CHANGELOG.md)'s 0.10 headings carry every change
 in detail; this file says what a consumer does about them.
 
 ---
@@ -192,7 +192,7 @@ under `strict` are 0.9's.
 
 The tier references name every public definition added since `v0.9.0` (round 1's C6, a test over all three packages),
 and three module-level names that walk does not see yet (RM482): `FASTA_SCHEME`, `VALID_FASTA_CONTIG_STATUS`
-and `StoreSetting` ([ENRICHER.md](ENRICHER.md)).
+and `StoreSetting` ([ENRICHER.md](../ENRICHER.md)).
 
 ### 1.9 What a recompile moves
 
@@ -206,7 +206,7 @@ authored fields moves its signature by that edit, never by the recompile.
 That holds with polars 2.1.0. polars 2.2.0, which the published 0.10.0's lock carries (the 2026-12-01 dependency
 bump, taken in by the 2026-12-04 re-cut), writes its own version into every parquet footer as 2.x does, so a recompile under it moves every `artifact.digest` while the tables stay equal (checked
 2026-11-24 and again in the 2026-12-01 dependency bump); `compilation.toolchain` records which polars wrote the
-artifact, and [FAQ.md](FAQ.md) says why a toolchain change moves a digest.
+artifact, and [FAQ.md](../FAQ.md) says why a toolchain change moves a digest.
 
 For derived tables, `needs_rederive("0.9.0", "0.10.0", table)` answers `True` for `sources.csv` (RM350) and
 `literature.csv` (RM471), `False` for `gene_validity.csv`, `resolution.csv` and the rest. STRchive's rows in
@@ -248,7 +248,7 @@ For derived tables, `needs_rederive("0.9.0", "0.10.0", table)` answers `True` fo
 ## 3. Per-consumer check / change lists
 
 Written from this repository's own record of each consumer (the liaison's notes, the consumers' suggestions in
-[CONSUMER_SUGGESTIONS_HISTORY.md](CONSUMER_SUGGESTIONS_HISTORY.md), the preview's reports); no consumer checkout was
+[CONSUMER_SUGGESTIONS_HISTORY.md](../CONSUMER_SUGGESTIONS_HISTORY.md), the preview's reports); no consumer checkout was
 re-read for this file.
 
 ### just-dna-registry (spec storage, catalog, serving)
@@ -310,8 +310,8 @@ The consumer most of 0.10's enricher work was built for (S156, S157, S161, S162,
 
 ## 4. Known issues
 
-What 0.10 ships with, known and not fixed. Each line names its item in [ROADMAP_0_11.md](ROADMAP_0_11.md);
-[RM_TOC.md](RM_TOC.md) has its state. None returns a wrong answer; each withholds, warns too little, or costs time.
+What 0.10 ships with, known and not fixed. Each line names its item in [ROADMAP_0_11.md](../ROADMAP_0_11.md);
+[RM_TOC.md](../RM_TOC.md) has its state. None returns a wrong answer; each withholds, warns too little, or costs time.
 
 - **RM472** — the answer store keeps an anchored indel's raw REST record, so a replay on a host with no sequence
   service answers could-not-ask where the live run answered.
@@ -333,6 +333,6 @@ What 0.10 ships with, known and not fixed. Each line names its item in [ROADMAP_
 - **RM482** — the public-name walk sees classes and functions only; constants and type aliases are documented by hand
   (§ 1.8).
 - **Carried, unchanged:** with the proxy set and Hugging Face off, gene lookups on clinpgx, cpic, drug_labels and civic
-  answer could-not-ask (RM459, 0.11's: the registry's half shipped in just-dna-registry 0.35.0, the enricher's is to come, [INTEGRATION_0_9 § 4](history/INTEGRATION_0_9.md#4-known-issues));
+  answer could-not-ask (RM459, 0.11's: the registry's half shipped in just-dna-registry 0.35.0, the enricher's is to come, [INTEGRATION_0_9 § 4](INTEGRATION_0_9.md#4-known-issues));
   placement readers that bypass `usable_loci` (RM388, parked); the enricher does not say what compile will refuse
   (RM390, parked).

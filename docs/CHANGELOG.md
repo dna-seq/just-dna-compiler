@@ -245,7 +245,7 @@ conclusion registers); STRchive's grades as `gene_validity.csv` rows (RM498); of
 operator's own GRCh38 FASTA (RM385, with S167 for indexing); a host-wide store of live answers keyed by the release
 that answered (RM468); HLA names checked against a pinned IPD-IMGT/HLA release (RM350); and RM460's warning code.
 **RM471**, the enricher patch built on `main` for a 0.9.1 that was never cut, ships inside 0.10.0 on the pm's word. The
-upgrade note is [INTEGRATION_0_10.md](INTEGRATION_0_10.md). Publishing to PyPI is the maintainer's, and the tag
+upgrade note is [INTEGRATION_0_10.md](history/INTEGRATION_0_10.md). Publishing to PyPI is the maintainer's, and the tag
 `v0.10.0` follows it; `0.10` merges into `main` after the publish.
 
 - **Versions and floors (one number per cut):** all three packages are `0.10.0`, every intra-workspace floor (and the
@@ -255,7 +255,7 @@ upgrade note is [INTEGRATION_0_10.md](INTEGRATION_0_10.md). Publishing to PyPI i
   `provisional` classification and the `hla_allele_assignment` verification check), listed by a test against
   `v0.9.0`; new fields on `extra="forbid"` authored models, which a 0.9 compiler refuses in a reversed 0.10
   module. A 0.9 reader ignores the new manifest key.
-  [INTEGRATION_0_10 § 1.0](INTEGRATION_0_10.md#10-what-a-09-reader-refuses) has the table.
+  [INTEGRATION_0_10 § 1.0](history/INTEGRATION_0_10.md#10-what-a-09-reader-refuses) has the table.
 - **The release record** (`RELEASE_RECORDS["0.10.0"]`, measured from 0.9.0, re-measured at this cut with both sides on
   polars 2.2.0, the lock's): 22 of 22 reference modules move `manifest_fields` only (the new key `panel_provenance`,
   null where unstated); every other axis 0/22, `sweep --release 0.10.0` green. RM491, RM492 and desk #469 fire on
@@ -267,7 +267,7 @@ upgrade note is [INTEGRATION_0_10.md](INTEGRATION_0_10.md). Publishing to PyPI i
 - **Reviews:** the consumers' preview ran on the first batch (`992e85b1`); two review rounds ran (the last on
   `12975c1d`), neither found a blocker. RM498, built after them, had its own independent read before it merged; its
   four findings were fixed (235dc5f8).
-- **Known issues** ([INTEGRATION_0_10 § 4](INTEGRATION_0_10.md#4-known-issues)), each filed for 0.11: RM472 to RM477
+- **Known issues** ([INTEGRATION_0_10 § 4](history/INTEGRATION_0_10.md#4-known-issues)), each filed for 0.11: RM472 to RM477
   and RM479 to RM481 from the two rounds, RM478 and RM482. None returns a wrong answer. RM459 is carried from 0.9.
   RM490, a known issue of the first cut, is fixed inside this one.
 - **Residuals:** `ROADMAP_0_10.md` closed into [history/](history/ROADMAP_0_10.md); the items' records are in
@@ -432,7 +432,7 @@ digest, and names both pins before writing any rows if they disagree. A blank ge
 
 ## 2026-11-28 — 0.10 review round 1: old-reader breaks are listed, FASTA indexes respect umask and unstated study directions preserve the digest (a minor, cut as `v0.10.0`)
 
-The [upgrade note](INTEGRATION_0_10.md) lists the closed vocabulary members a 0.9 reader refuses,
+The [upgrade note](history/INTEGRATION_0_10.md) lists the closed vocabulary members a 0.9 reader refuses,
 including the `repeat_grade` source layer (C1). A test compares the list with the tagged v0.9.0
 models and vocabularies. A 0.9 compiler also warns about the filename `repeat_grades.csv`.
 

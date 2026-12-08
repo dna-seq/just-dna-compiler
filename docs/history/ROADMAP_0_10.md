@@ -5,7 +5,7 @@ desk epic's answers that set its second batch, the consumers' preview and both r
 here for the record of what 0.10 took in and why. Every item 0.10 scoped shipped, and each record is in
 [ROADMAP_HISTORY.md § The 0.10 minor](../ROADMAP_HISTORY.md#the-010-minor) with its `**Residuals**`; RM471, a patch
 from `main`, shipped inside the same cut. The known issues 0.10 ships with are in
-[INTEGRATION_0_10.md § 4](../INTEGRATION_0_10.md#4-known-issues).
+[INTEGRATION_0_10.md § 4](INTEGRATION_0_10.md#4-known-issues).
 
 **Where its contents went.** RM469 and RM459 (0.11's from the start), the methylation minor and everything after it
 (the VCF 4.4 items, the vocabulary residue, RM149, RM84 and RM67) moved to [ROADMAP_0_11.md](../ROADMAP_0_11.md)
