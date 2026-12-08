@@ -2773,8 +2773,8 @@ cause at all. It never gives the wrong advice (the re-derive advice is not given
 
 ## RM508 — offline, with ClinVar the only reference and its own read failing, enrich can still record `not_found`
 
-**Severity** low · **Status** open — **a minor, the next minor** (a known issue of 0.11, RM505's Residuals; filed
-before the 0.11.0 cut) · **Owner** enricher (`enrich.orchestration`'s ClinVar link) · **Motivating case** RM505's build
+**Severity** low · **Status** open — **a patch, built on 0.11 for the 0.11.0 cut** (RM505's Residuals; filed by the
+lead, placed by the pm 2026-12-08) · **Owner** enricher (`enrich.orchestration`'s ClinVar link) · **Motivating case** RM505's build
 (2026-12-08) · *related* RM505
 
 **What was seen.** RM505 made an unreadable Ensembl core could-not-ask: offline, the subjects it would have placed are
@@ -2786,6 +2786,10 @@ could-not-ask (`@unreachable-not-absent`).
 **Direction.** Give the ClinVar-only path the Ensembl link's treatment: a failed read leaves the subject unreachable,
 no row, a re-derivation keeps its recorded rows, and strict refuses it as any could-not-ask subject. Test with a
 corrupted page in a fixture ClinVar snapshot, as RM505's tests do for the Ensembl core.
+
+**Placed (the pm, 2026-12-08): in 0.11, with RM505.** It is the same could-not-ask class RM505 fixed for the Ensembl
+link, and it writes a row in the wrong state, which a re-derivation then trusts. About an hour to build. It holds the
+cut only if the upload on desk #647 lands first, and the cut has no urgency.
 
 ## RM509 — five readers still call `LaneResolver.__call__`, so an unreadable lane reads as "no snapshot"
 
