@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-08 05:35 CET (RM505 filed; the pm asks never rang). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-08 06:05 CET (RM505 building; item 4 placed). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -74,10 +74,12 @@ Rewritten 2026-12-08 ~04:30 CET (unattended run, the person away since about 202
   outputs (HBB counts, strchive label, manifest JSON), ENRICHING's `dbsnp_history` lane section (needs the hub),
   CONSUMING "What 0.11 added" (`needs_rederive` answers only once DERIVATION_RECORDS["0.11.0"] exists), the links
   to INTEGRATION_0_11 in index/CONSUMING.
-- **RM505 filed** (551aa870, 649f5923 on main): a corrupt Ensembl core parquet ends enrich in duckdb's raw traceback;
-  reproduced with `lookup_loci` on chr1. The pm asked to size it (648005697).
-- **The two item-4 asks opened with `done:`, so neither rang at the pm**; it saw both at 04:26 UTC, and its answer
-  wakes no one. Read the pm's posts in `0.11 review` at each turn; ask again only with `wait:` and a new fact.
+- **RM505: placed by the pm (c5d0659c) as could-not-ask, riding the 0.11 cut; the cut waits on it.** Building since
+  ~06:00 CET in `.worktrees/011-rm505` (Codex, off 0.11 at ef122cb1, the main merge; brief in its
+  `data/interim/brief.md`): on 0.11 because the public `*Unavailable` type is minor scope. The remedy text is
+  "remove the file, then `cache pull --only ensembl`" (the pm wrote `ensembl_variations`; told).
+- **Item 4 placed** (the pm, 648006039): a known issue in INTEGRATION_0_11, next minor, its own RMn filed at the cut
+  and named in RM501's Residuals; the `dbsnp_history_release` old-reader note stays (it is in the draft).
 - **The upload:** desk [#647](https://github.com/fogbank-isles/desk/issues/647), the person's one command
   (`dbsnp-history publish` from `.worktrees/011`). After it: `cache pull --only dbsnp_history` here, `cache status`.
   **No cut with an unpublished lane.**
