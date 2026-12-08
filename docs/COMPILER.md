@@ -1650,9 +1650,8 @@ Four things the table encodes that are worth saying out loud:
 **`withdrawn` is the only row that refuses in `best_effort`, and both sides ask it.** A merged or
 absent rsID leaves the annotation intact — the module is dated, or the label is unserved. A withdrawn
 one is dbSNP repudiating the variant, so the annotation may be describing something that does not
-exist, and carrying it under `best_effort` would publish a claim its own source has retracted. It is
-never produced by the automated check (a retraction is indistinguishable from a never-assigned id
-through the live API), so it fires only where a curator recorded it deliberately. **`validate` refuses
+exist, and carrying it under `best_effort` would publish a claim its own source has retracted. The offline dbSNP history lane can record a withdrawal from an unsupported record with a GRCh38
+placement. A curator can also record a withdrawal directly. **`validate` refuses
 it too, in both modes** — it reads the injected table's own column and no resolved row, so the
 compile-only exemption does not cover it (RM207); the same is true of `ambiguous` under `strict`, and,
 since RM367, of every row of this table, because the pre-flight runs the compile's resolution step.
@@ -1676,7 +1675,9 @@ shape is one row.) On re-derivation the enricher keeps a recorded candidate and 
 lowest rs-number. To settle the choice for strict compilation, author two `update` rows in
 `overrides.csv` targeting `resolution.csv`, with the variant_key as `subject` and `0` as `member`.
 Set `field=rsid` to the chosen candidate and `field=status` to `resolved`. A later re-derivation can
-still report the allele as ambiguous. The compiler reapplies both updates on each build.
+still report the allele as ambiguous. The compiler reapplies both updates on each build. For an ambiguous dbSNP merge, keep the authored
+`rsid`. Record the verified target in `rsid_current`, update its placement columns, and set `status`
+to `resolved`.
 
 **A contradiction is an instability, not a difference of opinion.** An authored coordinate that
 disagrees with the table used to be a warning and nothing more. It has to be stronger: the artifact
@@ -2507,7 +2508,7 @@ return:
 
 | Finding | Phrase | What it says |
 |---|---|---|
-| `unresolved_positions` | `have unresolved genomic positions after resolution` | resolution left rows without a coordinate, so the parquet bytes would not be reproducible. Cleared by a complete resolution, never by an authored edit to the rows |
+| `unresolved_positions` | `have unresolved genomic positions after resolution` | resolution left rows without a coordinate, so the parquet bytes would not be reproducible. For an injected snapshot `not_found` row, the refusal names the affected rsIDs as “absent from the snapshot read” and explains that “dbSNP may have merged or retired them”. Re-derive with the history snapshot to check |
 | `genome_build_disagreement` | `whose coordinates the enricher diagnosed as another assembly's` | `verification.json` records the enricher's finding that rows sit on a different assembly than the module's `genome_build`: two authored files contradict each other. Cleared by fixing the coordinates and re-running the checks |
 
 Both phrases are contract, as the four constants above are, and the table is the registry:

@@ -132,6 +132,17 @@ CONSTRAINT_SUBDIR: str = "gnomad_constraint"
 #
 # `clinpgx` had a builder and nothing else — no resolver, no `ensure_*` — so its snapshot was orphaned
 # from the plumbing and `enrich_clinpgx` skipped silently unless handed `--snapshot` by hand.
+#: The dbSNP build of the split Ensembl core served by this release.
+DBSNP_HISTORY_BUILD = 157
+#: Local directory for the archived rsID lookup tables.
+DBSNP_HISTORY_SUBDIR = "dbsnp_history"
+#: Override for the local dbSNP history snapshot.
+DBSNP_HISTORY_CACHE_VAR = "JUST_DNA_DBSNP_HISTORY_CACHE"
+#: Numeric old rsID to terminal merge target, under the snapshot data directory.
+HISTORY_MERGED = "merged.parquet"
+#: Last supported alleles by numeric rsID, under the same data directory.
+HISTORY_UNSUPPORTED = "unsupported.parquet"
+
 CLINPGX_SUBDIR: str = "clinpgx"
 CPIC_SUBDIR: str = "cpic"
 #: PharmVar's cache is **operator-built and inject-only**: it is fetched under a key PharmVar's terms §2
@@ -339,6 +350,7 @@ SNAPSHOT_REPO_IDS: dict[str, str] = {
     "ensembl": "just-dna-seq/ensembl_variations_split",
     "clinvar": "just-dna-seq/clinvar",
     "constraint": "just-dna-seq/gnomad_constraint",
+    "dbsnp_history": "just-dna-seq/dbsnp_history",
     "clinpgx": "just-dna-seq/clinpgx",
     "cpic": "just-dna-seq/cpic",
     "drug_labels": "just-dna-seq/clinpgx_drug_labels",
@@ -1032,6 +1044,33 @@ def default_clinvar_cache_dir(*, load_dotenv_file: bool = True) -> Path:
 def default_constraint_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     """The `<base>/gnomad_constraint` directory (same base as the other two caches)."""
     return _cache_dir(CONSTRAINT_SUBDIR, load_dotenv_file=load_dotenv_file)
+
+
+def default_dbsnp_history_cache_dir(*, load_dotenv_file: bool = True) -> Path:
+    """Default installation directory for dbSNP history."""
+    return _cache_dir(DBSNP_HISTORY_SUBDIR, load_dotenv_file=load_dotenv_file)
+
+
+@LaneResolver
+def resolve_dbsnp_history_reference(
+    dbsnp_history_cache: Path | None = None, *, load_dotenv_file: bool = True
+) -> Path | None:
+    """Locate a dbSNP history snapshot with both tables and a completed release record."""
+    root = _resolve_parquet_cache(
+        dbsnp_history_cache,
+        DBSNP_HISTORY_CACHE_VAR,
+        default_dbsnp_history_cache_dir(load_dotenv_file=load_dotenv_file),
+        load_dotenv_file=load_dotenv_file,
+    )
+    if root is None:
+        return None
+    data = root / SNAPSHOT_DATA_DIRNAME
+    for required in (data / HISTORY_MERGED, data / HISTORY_UNSUPPORTED, root / RELEASE_FILENAME):
+        if not readable_file(required):
+            raise LaneInspectionError(
+                required, FileNotFoundError(f"required history file is missing: {required}")
+            )
+    return root
 
 
 def default_clinpgx_cache_dir(*, load_dotenv_file: bool = True) -> Path:

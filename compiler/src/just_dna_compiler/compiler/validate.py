@@ -906,7 +906,11 @@ def _validate_spec(
     # `strict`'s aggregate over the rows resolution left unplaced — under `--no-resolve` and on a
     # non-GRCh38 build too, where the compile refuses them and this pass used to say valid.
     if strict and variants and not legacy_resolves:
-        all_errors.extend(unplaced_refusal(resolved_variants))
+        all_errors.extend(
+            unplaced_refusal(
+                resolved_variants, membership_table if resolution_ran and declared_build == "GRCh38" else None
+            )
+        )
 
     # The derived tables keyed by position or identity, against the resolved rows — the rows the compile
     # asks them against, since an rsID-only variant has a position only now (RM367). Warning-only in both

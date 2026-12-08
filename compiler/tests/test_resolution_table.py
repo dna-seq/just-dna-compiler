@@ -439,3 +439,18 @@ def test_source_release_moves_no_identity_and_survives_reverse(tmp_path: Path) -
     assert lap2.manifest.artifact.digest == lap1.manifest.artifact.digest
     assert lap2.manifest.content_signature == lap1.manifest.content_signature
     assert lap2.manifest.compilation.resolution_signature == lap1.manifest.compilation.resolution_signature
+
+
+def test_strict_names_what_a_snapshot_miss_means(tmp_path: Path) -> None:
+    spec = _spec(
+        tmp_path / "miss",
+        "rsid,genotype,state,conclusion\nrs869312410,C/T,risk,c\n",
+        "variant_key,rsid,genome_build,source,status\nrs869312410,rs869312410,GRCh38,cache,not_found\n",
+    )
+    result = compile_module(spec, tmp_path / "out", strict=True)
+    assert any(
+        "unresolved genomic positions" in e
+        and "absent from the snapshot read" in e
+        and "dbSNP may have merged or retired" in e
+        for e in result.errors
+    )

@@ -68,6 +68,7 @@ from just_dna_enricher.currency import (
     comparable_labels,
     unchecked_sentences,
 )
+from just_dna_enricher.dbsnp_history import HistoryAnswers, lookup_history
 from just_dna_enricher.download import ensure_clinvar_snapshot, ensure_snapshot
 from just_dna_enricher.enrich.build_declaration import spec_genome_build
 from just_dna_enricher.enrich.outcome import (
@@ -104,6 +105,7 @@ from just_dna_enricher.ensembl import (
     BatchResolver,
     EnsemblResolver,
     RsidResolver,
+    _grch38_base_reader,
 )
 from just_dna_enricher.eutils import EutilsClient, EutilsError
 from just_dna_enricher.events import authored_event
@@ -967,6 +969,7 @@ def _run_enrichment(
         return any(link in links for link, _ in rejected_answers.get(rsid, ()))
 
     # ── Ensembl cache link (offline, first) ────────────────────────────────────────────────────
+    snapshot_absent: set[str] = set()
     reference = resolve_ensembl_reference(ensembl_cache)
     if reference is None and not offline and download:
         try:
@@ -988,6 +991,7 @@ def _run_enrichment(
                 positions,
                 non_nucleotide=non_nucleotide_rsids,
                 candidate_loci=rev_loci["cache"],
+                absent=snapshot_absent,
                 rsid_index=rsid_index,
             )
             reverse_maps_read.add("cache")
@@ -1258,6 +1262,26 @@ def _run_enrichment(
             source_of_rsid[rsid] = answers[0][0]
             restored_rsids.add(rsid)
 
+    history = HistoryAnswers()
+    if offline and reference is not None and "cache" in reverse_maps_read:
+        prior = {
+            v.rsid: next(
+                (r.rsid_current for r in existing.get(_subject_key(v), ()) if r.locus_index == 0), None
+            )
+            for v in need_pos
+            if v.rsid and v.rsid in snapshot_absent and v.rsid not in rsid_to_loci
+        }
+        if prior:
+            history = lookup_history(
+                reference,
+                prior,
+                rsid_index,
+                _grch38_base_reader(sequences.subsequence),
+                rejected=lambda rs, loci: _rejected_by_every_subject(judges[rs], loci, read_window),
+            )
+            rsid_to_loci.update(history.loci)
+            source_of_rsid.update(dict.fromkeys(history.loci, "cache"))
+
     # ── the placement's second witness (RM267) ─────────────────────────────────────────────────
     # Every link above keeps the first answer and none compares it with another. The ClinVar snapshot
     # (located above for the link and the `clin_sig` check) and ClinVar-GKM are asked where they place
@@ -1308,7 +1332,14 @@ def _run_enrichment(
                     asked_about[_DBSNP_WITNESS] = set(dbsnp_answers)
         placement = compare_placements(
             fresh_loci,
-            {rsid: resolution_authority(source_of_rsid.get(rsid)) for rsid in fresh_rsids},
+            {
+                rsid: (
+                    "dbsnp"
+                    if rsid in history.loci and rsid not in history.current
+                    else resolution_authority(source_of_rsid.get(rsid))
+                )
+                for rsid in fresh_rsids
+            },
             witnesses,
             mint=mint,
             read_window=read_window,
@@ -1655,8 +1686,16 @@ def _run_enrichment(
                             genome_build=genome_build,
                             locus_index=i,
                             source=src,
-                            source_release=releases.of(src, v.rsid),
-                            status="resolved",
+                            authority="dbsnp" if v.rsid in history.loci else None,
+                            source_release=history.release
+                            if v.rsid in history.loci
+                            else releases.of(src, v.rsid),
+                            status="ambiguous" if v.rsid in history.alternates else "resolved",
+                            rsid_current=history.current.get(v.rsid),
+                            rsid_status=("merged" if v.rsid in history.current else "withdrawn")
+                            if v.rsid in history.loci
+                            else None,
+                            rsid_alternates=history.alternates.get(v.rsid),
                             placement_witness=witness,
                             placement_verdict=verdict,
                             left_aligned=aligned,
@@ -1702,7 +1741,10 @@ def _run_enrichment(
                     # A link that could not answer leaves the chain incomplete, so the refusal asks for
                     # the link rather than the genotype (`@unreachable-not-absent`).
                     hosting_unresolved.append(key)
-            elif genome_build == "GRCh38" and v.rsid in unreachable_rsids | unanchored_rsids:
+            elif (
+                genome_build == "GRCh38"
+                and v.rsid in unreachable_rsids | unanchored_rsids | history.unanswered
+            ):
                 # The live link was asked and never answered (S20), so this row has the same shape as
                 # the non-GRCh38 case below and gets the same treatment: no row at all. Writing
                 # `not_found` here would state, in the artifact, that Ensembl was asked and does not
@@ -2239,7 +2281,9 @@ def _run_enrichment(
         for status in stale_rsids:
             logger.warning("Stale rsID — %s", status)
     elif verify_rsids:
-        logger.info("rsID currency check skipped: --offline (dbSNP has no offline merge table).")
+        logger.info(
+            "rsID currency check skipped: --offline (the live dbSNP currency check requires a connection)."
+        )
     if dbsnp is not None:
         dbsnp.close()
 
@@ -2721,6 +2765,7 @@ def _run_enrichment(
                     out,
                     carried=carried_rows,
                     witness_release=witness_release,
+                    ensembl_release=cache_release,
                     recorded={r.source: r.dataset for r in recorded_sources if r.layer == "resolution"},
                 ),
                 "resolution",

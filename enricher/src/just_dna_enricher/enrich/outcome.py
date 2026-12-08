@@ -115,6 +115,8 @@ def _drift_case(
             kept = covers(old_alleles, new_alleles, mint=mint, read_window=read_window)
             nothing_new = covers(new_alleles, old_alleles, mint=mint, read_window=read_window)
     return drift_case(
+        lost_placement=any(r.chrom is not None and r.start is not None for r in before)
+        and not any(r.chrom is not None and r.start is not None for r in after),
         same_build={r.genome_build for r in before} == {r.genome_build for r in after},
         rsids_before=frozenset(r.rsid for r in before),
         rsids_after=frozenset(r.rsid for r in after),

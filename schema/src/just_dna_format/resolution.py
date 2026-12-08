@@ -255,7 +255,7 @@ class ResolutionRow(PairedFields):
         default=None,
         description=(
             "The licensed data source the link speaks for — `ensembl` for `ensembl-rest`/"
-            "`ensembl-graphql`/`cache`, `clinvar` for the snapshot, `gnomad` for the last-resort link. "
+            "`ensembl-graphql`/the Ensembl cache, `dbsnp` for the offline history lookup, `clinvar` for the snapshot, `gnomad` for the last-resort link. "
             "Joins `sources.csv.source`. Empty when there is no external authority to declare "
             "(`authored`, `manual`: the module's own bytes or a human). A `reversed` row keeps the "
             "authority of the row it was reversed from, since its facts are still that source's (RM380)."
@@ -273,7 +273,8 @@ class ResolutionRow(PairedFields):
             "When a reverse (position→rsid) back-fill hit several candidate rsIDs for the *same exact "
             "allele* (a genuine dbSNP merge), the full sorted candidate list (comma-separated); `rsid` "
             "keeps the recorded candidate on re-derivation or takes the lowest rs-number otherwise. "
-            "`status` is 'ambiguous'. Empty otherwise. "
+            "`status` is 'ambiguous'. For an offline merge with several placed targets, this lists "
+            "those targets and `rsid_current` records the pick. Empty otherwise. "
             "Provenance — EXCLUDED from resolution_signature (0.5, provisional)."
         ),
     )
@@ -290,12 +291,10 @@ class ResolutionRow(PairedFields):
     rsid_status: str | None = Field(
         default=None,
         description=(
-            "What dbSNP currently says about `rsid`: live|merged|absent|withdrawn. The automated "
-            "check never emits `withdrawn` — a retracted rsID is byte-identical to a never-assigned "
-            "one through every live endpoint — so it reports `absent` and names both readings. "
-            "`withdrawn` is for a curator who has established the retraction by hand, and it refuses "
-            "in BOTH modes where `absent` refuses only under strict, because a retracted variant may "
-            "invalidate the annotation rather than merely dating it. "
+            "What dbSNP says about `rsid`: live|merged|absent|withdrawn. A live lookup reports "
+            "an unserved id as absent. Offline dbSNP history records withdrawn for a placement from "
+            "an unsupported record. A curator can also record a retraction. Withdrawn refuses "
+            "in both compile modes because the annotation may rest on a retracted variant. "
             "Provenance — EXCLUDED from resolution_signature (time-varying external state)."
         ),
         json_schema_extra={**vocabulary("rsid_status", VALID_RSID_STATUS), **since("0.5.0")},
@@ -417,6 +416,16 @@ class ResolutionRow(PairedFields):
             "the compiler reads the rows as the whole answer."
         ),
     )
+
+    @property
+    def placed_at_merge_target(self) -> bool:
+        """Whether dbSNP history supplied the merge and the Ensembl cache supplied its target locus."""
+        return (
+            self.source == "cache"
+            and self.authority == "dbsnp"
+            and self.rsid_status == "merged"
+            and self.rsid_current is not None
+        )
 
     @field_validator("rsid")
     @classmethod

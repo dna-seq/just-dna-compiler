@@ -511,3 +511,22 @@ def test_civic_unreadable_release_withholds_basis_with_reason(
     with restricted(tmp_path, 0o600):
         assert civic_refutation._snapshot_release_basis(directory) is None
         assert_reason(caplog.text, directory)
+
+
+def test_unreadable_ensembl_release_reports_the_failed_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    spec = _spec(tmp_path / "spec", "rsid,genotype,state,conclusion\nrs1801133,C/T,risk,c\n")
+    directory = tmp_path / "ensembl"
+    directory.mkdir()
+    monkeypatch.setattr(orchestration, "resolve_ensembl_reference", lambda *_: directory)
+    monkeypatch.setattr(orchestration, "_lookup_loci", lambda *args, **kwargs: ({}, {}, []))
+
+    def unreadable(reference: Path) -> str:
+        raise orchestration.LaneInspectionError(
+            reference, PermissionError(errno.EACCES, os.strerror(errno.EACCES))
+        )
+
+    monkeypatch.setattr(orchestration, "ensembl_release_label", unreadable)
+    enrich(spec, ensembl_cache=directory, offline=True)
+    assert_reason(caplog.text, directory)

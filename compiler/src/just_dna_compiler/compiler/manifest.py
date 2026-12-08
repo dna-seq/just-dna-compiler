@@ -928,10 +928,13 @@ def sources_in_use(resolution_rows: list[ResolutionRow], fact_rows: dict[type, l
     of, so `source_row_unused` reached an author only at compile. `resolution_rows` are every row the file
     holds, active or not: a source row is about the module's files, and `--no-resolve` does not make the
     resolution layer's terms stale. Resolution contributes its **authority** (which link answered, RM33)
-    and each placement witness (RM267), never its `source`; `sources.csv` cannot vouch for itself, and a
+    and each placement witness (RM267). A historical merge placed in Ensembl also uses its target
+    snapshot (RM501). A link alone cannot establish an authority; `sources.csv` cannot vouch for itself, and a
     literature row's `source` names the registry that answered, whose terms are per article (RM46).
     """
     used = {row.authority for row in resolution_rows if row.authority}
+    if any(row.placed_at_merge_target for row in resolution_rows):
+        used.add("ensembl")
     used |= {
         w for row in resolution_rows if row.placement_witness for w in row.placement_witness.split("+") if w
     }

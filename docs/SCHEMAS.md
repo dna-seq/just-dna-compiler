@@ -2520,16 +2520,13 @@ row's own cells alone.
   own content. The value is also **recorded, never substituted** — `weights.parquet` carries `rsid` as
   identity, so writing a merged-into label into the artifact would migrate `variant_key` by network
   lookup and break the round-trip fixed point (see ROADMAP § *the stale-identifier collision*).
-  `absent` deliberately covers both "never assigned" and "withdrawn" *as an automated verdict*: no
-  live endpoint separates them (`rs11273140`, retracted, and `rs2000000000`, never assigned, return
-  byte-identical responses), so `identifiers.classify_rsid` reports `absent` and names both readings
-  rather than guessing. **`withdrawn` is nevertheless a real fourth member**, and the distinction
-  between "nothing produces it today" and "nothing could" is the whole reason it is one: a curator who
-  has established a retraction can record it and have the tooling honour it, and a future source that
-  can tell the two apart starts emitting it without a vocabulary change — which Principle 3 would
-  otherwise make a one-way door. Its severity is deliberately not `absent`'s. A merged or absent rsID
-  leaves the annotation intact (dated, or unserved); a retracted variant may leave it describing
-  nothing, so `withdrawn` is the one resolution finding that is **fatal in `best_effort` too**.
+  The live check reports an unserved id as `absent` because its response cannot distinguish a
+  never-assigned id from a retraction. A curator can record an established retraction as `withdrawn`.
+  Offline enrichment also writes `withdrawn` when dbSNP's unsupported record supplies a last GRCh38
+  placement. Both compile modes refuse that row. For a merge with several placed targets,
+  `rsid_alternates` lists the candidates and `rsid_current` records the selected target.
+  `ResolutionRow.placed_at_merge_target` identifies the rows for which dbSNP supplied the merge
+  and Ensembl supplied the coordinates. Both sources contribute to the module.
 - **Reverse gives back every column a parquet's locus carries (RM380).** Each variant parquet's
   `resolution_loci` (and `studies.parquet.proxy_loci`) carries every `ResolutionRow` column but the ones
   `parquets.RESOLUTION_LOCUS_EXCLUDED` names with a reason, the struct is derived from the model, and a

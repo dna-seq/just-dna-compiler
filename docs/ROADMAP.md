@@ -2587,7 +2587,23 @@ them, under RM502's rules; an unsupported one is placed from dbSNP's own last re
 member, so no old-reader break), its reason naming dbSNP's "unsupported" class; a target the snapshot lacks stays
 `not_found` with that reason. Part (3) as written. Route (2) is not taken, so answered-and-absent-replaces stands.
 
-**Residuals** none yet.
+**Built (2026-12-08, on `0.11`).** Route (1) reads dbSNP build 157's merged and unsupported
+archives through a buildable, publishable and pullable history lane. An offline Ensembl miss can
+place the authored rsID at a final target or record the unsupported variant's last placement as
+withdrawn. Ambiguous merges keep a recorded target still present. Re-derivation names a lost
+placement and the strict compiler names the possible history behind a snapshot miss. The build
+exercised the verbatim sample and rehearsed publication locally.
+
+**Residuals** Whether every final merge target has a placement in the full Ensembl snapshot remains
+unmeasured. The full build, publication and a live Hub pull were outside this sample run. A one-sided
+unsupported SPDI needs an anchor from the reference to write a VCF-style placement. Where none is
+available the run withholds it. The sample has GRCh37-only reference alleles but no GRCh37-only ALT,
+and each supplied unsupported record has only one accession. The cycle check closes a real merge
+edge in a test graph. The supplied records carry per-record update builds. The build pin checks the
+highest update build across both inputs, and the digests identify the files. The full test gate still
+needs a host that permits local sockets. The installed Ensembl chromosome 20 parquet failed ZSTD
+decompression on the unchanged branch too. The resolver integration checks passed on the intact
+mitochondrial chromosome.
 
 ## RM502 — a re-derivation re-picks an `ambiguous` rsID in string order, renaming a recorded label for no change in the data, and strict's remedy names a file a sweep cannot edit
 

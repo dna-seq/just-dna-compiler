@@ -272,6 +272,7 @@ def test_the_licence_gated_lanes_are_the_ones_carrying_terms() -> None:
         "clinpgx": "clinpgx",
         "cpic": "cpic",
         "drug_labels": "clinpgx",
+        "dbsnp_history": "dbsnp",
         "pharmvar": "pharmvar",
         "ipd_imgt_hla": "ipd_imgt_hla",
         "pubmind": "pubmind",
@@ -973,7 +974,8 @@ def test_every_lane_names_the_variable_its_own_resolver_reads(
     monkeypatch.setenv(locations.CACHE_BASE_VAR, str(tmp_path / "empty-base"))
     probe = tmp_path / "probe"
     (probe / "data").mkdir(parents=True)
-    (probe / "data" / "probe.parquet").touch()
+    for name in ("probe.parquet", locations.HISTORY_MERGED, locations.HISTORY_UNSUPPORTED):
+        (probe / "data" / name).touch()
     (probe / locations.ACMG_SNAPSHOT_FILENAME).touch()
     ipd_imgt_hla_build.build_snapshot(probe, source=ipd_files / locations.IPD_ALLELE_FILES[0])
     (probe / locations.STRCHIVE_CATALOGUE_FILENAME).touch()
