@@ -55,7 +55,10 @@ No closed vocabulary in `just-dna-format` gains a member in 0.11. The table is c
 `extra="forbid"` refuses any column it does not know:
 
 - **`ResolutionRow.dbsnp_history_release`** (RM501): the dbSNP history snapshot read for an Ensembl miss. It is
-  outside `resolution_signature`. Only an offline run that reads the new lane fills it.
+  outside `resolution_signature`. Only an offline run that reads the new lane fills it, but the compiler carries it
+  in the `resolution_loci` struct of every parquet that has one (so reverse restores merge provenance, round 2's
+  K1), filled or not: **a recompile moves `artifact.digest` for every module with resolution loci**, while
+  `content_signature` and `resolution_signature` hold (§ 1.8).
 - **`LiteratureRow.supplementary_files`** (RM496): whether the source reports supplementary files for the article.
   It is outside `literature_signature` and enters `literature.parquet`, so it moves `artifact.digest` where it is
   stated.
@@ -66,7 +69,7 @@ A 0.11 reader accepts the rows an early 0.11 build wrote, before round 2 moved t
 **Enricher vocabularies a consumer may pin.** Two closed sets in `just-dna-enricher` gain a member. Nothing in the
 format validates them, so they break only a consumer that hard-codes the set:
 
-- `locations.LANE_STATES` gains `unreadable` (round 1's (c)): `cache status`, `pull` and `prepare` report a lane
+- `caches.LANE_STATES` gains `unreadable` (round 1's (c)): `cache status`, `pull` and `prepare` report a lane
   whose directory the operating system refused to inspect, with the path and the error, and go on with the others.
 - `enrich.rederive_words.DRIFT_CASES` gains `lost_placement` (round 2's K3): a re-derivation whose fresh answer has
   no position, where the recorded row had one.
@@ -177,7 +180,9 @@ walk). The new lane's are in [ENRICHER.md](ENRICHER.md).
 ### 1.8 What a recompile moves
 
 Measured at the cut (RELEASE_CYCLE § Minors step 9) and written here then: `release_records.RELEASE_RECORDS["0.11.0"]`
-and the enricher's `DERIVATION_RECORDS["0.11.0"]`.
+and the enricher's `DERIVATION_RECORDS["0.11.0"]`. Known before the sweep: the `resolution_loci` struct gains
+`dbsnp_history_release` (§ 1.0), so `apoe_epsilon` recompiles to a new digest with an unchanged `content_signature`
+(the docs pass, 2026-12-08).
 
 ---
 
