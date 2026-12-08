@@ -43,15 +43,17 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **2026-12-08 ~08:00 CET (unattended, session 70f6e9f4):** step 7 ran at 8c7e68b2 (gate tests 280 passed, strict docs
-  green, no closed format member added). INTEGRATION_0_11 names RM505, places item 4 (23a792d0); INTEGRATION_0_10's
-  stale status and polars line fixed (a587f62f, main). **Versions bumped to 0.11.0 on 0.11 with both records measured
-  (9d1f68dc, local until the full suite reads green):** BEFORE = published 0.10.0 wheels, both sides polars 2.2.0 /
-  Python 3.14.8, trees in `.worktrees/011/data/interim/sweep-0.11.0/`; parquet_schema+bytes 20/22 (dbsnp_history_release,
-  literature supplementary_files), `sweep --release 0.11.0` covers; DERIVATION_RECORDS: resolution (RM501, RM502),
-  sources (RM501), literature (RM496). **RM506-RM510 filed on main (34ae0988)** for § 4's known issues; pm told
-  (648020567). Next on 0.11: merge main, name RM506-510 in § 4 and in RM501/RM505/RM473's Residuals, CONSUMING § 7
-  (draft in the session scratchpad), guide digests, archive INTEGRATION_0_10.
+- **2026-12-08 ~08:30 CET (unattended, session 70f6e9f4): cut prep that needs no hub, done on 0.11 (head 3409cb84,
+  CI dispatched).** Step 7 ran (gate tests, strict docs green). Versions 0.11.0 + floors + lock, RELEASE_RECORDS and
+  DERIVATION_RECORDS["0.11.0"] measured (9d1f68dc; full suite 9238 passed, the 5 red the known corrupt-cache tests;
+  sweep trees in `.worktrees/011/data/interim/sweep-0.11.0/`, BEFORE = published 0.10.0 wheels, polars 2.2.0 both
+  sides). INTEGRATION_0_11 § 1.8 measured, § 4 names RM506-RM510 (filed on main 34ae0988; pm told 648020567).
+  INTEGRATION_0_10 archived to history/, CONSUMING § 7 written (3409cb84). **Left before the upload:** the guides'
+  digests and refreshed outputs (HBB counts, strchive label, the COMPILING manifest JSON), re-run on 0.11 HEAD.
+  **After the upload:** `cache pull --only dbsnp_history`, compare the hub's LFS sha256 with the two below, `cache
+  status`, ENRICHING's dbsnp_history section (run every command), close ROADMAP_0_11 (items to ROADMAP_HISTORY,
+  TOC rows shipped, ROADMAP_0_12 opened with RM506-RM510), INTEGRATION_0_11's status line and the nav's "(draft)",
+  CHANGELOG cut heading, merge into main, dists, network gates, CI at the cut commit.
 - **0.11 at 277e1f83, pushed. The cut waits on two things: the dbsnp_history upload (desk #647) and the pm's
   placement of round 2's item 4** (sent 647988823, again 647991473): Grok read FAIL on D2's "a field reverse keeps":
   reverse writes no row for a miss, so lap 2's strict refusal names no history cause (never the wrong advice); now
