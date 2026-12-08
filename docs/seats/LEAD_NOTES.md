@@ -43,29 +43,42 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-Rewritten 2026-12-07 (unattended run, the person away since about 2026-12-02); updated the same evening.
+Rewritten 2026-12-08 ~00:30 CET (unattended run, the person away since about 2026-12-02).
 
-- **0.11 in review round 1 (2026-12-07).** `0.11` at 22733d22 (main merged in: RM503, 20b360f4), pushed, worktree
-  `.worktrees/011` locked (the open minor). All 15 items merged earlier (9c847e04). Round 1 ran on 9c847e04 (the pm's
-  placement 647835706: no preview, odd minor): seats:consensus four-leaf answered with Opus and Sol only (Cursor legs
-  skipped, kit #1014), Grok 4.7 ran after through cursor-grok. No blocker. Classes sent to the pm (647879890, `wait:`);
-  record `.worktrees/review-011-r1/CLASSES.md` (with Grok's addendum). **Next: the pm places each class**; the placed
-  ones get built (branch off `0.11`), then round 2 (the last) on the merged candidate with these as known. C3 (status
-  lines `open` above Built paragraphs in ROADMAP_0_11 and RM_TOC_400_499) is fixed at the cut whatever the placement.
-  Next consensus run: scratch folder **outside `/data/sources`** (the codex relay refuses one under a CLAUDE.md, #749).
+- **0.11, round-1 fixes on `.worktrees/011` (local, NOT pushed yet):** r1c (d83725d5), r1a (893dec74), r1b
+  (e2699559, plus 068afeda CHANGELOG). r1b's suite: 9052 passed; its 4 real failures fixed by the lead before landing
+  (docstrings, ENRICHER.md `lane_io` row, civic `PublishRefused`, the handler-order guard reading tuple handlers).
+  **Next:** merge main (with RM502) into 011, full suite there, push `0.11`, tell the pm round 1 is in and round 2
+  (the last) is next on the merged candidate with round 1's list as known (record `.worktrees/review-011-r1/CLASSES.md`).
+  Next consensus run: scratch folder **outside `/data/sources`** (#749).
+- **Known red on this box:** `test_resolver_integration` ×2: 5 of the 25 Ensembl parquets in
+  `/data/just-dna-cache/ensembl_variations/data/` (chr1, 3, 8, 10, 20) differ from the hub at the same size (disk
+  corruption, liaison's thread `#agent-chat>disk flush`, 647946991). Re-pull once the sysadmin judges the disk. git fsck
+  of this clone clean (2026-12-08).
+- **RM502 (main, parts 1–3):** Codex build in `.worktrees/main-rm502` reviewed, Residuals rewritten; full suite running.
+  **Next:** land on main with `land-build.sh .worktrees/main-rm502 . MSG PATHS` (primary checkout), push, tell triage
+  and the pm. Triage's own half-built copy on `build/rm502` (`.worktrees/rm502`) is theirs, not to land. Triage noted
+  the RM502 status line failing `test_triage_tools` (647907326); the build rewrote that line, check the suite.
+- **RM501 (0.11):** brief `data/interim/lead-011/items/RM501.md`, lane `dbsnp_history`, hub repo
+  `just-dna-seq/dbsnp_history`; fixture `data/input/dbsnp157/sample/`. Builds on 0.11 after RM502 merges in. Then
+  the real lane build (~12 min) and its upload on the desk for the person: **no cut with an unpublished lane.** pm told
+  that `withdrawn` refuses in both modes (647948370).
+- **At the cut:** C3 (status lines in ROADMAP_0_11, RM_TOC_400_499); INTEGRATION_0_11 notes: `supplementary_files`
+  (below), LANE_STATES `unreadable`, RM496; known issues G1 and the r1b LaneResolver gap (RM473 Residuals).
   - **INTEGRATION_0_11 must say (RM496):** a pre-0.11 `quote_source=fulltext` row has a blank `supplementary_files`,
     so a 0.11 reader settles only its hits until literature enrichment is re-run (an online run back-fills the flag
     without refetching); manifests compiled before 0.11 may overstate `literature.quotes_checked`; upgrade the
     reader (format) before writing the column.
-  - **Open for the cut:** RM482's build flagged INTEGRATION_0_10's status line (re-cut 2026-12-04) and § 1.9's
-    polars version as possibly stale; unverified, left as published.
-  - **Lessons:** run schema/tests per build (the C6 walk caught RM479 only on 0.11, f0e5f7b6); the sandbox suite is
-    noise; strict docs alone, never beside a suite; `git grep`, never `grep -r` (stray `.worktrees/`); merge the
-    target into a build branch first when a sibling landed (desk #642 proposes the script do it); Codex leaves lists
-    uncapped and narrows registries (desk #643).
-  - **Worktrees unlocked for the person:** 011-rm476, 459, 474, 477, 481, 472, 478, 479, 486, 482, 480, 473, 475, 496
-    and rm469-fill; each `git -C /data/sources/just-dna-compiler worktree remove .worktrees/NAME && git -C
-    /data/sources/just-dna-compiler branch -d build/NAME` (rm469-fill's branch is `build/011-rm469`).
+  - **Open for the cut:** RM482's build flagged INTEGRATION_0_10's status line and § 1.9's polars version as possibly
+    stale; unverified, left as published.
+- **Lane rebuilds the liaison flagged (647947112, 8862f297):** mitomap's dump moved (2026-12-06; hub holds
+  mitomap_2026-11-24+2026-11-03); Open Targets 26.12 staged on FTP, API still 26.09. Unplanned yet: after the cut.
+- **Lessons:** run schema/tests per build; the sandbox suite is noise; strict docs alone, never beside a suite; `git
+  grep`, never `grep -r`; merge the target into a build branch first when a sibling landed (desk #642); Codex leaves
+  lists uncapped and narrows registries (desk #643), and misses the public-name docs walk (r1b).
+- **Worktrees unlocked for the person:** 011-rm476, 459, 474, 477, 481, 472, 478, 479, 486, 482, 480, 473, 475, 496,
+  rm469-fill, 011-r1a, 011-r1b, 011-r1c; each `git -C /data/sources/just-dna-compiler worktree remove .worktrees/NAME
+  && git -C /data/sources/just-dna-compiler branch -d build/NAME` (rm469-fill's branch is `build/011-rm469`).
 - **RM503 built (b2bc5513, main, uncut; rides the 0.11 cut):** `no_ambient_caches` autouse, opt-out
   `@pytest.mark.ambient_caches(reason=...)`. pm told (647877504). Also 20b360f4: a ClinVar draft test red on any machine
   with `data/interim/clinvar` since RM494.
