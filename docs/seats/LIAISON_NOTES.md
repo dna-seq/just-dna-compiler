@@ -4,12 +4,18 @@ The liaison's working state, rewritten to the present before each reset.
 
 ## Now (2026-11-29, machine october): open items, in order
 
-1. **Fourth bump done 2026-12-01** (c579b84c lock, faaba834 ledgers, pushed): fifteen moves, polars 2.2.0 in, duckdb
-   held on 1.5.6 (RM344 open), suite 8364 green, ruff clean. Main had moved by a pm notes commit, so the branch's two
-   commits were cherry-picked (branch unmerged by ancestry, added to desk #515). Sent to the lead (644942826): rebuild
-   clinvar (two weeklies), strchive (v2.29.1), mitomap (dump 2026-11-25); the lead built clinvar_2026-11-29 and strchive_v2.29.1 (uploads wait on desk #528; mitomap on desk #495), and fixed the test-code ResourceWarnings (9057c2dd), 74 under
-   `-W default`. **Next bump Tuesday 2026-12-08.** Run the suite as the background command itself, never `( ... ) &`
-   inside one: the subshell dies with its parent. Ensembl monthly re-checked 2026-12-01 (nothing fired; trigger 5 restated to dbSNP past 157), next 2027-01-04.
+1. **Fifth bump done 2026-12-08** (18d5df2e lock, 8862f297 ledgers, pushed as a fast-forward; worktree
+   `.worktrees/liaison-deps-2026-12-08` unlocked, branch merged): six moves (cryptography 51, hub 2.6, httpx2 2.18),
+   duckdb held on 1.5.6 with `uv lock --upgrade-package 'duckdb==1.5.6'` after `--upgrade` (RM344 open). Suite 8716
+   passed, 4 failed, all four failing on the old lock too: RM502's status line (triage reported it to the pm, bb6d97e6)
+   and two resolver tests reading a **corrupt `homo_sapiens-chr20.parquet` in the shared Ensembl cache**: same size,
+   sha256 differs from the hub, zstd reports corruption, mtime 2026-11-04, read clean on 2026-12-01. Sent to
+   october-mx/sysadmin and the lead (647946991, 647948087) as silent corruption on the data disk: chr1 and chr10 too;
+   in chr20 one 4 KiB page per 512 KiB is wrong (page 96 of 128), buffered and O_DIRECT reads disagree, so storage
+   rather than RAM. The whole lane is being hashed against the hub (count to post in that thread). Re-pull waits on
+   the sysadmin's read of the disk; then the lead's or mine (the lead, 647947132). Rebuilds sent to the lead (647947112): mitomap (dump 2026-12-06), Open Targets 26.12
+   (staged on the FTP, API still 26.09). **Next bump Tuesday 2026-12-15.** Commit the ledgers after the lock on the
+   bump branch, so it fast-forwards. Ensembl monthly next 2027-01-04.
 2. **Reflect lines** due 2026-11-29 (base v0.1.259) and 2026-12-01 (base v0.1.266): the nightly retro files them.
 3. **0.10.0 on PyPI 2026-12-06 16:47Z** (all three packages; the lead told the registry and module-creator leads,
    647524278). Told by this seat the same day: just-dna-lite by an uncommitted note in its tree,

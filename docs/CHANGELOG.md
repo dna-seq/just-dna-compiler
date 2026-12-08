@@ -174,6 +174,15 @@ still says the same words. Entries name the test that pins the wording where one
 lives in the tests; built 2026-11-27 and held on its branch until 0.11 opened.
 The walk now also counts warnings appended through an attribute and warnings added with `extend`.
 
+## 2026-12-07 — RM502: re-derivation keeps a recorded candidate rsID and strict names the overlay (a patch on `main`, uncut)
+
+At the SURF1 allele `9:133352059 A>G`, the snapshot gives both `rs782482707` and `rs2130004034`.
+A first back-fill now picks the lower number, `rs782482707`. Re-deriving keeps either recorded rsID
+while it still qualifies, so an unchanged label no longer reads `renamed`. If the recorded rsID has
+disappeared, the lowest remaining number wins. Several candidates still give `status=ambiguous`.
+Strict's refusal now tells the author how to update `rsid` and `status` in `overrides.csv`. That
+choice survives re-derivation and gives the same `artifact.digest` on both strict compiles.
+
 ## 2026-12-07 — RM503: no enricher test reads the developer's cache base unless it says why (a test-only patch on `main`, uncut)
 
 - **The enricher suite's cache fence, `no_ambient_caches`, is autouse.** Every test runs with the cache base and every

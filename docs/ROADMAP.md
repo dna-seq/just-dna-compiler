@@ -2527,7 +2527,7 @@ call a signature the old code lacks, so they were not run against it.
 
 ## RM501 — offline, a re-derivation turns a merged rsID's recorded placement into `not_found`, calls it a lost allele, and strict names the wrong remedy
 
-**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-07; the pm sizes) ·
+**Severity** medium · **Status** open — **a minor, in 0.11, route (1): a dbSNP lane of merged and unsupported rsIDs** (proposed by triage 2026-12-07; placed by the pm 2026-12-07) ·
 **Owner** enricher (`enrich/orchestration.py`'s rsID branch and re-derivation carry-forward, `rederive_words.drift_case`), compiler (`resolution_step.unplaced_refusal`) · **Motivating case** S181 in
 CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry, 2026-12-07) · *related* RM453, RM393, RM394, RM98, S182
 
@@ -2556,11 +2556,42 @@ placement that became no placement, and a strict sentence that names a `not_foun
 absent from the snapshot read; dbSNP may have merged or retired it, `@rsid-absent-two-readings`) instead of an
 incomplete reference.
 
+**Placed (the pm, 2026-12-07): in 0.11.** 0.11 is the fix minor and its cut is open, so a minor-sized fix that holds a consumer's upgrade joins it. Part (3), the drift arm and the strict sentence, is decided and built either way. Between (1) and (2) the pm takes (1), which reopens no recorded rule, if its trial (running 2026-12-07) finds an offline merge-history source of reasonable size and open terms; else (2) goes to the person's desk, since it reopens answered-and-absent-replaces.
+
+**The trial (the pm, 2026-12-07; a subagent, scripts in the scratchpad, every number measured unless marked).** Is there
+an offline source of dbSNP's merge history, and what does it cost?
+
+- **Not in our lane's inputs.** The Ensembl core parquet carries `chrom, start, ref, alt, id, row_idx`; the
+  `ensembl_rsid_index` builder makes `rs, chrom, start` from it; the hub's `groups/clinical` `var_synonyms` holds no
+  rsID synonym on chrX or chr6 (COSMIC, ClinVar, UniProt, OMIM, PhenCode and PharmGKB ids only).
+- **Ensembl 116's `variation_synonym` dump** (2.49 GB, 28 min to download) holds case 1 under "Archive dbSNP", but
+  it is dbSNP 156: 0 of dbSNP 157's 587,364 new merges, and mapping its ids to a current rsID needs `variation.txt.gz`
+  (7.0 GB, listed). Rejected.
+- **dbSNP 157's own files** (NCBI `snp/latest_release/JSON`, 2025-01-15; NCBI places no restriction on use, matching
+  `_DBSNP_TERMS`): `refsnp-merged.json.bz2` (814 MB) gives 21,585,672 records; chains collapse in 6 rounds to an
+  `rs → merged_into` parquet of **110 MB**, a lookup 9 ms; 20,153 old rsIDs end with more than one target and 4,454
+  name none. `refsnp-unsupported.json.bz2` (117 MB) gives an `rs → (seq_id, pos, ref, alt, build)` parquet of
+  **47 MB** (`seq_id` not yet filtered to GRCh38; 22,464 records with no alt). About 12 min to build both, under load.
+  A strict superset of Ensembl's archive, and the same dbSNP build as the snapshot.
+- **The two cases differ.** `rs869312410` is a merge (build 152, into `rs868923658`, which the snapshot holds at
+  `X:101398784`). `rs2152382691` was never merged: dbSNP 157 lists it **unsupported** (its only ClinVar observation
+  lost), last at NC_000006.12 position 56464724 (1-based) C>A. Live Ensembl still answers it only because live REST
+  is release 116 on dbSNP 156 (`/info/variation`); it stops when Ensembl imports 157.
+- Not measured: whether every merge target is in the snapshot (case 1's is).
+
+**Route, decided from it (the pm; (1) reopens no recorded rule, so it is the pm's).** One lane built from dbSNP's
+merged and unsupported files, pinned to the snapshot's dbSNP build, with the three stages a lane owes
+(`CACHE_SURFACE.md`) and its `SourceRow`. Offline, an rsID the snapshot lacks is asked of it: a merged one resolves
+through its final target in the snapshot, `merged` with `rsid_current`; one with several targets is `ambiguous` among
+them, under RM502's rules; an unsupported one is placed from dbSNP's own last record as `withdrawn` (the existing
+member, so no old-reader break), its reason naming dbSNP's "unsupported" class; a target the snapshot lacks stays
+`not_found` with that reason. Part (3) as written. Route (2) is not taken, so answered-and-absent-replaces stands.
+
 **Residuals** none yet.
 
 ## RM502 — a re-derivation re-picks an `ambiguous` rsID in string order, renaming a recorded label for no change in the data, and strict's remedy names a file a sweep cannot edit
 
-**Severity** medium · **Status** open — **a patch, proposed for parts 1–3; part 4 reopens a recorded decision** (proposed by triage 2026-12-07; the pm sizes) ·
+**Severity** medium · **Status** open — **a patch for parts 1–3, built on `main` for the 0.11 cut** · part 4 awaits desk #645, no default (proposed by triage 2026-12-07; placed by the pm 2026-12-07) ·
 **Owner** enricher (`resolver._lookup_rsid_candidates`, `enrich/orchestration.py`'s coordinate back-fill), compiler (`resolution.ambiguous_refusals`) · **Motivating case** S182 in
 CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry, 2026-12-07) · *related* RM438, RM394, RM501
 
@@ -2588,7 +2619,16 @@ sentence names `overrides.csv` instead of a hand edit of `resolution.csv`. (4) F
 decision above: when every candidate names the same event (one VRS id) and the row is authored by coordinate, is the
 label still a pick strict must refuse? Parts 1–2 change re-derived bytes only where the label would otherwise move.
 
-**Residuals** none yet.
+**Placed (the pm, 2026-12-07).** Parts 1–3 are a patch on `main`, decided as proposed, built before the 0.11 cut (the hold rule) and riding it. Part 4 reopens strict's refusal of a pick among equals, so it is the person's: [desk #645](https://github.com/fogbank-isles/desk/issues/645), recommending acceptance when every candidate names one VRS id and the row is authored by position, with no default (strict keeps refusing until answered).
+
+**Built (2026-12-07, on `main`).** Parts 1–3 keep the recorded rsID when the allele still supports it
+and pick the lowest rs-number when a new choice is needed. The row records all candidates and stays
+`ambiguous`. Strict names the two `overrides.csv` updates. On the offline S182 fixture the author's
+chosen rsID reaches the parquet, with the same strict artifact digest before and after re-derivation.
+Part 4 stays open on the person's desk (#645). Strict continues to refuse a pick among equals.
+
+**Residuals** part 4 only, on [desk #645](https://github.com/fogbank-isles/desk/issues/645): strict still refuses a
+pick among equals until the person answers. Parts 1–3 leave nothing open.
 
 ## RM503 — the enricher's cache fence is opt-in, so a test that never names a lane reads the developer's real snapshots
 
@@ -2620,6 +2660,33 @@ marker failing (in a child pytest); with the fixture not autouse, the default an
 comparison was per test, the enricher suite before and after on a machine holding every lane: nothing else moved.
 
 **Residuals** none. The compiler and format suites read no cache base.
+
+## RM504 — online, a local FASTA replaces the remote reference on every contig, so a contig it does not bind is read from nowhere
+
+**Severity** medium · **Status** open — **a patch, proposed** (proposed by triage 2026-12-07; the pm sizes) ·
+**Owner** enricher (`sequences.SequenceProxy.proxy`, `SequenceProxy.subsequence`, `RefCheck.source`) · **Motivating case** S183 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-07) · *related* RM385, RM500, S165, S180
+
+**What was seen.** Online, with Ensembl's `Homo_sapiens.GRCh38.dna.primary_assembly.fa` as `sequence_uri`, an `enrich`
+of a CFTR module (chr7) minted 2 VRS ids and checked 0 REFs (`unreachable`, "local FASTA: 7 digest mismatch") where
+the same run with no FASTA minted 3 and checked 2; a CIViC draft for VHL (chr3) wrote 170 rows instead of 204, the 34
+missing all indels. Neither chromosome is one of the 10 that file binds.
+
+**The cause (read on `main`, 2026-12-07).** `SequenceProxy.proxy()` returns `FastaReference(self.uri)` whenever the URI
+is a local FASTA and reaches `create_dataproxy` only otherwise; `subsequence` reads through that one proxy, and
+`offline` is never consulted on the FASTA path. So one URI is one source: a contig the FASTA cannot serve (its digest
+fails, or the file lacks it) has no reader online either. RM385 decided the offline case (the FASTA is the one source
+the offline gate admits) and never the online one; ENRICHING.md's "leaves the other 15 contigs unread" is true online
+too and does not say so.
+
+**Proposed fix.** Online, a contig the FASTA does not bind is read from `DEFAULT_SEQREPO_URI`, built lazily as today, so
+a run given a partial FASTA does no worse than a run given none. Only an identity problem falls through: an interval
+outside a bound contig's verified length stays the FASTA's answer (`ValueError`, no bases). Offline is unchanged. The
+reports name what answered: `RefCheck.source` and the witness become `fasta+seqrepo` when both did (the `+` join
+`VerificationRecord.witness_source` already parses), and the local-read sentences CIViC and CPIC collect (RM500) are
+added only when no source answered. ENRICHING.md's FASTA section says the online behaviour. Tests: a stub seqrepo
+answers an unbound contig online (bases, a minted id, a REF compared, the source named as both); offline the same
+contig still reads nothing and names the FASTA's reason; a bound contig never reaches the stub.
 
 # Not format scope
 

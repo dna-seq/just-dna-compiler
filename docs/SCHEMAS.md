@@ -2501,7 +2501,7 @@ row's own cells alone.
   the signature): `source?`, `authority?`, `status?` (`VALID_RESOLUTION_STATUS = {resolved, not_found, ambiguous}`;
   `not_found` = "looked, genuinely absent"; `ambiguous` = a reverse position→rsid back-fill hit several
   rsids for the exact allele — a dbSNP merge), `rsid_alternates?` (the full candidate list when
-  `ambiguous`; `rsid` holds the deterministic pick), `rsid_current?` / `rsid_status?`
+  `ambiguous`, with the recorded candidate or otherwise the lowest rs-number in `rsid`), `rsid_current?` / `rsid_status?`
   (`VALID_RSID_STATUS = {live, merged, absent, withdrawn}` — what dbSNP says about `rsid` today),
   `fetched_at?`, `placement_witness?`, `placement_verdict?`, `left_aligned?`, `authored_event?`, `judged_coordinate?`, `source_release?`, `source_loci?` (0.8, below).
 - **`source` names the link; `authority` names the licensed source it speaks for (RM33).** `source` is

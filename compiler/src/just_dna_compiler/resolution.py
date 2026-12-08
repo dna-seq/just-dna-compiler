@@ -714,8 +714,9 @@ def ambiguous_refusals(
         f"{v.variant_key}: the resolution table marks this rsid ambiguous"
         + (f" (candidates: {lo.rsid_alternates})" if lo.rsid_alternates else "")
         + ". The label is a deterministic pick among equals, not a fact; an "
-        "all-or-nothing artifact should not rest on it. Resolve it by hand in "
-        "resolution.csv, or compile without strict."
+        "all-or-nothing artifact should not rest on it. In overrides.csv, add two update rows "
+        f"for table=resolution.csv, subject={v.variant_key}, member={lo.locus_index}: set "
+        "field=rsid to the chosen rsID and field=status to resolved, or compile without strict."
         for v, lo in _ambiguous_loci(variants, resolution, genome_build)
     ]
 

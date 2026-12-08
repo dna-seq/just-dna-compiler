@@ -142,7 +142,7 @@ from just_dna_enricher.placement import (
     load_witnesses,
     locus_key,
 )
-from just_dna_enricher.resolver import AlleleMismatch, _hosting_rsids, _lookup_loci
+from just_dna_enricher.resolver import AlleleMismatch, _hosting_rsids, _lookup_loci, _lowest_rsid
 from just_dna_enricher.sequences import (
     RefCheck,
     SequenceProxy,
@@ -764,8 +764,8 @@ def _run_enrichment(
 
     # What the chain treats as already answered. Ordinarily that is every recorded subject —
     # merge-not-clobber, unchanged. Under `rederive` it is nothing at all, so every subject re-enters
-    # the worklist and the recorded rows survive only as the baseline the report is computed against
-    # and as the carry-forward for a subject this run cannot ask about.
+    # the worklist and the recorded rows supply the drift baseline, the prior back-filled rsID,
+    # and the carry-forward for a subject this run cannot ask about.
     covered: Mapping[tuple, list[ResolutionRow]] = {} if rederive else existing
     # The staged answers, in the target's own directory. `write=False` stages nothing: a caller that
     # touches no file has nothing to commit toward, and staging would leave droppings behind instead.
@@ -1792,7 +1792,11 @@ def _run_enrichment(
             elif len(cands) == 1:
                 rsid, status, alternates, src = cands[0], "resolved", None, str(cand_link)
             else:
-                rsid, status, alternates, src = cands[0], "ambiguous", ",".join(cands), str(cand_link)
+                # A coordinate back-fill writes one row (member 0). Read its label from the
+                # pre-commit table, after narrowing the fresh candidates to those that host the row.
+                prior = next((r.rsid for r in existing.get(subject, ()) if r.locus_index == 0), None)
+                rsid = prior if prior in cands else _lowest_rsid(cands)
+                status, alternates, src = "ambiguous", ",".join(cands), str(cand_link)
             out.append(
                 ResolutionRow(
                     variant_key=key,

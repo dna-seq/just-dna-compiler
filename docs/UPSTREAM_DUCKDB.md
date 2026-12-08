@@ -10,7 +10,7 @@ liaison rather than writing in this file. What pip installs is built from <https
 
 - **Read mark: `2.0.1`** (2026-11-20): duckdb-python's notes for `v1.5.6` (a pointer to the engine's),
   `v2.0.0` and `v2.0.1`, and the engine's changelogs for `v1.5.6`, `v2.0.0` and `v2.0.1`, read entry by entry.
-- **Installed:** `1.5.6` (`uv.lock`, the 2026-11-17 bump, 830962e9; held on 1.x until RM344 lands, though `--upgrade` picks 2.0.0). Pin: `duckdb>=1.1.0` in `enricher/pyproject.toml` (core). **No upper
+- **Installed:** `1.5.6` (`uv.lock`, the 2026-11-17 bump, 830962e9; held on 1.x until RM344 lands, though `--upgrade` picks 2.0.1; held again at the 2026-12-08 bump with `uv lock --upgrade-package 'duckdb==1.5.6'` after `--upgrade`, RM344 still open). Pin: `duckdb>=1.1.0` in `enricher/pyproject.toml` (core). **No upper
   bound.**
 
 ## What we use of it
