@@ -14,9 +14,9 @@ on `main` for a 0.9.1 that was never cut, ships inside 0.10.0, and so do RM490 t
 after the first cut, and RM487 and RM488: 0.10.0 was cut again on 2026-12-04, before anything was published, for
 RM498 and desk #469 (the maintainer). All three packages move.
 
-**Status: cut as 0.10.0 on 2026-11-28, on the branch `cut/v0.10.0` (off `0.10`).** All three packages are `0.10.0`,
-every intra-workspace floor is `>=0.10.0`, and no third-party floor moved. Publishing to PyPI is the maintainer's; the
-tag `v0.10.0` follows the publish. PyPI's latest at the cut is 0.9.0 for all three.
+**Status: published as 0.10.0 on 2026-12-06** (cut on 2026-11-28, cut again on 2026-12-04 to take RM498 and desk
+#469; tag `v0.10.0` on 7221b38f). All three packages are `0.10.0`, every intra-workspace floor is `>=0.10.0`, and no
+third-party floor moved.
 
 **Pin the release:**
 
@@ -203,8 +203,8 @@ No `artifact.digest`, `content_signature`, parquet schema or warning moves, so `
 answers that a 0.9.0 artifact's content does not change on a recompile. A module that states one of 0.10's new
 authored fields moves its signature by that edit, never by the recompile.
 
-That holds with polars 2.1.0. polars 2.2.0, released after the cut, writes its own version into every parquet
-footer as 2.x does, so a recompile under it moves every `artifact.digest` while the tables stay equal (checked
+That holds with polars 2.1.0. polars 2.2.0, which the published 0.10.0's lock carries (the 2026-12-01 dependency
+bump, taken in by the 2026-12-04 re-cut), writes its own version into every parquet footer as 2.x does, so a recompile under it moves every `artifact.digest` while the tables stay equal (checked
 2026-11-24 and again in the 2026-12-01 dependency bump); `compilation.toolchain` records which polars wrote the
 artifact, and [FAQ.md](FAQ.md) says why a toolchain change moves a digest.
 
