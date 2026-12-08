@@ -1,0 +1,277 @@
+# Integrating 0.11 — what changed against the 0.10 surfaces
+
+For the repos that consume this one: **just-dna-registry**, **just-dna-lite**, **just-dna-pipelines** (inside
+just-dna-lite) and **just-module-creator**. It answers one question: *given a working 0.10.0 integration, what do I
+have to check, and what do I have to change?* § 1 is the surface delta, item by item. § 2 is the upgrade order and
+the changes it implies, by surface. § 3 is the same list cut per consumer. § 4 lists the known issues 0.11 ships with.
+
+**What 0.11 is.** An odd minor (fixes and decided work, RELEASE_CYCLE.md § Tic/tac): the known issues 0.10 shipped
+with (RM472 to RM482), RM469's wider warning-text walk, RM459's proxy gene lookups, RM486's report lines for a
+bypassed answer store, RM496's honest half (a body miss no longer settles a quote that may sit in a supplement), and
+RM501, a new reference lane of dbSNP's merged and unsupported rsIDs that offline enrichment reads when the Ensembl
+snapshot has no record. RM502 (parts 1 to 3) and RM503, patches built on `main` after the 0.10.0 publish, ride the
+cut. All three packages move.
+
+**Status: drafted on the `0.11` branch, not cut.** The cut waits on the `dbsnp_history` snapshot reaching the hub
+(no cut with an unpublished lane) and on the pm's placement of one review finding (§ 4). § 1.8 and the versions
+below are written at the cut, from its sweep.
+
+**Pin the release:**
+
+```toml
+dependencies = [
+    "just-dna-format>=0.11.0",
+    "just-dna-compiler>=0.11.0",
+    "just-dna-enricher>=0.11.0",
+]
+```
+
+**Raise the format floor first.** 0.11 adds no closed-vocabulary member to the format, but it adds two optional
+fields to models that forbid unknown fields (§ 1.0): a 0.10 reader refuses a `resolution.csv` or `literature.csv`
+written by 0.11 that fills them. Any service that reads derived tables moves to format 0.11 before anything it reads
+is enriched by 0.11.
+
+**No consumers' preview ran.** It is optional for an odd minor (RELEASE_CYCLE § Minors step 6). Two review rounds
+ran on the branch; round 2's blockers are built (d1a10155, 277e1f83), and its known issues are § 4.
+
+[RM_TOC.md](RM_TOC.md) is the per-item record, and the [CHANGELOG](CHANGELOG.md)'s 0.11 headings carry every change
+in detail; this file says what a consumer does about them.
+
+---
+
+## 1. The surface delta
+
+### 1.0 What a 0.10 reader refuses
+
+### Old-reader breaks
+
+No closed vocabulary in `just-dna-format` gains a member in 0.11. The table is checked against the vocabularies at
+`v0.10.0` by `schema/tests/test_old_reader_breaks.py`, so it lists every new closed member and nothing else.
+
+| Closed vocabulary and field binding | New member |
+| --- | --- |
+
+**New fields on models that forbid unknown fields.** A 0.10 format reader refuses a row that fills one of them, as
+`extra="forbid"` refuses any column it does not know:
+
+- **`ResolutionRow.dbsnp_history_release`** (RM501): the dbSNP history snapshot read for an Ensembl miss. It is
+  outside `resolution_signature`. Only an offline run that reads the new lane fills it.
+- **`LiteratureRow.supplementary_files`** (RM496): whether the source reports supplementary files for the article.
+  It is outside `literature_signature` and enters `literature.parquet`, so it moves `artifact.digest` where it is
+  stated.
+
+A 0.11 reader accepts the rows an early 0.11 build wrote, before round 2 moved the history label out of
+`source_release`: a validator rewrites a placed merge of that spelling once, on load.
+
+**Enricher vocabularies a consumer may pin.** Two closed sets in `just-dna-enricher` gain a member. Nothing in the
+format validates them, so they break only a consumer that hard-codes the set:
+
+- `locations.LANE_STATES` gains `unreadable` (round 1's (c)): `cache status`, `pull` and `prepare` report a lane
+  whose directory the operating system refused to inspect, with the path and the error, and go on with the others.
+- `enrich.rederive_words.DRIFT_CASES` gains `lost_placement` (round 2's K3): a re-derivation whose fresh answer has
+  no position, where the recorded row had one.
+
+### 1.1 Offline placement of merged and unsupported rsIDs (RM501, S181)
+
+An rsID the Ensembl snapshot does not hold is now asked of a new lane, `dbsnp_history`, built from dbSNP build 157's
+`refsnp-merged` and `refsnp-unsupported` archives (the same dbSNP build as the Ensembl snapshot).
+
+- **A merged rsID** keeps its authored spelling. The row records `rsid_status=merged`, the final target in
+  `rsid_current`, and the target's coordinates from the Ensembl snapshot; `source_release` names the Ensembl release
+  and `dbsnp_history_release` the history snapshot. A merge with several placed targets is `ambiguous` among them,
+  under RM502's rules (§ 1.3). A target the snapshot lacks stays `not_found` with that reason.
+- **An unsupported rsID** (dbSNP lost every observation behind it) is placed from dbSNP's last GRCh38 record and
+  marked `rsid_status=withdrawn`, with `authority=dbsnp`. That is a behaviour change (§ 1.2).
+- **Misses name their cause.** An rsID absent from both archives gets its own reason, distinct from a failed lookup.
+  Under `strict`, `unresolved_positions` now says "dbSNP may have merged or retired them. Re-derive with the dbSNP
+  history snapshot." for misses with no recorded history read, and "dbSNP history was read and supplied no
+  placement" for the others, each group with its count and examples (COMPILER.md's catalogue).
+- **A damaged or partial snapshot** (a member missing) holds no snapshot: `cache status` says the place is
+  `occupied`, `cache prepare` pulls over it, and an offline enrichment treats its misses as could-not-ask, so a
+  re-derivation keeps the placements it recorded.
+- **Provisioning:** `just-dna-enricher cache pull --only dbsnp_history` from the hub (`just-dna-seq/dbsnp_history`),
+  or `JUST_DNA_DBSNP_HISTORY_CACHE` naming a local copy. `dbsnp-history build --source DIR` cuts the lane from local
+  archives, checking both archives' published checksums before downloading either, and `dbsnp-history publish`
+  uploads a built snapshot (publisher only). NCBI places no restriction on use; `sources.csv` gets a `dbsnp` row
+  when a run reads the lane.
+
+### 1.2 Behaviour change: a module citing a dbSNP-unsupported rsID refuses in both modes
+
+`withdrawn` refuses under `best_effort` as well as `strict` (RM207's rule). 0.10 never produced it automatically, so
+it fired only where a curator recorded a retraction. From 0.11 an offline enrichment records it for every rsID dbSNP
+lists as unsupported, and a module citing one now refuses under `best_effort` too, where 0.10 offline warned on a
+`not_found`. The check reads every resolution subject table: `variants.csv`, each positional table's `variant_key`,
+and a study's `proxy_rsid` (round 2's D1).
+
+**The remedy is the module's:** drop the rsID and keep the coordinates. The registry's `pathogenic@2.0.0` is the
+known case (rs2152382691); its strict sweep refused before, and now refuses for the true reason.
+
+### 1.3 An ambiguous rsID keeps its recorded pick, and strict names the overlay (RM502)
+
+A re-derivation keeps a recorded `ambiguous` candidate rather than re-picking in string order, and otherwise takes
+the lowest rs-number. Strict's refusal now names the remedy a sweep can apply: two `update` rows in `overrides.csv`
+targeting `resolution.csv` (`field=rsid` to the chosen candidate, `field=status` to `resolved`), or, for an ambiguous
+dbSNP merge, keep the authored rsID and record the verified target in `rsid_current` with its placement. The
+refusal's pinned phrases are in COMPILER.md. Merge provenance (`dbsnp_history_release`, the Ensembl
+`source_release`) survives reverse, so a recompile credits both sources and gives the same remedy.
+
+### 1.4 A body miss settles a quote only when the article has no supplementary files (RM496)
+
+The literature pass records the source's answer in `supplementary_files` and names articles whose supplements it did
+not search. `manifest.literature.quotes_checked` now counts hits from either text, and a fulltext miss only when
+`supplementary_files` is false.
+
+- **A row written by 0.10 or earlier has a blank flag**, so a 0.11 reader settles only its hits until literature
+  enrichment is re-run. An online run back-fills the flag without refetching the article.
+- **Manifests compiled before 0.11 may overstate `literature.quotes_checked`.** Re-run literature enrichment, then
+  recompile, to publish the corrected denominator.
+- **Upgrade the reader (format) before writing the column** (§ 1.0).
+- Europe PMC's `hasSuppl=N` is not trusted as a negative (round 1's (b)): it leaves the flag blank and keeps an
+  earlier `true` on re-derivation. Only an authored `false` settles a body miss.
+
+### 1.5 Cache lanes and readers report what they could not inspect
+
+- **An unreadable lane** (round 1's (c)) is `unreadable` in `cache status` with its path and the operating system's
+  error; pull and prepare report the failed inspection before provisioning over a copy they could not check. An
+  enrich run with HLA names completes when it cannot list the IPD-IMGT/HLA directory, and its verification record
+  says why the check was skipped. `draft-panel`, `civic reproduce` and `hint variant` report an unreadable ClinVar,
+  CIViC or PubMind table the same way and finish, where they raised.
+- **A damaged IPD-IMGT/HLA snapshot** (RM473) is checked against the digests in its `release.json` each time the
+  enricher resolves it; `cache status`, `pull` and `prepare` name the file that failed, and `enrich` withholds the
+  HLA check with the same reason.
+
+### 1.6 Smaller changes
+
+- **Gene lookups through the registry's proxy** (RM459): folded and joined gene lookups on clinpgx, cpic,
+  drug_labels and civic use the proxy when every reply describes the comparison the local reader uses. A reply that
+  omits it sends the lookup to Hugging Face, and with Hugging Face off the run says could-not-ask with the reason.
+  Whole-cell exact lookups still work with registries older than 0.35.
+- **The answer store replays anchored Ensembl indels** without a sequence read (RM472); a raw-only 0.10 entry gains
+  its anchor on the first successful read.
+- **HLA names** are checked in `allele_function.csv`, `haplotypes.csv` and both diplotype members (RM475); the
+  verification record lists the tables read, and a name counts once.
+- **The genotype-mismatch check reads `conclusion_lay` and `conclusion_concise`** as well as `conclusion` (RM474).
+  `conclusion_names_other_genotype` text gains "Register: {field}." at the end; the same slip in two fields gives
+  two warnings.
+- **One fill warning per mirrored site** (RM481): `rsid_genotype_reads_as_two_events` counts each mirrored position
+  under an rsID once, and the sentence gives each genotype's fill (COMPILER.md's catalogue).
+- **Report lines a reader may grep:** with the answer store off, `Live lookups (answer store off)` replaces the
+  `Answer store … stored=0` lines (RM486).
+- **FASTA reads** (RM479, RM480): a FASTA removed mid-run withholds the affected reads with the file and the error
+  class, and the identity cache re-hashes a contig when the file's change time or inode moves.
+- **Concurrency** (RM476): release probes and FASTA hashes run in parallel, and a busy SQLite transaction is retried
+  once before the store turns off.
+- **Sidecar permissions** (RM477): `layout.atomic_writer` gives a new file `0o666 & ~umask` and keeps the mode of the
+  file it replaces. A sidecar 0.10 wrote is `0600` and stays so; `chmod` it once to share it.
+- **Removed:** `just_dna_compiler.resolution.MirroredSettlement`, an unused record of the compiler's internals (C4).
+  It is not restored (round 2's D6).
+- **Tests only:** the warning-text walk covers every enricher module (RM469); CI fails on a checkout without release
+  tags (RM478); the public-name walk checks constants and type aliases (RM482); no enricher test reads the
+  developer's cache base unless it says so (RM503).
+
+### 1.7 Names added, documented
+
+The tier references name every public definition added since `v0.10.0`, constants and type aliases included (RM482's
+walk). The new lane's are in [ENRICHER.md](ENRICHER.md).
+
+### 1.8 What a recompile moves
+
+Measured at the cut (RELEASE_CYCLE § Minors step 9) and written here then: `release_records.RELEASE_RECORDS["0.11.0"]`
+and the enricher's `DERIVATION_RECORDS["0.11.0"]`.
+
+---
+
+## 2. What to change
+
+### Upgrade order
+
+1. **Format first, everywhere a derived table is read** (§ 1.0): raise `just-dna-format>=0.11.0` in every reader
+   before any 0.11-enriched `resolution.csv` or `literature.csv` reaches it.
+2. **Then the compiler and the enricher**, all on `>=0.11.0`.
+3. **`uv lock`**, regenerated, committed with the floors.
+4. **Ask both release questions for what you hold**: `needs_recompile(stamp, "0.11.0")` and
+   `needs_rederive(from, "0.11.0", table)` (§ 1.8).
+5. **Per box that enriches offline:** `cache pull --only dbsnp_history` (§ 1.1).
+
+### Changes, by surface
+
+1. **If you enrich offline:** pull `dbsnp_history`, then re-derive `resolution.csv` where the Ensembl snapshot missed
+   rsIDs (§ 1.1). Without the lane, those misses stay as 0.10 left them, and strict says so.
+2. **If you sweep published modules under `best_effort`:** a module citing a dbSNP-unsupported rsID now refuses
+   (§ 1.2). Drop the rsID and keep the coordinates.
+3. **If you settle ambiguous rsIDs:** use the overlay rows strict's refusal names (§ 1.3), not an edit to the derived
+   table.
+4. **If you show `literature.quotes_checked`:** re-run literature enrichment and recompile (§ 1.4).
+5. **If you hard-code `LANE_STATES` or `DRIFT_CASES`:** add `unreadable` and `lost_placement` (§ 1.0).
+
+---
+
+## 3. Per-consumer check / change lists
+
+Written from this repository's own record of each consumer (the liaison's notes, the consumers' suggestions in
+[CONSUMER_SUGGESTIONS_HISTORY.md](CONSUMER_SUGGESTIONS_HISTORY.md)); no consumer checkout was re-read for this file.
+
+### just-dna-registry (spec storage, catalog, serving)
+
+The consumer RM501 (S181) and RM459 were built for.
+
+**Change**
+
+1. **Raise the format floor on every server first** (§ 1.0): its re-derive writes `resolution.csv` rows a 0.10
+   reader refuses once it reads the new lane.
+2. **Pull `dbsnp_history` on its offline re-derive hosts** (§ 1.1), and re-derive the modules whose rsIDs the Ensembl
+   snapshot missed.
+3. **Edit `pathogenic@2.0.0`** (§ 1.2): drop rs2152382691 and keep its coordinates. The liaison tells the registry
+   before the cut.
+
+**Check**
+
+4. Its proxy gene lookups describe the comparison (§ 1.6, RM459); a reply that does not is asked of Hugging Face.
+5. Strict sweeps over ambiguous rsIDs name the overlay remedy (§ 1.3).
+
+### just-dna-lite (reference consumer, the annotating engine)
+
+**Change**
+
+1. **Raise the floors together**, format first (§ 2).
+
+**Check**
+
+2. A renderer of `literature.quotes_checked` reads a smaller, corrected number after a re-derive and recompile (§ 1.4).
+
+### just-dna-pipelines (inside just-dna-lite)
+
+**Check**
+
+1. Its wrapped enricher CLI gains `dbsnp-history build` and `dbsnp-history publish`, and `cache pull --only
+   dbsnp_history` (§ 1.1).
+2. `cache status` may report `unreadable` for a lane (§ 1.5).
+
+### just-module-creator (the MCP authoring plugin)
+
+**Change**
+
+1. **Teach the withdrawn remedy** (§ 1.2) and the overlay remedy for an ambiguous rsID (§ 1.3).
+
+**Check**
+
+2. `conclusion_names_other_genotype` now fires per register (§ 1.6); a hand-kept list of warnings does not see it.
+
+---
+
+## 4. Known issues
+
+What 0.11 ships with, known and not fixed. Each line names its review finding; the cut files each in the next
+minor's roadmap with its `RMn`. None returns a wrong answer; each withholds, warns too little, or costs time.
+
+- **A merge into a target that later became unsupported** has no Ensembl target placement, and the history pass does
+  not follow it into the unsupported archive (round 2's D2, the chain case; RM501's Residuals).
+- **The ambiguous refusal reads `variants.csv` only**, so an rsID recorded `ambiguous` in another subject table
+  compiles unchallenged (round 2's D1, its ambiguous half; under RM502, decided after desk #645).
+- **The CIViC, ClinVar, PubMind, MITOMAP-miss and CPIC readers still call `LaneResolver.__call__`** in `enrich` and
+  the drafters, so an unreadable lane can read as "no snapshot" (round 1's (c), carried; RM473's Residuals).
+- **Two threads and a FASTA replaced mid-run** can share a stale identity (round 1's G1; older than 0.11).
+- **Pending the pm's placement:** after reverse, strict's refusal for a history miss names no history cause, because
+  reverse writes no row for a miss (round 2's item 4 from the Grok read; never the wrong advice).
+- **Carried, unchanged:** placement readers that bypass `usable_loci` (RM388, parked); the enricher does not say what
+  compile will refuse (RM390, parked).

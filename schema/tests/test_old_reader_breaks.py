@@ -12,7 +12,7 @@ import pytest
 
 _ROOT = Path(__file__).resolve().parents[2]
 _PACKAGE = Path("schema/src/just_dna_format")
-_TAG = "v0.9.0"
+_TAG = "v0.10.0"
 
 
 def _vocabularies(source: Path) -> dict[str, list[str]]:
@@ -47,9 +47,9 @@ def test_upgrade_note_lists_new_closed_members(
     tmp_path: Path, git_output: Callable[..., str | None], release_tags: list[str]
 ) -> None:
     if _TAG not in release_tags:
-        pytest.skip("no full history with v0.9.0 here; nothing to measure")
+        pytest.skip("no full history with v0.10.0 here; nothing to measure")
     new = _new_closed_members(tmp_path, git_output)
-    note = (_ROOT / "docs/INTEGRATION_0_10.md").read_text(encoding="utf-8")
+    note = (_ROOT / "docs/INTEGRATION_0_11.md").read_text(encoding="utf-8")
     section = note.split("# Old-reader breaks\n", 1)[1].split("\n#", 1)[0]
     rows = re.findall(r"^\| (.+?) \| `([^`\n]+)` \|$", section, re.MULTILINE)
     declared = {(name, member) for labels, member in rows for name in re.findall(r"`(\w+)`", labels)}
