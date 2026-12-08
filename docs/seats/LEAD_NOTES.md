@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-08 07:00 CET (RM505 merged; the cut waits on the upload alone). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-08 07:00 CET (cut prep done; the cut waits on the upload). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -43,77 +43,32 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **2026-12-08 ~08:30 CET (unattended, session 70f6e9f4): cut prep that needs no hub, done on 0.11 (head 3409cb84,
-  CI dispatched).** Step 7 ran (gate tests, strict docs green). Versions 0.11.0 + floors + lock, RELEASE_RECORDS and
-  DERIVATION_RECORDS["0.11.0"] measured (9d1f68dc; full suite 9238 passed, the 5 red the known corrupt-cache tests;
-  sweep trees in `.worktrees/011/data/interim/sweep-0.11.0/`, BEFORE = published 0.10.0 wheels, polars 2.2.0 both
-  sides). INTEGRATION_0_11 § 1.8 measured, § 4 names RM506-RM510 (filed on main 34ae0988; pm told 648020567).
-  INTEGRATION_0_10 archived to history/, CONSUMING § 7 written (3409cb84). **Left before the upload:** the guides'
-  digests and refreshed outputs (HBB counts, strchive label, the COMPILING manifest JSON), re-run on 0.11 HEAD.
-  **After the upload:** `cache pull --only dbsnp_history`, compare the hub's LFS sha256 with the two below, `cache
-  status`, ENRICHING's dbsnp_history section (run every command), close ROADMAP_0_11 (items to ROADMAP_HISTORY,
-  TOC rows shipped, ROADMAP_0_12 opened with RM506-RM510), INTEGRATION_0_11's status line and the nav's "(draft)",
-  CHANGELOG cut heading, merge into main, dists, network gates, CI at the cut commit.
-- **0.11 at 277e1f83, pushed. The cut waits on two things: the dbsnp_history upload (desk #647) and the pm's
-  placement of round 2's item 4** (sent 647988823, again 647991473): Grok read FAIL on D2's "a field reverse keeps":
-  reverse writes no row for a miss, so lap 2's strict refusal names no history cause (never the wrong advice); now
-  under RM501's Residuals. Do not cut past the pm's answer.
-  Round 2 merged d1a10155 (Codex: K1+D7, K2, D1 withdrawn half, D2, D3, D5; the lead: N1). 277e1f83 corrects N1: an
-  incomplete history snapshot is could-not-ask in enrichment (a re-derivation keeps recorded placements; reproduced
-  S181's symptom first), status occupied, prepare pulls. Full suite 9211 passed before 277e1f83's docs edits (only
-  the two disk-corrupt resolver tests red), targeted tests after. aca644e3 restored a blank line CI's ruff format
-  check needed; 639570c5: C3 status lines, RM501 in the scope (16 items), D4 counts. CI dispatched on 0.11 (run
-  47975615860, at 639570c5): read it. The snapshot awaiting upload re-checked under 0.11 HEAD (status present, both
-  lookups, dry run 3 files).
-  **Status-line convention:** an item in ROADMAP.md stays `**Status** open — **a minor, built …**` until it ships
-  (the triage counter, `schema/tests/test_triage_tools.py`); ROADMAP_0_11 entries read `built, merged into 0.11`.
+- **0.11, 2026-12-08 ~09:15 CET (session 70f6e9f4, unattended): every cut step that needs no hub is done; head 983faa46,
+  CI run 47998958093 at 3409cb84 (read it; dispatch again at the cut commit).** Versions 0.11.0, floors, lock;
+  RELEASE_RECORDS and DERIVATION_RECORDS["0.11.0"] measured (9d1f68dc, evidence fixed 983faa46). Sweep trees kept in
+  `.worktrees/011/data/interim/sweep-0.11.0/` (BEFORE = published 0.10.0 wheels, polars 2.2.0 / Python 3.14.8 both
+  sides): **re-run `sweep before <fresh dir> --spec-root reference_examples/ --release 0.11.0` at the cut commit.**
+  Full suite 9238 passed at 9d1f68dc (the 5 red: the corrupt-cache tests below). INTEGRATION_0_11 § 1.8 measured, § 4
+  names RM506-RM510 (filed on main 34ae0988). INTEGRATION_0_10 archived, CONSUMING § 7 (3409cb84). The publish dry
+  run re-rehearsed at 3409cb84: 3 files, both sha256 as below.
+  - **Waiting on the pm: RM508's placement** (648023834, `wait:`): (a) a patch built into 0.11 now, (b) the known issue
+    as filed. Default (b), nothing started. On (a): Codex build in a worktree off 0.11, as RM505.
+  - **Left before the upload:** the guides' digests and refreshed outputs (HBB counts, strchive label, the COMPILING
+    manifest JSON), every command re-run on 0.11 HEAD; then the strict build alone.
+  - **After the upload:** `cache pull --only dbsnp_history`, compare the hub's LFS sha256 with the two below, `cache
+    status`, ENRICHING's dbsnp_history section (run every command), close ROADMAP_0_11 (items to ROADMAP_HISTORY,
+    TOC rows shipped, ROADMAP_0_12 opened with RM506-RM510), INTEGRATION_0_11's status line and the nav's "(draft)",
+    CHANGELOG cut heading, the sweep re-run, merge into main, dists, `JUST_DNA_NETWORK_TESTS=1 uv run pytest
+    enricher/tests/test_prerelease_gates.py`, CI at the cut commit. Publishing is the person's.
+  - `scratchpad/v010` (a detached v0.10.0 worktree on tmpfs, made for the vocabulary diff) is registered:
+    `git -C /data/sources/just-dna-compiler worktree remove /tmp/claude-1000/s/881902187527/scratchpad/v010`.
 - **Snapshot verified 2026-12-08 04:30 CET** (after the liaison's disk warning 647991884): buffered = O_DIRECT, full decode,
   and a rebuild from the archives byte-identical. sha256 merged.parquet `6c2d063bb90e356464ab09b35e6332a2981aa91fdf27a43f9908cd5706016763`,
   unsupported.parquet `3f4c8a91817ecdf859e8d50b9bef5094a258872bcf27e381fa277e844ae823d4`: after the upload, compare the hub's LFS
   sha256 with these before calling the lane green. pm told of the trial/build subset counts (647995971, info).
-- **INTEGRATION_0_11 drafted** (81e4be33 on 0.11; the old-reader test now reads it against v0.10.0, empty table). Left for
-  the cut: § 1.8 from the sweep, versions, RMns for § 4's known issues in the next minor's roadmap, item 4's line.
-- **CI green** at 277e1f83 (run 47978001869: pytest 3.13 and 3.14, ruff, docs site). Dispatch again at the cut commit.
-  Strict docs build green locally at 81e4be33.
-- **Docs pass (step 8) ran** at 81e4be33 (find-only): every guide command ok except moved digests (0.11's
-  `resolution_loci` field), data drift in shown output, and the 0.11 surfaces no guide mentions. Apply at the cut;
-  the list is in the 2026-12-08 handoff. fe56d885 fixed INTEGRATION_0_11 (caches.LANE_STATES; the digest move).
-  **The prose half is applied** (9df60ce6 on 0.11: COMPILING "The refusals new in 0.11", ENRICHING `unreadable`,
-  `lost_placement`, the two builders; CI run 47987358639 dispatched). Left for the cut: every digest, the refreshed
-  outputs (HBB counts, strchive label, manifest JSON), ENRICHING's `dbsnp_history` lane section (needs the hub),
-  CONSUMING "What 0.11 added" (`needs_rederive` answers only once DERIVATION_RECORDS["0.11.0"] exists), the links
-  to INTEGRATION_0_11 in index/CONSUMING.
-- **RM505 merged into 0.11** (8c7e68b2; build 07b201b6 by Codex). At merge the lead removed the build's strict
-  exemption (strict refuses core-unreachable subjects like any could-not-ask) and documented `parquet_reads`. Full
-  suite 9236 passed; the 7 red were the corrupt real cache (resolver_integration x2, test_opentargets x3, liaison told
-  648013142) and the two public-name tests, fixed before the merge. CI run 47991635828 dispatched. At the cut:
-  INTEGRATION_0_11 names RM505 (new public `EnsemblReferenceUnavailable`, `ClinVarReferenceUnavailable`), and its
-  Residuals (a ClinVar-only offline run whose own read fails can still write `not_found`) gets an RMn.
-  `.worktrees/011-rm505` unlocked: `git -C /data/sources/just-dna-compiler worktree remove .worktrees/011-rm505 &&
-  git -C /data/sources/just-dna-compiler branch -d build/011-rm505`. Its venv cannot install the docs group (NTFS).
-- **Item 4 placed** (the pm, 648006039): a known issue in INTEGRATION_0_11, next minor, its own RMn filed at the cut
-  and named in RM501's Residuals; the `dbsnp_history_release` old-reader note stays (it is in the draft).
 - **The upload:** desk [#647](https://github.com/fogbank-isles/desk/issues/647), the person's one command
   (`dbsnp-history publish` from `.worktrees/011`). After it: `cache pull --only dbsnp_history` here, `cache status`.
   **No cut with an unpublished lane.**
-- **The cut, next** (RELEASE_CYCLE § Minors steps 7-9; prep what does not need the upload now):
-  - INTEGRATION_0_11 (drafted, 81e4be33; check at the cut that it holds): old-reader notes: `supplementary_files`, LANE_STATES `unreadable`, DRIFT_CASES
-    `lost_placement` (K3), **`ResolutionRow.dbsnp_history_release`** (new field: a 0.10 reader refuses a 0.11
-    resolution.csv carrying it; an upgrade validator rewrites early-0.11 placed-merge rows), `rsid_status=withdrawn`
-    emitted offline (refuses both modes, every subject table); the behaviour change the pm asked for (a module citing
-    a dbSNP-unsupported rsID now refuses under best_effort; remedy: drop the rsID, keep the coordinates; the liaison
-    tells the registry about pathogenic@2.0.0 / rs2152382691); D6 (`MirroredSettlement` removed in a minor, not
-    restored); RM496's notes (below); known issues: G1, D2's chain case, the r1b LaneResolver gap (RM473 Residuals),
-    item 4's lap-2 clause if the pm places it so; next minor: D1's ambiguous half (RM502, desk #645).
-  - Then step 7 (release-gate sweep), step 8 (docs pass: re-run every user-guide command on 0.11), step 9 (versions,
-    floors, lock, CHANGELOG cut heading, release record, DERIVATION_RECORDS, merge into main, dists,
-    `JUST_DNA_NETWORK_TESTS=1 uv run pytest enricher/tests/test_prerelease_gates.py` green). Publishing is the person's.
-  - **INTEGRATION_0_11 must say (RM496):** a pre-0.11 `quote_source=fulltext` row has a blank `supplementary_files`,
-    so a 0.11 reader settles only its hits until literature enrichment is re-run (an online run back-fills the flag
-    without refetching); manifests compiled before 0.11 may overstate `literature.quotes_checked`; upgrade the
-    reader (format) before writing the column.
-  - **Open for the cut:** RM482's build flagged INTEGRATION_0_10's status line and § 1.9's polars version as possibly
-    stale; unverified.
 - **Kit pin v0.1.346** since 2026-12-08 05:10 CET; vendored triage tools match it.
 - **Docs build in a fresh worktree:** `uv run --group docs` failed to install mkdocs-material on NTFS (os error 22,
   hardlink and copy both) and left a half-installed package; `uv sync --all-packages --group dev --group docs`
@@ -128,7 +83,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   grep`, never `grep -r`; merge the target into a build branch first when a sibling landed (desk #642); Codex leaves
   lists uncapped and narrows registries (desk #643), and misses the public-name docs walk (r1b).
 - **Worktrees unlocked for the person:** 011-rm476, 459, 474, 477, 481, 472, 478, 479, 486, 482, 480, 473, 475, 496,
-  rm469-fill, 011-r1a, 011-r1b, 011-r1c, main-rm502, 011-rm501, 011-r2; each `git -C /data/sources/just-dna-compiler worktree remove .worktrees/NAME
+  rm469-fill, 011-r1a, 011-r1b, 011-r1c, main-rm502, 011-rm501, 011-r2, 011-rm505; each `git -C /data/sources/just-dna-compiler worktree remove .worktrees/NAME
   && git -C /data/sources/just-dna-compiler branch -d build/NAME` (rm469-fill's branch is `build/011-rm469`).
 - **RM503 built (b2bc5513, main, uncut; rides the 0.11 cut):** `no_ambient_caches` autouse, opt-out
   `@pytest.mark.ambient_caches(reason=...)`. pm told (647877504). Also 20b360f4: a ClinVar draft test red on any machine
@@ -154,7 +109,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## Open decisions
 
-None open.
+- RM508's placement, asked of the pm 2026-12-08 (648023834, `wait:`); default: a known issue, next minor.
 
 reflect after 2026-11-24: classes/base/BASE.md as of v0.1.231 (a done-claim is checked from where the person
 looks; read 2026-11-17, no concern).
