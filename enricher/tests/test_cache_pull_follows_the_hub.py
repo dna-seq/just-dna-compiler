@@ -739,7 +739,7 @@ def test_the_three_provisioning_call_sites_pass_the_intent() -> None:
 
     assert hub_calls(caches) | hub_calls(cache_commands) == {
         "_present_or_completed",
-        "prepare_lane",
+        "_prepare_lane",
         "cache_pull_",
     }
 

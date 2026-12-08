@@ -44,11 +44,12 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from just_dna_format.normalize import now_utc_iso
-from just_dna_format.snapshot import SnapshotRelease, SnapshotWrite, begin_snapshot_write, read_release
+from just_dna_format.snapshot import SnapshotRelease, SnapshotWrite, begin_snapshot_write
 from pydantic import ValidationError
 
 from just_dna_enricher._rcrs import RCRS
 from just_dna_enricher.clinvar_build import chrom_parquet_name
+from just_dna_enricher.lane_io import inspected_release, is_directory, readable_file
 from just_dna_enricher.mitomap import MitomapError
 from just_dna_enricher.mitomap_build import (
     CITATIONS_PARQUET as MITOMAP_CITATIONS_PARQUET,
@@ -157,7 +158,7 @@ def parent_pin(directory: Path | None) -> dict:
     """
     if directory is None:
         return {}
-    release = read_release(Path(directory))
+    release = inspected_release(Path(directory))
     return _pin_of(release) if release is not None else {}
 
 
@@ -187,7 +188,7 @@ def stale_parents(miss_dir: Path, *, parents: dict[str, Path] | None = None) -> 
             # A pin this module cannot read cannot be compared; that is not the parent moving.
             continue
         directory = located.get(name) or (Path(block["path"]) if block.get("path") else None)
-        if directory is None or not directory.is_dir():
+        if directory is None or not is_directory(directory):
             continue
         current = parent_pin(directory)
         if current and current != recorded:
@@ -197,7 +198,7 @@ def stale_parents(miss_dir: Path, *, parents: dict[str, Path] | None = None) -> 
 
 def read_miss_release(directory: Path) -> SnapshotRelease:
     """A miss snapshot's `release.json`, or an empty record when it is absent or unreadable."""
-    return read_release(Path(directory)) or SnapshotRelease()
+    return inspected_release(Path(directory)) or SnapshotRelease()
 
 
 def miss_dataset_label(release: SnapshotRelease) -> str | None:
@@ -263,7 +264,7 @@ def _clinvar_calls(clinvar_dir: Path) -> dict[tuple[int, str, str], dict]:
     confident wrong answer this lane could produce.
     """
     parquet = Path(clinvar_dir) / "data" / chrom_parquet_name(CONTIG)
-    if not parquet.is_file():
+    if not readable_file(parquet, MitomapError):
         raise MitomapError(
             f"the ClinVar parent at {clinvar_dir} has no {chrom_parquet_name(CONTIG)}. Refusing: an "
             f"absent parent makes every MITOMAP row look like an increment, which is a claim about a "
@@ -299,7 +300,7 @@ def build_miss_snapshot(mitomap_dir: Path, clinvar_dir: Path, out_dir: Path) -> 
     frames = []
     for name in VARIANT_PARQUET.values():
         parquet = mitomap_dir / "data" / name
-        if not parquet.is_file():
+        if not readable_file(parquet, MitomapError):
             raise MitomapError(
                 f"the MITOMAP parent at {mitomap_dir} has no {name}. Refusing rather than joining "
                 f"the table that is there: a miss count short a source table is measured against a "
@@ -409,7 +410,7 @@ def _write_citations(mitomap_dir: Path, data_dir: Path, frame) -> int:
     """
     source = mitomap_dir / "data" / MITOMAP_CITATIONS_PARQUET
     path = data_dir / CITATIONS_PARQUET
-    if not source.is_file():
+    if not readable_file(source, MitomapError):
         # Not a refusal: the citation table is a second artifact beside the parent's variant tables,
         # and a parent built before it existed still joins. The child records zero links, which reads
         # as "this increment carries no literature" — true, and visible.

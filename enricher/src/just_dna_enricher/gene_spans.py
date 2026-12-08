@@ -35,6 +35,7 @@ from pathlib import Path
 import duckdb
 
 from just_dna_enricher.key_compare import lane_compare
+from just_dna_enricher.lane_io import LaneInspectionError, readable_file
 from just_dna_enricher.locations import SNAPSHOT_DATA_DIRNAME, resolve_mane_reference
 from just_dna_enricher.pharmvar import chrom_from_accession
 
@@ -115,6 +116,13 @@ def _connect(snapshot: Path) -> duckdb.DuckDBPyConnection:
     return con
 
 
+def _mane_snapshot(path: Path | None) -> Path | None:
+    try:
+        return resolve_mane_reference.inspect(path)
+    except LaneInspectionError as exc:
+        raise GeneSpanError(str(exc)) from exc
+
+
 def gene_span(symbol: str, *, mane_cache: Path | None = None) -> SpanLookup:
     """The GRCh38 span MANE gives `symbol`, or a reason there is none.
 
@@ -128,7 +136,7 @@ def gene_span(symbol: str, *, mane_cache: Path | None = None) -> SpanLookup:
     Rows disagreeing on the **contig** is the one case that refuses: that is not a wider gene, it is
     two genes wearing one symbol, and a span spanning both would name a region containing neither.
     """
-    snapshot = resolve_mane_reference(mane_cache)
+    snapshot = _mane_snapshot(mane_cache)
     if snapshot is None:
         return SpanLookup(reason="no_snapshot")
 
@@ -139,7 +147,7 @@ def gene_span(symbol: str, *, mane_cache: Path | None = None) -> SpanLookup:
     # Reading that as "provisioned" is what let a raw duckdb `IOException` reach an operator instead
     # of the sentence naming `mane build`.
     table = _summary_path(snapshot)
-    if not table.is_file():
+    if not readable_file(table, GeneSpanError):
         return SpanLookup(reason="no_snapshot")
 
     try:
@@ -239,9 +247,9 @@ def genes_covering(
     question is which genes are within reach *of this position*, and the Atlas names the gene it
     attributes. Candidates come back ordered by `(start, gene)`, never in the snapshot's row order.
     """
-    snapshot = resolve_mane_reference(mane_cache)
+    snapshot = _mane_snapshot(mane_cache)
     table = _summary_path(snapshot) if snapshot is not None else None
-    if table is None or not table.is_file():
+    if table is None or not readable_file(table, GeneSpanError):
         return NearbyGenes(reason="no_snapshot")
     try:
         con = _connect(snapshot)

@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-07 — 0.11 review round 1, (c): cache lanes report failed filesystem inspections (a minor, for 0.11)
+
+On a shared cache base, `cache status` reports an unreadable lane with its path and the operating
+system's error, and continues with the other lanes. Pull and prepare report the failed inspection
+before provisioning over a copy they could not check. An enrich run with HLA names completes when
+it cannot list the IPD-IMGT/HLA directory. Its verification record says why the check was skipped.
+
 ## 2026-12-07 — RM475: HLA assignment checks cover haplotype definitions and both diplotype members (a minor, for 0.11)
 
 `enrich` checks names in all three PGx name-bearing tables against the pinned IPD-IMGT/HLA

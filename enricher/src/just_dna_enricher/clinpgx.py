@@ -42,6 +42,7 @@ from just_dna_format.vocab import MULTI_SEP, validate_phenotype_categories
 from just_dna_enricher.download import ensure_clinpgx_snapshot
 from just_dna_enricher.drafting import drafted_unchanged
 from just_dna_enricher.key_compare import lane_compare
+from just_dna_enricher.lane_io import readable_file
 from just_dna_enricher.licensing import (
     CLINPGX_TERMS,
     check_declared_use,
@@ -209,7 +210,7 @@ def load_snapshot(reference: Path) -> tuple[list[dict], SnapshotRelease]:
     """
     reference = Path(reference)
     parquet = reference / SNAPSHOT_DATA_DIRNAME / "annotations.parquet"
-    if not parquet.is_file():
+    if not readable_file(parquet, ClinPgxEnrichmentError):
         raise ClinPgxEnrichmentError(f"no ClinPGx snapshot at {parquet}")
     # An absent or unreadable `release.json` states nothing: every field of the record is unstated.
     release = read_release(reference) or SnapshotRelease()
@@ -263,7 +264,7 @@ _RSID = lane_compare("clinpgx", REMOTE_ANNOTATIONS_TABLE, "rsid")
 def _annotations_connection(reference: Path) -> duckdb.DuckDBPyConnection:
     """A connection exposing the snapshot as `annotations`, or `ClinPgxEnrichmentError` naming what failed."""
     parquet = Path(reference) / SNAPSHOT_DATA_DIRNAME / "annotations.parquet"
-    if not parquet.is_file():
+    if not readable_file(parquet, ClinPgxEnrichmentError):
         raise ClinPgxEnrichmentError(f"no ClinPGx snapshot at {parquet}")
     con = duckdb.connect(":memory:")
     try:

@@ -103,6 +103,10 @@ The tests below check each part of the lane. The last two steps also exercise th
       `default_<name>_cache_dir` all exist and are wired into the lane
       (`test_every_lane_resolves_through_the_locations_family`,
       `…pairs_its_resolver_with_the_matching_default_directory`)
+- [ ] a failed directory or payload inspection withholds the verdict and reports the path and
+      operating-system error. Status and prepare exercise every registered resolver
+      (`test_status_and_prepare_withhold_uninspected_lane`), and pull exercises each acquire route
+      (`test_pull_reports_uninspected_default`).
 - [ ] the subdir and the env var are distinct from every other lane's
       (`test_every_lane_names_a_distinct_cache_subdirectory`,
       `test_the_variables_the_module_reads_are_exactly_the_ones_the_lanes_claim`)

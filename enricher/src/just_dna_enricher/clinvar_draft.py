@@ -55,7 +55,13 @@ from just_dna_format.vrs import in_pseudoautosomal_region, normalize_chrom
 from pydantic import ValidationError
 
 from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG
-from just_dna_enricher.clinvar import _citation_breadth, citations_for, clinvar_dataset_label, select_by_gene
+from just_dna_enricher.clinvar import (
+    ClinVarReferenceError,
+    _citation_breadth,
+    citations_for,
+    clinvar_dataset_label,
+    select_by_gene,
+)
 from just_dna_enricher.clinvar_gkm import bare_digest
 from just_dna_enricher.download import ensure_clinvar_snapshot
 from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
@@ -914,15 +920,23 @@ def draft_gene_panel(
     # Grounding evidence, from ClinVar's own literature links. Without this a drafted panel could not
     # compile at all — `studies.csv` is mandatory and the VCF carries no PMIDs — so the provider
     # produced a module that needed evidence nobody could supply. Build it with `clinvar citations`.
-    links = citations_for(reference, [str(r.get("variation_id") or "") for r in records])
-    if not links:
+    try:
+        links = citations_for(reference, [str(r.get("variation_id") or "") for r in records])
+        breadth = _citation_breadth(reference, {pmid for pmids in links.values() for pmid in pmids})
+    except ClinVarReferenceError as exc:
+        links = {}
         warnings.append(
-            "no citations table in the snapshot, so no studies.csv rows were drafted — grounding "
-            "evidence is mandatory, so add it by hand, or run `just-dna-enricher clinvar citations` "
-            "(a published snapshot now carries the table, so re-provisioning an empty cache also gets it)."
+            f"Could not read the ClinVar citations table ({exc}), so no studies.csv rows were drafted. "
+            "Restore read access to the table and rerun the draft."
         )
     else:
-        breadth = _citation_breadth(reference, {pmid for pmids in links.values() for pmid in pmids})
+        if not links:
+            warnings.append(
+                "no citations table in the snapshot, so no studies.csv rows were drafted — grounding "
+                "evidence is mandatory, so add it by hand, or run `just-dna-enricher clinvar citations` "
+                "(a published snapshot now carries the table, so re-provisioning an empty cache also gets it)."
+            )
+    if links:
         studies, dropped, unusable = _study_rows(records, links, max_citations, ambiguous, breadth)
         broad = _broad_citations(studies, breadth)
         if broad:

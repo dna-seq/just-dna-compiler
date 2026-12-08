@@ -1209,7 +1209,13 @@ def _handler_order_faults(source: str) -> tuple[set[str], list[str]]:
         for node in ast.walk(function):
             if not isinstance(node, ast.Try):
                 continue
-            names = [ast.unparse(handler.type) for handler in node.handlers if handler.type is not None]
+            # A handler's position is its index; a tuple handler (`except (A, B):`) names each member there.
+            names = [
+                ast.unparse(member)
+                for handler in node.handlers
+                if handler.type is not None
+                for member in (handler.type.elts if isinstance(handler.type, ast.Tuple) else [handler.type])
+            ]
             if "SnapshotRouteUnavailable" in names and "duckdb.Error" in names:
                 seen.add(function.name)
                 if names.index("duckdb.Error") < names.index("SnapshotRouteUnavailable"):

@@ -110,6 +110,7 @@ from just_dna_enricher.events import authored_event
 from just_dna_enricher.gnomad import GnomadClient, GnomadError
 from just_dna_enricher.grch37 import Grch37Client, diagnose_wrong_build, summarize_build_diagnoses
 from just_dna_enricher.identifiers import IdentifierUnavailable, RsidStatus, check_rsids
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     DRAFTED_LAYERS,
     overlay_answers,
@@ -999,15 +1000,19 @@ def _run_enrichment(
             # and costs nothing, so a module needing no resolution at all must not start failing
             # because an optional comparison went looking. Same argument the ClinVar link below makes,
             # applied to the only case this widening created.
-            if need_pos or need_rsid:
-                raise
+            if isinstance(exc, LaneInspectionError) or isinstance(exc.__cause__, LaneInspectionError):
+                reference = None
+                logger.warning("%s", exc)
+            else:
+                if need_pos or need_rsid:
+                    raise
+                logger.warning(
+                    "Ensembl reference at %s is present but not queryable (%s); the rsID↔coordinate "
+                    "check is recorded as unrun. Rebuild it with `just-dna-enricher cache pull`.",
+                    reference,
+                    exc,
+                )
             snapshot_unusable = True
-            logger.warning(
-                "Ensembl reference at %s is present but not queryable (%s); the rsID↔coordinate "
-                "check is recorded as unrun. Rebuild it with `just-dna-enricher cache pull`.",
-                reference,
-                exc,
-            )
         for rsid in rsid_to_loci:
             source_of_rsid[rsid] = "cache"
         tracker.settle(k for rsid in rsid_to_loci for k in subjects_of_rsid.get(rsid, ()))
@@ -1075,6 +1080,8 @@ def _run_enrichment(
                         clinvar_ref,
                         exc,
                     )
+                    if isinstance(exc, LaneInspectionError) or isinstance(exc.__cause__, LaneInspectionError):
+                        clinvar_ref = None
             if cv_rsid_to_loci or cv_pos_candidates:
                 for rsid, loci in cv_rsid_to_loci.items():
                     if rsid not in rsid_to_loci:
@@ -1369,7 +1376,11 @@ def _run_enrichment(
     # The release each link answered from this run (RM373), by the lane's own label for a snapshot
     # (`CacheLane.release_label`: the manifest's `release_id` for Ensembl, `release.json`'s `dataset`
     # for ClinVar). Stamped on the rows this run writes and on nothing else.
-    cache_release = ensembl_release_label(reference) if reference is not None else None
+    try:
+        cache_release = ensembl_release_label(reference) if reference is not None else None
+    except LaneInspectionError as exc:
+        logger.warning("%s", exc)
+        cache_release = None
     # ClinVar's through `clinvar_dataset_label`, the one function the currency check, the tautology skip
     # and `assertions` read too, so the writer and its readers cannot spell one release two ways.
     clinvar_release = clinvar.clinvar_dataset_label(clinvar_ref)
@@ -2560,7 +2571,7 @@ def _run_enrichment(
         # acquired a `not_found` row naming a cache nobody opened, and an author reading the artifact
         # would have concluded that Ensembl does not have their rsID.
         logger.warning(
-            "%d rsID(s) were not asked of any source: no Ensembl or ClinVar cache is present and "
+            "%d rsID(s) were not asked of any source: neither the Ensembl nor the ClinVar cache could be consulted and "
             "every live link is disabled%s, so no row is written for them — their absence from "
             "resolution.csv means unchecked, never 'the source does not have it'. %s. Provision a "
             "cache with `just-dna-enricher cache pull`, or re-run without --offline.",

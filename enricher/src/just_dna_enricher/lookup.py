@@ -83,7 +83,12 @@ logger = logging.getLogger(__name__)
 
 
 def _brief(exc: Exception) -> str:
-    """A duckdb binder error carries the whole failing query; a hint wants only the reason."""
+    """Keep the OS reason without the local path, or the first line of a query error."""
+    cause = exc.__cause__
+    while cause is not None:
+        if isinstance(cause, OSError) and cause.strerror:
+            return cause.strerror
+        cause = cause.__cause__
     return str(exc).strip().splitlines()[0]
 
 
@@ -396,7 +401,7 @@ def _lookup_from_cache(
                 )
             )
             continue
-        except duckdb.Error as exc:
+        except (duckdb.Error, resolver.EnsemblReferenceError, clinvar.ClinVarReferenceError) as exc:
             # The label, not the path: the path is in `snapshots` for whoever wants it, and the prose
             # stays free of the server's directory layout (S93). duckdb's own first line may still
             # name the file — that is upstream's sentence, kept as evidence.
@@ -806,7 +811,7 @@ def _lookup_clin_sig(
             )
         )
         return
-    except duckdb.Error as exc:
+    except (duckdb.Error, clinvar.ClinVarReferenceError) as exc:
         hint.findings.append(
             Finding(
                 None, "clin_sig", "info", f"ClinVar snapshot unreadable, clin_sig unchecked: {_brief(exc)}"

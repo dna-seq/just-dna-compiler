@@ -43,11 +43,11 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from just_dna_format.resolution import ResolutionRow
-from just_dna_format.snapshot import read_release
 from just_dna_format.spec import VariantRow
 
 from just_dna_enricher.civic_build import CIVIC_PARQUET
 from just_dna_enricher.clinical import comparison_plan
+from just_dna_enricher.lane_io import LaneInspectionError, inspected_release, is_directory, readable_file
 
 logger = logging.getLogger(__name__)
 
@@ -164,7 +164,11 @@ class RefutationComparison:
 
 def _snapshot_release_basis(reference: Path) -> str | None:
     """`status_basis` out of the snapshot's own `release.json`, or `None` when it cannot be read."""
-    release = read_release(reference if reference.is_dir() else reference.parent.parent)
+    try:
+        release = inspected_release(reference if is_directory(reference) else reference.parent.parent)
+    except LaneInspectionError as exc:
+        logger.warning("%s", exc)
+        return None
     return release.status_basis if release is not None else None
 
 
@@ -183,8 +187,8 @@ def civic_snapshot_rows(reference: Path) -> list[dict]:
     Neither reader is imported at module scope for the reason `civic_draft._snapshot_rows` gives: a
     *reader* of a built snapshot must not drag the builder's dev extra in behind it.
     """
-    parquet = reference / "data" / CIVIC_PARQUET if reference.is_dir() else reference
-    if not parquet.exists():
+    parquet = reference / "data" / CIVIC_PARQUET if is_directory(reference) else reference
+    if not readable_file(parquet):
         raise FileNotFoundError(f"no CIViC snapshot parquet at {parquet}")
     try:
         import polars as pl
@@ -227,7 +231,7 @@ def compare_refutations(
         return None
     try:
         rows = civic_snapshot_rows(reference)
-    except FileNotFoundError as exc:
+    except OSError as exc:
         logger.warning(
             "CIViC snapshot at %s could not be read (%s); the refutation check is skipped this run. "
             "Build one with `just-dna-enricher civic build --release <date>`.",

@@ -494,6 +494,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `_refseq` | Versioned GRCh38 chromosome names shared by the FASTA reader and the CIViC and ClinVar GKM builders | stdlib |
 | `sequences` | reference-sequence access (cached), the reference-allele check, and the one left-alignment every pass uses (`left_normalize`, `normalize_locus`, `spelling_verdict`; RM270 writes a fill left-aligned with it); `SequenceProxy.reference_for_read()` opens or rechecks the reference and hands a read the filesystem's own `OSError`, and `SequenceProxy.local_io_problem(exc)` words that error as the read's could-not-ask reason (RM479) | `ga4gh.vrs` |
 | `placement` | **0.8** (RM267): where the run's own link placed each rsID against where ClinVar and ClinVar-GKM place it, and, online, where Ensembl REST places a snapshot indel neither holds — by VRS id, else the left-aligned spelling; a disagreement withholds the rsID | `sequences`, `clinvar`, `clinvar_gkm` |
+| `lane_io` | Local cache probes that distinguish a missing path from an inspection failure and preserve the operating system’s reason (0.11, review round 1): `file_mode`, `entries`, `parquet_files`, `readable_file`, `is_directory`, `parquet_directory` and `inspected_release` answer absence only for a missing path and raise `LaneInspectionError` otherwise; `inspecting(directory, error)` wraps a block the same way, or into the caller's own error type. `LaneResolver` keeps a lane's path-or-`None` reader API (it logs the failure on `lane_io.logger` and answers `None`), and its `.inspect` raises, which `CacheLane.inspect` hands a cache judgement; `locations.inspect_ipd_imgt_hla_reference` is the IPD-IMGT/HLA lane's raising form | `pathlib`, `just_dna_format.snapshot` |
 | `locations` | cache-location resolution — **one `resolve`/`default_dir`/`env_var` triple per lane in `CACHE_LANES`**, paired by a test rather than counted here — plus `.env` and the pull record. The snapshot layout names and `read_release` are imported from `just_dna_format.snapshot` since 0.8 (RM303) and stay importable from here | `platformdirs`, `python-dotenv` |
 | `download` | HuggingFace **snapshot** download, footer-checked and atomic — **one `ensure_*` per lane whose `publish_repo` is set**, which is the registry's own answer to which lanes may be pulled rather than a second list. A lane with no repo is operator-built; see *The caches* | `huggingface_hub` (lazy) |
 | `cpic_build` | **`[dev]`** builder (0.5.1): the whole CPIC PostgREST database → parquets + `release.json` | `polars` (lazy), `cpic` |
@@ -1927,9 +1928,9 @@ provisioned by variable derives the whole set as `{lane.env_var for lane in CACH
 **The status half is `caches.lane_status()` (S91, RM204)**, one `LaneStatus` per lane in registry
 order, and `cache status` renders it — a consumer serving the same answer over HTTP reads the function
 rather than re-writing the loop, which is two projections of one registry. Its `state` is one of
-`LANE_STATES`, four since 0.9: `present`, `absent`, **`occupied`** — the place the lane looks exists, is
+`LANE_STATES`: `present`, `absent`, **`occupied`** — the place the lane looks exists, is
 non-empty and holds no snapshot (a build that failed after its downloads, a payload deleted beside its
-`release.json`, a stray `.part`, a foreign parquet) — and **`stale`**. `occupied` used to print as
+`release.json`, a stray `.part`, a foreign parquet) — **`stale`**, or **`unreadable`**. `occupied` used to print as
 `absent`, which sends an operator to run a pull that `prepare` is going to refuse, since provisioning
 never deletes. `stale` (0.9, review round 1) is a derived lane on disk whose parents moved under it:
 its `CacheLane.stale_reason` (each parent's path as this call resolved it, the call's `locations`
@@ -1945,6 +1946,13 @@ refused index present. A named lane is judged before any unnamed lane of the cal
 the lane's `env_var` if set, else the default), `release` is what the snapshot names, and
 `release_unreadable` is the present-and-unreadable `release.json` — a provenance failure, not a data
 failure.
+When the account cannot inspect the directory or a payload, `state="unreadable"` (0.11)
+withholds the path, release and size. `looked_in` identifies the selected location.
+`unreadable_reason` names the failed path and the operating system's error. A failure while
+measuring the installed size or checking a derived lane's parent also withholds the judgement.
+Other lanes still get their own status. Restore the account's access and retry the command.
+Pull and prepare report a failed local inspection before treating the target as provisionable.
+
 **A host that configures lane paths itself passes them (S154, RM443):** `lane_status(lanes=None,
 locations={name: path_or_None})`. A named lane is resolved with that path and `load_dotenv_file=False`
 and reports it as `looked_in`; `None` is the lane's own ladder (its variable if exported, else the
@@ -2026,7 +2034,9 @@ It returns the selected directory when the files match, or `None` otherwise.
 `cache status` reports `occupied` and names the snapshot path and the failed file. `cache pull`
 and `cache prepare` report the same reason and leave the files available for inspection. Move the
 damaged copy aside and run `cache pull --only ipd_imgt_hla` to provision a fresh copy.
-`enrich` records `no_reference` and that reason for the HLA check, including offline. The check itself is `ipd_imgt_hla_snapshot.read_payload`, which returns the release and the verified
+`enrich` records `no_reference` and that reason for the HLA check, including offline. If a filesystem operation fails, `enrich` records `unreachable` and the path and error instead.
+The run completes with `hla_assignment.findings=None` and without attributing an answer to IPD.
+The check itself is `ipd_imgt_hla_snapshot.read_payload`, which returns the release and the verified
 bytes, and `ipd_imgt_hla_snapshot.payload_problem`, which returns the first file that fails, or `None`;
 `load_lists` reads through it before returning `AlleleLists`, which carries the assigned names, deletion
 descriptions and attribution.
@@ -2680,7 +2690,8 @@ prevent, and a stale group joins to the wrong variants silently.
   `{}` for an absent record or one naming no groups, and `EnsemblGroupReleaseError` for one that is there
   and cannot be read (not UTF-8 or JSON, not an object, `groups` or a group entry not an object), which
   the readers refuse (review round 1): read as no groups, it ended the sticky selection unsaid. A pull
-  repairs it instead of refusing: `ensure_snapshot` moves the record aside under a dated name
+  leaves a record it lacks permission to read in place and reports the error. When the bytes can be read
+  and the record is malformed, `ensure_snapshot` moves it aside under a dated name
   (`pull-record.json.unreadable-<UTC stamp>`, never deleted), writes a fresh one naming the lane's repository
   and the core files the cache's manifest attests (no list without one; never an empty list, which reads as a
   finished pull), with no groups and no release digest, and pulls with this call's groups, keeping every file the manifest
@@ -3101,6 +3112,7 @@ the live VCF header, and ClinVar-GKM reads its own distribution. Neither goes th
 |---|---|---|
 | `Referenced column "clin_sig" not found` | a foreign parquet in `data/` (stale layout, or an old builder) | `cache status`, then move the file aside and rebuild |
 | "present but not queryable" | as above, or a truncated download | remove the file; `cache pull` refetches it |
+| `cache status` says **unreadable** | this account could not inspect the lane or a parent needed for its currency check | check access to the path in the reason, then retry |
 | `cache status` says **occupied** | the directory the lane looks in is non-empty and holds no snapshot — a failed build, a stray `.part`, a foreign file | move it aside (or `cache prune --only <lane>` for a retired file); `prepare` refuses to build over it, by design |
 | `ensure_*` appears to hang | anonymous 429 backoff | set `HF_TOKEN` |
 | a pass says a source was "skipped: --offline and no built snapshot" | exactly what it says | `cache pull`, or `<source> build` |
@@ -6312,6 +6324,10 @@ dropped: `studies.csv` is mandatory grounding, so on a SHOX draft dropping them 
 study at all, and a count is evidence about a paper, never a verdict on a row. ClinVar's own marker, an
 `AssertionMethod` attribute in its XML, is unprobed and would be a builder of its own.
 
+If the drafter cannot read `citations/citations.parquet` for either the PMID links or their
+breadth, it keeps the drafted variants, adds no studies rows and reports the path and filesystem
+error. Once the table is readable, rerunning the draft can fill in the studies.
+
 **The snapshot is found, then provisioned — `--snapshot` used to be required (0.5).** `_resolve_snapshot`
 runs the ladder `enrich()` uses: an explicit path is taken as given (the inject-only escape hatch, and
 what an air-gapped run passes), else the cache locations, else the published snapshot is downloaded unless
@@ -6998,7 +7014,7 @@ caller and `except` order never matters. RM310 was the list shape failing: `cach
 | `pubmind_build` | `PubMindBuildError` | `PubMindUnavailable`, `PubMindRetired` (under the one before it; a 410, RM361) |
 | `upload` | `PublishRefused` (RM368: every refusal a publish raises) | `ModuleNotPublishable`, `SnapshotNotPublishable` (both still a `FileNotFoundError` within 0.8), `PlanChangedError`, `OrphanedSidecarError`, `RemoteMovedError` (RM386: the repo moved after the plan read it), `PublishCollisionError` → `ToolchainDiffersError` (RM342: the two recorded toolchains differ) |
 
-**Snapshot readers — an absent or unreadable cache, deliberately a `FileNotFoundError`**
+**Snapshot readers — missing files and failed inspections**
 
 | module | base type | narrowed by |
 |---|---|---|
@@ -7009,6 +7025,7 @@ caller and `except` order never matters. RM310 was the list shape failing: `cach
 | `download` | `SnapshotNotPublished` | — |
 | `pubmind` | `PubMindReferenceError` | — |
 | `resolver` | `EnsemblReferenceError` | — |
+| `lane_io` | `LaneInspectionError` (an `OSError` while inspecting a local snapshot, including the failed path) | — |
 | `locations` | `EnsemblGroupReleaseError` (RM437: a split Ensembl group not attested to be the core's release, raised by `ensembl_group_dir`) | — |
 
 **Drafting providers, and the licence gate**

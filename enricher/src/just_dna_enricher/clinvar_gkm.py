@@ -57,6 +57,7 @@ from just_dna_format.vrs import vrs_spec_release
 from tenacity import retry
 
 from just_dna_enricher.key_compare import _rsid_token, lane_compare
+from just_dna_enricher.lane_io import readable_file
 from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
@@ -563,7 +564,7 @@ class ClinVarGkmWitness:
         require_polars()
         directory = Path(snapshot_dir)
         path = directory / SNAPSHOT_DATA_DIRNAME / WITNESS_PARQUET
-        if not path.is_file():
+        if not readable_file(path, ClinVarGkmError):
             raise ClinVarGkmError(f"{directory} holds no {SNAPSHOT_DATA_DIRNAME}/{WITNESS_PARQUET}")
         return cls(directory, read_release(directory) or SnapshotRelease(), pl.read_parquet(path))
 
@@ -670,7 +671,7 @@ _RSID = lane_compare("clinvar_gkm", REMOTE_WITNESS_TABLE, "rsid")
 def _witness_connection(reference: Path) -> duckdb.DuckDBPyConnection:
     """A connection exposing the slice as `witness`, or `ClinVarGkmError` naming what could not be read."""
     path = Path(reference) / SNAPSHOT_DATA_DIRNAME / WITNESS_PARQUET
-    if not path.is_file():
+    if not readable_file(path, ClinVarGkmError):
         raise ClinVarGkmError(f"{reference} holds no {SNAPSHOT_DATA_DIRNAME}/{WITNESS_PARQUET}")
     con = duckdb.connect(":memory:")
     try:

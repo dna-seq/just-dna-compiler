@@ -10,7 +10,7 @@ from just_dna_format.base import coordinate_key
 from just_dna_enricher.cli._shared import _DRAFT_PRECONDITION_ERRORS, SequenceURI, sequence_source
 from just_dna_enricher.locations import repro_out
 from just_dna_enricher.sequences import verify_reference_alleles
-from just_dna_enricher.upload import DEFAULT_CIVIC_REPO_ID
+from just_dna_enricher.upload import DEFAULT_CIVIC_REPO_ID, PublishRefused, plan_reference_snapshot
 
 # ── the PubMind snapshot (build only; publish exists in order to refuse) — RM134 § A ────────────
 
@@ -401,7 +401,6 @@ def civic_reproduce_(
     )
     from just_dna_enricher.civic_vcf import CIVIC_VCF_FILE
     from just_dna_enricher.locations import RELEASE_FILENAME, SNAPSHOT_LICENSE_FILENAME
-    from just_dna_enricher.upload import DEFAULT_CIVIC_REPO_ID, plan_reference_snapshot
 
     sequences = None if offline else sequence_source(sequence_uri, offline)
     failures: list[str] = []
@@ -465,13 +464,17 @@ def civic_reproduce_(
         typer.echo(f"     dropped {reason:24s} {count:>6,}")
 
     # 5 ── what would be published
-    plan = plan_reference_snapshot(first.out_dir, DEFAULT_CIVIC_REPO_ID)
-    expected = {f"data/{first.parquet_file.name}", RELEASE_FILENAME, SNAPSHOT_LICENSE_FILENAME}
-    check(
-        set(plan.files) == expected,
-        "the publish plan is data + release.json + LICENSE",
-        ", ".join(sorted(plan.files)),
-    )
+    try:
+        plan = plan_reference_snapshot(first.out_dir, DEFAULT_CIVIC_REPO_ID)
+    except PublishRefused as exc:
+        check(False, "could not prepare the publish plan", str(exc))
+    else:
+        expected = {f"data/{first.parquet_file.name}", RELEASE_FILENAME, SNAPSHOT_LICENSE_FILENAME}
+        check(
+            set(plan.files) == expected,
+            "the publish plan is data + release.json + LICENSE",
+            ", ".join(sorted(plan.files)),
+        )
 
     frame = pl.read_parquet(first.parquet_file) if (pl := _polars()) else None
     if frame is not None:

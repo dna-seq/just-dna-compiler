@@ -52,6 +52,7 @@ from just_dna_enricher.events import (
     no_mint,
 )
 from just_dna_enricher.key_compare import KeyCompare, lane_compare
+from just_dna_enricher.lane_io import LaneResolver, entries, inspecting, parquet_directory, readable_file
 from just_dna_enricher.locations import (
     DUCKDB_NAME,
     ENSEMBL_RSID_INDEX_CACHE_VAR,
@@ -78,11 +79,7 @@ def _has_ensembl_table(con: duckdb.DuckDBPyConnection) -> bool:
 
 def _view_over_parquet(reference: Path) -> duckdb.DuckDBPyConnection | None:
     """Build an in-memory `ensembl_variations` view over the cache's parquet files, or None."""
-    parquet_glob: Path | None = None
-    if (reference / "data").is_dir() and any((reference / "data").glob("*.parquet")):
-        parquet_glob = reference / "data"
-    elif reference.is_dir() and any(reference.glob("*.parquet")):
-        parquet_glob = reference
+    parquet_glob = parquet_directory(reference, EnsemblReferenceError)
     if parquet_glob is None:
         return None
     # DuckDB can't bind a parameter inside CREATE VIEW ... read_parquet(). The pattern is a local
@@ -102,7 +99,7 @@ def _connect(reference: Path) -> duckdb.DuckDBPyConnection:
     """
     reference = Path(reference)
 
-    if reference.is_file() and reference.suffix == ".duckdb":
+    if reference.suffix == ".duckdb" and readable_file(reference, EnsemblReferenceError):
         con = duckdb.connect(str(reference), read_only=True)
         if _has_ensembl_table(con):
             return con
@@ -110,7 +107,7 @@ def _connect(reference: Path) -> duckdb.DuckDBPyConnection:
         raise EnsemblReferenceError(f"{reference} has no ensembl_variations table")
 
     db = reference / DUCKDB_NAME
-    if db.is_file():
+    if readable_file(db, EnsemblReferenceError):
         con = duckdb.connect(str(db), read_only=True)
         if _has_ensembl_table(con):
             return con
@@ -432,6 +429,7 @@ def _note_scan(place: Path, reference: Path, *, explicit: bool = False) -> None:
     )
 
 
+@LaneResolver
 def _rsid_index_beside(reference: Path, explicit: Path | None = None) -> Path | None:
     """The rsID index's files (a glob) to read for `reference`'s rsIDs (RM431), or `None` to scan the core.
 
@@ -445,7 +443,8 @@ def _rsid_index_beside(reference: Path, explicit: Path | None = None) -> Path | 
     the command that builds one where the reader looked (`_note_scan`). A core that cannot be pinned (no
     manifest, a `.duckdb` handed directly) is scanned with nothing said: no index could ever be its.
     """
-    current = core_pin(reference)
+    with inspecting(reference):
+        current = core_pin(reference)
     if current is None:
         return None
     index_dir = resolve_ensembl_rsid_index_reference(explicit, load_dotenv_file=False)
@@ -459,9 +458,10 @@ def _rsid_index_beside(reference: Path, explicit: Path | None = None) -> Path | 
         return None
     payload = index_dir / SNAPSHOT_DATA_DIRNAME / INDEX_GLOB
     # The one verdict `cache status` and `cache prepare` read too, so they call stale what is refused here.
-    moved = _moved_parent(index_dir, reference)
-    if moved is None and any(payload.parent.glob(payload.name)):
-        return payload
+    with inspecting(index_dir):
+        moved = _moved_parent(index_dir, reference)
+        if moved is None and any(path.match(payload.name) for path in entries(payload.parent)):
+            return payload
     if (index_dir, reference) not in _REFUSED_INDEXES:
         _REFUSED_INDEXES.add((index_dir, reference))
         logger.warning(

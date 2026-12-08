@@ -18,6 +18,7 @@ import json
 import logging
 import os
 import shutil
+import stat
 import tempfile
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -32,6 +33,8 @@ from just_dna_format.vocab import VALID_DECLARED_USE, check_vocab
 
 from just_dna_enricher import ipd_imgt_hla_build
 from just_dna_enricher.clinvar import ClinVarReferenceError
+from just_dna_enricher.lane_io import LaneInspectionError, file_mode, inspecting, parquet_files, readable_file
+from just_dna_enricher.lane_io import entries as directory_entries
 from just_dna_enricher.licensing import check_declared_use, snapshot_group_terms
 from just_dna_enricher.locations import (
     ALPHAGENOME_KNOTS_FILENAME,
@@ -323,7 +326,8 @@ _PULLING_RELEASE_KEY = "pulling_release_sha256"
 
 
 def _file_sha256(path: Path) -> str | None:
-    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+    with inspecting(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest() if stat.S_ISREG(file_mode(path)) else None
 
 
 def _write_pull_record(cache_dir: Path, repo: str, files: list[str], *, placed_release: bool) -> None:
@@ -352,7 +356,7 @@ def _carried_groups(cache_dir: Path) -> dict[str, object]:
 
 
 def _set_aside_unreadable_record(cache_dir: Path, repo: str, unreadable: Exception) -> Path:
-    """Move an unreadable pull record aside and write a fresh one naming `repo` (review round 1, item 3).
+    """Move a malformed pull record aside and write a fresh one naming `repo` (review round 1, item 3).
 
     The fresh record names `repo`, the core files the cache's manifest attests (none without one), no release
     digest and no groups, so `_pulled_by_this_repo`
@@ -365,7 +369,7 @@ def _set_aside_unreadable_record(cache_dir: Path, repo: str, unreadable: Excepti
     stamp = now_utc_iso().replace(":", "").replace("-", "")
     aside = cache_dir / f"{PULL_RECORD_FILENAME}.unreadable-{stamp}"
     n = 1
-    while aside.exists():
+    while file_mode(aside):
         n += 1
         aside = cache_dir / f"{PULL_RECORD_FILENAME}.unreadable-{stamp}-{n}"
     record.rename(aside)
@@ -395,10 +399,13 @@ def _set_aside_unreadable_record(cache_dir: Path, repo: str, unreadable: Excepti
 
 def _pull_record(cache_dir: Path) -> dict | None:
     """The pull record's payload, or `None` when there is none or it does not read as an object."""
+    path = cache_dir / PULL_RECORD_FILENAME
     try:
-        payload = json.loads((cache_dir / PULL_RECORD_FILENAME).read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (FileNotFoundError, NotADirectoryError, UnicodeDecodeError, json.JSONDecodeError):
         return None
+    except OSError as exc:
+        raise LaneInspectionError(cache_dir, exc) from exc
     return payload if isinstance(payload, dict) else None
 
 
@@ -500,7 +507,9 @@ def _compare_with_hub(cache_dir: Path, repo_root: str, label: str, follow: _Foll
     as it is. A hub stating no release is `current`, since nothing can be compared.
     """
     follow.repo = repo_root.removeprefix("datasets/")
-    follow.local = follow.release_label(cache_dir)
+    with inspecting(cache_dir):
+        readable_file(cache_dir / RELEASE_FILENAME)
+        follow.local = follow.release_label(cache_dir)
     fs = _hub_filesystem()
     try:
         if fs is None:
@@ -688,7 +697,9 @@ def _provision_snapshot(
     """
     data_dir = cache_dir / "data"
 
-    existing = list(data_dir.glob("*.parquet")) if data_dir.exists() else []
+    with inspecting(cache_dir):
+        directory_entries(cache_dir)
+        existing = parquet_files(data_dir)
     foreign = [p for p in existing if not fnmatch(p.name, filename_glob)]
     for path in foreign:
         # Reported, never removed: this is someone's cache directory, and a file we did not put there
@@ -702,14 +713,15 @@ def _provision_snapshot(
             path.name,
             filename_glob,
         )
-    corrupt = [p for p in existing if not parquet_footer_ok(p)]
-    missing = snapshot_record_missing(cache_dir)
-    # RM372: a complete pull of **another** repo is not this snapshot. The Ensembl lane moved repos
-    # under identical file names, so a record naming the old one used to be returned untouched here.
-    recorded_repo = pull_record_repo(cache_dir)
-    switched_from = pulled_from(cache_dir, hf_repo_prefix)
-    switched = switched_from is not None
-    coverage = manifest_coverage(cache_dir)
+    with inspecting(cache_dir):
+        corrupt = [p for p in existing if not parquet_footer_ok(p)]
+        missing = snapshot_record_missing(cache_dir)
+        # RM372: a complete pull of **another** repo is not this snapshot. The Ensembl lane moved repos
+        # under identical file names, so a record naming the old one used to be returned untouched here.
+        recorded_repo = pull_record_repo(cache_dir)
+        switched_from = pulled_from(cache_dir, hf_repo_prefix)
+        switched = switched_from is not None
+        coverage = manifest_coverage(cache_dir)
     whole = (
         bool(existing)
         and not corrupt
@@ -760,6 +772,8 @@ def _provision_snapshot(
                 return cache_dir
             try:
                 suspect = _differs_from_listing(cache_dir, hf_repo_prefix, filename_glob)
+            except LaneInspectionError:
+                raise
             except OSError as exc:
                 _follow_hub.outcome, _follow_hub.detail = (
                     "unknown",
@@ -787,7 +801,7 @@ def _provision_snapshot(
     # for it). A pull never fetches beside one, on either path (RM445, the pm's call): its builder's
     # description could not describe the mixture, and putting the published bytes in would be the
     # silent overwrite RM420 refuses. So nothing in it is removed or fetched; what it lacks is reported.
-    is_build = (cache_dir / RELEASE_FILENAME).is_file() and not _pulled_by_this_repo(
+    is_build = stat.S_ISREG(file_mode(cache_dir / RELEASE_FILENAME)) and not _pulled_by_this_repo(
         cache_dir, hf_repo_prefix
     )
     if switched:
@@ -860,7 +874,7 @@ def _provision_snapshot(
     logger.info("Found %d remote parquet files", len(remote_files))
     # Check the descriptions before changing the cache, including on a first pull. Staging on the
     # destination filesystem lets us install the exact bytes we checked with an atomic rename.
-    staging_parent = next(p for p in (cache_dir, *cache_dir.parents) if p.is_dir())
+    staging_parent = next(p for p in (cache_dir, *cache_dir.parents) if stat.S_ISDIR(file_mode(p)))
     with tempfile.TemporaryDirectory(dir=staging_parent) as scratch:
         staged_manifest = Path(scratch) / SNAPSHOT_MANIFEST_FILENAME
         try:
@@ -1002,7 +1016,7 @@ def _provision_snapshot(
         # An unrecorded cache stating a release of its own is a builder's (every builder writes one): its
         # `release.json` is the builder's statement about its bytes, and the pre-check above left it alone
         # where that differs from the hub's. With the hub's own label it is kept as it is, on both paths.
-        own_statement = unrecorded and (cache_dir / RELEASE_FILENAME).is_file()
+        own_statement = unrecorded and stat.S_ISREG(file_mode(cache_dir / RELEASE_FILENAME))
         if unattested and _follow_hub is not None and published_release is not None and not own_statement:
             # RM445: `cache pull` asked for the hub's release, and these files are not attested to be it
             # (an unrecorded cache stating none, or kept from a pull of an earlier release, or from one
@@ -1123,7 +1137,7 @@ def _provision_snapshot(
                 if published_release is None:
                     # Asked above, and the repo has none: the old repo's or release's file goes after a
                     # switch or a refresh, as for any root file the repo does not publish.
-                    if replacing and target.is_file():
+                    if replacing and stat.S_ISREG(file_mode(target)):
                         target.unlink()
                         logger.info(
                             "Removed %s: it came with %s, and %s has none.",
@@ -1137,7 +1151,7 @@ def _provision_snapshot(
                     placed_release = True
                     continue
                 release_part.unlink(missing_ok=True)
-                kept_own = target.is_file()
+                kept_own = stat.S_ISREG(file_mode(target))
                 logger.warning(
                     "%s cache at %s keeps %d file(s) nothing attests are the release %s publishes (%s), so "
                     "its %s is not placed: %s",
@@ -1160,7 +1174,7 @@ def _provision_snapshot(
                 tmp_path.replace(target)
             except Exception as exc:
                 tmp_path.unlink(missing_ok=True)
-                if replacing and target.is_file():
+                if replacing and stat.S_ISREG(file_mode(target)):
                     # The old repo's or release's file, describing (or licensing) bytes this pull replaced.
                     target.unlink()
                     logger.info(
@@ -1242,12 +1256,13 @@ def _differs_from_listing(cache_dir: Path, hf_repo_prefix: str, filename_glob: s
         relative = f"{directory}/{name}"
         local = cache_dir / relative
         size = entry.get("size")
-        if not local.is_file() or (isinstance(size, int) and local.stat().st_size != size):
-            differs.add(relative)
-        elif isinstance(size, int) and size <= _LISTING_SHA256_MAX_BYTES:
-            digest = _listing_sha256(entry)
-            if digest is not None and digest != _file_sha256(local):
+        with inspecting(cache_dir):
+            if not stat.S_ISREG(file_mode(local)) or (isinstance(size, int) and local.stat().st_size != size):
                 differs.add(relative)
+            elif isinstance(size, int) and size <= _LISTING_SHA256_MAX_BYTES:
+                digest = _listing_sha256(entry)
+                if digest is not None and digest != _file_sha256(local):
+                    differs.add(relative)
     return frozenset(differs)
 
 
@@ -1443,6 +1458,8 @@ def ensure_snapshot(
     try:
         pulled_groups(cache_dir)
     except EnsemblGroupReleaseError as unreadable:  # the reader's one refusal: a record there and unreadable
+        if isinstance(unreadable.__cause__, OSError):
+            raise LaneInspectionError(cache_dir, unreadable.__cause__) from unreadable
         _set_aside_unreadable_record(cache_dir, SNAPSHOT_REPO_PREFIXES["ensembl"], unreadable)
     path = _provision_snapshot(
         cache_dir,
@@ -1542,7 +1559,7 @@ def _group_is_current(
         and entry.get("release_id") == release
         and bool(entries)
         and all(
-            (cache_dir / e.path).is_file()
+            readable_file(cache_dir / e.path)
             and e.size is not None
             and (cache_dir / e.path).stat().st_size == e.size
             for e in entries
@@ -2045,7 +2062,10 @@ def _provision_root_file_snapshot(
     cannot name.
     """
     target = cache_dir / payload
-    if _json_parses(target):
+    with inspecting(cache_dir):
+        directory_entries(cache_dir)
+        valid = _json_parses(target)
+    if valid:
         if _follow_hub is None or not _compare_with_hub(cache_dir, hf_repo, label, _follow_hub):
             return cache_dir
         if not _pulled_by_this_repo(cache_dir, hf_repo):
@@ -2060,14 +2080,14 @@ def _provision_root_file_snapshot(
             f"just-dna-enricher (which depends on it) or point at a local cache"
         )
 
-    created = not cache_dir.exists()
+    created = not file_mode(cache_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
     tmp_path = target.with_suffix(target.suffix + ".part")
     try:
         fs.get(f"{hf_repo}/{payload}", str(tmp_path))
     except Exception as exc:
         tmp_path.unlink(missing_ok=True)
-        if created and not any(cache_dir.iterdir()):
+        if created and not directory_entries(cache_dir):
             # The directory this call made for the fetch, and nothing came (RM395): a pull that found
             # nothing published leaves nothing behind, as the parquet lanes' pull now does.
             cache_dir.rmdir()
@@ -2122,10 +2142,10 @@ def _provision_root_file_snapshot(
 
 def _json_parses(path: Path) -> bool:
     """A JSON payload's equivalent of the parquet footer check: does it read whole?"""
-    if not path.is_file() or path.stat().st_size == 0:
+    if not stat.S_ISREG(file_mode(path)) or path.stat().st_size == 0:
         return False
     try:
         json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+    except (UnicodeDecodeError, json.JSONDecodeError):
         return False
     return True
