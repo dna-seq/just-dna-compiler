@@ -43,14 +43,15 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **2026-12-08 ~07:00 CET (unattended, session 70f6e9f4):** step 7 (release-gate sweep) ran at 8c7e68b2: gate tests 280
-  passed, strict docs green, no closed format member added, every new enricher member named. INTEGRATION_0_11 now names
-  RM505 and places item 4 as a known issue (23a792d0, 0.11); INTEGRATION_0_10's stale status and polars line fixed
-  (a587f62f, main, merged into 0.11 as 1014e05a). CI dispatched on 0.11. RM482's flag closed. Next: cut prep that needs
-  no hub on `.worktrees/011` (bump + both records, the known-issue RMns from main, digests, archive 0_10).
-
-Rewritten 2026-12-08 ~04:30 CET (unattended run, the person away since about 2026-12-02).
-
+- **2026-12-08 ~08:00 CET (unattended, session 70f6e9f4):** step 7 ran at 8c7e68b2 (gate tests 280 passed, strict docs
+  green, no closed format member added). INTEGRATION_0_11 names RM505, places item 4 (23a792d0); INTEGRATION_0_10's
+  stale status and polars line fixed (a587f62f, main). **Versions bumped to 0.11.0 on 0.11 with both records measured
+  (9d1f68dc, local until the full suite reads green):** BEFORE = published 0.10.0 wheels, both sides polars 2.2.0 /
+  Python 3.14.8, trees in `.worktrees/011/data/interim/sweep-0.11.0/`; parquet_schema+bytes 20/22 (dbsnp_history_release,
+  literature supplementary_files), `sweep --release 0.11.0` covers; DERIVATION_RECORDS: resolution (RM501, RM502),
+  sources (RM501), literature (RM496). **RM506-RM510 filed on main (34ae0988)** for § 4's known issues; pm told
+  (648020567). Next on 0.11: merge main, name RM506-510 in § 4 and in RM501/RM505/RM473's Residuals, CONSUMING § 7
+  (draft in the session scratchpad), guide digests, archive INTEGRATION_0_10.
 - **0.11 at 277e1f83, pushed. The cut waits on two things: the dbsnp_history upload (desk #647) and the pm's
   placement of round 2's item 4** (sent 647988823, again 647991473): Grok read FAIL on D2's "a field reverse keeps":
   reverse writes no row for a miss, so lap 2's strict refusal names no history cause (never the wrong advice); now
