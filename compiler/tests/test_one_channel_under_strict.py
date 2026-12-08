@@ -261,3 +261,13 @@ def test_validate_strict_keeps_the_same_rule(case: Case, tmp_path: Path) -> None
     else:
         assert not [w for w in lenient.warnings if case.fragment in w]
         assert not [e for e in result.errors if (case.refusal or case.fragment) in e]
+
+
+def test_ambiguous_refusal_names_the_overlay_updates(tmp_path: Path) -> None:
+    case = next(case for case in CASES if case.code == "rsid_ambiguous")
+    strict = compile_module(_spec(tmp_path, case), tmp_path / "out", strict=True)
+    assert not strict.success
+    [refusal] = [e for e in strict.errors if "the resolution table marks this rsid ambiguous" in e]
+    assert "overrides.csv" in refusal
+    assert f"table=resolution.csv, subject={_KEY_7_700}, member=0" in refusal
+    assert "field=rsid" in refusal and "field=status to resolved" in refusal

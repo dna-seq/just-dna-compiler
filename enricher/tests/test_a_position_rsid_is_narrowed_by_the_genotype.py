@@ -17,9 +17,10 @@ from pathlib import Path
 
 import polars as pl
 import pytest
+from just_dna_compiler.compiler import compile_module
 from just_dna_compiler.resolution import site_verdicts
 from just_dna_enricher import resolver
-from just_dna_enricher.enrich import enrich
+from just_dna_enricher.enrich import EnrichmentResult, enrich
 from just_dna_enricher.events import kleene_any
 from just_dna_enricher.resolver import resolve_variants
 from just_dna_format.findings import CodedWarning
@@ -383,3 +384,87 @@ def test_a_rederivation_that_drops_a_recorded_rsid_says_so_once(
     assert len(dropped) == 1, [r.getMessage() for r in caplog.records]
     assert "1 row(s)" in dropped[0] and row.variant_key in dropped[0]
     assert "no rsID at its position hosts an allele the row states" in dropped[0]
+
+
+# S182: the same SURF1 substitution in both dbSNP records. Text and numeric order disagree.
+_S182 = [("9", 133352059, "A", "G", rsid) for rsid in ("rs2130004034", "rs782482707")]
+
+
+@pytest.fixture
+def surf1(tmp_path: Path) -> tuple[Path, Path]:
+    chrom, start, ref, alt, _ = _S182[0]
+    spec = _spec(
+        tmp_path,
+        "chrom,start,ref,alts,genotype,state,conclusion",
+        [f"{chrom},{start},{ref},{alt},{ref}/{alt},risk,SURF1"],
+    )
+    (spec / "studies.csv").write_text(f"chrom,start,ref,pmid\n{chrom},{start},{ref},29165669\n")
+    return spec, _snapshot(tmp_path / "surf1", _S182)
+
+
+def _surf1_enrich(spec: Path, snapshot: Path, *, rederive: bool = False) -> EnrichmentResult:
+    return enrich(spec, offline=True, ensembl_cache=snapshot, rederive=rederive)
+
+
+def test_s182_first_pick_is_numeric(surf1: tuple[Path, Path]) -> None:
+    [row] = _surf1_enrich(*surf1).rows
+    ids = {r[-1] for r in _S182}
+    assert row.status == "ambiguous"
+    assert set((row.rsid_alternates or "").split(",")) == ids
+    assert row.rsid == min(ids, key=lambda rid: int(rid[2:]))
+
+
+@pytest.mark.parametrize("recorded", [r[-1] for r in _S182])
+def test_s182_rederive_keeps_either_candidate(
+    tmp_path: Path, surf1: tuple[Path, Path], recorded: str
+) -> None:
+    spec, snapshot = surf1
+    earlier = _snapshot(tmp_path / "earlier", [r for r in _S182 if r[-1] == recorded])
+    [original] = _surf1_enrich(spec, earlier).rows
+    assert original.rsid == recorded
+    result = _surf1_enrich(spec, snapshot, rederive=True)
+    [row] = result.rows
+    assert (row.rsid, row.status, set((row.rsid_alternates or "").split(","))) == (
+        recorded,
+        "ambiguous",
+        {r[-1] for r in _S182},
+    )
+    assert result.rederived == []
+
+
+def test_s182_rederive_replaces_a_missing_candidate_by_number(
+    tmp_path: Path, surf1: tuple[Path, Path]
+) -> None:
+    spec, snapshot = surf1
+    # A stale recorded label at the S182 coordinate, absent in the current snapshot.
+    earlier = _snapshot(tmp_path / "earlier", [(*_S182[0][:4], STAR4)])
+    [original] = _surf1_enrich(spec, earlier).rows
+    assert original.rsid == STAR4
+    result = _surf1_enrich(spec, snapshot, rederive=True)
+    [row] = result.rows
+    assert (row.rsid, row.status) == (min((r[-1] for r in _S182), key=lambda rid: int(rid[2:])), "ambiguous")
+    assert result.rederived is not None
+    assert {(d.variant_key, d.case) for d in result.rederived} == {(row.variant_key, "renamed")}
+
+
+def test_s182_strict_overlay_survives_rederive(tmp_path: Path, surf1: tuple[Path, Path]) -> None:
+    spec, snapshot = surf1
+    [row] = _surf1_enrich(spec, snapshot).rows
+    assert row.status == "ambiguous"
+    lower, chosen = sorted((r[-1] for r in _S182), key=lambda rid: int(rid[2:]))
+    overlay = spec / "overrides.csv"
+    overlay.write_text(
+        "table,subject,member,field,operation,value,reason,decided_by,decided_at\n"
+        f"resolution.csv,{row.variant_key},0,rsid,update,{chosen},selected rsID,curator,2026-12-07\n"
+        f"resolution.csv,{row.variant_key},0,status,update,resolved,selected rsID,curator,2026-12-07\n"
+    )
+    authored = overlay.read_bytes()
+    before = compile_module(spec, tmp_path / "before", strict=True)
+    assert before.success, before.errors
+    [fresh] = _surf1_enrich(spec, snapshot, rederive=True).rows
+    after = compile_module(spec, tmp_path / "after", strict=True)
+    assert after.success, after.errors
+    assert before.manifest.artifact.digest == after.manifest.artifact.digest
+    assert set(pl.read_parquet(tmp_path / "after" / "weights.parquet")["rsid"]) == {chosen}
+    assert overlay.read_bytes() == authored
+    assert (fresh.rsid, fresh.status) == (lower, "ambiguous")

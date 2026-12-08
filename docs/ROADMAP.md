@@ -2591,7 +2591,7 @@ member, so no old-reader break), its reason naming dbSNP's "unsupported" class; 
 
 ## RM502 — a re-derivation re-picks an `ambiguous` rsID in string order, renaming a recorded label for no change in the data, and strict's remedy names a file a sweep cannot edit
 
-**Severity** medium · **Status** open — **parts 1–3 a patch, decided, riding the 0.11 cut; part 4 blocked: desk #645, no default** (proposed by triage 2026-12-07; placed by the pm 2026-12-07) ·
+**Severity** medium · **Status** open — **a patch for parts 1–3, built on `main` for the 0.11 cut** · part 4 awaits desk #645, no default (proposed by triage 2026-12-07; placed by the pm 2026-12-07) ·
 **Owner** enricher (`resolver._lookup_rsid_candidates`, `enrich/orchestration.py`'s coordinate back-fill), compiler (`resolution.ambiguous_refusals`) · **Motivating case** S182 in
 CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry, 2026-12-07) · *related* RM438, RM394, RM501
 
@@ -2621,7 +2621,14 @@ label still a pick strict must refuse? Parts 1–2 change re-derived bytes only 
 
 **Placed (the pm, 2026-12-07).** Parts 1–3 are a patch on `main`, decided as proposed, built before the 0.11 cut (the hold rule) and riding it. Part 4 reopens strict's refusal of a pick among equals, so it is the person's: [desk #645](https://github.com/fogbank-isles/desk/issues/645), recommending acceptance when every candidate names one VRS id and the row is authored by position, with no default (strict keeps refusing until answered).
 
-**Residuals** none yet.
+**Built (2026-12-07, on `main`).** Parts 1–3 keep the recorded rsID when the allele still supports it
+and pick the lowest rs-number when a new choice is needed. The row records all candidates and stays
+`ambiguous`. Strict names the two `overrides.csv` updates. On the offline S182 fixture the author's
+chosen rsID reaches the parquet, with the same strict artifact digest before and after re-derivation.
+Part 4 stays open on the person's desk (#645). Strict continues to refuse a pick among equals.
+
+**Residuals** part 4 only, on [desk #645](https://github.com/fogbank-isles/desk/issues/645): strict still refuses a
+pick among equals until the person answers. Parts 1–3 leave nothing open.
 
 ## RM503 — the enricher's cache fence is opt-in, so a test that never names a lane reads the developer's real snapshots
 
