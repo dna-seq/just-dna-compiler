@@ -60,7 +60,7 @@ having said it.
 
 ## The two routes to publishing, and the trap between them
 
-`cache rebuild --publish` walks lanes **that have a `rebuild` adapter**. That is eight of the nine
+`cache rebuild --publish` walks lanes **that have a `rebuild` adapter**. That is eleven of the twelve
 publishable lanes, so it reads like the universal route and is not.
 
 **A lane can be publishable without being rebuildable.** `alphagenome_avi` is: its source is 88.5 GB

@@ -1120,11 +1120,12 @@ because provenance columns can change on every run.
   rsID, Ensembl's or ClinVar's, was not read, so the rsID is carried rather than erased), a link asked and no usable answer,
   or every answer rejected by the hosting filter with a recorded placement standing (RM382). Each reason
   names its own remedy.
-* **The drift label has seven arms (RM394, `rederive_words.DRIFT_CASES`)**: `respelled`, `gained_allele`
+* **The drift label has eight arms (RM394, `rederive_words.DRIFT_CASES`)**: `respelled`, `gained_allele`
   (every recorded event still answered and the source names one more: `A` → `A,T`, 94 subjects across the
   examples' 0.8 regeneration), `lost_allele`, `gained_rsid` (a coordinate-only subject's rsID newly
   named), `renamed` (the same events under another rsID or none), `moved` (an event on each side the other
-  does not name, or another build) and `undecided`. `SubjectDrift.case` carries the arm and
+  does not name, or another build), `lost_placement` (a re-derivation that replaces a placement
+  with an answered miss, RM501) and `undecided`. `SubjectDrift.case` carries the arm and
   `SubjectDrift.respelled` reads it as before: `True` respelled, `None` undecided, `False` every arm where
   the source's answer changed. One drift warning counts the changed subjects by arm.
 * **A recorded locus on a patch or alt contig is left out of the comparison (RM400).** A table live REST

@@ -57,7 +57,7 @@ class SubjectDrift:
     #: reference read), which is never reported as either. The default keeps an older call's `False`.
     respelled: bool | None = False
     #: Which `rederive_words.DRIFT_CASES` member this is (RM394): `respelled` and `moved` split into the
-    #: seven ways a subject's facts move, so an allele the source added reads "gained an allele" rather
+    #: eight ways a subject's facts move, so an allele the source added reads "gained an allele" rather
     #: than "moved". `respelled` is this read through `RESPELLED_BY_CASE`. `None` on construction takes
     #: the arm `respelled` names (an older call), and a case that contradicts `respelled` is refused.
     case: str | None = None
