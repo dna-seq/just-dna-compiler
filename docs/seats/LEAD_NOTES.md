@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-08 (round 2 merged, the cut next). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-08 04:30 CET (snapshot verified, INTEGRATION_0_11 drafted). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -58,6 +58,13 @@ Rewritten 2026-12-08 ~04:30 CET (unattended run, the person away since about 202
   lookups, dry run 3 files).
   **Status-line convention:** an item in ROADMAP.md stays `**Status** open — **a minor, built …**` until it ships
   (the triage counter, `schema/tests/test_triage_tools.py`); ROADMAP_0_11 entries read `built, merged into 0.11`.
+- **Snapshot verified 2026-12-08 04:30 CET** (after the liaison's disk warning 647991884): buffered = O_DIRECT, full decode,
+  and a rebuild from the archives byte-identical. sha256 merged.parquet `6c2d063bb90e356464ab09b35e6332a2981aa91fdf27a43f9908cd5706016763`,
+  unsupported.parquet `3f4c8a91817ecdf859e8d50b9bef5094a258872bcf27e381fa277e844ae823d4`: after the upload, compare the hub's LFS
+  sha256 with these before calling the lane green. pm told of the trial/build subset counts (647995971, info).
+- **INTEGRATION_0_11 drafted** (81e4be33 on 0.11; the old-reader test now reads it against v0.10.0, empty table). Left for
+  the cut: § 1.8 from the sweep, versions, RMns for § 4's known issues in the next minor's roadmap, item 4's line.
+- **CI:** run 47978001869 at 277e1f83 (47975615860 was cancelled by it). Dispatch again at the cut commit.
 - **The upload:** desk [#647](https://github.com/fogbank-isles/desk/issues/647), the person's one command
   (`dbsnp-history publish` from `.worktrees/011`). After it: `cache pull --only dbsnp_history` here, `cache status`.
   **No cut with an unpublished lane.**
