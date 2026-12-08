@@ -46,7 +46,8 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 An Ensembl snapshot miss can now resolve through dbSNP build 157. A merge keeps the authored rsID
 and records the target whose coordinates it uses. An unsupported record can supply a last GRCh38
 placement, marked withdrawn so both compile modes refuse it. Re-derivation names a lost placement,
-and the strict compiler explains what a snapshot miss can mean.
+and the strict compiler explains what a snapshot miss can mean. `dbsnp-history build` cuts the lane from
+local archives, and `dbsnp-history publish` uploads a built snapshot without downloading again.
 
 ## 2026-12-07 — 0.11 review round 1, C4, C6 and S4: mixed-fill wording is pinned, HLA tables declare their name fields, and new enricher texts require pins (a minor, for 0.11)
 

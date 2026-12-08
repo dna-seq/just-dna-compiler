@@ -5458,7 +5458,9 @@ For an offline cache rebuild pass `--source dbsnp_history=PATH` pointing at the 
 the corresponding unsupported archive. The standalone builder defaults to `data/repro/dbsnp_history`.
 The build checks the highest update build observed across both archives against 157, hashes both input
 files and commits the release record after both parquets. A merge cycle or a path exceeding 64 edges
-refuses the build. The publisher is `cache rebuild --only dbsnp_history --publish`, and
+refuses the build. `cache rebuild --only dbsnp_history --publish` downloads, builds and uploads;
+`dbsnp-history publish DIR [--dry-run]` (`dbsnp_history_publish_`) uploads a snapshot already built, as
+`clinvar-gkm publish` does for its lane, and
 `cache pull --only dbsnp_history` acquires a published snapshot. Local placements use the existing
 `cache` link and `dbsnp` authority. For merged rows the resolution licence rows credit Ensembl for
 the coordinates and dbSNP for the merge. A miss alone contributes no dbSNP licence row.

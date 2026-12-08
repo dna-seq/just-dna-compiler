@@ -31,11 +31,12 @@ from just_dna_enricher.caches import (
     prepare_caches,
     rebuild_lane,
 )
-from just_dna_enricher.cli._shared import _use
+from just_dna_enricher.cli._shared import _publish_lane, _use
 from just_dna_enricher.download import SnapshotNotPublished, _FollowHub, _named_groups
 from just_dna_enricher.lane_io import LaneInspectionError, parquet_directory, readable_file
 from just_dna_enricher.licensing import LicenseRefusal, check_declared_use
 from just_dna_enricher.locations import CACHES_DIRNAME, RELEASE_FILENAME, repro_out
+from just_dna_enricher.upload import DEFAULT_DBSNP_HISTORY_REPO_ID
 
 #: Why `cache rebuild --rehearse-download` is refused without `--dry-run` and `--publish` (RM412). Pinned
 #: by a test, because a refusal's reason is what the operator acts on (`@warning-text-is-api`). The
@@ -98,6 +99,44 @@ def dbsnp_history_build_(
     typer.echo(outcome.detail, err=not outcome.built)
     if not outcome.built:
         raise typer.Exit(code=1)
+
+
+@dbsnp_history_app.command("publish")
+def dbsnp_history_publish_(
+    snapshot_dir: Path = typer.Argument(
+        ...,
+        exists=True,
+        file_okay=False,
+        help="Built snapshot directory (data/*.parquet and release.json), as `dbsnp-history build` writes it.",
+    ),
+    repo: str = typer.Option(
+        DEFAULT_DBSNP_HISTORY_REPO_ID,
+        "--repo",
+        help="Target HuggingFace dataset repo (owner/name).",
+    ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="Show what would be uploaded. Reads the repo's file list; uploads nothing.",
+    ),
+    commit_message: str | None = typer.Option(None, "--message", "-m", help="Commit message."),
+) -> None:
+    """Create-or-update the dataset repo and upload a dbSNP history snapshot already built (publisher/dev).
+
+    `cache rebuild --only dbsnp_history --publish` downloads dbSNP's two JSON archives and builds before it
+    uploads; this sends a snapshot you already hold, such as one `dbsnp-history build --source DIR` cut from
+    local archives, through the same publisher call, as `clinvar-gkm publish` does for its lane.
+    """
+    _publish_lane(
+        snapshot_dir,
+        repo,
+        dry_run,
+        commit_message,
+        unlabelled_warning=(
+            "  this snapshot carries no release label, so everyone who pulls it inherits a snapshot that "
+            "cannot name its own dbSNP release. Rebuild it with `dbsnp-history build`."
+        ),
+    )
 
 
 @ipd_imgt_hla_app.command("build")

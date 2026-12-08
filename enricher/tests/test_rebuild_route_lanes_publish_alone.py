@@ -21,7 +21,7 @@ from just_dna_enricher.upload import SnapshotNotPublishable, plan_reference_snap
 from typer.testing import CliRunner
 
 #: The CLI group that carries each lane's standalone publish.
-_GROUPS = {"opentargets": "opentargets", "clinvar_gkm": "clinvar-gkm"}
+_GROUPS = {"opentargets": "opentargets", "clinvar_gkm": "clinvar-gkm", "dbsnp_history": "dbsnp-history"}
 
 
 class _Api:
@@ -190,7 +190,7 @@ def test_a_record_that_does_not_state_a_short_read_is_not_refused_by_this_check(
 
 
 #: The source each lane's warning names.
-_SOURCE_NAMES = {"opentargets": "Open Targets", "clinvar_gkm": "ClinVar-GKM"}
+_SOURCE_NAMES = {"opentargets": "Open Targets", "clinvar_gkm": "ClinVar-GKM", "dbsnp_history": "dbSNP"}
 
 #: The opening the two new commands share with `mitomap publish` and `strchive publish`.
 _UNLABELLED = "this snapshot carries no release label, so everyone who pulls it inherits"
