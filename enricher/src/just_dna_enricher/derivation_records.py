@@ -166,10 +166,12 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     # lowest number, and a re-derivation keeps a recorded one. RM496: `supplementary_files` is a new
     # `literature.csv` column, unknown on every 0.10 row; an online run fills it without refetching. RM472, RM459
     # and RM505 answer lookups 0.10 withheld or failed on, which a plain run fills; RM473-RM481 and RM486 change
-    # checks, words, permissions and concurrency; RM469, RM478, RM482 and RM503 are tests only.
+    # checks, words, permissions and concurrency. RM500 adds the local FASTA reason to a CPIC draft warning.
+    # RM469, RM478, RM482 and RM503 are tests only. RM508: a failed ClinVar-only lookup used to record a cache
+    # miss and credit Ensembl in sources.csv. Repair the snapshot and re-derive to replace that recorded answer.
     "0.11.0": (
-        _correction("resolution.csv", "RM501", "RM502"),
-        _correction(SOURCES_CSV, "RM501"),
+        _correction("resolution.csv", "RM501", "RM502", "RM508"),
+        _correction(SOURCES_CSV, "RM501", "RM508"),
         _correction("literature.csv", "RM496"),
     ),
 }

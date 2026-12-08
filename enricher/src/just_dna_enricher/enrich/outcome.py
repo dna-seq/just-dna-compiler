@@ -294,7 +294,7 @@ class EnrichmentResult:
     #
     # `None` — never a coverage of zero — when the pass did not run (`mint_vrs=False`). The house rule.
     vrs: MintResult | None = None
-    # rsIDs a live Ensembl request, an offline Ensembl core read or a dbSNP history lookup could not answer
+    # rsIDs a live Ensembl request, an offline snapshot read or a dbSNP history lookup could not answer
     # (S20). Separate from `unresolved`, which says a key has no position and is silent about why: a
     # row that failed to resolve because egress broke and one with genuinely no locus to find are the
     # same entry there, and only one of them is worth re-running. Same reason `clin_sig_not_checked`

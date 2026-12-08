@@ -1,4 +1,4 @@
-"""RM505: a readable footer does not mean the core answered a coordinate lookup."""
+"""RM505 and RM508: a readable footer does not mean the core answered a coordinate lookup."""
 
 import csv
 import shutil
@@ -8,10 +8,15 @@ from types import ModuleType
 import duckdb
 import pytest
 from just_dna_enricher import clinvar, resolver
+from just_dna_enricher.clinvar_build import build_snapshot
 from just_dna_enricher.enrich import EnrichmentError, enrich
+from just_dna_enricher.enrich.resolution_csv import _write_resolution_csv
 from just_dna_enricher.ensembl import RsidAnswer
+from just_dna_format.layout import SOURCES_CSV, resolve_sidecar
+from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spec import VariantRow
 
+from enricher.tests.test_clinvar import FIXTURE as CLINVAR_VCF
 from enricher.tests.test_split_snapshot_per_alt import SPLIT, _spec
 
 
@@ -341,5 +346,120 @@ def test_full_rederive_cannot_expand_an_old_header_at_the_cost_of_a_carried_reco
     with pytest.raises(EnrichmentError) as caught:
         enrich(spec, offline=True, ensembl_cache=core, clinvar_cache=cv, verify_clinsig=False, rederive=True)
     assert "Repair the Ensembl core before retrying the full --rederive" in str(caught.value)
+    assert "locus_index" in str(caught.value)
+    assert table.read_bytes() == original
+
+
+@pytest.fixture
+def clinvar_page(tmp_path: Path) -> tuple[Path, dict[str, dict]]:
+    snapshot = build_snapshot(CLINVAR_VCF, tmp_path / "ClinVar snapshot")
+    file = min(snapshot.parquet_files)
+    with duckdb.connect() as con:
+        rows = con.execute(
+            "SELECT rsid, chrom, start, ref, alt FROM read_parquet(?) "
+            "WHERE rsid IS NOT NULL AND length(ref)=1 AND length(alt)=1 ORDER BY rsid, alt",
+            [str(file)],
+        ).fetchall()
+    assert rows
+    return file, {
+        rs: {"chrom": chrom, "start": start, "ref": ref, "alts": alt} for rs, chrom, start, ref, alt in rows
+    }
+
+
+def damage_clinvar_page(file: Path) -> None:
+    with duckdb.connect() as con:
+        start, size = con.execute(
+            "SELECT coalesce(dictionary_page_offset, data_page_offset), total_compressed_size "
+            "FROM parquet_metadata(?) WHERE path_in_schema='rsid'",
+            [str(file)],
+        ).fetchone()
+    data = bytearray(file.read_bytes())
+    # Break the Zstandard frame in the rsID column chunk, leaving the footer intact.
+    offset = data.index(bytes.fromhex("28 b5 2f fd"), start, start + size)
+    data[offset] ^= 0xFF
+    file.write_bytes(data)
+
+
+@pytest.mark.parametrize("mode", ["best_effort", "strict"])
+def test_offline_clinvar_only_failed_read(
+    clinvar_page: tuple[Path, dict[str, dict]], tmp_path: Path, caplog: pytest.LogCaptureFixture, mode: str
+) -> None:
+    file, snvs = clinvar_page
+    spec = spec_for(tmp_path, snvs)
+    damage_clinvar_page(file)
+    table = spec / "resolution.csv"
+    if mode == "strict":
+        with pytest.raises(EnrichmentError, match="strict enrichment") as caught:
+            enrich(spec, offline=True, clinvar_cache=file.parent.parent, mode=mode)
+        assert all(rs in str(caught.value) for rs in snvs)
+        assert not table.exists()
+    else:
+        result = enrich(spec, offline=True, clinvar_cache=file.parent.parent, mode=mode)
+        with table.open(newline="") as handle:
+            assert list(csv.DictReader(handle)) == []
+        assert result.rows == []
+        assert resolve_sidecar(spec, SOURCES_CSV) is None
+        assert set(result.unreachable_rsids) == set(result.unresolved) == set(snvs)
+        assert result.unconsulted_rsids == []
+    [warning] = [m for m in caplog.messages if "ZSTD Decompression failure" in m]
+    assert "ClinVar cache could not be asked for " in warning
+    assert ", ".join(sorted(snvs)) in warning
+    assert f"Remove {file}, then run `just-dna-enricher cache pull --only clinvar`" in warning
+    assert not any("could not be asked of live Ensembl" in m for m in caplog.messages)
+
+
+@pytest.mark.parametrize("reverse", [False, True], ids=["rsid", "coordinate"])
+def test_clinvar_only_rederive_preserves_recorded_bytes(
+    clinvar_page: tuple[Path, dict[str, dict]],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    reverse: bool,
+) -> None:
+    file, snvs = clinvar_page
+    spec = (
+        _spec(
+            tmp_path,
+            [
+                f"{lo['chrom']},{lo['start']},{lo['ref']},{lo['alts']},{lo['alts']}/{lo['alts']},risk,c"
+                for lo in snvs.values()
+            ],
+            header="chrom,start,ref,alts,genotype,state,conclusion",
+        )
+        if reverse
+        else spec_for(tmp_path, snvs)
+    )
+    first = enrich(spec, offline=True, clinvar_cache=file.parent.parent, mint_vrs=False)
+    assert {(row.rsid, row.source) for row in first.rows} == {(rs, "clinvar") for rs in snvs}
+    table = spec / "resolution.csv"
+    original = table.read_bytes().replace(b",clinvar,", b',"clinvar",').replace(b"\r\n", b"\n")
+    table.write_bytes(original)
+    damage_clinvar_page(file)
+    second = enrich(spec, offline=True, clinvar_cache=file.parent.parent, rederive=True, mode="strict")
+    assert second.rows == first.rows
+    assert table.read_bytes() == original
+    assert set(second.unreachable_rsids) == (set() if reverse else set(snvs))
+    [warning] = [m for m in caplog.messages if "ZSTD Decompression failure" in m]
+    assert all(row.variant_key in warning for row in first.rows)
+
+
+@pytest.mark.parametrize(
+    ("lane", "repair"),
+    [("cache", "Repair the Ensembl core"), ("clinvar", "Repair the ClinVar snapshot")],
+)
+def test_the_header_refusal_names_the_lane_whose_read_failed(tmp_path: Path, lane: str, repair: str) -> None:
+    kept = ResolutionRow(variant_key="rs1", rsid="rs1", chrom="1", start=100, ref="A", source=lane)
+    table = tmp_path / "resolution.csv"
+    original = b"variant_key,rsid,chrom,start,ref,source\nrs1,rs1,1,100,A," + lane.encode() + b"\n"
+    table.write_bytes(original)
+    fresh = ResolutionRow(
+        variant_key="rs2", rsid="rs2", chrom="1", start=200, ref="C", source=lane, locus_index=1
+    )
+    with pytest.raises(EnrichmentError) as caught:
+        _write_resolution_csv(
+            [kept, fresh], table, recorded=[kept], preserve={id(kept)}, unavailable_lane=lane
+        )
+    assert f"{repair} before retrying the full --rederive" in str(caught.value)
+    assert ("Repair the Ensembl core" in str(caught.value)) == (lane == "cache")
+    assert ("Repair the ClinVar snapshot" in str(caught.value)) == (lane == "clinvar")
     assert "locus_index" in str(caught.value)
     assert table.read_bytes() == original

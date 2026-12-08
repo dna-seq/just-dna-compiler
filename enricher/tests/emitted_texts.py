@@ -294,6 +294,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Forwarded("enrich.orchestration", "%s", "test_unreadable_lane.py"),
     Text("enrich.orchestration", "Ensembl reference at"),
     Text("enrich.orchestration", "ClinVar snapshot provisioning failed"),
+    Text("enrich.orchestration", "ClinVar cache could not be asked for ", "test_corrupt_loci_snapshot.py"),
     Text("enrich.orchestration", "not queryable", "test_enrich.py"),
     Text("enrich.orchestration", "switched off this run", "test_enrich_transaction.py"),
     Text("enrich.orchestration", "gnomAD answered"),
@@ -373,11 +374,8 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "the live dbSNP currency check requires a connection",
         "test_dbsnp_history.py",
     ),
-    Carried(
-        "enrich.resolution_csv",
-        "Repair the Ensembl core before retrying the full --rederive",
-        "test_corrupt_loci_snapshot.py",
-    ),
+    Carried("enrich.resolution_csv", "Repair the Ensembl core", "test_corrupt_loci_snapshot.py"),
+    Carried("enrich.resolution_csv", "Repair the ClinVar snapshot", "test_corrupt_loci_snapshot.py"),
     Text("enrich.subjects", "invalid row(s)", "test_study_proxy_subjects.py"),
     Carried(
         "ensembl",
