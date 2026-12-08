@@ -2638,6 +2638,9 @@ Part 4 stays open on the person's desk (#645). Strict continues to refuse a pick
 
 **Residuals** part 4 only, on [desk #645](https://github.com/fogbank-isles/desk/issues/645): strict still refuses a
 pick among equals until the person answers. Parts 1–3 leave nothing open.
+Also open, placed in the next minor (the pm, 2026-12-08, from 0.11 review round 2's D1): the ambiguous refusal reads
+`variants.csv` only, so an rsID recorded `ambiguous` in another subject table compiles unchallenged. No rule yet
+says it should refuse there. It is decided after #645's answer and is not added to that question.
 
 ## RM503 — the enricher's cache fence is opt-in, so a test that never names a lane reads the developer's real snapshots
 
