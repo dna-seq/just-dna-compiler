@@ -51,8 +51,12 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   Full suite 9238 passed at 9d1f68dc (the 5 red: the corrupt-cache tests below). INTEGRATION_0_11 § 1.8 measured, § 4
   names RM506-RM510 (filed on main 34ae0988). INTEGRATION_0_10 archived, CONSUMING § 7 (3409cb84). The publish dry
   run re-rehearsed at 3409cb84: 3 files, both sha256 as below.
-  - **Waiting on the pm: RM508's placement** (648023834, `wait:`): (a) a patch built into 0.11 now, (b) the known issue
-    as filed. Default (b), nothing started. On (a): Codex build in a worktree off 0.11, as RM505.
+  - **RM508 building** (the pm placed it (a), a patch into 0.11, 27726f6d / 648024025): Codex started ~09:30 CET in
+    `.worktrees/011-rm508` (branch `build/011-rm508`, locked) off 60a8fc9d; out dir
+    `/tmp/claude-1000/s/881902187527/scratchpad/rm508-out/` (`sh .claude/codex-build.sh wait OUT`). Then: read the diff
+    against RM508 and RM505 (no strict exemption; reuse RM505's helpers), schema/tests + the RM505/RM508 tests at nice
+    18, merge into 0.11, § 4 loses the RM508 line, re-run the sweep gate. The 0.11 worktree's first `uv sync` died on
+    NTFS os error 22; a second sync worked.
   - **Left before the upload:** the guides' digests and refreshed outputs (HBB counts, strchive label, the COMPILING
     manifest JSON), every command re-run on 0.11 HEAD; then the strict build alone.
   - **After the upload:** `cache pull --only dbsnp_history`, compare the hub's LFS sha256 with the two below, `cache
@@ -109,7 +113,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## Open decisions
 
-- RM508's placement, asked of the pm 2026-12-08 (648023834, `wait:`); default: a known issue, next minor.
+None open.
 
 reflect after 2026-11-24: classes/base/BASE.md as of v0.1.231 (a done-claim is checked from where the person
 looks; read 2026-11-17, no concern).
