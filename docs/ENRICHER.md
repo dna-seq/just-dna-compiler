@@ -947,7 +947,11 @@ coord but no rsid), runs a **first-hit-wins chain**, and writes/merges `resoluti
    `alts` and `source="cache"`, and **no already-compiled module's `artifact.digest` moves**. ClinVar
    is a complementary reference (4.4M clinically-curated records, 1.54M with no rsid) that makes an
    offline clinical enrich possible without provisioning the 14 GB dbSNP cache. A failed local locus read
-   raises `clinvar.ClinVarReferenceUnavailable`, with the repair command for the `clinvar` lane.
+   raises `clinvar.ClinVarReferenceUnavailable`. The link warns with the affected subject keys and
+   DuckDB’s reason. When DuckDB names the file, remove it and run `just-dna-enricher cache pull --only clinvar`.
+   Offline with ClinVar as the only reference (RM508), unplaced rsIDs enter `unreachable_rsids` and get
+   no new resolution row. Re-derivation keeps their recorded rows byte for byte. Strict refuses if any
+   subject still lacks a placement.
 5. **Live Ensembl** — for rsIDs every cache missed, `ensembl.EnsemblResolver.resolve_rsid`
    (REST). Source `ensembl-rest`; a row written before 0.8 may carry `ensembl-graphql`, the retired
    leg's. It has **four**

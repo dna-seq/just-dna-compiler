@@ -361,7 +361,7 @@ resolution.csv True
 sources.csv True
 literature.csv True
 gene_validity.csv False
-('RM501', 'RM502')
+('RM501', 'RM502', 'RM508')
 ```
 
 ## Where to go next

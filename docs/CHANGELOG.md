@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-08 — RM508: offline enrichment keeps a failed ClinVar-only lookup unreachable (a patch, for 0.11)
+
+When ClinVar is the only installed reference and a locus read fails, `enrich --offline` names the
+affected subjects, gives DuckDB’s reason and tells the operator how to repair the snapshot. It writes
+no resolution row for an unplaced rsID. A re-derivation keeps its recorded rows byte for byte, and
+`strict` refuses any subject still unresolved. If an earlier run recorded a cache `not_found` during
+the outage, repair the snapshot and run `enrich --offline --rederive` to replace the row and its source credit.
+
 ## 2026-12-08 — RM505: a corrupt Ensembl core leaves coordinate lookups unchecked (a patch, for 0.11)
 
 When a core parquet fails to read, `enrich` now names the affected subjects and continues down the

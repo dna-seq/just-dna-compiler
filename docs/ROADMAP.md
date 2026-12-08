@@ -2848,6 +2848,21 @@ corrupted page in a fixture ClinVar snapshot, as RM505's tests do for the Ensemb
 link, and it writes a row in the wrong state, which a re-derivation then trusts. About an hour to build. It holds the
 cut only if the upload on desk #647 lands first, and the cut has no urgency.
 
+**Built (2026-12-08, on the `0.11` branch).** The ClinVar link handles `ClinVarReferenceUnavailable`
+at the batch read and names the rsIDs and coordinate keys it asked about. Offline, when ClinVar was
+the only reference, RM505’s unreachable-subject handling withholds the fresh resolution row and its
+source credit. A full re-derivation carries the original CSV bytes for both forward placements and
+reverse rsID fills. The existing strict gate refuses any subject still unresolved. At the merge the
+lead keyed the old-header refusal on the lane that failed, so a ClinVar-only run names `Repair the ClinVar
+snapshot` rather than advising the full `--rederive` it is already running; RM505's pair guard stays the
+Ensembl core's, because a ClinVar-only run never asks ClinVar for a pair and records it as `authored`. A damaged page in
+a snapshot built from the fixture ClinVar VCF exercises both modes. The patch uses the existing
+reader, resolution schema and status vocabulary.
+
+**Residuals** An earlier false `not_found` carries the same fields as a genuine cache miss. To replace
+it, repair the snapshot and run a full `--rederive`, which also updates the source credit. Foreign
+schemas still take the existing “not queryable” path. Directory inspection failures remain under RM509.
+
 ## RM509 — five readers still call `LaneResolver.__call__`, so an unreadable lane reads as "no snapshot"
 
 **Severity** low · **Status** open — **a minor, the next minor** (a known issue carried from 0.10 into 0.11: review round

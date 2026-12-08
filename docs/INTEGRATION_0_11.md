@@ -9,9 +9,9 @@ the changes it implies, by surface. § 3 is the same list cut per consumer. § 4
 with (RM472 to RM482), RM469's wider warning-text walk, RM459's proxy gene lookups, RM486's report lines for a
 bypassed answer store, RM496's honest half (a body miss no longer settles a quote that may sit in a supplement), and
 RM501, a new reference lane of dbSNP's merged and unsupported rsIDs that offline enrichment reads when the Ensembl
-snapshot has no record. RM502 (parts 1 to 3) and RM503, patches built on `main` after the 0.10.0 publish, ride the
-cut, and so does RM505, a patch the pm placed on the branch: an unreadable Ensembl or ClinVar core file is
-could-not-ask. All three packages move.
+snapshot has no record. The cut also includes the patches built on `main` after the 0.10.0 publish
+(RM500, RM502 parts 1 to 3, and RM503). RM505 and RM508 handle unreadable Ensembl and ClinVar snapshots.
+All three packages move.
 
 **Status: drafted on the `0.11` branch, not cut.** The cut waits on the `dbsnp_history` snapshot reaching the hub
 (no cut with an unpublished lane). The versions are bumped to 0.11.0 on the branch and § 1.8 is measured from them
@@ -130,6 +130,8 @@ not search. `manifest.literature.quotes_checked` now counts hits from either tex
 - **Manifests compiled before 0.11 may overstate `literature.quotes_checked`.** Re-run literature enrichment, then
   recompile, to publish the corrected denominator.
 - **Upgrade the reader (format) before writing the column** (§ 1.0).
+- A complete literature pin needs no separate supplement lookup (round 1’s (a)). It can pick up the flag
+  from a search for new PMIDs in the same run.
 - Europe PMC's `hasSuppl=N` is not trusted as a negative (round 1's (b)): it leaves the flag blank and keeps an
   earlier `true` on re-derivation. Only an authored `false` settles a body miss.
 
@@ -149,9 +151,13 @@ not search. `manifest.literature.quotes_checked` now counts hits from either tex
   `FileNotFoundError`), where they let `duckdb.InvalidInputException` and its kin through. The message names the file
   DuckDB named and the repair: remove it, then `cache pull --only ensembl` (or `clinvar`). A pull alone keeps a
   damaged file of the listed size, and `cache status` does not read data pages. In `enrich` the subjects the failed
-  read would have placed are could-not-ask: online the next link is asked; offline no row is written, a re-derivation
+  Ensembl read would have placed are could-not-ask: online the next link is asked; offline no row is written, a re-derivation
   keeps the recorded rows, and `strict` refuses them as any unresolved subject. A check-only run records its
   rsID↔coordinate comparison as unrun.
+- **ClinVar as the only offline reference** (RM508). If the locus read fails, `enrich` names the
+  subjects in the repair warning and reports the unplaced rsIDs in `unreachable_rsids`. A fresh run
+  leaves those keys out of `resolution.csv`. A re-derivation preserves their recorded bytes. Strict
+  refuses if any key still lacks a placement.
 
 ### 1.6 Smaller changes
 
@@ -159,6 +165,8 @@ not search. `manifest.literature.quotes_checked` now counts hits from either tex
   drug_labels and civic use the proxy when every reply describes the comparison the local reader uses. A reply that
   omits it sends the lookup to Hugging Face, and with Hugging Face off the run says could-not-ask with the reason.
   Whole-cell exact lookups still work with registries older than 0.35.
+- **CPIC drafting with a local FASTA** (RM500) includes the failed read’s reason in the
+  `reference_unreadable` warning when it cannot spell a notation.
 - **The answer store replays anchored Ensembl indels** without a sequence read (RM472); a raw-only 0.10 entry gains
   its anchor on the first successful read.
 - **HLA names** are checked in `allele_function.csv`, `haplotypes.csv` and both diplotype members (RM475); the
@@ -200,10 +208,12 @@ declarations. A module that hits one of 0.11's new refusals (§ 1.2, § 1.3) mov
 recompile changed it.
 
 For derived tables, `needs_rederive("0.10.0", "0.11.0", table)` answers `True` for `resolution.csv` (RM501's offline
-history placements and withdrawals, RM502's lowest-number pick), `sources.csv` (a placed merge writes the dbSNP licence
-row) and `literature.csv` (RM496's new column, which an online run fills without refetching), and `False` for the rest.
+history placements and withdrawals, RM502's lowest-number pick, RM508's false cache misses), `sources.csv` (a placed
+merge credits dbSNP, and an RM508 miss could have credited Ensembl) and `literature.csv` (RM496’s new column,
+which an online run fills without refetching). It answers `False` for the rest.
 RM472, RM459 and RM505 answer lookups 0.10 withheld or failed on, which a plain run fills; nothing 0.10 wrote through
-them is wrong.
+them is wrong. For a cache `not_found` recorded during a ClinVar-only read failure, repair the snapshot
+and run `enrich --offline --rederive` so the recorded answer and its source credit are checked again.
 
 ---
 
@@ -288,8 +298,7 @@ The consumer RM501 (S181) and RM459 were built for.
 ## 4. Known issues
 
 What 0.11 ships with, known and not fixed. Each line names its review finding and the `RMn` that carries it into the
-next minor. One records a wrong state: RM508 can write `not_found` where the truth is could-not-ask, and the run
-warns when it does. The rest withhold, warn too little, or cost time.
+next minor.
 
 - **A merge into a target that later became unsupported** has no Ensembl target placement, and the history pass does
   not follow it into the unsupported archive (round 2's D2, the chain case; RM506).
@@ -302,7 +311,5 @@ warns when it does. The rest withhold, warn too little, or cost time.
   older than 0.11; RM510).
 - **After reverse, strict's refusal for a history miss names no history cause**, because reverse writes no row for a
   miss (round 2's item 4, from the Grok read; never the wrong advice; RM507).
-- **An offline run with ClinVar as its only reference**, whose own ClinVar read fails, warns through the existing
-  ClinVar link but can still record a cache `not_found` for that rsID (RM508).
 - **Carried, unchanged:** placement readers that bypass `usable_loci` (RM388, parked); the enricher does not say what
   compile will refuse (RM390, parked).

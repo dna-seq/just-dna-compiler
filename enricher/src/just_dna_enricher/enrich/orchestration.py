@@ -975,7 +975,7 @@ def _run_enrichment(
         return any(link in links for link, _ in rejected_answers.get(rsid, ()))
 
     # ── Ensembl cache link (offline, first) ────────────────────────────────────────────────────
-    core_unavailable = False
+    unavailable_source: str | None = None
     snapshot_absent: set[str] = set()
     reference = resolve_ensembl_reference(ensembl_cache)
     if reference is None and not offline and download:
@@ -1003,7 +1003,8 @@ def _run_enrichment(
             )
             reverse_maps_read.add("cache")
         except EnsemblReferenceUnavailable as exc:
-            core_unavailable = snapshot_unusable = True
+            unavailable_source = "cache"
+            snapshot_unusable = True
             reference = None
             if need_pos or need_rsid:
                 asked = sorted(set(rsids) | {v.variant_key for v in need_rsid})
@@ -1066,12 +1067,9 @@ def _run_enrichment(
         if clinvar_ref is not None:
             cv_rsids = [v.rsid for v in need_pos if v.rsid and v.rsid not in rsid_to_loci]
             # A position is asked of ClinVar while some subject there has no hosting candidate yet.
+            cv_need_rsid = [v for v in need_rsid if not _back_fill_candidates(v)[0]]
             cv_positions = list(
-                dict.fromkeys(
-                    (v.chrom, v.start, v.ref, _authored_alt(v))
-                    for v in need_rsid
-                    if not _back_fill_candidates(v)[0]
-                )
+                dict.fromkeys((v.chrom, v.start, v.ref, _authored_alt(v)) for v in cv_need_rsid)
             )
             cv_rsid_to_loci: dict[str, list[dict]] = {}
             cv_pos_candidates: dict[tuple, list[str]] = {}
@@ -1089,6 +1087,12 @@ def _run_enrichment(
                     )
                     rev_loci["clinvar"] = cv_candidate_loci
                     reverse_maps_read.add("clinvar")
+                except clinvar.ClinVarReferenceUnavailable as exc:
+                    asked = sorted(set(cv_rsids) | {v.variant_key for v in cv_need_rsid})
+                    logger.warning("ClinVar cache could not be asked for %s. %s", ", ".join(asked), exc)
+                    clinvar_ref = None
+                    if offline and reference is None and unavailable_source is None:
+                        unavailable_source = "clinvar"
                 except Exception as exc:
                     logger.warning(
                         "ClinVar reference at %s is present but not queryable (%s); continuing "
@@ -1274,9 +1278,10 @@ def _run_enrichment(
             source_of_rsid[rsid] = answers[0][0]
             restored_rsids.add(rsid)
 
-    # A later placement wins. Offline, any remaining rsID from the unreadable batch
-    # is unchecked even if ClinVar (a different authority) has no placement for it.
-    core_unreachable = asks_on - rsid_to_loci.keys() if core_unavailable and offline else set()
+    # An offline rsID left over from an unreadable Ensembl core or ClinVar-only batch stays unchecked.
+    snapshot_unreachable = (
+        asks_on - rsid_to_loci.keys() if unavailable_source is not None and offline else set()
+    )
     history = HistoryAnswers()
     if offline and reference is not None and "cache" in reverse_maps_read:
         prior = {
@@ -1477,7 +1482,7 @@ def _run_enrichment(
     # (RM394): the carry-forward's report names the reason per group, so a subject a link answered is
     # never described as one nobody could ask. A `rederive_words.CARRY_REASONS` member.
     no_row_reason: dict[tuple, str] = {}
-    unanswered_rsids = unreachable_rsids | unanchored_rsids | history.unanswered | core_unreachable
+    unanswered_rsids = unreachable_rsids | unanchored_rsids | history.unanswered | snapshot_unreachable
     for v in subjects:
         key = v.variant_key
         subject = _subject_key(v)
@@ -1492,7 +1497,7 @@ def _run_enrichment(
                 unresolved.append(key)
             continue
         if (
-            core_unavailable
+            unavailable_source == "cache"
             and rederive
             and v.chrom is not None
             and v.rsid is not None
@@ -2011,7 +2016,7 @@ def _run_enrichment(
     fresh_rows = (
         [row for row in out if id(row) not in carried_rows] if (rederive or verify_written_only) else out
     )
-    preserve_carried = rederive_subjects is not None or (core_unavailable and rederive)
+    preserve_carried = rederive_subjects is not None or (unavailable_source is not None and rederive)
     writable_rows = fresh_rows if preserve_carried else out
     check_rows = fresh_rows if verify_written_only else out
     checked_keys = {r.variant_key for r in check_rows} if verify_written_only else None
@@ -2541,7 +2546,7 @@ def _run_enrichment(
         par_twins_dropped=sorted(par_twins_dropped),
         vrs=mint_result,
         unreachable_rsids=sorted(
-            unreachable_rsids | core_unreachable | (history.unanswered - history.consulted)
+            unreachable_rsids | snapshot_unreachable | (history.unanswered - history.consulted)
         ),
         unconsulted_rsids=sorted(unconsulted_rsids),
         allele_mismatches=allele_mismatches,
@@ -2786,7 +2791,7 @@ def _run_enrichment(
             resolution_path,
             recorded=recorded_rows,
             preserve=carried_rows if preserve_carried else set(),
-            unavailable_core=core_unavailable,
+            unavailable_lane=unavailable_source,
             before_commit=lambda: record_table_sources(
                 # The link's authority, and every placement witness a written row names (RM267):
                 # a pass that consults a source writes its row (`@write-the-sourcerow`), and one that
