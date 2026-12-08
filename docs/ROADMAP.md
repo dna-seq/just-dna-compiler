@@ -2570,7 +2570,8 @@ an offline source of dbSNP's merge history, and what does it cost?
 - **dbSNP 157's own files** (NCBI `snp/latest_release/JSON`, 2025-01-15; NCBI places no restriction on use, matching
   `_DBSNP_TERMS`): `refsnp-merged.json.bz2` (814 MB) gives 21,585,672 records; chains collapse in 6 rounds to an
   `rs → merged_into` parquet of **110 MB**, a lookup 9 ms; 20,153 old rsIDs end with more than one target and 4,454
-  name none. `refsnp-unsupported.json.bz2` (117 MB) gives an `rs → (seq_id, pos, ref, alt, build)` parquet of
+  name none (corrected by the build, 2026-12-08: 19,885 rsIDs end with several targets, the trial having counted
+  rows, and 5,723 name none). `refsnp-unsupported.json.bz2` (117 MB) gives an `rs → (seq_id, pos, ref, alt, build)` parquet of
   **47 MB** (`seq_id` not yet filtered to GRCh38; 22,464 records with no alt). About 12 min to build both, under load.
   A strict superset of Ensembl's archive, and the same dbSNP build as the snapshot.
 - **The two cases differ.** `rs869312410` is a merge (build 152, into `rs868923658`, which the snapshot holds at
@@ -2702,7 +2703,7 @@ contig still reads nothing and names the FASTA's reason; a bound contig never re
 
 ## RM505 — a corrupt Ensembl core parquet ends an `enrich` that needs coordinates in a raw duckdb traceback, naming no remedy
 
-**Severity** low · **Status** open — **a patch, proposed** (proposed by the lead 2026-12-08; the pm sizes) ·
+**Severity** low · **Status** open — **a patch, could-not-ask, riding the 0.11 cut** (proposed by the lead 2026-12-08; placed by the pm 2026-12-08) ·
 **Owner** enricher (`resolver._lookup_loci`, `resolver.lookup_loci`, `enrich.orchestration`'s Ensembl cache link) ·
 **Motivating case** this machine's cache, 2026-12-08: 5 of the 25 split-core parquets returned bit-flipped pages with no
 read error (`#agent-chat>disk flush`) · *related* RM430, RM431, the 0.11 review round 1 (c) class (an unreadable lane is
@@ -2731,6 +2732,13 @@ could-not-ask (the next link is asked online; offline every subject it would hav
 `not_found`), which is the round 1 (c) reading for an unreadable lane directory. Tests: a parquet with a corrupted
 page in a fixture copy of `assets/ensembl_split_multialt` makes `lookup_loci` raise the new type with the file in its
 message, and `enrich` stop with that message (or, on the pm's other reading, write no row and name the subjects).
+
+**Placed (the pm, 2026-12-08): a patch, read as could-not-ask, riding the 0.11 cut (RELEASE_CYCLE step 9).** An
+unreadable file in a lane is the same class as round 1 (c)'s unreadable lane directory, and that is could-not-ask:
+online the next link is asked, and offline every subject the link would have placed is named unreachable, never
+`not_found`, so a re-derivation keeps its recorded rows. The translation to the lane's own `*Unavailable` type stays
+(the client contract). Its message, carried in the could-not-ask warning in both modes, names the lane, the file, the
+reason and `cache pull --only ensembl_variations`. The check-only path keeps its warning.
 
 # Not format scope
 
