@@ -2570,7 +2570,8 @@ an offline source of dbSNP's merge history, and what does it cost?
 - **dbSNP 157's own files** (NCBI `snp/latest_release/JSON`, 2025-01-15; NCBI places no restriction on use, matching
   `_DBSNP_TERMS`): `refsnp-merged.json.bz2` (814 MB) gives 21,585,672 records; chains collapse in 6 rounds to an
   `rs → merged_into` parquet of **110 MB**, a lookup 9 ms; 20,153 old rsIDs end with more than one target and 4,454
-  name none. `refsnp-unsupported.json.bz2` (117 MB) gives an `rs → (seq_id, pos, ref, alt, build)` parquet of
+  name none (corrected by the build, 2026-12-08: 19,885 rsIDs end with several targets, the trial having counted
+  rows, and 5,723 name none). `refsnp-unsupported.json.bz2` (117 MB) gives an `rs → (seq_id, pos, ref, alt, build)` parquet of
   **47 MB** (`seq_id` not yet filtered to GRCh38; 22,464 records with no alt). About 12 min to build both, under load.
   A strict superset of Ensembl's archive, and the same dbSNP build as the snapshot.
 - **The two cases differ.** `rs869312410` is a merge (build 152, into `rs868923658`, which the snapshot holds at
@@ -2586,6 +2587,15 @@ through its final target in the snapshot, `merged` with `rsid_current`; one with
 them, under RM502's rules; an unsupported one is placed from dbSNP's own last record as `withdrawn` (the existing
 member, so no old-reader break), its reason naming dbSNP's "unsupported" class; a target the snapshot lacks stays
 `not_found` with that reason. Part (3) as written. Route (2) is not taken, so answered-and-absent-replaces stands.
+
+**Consequence, accepted (the pm, 2026-12-08).** `withdrawn` refuses in both modes (RM207's rule,
+`resolution.withdrawn_refusals`), so from 0.11 a module citing a dbSNP-unsupported rsID refuses under `best_effort`
+too, where 0.10 offline only warned on a false `not_found`. The registry's pathogenic@2.0.0 is the known case
+(rs2152382691): its strict sweep refused before and still refuses, now for the true reason, and the remedy is the
+module's own (drop the rsID, keep the coordinates). It goes in INTEGRATION_0_11 as a behaviour change, and the
+registry is told before the cut. Lane sign-off: `dbsnp_history` (merged 21,585,672 rsIDs, unsupported 4,922,330
+GRCh38 placements, dbSNP 157, both archives' sha256 in `release.json`) matches the trial; its hub upload is the
+person's step.
 
 **Built (2026-12-08, on the `0.11` branch).** Route (1) reads dbSNP build 157's merged and unsupported
 archives through a buildable, publishable and pullable history lane. An offline Ensembl miss can
@@ -2668,6 +2678,9 @@ Part 4 stays open on the person's desk (#645). Strict continues to refuse a pick
 
 **Residuals** part 4 only, on [desk #645](https://github.com/fogbank-isles/desk/issues/645): strict still refuses a
 pick among equals until the person answers. Parts 1–3 leave nothing open.
+Also open, placed in the next minor (the pm, 2026-12-08, from 0.11 review round 2's D1): the ambiguous refusal reads
+`variants.csv` only, so an rsID recorded `ambiguous` in another subject table compiles unchallenged. No rule yet
+says it should refuse there. It is decided after #645's answer and is not added to that question.
 
 ## RM503 — the enricher's cache fence is opt-in, so a test that never names a lane reads the developer's real snapshots
 
@@ -2726,6 +2739,47 @@ reports name what answered: `RefCheck.source` and the witness become `fasta+seqr
 added only when no source answered. ENRICHING.md's FASTA section says the online behaviour. Tests: a stub seqrepo
 answers an unbound contig online (bases, a minted id, a REF compared, the source named as both); offline the same
 contig still reads nothing and names the FASTA's reason; a bound contig never reaches the stub.
+
+## RM505 — a corrupt Ensembl core parquet ends an `enrich` that needs coordinates in a raw duckdb traceback, naming no remedy
+
+**Severity** low · **Status** open — **a patch, could-not-ask, riding the 0.11 cut** (proposed by the lead 2026-12-08; placed by the pm 2026-12-08) ·
+**Owner** enricher (`resolver._lookup_loci`, `resolver.lookup_loci`, `enrich.orchestration`'s Ensembl cache link) ·
+**Motivating case** this machine's cache, 2026-12-08: 5 of the 25 split-core parquets returned bit-flipped pages with no
+read error (`#agent-chat>disk flush`) · *related* RM430, RM431, the 0.11 review round 1 (c) class (an unreadable lane is
+could-not-ask)
+
+**What was seen.** Offline, `enrich` of a module with an rsID on chr1 stopped with duckdb's own traceback,
+`InvalidInputException: Failed to read file ".../ensembl_variations/data/homo_sapiens-chr1.parquet": ZSTD Decompression
+failure`, raised out of `resolver._rsid_rows`. Reproduced on `main` at 59e4d656 with the public reader alone:
+`resolver.lookup_loci(<that cache>, ["rs1801133", "rs429358"], [])` raises the same `duckdb.InvalidInputException`.
+Older than 0.11, so no cut blocker.
+
+**The cause (read on `main`, 2026-12-08).** The Ensembl cache link in `enrich.orchestration` catches every exception from
+`_lookup_loci` and re-raises when the run needs coordinates (`need_pos or need_rsid`), on purpose: its comment says a
+broken cache "stays fatal for a run that needed the coordinates". Only the check-only case downgrades to a warning
+naming `cache pull`. So the fatal half carries duckdb's sentence and nothing of ours: no lane, no remedy, and a
+library's exception type leaking through a public reader (`@client-exception-contract`). The rsID index read beside it
+already degrades (`IOException`/`InvalidInputException` there means scan the core), and `lookup.py`'s hint reports an
+unreadable snapshot as a finding; the core read is the one reader with neither.
+
+**Proposed fix.** Keep the severity the comment decided (a run that needed the cache and could not read it does not
+go on as if it had none), and change the words and the type: the core read translates a duckdb read failure into an
+enricher error of its own (an `*Unavailable` subclass, as the client contract asks) whose message names the lane, the
+file duckdb named, its reason, and the remedy: remove that file, then `cache pull --only ensembl`. A plain pull is not
+enough, since it judges a present file by its footer and the published listing (RM339), and a same-size file with
+flipped pages keeps both; nor does `cache status` see it, which is why the corruption here was found by a whole-lane
+hash. The pm decides whether a run that needed coordinates should instead treat the link as
+could-not-ask (the next link is asked online; offline every subject it would have placed is named unreachable, never
+`not_found`), which is the round 1 (c) reading for an unreadable lane directory. Tests: a parquet with a corrupted
+page in a fixture copy of `assets/ensembl_split_multialt` makes `lookup_loci` raise the new type with the file in its
+message, and `enrich` stop with that message (or, on the pm's other reading, write no row and name the subjects).
+
+**Placed (the pm, 2026-12-08): a patch, read as could-not-ask, riding the 0.11 cut (RELEASE_CYCLE step 9).** An
+unreadable file in a lane is the same class as round 1 (c)'s unreadable lane directory, and that is could-not-ask:
+online the next link is asked, and offline every subject the link would have placed is named unreachable, never
+`not_found`, so a re-derivation keeps its recorded rows. The translation to the lane's own `*Unavailable` type stays
+(the client contract). Its message, carried in the could-not-ask warning in both modes, names the lane, the file, the
+reason and `cache pull --only ensembl_variations`. The check-only path keeps its warning.
 
 # Not format scope
 

@@ -12,8 +12,11 @@ The liaison's working state, rewritten to the present before each reset.
    sha256 differs from the hub, zstd reports corruption, mtime 2026-11-04, read clean on 2026-12-01. Sent to
    october-mx/sysadmin and the lead (647946991, 647948087) as silent corruption on the data disk: chr1 and chr10 too;
    in chr20 one 4 KiB page per 512 KiB is wrong (page 96 of 128), buffered and O_DIRECT reads disagree, so storage
-   rather than RAM. The whole lane is being hashed against the hub (count to post in that thread). Re-pull waits on
-   the sysadmin's read of the disk; then the lead's or mine (the lead, 647947132). Rebuilds sent to the lead (647947112): mitomap (dump 2026-12-06), Open Targets 26.12
+   rather than RAM. Whole lane: 5 of 25 differ (chr1, chr3, chr8, chr10, chr20; 647948864); the tester found the
+   Ensembl GRCh38 FASTA under `reference/grch38/` damaged too (647990978; no code here reads it). The sysadmin
+   (647988759): I/O error count rising, cause unknown, **hold the re-pull**; asked for the four files' bad page lists,
+   a mis-mapping lookup and chr20's hub copy path (`badpages.py` in the scratchpad, answer in `#agent-chat>disk
+   flush`). Re-pull after the sysadmin's all-clear; then the lead's or mine (the lead, 647947132). Rebuilds sent to the lead (647947112): mitomap (dump 2026-12-06), Open Targets 26.12
    (staged on the FTP, API still 26.09). **Next bump Tuesday 2026-12-15.** Commit the ledgers after the lock on the
    bump branch, so it fast-forwards. Ensembl monthly next 2027-01-04.
 2. **Reflect lines** due 2026-11-29 (base v0.1.259) and 2026-12-01 (base v0.1.266): the nightly retro files them.
