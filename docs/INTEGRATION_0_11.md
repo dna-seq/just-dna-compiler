@@ -10,11 +10,11 @@ with (RM472 to RM482), RM469's wider warning-text walk, RM459's proxy gene looku
 bypassed answer store, RM496's honest half (a body miss no longer settles a quote that may sit in a supplement), and
 RM501, a new reference lane of dbSNP's merged and unsupported rsIDs that offline enrichment reads when the Ensembl
 snapshot has no record. RM502 (parts 1 to 3) and RM503, patches built on `main` after the 0.10.0 publish, ride the
-cut. All three packages move.
+cut, and so does RM505, a patch the pm placed on the branch: an unreadable Ensembl or ClinVar core file is
+could-not-ask. All three packages move.
 
 **Status: drafted on the `0.11` branch, not cut.** The cut waits on the `dbsnp_history` snapshot reaching the hub
-(no cut with an unpublished lane) and on the pm's placement of one review finding (§ 4). § 1.8 and the versions
-below are written at the cut, from its sweep.
+(no cut with an unpublished lane). § 1.8 and the versions below are written at the cut, from its sweep.
 
 **Pin the release:**
 
@@ -142,6 +142,15 @@ not search. `manifest.literature.quotes_checked` now counts hits from either tex
 - **A damaged IPD-IMGT/HLA snapshot** (RM473) is checked against the digests in its `release.json` each time the
   enricher resolves it; `cache status`, `pull` and `prepare` name the file that failed, and `enrich` withholds the
   HLA check with the same reason.
+- **A corrupt Ensembl or ClinVar core file** (RM505) no longer ends `enrich` in DuckDB's traceback. The two local
+  locus readers, `resolver.lookup_loci` and ClinVar's, raise their lane's new `EnsemblReferenceUnavailable` or
+  `ClinVarReferenceUnavailable`, subclasses of `EnsemblReferenceError` and `ClinVarReferenceError` (so of
+  `FileNotFoundError`), where they let `duckdb.InvalidInputException` and its kin through. The message names the file
+  DuckDB named and the repair: remove it, then `cache pull --only ensembl` (or `clinvar`). A pull alone keeps a
+  damaged file of the listed size, and `cache status` does not read data pages. In `enrich` the subjects the failed
+  read would have placed are could-not-ask: online the next link is asked; offline no row is written, a re-derivation
+  keeps the recorded rows, and `strict` refuses them as any unresolved subject. A check-only run records its
+  rsID↔coordinate comparison as unrun.
 
 ### 1.6 Smaller changes
 
@@ -276,7 +285,9 @@ minor's roadmap with its `RMn`. None returns a wrong answer; each withholds, war
 - **The CIViC, ClinVar, PubMind, MITOMAP-miss and CPIC readers still call `LaneResolver.__call__`** in `enrich` and
   the drafters, so an unreadable lane can read as "no snapshot" (round 1's (c), carried; RM473's Residuals).
 - **Two threads and a FASTA replaced mid-run** can share a stale identity (round 1's G1; older than 0.11).
-- **Pending the pm's placement:** after reverse, strict's refusal for a history miss names no history cause, because
-  reverse writes no row for a miss (round 2's item 4 from the Grok read; never the wrong advice).
+- **After reverse, strict's refusal for a history miss names no history cause**, because reverse writes no row for a
+  miss (round 2's item 4, from the Grok read; never the wrong advice; RM501's Residuals).
+- **An offline run with ClinVar as its only reference**, whose own ClinVar read fails, warns through the existing
+  ClinVar link but can still record a cache `not_found` for that rsID (RM505's Residuals).
 - **Carried, unchanged:** placement readers that bypass `usable_loci` (RM388, parked); the enricher does not say what
   compile will refuse (RM390, parked).
