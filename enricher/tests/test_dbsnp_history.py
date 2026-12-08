@@ -1,19 +1,32 @@
 """RM501: answers from verbatim dbSNP 157 records, through the builder and offline enrichment."""
 
+import bz2
+import dataclasses
+import hashlib
 import json
 import logging
+import os
 from pathlib import Path
 
 import duckdb
+import httpx
 import polars as pl
 import pytest
-from just_dna_compiler.compiler import compile_module, reverse_module
+from just_dna_compiler.compiler import compile_module, load_csv_rows, reverse_module, validate_spec
+from just_dna_compiler.compiler.allele_checks import _stale_reading
+from just_dna_compiler.compiler.manifest import sources_in_use
+from just_dna_compiler.compiler.resolution_step import unplaced_refusal
+from just_dna_compiler.resolution import _answer_label
 from just_dna_enricher import dbsnp_history, dbsnp_history_build
-from just_dna_enricher.caches import LANES_BY_NAME, RebuildRequest, rebuild_lane
+from just_dna_enricher.caches import LANES_BY_NAME, RebuildRequest, lane_status, prepare_lane, rebuild_lane
 from just_dna_enricher.enrich import enrich
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import require_sources_file
+from just_dna_enricher.locations import resolve_dbsnp_history_reference
 from just_dna_format.integrity import sha256_file
+from just_dna_format.resolution import ResolutionRow
 from just_dna_format.snapshot import read_release
+from just_dna_format.spec import VariantRow
 from just_dna_format.verification import read_verification
 
 from enricher.tests.test_a_position_rsid_is_narrowed_by_the_genotype import _snapshot, _spec
@@ -174,6 +187,10 @@ def test_history_misses(history: Path, tmp_path: Path, caplog: pytest.LogCapture
         for msg in caplog.messages
     )
     assert "dbsnp" not in sources(spec)
+    strict = compile_module(spec, tmp_path / "strict", strict=True)
+    [miss] = [e for e in strict.errors if "unresolved genomic positions" in e]
+    assert "dbSNP history was read" in miss
+    assert "Re-derive with the dbSNP history snapshot" not in miss
 
 
 def test_absent_history_is_reported_once(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
@@ -189,6 +206,8 @@ def test_absent_history_is_reported_once(tmp_path: Path, caplog: pytest.LogCaptu
     assert "the live dbSNP currency check requires a connection" in caplog.text
     assert sum("would have asked dbsnp_history" in m for m in caplog.messages) == 1
     assert "dbsnp" not in sources(spec)
+    strict = compile_module(spec, tmp_path / "strict", strict=True)
+    assert any("Re-derive with the dbSNP history snapshot" in error for error in strict.errors)
 
 
 def test_depth_bound_refuses_before_replacing_a_good_build(
@@ -206,7 +225,9 @@ def test_unanchored_unsupported_indel_withholds(
 ) -> None:
     spec = spec_for(tmp_path, "rs16636")
     snap = _snapshot(tmp_path / "ens", [("X", 101398784, "C", "A", "rs868923658")])
-    assert enrich(spec, offline=True, ensembl_cache=snap).rows == []
+    result = enrich(spec, offline=True, ensembl_cache=snap)
+    assert result.rows == []
+    assert set(result.unanchored_rsids) == {"rs16636"}
     assert "unsupported indel needs a reference anchor" in caplog.text
 
 
@@ -216,8 +237,10 @@ def test_broken_history_is_not_an_empty_answer(
     (history / "data/merged.parquet").write_bytes(b"truncated")
     spec = spec_for(tmp_path, "rs869312410")
     snap = _snapshot(tmp_path / "ens", [("X", 101398784, "C", "A", "rs868923658")])
-    assert enrich(spec, offline=True, ensembl_cache=snap).rows == []
-    assert "could not read dbSNP history" in caplog.text
+    result = enrich(spec, offline=True, ensembl_cache=snap)
+    assert result.rows == []
+    assert any("could not read dbSNP history for" in msg and "rs869312410" in msg for msg in caplog.messages)
+    assert set(result.unreachable_rsids) == {"rs869312410"}
 
 
 def test_existing_ensembl_placement_wins(
@@ -264,15 +287,42 @@ def test_a_cycle_is_reported(monkeypatch: pytest.MonkeyPatch) -> None:
             dbsnp_history_build._collapse(con)
 
 
-def test_one_missing_history_table_withholds_the_answer(
-    history: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize("member", ["data/merged.parquet", "data/unsupported.parquet", "release.json"])
+def test_a_snapshot_missing_a_member_is_absent_not_unreadable(
+    history: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture, member: str
 ) -> None:
-    missing = history / "data/unsupported.parquet"
-    missing.unlink()
+    # Review round 2, N1: a build killed between its members leaves a place that holds no snapshot.
+    # It reads absent, so `cache status` says occupied and `prepare` pulls over it, never unreadable.
+    (history / member).unlink()
+    lane = LANES_BY_NAME["dbsnp_history"]
+    assert resolve_dbsnp_history_reference.inspect() is None
+    [status] = lane_status([lane])
+    assert status.state == "occupied" and status.unreadable_reason is None
+    asked: list[str] = []
+    pulling = dataclasses.replace(lane, terms=None, ensure=lambda **_: asked.append("ensure") or history)
+    outcome = prepare_lane(pulling, RebuildRequest(out_dir=tmp_path / "out"))
+    assert asked == ["ensure"] and outcome.route == "pulled"
     spec = spec_for(tmp_path, "rs869312410")
     snap = _snapshot(tmp_path / "ens", [("X", 101398784, "C", "A", "rs868923658")])
-    assert enrich(spec, offline=True, ensembl_cache=snap).rows == []
-    assert "required history file is missing" in caplog.text and str(missing) in caplog.text
+    with caplog.at_level(logging.INFO):
+        rows = enrich(spec, offline=True, ensembl_cache=snap).rows
+    assert {(r.rsid, r.status) for r in rows} == {("rs869312410", "not_found")}
+    assert any("would have asked dbsnp_history" in m for m in caplog.messages)
+    assert "could not read dbSNP history" not in caplog.text
+
+
+def test_an_unreadable_member_is_still_an_inspection_failure(history: Path) -> None:
+    member = history / "data/merged.parquet"
+    member.chmod(0)
+    try:
+        if os.access(member, os.R_OK):
+            pytest.skip("this account reads a mode-0 file (root, or a filesystem with no modes)")
+        with pytest.raises(LaneInspectionError):
+            resolve_dbsnp_history_reference.inspect()
+        [status] = lane_status([LANES_BY_NAME["dbsnp_history"]])
+        assert status.state == "unreadable"
+    finally:
+        member.chmod(0o644)
 
 
 def test_archive_refusals_identify_the_input(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -310,3 +360,211 @@ def test_an_unstated_or_changing_history_release_cannot_place_a_row(
     assert "lacks a readable release label" in caplog.text
     assert enrich(spec, offline=True, ensembl_cache=snap).rows == []
     assert "changed during the lookup" in caplog.text
+
+
+def test_merged_provenance_on_both_laps(history: Path, tmp_path: Path) -> None:
+    old = "rs5779359"
+    low, high = targets(old)
+    snap = _snapshot(tmp_path / "ens", [("1", 100, "C", "A", high), ("2", 200, "C", "A", low)])
+    label = "ensembl-variation-2026_07_13-vep116.0"
+    (snap / "release.json").write_text(json.dumps({"dataset": label}))
+    spec = spec_for(tmp_path, old)
+    (spec / "studies.csv").write_text(f"rsid,pmid\n{old},9545397\n")
+    enrich(spec, offline=True, ensembl_cache=snap)
+    laps = []
+    remedies = []
+    for index in range(2):
+        rows, errors, _ = load_csv_rows(spec / "resolution.csv", ResolutionRow, "resolution.csv")
+        assert not errors
+        strict = compile_module(spec, tmp_path / "strict", strict=True)
+        built = compile_module(spec, tmp_path / f"built{index}")
+        assert built.success, built.errors
+        laps.append((sources_in_use(rows, {}), built.warnings, strict.errors))
+        assert sources(spec) == {"ensembl": label, "dbsnp": read_release(history).dataset}
+        remedies.extend((_stale_reading(rows), _answer_label(old, rows, recorded=True)))
+        if index == 0:
+            spec = reverse_module(tmp_path / "built0", tmp_path / "reversed")
+    assert laps[0] == laps[1]
+    for remedy in remedies:
+        assert label in remedy and read_release(history).dataset not in remedy
+    used, warnings, errors = laps[0]
+    assert used == set(sources(spec))
+    assert all("source(s) no table in this module uses" not in w for w in warnings)
+    assert any("keep the authored rsID" in e and "verified target in rsid_current" in e for e in errors)
+
+
+@pytest.mark.parametrize(
+    ("table", "header", "subject"),
+    [
+        ("pharm_variants.csv", "rsid,gene,drug,conclusion", "{rs},SLCO1B1,simvastatin,c"),
+        ("haplotypes.csv", "rsid,gene,haplotype_name,allele", "{rs},CYP2C19,*2,A"),
+        (
+            "heteroplasmy.csv",
+            "rsid,gene,reference_sequence,measure_min,measure_max,conclusion",
+            "{rs},MT-TL1,NC_012920.1,0,1,c",
+        ),
+        ("studies.csv", "rsid,pmid,proxy_rsid", "rs868923658,9545397,{rs}"),
+    ],
+)
+@pytest.mark.parametrize("strict", [False, True])
+def test_withdrawn_subject_tables(
+    history: Path, tmp_path: Path, table: str, header: str, subject: str, strict: bool
+) -> None:
+    rs = "rs2152382691"
+    spec = _spec(tmp_path, header, [subject.format(rs=rs)], table=table)
+    if table == "studies.csv":
+        (spec / "variants.csv").write_text("rsid,genotype,state,conclusion\nrs868923658,A/C,risk,c\n")
+    snap = _snapshot(tmp_path / "ens", [("X", 101398784, "C", "A", "rs868923658")])
+    rows = enrich(spec, offline=True, ensembl_cache=snap).rows
+    assert {r.rsid for r in rows if r.rsid_status == "withdrawn"} == {rs}
+    checked = validate_spec(spec, strict=strict)
+    built = compile_module(spec, tmp_path / "built", strict=strict)
+    assert checked.errors == built.errors
+    assert any(f"dbSNP has WITHDRAWN {rs}" in e for e in checked.errors), checked.errors
+
+
+def test_absent_from_both_archives(history: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
+    old = "rs869312410"
+    [current] = targets(old)
+    assert current not in records("merged") | records("unsupported")
+    spec = spec_for(tmp_path, current, "rs3044362")
+    snap = _snapshot(tmp_path / "ens", [("X", 101398784, "C", "A", old)])
+    enrich(spec, offline=True, ensembl_cache=snap)
+    assert any(
+        "absent from both dbSNP history archives" in msg and current in msg and "rs3044362" not in msg
+        for msg in caplog.messages
+    )
+
+
+def test_large_strict_miss_list_is_bounded() -> None:
+    rsids = [f"rs{i}" for i in range(1, 5001)]
+    variants = [VariantRow(rsid=rs, genotype="A/C", state="risk", conclusion="c") for rs in rsids]
+    table = {rs: [ResolutionRow(variant_key=rs, rsid=rs, status="not_found", source="cache")] for rs in rsids}
+    [message] = unplaced_refusal(variants, table)
+    assert f"{len(variants)} variant(s)" in message
+    assert f"{len(table)} rsID(s)" in message and len(message) < 650
+
+
+def test_large_history_lists_are_bounded(
+    history: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    # Scale the real targetless record into a batch, retaining its null target.
+    archive = history / "data/merged.parquet"
+    targetless = pl.read_parquet(archive).filter(pl.col("target").is_null()).head(1)
+    assert targetless.height
+    ids = list(range(3_000_000_000, 3_000_005_000))
+    targetless.join(pl.DataFrame({"id": ids}), how="cross").select(
+        pl.col("id").alias("rs"), "target"
+    ).write_parquet(archive)
+    prior = {f"rs{i}": None for i in ids}
+    for broken in (False, True):
+        if broken:
+            archive.write_bytes(b"truncated")
+        dbsnp_history.lookup_history(tmp_path, prior, None, lambda *_: None, lambda *_: False)
+        [message] = [msg for msg in caplog.messages if "dbSNP history" in msg]
+        assert f"{len(prior)} rsID(s)" in message and len(message) < 1500
+        assert min(prior) in message
+        caplog.clear()
+
+
+@pytest.fixture
+def archive_payloads(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
+    """Compressed real inputs standing in for the full files and their build pins."""
+    payloads = {
+        kind: bz2.compress((SAMPLE / f"refsnp-{kind}.json").read_bytes())
+        for kind in ("merged", "unsupported")
+    }
+    pins = {
+        kind: (hashlib.md5(data).hexdigest(), "sha256:" + hashlib.sha256(data).hexdigest())
+        for kind, data in payloads.items()
+    }
+    monkeypatch.setattr(dbsnp_history_build, "_ARCHIVE_DIGESTS", pins)
+    return payloads
+
+
+@pytest.mark.parametrize("changed", ["merged", "unsupported"])
+def test_release_metadata_precedes_bulk_download(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, archive_payloads: dict[str, bytes], changed: str
+) -> None:
+    calls: list[str] = []
+
+    def fetch(request: httpx.Request) -> httpx.Response:
+        path = Path(request.url.path)
+        assert path.parent.as_posix() == "/snp/latest_release/JSON"
+        calls.append(path.name)
+        if not path.name.endswith(".md5"):
+            pytest.fail("bulk archive requested before the metadata established the build")
+        kind = path.name.split("-")[1].split(".")[0]
+        data = archive_payloads[kind]
+        token = hashlib.md5(data + b"changed" if kind == changed else data).hexdigest()
+        return httpx.Response(200, text=f"{token}  {path.stem}\n")
+
+    with httpx.Client(transport=httpx.MockTransport(fetch)) as client, pytest.raises(ValueError) as refusal:
+        monkeypatch.setattr(httpx, "stream", client.stream)
+        dbsnp_history_build.build_snapshot(tmp_path / "out")
+    assert "archive checksum does not match dbSNP build" in str(refusal.value)
+    assert f"refsnp-{changed}.json.bz2.md5" in calls
+
+
+@pytest.mark.parametrize("changed_in_transit", [False, True])
+def test_download_checks_the_bytes_promised_by_the_metadata(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    archive_payloads: dict[str, bytes],
+    changed_in_transit: bool,
+) -> None:
+    calls: list[str] = []
+
+    def fetch(request: httpx.Request) -> httpx.Response:
+        path = Path(request.url.path)
+        assert path.parent.as_posix() == "/snp/latest_release/JSON"
+        calls.append(path.name)
+        kind = path.name.split("-")[1].split(".")[0]
+        if path.suffix == ".md5":
+            return httpx.Response(
+                200, text=f"{hashlib.md5(archive_payloads[kind]).hexdigest()}  {path.stem}\n"
+            )
+        return httpx.Response(
+            200, content=archive_payloads[kind] + (b"changed" if changed_in_transit else b"")
+        )
+
+    with httpx.Client(transport=httpx.MockTransport(fetch)) as client:
+        monkeypatch.setattr(httpx, "stream", client.stream)
+        out = tmp_path / "out"
+        if changed_in_transit:
+            with pytest.raises(ValueError) as refusal:
+                dbsnp_history_build.build_snapshot(out)
+            assert "archive bytes do not match dbSNP build" in str(refusal.value)
+            assert read_release(out) is None
+        else:
+            dbsnp_history_build.build_snapshot(out)
+            assert read_release(out).source_sha256 == {
+                f"refsnp-{k}.json.bz2": "sha256:" + hashlib.sha256(data).hexdigest()
+                for k, data in archive_payloads.items()
+            }
+    assert set(calls[:2]) == {f"refsnp-{k}.json.bz2.md5" for k in archive_payloads}
+
+
+def test_pre_round_placed_merge_keeps_its_known_provenance(history: Path) -> None:
+    old = "rs869312410"
+    [target] = targets(old)
+    history_label = read_release(history).dataset
+    # Before round 2 the merge's release was the only one the row recorded.
+    row = ResolutionRow(
+        variant_key=old,
+        rsid=old,
+        rsid_current=target,
+        rsid_status="merged",
+        source="cache",
+        authority="dbsnp",
+        source_release=history_label,
+        chrom="X",
+        start=101398784,
+        ref="C",
+        alts="T",
+    )
+    assert row.placed_at_merge_target
+    assert row.authority == "ensembl" and row.source_release is None
+    assert row.dbsnp_history_release == history_label
+    assert sources_in_use([row], {}) == {"dbsnp", "ensembl"}
+    assert ResolutionRow.model_validate(row.model_dump()) == row

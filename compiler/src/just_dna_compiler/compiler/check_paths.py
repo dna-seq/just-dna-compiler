@@ -53,5 +53,6 @@ PREFLIGHT_ONLY: frozenset[str] = frozenset(
         "_panel_provenance_warnings",
         "_validate_table_kind",
         "discover_logs",
+        "withdrawn_key_refusals",
     }
 )

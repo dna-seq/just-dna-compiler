@@ -1651,7 +1651,10 @@ Four things the table encodes that are worth saying out loud:
 absent rsID leaves the annotation intact — the module is dated, or the label is unserved. A withdrawn
 one is dbSNP repudiating the variant, so the annotation may be describing something that does not
 exist, and carrying it under `best_effort` would publish a claim its own source has retracted. The offline dbSNP history lane can record a withdrawal from an unsupported record with a GRCh38
-placement. A curator can also record a withdrawal directly. **`validate` refuses
+placement. A curator can also record a withdrawal directly. The shared pre-flight uses
+`withdrawn_key_refusals` on the original subject keys, including each positional table's
+`variant_key` and a study's `proxy_rsid`. An unrelated row in the resolution table is outside
+this check. Ambiguity on these additional tables retains its existing treatment. **`validate` refuses
 it too, in both modes** — it reads the injected table's own column and no resolved row, so the
 compile-only exemption does not cover it (RM207); the same is true of `ambiguous` under `strict`, and,
 since RM367, of every row of this table, because the pre-flight runs the compile's resolution step.
@@ -2271,7 +2274,10 @@ At a mirrored site the code for a sentence depends on what it reports (RM460, 0.
 **Ambiguous rsID under strict (RM502).** The refusal keeps “the resolution table marks this rsid
 ambiguous” and “a deterministic pick among equals, not a fact”. Its remedy begins “In overrides.csv,
 add two update rows” and gives the table, subject and member, followed by “field=rsid to the chosen
-rsID and field=status to resolved”.
+rsID and field=status to resolved”. A historical merge instead says “In overrides.csv, keep the authored
+rsID” and asks for “the verified target in rsid_current, its chrom, start, ref and alts, and
+status=resolved”. Its warning and refusal use the placement provenance carried through reverse.
+The candidate list is available in the original enrichment's `rsid_alternates`.
 
 **Retired phrases.** A consumer may still grep manifests compiled before the retirement, so the text
 stays listed here after nothing emits it.
@@ -2508,7 +2514,7 @@ return:
 
 | Finding | Phrase | What it says |
 |---|---|---|
-| `unresolved_positions` | `have unresolved genomic positions after resolution` | resolution left rows without a coordinate, so the parquet bytes would not be reproducible. For an injected snapshot `not_found` row, the refusal names the affected rsIDs as “absent from the snapshot read” and explains that “dbSNP may have merged or retired them”. Re-derive with the history snapshot to check |
+| `unresolved_positions` | `have unresolved genomic positions after resolution` | resolution left rows without a coordinate, so the parquet bytes would not be reproducible. The refusal counts unplaced rows and shows examples. Cache misses without a recorded history read say “dbSNP may have merged or retired them. Re-derive with the dbSNP history snapshot.” Misses with a recorded read say “dbSNP history was read and supplied no placement”. Each group gives its own rsID count and examples. |
 | `genome_build_disagreement` | `whose coordinates the enricher diagnosed as another assembly's` | `verification.json` records the enricher's finding that rows sit on a different assembly than the module's `genome_build`: two authored files contradict each other. Cleared by fixing the coordinates and re-running the checks |
 
 Both phrases are contract, as the four constants above are, and the table is the registry:

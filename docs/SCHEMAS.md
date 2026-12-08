@@ -2526,7 +2526,13 @@ row's own cells alone.
   placement. Both compile modes refuse that row. For a merge with several placed targets,
   `rsid_alternates` lists the candidates and `rsid_current` records the selected target.
   `ResolutionRow.placed_at_merge_target` identifies the rows for which dbSNP supplied the merge
-  and Ensembl supplied the coordinates. Both sources contribute to the module.
+  and Ensembl supplied the coordinates. Since 0.11 the optional derived `dbsnp_history_release`
+  records the history snapshot read for the subject, including a lookup that yielded no placement.
+  A placed merge carries `authority=ensembl`, its coordinate release in `source_release`, and the
+  history release for the dbSNP licence row. Reverse preserves all three. An empty history release
+  means the row records no history read. A pre-round placed merge with only the dbSNP release
+  retains that release at load and leaves the Ensembl release unknown. These releases are outside
+  the resolution fact signature.
 - **Reverse gives back every column a parquet's locus carries (RM380).** Each variant parquet's
   `resolution_loci` (and `studies.parquet.proxy_loci`) carries every `ResolutionRow` column but the ones
   `parquets.RESOLUTION_LOCUS_EXCLUDED` names with a reason, the struct is derived from the model, and a

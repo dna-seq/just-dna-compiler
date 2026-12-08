@@ -99,11 +99,11 @@ def table_releases(
     carried: set[int],
     witness_release: Mapping[str, str | None],
     recorded: Mapping[str, str | None],
-    ensembl_release: str | None = None,
 ) -> dict[str, list[str | None]]:
     """Every source the committed table names, with the release each row naming it was answered from.
 
-    A row's **authority** contributes its own `source_release`. A **placement witness** has no column of
+    A row's **authority** contributes its own `source_release`. A placed merge also contributes the
+    history release recorded on the row to the dbSNP licence. A **placement witness** has no column of
     its own, so a row this run wrote contributes the witness's release this run, and a row carried
     forward (`carried`, by identity) contributes what the licence row recorded before this run: that
     label was computed over every row then in the table, which includes every row carried now. A witness
@@ -115,8 +115,7 @@ def table_releases(
             releases.setdefault(row.authority, []).append(row.source_release)
         if row.placed_at_merge_target:
             # dbSNP supplied the identity transition, Ensembl supplied the target coordinates.
-            label = recorded.get("ensembl") if id(row) in carried else ensembl_release
-            releases.setdefault("ensembl", []).append(label)
+            releases.setdefault("dbsnp", []).append(row.dbsnp_history_release)
         for witness in filter(None, (row.placement_witness or "").split("+")):
             stated = recorded.get(witness) if id(row) in carried else witness_release.get(witness)
             releases.setdefault(witness, []).append(stated)

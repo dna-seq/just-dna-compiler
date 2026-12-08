@@ -31,7 +31,7 @@ from just_dna_format.base import derive_variant_key
 _YAML = "schema_version: '1.0'\nmodule:\n  name: demo\n  title: D\n  description: d\n  report_title: D\n"
 _RES_HEADER = (
     "variant_key,rsid,chrom,start,ref,alts,genome_build,locus_index,source,status,"
-    "rsid_alternates,fetched_at,authored_event,judged_coordinate\n"
+    "rsid_alternates,fetched_at,authored_event,judged_coordinate,rsid_status,rsid_current,dbsnp_history_release\n"
 )
 _VAR_HEADER = "rsid,chrom,start,ref,alts,genotype,state,conclusion\n"
 
@@ -45,9 +45,7 @@ def _row(
     key, rsid, chrom, start, ref, alts, idx=0, status="resolved", alternates="", event="", judged=""
 ) -> str:
     cell = f'"{alternates}"' if alternates else ""
-    return (
-        f"{key},{rsid},{chrom},{start},{ref},{alts},GRCh38,{idx},manual,{status},{cell},,{event},{judged}\n"
-    )
+    return f"{key},{rsid},{chrom},{start},{ref},{alts},GRCh38,{idx},manual,{status},{cell},,{event},{judged},,,\n"
 
 
 _PHARM_HEADER = "rsid,chrom,start,ref,gene,genotype,drug,conclusion\n"
@@ -166,6 +164,13 @@ CASES: list[Case] = [
         "ambiguous: several rsIDs for one allele, deterministic pick recorded",
         ",7,700,C,G,C/G,risk,c\n",
         _row(_KEY_COORD_ALT, "rs777", 7, 700, "C", "G", status="ambiguous", alternates="rs777,rs888"),
+        stable=True,
+        strict_refuses=True,
+    ),
+    Case(
+        "ambiguous historical merge: Ensembl placed one of the recorded dbSNP targets",
+        "rs777,,,,,C/G,risk,c\n",
+        'rs777,rs777,7,700,C,G,GRCh38,0,cache,ambiguous,"rs888,rs999",,,,merged,rs888,dbsnp_157\n',
         stable=True,
         strict_refuses=True,
     ),

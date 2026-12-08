@@ -25,7 +25,8 @@ from just_dna_format.vrs import join_vrs_ids
 
 from just_dna_compiler.compiler.manifest import _log_left_behind_reason
 from just_dna_compiler.compiler.parquets import RESOLUTION_LOCUS_FIELDS, RESOLUTION_LOCUS_NOT_WRITTEN
-from just_dna_compiler.compiler.positional import _POSITIONAL_TABLE_CSVS, _POSITIONAL_TABLE_KINDS
+from just_dna_compiler.compiler.positional import _POSITIONAL_TABLE_CSVS
+from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS
 from just_dna_compiler.compiler.tables import (
     _FACT_TABLES,
     _PROVENANCE_FILE,
@@ -763,12 +764,7 @@ def reverse_module(
 
 #: The authored tables whose resolved subjects `_write_resolution_csv` rebuilds `resolution.csv` rows from:
 #: `variants.csv` through `weights.parquet`, the positional kinds through their own parquets.
-RESOLUTION_SOURCE_TABLES: tuple[str, ...] = (
-    "variants.csv",
-    *(csv_name for csv_name, _model in _POSITIONAL_TABLE_KINDS),
-    # A study's LD proxy (RM331), through `studies.parquet.proxy_loci`.
-    "studies.csv",
-)
+RESOLUTION_SOURCE_TABLES: tuple[str, ...] = tuple(RESOLUTION_SUBJECT_KEYS)
 
 
 #: The reversed `resolution.csv` header, in the model's column order: every column but the three reverse

@@ -1055,7 +1055,12 @@ def default_dbsnp_history_cache_dir(*, load_dotenv_file: bool = True) -> Path:
 def resolve_dbsnp_history_reference(
     dbsnp_history_cache: Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
-    """Locate a dbSNP history snapshot with both tables and a completed release record."""
+    """Locate a dbSNP history snapshot with both tables and a completed release record.
+
+    A member that is missing is an absent snapshot (a build killed between its two parquets, or before
+    `release.json`), so `cache status` says the place is occupied and `prepare` pulls over it; only a
+    real filesystem error is an inspection failure, raised by `readable_file`.
+    """
     root = _resolve_parquet_cache(
         dbsnp_history_cache,
         DBSNP_HISTORY_CACHE_VAR,
@@ -1065,11 +1070,9 @@ def resolve_dbsnp_history_reference(
     if root is None:
         return None
     data = root / SNAPSHOT_DATA_DIRNAME
-    for required in (data / HISTORY_MERGED, data / HISTORY_UNSUPPORTED, root / RELEASE_FILENAME):
-        if not readable_file(required):
-            raise LaneInspectionError(
-                required, FileNotFoundError(f"required history file is missing: {required}")
-            )
+    members = (data / HISTORY_MERGED, data / HISTORY_UNSUPPORTED, root / RELEASE_FILENAME)
+    if not all(readable_file(member) for member in members):
+        return None
     return root
 
 
