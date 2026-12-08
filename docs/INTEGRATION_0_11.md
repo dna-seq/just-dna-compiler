@@ -297,7 +297,9 @@ warns when it does. The rest withhold, warn too little, or cost time.
   compiles unchallenged (round 2's D1, its ambiguous half; under RM502, decided after desk #645).
 - **The CIViC, ClinVar, PubMind, MITOMAP-miss and CPIC readers still call `LaneResolver.__call__`** in `enrich` and
   the drafters, so an unreadable lane can read as "no snapshot" (round 1's (c), carried; RM509).
-- **Two threads and a FASTA replaced mid-run** can share a stale identity (round 1's G1; older than 0.11; RM510).
+- **Two threads and a FASTA replaced mid-run:** a local FASTA read whose proxy was rebuilt meanwhile is discarded,
+  and the interval is pinned unread for the run with a misleading reason (round 1's G1, read and not yet run;
+  older than 0.11; RM510).
 - **After reverse, strict's refusal for a history miss names no history cause**, because reverse writes no row for a
   miss (round 2's item 4, from the Grok read; never the wrong advice; RM507).
 - **An offline run with ClinVar as its only reference**, whose own ClinVar read fails, warns through the existing

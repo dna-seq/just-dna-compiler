@@ -2019,9 +2019,10 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "lock's, the BEFORE side from the published 0.10.0 wheels. The schema moves are exactly the "
             "`dbsnp_history_release` struct field (haplotypes 6, weights 13, pharm_variants 2, heteroplasmy 2, "
             "studies' proxy_loci 14 modules) and `literature.parquet:supplementary_files` (3 modules); "
-            "hla_alleles and htt_repeat_expansion carry neither and did not move. RM502's ambiguous-pick and "
-            "withdrawn refusals and RM474/RM475/RM481's warnings fire on rows absent from this corpus; RM501's "
-            "placements, RM472, RM505 and RM459 change enricher inputs, not these fixed-input compilations."
+            "hla_alleles and htt_repeat_expansion carry neither and did not move. RM501's withdrawn refusal, RM502's "
+            "ambiguous-pick refusal and RM474's and RM481's compile warnings fire on rows absent from this corpus; "
+            "RM501's placements, RM472, RM475, RM505 and RM459 change enricher inputs or checks, not these "
+            "fixed-input compilations."
         ),
     ),
 }
