@@ -450,6 +450,7 @@ def test_strict_names_what_a_snapshot_miss_means(tmp_path: Path) -> None:
     result = compile_module(spec, tmp_path / "out", strict=True)
     assert any(
         "unresolved genomic positions" in e
+        and "inject a complete Ensembl reference (ensembl_cache=) or compile without strict." in e
         and "absent from the snapshot read" in e
         and "dbSNP may have merged or retired" in e
         for e in result.errors
