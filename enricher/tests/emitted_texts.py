@@ -741,7 +741,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Forwarded("strchive", "%s", "test_unreadable_lane.py"),
     Forwarded("strchive", "note"),
     Forwarded("strchive", "note"),
-    Forwarded("strchive", "%s"),
+    Forwarded("strchive", "%s", "test_unreadable_lane.py"),
     Text("strchive", "Repeat-band difference"),
     Text("strchive", "Repeat bands not compared"),
     Text(
@@ -1293,7 +1293,6 @@ HISTORICALLY_UNPINNED: frozenset[TextKey] = frozenset(
         ("sequences", "Reference-allele check skipped: no sequence access this run", 1),
         ("strchive", "note", 1),
         ("strchive", "note", 2),
-        ("strchive", "%s", 2),
         ("strchive", "Repeat-band difference", 1),
         ("strchive", "Repeat bands not compared", 1),
         (
