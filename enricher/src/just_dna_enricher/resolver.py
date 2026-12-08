@@ -61,6 +61,7 @@ from just_dna_enricher.locations import (
     resolve_ensembl_reference,
     resolve_ensembl_rsid_index_reference,
 )
+from just_dna_enricher.parquet_reads import is_parquet_read_failure, reading_snapshot
 from just_dna_enricher.sequences import per_alt_loci, trim_allele
 
 logger = logging.getLogger(__name__)
@@ -71,6 +72,10 @@ _CHROM = lane_compare("ensembl", "homo_sapiens", "chrom")
 
 class EnsemblReferenceError(FileNotFoundError):
     """Raised when a provided Ensembl reference is neither a usable .duckdb nor a parquet dir."""
+
+
+class EnsemblReferenceUnavailable(EnsemblReferenceError):
+    """DuckDB could not read the local Ensembl snapshot during a locus lookup."""
 
 
 def _has_ensembl_table(con: duckdb.DuckDBPyConnection) -> bool:
@@ -119,6 +124,7 @@ def _connect(reference: Path) -> duckdb.DuckDBPyConnection:
     return con
 
 
+@reading_snapshot("ensembl", EnsemblReferenceUnavailable)
 def resolve_variants(
     variants: list[VariantRow],
     ensembl_cache: Path | None = None,
@@ -182,25 +188,27 @@ def resolve_variants(
 
     warnings: list[str] = []
     rsid_to_pos: dict[str, list[dict]] = {}
-    if need_pos:
-        # sorted, not set-order: the "not found in Ensembl" warnings are appended in this order, so
-        # an unsorted set iteration would leave manifest.compilation.warnings non-reproducible.
-        unique_rsids = sorted({v.rsid for v in need_pos if v.rsid is not None})
-        rsid_to_pos = _lookup_positions_by_rsid(con, unique_rsids, warnings)
-    pos_to_rsid: dict[tuple, str | None] = {}
-    if need_rsid:
-        # One subject per `(chrom, start, ref, alts)`, carrying every genotype its rows author, so the rows
-        # of one variant are narrowed together and get one answer (RM438). Sorted for the warning order.
-        genotypes: dict[tuple, list[str | None]] = {}
-        for v in need_rsid:
-            if v.start is not None:
-                genotypes.setdefault((v.chrom, v.start, v.ref, v.alts), []).append(v.genotype)
-        pos_to_rsid = _lookup_rsids_by_position(
-            con, [(*probe, tuple(g)) for probe, g in sorted(genotypes.items(), key=_probe_order)], warnings
-        )
-    if verify:
-        _check_rsid_coord_consistency(con, verify, warnings)
-    con.close()
+    with con:
+        if need_pos:
+            # sorted, not set-order: the "not found in Ensembl" warnings are appended in this order, so
+            # an unsorted set iteration would leave manifest.compilation.warnings non-reproducible.
+            unique_rsids = sorted({v.rsid for v in need_pos if v.rsid is not None})
+            rsid_to_pos = _lookup_positions_by_rsid(con, unique_rsids, warnings)
+        pos_to_rsid: dict[tuple, str | None] = {}
+        if need_rsid:
+            # One subject per `(chrom, start, ref, alts)`, carrying every genotype its rows author, so the rows
+            # of one variant are narrowed together and get one answer (RM438). Sorted for the warning order.
+            genotypes: dict[tuple, list[str | None]] = {}
+            for v in need_rsid:
+                if v.start is not None:
+                    genotypes.setdefault((v.chrom, v.start, v.ref, v.alts), []).append(v.genotype)
+            pos_to_rsid = _lookup_rsids_by_position(
+                con,
+                [(*probe, tuple(g)) for probe, g in sorted(genotypes.items(), key=_probe_order)],
+                warnings,
+            )
+        if verify:
+            _check_rsid_coord_consistency(con, verify, warnings)
 
     patched: list[VariantRow] = []
     for v in variants:
@@ -342,7 +350,8 @@ def lookup_loci(
     Ensembl reference. The reverse map is **allele-aware** (matches the authored `alt` when given) and
     returns *all* candidate rsIDs at that exact allele — never a silent first-pick — so the caller can
     take a deterministic pick and flag a genuine multi-rsid allele as ambiguous. Both maps retain the
-    requested spellings of rsIDs and positions. Inject-only.
+    requested spellings of rsIDs and positions. A failed core read raises `EnsemblReferenceUnavailable`
+    with the DuckDB reason and repair instruction. Inject-only.
 
     `non_nucleotide`, when given, receives the rsIDs the snapshot holds with no nucleotide allele at
     any locus (RM271), so a caller can name them rather than read them out of the log (RM272).
@@ -373,11 +382,8 @@ def _lookup_loci(
     from the same query. Private, so the public signature `clinvar.lookup_loci` mirrors stays as it was.
     """
     index_files = _rsid_index_beside(Path(reference), rsid_index) if rsids else None
-    con = _connect(reference)
-    try:
+    with reading_snapshot("ensembl", EnsemblReferenceUnavailable), _connect(reference) as con:
         return _loci_over(con, rsids, positions, non_nucleotide, candidate_loci, index_files, absent)
-    finally:
-        con.close()
 
 
 def _rebuild_instruction(index_dir: Path, *, build: bool = False, explicit: bool = False) -> str:
@@ -864,7 +870,9 @@ def _rsid_rows(
                 f"SELECT DISTINCT chrom, start FROM read_parquet(?) WHERE rs IN ({numbers})",
                 [str(rsid_index)],
             ).fetchall()
-        except (duckdb.IOException, duckdb.InvalidInputException) as exc:
+        except duckdb.Error as exc:
+            if not is_parquet_read_failure(exc):
+                raise
             # An index being rebuilt in place loses its files for a moment; one that cannot be read is
             # no answer, so the core is scanned, as with no index.
             logger.warning("The rsID index %s could not be read (%s); scanning the core.", rsid_index, exc)

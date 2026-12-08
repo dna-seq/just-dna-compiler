@@ -3,6 +3,7 @@ of the former single-file `enrich.py`).
 """
 
 import csv
+import shutil
 from collections.abc import Callable, Collection, Sequence
 from pathlib import Path
 
@@ -27,6 +28,8 @@ def _carried_records(
     recorded: Sequence[ResolutionRow],
     preserve: Collection[int],
     fresh: Sequence[ResolutionRow],
+    *,
+    unavailable_core: bool,
 ) -> tuple[list[str], str | None, dict[int, str]]:
     """Keep each carried CSV record in its original column order, quoting and line endings."""
     with path.open(encoding="utf-8", newline="") as handle:
@@ -50,6 +53,12 @@ def _carried_records(
             continue
         if field.default is not None:
             # A blank trailing cell is None, not the default supplied by an absent column.
+            if unavailable_core:
+                raise EnrichmentError(
+                    f"A fresh placement needs {name}, absent from the recorded header. Adding the column "
+                    "would invalidate the rows kept from the unreadable snapshot. "
+                    "Repair the Ensembl core before retrying the full --rederive."
+                )
             raise EnrichmentError(
                 f"Selected re-derivation needs {name}, absent from the recorded header. "
                 "A full --rederive can write this column on every row."
@@ -65,6 +74,7 @@ def _write_resolution_csv(
     *,
     recorded: Sequence[ResolutionRow] = (),
     preserve: Collection[int] = (),
+    unavailable_core: bool = False,
     before_commit: Callable[[], None] | None = None,
 ) -> None:
     """Write `resolution.csv` with a fixed column order and canonical cells.
@@ -83,9 +93,22 @@ def _write_resolution_csv(
     record that `enrich` ran and placed nothing, which those passes then answer as nothing to ask.
     """
     fields, header, raw = _FIELDNAMES, None, {}
+    if preserve and set(preserve) == {id(r) for r in rows} == {id(r) for r in recorded}:
+        # No replacement and no pruning. Preserve the whole input, including record order,
+        # while committing its licence rows through the same hook as a fresh table.
+        with (
+            output_path.open(encoding="utf-8", newline="") as original,
+            atomic_writer(output_path, newline="", before_commit=before_commit) as target,
+        ):
+            shutil.copyfileobj(original, target)
+        return
     if preserve:
         fields, header, raw = _carried_records(
-            output_path, recorded, preserve, [r for r in rows if id(r) not in preserve]
+            output_path,
+            recorded,
+            preserve,
+            [r for r in rows if id(r) not in preserve],
+            unavailable_core=unavailable_core,
         )
         # A valid final record can lack a terminator. Only the last position can carry
         # that spelling without joining two records. The API still returns sorted rows.

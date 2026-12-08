@@ -381,7 +381,9 @@ def test_cache_status_prints_a_stale_index_as_stale_with_its_rebuild(
     assert line.endswith(f"`just-dna-enricher cache rebuild --only ensembl_rsid_index --out {base}`")
 
 
+@pytest.mark.parametrize("damage_footer_length", [False, True])
 def test_an_index_that_cannot_be_read_is_no_answer_and_the_core_is_scanned(
+    damage_footer_length: bool,
     no_ambient_caches,
     monkeypatch: pytest.MonkeyPatch,
     core: Path,
@@ -391,7 +393,11 @@ def test_an_index_that_cannot_be_read_is_no_answer_and_the_core_is_scanned(
     """An index being rebuilt in place loses its files for a moment; its pin still matches."""
     scanned = _lookup(core)
     for path in (index / "data").glob(INDEX_GLOB):
-        path.write_bytes(b"PAR1 not a parquet file")
+        if damage_footer_length:
+            data = path.read_bytes()
+            path.write_bytes(data[:-8] + b"\xff" * 4 + data[-4:])
+        else:
+            path.write_bytes(b"PAR1 not a parquet file")
     monkeypatch.setenv(locations.ENSEMBL_RSID_INDEX_CACHE_VAR, str(index))
     with caplog.at_level(logging.WARNING, logger="just_dna_enricher.resolver"):
         assert _lookup(core) == scanned

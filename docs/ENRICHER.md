@@ -421,6 +421,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 |---|---|---|
 | `enrich` | A package since RM260 — `__init__` re-exports every name `enrich.py` carried; the code is in `subjects`, `outcome`, `build_declaration`, `orchestration`, `verification_records` and `resolution_csv`. Orchestration: `enrich()` runs the resolver chain, writes `resolution.csv` | compiler `_load_csv_rows`, format `ResolutionRow` |
 | `transaction` | **0.7** (RM128): the run's durability — staged answers beside the target, the advisory `flock` over the read-modify-write window, and the `(done, total)` progress unit | format `atomic_writer`, stdlib `fcntl` |
+| `parquet_reads` | Classifies local snapshot read failures and formats the lane’s repair instruction from the DuckDB diagnosis (RM505) | `duckdb` |
 | `resolver` | the DuckDB rsid↔coord resolver (moved from the compiler in 0.5); since 0.9 `lookup_loci` by rsID reads the `ensembl_rsid_index` lane first when it pins the core (RM431) | `duckdb`, format, `ensembl_rsid_index_build` |
 | `events` | **0.8** (RM375): the one tri-state judge of whether two spellings of a position name one event (`same_event`, `names_event`; `covers`, one direction, since RM394), asked by the placement check, the rsid↔coordinate check, `--rederive`'s respelling test and the `authored_event` stamp | `sequences`, format |
 | `clinvar` | the DuckDB ClinVar resolver link (`lookup_loci`) + the annotation reader (`lookup_clin_sig`) | `duckdb`, format |
@@ -926,7 +927,13 @@ coord but no rsid), runs a **first-hit-wins chain**, and writes/merges `resoluti
 1. **Existing / human rows** — a `resolution.csv` already beside the spec is authoritative and never
    clobbered; a `variant_key` it already covers is skipped by the chain.
 2. **Local cache** (offline) — `locations.resolve_ensembl_reference` locates a cache; `resolver.lookup_loci`
-   runs the DuckDB lookups (`rsid → [loci]`, `pos → rsid`). Source `cache`.
+   runs the DuckDB lookups (`rsid → [loci]`, `pos → rsid`). Source `cache`. A failed core read raises
+   `resolver.EnsemblReferenceUnavailable`. In `enrich`, the warning names the subjects, DuckDB's reason
+   and the file when DuckDB identifies one. Remove that file, then run
+   `just-dna-enricher cache pull --only ensembl`. A pull can keep a present file with the expected size
+   and a readable footer even when a data page is damaged. The next enabled link gets the subjects. The
+   dbSNP history lane requires a completed core lookup that found the rsID absent. A run that only
+   checks authored rsID/coordinate pairs warns and records the check as unrun.
 3. **HF snapshot** — if no cache is present and not `offline`/`download=False`, `download.ensure_snapshot`
    fetches the parquet slice (populates the cache read in step 2). The snapshot is *a static slice of
    popular rsIDs*, not a canonical reference — same pains as any source (incompleteness, versions,
@@ -939,7 +946,8 @@ coord but no rsid), runs a **first-hit-wins chain**, and writes/merges `resoluti
    alleles while Ensembl carries every dbSNP allele — so a variant both caches know keeps the Ensembl
    `alts` and `source="cache"`, and **no already-compiled module's `artifact.digest` moves**. ClinVar
    is a complementary reference (4.4M clinically-curated records, 1.54M with no rsid) that makes an
-   offline clinical enrich possible without provisioning the 14 GB dbSNP cache.
+   offline clinical enrich possible without provisioning the 14 GB dbSNP cache. A failed local locus read
+   raises `clinvar.ClinVarReferenceUnavailable`, with the repair command for the `clinvar` lane.
 5. **Live Ensembl** — for rsIDs every cache missed, `ensembl.EnsemblResolver.resolve_rsid`
    (REST). Source `ensembl-rest`; a row written before 0.8 may carry `ensembl-graphql`, the retired
    leg's. It has **four**
@@ -1093,7 +1101,9 @@ including their CSV quoting, line endings and provenance. An unselected gap stay
 An empty Python list selects no subjects. If a historical header omits a column with a non-null
 default, such as `locus_index`, and a fresh answer needs a different value in that column,
 the run refuses before committing.
-A full re-derivation can write the column across the table.
+A full re-derivation can write the column across the table once every recorded subject can be
+re-asked. If an unreadable Ensembl core forces the run to carry rows under that historical header,
+repair the named file before retrying.
 
 `verify_written_only=True` (`--verify-written-only`) independently limits row checks to the fresh
 resolution rows. This includes ordinary gap fills and rows answered again with identical facts.
@@ -1299,10 +1309,8 @@ enrichment the other links can still complete.
 zero egress**). Every filled row records the link that won in `source`, so the compiler can surface
 `resolution_sources` in the manifest.
 
-**Modes.** `best_effort` fills what it can and records the rest as `status="not_found"` rows (a warning,
-not a failure). `strict` raises `EnrichmentError` unless every in-scope variant resolves to a position —
-the network analogue of the compiler's `strict=True` — **and** unless every authored `ref` agrees with
-the reference sequence. The reference check is raised *first*, deliberately: a row contradicting the
+**Modes.** `best_effort` fills what it can and records an answered absence as `status="not_found"`.
+`strict` raises `EnrichmentError` for an unresolved in-scope variant, a could-not-ask one included. It also refuses when an authored `ref` disagrees with the reference sequence. The reference check is raised *first*, deliberately: a row contradicting the
 genome is a worse diagnosis than a row the chain could not find, so it should be the error the author
 sees. `EnrichmentResult` carries `rows`,
 `unresolved` (variant_keys with no position), `sources`, `mode`, and a `fully_resolved` property.
@@ -1318,6 +1326,16 @@ them is worth re-running. Under `--offline` it also names rsIDs whose installed 
 and `strict` does not escalate it — no authored edit clears a failed request (P5), and the `not_covered`
 and VRS-coverage findings are the same class. The argument was already four lines below in the same
 function, where the non-GRCh38 branch declines to write `not_found` for precisely this reason.
+
+**An unreadable Ensembl core leaves its offline batch unchecked (RM505, 0.11).** A local ClinVar
+placement still counts. For each remaining rsID that needed coordinates, both modes report
+`unreachable_rsids` and write no new resolution row. Those keys stay in `unresolved`, so `best_effort`
+warns and `strict` refuses and commits nothing (`@unreachable-not-absent`). A re-derivation keeps the
+recorded rows byte for byte, and with every subject placed by a carried row `strict` has nothing to refuse. Both readers translate through
+`parquet_reads.reading_snapshot(lane, unavailable)`, which re-raises a read failure that
+`parquet_reads.is_parquet_read_failure` recognises (DuckDB's I/O and invalid-input errors, and the untyped Thrift
+page-header and footer-length ones) as the lane's `*ReferenceUnavailable`, and lets any other `duckdb.Error` through. For a coordinate-only subject, the authored coordinate still stands and
+a re-derivation keeps a previously back-filled rsID when its map could not be read.
 
 **A `not_found` row also says something false when the source ANSWERED and the alleles did not match
 (S85, 0.7).** That is a fourth state, and until it was named the row was byte-identical to a genuine
@@ -7066,13 +7084,13 @@ caller and `except` order never matters. RM310 was the list shape failing: `cach
 
 | module | base type | narrowed by |
 |---|---|---|
-| `clinvar` | `ClinVarReferenceError` | — |
+| `clinvar` | `ClinVarReferenceError` | `ClinVarReferenceUnavailable` |
 | `download` | `ConstraintReferenceError` | — |
 | `download` | `GatedSnapshotError` | — |
 | `download` | `OpenSnapshotError` | — |
 | `download` | `SnapshotNotPublished` | — |
 | `pubmind` | `PubMindReferenceError` | — |
-| `resolver` | `EnsemblReferenceError` | — |
+| `resolver` | `EnsemblReferenceError` | `EnsemblReferenceUnavailable` |
 | `lane_io` | `LaneInspectionError` (an `OSError` while inspecting a local snapshot, including the failed path) | — |
 | `locations` | `EnsemblGroupReleaseError` (RM437: a split Ensembl group not attested to be the core's release, raised by `ensembl_group_dir`) | — |
 
