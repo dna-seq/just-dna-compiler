@@ -43,28 +43,27 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-Rewritten 2026-12-08 ~00:30 CET (unattended run, the person away since about 2026-12-02).
+Rewritten 2026-12-08 ~03:30 CET (unattended run, the person away since about 2026-12-02).
 
-- **0.11, round-1 fixes on `.worktrees/011` (local, NOT pushed yet):** r1c (d83725d5), r1a (893dec74), r1b
-  (e2699559, plus 068afeda CHANGELOG). r1b's suite: 9052 passed; its 4 real failures fixed by the lead before landing
-  (docstrings, ENRICHER.md `lane_io` row, civic `PublishRefused`, the handler-order guard reading tuple handlers).
-  **Next:** merge main (with RM502) into 011, full suite there, push `0.11`, tell the pm round 1 is in and round 2
-  (the last) is next on the merged candidate with round 1's list as known (record `.worktrees/review-011-r1/CLASSES.md`).
-  Next consensus run: scratch folder **outside `/data/sources`** (#749).
-- **Known red on this box:** `test_resolver_integration` ×2: 5 of the 25 Ensembl parquets in
-  `/data/just-dna-cache/ensembl_variations/data/` (chr1, 3, 8, 10, 20) differ from the hub at the same size (disk
-  corruption, liaison's thread `#agent-chat>disk flush`, 647946991). Re-pull once the sysadmin judges the disk. git fsck
-  of this clone clean (2026-12-08).
-- **RM502 (main, parts 1–3):** Codex build in `.worktrees/main-rm502` reviewed, Residuals rewritten; full suite running.
-  **Next:** land on main with `land-build.sh .worktrees/main-rm502 . MSG PATHS` (primary checkout), push, tell triage
-  and the pm. Triage's own half-built copy on `build/rm502` (`.worktrees/rm502`) is theirs, not to land. Triage noted
-  the RM502 status line failing `test_triage_tools` (647907326); the build rewrote that line, check the suite.
-- **RM501 (0.11):** brief `data/interim/lead-011/items/RM501.md`, lane `dbsnp_history`, hub repo
-  `just-dna-seq/dbsnp_history`; fixture `data/input/dbsnp157/sample/`. Builds on 0.11 after RM502 merges in. Then
-  the real lane build (~12 min) and its upload on the desk for the person: **no cut with an unpublished lane.** pm told
-  that `withdrawn` refuses in both modes (647948370).
-- **At the cut:** C3 (status lines in ROADMAP_0_11, RM_TOC_400_499); INTEGRATION_0_11 notes: `supplementary_files`
-  (below), LANE_STATES `unreadable`, RM496; known issues G1 and the r1b LaneResolver gap (RM473 Residuals).
+- **0.11 at 244948f0, pushed.** Holds round 1's fixes (r1a 893dec74, r1b e2699559, r1c d83725d5, pins 6bd4e9b7),
+  main with RM502 (33f6c1df) and RM503, and RM501 (9d4089c3; Grok pass/fail all PASS, its one gap fixed 0066b2ce;
+  `dbsnp-history publish` 244948f0). Full suite 9159 pass on the RM501 branch, only the two disk-corrupt tests red.
+- **Round 2 (the last) running** on 9d4089c3: seats:consensus, SPEC claude:opus, codex:gpt-6.1-sol:medium,
+  cursor:grok-4.7, cursor:gemini-4-carbon; copy `.worktrees/review-011-r2` (brief.md, `_review/`), scratch
+  `/tmp/claude-1000/s/123395055171/scratchpad/review-r2`; result to `.worktrees/review-011-r2/CLASSES.md`.
+  **Next:** read it, send the classes to the pm (`wait:`), build what the pm places, then the cut.
+- **dbsnp_history lane built** at `data/repro/dbsnp_history` (dbsnp_157, 14.5 min; 21,585,672 merged rsIDs,
+  4,922,330 unsupported placements; both cases checked). **Upload waits on the pm's sign-off** (asked 647975598);
+  then a desk item for the person: `uv run just-dna-enricher dbsnp-history publish
+  /data/sources/just-dna-compiler/data/repro/dbsnp_history` from `.worktrees/011` (rehearsed with `--dry-run`: 3
+  files). After it: `cache pull --only dbsnp_history` here. **No cut with an unpublished lane.**
+- **Known red on this box:** `test_resolver_integration` ×2: 5 of the 25 Ensembl parquets
+  (chr1, 3, 8, 10, 20) differ from the hub at the same size (disk corruption, `#agent-chat>disk flush`). Re-pull once
+  the sysadmin judges the disk. git fsck of this clone clean.
+- **RM502** done on main (pushed), part 4 on desk #645. Triage's `build/rm502` copy is theirs.
+- **At the cut:** C3 (status lines in ROADMAP_0_11, RM_TOC_400_499; RM501's entry moves into ROADMAP_0_11's record);
+  INTEGRATION_0_11 notes: `supplementary_files` (below), LANE_STATES `unreadable`, DRIFT_CASES `lost_placement`,
+  `rsid_status=withdrawn` now emitted offline (refuses both modes), RM496; known issues G1 and the r1b LaneResolver gap (RM473 Residuals).
   - **INTEGRATION_0_11 must say (RM496):** a pre-0.11 `quote_source=fulltext` row has a blank `supplementary_files`,
     so a 0.11 reader settles only its hits until literature enrichment is re-run (an online run back-fills the flag
     without refetching); manifests compiled before 0.11 may overstate `literature.quotes_checked`; upgrade the
@@ -77,7 +76,7 @@ Rewritten 2026-12-08 ~00:30 CET (unattended run, the person away since about 202
   grep`, never `grep -r`; merge the target into a build branch first when a sibling landed (desk #642); Codex leaves
   lists uncapped and narrows registries (desk #643), and misses the public-name docs walk (r1b).
 - **Worktrees unlocked for the person:** 011-rm476, 459, 474, 477, 481, 472, 478, 479, 486, 482, 480, 473, 475, 496,
-  rm469-fill, 011-r1a, 011-r1b, 011-r1c; each `git -C /data/sources/just-dna-compiler worktree remove .worktrees/NAME
+  rm469-fill, 011-r1a, 011-r1b, 011-r1c, main-rm502, 011-rm501; each `git -C /data/sources/just-dna-compiler worktree remove .worktrees/NAME
   && git -C /data/sources/just-dna-compiler branch -d build/NAME` (rm469-fill's branch is `build/011-rm469`).
 - **RM503 built (b2bc5513, main, uncut; rides the 0.11 cut):** `no_ambient_caches` autouse, opt-out
   `@pytest.mark.ambient_caches(reason=...)`. pm told (647877504). Also 20b360f4: a ClinVar draft test red on any machine
