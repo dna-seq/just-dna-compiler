@@ -57,8 +57,8 @@ The lead's working state, rewritten to the present before each reset. Last rewri
     against RM508 and RM505 (no strict exemption; reuse RM505's helpers), schema/tests + the RM505/RM508 tests at nice
     18, merge into 0.11, § 4 loses the RM508 line, re-run the sweep gate. The 0.11 worktree's first `uv sync` died on
     NTFS os error 22; a second sync worked.
-  - **Left before the upload:** the guides' digests and refreshed outputs (HBB counts, strchive label, the COMPILING
-    manifest JSON), every command re-run on 0.11 HEAD; then the strict build alone.
+  - **Guides re-run on 0.11 HEAD: done** (08bf3b7d, session 06a20f7f): digests moved, signatures unchanged, HBB 460
+    study rows, STRchive v2.29.1. Left: the strict docs build alone, after RM508 merges.
   - **After the upload:** `cache pull --only dbsnp_history`, compare the hub's LFS sha256 with the two below, `cache
     status`, ENRICHING's dbsnp_history section (run every command), close ROADMAP_0_11 (items to ROADMAP_HISTORY,
     TOC rows shipped, ROADMAP_0_12 opened with RM506-RM510), INTEGRATION_0_11's status line and the nav's "(draft)",
