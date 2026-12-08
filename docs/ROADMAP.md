@@ -2700,6 +2700,38 @@ added only when no source answered. ENRICHING.md's FASTA section says the online
 answers an unbound contig online (bases, a minted id, a REF compared, the source named as both); offline the same
 contig still reads nothing and names the FASTA's reason; a bound contig never reaches the stub.
 
+## RM505 — a corrupt Ensembl core parquet ends an `enrich` that needs coordinates in a raw duckdb traceback, naming no remedy
+
+**Severity** low · **Status** open — **a patch, proposed** (proposed by the lead 2026-12-08; the pm sizes) ·
+**Owner** enricher (`resolver._lookup_loci`, `resolver.lookup_loci`, `enrich.orchestration`'s Ensembl cache link) ·
+**Motivating case** this machine's cache, 2026-12-08: 5 of the 25 split-core parquets returned bit-flipped pages with no
+read error (`#agent-chat>disk flush`) · *related* RM430, RM431, the 0.11 review round 1 (c) class (an unreadable lane is
+could-not-ask)
+
+**What was seen.** Offline, `enrich` of a module with an rsID on chr1 stopped with duckdb's own traceback,
+`InvalidInputException: Failed to read file ".../ensembl_variations/data/homo_sapiens-chr1.parquet": ZSTD Decompression
+failure`, raised out of `resolver._rsid_rows`. Reproduced on `main` at 59e4d656 with the public reader alone:
+`resolver.lookup_loci(<that cache>, ["rs1801133", "rs429358"], [])` raises the same `duckdb.InvalidInputException`.
+Older than 0.11, so no cut blocker.
+
+**The cause (read on `main`, 2026-12-08).** The Ensembl cache link in `enrich.orchestration` catches every exception from
+`_lookup_loci` and re-raises when the run needs coordinates (`need_pos or need_rsid`), on purpose: its comment says a
+broken cache "stays fatal for a run that needed the coordinates". Only the check-only case downgrades to a warning
+naming `cache pull`. So the fatal half carries duckdb's sentence and nothing of ours: no lane, no remedy, and a
+library's exception type leaking through a public reader (`@client-exception-contract`). The rsID index read beside it
+already degrades (`IOException`/`InvalidInputException` there means scan the core), and `lookup.py`'s hint reports an
+unreadable snapshot as a finding; the core read is the one reader with neither.
+
+**Proposed fix.** Keep the severity the comment decided (a run that needed the cache and could not read it does not
+go on as if it had none), and change the words and the type: the core read translates a duckdb read failure into an
+enricher error of its own (an `*Unavailable` subclass, as the client contract asks) whose message names the lane, the
+file duckdb named, its reason, and the remedy (`cache pull --only ensembl_variations`, or a `cache status` to see which
+file differs from the hub). The pm decides whether a run that needed coordinates should instead treat the link as
+could-not-ask (the next link is asked online; offline every subject it would have placed is named unreachable, never
+`not_found`), which is the round 1 (c) reading for an unreadable lane directory. Tests: a parquet with a corrupted
+page in a fixture copy of `assets/ensembl_split_multialt` makes `lookup_loci` raise the new type with the file in its
+message, and `enrich` stop with that message (or, on the pm's other reading, write no row and name the subjects).
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
