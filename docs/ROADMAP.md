@@ -2587,6 +2587,15 @@ them, under RM502's rules; an unsupported one is placed from dbSNP's own last re
 member, so no old-reader break), its reason naming dbSNP's "unsupported" class; a target the snapshot lacks stays
 `not_found` with that reason. Part (3) as written. Route (2) is not taken, so answered-and-absent-replaces stands.
 
+**Consequence, accepted (the pm, 2026-12-08).** `withdrawn` refuses in both modes (RM207's rule,
+`resolution.withdrawn_refusals`), so from 0.11 a module citing a dbSNP-unsupported rsID refuses under `best_effort`
+too, where 0.10 offline only warned on a false `not_found`. The registry's pathogenic@2.0.0 is the known case
+(rs2152382691): its strict sweep refused before and still refuses, now for the true reason, and the remedy is the
+module's own (drop the rsID, keep the coordinates). It goes in INTEGRATION_0_11 as a behaviour change, and the
+registry is told before the cut. Lane sign-off: `dbsnp_history` (merged 21,585,672 rsIDs, unsupported 4,922,330
+GRCh38 placements, dbSNP 157, both archives' sha256 in `release.json`) matches the trial; its hub upload is the
+person's step.
+
 **Residuals** none yet.
 
 ## RM502 — a re-derivation re-picks an `ambiguous` rsID in string order, renaming a recorded label for no change in the data, and strict's remedy names a file a sweep cannot edit
