@@ -65,7 +65,12 @@ Rewritten 2026-12-08 ~04:30 CET (unattended run, the person away since about 202
 - **INTEGRATION_0_11 drafted** (81e4be33 on 0.11; the old-reader test now reads it against v0.10.0, empty table). Left for
   the cut: § 1.8 from the sweep, versions, RMns for § 4's known issues in the next minor's roadmap, item 4's line.
 - **CI green** at 277e1f83 (run 47978001869: pytest 3.13 and 3.14, ruff, docs site). Dispatch again at the cut commit.
-  Strict docs build green locally at 81e4be33. Docs pass (step 8) running as a find-only agent, report to come.
+  Strict docs build green locally at 81e4be33.
+- **Docs pass (step 8) ran** at 81e4be33 (find-only): every guide command ok except moved digests (0.11's
+  `resolution_loci` field), data drift in shown output, and the 0.11 surfaces no guide mentions. Apply at the cut;
+  the list is in the 2026-12-08 handoff. fe56d885 fixed INTEGRATION_0_11 (caches.LANE_STATES; the digest move).
+- **To file (unattended):** a corrupt Ensembl parquet crashes offline enrich with a raw duckdb traceback
+  (`resolver._rsid_rows`), where it should report could-not-ask; older than 0.11.
 - **The upload:** desk [#647](https://github.com/fogbank-isles/desk/issues/647), the person's one command
   (`dbsnp-history publish` from `.worktrees/011`). After it: `cache pull --only dbsnp_history` here, `cache status`.
   **No cut with an unpublished lane.**
