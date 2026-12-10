@@ -41,8 +41,32 @@ No old-reader break: everything below is a parquet column, keys inside a block `
   `VCV_XML_FILENAME`, `DEFAULT_VCV_XML_URL`; `build_citations` takes `vcv_xml`, `vcv_xml_url` and `vcv_xml_sha256`, and
   `CitationsResult` carries the counts.
 
-### Still to write at the cut
+### RM495 step 3: `draft-panel` leaves a submitter's assertion-method citation out of `studies.csv`
 
-- RM517's correction to `panel_provenance.genes_unmatched`: a 0.11 compiler warns `panel_unmatched_has_rows` once on
-  a block written under the new rule.
+Built on the default of 0.12's one interview question (leave the citation out, rather than keep it marked), which
+was still open when it landed. No schema moves and no authored column is added.
+
+- A (variation, PMID) the citations table marks `only` drafts no `studies.csv` row. `partly`, `never` and an
+  unanswered role are drafted as before, ranked by RM494's breadth order, and the `--max-citations` cap counts the
+  kept citations only. A re-draft never removes a row an earlier draft wrote on such a citation.
+- New draft warnings: the method citations left out (links and distinct PMIDs); every panel variant with no
+  `studies.csv` row after the run, by reason (every link a method citation; ClinVar links no PMID; links kept that
+  wrote no row); and, where roles are missing, the citations kept unjudged, with the rebuild command when the table
+  carries no roles at all. **The hub's ClinVar snapshot carries no roles until the lane is rebuilt with the VCV XML
+  and published**, so until then a draft from it writes the same rows as 0.11 plus the "kept unjudged" line.
+- A consumer that counted or matched `draft-panel`'s warnings sees the new lines.
+
+### RM517: `panel_provenance.genes_unmatched` counts only the rows under the block's significance (a corrected derivation)
+
+- A requested gene now leaves the list only for a `variants.csv` row whose effective `clin_sig` (the cell, else the
+  legacy booleans) is under the block's `significance`. A row with no effective significance decides nothing; an
+  empty `significance` admits every row, as before. The list is written at draft time, so a recompile moves
+  nothing: a block changes only when `draft-panel` runs again.
+- The compiler's `panel_unmatched_has_rows` applies the same test and names the significance it read. Its code and
+  the catalogued fragment "already appear in variants.csv" are unchanged; the significance follows the fragment.
+- **A 0.11 compiler reading a block drafted under the new rule** warns `panel_unmatched_has_rows` once for a gene whose
+  only rows are off the predicate (a plain warning, never a refusal, `strict` included). Compile with 0.12 to clear it.
+- New format name: `just_dna_format.derive.under_panel_significance(effective, significance)`, which both tiers call.
+
+### Still to write at the cut
 - The rest of § 1 item by item, the upgrade order, the per-consumer lists and the known issues 0.12 ships with.
