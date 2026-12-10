@@ -20,7 +20,7 @@ import polars as pl
 import pytest
 from ga4gh.core import digests
 from just_dna_compiler.compiler import load_csv_rows
-from just_dna_enricher.civic_build import CivicDownload
+from just_dna_enricher.civic_build import GRCH38_REFSEQ_ACCESSIONS, CivicDownload
 from just_dna_enricher.civic_draft import CivicDraftResult
 from just_dna_enricher.cli import app
 from just_dna_enricher.clinvar_gkm_build import GRCH38_ACCESSIONS
@@ -44,6 +44,7 @@ from just_dna_enricher.sequences import (
     verify_reference_alleles,
 )
 from just_dna_enricher.vrs import VrsMinter, _WindowedReference
+from just_dna_format import vrs
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.verification import read_verification
 from just_dna_format.vrs import REFGET_GRCh38, refget_accession
@@ -171,6 +172,13 @@ def test_refseq_header_and_short_name_are_ambiguous(fasta: Path) -> None:
     _mt_with_headers(fasta, ["MT", "NC_012920.1"])
     with pytest.raises(FastaConfigurationError, match="ambiguous .fai entries for MT"):
         _proxy(fasta).proxy()
+
+
+def test_readers_use_the_format_refseq_table() -> None:
+    assert GRCH38_ACCESSIONS is vrs.REFSEQ_GRCh38
+    assert GRCH38_REFSEQ_ACCESSIONS == {
+        accession: chrom for accession, chrom in vrs.REFSEQ_GRCh38.items() if chrom != "MT"
+    }
 
 
 def test_refseq_header_recognition_is_version_specific(fasta: Path) -> None:
