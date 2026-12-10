@@ -2792,7 +2792,7 @@ not 0.13**: a consumer hit it, and it is RM514's seam (the lane `enrich()` gains
 
 ## RM516 — the GRCh38 RefSeq accession table is private, so a host maps `NC_` names through `just_dna_enricher._refseq`
 
-**Severity** low · **Status** open — **a minor, release undecided** (proposed by triage 2026-12-10; the pm places it) ·
+**Severity** low · **Status** open — **a minor, 0.12**, decided (proposed by triage 2026-12-10; placed by the pm 2026-12-10) ·
 **Owner** format (`just_dna_format.vrs`) and enricher (`_refseq`) · **Motivating case** S187 in
 CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry, 2026-12-10, read after the 0.11.0 cut) · *related* RM385, RM501
 
@@ -2810,6 +2810,12 @@ A minor: a new public name in the format.
 
 **Tests.** The public map equals the enricher's readers' map (one object, or set equality); every value is a key of
 `REFGET_GRCh38`, and every key of `REFGET_GRCh38` is a value.
+
+**Placed in 0.12, as proposed (the pm, 2026-12-10).** A new public name in the format is a feature, so an even minor,
+and 0.12 is the open one; the next even minor is two releases off, while the registry imports a private module today.
+About an hour, no authored surface. One public constant, `REFSEQ_GRCh38`, named as `REFGET_GRCh38` is: the nuclear
+half stays the enricher's, derived from it, never a second public name. Rejected: the enricher re-export, which keeps
+the network tier on a verify-only host's path for a constant (CONSTITUTION Goals, the tiers).
 
 ## RM517 — `panel_provenance.genes_unmatched` counts any row of a gene, so a gene the panel's predicate drafted nothing for reads as matched
 
