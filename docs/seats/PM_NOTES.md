@@ -105,7 +105,11 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   clinvar_gkm join: a second ClinVar release); RM520 a patch on main as proposed; the hub's ClinVar snapshot rebuilt
   with the VCV XML before the 0.12 cut, which holds for its publish (the XML dies in Friday's /data reformat). Lead
   and triage answered (649053643, 649053675). The lead built RM495 steps 2-3 and RM517 on `0.12` on #694's default (a)
-  (5046b625). **Owed next:** nothing placed; #694 open. Trial scratch: the session scratchpad's `rm515/` (deletable).
+  (5046b625). **Night, after a /clear (unattended): RM519 placed in 0.12** (2e0700a1, f85262d8): the placement rows
+  already write the dbsnp licence row (table_releases; test_dbsnp_history.py asserts it), so the 0.12 stopgap exemption
+  is wrong; verdict cells stay rowless (compiler `sources_in_use` would call the row unused). Lead told (649054931).
+  0.12 = RM489, RM495, RM514–RM517, RM519. Desk in line: #605, #693/#694, #276 unchanged, nothing waited in chat.
+  **Owed next:** nothing placed; #694 open; v0.1.329 reflection after 12-11.
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
   commit those blobs through a temporary `GIT_INDEX_FILE`, then `git reset -q -- PATHS` (only when the shared index had
   nothing staged for them). Used twice today; peers' hunks stayed in the tree.
