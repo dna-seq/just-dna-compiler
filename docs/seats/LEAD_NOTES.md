@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-10 18:40 CET (0.11.0 released; #627 built). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-10 23:40 CET (every 0.12 item landed; RM520 filed). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -43,15 +43,46 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **0.12 build, started 2026-12-10 16:30 CET (session 0e76c295, unattended).** Branch `0.12` from main 80e67d63,
-  pushed. Codex builds running: RM489 in `.worktrees/012-rm489`, RM514 in `.worktrees/012-rm514` (briefs and logs in
-  the session scratchpad `b012/`). RM495: step 1's probe is the lead's (Codex has no network): ClinVar's bulk
-  `ClinVarVCVRelease_00-latest.xml.gz` (6.1 GB, release 2026-11-29) into `data/interim/rm495-probe/`, then a
-  genome-wide count of (variation, PMID) pairs by where each is cited. Head sample (255 VCVs): a method citation sits
-  in `ClinicalAssertion/AttributeSet/Citation` beside `Attribute[AssertionMethod]` and is not repeated in the
-  aggregate `GermlineClassification/Citation`. Step 2 (the column) goes to Codex after the probe, with a real
-  fixture cut from the XML; step 3 last, default (a) if desk #694 is still open. Then the whole-chromosome timing of
-  RM489 on this machine's lane at its merge. Records pass done (acf64e7e), LEAD.md fixed (740e370a). RM504 is triage's.
+- **2026-12-10 ~23:45 CET (session 7c70edd2, unattended), the pm's 200d1357:**
+  1. **ClinVar lane rebuilt as `clinvar_2026-12-08`** for the hub, before the 0.12 cut (the cut holds for it).
+     A new label on purpose: a pulled cache follows the hub only when `dataset` differs (RM420). Inputs NCBI weekly
+     20261208 VCF + var_citations.txt (12-08) + weekly XML `ClinVarVCVRelease_2026-1208`; output
+     `~/clinvar-rebuild-20261208/clinvar` (root disk: /data rots files and is reformatted 12-11; move it back after).
+     VCF half built, md5 = NCBI's (9ffe0ba7…), 4,613,787 records. Citations+XML running (scratchpad
+     `clinvar_cit.sh`, log `clinvar_cit.log`; step 4 checks the XML md5). **Then:** full-decode the parquets; role
+     counts against eea6b259's shape; run the **published 0.11.0 wheels** against the tree (cache status, a ClinVar
+     draft, citations_for) to prove no old-reader break; `clinvar publish --dry-run`; ask the pm's sign-off (lane,
+     label, dry-run file count, reason; `builder_version` stamps 0.11.0 on a column 0.11.0 cannot build, no reader
+     gates on it, name it); the upload is the person's HF login: a desk move like #647, one script. Liaison told
+     (649054536).
+  2. **RM520** (patch on main, mine; triage builds RM518, agreed 649054369): worktree `main-rm520` (locked), brief
+     in its `data/interim/brief.md`, Codex build running (out: scratchpad `rm520-build`). Then QC, full enricher
+     suite niced, land on main, merge main into 0.12.
+  3. `.worktrees/011` unlocked (0.11 released and merged).
+  4. **RM519** (pm f85262d8, joined 0.12): built and merged by the lead (ca38705e, pushed); producers walk 47 passed,
+     test_dbsnp_history 61 passed. **Owed:** its ROADMAP `Built` paragraph and RM_TOC row; full suite on 0.12.
+  5. Kit pin moved to v0.1.361; vendored triage tools match. Usage limit hit 2026-12-10 ~00:00 CET: the RM520
+     Codex agent and the ClinVar citations build may still be running; read their outputs first on return.
+
+- **0.12 build (2026-12-10, sessions 0e76c295, 59951a67, 0f7d4606, 27c4b388; unattended).** Scope RM489, RM495,
+  RM514-RM517 (the pm, 648983874, 648985382, 648986186). Landing target `.worktrees/012` (branch `0.12`, locked).
+  **Every scoped item is built and pushed:** RM514 (361c6548), RM489 (04ec978e), RM516 (a1349a6b), RM515 (67c98c4a),
+  RM495 step 2 (0195e1d9, measured eea6b259), **RM495 step 3 + RM517 (merge 5046b625)**, on desk #694's default (a)
+  while it is open. Step 3's QC (the lead's fixes in baa694ce): no no-study finding when the citations table is absent;
+  two alleles at one position named apart; full suite only the 3 Open Targets reds; a real SHOX draft on the 2026-11-29
+  roles table drafts no row on 25741868/26467025. INTEGRATION_0_12 holds RM515's break, RM495 steps 2 and 3, RM517's
+  declared correction (c8fdadc9); its per-consumer lists, upgrade order and known issues wait for the cut. RM520 filed
+  on main (d7c867db, the study dedup key drops ref; the pm sizes). RM519 filed on main (dbsnp_history licence row).
+  pm told (649050864), with the open question of when the ClinVar lane is rebuilt with the VCV XML and published (the
+  hub snapshot has no role column; drafts from it keep 0.11's rows). Fixture for drafts: 113069a0 (four VCF records of
+  the slice). Worktrees `012-rm495`, `012-rm495s3` done and unlocked. Kit pin v0.1.360.
+  After the landing (advisor's QC): ENRICHER's RM494 reasoning restored (8b58945f); `under_panel_significance`
+  made Kleene on an unreadable entry (187b021d); real SHOX dry run = lap 1 = lap 2 (260 = 113 + 147, lap 2 adds 0);
+  main's `test_triage_tools` was red since RM519's filing, fixed (25385e2a: a filed item's status needs the
+  `**a patch, …**` token; run schema/tests after filing).
+  **Next:** whatever the pm adds to 0.12 or the cut prep (`.claude/cut-release.py`); if desk #694 is answered (b), the
+  step-3 build is reworked. The 2026-12-01 rebuild's `var_citations.txt` no longer matches its recorded sha256 (disk);
+  liaison told (649028904).
 - **0.11.0 released 2026-12-10** (PyPI 14:49 UTC, the person; the six files match the dists built at 16c0734f byte
   for byte). Tag `v0.11.0` on 16c0734f, pushed; GitHub release up (notes in the session scratchpad,
   `release_notes_0_11_0.md`); CLAUDE.md's doc map says no minor branch is open (7273f976). README already named 0.11.0

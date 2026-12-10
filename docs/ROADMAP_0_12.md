@@ -7,7 +7,7 @@ what is left. Opened at the 0.11.0 cut (2026-12-10) from ROADMAP_0_11.md's open 
 
 | Minor | Theme | Items |
 |---|---|---|
-| **0.12** | an **even** minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac); sized by the pm at the 0.11.0 publish (2026-12-10) | RM489, RM495: the curator's drafting surface, just-module-creator's two asks (S168, S174). One question for the interview, RM495's drafter fork. Plus RM514, the registry's one missing lane parameter (S185), and RM515 on the same lane (S186); RM516, a public GRCh38 RefSeq map (S187); RM517, the panel block's unmatched count on RM495's drafter (S188) |
+| **0.12** | an **even** minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac); sized by the pm at the 0.11.0 publish (2026-12-10) | RM489, RM495: the curator's drafting surface, just-module-creator's two asks (S168, S174). One question for the interview, RM495's drafter fork. Plus RM514, the registry's one missing lane parameter (S185), and RM515 on the same lane (S186); RM516, a public GRCh38 RefSeq map (S187); RM517, the panel block's unmatched count on RM495's drafter (S188); RM519, RM515's licence-row stopgap corrected |
 | **0.13** | an **odd** minor (fixes and decided work), started by the pm at 10–20 decided items | RM506, RM507, RM509, RM511, RM512, RM513: 0.11's known issues and RM502's and RM481's residuals |
 | **the even minor after 0.12** | features | RM496's supplement search |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
@@ -47,6 +47,15 @@ and an odd one the decided fixes.
 - **RM517 rides 0.12** (placed 2026-12-10): `panel_provenance.genes_unmatched` counts only rows under the block's
   `significance`, the reading the maintainer was shown on desk #468. A decided fix, so 0.13 by tic/tac; 0.12 because it
   is RM495's seam and consumer, a real pass hit it, and 0.13 has no start. Decided under its entry.
+- **RM519 rides 0.12** (placed 2026-12-10): RM515's stopgap exemption says the `dbsnp_history` lane writes no
+  licence row, but the rows whose placement it supplies already write one (tests assert it); the walk is made to say
+  so, and a verdict cell stays rowless, since the compiler's `sources_in_use` would call its row unused. It corrects a
+  0.12-only entry. Decided under its entry.
+- **The hub's ClinVar snapshot is rebuilt with the VCV XML and published before the 0.12 cut** (the pm, 2026-12-10, the
+  lead's ask). Without it, RM495's `assertion_method` column is absent from the snapshot every consumer drafts from, and
+  0.12's headline drafting change does nothing outside this machine. Build it while this machine's 6.1 GB XML is still
+  on disk (it goes in Friday's `/data` reformat; a later build re-downloads it). The cut holds for the publish, as a
+  non-urgent cut holds for work in progress. Rejected: after the cut, which ships a feature no consumer can reach.
 - **RM496's supplement search goes to the even minor after 0.12**, not 0.12. The harm it answered (a supplement
   quote published as checked and missed) is gone since 0.11's honest half, which leaves such quotes unchecked and
   names the articles. What is left is a gain with the heaviest build of the three (archive fetches of tens of MB,

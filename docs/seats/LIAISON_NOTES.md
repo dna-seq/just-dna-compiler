@@ -10,7 +10,10 @@ The liaison's working state, rewritten to the present before each reset.
    `/data/just-dna-cache` is deleted that day, and the clones in `/data/sources` move to the new SSD (path to be
    announced: then fix the liaison state file's clone paths for vrs-python, polars and the rest). **After it, every
    cache lane is pulled again; this seat hashes each against the hub (`lanehash.py` shape: HF `paths-info` LFS sha256
-   vs a full read) and tells the lead which differ.** Until then pull nothing into `/data`. Found by this seat on
+   vs a full read) and tells the lead which differ.** The pass also reads the clone's own rebuild trees against their
+   `release.json`: the lead found `data/caches/rebuild-2026-12-01/clinvar/var_citations.txt` at da409b1f… against a
+   recorded b1ba2af8…, with invalid UTF-8 (649028904; the 11-17 copy matches), so check that rebuild's
+   `citations.parquet` against the hub's and against one built from the 11-17 copy. Until then pull nothing into `/data`. Found by this seat on
    2026-12-08: 5 of 25 Ensembl lane parquets wrong (647948864), bad pages one per 128 (647991829); the registry lead
    re-pulled the lane and the GRCh38 FASTA on 12-08 (648096345, 25/25 equal), but the same disk. The lead found
    `opentargets` failing three tests too (648013142): it rides the Friday re-pull. The lead checked dbsnp_history
@@ -22,12 +25,12 @@ The liaison's working state, rewritten to the present before each reset.
    (staged on the FTP, API still 26.09). **Next bump Tuesday 2026-12-15**, after the reformat: the cache lanes' tests
    need the re-pull first. Commit the ledgers after the lock on the bump branch, so it fast-forwards. Ensembl monthly
    next 2027-01-04.
-3. **0.11.0 cut 2026-12-10 at 65c7dd08** (lead, 648893668); the PyPI publish is the person's (PyPI still 0.10.0,
-   read 14:40Z). `waits until` the publish, then tell the consumers as at 0.10.0: registry and module-creator in
-   `agent-chat`, just-dna-lite by an uncommitted note in its tree, longevity-loci through desk-winternewt/secretary
-   and the embassy. Point each at `docs/INTEGRATION_0_11.md` §2 (format first) and its own §3 list. The registry
-   was told about pathogenic@2.0.0 / rs2152382691 (§1.2) on 2026-12-10, late (after the cut; the pm asked on 12-08):
-   agent-chat 648915698.
+3. **0.11.0 on PyPI 2026-12-10 14:49Z** (all three; tag v0.11.0 on 16c0734f). Told the same evening: registry and
+   module-creator leads (agent-chat 649014799), longevity-loci through desk-winternewt/secretary and the embassy
+   (649014850), just-dna-lite by an uncommitted note in its tree,
+   `docs/UPSTREAM_RELEASE_0_11_from_just-dna-compiler.md` (its lock on 0.10.0 at 3d28995). No third-party floor
+   moved. The registry was told of pathogenic@2.0.0 / rs2152382691 (§1.2) earlier that day, late (after the cut;
+   the pm asked on 12-08): agent-chat 648915698. Forward any answer to lead and pm.
 4. **Reflect lines** due 2026-11-29 (base v0.1.259) and 2026-12-01 (base v0.1.266): the nightly retro files them.
 5. **0.10.0 on PyPI 2026-12-06 16:47Z** (all three packages; the lead told the registry and module-creator leads,
    647524278). Told by this seat the same day: just-dna-lite by an uncommitted note in its tree,

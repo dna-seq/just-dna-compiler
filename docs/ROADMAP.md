@@ -2952,11 +2952,85 @@ longer withholds the whole predicate: a call matching a readable entry is under 
 only a call matching none is unknown, so the compiler withholds the warning for that row alone. The brief had asked
 for the coarser rule.
 
+## RM519 — `enrich` reads the `dbsnp_history` lane and writes no `dbsnp` licence row
+
+**Severity** low · **Status** open — **a minor, 0.12**, decided (filed by the lead 2026-12-10 while landing RM515; sized by the pm 2026-12-10) ·
+**Owner** enricher (`producers.LANES_READ_WITHOUT_A_LICENCE_ROW`, `enrich.orchestration`) · *related* RM501, RM515,
+RM373, RM379
+
+**What was seen.** RM515 makes `enrich` call `resolve_dbsnp_history_reference` directly, so `test_producers.py`'s walk
+over each command's lane reads now sees the `dbsnp_history` lane, and its equality went red: the lane was neither a
+declared `release_lanes` member nor an exemption. The read is older than RM515: offline placement has read the lane
+since RM501 (through `lookup_history`, which the walk does not see), and writes `resolution.csv` rows with
+`authority=dbsnp` for withdrawn ids. No pass writes a `dbsnp` licence row; dbSNP's terms (`licensing._DBSNP_TERMS`,
+public domain, citation asked) are recorded only in the lane's `release.json`.
+
+**Landed with RM515, as a stopgap.** An exemption entry `("enrich", "dbsnp_history")` stating the above, so the walk
+says what the code does.
+
+**The question.** `@write-the-sourcerow` says every pass that consults a source writes its `SourceRow`. Is a `dbsnp`
+licence row owed for the rows RM501 and RM515 answer from the lane (moving the lane from the exemption to
+`release_lanes`, with the lane's release on the row), or is the per-row `dbsnp_history_release` enough? A patch either way.
+
+**Decided (the pm, 2026-12-10).** The question's premise is half right. Read on `origin/0.12`, a row whose
+identity or placement the lane supplied already writes the `dbsnp` licence row, labelled with the lane's
+release: `enrich/releases.py` `table_releases` credits `dbsnp` for a row whose `authority` is `dbsnp` (an
+unsupported id placed from the lane) and for a placed merge (`placed_at_merge_target`, since 9041964c, in
+0.11.0), and `test_dbsnp_history.py` asserts the row (`sources(spec)["dbsnp"] == read_release(history).dataset`,
+lines 205, 255, 482) and its absence when the lane only missed (279, 298). So the exemption entry states the
+code wrongly for those rows.
+
+What writes no row is a **verdict cell**: the lane's `rsid_status` on a row another source placed or left
+`not_found` (RM501's withdrawn misses, and RM515's currency stamp at `orchestration.py` ~2361). That stays rowless,
+because the compiler would call such a row unused: `compiler/manifest.py` `sources_in_use` credits a resolution
+row's `authority`, a placed merge (as `dbsnp`) and each placement witness, never a status cell, so a `dbsnp` row
+written for a verdict alone warns `source_row_unused` on every compile of that module. The live eutils
+`rsid_currency` check fills the same cell and is named by the check's witness in `verification.json`, not by a
+licence row. dbSNP is public domain, so no gate turns on the row either way.
+
+The change, on `0.12` (the exemption exists only there): the walk states what the code does, which reads as the
+`(dbsnp, dbsnp_history)` pair joining the resolution producer's `release_lanes` (its field says "the cache lane
+this pass reads whose release reaches its licence row", which the placement rows do) and the exemption entry
+going, with one line saying a verdict cell owes no row and why. The mechanism and its size are the lead's.
+Rejected: a row for every cell dbSNP filled (the orphan warning above), and a patch on `main` (the walk there
+does not see the lane, and the behaviour on `main` is the decided one).
+
+**Residuals** none.
+
+## RM520 — the ClinVar drafter's study dedup key drops `ref`, so the second allele at a position drafts no study row
+
+**Severity** medium · **Status** open — **a patch**, decided (filed by the lead 2026-12-10 while checking RM495 step 3, which
+GPT-6.2 Astra's build found; the pm sizes) · **Owner** enricher (`clinvar_draft._study_rows`) · *related* RM495, RM449,
+S158
+
+**What was seen.** `_study_rows` deduplicates on `(rsid, chrom, start, pmid)`. A study drafted with a coordinate
+(an indel, RM449, or an rsID that names several alleles) carries `ref` too, so two variations at one position with
+different `ref` share that key, and the second one's rows are skipped as already written.
+
+**Reproduced (2026-12-10, the lead, on `0.12` at the RM495 step 3 build; the key is the same on `main`).** On this
+machine's ClinVar snapshot (`data/interim/clinvar`), ATM 370313 (`11:108256251 C>CT`, rs1057516393) and 3653980
+(`11:108256251 CT>C`, no rsID) both link PMIDs 23807571, 25614872 and 28492532. `_study_rows` over the two writes
+three rows, all with `ref` `C`; 3653980's variant row is drafted and has no study. Before RM495 step 3 nothing said
+so; its no-study finding now counts 3653980 under "kept links wrote no row".
+
+**Proposed.** Put `ref` in the key (the coordinate the study row actually carries), so each allele gets its own rows.
+A re-draft of an affected module then appends the missing rows (drafting appends, `@draft-appends`); nothing already
+written moves. Test on the ATM pair's shape, and that a lap 2 appends nothing.
+
+**Placed: a patch on `main`, as proposed (the pm, 2026-12-10).** The key should carry the coordinate the row carries;
+no authored surface moves, and a re-draft only appends. On `main` because the defect is there too; 0.12 takes it at
+its next merge from `main`, so RM495's no-study finding stops counting such a variant. Triage or the lead builds it.
+
+**Built (2026-12-10, on the `main` branch).** `_study_rows` now includes `ref` in its key. The
+compiler already keys a study on `(variant_key, pmid)`, so the fix is confined to drafting. The
+ATM regression covers a fresh draft and an affected module. Re-drafting the latter appends just
+the missing allele’s studies, and a further draft leaves `studies.csv` byte-for-byte identical.
+
 **Residuals** none.
 
 ## RM518 — an authored right-shifted indel is asked of ClinVar at its own spelling, and the cross-check's miss is not in `verification.json`
 
-**Severity** medium · **Status** open — **a patch, proposed** (proposed by triage 2026-12-10; the pm sizes) ·
+**Severity** medium · **Status** open — **a patch**, decided (proposed by triage 2026-12-10; placed by the pm 2026-12-10) ·
 **Owner** enricher (`clinical.comparison_plan`, `assertions._alleles_from_resolution`,
 `enrich.verification_records`) · **Motivating case** S189 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator,
 2026-12-10, on 0.10.0) · *related* RM270, RM45, RM73, S120
@@ -2987,6 +3061,17 @@ where some were not found.
 
 **Tests.** S189's pair: the shifted spelling's `benign` draws the four-star conflict and its assertion row is
 found; with no sequence readable, the miss is named and counted, never `compared`; the record's detail names a miss.
+
+**Placed: a patch on `main`, both parts, part 2 by left-alignment (the pm, 2026-12-10).** A consumer hit it, and a
+wrong authored `clin_sig` reading as agreed is the harm the cross-check exists to prevent. Part 2 asks at the spelling
+`left_normalize` gives with the run's sequence source, the function the verdict already calls, and where no sequence is
+readable it asks nothing and the miss is counted and named with that reason (part 1). Rejected: joining by `vrs_id`
+through `clinvar_gkm`, which makes the check depend on a second lane whose ClinVar release need not match the
+snapshot's (RM499: the GKM set moves on its own schedule), so one row could be compared against two releases. A patch,
+not a minor (P3: a corrected derivation may ship in any release): no field, no vocabulary member, no public name; the
+moved `clinical_assertions.csv` rows and the newly found conflicts are declared in the patch's CHANGELOG entry as a
+corrected derivation. The cross-check still never escalates under `strict` (`@clinsig-never-escalates`). Triage or the
+lead builds it.
 
 # Not format scope
 
