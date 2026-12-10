@@ -7,7 +7,9 @@ what is left. Opened at the 0.11.0 cut (2026-12-10) from ROADMAP_0_11.md's open 
 
 | Minor | Theme | Items |
 |---|---|---|
-| **0.12** | an **even** minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac); the pm opens its scope and interview at the 0.11.0 publish | the pm's list: RM489, RM495, RM496's supplement search, RM497; 0.11's known issues RM506, RM507, RM509, RM510; the residual homes RM511, RM512, RM513 |
+| **0.12** | an **even** minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac); sized by the pm at the 0.11.0 publish (2026-12-10) | RM489, RM495: the curator's drafting surface, just-module-creator's two asks (S168, S174). One question for the interview, RM495's drafter fork |
+| **0.13** | an **odd** minor (fixes and decided work), started by the pm at 10–20 decided items | RM506, RM507, RM509, RM511, RM512, RM513: 0.11's known issues and RM502's and RM481's residuals |
+| **the even minor after 0.12** | features | RM496's supplement search |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
 
 Everything here is **additive under Principles 3/4/8**; an item waiting on a version belongs in
@@ -25,15 +27,30 @@ Indexed in [RM_TOC.md](RM_TOC.md), which is the complete list and the place to l
 
 # 0.12's scope
 
-The list above is the pm's (its notes, 2026-12-10), unsized: the pm opens the scope and its interview at the 0.11.0
-publish. RM496 is the only entry this file holds; the others live in [ROADMAP.md](ROADMAP.md), where they were filed.
-RM489, RM495 and RM497 were placed in 0.12 by the pm (2026-11-30, 2026-12-03, 2026-12-04); RM506, RM507, RM509 and
-RM510 are 0.11's known issues ([INTEGRATION_0_11.md § 4](INTEGRATION_0_11.md#4-known-issues)); RM511 and RM512 carry
-RM502's residuals and RM513 carries RM481's, filed at the cut.
+**Sized (the pm, 2026-12-10, at the 0.11.0 publish).** The maintainer's standing rule is smaller minors: one seam,
+its decisions made before the branch, no new table kind. Tic/tac gives an even minor the features and the decisions,
+and an odd one the decided fixes.
+
+- **0.12 = RM489 + RM495**, the two asks of just-module-creator's curation workflow: a window read of the Ensembl
+  lane to find candidates (S168), and telling a ClinVar method citation from evidence when drafting (S174). Both
+  entries live in [ROADMAP.md](ROADMAP.md). RM489's three open questions are decided under its entry (the pm's own
+  calls: none has a real drawback on one side). RM495's steps 1 and 2 (probe the bulk XML, a derived parquet column)
+  are decided; its step 3, what the drafter does with a method-only citation, is the one question of 0.12's interview,
+  on the desk.
+- **RM496's supplement search goes to the even minor after 0.12**, not 0.12. The harm it answered (a supplement
+  quote published as checked and missed) is gone since 0.11's honest half, which leaves such quotes unchecked and
+  names the articles. What is left is a gain with the heaviest build of the three (archive fetches of tens of MB,
+  PDF and spreadsheet readers as new enricher dependencies), and it would make 0.12 a third seam.
+- **RM497 is not in 0.12**: parked 2026-12-06 (its only case withdrew, S177); its entry and gate row say so.
+- **0.11's known issues and the cut's residual homes are fixes, so 0.13**, not 0.12 (tic/tac: a decided fix goes to
+  the next odd minor). RM506, RM507, RM509, RM511, RM512 and RM513: six items, under the 10–20 that starts a fix minor,
+  so 0.13 starts when more gather, or earlier if a consumer is hit. RM511's fork is decided under its entry. **RM510
+  is parked**: two threads and a FASTA swapped mid-run, found by reading and never run; it unparks on a real run that
+  hits it, or an empty roadmap (the gate audit has its row).
 
 ## RM496 — the literature pass searches an article's body and never its supplementary files, then settles a supplement quote as missed
 
-**Severity** medium · **Status** open — **the supplement search, a minor, 0.12**; the honest half built and merged into `0.11` 2026-12-07 (6b4a399c, merged 7968e3fb) and shipped in `v0.11.0`, cut 2026-12-10 (sized by the pm, 2026-12-04) ·
+**Severity** medium · **Status** open — **the supplement search, a minor, the even minor after 0.12** (moved out of 0.12 by the pm, 2026-12-10); the honest half built and merged into `0.11` 2026-12-07 (6b4a399c, merged 7968e3fb) and shipped in `v0.11.0`, cut 2026-12-10 (sized by the pm, 2026-12-04) ·
 **Owner** enricher (`literature`), format (`literature.settled_quotes`, `VALID_QUOTE_SOURCE`) · **Motivating case**
 S175 in CONSUMER_SUGGESTIONS.md ([dna-seq/just-dna-compiler#53](https://github.com/dna-seq/just-dna-compiler/issues/53),
 just-dna-curation, 2026-11-29) · *related* RM256, RM257, RM258, RM361

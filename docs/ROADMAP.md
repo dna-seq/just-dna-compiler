@@ -2356,7 +2356,7 @@ gate audit has its row).
 
 ## RM489 — no public reader lists the `ensembl` lane's records in a GRCh38 window, so a curator cannot search the snapshot by gene or region
 
-**Severity** medium · **Status** open — **a minor, 0.12** (the pm, 2026-11-30) · **Owner** enricher (`resolver`) ·
+**Severity** medium · **Status** open — **a minor, 0.12**, decided (the pm, 2026-11-30; decided 2026-12-10) · **Owner** enricher (`resolver`) ·
 **Motivating case** S168 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-11-29) · *related* RM431, RM430
 
 **What was seen.** just-module-creator wants its plugin to find candidate variants in the Ensembl snapshot by
@@ -2386,11 +2386,25 @@ minor; 0.11 is the fix minor. Nothing waits on it: the reporter verifies by rsID
 three open questions (a span bound or `limit` alone, the remote root, per-ALT rows) are decided at 0.12's interview,
 before its branch.
 
+
+**Decided for 0.12 (the pm, 2026-12-10).** Its three open questions, none a real fork:
+
+- **The bound is `limit` alone**, default 10,000 rows, with `truncated` set when the window holds more. No span
+  refusal: the files are sorted by `start`, so row groups outside the window are pruned, and a second knob would guard
+  a cost `limit` already bounds. No count of the whole window either: on a chromosome that is a full scan. The build
+  times one whole-chromosome call and records it in the entry. Rejected: refusing a span over a set length.
+- **The roots are the ones `lookup_loci` reaches**, through the same holder, where a root can serve the chromosome
+  file. A root that answers by key only (the registry proxy) is could-not-ask for a window, said in the reason, never
+  an empty answer. Rejected: local only, which would make the two public reads of one lane disagree on where they read.
+- **One row per ALT**: each ALT trimmed alone and the rows regrouped as every reader of the lane does
+  (`@snapshot-pipe-alt`, `per_alt_loci`), so both snapshot spellings give the same rows; sorted by `start`, then `id`,
+  then `alt`. Rejected: the lane's rows as stored, which hands a caller the padded frame no caller writes.
+
 **Residuals** none yet.
 
 ## RM495 — the citations table cannot tell a submitter's assertion-method citation from evidence, though ClinVar's XML marks each one
 
-**Severity** medium · **Status** open — **a minor, 0.12** (the pm, 2026-12-03) · **Owner** enricher (the ClinVar
+**Severity** medium · **Status** open — **a minor, 0.12**, one question at its interview (the pm, 2026-12-03; 2026-12-10) · **Owner** enricher (the ClinVar
 citations builder, `clinvar.citations_for`, `clinvar_draft._study_rows`) · **Motivating case** S174 in
 CONSUMER_SUGGESTIONS.md (just-module-creator, 2026-12-03, their tester's F184) · *related* RM494 (its residual), RM489
 (0.12 beside it), S173
@@ -2438,6 +2452,12 @@ since nothing later would say it.
    column covers what a count cannot.
 
 **Not proposed.** A curated list of method PMIDs, for RM494's reasons.
+
+
+**Placed for 0.12 (the pm, 2026-12-10).** Steps 1 and 2 are decided and build either way. Step 3's (a)/(b) is 0.12's one
+interview question, on the desk; the pm recommends (a), the default: it adds no authored column (the maintainer's
+rule, weight proposals toward fewer entities), and a method citation was never evidence, so leaving it out loses no
+real grounding, while the draft-time finding names every variant left with none.
 
 **Residuals** none yet.
 
@@ -2492,7 +2512,7 @@ so the gate is honest (the gate audit has its row). If it unparks, the recommend
 
 ## RM504 — online, a local FASTA replaces the remote reference on every contig, so a contig it does not bind is read from nowhere
 
-**Severity** medium · **Status** open — **a patch, proposed** (proposed by triage 2026-12-07; the pm sizes) ·
+**Severity** medium · **Status** open — **a patch, sized** (proposed by triage 2026-12-07; sized by the pm 2026-12-10) ·
 **Owner** enricher (`sequences.SequenceProxy.proxy`, `SequenceProxy.subsequence`, `RefCheck.source`) · **Motivating case** S183 in
 CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-07) · *related* RM385, RM500, S165, S180
 
@@ -2517,9 +2537,16 @@ added only when no source answered. ENRICHING.md's FASTA section says the online
 answers an unbound contig online (bases, a minted id, a REF compared, the source named as both); offline the same
 contig still reads nothing and names the FASTA's reason; a bound contig never reaches the stub.
 
+
+**Sized (the pm, 2026-12-10): a patch on `main`, as proposed; triage builds it, `unattended`.** The run is online, so
+reading an unbound contig from seqrepo is what the same run does with no FASTA; the fall-through costs nothing a run
+was promised. The witness `fasta+seqrepo` is the `+` join `witness_source` already parses, and the sequence witnesses
+are an open tuple in the enricher, so no closed vocabulary gains a member. Rejected: the reporter's ask 2 alone
+(documenting that online reads nothing for an unbound contig), which keeps a run with a FASTA worse than one without.
+
 ## RM506 — a merge into a target that later became unsupported has no Ensembl placement, and the history pass stops there
 
-**Severity** low · **Status** open — **a minor, the next minor** (a known issue of 0.11, review round 2's D2, its chain
+**Severity** low · **Status** open — **a minor, 0.13** (a known issue of 0.11, review round 2's D2, its chain
 case; placed by the pm 2026-12-08, filed before the 0.11.0 cut) · **Owner** enricher (the dbSNP history pass,
 `dbsnp_history`) · **Motivating case** 0.11 review round 2 (D2) · *related* RM501
 
@@ -2534,7 +2561,7 @@ snapshot is unmeasured (RM501's Residuals); measure it first, so the item's size
 
 ## RM507 — after reverse, strict's refusal for a history miss names no history cause
 
-**Severity** low · **Status** open — **a minor, the next minor** (a known issue of 0.11, review round 2's item 4 from
+**Severity** low · **Status** open — **a minor, 0.13** (a known issue of 0.11, review round 2's item 4 from
 the Grok read; placed by the pm 2026-12-08, filed before the 0.11.0 cut) · **Owner** compiler (reverse, the strict
 refusal for an unresolved rsID) · **Motivating case** 0.11 review round 2, item 4 · *related* RM501
 
@@ -2548,7 +2575,7 @@ cause at all. It never gives the wrong advice (the re-derive advice is not given
 
 ## RM509 — five readers still call `LaneResolver.__call__`, so an unreadable lane reads as "no snapshot"
 
-**Severity** low · **Status** open — **a minor, the next minor** (a known issue carried from 0.10 into 0.11: review round
+**Severity** low · **Status** open — **a minor, 0.13** (a known issue carried from 0.10 into 0.11: review round
 1's (c), RM473's Residuals; filed before the 0.11.0 cut) · **Owner** enricher (`enrich` and the drafters: the CIViC,
 ClinVar, PubMind, MITOMAP-miss and CPIC readers) · **Motivating case** 0.11 review round 1 (c) · *related* RM473, RM508 (its Residuals name
 this item for the directory inspection failures RM508 left)
@@ -2564,7 +2591,7 @@ it is could-not-ask.
 
 ## RM510 — a local FASTA read whose proxy was rebuilt meanwhile is discarded and pinned unread with a misleading reason
 
-**Severity** low · **Status** open — **a minor, the next minor** (a known issue of 0.11, review round 1's G1, older
+**Severity** low · **Status** open — **a minor, parked until a real run hits it** (a known issue of 0.11, review round 1's G1, older
 than 0.11; placed by the pm 2026-12-07, filed before the 0.11.0 cut) · **Owner** enricher (the sequence proxy and the
 local FASTA read) · **Motivating case** 0.11 review round 1, G1 (Grok; read, not run) · *related* RM385, RM479, RM480
 
@@ -2575,9 +2602,15 @@ happened. In 0.10.0 since RM385; RM479 changed only the pin's value. Found by re
 **Direction.** Reproduce it first (two threads, a FASTA swapped between them), then either retry the read against the
 rebuilt proxy or withhold it with a reason that says the reference changed during the run.
 
+
+**Parked (the pm, 2026-12-10).** It needs two threads reading and the FASTA replaced on disk between them, found by
+reading and never run; the audit rule parks a finding no real run plausibly reaches. **Unparks when** a run reports a
+FASTA read discarded mid-run, or the roadmap is empty. Either can happen with this unbuilt, so the gate is honest
+(the gate audit has its row).
+
 ## RM511 — `rsid_ambiguous_one_variant` names the other rsIDs on lap 1 and says they are not recorded on lap 2
 
-**Severity** low · **Status** open — **a minor, the next minor** (RM502's Residuals, item 1; filed by the lead at the
+**Severity** low · **Status** open — **a minor, 0.13**, decided (RM502's Residuals, item 1; filed by the lead at the
 0.11.0 cut, told to the pm 2026-12-10) · **Owner** compiler (the ambiguous-rsID warnings) · **Motivating case** RM502
 part 4's build (5c57f079) · *related* RM502
 
@@ -2589,9 +2622,16 @@ has had the same shape since before 0.11.
 **Direction.** Either carry the list through reverse or drop the names from the text. Each reopens a closed decision
 (`@rsid-alternates-closed`, or the warning text pinned as API), so this is the pm's to size before anyone builds it.
 
+
+**Decided for 0.13 (the pm, 2026-12-10): drop the names from the text.** Both laps then say the same sentence: the
+rsID is one of several naming one variant, and the others are in `resolution.csv`'s `rsid_alternates` where the
+enricher wrote them. It moves no surface but a pinned warning text, which a minor may reword with its INTEGRATION
+line. Rejected: carrying `rsid_alternates` through reverse, which reopens `@rsid-alternates-closed` and grows what
+reverse writes for one sentence.
+
 ## RM512 — the ambiguous-rsID check reads `variants.csv` only, while the other resolution subject tables carry rsIDs too
 
-**Severity** low · **Status** open — **a minor, the next minor** (RM502's Residuals, item 2; the pm placed it in the
+**Severity** low · **Status** open — **a minor, 0.13** (RM502's Residuals, item 2; the pm placed it in the
 next minor on 2026-12-08, from 0.11 review round 2's D1; filed by the lead at the 0.11.0 cut) · **Owner** compiler (the
 ambiguous-rsID refusal and its warning) · **Motivating case** 0.11 review round 2, D1 · *related* RM502, RM501
 
@@ -2605,7 +2645,7 @@ every subject table.
 
 ## RM513 — at a mixed-fill mirrored site, the unclaimed genotype's sentence omits the placement verdict and the remedy
 
-**Severity** low · **Status** open — **a minor, the next minor** (RM481's Residuals; left by the review for a separate
+**Severity** low · **Status** open — **a minor, 0.13** (RM481's Residuals; left by the review for a separate
 decision; filed by the lead at the 0.11.0 cut) · **Owner** compiler (`resolution`, the mirrored-site settlement) ·
 **Motivating case** RM481's build and 0.11 review round 1 · *related* RM481, RM449
 
@@ -2615,6 +2655,29 @@ authored coordinate row is the remedy.
 
 **Direction.** Decide the wording (the frame is pinned in the compiler warning catalogue, `@warning-text-is-api`), then
 pin the whole sentence in validation and the manifest as RM481's test does.
+
+## RM514 — enrich opens the dbSNP history lane through the environment only, so a host cannot hand it the copy it provisioned
+
+**Severity** low · **Status** open — **a minor, proposed** (proposed by triage 2026-12-10; the pm sizes) ·
+**Owner** enricher (`enrich.orchestration.enrich`, `dbsnp_history.lookup_history`) · **Motivating case** S185 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry, 2026-12-10, read at 0.11.0) · *related* RM501, RM431
+
+**What was seen.** `enrich()` takes a path for each snapshot lane it opens (`ensembl_cache`, `clinvar_cache`,
+`pubmind_cache`, `civic_cache`, `clinvar_gkm_cache`, and `rsid_index` for the rsID index). RM501's lane is opened
+too, offline, by `lookup_history`, which calls `resolve_dbsnp_history_reference.inspect()` with no argument, so the
+run finds it by the lane's ladder alone (`JUST_DNA_DBSNP_HISTORY_CACHE`, then the cache base). Read on `main` at
+0.11.0: it is the only lane `enrich()` opens without a parameter. A host that passes every lane's path cannot pass
+this one; where its copy and the ladder's differ, the run reads the ladder's (or none, and every miss is
+could-not-ask), and the report names `dbsnp_history_release`, not the place.
+
+**Proposed.** `enrich(dbsnp_history_cache: Path | None = None)`, threaded to `lookup_history` and to
+`inspect(dbsnp_history_cache)`; `None` keeps today's ladder. A minor: a new parameter on a public function
+(RELEASE_CYCLE, "Patches"). Until it ships, ENRICHER.md says the lane is found by the ladder only and the variable
+is the host's route.
+
+**Tests.** A run given `dbsnp_history_cache` pointing at a snapshot, with the variable set to an empty directory,
+reads the snapshot (a merged rsID placed); the reverse, the parameter at an empty directory with the variable at the
+snapshot, places nothing and keeps the recorded rows. `None` reads the ladder as before.
 
 # Not format scope
 
@@ -3153,6 +3216,7 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM483** — no lane places the GRCh38 FASTA (parked 2026-11-28) | a host asks for it, or a second host provisions one by hand | **Sound.** Both happen with the lane unbuilt; the registry already provisions its own. |
 | **RM484** — `draft-panel` cannot write the merged block in place (parked 2026-11-28) | an author asks to edit it in place, or reports a lost paste | **Sound.** An author meets the paste today. |
 | **RM497** — a scale label for `weight` where one module mixes two | a module authors `weight` on two scales, or its author asks to | **Sound.** A module can mix scales and say so in `weighting.note` with the label unbuilt; just-dna-curation's coronary module did (S176) before withdrawing it (S177). Parked 2026-12-06. |
+| **RM510** — a FASTA read discarded when its proxy was rebuilt mid-run | a run reports it, or the roadmap is empty | **Sound.** A run can meet it with the fix unbuilt; nothing has yet. Parked 2026-12-10. |
 
 **What the sweep did not find, stated so it is not re-run for a while.** No gate anywhere is parked on
 a *consumer report that would have to describe the unbuilt thing* — the `Sn` inbox is a channel
