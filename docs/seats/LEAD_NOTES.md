@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-10 14:45 CET (RM502 part 4 merged; the cut's doc closure is next). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-10 15:30 CET (0.11.0 cut; the publish is next). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -43,24 +43,19 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **0.11, 2026-12-10 14:45 CET: every item is merged; the cut's remaining steps are below.** 0.11 head 8a53d7d6
-  (pushed): RM502 part 4 merged (5c57f079, merge 3720e5a8), then main merged in (DECISIONS.md, the pm's D1).
-  Part 4: Codex's build plus the lead's fix (acceptance rests only on what survives reverse; Codex's gate on two
-  recorded candidates refused lap 2), the parity test pointed at the rsID-authored row, SCHEMAS' warning-code count
-  91. The pm agreed (648881877, 565987f7); the warning text differing between laps is RM502's Residual for the next
-  minor. Suites at 5c57f079: 9260 passed, 5 failed = 2 fixed in the commit + 3 Open Targets corrupt-cache reds
-  (the disk; liaison re-pulls after Friday). Strict docs build green. Worktree `011-rm502p4` unlocked.
-  **Sweep at 8a53d7d6: green** (exit 0, same axes as 12-08). `.worktrees/011/data/` had vanished (the disk); the
-  BEFORE tree was rebuilt under published 0.10.0 (`uv run --isolated --no-project --python 3.14.8 --with
-  just-dna-compiler==0.10.0 --with just-dna-format==0.10.0 --with polars==2.2.0`), trees in
-  `.worktrees/011/data/interim/sweep-0.11.0/`. Lane `dbsnp_history` verified on the hub (LFS sha256 = the two below).
-  **Remaining cut steps, in order:** (1) ENRICHING's dbsnp_history section, every command run; (2) close
-  ROADMAP_0_11: items to ROADMAP_HISTORY (RM502 and RM508 included, Residuals kept), RM_TOC rows shipped,
-  ROADMAP_0_12 opened with RM506, RM507, RM509, RM510 and RM502's two Residuals; (3) INTEGRATION_0_11's status line
-  and the nav's "(draft)"; (4) CHANGELOG cut heading; (5) re-run the sweep if code moved; (6) merge 0.11 into main;
-  (7) dists (`bash scripts/build-dists.sh`), twine-checked; (8) `JUST_DNA_NETWORK_TESTS=1 uv run pytest
-  enricher/tests/test_prerelease_gates.py`; (9) CI at the cut commit; (10) hand the person the publish.
-  **All pushed before Friday's move of the clones.**
+- **0.11.0 cut, 2026-12-10 ~15:30 CET (session 536b94b6): cut commit 65c7dd08 on `main` (0.11 merged in, both
+  pushed); the publish is the person's next.** Done this session: ENRICHING's dbsnp_history section, every command
+  run (427dc735 and its follow-up, the pull on a scratch base); RM511-RM513 filed on main (c8bafad5) as homes for RM502's two
+  residuals and RM481's; ROADMAP_0_11 closed into history/, 20 items to ROADMAP_HISTORY § The 0.11 minor with SHIPPED
+  and grammar Residuals lines, ROADMAP_0_12 opened (RM496 + methylation and after; lists the pm's 0.12 list),
+  RM_TOC rows moved, links re-pointed (33da8d8d); INTEGRATION_0_11 status, nav, § 4 (RM511-513), CHANGELOG cut
+  entry (81c199d6). No code since the green sweep at 8a53d7d6, so no re-run. `dist/` holds the six 0.11.0 files,
+  twine PASSED (sha256 in the session scratchpad; rebuild with `bash scripts/build-dists.sh` if the move loses
+  them). Network gates 30/30 (dbsnp_history included). CI 48556379992 at 65c7dd08: check its result, then a
+  CHANGELOG "Gates at this cut" line. pm told (648893668).
+  **After the publish:** tag `v0.11.0` on 65c7dd08 (or the gates commit if one lands first: the tag goes on what
+  was built; the dists were built at 65c7dd08), GitHub release, README/CLAUDE.md "current release" lines, archive
+  nothing else (INTEGRATION_0_11 stays live until 0.12). The pm opens 0.12's scope at the publish.
 - **Leak words (pm, 648881877):** the kit's `claim.sh D` refuses here for want of `.leak_words`; the pm wrote D1
   unclaimed. Filling the list is this seat's: `unattended`, after the cut; then claim D1's number.
 - **0.11, 2026-12-08 08:05 CET (session 86eef81d, unattended): every cut step that needs no hub is done; head e012ae22
