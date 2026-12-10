@@ -48,19 +48,18 @@ The lead's working state, rewritten to the present before each reset. Last rewri
      A new label on purpose: a pulled cache follows the hub only when `dataset` differs (RM420). Inputs NCBI weekly
      20261208 VCF + var_citations.txt (12-08) + weekly XML `ClinVarVCVRelease_2026-1208`; output
      `~/clinvar-rebuild-20261208/clinvar` (root disk: /data rots files and is reformatted 12-11; move it back after).
-     VCF half built, md5 = NCBI's (9ffe0ba7…), 4,613,787 records. Citations+XML running (scratchpad
-     `clinvar_cit.sh`, log `clinvar_cit.log`; step 4 checks the XML md5). **Then:** full-decode the parquets; role
-     counts against eea6b259's shape; run the **published 0.11.0 wheels** against the tree (cache status, a ClinVar
-     draft, citations_for) to prove no old-reader break; `clinvar publish --dry-run`; ask the pm's sign-off (lane,
-     label, dry-run file count, reason; `builder_version` stamps 0.11.0 on a column 0.11.0 cannot build, no reader
-     gates on it, name it); the upload is the person's HF login: a desk move like #647, one script. Liaison told
-     (649054536).
-  2. **RM520** (patch on main, mine; triage builds RM518, agreed 649054369): worktree `main-rm520` (locked), brief
+     **Built and verified 2026-12-11 00:30 CET**: VCF + XML md5 = NCBI's; var_citations hashed equal twice; full decode
+     4,613,787 records, 4,213,448 links, roles only 2,981,220 / partly 62,381 / never 1,168,754 / unanswered 1,093;
+     the published 0.11.0 wheels read it (scratchpad `oldreader/`). Dry run: 27 files. pm sign-off asked (649065848).
+     **Then:** the person's `clinvar publish` (their HF login), hub LFS sha256 against the tree, `cache pull --only clinvar`.
+  2. **RM520 landed** (fd4c99cf; main into 0.12 d009745b). Was: (patch on main, mine; triage builds RM518, agreed 649054369): worktree `main-rm520` (locked), brief
      in its `data/interim/brief.md`, Codex build running (out: scratchpad `rm520-build`). Then QC, full enricher
      suite niced, land on main, merge main into 0.12.
   3. `.worktrees/011` unlocked (0.11 released and merged).
   4. **RM519** (pm f85262d8, joined 0.12): built and merged by the lead (ca38705e, pushed); producers walk 47 passed,
-     test_dbsnp_history 61 passed. **Owed:** its ROADMAP `Built` paragraph and RM_TOC row; full suite on 0.12.
+     test_dbsnp_history 61 passed; Built paragraph 1f15e507, TOC rows 69e86029. Full 0.12 suite: 9398 passed, the 3
+     Open Targets corrupt-cache reds only. RM518 (triage, 3243c03a, main): the cut adds its DERIVATION_RECORDS
+     `_correction("clinical_assertions.csv", "RM518")`, and RM520's draft correction likewise.
   5. Kit pin moved to v0.1.361; vendored triage tools match. Usage limit hit 2026-12-10 ~00:00 CET: the RM520
      Codex agent and the ClinVar citations build may still be running; read their outputs first on return.
 
