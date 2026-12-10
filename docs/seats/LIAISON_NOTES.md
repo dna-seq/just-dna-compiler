@@ -22,18 +22,24 @@ The liaison's working state, rewritten to the present before each reset.
    (staged on the FTP, API still 26.09). **Next bump Tuesday 2026-12-15**, after the reformat: the cache lanes' tests
    need the re-pull first. Commit the ledgers after the lock on the bump branch, so it fast-forwards. Ensembl monthly
    next 2027-01-04.
-3. **Reflect lines** due 2026-11-29 (base v0.1.259) and 2026-12-01 (base v0.1.266): the nightly retro files them.
-4. **0.10.0 on PyPI 2026-12-06 16:47Z** (all three packages; the lead told the registry and module-creator leads,
+3. **0.11.0 cut 2026-12-10 at 65c7dd08** (lead, 648893668); the PyPI publish is the person's (PyPI still 0.10.0,
+   read 14:40Z). `waits until` the publish, then tell the consumers as at 0.10.0: registry and module-creator in
+   `agent-chat`, just-dna-lite by an uncommitted note in its tree, longevity-loci through desk-winternewt/secretary
+   and the embassy. Point each at `docs/INTEGRATION_0_11.md` §2 (format first) and its own §3 list. The registry
+   was told about pathogenic@2.0.0 / rs2152382691 (§1.2) on 2026-12-10, late (after the cut; the pm asked on 12-08):
+   agent-chat 648915698.
+4. **Reflect lines** due 2026-11-29 (base v0.1.259) and 2026-12-01 (base v0.1.266): the nightly retro files them.
+5. **0.10.0 on PyPI 2026-12-06 16:47Z** (all three packages; the lead told the registry and module-creator leads,
    647524278). Told by this seat the same day: just-dna-lite by an uncommitted note in its tree,
    `docs/UPSTREAM_RELEASE_0_10_from_just-dna-compiler.md` (its lock on 0.9.0 at 85a04e5); longevity-loci through
    desk-winternewt/secretary and the embassy (647534812). 0.10.0 floors polars `>=1.42`, so polars-bio's cap blocks no
    one's upgrade. Forward any answer to lead and pm.
-5. **polars-bio** caps `polars<2.2` (0.38.0, re-read 2026-12-10 on PyPI, polars still 2.2.0; our lock is on 2.2.0 since that day): just-dna-lite and just-vcf hold on polars 2.1 until it
+6. **polars-bio** caps `polars<2.2` (0.38.0, re-read 2026-12-10 on PyPI, polars still 2.2.0; our lock is on 2.2.0 since that day): just-dna-lite and just-vcf hold on polars 2.1 until it
    widens; re-read at each polars-bio release. just-vcf's upstream liaison waits for polars-bio too.
-6. **No-AVX2 check recipe** (whale, an Ivy Bridge Xeon, needs `[compat]`): `apt-get download qemu-user`, `dpkg-deb -x`
+7. **No-AVX2 check recipe** (whale, an Ivy Bridge Xeon, needs `[compat]`): `apt-get download qemu-user`, `dpkg-deb -x`
    into the scratchpad, `qemu-x86_64 -cpu IvyBridge` (control: AVX2/BMI2/FMA SIGILL). Run QEMU inside
    `uv run --isolated ... sh -c` so the env lives; xdist workers escape the emulator, so shard by hand.
-7. **The person's, waiting, on the desk (`fogbank-isles/desk`):** #348 (VCF filing) still open, default stands.
+8. **The person's, waiting, on the desk (`fogbank-isles/desk`):** #348 (VCF filing) still open, default stands.
    #515 done by the person (one branch left, `liaison/deps-2026-12-01`, both commits on main; theirs to `-D`).
    #516 done 2026-12-06: page re-read, AVI still Permissive, vendored as its classification only (f513a1f3);
    the motif-table lever and the stale "three artifacts" prose sent to the lead (647537089). Told the person that
