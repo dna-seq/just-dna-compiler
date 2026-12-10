@@ -1306,3 +1306,47 @@ def test_breadth_orders_and_the_pmid_breaks_ties() -> None:
     links = {"1": ["40000000", "30000000", "20000000"]}
     rows, dropped, _ = _study_rows(records, links, 2, set(), {"40000000": 1, "30000000": 1, "20000000": 5})
     assert [r.pmid for r in rows] == ["30000000", "40000000"] and dropped == 1
+
+
+# Both ATM variations in S158 link these papers in ClinVar (RM520).
+_ATM_PMIDS = ["23807571", "25614872", "28492532"]
+
+
+def test_atm_study_rows_keep_each_allele_for_each_shared_pmid() -> None:
+    links = {record["variation_id"]: _ATM_PMIDS for record in _S158}
+    rows, _, _ = _study_rows(_S158, links, len(_ATM_PMIDS), set())
+    expected = {(record["ref"], pmid) for record in _S158 for pmid in _ATM_PMIDS}
+    assert {(row.ref, row.pmid) for row in rows} == expected
+    assert len(rows) == len(expected)
+
+
+@pytest.mark.parametrize("old_draft", [False, True], ids=["fresh", "old-key"])
+def test_atm_studies_append_missing_alleles_once(tmp_path: Path, old_draft: bool) -> None:
+    spec = _spec_dir(tmp_path)
+    path = spec / "studies.csv"
+    first = _S158[0]
+    existing = b""
+    present: set[tuple[str, str]] = set()
+    if old_draft:
+        # Both variant rows exist in an affected module, but only the first allele has studies.
+        old_snapshot = _snapshot_of(tmp_path, _S158, name="old")
+        _cite(old_snapshot, [(first["variation_id"], pmid) for pmid in _ATM_PMIDS])
+        draft_gene_panel(spec, ["ATM"], snapshot=old_snapshot)
+        present = {(first["ref"], pmid) for pmid in _ATM_PMIDS}
+        assert {(row["ref"], row["pmid"]) for row in _studies(spec)} == present
+        existing = path.read_bytes()
+
+    snapshot = _snapshot_of(tmp_path, _S158)
+    _cite(snapshot, [(record["variation_id"], pmid) for record in _S158 for pmid in _ATM_PMIDS])
+    result = draft_gene_panel(spec, ["ATM"], snapshot=snapshot)
+    expected = {(record["ref"], pmid) for record in _S158 for pmid in _ATM_PMIDS}
+    rows = _studies(spec)
+    assert {(row["ref"], row["pmid"]) for row in rows} == expected
+    assert len(rows) == len(expected)
+    assert result.added_for("studies.csv") == len(expected - present)
+    complete = path.read_bytes()
+    assert complete.startswith(existing)
+
+    again = draft_gene_panel(spec, ["ATM"], snapshot=snapshot)
+    assert again.added_for("studies.csv") == 0
+    assert path.read_bytes() == complete

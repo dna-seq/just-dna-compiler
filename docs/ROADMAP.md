@@ -2941,7 +2941,12 @@ written moves. Test on the ATM pair's shape, and that a lap 2 appends nothing.
 no authored surface moves, and a re-draft only appends. On `main` because the defect is there too; 0.12 takes it at
 its next merge from `main`, so RM495's no-study finding stops counting such a variant. Triage or the lead builds it.
 
-**Residuals** none yet.
+**Built (2026-12-10, on the `main` branch).** `_study_rows` now includes `ref` in its key. The
+compiler already keys a study on `(variant_key, pmid)`, so the fix is confined to drafting. The
+ATM regression covers a fresh draft and an affected module. Re-drafting the latter appends just
+the missing allele’s studies, and a further draft leaves `studies.csv` byte-for-byte identical.
+
+**Residuals** none.
 
 ## RM518 — an authored right-shifted indel is asked of ClinVar at its own spelling, and the cross-check's miss is not in `verification.json`
 

@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-10 — RM520: ClinVar drafts shared citations for alleles with different reference sequences (a patch, for 0.11.1)
+
+The ClinVar drafter now includes `ref` when deduplicating studies by coordinate and PMID. The ATM
+insertion `C>CT` and deletion `CT>C` at the same position each get a study row for every shared
+PMID the draft keeps. To apply this corrected derivation to an affected module, re-run the draft.
+It appends the missing rows to `studies.csv`, preserving the existing rows and their order.
+
 ## 2026-12-10 — S188: `genes_unmatched`'s description states the rule it is computed by (text only, on `main`)
 
 `PanelProvenance.genes_unmatched` lists the requested genes that no `variants.csv` row names, of any source or
