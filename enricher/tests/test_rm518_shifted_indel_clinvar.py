@@ -164,14 +164,21 @@ def test_a_shifted_benign_draws_clinvars_four_star_conflict(tmp_path: Path) -> N
     assert conflict.variant_key == variant.variant_key, "the finding is about the authored row"
 
 
-def test_with_no_readable_sequence_the_row_is_not_asked_and_never_compared(tmp_path: Path) -> None:
+def test_with_no_readable_sequence_the_row_is_not_asked_and_never_compared(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
     variant = _variant("benign")
-    comparison, misses = _compare_clin_sig(
-        [variant],
-        [_row(variant, left_aligned=False)],
-        reference=_snapshot(tmp_path),
-        spelling=_leftmost_spelling(None),
-    )
+    with caplog.at_level(logging.WARNING, logger="just_dna_enricher"):
+        comparison, misses = _compare_clin_sig(
+            [variant],
+            [_row(variant, left_aligned=False)],
+            reference=_snapshot(tmp_path),
+            spelling=_leftmost_spelling(None),
+        )
+    assert any(
+        "ClinVar clin_sig cross-check did not ask about 1 authored value(s)" in r.getMessage()
+        for r in caplog.records
+    ), "warned in both modes: nobody asked is not an archive with no record"
     assert comparison is not None
     assert (comparison.compared, comparison.no_record, comparison.conflicts) == (0, 1, [])
     assert misses == [(variant.variant_key, "not_asked")]
@@ -363,4 +370,7 @@ def test_with_no_sequence_nothing_is_asked_and_lap_one_rows_survive(
         result = enrich_clinical_assertions(spec, offline=True, clinvar_cache=snapshot)
     assert (spec / "clinical_assertions.csv").read_bytes() == lap_one
     assert result.missing == [], "not asked is not missing"
-    assert any("did not ask ClinVar about 1 allele(s)" in r.getMessage() for r in caplog.records)
+    assert any(
+        "Clinical-assertion pass did not ask ClinVar about 1 allele(s)" in r.getMessage()
+        for r in caplog.records
+    )
