@@ -18,6 +18,13 @@ Rules for this build:
 - Code standards are CLAUDE.md's: type hints, pathlib, absolute imports, no inline imports, stdlib logging, pydantic 2,
   vocabularies as `frozenset[str]` + a validator, the three-valued algebra (None is never False; withhold on unknown,
   Kleene to combine). Derive a list from its registry, never restate it beside it.
+- A message that lists names or rows caps the list with the existing `examples()` helper
+  (`just_dna_enricher.verification`) and states the total, unless the brief says the list must be whole
+  (desk #643: two builds of the 0.11 batch listed every name).
+- A roster of tables or kinds is read from the registry the surrounding code already uses, never a narrower one
+  (desk #643: one build read a subset registry beside the wider one in use).
+- When you reword a code comment, keep the reasoning it carries and add to it; never cut an explanation to shorten
+  it (desk #643).
 - Docs in the same change: the tier reference the item touches (`docs/SCHEMAS.md`, `docs/COMPILER.md` or
   `docs/ENRICHER.md`), and one CHANGELOG entry at the very top of the entries in `docs/CHANGELOG.md` (above the newest
   entry already there), headed `## @DATE@ — RMnnn: <what now works> (a @CLASS@, for @RELEASE@)`, plain prose in the

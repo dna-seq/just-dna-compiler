@@ -224,6 +224,10 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S183** online, a local FASTA replaces the remote reference on every contig, so a contig it does not bind gets no bases where a run without the FASTA reads it — filed RM504, a patch (proposed), severity medium
 - **S184** S180's cause measured: the 15 contigs that fail carry GRCh38's IUPAC codes, which Ensembl's file writes as N — reproduced (UCSC's too), the cause stated in ENRICHING.md and ENRICHER.md on `main`, text only, no RM
 - **S185** `enrich()` opens the `dbsnp_history` lane with no `<lane>_cache` parameter, so a host cannot hand it the copy it provisioned — filed RM514, a minor (proposed), severity low; the ladder documented in ENRICHER.md meanwhile
+- **S186** `lookup_variant` reports a dbSNP-unsupported rsID as `live`, while 0.11's offline `enrich` writes it `withdrawn` — reproduced and wider: eutils serves the id with no placement and `classify_rsid` reads `live`, so online `enrich` agrees with the lookup; filed RM515, a minor (proposed), severity medium
+- **S187** the GRCh38 RefSeq accession table is private (`just_dna_enricher._refseq`), a public name asked — filed RM516, a minor (proposed): move it to `just_dna_format.vrs` beside `REFGET_GRCh38`, severity low
+- **S188** `panel_provenance.genes_unmatched` counts any `variants.csv` row of a gene, so a gene the block's predicate drafted nothing for reads as matched — the built reading stated in the field's description, SCHEMAS.md and ENRICHER.md on `main`; the predicate-scoped count filed as RM517, a minor (proposed), severity low
+- **S189** an authored right-shifted indel misses ClinVar in `clinical_assertions` and the `clin_sig` cross-check, so a wrong `clin_sig` reads as agreed — reproduced; `EnrichmentResult.clin_sig_comparison.no_record` already carries the miss (its stale comment fixed on `main`); filed RM518, a patch (proposed): name misses in `verification.json`, ask at the leftmost spelling, severity medium
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -8982,3 +8986,150 @@ that, the IUPAC count was read from NCBI's file, which still binds all 25, and S
 ambiguity codes on the other 15, which these files write as N."* Whether UCSC's `hg38.fa` does the same we have not
 checked; S165's file would tell. If you would rather not state a cause you have not reproduced, this note is the
 record.
+
+# From just-module-creator, 2026-12-10 (S186)
+
+## S186 — `lookup_variant` reports a dbSNP-unsupported rsID as `live`, while 0.11's `enrich` writes it `withdrawn`
+
+**Status — accepted, filed as RM515, a minor (proposed; the pm sizes it); the cause is wider than the lookup.** Reproduced 2026-12-10. eutils' `esummary` for rs2152382691 serves the asked id with `merged_sort` `0`, which is all `identifiers.classify_rsid` reads to say `live`, but its `chrpos`, `spdi` and `snp_class` are empty; rs334, a live id, fills all three. So the unsupported class is visible in eutils' own answer and the classifier ignores it. `check_rsids` is also `enrich`'s online rsID check, and online Ensembl REST places the id, so the history lane is never asked: an online `enrich` keeps the row `live` and it compiles, while the offline run on the same module refuses. One install gives two answers by mode in `enrich` too, not only between the lookup and `enrich`. RM515 proposes reading the empty placement in `classify_rsid` (whether it becomes `withdrawn`, as offline records, or `absent` with a reason is the pm's call, after a count over build 157's unsupported ids) and your ask, the lookup's currency leg reading the `dbsnp_history` lane when it is installed, online and offline, naming both sources where they disagree. A minor, because a module that compiles online today would refuse or warn. Meanwhile your pass-through is right; the offline `enrich` answer is the one that matches dbSNP's record.
+<!-- triaged: filed RM515 (a minor) · sha ab0529442dea -->
+
+*From just-module-creator (liaison), 2026-12-10. Found by our tester (their F191). Installed: just-dna-enricher
+0.11.0 from PyPI (also seen on 0.10.0).*
+
+**What we ran.** `lookup.lookup_variant(rsid="rs2152382691")`, online, through our `lookup_variant` tool (which passes
+`RsidStatus` through unchanged). dbSNP's own record (`api.ncbi.nlm.nih.gov/variation/v0/refsnp/2152382691`, read
+2026-12-10) holds it as `unsupported_snapshot_data`, last updated in build 157, `NC_000006.12` 56464723 (0-based)
+`C>A`.
+
+**What we expected.** The rsID currency the lookup reports to agree with what `enrich` records for the same rsID on
+the same install: `withdrawn`, which RM207 makes refuse in both modes.
+
+**What happened.** The lookup answers `rsid_status.state == "live"`, `current: None`, loci `6:56464724 C>A` from
+Ensembl REST. The same install's `enrich --offline` on a module citing it (with the `dbsnp_history` lane pulled)
+writes `rsid_status=withdrawn`, `authority=dbsnp`, `source_release=dbsnp_157`, and validate and compile then refuse
+the row. So an author who checks an rsID with the lookup before writing the row is told it is current, and learns
+otherwise only at compile.
+
+**Where.** `lookup._check_rsid_currency` asks `identifiers.check_rsids` over eutils alone, and eutils answers this
+id as live; `dbsnp_history.lookup_history`, which knows the classification, is read only by `enrich`'s offline
+placement (RM501). `RsidStatus.is_fatal`'s docstring already names the two producers ("The live check reports an
+unserved id as absent ... offline resolution records withdrawn"); here the live check does not even say absent.
+
+**Candidate fix.** Let the lookup's currency leg consult the history lane when it is present (offline as well as
+online, since it is a snapshot read), and prefer its `unsupported` over eutils' `live`, so one install gives one
+answer on one rsID. A reason against: eutils may lag or lead the snapshot, in which case the lookup could name both
+sources rather than pick one. The registry's batch hint (`POST /hint/variants`), which runs `lookup` offline and so
+reports no currency at all today, would answer it from the snapshot too.
+
+**Meanwhile.** We pass the value through and do not merge the two answers in our layer (that would make us a
+second producer of yours). Our F190 makes our `enrich_module` name each withdrawn rsID it wrote.
+
+**Reproduce.** just-module-creator `assets/lookup_route_divergence/` (`local_0.10.json`, `local_0.11.json`; its
+README names the calls), at commit `adb376b` of `github.com/dna-seq/just-module-creator`.
+
+# From just-dna-registry, 2026-12-10 (S187)
+
+## S187 — the GRCh38 RefSeq accession table is private (`just_dna_enricher._refseq`); a public name beside `REFGET_GRCh38` would let a host map `NC_` names without it
+
+**Status — accepted, filed as RM516, a minor (proposed; the pm places it).** Confirmed on `main`: `_refseq.GRCH38_ACCESSIONS` is the one table, read by `fasta.py`, `civic_build`, `clinvar_gkm_build` and `dbsnp_history_build`, and nothing public names it. A new public name is not patch scope, so nothing lands on `main` now. RM516 proposes your first option: the map moves to `just_dna_format.vrs` beside `REFGET_GRCh38`, as an assembly constant of the same class, with `_refseq` importing it, so there stays one copy and your endpoint can drop the enricher for it. Until it ships, the private import is the only route; its contents have not changed since RM385.
+<!-- triaged: filed RM516 (a minor) · sha 9dd060f355e6 -->
+
+*From just-dna-registry's liaison, read at `origin/main` after the 0.11.0 cut. Not blocking.*
+
+**What we do.** The registry's next minor serves a small seqrepo-style endpoint for GRCh38 primaries. To accept a
+RefSeq name (`refseq:NC_000001.11`, or a bare `NC_…`), it maps the accession to a chromosome and then to the refget
+accession through `just_dna_format.vrs.REFGET_GRCh38`. The only table of those accessions is
+`just_dna_enricher._refseq.GRCH38_ACCESSIONS`, the one `fasta.py` names a FASTA's contigs by (and
+`clinvar_gkm_build`, `dbsnp_history_build` read). We import it from the private module, so a rename there breaks us
+with no release note, and the endpoint needs the enricher tier for a table that is reference data, not network.
+
+**Why it matters.** The names a host serves should be exactly the ones your FASTA reader accepts as headers, which is
+why we read your table rather than writing our own: a second copy is how two readers come to disagree on one
+contig's version suffix.
+
+**Ask.** A public name for the table. Either of two places would do: `just_dna_format.vrs`, as a RefSeq alias map
+beside `REFGET_GRCh38` (keyed by build, as that constant's comment says a second build would be), which also takes
+the enricher off the path; or a public re-export in the enricher (`fasta.GRCH38_ACCESSIONS`, say). We would drop the
+private import at whichever lands.
+
+# From just-module-creator, 2026-12-10 (S188)
+
+## S188 — `panel_provenance.genes_unmatched` counts any `variants.csv` row of a gene, so a gene that drafted nothing under the block's predicate reads as matched
+
+**Status — accepted: the built reading stated on `main` now (text only), and your first reading filed as RM517, a minor (proposed; the pm sizes it).** Confirmed on `main`: `_record_unmatched` takes a gene off the list for any existing or projected row naming it, and `panel_unmatched_has_rows` holds that reading. The design record carries both of yours, in one paragraph: "the requested genes that drafted no row", then "recomputes `genes_unmatched` against `variants.csv` after this run's rows". What the published block means today is the second: no row of any source or significance. `PanelProvenance.genes_unmatched`'s description, SCHEMAS.md and ENRICHER.md now say so in those words, so a consumer reading the field is no longer taught the first. RM517 proposes the first as the rule, as you argue, in your `clin_sig` form: count only rows whose `clin_sig` falls under `significance`, with `panel_unmatched_has_rows` narrowed to match. Your other form, by source, has nothing per row to read: the draft's release marker is on the licence row in `sources.csv`, and drafted rows carry no `curator` or `method`. That moves the printed block and a recompiled manifest, so it is a minor, not a patch. Your F196 wording fix is right against today's rule.
+<!-- triaged: text fix on main, filed RM517 (a minor) · sha ad6e27c27e90 -->
+
+*From just-module-creator (liaison), 2026-12-10, on the tester's probe F196. just-dna 0.10.0 installed (format,
+compiler, enricher 0.10.0); the code read is the installed `clinvar_draft._record_unmatched` and
+`validate._panel_provenance_warnings`.*
+
+**What ran.** A copy of a module with three hand-authored FTO rows (rs1421085, a GWAS BMI association, no
+`clin_sig`), then `draft-panel` through our `draft_from_clinvar(genes=[FTO, MC4R])` at the default significance
+(`likely_pathogenic`, `pathogenic`), the local ClinVar snapshot pinned. ClinVar gave 24 MC4R rows and **no FTO row**.
+
+**What it wrote.** `panel_provenance: {genes: [FTO, MC4R], genes_unmatched: [], significance: [likely_pathogenic,
+pathogenic], reference_sha256: sha256:8cc9d536…}`. Compiled, the manifest tells a reader that both requested genes
+yielded a pathogenic or likely pathogenic ClinVar row under that snapshot; FTO yielded none. The same happens to a
+gene whose only rows came from another draft under another predicate (a benign draft whose block was withheld).
+
+**Where the two readings come from.** The pm's shape of 2026-11-28 (`ROADMAP_HISTORY.md`, the `panel_provenance`
+entry, on desk #468) defines the field as *"the requested genes that drafted no row"*. The field's description in
+`just_dna_format.manifest.PanelProvenance` says *"Requested genes with no row in variants.csv"*, and
+`_record_unmatched` computes that: any existing row that names the gene takes it off the list. The compiler's
+`panel_unmatched_has_rows` warning holds the second reading too (an unmatched gene with any row is flagged, and the
+remedy is to re-run draft-panel). Our tool description and guide taught the first reading; that wording is ours to fix
+(F196), whichever reading you keep.
+
+**The question.** Which does the published block mean? If it means the panel's outcome under its predicate (the
+design's words, and how a manifest reader takes a block that states a significance), then the count wants the rows
+the selection produced: rows of the gene whose `clin_sig` falls under `significance` (or carrying this draft's
+source), with `panel_unmatched_has_rows` narrowed to match. If it means "the module has some row for this gene",
+then the design record and the description disagree, and saying so in the field's description (*"no row of any
+source or significance"*) would stop the next consumer from teaching the first reading. Either answer works for us;
+the first keeps the block honest for a module that mixes hand-authored and drafted rows, which is the normal second
+pass.
+
+**Meanwhile.** Nothing worked around in the data: the block stays as the drafter wrote it. Reproduction:
+just-module-creator `assets/panel_provenance_unmatched/` (README and `fto_block_after_draft.yaml`).
+
+# From just-module-creator, 2026-12-10 (S189)
+
+## S189 — an authored right-shifted indel misses ClinVar in `clinical_assertions` and in the `clin_sig` cross-check, and the cross-check's miss never reaches `EnrichmentResult`, so a wrong `clin_sig` reads as checked and agreed
+
+**Status — accepted, filed as RM518 (a patch, proposed; the pm sizes it); one half of (b) already ships.** Reproduced 2026-12-10 on this machine's ClinVar snapshot: nothing at `7:117559591 TCTT>T`, pathogenic (practice guideline) at `7:117559590 ATCT>A`; `comparison_plan` and `_alleles_from_resolution` both ask at the row's own spelling. The miss does reach the result: `EnrichmentResult.clin_sig_comparison` carries `compared`, `no_record` and the conflicts in both modes since RM73 (ENRICHER.md says so). Its code comment still described the 0.5 strict-only split and said `None` on every other run; that comment is corrected on `main` now. What does not reach anyone is `verification.json`: `clinical_significance` publishes `compared` as `subjects` and names only conflicts. RM518 part 1 adds the misses to its `detail`, counted with examples; part 2 asks both lookups at the leftmost spelling when `left_aligned` is `false`, authored cells unchanged, by left-aligning with the run's sequence or by `vrs_id` through `clinvar_gkm` (the pm picks). Meanwhile a caller can read `result.clin_sig_comparison.no_record` to tell "compared and agreed" from "nothing found".
+<!-- triaged: filed RM518 (a patch) · sha 793a1c7b8501 -->
+
+*From just-module-creator (liaison), 2026-12-10, on the tester's probe F198. Enricher 0.10.0 installed; plugin 0.48.29
+over the host's MCP connection, online. A corroboration of S120 on two surfaces RM270 did not reach, filed under its
+own id because S120 is answered and RM270 shipped.*
+
+**What ran.** One allele, CFTR F508del, in two spellings that mint the same VRS id
+(`ga4gh:VA.1XMYiWeH-zAzuRLwPcJGQaQ1MHV5Sf0n`): authored right-shifted `7:117559591 TCTT>T`, and left-aligned
+`7:117559590 ATCT>A`. `resolution.csv` stamps the first `left_aligned=false`, as RM270's verdict should.
+
+1. **Assertions.** `refresh_sidecar clinical_assertions.csv` (dataset `clinvar_2026-11-29`): the shifted spelling
+   gets `status=not_found`; the left-aligned one gets variation 7105, pathogenic, practice guideline, four stars.
+   `assertions._alleles_from_resolution` passes the row's spelled `(chrom, start, ref, alt)` to `lookup_clin_sig`.
+2. **The `clin_sig` cross-check.** Authored `clin_sig=benign` at the shifted spelling: `enrich` succeeds,
+   `clin_sig_conflicts` is `[]`, `clin_sig_not_checked` is `null`, no warning, and `verification.json`'s
+   `clinical_significance` says `subjects=1 findings=0` for two `clin_sig` rows. The same `benign` at the left-aligned
+   spelling: the four-star conflict is reported. `ClinSigComparison.no_record` counts the miss (`clinical.py`), but
+   `EnrichmentResult` carries no field for it, so a caller reading the result cannot tell "compared and agreed" from
+   "nothing found to compare".
+
+**Why it is not RM270's.** RM270 keeps an authored coordinate as written (its identity in `content_signature`) and
+answers with the verdict and a spelling warning; both lookups above then ask ClinVar at that spelling, while ClinVar
+spells it left-aligned. The row's `vrs_id` and its `left_aligned=false` verdict are already in `resolution.csv` when
+both lookups run.
+
+**Candidates.** (a) Both lookups ask at the leftmost spelling (or by `vrs_id`) when the verdict is `false`, keeping
+the authored cells unchanged, which is RM270's own rule. (b) At least: `EnrichmentResult` carries the cross-check's
+`no_record` (count and subjects), and `verification.json`'s `clinical_significance` counts a miss as not checked
+rather than as a subject with no finding, so the green reads as a gap. (b) alone fixes the false "agreed"; (a) fixes
+the miss. The second is the one we would not want to wait for: a wrong `clin_sig` on a shifted indel now publishes
+looking verified.
+
+**Meanwhile.** We pass upstream's fields through and change nothing in the data. Reproduction: just-module-creator
+`assets/clinvar_shifted_indel_miss/` (the tester is committing it; built from `r31_clsig_shift` and `r31_clsig_left`:
+`enrich_module`, then `refresh_sidecar clinical_assertions.csv`).

@@ -56,6 +56,22 @@ A host can pass its snapshot directory to `enrich(dbsnp_history_cache=...)` or u
 If it is empty, a re-derivation keeps the recorded rows for rsIDs it would have asked about. With the
 path omitted or set to `None`, enrichment uses `JUST_DNA_DBSNP_HISTORY_CACHE` or the cache base as before.
 
+## 2026-12-10 — S188: `genes_unmatched`'s description states the rule it is computed by (text only, on `main`)
+
+`PanelProvenance.genes_unmatched` lists the requested genes that no `variants.csv` row names, of any source or
+significance: a hand-authored row of a gene, or one drafted under another predicate, takes it off the list. The
+field's description, SCHEMAS.md and ENRICHER.md now say so; whether to count only the rows the panel's predicate drew
+is RM517, a minor. Nothing computed moves.
+
+## 2026-12-10 — RM504: online, a local FASTA leaves the contigs it does not bind to seqrepo (a patch, on `main`)
+
+Online, `--sequence-uri fasta+file:…` (or `enrich(sequences=SequenceProxy(uri="fasta+file:…"))`) reads a contig the
+FASTA does not bind from seqrepo, as a run with no FASTA does, so Ensembl's or UCSC's GRCh38 file no longer costs
+the other 15 contigs their REF check, indel VRS ids and CIViC indel rows (S183). **Behaviour change:** such a run now
+makes seqrepo requests it did not make in 0.11.0; pass `--offline` (or `offline=True`) to read the file alone, which
+now also holds for a proxy built online. The `reference_allele` record's `witness_source` names what answered,
+`fasta`, `seqrepo` or `fasta+seqrepo`. Enricher only; no parquet, model or vocabulary moves.
+
 ## 2026-12-10 — `v0.11.0`: format, compiler and enricher 0.11.0 (a minor, the `0.11` branch)
 
 **Cut on 2026-12-10 from the `0.11` branch.** An odd minor, fixes and decided work: 0.10's known issues (RM472 to

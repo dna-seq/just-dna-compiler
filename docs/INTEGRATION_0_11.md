@@ -303,8 +303,8 @@ The consumer RM501 (S181) and RM459 were built for.
 
 ## 4. Known issues
 
-What 0.11 ships with, known and not fixed. Each line names its review finding and the `RMn` that carries it into the
-next minor.
+What 0.11 ships with, known and not fixed. Each line names its review finding and the `RMn` that carries it into
+0.13, the next odd minor (0.12 is an even one, RELEASE_CYCLE § Tic/tac); RM510 is parked until a real run hits it.
 
 - **A merge into a target that later became unsupported** has no Ensembl target placement, and the history pass does
   not follow it into the unsupported archive (round 2's D2, the chain case; RM506).

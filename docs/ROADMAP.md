@@ -2528,7 +2528,7 @@ so the gate is honest (the gate audit has its row). If it unparks, the recommend
 
 ## RM504 — online, a local FASTA replaces the remote reference on every contig, so a contig it does not bind is read from nowhere
 
-**Severity** medium · **Status** open — **a patch, sized** (proposed by triage 2026-12-07; sized by the pm 2026-12-10) ·
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-10, uncut** (proposed by triage 2026-12-07; sized by the pm 2026-12-10; triage-built) ·
 **Owner** enricher (`sequences.SequenceProxy.proxy`, `SequenceProxy.subsequence`, `RefCheck.source`) · **Motivating case** S183 in
 CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-07) · *related* RM385, RM500, S165, S180
 
@@ -2559,6 +2559,31 @@ reading an unbound contig from seqrepo is what the same run does with no FASTA; 
 was promised. The witness `fasta+seqrepo` is the `+` join `witness_source` already parses, and the sequence witnesses
 are an open tuple in the enricher, so no closed vocabulary gains a member. Rejected: the reporter's ask 2 alone
 (documenting that online reads nothing for an unbound contig), which keeps a run with a FASTA worse than one without.
+
+**Built (2026-12-10).** Online, `SequenceProxy` opens a local FASTA as `_OnlineFastaReference`, a `FastaReference`
+whose `get_metadata` and `get_sequence` hand a GRCh38 primary to a private seqrepo proxy (`DEFAULT_SEQREPO_URI`, made
+at the first such read) when `contig_identity` says `absent` or `digest_mismatch`; it is the one data proxy, so
+`subsequence`, the run view's local read and the VRS minter's `normalize` all get the fall-through. An out-of-bounds
+interval on a bound contig, an I/O failure and an off-table accession stay the FASTA's. Offline builds the plain
+`FastaReference` as before, and `held_by_one_run(proxy, offline=True)` (which `enrich` now calls with its
+`offline`) rebuilds a stock proxy made online as an offline one, so an offline run never reaches seqrepo.
+`SequenceProxy.answering_source(accession)` names `fasta` or `seqrepo`; `verify_reference_alleles` sets
+`RefCheck.source` from the contigs it compared (`fasta`, `seqrepo`, or `fasta+seqrepo`), and the `reference_allele`
+record carries it as `witness_source`, with `source` empty when both answered (as `allele_function` does).
+`local_read_problem` adds `, and seqrepo, read for it online, gave no bases` for an unbound contig neither answered.
+The CLI's line reads `against local FASTA, and seqrepo for the contigs it does not bind`; `--sequence-uri`'s help,
+ENRICHER.md § Local GRCh38 reference and ENRICHING.md say the online behaviour. Tests in
+`enricher/tests/test_fasta_falls_through_online.py` (a stub seqrepo answering chromosome 7 beside the MT-only
+fixture): both sources named and only chr 7 asked of the stub; seqrepo alone; an indel on chr 7 minted to the id the
+stub alone mints; a digest mismatch falling through; offline unchanged; `held_by_one_run` and `enrich(offline=True)`
+with a proxy built online never reaching seqrepo (a tripwire); seqrepo failing too, named in the check and the
+minter. Six of the eight failed on the code before the change (the two offline ones pin what did not change).
+`test_local_fasta.py`'s boundary test now covers the new reader on a bound contig, and its `civic reproduce` test
+makes seqrepo unreachable, since online the CIViC slice's other contigs now reach it. `test_verification_record.py`
+pins the record for all three sources.
+
+**Residuals** none. `vrs mint`'s `vrs_allele_id` record is a skip naming the configured source (`fasta`), unchanged:
+it attests to no comparison.
 
 ## RM506 — a merge into a target that later became unsupported has no Ensembl placement, and the history pass stops there
 
@@ -2719,6 +2744,189 @@ explicit directory leaves those lookups unanswered and a re-derivation carries t
 path selection and adds no fields to the module or its resolution table.
 
 **Residuals** none.
+
+## RM515 — online, the rsID check reads a dbSNP-unsupported id as `live`, while offline enrich records it `withdrawn`
+
+**Severity** medium · **Status** open — **a minor, 0.12**, decided (proposed by triage 2026-12-10; placed by the pm after a trial, 2026-12-10) ·
+**Owner** enricher (`identifiers.classify_rsid`, `lookup._check_rsid_currency`, `dbsnp_history`) · **Motivating
+case** S186 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-10, on 0.11.0) · *related* RM501,
+RM207, RM398, RM514
+
+**What was seen.** `lookup_variant(rsid="rs2152382691")` online answers `rsid_status.state == "live"`; the same
+install's `enrich --offline`, with the `dbsnp_history` lane pulled, writes `withdrawn` (`source_release=dbsnp_157`),
+and validate and compile refuse the row. dbSNP's Variation API holds the id as `unsupported_snapshot_data`, last
+updated in build 157.
+
+**The cause (read on `main` and probed, 2026-12-10).** Wider than the lookup. `classify_rsid` decides `live` from
+`snp_id` equal to the asked id and `merged_sort` `0`, and nothing else. For rs2152382691 eutils' `esummary` answers
+exactly that, with `chrpos`, `spdi` and `snp_class` empty; for rs334, a live id, all three are filled
+(`11:5227002`, its SPDI, `snv`); a never-assigned or withdrawn id is `cannot get document summary` (`absent`). So the
+placement-less record is in eutils' own answer, and the classifier ignores it. `check_rsids` is also `enrich`'s
+online rsID check (`verify_rsids`), and online the snapshot miss that sends offline placement to the history lane
+never happens (Ensembl REST places it at `6:56464724`), so an online `enrich` keeps the row `live` and it compiles,
+while the offline run on the same module refuses. One install gives two answers on one rsID, by mode, in `enrich`
+as well as in the lookup. The lookup offline reports no currency at all.
+
+**Proposed.** Two parts.
+1. `classify_rsid`: a record that serves the asked id with no GRCh38 placement (`chrpos` and `spdi` empty) is not
+   `live`. Which state it takes is the fork, for the pm: `withdrawn`, which agrees with what offline records for
+   dbSNP's unsupported class (RM501) and refuses in both modes, at the cost of a classification eutils does not state
+   in words (a placement-less record that is not unsupported would be refused too); or `absent` with a sentence naming
+   the empty placement, which withholds and refuses nothing, at the cost of online and offline still disagreeing on
+   severity. Measure first: how many of `rs_unsupported`'s build-157 ids eutils answers this way, and whether any
+   current (placed in the Variation API) id comes back placement-less.
+2. The lookup's currency leg reads the `dbsnp_history` lane when it is installed, online and offline (a snapshot
+   read), as the reporter asks, so an offline lookup says what offline `enrich` will record. Where the lane and eutils
+   disagree, both are named, never one picked.
+
+A minor, as proposed: part 1 moves a module that compiles online today to a refusal or a new warning (RM501's own
+behaviour change rode a minor), and part 2 adds a lane read to a public function's answer.
+
+**Tests.** `classify_rsid` against the recorded esummary payloads for rs2152382691, rs334 and an absent id (no
+network); `lookup_variant` offline over a stub history lane answering the id unsupported; `enrich` online and offline
+on one module citing it giving one state.
+
+**Measured, then placed in 0.12 (the pm, 2026-12-10).** A trial asked eutils, as `EutilsClient` does, about dbSNP 157's
+own classes (seed 515; scripts and counts kept outside the repository). Unsupported ⇒ served placement-less holds:
+300 of 300 random ids from the lane's `unsupported.parquet`, six confirmed `unsupported_snapshot_data` by the
+Variation API. **The converse fails**: dbSNP's current ids with no GRCh38 placement (25,972 in build 157's
+`refsnp-other`) are served placement-less too, 200 of 200 sampled, eight confirmed `primary_snapshot_data` (current) by
+the Variation API, with no esummary field that tells the two apart. Current ids on alt, unplaced or patch contigs come
+back placed (295 of 295), `nosnppos` ids come back `absent` (1,286 of 1,286), 298 current ids from the Ensembl snapshot
+(MT, both Y halves, X, autosomes) all placed, and `chrpos`/`spdi` were never split. No reference example cites an id
+in either lane.
+
+So neither option as filed stands. `withdrawn` for every placement-less record refuses a current id in both modes
+under a false reason; `absent` claims eutils has no record of an id it served (`@answered-is-not-absent`) and breaks
+`absent`'s definition, a record identical to a never-assigned id's (`@rsid-absent-two-readings`). **Decided:**
+1. A served, placement-less record is looked up in the `dbsnp_history` lane, as offline placement already does. Listed
+   unsupported there: `withdrawn`, with the lane's reason and release, the same row offline writes. Not listed, or no
+   lane installed: the state stays `live`, the one thing eutils did say, and a coded warning names the two readings
+   (current but placed on no GRCh38 contig, or unsupported after the lane's build) and the lane as the way to tell
+   them apart; the row's resolution already fails on GRCh38 in that case and says so on its own. The answer then
+   depends on the inputs (the lane present or not), never on the mode.
+2. Part 2 as proposed, the same lane read, so the lookup and `enrich` share one predicate.
+
+Rejected: a Variation API client, which tells the classes apart in words (about 0.35 s a request, no key, no limit
+headers seen) but adds a fourth NCBI surface for a class the lane already answers offline; and either option as filed.
+The warning's code names the finding (`@warning-code-names-the-finding`); reuse one if one already names it. **0.12,
+not 0.13**: a consumer hit it, and it is RM514's seam (the lane `enrich()` gains a parameter for).
+
+## RM516 — the GRCh38 RefSeq accession table is private, so a host maps `NC_` names through `just_dna_enricher._refseq`
+
+**Severity** low · **Status** open — **a minor, 0.12**, decided (proposed by triage 2026-12-10; placed by the pm 2026-12-10) ·
+**Owner** format (`just_dna_format.vrs`) and enricher (`_refseq`) · **Motivating case** S187 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry, 2026-12-10, read after the 0.11.0 cut) · *related* RM385, RM501
+
+**What was seen.** The only table of GRCh38's versioned RefSeq primary accessions (`NC_000001.11` … `NC_012920.1` →
+chromosome) is `just_dna_enricher._refseq.GRCH38_ACCESSIONS`, with `GRCH38_REFSEQ_ACCESSIONS` the nuclear half. Read
+on `main`: `fasta.py` names a FASTA's contigs by it, and `civic_build`, `clinvar_gkm_build` and `dbsnp_history_build`
+read it; nothing public exposes it. The registry's coming seqrepo-style endpoint imports the private module so the
+names it accepts are the ones the FASTA reader accepts, and it needs the enricher tier for a constant.
+
+**Proposed.** Move the table to `just_dna_format.vrs` as a public constant beside `REFGET_GRCh38` (the same class of
+fixed assembly property as `REFGET_GRCh38`, `REFGET_GRCh38_LENGTHS` and `PAR_GRCh38`, and keyed by build in its name
+as that comment asks), and have `_refseq` import it, so there is one copy and a verify-only host never needs the
+enricher for it. The reporter's other option, a public re-export in the enricher, keeps the tier on their path.
+A minor: a new public name in the format.
+
+**Tests.** The public map equals the enricher's readers' map (one object, or set equality); every value is a key of
+`REFGET_GRCh38`, and every key of `REFGET_GRCh38` is a value.
+
+**Placed in 0.12, as proposed (the pm, 2026-12-10).** A new public name in the format is a feature, so an even minor,
+and 0.12 is the open one; the next even minor is two releases off, while the registry imports a private module today.
+About an hour, no authored surface. One public constant, `REFSEQ_GRCh38`, named as `REFGET_GRCh38` is: the nuclear
+half stays the enricher's, derived from it, never a second public name. Rejected: the enricher re-export, which keeps
+the network tier on a verify-only host's path for a constant (CONSTITUTION Goals, the tiers).
+
+## RM517 — `panel_provenance.genes_unmatched` counts any row of a gene, so a gene the panel's predicate drafted nothing for reads as matched
+
+**Severity** low · **Status** open — **a minor, 0.12**, decided (proposed by triage 2026-12-10; placed by the pm 2026-12-10) ·
+**Owner** enricher (`clinvar_draft._record_unmatched`), compiler (`panel_unmatched_has_rows`), format
+(`PanelProvenance.genes_unmatched`) · **Motivating case** S188 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator,
+2026-12-10, on 0.10.0) · *related* RM4, RM71
+
+**What was seen.** A module with three hand-authored FTO rows (no `clin_sig`) and a ClinVar `draft-panel` for FTO and
+MC4R at the default predicate (`likely_pathogenic`, `pathogenic`): ClinVar gave 24 MC4R rows and none for FTO, and the
+printed block says `genes_unmatched: []`. Compiled, the manifest reads as both genes having yielded a row under the
+stated significance.
+
+**The cause (read on `main`, 2026-12-10).** `_record_unmatched` takes a gene off the list when any existing or
+projected `variants.csv` row names it, whatever its source or `clin_sig`, and `panel_unmatched_has_rows` holds the
+same reading. The pm's shape (ROADMAP_HISTORY, the `panel_provenance` entry, 2026-11-28) calls the field "the
+requested genes that drafted no row" and, in the same paragraph, recomputes it "against `variants.csv` after this
+run's rows", so the record carries both readings. The field's description now states the built rule (S188's answer,
+a text fix on `main`).
+
+**Proposed.** Count, per requested gene, only the rows the panel's predicate stands for: rows whose `clin_sig` falls
+under `significance`; narrow `panel_unmatched_has_rows` to the same rows. A hand-authored row with no `clin_sig`, or a
+row drafted under another predicate, no longer hides that this panel drew nothing for it. A hand-authored row whose
+`clin_sig` is under the predicate still counts, which is a true statement about the module. Attribution by source is
+not available per row: the ClinVar draft's release marker (`dataset`, RM4) sits on the licence row in `sources.csv`,
+and the drafter fills no per-row `curator` or `method`. A minor: the printed block, and the manifest a recompile publishes for a module that mixes rows, move.
+Rejected: keeping the any-row rule and wording it only, which leaves the block stating a significance it does not
+measure on the normal second pass (a hand-authored module growing a drafted panel).
+
+**Tests.** S188's shape: hand-authored FTO rows plus a draft that yields only MC4R lists FTO unmatched; a gene whose
+only rows were drafted under a benign predicate is unmatched under a pathogenic one; a row with a blank gene still
+decides nothing (the C2 warning unchanged).
+
+**Placed in 0.12, as proposed (the pm, 2026-12-10).** The predicate's reading is the one the maintainer was shown when
+they kept the list (desk #468: "requested and found in no variant"); their answer chose the list over a count and the
+block over the licence row, not the any-row rule, so restoring it amends no decision. Legal in any release (P3: a
+corrected derivation adds, removes and retypes nothing, and no requiredness moves), declared rather than silent: a line
+in 0.12's INTEGRATION note, since a 0.11 compiler reading a block drafted under the new rule warns
+`panel_unmatched_has_rows` once for a gene with only off-predicate rows (a warning, never a refusal). 0.12 rather than
+0.13: it is the seam 0.12 already opens for the same consumer (`clinvar_draft`, RM495), a real second pass hit it, it is
+about an hour, and 0.13 has no start until 10–20 fixes gather. Rejected: 0.13 (tic/tac's default for a decided fix),
+which would reopen the drafter a second time and leave the reporter undated. What the build must hold: one normalizer
+for `clin_sig` against `significance`, the one the drafter's predicate already uses; a row whose `clin_sig` is blank or
+outside the vocabulary counts for neither side, so the drafter lists the gene and the compiler withholds the warning;
+the block is a property of the module, equal between laps (a lap-2 test beside S188's); the warning's text names the
+significance it now reads, and its code stays.
+
+**Read against the code (the pm, 2026-12-10, same evening).** The drafter writes the `clin_sig` cell on every row it
+drafts (`clinvar_draft`), so its own rows count on lap 2. The count reads the row's `effective_clin_sig` (the cell, else
+the value derived from the legacy ClinVar booleans), as the concordance check does, never the bare cell: a hand row
+marked pathogenic by flag with a blank cell says pathogenic, and counts. "Blank" above means an effective value of
+none. `panel_unmatched_has_rows` is a plain warning, appended outside the strict ladder, so a 0.11 strict compile of a
+block drafted under the new rule warns and never refuses. The cut declares the change where the lead declares
+corrections (the derivation record or INTEGRATION_0_12); a recompile alone moves nothing, since the list is written at
+draft time.
+
+## RM518 — an authored right-shifted indel is asked of ClinVar at its own spelling, and the cross-check's miss is not in `verification.json`
+
+**Severity** medium · **Status** open — **a patch, proposed** (proposed by triage 2026-12-10; the pm sizes) ·
+**Owner** enricher (`clinical.comparison_plan`, `assertions._alleles_from_resolution`,
+`enrich.verification_records`) · **Motivating case** S189 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator,
+2026-12-10, on 0.10.0) · *related* RM270, RM45, RM73, S120
+
+**What was seen.** CFTR F508del authored right-shifted (`7:117559591 TCTT>T`, `left_aligned=false`, the same
+`vrs_id` as the left-aligned `7:117559590 ATCT>A`): `clinical_assertions.csv` writes `not_found`, and an authored
+`benign` there draws no conflict, while the left-aligned spelling gets ClinVar's four-star pathogenic. The
+`clinical_significance` record reads `subjects=1 findings=0` for a module with two `clin_sig` rows.
+
+**Reproduced (2026-12-10, `main`).** `clinvar.lookup_clin_sig` on this machine's snapshot answers nothing at
+`7:117559591 TCTT>T` and `pathogenic` (`practice_guideline`) at `7:117559590 ATCT>A`. `clinical.comparison_plan` and
+`assertions._alleles_from_resolution` both ask at the row's `(chrom, start, ref, alt)`. The miss is counted
+(`ClinSigComparison.no_record`, which `EnrichmentResult.clin_sig_comparison` carries in both modes since RM73;
+its code comment said otherwise and was corrected with S189's answer), but the record's `subjects` is `compared` and
+its `detail` names conflicts only, so `verification.json` cannot tell a module whose every value was compared from one
+where some were not found.
+
+**Proposed.** Two parts.
+1. The `clinical_significance` record names the misses: when `no_record` is above zero, `detail` adds "N authored
+   clin_sig value(s) had no ClinVar record at their resolved coordinate, so they were not compared", with
+   examples by `variant_key` (`verification.examples`). A patch: text in a free `detail`, no field.
+2. Both lookups ask ClinVar at the leftmost spelling when the row's `left_aligned` is `false`, leaving the authored
+   cells as they are (RM270's rule: identity stays as written; a join uses the justified form). How to reach that
+   spelling is the pm's: left-align with the run's sequence source (`left_normalize`, as the verdict itself does;
+   withheld with a reason where no sequence is readable), or join by `vrs_id` through the `clinvar_gkm` lane, which
+   needs no sequence but a second lane. It moves `clinical_assertions.csv` for such rows, so a declared corrected
+   derivation; whether that is a patch is the pm's.
+
+**Tests.** S189's pair: the shifted spelling's `benign` draws the four-star conflict and its assertion row is
+found; with no sequence readable, the miss is named and counted, never `compared`; the record's detail names a miss.
 
 # Not format scope
 

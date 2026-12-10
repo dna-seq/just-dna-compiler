@@ -43,11 +43,15 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **Next: 0.12, sized by the pm 2026-12-10** (648926081, 648926393, 648927734; `docs/ROADMAP_0_12.md`'s top):
-  branch `0.12` from `main`, then a Codex batch of RM489 (a local reference Path only), RM495 steps 1-2 (step 3 is
-  desk #694; if it is still open, build default (a)) and RM514 (`enrich()`'s `dbsnp_history_cache`, S185). Then a
-  records pass: the RM_TOC rows of RM506, RM507, RM509 and RM511-RM513 say 0.13, RM510 is parked, and INTEGRATION_0_11
-  § 4's "next minor" becomes 0.13. LEAD.md line 17 is fixed through `change-priming`. RM504 is triage's (building).
+- **0.12 build, started 2026-12-10 16:30 CET (session 0e76c295, unattended).** Branch `0.12` from main 80e67d63,
+  pushed. Codex builds running: RM489 in `.worktrees/012-rm489`, RM514 in `.worktrees/012-rm514` (briefs and logs in
+  the session scratchpad `b012/`). RM495: step 1's probe is the lead's (Codex has no network): ClinVar's bulk
+  `ClinVarVCVRelease_00-latest.xml.gz` (6.1 GB, release 2026-11-29) into `data/interim/rm495-probe/`, then a
+  genome-wide count of (variation, PMID) pairs by where each is cited. Head sample (255 VCVs): a method citation sits
+  in `ClinicalAssertion/AttributeSet/Citation` beside `Attribute[AssertionMethod]` and is not repeated in the
+  aggregate `GermlineClassification/Citation`. Step 2 (the column) goes to Codex after the probe, with a real
+  fixture cut from the XML; step 3 last, default (a) if desk #694 is still open. Then the whole-chromosome timing of
+  RM489 on this machine's lane at its merge. Records pass done (acf64e7e), LEAD.md fixed (740e370a). RM504 is triage's.
 - **0.11.0 released 2026-12-10** (PyPI 14:49 UTC, the person; the six files match the dists built at 16c0734f byte
   for byte). Tag `v0.11.0` on 16c0734f, pushed; GitHub release up (notes in the session scratchpad,
   `release_notes_0_11_0.md`); CLAUDE.md's doc map says no minor branch is open (7273f976). README already named 0.11.0
@@ -58,10 +62,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   Friday's move** if the clone is re-made). Its readers are claim.sh (refuses), chatleak (counts) and land.sh (refuses
   outgoing commits), so it leaves out the hostname (already in seat notes, and a month) and the chat server's
   message-id form; zero tracked hits. `_D1` claimed on origin; pm told (648916382). The next decision claims D2.
-- **To file for the kit at idle** (with move-to-tag's message, below): the base's `git commit --only -- <paths>`
-  drops a staged `git add --chmod=+x` on a clone with `core.fileMode false` (it re-reads the working tree's mode, 644
-  on NTFS); 22a2d694 shipped the script 100644, fixed in the next commit from the index. A new script: `git add
-  --chmod=+x`, check `git diff --cached --name-only` holds only yours, plain `git commit`.
+- **Filed for the kit 2026-12-10:** [#1082](https://github.com/winternewt/agent-seat-blueprints/issues/1082) (`commit --only` drops a staged chmod +x on `core.fileMode false`; until fixed: plain `git commit` after checking the staged list) and [#1083](https://github.com/winternewt/agent-seat-blueprints/issues/1083) (move-to-tag's message for a vanished pin file).
 - **Desk #627 done** (22a2d694, mode and worktree note in the commit after it; also replayed at 3b65ab7a^, the
   enricher-only 0.8.7 prep): `.claude/cut-release.py prep|archive-note|close|notes|check`. Use it at the 0.12 cut.
   Replays at 33da8d8d^, be5e2ea4^, 9d1f68dc^, 3409cb84^ matched the hand edits; worktrees `replay-010`, `replay-011`

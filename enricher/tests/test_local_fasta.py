@@ -34,6 +34,7 @@ from just_dna_enricher.placement import compare_placements
 from just_dna_enricher.sequences import (
     SequenceProxy,
     _left_align,
+    _OnlineFastaReference,
     _read_exact_window,
     held_by_one_run,
     indel_spellings,
@@ -624,6 +625,10 @@ def test_civic_reproduce_checks_placed_refs_through_the_selected_source(
         return CivicDownload(dest, hashlib.sha256(dest.read_bytes()).hexdigest(), url)
 
     monkeypatch.setattr("just_dna_enricher.civic_build.download_civic_file", download)
+    # Online, the MT-only FASTA hands the slice's other contigs to seqrepo (RM504); here it is unreachable.
+    monkeypatch.setattr(
+        "just_dna_enricher.sequences.create_dataproxy", Mock(side_effect=OSError("no network in this test"))
+    )
     verify = Mock(wraps=verify_reference_alleles)
     monkeypatch.setattr("just_dna_enricher.cli.civic_commands.verify_reference_alleles", verify)
     uri = _proxy(fasta).uri
@@ -699,10 +704,18 @@ def test_a_partial_ref_at_the_contig_end_is_unread(fasta: Path) -> None:
     assert (check.not_checked, check.unread, check.mismatches) == ("unreachable", 1, [])
 
 
+class _NoSeqrepo:
+    """Stands where an online FASTA's seqrepo would; any use of it fails the test (RM504)."""
+
+    def __getattr__(self, name: str) -> object:
+        raise AssertionError(f"a bound contig reached seqrepo ({name})")
+
+
 # Each raw reader and the entry point through which its caller requests a window.
 _DATA_READERS = {
     SequenceProxy._subsequence: SequenceProxy.subsequence,
     _WindowedReference.get_sequence: _WindowedReference.get_sequence,
+    _OnlineFastaReference.get_sequence: _OnlineFastaReference.get_sequence,
 }
 _WINDOW_CONSUMERS = (_left_align, indel_spellings, spell)
 
@@ -755,6 +768,18 @@ def test_every_data_proxy_reader_requires_the_whole_interval(
         for lo, hi in invalid:
             assert reader(sequences, accession, lo, hi) is None
         assert set(sequences._cache) == {(accession, length - 5, length)}
+    elif reader is _OnlineFastaReference.get_sequence:
+        # A contig the FASTA binds stays its answer online, an interval outside it included (RM504).
+        online = _proxy(fasta, offline=False)
+        online._remote = _NoSeqrepo()
+        raw = online.proxy()
+        assert isinstance(raw, _OnlineFastaReference)
+        assert reader(raw, alias, length - 5, length) == bases[-5:]
+        assert reader(raw, alias, length, None) == ""
+        for lo, hi in invalid:
+            with pytest.raises(ValueError) as exc:
+                reader(raw, alias, lo, hi)
+            assert "MT" in str(exc.value) and str(length) in str(exc.value)
     else:
         raw = sequences.proxy()
         window = _WindowedReference(raw, alias, 0, None, {})

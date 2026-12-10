@@ -195,11 +195,20 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
         check = result.ref_check
         if check.not_checked == "offline":
             typer.echo("  reference-allele check not run: --offline with no local FASTA")
-        elif check.source == "fasta":
+        elif "fasta" in check.source.split("+"):
+            # Online, a local FASTA hands the contigs it does not bind to seqrepo, and the source says so (RM504).
+            against = (
+                "local FASTA"
+                if check.source == "fasta"
+                else "local FASTA, and seqrepo for the contigs it does not bind"
+            )
             if check.not_checked:
                 typer.echo(f"  reference-allele check with local FASTA not run: {check.not_checked}")
             else:
-                typer.echo(f"  reference-allele check: compared {check.subjects} row(s) against local FASTA")
+                typer.echo(f"  reference-allele check: compared {check.subjects} row(s) against {against}")
+            for reason in check.unread_reasons:
+                typer.echo(f"  {reason}")
+        else:
             for reason in check.unread_reasons:
                 typer.echo(f"  {reason}")
     if result.build_not_diagnosed == "skipped_offline":

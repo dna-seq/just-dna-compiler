@@ -171,7 +171,10 @@ def _verification_records(
                 "reference_allele",
                 subjects=ref_check.subjects,
                 findings=len(ref_check.mismatches),
-                source=ref_check.source,
+                # RM504: online, a local FASTA hands the contigs it does not bind to seqrepo. When both
+                # answered, the witness names both and `source`, which carries one, is left empty.
+                source=None if "+" in ref_check.source else ref_check.source,
+                witness_source=ref_check.source,
                 detail="; ".join(
                     [
                         *summarize_ref_mismatches(ref_check.mismatches),
