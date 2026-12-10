@@ -3463,6 +3463,19 @@ every lap (`@a-set-that-silences-is-narrower-than-one-that-raises`, taken the ot
   `_view_over_parquet` over a `.duckdb` file or a `data/*.parquet` dir, `resolve_variants` (fill/expand/
   verify with the one-to-many `ORDER BY id, chrom, start, ref` expansion), and the public `lookup_loci`
   the enricher and (until 1.0) the compiler's deprecated path share so they never drift.
+
+  `resolver.variants_in_region(reference, chrom, start, end, *, limit=10_000)` reads an injected local
+  `.duckdb` file or Ensembl cache directory. Pass a gene’s MANE span from `gene_spans.gene_span` or any
+  inclusive GRCh38 window. The bounds apply to each ALT’s trimmed 1-based `start`, and chromosome
+  aliases such as `chr17` and `17` select the same records. The returned `RegionVariants.rows` tuple
+  holds one `RegionVariant` per distinct nucleotide ALT, with `id`, `chrom`, `start`, `ref` and `alt`.
+  Rows are ordered by start, id, ALT and ref. `truncated` is true exactly when another row follows
+  the returned prefix. Trimming can advance a start by at most the length of its REF. The first read
+  measures the contig’s longest REF and later reads reuse it while the reference files have the same
+  identity. A persisted DuckDB view is measured on each call because it can read external files.
+  The query uses that upstream bound to prune row groups and reads candidates in bounded batches.
+  Only ALTs inside the window after trimming count toward the limit.
+
 - **`resolver.probe_table` — a batch lookup must HASH its probe, and this is why a panel used to never
   finish (0.5.2).** DuckDB cannot fold a disjunction of equality *conjunctions* into a hash probe, so
   `WHERE (chrom=? AND start=? AND ref=? AND alt=?) OR …` is evaluated against every row of the

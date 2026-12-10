@@ -2402,7 +2402,21 @@ before its branch.
   (`@snapshot-pipe-alt`, `per_alt_loci`), so both snapshot spellings give the same rows; sorted by `start`, then `id`,
   then `alt`. Rejected: the lane's rows as stored, which hands a caller the padded frame no caller writes.
 
-**Residuals** none yet.
+**Built (2026-12-10, on the `0.12` branch).** `resolver.variants_in_region` reads an inclusive
+window of trimmed ALT starts from the same local reference as `lookup_loci`. The contig’s longest
+REF bounds the upstream records the query must consider. The process reuses that length for the
+same reference files and contig. A persisted DuckDB view is remeasured because its inputs may be
+external. Both snapshot encodings give one row per distinct nucleotide ALT inside the window,
+ordered by start, id and ALT. Bounded batches establish `truncated` without counting the window.
+The reader is local only and accepts any span. Timed by the lead at the merge on this machine's lane (each call
+returning its 10,000-row first page, `truncated` set): BRCA1's MANE span 1.7 s in a fresh process (the contig's
+longest-REF scan included) and 1.0 s with that length reused; the whole of chr17 0.9 s and of chr1 1.2 s, each
+the first call on its contig. The lock guarding the reused lengths holds only the dictionary, never the scan
+(`test_no_io_under_lock`; the lead's fix at the merge).
+
+**Residuals** none for the build. Longest-REF reuse covers parquet
+directories and native DuckDB tables. A persisted DuckDB view has no verified identity for its
+underlying files, so each call pays for the contig scan.
 
 ## RM495 — the citations table cannot tell a submitter's assertion-method citation from evidence, though ClinVar's XML marks each one
 

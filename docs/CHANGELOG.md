@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-10 — RM489: curators can list Ensembl variants in a GRCh38 window (a minor, for 0.12)
+
+The enricher’s `resolver.variants_in_region` reads an inclusive window from a local Ensembl reference.
+A curator can pass a gene’s MANE span and get a row for each nucleotide ALT whose trimmed start
+falls in the span, including alleles whose stored anchor precedes it.
+The reader returns up to 10,000 rows by default, ordered by start, id and ALT. Its `truncated` flag
+tells the caller whether the window holds more.
+
 ## 2026-12-10 — RM514: offline enrichment reads the dbSNP history snapshot a host supplies (a minor, for 0.12)
 
 A host can pass its snapshot directory to `enrich(dbsnp_history_cache=...)` or use
