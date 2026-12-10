@@ -135,11 +135,13 @@ def lookup_history(
     rsid_index: Path | None,
     read_base: Callable[[str, int], str | None],
     rejected: Callable[[str, list[dict]], bool],
+    *,
+    dbsnp_history_cache: Path | None = None,
 ) -> HistoryAnswers:
     """Place Ensembl misses from installed dbSNP history, preserving unknowns on read failures."""
     try:
-        history = resolve_dbsnp_history_reference.inspect()
-        if history is None and occupied(place := dbsnp_history_place()):
+        history = resolve_dbsnp_history_reference.inspect(dbsnp_history_cache)
+        if history is None and occupied(place := dbsnp_history_place(dbsnp_history_cache)):
             # Status says occupied and prepare pulls over it, but this run cannot read it: a miss is
             # could-not-ask, so a re-derivation keeps a recorded placement (S181) rather than erasing it.
             raise LaneInspectionError(
@@ -149,7 +151,8 @@ def lookup_history(
             logger.info(
                 "Offline resolution would have asked dbsnp_history about %d snapshot miss(es).", len(prior)
             )
-            return HistoryAnswers()
+            # An explicitly requested snapshot owes an answer before a re-derivation can replace a row.
+            return HistoryAnswers(unanswered=set(prior) if dbsnp_history_cache is not None else set())
         return _read(history, reference, rsid_index, prior, read_base, rejected)
     except (OSError, ValueError, duckdb.Error) as exc:
         logger.warning(

@@ -49,6 +49,13 @@ falls in the span, including alleles whose stored anchor precedes it.
 The reader returns up to 10,000 rows by default, ordered by start, id and ALT. Its `truncated` flag
 tells the caller whether the window holds more.
 
+## 2026-12-10 — RM514: offline enrichment reads the dbSNP history snapshot a host supplies (a minor, for 0.12)
+
+A host can pass its snapshot directory to `enrich(dbsnp_history_cache=...)` or use
+`--dbsnp-history-cache DIR` on the `enrich` command. An explicit path is the only directory searched.
+If it is empty, a re-derivation keeps the recorded rows for rsIDs it would have asked about. With the
+path omitted or set to `None`, enrichment uses `JUST_DNA_DBSNP_HISTORY_CACHE` or the cache base as before.
+
 ## 2026-12-10 — `v0.11.0`: format, compiler and enricher 0.11.0 (a minor, the `0.11` branch)
 
 **Cut on 2026-12-10 from the `0.11` branch.** An odd minor, fixes and decided work: 0.10's known issues (RM472 to

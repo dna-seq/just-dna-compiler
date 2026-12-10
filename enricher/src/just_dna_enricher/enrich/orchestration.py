@@ -268,6 +268,7 @@ def enrich(
     pubmind_cache: Path | None = None,
     civic_cache: Path | None = None,
     clinvar_gkm_cache: Path | None = None,
+    dbsnp_history_cache: Path | None = None,
     use_clinvar: bool = True,
     use_gnomad: bool = True,
     download: bool = True,
@@ -310,6 +311,9 @@ def enrich(
     lookup reads it, so given it is the only place an index is looked for, never the environment; `None`
     keeps the lane's ladder. An index is read only when it pins the core, and the answer is the scan's
     either way. Nothing here builds one (`cache rebuild --only ensembl_rsid_index`).
+
+    `dbsnp_history_cache` selects the sole dbSNP history directory for offline Ensembl misses.
+    With `None`, the lookup uses `JUST_DNA_DBSNP_HISTORY_CACHE` or the lane under the cache base.
 
     `mint_vrs` stamps a `ga4gh:VA.…` allele id onto every resolved row (see `vrs.mint_resolution_rows`).
     Substitutions mint offline with no dependency; indels need the sequence, so they mint only when the
@@ -452,6 +456,7 @@ def enrich(
             pubmind_cache=pubmind_cache,
             civic_cache=civic_cache,
             clinvar_gkm_cache=clinvar_gkm_cache,
+            dbsnp_history_cache=dbsnp_history_cache,
             use_clinvar=use_clinvar,
             use_gnomad=use_gnomad,
             download=download,
@@ -694,6 +699,7 @@ def _run_enrichment(
     pubmind_cache: Path | None,
     civic_cache: Path | None,
     clinvar_gkm_cache: Path | None,
+    dbsnp_history_cache: Path | None,
     use_clinvar: bool,
     use_gnomad: bool,
     download: bool,
@@ -1298,6 +1304,7 @@ def _run_enrichment(
                 rsid_index,
                 _grch38_base_reader(sequences.subsequence),
                 rejected=lambda rs, loci: _rejected_by_every_subject(judges[rs], loci, read_window),
+                dbsnp_history_cache=dbsnp_history_cache,
             )
             rsid_to_loci.update(history.loci)
             source_of_rsid.update(dict.fromkeys(history.loci, "cache"))
