@@ -20,6 +20,27 @@ else.
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `rsid_served_without_placement` |
 
+### RM495 step 2: ClinVar's citations table says which links are a submitter's assertion method
+
+No old-reader break: everything below is a parquet column, keys inside a block `SnapshotRelease` does not type (its
+`extra="allow"` carries them), and new enricher names.
+
+- **`citations.parquet`** (the `clinvar` lane's `citations/` sidecar) gains a nullable String column
+  `assertion_method`: per (variation, PMID), `only` when every PubMed occurrence of that PMID in the variation's VCV
+  record sits in an SCV's assertion-method attribute set, `never` when none does, `partly` when some do, and null when
+  the XML was not read or does not hold the pair. Row set, row order and the other two columns are unchanged. A table
+  built before 0.12, the hub's snapshot among them, has no such column; the reader answers every role `None` there.
+- **`release.json`'s `citations` block** gains `vcv_xml_url`, `vcv_xml_sha256`, `vcv_xml_release_date` and
+  `assertion_method_counts` (`only`, `partly`, `never`, `unanswered`). Built without the XML, the three `vcv_xml_*` keys
+  are `null` and the counts hold `unanswered` alone.
+- **CLI:** `just-dna-enricher clinvar citations` takes `--vcv-xml PATH` or `--download-vcv-xml` (with `--vcv-xml-url`);
+  with neither, the column is written null and a yellow line says how to fill it. The lane rebuild fetches the XML as
+  a third input (6.1 GB, about an hour's parse) and never publishes it.
+- **New names in `just_dna_enricher`:** `clinvar.assertion_method_for`; in `clinvar_build`,
+  `read_assertion_method_roles`, `AssertionMethodRoles`, `download_vcv_xml`, `VALID_CLINVAR_ASSERTION_METHOD`,
+  `VCV_XML_FILENAME`, `DEFAULT_VCV_XML_URL`; `build_citations` takes `vcv_xml`, `vcv_xml_url` and `vcv_xml_sha256`, and
+  `CitationsResult` carries the counts.
+
 ### Still to write at the cut
 
 - RM517's correction to `panel_provenance.genes_unmatched`: a 0.11 compiler warns `panel_unmatched_has_rows` once on
