@@ -2686,10 +2686,22 @@ it is built on 0.11 and rides the cut, which already waits on desk #647. Tests: 
 VRS id) compiles strict with the warning; two VRS ids still refuse; an rsID-authored row is unchanged; the round trip
 is lap-stable.
 
-**Residuals** placed in the next minor (the pm, 2026-12-08, from 0.11 review round 2's D1): the ambiguous refusal
-reads `variants.csv` only, so an rsID recorded `ambiguous` in another subject table compiles unchallenged. Part 4's
-rule now says what it should do there (refuse unless the candidates share one VRS id). Widening it across subject
-tables is the next minor's, beside RM506–RM510.
+**Built (2026-12-10, on the `0.11` branch).** Strict validation and compilation accept a
+position-authored variant whose candidate rsIDs share one known VRS allele. Both modes report
+`rsid_ambiguous_one_variant` once for those rows, with the recorded label and bounded candidate
+examples. An authored rsID, conflicting ids and incomplete VRS evidence retain the original ladder.
+
+The acceptance reads only what survives reverse (a position-authored row, one VRS id across its
+loci), so the strict round trip keeps the digest and the finding: the S182 lap 2 compiles with the same
+`warnings_summary`. The lead removed Codex's gate on two or more recorded candidates, which accepted lap 1
+and refused lap 2.
+
+**Residuals** (1) The warning's text is not lap-stable: lap 1 names the other rsIDs from `rsid_alternates`,
+which reverse does not carry (`@rsid-alternates-closed`), so lap 2 says they are not recorded and to re-run
+the enricher. The same holds for `rsid_ambiguous`'s best-effort text since before 0.11. Carrying the list, or
+dropping the names, reopens one of those two decisions; told to the pm (2026-12-10). (2) The ambiguous check
+still reads only `variants.csv`; widening it to the other resolution subject tables is placed in the next
+minor beside RM506–RM510 (the pm, 2026-12-08, from 0.11 review round 2's D1).
 
 ## RM503 — the enricher's cache fence is opt-in, so a test that never names a lane reads the developer's real snapshots
 

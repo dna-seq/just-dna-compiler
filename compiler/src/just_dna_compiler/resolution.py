@@ -32,7 +32,7 @@ from just_dna_format.base import derive_variant_key
 from just_dna_format.findings import CodedWarning
 from just_dna_format.resolution import ResolutionRow, authored_coordinate_key, split_source_loci
 from just_dna_format.spec import VariantRow
-from just_dna_format.vrs import normalize_chrom, par_partner
+from just_dna_format.vrs import normalize_chrom, par_partner, split_vrs_ids
 
 from just_dna_compiler.ladder import LadderFinding, route
 from just_dna_compiler.resolution_findings import (
@@ -303,7 +303,7 @@ def resolve_from_table(
             # filled too when the author left it out — the table knows the allele and the row would
             # otherwise reach the artifact without it, so reverse could not re-emit the resolved fact
             # and `resolution_signature` moved across the round-trip.
-            row = next((lo for lo in loci if lo.rsid is not None), None)
+            row = _rsid_supplier(loci)
             update: dict[str, object] = {}
             if row is not None:
                 update["rsid"] = row.rsid
@@ -360,17 +360,9 @@ def resolve_from_table(
     # arms are also asked by the pre-flight through the shared helpers, which is what keeps a green
     # `validate` from being followed by a refusal (`@validate-refuses-all`).
     errors.extend(withdrawn_refusals(variants, resolution, genome_build))
-    # Paired rather than accumulated into two lists: `strict`'s sentence for an ambiguous label is a
-    # different and longer one than `best_effort`'s, and the two were only ever kept in step by both
-    # loops iterating `_ambiguous_loci` in the same order.
-    ladders.extend(
-        LadderFinding(CodedWarning("rsid_ambiguous", warning), refusal=refusal)
-        for warning, refusal in zip(
-            ambiguous_warnings(variants, resolution, genome_build),
-            ambiguous_refusals(variants, resolution, genome_build),
-            strict=True,
-        )
-    )
+    ambiguous, duplicate_warnings = _ambiguous_findings(variants, resolution, genome_build)
+    ladders.extend(ambiguous)
+    warnings.extend(duplicate_warnings)
 
     return ResolutionOutcome(
         variants=patched,
@@ -700,63 +692,125 @@ def withdrawn_key_refusals(
     return out
 
 
-def _ambiguous_loci(
+def _rsid_supplier(loci: Sequence[ResolutionRow]) -> ResolutionRow | None:
+    return next((lo for lo in loci if lo.rsid is not None), None)
+
+
+def _duplicate_label(v: VariantRow, rows: list[ResolutionRow], genome_build: str) -> str | None:
+    """Describe a positional fill only when every recorded candidate has the same known allele ID."""
+    authored = v.authored_ident or ()
+    if "chrom" not in authored or "rsid" in authored:
+        return None
+    # The back-fill records the alternatives together on member 0. An injected subject may have
+    # more members, and each vrs_id cell can itself name several ALTs or have an unidentified ALT.
+    loci = usable_loci(rows, genome_build)
+    supplier = _rsid_supplier(loci)
+    if supplier is None or any(
+        lo.status == "ambiguous"
+        and (lo.genome_build != genome_build or lo.chrom is None or lo.placed_at_merge_target)
+        for lo in rows
+    ):
+        return None
+    ids = {allele_id for lo in loci for allele_id in (split_vrs_ids(lo.vrs_id) or [None])}
+    if len(ids) != 1 or None in ids:
+        return None
+    candidates: dict[str, None] = {}
+    for lo in _sorted_loci(loci):
+        if lo.rsid:
+            candidates[lo.rsid] = None
+        for alternate in (lo.rsid_alternates or "").split(","):
+            if rid := alternate.strip():
+                candidates[rid] = None
+    # No count of candidates gates the acceptance: `rsid_alternates` does not survive reverse
+    # (`@rsid-alternates-closed`), so a gate on it would accept lap 1 and refuse lap 2. The evidence the
+    # decision rests on, a position-authored row whose loci name one VRS id, is what the artifact
+    # carries; the other labels are named when the table records them, and said to be missing when not.
+    label = supplier.rsid
+    others = [rid for rid in candidates if rid != label]
+    if not others:
+        return (
+            f"{v.variant_key} ({v.genotype}), label {label} (the other rsIDs are not recorded in this "
+            "table: reverse does not carry rsid_alternates; re-run the enricher to list them)"
+        )
+    return f"{v.variant_key} ({v.genotype}), label {label} ({len(others)} other rsID(s): {_examples(others)})"
+
+
+def _ambiguous_findings(
     variants: list[VariantRow], resolution: dict[str, list[ResolutionRow]], genome_build: str
-) -> list[tuple[VariantRow, ResolutionRow]]:
-    """The `(variant, locus)` pairs the two ambiguous reports share, so they cannot disagree."""
+) -> tuple[list[LadderFinding], list[str]]:
+    """Classify each authored row once. The original ladder names its first ambiguous member."""
     if genome_build != "GRCh38":
-        return []
-    pairs: list[tuple[VariantRow, ResolutionRow]] = []
+        return [], []
+    ladders: list[LadderFinding] = []
+    duplicates: list[str] = []
     for v in variants:
-        locus = _first_locus(v.variant_key, resolution, lambda lo: lo.status == "ambiguous")
-        if locus is not None:
-            pairs.append((v, locus))
-    return pairs
+        rows = resolution.get(v.variant_key or "", [])
+        first = next((lo for lo in rows if lo.status == "ambiguous"), None)
+        if first is None:
+            continue
+        example = _duplicate_label(v, rows, genome_build)
+        if example is not None:
+            duplicates.append(example)
+            continue
+        warning = ambiguous_pick(
+            subject=v.variant_key,
+            observed="rsid resolved as AMBIGUOUS",
+            candidates=None if first.placed_at_merge_target else first.rsid_alternates or None,
+        )
+        ladders.append(
+            LadderFinding(CodedWarning("rsid_ambiguous", warning), refusal=_ambiguous_refusal(v, first))
+        )
+    if not duplicates:
+        return ladders, []
+    return ladders, [
+        CodedWarning(
+            "rsid_ambiguous_one_variant",
+            f"{len(duplicates)} position-authored row(s) have multiple rsIDs for one variant. "
+            f"Each label is dbSNP's unmerged duplicate rsID for that variant, not an identity fact. "
+            f"{_examples(duplicates)}.",
+        )
+    ]
+
+
+def _ambiguous_refusal(v: VariantRow, lo: ResolutionRow) -> str:
+    # The history lane's candidate list is a snapshot observation that reverse does not carry.
+    candidates = (
+        f" (candidates: {lo.rsid_alternates})"
+        if lo.rsid_alternates and not lo.placed_at_merge_target
+        else ""
+    )
+    subject = f"table=resolution.csv, subject={v.variant_key}, member={lo.locus_index}"
+    if lo.placed_at_merge_target:
+        remedy = (
+            f"In overrides.csv, keep the authored rsID. Add update rows for {subject} to record "
+            "the verified target in rsid_current, its chrom, start, ref and alts, and status=resolved"
+        )
+    else:
+        remedy = (
+            f"In overrides.csv, add two update rows for {subject}: set field=rsid to the chosen "
+            "rsID and field=status to resolved"
+        )
+    return (
+        f"{v.variant_key}: the resolution table marks this rsid ambiguous{candidates}. "
+        "The label is a deterministic pick among equals, not a fact; an all-or-nothing artifact "
+        f"should not rest on it. {remedy}, or compile without strict."
+    )
 
 
 def ambiguous_refusals(
     variants: list[VariantRow], resolution: dict[str, list[ResolutionRow]], genome_build: str
 ) -> list[str]:
-    """`strict`-only: the table marks this rsid ambiguous, so the pick is deterministic, not a fact."""
-    refusals = []
-    for v, lo in _ambiguous_loci(variants, resolution, genome_build):
-        # The history lane's candidate list is a snapshot observation that reverse does not carry.
-        candidates = (
-            f" (candidates: {lo.rsid_alternates})"
-            if lo.rsid_alternates and not lo.placed_at_merge_target
-            else ""
-        )
-        subject = f"table=resolution.csv, subject={v.variant_key}, member={lo.locus_index}"
-        if lo.placed_at_merge_target:
-            remedy = (
-                f"In overrides.csv, keep the authored rsID. Add update rows for {subject} to record "
-                "the verified target in rsid_current, its chrom, start, ref and alts, and status=resolved"
-            )
-        else:
-            remedy = (
-                f"In overrides.csv, add two update rows for {subject}: set field=rsid to the chosen "
-                "rsID and field=status to resolved"
-            )
-        refusals.append(
-            f"{v.variant_key}: the resolution table marks this rsid ambiguous{candidates}. "
-            "The label is a deterministic pick among equals, not a fact; an all-or-nothing artifact "
-            f"should not rest on it. {remedy}, or compile without strict."
-        )
-    return refusals
+    """The ambiguous labels strict refuses, using the compile's classification and remedy."""
+    ladders, _ = _ambiguous_findings(variants, resolution, genome_build)
+    return [finding.text(strict=True) for finding in ladders]
 
 
 def ambiguous_warnings(
     variants: list[VariantRow], resolution: dict[str, list[ResolutionRow]], genome_build: str
 ) -> list[str]:
-    """The `best_effort` half of the same finding — the pick is carried, and said to be a pick."""
-    return [
-        ambiguous_pick(
-            subject=v.variant_key,
-            observed="rsid resolved as AMBIGUOUS",
-            candidates=None if lo.placed_at_merge_target else lo.rsid_alternates or None,
-        )
-        for v, lo in _ambiguous_loci(variants, resolution, genome_build)
-    ]
+    """The ambiguity findings that best_effort reports, including its shared duplicate-label warning."""
+    ladders, warnings = _ambiguous_findings(variants, resolution, genome_build)
+    return warnings + [finding.warning for finding in ladders]
 
 
 def unresolved_subjects(

@@ -1636,7 +1636,8 @@ fails in `strict` — enumerated and enforced in `compiler/tests/test_resolution
 | coordinate only, rsid **and** alt resolved | ✅ | ✅ | stable |
 | pair (rsid + coordinate), table agrees | ✅ | ✅ | stable |
 | **withdrawn** — the table records the rsid as *retracted by dbSNP* | ❌ **refuses** | ❌ refuses | — |
-| **ambiguous** — several rsIDs for one allele | ⚠️ warning | ❌ refuses | stable |
+| **ambiguous** — a positional fill with multiple rsIDs for one recorded VRS allele | ⚠️ duplicate-label warning | ⚠️ same warning | reverse drops the candidate list |
+| **ambiguous** — authored rsID or candidates without a single known VRS allele | ⚠️ warning | ❌ refuses | stable |
 | expansion drops a locus that cannot host the genotype | ⚠️ warning | ❌ refuses | stable since RM364 |
 | every candidate locus contradicts the genotype → unresolved | ⚠️ warning | ❌ refuses | stable since RM364 |
 | `not_found` — the table records the rsid as genuinely absent | ⚠️ warning | ❌ refuses | unstable |
@@ -1656,7 +1657,7 @@ placement. A curator can also record a withdrawal directly. The shared pre-fligh
 `variant_key` and a study's `proxy_rsid`. An unrelated row in the resolution table is outside
 this check. Ambiguity on these additional tables retains its existing treatment. **`validate` refuses
 it too, in both modes** — it reads the injected table's own column and no resolved row, so the
-compile-only exemption does not cover it (RM207); the same is true of `ambiguous` under `strict`, and,
+compile-only exemption does not cover it (RM207); the same is true of the strict-refusing ambiguity cases below, and,
 since RM367, of every row of this table, because the pre-flight runs the compile's resolution step.
 
 **Instability always means the *table* cannot be reproduced, never the bytes.** `artifact.digest` is a
@@ -1668,14 +1669,15 @@ version was gone. Since RM364 every variant parquet carries the table's rows for
 (`resolution_loci`), so those come back and the second lap reaches the same finding; `strict` still
 refuses each, for the finding itself.
 
-**`ambiguous` is the one exception in the other direction.** It *is* round-trip stable, because the
-enricher writes a single row carrying the deterministic pick while the candidate list rides in
-`rsid_alternates`, which is provenance and outside the fact set. Strict still refuses, not because
-anything is lost but because the label is a pick among equals rather than a finding, and an
-all-or-nothing artifact should not rest on one. (An earlier draft of this analysis concluded ambiguity
-could not be stable — from a hand-written two-row fixture the enricher would never produce. The real
-shape is one row.) On re-derivation the enricher keeps a recorded candidate and otherwise picks the
-lowest rs-number. To settle the choice for strict compilation, author two `update` rows in
+**An ambiguous label is a pick among equals.** For a `variants.csv` row authored by position,
+the coordinate identifies the variant. If the injected loci record one VRS allele across all
+candidates, strict accepts the row. Both modes warn once across the affected rows and keep the
+table's rsID. The enricher records the full candidate list in `rsid_alternates` on the same locus.
+It keeps a recorded candidate on re-derivation and otherwise picks the lowest rs-number.
+
+An authored rsID still makes the label part of the row's identity. Strict also refuses when a
+candidate lacks a VRS id, the ids differ, or the table lacks a second candidate label. To settle
+such a choice, author two `update` rows in
 `overrides.csv` targeting `resolution.csv`, with the variant_key as `subject` and `0` as `member`.
 Set `field=rsid` to the chosen candidate and `field=status` to `resolved`. A later re-derivation can
 still report the allele as ambiguous. The compiler reapplies both updates on each build. For an ambiguous dbSNP merge, keep the authored
@@ -2153,6 +2155,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 - **resolution** — `resolution_disabled`, `resolution_not_injected`, `resolution_skipped_cross_build`,
   `positional_identity_contradicted`, `positional_rows_unjoinable`, `rsid_unresolved`,
   `rsid_without_resolution_label`, `rsid_expanded_to_multiple_loci`, `rsid_genotype_reads_as_two_events`, `rsid_ambiguous`,
+  `rsid_ambiguous_one_variant`,
   `rsid_coordinate_disagrees`, `rsid_placements_disagree`, `locus_hosting_undecidable`,
   `locus_cannot_host_genotype`, `rsid_no_hosting_locus`
 - **VRS** — `vrs_id_unverifiable`, `vrs_coverage_incomplete`, `vrs_version_differs`
@@ -2270,6 +2273,11 @@ At a mirrored site the code for a sentence depends on what it reports (RM460, 0.
 | `rsid_genotype_reads_as_two_events` | When genotypes at one site have different fills, the sentence lists each genotype’s outcome in order. For example, “rs1057516393: at 11:108256251, where an insertion and a deletion share allele spellings, C/CT fills C>CT and is not filled on 11:108256251:CT:C because the module authors that coordinate row with the same genotype, which picks that event, CT/CT fills C>CT, CT>C (RM449)”. A genotype with no remaining spelling reads “fills no spelling”. |
 | `rsid_no_hosting_locus` | “position remains unset” when every candidate locus contradicts the row's genotype. |
 | `rsid_expanded_to_multiple_loci` | “expanded to” counts the separate finding about actual row expansion. A site narrowed to one locus has only the mirrored-site finding. |
+
+**Duplicate labels for one variant (RM502).** `rsid_ambiguous_one_variant` says “dbSNP's unmerged
+duplicate rsID” and “not an identity fact”. It gives the total number of affected rows and up to three
+examples. Each example names the row and its label and counts the other rsIDs, showing up to three.
+The complete candidate list stays in the injected table.
 
 **Ambiguous rsID under strict (RM502).** The refusal keeps “the resolution table marks this rsid
 ambiguous” and “a deterministic pick among equals, not a fact”. Its remedy begins “In overrides.csv,

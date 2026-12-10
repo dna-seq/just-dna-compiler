@@ -8,10 +8,9 @@ rule over all of it:
 > **Every combination is either round-trip stable on all three signatures, or it fails in `strict`.**
 
 `best_effort` may carry an imperfect module and say so; `strict` promises a *reproducible* artifact, so
-anything that cannot be reproduced from the injected table must not compile under it. `ambiguous` is
-the single deliberate exception in the other direction — it *is* stable (the enricher writes one row
-with the deterministic pick, and the candidate list is provenance), but it rests on a guessed label, so
-it is best-effort-with-warning only.
+anything that cannot be reproduced from the injected table must not compile under it. An ambiguous
+label can still refuse even when the artifact bytes are stable. The S182 cases below pin the exception
+for a position-authored row whose recorded candidates all name the same VRS allele.
 
 The three signatures answer three different questions and all must hold:
   * `artifact.digest` — are the compiled bytes the same?
@@ -20,13 +19,17 @@ The three signatures answer three different questions and all must hold:
   * `resolution_signature` — do the resolved facts survive being written back out?
 """
 
+import csv
+import re
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
+import polars as pl
 import pytest
-from just_dna_compiler.compiler import compile_module, content_signature, reverse_module
+from just_dna_compiler.compiler import compile_module, content_signature, reverse_module, validate_spec
 from just_dna_format.base import derive_variant_key
+from just_dna_format.vrs import derive_vrs_allele_id
 
 _YAML = "schema_version: '1.0'\nmodule:\n  name: demo\n  title: D\n  description: d\n  report_title: D\n"
 _RES_HEADER = (
@@ -401,3 +404,175 @@ def test_artifact_digest_never_moves() -> None:
         reverse_module(root / "o1", root / "rev")
         second = _signatures(root / "rev", root / "o2")
         assert first[0] == second[0], f"{case.label}: artifact.digest moved"
+
+
+# The injected table produced offline by the enricher tests' surf1 fixture (S182).
+_S182 = Path(__file__).parent / "fixtures" / "s182" / "resolution.csv"
+_ONE_VARIANT = "rsid_ambiguous_one_variant"
+
+
+@pytest.fixture
+def surf1(tmp_path: Path) -> tuple[Path, dict[str, str]]:
+    with _S182.open(newline="") as stream:
+        [row] = csv.DictReader(stream)
+    spec = tmp_path / "spec"
+    spec.mkdir()
+    (spec / "module_spec.yaml").write_text(_YAML)
+    (spec / "resolution.csv").write_bytes(_S182.read_bytes())
+    (spec / "variants.csv").write_text(
+        _VAR_HEADER + ",{chrom},{start},{ref},{alts},{ref}/{alts},risk,SURF1\n".format(**row)
+    )
+    (spec / "studies.csv").write_text("chrom,start,ref,pmid\n{chrom},{start},{ref},29165669\n".format(**row))
+    return spec, row
+
+
+def _write_loci(spec: Path, rows: list[dict[str, str]]) -> None:
+    with (spec / "resolution.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_s182_duplicate_labels_warn_once_in_both_commands(
+    tmp_path: Path, surf1: tuple[Path, dict[str, str]], strict: bool
+) -> None:
+    spec, row = surf1
+    before = (spec / "resolution.csv").read_bytes()
+    candidates = set(row["rsid_alternates"].split(","))
+    label = min(candidates, key=lambda rid: int(rid[2:]))
+    checked = validate_spec(spec, strict=strict)
+    result = compile_module(spec, tmp_path / "out", strict=strict)
+    assert checked.valid and result.success, (checked.errors, result.errors)
+    for report in (checked, result, result.manifest.compilation):
+        assert report.warnings_summary[_ONE_VARIANT] == 1
+        assert "rsid_ambiguous" not in report.warnings_summary
+        [warning] = [w for w in report.warnings if "dbSNP's unmerged duplicate" in w]
+        assert "not an identity fact" in warning
+        assert f"label {label}" in warning
+        assert set(re.findall(r"\brs\d+\b", warning)) == candidates
+    assert (spec / "resolution.csv").read_bytes() == before
+    assert set(pl.read_parquet(tmp_path / "out" / "weights.parquet")["rsid"]) == {label}
+
+
+@pytest.mark.parametrize(
+    "case", ["rsid", "authored-pair", "empty", "later-empty", "different", "two-alts", "alt-hole"]
+)
+def test_s182_other_ambiguities_keep_their_ladder(
+    tmp_path: Path, surf1: tuple[Path, dict[str, str]], case: str
+) -> None:
+    spec, row = surf1
+    loci = [row]
+    if case in {"rsid", "authored-pair"}:
+        coords = "{chrom},{start},{ref},{alts}".format(**row) if case == "authored-pair" else ",,,"
+        (spec / "variants.csv").write_text(
+            _VAR_HEADER + f"{row['rsid']},{coords},{row['ref']}/{row['alts']},risk,SURF1\n"
+        )
+        row["variant_key"] = row["rsid"]
+    elif case == "empty":
+        row["vrs_id"] = ""
+    else:
+        second_id = derive_vrs_allele_id(row["chrom"], int(row["start"]), row["ref"], "T")
+        assert second_id
+        if case in {"two-alts", "alt-hole"}:
+            row["alts"] += ",T"
+            row["vrs_id"] += "," + (second_id if case == "two-alts" else "")
+        else:
+            loci.append(dict(row, locus_index="1", alts="T", vrs_id=second_id if case == "different" else ""))
+    _write_loci(spec, loci)
+    for strict in (False, True):
+        checked = validate_spec(spec, strict=strict)
+        result = compile_module(spec, tmp_path / "out", strict=strict)
+        assert checked.valid == result.success == (not strict), (checked.errors, result.errors)
+        assert set(checked.errors) == set(result.errors)
+        for report in (checked, result):
+            assert _ONE_VARIANT not in report.warnings_summary
+            if strict:
+                assert "rsid_ambiguous" not in report.warnings_summary
+                assert any("the resolution table marks this rsid ambiguous" in e for e in report.errors)
+            else:
+                assert report.warnings_summary["rsid_ambiguous"] == 1
+
+
+def test_s182_strict_round_trip_keeps_the_digest_and_warning_set(
+    tmp_path: Path, surf1: tuple[Path, dict[str, str]]
+) -> None:
+    spec, row = surf1
+    first = compile_module(spec, tmp_path / "first", strict=True)
+    assert first.success, first.errors
+    reversed_spec = tmp_path / "reversed"
+    reverse_module(tmp_path / "first", reversed_spec)
+    checked = validate_spec(reversed_spec, strict=True)
+    second = compile_module(reversed_spec, tmp_path / "second", strict=True)
+    assert checked.valid and second.success, (checked.errors, second.errors)
+    assert second.manifest.artifact.digest == first.manifest.artifact.digest
+    # The acceptance and its finding are properties of the module, so both laps agree on them.
+    laps = [first.manifest.compilation, checked, second.manifest.compilation]
+    assert len({frozenset(lap.warnings_summary.items()) for lap in laps}) == 1
+    assert all(lap.warnings_summary[_ONE_VARIANT] == 1 for lap in laps)
+    assert all("rsid_ambiguous" not in lap.warnings_summary for lap in laps)
+    # `rsid_alternates` is a statement about dbSNP at a moment and reverse does not carry it
+    # (`@rsid-alternates-closed`); lap 2's warning says so instead of naming the other labels.
+    with (reversed_spec / "resolution.csv").open(newline="") as stream:
+        [restored] = csv.DictReader(stream)
+    assert restored["status"] == "ambiguous"
+    assert not restored.get("rsid_alternates")
+    label = min(row["rsid_alternates"].split(","), key=lambda rid: int(rid[2:]))
+    [lap2] = [w for w in second.warnings if "dbSNP's unmerged duplicate" in w]
+    assert f"label {label}" in lap2 and "reverse does not carry rsid_alternates" in lap2
+
+
+def test_s182_aggregates_rows_and_bounds_both_lists(
+    tmp_path: Path, surf1: tuple[Path, dict[str, str]]
+) -> None:
+    spec, row = surf1
+    # Exercise the display limit with extra labels and genotype rows in the injected fixture.
+    others = [rid for rid in row["rsid_alternates"].split(",") if rid != row["rsid"]]
+    example = Path(__file__).resolve().parents[2] / "reference_examples/hfe_hemochromatosis/variants.csv"
+    with example.open(newline="") as stream:
+        other_labels = dict.fromkeys(r["rsid"] for r in csv.DictReader(stream) if r["rsid"])
+    others.extend(list(other_labels)[:3])
+    row["rsid_alternates"] = ",".join([row["rsid"], *others])
+    _write_loci(spec, [row])
+    ref, alt = row["ref"], row["alts"]
+    genotypes = [ref, alt, f"{ref}/{alt}", f"{alt}/{alt}"]
+    coords = ",{chrom},{start},{ref},{alts}".format(**row)
+    (spec / "variants.csv").write_text(
+        _VAR_HEADER + "".join(f"{coords},{gt},risk,SURF1\n" for gt in genotypes)
+    )
+    result = compile_module(spec, tmp_path / "out")
+    assert result.success, result.errors
+    assert result.warnings_summary[_ONE_VARIANT] == 1
+    [warning] = [w for w in result.warnings if "dbSNP's unmerged duplicate" in w]
+    assert f"{len(genotypes)} position-authored row(s)" in warning
+    assert f"{len(others)} other rsID(s)" in warning
+    assert set(re.findall(r"\brs\d+\b", warning)) == {row["rsid"], *others[:3]}
+    assert all(f"({gt})" in warning for gt in genotypes[:3])
+    assert f"({genotypes[-1]})" not in warning
+    assert warning.endswith(f"… and {len(genotypes) - 3} more.")
+    assert f"… and {len(others) - 3} more)" in warning
+
+
+def test_s182_shared_id_on_two_members_keeps_the_recorded_label(
+    tmp_path: Path, surf1: tuple[Path, dict[str, str]]
+) -> None:
+    spec, row = surf1
+    candidates = row["rsid_alternates"].split(",")
+    # The earlier enrichment picked the higher number. Both loci still support the same allele.
+    recorded, other = sorted(candidates, key=lambda rid: int(rid[2:]), reverse=True)
+    _write_loci(
+        spec,
+        [
+            dict(row, rsid=recorded, rsid_alternates=""),
+            dict(row, rsid=other, locus_index="1", rsid_alternates=""),
+        ],
+    )
+    checked = validate_spec(spec, strict=True)
+    result = compile_module(spec, tmp_path / "out", strict=True)
+    assert checked.valid and result.success, (checked.errors, result.errors)
+    for report in (checked, result):
+        assert report.warnings_summary[_ONE_VARIANT] == 1
+        [warning] = [w for w in report.warnings if "dbSNP's unmerged duplicate" in w]
+        assert f"label {recorded}" in warning
+        assert set(re.findall(r"\brs\d+\b", warning)) == set(candidates)
+    assert set(pl.read_parquet(tmp_path / "out" / "weights.parquet")["rsid"]) == {recorded}
