@@ -286,6 +286,8 @@ not_in_nav: |
   CONSUMER_SUGGESTIONS.md
   CONSUMER_SUGGESTIONS_HISTORY.md
   CONSUMER_TRIAGE_LOOP.md
+  # The maintainer's decisions ledger, one entry per call (the seats kit's base, D267).
+  DECISIONS.md
   DRAFTING_MATURITY.md
   # The pm seat's idea book (docs/seats/PM.md), not a reference page.
   DREAMS.md
