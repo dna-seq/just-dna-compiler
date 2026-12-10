@@ -7,7 +7,7 @@ what is left. Opened at the 0.11.0 cut (2026-12-10) from ROADMAP_0_11.md's open 
 
 | Minor | Theme | Items |
 |---|---|---|
-| **0.12** | an **even** minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac); sized by the pm at the 0.11.0 publish (2026-12-10) | RM489, RM495: the curator's drafting surface, just-module-creator's two asks (S168, S174). One question for the interview, RM495's drafter fork |
+| **0.12** | an **even** minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac); sized by the pm at the 0.11.0 publish (2026-12-10) | RM489, RM495: the curator's drafting surface, just-module-creator's two asks (S168, S174). One question for the interview, RM495's drafter fork. Plus RM514, the registry's one missing lane parameter (S185) |
 | **0.13** | an **odd** minor (fixes and decided work), started by the pm at 10–20 decided items | RM506, RM507, RM509, RM511, RM512, RM513: 0.11's known issues and RM502's and RM481's residuals |
 | **the even minor after 0.12** | features | RM496's supplement search |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
@@ -37,6 +37,8 @@ and an odd one the decided fixes.
   calls: none has a real drawback on one side). RM495's steps 1 and 2 (probe the bulk XML, a derived parquet column)
   are decided; its step 3, what the drafter does with a method-only citation, is the one question of 0.12's interview,
   on the desk.
+- **RM514 rides 0.12** (placed 2026-12-10, after the rest): `enrich(dbsnp_history_cache=)`, the one lane `enrich()` opens
+  without a path parameter. A new public parameter is a feature; decided as triage proposed it; the registry waits on it.
 - **RM496's supplement search goes to the even minor after 0.12**, not 0.12. The harm it answered (a supplement
   quote published as checked and missed) is gone since 0.11's honest half, which leaves such quotes unchecked and
   names the articles. What is left is a gain with the heaviest build of the three (archive fetches of tens of MB,

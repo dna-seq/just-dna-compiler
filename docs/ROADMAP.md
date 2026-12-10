@@ -2658,7 +2658,7 @@ pin the whole sentence in validation and the manifest as RM481's test does.
 
 ## RM514 — enrich opens the dbSNP history lane through the environment only, so a host cannot hand it the copy it provisioned
 
-**Severity** low · **Status** open — **a minor, proposed** (proposed by triage 2026-12-10; the pm sizes) ·
+**Severity** low · **Status** open — **a minor, 0.12**, decided (proposed by triage 2026-12-10; placed by the pm 2026-12-10) ·
 **Owner** enricher (`enrich.orchestration.enrich`, `dbsnp_history.lookup_history`) · **Motivating case** S185 in
 CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry, 2026-12-10, read at 0.11.0) · *related* RM501, RM431
 
@@ -2678,6 +2678,11 @@ is the host's route.
 **Tests.** A run given `dbsnp_history_cache` pointing at a snapshot, with the variable set to an empty directory,
 reads the snapshot (a merged rsID placed); the reverse, the parameter at an empty directory with the variable at the
 snapshot, places nothing and keeps the recorded rows. `None` reads the ladder as before.
+
+**Placed (the pm, 2026-12-10): 0.12, as proposed.** A new parameter on a public function is a feature, as RM489's new
+reader is, so tic/tac gives it to the even minor; it needs no decision, and the registry is waiting on it (S185), so it
+rides the minor that branches now rather than waiting for 0.13's 10–20 items. Rejected: 0.13, which would leave a host
+unable to pass the one lane path it cannot pass today for a whole extra release.
 
 # Not format scope
 
