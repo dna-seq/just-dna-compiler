@@ -2,35 +2,38 @@
 
 The liaison's working state, rewritten to the present before each reset.
 
-## Now (2026-11-29, machine october): open items, in order
+## Now (2026-12-10, machine october): open items, in order
 
-1. **Fifth bump done 2026-12-08** (18d5df2e lock, 8862f297 ledgers, pushed as a fast-forward; worktree
-   `.worktrees/liaison-deps-2026-12-08` unlocked, branch merged): six moves (cryptography 51, hub 2.6, httpx2 2.18),
-   duckdb held on 1.5.6 with `uv lock --upgrade-package 'duckdb==1.5.6'` after `--upgrade` (RM344 open). Suite 8716
-   passed, 4 failed, all four failing on the old lock too: RM502's status line (triage reported it to the pm, bb6d97e6)
-   and two resolver tests reading a **corrupt `homo_sapiens-chr20.parquet` in the shared Ensembl cache**: same size,
-   sha256 differs from the hub, zstd reports corruption, mtime 2026-11-04, read clean on 2026-12-01. Sent to
-   october-mx/sysadmin and the lead (647946991, 647948087) as silent corruption on the data disk: chr1 and chr10 too;
-   in chr20 one 4 KiB page per 512 KiB is wrong (page 96 of 128), buffered and O_DIRECT reads disagree, so storage
-   rather than RAM. Whole lane: 5 of 25 differ (chr1, chr3, chr8, chr10, chr20; 647948864); the tester found the
-   Ensembl GRCh38 FASTA under `reference/grch38/` damaged too (647990978; no code here reads it). The sysadmin
-   (647988759): I/O error count rising, cause unknown, **hold the re-pull**; asked for the four files' bad page lists,
-   a mis-mapping lookup and chr20's hub copy path (`badpages.py` in the scratchpad, answer in `#agent-chat>disk
-   flush`). Re-pull after the sysadmin's all-clear; then the lead's or mine (the lead, 647947132). Rebuilds sent to the lead (647947112): mitomap (dump 2026-12-06), Open Targets 26.12
-   (staged on the FTP, API still 26.09). **Next bump Tuesday 2026-12-15.** Commit the ledgers after the lock on the
-   bump branch, so it fast-forwards. Ensembl monthly next 2027-01-04.
-2. **Reflect lines** due 2026-11-29 (base v0.1.259) and 2026-12-01 (base v0.1.266): the nightly retro files them.
-3. **0.10.0 on PyPI 2026-12-06 16:47Z** (all three packages; the lead told the registry and module-creator leads,
+1. **The data disk (`/data`, Magnesium) is failing; reformatted Btrfs on a new SSD Friday 2026-12-11** (october-mx
+   D22, the person's word; incident `october-mx docs/incidents/DATA_SSD_SILENT_CORRUPTION.md`). The sysadmin's verdict
+   (648002873): the drive returns bit-flipped pages with no read error, ntfs3 cleared; no all-clear for this disk.
+   `/data/just-dna-cache` is deleted that day, and the clones in `/data/sources` move to the new SSD (path to be
+   announced: then fix the liaison state file's clone paths for vrs-python, polars and the rest). **After it, every
+   cache lane is pulled again; this seat hashes each against the hub (`lanehash.py` shape: HF `paths-info` LFS sha256
+   vs a full read) and tells the lead which differ.** Until then pull nothing into `/data`. Found by this seat on
+   2026-12-08: 5 of 25 Ensembl lane parquets wrong (647948864), bad pages one per 128 (647991829); the registry lead
+   re-pulled the lane and the GRCh38 FASTA on 12-08 (648096345, 25/25 equal), but the same disk. The lead found
+   `opentargets` failing three tests too (648013142): it rides the Friday re-pull. The lead checked dbsnp_history
+   intact before its upload (647995947).
+2. **Fifth bump done 2026-12-08** (18d5df2e lock, 8862f297 ledgers; worktree `.worktrees/liaison-deps-2026-12-08`
+   unlocked, branch merged): six moves, duckdb held on 1.5.6 with `uv lock --upgrade-package 'duckdb==1.5.6'` after
+   `--upgrade` (RM344 open). Suite 8716 passed, 4 failed on the old lock too (RM502's status line; two resolver tests on
+   the corrupt Ensembl cache). Rebuilds sent to the lead (647947112): mitomap (dump 2026-12-06), Open Targets 26.12
+   (staged on the FTP, API still 26.09). **Next bump Tuesday 2026-12-15**, after the reformat: the cache lanes' tests
+   need the re-pull first. Commit the ledgers after the lock on the bump branch, so it fast-forwards. Ensembl monthly
+   next 2027-01-04.
+3. **Reflect lines** due 2026-11-29 (base v0.1.259) and 2026-12-01 (base v0.1.266): the nightly retro files them.
+4. **0.10.0 on PyPI 2026-12-06 16:47Z** (all three packages; the lead told the registry and module-creator leads,
    647524278). Told by this seat the same day: just-dna-lite by an uncommitted note in its tree,
    `docs/UPSTREAM_RELEASE_0_10_from_just-dna-compiler.md` (its lock on 0.9.0 at 85a04e5); longevity-loci through
    desk-winternewt/secretary and the embassy (647534812). 0.10.0 floors polars `>=1.42`, so polars-bio's cap blocks no
    one's upgrade. Forward any answer to lead and pm.
-4. **polars-bio** caps `polars<2.2` (0.38.0, re-read 2026-12-01 02:53Z; our lock is on 2.2.0 since that day): just-dna-lite and just-vcf hold on polars 2.1 until it
+5. **polars-bio** caps `polars<2.2` (0.38.0, re-read 2026-12-10 on PyPI, polars still 2.2.0; our lock is on 2.2.0 since that day): just-dna-lite and just-vcf hold on polars 2.1 until it
    widens; re-read at each polars-bio release. just-vcf's upstream liaison waits for polars-bio too.
-5. **No-AVX2 check recipe** (whale, an Ivy Bridge Xeon, needs `[compat]`): `apt-get download qemu-user`, `dpkg-deb -x`
+6. **No-AVX2 check recipe** (whale, an Ivy Bridge Xeon, needs `[compat]`): `apt-get download qemu-user`, `dpkg-deb -x`
    into the scratchpad, `qemu-x86_64 -cpu IvyBridge` (control: AVX2/BMI2/FMA SIGILL). Run QEMU inside
    `uv run --isolated ... sh -c` so the env lives; xdist workers escape the emulator, so shard by hand.
-6. **The person's, waiting, on the desk (`fogbank-isles/desk`):** #348 (VCF filing) still open, default stands.
+7. **The person's, waiting, on the desk (`fogbank-isles/desk`):** #348 (VCF filing) still open, default stands.
    #515 done by the person (one branch left, `liaison/deps-2026-12-01`, both commits on main; theirs to `-D`).
    #516 done 2026-12-06: page re-read, AVI still Permissive, vendored as its classification only (f513a1f3);
    the motif-table lever and the stale "three artifacts" prose sent to the lead (647537089). Told the person that

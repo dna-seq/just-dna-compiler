@@ -30,6 +30,16 @@ touches it (`@ga4gh-vrs-core-dep`).
 
 ## Verdicts
 
+### `main` d6b0ee7 (#660, unreleased, `2.3.3-37`): `GA4GH_VRS_RLE_SEQ_LIMIT`, digest-neutral (read 2026-12-10)
+
+The RLE `sequence` cap (50 bases, repeated in normalize, translator and the VCF annotator) moves to one setting,
+`ga4gh.vrs.config.RLE_SEQ_LIMIT`, read from the environment **at import**: an integer, `0` to omit the optional
+`sequence`, `none` for no cap; anything else raises `ValueError` when `ga4gh.vrs` is imported. **Sorted: nothing
+moves an id we compute.** `ReferenceLengthExpression`'s digest keys are `length`, `repeatSubunitLength`, `type`
+(`models.py:513`), never `sequence`, and the default stays 50. Not measured: a host that sets the variable to a bad
+value would fail our enricher at import, with the variable named in the message. Read again at the release that
+carries it.
+
 ### 2.4.0-a0 … 2.4.0-a6 — nothing moves a digest we compute (read 2026-11-03)
 
 The question (first work, item 3): does a release past 2.3.3 change a digest the packages compute?
