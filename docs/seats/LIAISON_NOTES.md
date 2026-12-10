@@ -22,12 +22,12 @@ The liaison's working state, rewritten to the present before each reset.
    (staged on the FTP, API still 26.09). **Next bump Tuesday 2026-12-15**, after the reformat: the cache lanes' tests
    need the re-pull first. Commit the ledgers after the lock on the bump branch, so it fast-forwards. Ensembl monthly
    next 2027-01-04.
-3. **0.11.0 cut 2026-12-10 at 65c7dd08** (lead, 648893668); the PyPI publish is the person's (PyPI still 0.10.0,
-   read 14:40Z). `waits until` the publish, then tell the consumers as at 0.10.0: registry and module-creator in
-   `agent-chat`, just-dna-lite by an uncommitted note in its tree, longevity-loci through desk-winternewt/secretary
-   and the embassy. Point each at `docs/INTEGRATION_0_11.md` §2 (format first) and its own §3 list. The registry
-   was told about pathogenic@2.0.0 / rs2152382691 (§1.2) on 2026-12-10, late (after the cut; the pm asked on 12-08):
-   agent-chat 648915698.
+3. **0.11.0 on PyPI 2026-12-10 14:49Z** (all three; tag v0.11.0 on 16c0734f). Told the same evening: registry and
+   module-creator leads (agent-chat 649014799), longevity-loci through desk-winternewt/secretary and the embassy
+   (649014850), just-dna-lite by an uncommitted note in its tree,
+   `docs/UPSTREAM_RELEASE_0_11_from_just-dna-compiler.md` (its lock on 0.10.0 at 3d28995). No third-party floor
+   moved. The registry was told of pathogenic@2.0.0 / rs2152382691 (§1.2) earlier that day, late (after the cut;
+   the pm asked on 12-08): agent-chat 648915698. Forward any answer to lead and pm.
 4. **Reflect lines** due 2026-11-29 (base v0.1.259) and 2026-12-01 (base v0.1.266): the nightly retro files them.
 5. **0.10.0 on PyPI 2026-12-06 16:47Z** (all three packages; the lead told the registry and module-creator leads,
    647524278). Told by this seat the same day: just-dna-lite by an uncommitted note in its tree,
