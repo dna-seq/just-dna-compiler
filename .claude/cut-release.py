@@ -34,7 +34,8 @@ The stages match the cut's commits (docs/RELEASE_CYCLE.md § Minors, steps 8-10)
   package's version read from its `pyproject.toml`.
 - `check`: every marker left, in tracked files and in the notes file.
 
-Every stage that writes refuses a tree with uncommitted changes to tracked files, so a re-run never overwrites a filled
+Run it in a worktree of its own (`.worktrees/`): the shared checkout nearly always holds another seat's edits, and
+every stage that writes refuses a tree with uncommitted changes to tracked files, so a re-run never overwrites a filled
 section; a stage already applied says so and writes nothing. It commits nothing and pushes nothing. Exit 0: done (or
 nothing to do); 1: `check` found markers; 2: refused, the reason on stderr.
 
@@ -361,17 +362,16 @@ def cmd_prep(args: argparse.Namespace) -> None:
     print("versions: " + ", ".join(f"{n} {v}" for n, v in versions.items()))
     entry = changelog_heading(args.version, moving, args.date)
     print("CHANGELOG cut heading: " + ("written, to fill" if entry else f"already there for v{args.version}"))
-    print(
-        "measured, never written here: RELEASE_RECORDS in schema/src/just_dna_format/release_records.py "
-        "(`just-dna-compiler sweep --release "
-        + args.version
-        + "` against the previous release's wheels)"
-        + (
-            "; DERIVATION_RECORDS in enricher/src/just_dna_enricher/derivation_records.py"
-            if "just-dna-enricher" in moving
-            else ""
+    measured = []
+    if "just-dna-compiler" in moving:
+        measured.append(
+            "RELEASE_RECORDS in schema/src/just_dna_format/release_records.py "
+            f"(`just-dna-compiler sweep --release {args.version}` against the previous release's wheels)"
         )
-    )
+    if "just-dna-enricher" in moving:
+        measured.append("DERIVATION_RECORDS in enricher/src/just_dna_enricher/derivation_records.py")
+    if measured:
+        print("measured, never written here: " + "; ".join(measured))
 
 
 # ---------------------------------------------------------------------------------------------------- archive-note
