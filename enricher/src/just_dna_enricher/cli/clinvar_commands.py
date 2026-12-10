@@ -7,7 +7,14 @@ from pathlib import Path
 import typer
 
 from just_dna_enricher.cli._shared import _use
-from just_dna_enricher.clinvar_build import DEFAULT_CITATIONS_URL, build_citations, download_var_citations
+from just_dna_enricher.clinvar_build import (
+    DEFAULT_CITATIONS_URL,
+    DEFAULT_VCV_XML_URL,
+    VCV_XML_FILENAME,
+    build_citations,
+    download_var_citations,
+    download_vcv_xml,
+)
 from just_dna_enricher.licensing import PUBMIND_TERMS, LicenseRefusal, check_declared_use
 from just_dna_enricher.locations import CITATIONS_DIRNAME, RELEASE_FILENAME, repro_out
 from just_dna_enricher.pubmind_build import PubMindBuildError, download_pubmind_table
@@ -238,30 +245,54 @@ def clinvar_citations_(
     ),
     download: bool = typer.Option(False, "--download", help="Fetch var_citations.txt first."),
     url: str = typer.Option(DEFAULT_CITATIONS_URL, "--url", help="Source for --download."),
+    vcv_xml: Path | None = typer.Option(
+        None, "--vcv-xml", exists=True, dir_okay=False, help="Local gzipped ClinVar VCV XML release."
+    ),
+    download_vcv_xml_: bool = typer.Option(False, "--download-vcv-xml", help="Fetch the VCV XML first."),
+    vcv_xml_url: str = typer.Option(
+        DEFAULT_VCV_XML_URL, "--vcv-xml-url", help="Source for --download-vcv-xml."
+    ),
 ) -> None:
-    """Add ClinVar's literature links to a snapshot: `data/citations.parquet` (\\[dev], needs polars).
+    """Add ClinVar's literature links to a snapshot: `citations/citations.parquet` (\\[dev], needs polars).
 
     Separate from `clinvar build` because ClinVar publishes citations separately from the VCF — which
     is precisely why a drafted gene panel could not compile without this: `studies.csv` is mandatory
     and the VCF carries no PMIDs. Written beside the snapshot, so an existing cache keeps its bytes.
     """
+    if vcv_xml is not None and download_vcv_xml_:
+        typer.secho("choose either --vcv-xml or --download-vcv-xml", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1)
     if citations_txt is None and not download:
         typer.secho("give --citations, or --download", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1)
     source_sha: str | None = None
-    if citations_txt is None:
-        path, source_sha = download_var_citations(out / "var_citations.txt", url=url)
-    else:
-        path = citations_txt
+    xml_sha: str | None = None
     try:
-        result = build_citations(path, out, source_url=url, source_sha256=source_sha)
-    except (ImportError, RuntimeError) as exc:
+        if citations_txt is None:
+            citations_txt, source_sha = download_var_citations(out / "var_citations.txt", url=url)
+        if download_vcv_xml_:
+            vcv_xml, xml_sha = download_vcv_xml(out / VCV_XML_FILENAME, url=vcv_xml_url)
+        result = build_citations(
+            citations_txt,
+            out,
+            source_url=url,
+            source_sha256=source_sha,
+            vcv_xml=vcv_xml,
+            vcv_xml_url=vcv_xml_url,
+            vcv_xml_sha256=xml_sha,
+        )
+    except (ImportError, RuntimeError, OSError) as exc:
         typer.secho(f"CITATIONS BUILD FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
     typer.secho(
         f"wrote {result.row_count} PubMed citation link(s) under {out / CITATIONS_DIRNAME}",
         fg=typer.colors.GREEN,
     )
+    if vcv_xml is None:
+        typer.secho(
+            "The assertion-method column was not filled. Pass --vcv-xml PATH or --download-vcv-xml.",
+            fg=typer.colors.YELLOW,
+        )
     if result.release_updated:
         # ClinVar publishes citations on its own cadence, so a snapshot can carry two releases — the
         # block says which, and `clinvar publish` now ships the table with the data.

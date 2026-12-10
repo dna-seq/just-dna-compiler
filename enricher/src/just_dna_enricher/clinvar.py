@@ -361,19 +361,39 @@ def citations_for(reference: Path, variation_ids: list[str]) -> dict[str, list[s
 
     Ordered by pmid so a re-draft emits the same rows in the same order (Principle 7).
     """
+    found: dict[str, list[str]] = defaultdict(list)
+    for variation_id, pmid, _ in _citation_rows(reference, variation_ids, with_method=False):
+        found[str(variation_id)].append(str(pmid))
+    return dict(found)
+
+
+def assertion_method_for(reference: Path, variation_ids: list[str]) -> dict[str, dict[str, str | None]]:
+    """Look up the VCV role of each published PMID. Older tables leave every role unanswered."""
+    found: dict[str, dict[str, str | None]] = defaultdict(dict)
+    for variation_id, pmid, role in _citation_rows(reference, variation_ids, with_method=True):
+        found[str(variation_id)][str(pmid)] = role
+    return dict(found)
+
+
+def _citation_rows(
+    reference: Path, variation_ids: list[str], *, with_method: bool
+) -> list[tuple[str, str, str | None]]:
     parquet = Path(reference) / CITATIONS_DIRNAME / "citations.parquet"
     if not variation_ids or not readable_file(parquet, ClinVarReferenceError):
-        return {}
+        return []
     wanted = lane_compare("clinvar", "citations", "variation_id").parameter(variation_ids)
     if not wanted:
-        return {}
+        return []
     pattern = str(parquet).replace("'", "''")
     con = duckdb.connect(":memory:")
     try:
+        role = "NULL"
+        if with_method and "assertion_method" in con.read_parquet(str(parquet)).columns:
+            role = "assertion_method"
         placeholders = ", ".join("?" for _ in wanted)
-        rows = con.execute(
+        return con.execute(
             f"""
-            SELECT variation_id, pmid FROM read_parquet('{pattern}')
+            SELECT variation_id, pmid, {role} FROM read_parquet('{pattern}')
             WHERE variation_id IN ({placeholders})
             ORDER BY variation_id, pmid
             """,
@@ -381,10 +401,6 @@ def citations_for(reference: Path, variation_ids: list[str]) -> dict[str, list[s
         ).fetchall()
     finally:
         con.close()
-    found: dict[str, list[str]] = defaultdict(list)
-    for variation_id, pmid in rows:
-        found[str(variation_id)].append(str(pmid))
-    return dict(found)
 
 
 def _citation_breadth(reference: Path, pmids: Collection[str]) -> dict[str, int]:

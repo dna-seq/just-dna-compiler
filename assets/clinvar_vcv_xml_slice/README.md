@@ -1,13 +1,14 @@
 # ClinVar VCV XML slice (RM495)
 
-Real records for the assertion-method column on `citations.parquet`, cut by the lead on 2026-12-10.
+Real records for the assertion-method column on `citations.parquet`, cut by the lead on 2026-12-10; eight records since S174's two joined.
 
 - `ClinVarVCVRelease_slice.xml.gz`: whole `<VariationArchive>` records, copied byte for byte from
   `https://ftp.ncbi.nlm.nih.gov/pub/clinvar/xml/ClinVarVCVRelease_00-latest.xml.gz`, release **2026-11-29**
   (6.1 GB, md5 `0a0d4d4bfeabf093f13c7ba0d046ec22`), inside that file's own XML declaration and root element
   (`ReleaseDate="2026-11-29"`), closed with its closing tag. Gzipped with `gzip -n`, so the bytes carry no timestamp.
 - `var_citations_slice.txt`: the header and every row of ClinVar's `var_citations.txt` (fetched 2026-12-01) for the
-  same variations, byte for byte, PubMedCentral rows included. A different release from the XML on purpose: ClinVar
+  same variations, byte for byte (S174's two records, 933226 and 1807413, added the same day from the 2026-11-17 copy,
+  whose sha256 still matches its record; their rows are identical in both), PubMedCentral rows included. A different release from the XML on purpose: ClinVar
   publishes the two on their own cadence, and the skew is one of the cases below.
 
 What each record covers. "Method" means a PubMed citation inside an SCV's `AttributeSet` that also holds
@@ -25,6 +26,9 @@ What each record covers. "Method" means a PubMed citation inside an SCV's `Attri
 | 4575 | 11567139 | aggregate and an SCV's observed data | `never` |
 | 4575 | 20301537, 28359099 | a `TraitSet` only | not counted; not in `var_citations_slice.txt` |
 | 58212 | 21844811 | an assertion method and an SCV-level citation | `partly` |
+| 933226 | 25741868 | one, an assertion method (`ACMG Guidelines, 2015`); S174's first record | `only` |
+| 1807413 | 26467025 | one, an assertion method (`Athena Diagnostics Criteria`); S174's second record | `only` |
+| 933226, 1807413 | 20301394 | a `TraitSet` only (a GeneReviews chapter on the trait) | not counted; not in `var_citations_slice.txt` |
 | 58212 | 24849541 | absent from the 2026-11-29 XML, present in the 2026-12-01 `var_citations.txt` | unanswered (null) |
 The roles were read by the lead's probe (`probe_full.py`, a stdlib `iterparse` pass over the whole release, kept
 outside the repository); a test re-derives them from the fixture rather than trusting this table.

@@ -41,6 +41,16 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-10 — RM495: ClinVar citation links carry the submitter's assertion-method role (a minor, for 0.12)
+
+The ClinVar citations parquet now records whether a paper appears only as an assertion method for
+that variation, both as a method and elsewhere, or only elsewhere in the VCV XML. Trait citations
+are excluded. A missing XML release or a link absent from that release leaves the role null.
+`clinvar citations` accepts a local XML file or downloads one. A cache rebuild fetches it and records
+its provenance and the role counts alongside the citations. An XML that parses but holds no record is refused rather than
+written as a release that answered nothing. Readers can query older caches and get
+an unanswered role for every link. Drafting still uses citation breadth.
+
 ## 2026-12-10 — RM515: a placement-less rsID can be identified as withdrawn in either mode (a minor, for 0.12)
 
 When dbSNP serves an rsID without a placement, the currency check consults the installed

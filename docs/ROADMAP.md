@@ -2475,7 +2475,14 @@ interview question, on the desk; the pm recommends (a), the default: it adds no 
 rule, weight proposals toward fewer entities), and a method citation was never evidence, so leaving it out loses no
 real grounding, while the draft-time finding names every variant left with none.
 
-**Residuals** none yet.
+**Built (2026-12-10, on the `0.12` branch).** Step 2 adds a nullable `assertion_method` to the
+citations parquet. The builder streams the VCV XML and counts where each PMID occurs within its
+variation, excluding trait context. The separate citations release still supplies the links. Its
+(58212, 24849541) link has no occurrence in the fixture XML and remains unanswered. The build records
+the XML provenance and counts, and the reader withholds the role on older snapshots. A lane rebuild
+fetches all three inputs and publishes only the derived snapshot. The drafter still uses RM494.
+
+**Residuals** none yet: the item stays open for step 3, which builds with RM517 after 0.12's interview.
 
 ## RM497 — a module with two weight scales can say so only in `weighting.note`, so a consumer sums them
 
