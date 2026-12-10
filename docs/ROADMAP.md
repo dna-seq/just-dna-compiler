@@ -2874,7 +2874,7 @@ draft time.
 
 ## RM519 — `enrich` reads the `dbsnp_history` lane and writes no `dbsnp` licence row
 
-**Severity** low · **Status** open — **a patch, proposed** (filed by the lead 2026-12-10 while landing RM515; the pm sizes) ·
+**Severity** low · **Status** open — **a minor, 0.12**, decided (filed by the lead 2026-12-10 while landing RM515; sized by the pm 2026-12-10) ·
 **Owner** enricher (`producers.LANES_READ_WITHOUT_A_LICENCE_ROW`, `enrich.orchestration`) · *related* RM501, RM515,
 RM373, RM379
 
@@ -2892,7 +2892,30 @@ says what the code does.
 licence row owed for the rows RM501 and RM515 answer from the lane (moving the lane from the exemption to
 `release_lanes`, with the lane's release on the row), or is the per-row `dbsnp_history_release` enough? A patch either way.
 
-**Residuals** none yet.
+**Decided (the pm, 2026-12-10).** The question's premise is half right. Read on `origin/0.12`, a row whose
+identity or placement the lane supplied already writes the `dbsnp` licence row, labelled with the lane's
+release: `enrich/releases.py` `table_releases` credits `dbsnp` for a row whose `authority` is `dbsnp` (an
+unsupported id placed from the lane) and for a placed merge (`placed_at_merge_target`, since 9041964c, in
+0.11.0), and `test_dbsnp_history.py` asserts the row (`sources(spec)["dbsnp"] == read_release(history).dataset`,
+lines 205, 255, 482) and its absence when the lane only missed (279, 298). So the exemption entry states the
+code wrongly for those rows.
+
+What writes no row is a **verdict cell**: the lane's `rsid_status` on a row another source placed or left
+`not_found` (RM501's withdrawn misses, and RM515's currency stamp at `orchestration.py` ~2361). That stays rowless,
+on the precedent the live check set: the eutils `rsid_currency` check has written `rsid_status` into the same
+table for many releases with no licence row, its source named by the check's witness in `verification.json`. A
+row for verdict cells would make two surfaces of dbSNP (eutils, no release; the lane, dated) share the one
+`(dbsnp, resolution)` slot, which `@write-the-sourcerow`'s second-surface rule refuses, or withhold its label.
+dbSNP is public domain, so no gate turns on the row either way.
+
+The change, on `0.12` (the exemption exists only there): the `dbsnp_history` lane moves from
+`LANES_READ_WITHOUT_A_LICENCE_ROW` to the resolution producer's `release_lanes`, the walk then states what the
+code does, and one line beside it (or under `@write-the-sourcerow`) says a verdict cell owes no row and why.
+About 30 minutes; the lead or a builder, before the cut. Rejected: a row for every cell dbSNP filled (the
+second-surface conflict above), and a patch on `main` (the walk there does not see the lane, and the behaviour
+on `main` is the decided one).
+
+**Residuals** none.
 
 ## RM520 — the ClinVar drafter's study dedup key drops `ref`, so the second allele at a position drafts no study row
 
