@@ -6431,6 +6431,20 @@ than a second opinion restated here, and the drafter survives one anyway, since 
 published carries them. The drafter reports each shortfall separately: `--max-citations` is a choice this run
 made, an unusable id is a defect in the source.
 
+**The `--max-citations` cap is spent on the narrowest papers first, and a framework is named, never dropped
+(RM494, S173).** `var_citations.txt` has no citation type, so a submitter's classification framework arrives
+as a citation like any other: ACMG/AMP 2015 (`25741868`) is linked to 900,244 variations in `clinvar_2026-11-15`
+and Karbassi 2016 (`26467025`) to 45,041. Ordered by the PMID string, as `citations_for` returns them, the
+framework took one of the three slots on 102,358 of the 170,699 variations with more than three citations. The
+drafter now reads each PMID's breadth (how many variations ClinVar links it to) off the same table and keeps a
+variation's PMIDs in ascending breadth, the PMID breaking ties. Rows citing a PMID linked to 10,000 or more
+variations are reported in one sentence, aggregated by PMID (`… more likely the classification method a
+submitter used than a study of the variant: 25741868 (900,244 variations, 29 row(s)) …`). They are kept, not
+dropped: `studies.csv` is mandatory grounding, so dropping them on a SHOX draft would have left 29 variants with no
+study at all, and a count is evidence about a paper, never a verdict on a row. Since RM495 the breadth order runs over the
+links ClinVar's own word leaves eligible (below), so it covers a table built without the VCV XML and the links the
+XML leaves unanswered.
+
 **Method-only links are excluded before the citation cap (RM495).** ClinVar's VCV XML can mark a
 paper as a submitter's classification framework for one variation even when the same paper supplies
 evidence for another. The draft leaves out each link marked `only` and reports the number of links
@@ -6443,8 +6457,11 @@ The draft also reports selected panel variants that have no study row after this
 a dry run. It matches studies by the rsID or the chromosome, start and REF written for that variant.
 The report groups variants whose links were all method-only, variants with no links in the snapshot,
 and variants whose remaining links produced no row (for example, an unusable PMID or a cap of zero).
-Adding a study for the variant by hand clears it from this report. Compilation checks grounding per
-table, so it cannot tell an author which individual variant still needs a paper.
+Adding a study for the variant by hand clears it from this report. A variant written by coordinate is named
+with its alleles (`11:108256251 CT>C`), since two alleles at one position are two variants. With no citations table
+on disk the report is not made: the missing-table warning says so, and naming every variant as uncited would be a
+claim about ClinVar read off no file. Compilation checks grounding per table, so it cannot tell an author which
+individual variant still needs a paper.
 
 Since 0.12, the citations builder can
 also read ClinVar's VCV XML. For each (variation, PMID) in `citations/citations.parquet`, the nullable
