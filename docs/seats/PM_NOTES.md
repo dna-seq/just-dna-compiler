@@ -98,8 +98,10 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   **Evening, 2026-12-10 (unattended):** RM515 placed in 0.12 after a trial (2e0dbc21; neither filed option, the
   dbsnp_history lane decides, live + coded warning where no lane answers); RM516 placed in 0.12 as proposed
   (dc21cea3, `REFSEQ_GRCh38`). 0.12 = RM489, RM495, RM514, RM515, RM516; the lead told for RM515 (648983874), not yet
-  for RM516. **Owed next: place RM517** (triage's ask, from S188, bc000bdb; `genes_unmatched` counts any row, a minor
-  proposed) and tell the lead of RM516 with it. Trial scratch: the session scratchpad's `rm515/` (deletable).
+  for RM516. **Later (unattended): RM517 placed in 0.12** (833223d4): as proposed; desk #468's card had shown the
+  maintainer this reading, so it amends no decision; RM495's seam rejected 0.13. The lead told of RM516 + RM517
+  (648985382: RM_TOC rows and an INTEGRATION_0_12 line are theirs), triage told (648985455). 0.12 = RM489, RM495,
+  RM514–RM517. **Owed next:** nothing placed; #694 still open. Trial scratch: the session scratchpad's `rm515/` (deletable).
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
   commit those blobs through a temporary `GIT_INDEX_FILE`, then `git reset -q -- PATHS` (only when the shared index had
   nothing staged for them). Used twice today; peers' hunks stayed in the tree.
