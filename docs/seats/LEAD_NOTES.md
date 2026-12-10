@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-10 13:50 CET (upload verified; RM502 part 4 building; then the cut). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-10 14:45 CET (RM502 part 4 merged; the cut's doc closure is next). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -43,12 +43,26 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **0.11, 2026-12-10 13:50 CET (session fbc143ff, back after a two-day gap): the upload landed (the person,
-  2026-12-08) and is verified: hub LFS sha256 of both parquets = the verified build, `cache status` present
-  `dbsnp_157`. RM502 part 4 (desk #645 answered "1+warning from compiler", placed in 0.11 by the pm, 3a090c70) is
-  building in Codex: worktree `011-rm502p4` off 0.11 ad7a6816 (main merged in, RM_TOC conflict kept both),
-  brief `scratchpad/rm502p4/item.md`. Next: review its diff, suites niced, merge into 0.11, then the cut list
-  below (sweep re-run needed: part 4 is compiler code).**
+- **0.11, 2026-12-10 14:45 CET: every item is merged; the cut's remaining steps are below.** 0.11 head 8a53d7d6
+  (pushed): RM502 part 4 merged (5c57f079, merge 3720e5a8), then main merged in (DECISIONS.md, the pm's D1).
+  Part 4: Codex's build plus the lead's fix (acceptance rests only on what survives reverse; Codex's gate on two
+  recorded candidates refused lap 2), the parity test pointed at the rsID-authored row, SCHEMAS' warning-code count
+  91. The pm agreed (648881877, 565987f7); the warning text differing between laps is RM502's Residual for the next
+  minor. Suites at 5c57f079: 9260 passed, 5 failed = 2 fixed in the commit + 3 Open Targets corrupt-cache reds
+  (the disk; liaison re-pulls after Friday). Strict docs build green. Worktree `011-rm502p4` unlocked.
+  **Sweep at 8a53d7d6: green** (exit 0, same axes as 12-08). `.worktrees/011/data/` had vanished (the disk); the
+  BEFORE tree was rebuilt under published 0.10.0 (`uv run --isolated --no-project --python 3.14.8 --with
+  just-dna-compiler==0.10.0 --with just-dna-format==0.10.0 --with polars==2.2.0`), trees in
+  `.worktrees/011/data/interim/sweep-0.11.0/`. Lane `dbsnp_history` verified on the hub (LFS sha256 = the two below).
+  **Remaining cut steps, in order:** (1) ENRICHING's dbsnp_history section, every command run; (2) close
+  ROADMAP_0_11: items to ROADMAP_HISTORY (RM502 and RM508 included, Residuals kept), RM_TOC rows shipped,
+  ROADMAP_0_12 opened with RM506, RM507, RM509, RM510 and RM502's two Residuals; (3) INTEGRATION_0_11's status line
+  and the nav's "(draft)"; (4) CHANGELOG cut heading; (5) re-run the sweep if code moved; (6) merge 0.11 into main;
+  (7) dists (`bash scripts/build-dists.sh`), twine-checked; (8) `JUST_DNA_NETWORK_TESTS=1 uv run pytest
+  enricher/tests/test_prerelease_gates.py`; (9) CI at the cut commit; (10) hand the person the publish.
+  **All pushed before Friday's move of the clones.**
+- **Leak words (pm, 648881877):** the kit's `claim.sh D` refuses here for want of `.leak_words`; the pm wrote D1
+  unclaimed. Filling the list is this seat's: `unattended`, after the cut; then claim D1's number.
 - **0.11, 2026-12-08 08:05 CET (session 86eef81d, unattended): every cut step that needs no hub is done; head e012ae22
   (pushed), CI 48007588658 dispatched there (the run at 3409cb84 was green).** Versions 0.11.0, floors, lock;
   RELEASE_RECORDS and DERIVATION_RECORDS["0.11.0"] measured (9d1f68dc, evidence 983faa46; RM508 added to the
