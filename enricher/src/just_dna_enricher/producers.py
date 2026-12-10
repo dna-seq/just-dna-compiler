@@ -41,6 +41,7 @@ from just_dna_enricher.licensing import (
     OPENTARGETS_TERMS,
     PUBMIND_TERMS,
     STRCHIVE_TERMS,
+    _DBSNP_TERMS,
 )
 
 
@@ -104,6 +105,13 @@ DERIVED_PRODUCERS: dict[str, tuple[DerivedProducer, ...]] = {
                 # The placement witness (RM267): no row is *answered* by it, but every row it was
                 # asked about names it, so its licence row carries its release like a link's.
                 (CLINVAR_GKM_TERMS.source, "clinvar_gkm"),
+                # dbSNP's history lane (RM501, RM519): a row the lane placed (`authority=dbsnp`, an
+                # unsupported id at its archived alleles) or a placed merge credits `dbsnp` with the lane's
+                # release (`enrich/releases.py` `table_releases`). A verdict cell alone (the lane's
+                # `rsid_status` on a row another source placed or left `not_found`) owes no licence row:
+                # the compiler's `sources_in_use` never credits a status cell, so such a row would warn
+                # `source_row_unused` on every compile; the check's witness in `verification.json` names it.
+                (_DBSNP_TERMS.source, "dbsnp_history"),
             ),
             checks=(
                 "reference_allele",
@@ -306,11 +314,6 @@ LANES_READ_WITHOUT_A_LICENCE_ROW: dict[tuple[str, str], str] = {
     ("enrich", "civic"): (
         "read for two checks (`published_refutation`, `evidence_status_currency`) that compare authored "
         "cells with CIViC and write no row of any table, so no licence row is owed for a derived fact"
-    ),
-    ("enrich", "dbsnp_history"): (
-        "read by offline placement (RM501) and by the rsID currency check (RM515), which mark each row they "
-        "answer with the lane's release (`dbsnp_history_release`); no `dbsnp` licence row is written, and "
-        "whether one is owed is RM519's open question, so this entry states the code rather than settles it"
     ),
 }
 
