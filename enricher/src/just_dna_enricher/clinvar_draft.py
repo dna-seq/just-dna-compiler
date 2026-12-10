@@ -564,7 +564,7 @@ def _study_rows(
     coordinate_only: set[str],
     breadth: Mapping[str, int] | None = None,
 ) -> tuple[list[StudyRow], int, int]:
-    """ClinVar's own literature links → `studies.csv` rows, deduplicated per (variant, pmid).
+    """ClinVar's own literature links → `studies.csv` rows, one per (rsID or chrom/start/ref, PMID).
 
     These are **real** rows, not partial ones: `StudyRow` needs a PMID and an identifier, and ClinVar
     supplies both. That is the difference from `variants.csv`, where the missing piece — zygosity —
@@ -611,7 +611,7 @@ def _study_rows(
         )
         ranked = sorted(pmids, key=lambda pmid: ((breadth or {}).get(pmid, 0), pmid))
         for pmid in ranked[:limit]:
-            key = (rsid, coordinate.get("chrom"), coordinate.get("start"), pmid)
+            key = (rsid, coordinate.get("chrom"), coordinate.get("start"), coordinate.get("ref"), pmid)
             if key in seen:
                 continue
             seen.add(key)
