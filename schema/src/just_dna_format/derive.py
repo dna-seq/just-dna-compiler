@@ -12,6 +12,10 @@ applying it to an already-derived value is a no-op (CONSTITUTION Principle 7). S
 "Upgrade derivation" section of docs/COMPILER.md.
 """
 
+from collections.abc import Collection
+
+from just_dna_format.vocab import VALID_CLIN_SIG, match_vocab
+
 # The "Upgrade derivation" mapping (docs/COMPILER.md): legacy `state` → (direction, stat_significance).
 # **Deliberately gains no `contested` entry, and the asymmetry with `_DIRECTION_TO_STATE` is correct**
 # (RM150). The two maps look like they should mirror, and they do not: no legacy `state` value means
@@ -102,6 +106,17 @@ def clin_sig_from_booleans(pathogenic: bool | None, benign: bool | None, clinvar
     if clinvar:
         return "uncertain_significance"
     return None
+
+
+def under_panel_significance(effective: str | None, significance: Collection[str]) -> bool | None:
+    """Does this effective clinical call meet the panel filter? An empty filter admits every row."""
+    if not significance:
+        return True
+    call = match_vocab(effective or "", VALID_CLIN_SIG)
+    allowed = {match_vocab(token, VALID_CLIN_SIG) for token in significance}
+    if call is None or None in allowed:
+        return None
+    return call in allowed
 
 
 def pathogenic_from_clin_sig(clin_sig: str | None) -> bool | None:

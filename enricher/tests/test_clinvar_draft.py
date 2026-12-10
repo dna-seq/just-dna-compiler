@@ -514,10 +514,10 @@ def test_a_citation_that_is_not_a_pmid_is_skipped_and_counted_not_raised() -> No
 
     records = [{**_RECORD, "variation_id": "12606", "rsid": "rs104894228"}]
     links = {"12606": ["168335863", "20613862"]}
-    rows, dropped, unusable = _study_rows(records, links, 3, set())
+    result = _study_rows(records, links, 3, set(), roles={})
 
-    assert [r.pmid for r in rows] == ["20613862"], "the usable citation still lands"
-    assert (dropped, unusable) == (0, 1)
+    assert [r.pmid for r in result.rows] == ["20613862"], "the usable citation still lands"
+    assert (result.dropped, result.unusable) == (0, 1)
 
 
 @_needs_snapshot
@@ -1304,5 +1304,5 @@ def test_no_framework_drafted_means_no_sentence(tmp_path: Path) -> None:
 def test_breadth_orders_and_the_pmid_breaks_ties() -> None:
     records = [{**_RECORD, "variation_id": "1"}]
     links = {"1": ["40000000", "30000000", "20000000"]}
-    rows, dropped, _ = _study_rows(records, links, 2, set(), {"40000000": 1, "30000000": 1, "20000000": 5})
-    assert [r.pmid for r in rows] == ["30000000", "40000000"] and dropped == 1
+    result = _study_rows(records, links, 2, set(), {"40000000": 1, "30000000": 1, "20000000": 5}, roles={})
+    assert [r.pmid for r in result.rows] == ["30000000", "40000000"] and result.dropped == 1

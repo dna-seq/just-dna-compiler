@@ -7,6 +7,7 @@ from typing import Any
 from just_dna_format.assertions import ClinicalAssertionRow
 from just_dna_format.base import DEFAULT_GENOME_BUILD, Companion, half_stated
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
+from just_dna_format.derive import under_panel_significance
 from just_dna_format.findings import CodedWarning
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
@@ -171,7 +172,12 @@ def _panel_provenance_warnings(panel: PanelProvenance, variants: list[VariantRow
     if not panel.genes_unmatched:
         return []
     requested = {gene_key(gene) for gene in panel.genes}
-    rows = ModuleSubjects(genes=tuple(distinct_spellings((row.gene for row in variants), "gene")))
+    matching_genes = (
+        row.gene
+        for row in variants
+        if under_panel_significance(row.effective_clin_sig, panel.significance) is True
+    )
+    rows = ModuleSubjects(genes=tuple(distinct_spellings(matching_genes, "gene")))
     unmatched: dict[str, str] = {}
     for gene in panel.genes_unmatched:
         if gene.strip():
@@ -192,7 +198,7 @@ def _panel_provenance_warnings(panel: PanelProvenance, variants: list[VariantRow
             CodedWarning(
                 "panel_unmatched_has_rows",
                 f"panel_provenance: {len(matched)} genes_unmatched entries already appear in variants.csv "
-                f"({_examples(matched)}). To refresh the block, re-run draft-panel.",
+                f"under significance [{', '.join(panel.significance)}] ({_examples(matched)}). To refresh the block, re-run draft-panel.",
             )
         )
     return warnings

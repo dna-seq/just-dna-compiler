@@ -279,12 +279,13 @@ panel_provenance:
 Pasted into a fresh copy of the example, with nothing drafted, the block validates, and `compile` prints the same
 `digest` and `content_signature` as the unedited example. The block sits outside both. The manifest
 carries it as `panel_provenance`, and `reverse` writes it back into `module_spec.yaml`. When
-`genes_unmatched` disagrees with `genes` or with the rows, validate and compile warn. Here `genes_unmatched` was edited to name `HBB`,
-which has rows, and `HBG1`, which `genes` does not name:
+`genes_unmatched` disagrees with `genes` or with the rows under the block's `significance`, validate and compile
+warn. Here `genes_unmatched` was edited to name `HBB`, which has rows under that significance, and `HBG1`, which
+`genes` does not name:
 
 ```text
   warning: panel_provenance: 1 genes_unmatched entries are absent from the requested genes (e.g. HBG1). Correct the requested or unmatched list.
-  warning: panel_provenance: 1 genes_unmatched entries already appear in variants.csv (e.g. HBB). To refresh the block, re-run draft-panel.
+  warning: panel_provenance: 1 genes_unmatched entries already appear in variants.csv under significance [likely_pathogenic, pathogenic] (e.g. HBB). To refresh the block, re-run draft-panel.
 ```
 
 On a scratch copy of `reference_examples/longevity_studies`, one study row got `effect_direction` =

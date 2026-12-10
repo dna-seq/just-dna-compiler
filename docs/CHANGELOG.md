@@ -41,6 +41,20 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-10 — RM495: ClinVar drafts leave method-only citations out of studies.csv (a minor, for 0.12)
+
+`draft-panel` spends its citation cap on papers still eligible as evidence after reading ClinVar’s
+assertion-method roles. It counts excluded links and unanswered roles, and names panel variants
+that still need a study after the draft. A study added by hand counts on the next run. Older
+snapshots keep their previous rows and the draft gives the command to rebuild their citation roles.
+
+## 2026-12-10 — RM517: unmatched panel genes follow the stated significance filter (a minor, for 0.12)
+
+A requested gene stays in `genes_unmatched` until a row in `variants.csv` names it under the panel’s
+significance filter. A matching legacy ClinVar flag counts when the cell is blank. An empty filter
+accepts any named row. The compiler applies the same test to `panel_unmatched_has_rows` and prints
+the filter alongside the genes that meet it. Rerunning the draft refreshes the block.
+
 ## 2026-12-10 — RM495: ClinVar citation links carry the submitter's assertion-method role (a minor, for 0.12)
 
 The ClinVar citations parquet now records whether a paper appears only as an assertion method for

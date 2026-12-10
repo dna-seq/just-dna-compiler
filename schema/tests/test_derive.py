@@ -5,6 +5,7 @@ matters most — that `upgraded()` is idempotent and that `state`/booleans stay 
 (required) rather than being overwritten when a curator set the new axis explicitly."""
 
 import pytest
+from just_dna_format import derive
 from just_dna_format.derive import (
     clin_sig_from_booleans,
     direction_from_state,
@@ -99,3 +100,20 @@ def test_needs_upgrade_flags_only_drifted_rows() -> None:
     legacy = _row(state="risk")  # has state, lacks the 0.3 axes
     assert legacy.needs_upgrade is True
     assert legacy.upgraded().needs_upgrade is False  # upgrading resolves the drift
+
+
+@pytest.mark.parametrize(
+    ("cell", "predicate", "answer"),
+    [
+        ("likely-pathogenic", ["likely_pathogenic"], True),
+        ("likely_pathogenic", ["likely-pathogenic"], True),
+        ("benign", ["pathogenic"], False),
+        ("Pathogenic", ["pathogenic"], None),
+        ("pathogenic", ["pathogenic", "Pathogenic"], None),
+        (None, ["pathogenic"], None),
+        (None, [], True),
+        ("benign", [], True),
+    ],
+)
+def test_panel_significance(cell: str | None, predicate: list[str], answer: bool | None) -> None:
+    assert derive.under_panel_significance(cell, predicate) is answer

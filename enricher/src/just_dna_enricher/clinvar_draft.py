@@ -37,27 +37,30 @@ silently changes which variant the row *is*.
 
 import csv
 import logging
-from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
+from itertools import chain
 from pathlib import Path
 
 from just_dna_compiler.compiler import ModuleSubjects
 from just_dna_compiler.draft import DraftReport, PartialRow, append_partial_rows, append_rows
-from just_dna_format.base import DEFAULT_GENOME_BUILD
+from just_dna_format.base import DEFAULT_GENOME_BUILD, coordinate_key
+from just_dna_format.derive import clin_sig_from_booleans, under_panel_significance
 from just_dna_format.integrity import SHA256_PREFIX
 from just_dna_format.manifest import PanelProvenance
 from just_dna_format.snapshot import read_release
 from just_dna_format.spec import ModuleSpecConfig, StudyRow, VariantRow
-from just_dna_format.spelling import gene_key
+from just_dna_format.spelling import fold_chrom, gene_key
 from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
 from just_dna_format.vrs import in_pseudoautosomal_region, normalize_chrom
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 
 from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG
 from just_dna_enricher.clinvar import (
     ClinVarReferenceError,
     _citation_breadth,
+    assertion_method_for,
     citations_for,
     clinvar_dataset_label,
     select_by_gene,
@@ -71,7 +74,7 @@ from just_dna_enricher.licensing import (
     check_declared_use,
     effective_declared_use,
 )
-from just_dna_enricher.locations import resolve_clinvar_reference
+from just_dna_enricher.locations import CITATIONS_DIRNAME, resolve_clinvar_reference
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -557,13 +560,28 @@ DEFAULT_MAX_CITATIONS = 3
 _BROAD_CITATION_VARIATIONS = 10_000
 
 
+@dataclass
+class _StudyDraft:
+    rows: list[StudyRow] = field(default_factory=list)
+    dropped: int = 0
+    unusable: int = 0
+    method_only: set[tuple[str, str]] = field(default_factory=set)
+    unjudged: int = 0
+
+    @property
+    def method_only_count(self) -> int:
+        return len(self.method_only)
+
+
 def _study_rows(
     records: Sequence[dict],
     links: dict[str, list[str]],
     limit: int,
     coordinate_only: set[str],
     breadth: Mapping[str, int] | None = None,
-) -> tuple[list[StudyRow], int, int]:
+    *,
+    roles: dict[str, dict[str, str | None]],
+) -> _StudyDraft:
     """ClinVar's own literature links → `studies.csv` rows, deduplicated per (variant, pmid).
 
     These are **real** rows, not partial ones: `StudyRow` needs a PMID and an identifier, and ClinVar
@@ -577,7 +595,7 @@ def _study_rows(
     single bad row. The builder now drops them at the snapshot boundary, but every snapshot already
     published carries them, so the drafter must survive one too. Returns the counts so the caller can
     report both reasons apart: a citation over the `--max-citations` cap is a choice, an unusable one
-    is a defect in the source.
+    is a defect in the source. A method-only link is counted separately because the XML identifies it.
 
     **The cap is spent on the narrowest papers first (RM494).** `breadth` is how many variations ClinVar
     links each PMID to; a variation's PMIDs are taken in ascending breadth, the PMID as the tie-break so
@@ -585,12 +603,22 @@ def _study_rows(
     later papers and took a slot on 102,358 of the 170,699 variations with more than three citations.
     A broad paper is still drafted where the variation has fewer narrower citations than the cap.
     """
-    rows: list[StudyRow] = []
+    result = _StudyDraft()
+    eligible: dict[str, list[str]] = {}
+    for vid, pmids in links.items():
+        kept = []
+        for pmid in pmids:
+            role = roles.get(vid, {}).get(pmid)
+            if role == "only":
+                result.method_only.add((vid, pmid))
+            else:
+                kept.append(pmid)
+                if role is None:
+                    result.unjudged += 1
+        eligible[vid] = kept
     seen: set[tuple] = set()
-    dropped = 0
-    unusable = 0
     for record in records:
-        pmids = links.get(str(record.get("variation_id") or ""), [])
+        pmids = eligible.get(str(record.get("variation_id") or ""), [])
         if not pmids:
             continue
         # A study must carry the SAME identity its variant row got, or it is an orphan. When the
@@ -616,11 +644,11 @@ def _study_rows(
                 continue
             seen.add(key)
             try:
-                rows.append(StudyRow(rsid=rsid, pmid=pmid, **coordinate))
+                result.rows.append(StudyRow(rsid=rsid, pmid=pmid, **coordinate))
             except ValidationError:
-                unusable += 1
-        dropped += max(0, len(pmids) - limit)
-    return rows, dropped, unusable
+                result.unusable += 1
+        result.dropped += max(0, len(pmids) - limit)
+    return result
 
 
 def _broad_citations(studies: Sequence[StudyRow], breadth: Mapping[str, int]) -> str | None:
@@ -649,6 +677,76 @@ def _broad_citations(studies: Sequence[StudyRow], breadth: Mapping[str, int]) ->
         f"submitter used than a study of the variant: {named}. Each was kept only because its variation "
         f"has fewer narrower citations than --max-citations; review them before keeping."
     )
+
+
+def _existing_cells(path: Path) -> Iterator[dict]:
+    if path.is_file():
+        with path.open(encoding="utf-8", newline="") as handle:
+            yield from csv.DictReader(handle)
+
+
+_STUDY_START = TypeAdapter(StudyRow.model_fields["start"].rebuild_annotation())
+
+
+def _study_keys(cells: dict) -> set[str]:
+    """A study can name its variant by either shared identifier, even when it states both."""
+    rsid = (cells.get("rsid") or "").strip()
+    keys = {rsid} if rsid else set()
+    chrom = fold_chrom((cells.get("chrom") or "").strip())
+    if chrom:
+        try:
+            start = _STUDY_START.validate_python(cells.get("start"))
+        except ValidationError:
+            return keys
+        if start is not None:
+            keys.add(coordinate_key(chrom, start, (cells.get("ref") or "").strip()))
+    return keys
+
+
+def _report_missing_studies(
+    path: Path,
+    projected: Iterable[StudyRow],
+    held: Iterable[tuple[PartialRow, dict]],
+    links: dict[str, list[str]],
+    method_only: set[tuple[str, str]],
+    warnings: list[str],
+) -> None:
+    covered = {row.variant_key for row in projected}
+    for row in _existing_cells(path):
+        covered.update(_study_keys(row))
+
+    # Two VariationIDs can describe one drafted allele. Classify the union of its links once.
+    missing: dict[tuple[str, ...], set[tuple[str, str]]] = {}
+    labels: dict[tuple[str, ...], str] = {}
+    for partial, record in held:
+        if not covered.isdisjoint(_study_keys(partial.cells)):
+            continue
+        signature = _signature(partial.cells)
+        # The variant row's own identity, with the alleles where it was written by coordinate: two
+        # alleles at one position (or under one multi-allelic rsID) are two variants, and `_label` alone
+        # names both `chrom:start`, so the examples read as one variant listed twice.
+        rsid = (partial.cells.get("rsid") or "").strip()
+        labels[signature] = rsid or f"{_label(record)} {record.get('ref')}>{record.get('alt')}"
+        vid = str(record.get("variation_id") or "")
+        missing.setdefault(signature, set()).update((vid, pmid) for pmid in links.get(vid, []))
+    if missing:
+        reasons: dict[str, list[str]] = defaultdict(list)
+        for signature, pairs in missing.items():
+            if not pairs:
+                reason = "ClinVar links no PMID"
+            elif pairs <= method_only:
+                reason = "every link is method-only"
+            else:
+                reason = "kept links wrote no row"
+            reasons[reason].append(labels[signature])
+        groups = "; ".join(
+            f"{reason}: {len(names)} ({examples(sorted(names))})" for reason, names in sorted(reasons.items())
+        )
+        warnings.append(
+            f"{len(missing)} panel variant(s) have no studies.csv row. For the citation links in this snapshot, {groups}. "
+            "Find a paper or drop the variant. Grounding is checked per table at compile time, "
+            "so a missing study for an individual variant is not reported there."
+        )
 
 
 def _resolve_snapshot(snapshot: Path | None, *, offline: bool, download: bool) -> tuple[Path, list[str]]:
@@ -738,27 +836,64 @@ def _draft_panel_provenance(
     return PanelProvenance(genes=list(merged.values()), significance=sorted(clin_sig), reference_sha256=pin)
 
 
+_LEGACY_BOOL = TypeAdapter(VariantRow.model_fields["pathogenic"].annotation)
+
+
+def _csv_clin_sig(row: dict) -> str | None:
+    """Read just the clinical cells. A genotype or state placeholder elsewhere is immaterial."""
+    if cell := (row.get("clin_sig") or "").strip():
+        return cell  # The panel predicate checks the vocabulary on both sides.
+
+    def flag(name: str) -> bool | None:
+        value = row.get(name)
+        if isinstance(value, str):
+            value = value.strip() or None
+        return _LEGACY_BOOL.validate_python(value)
+
+    try:
+        return clin_sig_from_booleans(flag("pathogenic"), flag("benign"), flag("clinvar"))
+    except ValidationError:
+        return None
+
+
 def _record_unmatched(
-    panel: PanelProvenance, variants: Path, projected_genes: Iterable[str], warnings: list[str]
+    panel: PanelProvenance, variants: Path, projected: Iterable[dict], warnings: list[str]
 ) -> None:
-    """A requested gene is listed unmatched when no existing or projected row names it.
+    """List a requested gene when no existing or projected row names it under the panel filter.
 
     A row with an empty `gene` cell names no gene, so it decides nothing (three-valued): the listed genes
     stay listed, and a warning says how many unnamed rows might carry one of them. Writing an empty list
     instead would claim every gene matched, a definite answer the evidence does not give.
     """
-    cells = list(projected_genes)
-    if variants.is_file():
-        with variants.open(encoding="utf-8", newline="") as handle:
-            cells.extend(row.get("gene") or "" for row in csv.DictReader(handle))
-    named = tuple(sorted({cell for cell in cells if cell.strip()}))
-    unnamed = sum(1 for cell in cells if not cell.strip())
-    rows = ModuleSubjects(genes=named)
+    matched: set[str] = set()
+    unknown: Counter[str] = Counter()
+    unnamed = 0
+    for row in chain(_existing_cells(variants), projected):
+        gene = (row.get("gene") or "").strip()
+        if not gene:
+            unnamed += 1
+            continue
+        answer = under_panel_significance(_csv_clin_sig(row), panel.significance)
+        if answer is True:
+            matched.add(gene)
+        elif answer is None:
+            unknown[gene] += 1
+    rows = ModuleSubjects(genes=tuple(sorted(matched)))
     panel.genes_unmatched = [gene for gene in panel.genes if not rows.names_gene(gene)]
     if unnamed and panel.genes_unmatched:
         warnings.append(
             f"{unnamed} variants.csv row(s) name no gene, so genes_unmatched may overstate: any of "
             f"{len(panel.genes_unmatched)} listed gene(s) could be one of them. Fill the gene cells and re-run."
+        )
+    unknown_rows = 0
+    for cell, count in unknown.items():
+        subjects = ModuleSubjects(genes=(cell,))
+        if any(subjects.names_gene(gene) for gene in panel.genes_unmatched):
+            unknown_rows += count
+    if unknown_rows:
+        warnings.append(
+            f"{unknown_rows} variants.csv row(s) of listed genes have no effective clinical significance, so "
+            "genes_unmatched may overstate. Fill clin_sig and re-run."
         )
 
 
@@ -818,6 +953,7 @@ def draft_gene_panel(
     if build_warning:
         warnings.append(build_warning)
     partials: list[PartialRow] = []
+    keyed_records: list[dict] = []
     unkeyable = 0
     ambiguous = multi_allelic_rsids(records)
     if ambiguous:
@@ -870,6 +1006,7 @@ def draft_gene_panel(
         stubbed = tuple(column for column in ("genotype", "state") if column not in cells)
         signature = _signature(cells)
         record_by_signature[signature] = record
+        keyed_records.append(record)
         stubbed_by_signature[signature] = stubbed
         partials.append(
             PartialRow(
@@ -920,11 +1057,13 @@ def draft_gene_panel(
     # Grounding evidence, from ClinVar's own literature links. Without this a drafted panel could not
     # compile at all — `studies.csv` is mandatory and the VCF carries no PMIDs — so the provider
     # produced a module that needed evidence nobody could supply. Build it with `clinvar citations`.
+    variation_ids = [str(r.get("variation_id") or "") for r in records]
     try:
-        links = citations_for(reference, [str(r.get("variation_id") or "") for r in records])
+        links = citations_for(reference, variation_ids)
+        roles = assertion_method_for(reference, variation_ids)
         breadth = _citation_breadth(reference, {pmid for pmids in links.values() for pmid in pmids})
     except ClinVarReferenceError as exc:
-        links = {}
+        links = None
         warnings.append(
             f"Could not read the ClinVar citations table ({exc}), so no studies.csv rows were drafted. "
             "Restore read access to the table and rerun the draft."
@@ -936,33 +1075,69 @@ def draft_gene_panel(
                 "evidence is mandatory, so add it by hand, or run `just-dna-enricher clinvar citations` "
                 "(a published snapshot now carries the table, so re-provisioning an empty cache also gets it)."
             )
-    if links:
-        studies, dropped, unusable = _study_rows(records, links, max_citations, ambiguous, breadth)
-        broad = _broad_citations(studies, breadth)
+    if links is not None:
+        draft = _study_rows(records, links, max_citations, ambiguous, breadth, roles=roles)
+        if draft.method_only:
+            pmids = sorted({pmid for _, pmid in draft.method_only})
+            warnings.append(
+                f"{draft.method_only_count} method-only citation link(s) left out of this studies.csv draft, covering "
+                f"{len(pmids)} distinct PMID(s) ({examples(pmids)}). ClinVar's VCV XML marks each as a "
+                "submitter's assertion method (a classification framework), not evidence about the variant."
+            )
+        if draft.unjudged:
+            rebuild = ""
+            if all(role is None for group in roles.values() for role in group.values()):
+                rebuild = (
+                    " For this selection the table carries no assertion-method roles. Rebuild with "
+                    "`just-dna-enricher clinvar citations --vcv-xml PATH` or `--download-vcv-xml`."
+                )
+            warnings.append(
+                f"{draft.unjudged} citation link(s) kept unjudged: the citations table gives them no "
+                f"assertion-method role, so they were ranked and drafted as before RM495.{rebuild}"
+            )
+        broad = _broad_citations(draft.rows, breadth)
         if broad:
             warnings.append(broad)
-        if studies:
-            reports.append(
-                append_rows(
-                    spec_dir,
-                    "studies.csv",
-                    studies,
-                    group_by=("rsid",),
-                    dry_run=dry_run,
-                    before_commit=commit_licence,
-                )
+        projected_studies: list[StudyRow] = []
+        if draft.rows:
+            study_report = append_rows(
+                spec_dir,
+                "studies.csv",
+                draft.rows,
+                group_by=("rsid",),
+                dry_run=dry_run,
+                before_commit=commit_licence,
             )
-        if dropped:
+            reports.append(study_report)
+            if dry_run:
+                projected_studies = [
+                    row
+                    for row, outcome in zip(draft.rows, study_report.outcomes, strict=True)
+                    if outcome.status == "added"
+                ]
+        if draft.dropped:
             warnings.append(
-                f"{dropped} further ClinVar citation(s) not drafted (--max-citations {max_citations})."
+                f"{draft.dropped} further ClinVar citation(s) not drafted (--max-citations {max_citations})."
             )
         # Kept apart from the cap above: one is a choice this run made, the other is ClinVar filing a
         # non-PMID under PubMed. Reporting them together would read as "you asked for fewer".
-        if unusable:
+        if draft.unusable:
             warnings.append(
-                f"{unusable} ClinVar citation(s) skipped: the id ClinVar filed under PubMed is not a "
+                f"{draft.unusable} ClinVar citation(s) skipped: the id ClinVar filed under PubMed is not a "
                 f"PMID (nine digits, where PubMed is at eight). Rebuilding the snapshot with a current "
                 f"`clinvar citations` drops them at the source."
+            )
+        held = (
+            (partial, record)
+            for partial, record, outcome in zip(partials, keyed_records, report.outcomes, strict=True)
+            if outcome.status in ("added", "already_present")
+        )
+        # An absent table is nobody-asked, not "ClinVar links no PMID": the warning above already says
+        # the table is missing, and naming every variant under the no-PMID reason would be a claim
+        # about ClinVar made from a file that is not on disk (`@unreachable-not-absent`).
+        if (Path(reference) / CITATIONS_DIRNAME / "citations.parquet").is_file():
+            _report_missing_studies(
+                spec_dir / "studies.csv", projected_studies, held, links, draft.method_only, warnings
             )
     warnings.extend(_refusal_summary(report.invalid))
 
@@ -1072,10 +1247,10 @@ def draft_gene_panel(
                 ),
             )
         )
-    projected_genes = (
-        partial.cells.get("gene") or ""
+    projected = (
+        partial.cells
         for partial, outcome in zip(partials, report.outcomes, strict=True)
         if outcome.status == "added"
     )
-    _record_unmatched(panel, report.path, projected_genes if dry_run else (), warnings)
+    _record_unmatched(panel, report.path, projected if dry_run else (), warnings)
     return ClinVarDraftResult(reports=reports, warnings=warnings, panel_provenance=panel)
