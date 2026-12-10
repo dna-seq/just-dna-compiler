@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-08 07:00 CET (cut prep done; the cut waits on the upload). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-08 08:15 CET (sweep green at e012ae22; the cut waits only on the upload). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -43,23 +43,26 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **0.11, 2026-12-08 ~09:15 CET (session 70f6e9f4, unattended): every cut step that needs no hub is done; head 983faa46,
-  CI run 47998958093 at 3409cb84 (read it; dispatch again at the cut commit).** Versions 0.11.0, floors, lock;
-  RELEASE_RECORDS and DERIVATION_RECORDS["0.11.0"] measured (9d1f68dc, evidence fixed 983faa46). Sweep trees kept in
-  `.worktrees/011/data/interim/sweep-0.11.0/` (BEFORE = published 0.10.0 wheels, polars 2.2.0 / Python 3.14.8 both
-  sides): **re-run `sweep before <fresh dir> --spec-root reference_examples/ --release 0.11.0` at the cut commit.**
-  Full suite 9238 passed at 9d1f68dc (the 5 red: the corrupt-cache tests below). INTEGRATION_0_11 § 1.8 measured, § 4
-  names RM506-RM510 (filed on main 34ae0988). INTEGRATION_0_10 archived, CONSUMING § 7 (3409cb84). The publish dry
-  run re-rehearsed at 3409cb84: 3 files, both sha256 as below.
-  - **Waiting on the pm: RM508's placement** (648023834, `wait:`): (a) a patch built into 0.11 now, (b) the known issue
-    as filed. Default (b), nothing started. On (a): Codex build in a worktree off 0.11, as RM505.
-  - **Left before the upload:** the guides' digests and refreshed outputs (HBB counts, strchive label, the COMPILING
-    manifest JSON), every command re-run on 0.11 HEAD; then the strict build alone.
+- **0.11, 2026-12-08 08:05 CET (session 86eef81d, unattended): every cut step that needs no hub is done; head e012ae22
+  (pushed), CI 48007588658 dispatched there (the run at 3409cb84 was green).** Versions 0.11.0, floors, lock;
+  RELEASE_RECORDS and DERIVATION_RECORDS["0.11.0"] measured (9d1f68dc, evidence 983faa46; RM508 added to the
+  resolution.csv and sources.csv corrections). Sweep trees in `.worktrees/011/data/interim/sweep-0.11.0/` (BEFORE =
+  published 0.10.0 wheels, polars 2.2.0 / Python 3.14.8): **re-run `sweep` against a fresh AFTER at the cut commit**
+  (RM508 is enricher-only, so not re-run at its merge). INTEGRATION_0_11 § 4 names RM506, RM507, RM509, RM510.
+  - **RM508 merged** (78bfa2ee, merge e012ae22): Codex's build plus the lead's fix keying the old-header refusal on
+    the failed lane (`_REPAIR_UNREADABLE`). RM505's pair guard left Ensembl-only: a ClinVar-only run never asks
+    ClinVar for a pair (probed: it records `authored`). Enricher+compiler suites 7893 passed, the 5 known reds only.
+    Strict docs build green at e012ae22. pm told (648037378). Worktree `011-rm508` unlocked.
+  - **Guides re-run on 0.11 HEAD: done** (08bf3b7d).
+  - **Sweep re-run at e012ae22 (2026-12-08 08:15 CET): green**, `--release 0.11.0` exit 0, the same axes as before
+    (content_signature 0/22, parquet bytes and schema 20/22); tree `after-e012ae22`, `gate-e012ae22.txt`. Re-run
+    only if code lands on 0.11 before the cut. **CI 48007588658 at e012ae22: green** (docs, ruff, pytest 3.13 and 3.14).
   - **After the upload:** `cache pull --only dbsnp_history`, compare the hub's LFS sha256 with the two below, `cache
     status`, ENRICHING's dbsnp_history section (run every command), close ROADMAP_0_11 (items to ROADMAP_HISTORY,
-    TOC rows shipped, ROADMAP_0_12 opened with RM506-RM510), INTEGRATION_0_11's status line and the nav's "(draft)",
-    CHANGELOG cut heading, the sweep re-run, merge into main, dists, `JUST_DNA_NETWORK_TESTS=1 uv run pytest
-    enricher/tests/test_prerelease_gates.py`, CI at the cut commit. Publishing is the person's.
+    RM508 included; TOC rows shipped, ROADMAP_0_12 opened with RM506, RM507, RM509, RM510), INTEGRATION_0_11's status
+    line and the nav's "(draft)", CHANGELOG cut heading, the sweep re-run, merge into main, dists,
+    `JUST_DNA_NETWORK_TESTS=1 uv run pytest enricher/tests/test_prerelease_gates.py`, CI at the cut commit.
+    Publishing is the person's.
   - `scratchpad/v010` (a detached v0.10.0 worktree on tmpfs, made for the vocabulary diff) is registered:
     `git -C /data/sources/just-dna-compiler worktree remove /tmp/claude-1000/s/881902187527/scratchpad/v010`.
 - **Snapshot verified 2026-12-08 04:30 CET** (after the liaison's disk warning 647991884): buffered = O_DIRECT, full decode,
@@ -69,7 +72,8 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 - **The upload:** desk [#647](https://github.com/fogbank-isles/desk/issues/647), the person's one command
   (`dbsnp-history publish` from `.worktrees/011`). After it: `cache pull --only dbsnp_history` here, `cache status`.
   **No cut with an unpublished lane.**
-- **Kit pin v0.1.346** since 2026-12-08 05:10 CET; vendored triage tools match it.
+- **Kit pin v0.1.346** since 2026-12-08 05:10 CET; vendored triage tools match it. v0.1.347 is held for the
+  Claude batch due 2026-12-09 05:06 CET: run `move-to-tag.py --take` then, re-check the vendored tools.
 - **Docs build in a fresh worktree:** `uv run --group docs` failed to install mkdocs-material on NTFS (os error 22,
   hardlink and copy both) and left a half-installed package; `uv sync --all-packages --group dev --group docs`
   repaired it. Desk #651 (install the docs group at prepare) would avoid it.
@@ -83,7 +87,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   grep`, never `grep -r`; merge the target into a build branch first when a sibling landed (desk #642); Codex leaves
   lists uncapped and narrows registries (desk #643), and misses the public-name docs walk (r1b).
 - **Worktrees unlocked for the person:** 011-rm476, 459, 474, 477, 481, 472, 478, 479, 486, 482, 480, 473, 475, 496,
-  rm469-fill, 011-r1a, 011-r1b, 011-r1c, main-rm502, 011-rm501, 011-r2, 011-rm505; each `git -C /data/sources/just-dna-compiler worktree remove .worktrees/NAME
+  rm469-fill, 011-r1a, 011-r1b, 011-r1c, main-rm502, 011-rm501, 011-r2, 011-rm505, 011-rm508; each `git -C /data/sources/just-dna-compiler worktree remove .worktrees/NAME
   && git -C /data/sources/just-dna-compiler branch -d build/NAME` (rm469-fill's branch is `build/011-rm469`).
 - **RM503 built (b2bc5513, main, uncut; rides the 0.11 cut):** `no_ambient_caches` autouse, opt-out
   `@pytest.mark.ambient_caches(reason=...)`. pm told (647877504). Also 20b360f4: a ClinVar draft test red on any machine
@@ -109,7 +113,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## Open decisions
 
-- RM508's placement, asked of the pm 2026-12-08 (648023834, `wait:`); default: a known issue, next minor.
+None open.
 
 reflect after 2026-11-24: classes/base/BASE.md as of v0.1.231 (a done-claim is checked from where the person
 looks; read 2026-11-17, no concern).
