@@ -1419,6 +1419,11 @@ the public seqrepo REST, because a mistyped accession would mint well-formed ids
 and nothing downstream could detect it. Asking for a build with no table raises `UnsupportedBuildError`
 rather than quietly answering in GRCh38.
 
+`just_dna_format.vrs.REFSEQ_GRCh38` maps versioned RefSeq accessions to the chromosome names used
+as keys in `REFGET_GRCh38`. For example, `NC_000001.11` maps to `1` and `NC_012920.1` maps to
+`MT`. A host that accepts RefSeq contig names can use the same table as the enricher's FASTA reader
+with only the format package installed.
+
 ### The rest of the module's public surface
 
 `derive_vrs_allele_id` mints **one** id, but `resolution.csv`'s `vrs_id` is a *cell* — a comma-joined

@@ -49,6 +49,12 @@ online and offline. Without a matching unsupported record, the id stays live wit
 `rsid_served_without_placement` warning. Variant lookup also reports history offline and shows both
 sources when eutils and the snapshot disagree.
 
+## 2026-12-10 — RM516: hosts can map GRCh38 RefSeq accessions with the format package (a minor, for 0.12)
+
+`just_dna_format.vrs.REFSEQ_GRCh38` maps a versioned RefSeq primary accession to its chromosome,
+including the mitochondrial accession. Hosts can now accept the same contig names as the enricher's
+FASTA reader by importing the table from the format package alone.
+
 ## 2026-12-10 — RM489: curators can list Ensembl variants in a GRCh38 window (a minor, for 0.12)
 
 The enricher’s `resolver.variants_in_region` reads an inclusive window from a local Ensembl reference.

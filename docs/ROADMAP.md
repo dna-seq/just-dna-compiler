@@ -2848,6 +2848,13 @@ About an hour, no authored surface. One public constant, `REFSEQ_GRCh38`, named 
 half stays the enricher's, derived from it, never a second public name. Rejected: the enricher re-export, which keeps
 the network tier on a verify-only host's path for a constant (CONSTITUTION Goals, the tiers).
 
+**Built (2026-12-10, on the `0.12` branch).** `just_dna_format.vrs.REFSEQ_GRCh38` holds the full
+GRCh38 primary accession table beside `REFGET_GRCh38`. The enricher imports it as `GRCH38_ACCESSIONS`
+and derives its nuclear lookup by excluding `MT`. The nuclear lookup stays in the enricher. The
+format addition requires no new dependency or authored field.
+
+**Residuals** none.
+
 ## RM517 — `panel_provenance.genes_unmatched` counts any row of a gene, so a gene the panel's predicate drafted nothing for reads as matched
 
 **Severity** low · **Status** open — **a minor, 0.12**, decided (proposed by triage 2026-12-10; placed by the pm 2026-12-10) ·
