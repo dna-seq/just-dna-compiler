@@ -78,6 +78,15 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 
 ## Open questions and owed work
 
+- **Present, 2026-12-10 ~14:00 CET (before a reset).** The 0.11 cut waits only on RM502 part 4. Codex built it on
+  0.11 (worktree 011-rm502p4), and the suites are running before the lead merges it. Then the lead cuts; the clones
+  move on Friday after a disk reformat (the data disk is failing, and the cache lanes are re-pulled after it). Desk
+  #645 and #647 are closed, and D1 is in docs/DECISIONS.md (565987f7). The claim for D1 was refused because the repo
+  has no `.leak_words`; I told the lead (648881877). **Next for this seat:** at the 0.11.0 publish, open 0.12's scope
+  and interview at once. Its list: RM489 ×3, RM495, RM496's dependency and licence questions, G1/RM510, RM506–RM509,
+  RM502's two residuals (the ambiguous refusal across subject tables, and the lap-stable warning text), and RM507.
+  Owed: the base reflections through `report-to-kit --behavior` (v0.1.287; v0.1.329 after 12-11).
+
 - **Desk #276, link `~/.claude/projects/-data-sources-just-dna-compiler` to the existing `-data-sources-just-dna-format`
   memory**, filed 2026-11-12, S4, after the checkout swap. Recommended yes; on silence nothing changes.
 
