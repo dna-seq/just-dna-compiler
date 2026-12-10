@@ -51,10 +51,9 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   RM_TOC rows moved, links re-pointed (33da8d8d); INTEGRATION_0_11 status, nav, § 4 (RM511-513), CHANGELOG cut
   entry (81c199d6). No code since the green sweep at 8a53d7d6, so no re-run. `dist/` holds the six 0.11.0 files,
   twine PASSED (sha256 in the session scratchpad; rebuild with `bash scripts/build-dists.sh` if the move loses
-  them). Network gates 30/30 (dbsnp_history included). CI 48556379992 at 65c7dd08: check its result, then a
-  CHANGELOG "Gates at this cut" line. pm told (648893668).
-  **After the publish:** tag `v0.11.0` on 65c7dd08 (or the gates commit if one lands first: the tag goes on what
-  was built; the dists were built at 65c7dd08), GitHub release, README/CLAUDE.md "current release" lines, archive
+  them). Network gates 30/30 (dbsnp_history included). CI at 65c7dd08 failed `ruff format` (one line, RM502 part 4), fixed in 522abb53; **CI 48558747181 green at
+  16c0734f**, where the dists were rebuilt (twine PASSED); gates line in the CHANGELOG (00bd5bd6). pm told (648893668).
+  **After the publish:** tag `v0.11.0` on 16c0734f (the commit the dists were built from), GitHub release, README/CLAUDE.md "current release" lines, archive
   nothing else (INTEGRATION_0_11 stays live until 0.12). The pm opens 0.12's scope at the publish.
 - **Leak words (pm, 648881877):** the kit's `claim.sh D` refuses here for want of `.leak_words`; the pm wrote D1
   unclaimed. Filling the list is this seat's: `unattended`, after the cut; then claim D1's number.
