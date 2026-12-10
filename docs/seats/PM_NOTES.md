@@ -78,16 +78,18 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 
 ## Open questions and owed work
 
-- **Present, 2026-12-10 ~14:00 CET (before a reset).** The 0.11 cut waits only on RM502 part 4. Codex built it on
-  0.11 (worktree 011-rm502p4), and the suites are running before the lead merges it. Then the lead cuts; the clones
-  move on Friday after a disk reformat (the data disk is failing, and the cache lanes are re-pulled after it). Desk
-  #645 and #647 are closed, and D1 is in docs/DECISIONS.md (565987f7). The claim for D1 was refused because the repo
-  has no `.leak_words`; I told the lead (648881877). **Next for this seat:** at the 0.11.0 publish, open 0.12's scope
-  and interview at once. Its list: RM489 ×3, RM495, RM496's dependency and licence questions, G1/RM510, RM506–RM509,
-  RM502's two residuals (the ambiguous refusal across subject tables, and the lap-stable warning text), and RM507.
-  Owed: the v0.1.329 reflection after 12-11 (v0.1.287's filed, kit #1074). 2026-12-10 13:xx: four disk-corruption
-  notices (for the lead and sysadmin) acked as info; 0.11 still waits on the lead's RM502 part 4 merge.
-
+- **Present, 2026-12-10 ~17:00 CET (before a reset).** 0.11.0 published 14:49Z (all three on PyPI; tagged and released
+  by the lead). **0.12 sized and opened** (5e03e4c9, 23a4e01e): 0.12 = RM489 (three questions decided under the entry),
+  RM495 (steps 1-2 decided; step 3 is the interview's one question, desk #694 under epic #693, default (a): leave a
+  method-only citation out, one aggregated draft finding), RM514 (S185, as proposed). RM496's supplement search to the
+  even minor after 0.12; RM497 stays parked. **0.13** (odd): RM506, RM507, RM509, RM511 (decided: drop the names from
+  the text), RM512, RM513; starts at 10-20 decided items. RM510 parked (gate row). RM504 sized: a patch on main, triage
+  builds. The lead and triage told (648926081, 648926393, 648925634). RM_TOC rows for these: the lead's records pass.
+  **Owed next:** when #694 is answered, relay to the desk first, write a DECISIONS entry (claim D2 with `claim.sh D`,
+  `.leak_words` now exists), and write the answer under RM495. Desk #605 got an Update (0.11 merged at the cut, ~2 h
+  before the publish; default unchanged). The v0.1.329 reflection is due after 12-11.
+  **Lesson:** `git commit --only -- PATHS` takes the whole file, and I swept triage's uncommitted RM514 entry into
+  5e03e4c9 (told triage; nothing lost). Read `git diff` of each path right before committing, and put `-m` before `--`.
 - **Desk #276, link `~/.claude/projects/-data-sources-just-dna-compiler` to the existing `-data-sources-just-dna-format`
   memory**, filed 2026-11-12, S4, after the checkout swap. Recommended yes; on silence nothing changes.
 
