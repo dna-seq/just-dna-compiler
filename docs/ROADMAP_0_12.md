@@ -48,9 +48,9 @@ and an odd one the decided fixes.
   `significance`, the reading the maintainer was shown on desk #468. A decided fix, so 0.13 by tic/tac; 0.12 because it
   is RM495's seam and consumer, a real pass hit it, and 0.13 has no start. Decided under its entry.
 - **RM519 rides 0.12** (placed 2026-12-10): RM515's stopgap exemption says the `dbsnp_history` lane writes no
-  licence row, but the rows whose placement it supplies already write one (tests assert it); the lane moves to
-  `release_lanes`, and a verdict cell stays rowless on the live check's precedent. It corrects a 0.12-only entry, about
-  30 minutes. Decided under its entry.
+  licence row, but the rows whose placement it supplies already write one (tests assert it); the walk is made to say
+  so, and a verdict cell stays rowless, since the compiler's `sources_in_use` would call its row unused. It corrects a
+  0.12-only entry. Decided under its entry.
 - **The hub's ClinVar snapshot is rebuilt with the VCV XML and published before the 0.12 cut** (the pm, 2026-12-10, the
   lead's ask). Without it, RM495's `assertion_method` column is absent from the snapshot every consumer drafts from, and
   0.12's headline drafting change does nothing outside this machine. Build it while this machine's 6.1 GB XML is still

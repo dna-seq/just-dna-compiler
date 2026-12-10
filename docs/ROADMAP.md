@@ -2902,18 +2902,18 @@ code wrongly for those rows.
 
 What writes no row is a **verdict cell**: the lane's `rsid_status` on a row another source placed or left
 `not_found` (RM501's withdrawn misses, and RM515's currency stamp at `orchestration.py` ~2361). That stays rowless,
-on the precedent the live check set: the eutils `rsid_currency` check has written `rsid_status` into the same
-table for many releases with no licence row, its source named by the check's witness in `verification.json`. A
-row for verdict cells would make two surfaces of dbSNP (eutils, no release; the lane, dated) share the one
-`(dbsnp, resolution)` slot, which `@write-the-sourcerow`'s second-surface rule refuses, or withhold its label.
-dbSNP is public domain, so no gate turns on the row either way.
+because the compiler would call such a row unused: `compiler/manifest.py` `sources_in_use` credits a resolution
+row's `authority`, a placed merge (as `dbsnp`) and each placement witness, never a status cell, so a `dbsnp` row
+written for a verdict alone warns `source_row_unused` on every compile of that module. The live eutils
+`rsid_currency` check fills the same cell and is named by the check's witness in `verification.json`, not by a
+licence row. dbSNP is public domain, so no gate turns on the row either way.
 
-The change, on `0.12` (the exemption exists only there): the `dbsnp_history` lane moves from
-`LANES_READ_WITHOUT_A_LICENCE_ROW` to the resolution producer's `release_lanes`, the walk then states what the
-code does, and one line beside it (or under `@write-the-sourcerow`) says a verdict cell owes no row and why.
-About 30 minutes; the lead or a builder, before the cut. Rejected: a row for every cell dbSNP filled (the
-second-surface conflict above), and a patch on `main` (the walk there does not see the lane, and the behaviour
-on `main` is the decided one).
+The change, on `0.12` (the exemption exists only there): the walk states what the code does, which reads as the
+`(dbsnp, dbsnp_history)` pair joining the resolution producer's `release_lanes` (its field says "the cache lane
+this pass reads whose release reaches its licence row", which the placement rows do) and the exemption entry
+going, with one line saying a verdict cell owes no row and why. The mechanism and its size are the lead's.
+Rejected: a row for every cell dbSNP filled (the orphan warning above), and a patch on `main` (the walk there
+does not see the lane, and the behaviour on `main` is the decided one).
 
 **Residuals** none.
 
