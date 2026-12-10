@@ -1,0 +1,30 @@
+# ClinVar VCV XML slice (RM495)
+
+Real records for the assertion-method column on `citations.parquet`, cut by the lead on 2026-12-10.
+
+- `ClinVarVCVRelease_slice.xml.gz`: whole `<VariationArchive>` records, copied byte for byte from
+  `https://ftp.ncbi.nlm.nih.gov/pub/clinvar/xml/ClinVarVCVRelease_00-latest.xml.gz`, release **2026-11-29**
+  (6.1 GB, md5 `0a0d4d4bfeabf093f13c7ba0d046ec22`), inside that file's own XML declaration and root element
+  (`ReleaseDate="2026-11-29"`), closed with its closing tag. Gzipped with `gzip -n`, so the bytes carry no timestamp.
+- `var_citations_slice.txt`: the header and every row of ClinVar's `var_citations.txt` (fetched 2026-12-01) for the
+  same variations, byte for byte, PubMedCentral rows included. A different release from the XML on purpose: ClinVar
+  publishes the two on their own cadence, and the skew is one of the cases below.
+
+What each record covers. "Method" means a PubMed citation inside an SCV's `AttributeSet` that also holds
+`<Attribute Type="AssertionMethod">`; trait-context citations (inside a `TraitSet`) are not counted.
+
+| VariationID | PMID | Occurrences in the XML | Role |
+|---|---|---|---|
+| 42504 | 24033266 | one, an assertion method | `only`; the variation has no other PubMed citation |
+| 43688 | 24033266 | an assertion method | `only` |
+| 43688 | 16799921 | the aggregate classification and an SCV's classification | `never` |
+| 57048 | 21844811 | an assertion method in one place, an SCV-level citation in another | `partly` |
+| 1048149 | 25741868 | an assertion method (ACMG 2015) | `only` |
+| 1048149 | 33546218 | aggregate, SCV and an SCV's test `<Method>` element | `never`: a `<Method>` citation is not an assertion method |
+| 1048149 | 20301590 | a `TraitSet` only | not counted; not in `var_citations_slice.txt` either |
+| 4575 | 11567139 | aggregate and an SCV's observed data | `never` |
+| 4575 | 20301537, 28359099 | a `TraitSet` only | not counted; not in `var_citations_slice.txt` |
+| 58212 | 21844811 | an assertion method and an SCV-level citation | `partly` |
+| 58212 | 24849541 | absent from the 2026-11-29 XML, present in the 2026-12-01 `var_citations.txt` | unanswered (null) |
+The roles were read by the lead's probe (`probe_full.py`, a stdlib `iterparse` pass over the whole release, kept
+outside the repository); a test re-derives them from the fixture rather than trusting this table.
