@@ -13,9 +13,10 @@ snapshot has no record. The cut also includes the patches built on `main` after 
 (RM500, RM502 parts 1 to 3, and RM503). RM505 and RM508 handle unreadable Ensembl and ClinVar snapshots.
 All three packages move.
 
-**Status: drafted on the `0.11` branch, not cut.** The cut waits on the `dbsnp_history` snapshot reaching the hub
-(no cut with an unpublished lane). The versions are bumped to 0.11.0 on the branch and § 1.8 is measured from them
-(2026-12-08).
+**Status: cut as 0.11.0 on 2026-12-10, on the branch `0.11`.** All three packages are `0.11.0`, every
+intra-workspace floor is `>=0.11.0`, and no third-party floor moved. The `dbsnp_history` snapshot is on the hub
+(`just-dna-seq/dbsnp_history`, `dbsnp_157`). Publishing to PyPI is the maintainer's; the tag `v0.11.0` follows the
+publish. PyPI's latest at the cut is 0.10.0 for all three.
 
 **Pin the release:**
 
@@ -309,7 +310,11 @@ next minor.
 - **A merge into a target that later became unsupported** has no Ensembl target placement, and the history pass does
   not follow it into the unsupported archive (round 2's D2, the chain case; RM506).
 - **The ambiguous refusal reads `variants.csv` only**, so an rsID recorded `ambiguous` in another subject table
-  compiles unchallenged (round 2's D1, its ambiguous half; under RM502, decided after desk #645).
+  compiles unchallenged (round 2's D1, its ambiguous half; RM512, from RM502's Residuals).
+- **`rsid_ambiguous_one_variant`'s text is not lap-stable:** lap 1 names the other rsIDs from `rsid_alternates`, which
+  reverse does not carry, so lap 2 says they are not recorded; the code and the count hold (RM502's Residuals; RM511).
+- **At a mixed-fill mirrored site** the unclaimed genotype's sentence omits the placement verdict and the
+  coordinate-row remedy (RM481's Residuals, left by its review for a separate decision; RM513).
 - **The CIViC, ClinVar, PubMind, MITOMAP-miss and CPIC readers still call `LaneResolver.__call__`** in `enrich` and
   the drafters, so an unreadable lane can read as "no snapshot" (round 1's (c), carried; RM509).
 - **Two threads and a FASTA replaced mid-run:** a local FASTA read whose proxy was rebuilt meanwhile is discarded,
