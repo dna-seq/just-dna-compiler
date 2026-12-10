@@ -1297,8 +1297,8 @@ class PanelProvenance(BaseModel):
         default_factory=list,
         json_schema_extra=since("0.10.0"),
         description=(
-            "Requested genes that no variants.csv row names, of any source or significance: a hand-authored "
-            "row of a gene, or a row drafted under another predicate, takes it off the list"
+            "Requested genes with no variants.csv row under this block's significance. A row with no effective "
+            "significance decides nothing unless the filter is empty, when every named row matches."
         ),
     )
     significance: list[str] = Field(

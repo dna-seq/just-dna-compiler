@@ -408,10 +408,12 @@ def _citation_breadth(reference: Path, pmids: Collection[str]) -> dict[str, int]
 
     The drafter's measure of how specific a paper is. A classification framework is cited by the
     submitter of every variant it was used on (ACMG/AMP 2015, `25741868`, is linked to 900,244
-    variations in `clinvar_2026-11-15`), while a study of a variant is linked to a handful, and the
-    table carries no citation type to tell the two apart (`var_citations.txt` has none). A count is
-    evidence about the paper, never a verdict: the drafter orders by it and reports it, and drops
-    nothing for it. `{}` when the table is absent or nothing was asked, as `citations_for`.
+    variations in `clinvar_2026-11-15`), while a study of a variant is linked to a handful, and
+    `var_citations.txt` carries no citation type to tell the two apart. Since RM495 a table built with
+    ClinVar's VCV XML carries `assertion_method`, ClinVar's own per-link word, which the drafter reads
+    first (`assertion_method_for`); this count still covers a table built without the XML, and the links
+    whose role the XML leaves unanswered. A count is evidence about the paper, never a verdict: the
+    drafter orders by it and reports it, and drops nothing for it. `{}` when the table is absent or nothing was asked, as `citations_for`.
     """
     parquet = Path(reference) / CITATIONS_DIRNAME / "citations.parquet"
     wanted = sorted(set(pmids))

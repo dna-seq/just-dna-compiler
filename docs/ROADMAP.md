@@ -2494,7 +2494,18 @@ unanswered 1,097 (1,061 links the XML does not hold, release skew, and 36 the XM
 partial read had found none of the latter). Every one of the 4,210,619 roles equals the probe's independent pass.
 Peak RSS 1,019 MiB, wall time 61 minutes, niced, beside a full test suite and the probe's own pass of the same file.
 
-**Residuals** none yet: the item stays open for step 3, which builds with RM517 after 0.12's interview.
+**Built (2026-12-10, on the `0.12` branch).** Step 3 took desk #694’s default (a) while the interview
+question was open. The drafter excludes method-only links before ranking, preserves unanswered links,
+and reports the method exclusions separately from the cap and unusable IDs. The no-study finding
+widens (a) to include variants ClinVar never cited and variants whose eligible links produced no row.
+It reads existing and appended studies, or projected studies on a dry run, so a hand-added paper
+clears the finding. Option (b)’s authored study column was not built.
+
+**Residuals** RM520 (the study writer's dedup key drops `ref`; the new finding counts the second allele under "kept
+links wrote no row"). Not items: the hub's ClinVar snapshot has no role column until the lane is rebuilt with the
+VCV XML and published (until then every draft gets the "kept unjudged" line and the rebuild command), and study rows
+an earlier draft wrote on a method citation stay where they are, since drafting appends and never removes. The
+`_citation_breadth` docstring the build flagged was corrected at the merge.
 
 ## RM497 — a module with two weight scales can say so only in `weighting.note`, so a consumer sums them
 
@@ -2928,6 +2939,15 @@ none. `panel_unmatched_has_rows` is a plain warning, appended outside the strict
 block drafted under the new rule warns and never refuses. The cut declares the change where the lead declares
 corrections (the derivation record or INTEGRATION_0_12); a recompile alone moves nothing, since the list is written at
 draft time.
+
+**Built (2026-12-10, on the `0.12` branch).** The drafter and compiler share the format’s effective
+significance predicate. Off-predicate rows leave a gene unmatched, legacy flags can establish a
+match, and an empty filter admits every named row. The draft counts rows of listed genes whose call
+is unknown. The compiler names the filter in its existing warning and withholds the finding for an
+unreadable predicate. The authored block keeps its shape and accepts the same inputs. The count
+describes rows from every source and does not attribute them to an individual draft.
+
+**Residuals** none.
 
 ## RM518 — an authored right-shifted indel is asked of ClinVar at its own spelling, and the cross-check's miss is not in `verification.json`
 

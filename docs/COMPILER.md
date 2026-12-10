@@ -2099,7 +2099,7 @@ a published manifest if either new code appears in `compilation.warnings_summary
 | Code | Pinned fragment | What clears it |
 |---|---|---|
 | `panel_unmatched_not_requested` | “absent from the requested genes” | Correct the discrepancy between `genes_unmatched` and `genes`. |
-| `panel_unmatched_has_rows` | “already appear in variants.csv” | Re-run `draft-panel` and paste the refreshed block. |
+| `panel_unmatched_has_rows` | “already appear in variants.csv” | A listed gene has a row under the significance filter printed in the warning. Re-run `draft-panel` and paste the refreshed block. |
 | `panel_block_deprecated` | “Move `genes`, `significance` and `reference_sha256` into `panel_provenance:`” | Move the three values, fill the ClinVar annotation licence row’s `dataset` if empty, then delete `panel:`. |
 | `panel_block_deprecated` with both blocks | “already have their home in `panel_provenance:`” | Once the licence row carries the release, delete `panel:`. |
 

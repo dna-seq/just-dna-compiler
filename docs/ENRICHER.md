@@ -6319,13 +6319,14 @@ A snapshot that states its source digest supplies `reference_sha256`. If the sna
 the draft reports that and keeps the authored pin from either block. The snippet shows `null` only
 when all three omit the digest. Conflicting pins stop the draft before any write and the error names both.
 
-The draft recomputes `genes_unmatched` from the resulting `variants.csv`. An empty table leaves
-every requested gene unmatched. A row naming a gene establishes a match, whatever its source or `clin_sig`: a gene
-whose only rows are hand-authored, or were drafted under another predicate, reads as matched though this predicate
-drafted nothing for it (S188; RM517 asks whether to count only the predicate's rows). A row with a blank gene
-cell decides nothing: the listed genes stay listed, and a warning counts the unnamed rows that might
-carry one of them, rather than printing an empty list that would claim every gene matched. A dry run includes the rows it would append and prints the same snippet. The
-Python result exposes it as `panel_provenance`.
+The draft recomputes `genes_unmatched` from the resulting `variants.csv`, including projected rows on a
+dry run. A requested gene needs a row under this run's significance filter to count as matched. The
+row can come from any source. Its effective call comes from `clin_sig` when set, otherwise from the
+legacy ClinVar flags. A blank gene decides nothing. For a nonempty filter, a blank or unrecognized
+effective call also decides nothing. When genes remain listed, the draft counts unnamed rows and
+rows of listed genes with an unknown call so the author can fill the relevant cells and rerun.
+An empty significance filter admits every row naming the gene. The Python result exposes the
+printed block as `panel_provenance`.
 
 **The alleles the author writes that genotype *from* stay in the report, and since 0.7 the report can
 be asked again (RM71).** A drafted row is rsID-only, so `rs118203998` arrives with empty `ref`/`alts`
@@ -6427,20 +6428,25 @@ each asserting a second copy that is not there.
 surface as an unhandled `ValidationError` that aborted a 297-gene draft over one row in one gene. The
 builder now drops them at the snapshot boundary using the format's own `extract_pmids` grammar rather
 than a second opinion restated here, and the drafter survives one anyway, since every snapshot already
-published carries them. The two shortfalls are reported apart: `--max-citations` is a choice this run
+published carries them. The drafter reports each shortfall separately: `--max-citations` is a choice this run
 made, an unusable id is a defect in the source.
 
-**The `--max-citations` cap is spent on the narrowest papers first, and a framework is named, never dropped
-(RM494, S173).** `var_citations.txt` has no citation type, so a submitter's classification framework arrives
-as a citation like any other: ACMG/AMP 2015 (`25741868`) is linked to 900,244 variations in `clinvar_2026-11-15`
-and Karbassi 2016 (`26467025`) to 45,041. Ordered by the PMID string, as `citations_for` returns them, the
-framework took one of the three slots on 102,358 of the 170,699 variations with more than three citations. The
-drafter now reads each PMID's breadth (how many variations ClinVar links it to) off the same table and keeps a
-variation's PMIDs in ascending breadth, the PMID breaking ties. Rows citing a PMID linked to 10,000 or more
-variations are reported in one sentence, aggregated by PMID (`… more likely the classification method a
-submitter used than a study of the variant: 25741868 (900,244 variations, 29 row(s)) …`). They are kept, not
-dropped: `studies.csv` is mandatory grounding, so on a SHOX draft dropping them would leave 29 variants with no
-study at all, and a count is evidence about a paper, never a verdict on a row. Since 0.12, the citations builder can
+**Method-only links are excluded before the citation cap (RM495).** ClinVar's VCV XML can mark a
+paper as a submitter's classification framework for one variation even when the same paper supplies
+evidence for another. The draft leaves out each link marked `only` and reports the number of links
+and distinct PMIDs. Links marked `partly` or `never` remain eligible. An unanswered role also remains
+eligible and is counted as unjudged. If every selected link is unanswered, the report names the XML
+rebuild command. Among eligible links, `--max-citations` still takes the narrowest papers first by
+snapshot-wide breadth, breaking ties by PMID. RM494's broad-paper warning applies to drafted rows.
+
+The draft also reports selected panel variants that have no study row after this run, including on
+a dry run. It matches studies by the rsID or the chromosome, start and REF written for that variant.
+The report groups variants whose links were all method-only, variants with no links in the snapshot,
+and variants whose remaining links produced no row (for example, an unusable PMID or a cap of zero).
+Adding a study for the variant by hand clears it from this report. Compilation checks grounding per
+table, so it cannot tell an author which individual variant still needs a paper.
+
+Since 0.12, the citations builder can
 also read ClinVar's VCV XML. For each (variation, PMID) in `citations/citations.parquet`, the nullable
 String column `assertion_method` says whether the submitters cited that paper as an assertion method
 `only`, `partly` (both ways), or `never`. A citation under a test `Method` counts as ordinary.
@@ -6452,12 +6458,12 @@ pass returning an `AssertionMethodRoles` (`AssertionMethodRoles.items` yields ev
 `AssertionMethodRoles.role_for` answers one pair or None); a file that parses but holds no
 `VariationArchive` record is refused, never read as a release that answered nothing. The members are
 `VALID_CLINVAR_ASSERTION_METHOD`, lane-local. `download_vcv_xml` fetches `DEFAULT_VCV_XML_URL` into
-`VCV_XML_FILENAME` beside the snapshot, which the publisher's allowlist leaves out. The drafter still uses breadth. The citations block in `release.json`
+`VCV_XML_FILENAME` beside the snapshot, which the publisher's allowlist leaves out. The citations block in `release.json`
 records the XML URL, SHA-256, release date and counts for each role plus `unanswered`. Without XML
 the three source fields are null and only the unanswered count is recorded. A lane rebuild downloads
 the 6.1 GB XML and spends about an hour and a half parsing it. The raw XML stays local.
 
-If the drafter cannot read `citations/citations.parquet` for either the PMID links or their
+If the drafter cannot read `citations/citations.parquet` for the PMID links, their roles or their
 breadth, it keeps the drafted variants, adds no studies rows and reports the path and filesystem
 error. Once the table is readable, rerunning the draft can fill in the studies.
 

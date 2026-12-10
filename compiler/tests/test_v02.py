@@ -757,3 +757,38 @@ def test_panel_provenance_disagreements_are_warn_only(tmp_path: Path, strict: bo
         assert all(gene in present for gene in matched)
         assert "PALB2" not in missing + present
         assert "re-run draft-panel" in present
+
+
+@pytest.mark.parametrize(
+    ("cell", "predicate", "warns"),
+    [
+        ("benign", ["pathogenic"], False),
+        ("likely-pathogenic", ["likely_pathogenic", "pathogenic"], True),
+        ("likely_pathogenic", ["likely-pathogenic"], True),
+        ("pathogenic", ["pathogenic", "Pathogenic"], False),
+        ("", ["pathogenic"], False),
+        ("", [], True),
+    ],
+)
+def test_panel_warning_reads_significance(
+    tmp_path: Path, cell: str, predicate: list[str], warns: bool
+) -> None:
+    spec = _write_spec(tmp_path / "s")
+    path = spec / "variants.csv"
+    with path.open() as handle:
+        rows = list(csv.DictReader(handle))
+    row = rows[0]
+    row.update(clin_sig=cell, pathogenic="", benign="", clinvar="")
+    with path.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(row))
+        writer.writeheader()
+        writer.writerow(row)
+    block = {"genes": [row["gene"]], "genes_unmatched": [row["gene"]], "significance": predicate}
+    with (spec / "module_spec.yaml").open("a") as handle:
+        handle.write(yaml.safe_dump({"panel_provenance": block}))
+    result = validate_spec(spec, resolve_with_ensembl=False)
+    assert result.valid, result.errors
+    messages = [w for w in result.warnings if "already appear in variants.csv" in w]
+    assert result.warnings_summary.get("panel_unmatched_has_rows", 0) == len(messages) == int(warns)
+    if warns:
+        assert f"already appear in variants.csv under significance [{', '.join(predicate)}]" in messages[0]
