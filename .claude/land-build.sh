@@ -5,12 +5,17 @@
 #
 # 1. In the build worktree WT (under the clone's .worktrees/), stages exactly the PATHs named, shows what is staged,
 #    and commits it on WT's branch with MSGFILE as the message. Never a blind stage: a path not named stays out, and
-#    anything left unstaged afterwards is printed.
-# 2. In TARGET_WT (the worktree holding the target branch, e.g. .worktrees/010, or the primary checkout for main),
+#    anything left unstaged afterwards is printed. When none of the PATHs has a change and WT is clean (a re-run after
+#    resolving step 2's conflict by hand), the commit is skipped.
+# 2. Merges the target branch into WT's branch first, inside WT, when another build landed on the target since WT
+#    branched (desk #642, default applied 2026-12-10). The CHANGELOG and roadmap files are resolved by keeping both
+#    sides; any other conflict is left in WT for the lead, with the files named, and the script exits 4: resolve and
+#    commit in WT, re-run the touched tests, then run this script again with the same arguments.
+# 3. In TARGET_WT (the worktree holding the target branch, e.g. .worktrees/010, or the primary checkout for main),
 #    which must be clean, merges WT's branch with --no-ff. A conflict in docs/CHANGELOG.md or a docs/ROADMAP*.md
 #    file is resolved by keeping both sides (.claude/keep-both.py); a conflict anywhere else aborts the merge and
 #    exits 4 with the files named, the target left as it was.
-# 3. Unlocks WT and prints the line that removes it, for the person.
+# 4. Unlocks WT and prints the line that removes it, for the person.
 #
 # It never pushes and never runs the tests: the lead reads the merged CHANGELOG top and the diff, runs the suite at
 # nice 18, and pushes. Exit 0 landed; 2 a refusal before anything changed; 4 a conflict it would not resolve.
@@ -35,10 +40,14 @@ tbranch=$(git -C "$target" symbolic-ref --short HEAD) || die "$target has a deta
 
 # 1. commit the named paths on the build branch
 git -C "$wt" add -- "$@"
-echo "== staged in $wt ($branch):"
-git -C "$wt" diff --cached --stat
-[ -n "$(git -C "$wt" diff --cached --name-only)" ] || die "nothing staged from the named paths"
-git -C "$wt" commit -q -F "$msg"
+if [ -z "$(git -C "$wt" diff --cached --name-only)" ]; then
+    [ -z "$(git -C "$wt" status --porcelain --untracked-files=no)" ] || die "nothing staged from the named paths"
+    echo "== nothing to commit in $wt: landing $branch as it stands"
+else
+    echo "== staged in $wt ($branch):"
+    git -C "$wt" diff --cached --stat
+    git -C "$wt" commit -q -F "$msg"
+fi
 git -C "$wt" log --oneline -1
 left=$(git -C "$wt" status --porcelain)
 if [ -n "$left" ]; then
@@ -46,7 +55,39 @@ if [ -n "$left" ]; then
     printf '%s\n' "$left"
 fi
 
-# 2. merge into the target
+# Resolve the CHANGELOG and roadmap conflicts of a merge in DIR by keeping both sides and print them (status 0), or
+# print the conflicted files it will not resolve (status 1).
+keep_both_in() {
+    dir=$1
+    conflicted=$(git -C "$dir" diff --name-only --diff-filter=U)
+    others=$(printf '%s\n' "$conflicted" | grep -v -E '^docs/(CHANGELOG\.md|ROADMAP[A-Z0-9_]*\.md)$' || true)
+    [ -z "$others" ] || { printf '%s\n' "$others"; return 1; }
+    for f in $conflicted; do
+        python3 "$HERE/keep-both.py" "$dir/$f" || { printf '%s (keep-both refused)\n' "$f"; return 1; }
+        git -C "$dir" add -- "$f"
+    done
+    printf '%s\n' "$conflicted"
+    return 0
+}
+
+# 2. bring the target into the build branch first, in WT
+if ! git -C "$wt" merge-base --is-ancestor "$tbranch" "$branch"; then
+    echo "== merging $tbranch into $branch in $wt first (another build landed)"
+    if ! git -C "$wt" merge -q --no-ff --no-edit "$tbranch"; then
+        if listed=$(keep_both_in "$wt"); then
+            git -C "$wt" commit -q --no-edit
+            echo "== resolved in $wt by keeping both sides (read the top of each):"
+            printf '%s\n' "$listed"
+        else
+            printf 'land-build: merging %s into %s left conflicts in %s; resolve and commit there, re-run the touched tests, then run land-build again:\n%s\n' \
+                "$tbranch" "$branch" "$wt" "$listed" >&2
+            exit 4
+        fi
+    fi
+    git -C "$wt" log --oneline -1
+fi
+
+# 3. merge into the target
 echo "== merging $branch into $tbranch in $target"
 if git -C "$target" merge -q --no-ff --no-edit "$branch"; then
     :
