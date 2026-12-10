@@ -202,14 +202,24 @@ Feature: Resolution from the injected table
     # treat as the unresolved variant it is.
 
   # source: compiler/src/just_dna_compiler/resolution.py
-  # anchor: resolve_from_table
+  # anchor: _ambiguous_findings
   # text: compiler/src/just_dna_compiler/resolution_findings.py
   @code:rsid_ambiguous @actionable @ladder
   Scenario: the table marks an rsID ambiguous and the pick is carried as a pick
-    Given a resolution row whose status is ambiguous with candidates listed in rsid_alternates
+    Given an rsID-authored row whose resolution is ambiguous with candidates listed in rsid_alternates
     When the module is compiled in best_effort mode
     Then a warning says the rsID "resolved as AMBIGUOUS" and names the candidates
     And it says the pick "is a pick, not a finding."
+
+  # source: compiler/src/just_dna_compiler/resolution.py
+  # anchor: _ambiguous_findings
+  @code:rsid_ambiguous_one_variant @actionable @both_modes
+  Scenario: two current dbSNP records label the same position-authored SURF1 allele
+    Given the authored substitution 9:133352059 A>G
+    And an ambiguous resolution locus with one VRS id and candidates rs782482707 and rs2130004034
+    When the module is validated or compiled in either mode
+    Then one warning says "dbSNP's unmerged duplicate rsID" and "not an identity fact"
+    And it names rs782482707 as the label and rs2130004034 as the other candidate
 
   # source: compiler/src/just_dna_compiler/resolution.py
   # anchor: _verify

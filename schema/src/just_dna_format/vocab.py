@@ -1728,6 +1728,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "rsid_without_resolution_label",  # coordinate-authored rows the table knows no rsID for
         "rsid_expanded_to_multiple_loci",  # one authored row became several, because the source says so
         "rsid_genotype_reads_as_two_events",  # the same genotype spells an insertion and a deletion at one site
+        "rsid_ambiguous_one_variant",  # duplicate dbSNP labels on one position-authored variant
         "rsid_ambiguous",  # the table marks the rsID ambiguous; the pick is a pick
         "rsid_coordinate_disagrees",  # an authored rsID+coordinate pair the table contradicts
         "rsid_placements_disagree",  # one rsID placed two ways by two subjects of one table (RM374)

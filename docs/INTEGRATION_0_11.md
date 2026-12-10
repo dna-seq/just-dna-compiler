@@ -27,10 +27,10 @@ dependencies = [
 ]
 ```
 
-**Raise the format floor first.** 0.11 adds no closed-vocabulary member to the format, but it adds two optional
+**Raise the format floor first.** 0.11 adds a warning code to the closed manifest vocabulary and two optional
 fields to models that forbid unknown fields (§ 1.0): a 0.10 reader refuses a `resolution.csv` or `literature.csv`
 written by 0.11 that fills them. Any service that reads derived tables moves to format 0.11 before anything it reads
-is enriched by 0.11.
+is enriched by 0.11. A manifest reader also needs format 0.11 before reading a module that emits the new code.
 
 **No consumers' preview ran.** It is optional for an odd minor (RELEASE_CYCLE § Minors step 6). Two review rounds
 ran on the branch; round 2's blockers are built (d1a10155, 277e1f83), and its known issues are § 4.
@@ -46,11 +46,12 @@ in detail; this file says what a consumer does about them.
 
 ### Old-reader breaks
 
-No closed vocabulary in `just-dna-format` gains a member in 0.11. The table is checked against the vocabularies at
+A 0.10 manifest reader refuses the new key in `compilation.warnings_summary`. The table is checked against the vocabularies at
 `v0.10.0` by `schema/tests/test_old_reader_breaks.py`, so it lists every new closed member and nothing else.
 
 | Closed vocabulary and field binding | New member |
 | --- | --- |
+| `VALID_WARNING_CODES` (field binding `warning_code`) | `rsid_ambiguous_one_variant` |
 
 **New fields on models that forbid unknown fields.** A 0.10 format reader refuses a row that fills one of them, as
 `extra="forbid"` refuses any column it does not know:
@@ -118,6 +119,11 @@ targeting `resolution.csv` (`field=rsid` to the chosen candidate, `field=status`
 dbSNP merge, keep the authored rsID and record the verified target in `rsid_current` with its placement. The
 refusal's pinned phrases are in COMPILER.md. Merge provenance (`dbsnp_history_release`, the Ensembl
 `source_release`) survives reverse, so a recompile credits both sources and gives the same remedy.
+
+Strict now accepts a position-authored `variants.csv` row that 0.10 refused when its candidate rsIDs
+share one recorded VRS allele. An authored rsID, a different allele ID or an unknown one still follows
+the refusal above. Consumers grepping `rsid_ambiguous` should also read `rsid_ambiguous_one_variant`
+for these duplicate labels. Both modes publish the new code once across all affected rows.
 
 ### 1.4 A body miss settles a quote only when the article has no supplementary files (RM496)
 

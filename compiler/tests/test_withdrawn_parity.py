@@ -116,9 +116,16 @@ def test_the_refusal_survives_the_row_being_expanded(tmp_path: Path, strict: boo
 
 
 def test_an_ambiguous_locus_refuses_at_validate_under_strict_only(tmp_path: Path) -> None:
-    """One severity down, same loop, same key: `strict` refuses and `best_effort` carries the pick."""
+    """One severity down, same loop, same key: `strict` refuses and `best_effort` carries the pick.
+
+    The row marked is the rsID-authored one: since RM502 part 4 a position-authored row whose loci name
+    one VRS id is accepted under strict with `rsid_ambiguous_one_variant`, so the fixture's first row
+    (a VA key) no longer reaches the refusal this test is about.
+    """
     spec = _spec(tmp_path)
-    _mark(spec, "status", "ambiguous")
+    rows = _rows(spec)
+    next(r for r in rows if r["variant_key"].startswith("rs"))["status"] = "ambiguous"
+    _write(spec, rows)
 
     lenient_validate, lenient_compile = _findings(spec, tmp_path, strict=False)
     strict_validate, strict_compile = _findings(spec, tmp_path, strict=True)

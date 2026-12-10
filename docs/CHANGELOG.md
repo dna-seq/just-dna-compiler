@@ -41,6 +41,16 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-10 — RM502: strict accepts duplicate rsID labels for one position-authored variant (a minor, for 0.11)
+
+A SURF1 row authored as `9:133352059 A>G` can now pass strict validation and compilation with both
+`rs782482707` and `rs2130004034` recorded for one VRS allele. Both modes report
+`rsid_ambiguous_one_variant` once across the affected rows and keep the label from the injected
+table. An authored rsID, a second VRS allele or a missing allele ID keeps the existing ambiguity refusal.
+The acceptance rests on what the artifact carries, so `compile → reverse → compile` under strict keeps the
+digest and the finding; after reverse the warning says the other rsIDs are not recorded, since reverse does not
+carry `rsid_alternates`.
+
 ## 2026-12-08 — RM508: offline enrichment keeps a failed ClinVar-only lookup unreachable (a patch, for 0.11)
 
 When ClinVar is the only installed reference and a locus read fails, `enrich --offline` names the
