@@ -43,20 +43,21 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **0.12 build (2026-12-10, session 0e76c295, unattended).** Scope now RM489, RM495, RM514, RM515, RM516, RM517 (the pm,
-  648983874, 648985382, 648986186). Landing target worktree `.worktrees/012` (branch `0.12`, locked); `main` merged in
-  at 9f0ee3cc. **Landed:** RM514 (361c6548), RM489 (merge 04ec978e; two Codex rounds, the lead's lock fix, timings in
-  its Built paragraph). **Building in Codex:** RM515 (`.worktrees/012-rm515`, a recorded esummary payload for
-  rs2152382691 placed there as `assets/dbsnp_esummary_unsupported_payload.json`) and RM516 (`.worktrees/012-rm516`);
-  logs in the session scratchpad `b012/out-rm51{5,6}`. Land each with `.claude/land-build.sh WT .worktrees/012 MSG
-  PATHS...` after the enricher+schema suites at nice 18 (the 3 Open Targets reds are this disk's corrupt cache).
-  **RM495:** step 1's probe is the lead's: bulk XML in `data/interim/rm495-probe/` (md5 matched, release 2026-11-29);
-  `b012/probe_full.py` writes `b012/probe/pairs.tsv` and `summary.txt` (running since 18:42). Head sample: method
-  citations sit in `ClinicalAssertion/AttributeSet/Citation` beside `Attribute[AssertionMethod]`, never repeated in the
-  aggregate. Then step 2 to Codex with a real slice of the XML as `assets/clinvar_vcv_xml_slice/`; then step 3 with
-  RM517 in one build (both `clinvar_draft`), default (a) if desk #694 is still open. **At the cut:** declare RM517's
-  `genes_unmatched` correction (an INTEGRATION_0_12 line: a 0.11 compiler warns `panel_unmatched_has_rows` once on a
-  new-rule block). Kit pin v0.1.357 (moved 19:2x; vendored triage tools unchanged).
+- **0.12 build (2026-12-10, session 0e76c295, unattended).** Scope RM489, RM495, RM514-RM517 (the pm, 648983874,
+  648985382, 648986186). Landing target `.worktrees/012` (branch `0.12`, locked); `main` merged in at 9f0ee3cc.
+  **Landed and pushed:** RM514 (361c6548), RM489 (merge 04ec978e), RM516 (merge a1349a6b). **RM515** built in
+  `.worktrees/012-rm515`, reviewed; the lead fixed its five stale descriptions; its suites rerun detached, log
+  `.worktrees/012-rm515/data/interim/suite.log`; land it with `.claude/land-build.sh` once green (the Open Targets
+  reds are this disk's). **At the cut, INTEGRATION_0_12 names:** `rsid_served_without_placement`, a new closed warning
+  code (old-reader break, RM515); RM517's `genes_unmatched` correction (a 0.11 compiler warns
+  `panel_unmatched_has_rows` once on a new-rule block). **RM495:** step 1's probe runs detached as comm
+  `rm495probe` in `data/interim/rm495-probe/` (script `probe_full.py`, output `out/pairs.tsv`, `out/summary.txt`;
+  restarted 20:48 after the session restart wiped the scratchpad, about 1.5 h). A partial first run: about 2.6M
+  variations read, 2.19M method-only (variation, PMID) pairs, about 40k cited both as method and otherwise, and a
+  `scv:Method` kind (a citation under an SCV's `Method`, 240k) that is not the assertion method. Method citations sit
+  in `ClinicalAssertion/AttributeSet/Citation` beside `Attribute[AssertionMethod]`. Then step 2 to Codex with a real
+  slice of the XML as `assets/clinvar_vcv_xml_slice/`; then step 3 with RM517 in one build (both `clinvar_draft`),
+  default (a) if desk #694 is still open. Kit pin v0.1.359.
 - **0.11.0 released 2026-12-10** (PyPI 14:49 UTC, the person; the six files match the dists built at 16c0734f byte
   for byte). Tag `v0.11.0` on 16c0734f, pushed; GitHub release up (notes in the session scratchpad,
   `release_notes_0_11_0.md`); CLAUDE.md's doc map says no minor branch is open (7273f976). README already named 0.11.0
