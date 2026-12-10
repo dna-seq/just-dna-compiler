@@ -180,7 +180,7 @@ def test_the_frequency_pass_declines_a_row_from_another_build(caplog) -> None:
             status="resolved",
         ),
     ]
-    alleles, off_build = _alleles_from_resolution(rows)
+    alleles, off_build, _not_asked = _alleles_from_resolution(rows)
 
     assert [a[2] for a in alleles] == [26_092_913], "only the GRCh38 coordinate may be queried"
     assert off_build == [f"6:{_GRCH37_POS}:G:A"]

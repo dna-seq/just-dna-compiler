@@ -41,6 +41,7 @@ from just_dna_format.normalize import now_utc_iso
 from just_dna_format.resolution import ResolutionRow
 from pydantic import ValidationError
 
+from just_dna_enricher.clinical import _NOT_ASKED_REASON, _leftmost_spelling, _Spelling
 from just_dna_enricher.clinvar import clinvar_dataset_label, lookup_clin_sig
 from just_dna_enricher.download import ensure_clinvar_snapshot
 from just_dna_enricher.enrich.outcome import EnrichmentError
@@ -55,6 +56,8 @@ from just_dna_enricher.licensing import (
 )
 from just_dna_enricher.locations import resolve_clinvar_reference
 from just_dna_enricher.net import release_dataset, stated_release
+from just_dna_enricher.sequences import SequenceProxy, _grch38_window, held_by_one_run
+from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
 
@@ -99,10 +102,22 @@ class ClinicalAssertionResult:
     skipped_no_snapshot: bool = False
 
 
+#: `(variant_key, rsid, chrom, start, ref, alt, asked)`: an allele as resolved, and the spelling the
+#: archive is asked at (RM518), which differs only for a row the enricher judged not left-aligned.
+_Allele = tuple[str, str | None, str, int, str, str, tuple[str, int, str, str]]
+
+
 def _alleles_from_resolution(
     rows: list[ResolutionRow],
-) -> tuple[list[tuple[str, str | None, str, int, str, str]], list[str]]:
-    """Expand resolved rows into `(variant_key, rsid, chrom, start, ref, alt)` — one entry per ALT.
+    *,
+    spelling: _Spelling | None = None,
+) -> tuple[list[_Allele], list[str], list[str]]:
+    """Expand resolved rows into `(variant_key, rsid, chrom, start, ref, alt, asked)` — one per ALT.
+
+    The third element is the keys of alleles not asked (RM518): a row whose `left_aligned` is `False`
+    is asked at the spelling `spelling` gives, since ClinVar files an indel at its leftmost spelling,
+    and one whose spelling this run cannot decide is not asked at all. Its row keeps the resolved
+    coordinate and the key minted from it, so the table still joins the module as authored.
 
     The same expansion `frequencies._alleles_from_resolution` performs, including the off-build skip,
     and deliberately not shared with it: that one filters on gnomAD's build and this one on the
@@ -114,8 +129,9 @@ def _alleles_from_resolution(
     deterministic (Principle 7).
     """
     seen: set[tuple[str, int, str, str]] = set()
-    out: list[tuple[str, str | None, str, int, str, str]] = []
+    out: list[_Allele] = []
     off_build: list[str] = []
+    not_asked: list[str] = []
     for row in rows:
         if row.chrom is None or row.start is None or row.ref is None or not row.alts:
             continue
@@ -140,8 +156,26 @@ def _alleles_from_resolution(
             # cheaper of two honest routes: `clinvar.lookup_clin_sig` does not select it, and widening
             # a reader two other callers share — one of them a query-plan guard asserting the returned
             # dict exactly — to carry a value this table already holds would be the expensive one.
-            out.append((key, row.rsid, row.chrom, row.start, row.ref, alt))
-    return out, off_build
+            asked: tuple[str, int, str, str] | None = coord
+            if spelling is not None and row.left_aligned is False:
+                asked = spelling(*coord)
+            if asked is None:
+                not_asked.append(key)
+                continue
+            out.append((key, row.rsid, row.chrom, row.start, row.ref, alt, asked))
+    return out, off_build, not_asked
+
+
+def _assertion_spelling(rows: list[ResolutionRow], *, offline: bool) -> _Spelling | None:
+    """The leftmost-spelling map for this run, or `None` when no row needs one (RM518).
+
+    The sequence source is the one `enrich()` builds when given none, read through the same window, and
+    built only when a row was judged not left-aligned, so a module with none reads no sequence.
+    """
+    if not any(row.left_aligned is False for row in rows):
+        return None
+    sequences = held_by_one_run(SequenceProxy(offline=offline), offline=offline)
+    return _leftmost_spelling(_grch38_window(sequences.subsequence))
 
 
 def snapshot_dataset(reference: Path | None) -> str:
@@ -223,7 +257,18 @@ def enrich_clinical_assertions(
             raise ClinicalAssertionError(f"existing {assertions_path.name} is invalid: {errors[0]}")
         existing_rows = parsed
 
-    alleles, off_build = _alleles_from_resolution(resolution_rows)
+    alleles, off_build, not_asked = _alleles_from_resolution(
+        resolution_rows, spelling=_assertion_spelling(resolution_rows, offline=offline)
+    )
+    if not_asked:
+        # Warned in both modes and written as no row: nobody asked, which is not ClinVar having no
+        # record (`@unreachable-not-absent`); a `not_found` row would assert the absence.
+        logger.warning(
+            "Clinical-assertion pass did not ask ClinVar about %d allele(s): %s. %s",
+            len(not_asked),
+            _NOT_ASKED_REASON,
+            examples(sorted(set(not_asked))),
+        )
     if off_build:
         # One counted line naming the build, not one per row: an author on GRCh37 needs to know the
         # pass declined rather than that the archive found nothing.
@@ -297,7 +342,7 @@ def enrich_clinical_assertions(
         )
 
     try:
-        records = lookup_clin_sig(reference, [(c, s, r, a) for _k, _rs, c, s, r, a in wanted])
+        records = lookup_clin_sig(reference, [asked for *_allele, asked in wanted])
     except Exception as exc:
         return _unusable(exc)
 
@@ -311,8 +356,8 @@ def enrich_clinical_assertions(
     missing: list[str] = []
     #: Alleles whose recorded absence this run has answered — see the withdrawal below.
     answered: set[str] = set()
-    for key, rsid, chrom, start, ref, alt in wanted:
-        found = records.get((chrom, start, ref, alt), [])
+    for key, rsid, chrom, start, ref, alt, asked in wanted:
+        found = records.get(asked, [])
         if not found:
             missing.append(key)
             # A `not_found` row is a FACT — the archive was consulted and has no record for this

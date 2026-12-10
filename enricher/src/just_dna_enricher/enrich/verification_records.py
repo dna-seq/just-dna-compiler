@@ -15,7 +15,7 @@ from just_dna_enricher.civic_refutation import (
     REFUTATION_WITHOUT_CLAIM,
     RefutationFinding,
 )
-from just_dna_enricher.clinical import ClinSigConflict
+from just_dna_enricher.clinical import ClinSigConflict, _misses_detail
 from just_dna_enricher.clinvar import clinvar_dataset_label
 from just_dna_enricher.currency import CurrencyCheck, summarize_currency
 from just_dna_enricher.grch37 import BuildDiagnosisResult
@@ -115,6 +115,7 @@ def _verification_records(
     rsid_unanswered: tuple[str, str] | None = None,
     hla: HlaAssignmentCheck | None = None,
     written_only: bool = False,
+    clin_sig_misses: Sequence[tuple[str, str]] = (),
 ) -> list[VerificationRecord]:
     """The checks this pass puts, as records `verification.json` can carry (RM45).
 
@@ -289,7 +290,14 @@ def _verification_records(
                 findings=len(clin_sig_conflicts),
                 source="clinvar",
                 release=clinvar_release,
-                detail=_clin_sig_detail(clin_sig_conflicts),
+                # The conflicts, then what was not compared and why (RM518): `subjects` counts the
+                # compared values only, so a miss is otherwise invisible here.
+                detail="; ".join(
+                    part
+                    for part in (_clin_sig_detail(clin_sig_conflicts), _misses_detail(clin_sig_misses))
+                    if part
+                )
+                or None,
             )
         )
 

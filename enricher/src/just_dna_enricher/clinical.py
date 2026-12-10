@@ -54,6 +54,8 @@ from just_dna_enricher.pubmind import (
     lookup_pubmind_calls,
     pubmind_dataset_label,
 )
+from just_dna_enricher.sequences import left_normalize
+from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
 
@@ -305,6 +307,29 @@ class PlannedComparison:
         return (self.variant.variant_key or "", self.variant.genotype)
 
 
+#: A resolved allele `(chrom, start, ref, alt)` → the spelling to ask an authority at, or `None` when this
+#: run cannot decide it (RM518). Applied only to a row whose `left_aligned` is `False`.
+_Spelling = Callable[[str, int, str, str], tuple[str, int, str, str] | None]
+
+#: Why a planned comparison put no question, or got no answer (RM518 part 1). Lane-local words for one
+#: free-text `detail`, never a vocabulary: no field carries them.
+_MISS_NONE_HELD = "none_held"
+_MISS_NOT_ASKED = "not_asked"
+_MISS_NO_ALT = "no_alt"
+
+
+def _leftmost_spelling(read_window: Callable[[str, int, int], str | None] | None) -> _Spelling:
+    """Ask at the spelling `left_normalize` gives with this run's sequence source (RM518).
+
+    ClinVar's VCF files an indel at its leftmost spelling, so a row the enricher judged not left-aligned
+    (`ResolutionRow.left_aligned` is `False`, RM270) is joined at the spelling the archive uses while its
+    authored cells stay as written. With no readable sequence an indel's leftmost spelling is undecided,
+    and the row is not asked: a comparison at the authored spelling would find nothing and read as an
+    archive that has no record.
+    """
+    return lambda chrom, start, ref, alt: left_normalize(chrom, start, ref, alt, read_window)
+
+
 def comparison_plan(
     variants: list[VariantRow],
     resolution_rows: list[ResolutionRow],
@@ -327,6 +352,26 @@ def comparison_plan(
     that come out of it are deterministic (Principle 7). The third element is a count rather than a
     silence: a resolved row naming no ALT is a question nobody could put, not a question answered
     with nothing.
+
+    It asks at each row's recorded spelling. `enrich()`'s ClinVar leg asks a right-shifted indel at its
+    leftmost spelling instead (RM518), through `_plan`; the CIViC legs and PubMind still ask here.
+    """
+    plan, wanted, misses = _plan(variants, resolution_rows, authored=authored, spelling=None)
+    return plan, wanted, len(misses)
+
+
+def _plan(
+    variants: list[VariantRow],
+    resolution_rows: list[ResolutionRow],
+    *,
+    authored: Callable[[VariantRow], str | None],
+    spelling: _Spelling | None,
+) -> tuple[list[PlannedComparison], list[tuple[str, int, str, str]], list[tuple[str, str]]]:
+    """`comparison_plan` with the spelling map and the misses as `(variant_key, reason)` (RM518).
+
+    The effect allele is chosen in the authored frame, where the genotype was written, and only the
+    chosen targets are respelled. A row whose any target has no decidable spelling is not asked at all:
+    asking about some ALTs of a locus-wide comparison could report a conflict the whole locus would not.
     """
     resolved: dict[str, list[ResolutionRow]] = {}
     for row in resolution_rows:
@@ -336,7 +381,7 @@ def comparison_plan(
     wanted: list[tuple[str, int, str, str]] = []
     seen: set[tuple[str, int, str, str]] = set()
     plan: list[PlannedComparison] = []
-    no_record = 0
+    misses: list[tuple[str, str]] = []
     for variant in variants:
         cell = authored(variant)
         if not cell or variant.variant_key not in resolved:
@@ -345,24 +390,30 @@ def comparison_plan(
             alts = [a.strip() for a in (row.alts or "").split(",") if a.strip()]
             chosen = _effect_allele(variant, row.ref or "", alts)
             targets = [(row.chrom, row.start, row.ref, alt) for alt in ([chosen] if chosen else alts)]
+            if not targets:
+                # Resolved, but nothing to ask: the row names no ALT at this locus. Counted, not
+                # dropped — an unasked question is not an answered one.
+                misses.append((variant.variant_key or "", _MISS_NO_ALT))
+                continue
+            if spelling is not None and row.left_aligned is False:
+                respelled = [spelling(*target) for target in targets]
+                if any(target is None for target in respelled):
+                    misses.append((variant.variant_key or "", _MISS_NOT_ASKED))
+                    continue
+                targets = list(dict.fromkeys(t for t in respelled if t is not None))
             for target in targets:
                 if target not in seen:
                     seen.add(target)
                     wanted.append(target)
-            if targets:
-                plan.append(
-                    PlannedComparison(
-                        variant=variant,
-                        authored=cell,
-                        targets=tuple(targets),
-                        locus_wide=chosen is None,
-                    )
+            plan.append(
+                PlannedComparison(
+                    variant=variant,
+                    authored=cell,
+                    targets=tuple(targets),
+                    locus_wide=chosen is None,
                 )
-            else:
-                # Resolved, but nothing to ask: the row names no ALT at this locus. Counted, not
-                # dropped — an unasked question is not an answered one.
-                no_record += 1
-    return plan, wanted, no_record
+            )
+    return plan, wanted, misses
 
 
 @dataclass
@@ -442,13 +493,40 @@ def compare_clin_sig(
     disagree with. `effective_clin_sig` is used rather than the raw column so a legacy row that set
     only the `pathogenic`/`benign` booleans is covered too.
     """
+    return _compare_clin_sig(variants, resolution_rows, reference=reference, spelling=None)[0]
+
+
+def _compare_clin_sig(
+    variants: list[VariantRow],
+    resolution_rows: list[ResolutionRow],
+    *,
+    reference: Path | None,
+    spelling: _Spelling | None,
+) -> tuple[ClinSigComparison | None, list[tuple[str, str]]]:
+    """`compare_clin_sig`, asking a right-shifted indel at `spelling`, and its misses (RM518).
+
+    The misses are `(variant_key, reason)`, one per comparison `no_record` counts, built where it is
+    counted, so the record's detail and its count cannot disagree.
+    """
     if reference is None:
         logger.info("ClinVar clin_sig cross-check skipped: no snapshot provisioned this run.")
-        return None
+        return None, []
 
-    plan, wanted, no_record = comparison_plan(variants, resolution_rows)
+    plan, wanted, misses = _plan(
+        variants, resolution_rows, authored=lambda variant: variant.effective_clin_sig, spelling=spelling
+    )
+    not_asked = [key for key, reason in misses if reason == _MISS_NOT_ASKED]
+    if not_asked:
+        # Warned in both modes: an indel nobody could ask about is not one ClinVar has no record for
+        # (`@unreachable-not-absent`).
+        logger.warning(
+            "ClinVar clin_sig cross-check did not ask about %d authored value(s): %s. %s",
+            len(not_asked),
+            _NOT_ASKED_REASON,
+            examples(sorted(set(not_asked))),
+        )
     if not wanted:
-        return ClinSigComparison(no_record=no_record)
+        return ClinSigComparison(no_record=len(misses)), misses
     try:
         records = lookup_clin_sig(reference, wanted)
     except Exception as exc:
@@ -461,7 +539,7 @@ def compare_clin_sig(
             reference,
             exc,
         )
-        return None
+        return None, []
 
     conflicts: list[ClinSigConflict] = []
     compared = 0
@@ -484,7 +562,7 @@ def compare_clin_sig(
         authored_by_subject[subject] = authored
         pooled.setdefault(subject, []).extend(record for _t, record in candidates)
         if not candidates:
-            no_record += 1
+            misses.append((subject[0], _MISS_NONE_HELD))
             continue
         compared += 1
         if authored_camp in {"undecided", "orthogonal"}:
@@ -529,10 +607,39 @@ def compare_clin_sig(
             )
     return ClinSigComparison(
         compared=compared,
-        no_record=no_record,
+        no_record=len(misses),
         conflicts=conflicts,
         subjects=_concordance_subjects(pooled, conflicted, authored_by_subject, reference),
-    )
+    ), misses
+
+
+#: Why a right-shifted indel was not asked (RM518): the clause the warning and the record's detail share.
+_NOT_ASKED_REASON = (
+    "their resolved spelling is not left-aligned and no reference sequence was readable to find the "
+    "leftmost spelling ClinVar files them under"
+)
+
+
+def _misses_detail(misses: Sequence[tuple[str, str]]) -> str | None:
+    """The ClinVar cross-check's misses, grouped by reason, for the record's `detail` (RM518 part 1).
+
+    `subjects` counts what was compared, so without this a module whose every value was compared and one
+    where some found no record read alike in `verification.json`.
+    """
+    parts = []
+    for reason, sentence in (
+        (
+            _MISS_NONE_HELD,
+            "authored clin_sig value(s) had no ClinVar record at their resolved coordinate, so they "
+            "were not compared",
+        ),
+        (_MISS_NOT_ASKED, f"authored clin_sig value(s) were not asked about: {_NOT_ASKED_REASON}"),
+        (_MISS_NO_ALT, "authored clin_sig value(s) resolved to a locus naming no ALT to ask about"),
+    ):
+        keys = [key for key, why in misses if why == reason]
+        if keys:
+            parts.append(f"{len(keys)} {sentence}: {examples(list(dict.fromkeys(keys)))}")
+    return "; ".join(parts) or None
 
 
 def _representative(records: list[dict], authored: str) -> dict | None:
