@@ -2145,6 +2145,8 @@ each is on this side:
 **Every published code**, by the surface it comes from. Everything not in the table above is
 actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 
+- **rsID currency** (enricher) — `rsid_served_without_placement` means eutils serves the requested
+  id without a placement and the history lane has supplied no unsupported record for it.
 - **HLA release witness** (enricher) — `hla_allele_deleted` quotes the deletion description.
   `hla_allele_not_assigned` names the release in which the authored name has no assignment.
 - **spec directory / `module_spec.yaml`** — `table_file_misplaced`, `table_file_near_miss`,

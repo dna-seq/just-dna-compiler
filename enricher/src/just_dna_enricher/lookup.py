@@ -45,16 +45,19 @@ from just_dna_enricher.clients import CLIENT_FIELDS as CLIENT_FIELDS
 from just_dna_enricher.clients import LookupClients as LookupClients
 from just_dna_enricher.clinvar import lookup_clin_sig
 from just_dna_enricher.clinvar import lookup_loci as clinvar_lookup_loci
+from just_dna_enricher.dbsnp_history import currency_history
 from just_dna_enricher.ensembl import EnsemblResolver, _capture_replay_reasons
 from just_dna_enricher.eutils import EutilsClient, is_missing
 from just_dna_enricher.gnomad import GnomadClient
 from just_dna_enricher.grch37 import GRCH37_BUILD, Grch37Client, RsidRecovery, recover_rsid
 from just_dna_enricher.identifiers import (
     GeneStatus,
+    IdentifierUnavailable,
     OntologyClient,
     RsidStatus,
     TraitStatus,
-    check_rsids,
+    _check_rsids_with_history,
+    history_status,
 )
 from just_dna_enricher.literature import (
     CrossrefClient,
@@ -249,6 +252,7 @@ def lookup_variant(
     ensembl_cache: Path | None = None,
     clinvar_cache: Path | None = None,
     pubmind_cache: Path | None = None,
+    dbsnp_history_cache: Path | None = None,
     clients: LookupClients | None = None,
     rsid_index: Path | None = None,
 ) -> VariantHint:
@@ -278,6 +282,7 @@ def lookup_variant(
     with _lookup_clients(clients) as clients:
         remote = None if offline else clients.snapshots
         clinvar_sites = _ClinVarSites()
+        _check_rsid_currency(hint, rsid, clients, offline=offline, dbsnp_history_cache=dbsnp_history_cache)
         _lookup_from_cache(
             hint,
             rsid,
@@ -299,12 +304,11 @@ def lookup_variant(
             # searched was a local snapshot that did not contain it. An advisory tool that answers "no"
             # where the pass it advises on answers "6:26090951" is worse than one that answers nothing.
             _lookup_live_loci(hint, rsid, clients)
-            _check_rsid_currency(hint, rsid, clients)
-            if frequencies:
-                _lookup_frequencies(hint, clients, alts)
-        else:
+        if frequencies and not offline:
+            _lookup_frequencies(hint, clients, alts)
+        if offline:
             hint.findings.append(
-                Finding(None, None, "info", "offline: rsID currency and frequencies were not checked")
+                Finding(None, None, "info", "offline: live dbSNP currency and frequencies were not checked")
             )
 
         _lookup_clin_sig(hint, clinvar_cache, remote, clinvar_sites, (chrom, start, ref, alts))
@@ -587,14 +591,54 @@ def _lookup_live_loci(hint: VariantHint, rsid: str | None, clients: LookupClient
     )
 
 
-def _check_rsid_currency(hint: VariantHint, rsid: str | None, clients: LookupClients) -> None:
+def _check_rsid_currency(
+    hint: VariantHint,
+    rsid: str | None,
+    clients: LookupClients,
+    *,
+    offline: bool,
+    dbsnp_history_cache: Path | None,
+) -> None:
     """dbSNP is the oracle for merge status — Ensembl 400s on some merged ids and would misreport."""
     if not rsid:
         return
-    statuses = check_rsids([rsid], client=clients.ensure("eutils", EutilsClient))
-    if not statuses:
+    live = None
+    if offline:
+        history = currency_history([rsid], dbsnp_history_cache)
+    else:
+        try:
+            [live], history = _check_rsids_with_history(
+                [rsid],
+                client=clients.ensure("eutils", EutilsClient),
+                dbsnp_history_cache=dbsnp_history_cache,
+                compare_history=True,
+            )
+        except IdentifierUnavailable as exc:
+            history = currency_history([rsid], dbsnp_history_cache)
+            if history_status(rsid, history) is None:
+                raise
+            hint.findings.append(Finding(None, "rsid", "info", f"eutils could not be asked: {exc}"))
+    historical = history_status(rsid, history)
+    if history is not None:
+        hint.checked.add("dbsnp_history")
+        hint.snapshots["dbsnp_history"] = str(history.path)
+    if live is not None:
+        if (warning := live.warning) is not None:
+            hint.findings.append(Finding(None, "rsid", "warning", warning))
+        if historical is not None and (live.state, live.current) != (historical.state, historical.current):
+            hint.findings.append(
+                Finding(
+                    None,
+                    "rsid",
+                    "warning",
+                    f"eutils reports {rsid} as {live.state} ({live}). dbsnp_history reports: {historical}.",
+                )
+            )
+            return
+    status = historical or live
+    if status is None:
         return
-    hint.rsid_status = statuses[0]
+    hint.rsid_status = status
     if hint.rsid_status.state == "live":
         return
     hint.findings.append(Finding(None, "rsid", "warning", str(hint.rsid_status)))

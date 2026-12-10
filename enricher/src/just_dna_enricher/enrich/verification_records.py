@@ -19,7 +19,6 @@ from just_dna_enricher.clinical import ClinSigConflict
 from just_dna_enricher.clinvar import clinvar_dataset_label
 from just_dna_enricher.currency import CurrencyCheck, summarize_currency
 from just_dna_enricher.grch37 import BuildDiagnosisResult
-from just_dna_enricher.identifiers import RsidStatus
 from just_dna_enricher.ipd_imgt_hla import HlaAssignmentCheck
 from just_dna_enricher.licensing import IPD_IMGT_HLA_TERMS
 from just_dna_enricher.placement import PlacementCheck
@@ -107,7 +106,7 @@ def _verification_records(
     civic_ref: Path | None,
     verify_rsids: bool,
     rsid_subjects: int,
-    stale_rsids: list[RsidStatus],
+    rsid_findings: int,
     pairs: PairCheck,
     pair_release: tuple[str | None, str | None],
     placement: PlacementCheck,
@@ -378,7 +377,7 @@ def _verification_records(
             ran(
                 "rsid_currency",
                 subjects=rsid_subjects,
-                findings=len(stale_rsids),
+                findings=rsid_findings,
                 source="dbsnp",
             )
         )

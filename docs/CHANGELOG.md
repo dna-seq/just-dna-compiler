@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-10 — RM515: a placement-less rsID can be identified as withdrawn in either mode (a minor, for 0.12)
+
+When dbSNP serves an rsID without a placement, the currency check consults the installed
+`dbsnp_history` snapshot. For rs2152382691, build 157 supplies the same withdrawn resolution row
+online and offline. Without a matching unsupported record, the id stays live with a
+`rsid_served_without_placement` warning. Variant lookup also reports history offline and shows both
+sources when eutils and the snapshot disagree.
+
 ## 2026-12-10 — RM516: hosts can map GRCh38 RefSeq accessions with the format package (a minor, for 0.12)
 
 `just_dna_format.vrs.REFSEQ_GRCh38` maps a versioned RefSeq primary accession to its chromosome,

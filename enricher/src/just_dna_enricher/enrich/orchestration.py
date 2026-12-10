@@ -68,7 +68,11 @@ from just_dna_enricher.currency import (
     comparable_labels,
     unchecked_sentences,
 )
-from just_dna_enricher.dbsnp_history import HistoryAnswers, lookup_history
+from just_dna_enricher.dbsnp_history import (
+    HistoryAnswers,
+    lookup_history,
+    place_unsupported,
+)
 from just_dna_enricher.download import ensure_clinvar_snapshot, ensure_snapshot
 from just_dna_enricher.enrich.build_declaration import spec_genome_build
 from just_dna_enricher.enrich.outcome import (
@@ -111,7 +115,12 @@ from just_dna_enricher.eutils import EutilsClient, EutilsError
 from just_dna_enricher.events import authored_event
 from just_dna_enricher.gnomad import GnomadClient, GnomadError
 from just_dna_enricher.grch37 import Grch37Client, diagnose_wrong_build, summarize_build_diagnoses
-from just_dna_enricher.identifiers import IdentifierUnavailable, RsidStatus, check_rsids
+from just_dna_enricher.identifiers import (
+    IdentifierUnavailable,
+    RsidStatus,
+    _check_rsids_with_history,
+    check_rsids,
+)
 from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     DRAFTED_LAYERS,
@@ -127,6 +136,7 @@ from just_dna_enricher.locations import (
     resolve_civic_reference,
     resolve_clinvar_gkm_reference,
     resolve_clinvar_reference,
+    resolve_dbsnp_history_reference,
     resolve_ensembl_reference,
     resolve_pubmind_reference,
 )
@@ -312,7 +322,7 @@ def enrich(
     keeps the lane's ladder. An index is read only when it pins the core, and the answer is the scan's
     either way. Nothing here builds one (`cache rebuild --only ensembl_rsid_index`).
 
-    `dbsnp_history_cache` selects the sole dbSNP history directory for offline Ensembl misses.
+    `dbsnp_history_cache` selects the sole dbSNP history directory for offline Ensembl misses and rsID currency.
     With `None`, the lookup uses `JUST_DNA_DBSNP_HISTORY_CACHE` or the lane under the cache base.
 
     `mint_vrs` stamps a `ga4gh:VA.…` allele id onto every resolved row (see `vrs.mint_resolution_rows`).
@@ -1288,6 +1298,9 @@ def _run_enrichment(
     snapshot_unreachable = (
         asks_on - rsid_to_loci.keys() if unavailable_source is not None and offline else set()
     )
+    # The dbSNP witness and the merge check share one client, so each rsID's record is fetched once (RM398).
+    # It wraps a caller's `clients.eutils` when there is one (RM404); the wrapper is closed below, never it.
+    dbsnp = _dbsnp_client(eutils) if verify_rsids and not offline else None
     history = HistoryAnswers()
     if offline and reference is not None and "cache" in reverse_maps_read:
         prior = {
@@ -1306,8 +1319,33 @@ def _run_enrichment(
                 rejected=lambda rs, loci: _rejected_by_every_subject(judges[rs], loci, read_window),
                 dbsnp_history_cache=dbsnp_history_cache,
             )
-            rsid_to_loci.update(history.loci)
-            source_of_rsid.update(dict.fromkeys(history.loci, "cache"))
+    # A live placement can already exist for an unsupported id. Confirm its esummary shape
+    # before selecting the historical alleles, so both modes run the same placement writer.
+    early_currency: dict[str, RsidStatus] = {}
+    early_failure: IdentifierUnavailable | None = None
+    if (
+        dbsnp is not None
+        and asks_on
+        and genome_build == "GRCh38"
+        and resolve_dbsnp_history_reference(dbsnp_history_cache) is not None
+    ):
+        try:
+            checked, archives = _check_rsids_with_history(
+                sorted(asks_on), client=dbsnp, dbsnp_history_cache=dbsnp_history_cache
+            )
+        except IdentifierUnavailable as exc:
+            early_failure = exc
+        else:
+            early_currency = {s.rsid: s for s in checked}
+            withdrawn_ids = [s.rsid for s in checked if s.state == "withdrawn"]
+            if archives is not None and withdrawn_ids:
+                history = place_unsupported(
+                    archives, withdrawn_ids, _grch38_base_reader(sequences.subsequence)
+                )
+                for rsid in withdrawn_ids:
+                    rsid_to_loci.pop(rsid, None)
+    rsid_to_loci.update(history.loci)
+    source_of_rsid.update(dict.fromkeys(history.loci, "cache"))
 
     # ── the placement's second witness (RM267) ─────────────────────────────────────────────────
     # Every link above keeps the first answer and none compares it with another. The ClinVar snapshot
@@ -1319,9 +1357,6 @@ def _run_enrichment(
         {v.rsid for v in subjects if v.rsid and _subject_key(v) not in covered} & set(rsid_to_loci)
     )
     clinvar_gkm_ref = resolve_clinvar_gkm_reference(clinvar_gkm_cache) if genome_build == "GRCh38" else None
-    # The dbSNP witness and the merge check share one client, so each rsID's record is fetched once (RM398).
-    # It wraps a caller's `clients.eutils` when there is one (RM404); the wrapper is closed below, never it.
-    dbsnp = _dbsnp_client(eutils) if verify_rsids and not offline else None
     if genome_build != "GRCh38":
         placement = PlacementCheck(not_checked="unsupported")
     else:
@@ -1361,9 +1396,7 @@ def _run_enrichment(
             fresh_loci,
             {
                 rsid: (
-                    "dbsnp"
-                    if rsid in history.loci and rsid not in history.current
-                    else resolution_authority(source_of_rsid.get(rsid))
+                    "dbsnp" if rsid in history.withdrawn else resolution_authority(source_of_rsid.get(rsid))
                 )
                 for rsid in fresh_rsids
             },
@@ -1711,7 +1744,7 @@ def _run_enrichment(
                 wider = _wider_answer(
                     offered, [lo for piece, source, _ in written for lo in (piece, source)], genome_build
                 )
-                from_unsupported = v.rsid in history.loci and v.rsid not in history.current
+                from_unsupported = v.rsid in history.withdrawn
                 for i, (locus, source_locus, aligned) in enumerate(written):
                     witness, verdict = placement.row_columns(v.rsid, source_locus)
                     # RM375: whether the coordinate the module authored (whole, or CPIC's half) spells
@@ -1806,13 +1839,15 @@ def _run_enrichment(
                 unresolved.append(key)
                 no_row_reason[_subject_key(v)] = "not_asked"
             elif genome_build == "GRCh38":
+                src = "cache" if offline or v.rsid in history.withdrawn else "ensembl"
                 out.append(
                     ResolutionRow(
                         variant_key=key,
                         rsid=v.rsid,
                         genome_build=genome_build,
-                        source="ensembl" if not offline else "cache",
-                        source_release=releases.of("ensembl" if not offline else "cache", v.rsid),
+                        source=src,
+                        source_release=releases.of(src, v.rsid),
+                        rsid_status="withdrawn" if v.rsid in history.withdrawn else None,
                         dbsnp_history_release=history.release if v.rsid in history.consulted else None,
                         status="not_found",
                     )
@@ -2268,6 +2303,7 @@ def _run_enrichment(
     # STAMPED onto the rows' provenance columns and reported; the authored label is never replaced,
     # because doing so would migrate `variant_key` by network lookup. See `identifiers.check_rsids`.
     stale_rsids: list[RsidStatus] = []
+    rsid_warnings: list[RsidStatus] = []
     rsid_subjects = 0
     # Why dbSNP never answered, when it did not (RM361): the record is then a skip, never `ran` over
     # subjects nobody asked about with zero findings.
@@ -2283,7 +2319,16 @@ def _run_enrichment(
         asked = sorted(ids)
         rsid_subjects = len(asked)
         try:
-            statuses = check_rsids(asked, client=dbsnp)
+            if early_failure is not None:
+                raise early_failure
+            remaining = [rs for rs in asked if rs not in early_currency]
+            checked = (
+                check_rsids(remaining, client=dbsnp, dbsnp_history_cache=dbsnp_history_cache)
+                if remaining
+                else []
+            )
+            by_id = early_currency | {s.rsid: s for s in checked}
+            statuses = [by_id[rs] for rs in asked if rs in by_id]
         except IdentifierUnavailable as exc:
             # The same rule as the gnomAD block above, and it had no handler at all (RM97): this is a
             # *validation* pass that runs after every other pass has finished and before
@@ -2301,10 +2346,10 @@ def _run_enrichment(
             # row, which says *nobody asked dbSNP*. Stamping `absent` here would assert a negative the
             # run never established — `@unreachable-not-absent`, one column over.
             logger.warning("dbSNP rsID check failed (%s); continuing without rsID verdicts.", exc)
-            statuses = []
+            statuses = [early_currency[rs] for rs in asked if rs in early_currency]
             rsid_unanswered = (
                 could_not_ask_reason(exc),
-                f"dbSNP could not be asked about {rsid_subjects} rsID(s): {exc}",
+                f"dbSNP could not be asked about {rsid_subjects - len(statuses)} rsID(s): {exc}",
             )
         by_rsid = {s.rsid: s for s in statuses}
         for row in fresh_rows if verify_written_only else writable_rows:
@@ -2312,7 +2357,10 @@ def _run_enrichment(
             if status is not None:
                 row.rsid_status = status.state
                 row.rsid_current = status.current
+                if status.source_release is not None:
+                    row.dbsnp_history_release = status.source_release
         stale_rsids = [s for s in statuses if not s.is_current]
+        rsid_warnings = [s for s in statuses if s.warning is not None]
         for status in stale_rsids:
             logger.warning("Stale rsID — %s", status)
     elif verify_rsids:
@@ -2550,6 +2598,7 @@ def _run_enrichment(
         build_diagnoses=build.diagnoses,
         build_not_diagnosed=build.not_checked,
         stale_rsids=stale_rsids,
+        rsid_warnings=rsid_warnings,
         par_twins_dropped=sorted(par_twins_dropped),
         vrs=mint_result,
         unreachable_rsids=sorted(
@@ -2687,23 +2736,29 @@ def _run_enrichment(
             "warnings."
         )
 
-    withdrawn = [s for s in result.stale_rsids if s.is_fatal]
+    # A history-supported withdrawal belongs on its row so validate and compile can refuse it
+    # in both modes (RM501). A retraction with no such row still goes through the enrichment gate.
+    recorded_withdrawals = {r.rsid for r in out if r.rsid_status == "withdrawn" and r.dbsnp_history_release}
+    stale_for_gate = [
+        s for s in result.stale_rsids if not (s.source_release and s.rsid in recorded_withdrawals)
+    ]
+    withdrawn = [s for s in stale_for_gate if s.is_fatal]
     if withdrawn:
-        # Fatal in BOTH modes, unlike every other rsID finding — see `RsidStatus.is_fatal`. Never
-        # produced by the automated check; this fires on a curator-recorded retraction.
+        # Fatal in BOTH modes, unlike every other rsID finding — see `RsidStatus.is_fatal`. A curator
+        # can record a retraction, and an automated history finding without a row has no compile gate.
         raise EnrichmentError(
             f"{len(withdrawn)} authored rsID(s) have been WITHDRAWN from dbSNP: "
-            f"{[str(s) for s in withdrawn]}. A retracted variant may leave the annotation describing "
+            f"{examples([str(s) for s in withdrawn])}. A retracted variant may leave the annotation describing "
             f"nothing, so this refuses in best_effort too — re-key onto a coordinate, or remove the row."
         )
 
-    if mode == "strict" and result.stale_rsids:
+    if mode == "strict" and stale_for_gate:
         # Checked after the ref/allele gates and before the unresolved one: a stale label is a real
         # defect but a milder diagnosis than a row contradicting the genome. Not escalated beyond
         # strict, because `absent` has benign causes too (a very new rsID, or API lag).
         raise EnrichmentError(
-            f"strict enrichment: {len(result.stale_rsids)} authored rsID(s) are no longer current in "
-            f"dbSNP: {[str(s) for s in result.stale_rsids]}. An all-or-nothing artifact should not be "
+            f"strict enrichment: {len(stale_for_gate)} authored rsID(s) are no longer current in "
+            f"dbSNP: {examples([str(s) for s in stale_for_gate])}. An all-or-nothing artifact should not be "
             f"built on an identifier its own source has retired — fix the identifier in variants.csv (or, "
             f"for an id only a meta.csv member names, in that member), "
             f"or author the coordinate instead (a VRS allele id cannot drift). Use "
@@ -2860,7 +2915,7 @@ def _run_enrichment(
                 civic_ref=civic_ref,
                 verify_rsids=verify_rsids,
                 rsid_subjects=rsid_subjects,
-                stale_rsids=stale_rsids,
+                rsid_findings=len(stale_rsids) + len(rsid_warnings),
                 rsid_unanswered=rsid_unanswered,
                 written_only=verify_written_only,
                 pairs=pair_check,

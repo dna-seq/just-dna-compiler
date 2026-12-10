@@ -320,7 +320,7 @@ def _records_for(ref_check, build, **over):
         "clinvar_ref": None,
         "verify_rsids": False,
         "rsid_subjects": 0,
-        "stale_rsids": [],
+        "rsid_findings": 0,
         "pairs": PairCheck(not_checked="nothing_to_check"),
         "pair_release": (None, None),
         "placement": PlacementCheck(not_checked="nothing_to_check"),

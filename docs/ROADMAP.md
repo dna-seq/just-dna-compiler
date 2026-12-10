@@ -2812,6 +2812,15 @@ headers seen) but adds a fourth NCBI surface for a class the lane already answer
 The warning's code names the finding (`@warning-code-names-the-finding`); reuse one if one already names it. **0.12,
 not 0.13**: a consumer hit it, and it is RM514's seam (the lane `enrich()` gains a parameter for).
 
+**Built (2026-12-10, on the `0.12` branch).** The rsID check distinguishes the recorded placement-less
+response from an absent response. It reads the installed history lane, writes the offline withdrawal
+row for an unsupported placement, and reports `rsid_served_without_placement` for an undecided live
+record. Variant lookup reads history in both modes and names conflicting answers without choosing a
+state. The build uses the existing esummary client and history snapshot. It adds no Variation API call
+or authored field.
+
+**Residuals** RM519 (`enrich` reads the `dbsnp_history` lane and writes no `dbsnp` licence row; an exemption states it meanwhile). The lead fixed at the merge what the build left: the four stale descriptions and a test comment (the CLI help, `ResolutionRow.rsid_status`'s description, ENRICHER.md's `dbsnp_history` row and `unanchored_rsids` entry, `test_identifiers.py`), and what the full suite found red (a test helper still passing `stale_rsids`, the lane walk in `test_producers.py`, five new public names without a docstring or a tier-reference line, two of them made private, and SCHEMAS.md's warning-code count). INTEGRATION_0_12.md is opened, as a draft, with `rsid_served_without_placement` in its old-reader breaks table, and `test_old_reader_breaks.py` now measures against `v0.11.0`.
+
 ## RM516 — the GRCh38 RefSeq accession table is private, so a host maps `NC_` names through `just_dna_enricher._refseq`
 
 **Severity** low · **Status** open — **a minor, 0.12**, decided (proposed by triage 2026-12-10; placed by the pm 2026-12-10) ·

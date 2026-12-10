@@ -371,6 +371,9 @@ class EnrichmentResult:
 
     hla_assignment: HlaAssignmentCheck | None = None
 
+    rsid_warnings: list[RsidStatus] = field(default_factory=list)
+    """Served rsIDs with unresolved currency warnings. Their state stays live."""
+
     @property
     def fully_resolved(self) -> bool:
         return not self.unresolved
