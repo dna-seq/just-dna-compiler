@@ -53,7 +53,8 @@ was still open when it landed. No schema moves and no authored column is added.
   `studies.csv` row after the run, by reason (every link a method citation; ClinVar links no PMID; links kept that
   wrote no row); and, where roles are missing, the citations kept unjudged, with the rebuild command when the table
   carries no roles at all. **The hub's ClinVar snapshot carries no roles until the lane is rebuilt with the VCV XML
-  and published**, so until then a draft from it writes the same rows as 0.11 plus the "kept unjudged" line.
+  and published**, so until then a draft from it writes the same rows as 0.11, with the "kept unjudged" line
+  and the no-study finding beside them.
 - A consumer that counted or matched `draft-panel`'s warnings sees the new lines.
 
 ### RM517: `panel_provenance.genes_unmatched` counts only the rows under the block's significance (a corrected derivation)
@@ -69,4 +70,5 @@ was still open when it landed. No schema moves and no authored column is added.
 - New format name: `just_dna_format.derive.under_panel_significance(effective, significance)`, which both tiers call.
 
 ### Still to write at the cut
+
 - The rest of § 1 item by item, the upgrade order, the per-consumer lists and the known issues 0.12 ships with.
