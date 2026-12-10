@@ -2894,6 +2894,28 @@ licence row owed for the rows RM501 and RM515 answer from the lane (moving the l
 
 **Residuals** none yet.
 
+## RM520 — the ClinVar drafter's study dedup key drops `ref`, so the second allele at a position drafts no study row
+
+**Severity** medium · **Status** open — **proposed** (filed by the lead 2026-12-10 while checking RM495 step 3, which
+GPT-6.2 Astra's build found; the pm sizes) · **Owner** enricher (`clinvar_draft._study_rows`) · *related* RM495, RM449,
+S158
+
+**What was seen.** `_study_rows` deduplicates on `(rsid, chrom, start, pmid)`. A study drafted with a coordinate
+(an indel, RM449, or an rsID that names several alleles) carries `ref` too, so two variations at one position with
+different `ref` share that key, and the second one's rows are skipped as already written.
+
+**Reproduced (2026-12-10, the lead, on `0.12` at the RM495 step 3 build; the key is the same on `main`).** On this
+machine's ClinVar snapshot (`data/interim/clinvar`), ATM 370313 (`11:108256251 C>CT`, rs1057516393) and 3653980
+(`11:108256251 CT>C`, no rsID) both link PMIDs 23807571, 25614872 and 28492532. `_study_rows` over the two writes
+three rows, all with `ref` `C`; 3653980's variant row is drafted and has no study. Before RM495 step 3 nothing said
+so; its no-study finding now counts 3653980 under "kept links wrote no row".
+
+**Proposed.** Put `ref` in the key (the coordinate the study row actually carries), so each allele gets its own rows.
+A re-draft of an affected module then appends the missing rows (drafting appends, `@draft-appends`); nothing already
+written moves. Test on the ATM pair's shape, and that a lap 2 appends nothing.
+
+**Residuals** none yet.
+
 ## RM518 — an authored right-shifted indel is asked of ClinVar at its own spelling, and the cross-check's miss is not in `verification.json`
 
 **Severity** medium · **Status** open — **a patch, proposed** (proposed by triage 2026-12-10; the pm sizes) ·
