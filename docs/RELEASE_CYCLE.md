@@ -181,12 +181,27 @@ reported, never asked about, and they never freeze scope.
    added to them with commands that were run. The doc map in `CLAUDE.md` and the docs-site navigation are
    checked against the files. Builders update the reference docs for their own change; nobody else
    re-reads the user guides, so this step does.
+   **A re-run works on copies:** a scratch spec directory and a scratch cache base, never a tracked example
+   under `reference_examples/` and never the enricher's real cache base or answer store (desk #627: on
+   2026-11-28 a guide re-run wrote into a tracked example). The superseded upgrade note moves to
+   `docs/history/` here: `python3 .claude/cut-release.py archive-note 0.N` moves it, re-points every link to
+   it and updates the site's Upgrading group, and lists the prose that still calls it the live note.
 9. **The cut**, at **zero active items**: versions and floors, the lock, the CHANGELOG cut heading, the
    release record (measured by sweeps; a toolchain move is declared only from a sweep that holds the
    compiler fixed), the INTEGRATION file finished, the branch merged into `main`, the dists built and
    checked, and the cache-lane gates green (§ Patches; a lane with a repository and nothing published in
    it blocks the cut). Publishing to PyPI stays the maintainer's; step 10 follows the publish.
    Write the enricher's `DERIVATION_RECORDS` entry for this release.
+   **The sweep's BEFORE side runs the third-party versions `uv.lock` names** (polars above all), installed
+   beside the previous release's wheels. A BEFORE built under another polars moves every parquet's bytes
+   and reads as this release's change (desk #627: on 2026-11-28 every result moved until it was rebuilt).
+   **The mechanical half is a script**, `.claude/cut-release.py` (desk #627). `prep VERSION` sets the
+   versions and floors by one number per cut, regenerates the lock and writes the CHANGELOG cut heading.
+   `close VERSION --shipped RMa,RMb,…` closes the minor's roadmap file into `docs/history/`, opens the
+   next one, moves each shipped item to ROADMAP_HISTORY and its index row to ✅, and re-points every
+   link that moved. Every sentence a person writes is left marked with an HTML comment reading
+   `cut-release: fill`, and `check` lists them. `schema/tests/test_cut_release.py` fails while one is left. It never writes the
+   release or derivation record, which are measured.
    - **A minor absorbs what lands while its cut is open, and waits only for minor-sized fixes in progress** (the
      maintainer, 2026-12-04, at the 0.10.0 re-cut): "Rule is: if a minor sized fix lands or is inprogress during
      minor cut open, minor absorbs it (due to cost of minor), patches can land separately, but if also landed during
@@ -197,7 +212,8 @@ reported, never asked about, and they never freeze scope.
      redone to take a minor-sized fix (0.10.0 was cut again on 2026-12-04 for RM498 and desk #469).
 10. **After the publish** (added 2026-11-05: at 0.8.0 the tag, the GitHub release and the docs refresh were
     all missing hours after the publish). Once the maintainer has published, the lead does all three
-    without asking:
+    without asking (`python3 .claude/cut-release.py notes X.Y.Z` writes the notes skeleton and prints the
+    tag and release commands):
     - **The tag**: `vX.Y.Z` on the cut commit on `main`, annotated, naming each package's version
       (`just-dna-format 0.8.0, just-dna-compiler 0.8.0, just-dna-enricher 0.8.0`), and pushed.
     - **The GitHub release** on that tag (`gh release create vX.Y.Z --title "X.Y.Z — <one line>"
