@@ -2482,6 +2482,18 @@ variation, excluding trait context. The separate citations release still supplie
 the XML provenance and counts, and the reader withholds the role on older snapshots. A lane rebuild
 fetches all three inputs and publishes only the derived snapshot. The drafter still uses RM494.
 
+**Measured (2026-12-10, the lead).** Step 1, a stdlib `iterparse` pass over the bulk release
+`ClinVarVCVRelease_00-latest.xml.gz` (release 2026-11-29, md5 `0a0d4d4bfeabf093f13c7ba0d046ec22`, sha256
+`37ea5cd07cffbf9ec4eccc25f07bf9503595e0c2d74629911f17a7a20ac584e4`): 4,714,192 `VariationArchive` records, and the
+nesting the efetch reads showed, an assertion-method citation sitting in an SCV's `AttributeSet` beside its
+`<Attribute Type="AssertionMethod">` (3,448,236 such sets carry a PubMed citation; 864 `public definition` sets, all
+in trait context, are the only other kind). Of its 14,330,089 (variation, PMID) pairs, 9,836,482 occur in trait
+context only, 2,981,091 are `only`, 62,226 `partly` and 1,450,290 `never`. Step 2's builder on that file and the
+verified 2026-11-17 `var_citations.txt` (4,210,619 PubMed links): `only` 2,980,032, `partly` 62,226, `never` 1,167,264,
+unanswered 1,097 (1,061 links the XML does not hold, release skew, and 36 the XML cites in trait context only; the
+partial read had found none of the latter). Every one of the 4,210,619 roles equals the probe's independent pass.
+Peak RSS 1,019 MiB, wall time 61 minutes, niced, beside a full test suite and the probe's own pass of the same file.
+
 **Residuals** none yet: the item stays open for step 3, which builds with RM517 after 0.12's interview.
 
 ## RM497 — a module with two weight scales can say so only in `weighting.note`, so a consumer sums them
