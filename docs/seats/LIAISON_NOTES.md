@@ -10,7 +10,10 @@ The liaison's working state, rewritten to the present before each reset.
    `/data/just-dna-cache` is deleted that day, and the clones in `/data/sources` move to the new SSD (path to be
    announced: then fix the liaison state file's clone paths for vrs-python, polars and the rest). **After it, every
    cache lane is pulled again; this seat hashes each against the hub (`lanehash.py` shape: HF `paths-info` LFS sha256
-   vs a full read) and tells the lead which differ.** Until then pull nothing into `/data`. Found by this seat on
+   vs a full read) and tells the lead which differ.** The pass also reads the clone's own rebuild trees against their
+   `release.json`: the lead found `data/caches/rebuild-2026-12-01/clinvar/var_citations.txt` at da409b1f… against a
+   recorded b1ba2af8…, with invalid UTF-8 (649028904; the 11-17 copy matches), so check that rebuild's
+   `citations.parquet` against the hub's and against one built from the 11-17 copy. Until then pull nothing into `/data`. Found by this seat on
    2026-12-08: 5 of 25 Ensembl lane parquets wrong (647948864), bad pages one per 128 (647991829); the registry lead
    re-pulled the lane and the GRCh38 FASTA on 12-08 (648096345, 25/25 equal), but the same disk. The lead found
    `opentargets` failing three tests too (648013142): it rides the Friday re-pull. The lead checked dbsnp_history
