@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-10 15:30 CET (0.11.0 cut; the publish is next). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-10 18:40 CET (0.11.0 released; #627 built). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -43,27 +43,21 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **0.11.0 cut, 2026-12-10 ~15:30 CET (session 536b94b6): cut commit 65c7dd08 on `main` (0.11 merged in, both
-  pushed); the publish is the person's next.** Done this session: ENRICHING's dbsnp_history section, every command
-  run (427dc735 and its follow-up, the pull on a scratch base); RM511-RM513 filed on main (c8bafad5) as homes for RM502's two
-  residuals and RM481's; ROADMAP_0_11 closed into history/, 20 items to ROADMAP_HISTORY § The 0.11 minor with SHIPPED
-  and grammar Residuals lines, ROADMAP_0_12 opened (RM496 + methylation and after; lists the pm's 0.12 list),
-  RM_TOC rows moved, links re-pointed (33da8d8d); INTEGRATION_0_11 status, nav, § 4 (RM511-513), CHANGELOG cut
-  entry (81c199d6). No code since the green sweep at 8a53d7d6, so no re-run. `dist/` holds the six 0.11.0 files,
-  twine PASSED (sha256 in the session scratchpad; rebuild with `bash scripts/build-dists.sh` if the move loses
-  them). Network gates 30/30 (dbsnp_history included). CI at 65c7dd08 failed `ruff format` (one line, RM502 part 4), fixed in 522abb53; **CI 48558747181 green at
-  16c0734f**, where the dists were rebuilt (twine PASSED); gates line in the CHANGELOG (00bd5bd6). pm told (648893668).
-  **After the publish:** tag `v0.11.0` on 16c0734f (the commit the dists were built from), GitHub release, README/CLAUDE.md "current release" lines, archive
-  nothing else (INTEGRATION_0_11 stays live until 0.12). The pm opens 0.12's scope at the publish.
+- **0.11.0 released 2026-12-10** (PyPI 14:49 UTC, the person; the six files match the dists built at 16c0734f byte
+  for byte). Tag `v0.11.0` on 16c0734f, pushed; GitHub release up (notes in the session scratchpad,
+  `release_notes_0_11_0.md`); CLAUDE.md's doc map says no minor branch is open (7273f976). README already named 0.11.0
+  at the cut. pm told (648921600); 0.12's scope is the pm's. **Still stale:** LEAD.md and PM.md name
+  `docs/ROADMAP_0_11.md` as the open minor's file; LEAD.md's fix goes through `change-priming` (unattended), PM.md is
+  the pm's (told).
 - **Leak words: done 2026-12-10 16:50 CET.** `.leak_words` written (git-excluded, local only: **refill it after
   Friday's move** if the clone is re-made). Its readers are claim.sh (refuses), chatleak (counts) and land.sh (refuses
   outgoing commits), so it leaves out the hostname (already in seat notes, and a month) and the chat server's
   message-id form; zero tracked hits. `_D1` claimed on origin; pm told (648916382). The next decision claims D2.
-- **Desk #627, the cut-release script: in flight (unattended, decided by its default).** Scope: skeletons and three
-  RELEASE_CYCLE lines only. Mechanical edits only (versions, floors, `uv lock`, `git mv` of the roadmap files, link
-  re-pointing, nav, RM_TOC rows, CHANGELOG heading); prose naming the current release is listed, never rewritten;
-  never a stub in `release_records.py`/`derivation_records.py`. Stages match the cut's commits (prep, close,
-  after-publish), re-runnable, commit nothing. Verified by replay at `33da8d8d^` and at the 0.10.0 cut.
+- **Desk #627 done** (22a2d694): `.claude/cut-release.py prep|archive-note|close|notes|check`. Use it at the 0.12 cut.
+  Replays at 33da8d8d^, be5e2ea4^, 9d1f68dc^, 3409cb84^ matched the hand edits; worktrees `replay-010`, `replay-011`
+  unlocked: `git -C /data/sources/just-dna-compiler worktree remove --force .worktrees/replay-010 && git -C
+  /data/sources/just-dna-compiler worktree remove --force .worktrees/replay-011` (each holds an untracked `.venv` and a
+  copy of the script). #627, #628, #647 marked Taken on the desk.
 - **0.11, 2026-12-08 08:05 CET (session 86eef81d, unattended): every cut step that needs no hub is done; head e012ae22
   (pushed), CI 48007588658 dispatched there (the run at 3409cb84 was green).** Versions 0.11.0, floors, lock;
   RELEASE_RECORDS and DERIVATION_RECORDS["0.11.0"] measured (9d1f68dc, evidence 983faa46; RM508 added to the
