@@ -290,7 +290,7 @@ upgrade note is [INTEGRATION_0_10.md](history/INTEGRATION_0_10.md). Publishing t
   RM490, a known issue of the first cut, is fixed inside this one.
 - **Residuals:** `ROADMAP_0_10.md` closed into [history/](history/ROADMAP_0_10.md); the items' records are in
   [ROADMAP_HISTORY § The 0.10 minor](ROADMAP_HISTORY.md#the-010-minor), each with its `**Residuals**`.
-  [ROADMAP_0_11.md](ROADMAP_0_11.md) holds 0.11's fifteen items and the methylation minor. INTEGRATION_0_9 moved to
+  [ROADMAP_0_11.md](history/ROADMAP_0_11.md) holds 0.11's fifteen items and the methylation minor. INTEGRATION_0_9 moved to
   [history/](history/INTEGRATION_0_9.md).
 - **Gates at this cut:** the suite (8710 passed, 152 skipped, none red, with RM499 in), strict docs, the network gates
   (`test_prerelease_gates.py`, 28) and the `-m network` tests green; the live run's two reds were ClinVar-GKM's line
@@ -4610,7 +4610,7 @@ corpus was written — so they were authored that way and nothing could say so.
 
 The corpus is now **13 files and 228 scenarios**, 118 registry-tagged and 110 structural, with 182
 quoted phrases checked against real string literals. **RM149 stays open**: still a draft nobody has
-read, and the second addendum in [ROADMAP_0_8.md](ROADMAP_0_11.md#rm149--expected-behaviour-lives-in-prose-and-the-prose-is-where-two-readers-split)
+read, and the second addendum in [ROADMAP_0_8.md](ROADMAP_0_12.md#rm149--expected-behaviour-lives-in-prose-and-the-prose-is-where-two-readers-split)
 carries the two scoping questions it answered with a measurement — why refusals without a code have no
 registry to walk, and why the phrase check's file scope is right.
 

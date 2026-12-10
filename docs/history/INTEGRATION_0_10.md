@@ -310,7 +310,7 @@ The consumer most of 0.10's enricher work was built for (S156, S157, S161, S162,
 
 ## 4. Known issues
 
-What 0.10 ships with, known and not fixed. Each line names its item in [ROADMAP_0_11.md](../ROADMAP_0_11.md);
+What 0.10 ships with, known and not fixed. Each line names its item in [ROADMAP_0_11.md](ROADMAP_0_11.md);
 [RM_TOC.md](../RM_TOC.md) has its state. None returns a wrong answer; each withholds, warns too little, or costs time.
 
 - **RM472** — the answer store keeps an anchored indel's raw REST record, so a replay on a host with no sequence
