@@ -64,9 +64,9 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   `AttributeSet` end; the XML as the rebuild's third half, never published; CLI `--vcv-xml` / `--download-vcv-xml`;
   reader `clinvar.assertion_method_for`. **QC:** run the full suite, the publish `--dry-run` (the XML not in the
   list), and the builder on the real 6.1 GB XML (memory, time) before merging. Then step 3 with RM517 in one build
-  (both `clinvar_draft`), default (a) if desk #694 is still open. A record cutter (`cut.py`, comm python3, in
-  `data/interim/rm495-slice/`) still looks for S174's two records (933226, 1807413); optional, add them to the fixture
-  if it finds them. Kit pin v0.1.359.
+  (both `clinvar_draft`), default (a) if desk #694 is still open. The record cutter found S174's two records (933226,
+  1807413; `data/interim/rm495-slice/recs/`, gone Friday): add them to the fixture in the build worktree after Codex
+  exits, before landing, re-running the RM495 tests. Kit pin v0.1.359.
 - **0.11.0 released 2026-12-10** (PyPI 14:49 UTC, the person; the six files match the dists built at 16c0734f byte
   for byte). Tag `v0.11.0` on 16c0734f, pushed; GitHub release up (notes in the session scratchpad,
   `release_notes_0_11_0.md`); CLAUDE.md's doc map says no minor branch is open (7273f976). README already named 0.11.0
