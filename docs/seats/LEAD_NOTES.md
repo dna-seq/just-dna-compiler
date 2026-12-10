@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-10 21:20 CET (RM515 landed; RM495 step 2 on Codex). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-10 22:45 CET (RM495 step 2 landed and measured; step 3 with RM517 next). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -53,15 +53,11 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   is a draft: RM495's delta (column `assertion_method`, four `release.json` citations keys under `extra="allow"`, so
   no old-reader break; `--vcv-xml`/`--download-vcv-xml`/`--vcv-xml-url`; the new public names) and RM517's
   `genes_unmatched` correction still to write.
-  **Running detached, both on the 2026-11-29 XML** (`data/interim/rm495-probe/ClinVarVCVRelease_00-latest.xml.gz`):
-  (1) the builder on the real XML with the verified **2026-11-17** TSV (`data/interim/rm495-real/run.log` ends `wall N
-  s, peak RSS N MiB` and `real exit N`; out `rm495-real/out/release.json` holds `assertion_method_counts`); it uses
-  `.worktrees/012-rm495`'s venv, so that worktree (unlocked) stays until it ends. (2) RM495's step-1 probe (comm
-  `rm495probe`, `rm495-probe/out/summary.txt` at the end). **When both end:** write step 1's measured paragraph and the
-  real run's line (peak RSS, wall time measured beside a suite and the probe, the counts naming TSV 2026-11-17 and XML
-  2026-11-29; `unanswered` should sit near the probe's skew rate, else suspect `role_for`'s key spelling; cross-check
-  against the probe's `pairs.tsv`) into RM495's Built paragraph on `0.12`, push. Then step 3 with RM517 in one Codex
-  build (both `clinvar_draft`), default (a) if desk #694 is still open. Kit pin v0.1.360.
+  **RM495 measured (eea6b259 on `0.12`):** step 1's counts and the real-XML run (1,019 MiB, 61 min; every role equals
+  the probe's) are in its entry. **Next: RM495 step 3 with RM517 in one Codex build** (both `clinvar_draft`), on
+  default (a) while desk #694 is open (open at 22:40 CET): leave a method-only citation out of `studies.csv` and report
+  every variation left with no study as one aggregated finding; read the roles with `clinvar.assertion_method_for`.
+  Worktree `012-rm495` is done (unlocked; the person removes it). Kit pin v0.1.360. Desk #642, #643 marked Taken.
   The 2026-12-01 rebuild's `var_citations.txt` no longer matches its recorded sha256 (disk); liaison told (649028904).
 - **0.11.0 released 2026-12-10** (PyPI 14:49 UTC, the person; the six files match the dists built at 16c0734f byte
   for byte). Tag `v0.11.0` on 16c0734f, pushed; GitHub release up (notes in the session scratchpad,
