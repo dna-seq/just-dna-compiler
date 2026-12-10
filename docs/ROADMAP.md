@@ -2514,7 +2514,7 @@ so the gate is honest (the gate audit has its row). If it unparks, the recommend
 
 ## RM504 — online, a local FASTA replaces the remote reference on every contig, so a contig it does not bind is read from nowhere
 
-**Severity** medium · **Status** open — **a patch, sized** (proposed by triage 2026-12-07; sized by the pm 2026-12-10) ·
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-10, uncut** (proposed by triage 2026-12-07; sized by the pm 2026-12-10; triage-built) ·
 **Owner** enricher (`sequences.SequenceProxy.proxy`, `SequenceProxy.subsequence`, `RefCheck.source`) · **Motivating case** S183 in
 CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-07) · *related* RM385, RM500, S165, S180
 
@@ -2545,6 +2545,31 @@ reading an unbound contig from seqrepo is what the same run does with no FASTA; 
 was promised. The witness `fasta+seqrepo` is the `+` join `witness_source` already parses, and the sequence witnesses
 are an open tuple in the enricher, so no closed vocabulary gains a member. Rejected: the reporter's ask 2 alone
 (documenting that online reads nothing for an unbound contig), which keeps a run with a FASTA worse than one without.
+
+**Built (2026-12-10).** Online, `SequenceProxy` opens a local FASTA as `_OnlineFastaReference`, a `FastaReference`
+whose `get_metadata` and `get_sequence` hand a GRCh38 primary to a private seqrepo proxy (`DEFAULT_SEQREPO_URI`, made
+at the first such read) when `contig_identity` says `absent` or `digest_mismatch`; it is the one data proxy, so
+`subsequence`, the run view's local read and the VRS minter's `normalize` all get the fall-through. An out-of-bounds
+interval on a bound contig, an I/O failure and an off-table accession stay the FASTA's. Offline builds the plain
+`FastaReference` as before, and `held_by_one_run(proxy, offline=True)` (which `enrich` now calls with its
+`offline`) rebuilds a stock proxy made online as an offline one, so an offline run never reaches seqrepo.
+`SequenceProxy.answering_source(accession)` names `fasta` or `seqrepo`; `verify_reference_alleles` sets
+`RefCheck.source` from the contigs it compared (`fasta`, `seqrepo`, or `fasta+seqrepo`), and the `reference_allele`
+record carries it as `witness_source`, with `source` empty when both answered (as `allele_function` does).
+`local_read_problem` adds `, and seqrepo, read for it online, gave no bases` for an unbound contig neither answered.
+The CLI's line reads `against local FASTA, and seqrepo for the contigs it does not bind`; `--sequence-uri`'s help,
+ENRICHER.md § Local GRCh38 reference and ENRICHING.md say the online behaviour. Tests in
+`enricher/tests/test_fasta_falls_through_online.py` (a stub seqrepo answering chromosome 7 beside the MT-only
+fixture): both sources named and only chr 7 asked of the stub; seqrepo alone; an indel on chr 7 minted to the id the
+stub alone mints; a digest mismatch falling through; offline unchanged; `held_by_one_run` and `enrich(offline=True)`
+with a proxy built online never reaching seqrepo (a tripwire); seqrepo failing too, named in the check and the
+minter. Six of the eight failed on the code before the change (the two offline ones pin what did not change).
+`test_local_fasta.py`'s boundary test now covers the new reader on a bound contig, and its `civic reproduce` test
+makes seqrepo unreachable, since online the CIViC slice's other contigs now reach it. `test_verification_record.py`
+pins the record for all three sources.
+
+**Residuals** none. `vrs mint`'s `vrs_allele_id` record is a skip naming the configured source (`fasta`), unchanged:
+it attests to no comparison.
 
 ## RM506 — a merge into a target that later became unsupported has no Ensembl placement, and the history pass stops there
 

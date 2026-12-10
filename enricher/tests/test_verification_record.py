@@ -25,11 +25,13 @@ from just_dna_enricher import identifiers as identifiers_module
 from just_dna_enricher.civic_citations import EvidenceStatusCheck
 from just_dna_enricher.cli import app
 from just_dna_enricher.enrich import _verification_records, enrich
+from just_dna_enricher.grch37 import BuildDiagnosisResult
 from just_dna_enricher.identifiers import OntologyClient
 from just_dna_enricher.literature import enrich_literature
 from just_dna_enricher.net import PacingGate
 from just_dna_enricher.placement import PlacementCheck
 from just_dna_enricher.resolver import PairCheck
+from just_dna_enricher.sequences import RefCheck
 from just_dna_enricher.verification import producer_label, ran, record_verification, skipped
 from just_dna_format import verification as verification_module
 from just_dna_format import vocab
@@ -335,6 +337,17 @@ def _records_for(ref_check, build, **over):
         **over,
     }
     return {r.check: r for r in _verification_records(**kwargs)}
+
+
+@pytest.mark.parametrize("source", ["fasta", "seqrepo", "fasta+seqrepo"])
+def test_the_reference_record_names_every_source_that_answered(source: str) -> None:
+    """Online, a local FASTA hands the contigs it does not bind to seqrepo, and the witness says which (RM504)."""
+    record = _records_for(
+        RefCheck([], 12, source=source), BuildDiagnosisResult(not_checked="no_ref_mismatches")
+    )["reference_allele"]
+    assert (record.subjects, record.witness_source) == (12, source)
+    # `source` carries one name; with two, the witness alone names them.
+    assert record.source == (None if "+" in source else source)
 
 
 def test_a_build_record_never_claims_refs_agreed_when_no_ref_was_compared() -> None:

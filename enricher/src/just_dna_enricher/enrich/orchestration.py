@@ -913,7 +913,7 @@ def _run_enrichment(
         sequences = SequenceProxy(offline=offline)
     # Read through this run's view: the proxy's answers, and this run's failures, which a caller's proxy
     # shared by the next run never carries (RM404).
-    sequences = held_by_one_run(sequences)
+    sequences = held_by_one_run(sequences, offline=offline)
     read_window = _grch38_window(sequences.subsequence) if genome_build == "GRCh38" else None
     # One minter for the run too: the placement comparison below and the stamping after the table
     # both mint, and sharing it shares the proxy's read cache.
