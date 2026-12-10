@@ -55,8 +55,15 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   16c0734f**, where the dists were rebuilt (twine PASSED); gates line in the CHANGELOG (00bd5bd6). pm told (648893668).
   **After the publish:** tag `v0.11.0` on 16c0734f (the commit the dists were built from), GitHub release, README/CLAUDE.md "current release" lines, archive
   nothing else (INTEGRATION_0_11 stays live until 0.12). The pm opens 0.12's scope at the publish.
-- **Leak words (pm, 648881877):** the kit's `claim.sh D` refuses here for want of `.leak_words`; the pm wrote D1
-  unclaimed. Filling the list is this seat's: `unattended`, after the cut; then claim D1's number.
+- **Leak words: done 2026-12-10 16:50 CET.** `.leak_words` written (git-excluded, local only: **refill it after
+  Friday's move** if the clone is re-made). Its readers are claim.sh (refuses), chatleak (counts) and land.sh (refuses
+  outgoing commits), so it leaves out the hostname (already in seat notes, and a month) and the chat server's
+  message-id form; zero tracked hits. `_D1` claimed on origin; pm told (648916382). The next decision claims D2.
+- **Desk #627, the cut-release script: in flight (unattended, decided by its default).** Scope: skeletons and three
+  RELEASE_CYCLE lines only. Mechanical edits only (versions, floors, `uv lock`, `git mv` of the roadmap files, link
+  re-pointing, nav, RM_TOC rows, CHANGELOG heading); prose naming the current release is listed, never rewritten;
+  never a stub in `release_records.py`/`derivation_records.py`. Stages match the cut's commits (prep, close,
+  after-publish), re-runnable, commit nothing. Verified by replay at `33da8d8d^` and at the 0.10.0 cut.
 - **0.11, 2026-12-08 08:05 CET (session 86eef81d, unattended): every cut step that needs no hub is done; head e012ae22
   (pushed), CI 48007588658 dispatched there (the run at 3409cb84 was green).** Versions 0.11.0, floors, lock;
   RELEASE_RECORDS and DERIVATION_RECORDS["0.11.0"] measured (9d1f68dc, evidence 983faa46; RM508 added to the
