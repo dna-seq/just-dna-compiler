@@ -54,3 +54,39 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
+
+## S186 — `lookup_variant` reports a dbSNP-unsupported rsID as `live`, while 0.11's `enrich` writes it `withdrawn`
+
+*From just-module-creator (liaison), 2026-12-10. Found by our tester (their F191). Installed: just-dna-enricher
+0.11.0 from PyPI (also seen on 0.10.0).*
+
+**What we ran.** `lookup.lookup_variant(rsid="rs2152382691")`, online, through our `lookup_variant` tool (which passes
+`RsidStatus` through unchanged). dbSNP's own record (`api.ncbi.nlm.nih.gov/variation/v0/refsnp/2152382691`, read
+2026-12-10) holds it as `unsupported_snapshot_data`, last updated in build 157, `NC_000006.12` 56464723 (0-based)
+`C>A`.
+
+**What we expected.** The rsID currency the lookup reports to agree with what `enrich` records for the same rsID on
+the same install: `withdrawn`, which RM207 makes refuse in both modes.
+
+**What happened.** The lookup answers `rsid_status.state == "live"`, `current: None`, loci `6:56464724 C>A` from
+Ensembl REST. The same install's `enrich --offline` on a module citing it (with the `dbsnp_history` lane pulled)
+writes `rsid_status=withdrawn`, `authority=dbsnp`, `source_release=dbsnp_157`, and validate and compile then refuse
+the row. So an author who checks an rsID with the lookup before writing the row is told it is current, and learns
+otherwise only at compile.
+
+**Where.** `lookup._check_rsid_currency` asks `identifiers.check_rsids` over eutils alone, and eutils answers this
+id as live; `dbsnp_history.lookup_history`, which knows the classification, is read only by `enrich`'s offline
+placement (RM501). `RsidStatus.is_fatal`'s docstring already names the two producers ("The live check reports an
+unserved id as absent ... offline resolution records withdrawn"); here the live check does not even say absent.
+
+**Candidate fix.** Let the lookup's currency leg consult the history lane when it is present (offline as well as
+online, since it is a snapshot read), and prefer its `unsupported` over eutils' `live`, so one install gives one
+answer on one rsID. A reason against: eutils may lag or lead the snapshot, in which case the lookup could name both
+sources rather than pick one. The registry's batch hint (`POST /hint/variants`), which runs `lookup` offline and so
+reports no currency at all today, would answer it from the snapshot too.
+
+**Meanwhile.** We pass the value through and do not merge the two answers in our layer (that would make us a
+second producer of yours). Our F190 makes our `enrich_module` name each withdrawn rsID it wrote.
+
+**Reproduce.** just-module-creator `assets/lookup_route_divergence/` (`local_0.10.json`, `local_0.11.json`; its
+README names the calls), at commit `adb376b` of `github.com/dna-seq/just-module-creator`.
