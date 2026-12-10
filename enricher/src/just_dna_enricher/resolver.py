@@ -18,6 +18,7 @@ from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import cast
 
 import duckdb
 from just_dna_compiler.resolution import LocusSpelling, pseudoautosomal_twin, site_verdicts
@@ -52,7 +53,14 @@ from just_dna_enricher.events import (
     no_mint,
 )
 from just_dna_enricher.key_compare import KeyCompare, lane_compare
-from just_dna_enricher.lane_io import LaneResolver, entries, inspecting, parquet_directory, readable_file
+from just_dna_enricher.lane_io import (
+    LaneResolver,
+    entries,
+    inspecting,
+    parquet_directory,
+    parquet_files,
+    readable_file,
+)
 from just_dna_enricher.locations import (
     DUCKDB_NAME,
     ENSEMBL_RSID_INDEX_CACHE_VAR,
@@ -82,21 +90,18 @@ def _has_ensembl_table(con: duckdb.DuckDBPyConnection) -> bool:
     return any(r[0] == "ensembl_variations" for r in con.execute("SHOW TABLES").fetchall())
 
 
-def _view_over_parquet(reference: Path) -> duckdb.DuckDBPyConnection | None:
-    """Build an in-memory `ensembl_variations` view over the cache's parquet files, or None."""
-    parquet_glob = parquet_directory(reference, EnsemblReferenceError)
-    if parquet_glob is None:
-        return None
+def _view_over_parquet(directory: Path) -> duckdb.DuckDBPyConnection:
+    """Build an in-memory `ensembl_variations` view over the selected payload directory."""
     # DuckDB can't bind a parameter inside CREATE VIEW ... read_parquet(). The pattern is a local
     # path from our own cache resolution, not user input; single-quote-escape it defensively.
-    pattern = f"{parquet_glob}/*.parquet".replace("'", "''")
+    pattern = f"{directory}/*.parquet".replace("'", "''")
     con = duckdb.connect(":memory:")
     con.execute(f"CREATE VIEW ensembl_variations AS SELECT * FROM read_parquet('{pattern}')")
     return con
 
 
-def _connect(reference: Path) -> duckdb.DuckDBPyConnection:
-    """Open a DuckDB connection exposing an `ensembl_variations` relation.
+def _open_reference(reference: Path) -> tuple[duckdb.DuckDBPyConnection, Path]:
+    """Open the `ensembl_variations` relation and identify the database or parquet directory it reads.
 
     `reference` (from `resolve_ensembl_reference`) is a `.duckdb` file or a cache directory. A
     prebuilt DuckDB is used only if it actually contains the `ensembl_variations` table (a stale/
@@ -107,7 +112,7 @@ def _connect(reference: Path) -> duckdb.DuckDBPyConnection:
     if reference.suffix == ".duckdb" and readable_file(reference, EnsemblReferenceError):
         con = duckdb.connect(str(reference), read_only=True)
         if _has_ensembl_table(con):
-            return con
+            return con, reference
         con.close()
         raise EnsemblReferenceError(f"{reference} has no ensembl_variations table")
 
@@ -115,13 +120,17 @@ def _connect(reference: Path) -> duckdb.DuckDBPyConnection:
     if readable_file(db, EnsemblReferenceError):
         con = duckdb.connect(str(db), read_only=True)
         if _has_ensembl_table(con):
-            return con
+            return con, db
         con.close()  # empty/stale prebuilt db — fall back to parquet
 
-    con = _view_over_parquet(reference)
-    if con is None:
+    directory = parquet_directory(reference, EnsemblReferenceError)
+    if directory is None:
         raise EnsemblReferenceError(f"no usable Ensembl .duckdb or parquet files at {reference}")
-    return con
+    return _view_over_parquet(directory), directory
+
+
+def _connect(reference: Path) -> duckdb.DuckDBPyConnection:
+    return _open_reference(reference)[0]
 
 
 @reading_snapshot("ensembl", EnsemblReferenceUnavailable)
@@ -364,6 +373,131 @@ def lookup_loci(
     `reference`, and the answer is the scan's.
     """
     return _lookup_loci(reference, rsids, positions, non_nucleotide, rsid_index=rsid_index)
+
+
+@dataclass(frozen=True)
+class RegionVariant:
+    """One nucleotide ALT in its trimmed GRCh38 spelling, with the snapshot record's identifier."""
+
+    id: str | None
+    chrom: str
+    start: int
+    ref: str
+    alt: str
+
+
+@dataclass(frozen=True)
+class RegionVariants:
+    """The ordered prefix of a window and whether another distinct ALT row follows it."""
+
+    rows: tuple[RegionVariant, ...]
+    truncated: bool
+
+
+type _FileStamp = tuple[int, int, int, int, int]
+# Keep the latest generation per reference and contig.
+_REGION_LOOKBACKS: dict[tuple[Path, str], tuple[tuple[_FileStamp, ...], int]] = {}
+_REGION_LOOKBACK_LOCK = threading.Lock()
+
+
+def _region_lookback(con: duckdb.DuckDBPyConnection, source: Path, contig: str) -> int:
+    """The longest REF bounds the number of leading bases any ALT can lose."""
+
+    def measure() -> int:
+        return con.execute(
+            "SELECT coalesce(max(length(ref)), 0) FROM ensembl_variations WHERE chrom = ?", [contig]
+        ).fetchone()[0]
+
+    with inspecting(source, EnsemblReferenceUnavailable):
+        if source.is_dir():
+            files = parquet_files(source)
+        else:
+            # A persisted view may read other files whose contents the database stamp cannot attest.
+            if not con.execute(
+                "SELECT 1 FROM duckdb_tables() WHERE table_name = 'ensembl_variations'"
+            ).fetchone():
+                return measure()
+            files = [source]
+            wal = source.with_suffix(source.suffix + ".wal")
+            if wal.exists():
+                files.append(wal)
+        stamps = []
+        for path in sorted(files):
+            stat = path.stat()
+            stamps.append((stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns))
+        identity = tuple(stamps)
+        key = (source.resolve(), contig)
+    with _REGION_LOOKBACK_LOCK:
+        cached = _REGION_LOOKBACKS.get(key)
+    if cached is not None and cached[0] == identity:
+        return cached[1]
+    # Measured outside the lock: the lock guards the bookkeeping, never the scan (two callers racing on a
+    # cold contig both measure, and either result is the same number).
+    measured = measure()
+    with _REGION_LOOKBACK_LOCK:
+        _REGION_LOOKBACKS[key] = (identity, measured)
+    return measured
+
+
+def variants_in_region(
+    reference: Path, chrom: str, start: int, end: int, *, limit: int = 10_000
+) -> RegionVariants:
+    """Read nucleotide ALTs whose trimmed 1-based start lies in the inclusive local GRCh38 window.
+
+    The longest REF on the contig bounds how far upstream a stored record can trim into the window.
+    Its length is cached per local file identity and contig. A persisted DuckDB view may depend on
+    external files and is measured on each call. Return at most `limit` rows in trimmed-start,
+    id, ALT order, with ref breaking ties. A corrupt core raises `EnsemblReferenceUnavailable`.
+    """
+    if start < 0:
+        raise ValueError(f"start must be nonnegative (got {start})")
+    if start > end:
+        raise ValueError(f"start exceeds end ({start} > {end})")
+    if limit < 1:
+        raise ValueError(f"limit must be positive (got {limit})")
+
+    contig = _CHROM.key(chrom)
+    page_size = limit + 1
+    ordered: list[RegionVariant] = []
+    cursor: tuple[int, str | None, str | None, str | None] | None = None
+    with reading_snapshot("ensembl", EnsemblReferenceUnavailable):
+        con, source = _open_reference(reference)
+        with con:
+            stored_start = start - _region_lookback(con, source, contig)
+            stored_end = end
+            while True:
+                after = "AND (start, id, alt, ref) > (?, ?, ?, ?)" if cursor else ""
+                page = con.execute(
+                    f"SELECT start, id, alt, ref FROM ensembl_variations WHERE chrom = ? AND start BETWEEN ? AND ? "
+                    f"AND start + length(ref) >= ? {after} ORDER BY start, id, alt, ref LIMIT ?",
+                    [contig, stored_start, stored_end, start, *(cursor or ()), page_size],
+                ).fetchall()
+                candidates = set(ordered)
+                for pos, rsid, alt, ref in page:
+                    placed = _placeable_alleles(ref, _snapshot_alleles(alt))
+                    if placed is None:
+                        continue
+                    for locus in per_alt_loci((contig, pos, placed[0], a) for a in placed[1]):
+                        trimmed = cast(int, locus["start"])
+                        if not start <= trimmed <= end:
+                            continue
+                        for allele in str(locus["alts"]).split(","):
+                            candidates.add(RegionVariant(rsid, contig, trimmed, str(locus["ref"]), allele))
+                ordered = sorted(candidates, key=lambda r: (r.start, r.id is None, r.id, r.alt, r.ref))[
+                    :page_size
+                ]
+                if len(page) < page_size:
+                    break
+                cursor = page[-1]
+                stored_start = cursor[0]
+                if len(ordered) > limit:
+                    # Trimming can only advance a start. Finish any stored rows that could still precede
+                    # the last returned ALT, including ties; the extra distinct row already proves truncation.
+                    stored_end = min(stored_end, ordered[limit - 1].start)
+                    if stored_start > stored_end:
+                        break
+
+    return RegionVariants(tuple(ordered[:limit]), len(ordered) > limit)
 
 
 def _lookup_loci(

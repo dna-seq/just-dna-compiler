@@ -20,6 +20,7 @@ _ALLOWED = {
     ("net.py", "_service_gate", "_SERVICE_GATES.get"),  # Process-local pacing gate registry.
     ("remote.py", "_schema", "pin.schemas.get"),  # The pin's in-memory schema dictionary.
     ("remote.py", "_pinned", "self._pins.get"),  # The holder's in-memory lane dictionary.
+    ("resolver.py", "_region_lookback", "_REGION_LOOKBACKS.get"),  # A contig's measured lookback (RM489).
 }
 
 
