@@ -425,6 +425,8 @@ just-dna-enricher cache status
 ```
 
 ```text
+  dbsnp_history: <base>/dbsnp_history
+on disk: dbsnp_history
   dbsnp_history present  <base>/dbsnp_history  dbsnp_157  157.0 MB
 ```
 
@@ -454,8 +456,15 @@ coordinates from the Ensembl snapshot. The unsupported one is placed from dbSNP'
 `authority=dbsnp`, and is `withdrawn`, which the compiler refuses in **both** modes, so the module has to drop
 the rsID and keep the coordinates:
 
+```bash
+just-dna-compiler compile ./history_demo ./out
+```
+
 ```text
+…
   error: resolution: rs2152382691: dbSNP has WITHDRAWN rs2152382691 — the variant itself was retracted, so the annotation resting on it may be describing nothing. Remove the row or re-key it onto a coordinate; this refuses in best_effort too, unlike a merged or absent rsid.
+…
+COMPILE FAILED: history_demo
 ```
 
 The run also writes a `dbsnp` row into the licence table (public domain; NCBI asks to be cited).
