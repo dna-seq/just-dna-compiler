@@ -85,7 +85,8 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   has no `.leak_words`; I told the lead (648881877). **Next for this seat:** at the 0.11.0 publish, open 0.12's scope
   and interview at once. Its list: RM489 ×3, RM495, RM496's dependency and licence questions, G1/RM510, RM506–RM509,
   RM502's two residuals (the ambiguous refusal across subject tables, and the lap-stable warning text), and RM507.
-  Owed: the base reflections through `report-to-kit --behavior` (v0.1.287; v0.1.329 after 12-11).
+  Owed: the v0.1.329 reflection after 12-11 (v0.1.287's filed, kit #1074). 2026-12-10 13:xx: four disk-corruption
+  notices (for the lead and sysadmin) acked as info; 0.11 still waits on the lead's RM502 part 4 merge.
 
 - **Desk #276, link `~/.claude/projects/-data-sources-just-dna-compiler` to the existing `-data-sources-just-dna-format`
   memory**, filed 2026-11-12, S4, after the checkout swap. Recommended yes; on silence nothing changes.
@@ -177,9 +178,8 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   neutral to good, the pm already checked live and now says "as of"; kit #624.
 - reflected 2026-11-24: v0.1.224 (only a real fork goes to the person): good, ~20 placements made without asking,
   #347 held as the one fork; cost, daily still-true notes on unmoved facts; joined kit #607.
-- reflect after 2026-12-04: classes/base/BASE.md as of v0.1.287 (a step handed to the person carries its exact action;
-  a wake let go with no tool call counts itself; several seats on one person's posts claim first; read 2026-11-27, no
-  concern: the pm's handed steps already carry the command, where and success).
+- reflected 2026-12-10: v0.1.287 (handed steps, self-counting wakes, claim-first): neutral; one note, four important
+  all-posts for other seats sat unacked ~60 h across a reset; kit #1074.
 - reflected 2026-12-02: v0.1.274 (covered steps, done-means-works, reset, post scoping): neutral to good; kit #825.
 - reflect after 2026-12-11: classes/base/BASE.md as of v0.1.329 (an issue or desk item named for a person is a
   link; the person's corrections go to the shared CORRECTIONS.md; a turn that only read counts itself; a leaked secret's
