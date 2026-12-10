@@ -2723,6 +2723,47 @@ reader is, so tic/tac gives it to the even minor; it needs no decision, and the 
 rides the minor that branches now rather than waiting for 0.13's 10–20 items. Rejected: 0.13, which would leave a host
 unable to pass the one lane path it cannot pass today for a whole extra release.
 
+## RM515 — online, the rsID check reads a dbSNP-unsupported id as `live`, while offline enrich records it `withdrawn`
+
+**Severity** medium · **Status** open — **a minor, release undecided** (proposed by triage 2026-12-10; the pm sizes) ·
+**Owner** enricher (`identifiers.classify_rsid`, `lookup._check_rsid_currency`, `dbsnp_history`) · **Motivating
+case** S186 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-10, on 0.11.0) · *related* RM501,
+RM207, RM398, RM514
+
+**What was seen.** `lookup_variant(rsid="rs2152382691")` online answers `rsid_status.state == "live"`; the same
+install's `enrich --offline`, with the `dbsnp_history` lane pulled, writes `withdrawn` (`source_release=dbsnp_157`),
+and validate and compile refuse the row. dbSNP's Variation API holds the id as `unsupported_snapshot_data`, last
+updated in build 157.
+
+**The cause (read on `main` and probed, 2026-12-10).** Wider than the lookup. `classify_rsid` decides `live` from
+`snp_id` equal to the asked id and `merged_sort` `0`, and nothing else. For rs2152382691 eutils' `esummary` answers
+exactly that, with `chrpos`, `spdi` and `snp_class` empty; for rs334, a live id, all three are filled
+(`11:5227002`, its SPDI, `snv`); a never-assigned or withdrawn id is `cannot get document summary` (`absent`). So the
+placement-less record is in eutils' own answer, and the classifier ignores it. `check_rsids` is also `enrich`'s
+online rsID check (`verify_rsids`), and online the snapshot miss that sends offline placement to the history lane
+never happens (Ensembl REST places it at `6:56464724`), so an online `enrich` keeps the row `live` and it compiles,
+while the offline run on the same module refuses. One install gives two answers on one rsID, by mode, in `enrich`
+as well as in the lookup. The lookup offline reports no currency at all.
+
+**Proposed.** Two parts.
+1. `classify_rsid`: a record that serves the asked id with no GRCh38 placement (`chrpos` and `spdi` empty) is not
+   `live`. Which state it takes is the fork, for the pm: `withdrawn`, which agrees with what offline records for
+   dbSNP's unsupported class (RM501) and refuses in both modes, at the cost of a classification eutils does not state
+   in words (a placement-less record that is not unsupported would be refused too); or `absent` with a sentence naming
+   the empty placement, which withholds and refuses nothing, at the cost of online and offline still disagreeing on
+   severity. Measure first: how many of `rs_unsupported`'s build-157 ids eutils answers this way, and whether any
+   current (placed in the Variation API) id comes back placement-less.
+2. The lookup's currency leg reads the `dbsnp_history` lane when it is installed, online and offline (a snapshot
+   read), as the reporter asks, so an offline lookup says what offline `enrich` will record. Where the lane and eutils
+   disagree, both are named, never one picked.
+
+A minor, as proposed: part 1 moves a module that compiles online today to a refusal or a new warning (RM501's own
+behaviour change rode a minor), and part 2 adds a lane read to a public function's answer.
+
+**Tests.** `classify_rsid` against the recorded esummary payloads for rs2152382691, rs334 and an absent id (no
+network); `lookup_variant` offline over a stub history lane answering the id unsupported; `enrich` online and offline
+on one module citing it giving one state.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

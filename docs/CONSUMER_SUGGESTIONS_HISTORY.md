@@ -224,6 +224,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S183** online, a local FASTA replaces the remote reference on every contig, so a contig it does not bind gets no bases where a run without the FASTA reads it — filed RM504, a patch (proposed), severity medium
 - **S184** S180's cause measured: the 15 contigs that fail carry GRCh38's IUPAC codes, which Ensembl's file writes as N — reproduced (UCSC's too), the cause stated in ENRICHING.md and ENRICHER.md on `main`, text only, no RM
 - **S185** `enrich()` opens the `dbsnp_history` lane with no `<lane>_cache` parameter, so a host cannot hand it the copy it provisioned — filed RM514, a minor (proposed), severity low; the ladder documented in ENRICHER.md meanwhile
+- **S186** `lookup_variant` reports a dbSNP-unsupported rsID as `live`, while 0.11's offline `enrich` writes it `withdrawn` — reproduced and wider: eutils serves the id with no placement and `classify_rsid` reads `live`, so online `enrich` agrees with the lookup; filed RM515, a minor (proposed), severity medium
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -8982,3 +8983,44 @@ that, the IUPAC count was read from NCBI's file, which still binds all 25, and S
 ambiguity codes on the other 15, which these files write as N."* Whether UCSC's `hg38.fa` does the same we have not
 checked; S165's file would tell. If you would rather not state a cause you have not reproduced, this note is the
 record.
+
+# From just-module-creator, 2026-12-10 (S186)
+
+## S186 — `lookup_variant` reports a dbSNP-unsupported rsID as `live`, while 0.11's `enrich` writes it `withdrawn`
+
+**Status — accepted, filed as RM515, a minor (proposed; the pm sizes it); the cause is wider than the lookup.** Reproduced 2026-12-10. eutils' `esummary` for rs2152382691 serves the asked id with `merged_sort` `0`, which is all `identifiers.classify_rsid` reads to say `live`, but its `chrpos`, `spdi` and `snp_class` are empty; rs334, a live id, fills all three. So the unsupported class is visible in eutils' own answer and the classifier ignores it. `check_rsids` is also `enrich`'s online rsID check, and online Ensembl REST places the id, so the history lane is never asked: an online `enrich` keeps the row `live` and it compiles, while the offline run on the same module refuses. One install gives two answers by mode in `enrich` too, not only between the lookup and `enrich`. RM515 proposes reading the empty placement in `classify_rsid` (whether it becomes `withdrawn`, as offline records, or `absent` with a reason is the pm's call, after a count over build 157's unsupported ids) and your ask, the lookup's currency leg reading the `dbsnp_history` lane when it is installed, online and offline, naming both sources where they disagree. A minor, because a module that compiles online today would refuse or warn. Meanwhile your pass-through is right; the offline `enrich` answer is the one that matches dbSNP's record.
+<!-- triaged: filed RM515 (a minor) · sha ab0529442dea -->
+
+*From just-module-creator (liaison), 2026-12-10. Found by our tester (their F191). Installed: just-dna-enricher
+0.11.0 from PyPI (also seen on 0.10.0).*
+
+**What we ran.** `lookup.lookup_variant(rsid="rs2152382691")`, online, through our `lookup_variant` tool (which passes
+`RsidStatus` through unchanged). dbSNP's own record (`api.ncbi.nlm.nih.gov/variation/v0/refsnp/2152382691`, read
+2026-12-10) holds it as `unsupported_snapshot_data`, last updated in build 157, `NC_000006.12` 56464723 (0-based)
+`C>A`.
+
+**What we expected.** The rsID currency the lookup reports to agree with what `enrich` records for the same rsID on
+the same install: `withdrawn`, which RM207 makes refuse in both modes.
+
+**What happened.** The lookup answers `rsid_status.state == "live"`, `current: None`, loci `6:56464724 C>A` from
+Ensembl REST. The same install's `enrich --offline` on a module citing it (with the `dbsnp_history` lane pulled)
+writes `rsid_status=withdrawn`, `authority=dbsnp`, `source_release=dbsnp_157`, and validate and compile then refuse
+the row. So an author who checks an rsID with the lookup before writing the row is told it is current, and learns
+otherwise only at compile.
+
+**Where.** `lookup._check_rsid_currency` asks `identifiers.check_rsids` over eutils alone, and eutils answers this
+id as live; `dbsnp_history.lookup_history`, which knows the classification, is read only by `enrich`'s offline
+placement (RM501). `RsidStatus.is_fatal`'s docstring already names the two producers ("The live check reports an
+unserved id as absent ... offline resolution records withdrawn"); here the live check does not even say absent.
+
+**Candidate fix.** Let the lookup's currency leg consult the history lane when it is present (offline as well as
+online, since it is a snapshot read), and prefer its `unsupported` over eutils' `live`, so one install gives one
+answer on one rsID. A reason against: eutils may lag or lead the snapshot, in which case the lookup could name both
+sources rather than pick one. The registry's batch hint (`POST /hint/variants`), which runs `lookup` offline and so
+reports no currency at all today, would answer it from the snapshot too.
+
+**Meanwhile.** We pass the value through and do not merge the two answers in our layer (that would make us a
+second producer of yours). Our F190 makes our `enrich_module` name each withdrawn rsID it wrote.
+
+**Reproduce.** just-module-creator `assets/lookup_route_divergence/` (`local_0.10.json`, `local_0.11.json`; its
+README names the calls), at commit `adb376b` of `github.com/dna-seq/just-module-creator`.
