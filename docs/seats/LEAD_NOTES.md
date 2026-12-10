@@ -75,6 +75,11 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   and a rebuild from the archives byte-identical. sha256 merged.parquet `6c2d063bb90e356464ab09b35e6332a2981aa91fdf27a43f9908cd5706016763`,
   unsupported.parquet `3f4c8a91817ecdf859e8d50b9bef5094a258872bcf27e381fa277e844ae823d4`: after the upload, compare the hub's LFS
   sha256 with these before calling the lane green. pm told of the trial/build subset counts (647995971, info).
+- **Friday 2026-12-11: /data is reformatted** (sysadmin 648137215, the person's word): `/data/just-dna-cache` is
+  deleted and re-pulled after; the clones in /data/sources move to the new SSD the same day, **push first**. Before
+  then: the 0.11 cut committed and pushed, `build/011-rm502p4` pushed or merged, nothing of the lead's only local.
+  The liaison re-pulls every lane and hashes it against the hub; the 5 corrupt-cache reds stay red until then.
+- **docs/DECISIONS.md** made on main (5b394528, pm's request 648877516); the pm fills it, first #645's answer.
 - **Kit pin v0.1.355** since 2026-12-10 13:45 CET; vendored triage tools match it. `.claude/settings.local.json`
   had vanished (with `docs/RM_TOC.md`, both atomic-rename targets; the disk): rewritten by hand at v0.1.346, then
   moved. Sysadmin told (648877301). To file for the kit at idle: move-to-tag says "nothing pins the kit here" for a
