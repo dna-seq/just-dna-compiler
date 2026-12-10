@@ -2995,6 +2995,11 @@ going, with one line saying a verdict cell owes no row and why. The mechanism an
 Rejected: a row for every cell dbSNP filled (the orphan warning above), and a patch on `main` (the walk there
 does not see the lane, and the behaviour on `main` is the decided one).
 
+**Built (2026-12-10, on the `0.12` branch, the lead).** `(dbsnp, dbsnp_history)` joined the resolution producer's
+`release_lanes` with a comment saying which rows credit dbSNP and why a verdict cell alone writes none, and the
+stopgap entry left `LANES_READ_WITHOUT_A_LICENCE_ROW`. A declaration only: no code reads `release_lanes` at run time,
+so no licence row moves. `test_producers.py` (47) and `test_dbsnp_history.py` (61) pass.
+
 **Residuals** none.
 
 ## RM520 — the ClinVar drafter's study dedup key drops `ref`, so the second allele at a position drafts no study row
