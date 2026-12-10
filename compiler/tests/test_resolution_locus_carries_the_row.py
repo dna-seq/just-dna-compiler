@@ -184,7 +184,10 @@ def test_an_ambiguous_pick_stays_one_on_the_second_lap(tmp_path: Path) -> None:
     shutil.copytree(_EXAMPLES / "hfe_hemochromatosis", spec)
     with (spec / "resolution.csv").open(newline="", encoding="utf-8") as handle:
         rows = list(csv.DictReader(handle))
-    target = next(row for row in rows if row["rsid"] and row["start"])
+    # Keep this the strict-refusing case. S182 exercises the position-authored duplicate label.
+    with (spec / "variants.csv").open(newline="", encoding="utf-8") as handle:
+        authored_rsids = {row["rsid"] for row in csv.DictReader(handle) if row["rsid"]}
+    target = next(row for row in rows if row["variant_key"] in authored_rsids and row["start"])
     fieldnames = [*rows[0], *(name for name in ("rsid_alternates",) if name not in rows[0])]
     with (spec / "resolution.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)

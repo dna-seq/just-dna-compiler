@@ -70,16 +70,22 @@ import httpx
 from just_dna_compiler.compiler import load_spec_variants
 from just_dna_format.manifest import VerificationRecord
 from just_dna_format.normalize import now_utc_iso
-from just_dna_format.snapshot import read_release
 from just_dna_format.spec import VariantRow
 from just_dna_format.spelling import gene_key
 
+from just_dna_enricher.lane_io import LaneInspectionError, inspected_release, inspecting, readable_file
 from just_dna_enricher.locations import (
     ACMG_SNAPSHOT_FILENAME,
     RELEASE_FILENAME,
     resolve_acmg_reference,
 )
-from just_dna_enricher.net import RETIRED, EndpointRetired, could_not_ask_reason, raise_if_retired
+from just_dna_enricher.net import (
+    RETIRED,
+    UNREACHABLE,
+    EndpointRetired,
+    could_not_ask_reason,
+    raise_if_retired,
+)
 from just_dna_enricher.verdict import Verdict
 from just_dna_enricher.verification import examples, ran, skipped
 
@@ -544,6 +550,10 @@ def _conditions(sf_list: AcmgSfList, gene: str) -> str:
     return "; ".join(names) if names else "no condition named"
 
 
+def _unreachable_list(reason: str) -> AcmgListUnavailable:
+    return AcmgListUnavailable(reason, skip=UNREACHABLE)
+
+
 def load_acmg_snapshot(snapshot_dir: Path) -> AcmgSfList:
     """An `acmg build` snapshot directory → the list, read with the standard library only.
 
@@ -556,13 +566,16 @@ def load_acmg_snapshot(snapshot_dir: Path) -> AcmgSfList:
     """
     release_path = snapshot_dir / RELEASE_FILENAME
     csv_path = snapshot_dir / ACMG_SNAPSHOT_FILENAME
-    if not release_path.exists() or not csv_path.exists():
+    with inspecting(snapshot_dir, _unreachable_list):
+        available = readable_file(release_path) and readable_file(csv_path)
+    if not available:
         raise AcmgListUnavailable(
             f"{snapshot_dir} is not an ACMG SF snapshot ({RELEASE_FILENAME} + {ACMG_SNAPSHOT_FILENAME} "
             f"expected) — build one with `just-dna-enricher acmg build <workbook.xlsx> <dir>`",
             skip="no_reference",
         )
-    release = read_release(snapshot_dir)
+    with inspecting(snapshot_dir, _unreachable_list):
+        release = inspected_release(snapshot_dir)
     version = release.sf_version if release is not None else None
     if release is None or not version:
         raise AcmgListUnavailable(
@@ -571,7 +584,7 @@ def load_acmg_snapshot(snapshot_dir: Path) -> AcmgSfList:
         )
 
     findings: list[SecondaryFinding] = []
-    with csv_path.open(encoding="utf-8", newline="") as handle:
+    with inspecting(snapshot_dir, _unreachable_list), csv_path.open(encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
             gene = (row.get("gene") or "").strip()
             if not gene:
@@ -663,7 +676,10 @@ def verify_acmg_sf(
     # path a deployment actually takes is the one with no flags, which fell through to scraping a
     # page that still serves v3.2. An explicit argument still wins: this fills the *unset* case.
     if snapshot_dir is None:
-        snapshot_dir = resolve_acmg_reference()
+        try:
+            snapshot_dir = resolve_acmg_reference.inspect()
+        except LaneInspectionError as exc:
+            raise _unreachable_list(str(exc)) from exc
     if snapshot_dir is not None:
         sf_list = load_acmg_snapshot(snapshot_dir)
     elif offline and page_text is None:

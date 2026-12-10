@@ -52,6 +52,7 @@ from just_dna_enricher.events import (
     no_mint,
 )
 from just_dna_enricher.key_compare import KeyCompare, lane_compare
+from just_dna_enricher.lane_io import LaneResolver, entries, inspecting, parquet_directory, readable_file
 from just_dna_enricher.locations import (
     DUCKDB_NAME,
     ENSEMBL_RSID_INDEX_CACHE_VAR,
@@ -60,6 +61,7 @@ from just_dna_enricher.locations import (
     resolve_ensembl_reference,
     resolve_ensembl_rsid_index_reference,
 )
+from just_dna_enricher.parquet_reads import is_parquet_read_failure, reading_snapshot
 from just_dna_enricher.sequences import per_alt_loci, trim_allele
 
 logger = logging.getLogger(__name__)
@@ -72,17 +74,17 @@ class EnsemblReferenceError(FileNotFoundError):
     """Raised when a provided Ensembl reference is neither a usable .duckdb nor a parquet dir."""
 
 
+class EnsemblReferenceUnavailable(EnsemblReferenceError):
+    """DuckDB could not read the local Ensembl snapshot during a locus lookup."""
+
+
 def _has_ensembl_table(con: duckdb.DuckDBPyConnection) -> bool:
     return any(r[0] == "ensembl_variations" for r in con.execute("SHOW TABLES").fetchall())
 
 
 def _view_over_parquet(reference: Path) -> duckdb.DuckDBPyConnection | None:
     """Build an in-memory `ensembl_variations` view over the cache's parquet files, or None."""
-    parquet_glob: Path | None = None
-    if (reference / "data").is_dir() and any((reference / "data").glob("*.parquet")):
-        parquet_glob = reference / "data"
-    elif reference.is_dir() and any(reference.glob("*.parquet")):
-        parquet_glob = reference
+    parquet_glob = parquet_directory(reference, EnsemblReferenceError)
     if parquet_glob is None:
         return None
     # DuckDB can't bind a parameter inside CREATE VIEW ... read_parquet(). The pattern is a local
@@ -102,7 +104,7 @@ def _connect(reference: Path) -> duckdb.DuckDBPyConnection:
     """
     reference = Path(reference)
 
-    if reference.is_file() and reference.suffix == ".duckdb":
+    if reference.suffix == ".duckdb" and readable_file(reference, EnsemblReferenceError):
         con = duckdb.connect(str(reference), read_only=True)
         if _has_ensembl_table(con):
             return con
@@ -110,7 +112,7 @@ def _connect(reference: Path) -> duckdb.DuckDBPyConnection:
         raise EnsemblReferenceError(f"{reference} has no ensembl_variations table")
 
     db = reference / DUCKDB_NAME
-    if db.is_file():
+    if readable_file(db, EnsemblReferenceError):
         con = duckdb.connect(str(db), read_only=True)
         if _has_ensembl_table(con):
             return con
@@ -122,6 +124,7 @@ def _connect(reference: Path) -> duckdb.DuckDBPyConnection:
     return con
 
 
+@reading_snapshot("ensembl", EnsemblReferenceUnavailable)
 def resolve_variants(
     variants: list[VariantRow],
     ensembl_cache: Path | None = None,
@@ -185,25 +188,27 @@ def resolve_variants(
 
     warnings: list[str] = []
     rsid_to_pos: dict[str, list[dict]] = {}
-    if need_pos:
-        # sorted, not set-order: the "not found in Ensembl" warnings are appended in this order, so
-        # an unsorted set iteration would leave manifest.compilation.warnings non-reproducible.
-        unique_rsids = sorted({v.rsid for v in need_pos if v.rsid is not None})
-        rsid_to_pos = _lookup_positions_by_rsid(con, unique_rsids, warnings)
-    pos_to_rsid: dict[tuple, str | None] = {}
-    if need_rsid:
-        # One subject per `(chrom, start, ref, alts)`, carrying every genotype its rows author, so the rows
-        # of one variant are narrowed together and get one answer (RM438). Sorted for the warning order.
-        genotypes: dict[tuple, list[str | None]] = {}
-        for v in need_rsid:
-            if v.start is not None:
-                genotypes.setdefault((v.chrom, v.start, v.ref, v.alts), []).append(v.genotype)
-        pos_to_rsid = _lookup_rsids_by_position(
-            con, [(*probe, tuple(g)) for probe, g in sorted(genotypes.items(), key=_probe_order)], warnings
-        )
-    if verify:
-        _check_rsid_coord_consistency(con, verify, warnings)
-    con.close()
+    with con:
+        if need_pos:
+            # sorted, not set-order: the "not found in Ensembl" warnings are appended in this order, so
+            # an unsorted set iteration would leave manifest.compilation.warnings non-reproducible.
+            unique_rsids = sorted({v.rsid for v in need_pos if v.rsid is not None})
+            rsid_to_pos = _lookup_positions_by_rsid(con, unique_rsids, warnings)
+        pos_to_rsid: dict[tuple, str | None] = {}
+        if need_rsid:
+            # One subject per `(chrom, start, ref, alts)`, carrying every genotype its rows author, so the rows
+            # of one variant are narrowed together and get one answer (RM438). Sorted for the warning order.
+            genotypes: dict[tuple, list[str | None]] = {}
+            for v in need_rsid:
+                if v.start is not None:
+                    genotypes.setdefault((v.chrom, v.start, v.ref, v.alts), []).append(v.genotype)
+            pos_to_rsid = _lookup_rsids_by_position(
+                con,
+                [(*probe, tuple(g)) for probe, g in sorted(genotypes.items(), key=_probe_order)],
+                warnings,
+            )
+        if verify:
+            _check_rsid_coord_consistency(con, verify, warnings)
 
     patched: list[VariantRow] = []
     for v in variants:
@@ -345,7 +350,8 @@ def lookup_loci(
     Ensembl reference. The reverse map is **allele-aware** (matches the authored `alt` when given) and
     returns *all* candidate rsIDs at that exact allele — never a silent first-pick — so the caller can
     take a deterministic pick and flag a genuine multi-rsid allele as ambiguous. Both maps retain the
-    requested spellings of rsIDs and positions. Inject-only.
+    requested spellings of rsIDs and positions. A failed core read raises `EnsemblReferenceUnavailable`
+    with the DuckDB reason and repair instruction. Inject-only.
 
     `non_nucleotide`, when given, receives the rsIDs the snapshot holds with no nucleotide allele at
     any locus (RM271), so a caller can name them rather than read them out of the log (RM272).
@@ -368,6 +374,7 @@ def _lookup_loci(
     candidate_loci: dict[tuple, dict[str, list[LocusSpelling]]] | None = None,
     *,
     rsid_index: Path | None = None,
+    absent: set[str] | None = None,
 ) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]]:
     """`lookup_loci`, plus each reverse candidate's alleles at its position into `candidate_loci` (RM438).
 
@@ -375,11 +382,8 @@ def _lookup_loci(
     from the same query. Private, so the public signature `clinvar.lookup_loci` mirrors stays as it was.
     """
     index_files = _rsid_index_beside(Path(reference), rsid_index) if rsids else None
-    con = _connect(reference)
-    try:
-        return _loci_over(con, rsids, positions, non_nucleotide, candidate_loci, index_files)
-    finally:
-        con.close()
+    with reading_snapshot("ensembl", EnsemblReferenceUnavailable), _connect(reference) as con:
+        return _loci_over(con, rsids, positions, non_nucleotide, candidate_loci, index_files, absent)
 
 
 def _rebuild_instruction(index_dir: Path, *, build: bool = False, explicit: bool = False) -> str:
@@ -432,6 +436,7 @@ def _note_scan(place: Path, reference: Path, *, explicit: bool = False) -> None:
     )
 
 
+@LaneResolver
 def _rsid_index_beside(reference: Path, explicit: Path | None = None) -> Path | None:
     """The rsID index's files (a glob) to read for `reference`'s rsIDs (RM431), or `None` to scan the core.
 
@@ -445,7 +450,8 @@ def _rsid_index_beside(reference: Path, explicit: Path | None = None) -> Path | 
     the command that builds one where the reader looked (`_note_scan`). A core that cannot be pinned (no
     manifest, a `.duckdb` handed directly) is scanned with nothing said: no index could ever be its.
     """
-    current = core_pin(reference)
+    with inspecting(reference):
+        current = core_pin(reference)
     if current is None:
         return None
     index_dir = resolve_ensembl_rsid_index_reference(explicit, load_dotenv_file=False)
@@ -459,9 +465,10 @@ def _rsid_index_beside(reference: Path, explicit: Path | None = None) -> Path | 
         return None
     payload = index_dir / SNAPSHOT_DATA_DIRNAME / INDEX_GLOB
     # The one verdict `cache status` and `cache prepare` read too, so they call stale what is refused here.
-    moved = _moved_parent(index_dir, reference)
-    if moved is None and any(payload.parent.glob(payload.name)):
-        return payload
+    with inspecting(index_dir):
+        moved = _moved_parent(index_dir, reference)
+        if moved is None and any(path.match(payload.name) for path in entries(payload.parent)):
+            return payload
     if (index_dir, reference) not in _REFUSED_INDEXES:
         _REFUSED_INDEXES.add((index_dir, reference))
         logger.warning(
@@ -482,6 +489,7 @@ def _loci_over(
     non_nucleotide: set[str] | None = None,
     candidate_loci: dict[tuple, dict[str, list[LocusSpelling]]] | None = None,
     rsid_index: Path | None = None,
+    absent: set[str] | None = None,
 ) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]]:
     """The Ensembl reader's queries over a connection exposing `ensembl_variations`: the one copy (RM430).
 
@@ -491,7 +499,7 @@ def _loci_over(
     """
     warnings: list[str] = []
     rsid_to_loci = (
-        _lookup_positions_by_rsid(con, sorted(set(rsids)), warnings, non_nucleotide, rsid_index)
+        _lookup_positions_by_rsid(con, sorted(set(rsids)), warnings, non_nucleotide, rsid_index, absent)
         if rsids
         else {}
     )
@@ -862,7 +870,9 @@ def _rsid_rows(
                 f"SELECT DISTINCT chrom, start FROM read_parquet(?) WHERE rs IN ({numbers})",
                 [str(rsid_index)],
             ).fetchall()
-        except (duckdb.IOException, duckdb.InvalidInputException) as exc:
+        except duckdb.Error as exc:
+            if not is_parquet_read_failure(exc):
+                raise
             # An index being rebuilt in place loses its files for a moment; one that cannot be read is
             # no answer, so the core is scanned, as with no index.
             logger.warning("The rsID index %s could not be read (%s); scanning the core.", rsid_index, exc)
@@ -907,6 +917,7 @@ def _lookup_positions_by_rsid(
     warnings: list[str],
     non_nucleotide: set[str] | None = None,
     rsid_index: Path | None = None,
+    absent: set[str] | None = None,
 ) -> dict[str, list[dict]]:
     """Batch lookup: rsid -> [{chrom, start, ref, alts}, ...] (ALL loci, deterministically ordered).
 
@@ -919,6 +930,9 @@ def _lookup_positions_by_rsid(
         return {}
     asked = _ID.spellings(rsids)
     rows = _rsid_rows(con, sorted(asked), rsid_index) if asked else []
+    if absent is not None:
+        present = {row[0] for row in rows}
+        absent.update(rs for rs in rsids if _ID.key(rs) not in present)
     alleles: dict[str, list[tuple[str, int, str, str]]] = defaultdict(list)
     unplaceable: set[str] = set()
     unpositioned: set[str] = set()

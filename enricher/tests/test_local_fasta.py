@@ -3,12 +3,17 @@
 import ast
 import gzip
 import hashlib
+import json
 import os
 import shutil
+import threading
+import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
+from stat import S_IMODE
+from typing import BinaryIO, TextIO
 from unittest.mock import Mock
 
 import polars as pl
@@ -21,9 +26,9 @@ from just_dna_enricher.cli import app
 from just_dna_enricher.clinvar_gkm_build import GRCH38_ACCESSIONS
 from just_dna_enricher.cpic import CpicDefiningVariant
 from just_dna_enricher.cpic_notation import NOT_SPELLED_EXPLANATION, Notation, spell
-from just_dna_enricher.enrich.orchestration import _grch38_window
+from just_dna_enricher.enrich.orchestration import _grch38_window, enrich
 from just_dna_enricher.ensembl import _grch38_base_reader
-from just_dna_enricher.fasta import FastaConfigurationError, FastaReference
+from just_dna_enricher.fasta import FastaConfigurationError, FastaReference, _Entry
 from just_dna_enricher.pgx_draft import PgxDraftResult, _haplotype_rows, _reference_reader
 from just_dna_enricher.placement import compare_placements
 from just_dna_enricher.sequences import (
@@ -70,8 +75,12 @@ def _mt_deletion() -> tuple[tuple[str, int, str, str], str]:
 
 
 def _change_one_base(fasta: Path) -> None:
-    header, sep, body = fasta.read_bytes().partition(b"\n")
-    fasta.write_bytes(header + sep + (b"A" if body[:1] != b"A" else b"C") + body[1:])
+    with fasta.open("r+b") as stream:
+        stream.readline()
+        offset = stream.tell()
+        first = stream.read(1)
+        stream.seek(offset)
+        stream.write(b"A" if first != b"A" else b"C")
 
 
 def _mt_with_headers(fasta: Path, headers: list[str]) -> None:
@@ -253,6 +262,105 @@ def test_bad_configuration_refused_at_build(fasta: Path, fault: str) -> None:
         SequenceProxy(uri=uri, offline=True).proxy()
 
 
+def test_bad_fasta_uri_still_refuses_a_subsequence() -> None:
+    sequences = SequenceProxy(uri="fasta+file://relative/local.fa")
+    with pytest.raises(FastaConfigurationError, match="expected a local absolute path"):
+        sequences.subsequence(REFGET_GRCh38["MT"], 0, 1)
+
+
+def test_enrich_withholds_when_its_open_fasta_is_unlinked(fasta: Path, no_ambient_caches: Path) -> None:
+    spec = fasta.parent / "module"
+    shutil.copytree(_MODULE, spec)
+    sequences = _proxy(fasta)
+    assert sequences.proxy() is not None
+    fasta.unlink()
+
+    result = enrich(spec, sequences=sequences, offline=True)
+    check = result.ref_check
+    assert check is not None
+    assert (check.source, check.not_checked, check.subjects, check.mismatches) == (
+        "fasta",
+        "unreachable",
+        0,
+        [],
+    )
+    assert check.unread == len(_rows())
+    assert all(str(fasta) in reason and "FileNotFoundError" in reason for reason in check.unread_reasons)
+    record = next(
+        r for r in read_verification(spec / "verification.json").records if r.check == "reference_allele"
+    )
+    assert record.skipped == "unreachable" and "FileNotFoundError" in record.detail
+
+
+def test_indel_mint_withholds_when_its_open_fasta_is_unlinked(fasta: Path) -> None:
+    locus, expected = _mt_deletion()
+    sequences = _proxy(fasta)
+    minter = VrsMinter(sequences=sequences, offline=True)
+    assert minter.mint(*locus) == (expected, "normalized")
+    fasta.unlink()
+    assert minter.mint(*locus) == (None, None)
+    why = minter.why_not(*locus)
+    assert str(fasta) in why and "FileNotFoundError" in why
+
+
+@pytest.mark.parametrize("stage", ["index-stat", "first-open", "reopen", "read"])
+def test_fasta_io_error_withholds_only_that_read(
+    fasta: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, stage: str
+) -> None:
+    sequences = _proxy(fasta)
+    run = held_by_one_run(sequences)
+    accession = REFGET_GRCh38["MT"]
+    expected = _bases(fasta).decode()
+    if stage != "first-open":
+        assert sequences.subsequence(accession, 0, 1) == expected[:1]
+    path = Path(f"{fasta}.fai") if stage == "index-stat" else fasta
+    if stage == "reopen":
+        stamp = fasta.stat()
+        os.utime(fasta, ns=(stamp.st_atime_ns, stamp.st_mtime_ns + 1_000_000_000))
+    index_bytes = path.read_bytes() if stage == "index-stat" else None
+    with monkeypatch.context() as patch:
+        if stage == "index-stat":
+            path.unlink()
+            error = FileNotFoundError
+        elif stage == "read":
+            error = OSError
+            patch.setattr(_Entry, "read", Mock(side_effect=error("device error")))
+        else:
+            error = PermissionError
+            patch.setattr(Path, "open", Mock(side_effect=error("access denied")))
+        start = 1 if stage == "read" else 0
+        assert run.subsequence(accession, start, start + 1) is None
+        assert any(
+            "local FASTA read failed" in msg and str(path) in msg and error.__name__ in msg
+            for msg in caplog.messages
+        )
+    if index_bytes is not None:
+        path.write_bytes(index_bytes)
+    reason = run.local_read_problem("MT", "GRCh38", (start, start + 1))
+    assert str(path) in reason and error.__name__ in reason
+    assert run.subsequence(accession, start, start + 1) is None
+    assert run.subsequence(accession, 2, 3) == expected[2:3]
+    assert sequences.subsequence(accession, start, start + 1) == expected[start : start + 1]
+
+
+def test_fasta_programming_error_propagates(fasta: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    sequences = _proxy(fasta)
+    monkeypatch.setattr(_Entry, "read", Mock(side_effect=RuntimeError("unexpected read defect")))
+    with pytest.raises(RuntimeError, match="unexpected read defect"):
+        sequences.subsequence(REFGET_GRCh38["MT"], 0, 1)
+
+
+def test_indel_mint_reports_the_original_metadata_error(fasta: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    locus, _ = _mt_deletion()
+    sequences = _proxy(fasta)
+    minter = VrsMinter(sequences=sequences, offline=True)
+    with monkeypatch.context() as patch:
+        patch.setattr(sequences.proxy(), "get_metadata", Mock(side_effect=PermissionError("denied")))
+        assert minter.mint(*locus) == (None, None)
+    why = minter.why_not(*locus)
+    assert str(fasta) in why and "PermissionError" in why
+
+
 def test_digests_persist_and_expire(fasta: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     counted = Mock(wraps=digests.sha512t24u)
     monkeypatch.setattr(digests, "sha512t24u", counted)
@@ -268,7 +376,9 @@ def test_digests_persist_and_expire(fasta: Path, monkeypatch: pytest.MonkeyPatch
     with ThreadPoolExecutor(max_workers=4) as pool:
         slices = list(pool.map(lambda i: proxy.subsequence(accession, i, i + 5), range(70)))
     assert slices == [bases[i : i + 5].decode() for i in range(70)]
-    assert Path(f"{fasta}.refget.json").is_file()
+    cache = Path(f"{fasta}.refget.json")
+    cache.chmod(0o644)
+    first_write = cache.read_bytes()
     assert counted.call_count == 1
     assert _proxy(fasta).subsequence(accession, 5, 8) == bases[5:8].decode()
     assert counted.call_count == 1
@@ -276,6 +386,62 @@ def test_digests_persist_and_expire(fasta: Path, monkeypatch: pytest.MonkeyPatch
     os.utime(fasta, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000_000))
     assert proxy.subsequence(accession, 0, 5) == bases[:5].decode()
     assert counted.call_count == 2
+    assert cache.read_bytes() != first_write
+    assert oct(S_IMODE(cache.stat().st_mode)) == oct(0o644)
+
+
+@pytest.mark.parametrize("replace_file", [False, True], ids=["in-place", "replace"])
+def test_identity_after_edit_with_restored_mtime(fasta: Path, replace_file: bool) -> None:
+    uri = _proxy(fasta).uri
+    reader = FastaReference(uri)
+    original = reader.contig_identity("MT")["MT"]
+    assert original.status == "bound"
+    before = fasta.stat()
+    if replace_file:
+        replacement = fasta.with_suffix(".new")
+        shutil.copyfile(fasta, replacement)
+        _change_one_base(replacement)
+        replacement.replace(fasta)
+    else:
+        _change_one_base(fasta)
+    os.utime(fasta, ns=(before.st_atime_ns, before.st_mtime_ns))
+    after = fasta.stat()
+    if not replace_file and after.st_ctime_ns == before.st_ctime_ns:
+        # Give a coarse filesystem clock a tick before restoring the mtime again.
+        time.sleep(1.1)
+        os.utime(fasta, ns=(before.st_atime_ns, before.st_mtime_ns))
+        after = fasta.stat()
+        if after.st_ctime_ns == before.st_ctime_ns:
+            pytest.skip("filesystem preserves ctime across this in-place edit and mtime restore")
+    assert (after.st_size, after.st_mtime_ns) == (before.st_size, before.st_mtime_ns)
+    assert (after.st_ino != before.st_ino) == replace_file
+
+    observed = FastaReference(uri).contig_identity("MT")["MT"]
+    assert observed.status == "digest_mismatch"
+    assert observed.found_digest != original.found_digest
+    assert observed.found_digest == "SQ." + digests.sha512t24u(_bases(fasta))
+    assert not reader.current()
+
+
+def test_old_identity_cache_rehashes_once(fasta: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    uri = _proxy(fasta).uri
+    reader = FastaReference(uri)
+    digest = "SQ." + digests.sha512t24u(_bases(fasta))
+    stamps = {}
+    for key, path in (("fasta", fasta), ("fai", reader.index)):
+        stat = path.stat()
+        stamps[key] = [stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino]
+    cached = {REFGET_GRCh38["MT"]: digest}
+    old_stamps = {key: stamp[:2] for key, stamp in stamps.items()}
+    reader.cache.write_text(json.dumps(old_stamps | {"digests": cached}))
+    counted = Mock(wraps=digests.sha512t24u)
+    monkeypatch.setattr(digests, "sha512t24u", counted)
+
+    assert FastaReference(uri).contig_identity("MT")["MT"].found_digest == digest
+    counted.assert_called_once()
+    assert json.loads(reader.cache.read_bytes()) == stamps | {"digests": cached}
+    assert FastaReference(uri).contig_identity("MT")["MT"].found_digest == digest
+    counted.assert_called_once()
 
 
 def test_read_only_reference_works_in_memory(
@@ -533,7 +699,11 @@ def test_a_partial_ref_at_the_contig_end_is_unread(fasta: Path) -> None:
     assert (check.not_checked, check.unread, check.mismatches) == ("unreachable", 1, [])
 
 
-_DATA_READERS = (SequenceProxy.subsequence, _WindowedReference.get_sequence)
+# Each raw reader and the entry point through which its caller requests a window.
+_DATA_READERS = {
+    SequenceProxy._subsequence: SequenceProxy.subsequence,
+    _WindowedReference.get_sequence: _WindowedReference.get_sequence,
+}
 _WINDOW_CONSUMERS = (_left_align, indel_spellings, spell)
 
 
@@ -570,7 +740,7 @@ def test_every_window_reader_has_a_boundary_case() -> None:
     }
 
 
-@pytest.mark.parametrize("reader", _DATA_READERS, ids=lambda fn: fn.__qualname__)
+@pytest.mark.parametrize("reader", _DATA_READERS.values(), ids=lambda fn: fn.__qualname__)
 def test_every_data_proxy_reader_requires_the_whole_interval(
     fasta: Path, reader: Callable[..., object]
 ) -> None:
@@ -730,3 +900,106 @@ def test_run_view_withholds_a_short_injected_subsequence(fasta: Path) -> None:
     end = len(bases)
     assert run.subsequence(REFGET_GRCh38["MT"], end - 2, end) == bases[-2:]
     assert run.subsequence(REFGET_GRCh38["MT"], end - 2, end + 1) is None
+
+
+def test_parallel_contigs_hash_once_across_readers(fasta: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    expected = "SQ." + digests.sha512t24u(_bases(fasta))
+    chroms = ["MT", "1"]
+    _mt_with_headers(fasta, chroms)
+    readers = [FastaReference(_proxy(fasta).uri) for _ in range(2)]
+    together = threading.Barrier(len(chroms))
+    called = []
+    digest = _Entry.digest
+
+    def concurrent(entry: _Entry, stream: BinaryIO) -> str:
+        called.append(entry.name)
+        together.wait(3)
+        return digest(entry, stream)
+
+    monkeypatch.setattr(_Entry, "digest", concurrent)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        lookups = [pool.submit(reader.contig_identity, chrom) for reader in readers for chrom in chroms]
+        for lookup in lookups:
+            (record,) = lookup.result().values()
+            assert record.found_digest == expected
+    assert sorted(called) == sorted(chroms)
+    assert json.loads(readers[0].cache.read_bytes())["digests"] == {
+        REFGET_GRCh38[chrom]: expected for chrom in chroms
+    }
+
+
+@pytest.mark.parametrize("work", ["local-build", "current", "remote-build"])
+def test_proxy_memo_lock_is_free_during_reference_io(
+    fasta: Path, monkeypatch: pytest.MonkeyPatch, work: str
+) -> None:
+    proxy = SequenceProxy() if work == "remote-build" else _proxy(fasta)
+    reference = FastaReference(_proxy(fasta).uri)
+    entered, resume = threading.Event(), threading.Event()
+
+    def pause(*_: object) -> FastaReference | bool:
+        entered.set()
+        assert resume.wait(10)
+        return True if work == "current" else reference
+
+    if work == "current":
+        reference = proxy.proxy()
+        monkeypatch.setattr(reference, "current", pause)
+    else:
+        factory = "create_dataproxy" if work == "remote-build" else "FastaReference"
+        monkeypatch.setattr("just_dna_enricher.sequences." + factory, pause)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        result = pool.submit(proxy.proxy)
+        try:
+            assert entered.wait(3)
+            assert proxy._lock.acquire(blocking=False), work
+            proxy._lock.release()
+        finally:
+            resume.set()
+        assert result.result(3) is reference
+
+
+def test_another_contig_can_hash_while_the_sidecar_is_being_written(
+    fasta: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _mt_with_headers(fasta, ["MT", "1"])
+    reader = FastaReference(_proxy(fasta).uri)
+    writing, other_hash, resume = threading.Event(), threading.Event(), threading.Event()
+    dump, digest = json.dump, _Entry.digest
+
+    def pause(value: object, handle: TextIO) -> None:
+        writing.set()
+        assert resume.wait(10)
+        dump(value, handle)
+
+    def observed(entry: _Entry, stream: BinaryIO) -> str:
+        if entry.name == "1":
+            other_hash.set()
+        return digest(entry, stream)
+
+    monkeypatch.setattr(json, "dump", pause)
+    monkeypatch.setattr(_Entry, "digest", observed)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(reader.contig_identity, "MT")
+        assert writing.wait(3)
+        other = pool.submit(reader.contig_identity, "1")
+        try:
+            assert other_hash.wait(3)
+        finally:
+            resume.set()
+        results = first.result() | other.result()
+    assert json.loads(reader.cache.read_bytes())["digests"] == {
+        r.expected_accession: r.found_digest for r in results.values()
+    }
+
+
+def test_fresh_reader_rehashes_after_removing_a_writable_sidecar(fasta: Path) -> None:
+    reader = FastaReference(_proxy(fasta).uri)
+    assert reader.contig_identity("MT")["MT"].status == "bound"
+    stamp = fasta.stat()
+    _change_one_base(fasta)
+    os.utime(fasta, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
+    reader.cache.unlink()
+    fresh = FastaReference(_proxy(fasta).uri)
+    record = fresh.contig_identity("MT")["MT"]
+    assert record.status == "digest_mismatch"
+    assert record.found_digest == "SQ." + digests.sha512t24u(_bases(fasta))

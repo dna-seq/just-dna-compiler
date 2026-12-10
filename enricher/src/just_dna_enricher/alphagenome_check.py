@@ -49,6 +49,7 @@ from just_dna_enricher.alphagenome_avi_build import (
     to_long,
 )
 from just_dna_enricher.atlas_protos import ATLAS_IMPORT_FAILURES, client_absence
+from just_dna_enricher.lane_io import parquet_files, readable_file
 from just_dna_enricher.licensing import ALPHAGENOME_AVI_TERMS
 from just_dna_enricher.locations import (
     SNAPSHOT_DATA_DIRNAME,
@@ -271,11 +272,11 @@ def read_local_scores(reference: Path, variants: list[VariantRow]) -> dict[str, 
     """
     pl = _polars()
     data = reference / SNAPSHOT_DATA_DIRNAME
-    parquets = sorted(data.glob("*.parquet"))
+    parquets = sorted(parquet_files(data, VariantImpactError))
     if not parquets:
         raise VariantImpactError(f"{reference} holds no {SNAPSHOT_DATA_DIRNAME}/*.parquet")
     knot_path = reference / KNOT_FILENAME
-    if not knot_path.is_file():
+    if not readable_file(knot_path, VariantImpactError):
         raise VariantImpactError(
             f"{reference} has data but no {KNOT_FILENAME}. The curve and the scores are two halves "
             "of one artifact: without the knots a PHRED cannot be reconstructed at all, and a "

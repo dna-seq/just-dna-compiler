@@ -6,6 +6,7 @@ import typer
 
 from just_dna_enricher.fasta import FastaConfigurationError, write_fasta_index
 
+#: The fasta command group for indexing a local reference.
 fasta_app = typer.Typer(help="Prepare a local FASTA reference.", no_args_is_help=True)
 
 

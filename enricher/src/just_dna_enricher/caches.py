@@ -43,11 +43,13 @@ import os
 import pathlib
 import re
 import shutil
+import stat
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from just_dna_format.snapshot import release_is_unreadable
+import duckdb
+from just_dna_format.snapshot import RELEASE_FILENAME, release_is_unreadable
 from just_dna_format.snapshot import release_label as snapshot_release_label
 
 from just_dna_enricher import (
@@ -58,6 +60,7 @@ from just_dna_enricher import (
     clinvar_gkm_build,
     constraint_build,
     cpic_build,
+    dbsnp_history_build,
     drug_labels_build,
     ensembl_rsid_index_build,
     ipd_imgt_hla_build,
@@ -83,6 +86,7 @@ from just_dna_enricher.download import (
     ensure_clinvar_snapshot,
     ensure_constraint_snapshot,
     ensure_cpic_snapshot,
+    ensure_dbsnp_history_snapshot,
     ensure_drug_labels_snapshot,
     ensure_ipd_imgt_hla_snapshot,
     ensure_mitomap_snapshot,
@@ -91,7 +95,19 @@ from just_dna_enricher.download import (
     ensure_strchive_snapshot,
     pulled_from_elsewhere,
 )
+from just_dna_enricher.ipd_imgt_hla_snapshot import payload_problem
+from just_dna_enricher.lane_io import (
+    LaneInspectionError,
+    LaneResolver,
+    entries,
+    file_mode,
+    inspecting,
+    occupied,
+    parquet_files,
+    readable_file,
+)
 from just_dna_enricher.licensing import (
+    _DBSNP_TERMS,
     ALPHAGENOME_AVI_TERMS,
     CLINPGX_TERMS,
     CPIC_TERMS,
@@ -120,6 +136,8 @@ from just_dna_enricher.locations import (
     CONSTRAINT_SUBDIR,
     CPIC_CACHE_VAR,
     CPIC_SUBDIR,
+    DBSNP_HISTORY_CACHE_VAR,
+    DBSNP_HISTORY_SUBDIR,
     DRUG_LABELS_CACHE_VAR,
     DRUG_LABELS_SUBDIR,
     ENSEMBL_CACHE_VAR,
@@ -153,6 +171,7 @@ from just_dna_enricher.locations import (
     default_clinvar_gkm_cache_dir,
     default_constraint_cache_dir,
     default_cpic_cache_dir,
+    default_dbsnp_history_cache_dir,
     default_drug_labels_cache_dir,
     default_ensembl_cache_dir,
     default_ensembl_rsid_index_cache_dir,
@@ -175,6 +194,7 @@ from just_dna_enricher.locations import (
     resolve_clinvar_reference,
     resolve_constraint_reference,
     resolve_cpic_reference,
+    resolve_dbsnp_history_reference,
     resolve_drug_labels_reference,
     resolve_ensembl_reference,
     resolve_ensembl_rsid_index_reference,
@@ -195,6 +215,7 @@ from just_dna_enricher.upload import (
     DEFAULT_CLINVAR_REPO_ID,
     DEFAULT_CONSTRAINT_REPO_ID,
     DEFAULT_CPIC_REPO_ID,
+    DEFAULT_DBSNP_HISTORY_REPO_ID,
     DEFAULT_DRUG_LABELS_REPO_ID,
     DEFAULT_MITOMAP_REPO_ID,
     DEFAULT_STRCHIVE_REPO_ID,
@@ -388,6 +409,13 @@ class CacheLane:
     payload_filename: str | None = None
     #: A per-host acquire stage reads the curators' release directly and never follows a Hub mirror.
     per_host: bool = False
+    #: Explain a failed resolution at an occupied path when the lane can identify the bad file.
+    occupied_reason: Callable[[Path], str | None] | None = None
+
+    @property
+    def inspect(self) -> Callable[..., Path | None]:
+        """Resolve for a cache judgement that must report a filesystem error to its caller."""
+        return self.resolve.inspect if isinstance(self.resolve, LaneResolver) else self.resolve
 
 
 # ── the adapters ────────────────────────────────────────────────────────────────────────────────
@@ -508,6 +536,14 @@ def _rebuild_constraint(request: RebuildRequest) -> RebuildOutcome:
         f"{result.gene_count} genes from {result.source_rows} transcript rows",
         result.out_dir,
     )
+
+
+def _rebuild_dbsnp_history(request: RebuildRequest) -> RebuildOutcome:
+    try:
+        label = dbsnp_history_build.build_snapshot(request.out_dir, source=request.source)
+    except (ValueError, OSError, EOFError, duckdb.Error) as exc:
+        return RebuildOutcome("dbsnp_history", False, str(exc))
+    return RebuildOutcome("dbsnp_history", True, label, request.out_dir)
 
 
 def _rebuild_clinpgx(request: RebuildRequest) -> RebuildOutcome:
@@ -1147,6 +1183,20 @@ CACHE_LANES: list[CacheLane] = [
         terms=None,
     ),
     CacheLane(
+        name="dbsnp_history",
+        approx_mb=157,  # 110 MB + 47 MB in the build-157 trial, before the chromosome filter
+        build_command="dbsnp-history build",
+        subdir=DBSNP_HISTORY_SUBDIR,
+        env_var=DBSNP_HISTORY_CACHE_VAR,
+        serves="offline placements for merged and unsupported rsIDs",
+        resolve=resolve_dbsnp_history_reference,
+        default_dir=default_dbsnp_history_cache_dir,
+        rebuild=_rebuild_dbsnp_history,
+        ensure=ensure_dbsnp_history_snapshot,
+        publish_repo=DEFAULT_DBSNP_HISTORY_REPO_ID,
+        terms=_DBSNP_TERMS,
+    ),
+    CacheLane(
         name="clinpgx",
         approx_mb=1,
         build_command="clinpgx build",
@@ -1420,6 +1470,7 @@ CACHE_LANES: list[CacheLane] = [
         serves="HLA allele name assignments and deletions",
         build_command="ipd-imgt-hla build",
         resolve=resolve_ipd_imgt_hla_reference,
+        occupied_reason=payload_problem,
         default_dir=default_ipd_imgt_hla_cache_dir,
         env_var=IPD_IMGT_HLA_CACHE_VAR,
         rebuild=_rebuild_ipd_imgt_hla,
@@ -1481,7 +1532,7 @@ def parent_snapshots(lane: CacheLane, request: RebuildRequest) -> tuple[dict[str
             else:
                 missing.append(f"{name} (supplied path {supplied} holds no snapshot)")
             continue
-        resolved = parent.resolve() if parent is not None else None
+        resolved = parent.inspect() if parent is not None else None
         if resolved is None:
             missing.append(name)
             continue
@@ -1494,8 +1545,9 @@ def _snapshot_at(lane: CacheLane | None, directory: Path) -> Path | None:
     which every `locations.resolve_*` accepts an explicit path for. A lane the registry does not
     know (a test's stand-in) is judged on the directory holding anything at all."""
     if lane is not None:
-        return lane.resolve(directory)
-    return directory if directory.is_dir() and any(directory.iterdir()) else None
+        return lane.inspect(directory)
+    with inspecting(directory):
+        return directory if entries(directory) else None
 
 
 def parents_from_rebuild_dir(lane: CacheLane, out: Path) -> dict[str, Path]:
@@ -1511,11 +1563,17 @@ def parents_from_rebuild_dir(lane: CacheLane, out: Path) -> dict[str, Path]:
     that to the child as a parent — so the child's join failed on a parquet that did not exist and
     the child was the lane reported FAILED. Judged by the parent lane's resolver now.
     """
-    return {
-        name: out / name
-        for name in lane.parents
-        if _snapshot_at(LANES_BY_NAME.get(name), out / name) is not None
-    }
+    parents = {}
+    for name in lane.parents:
+        directory = out / name
+        try:
+            held = _snapshot_at(LANES_BY_NAME.get(name), directory)
+        except LaneInspectionError:
+            # Keep this candidate: the rebuild guard must report it, never substitute the live parent.
+            held = directory
+        if held is not None:
+            parents[name] = directory
+    return parents
 
 
 def rebuild_lane(lane: CacheLane, request: RebuildRequest) -> RebuildOutcome:
@@ -1576,7 +1634,10 @@ def _rebuild_blocked(
         return RebuildOutcome(lane.name, False, _unpinnable(lane.name)), request
     resolved: dict[str, Path] = {}
     if lane.parents:
-        resolved, missing = parent_snapshots(lane, request)
+        try:
+            resolved, missing = parent_snapshots(lane, request)
+        except LaneInspectionError as exc:
+            return RebuildOutcome(lane.name, None, str(exc)), request
         if missing:
             how = "; ".join(
                 f"{entry} (`{LANES_BY_NAME[name].build_command}`, or `cache pull --only {name}`)"
@@ -1602,16 +1663,17 @@ def _rebuild_blocked(
     return None, request
 
 
-#: The four states a lane can be in on this machine. `occupied` is the one `absent` used to hide; `stale`
+#: The states a lane can be in on this machine. `occupied` is the one `absent` used to hide; `stale`
 #: (0.9) is a derived lane present over parents that moved, which `present` used to hide.
-LANE_STATES: frozenset[str] = frozenset({"present", "absent", "occupied", "stale"})
+LANE_STATES: frozenset[str] = frozenset({"present", "absent", "occupied", "stale", "unreadable"})
 
 
 @dataclass(frozen=True)
 class LaneStatus:
     """One lane as it stands on this machine — the projection `cache status` renders (S91, RM204).
 
-    `state` is four-valued. `present`: `resolve()` found a snapshot at `path`. `stale` (0.9): it found one,
+    `unreadable` withholds the judgement when inspection fails, with the path and OS error in
+    `unreadable_reason`. `present`: `resolve()` found a snapshot at `path`. `stale` (0.9): it found one,
     and the lane's `stale_reason` says its parents moved under it, in `stale`; its readers refuse it, so it
     is not called present (an `ensembl_rsid_index` of another core). `absent`: nothing at
     the place the lane looks. `occupied`: the place the lane looks **exists and is non-empty and holds
@@ -1646,13 +1708,26 @@ class LaneStatus:
     size_bytes: int | None = None
     #: Why a `stale` snapshot no longer matches its parents (`CacheLane.stale_reason`); `None` otherwise.
     stale: str | None = None
+    #: The file-specific payload failure at an occupied location, if the resolver reports one.
+    occupied_reason: str | None = None
+    unreadable_reason: str | None = None
 
 
 def snapshot_bytes(path: Path) -> int:
     """Bytes on disk under a provisioned snapshot — every regular file, or the one file itself."""
-    if path.is_file():
-        return path.stat().st_size
-    return sum(entry.stat().st_size for entry in path.rglob("*") if entry.is_file())
+    with inspecting(path):
+        if stat.S_ISREG(file_mode(path)):
+            return path.stat().st_size
+        total = 0
+        pending = [path]
+        while pending:
+            for entry in entries(pending.pop()):
+                mode = file_mode(entry)
+                if stat.S_ISREG(mode):
+                    total += entry.stat().st_size
+                elif stat.S_ISDIR(mode) and not entry.is_symlink():
+                    pending.append(entry)
+        return total
 
 
 def provisioning_closure(lane: CacheLane) -> list[CacheLane]:
@@ -1720,16 +1795,16 @@ def lane_status(
     out: dict[int, LaneStatus] = {}
     for index in order:
         lane = walked[index]
-        if lane.name in given:
-            value = given[lane.name]
-            path = lane.resolve(value, load_dotenv_file=False)
-            # Falsy as the resolver reads it (`explicit or $env_var`): `None` or `""` is the ladder.
-            looked_in = Path(value) if value else _ladder_dir(lane, named=True)
-        else:
-            path = lane.resolve()
-            # `resolve()` has loaded `.env` by now, so the override is read the way the resolver read it.
-            looked_in = _ladder_dir(lane, named=False)
-        out[index] = _lane_verdict(lane, path, looked_in)
+        named = lane.name in given
+        value = given.get(lane.name)
+        try:
+            path = lane.inspect(value, load_dotenv_file=False) if named else lane.inspect()
+            # The resolver has now loaded .env for an unnamed lane.
+            looked_in = Path(value) if value else _ladder_dir(lane, named=named)
+            out[index] = _lane_verdict(lane, path, looked_in)
+        except OSError as exc:
+            looked_in = Path(value) if value else _ladder_dir(lane, named=named)
+            out[index] = _unreadable_status(lane, looked_in, exc)
         if lane.name in given:
             # Judged now, before any unnamed lane loads `.env`, so a named lane's parents are read as it was.
             out[index] = _staleness(out[index], out, given)
@@ -1739,16 +1814,29 @@ def lane_status(
     return [out[index] for index in range(len(walked))]
 
 
+def _unreadable_status(lane: CacheLane, looked_in: Path, exc: OSError) -> LaneStatus:
+    reason = str(exc if isinstance(exc, LaneInspectionError) else LaneInspectionError(looked_in, exc))
+    return LaneStatus(lane, "unreadable", looked_in, unreadable_reason=reason)
+
+
 def _staleness(
     status: LaneStatus, so_far: Mapping[int, LaneStatus], given: Mapping[str, str | Path | None]
 ) -> LaneStatus:
     """`status` called `stale` when its lane's `stale_reason` says its parents moved under it; else as it is."""
     if status.state != "present" or status.lane.stale_reason is None:
         return status
+    for done in so_far.values():
+        if done.lane.name in status.lane.parents and done.unreadable_reason is not None:
+            return LaneStatus(
+                status.lane, "unreadable", status.looked_in, unreadable_reason=done.unreadable_reason
+            )
     resolved = {done.lane.name: done.path for done in so_far.values()}
     named = status.lane.name in given
-    parents = {name: _parent_path(name, resolved, given, named=named) for name in status.lane.parents}
-    reason = status.lane.stale_reason(status.path, parents)
+    try:
+        parents = {name: _parent_path(name, resolved, given, named=named) for name in status.lane.parents}
+        reason = status.lane.stale_reason(status.path, parents)
+    except OSError as exc:
+        return _unreadable_status(status.lane, status.looked_in, exc)
     return status if reason is None else dataclasses.replace(status, state="stale", stale=reason)
 
 
@@ -1765,8 +1853,8 @@ def _parent_path(
         return resolved[name]
     lane = LANES_BY_NAME[name]
     if name in given:
-        return lane.resolve(given[name], load_dotenv_file=False)
-    return lane.resolve(load_dotenv_file=False) if named else lane.resolve()
+        return lane.inspect(given[name], load_dotenv_file=False)
+    return lane.inspect(load_dotenv_file=False) if named else lane.inspect()
 
 
 def _named_only_detail(lane: CacheLane, looked_in: Path) -> str:
@@ -1812,11 +1900,14 @@ def _ladder_dir(lane: CacheLane, *, named: bool) -> Path:
 def _lane_verdict(lane: CacheLane, path: Path | None, looked_in: Path) -> LaneStatus:
     """One lane's `LaneStatus` from what its resolver returned and the directory it looked in."""
     if path is not None:
+        readable_file(path / RELEASE_FILENAME)
         release = lane.release_label(path)
         unreadable = release is None and release_is_unreadable(path)
         return LaneStatus(lane, "present", looked_in, path, release, unreadable, snapshot_bytes(path))
-    occupied = looked_in.is_file() or (looked_in.is_dir() and any(looked_in.iterdir()))
-    return LaneStatus(lane, "occupied" if occupied else "absent", looked_in)
+    if occupied(looked_in):
+        reason = lane.occupied_reason(looked_in) if lane.occupied_reason is not None else None
+        return LaneStatus(lane, "occupied", looked_in, occupied_reason=reason)
+    return LaneStatus(lane, "absent", looked_in)
 
 
 @dataclass(frozen=True)
@@ -1847,7 +1938,8 @@ class PrepareOutcome:
 def _payload_names(directory: Path) -> set[str]:
     """The parquet files a snapshot directory holds under `data/`, by name."""
     data_dir = directory / SNAPSHOT_DATA_DIRNAME
-    return {p.name for p in data_dir.glob("*.parquet")} if data_dir.is_dir() else set()
+    with inspecting(directory):
+        return {p.name for p in parquet_files(data_dir)}
 
 
 def _present_or_completed(lane: CacheLane, existing: Path, request: RebuildRequest) -> PrepareOutcome:
@@ -1884,6 +1976,8 @@ def _present_or_completed(lane: CacheLane, existing: Path, request: RebuildReque
     follow = _FollowHub(lane.release_label)
     try:
         path = lane.ensure(_follow_hub=follow, **_ensure_declaration(lane, request.declared_use))
+    except LaneInspectionError:
+        raise
     except Exception as exc:
         if follow.outcome == "refreshed":
             # The re-pull had begun: its `release.json` is withdrawn and some files may be the new
@@ -1947,9 +2041,16 @@ def prepare_lane(lane: CacheLane, request: RebuildRequest) -> PrepareOutcome:
     comes to see a half-written table. Re-cutting one is `cache rebuild`, which writes somewhere else
     on purpose.
     """
-    existing = lane.resolve()
+    try:
+        return _prepare_lane(lane, request)
+    except LaneInspectionError as exc:
+        return PrepareOutcome(lane.name, False, "none", str(exc))
+
+
+def _prepare_lane(lane: CacheLane, request: RebuildRequest) -> PrepareOutcome:
+    existing = lane.inspect()
     if existing is not None and lane.stale_reason is not None:
-        reason = lane.stale_reason(existing, {name: LANES_BY_NAME[name].resolve() for name in lane.parents})
+        reason = lane.stale_reason(existing, {name: LANES_BY_NAME[name].inspect() for name in lane.parents})
         if reason is not None:
             # Left as it is (prepare never rebuilds a derived lane over moved parents in place), and not
             # called present: its readers refuse it (review round 1, item 11).
@@ -1958,6 +2059,9 @@ def prepare_lane(lane: CacheLane, request: RebuildRequest) -> PrepareOutcome:
             )
     if existing is not None:
         return _present_or_completed(lane, existing, request)
+    looked_in = _ladder_dir(lane, named=False)
+    with inspecting(looked_in):
+        entries(looked_in)
     if lane.named_only is not None:
         # Never built here, named or not (RM431): the reason, and the command that builds it where this
         # machine's readers look, since `cache rebuild` writes into the `--out` it is given.
@@ -2006,7 +2110,9 @@ def prepare_lane(lane: CacheLane, request: RebuildRequest) -> PrepareOutcome:
     # after it was never attempted. Provisioning never deletes (deletion is by declaration or by
     # `cache prune`, never a side effect), so it is refused here, before a build is spent on it.
     target = lane.default_dir()
-    if target.exists() and any(target.iterdir()):
+    with inspecting(target):
+        taken = occupied(target)
+    if taken:
         return PrepareOutcome(
             lane.name,
             False,
@@ -2015,7 +2121,7 @@ def prepare_lane(lane: CacheLane, request: RebuildRequest) -> PrepareOutcome:
             f"aside (or `cache prune --only {lane.name}` if it is a retired file) and re-run",
         )
     staging = target.parent / f"{target.name}.incoming"
-    if staging.exists():
+    if file_mode(staging):
         shutil.rmtree(staging)
     outcome = rebuild_lane(
         lane,
@@ -2035,7 +2141,7 @@ def prepare_lane(lane: CacheLane, request: RebuildRequest) -> PrepareOutcome:
             "built" if outcome.built is False else "none",
             outcome.detail,
         )
-    if not staging.is_dir():
+    if not stat.S_ISDIR(file_mode(staging)):
         # A builder that reports success and writes nothing. Not reachable through today's adapters,
         # and guarded anyway because the alternative is a raw `FileNotFoundError` out of `replace()`
         # naming a staging path the operator has never heard of — a generic rejection where a

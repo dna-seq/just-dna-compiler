@@ -47,6 +47,7 @@ from pydantic import ValidationError
 
 from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG
 from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
+from just_dna_enricher.lane_io import is_directory, readable_file
 from just_dna_enricher.licensing import (
     MITOMAP_TERMS,
     check_declared_use,
@@ -129,8 +130,8 @@ def _snapshot_rows(reference: Path, name: str) -> list[dict]:
     Neither polars nor pyarrow at module scope: a *reader* of a built snapshot must not drag the
     builder's `[dev]` extra in behind it. The increment is a thousand rows, so nothing is streamed.
     """
-    parquet = reference / "data" / name if reference.is_dir() else reference
-    if not parquet.exists():
+    parquet = reference / "data" / name if is_directory(reference, MitomapDraftError) else reference
+    if not readable_file(parquet, MitomapDraftError):
         return []
     try:
         import polars as pl

@@ -185,7 +185,7 @@ def test_every_gate_with_a_module_reads_its_recorded_declaration() -> None:
         "ipd_imgt_hla_build.build_snapshot",
         "caches._gate",
         "caches._present_or_completed",
-        "caches.prepare_lane",
+        "caches._prepare_lane",
         "cli.cache_commands.cache_pull_",
         "cli.pgx_commands.clinpgx_build_",
         "cli.pgx_commands.clinpgx_build_labels_",

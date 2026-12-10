@@ -160,13 +160,27 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
         _correction(SOURCES_CSV, "RM350"),
         _correction("literature.csv", "RM471"),
     ),
+    # RM501: offline, 0.10 re-derived a merged rsID's recorded placement into `not_found` and lost an unsupported
+    # one; 0.11 places both from dbSNP history (with `dbsnp_history_release`) or marks them withdrawn, and a placed
+    # merge writes the dbSNP licence row. RM502: a first back-fill among several candidate rsIDs now takes the
+    # lowest number, and a re-derivation keeps a recorded one. RM496: `supplementary_files` is a new
+    # `literature.csv` column, unknown on every 0.10 row; an online run fills it without refetching. RM472, RM459
+    # and RM505 answer lookups 0.10 withheld or failed on, which a plain run fills; RM473-RM481 and RM486 change
+    # checks, words, permissions and concurrency. RM500 adds the local FASTA reason to a CPIC draft warning.
+    # RM469, RM478, RM482 and RM503 are tests only. RM508: a failed ClinVar-only lookup used to record a cache
+    # miss and credit Ensembl in sources.csv. Repair the snapshot and re-derive to replace that recorded answer.
+    "0.11.0": (
+        _correction("resolution.csv", "RM501", "RM502", "RM508"),
+        _correction(SOURCES_CSV, "RM501", "RM508"),
+        _correction("literature.csv", "RM496"),
+    ),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag
 # test checks this inventory against each tag's enricher/pyproject.toml; wheels need no checkout.
 _RELEASES = tuple(
     Version(0, minor, patch)
-    for minor, last_patch in ((5, 4), (6, 6), (7, 3), (8, 10), (9, 0), (10, 0))
+    for minor, last_patch in ((5, 4), (6, 6), (7, 3), (8, 10), (9, 0), (10, 0), (11, 0))
     for patch in range(last_patch + 1)
 )
 

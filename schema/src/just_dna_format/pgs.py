@@ -45,6 +45,8 @@ class PgsRow(AuthoredModel):
     """One curated PGS Catalog entry. Inherits `AuthoredModel` (reserved-namespace guard, which keeps
     the namespace closed, + the shared `trait_efo_id` validator)."""
 
+    HAPLOTYPE_NAME_COLUMNS: ClassVar[tuple[str, ...]] = ()
+
     #: What makes two rows the same row. `trait_efo_id` is in it so a pleiotropic score — the same
     #: PGS reported against two traits — is not a false duplicate. Declared here so the compiler
     #: derives its dupe key from one place and `hints.key_fields` can name the columns (S48).

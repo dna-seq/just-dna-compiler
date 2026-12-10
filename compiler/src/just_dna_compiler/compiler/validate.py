@@ -84,7 +84,7 @@ from just_dna_compiler.compiler.resolution_step import (
     resolve_variants,
     unplaced_refusal,
 )
-from just_dna_compiler.compiler.subjects import ModuleSubjects, module_subjects
+from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS, ModuleSubjects, module_subjects
 from just_dna_compiler.compiler.table_checks import (
     _check_misspelled_tables,
     _check_phenotype_classes,
@@ -119,6 +119,7 @@ from just_dna_compiler.compiler.vcf_checks import (
     _check_vcf_pointers,
 )
 from just_dna_compiler.models import ValidationResult
+from just_dna_compiler.resolution import withdrawn_key_refusals
 
 
 def load_overlay(spec_dir: Path) -> tuple[list[OverrideRow], list[str], list[str]]:
@@ -891,6 +892,21 @@ def _validate_spec(
     # reference, which it is not handed; with no table beside the spec that reference places the rows,
     # so the coverage judgement is left to the compile (`legacy_reference`).
     authored_survivors = _apply_symbolic_drops(variants, would_drop.get("variants.csv", set()))
+    # The SNP resolver checks withdrawals for variants. Check every other authored subject
+    # on its original key, including a study's proxy under its own rsID.
+    if membership_table:
+        variant_keys = {v.variant_key for v in authored_survivors}
+        other_tables = {**survivors, "studies.csv": studies}
+        other_keys = (
+            key
+            for name, field in RESOLUTION_SUBJECT_KEYS.items()
+            for row in other_tables.get(name, ())
+            if (key := getattr(row, field)) and key not in variant_keys
+        )
+        all_errors.extend(
+            f"resolution: {error}"
+            for error in withdrawn_key_refusals(other_keys, membership_table, declared_build)
+        )
     resolved_variants = authored_survivors
     legacy_places_rows = legacy_reference and not membership_table
     #: The deprecated reference will place rows this pass cannot see, so every judgement over the
@@ -906,7 +922,11 @@ def _validate_spec(
     # `strict`'s aggregate over the rows resolution left unplaced — under `--no-resolve` and on a
     # non-GRCh38 build too, where the compile refuses them and this pass used to say valid.
     if strict and variants and not legacy_resolves:
-        all_errors.extend(unplaced_refusal(resolved_variants))
+        all_errors.extend(
+            unplaced_refusal(
+                resolved_variants, membership_table if resolution_ran and declared_build == "GRCh38" else None
+            )
+        )
 
     # The derived tables keyed by position or identity, against the resolved rows — the rows the compile
     # asks them against, since an rsID-only variant has a position only now (RM367). Warning-only in both

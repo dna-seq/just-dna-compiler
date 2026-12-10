@@ -45,7 +45,7 @@ from just_dna_enricher.clients import CLIENT_FIELDS as CLIENT_FIELDS
 from just_dna_enricher.clients import LookupClients as LookupClients
 from just_dna_enricher.clinvar import lookup_clin_sig
 from just_dna_enricher.clinvar import lookup_loci as clinvar_lookup_loci
-from just_dna_enricher.ensembl import EnsemblResolver
+from just_dna_enricher.ensembl import EnsemblResolver, _capture_replay_reasons
 from just_dna_enricher.eutils import EutilsClient, is_missing
 from just_dna_enricher.gnomad import GnomadClient
 from just_dna_enricher.grch37 import GRCH37_BUILD, Grch37Client, RsidRecovery, recover_rsid
@@ -83,7 +83,12 @@ logger = logging.getLogger(__name__)
 
 
 def _brief(exc: Exception) -> str:
-    """A duckdb binder error carries the whole failing query; a hint wants only the reason."""
+    """Keep the OS reason without the local path, or the first line of a query error."""
+    cause = exc.__cause__
+    while cause is not None:
+        if isinstance(cause, OSError) and cause.strerror:
+            return cause.strerror
+        cause = cause.__cause__
     return str(exc).strip().splitlines()[0]
 
 
@@ -396,7 +401,7 @@ def _lookup_from_cache(
                 )
             )
             continue
-        except duckdb.Error as exc:
+        except (duckdb.Error, resolver.EnsemblReferenceError, clinvar.ClinVarReferenceError) as exc:
             # The label, not the path: the path is in `snapshots` for whoever wants it, and the prose
             # stays free of the server's directory layout (S93). duckdb's own first line may still
             # name the file — that is upstream's sentence, kept as evidence.
@@ -535,7 +540,13 @@ def _lookup_live_loci(hint: VariantHint, rsid: str | None, clients: LookupClient
     """
     if not rsid or hint.loci:
         return
-    loci, source = clients.ensure("ensembl", EnsemblResolver).resolve_rsid(rsid)
+    with _capture_replay_reasons() as reasons:
+        loci, source = clients.ensure("ensembl", EnsemblResolver).resolve_rsid(rsid)
+    if reasons:
+        for reason in reasons:
+            hint.findings.append(Finding(None, None, "warning", reason))
+        if loci is None:
+            return
     if loci is None and source is not None:
         hint.findings.append(
             Finding(
@@ -800,7 +811,7 @@ def _lookup_clin_sig(
             )
         )
         return
-    except duckdb.Error as exc:
+    except (duckdb.Error, clinvar.ClinVarReferenceError) as exc:
         hint.findings.append(
             Finding(
                 None, "clin_sig", "info", f"ClinVar snapshot unreadable, clin_sig unchecked: {_brief(exc)}"

@@ -28,7 +28,9 @@ from just_dna_format.snapshot import CLINVAR_DATASET_PREFIX as CLINVAR_DATASET_P
 from just_dna_format.snapshot import clinvar_release_label, read_release, release_label
 
 from just_dna_enricher.key_compare import lane_compare
+from just_dna_enricher.lane_io import parquet_directory, readable_file
 from just_dna_enricher.locations import CITATIONS_DIRNAME
+from just_dna_enricher.parquet_reads import reading_snapshot
 from just_dna_enricher.resolver import (
     _allele_spellings,
     _lookup_rsid_candidates,
@@ -46,6 +48,10 @@ _GENE = lane_compare("clinvar", "clinvar", "gene")
 
 class ClinVarReferenceError(FileNotFoundError):
     """Raised when a provided ClinVar reference has no usable parquet files."""
+
+
+class ClinVarReferenceUnavailable(ClinVarReferenceError):
+    """DuckDB could not read the local ClinVar snapshot during a locus lookup."""
 
 
 def clinvar_dataset_label(reference: Path | None) -> str | None:
@@ -83,11 +89,7 @@ def clinvar_dataset_label(reference: Path | None) -> str | None:
 def _connect(reference: Path) -> duckdb.DuckDBPyConnection:
     """Open an in-memory connection exposing a `clinvar` view over the reference's parquet files."""
     reference = Path(reference)
-    parquet_glob: Path | None = None
-    if (reference / "data").is_dir() and any((reference / "data").glob("*.parquet")):
-        parquet_glob = reference / "data"
-    elif reference.is_dir() and any(reference.glob("*.parquet")):
-        parquet_glob = reference
+    parquet_glob = parquet_directory(reference, ClinVarReferenceError)
     if parquet_glob is None:
         raise ClinVarReferenceError(f"no usable ClinVar parquet files at {reference}")
     # DuckDB can't bind a parameter inside CREATE VIEW ... read_parquet(). The pattern is a local
@@ -108,6 +110,7 @@ def lookup_loci(
     Signature-identical to `resolver.lookup_loci`, so the enrich chain calls either link with the same
     code. The reverse map reuses `resolver._lookup_rsid_candidates` (allele-aware, all candidates) over
     the `clinvar` view's `rsid` column. Both maps retain the requested spellings of rsIDs and positions.
+    A failed snapshot read raises `ClinVarReferenceUnavailable` with the DuckDB reason and repair instruction.
     Inject-only; never fetches.
     """
     return _lookup_loci(reference, rsids, positions)
@@ -120,11 +123,8 @@ def _lookup_loci(
     candidate_loci: dict[tuple, dict[str, list[LocusSpelling]]] | None = None,
 ) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]]:
     """`lookup_loci`, plus each reverse candidate's alleles into `candidate_loci`: `resolver._lookup_loci`'s twin (RM438)."""
-    con = _connect(reference)
-    try:
+    with reading_snapshot("clinvar", ClinVarReferenceUnavailable), _connect(reference) as con:
         return _loci_over(con, rsids, positions, candidate_loci)
-    finally:
-        con.close()
 
 
 #: What a miss says was searched when the local snapshot was (`_lookup_positions_by_rsid`).
@@ -362,7 +362,7 @@ def citations_for(reference: Path, variation_ids: list[str]) -> dict[str, list[s
     Ordered by pmid so a re-draft emits the same rows in the same order (Principle 7).
     """
     parquet = Path(reference) / CITATIONS_DIRNAME / "citations.parquet"
-    if not parquet.is_file() or not variation_ids:
+    if not variation_ids or not readable_file(parquet, ClinVarReferenceError):
         return {}
     wanted = lane_compare("clinvar", "citations", "variation_id").parameter(variation_ids)
     if not wanted:
@@ -399,7 +399,7 @@ def _citation_breadth(reference: Path, pmids: Collection[str]) -> dict[str, int]
     """
     parquet = Path(reference) / CITATIONS_DIRNAME / "citations.parquet"
     wanted = sorted(set(pmids))
-    if not parquet.is_file() or not wanted:
+    if not wanted or not readable_file(parquet, ClinVarReferenceError):
         return {}
     pattern = str(parquet).replace("'", "''")
     con = duckdb.connect(":memory:")

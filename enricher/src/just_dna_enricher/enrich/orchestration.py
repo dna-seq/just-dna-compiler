@@ -35,7 +35,7 @@ from just_dna_format.vocab import ALLELE_PATTERN
 from just_dna_format.vrs import normalize_chrom, par_partner, refget_accession
 
 from just_dna_enricher import clinvar, ipd_imgt_hla
-from just_dna_enricher.answer_store import StoreSetting, enrichment_answer_run
+from just_dna_enricher.answer_store import StoreSetting, answer_usage_lines, enrichment_answer_run
 from just_dna_enricher.civic_citations import check_evidence_status_currency, read_studies
 from just_dna_enricher.civic_refutation import RefutationFinding, compare_refutations
 from just_dna_enricher.clients import LookupClients
@@ -68,6 +68,7 @@ from just_dna_enricher.currency import (
     comparable_labels,
     unchecked_sentences,
 )
+from just_dna_enricher.dbsnp_history import HistoryAnswers, lookup_history
 from just_dna_enricher.download import ensure_clinvar_snapshot, ensure_snapshot
 from just_dna_enricher.enrich.build_declaration import spec_genome_build
 from just_dna_enricher.enrich.outcome import (
@@ -104,12 +105,14 @@ from just_dna_enricher.ensembl import (
     BatchResolver,
     EnsemblResolver,
     RsidResolver,
+    _grch38_base_reader,
 )
 from just_dna_enricher.eutils import EutilsClient, EutilsError
 from just_dna_enricher.events import authored_event
 from just_dna_enricher.gnomad import GnomadClient, GnomadError
 from just_dna_enricher.grch37 import Grch37Client, diagnose_wrong_build, summarize_build_diagnoses
 from just_dna_enricher.identifiers import IdentifierUnavailable, RsidStatus, check_rsids
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     DRAFTED_LAYERS,
     overlay_answers,
@@ -141,7 +144,13 @@ from just_dna_enricher.placement import (
     load_witnesses,
     locus_key,
 )
-from just_dna_enricher.resolver import AlleleMismatch, _hosting_rsids, _lookup_loci, _lowest_rsid
+from just_dna_enricher.resolver import (
+    AlleleMismatch,
+    EnsemblReferenceUnavailable,
+    _hosting_rsids,
+    _lookup_loci,
+    _lowest_rsid,
+)
 from just_dna_enricher.sequences import (
     RefCheck,
     SequenceProxy,
@@ -467,8 +476,8 @@ def enrich(
             sequences=sequences,
         )
         result.answer_usage = answers.report()
-        for usage in result.answer_usage:
-            logger.info("%s", usage)
+        for line in answer_usage_lines(result.answer_usage):
+            logger.info("%s", line)
         return result
 
 
@@ -966,6 +975,8 @@ def _run_enrichment(
         return any(link in links for link, _ in rejected_answers.get(rsid, ()))
 
     # ── Ensembl cache link (offline, first) ────────────────────────────────────────────────────
+    unavailable_source: str | None = None
+    snapshot_absent: set[str] = set()
     reference = resolve_ensembl_reference(ensembl_cache)
     if reference is None and not offline and download:
         try:
@@ -987,27 +998,38 @@ def _run_enrichment(
                 positions,
                 non_nucleotide=non_nucleotide_rsids,
                 candidate_loci=rev_loci["cache"],
+                absent=snapshot_absent,
                 rsid_index=rsid_index,
             )
             reverse_maps_read.add("cache")
-        except Exception as exc:
-            # A *located* cache can still be unusable — a stale snapshot, or a parquet a different
-            # tool wrote — and the query then raises rather than returning nothing. That was fatal
-            # before this block was widened, and it stays fatal for a run that needed the coordinates:
-            # nothing here changes the severity of a broken cache for a module that was going to open
-            # it anyway. What must not happen is the *check* making it fatal — this pass gates nothing
-            # and costs nothing, so a module needing no resolution at all must not start failing
-            # because an optional comparison went looking. Same argument the ClinVar link below makes,
-            # applied to the only case this widening created.
-            if need_pos or need_rsid:
-                raise
+        except EnsemblReferenceUnavailable as exc:
+            unavailable_source = "cache"
             snapshot_unusable = True
-            logger.warning(
-                "Ensembl reference at %s is present but not queryable (%s); the rsID↔coordinate "
-                "check is recorded as unrun. Rebuild it with `just-dna-enricher cache pull`.",
-                reference,
-                exc,
-            )
+            reference = None
+            if need_pos or need_rsid:
+                asked = sorted(set(rsids) | {v.variant_key for v in need_rsid})
+                logger.warning("Ensembl cache could not be asked for %s. %s", ", ".join(asked), exc)
+            else:
+                logger.warning(
+                    "Ensembl cache could not be asked, so the rsID↔coordinate check is recorded as unrun. %s",
+                    exc,
+                )
+        except Exception as exc:
+            # Inspection failures already degrade. Other failures (e.g. a foreign schema)
+            # stay fatal when coordinates were needed, and advisory for a pair check alone.
+            if isinstance(exc, LaneInspectionError) or isinstance(exc.__cause__, LaneInspectionError):
+                reference = None
+                logger.warning("%s", exc)
+            else:
+                if need_pos or need_rsid:
+                    raise
+                logger.warning(
+                    "Ensembl reference at %s is present but not queryable (%s); the rsID↔coordinate "
+                    "check is recorded as unrun. Rebuild it with `just-dna-enricher cache pull`.",
+                    reference,
+                    exc,
+                )
+            snapshot_unusable = True
         for rsid in rsid_to_loci:
             source_of_rsid[rsid] = "cache"
         tracker.settle(k for rsid in rsid_to_loci for k in subjects_of_rsid.get(rsid, ()))
@@ -1045,12 +1067,9 @@ def _run_enrichment(
         if clinvar_ref is not None:
             cv_rsids = [v.rsid for v in need_pos if v.rsid and v.rsid not in rsid_to_loci]
             # A position is asked of ClinVar while some subject there has no hosting candidate yet.
+            cv_need_rsid = [v for v in need_rsid if not _back_fill_candidates(v)[0]]
             cv_positions = list(
-                dict.fromkeys(
-                    (v.chrom, v.start, v.ref, _authored_alt(v))
-                    for v in need_rsid
-                    if not _back_fill_candidates(v)[0]
-                )
+                dict.fromkeys((v.chrom, v.start, v.ref, _authored_alt(v)) for v in cv_need_rsid)
             )
             cv_rsid_to_loci: dict[str, list[dict]] = {}
             cv_pos_candidates: dict[tuple, list[str]] = {}
@@ -1068,6 +1087,12 @@ def _run_enrichment(
                     )
                     rev_loci["clinvar"] = cv_candidate_loci
                     reverse_maps_read.add("clinvar")
+                except clinvar.ClinVarReferenceUnavailable as exc:
+                    asked = sorted(set(cv_rsids) | {v.variant_key for v in cv_need_rsid})
+                    logger.warning("ClinVar cache could not be asked for %s. %s", ", ".join(asked), exc)
+                    clinvar_ref = None
+                    if offline and reference is None and unavailable_source is None:
+                        unavailable_source = "clinvar"
                 except Exception as exc:
                     logger.warning(
                         "ClinVar reference at %s is present but not queryable (%s); continuing "
@@ -1075,6 +1100,8 @@ def _run_enrichment(
                         clinvar_ref,
                         exc,
                     )
+                    if isinstance(exc, LaneInspectionError) or isinstance(exc.__cause__, LaneInspectionError):
+                        clinvar_ref = None
             if cv_rsid_to_loci or cv_pos_candidates:
                 for rsid, loci in cv_rsid_to_loci.items():
                     if rsid not in rsid_to_loci:
@@ -1251,6 +1278,30 @@ def _run_enrichment(
             source_of_rsid[rsid] = answers[0][0]
             restored_rsids.add(rsid)
 
+    # An offline rsID left over from an unreadable Ensembl core or ClinVar-only batch stays unchecked.
+    snapshot_unreachable = (
+        asks_on - rsid_to_loci.keys() if unavailable_source is not None and offline else set()
+    )
+    history = HistoryAnswers()
+    if offline and reference is not None and "cache" in reverse_maps_read:
+        prior = {
+            v.rsid: next(
+                (r.rsid_current for r in existing.get(_subject_key(v), ()) if r.locus_index == 0), None
+            )
+            for v in need_pos
+            if v.rsid and v.rsid in snapshot_absent and v.rsid not in rsid_to_loci
+        }
+        if prior:
+            history = lookup_history(
+                reference,
+                prior,
+                rsid_index,
+                _grch38_base_reader(sequences.subsequence),
+                rejected=lambda rs, loci: _rejected_by_every_subject(judges[rs], loci, read_window),
+            )
+            rsid_to_loci.update(history.loci)
+            source_of_rsid.update(dict.fromkeys(history.loci, "cache"))
+
     # ── the placement's second witness (RM267) ─────────────────────────────────────────────────
     # Every link above keeps the first answer and none compares it with another. The ClinVar snapshot
     # (located above for the link and the `clin_sig` check) and ClinVar-GKM are asked where they place
@@ -1301,7 +1352,14 @@ def _run_enrichment(
                     asked_about[_DBSNP_WITNESS] = set(dbsnp_answers)
         placement = compare_placements(
             fresh_loci,
-            {rsid: resolution_authority(source_of_rsid.get(rsid)) for rsid in fresh_rsids},
+            {
+                rsid: (
+                    "dbsnp"
+                    if rsid in history.loci and rsid not in history.current
+                    else resolution_authority(source_of_rsid.get(rsid))
+                )
+                for rsid in fresh_rsids
+            },
             witnesses,
             mint=mint,
             read_window=read_window,
@@ -1369,7 +1427,11 @@ def _run_enrichment(
     # The release each link answered from this run (RM373), by the lane's own label for a snapshot
     # (`CacheLane.release_label`: the manifest's `release_id` for Ensembl, `release.json`'s `dataset`
     # for ClinVar). Stamped on the rows this run writes and on nothing else.
-    cache_release = ensembl_release_label(reference) if reference is not None else None
+    try:
+        cache_release = ensembl_release_label(reference) if reference is not None else None
+    except LaneInspectionError as exc:
+        logger.warning("%s", exc)
+        cache_release = None
     # ClinVar's through `clinvar_dataset_label`, the one function the currency check, the tautology skip
     # and `assertions` read too, so the writer and its readers cannot spell one release two ways.
     clinvar_release = clinvar.clinvar_dataset_label(clinvar_ref)
@@ -1420,6 +1482,7 @@ def _run_enrichment(
     # (RM394): the carry-forward's report names the reason per group, so a subject a link answered is
     # never described as one nobody could ask. A `rederive_words.CARRY_REASONS` member.
     no_row_reason: dict[tuple, str] = {}
+    unanswered_rsids = unreachable_rsids | unanchored_rsids | history.unanswered | snapshot_unreachable
     for v in subjects:
         key = v.variant_key
         subject = _subject_key(v)
@@ -1432,6 +1495,18 @@ def _run_enrichment(
             carried_rows.update(id(row) for row in covered[subject])
             if not any(r.chrom is not None for r in covered[subject]):
                 unresolved.append(key)
+            continue
+        if (
+            unavailable_source == "cache"
+            and rederive
+            and v.chrom is not None
+            and v.rsid is not None
+            and v.rsid not in rsid_to_loci
+            and any(r.source == "cache" for r in existing.get(subject, ()))
+        ):
+            # A pair can have a recorded snapshot placement too. Its authored coordinate
+            # alone cannot replace the alleles from a comparison that did not run.
+            no_row_reason[subject] = "unreachable"
             continue
         if v.rsid in disputed and v.chrom is None:
             # Two authorities placed this rsID as two events (RM267). Like an unreachable rsID: no row,
@@ -1629,6 +1704,7 @@ def _run_enrichment(
                 wider = _wider_answer(
                     offered, [lo for piece, source, _ in written for lo in (piece, source)], genome_build
                 )
+                from_unsupported = v.rsid in history.loci and v.rsid not in history.current
                 for i, (locus, source_locus, aligned) in enumerate(written):
                     witness, verdict = placement.row_columns(v.rsid, source_locus)
                     # RM375: whether the coordinate the module authored (whole, or CPIC's half) spells
@@ -1644,8 +1720,15 @@ def _run_enrichment(
                             genome_build=genome_build,
                             locus_index=i,
                             source=src,
-                            source_release=releases.of(src, v.rsid),
-                            status="resolved",
+                            authority="dbsnp" if from_unsupported else None,
+                            dbsnp_history_release=history.release if v.rsid in history.loci else None,
+                            source_release=history.release if from_unsupported else releases.of(src, v.rsid),
+                            status="ambiguous" if v.rsid in history.alternates else "resolved",
+                            rsid_current=history.current.get(v.rsid),
+                            rsid_status=("merged" if v.rsid in history.current else "withdrawn")
+                            if v.rsid in history.loci
+                            else None,
+                            rsid_alternates=history.alternates.get(v.rsid),
                             placement_witness=witness,
                             placement_verdict=verdict,
                             left_aligned=aligned,
@@ -1691,13 +1774,9 @@ def _run_enrichment(
                     # A link that could not answer leaves the chain incomplete, so the refusal asks for
                     # the link rather than the genotype (`@unreachable-not-absent`).
                     hosting_unresolved.append(key)
-            elif genome_build == "GRCh38" and v.rsid in unreachable_rsids | unanchored_rsids:
-                # The live link was asked and never answered (S20), so this row has the same shape as
-                # the non-GRCh38 case below and gets the same treatment: no row at all. Writing
-                # `not_found` here would state, in the artifact, that Ensembl was asked and does not
-                # have this rsID — the one reading the run cannot support, and the fingerprint of a
-                # fabricated identifier. The key stays `unresolved`, so `strict` still refuses and
-                # `best_effort` still warns; what changes is that neither claims a source said no.
+            elif genome_build == "GRCh38" and v.rsid in unanswered_rsids:
+                # Neither an unreadable snapshot nor a failed live lookup establishes
+                # an absence. Keep the key unresolved and carry its prior rows on re-derivation.
                 unresolved.append(key)
                 no_row_reason[_subject_key(v)] = "unreachable"
             elif genome_build == "GRCh38" and not rsid_links_consulted:
@@ -1727,6 +1806,7 @@ def _run_enrichment(
                         genome_build=genome_build,
                         source="ensembl" if not offline else "cache",
                         source_release=releases.of("ensembl" if not offline else "cache", v.rsid),
+                        dbsnp_history_release=history.release if v.rsid in history.consulted else None,
                         status="not_found",
                     )
                 )
@@ -1936,7 +2016,8 @@ def _run_enrichment(
     fresh_rows = (
         [row for row in out if id(row) not in carried_rows] if (rederive or verify_written_only) else out
     )
-    writable_rows = fresh_rows if rederive_subjects is not None else out
+    preserve_carried = rederive_subjects is not None or (unavailable_source is not None and rederive)
+    writable_rows = fresh_rows if preserve_carried else out
     check_rows = fresh_rows if verify_written_only else out
     checked_keys = {r.variant_key for r in check_rows} if verify_written_only else None
     check_variants = (
@@ -2228,7 +2309,9 @@ def _run_enrichment(
         for status in stale_rsids:
             logger.warning("Stale rsID — %s", status)
     elif verify_rsids:
-        logger.info("rsID currency check skipped: --offline (dbSNP has no offline merge table).")
+        logger.info(
+            "rsID currency check skipped: --offline (the live dbSNP currency check requires a connection)."
+        )
     if dbsnp is not None:
         dbsnp.close()
 
@@ -2462,14 +2545,18 @@ def _run_enrichment(
         stale_rsids=stale_rsids,
         par_twins_dropped=sorted(par_twins_dropped),
         vrs=mint_result,
-        unreachable_rsids=sorted(unreachable_rsids),
+        unreachable_rsids=sorted(
+            unreachable_rsids | snapshot_unreachable | (history.unanswered - history.consulted)
+        ),
         unconsulted_rsids=sorted(unconsulted_rsids),
         allele_mismatches=allele_mismatches,
         superseded_answers=superseded_answers,
         # RM272. Reduced to the rsIDs left with no locus from ANY link, and apart from the transient
         # states, so the lists stay disjoint: a snapshot row with no bases that live Ensembl then placed,
         # or that another link placed, is not a permanent absence.
-        unanchored_rsids=sorted(unanchored_rsids - set(rsid_to_loci)),
+        unanchored_rsids=sorted(
+            (unanchored_rsids - set(rsid_to_loci)) | (history.unanswered & history.consulted)
+        ),
         non_nucleotide_rsids=sorted(
             non_nucleotide_rsids - set(rsid_to_loci) - unreachable_rsids - unanchored_rsids
         ),
@@ -2564,7 +2651,7 @@ def _run_enrichment(
         # acquired a `not_found` row naming a cache nobody opened, and an author reading the artifact
         # would have concluded that Ensembl does not have their rsID.
         logger.warning(
-            "%d rsID(s) were not asked of any source: no Ensembl or ClinVar cache is present and "
+            "%d rsID(s) were not asked of any source: neither the Ensembl nor the ClinVar cache could be consulted and "
             "every live link is disabled%s, so no row is written for them — their absence from "
             "resolution.csv means unchecked, never 'the source does not have it'. %s. Provision a "
             "cache with `just-dna-enricher cache pull`, or re-run without --offline.",
@@ -2616,17 +2703,20 @@ def _run_enrichment(
             f"mode='best_effort' to record these as warnings."
         )
 
-    if mode == "strict" and result.unresolved:
+    # A subject the unreadable core left unplaced is unresolved like any could-not-ask subject
+    # (`@unreachable-not-absent`): strict refuses and commits nothing, so recorded rows stay as they were.
+    strict_unresolved = result.unresolved
+    if mode == "strict" and strict_unresolved:
         # Two remedies, so two sentences: a placement two authorities disagree about is answered, and
         # more cache or egress will not change it (RM267, `@unreachable-not-absent`).
-        contested = sorted(set(placement_unresolved) & set(result.unresolved))
+        contested = sorted(set(placement_unresolved) & set(strict_unresolved))
         # And a third (RM382): every link answered, at loci the authored genotype cannot host, so the
         # remedy is the genotype, never a cache.
-        rejected = sorted(set(hosting_unresolved) & set(result.unresolved))
-        unplaced = [k for k in result.unresolved if k not in set(contested) | set(rejected)]
+        rejected = sorted(set(hosting_unresolved) & set(strict_unresolved))
+        unplaced = [k for k in strict_unresolved if k not in set(contested) | set(rejected)]
         raise EnrichmentError(
-            f"strict enrichment: {len(result.unresolved)} variant(s) unresolved after the chain "
-            f"(cache/Ensembl): {result.unresolved}."
+            f"strict enrichment: {len(strict_unresolved)} variant(s) unresolved after the chain "
+            f"(cache/Ensembl): {strict_unresolved}."
             + (
                 f" {len(contested)} of them ({contested}) are placed as different events by two "
                 f"authorities (placement disagreement, RM267): record the placement you stand behind in "
@@ -2700,7 +2790,8 @@ def _run_enrichment(
             out,
             resolution_path,
             recorded=recorded_rows,
-            preserve=carried_rows if rederive_subjects is not None else set(),
+            preserve=carried_rows if preserve_carried else set(),
+            unavailable_lane=unavailable_source,
             before_commit=lambda: record_table_sources(
                 # The link's authority, and every placement witness a written row names (RM267):
                 # a pass that consults a source writes its row (`@write-the-sourcerow`), and one that

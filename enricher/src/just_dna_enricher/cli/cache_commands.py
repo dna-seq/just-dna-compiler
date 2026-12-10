@@ -8,7 +8,6 @@ from pathlib import Path
 
 import huggingface_hub
 import typer
-from just_dna_format.snapshot import holds_snapshot_payload
 from just_dna_format.snapshot import release_label as snapshot_release_label
 from just_dna_format.vocab import VALID_DECLARED_USE
 
@@ -16,6 +15,7 @@ from just_dna_enricher import ipd_imgt_hla_build
 from just_dna_enricher.caches import (
     _PINNABLE,
     CACHE_LANES,
+    LANES_BY_NAME,
     CacheLane,
     RebuildOutcome,
     RebuildRequest,
@@ -31,10 +31,12 @@ from just_dna_enricher.caches import (
     prepare_caches,
     rebuild_lane,
 )
-from just_dna_enricher.cli._shared import _use
+from just_dna_enricher.cli._shared import _publish_lane, _use
 from just_dna_enricher.download import SnapshotNotPublished, _FollowHub, _named_groups
+from just_dna_enricher.lane_io import LaneInspectionError, parquet_directory, readable_file
 from just_dna_enricher.licensing import LicenseRefusal, check_declared_use
 from just_dna_enricher.locations import CACHES_DIRNAME, RELEASE_FILENAME, repro_out
+from just_dna_enricher.upload import DEFAULT_DBSNP_HISTORY_REPO_ID
 
 #: Why `cache rebuild --rehearse-download` is refused without `--dry-run` and `--publish` (RM412). Pinned
 #: by a test, because a refusal's reason is what the operator acts on (`@warning-text-is-api`). The
@@ -70,10 +72,71 @@ cache_app = typer.Typer(
 )
 
 
+#: The ipd-imgt-hla command group for building a host's allele-name snapshot.
 ipd_imgt_hla_app = typer.Typer(
     help="Build the IPD-IMGT/HLA allele-name snapshot the HLA name check reads, on each host, at a pinned release.",
     no_args_is_help=True,
 )
+
+
+#: Standalone local or upstream dbSNP history builder.
+dbsnp_history_app = typer.Typer(help="Build the offline dbSNP history snapshot.", no_args_is_help=True)
+
+
+@dbsnp_history_app.command("build")
+def dbsnp_history_build_(
+    out: Path = typer.Option(repro_out("dbsnp_history"), "--out", file_okay=False),
+    source: Path | None = typer.Option(
+        None,
+        "--source",
+        exists=True,
+        file_okay=False,
+        help="Directory containing the merged and unsupported JSON archives.",
+    ),
+) -> None:
+    """Build the merged-target and GRCh38 unsupported-allele parquets."""
+    outcome = rebuild_lane(LANES_BY_NAME["dbsnp_history"], RebuildRequest(out, source=source))
+    typer.echo(outcome.detail, err=not outcome.built)
+    if not outcome.built:
+        raise typer.Exit(code=1)
+
+
+@dbsnp_history_app.command("publish")
+def dbsnp_history_publish_(
+    snapshot_dir: Path = typer.Argument(
+        ...,
+        exists=True,
+        file_okay=False,
+        help="Built snapshot directory (data/*.parquet and release.json), as `dbsnp-history build` writes it.",
+    ),
+    repo: str = typer.Option(
+        DEFAULT_DBSNP_HISTORY_REPO_ID,
+        "--repo",
+        help="Target HuggingFace dataset repo (owner/name).",
+    ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="Show what would be uploaded. Reads the repo's file list; uploads nothing.",
+    ),
+    commit_message: str | None = typer.Option(None, "--message", "-m", help="Commit message."),
+) -> None:
+    """Create-or-update the dataset repo and upload a dbSNP history snapshot already built (publisher/dev).
+
+    `cache rebuild --only dbsnp_history --publish` downloads dbSNP's two JSON archives and builds before it
+    uploads; this sends a snapshot you already hold, such as one `dbsnp-history build --source DIR` cut from
+    local archives, through the same publisher call, as `clinvar-gkm publish` does for its lane.
+    """
+    _publish_lane(
+        snapshot_dir,
+        repo,
+        dry_run,
+        commit_message,
+        unlabelled_warning=(
+            "  this snapshot carries no release label, so everyone who pulls it inherits a snapshot that "
+            "cannot name its own dbSNP release. Rebuild it with `dbsnp-history build`."
+        ),
+    )
 
 
 @ipd_imgt_hla_app.command("build")
@@ -188,12 +251,16 @@ def cache_status_() -> None:
                 fg=typer.colors.YELLOW,
             )
             continue
+        if status.state == "unreadable":
+            typer.secho(f"  {lane.name:13} unreadable — {status.unreadable_reason}", fg=typer.colors.YELLOW)
+            continue
         if status.state == "occupied":
             # Neither present nor absent: something is at the place the lane looks and it is not a
             # snapshot. A pull or build will be refused here (`prepare` never deletes), so the line
             # says what to do instead of pointing at a command that will decline.
+            reason = f" ({status.occupied_reason})" if status.occupied_reason else ""
             typer.secho(
-                f"  {lane.name:13} occupied {status.looked_in} holds no {lane.name} snapshot; "
+                f"  {lane.name:13} occupied {status.looked_in} holds no {lane.name} snapshot{reason}; "
                 f"move it aside (or `cache prune --only {lane.name}` if it is a retired file)",
                 fg=typer.colors.RED,
             )
@@ -685,7 +752,16 @@ def _dry_run(
             continue
         typer.echo(f"      published at {lane.publish_repo}: {_published_release(lane.publish_repo)}")
         built = request.out_dir
-        if not holds_snapshot_payload(built, payload_filename=lane.payload_filename):
+        try:
+            held = (
+                readable_file(built / lane.payload_filename)
+                if lane.payload_filename is not None
+                else parquet_directory(built) is not None
+            )
+        except LaneInspectionError as exc:
+            typer.secho(f"      {exc}", fg=typer.colors.YELLOW, err=True)
+            continue
+        if not held:
             typer.echo(
                 f"      the upload's checks need the built bytes: run without --publish to build into "
                 f"{built}, then again with --publish --dry-run to rehearse it"
@@ -767,10 +843,14 @@ def _predicted(lane: CacheLane, request: RebuildRequest) -> tuple[RebuildOutcome
 
 def _held_release(lane: CacheLane) -> str:
     """The release this machine's cache of `lane` states, `absent`, or that it states none."""
-    held = lane.resolve()
-    if held is None:
-        return "absent"
-    return lane.release_label(held) or "a snapshot stating no release"
+    try:
+        held = lane.inspect()
+        if held is None:
+            return "absent"
+        readable_file(held / RELEASE_FILENAME)
+        return lane.release_label(held) or "a snapshot stating no release"
+    except OSError as exc:
+        return str(exc)
 
 
 def _build_plan(request: RebuildRequest) -> str:

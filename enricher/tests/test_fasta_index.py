@@ -11,6 +11,7 @@ import pytest
 from ga4gh.core import digests
 from just_dna_enricher import fasta
 from just_dna_enricher.cli import app
+from just_dna_enricher.fasta import write_fasta_index
 from just_dna_format.vrs import REFGET_GRCh38
 from typer.testing import CliRunner
 
@@ -40,6 +41,17 @@ def test_write_index_uses_plain_file_permissions(tmp_path: Path, mask: int) -> N
         shutil.copyfile(_MT, path)
         index = fasta.write_fasta_index(path)
         assert stat.S_IMODE(index.stat().st_mode) == stat.S_IMODE(path.stat().st_mode)
+    finally:
+        os.umask(previous)
+
+
+def test_rebuilt_index_keeps_its_mode(fasta: Path) -> None:
+    index = Path(f"{fasta}.fai")
+    index.chmod(0o640)
+    previous = os.umask(0o022)
+    try:
+        rebuilt = write_fasta_index(fasta)
+        assert oct(stat.S_IMODE(rebuilt.stat().st_mode)) == oct(0o640)
     finally:
         os.umask(previous)
 
@@ -127,7 +139,7 @@ def test_write_index_rename_failure_preserves_old_index(
 
     def fail_replace(source: str | Path, target: str | Path) -> None:
         part = Path(source)
-        assert part.parent == index.parent and part.suffix == ".part"
+        assert part.parent == index.parent and part != index
         assert Path(target) == index and part.read_bytes() == Path(f"{_MT}.fai").read_bytes()
         raise OSError("rename failed")
 

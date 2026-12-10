@@ -70,9 +70,20 @@ Answer store https://eutils.ncbi.nlm.nih.gov/entrez/eutils?db=snp release=Build2
 Answer store seqrepo+https://services.genomicmedlab.org/seqrepo release=SQ.0iKlIQk2oZLoeOG9P1riRU6hvL5Ux8TV stored=1 live=0
 ```
 
-To bypass the store for one command, pass `--no-answer-store` (before or after `enrich`, as in
-`just-dna-enricher --no-answer-store enrich --rederive ./my_module`). To turn it off for the shell, use
-`export JUST_DNA_ANSWER_STORE=`. [Store settings and keys](ENRICHER.md#the-live-answer-store).
+To bypass the store for one command, pass `--no-answer-store` before or after `enrich`. Repeating
+the scoped run above with that flag shows how many subjects each source was asked live:
+
+```bash
+just-dna-enricher enrich ./my_module --rederive-subject rs1800562 --verify-written-only --no-answer-store
+```
+
+```text
+Live lookups (answer store off) https://eutils.ncbi.nlm.nih.gov/entrez/eutils?db=snp live=1
+Live lookups (answer store off) seqrepo+https://services.genomicmedlab.org/seqrepo live=1
+```
+
+To turn the store off for the shell, use `export JUST_DNA_ANSWER_STORE=`.
+[Store settings and keys](ENRICHER.md#the-live-answer-store).
 
 Every row now names the release that answered it in `source_release`
 (`ensembl-variation-2026_07_13-vep116.0` for the split snapshot, `clinvar_<date>` for ClinVar,
@@ -116,6 +127,10 @@ changed, while `content_signature` does not. Here dbSNP 157 lists a second ALT a
 enriched before the switch and again after it **without** `--rederive` holds two placement sets for one
 rsID, and `compile --strict` refuses it (`rsid_placements_disagree`, see
 [Compile a module](COMPILING.md#the-refusals-new-in-08)).
+
+Since 0.11 a subject whose fresh answer has no position, where the recorded row had one, is reported as
+`lost placement: the fresh answer has no position` (the `DRIFT_CASES` member `lost_placement`), where 0.10 called it
+a lost allele.
 
 ### Three outcomes, not two
 
@@ -226,7 +241,7 @@ STRchive: 1 matched genes, 0 without a locus
 
 ```text
 gene,gene_id,disease_id,disease_label,moi,classification,classification_raw,classification_date,submitter,assertion_id,report_url,dataset,source,status,fetched_at
-HTT,,MONDO:0007739,Huntington disease,autosomal_dominant,definitive,Definitive,,STRchive,HD_HTT,,strchive_v2.26.0,strchive,resolved,2026-12-04T19:21:52Z
+HTT,,MONDO:0007739,Huntington disease,autosomal_dominant,definitive,Definitive,,STRchive,HD_HTT,,strchive_v2.29.1,strchive,resolved,2026-12-08T06:10:48Z
 ```
 
 The pass writes one `gene_validity.csv` row per STRchive locus for the module’s genes, including genes
@@ -266,7 +281,7 @@ every band for you to write:
 
 ```text
   1 of 1 locus/loci state a fractional ref_copies (the reference allele is not a whole number of motif copies). No authored column carries it, so it was read and not written — it is not rounded anywhere.
-added 1 row(s) from 1 strchive locus/loci (strchive_v2.26.0)
+added 1 row(s) from 1 strchive locus/loci (strchive_v2.29.1)
   every drafted row needs its bands and its conclusion written; the placeholder is what stops the module compiling until they are
 ```
 
@@ -385,6 +400,77 @@ A host that configures its paths itself passes the index's directory as `rsid_in
 `enrich` or `resolver.lookup_loci`, and `caches.lane_status(locations={...})` reports on the paths it
 names rather than on the environment.
 
+Since 0.11 a lane whose directory the operating system refused to inspect is **`unreadable`**, with the path and
+the error, and `cache status`, `pull` and `prepare` go on with the other lanes; `pull` and `prepare` report the
+failed inspection before they provision over a copy they could not check. Run with
+`JUST_DNA_PIPELINES_CACHE_DIR` on a scratch base whose `strchive` directory has mode `000`:
+
+```bash
+just-dna-enricher cache status
+```
+
+```text
+  strchive      unreadable — could not inspect snapshot at <base>/strchive/STRchive-loci.json: [Errno 13] Permission denied: '<base>/strchive/STRchive-loci.json'
+```
+
+### Merged and unsupported rsIDs offline: the `dbsnp_history` lane
+
+Since 0.11 an rsID the Ensembl snapshot does not hold is asked of a second lane, built from dbSNP build 157's
+merged and unsupported archives (the same build as the Ensembl snapshot). Pull it once per box that enriches
+offline:
+
+```bash
+just-dna-enricher cache pull --only dbsnp_history
+just-dna-enricher cache status
+```
+
+```text
+  dbsnp_history: <base>/dbsnp_history
+on disk: dbsnp_history
+  dbsnp_history present  <base>/dbsnp_history  dbsnp_157  157.0 MB
+```
+
+A copy elsewhere is named with `JUST_DNA_DBSNP_HISTORY_CACHE`, and `dbsnp-history build --source DIR` cuts the
+lane from archives you downloaded yourself. On a scratch module of two rows, `rs332` (merged into another rsID)
+and `rs2152382691` (unsupported: dbSNP lost every observation behind it), an offline `enrich` places both:
+
+```bash
+just-dna-enricher enrich ./history_demo --offline
+```
+
+```text
+dbSNP history: dbSNP classifies as unsupported (1 rsID(s): rs2152382691)
+…
+enriched: history_demo/resolution.csv
+rows: 2  fully_resolved: True  sources: ['cache']
+```
+
+```text
+rsid          chrom  start      rsid_current  rsid_status  source_release                         dbsnp_history_release
+rs2152382691  6      56464724                 withdrawn    dbsnp_157                              dbsnp_157
+rs332         7      117559592  rs121909001   merged       ensembl-variation-2026_07_13-vep116.0  dbsnp_157
+```
+
+The merged rsID keeps its authored spelling, names its target in `rsid_current` and takes the target's
+coordinates from the Ensembl snapshot. The unsupported one is placed from dbSNP's last GRCh38 record, with
+`authority=dbsnp`, and is `withdrawn`, which the compiler refuses in **both** modes, so the module has to drop
+the rsID and keep the coordinates:
+
+```bash
+just-dna-compiler compile ./history_demo ./out
+```
+
+```text
+…
+  error: resolution: rs2152382691: dbSNP has WITHDRAWN rs2152382691 — the variant itself was retracted, so the annotation resting on it may be describing nothing. Remove the row or re-key it onto a coordinate; this refuses in best_effort too, unlike a merged or absent rsid.
+…
+COMPILE FAILED: history_demo
+```
+
+The run also writes a `dbsnp` row into the licence table (public domain; NCBI asks to be cited).
+[INTEGRATION_0_11.md § 1.1](INTEGRATION_0_11.md#11-offline-placement-of-merged-and-unsupported-rsids-rm501-s181)
+has the rest: ambiguous merges, the reasons a miss is given, and a damaged snapshot.
+
 ### The Ensembl lane's optional column groups
 
 The split Ensembl snapshot keeps every annotation value (consequence, clinical flags, frequencies, CADD and
@@ -415,7 +501,8 @@ leaving you to guess. A derived lane also names its parents: an absent parent is
 never *an empty result*, and a parent that moved and a parent that is gone are different instructions.
 
 Snapshot builders (`clinvar`, `cpic`, `clinpgx`, `civic`, `mane`, `strchive`, `mitomap`, `gnomad`,
-`pubmind`, `pharmvar`, `acmg`, `alphagenome`, and since 0.8 `clinvar-gkm` and `opentargets`) are the
+`pubmind`, `pharmvar`, `acmg`, `alphagenome`, since 0.8 `clinvar-gkm` and `opentargets`, since 0.10
+`ipd-imgt-hla` and since 0.11 `dbsnp-history`) are the
 operator surface — you build them once and the deployment reads them, rather than every request
 reaching the source. Which of them may be *published* is a licence question answered per source, and
 the command's help says which.

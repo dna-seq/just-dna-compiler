@@ -41,6 +41,227 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-10 — `v0.11.0`: format, compiler and enricher 0.11.0 (a minor, the `0.11` branch)
+
+**Cut on 2026-12-10 from the `0.11` branch.** An odd minor, fixes and decided work: 0.10's known issues (RM472 to
+RM482), RM469's registry of every emitted enricher text, RM459's proxy gene lookups, RM486's answer-store wording,
+RM496's honest half (a `fulltext` miss settles only on an article with no supplementary files), RM501's offline
+placement of merged and unsupported rsIDs from the new `dbsnp_history` lane, and RM502's ambiguous-rsID rules. Parts
+1–3 of RM502, RM500 and RM503, patches built on `main` after the 0.10.0 publish, ride the cut, and so do RM505 and
+RM508, patches built for it. The upgrade note is [INTEGRATION_0_11.md](INTEGRATION_0_11.md). Publishing to PyPI is the
+maintainer's, and the tag `v0.11.0` follows it; `0.11` merges into `main` at this cut.
+
+- **Versions and floors (one number per cut):** all three packages are `0.11.0`, every intra-workspace floor (and the
+  enricher's `compat` extra's) is `>=0.11.0`. No third-party floor moved. PyPI's latest at the cut is 0.10.0 for all
+  three.
+- **Old-reader breaks: raise the format floor first.** One new closed-vocabulary member, the warning code
+  `rsid_ambiguous_one_variant`, listed by a test against `v0.10.0`; two new optional fields on `extra="forbid"`
+  models (`ResolutionRow.dbsnp_history_release`, `LiteratureRow.supplementary_files`), which a 0.10 format reader
+  refuses in a row that fills them. [INTEGRATION_0_11 § 1.0](INTEGRATION_0_11.md#10-what-a-010-reader-refuses) has
+  them.
+- **Behaviour change:** a module citing an rsID dbSNP lists as unsupported now refuses in both modes, since an offline
+  enrichment records it `withdrawn` ([INTEGRATION_0_11 § 1.2](INTEGRATION_0_11.md#12-behaviour-change-a-module-citing-a-dbsnp-unsupported-rsid-refuses-in-both-modes)).
+- **The release record** (`RELEASE_RECORDS["0.11.0"]`, measured from 0.10.0 with polars 2.2.0 on both sides):
+  `parquet_schema` and `parquet_bytes` move on 20 of the 22 reference modules (`dbsnp_history_release` in every
+  placement struct, `supplementary_files` in `literature.parquet`), every other axis 0/22; `sweep --release 0.11.0`
+  green at 8a53d7d6, after RM502 part 4.
+- **The derivation record** (`DERIVATION_RECORDS["0.11.0"]`): `needs_rederive("0.10.0", "0.11.0", table)` is `True`
+  for `resolution.csv`, `sources.csv` and `literature.csv`, `False` elsewhere
+  ([INTEGRATION_0_11 § 1.8](INTEGRATION_0_11.md#18-what-a-recompile-moves)).
+- **The new lane:** `dbsnp_history` (dbSNP build 157's merged and unsupported archives) is on the hub as
+  `just-dna-seq/dbsnp_history`, label `dbsnp_157`; its LFS digests match the verified build.
+  [ENRICHING.md](ENRICHING.md#merged-and-unsupported-rsids-offline-the-dbsnp_history-lane) runs it end to end.
+- **Reviews:** two review rounds ran on the branch (2026-12-07 and 2026-12-08); neither found a blocker, and their
+  fixes are the "review round" entries below.
+- **Known issues** ([INTEGRATION_0_11 § 4](INTEGRATION_0_11.md#4-known-issues)), each filed for the next minor: RM506,
+  RM507, RM509, RM510, and RM511 to RM513, which carry RM502's and RM481's residuals. None returns a wrong answer.
+- **Residuals:** `ROADMAP_0_11.md` closed into [history/](history/ROADMAP_0_11.md); the items' records are in
+  [ROADMAP_HISTORY § The 0.11 minor](ROADMAP_HISTORY.md#the-011-minor), each with its `**Residuals**`.
+  [ROADMAP_0_12.md](ROADMAP_0_12.md) holds RM496's supplement search, lists 0.12's items for the pm to size, and keeps
+  the methylation minor.
+
+## 2026-12-10 — RM502: strict accepts duplicate rsID labels for one position-authored variant (a minor, for 0.11)
+
+A SURF1 row authored as `9:133352059 A>G` can now pass strict validation and compilation with both
+`rs782482707` and `rs2130004034` recorded for one VRS allele. Both modes report
+`rsid_ambiguous_one_variant` once across the affected rows and keep the label from the injected
+table. An authored rsID, a second VRS allele or a missing allele ID keeps the existing ambiguity refusal.
+The acceptance rests on what the artifact carries, so `compile → reverse → compile` under strict keeps the
+digest and the finding; after reverse the warning says the other rsIDs are not recorded, since reverse does not
+carry `rsid_alternates`.
+
+## 2026-12-08 — RM508: offline enrichment keeps a failed ClinVar-only lookup unreachable (a patch, for 0.11)
+
+When ClinVar is the only installed reference and a locus read fails, `enrich --offline` names the
+affected subjects, gives DuckDB’s reason and tells the operator how to repair the snapshot. It writes
+no resolution row for an unplaced rsID. A re-derivation keeps its recorded rows byte for byte, and
+`strict` refuses any subject still unresolved. If an earlier run recorded a cache `not_found` during
+the outage, repair the snapshot and run `enrich --offline --rederive` to replace the row and its source credit.
+
+## 2026-12-08 — RM505: a corrupt Ensembl core leaves coordinate lookups unchecked (a patch, for 0.11)
+
+When a core parquet fails to read, `enrich` now names the affected subjects and continues down the
+resolver chain. Offline, rsIDs left without a placement are reported as unreachable in both modes and stay
+unresolved, so `strict` refuses them as it does any could-not-ask subject. Re-derivation keeps their recorded rows. The warning gives DuckDB’s reason and, when DuckDB identifies
+the file, tells the operator to remove it before running `just-dna-enricher cache pull --only ensembl`.
+Callers of the two local `lookup_loci` readers can catch `EnsemblReferenceUnavailable` and
+`ClinVarReferenceUnavailable` under their respective reference errors.
+
+## 2026-12-08 — 0.11 review round 2: merge provenance survives reverse and withdrawals refuse across subject tables (a minor, for 0.11)
+
+RM501 now records which dbSNP history release supplied a merge and which Ensembl release
+placed its target. Compile, reverse and recompile credit both sources and give the same
+instructions for an ambiguous merge. Validate and compile refuse a withdrawn rsID in every
+resolution subject table, including a study's LD proxy. Offline history reports distinguish
+an rsID absent from both archives from a failed lookup. Strict asks for the history snapshot
+only for cache misses with no recorded history read. Both reports count their subjects and
+show bounded examples. The history builder checks both archive checksums before downloading
+either archive and verifies the bytes it receives.
+A history snapshot missing one of its members is no longer reported unreadable: `cache status`
+says the place is occupied and `cache prepare` pulls it again, while an offline enrichment treats
+its misses as could-not-ask, so a re-derivation keeps the recorded placements.
+
+## 2026-12-08 — RM501: offline enrichment places merged and unsupported rsIDs from dbSNP history (0.11, uncut)
+
+An Ensembl snapshot miss can now resolve through dbSNP build 157. A merge keeps the authored rsID
+and records the target whose coordinates it uses. An unsupported record can supply a last GRCh38
+placement, marked withdrawn so both compile modes refuse it. Re-derivation names a lost placement,
+and the strict compiler explains what a snapshot miss can mean. `dbsnp-history build` cuts the lane from
+local archives, and `dbsnp-history publish` uploads a built snapshot without downloading again.
+
+## 2026-12-07 — 0.11 review round 1, C4, C6 and S4: mixed-fill wording is pinned, HLA tables declare their name fields, and new enricher texts require pins (a minor, for 0.11)
+
+The compiler warning catalogue now gives the complete sentence for different genotype fills at
+one mirrored site (RM481). The HLA assignment check reads an explicit name-column declaration
+from every optional table kind, and a format test checks those columns against the model’s
+validators (RM475). Each new enricher diagnostic occurrence must name a test that asserts its
+fragment. Only the unpinned occurrences recorded at this review are exempt (RM469).
+
+## 2026-12-07 — 0.11 review round 1, (a) and (b): pinned citations share an existing supplement lookup and unverified negatives stay blank (a minor, for 0.11)
+
+A complete literature pin now costs no request for supplementary files. A pin can pick up a
+positive flag alongside a new PMID. If the shared search fails, only the required PMIDs are asked
+again. Europe PMC’s negative flags leave the column blank and preserve an earlier true on
+re-derivation. Only an authored false settles a body miss. Injected 0.10 clients and public
+fulltext overrides keep supplying their text for both PMC articles and preprints.
+
+## 2026-12-07 — 0.11 review round 1, (c): cache lanes report failed filesystem inspections (a minor, for 0.11)
+
+On a shared cache base, `cache status` reports an unreadable lane with its path and the operating
+system's error, and continues with the other lanes. Pull and prepare report the failed inspection
+before provisioning over a copy they could not check. An enrich run with HLA names completes when
+it cannot list the IPD-IMGT/HLA directory. Its verification record says why the check was skipped.
+`draft-panel`, `civic reproduce` and `hint variant` report an unreadable ClinVar, CIViC or PubMind table the same
+way and finish, where they raised; a panel drafted without its citations table says why it has no studies rows.
+
+## 2026-12-07 — RM475: HLA assignment checks cover haplotype definitions and both diplotype members (a minor, for 0.11)
+
+`enrich` checks names in all three PGx name-bearing tables against the pinned IPD-IMGT/HLA
+release. The verification record lists the tables read. A deleted or unassigned name counts once,
+and its warning identifies every authored row that uses it.
+
+## 2026-12-07 — RM480: the FASTA identity cache detects an edited base under a restored mtime (a minor, for 0.11)
+
+A fresh reader re-hashes the requested contig when the FASTA's change time or inode changes,
+even if its size and modification time match the cached values. The same check covers the index.
+Readers refresh older two-field caches on first use.
+
+## 2026-12-07 — RM473: cache commands identify a damaged IPD-IMGT/HLA snapshot (a minor, for 0.11)
+
+The enricher checks both allele lists and their licence against the digests in `release.json` each
+time it resolves the local snapshot. A truncated list used to show as present until an HLA check
+tried to read it. Now `cache status`, `cache pull` and `cache prepare` identify the snapshot and the
+file that failed verification. `enrich` withholds the HLA assignment and records the same reason.
+
+## 2026-12-07 — RM496: a fulltext miss settles only when the article has no supplementary files (a minor, for 0.11)
+
+The literature pass records the source’s answer in the optional `supplementary_files` column and
+names articles whose supplementary files it did not search when a body quote is missing. Hits still
+count. A row written by 0.10 or earlier has an unknown flag, so a 0.11 reader settles only its hits.
+Earlier manifests can overstate `literature.quotes_checked`. Upgrade the reader before writing the
+new column. Re-run literature enrichment to fill the flag where the source answers, then recompile
+to publish the corrected denominator.
+
+## 2026-12-07 — RM479: an unreadable local FASTA withholds the affected read (a minor, for 0.11)
+
+Removing an open FASTA during enrichment now leaves the affected REF checks unread and indels
+that need the reference unminted. The reason names the file and the filesystem error class. Ensembl
+withholds a locus that needs the missing anchor, and CIViC and CPIC drafting withhold results that
+need those bases. A later run can read the restored reference through the same proxy.
+
+## 2026-12-07 — RM486: a bypassed answer store reports live counts per source (a minor, for 0.11)
+
+With `--no-answer-store` or an empty `JUST_DNA_ANSWER_STORE`, the enrichment report prints
+`Live lookups (answer store off)` with each source and its live subject count. Seqrepo reads
+across accessions share one line. With the store enabled, readers can still grep `Answer store `
+for the per-release counts, including a cold store's misses.
+
+## 2026-12-07 — RM482: the public-name walk checks constants and type aliases (a minor, for 0.11)
+
+C6 now checks public module-level assignments and type aliases in all three packages against
+`v0.9.0`. A name can be documented in its tier reference, in a `#:` comment immediately above
+the definition, or in a string literal immediately below it. Classes and functions still need
+both their own docstring and a tier-reference mention.
+
+## 2026-12-07 — RM477: atomic sidecar writes preserve file permissions (a minor, for 0.11)
+
+`layout.atomic_writer` gives a new file mode `0o666 & ~umask` and keeps the mode of a file it
+replaces. The FASTA index and its refget digest cache now use the same writer. Sidecars written
+by the shared writer in 0.10 are `0600` and keep that mode when rewritten. To share one, use
+`chmod` once to grant its readers access. Subsequent rewrites preserve that choice.
+
+## 2026-12-07 — RM472: the answer store replays anchored Ensembl indels without a sequence read (a minor, for 0.11)
+
+A host that shares an Ensembl answer store can now replay an insertion or deletion with the same
+position and alleles the live resolver returned, even without a sequence service. The store keeps
+the padded alleles beside the raw REST mapping and checks the assembly and contig accession on
+replay. A raw-only 0.10 entry gains its anchor on the first successful sequence read. If that read
+is unavailable, the diagnostic names the rsID, the source and the reason it still needs a read.
+
+## 2026-12-07 — RM476: independent release probes and FASTA hashes can run together (a minor, for 0.11)
+
+Concurrent lookups in one run share the release probe for each source. A slow probe leaves other
+sources free to answer. The live answer store retries a busy SQLite transaction once and can serve
+a cached answer while another connection waits to write. Local FASTA readers hash different contigs
+in parallel and share the digest for each contig. Building a sequence proxy or checking its local
+reference leaves its interval memo available to other threads.
+
+## 2026-12-07 — RM459: folded and joined gene lookups can use the registry’s proxy (a minor, for 0.11)
+
+The enricher accepts a proxy gene lookup when every reply describes the same comparison the
+local reader uses, including membership in a semicolon-joined cell. If a reply omits that
+description or gives another, the holder asks Hugging Face for the whole lookup. With Hugging
+Face off it reports could-not-ask and gives the reason. Whole-cell exact lookups still work
+with registries older than 0.35.
+
+## 2026-12-07 — RM474: the genotype-mismatch check reads every stated conclusion register (a minor, for 0.11)
+
+An author who copies another genotype's wording into `conclusion_lay` or `conclusion_concise` now
+gets the same warning as for `conclusion`. Validate and compile append the field name to the existing
+`conclusion_names_other_genotype` text. The same slip in two fields gives two warnings, and a hint
+points to each affected cell.
+
+## 2026-12-07 — RM481: each mirrored site gets one fill warning (a minor, for 0.11)
+
+When an authored coordinate row claims the deletion at `11:108256251:CT:C`, the compiler reports
+that it skipped the rsID row's fill on that deletion. Earlier it could also say that it filled both
+spellings. The compiler now counts each mirrored position once under
+`rsid_genotype_reads_as_two_events` for that rsID, even when several authored genotypes occur there.
+
+## 2026-12-07 — RM478: CI fails when release tags are unavailable (a minor, for 0.11)
+
+Both Python jobs set `JUST_DNA_REQUIRE_TAGS=1`. A shallow checkout or one without release tags
+now fails the tests that read tagged source, including the package and dependency-floor checks.
+Local runs can still skip comparisons when their checkout lacks the history.
+
+## 2026-12-07 — RM469: the warning-text walk covers every enricher module (a minor, the `0.11` branch)
+
+A warning added to an older enricher module now fails the suite until its stable fragment is in
+`enricher/tests/emitted_texts.py`. Removing a registered emission also fails, even when another call
+still says the same words. Entries name the test that pins the wording where one exists. The change
+lives in the tests; built 2026-11-27 and held on its branch until 0.11 opened.
+The walk now also counts warnings appended through an attribute and warnings added with `extend`.
+
 ## 2026-12-07 — RM502: re-derivation keeps a recorded candidate rsID and strict names the overlay (a patch on `main`, uncut)
 
 At the SURF1 allele `9:133352059 A>G`, the snapshot gives both `rs782482707` and `rs2130004034`.
@@ -81,7 +302,7 @@ conclusion registers); STRchive's grades as `gene_validity.csv` rows (RM498); of
 operator's own GRCh38 FASTA (RM385, with S167 for indexing); a host-wide store of live answers keyed by the release
 that answered (RM468); HLA names checked against a pinned IPD-IMGT/HLA release (RM350); and RM460's warning code.
 **RM471**, the enricher patch built on `main` for a 0.9.1 that was never cut, ships inside 0.10.0 on the pm's word. The
-upgrade note is [INTEGRATION_0_10.md](INTEGRATION_0_10.md). Publishing to PyPI is the maintainer's, and the tag
+upgrade note is [INTEGRATION_0_10.md](history/INTEGRATION_0_10.md). Publishing to PyPI is the maintainer's, and the tag
 `v0.10.0` follows it; `0.10` merges into `main` after the publish.
 
 - **Versions and floors (one number per cut):** all three packages are `0.10.0`, every intra-workspace floor (and the
@@ -91,7 +312,7 @@ upgrade note is [INTEGRATION_0_10.md](INTEGRATION_0_10.md). Publishing to PyPI i
   `provisional` classification and the `hla_allele_assignment` verification check), listed by a test against
   `v0.9.0`; new fields on `extra="forbid"` authored models, which a 0.9 compiler refuses in a reversed 0.10
   module. A 0.9 reader ignores the new manifest key.
-  [INTEGRATION_0_10 § 1.0](INTEGRATION_0_10.md#10-what-a-09-reader-refuses) has the table.
+  [INTEGRATION_0_10 § 1.0](history/INTEGRATION_0_10.md#10-what-a-09-reader-refuses) has the table.
 - **The release record** (`RELEASE_RECORDS["0.10.0"]`, measured from 0.9.0, re-measured at this cut with both sides on
   polars 2.2.0, the lock's): 22 of 22 reference modules move `manifest_fields` only (the new key `panel_provenance`,
   null where unstated); every other axis 0/22, `sweep --release 0.10.0` green. RM491, RM492 and desk #469 fire on
@@ -103,12 +324,12 @@ upgrade note is [INTEGRATION_0_10.md](INTEGRATION_0_10.md). Publishing to PyPI i
 - **Reviews:** the consumers' preview ran on the first batch (`992e85b1`); two review rounds ran (the last on
   `12975c1d`), neither found a blocker. RM498, built after them, had its own independent read before it merged; its
   four findings were fixed (235dc5f8).
-- **Known issues** ([INTEGRATION_0_10 § 4](INTEGRATION_0_10.md#4-known-issues)), each filed for 0.11: RM472 to RM477
+- **Known issues** ([INTEGRATION_0_10 § 4](history/INTEGRATION_0_10.md#4-known-issues)), each filed for 0.11: RM472 to RM477
   and RM479 to RM481 from the two rounds, RM478 and RM482. None returns a wrong answer. RM459 is carried from 0.9.
   RM490, a known issue of the first cut, is fixed inside this one.
 - **Residuals:** `ROADMAP_0_10.md` closed into [history/](history/ROADMAP_0_10.md); the items' records are in
   [ROADMAP_HISTORY § The 0.10 minor](ROADMAP_HISTORY.md#the-010-minor), each with its `**Residuals**`.
-  [ROADMAP_0_11.md](ROADMAP_0_11.md) holds 0.11's fifteen items and the methylation minor. INTEGRATION_0_9 moved to
+  [ROADMAP_0_11.md](history/ROADMAP_0_11.md) holds 0.11's fifteen items and the methylation minor. INTEGRATION_0_9 moved to
   [history/](history/INTEGRATION_0_9.md).
 - **Gates at this cut:** the suite (8710 passed, 152 skipped, none red, with RM499 in), strict docs, the network gates
   (`test_prerelease_gates.py`, 28) and the `-m network` tests green; the live run's two reds were ClinVar-GKM's line
@@ -268,7 +489,7 @@ digest, and names both pins before writing any rows if they disagree. A blank ge
 
 ## 2026-11-28 — 0.10 review round 1: old-reader breaks are listed, FASTA indexes respect umask and unstated study directions preserve the digest (a minor, cut as `v0.10.0`)
 
-The [upgrade note](INTEGRATION_0_10.md) lists the closed vocabulary members a 0.9 reader refuses,
+The [upgrade note](history/INTEGRATION_0_10.md) lists the closed vocabulary members a 0.9 reader refuses,
 including the `repeat_grade` source layer (C1). A test compares the list with the tagged v0.9.0
 models and vocabularies. A 0.9 compiler also warns about the filename `repeat_grades.csv`.
 
@@ -4428,7 +4649,7 @@ corpus was written — so they were authored that way and nothing could say so.
 
 The corpus is now **13 files and 228 scenarios**, 118 registry-tagged and 110 structural, with 182
 quoted phrases checked against real string literals. **RM149 stays open**: still a draft nobody has
-read, and the second addendum in [ROADMAP_0_8.md](ROADMAP_0_11.md#rm149--expected-behaviour-lives-in-prose-and-the-prose-is-where-two-readers-split)
+read, and the second addendum in [ROADMAP_0_8.md](ROADMAP_0_12.md#rm149--expected-behaviour-lives-in-prose-and-the-prose-is-where-two-readers-split)
 carries the two scoping questions it answered with a measurement — why refusals without a code have no
 registry to walk, and why the phrase check's file scope is right.
 

@@ -251,6 +251,8 @@ def test_model_refuses_invalid_change(fields: dict[str, object]) -> None:
         ("0.8.6", "0.8.7", "sources.csv", {"RM442"}),
         ("0.8.8", "0.8.9", "resolution.csv", {"RM448"}),
         ("0.8.10", "0.9.0", "gene_metrics.csv", {"RM454"}),
+        ("0.10.0", "0.11.0", "resolution.csv", {"RM501", "RM502", "RM508"}),
+        ("0.10.0", "0.11.0", "sources.csv", {"RM501", "RM508"}),
     ],
 )
 def test_release_names_the_items_that_changed_the_table(

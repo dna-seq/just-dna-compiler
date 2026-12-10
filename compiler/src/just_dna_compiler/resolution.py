@@ -32,7 +32,7 @@ from just_dna_format.base import derive_variant_key
 from just_dna_format.findings import CodedWarning
 from just_dna_format.resolution import ResolutionRow, authored_coordinate_key, split_source_loci
 from just_dna_format.spec import VariantRow
-from just_dna_format.vrs import normalize_chrom, par_partner
+from just_dna_format.vrs import normalize_chrom, par_partner, split_vrs_ids
 
 from just_dna_compiler.ladder import LadderFinding, route
 from just_dna_compiler.resolution_findings import (
@@ -167,12 +167,8 @@ def resolve_from_table(
     expansions: dict[str, list[list[ResolutionRow]]] = {}
     # The (variant_key, genotype) of every authored coordinate row, which an expansion may not duplicate (RM449).
     authored_rows = {(v.variant_key, v.genotype) for v in variants if v.chrom is not None and v.variant_key}
-    # rsID → its mirrored sites a second source witnessed both ways (RM449), in first-seen order, one
-    # sentence per rsID however many authored rows carry it.
-    both_ways: dict[str, dict[str, None]] = {}
-    unasked: dict[str, dict[str, None]] = {}
-    undecided_sites: dict[str, dict[str, None]] = {}
-    unplaced_sites: dict[str, dict[str, None]] = {}
+    # A site can host several authored genotypes. Report their final fills together (RM481).
+    mirrors: dict[tuple[str, str | None, int | None], dict[str, _MirroredFill]] = {}
     for v in variants:
         rows = resolution.get(v.variant_key or "")
         loci = usable_loci(rows, genome_build)
@@ -195,47 +191,11 @@ def resolve_from_table(
                 patched.append(v.model_copy(update=_coord_update(loci[0])))
             else:
                 usable, rejected, undecided = _hostable_loci(loci, v.genotype)
-                mirrored = _mirrored_sites(usable, v.genotype)
-                settled = _settle_mirrored_spellings(v.rsid, v.genotype, usable)
-                warnings.extend(
-                    CodedWarning("rsid_genotype_reads_as_two_events", s) for s in settled.sentences
+                usable, site_fills = _settle_mirrored_spellings(
+                    v.genotype, usable, authored_rows, genome_build
                 )
-                for site in settled.both_ways:
-                    both_ways.setdefault(v.rsid, {}).setdefault(site, None)
-                for site in settled.unasked:
-                    unasked.setdefault(v.rsid, {}).setdefault(site, None)
-                for site in settled.undecided:
-                    undecided_sites.setdefault(v.rsid, {}).setdefault(site, None)
-                for site in settled.unplaced:
-                    unplaced_sites.setdefault(v.rsid, {}).setdefault(site, None)
-                usable = settled.kept
-                # An authored coordinate row picks its event (RM449's own remedy), so an expansion member
-                # re-keyed onto that row's exact (variant_key, genotype) is not filled: it would be the
-                # same row twice (`Duplicate (variant, genotype)` under strict), whatever the witness said
-                # or whether one was asked at all. Only an expansion re-keys; one locus keeps the rsID key.
-                # Only at a mirrored site, RM449's own: an expansion colliding with an authored row anywhere
-                # else (a paralog's other copy) still refuses as the duplicate it is (`test_one_verdict`).
-                claimed = (
-                    [
-                        lo
-                        for lo in usable
-                        if (lo.chrom, lo.start) in mirrored
-                        and (_expansion_key(lo, genome_build), v.genotype) in authored_rows
-                    ]
-                    if len(usable) > 1
-                    else []
-                )
-                if claimed:
-                    claimed_ids = {id(lo) for lo in claimed}
-                    usable = [lo for lo in usable if id(lo) not in claimed_ids]
-                    sentence = (
-                        f"{v.rsid}: its row's genotype {v.genotype} is not filled on "
-                        f"{', '.join(_expansion_key(lo, genome_build) for lo in claimed)}, because the module "
-                        f"authors that coordinate row with the same genotype, which picks that event (RM449)"
-                    )
-                    # Coded by its fix even where every spelling is claimed and the row keeps no position:
-                    # replace or drop the rsID-only row, as at every mirrored site (desk #469, the maintainer).
-                    warnings.append(CodedWarning("rsid_genotype_reads_as_two_events", sentence))
+                for (chrom, start), fill in site_fills.items():
+                    mirrors.setdefault((v.rsid, chrom, start), {})[v.genotype] = fill
                 kept_ids = {id(lo) for lo in usable}
                 undecided = [lo for lo in undecided if id(lo) in kept_ids]
                 for locus in undecided:
@@ -282,8 +242,8 @@ def resolve_from_table(
                             refusal=refusal,
                         )
                     )
-                if claimed and not usable:
-                    # Every hosting locus is an authored coordinate row's own: said above, and the rsID row
+                if site_fills and not usable:
+                    # Every hosting locus is an authored coordinate row's own, so the rsID row
                     # is left unpositioned.
                     patched.append(v)
                 elif not usable:
@@ -343,7 +303,7 @@ def resolve_from_table(
             # filled too when the author left it out — the table knows the allele and the row would
             # otherwise reach the artifact without it, so reverse could not re-emit the resolved fact
             # and `resolution_signature` moved across the round-trip.
-            row = next((lo for lo in loci if lo.rsid is not None), None)
+            row = _rsid_supplier(loci)
             update: dict[str, object] = {}
             if row is not None:
                 update["rsid"] = row.rsid
@@ -382,52 +342,9 @@ def resolve_from_table(
             )
         )
 
-    for rsid, sites in both_ways.items():
-        warnings.append(
-            CodedWarning(
-                "rsid_genotype_reads_as_two_events",
-                f"{rsid}: its row's genotype reads as an insertion and as a deletion at {'; '.join(sites)}, "
-                f"and a second source places both under this rsID, so the row's one claim is filled on two "
-                f"opposite events (RM449). If it is about one of them, replace the rsID row with a row "
-                f"authoring that event's coordinate, and re-run the enricher so the table files it",
-            )
-        )
-
-    for rsid, sites in unasked.items():
-        warnings.append(
-            CodedWarning(
-                "rsid_genotype_reads_as_two_events",
-                f"{rsid}: its row's genotype reads as an insertion and as a deletion at {'; '.join(sites)}, "
-                f"and no second source was asked where either is placed (`placement_verdict` is empty: an "
-                f"offline run, a ClinVar fill, or a table written before 0.8), so both are filled as before "
-                f"(RM449). If the row is about one of them, replace it with a row authoring that event's "
-                f"coordinate and re-run the enricher so the table files it; an online run records the witness",
-            )
-        )
-
-    for rsid, sites in undecided_sites.items():
-        warnings.append(
-            CodedWarning(
-                "rsid_genotype_reads_as_two_events",
-                f"{rsid}: its row's genotype reads as an insertion and as a deletion at {'; '.join(sites)}, "
-                f"and the second source asked {UNDECIDED_PHRASE} (`placement_verdict` is `undecided`: a run "
-                f"with no reference sequence, such as an offline one), so both are filled as before (RM449). "
-                f"If the row is about one of them, replace it with a row authoring that event's coordinate and "
-                f"re-run the enricher so the table files it; an online run records the witness",
-            )
-        )
-
-    for rsid, sites in unplaced_sites.items():
-        warnings.append(
-            CodedWarning(
-                "rsid_genotype_reads_as_two_events",
-                f"{rsid}: its row's genotype reads as an insertion and as a deletion at {'; '.join(sites)}, "
-                f"and the second source asked placed neither as the same event (`placement_verdict` is "
-                f"`unplaced`: it holds no counterpart under this rsID), so both are filled as before (RM453). "
-                f"If the row is about one of them, replace it with a row authoring that event's coordinate and "
-                f"re-run the enricher so the table files it",
-            )
-        )
+    for (rsid, chrom, start), fills in mirrors.items():
+        sentence = _mirrored_finding(rsid, f"{chrom}:{start}", fills)
+        warnings.append(CodedWarning("rsid_genotype_reads_as_two_events", sentence))
 
     expanded_rows = 0
     for rsid, per_row in expansions.items():
@@ -443,17 +360,9 @@ def resolve_from_table(
     # arms are also asked by the pre-flight through the shared helpers, which is what keeps a green
     # `validate` from being followed by a refusal (`@validate-refuses-all`).
     errors.extend(withdrawn_refusals(variants, resolution, genome_build))
-    # Paired rather than accumulated into two lists: `strict`'s sentence for an ambiguous label is a
-    # different and longer one than `best_effort`'s, and the two were only ever kept in step by both
-    # loops iterating `_ambiguous_loci` in the same order.
-    ladders.extend(
-        LadderFinding(CodedWarning("rsid_ambiguous", warning), refusal=refusal)
-        for warning, refusal in zip(
-            ambiguous_warnings(variants, resolution, genome_build),
-            ambiguous_refusals(variants, resolution, genome_build),
-            strict=True,
-        )
-    )
+    ambiguous, duplicate_warnings = _ambiguous_findings(variants, resolution, genome_build)
+    ladders.extend(ambiguous)
+    warnings.extend(duplicate_warnings)
 
     return ResolutionOutcome(
         variants=patched,
@@ -720,11 +629,11 @@ def usable_loci(rows: Sequence[ResolutionRow] | None, genome_build: str) -> list
 
 
 def _first_locus(
-    variant: VariantRow,
+    key: str | None,
     resolution: dict[str, list[ResolutionRow]],
     predicate: Callable[[ResolutionRow], bool],
 ) -> ResolutionRow | None:
-    """The first locus recorded for this variant's **authored** key matching `predicate`.
+    """The first locus recorded for this **authored** key matching `predicate`.
 
     One walk behind three reports, so the three cannot disagree about which locus they are describing.
     First-match-only is the original behaviour and is kept: a second withdrawn locus under one key
@@ -738,7 +647,7 @@ def _first_locus(
     Nothing downstream moves: `withdrawn` refuses in both modes either way, so the extra `ambiguous`
     line beside it changes what a reader is told and not what the compile does.
     """
-    return next((lo for lo in resolution.get(variant.variant_key or "", []) if predicate(lo)), None)
+    return next((lo for lo in resolution.get(key or "", ()) if predicate(lo)), None)
 
 
 def withdrawn_refusals(
@@ -749,8 +658,7 @@ def withdrawn_refusals(
     A merged or absent rsID leaves the annotation intact — the module is dated, or the label is
     unserved. A *withdrawn* one is dbSNP repudiating the variant, so the annotation may be describing
     something that does not exist; carrying it under `best_effort` would be publishing a claim its own
-    source has retracted. Never produced by the automated check (a retraction is indistinguishable
-    from a never-assigned id through the live API), so it fires only where a curator recorded it.
+    source has retracted. A curator or an offline lookup of a dbSNP unsupported record can supply it.
 
     **Sentences rather than names**, which is where this differs from `unresolved_subjects` beside it.
     That one returns subjects and lets each caller phrase them, because both phrasings are one short
@@ -760,14 +668,23 @@ def withdrawn_refusals(
 
     Empty for a non-GRCh38 module, where `resolve_from_table` skips resolving wholesale.
     """
+    return withdrawn_key_refusals(
+        (v.variant_key for v in variants if v.variant_key), resolution, genome_build
+    )
+
+
+def withdrawn_key_refusals(
+    keys: Iterable[str], resolution: dict[str, list[ResolutionRow]], genome_build: str
+) -> list[str]:
+    """Read a withdrawal under the authored key, before the fill can change any identity."""
     if genome_build != "GRCh38":
         return []
     out: list[str] = []
-    for v in variants:
-        locus = _first_locus(v, resolution, lambda lo: lo.rsid_status == "withdrawn")
+    for key in dict.fromkeys(keys):
+        locus = _first_locus(key, resolution, lambda row: row.rsid_status == "withdrawn")
         if locus is not None:
             out.append(
-                f"{v.variant_key}: dbSNP has WITHDRAWN {locus.rsid} — the variant itself was "
+                f"{key}: dbSNP has WITHDRAWN {locus.rsid} — the variant itself was "
                 f"retracted, so the annotation resting on it may be describing nothing. Remove the "
                 f"row or re-key it onto a coordinate; this refuses in best_effort too, unlike a "
                 f"merged or absent rsid."
@@ -775,47 +692,125 @@ def withdrawn_refusals(
     return out
 
 
-def _ambiguous_loci(
+def _rsid_supplier(loci: Sequence[ResolutionRow]) -> ResolutionRow | None:
+    return next((lo for lo in loci if lo.rsid is not None), None)
+
+
+def _duplicate_label(v: VariantRow, rows: list[ResolutionRow], genome_build: str) -> str | None:
+    """Describe a positional fill only when every recorded candidate has the same known allele ID."""
+    authored = v.authored_ident or ()
+    if "chrom" not in authored or "rsid" in authored:
+        return None
+    # The back-fill records the alternatives together on member 0. An injected subject may have
+    # more members, and each vrs_id cell can itself name several ALTs or have an unidentified ALT.
+    loci = usable_loci(rows, genome_build)
+    supplier = _rsid_supplier(loci)
+    if supplier is None or any(
+        lo.status == "ambiguous"
+        and (lo.genome_build != genome_build or lo.chrom is None or lo.placed_at_merge_target)
+        for lo in rows
+    ):
+        return None
+    ids = {allele_id for lo in loci for allele_id in (split_vrs_ids(lo.vrs_id) or [None])}
+    if len(ids) != 1 or None in ids:
+        return None
+    candidates: dict[str, None] = {}
+    for lo in _sorted_loci(loci):
+        if lo.rsid:
+            candidates[lo.rsid] = None
+        for alternate in (lo.rsid_alternates or "").split(","):
+            if rid := alternate.strip():
+                candidates[rid] = None
+    # No count of candidates gates the acceptance: `rsid_alternates` does not survive reverse
+    # (`@rsid-alternates-closed`), so a gate on it would accept lap 1 and refuse lap 2. The evidence the
+    # decision rests on, a position-authored row whose loci name one VRS id, is what the artifact
+    # carries; the other labels are named when the table records them, and said to be missing when not.
+    label = supplier.rsid
+    others = [rid for rid in candidates if rid != label]
+    if not others:
+        return (
+            f"{v.variant_key} ({v.genotype}), label {label} (the other rsIDs are not recorded in this "
+            "table: reverse does not carry rsid_alternates; re-run the enricher to list them)"
+        )
+    return f"{v.variant_key} ({v.genotype}), label {label} ({len(others)} other rsID(s): {_examples(others)})"
+
+
+def _ambiguous_findings(
     variants: list[VariantRow], resolution: dict[str, list[ResolutionRow]], genome_build: str
-) -> list[tuple[VariantRow, ResolutionRow]]:
-    """The `(variant, locus)` pairs the two ambiguous reports share, so they cannot disagree."""
+) -> tuple[list[LadderFinding], list[str]]:
+    """Classify each authored row once. The original ladder names its first ambiguous member."""
     if genome_build != "GRCh38":
-        return []
-    pairs: list[tuple[VariantRow, ResolutionRow]] = []
+        return [], []
+    ladders: list[LadderFinding] = []
+    duplicates: list[str] = []
     for v in variants:
-        locus = _first_locus(v, resolution, lambda lo: lo.status == "ambiguous")
-        if locus is not None:
-            pairs.append((v, locus))
-    return pairs
+        rows = resolution.get(v.variant_key or "", [])
+        first = next((lo for lo in rows if lo.status == "ambiguous"), None)
+        if first is None:
+            continue
+        example = _duplicate_label(v, rows, genome_build)
+        if example is not None:
+            duplicates.append(example)
+            continue
+        warning = ambiguous_pick(
+            subject=v.variant_key,
+            observed="rsid resolved as AMBIGUOUS",
+            candidates=None if first.placed_at_merge_target else first.rsid_alternates or None,
+        )
+        ladders.append(
+            LadderFinding(CodedWarning("rsid_ambiguous", warning), refusal=_ambiguous_refusal(v, first))
+        )
+    if not duplicates:
+        return ladders, []
+    return ladders, [
+        CodedWarning(
+            "rsid_ambiguous_one_variant",
+            f"{len(duplicates)} position-authored row(s) have multiple rsIDs for one variant. "
+            f"Each label is dbSNP's unmerged duplicate rsID for that variant, not an identity fact. "
+            f"{_examples(duplicates)}.",
+        )
+    ]
+
+
+def _ambiguous_refusal(v: VariantRow, lo: ResolutionRow) -> str:
+    # The history lane's candidate list is a snapshot observation that reverse does not carry.
+    candidates = (
+        f" (candidates: {lo.rsid_alternates})"
+        if lo.rsid_alternates and not lo.placed_at_merge_target
+        else ""
+    )
+    subject = f"table=resolution.csv, subject={v.variant_key}, member={lo.locus_index}"
+    if lo.placed_at_merge_target:
+        remedy = (
+            f"In overrides.csv, keep the authored rsID. Add update rows for {subject} to record "
+            "the verified target in rsid_current, its chrom, start, ref and alts, and status=resolved"
+        )
+    else:
+        remedy = (
+            f"In overrides.csv, add two update rows for {subject}: set field=rsid to the chosen "
+            "rsID and field=status to resolved"
+        )
+    return (
+        f"{v.variant_key}: the resolution table marks this rsid ambiguous{candidates}. "
+        "The label is a deterministic pick among equals, not a fact; an all-or-nothing artifact "
+        f"should not rest on it. {remedy}, or compile without strict."
+    )
 
 
 def ambiguous_refusals(
     variants: list[VariantRow], resolution: dict[str, list[ResolutionRow]], genome_build: str
 ) -> list[str]:
-    """`strict`-only: the table marks this rsid ambiguous, so the pick is deterministic, not a fact."""
-    return [
-        f"{v.variant_key}: the resolution table marks this rsid ambiguous"
-        + (f" (candidates: {lo.rsid_alternates})" if lo.rsid_alternates else "")
-        + ". The label is a deterministic pick among equals, not a fact; an "
-        "all-or-nothing artifact should not rest on it. In overrides.csv, add two update rows "
-        f"for table=resolution.csv, subject={v.variant_key}, member={lo.locus_index}: set "
-        "field=rsid to the chosen rsID and field=status to resolved, or compile without strict."
-        for v, lo in _ambiguous_loci(variants, resolution, genome_build)
-    ]
+    """The ambiguous labels strict refuses, using the compile's classification and remedy."""
+    ladders, _ = _ambiguous_findings(variants, resolution, genome_build)
+    return [finding.text(strict=True) for finding in ladders]
 
 
 def ambiguous_warnings(
     variants: list[VariantRow], resolution: dict[str, list[ResolutionRow]], genome_build: str
 ) -> list[str]:
-    """The `best_effort` half of the same finding — the pick is carried, and said to be a pick."""
-    return [
-        ambiguous_pick(
-            subject=v.variant_key,
-            observed="rsid resolved as AMBIGUOUS",
-            candidates=lo.rsid_alternates or None,
-        )
-        for v, lo in _ambiguous_loci(variants, resolution, genome_build)
-    ]
+    """The ambiguity findings that best_effort reports, including its shared duplicate-label warning."""
+    ladders, warnings = _ambiguous_findings(variants, resolution, genome_build)
+    return warnings + [finding.warning for finding in ladders]
 
 
 def unresolved_subjects(
@@ -1213,15 +1208,6 @@ def site_verdicts(genotype: str, loci: Sequence[LocusSpelling]) -> list[bool | N
     return per_locus
 
 
-def _mirrored_sites(loci: list[ResolutionRow], genotype: str) -> set[tuple[str | None, int | None]]:
-    """The positions where an insertion and a deletion each host `genotype` on their own (RM449's mirror)."""
-    directions: dict[tuple[str | None, int | None], set[str | None]] = {}
-    for locus in loci:
-        if hosting_verdict(genotype, locus.ref, locus.alts) is not False:
-            directions.setdefault((locus.chrom, locus.start), set()).add(_indel_direction(locus))
-    return {site for site, seen in directions.items() if {"insertion", "deletion"} <= seen}
-
-
 def _expansion_key(locus: ResolutionRow, genome_build: str) -> str:
     """The key an expansion member is re-keyed to, as `resolve_from_table` mints it."""
     return derive_variant_key(None, locus.chrom, locus.start, locus.ref, locus.alts, build=genome_build)
@@ -1249,105 +1235,129 @@ def _indel_direction(locus: ResolutionRow) -> str | None:
 
 
 @dataclass
-class MirroredSettlement:
-    """What `_settle_mirrored_spellings` kept of a row's hosting loci, and the sentence for each site it settled."""
-
-    kept: list[ResolutionRow]
-    sentences: list[str] = field(default_factory=list)
-    #: `chrom:start (spellings)` of each mirrored site a second source witnessed both ways: kept, and said.
-    both_ways: list[str] = field(default_factory=list)
-    #: The same, for a mirrored site no second source was asked about: kept as before, and said.
-    unasked: list[str] = field(default_factory=list)
-    #: The same, for a mirrored site the second source judged `undecided` and nothing more: kept, and said.
-    undecided: list[str] = field(default_factory=list)
-    #: The same, for a mirrored site where the witness placed no spelling as `same_event` (RM453): kept, and said.
-    unplaced: list[str] = field(default_factory=list)
+class _MirroredFill:
+    loci: list[ResolutionRow]
+    filled: list[ResolutionRow]
+    claimed_keys: list[str]
 
 
-def _settle_mirrored_spellings(rsid: str, genotype: str, usable: list[ResolutionRow]) -> MirroredSettlement:
-    """An rsID row's genotype hosted by an insertion and a deletion at one position names one of them (RM449).
+def _settle_mirrored_spellings(
+    genotype: str,
+    usable: list[ResolutionRow],
+    authored_rows: set[tuple[str, str]],
+    genome_build: str,
+) -> tuple[list[ResolutionRow], dict[tuple[str | None, int | None], _MirroredFill]]:
+    """Return the fill candidates after witness and coordinate claims, and each mirror's final reading."""
+    # Each spelling must host the genotype on its own. A compound het in a padded frame may need
+    # both loci to host it and already names both events (RM449).
+    by_site: dict[tuple[str | None, int | None], list[ResolutionRow]] = {}
+    for lo in usable:
+        if hosting_verdict(genotype, lo.ref, lo.alts) is not False:
+            by_site.setdefault((lo.chrom, lo.start), []).append(lo)
+    mirrors = {
+        site: loci
+        for site, loci in by_site.items()
+        if {"insertion", "deletion"} <= {_indel_direction(lo) for lo in loci}
+    }
+    if not mirrors:
+        return usable, {}
 
-    `hosting_verdict` compares strings, and `@hosting-tri-state` relies on a two-allele genotype
-    carrying its own frame because an rsID row states no coordinate. An insertion and a deletion
-    mirrored at one position break that: `C/CT` is one inserted T on `C>CT` and one deleted T on
-    `CT>C`, so both host it, and the fill put the author's claim on both events (S158: silent alone, a
-    strict `Duplicate (variant, genotype)` beside an authored coordinate row). The strings cannot say
-    which was meant, so the recorded second witness does. Where it placed some of those spellings as
-    `same_event` and not the others, the witnessed ones are filled and the rest are not: the rest are
-    not this rsID's events by the only source that judged them (S158's `rs1057516393`, whose deletion
-    record carries no rsID). Where it placed **every** spelling there as `same_event`, the rsID really
-    names both events (ClinVar files the HBB frameshifts both ways under one rsID), so the
-    one-to-many expansion stands as `@membership-union` has it; but one rsID row then claims two
-    events, which `@rsid-not-per-allele` says a clinical claim should not, so the site is returned in
-    `both_ways` and the fill reports `rsid_genotype_reads_as_two_events` once per rsID in both modes.
-    Where no second source was asked at all (`placement_verdict` empty everywhere at the site), "not asked"
-    is not "witnessed neither": the expansion stays as before 0.8.9, returned in
-    `unasked` and said once per rsID. A site whose only recorded verdict is `undecided` (the witness could
-    not judge, as a run with no reference sequence writes) reads the same way, returned in `undecided`
-    under its own sentence, since its table does record a verdict. So does one where the witness placed no
-    spelling as `same_event` (RM453): `unplaced` on every spelling is no evidence for either, returned in
-    `unplaced`. Nothing here leaves a row unpositioned any more. Loci at other positions (a paralog, a PAR partner) are untouched, and so is every
-    site that is not such a mirror (a homozygote over several insertions keeps its expansion).
-    """
-    sites: dict[tuple[str | None, int | None], list[ResolutionRow]] = {}
-    for locus in usable:
-        sites.setdefault((locus.chrom, locus.start), []).append(locus)
     dropped: set[int] = set()
-    sentences: list[str] = []
-    both_ways: list[str] = []
-    unasked: list[str] = []
-    undecided: list[str] = []
-    unplaced: list[str] = []
-    for (chrom, start), at_site in sites.items():
-        # Only a locus that hosts the genotype on its own reads it as its own event. A compound het
-        # spelled in a padded frame (`G/GTTT` on `GTT>G` and `G>GT`) names one allele of each, so no
-        # locus hosts it alone and `site_verdicts` reads the frame to accept both: two events, both
-        # meant, nothing to settle.
-        loci = [lo for lo in at_site if hosting_verdict(genotype, lo.ref, lo.alts) is not False]
-        directions = {_indel_direction(locus) for locus in loci}
-        if len(loci) < 2 or not {"insertion", "deletion"} <= directions:
-            continue
-        spelled = ", ".join(f"{lo.ref}>{lo.alts}" for lo in loci)
-        verdicts = {getattr(lo, "placement_verdict", None) or None for lo in loci}
-        if verdicts == {None}:
-            # No second source was asked (an offline run, a ClinVar fill, a table written before 0.8):
-            # "not asked" is not "witnessed neither", so the expansion stays as it was, and is said.
-            unasked.append(f"{chrom}:{start} ({spelled})")
-            continue
-        if verdicts <= {None, PLACED_UNDECIDED}:
-            # Asked, and it could not judge (no reference sequence: an offline run). "Could not judge" is
-            # not "witnessed neither" either (the pm, 2026-11-18), so this reads as the empty cell above,
-            # under its own sentence, since the table does record a verdict.
-            undecided.append(f"{chrom}:{start} ({spelled})")
-            continue
-        witnessed = [lo for lo in loci if getattr(lo, "placement_verdict", None) == PLACED_SAME_EVENT]
-        if len(witnessed) == len(loci):
-            both_ways.append(f"{chrom}:{start} ({spelled})")
-            continue
+    for loci in mirrors.values():
+        witnessed = [lo for lo in loci if lo.placement_verdict == PLACED_SAME_EVENT]
         if witnessed:
-            kept_ids = {id(lo) for lo in witnessed}
-            dropped.update(id(lo) for lo in loci if id(lo) not in kept_ids)
-            kept = ", ".join(f"{lo.ref}>{lo.alts}" for lo in witnessed)
-            others = ", ".join(f"{lo.ref}>{lo.alts}" for lo in loci if id(lo) not in kept_ids)
-            sentences.append(
-                f"{rsid}: the genotype {genotype} reads as an insertion and as a deletion at {chrom}:{start} "
-                f"({spelled}), opposite events spelled with the same strings, so which one the row means "
-                f"could not be decided from its genotype; the placement a second source witnessed as the "
-                f"same event, {kept}, is filled and {others} is not (RM449)"
-            )
-        else:
-            # RM453: no spelling witnessed `same_event` is no evidence for either. A witness that holds no
-            # counterpart under the rsID writes `unplaced` on every spelling (ClinVar files only some
-            # variants, and files one under a retired id dbSNP merged), the same knowledge as `undecided` or
-            # an empty cell, so the expansion stays as those arms leave it, and is said.
-            unplaced.append(f"{chrom}:{start} ({spelled})")
-    return MirroredSettlement(
-        kept=[lo for lo in usable if id(lo) not in dropped],
-        sentences=sentences,
-        both_ways=both_ways,
-        unasked=unasked,
-        undecided=undecided,
-        unplaced=unplaced,
+            witnessed_ids = {id(lo) for lo in witnessed}
+            dropped.update(id(lo) for lo in loci if id(lo) not in witnessed_ids)
+
+    # A lone witnessed fill keeps its rsID key. Only an expansion re-keys its rows and can
+    # collide with an authored (variant_key, genotype); a paralog outside a mirror still refuses.
+    candidates = [lo for lo in usable if id(lo) not in dropped]
+    claimed: dict[tuple[str | None, int | None], list[str]] = {}
+    if len(candidates) > 1:
+        for lo in candidates:
+            site = (lo.chrom, lo.start)
+            if site in mirrors:
+                key = _expansion_key(lo, genome_build)
+                if (key, genotype) in authored_rows:
+                    # A substitution at the mirror may have a VRS key that names no position.
+                    label = f"{key} ({lo.chrom}:{lo.start})" if key.startswith("ga4gh:") else key
+                    claimed.setdefault(site, []).append(label)
+                    dropped.add(id(lo))
+
+    fills = {
+        site: _MirroredFill(loci, [lo for lo in loci if id(lo) not in dropped], claimed.get(site, []))
+        for site, loci in mirrors.items()
+    }
+    return [lo for lo in usable if id(lo) not in dropped], fills
+
+
+def _spellings(loci: list[ResolutionRow]) -> str:
+    return ", ".join(f"{lo.ref}>{lo.alts}" for lo in loci)
+
+
+def _mirrored_finding(rsid: str, site: str, fills: dict[str, _MirroredFill]) -> str:
+    fill = next(iter(fills.values()))
+    # Claims depend on genotype. If rows have different fills, name each row's actual spellings in
+    # the site's one finding; a blanket statement about both spellings would be false for one row.
+    if any(row != fill for row in fills.values()):
+        rows = []
+        for genotype, row in fills.items():
+            outcome = f"{genotype} fills {_spellings(row.filled) or 'no spelling'}"
+            if row.claimed_keys:
+                outcome += (
+                    f" and is not filled on {', '.join(row.claimed_keys)} because the module "
+                    "authors that coordinate row with the same genotype, which picks that event"
+                )
+            rows.append(outcome)
+        return f"{rsid}: at {site}, where an insertion and a deletion share allele spellings, {', '.join(rows)} (RM449)"
+
+    genotypes = ", ".join(fills)
+    subject = f"its row's genotype {genotypes}" if len(fills) == 1 else f"the genotypes {genotypes}"
+    if fill.claimed_keys:
+        verb = "is" if len(fills) == 1 else "are"
+        return (
+            f"{rsid}: {subject} {verb} not filled on {', '.join(fill.claimed_keys)}, because the module "
+            f"authors that coordinate row with the same genotype, which picks that event (RM449)"
+        )
+    spelled = _spellings(fill.loci)
+    if len(fill.filled) < len(fill.loci):
+        others = _spellings([lo for lo in fill.loci if lo.placement_verdict != PLACED_SAME_EVENT])
+        subject = f"the genotype {genotypes} reads" if len(fills) == 1 else f"the genotypes {genotypes} read"
+        return (
+            f"{rsid}: {subject} as an insertion and as a deletion at {site} "
+            f"({spelled}), opposite events spelled with the same strings, so which one the row means "
+            f"could not be decided from its genotype; the placement a second source witnessed as the "
+            f"same event, {_spellings(fill.filled)}, is filled and {others} is not (RM449)"
+        )
+
+    lead = f"{rsid}: its row's genotype reads as an insertion and as a deletion at {site} ({spelled}), "
+    verdicts = {lo.placement_verdict for lo in fill.loci}
+    if PLACED_SAME_EVENT in verdicts:
+        return (
+            lead + "and a second source places both under this rsID, so the row's one claim is filled on two "
+            "opposite events (RM449). If it is about one of them, replace the rsID row with a row "
+            "authoring that event's coordinate, and re-run the enricher so the table files it"
+        )
+    remedy = (
+        "If the row is about one of them, replace it with a row authoring that event's "
+        "coordinate and re-run the enricher so the table files it"
+    )
+    if verdicts == {None}:
+        return (
+            lead + "and no second source was asked where either is placed (`placement_verdict` is empty: an "
+            "offline run, a ClinVar fill, or a table written before 0.8), so both are filled as before "
+            f"(RM449). {remedy}; an online run records the witness"
+        )
+    if verdicts <= {None, PLACED_UNDECIDED}:
+        return (
+            lead
+            + f"and the second source asked {UNDECIDED_PHRASE} (`placement_verdict` is `undecided`: a run "
+            f"with no reference sequence, such as an offline one), so both are filled as before (RM449). "
+            f"{remedy}; an online run records the witness"
+        )
+    return (
+        lead + "and the second source asked placed neither as the same event (`placement_verdict` is "
+        f"`unplaced`: it holds no counterpart under this rsID), so both are filled as before (RM453). {remedy}"
     )
 
 

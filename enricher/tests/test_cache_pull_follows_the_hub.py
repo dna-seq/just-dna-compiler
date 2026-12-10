@@ -20,11 +20,13 @@ creates the destination file and then raises (`@a-failed-fetch-is-not-a-no-op`).
 """
 
 import ast
+import bz2
 import dataclasses
 import hashlib
 import inspect
 import io
 import json
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 
@@ -739,7 +741,7 @@ def test_the_three_provisioning_call_sites_pass_the_intent() -> None:
 
     assert hub_calls(caches) | hub_calls(cache_commands) == {
         "_present_or_completed",
-        "prepare_lane",
+        "_prepare_lane",
         "cache_pull_",
     }
 
@@ -760,3 +762,22 @@ def test_a_stub_lane_keeps_working(tmp_path: Path) -> None:
     outcome = caches.prepare_lane(lane, RebuildRequest(out_dir=cache))
     assert outcome.route == "present"
     assert len(seen) == 1 and isinstance(seen[0], dl._FollowHub)
+
+
+def test_history_pull_installs_the_two_tables_and_their_build(
+    tmp_path: Path, install_hub: Callable[..., _Hub]
+) -> None:
+    lane = LANES_BY_NAME["dbsnp_history"]
+    archives = tmp_path / "archives"
+    archives.mkdir()
+    for sample in (Path(__file__).resolve().parents[2] / "assets/tests/dbsnp_history").glob("*.json"):
+        (archives / (sample.name + ".bz2")).write_bytes(bz2.compress(sample.read_bytes()))
+    built = tmp_path / "built"
+    outcome = caches.rebuild_lane(lane, RebuildRequest(built, source=archives))
+    assert outcome.built, outcome.detail
+    files = _bytes_of(built)
+    hub = install_hub(lane.name, files)
+    installed = lane.ensure(tmp_path / "pulled")
+    assert lane.resolve(installed) == installed
+    assert set(hub.fetched) == set(files)
+    assert {name: (installed / name).read_bytes() for name in files} == files

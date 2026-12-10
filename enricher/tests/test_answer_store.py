@@ -6,6 +6,7 @@ import sqlite3
 import subprocess
 import sys
 import threading
+import time
 import weakref
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -14,7 +15,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from just_dna_enricher.answer_store import AnswerRun, answer_run
+from just_dna_enricher.answer_store import AnswerRun, AnswerStore, answer_run
 from just_dna_enricher.cli import app
 from just_dna_enricher.eutils import EutilsClient, EutilsError, is_missing
 from just_dna_enricher.grch37 import Grch37Client
@@ -188,10 +189,17 @@ def test_corrupt_store_warns_once_and_completes_live(store: Path, caplog: pytest
     store.write_bytes(b"unreadable as sqlite")
     server = Eutils()
     client = server.client()
-    with answer_run():
-        for uid in ["334", "3216883"]:
+    subjects = ["334", "3216883"]
+    with answer_run() as run:
+        for uid in subjects:
             assert client.esummary("snp", [uid])[uid]["uid"] == uid
-    assert sum("answer store" in r.message.lower() for r in caplog.records) == 1
+    (warning,) = [r.message for r in caplog.records if r.name == "just_dna_enricher.answer_store"]
+    assert warning.startswith(f"Answer store {store} unavailable (")
+    assert warning.endswith("). Continuing live.")
+    assert [str(usage) for usage in run.report()] == [
+        f"Answer store {client.settings.base_url.rstrip('/')}?db=snp release={_BUILD['snp'][0]} "
+        f"stored=0 live={len(subjects)}"
+    ]
     assert store.read_bytes() == b"unreadable as sqlite"
 
 
@@ -447,3 +455,88 @@ def test_client_releases_the_run_after_each_of_100_calls(
 def test_nested_answer_run_uses_the_host_run(store: Path) -> None:
     with answer_run(store) as host, answer_run(False) as nested:
         assert nested is host
+
+
+@pytest.mark.parametrize("unlock", [True, False], ids=["recovers", "exhausted"])
+def test_busy_writer_retries_while_readers_can_use_the_store(
+    store: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, unlock: bool
+) -> None:
+    cache = AnswerStore(store)
+    source = "pubmed"
+    release = _BUILD[source][0]
+    uid = _SUMMARIES[source]["uids"][0]
+    answer = {uid: _SUMMARIES[source][uid]}
+    rows = {uid: (answer[uid], False)}
+    cache.write(source, release, rows)
+    connect = sqlite3.connect
+    busy, resume = threading.Event(), threading.Event()
+
+    def immediate(path: Path, *, timeout: float) -> sqlite3.Connection:
+        return connect(path, timeout=0)
+
+    def backoff(seconds: float) -> None:
+        assert seconds > 0
+        assert not busy.is_set(), "the second busy answer must exhaust the retry"
+        busy.set()
+        assert resume.wait(10)
+
+    with closing(connect(store)) as blocker, ThreadPoolExecutor(max_workers=2) as pool:
+        blocker.execute("BEGIN IMMEDIATE")
+        monkeypatch.setattr(sqlite3, "connect", immediate)
+        monkeypatch.setattr(time, "sleep", backoff)
+        write = pool.submit(cache.write, source, release, {"second": (answer[uid], False)})
+        try:
+            assert busy.wait(3), "the first SQLite busy answer never reached a retry"
+            assert pool.submit(cache.read, source, release, [uid]).result(3) == answer
+            if unlock:
+                blocker.rollback()
+        finally:
+            resume.set()
+        write.result(3)
+        blocker.rollback()
+    if unlock:
+        assert cache.read(source, release, [uid, "second"]) == {**answer, "second": answer[uid]}
+        assert "Continuing live" not in caplog.text
+    else:
+        assert cache.read(source, release, [uid]) == {}
+        assert "database is locked" in caplog.text
+
+
+@pytest.mark.parametrize("unknown", [False, True])
+def test_concurrent_release_probes_share_only_their_own_key(store: Path, unknown: bool) -> None:
+    run = AnswerRun(store)
+    entered, resume = threading.Event(), threading.Event()
+    expected = None if unknown else _BUILD["snp"][0]
+    calls = []
+
+    def probe() -> str | None:
+        calls.append("snp")
+        entered.set()
+        assert resume.wait(10)
+        return expected
+
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        first = pool.submit(run.release, "snp", probe)
+        assert entered.wait(3)
+        second = pool.submit(run.release, "snp", probe)
+        try:
+            other = pool.submit(run.release, "pubmed", lambda: _BUILD["pubmed"][0])
+            assert other.result(3) == _BUILD["pubmed"][0]
+        finally:
+            resume.set()
+        assert first.result(3) == second.result(3) == run.release("snp", probe) == expected
+    assert calls == ["snp"]
+
+
+def test_busy_message_without_an_error_code_retries(store: Path) -> None:
+    cache = AnswerStore(store)
+    first = True
+
+    def lookup(db: sqlite3.Connection) -> str:
+        nonlocal first
+        if first:
+            first = False
+            raise sqlite3.OperationalError("database is locked")
+        return db.execute("PRAGMA journal_mode").fetchone()[0]
+
+    assert cache._access(lookup, None) == "wal"

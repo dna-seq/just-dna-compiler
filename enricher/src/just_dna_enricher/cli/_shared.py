@@ -23,6 +23,7 @@ app = typer.Typer(
 )
 
 
+#: Shared CLI option for choosing the reference sequence used for allele placement.
 SequenceURI = Annotated[
     str | None,
     typer.Option(
@@ -47,6 +48,7 @@ def sequence_source(uri: str | None, offline: bool) -> SequenceProxy | None:
     return sequences
 
 
+#: CLI flag that bypasses the host's live answer store for one invocation.
 NoAnswerStore = Annotated[
     bool, typer.Option("--no-answer-store", help="Bypass the host's live answer store.")
 ]

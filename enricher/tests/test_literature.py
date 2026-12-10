@@ -13,13 +13,17 @@ carry three quirks a fabricated fixture would have smoothed over:
   no marker. That is why PubMed decides existence and Europe PMC only decides retrievability.
 """
 
+import csv
 import json
 import time
+from functools import partial
 from pathlib import Path
+from typing import Any
 
 import httpx
 import pytest
-from just_dna_compiler.compiler import _literature_block
+from just_dna_compiler.compiler import _literature_block, compile_module
+from just_dna_enricher.cli import app, pass_commands
 from just_dna_enricher.eutils import EutilsClient, EutilsSettings
 from just_dna_enricher.literature import (
     CrossrefClient,
@@ -27,6 +31,7 @@ from just_dna_enricher.literature import (
     FulltextRetired,
     FulltextUnavailable,
     LiteratureEnrichmentError,
+    LiteratureResult,
     PmcBiocClient,
     crossref_bibliographic,
     enrich_literature,
@@ -39,6 +44,7 @@ from just_dna_enricher.net import PacingGate
 from just_dna_format import verification as verification_module
 from just_dna_format.layout import VERIFICATION_JSON
 from just_dna_format.verification import read_verification
+from typer.testing import CliRunner
 
 
 @pytest.fixture(autouse=True)
@@ -128,6 +134,15 @@ def _bioc(payload: object = None, status: int = 200, body: str | None = None) ->
     return client
 
 
+def _supplement_search(answer: str | None) -> dict:
+    """Vary the supplement flag on the recorded ClinVar article; keep its text and identifiers."""
+    search = json.loads(json.dumps(_EPMC_SEARCH))
+    record = next(r for r in search["resultList"]["result"] if r["pmid"] == _REAL)
+    if answer is not None:
+        record["hasSuppl"] = answer
+    return search
+
+
 def _manuscript_search() -> dict:
     """The recorded search payload with the ClinVar paper re-flagged `isOpenAccess: N`.
 
@@ -163,8 +178,10 @@ def _spec(d: Path, studies: str) -> Path:
     return d
 
 
-def _run(spec: Path, **kw):
-    return enrich_literature(spec, eutils=_eutils(), europepmc=_epmc(), crossref=_crossref(), **kw)
+def _run(spec: Path, *, search: dict | None = None, **kw: Any) -> LiteratureResult:
+    return enrich_literature(
+        spec, eutils=_eutils(), europepmc=_epmc(search=search), crossref=_crossref(), **kw
+    )
 
 
 # ── existence ───────────────────────────────────────────────────────────────────────────────────
@@ -272,6 +289,7 @@ def test_a_quote_absent_from_the_article_is_reported_as_checked_and_not_found(tm
         tmp_path / "s",
         f"rsid,pmid,provenance_quote\nrs334,{_REAL},this sentence is certainly not in the paper\n",
     )
+    (spec / "literature.csv").write_text(f"pmid,supplementary_files\n{_REAL},false\n")
     result = _run(spec)
 
     assert result.rows[0].quotes_found == 0  # zero: checked, not found
@@ -346,8 +364,7 @@ def test_an_author_manuscript_europe_pmc_calls_closed_is_read_through_bioc(tmp_p
     """S110: Europe PMC is never asked for a record it flags closed, and PMC serves it anyway.
 
     The quote is read out of the recorded BioC body at runtime, so the hit is the rung's own. With
-    the whole text searched, a miss is now a verdict too, which is what `quote_source="fulltext"`
-    says, and what `quotes_checked` counts.
+    no answer about supplements, only the body hit settles.
     """
     body = next(
         p["text"]
@@ -371,7 +388,7 @@ def test_an_author_manuscript_europe_pmc_calls_closed_is_read_through_bioc(tmp_p
     assert bioc.requested == ["PMC5753237"]
     assert row.is_open_access is False  # the licence facts are Europe PMC's, and untouched
     assert (row.quote_source, row.quotes_authored, row.quotes_found) == ("fulltext", 2, 1)
-    assert (result.quotes_found, result.quotes_checked, result.quotes_unchecked) == (1, 2, 0)
+    assert (result.quotes_found, result.quotes_checked, result.quotes_unchecked) == (1, 1, 1)
     assert result.fulltext_checked == [_REAL] and result.abstract_checked == []
 
 
@@ -902,6 +919,7 @@ def test_a_quote_the_article_does_not_carry_is_a_finding(tmp_path: Path) -> None
         tmp_path / "s",
         f"rsid,pmid,provenance_quote\nrs334,{_REAL},this sentence is certainly not in the paper\n",
     )
+    (spec / "literature.csv").write_text(f"pmid,supplementary_files\n{_REAL},false\n")
     result = _run(spec)
 
     quote = _records(spec)["provenance_quote"]
@@ -1146,6 +1164,7 @@ def test_a_quote_removed_since_the_pin_is_re_checked_not_misattributed(tmp_path:
         f"rs334,{_REAL},this sentence is certainly not in the paper\n"
     )
     spec = _spec(tmp_path / "s", both)
+    (spec / "literature.csv").write_text(f"pmid,supplementary_files\n{_REAL},false\n")
     first = _run(spec)
     assert (first.quotes_checked, first.quotes_found) == (2, 1)
     assert _records(spec)["provenance_quote"].findings == 1
@@ -1432,3 +1451,185 @@ def test_a_pinned_row_whose_quote_is_a_real_passage_is_not_reported(tmp_path: Pa
         encoding="utf-8",
     )
     assert _run(spec).titles_as_quotes == []
+
+
+@pytest.mark.parametrize("answer", ["Y", "N", None])
+def test_fulltext_miss_coverage_matches_the_manifest(tmp_path: Path, answer: str | None) -> None:
+    # Vary only the supplement answer on the recorded search result and JATS body.
+    search = _supplement_search(answer)
+    body = extract_text(_FULLTEXT_XML)
+    assert body
+    quotes = [" ".join(body.split()[:5]), "certainly not in this paper"]
+    spec = _spec(tmp_path / "s", "rsid,pmid,provenance_quote\n")
+    with (spec / "studies.csv").open("a", newline="") as stream:
+        csv.writer(stream).writerows(("rs334", _REAL, quote) for quote in quotes)
+    result = _run(spec, search=search)
+    compiled = compile_module(spec, tmp_path / "out", resolve_with_ensembl=False)
+    assert compiled.success, compiled.errors
+    block = compiled.manifest.literature
+    hits = sum(quote_matches(quote, body) for quote in quotes)
+    with (spec / "literature.csv").open(newline="") as stream:
+        [written] = csv.DictReader(stream)
+    assert written["supplementary_files"] == ("true" if answer == "Y" else "")
+    assert result.quotes_checked == block.quotes_checked == hits
+    assert result.quotes_found == block.quotes_found == hits
+    assert result.quotes_unchecked == len(quotes) - hits
+    assert result.rows[0].supplementary_files is (True if answer == "Y" else None)
+    assert "nothing retrievable" not in result.coverage
+    if answer == "Y":
+        assert f"supplementary files were not searched for {_REAL}" in result.coverage
+    else:
+        assert "supplementary file status is unknown" in result.coverage
+
+
+def test_rerun_backfills_only_the_supplement_flag_on_a_pinned_row(tmp_path: Path) -> None:
+    spec = _spec(tmp_path / "s", f"rsid,pmid,provenance_quote\nrs334,{_REAL},missing passage\n")
+    (spec / "literature.csv").write_text(
+        "pmid,quotes_authored,quotes_found,quote_source,source,doi\n"
+        f"{_REAL},1,0,fulltext,manual,10.0000/hand-corrected\n"
+    )
+    search = _supplement_search("Y")
+    # A pin's title check only needs PubMed.
+    assert _run(spec, search=search).rows[0].supplementary_files is None
+    with (spec / "studies.csv").open("a") as stream:
+        stream.write(f"rs334,{_PAYWALLED},\n")
+    result = _run(spec, search=search)
+    with (spec / "literature.csv").open(newline="") as stream:
+        written = {r["pmid"]: r for r in csv.DictReader(stream)}[_REAL]
+    assert written["supplementary_files"] == "true"
+    assert (written["source"], written["doi"]) == ("manual", "10.0000/hand-corrected")
+    assert (written["quotes_authored"], written["quotes_found"], written["quote_source"]) == (
+        "1",
+        "0",
+        "fulltext",
+    )
+    assert result.quotes_checked == 0
+    assert result.fulltext_checked == []
+
+
+def test_xml_flag_settles_only_hits_when_search_is_silent(tmp_path: Path) -> None:
+    spec = _spec(tmp_path / "s", f"rsid,pmid,provenance_quote\nrs334,{_REAL},missing passage\n")
+    xml = _FULLTEXT_XML.replace("</article>", "<supplementary-material/></article>")
+    result = enrich_literature(spec, eutils=_eutils(), europepmc=_epmc(fulltext=xml), crossref=_crossref())
+    assert result.quotes_checked == 0
+    assert result.rows[0].supplementary_files is True
+
+
+def test_report_groups_pinned_supplement_misses_by_reason(tmp_path: Path) -> None:
+    articles = [r["pmid"] for r in _EPMC_SEARCH["resultList"]["result"]]
+    affected = set(articles[:2])
+    spec = _spec(tmp_path / "s", "rsid,pmid,provenance_quote\n")
+    with (spec / "studies.csv").open("a", newline="") as stream:
+        writer = csv.writer(stream)
+        for pmid in articles:
+            writer.writerows(("rs334", pmid, q) for q in ("first passage", "second passage"))
+    with (spec / "literature.csv").open("w", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["pmid", "supplementary_files", "quote_source", "quotes_authored", "quotes_found"])
+        writer.writerows((pmid, True, "fulltext", 2, 0 if pmid in affected else 2) for pmid in articles)
+    result = _run(spec)
+    assert result.coverage.count("supplementary files were not searched for") == 1
+    assert set(result.coverage.split("supplementary files were not searched for ")[1].split(", ")) == affected
+
+
+@pytest.mark.parametrize("new_answer", ["N", None])
+def test_stale_pin_keeps_its_flag_until_the_source_answers(tmp_path: Path, new_answer: str | None) -> None:
+    spec = _spec(tmp_path / "s", f"rsid,pmid,provenance_quote\nrs334,{_REAL},variant interpretations\n")
+    (spec / "literature.csv").write_text(f"pmid,quotes_authored,supplementary_files\n{_REAL},0,true\n")
+    search = _supplement_search(new_answer)
+    result = _run(spec, search=search)
+    assert result.rows[0].supplementary_files is True
+    with (spec / "literature.csv").open(newline="") as stream:
+        assert next(csv.DictReader(stream))["supplementary_files"] == "true"
+
+
+@pytest.mark.parametrize("new_citation", [False, True], ids=["complete-pin", "new-citation"])
+def test_pre_011_pin_during_an_outage(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, new_citation: bool
+) -> None:
+    spec = _spec(tmp_path / "s", f"rsid,pmid\nrs334,{_REAL}\n")
+    _run(spec)
+    pin = spec / "literature.csv"
+    with pin.open(newline="") as stream:
+        [row] = csv.DictReader(stream)
+    del row["supplementary_files"]
+    with pin.open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=row)
+        writer.writeheader()
+        writer.writerow(row)
+
+    queries: list[str] = []
+
+    def outage(request: httpx.Request) -> httpx.Response:
+        queries.append(request.url.params["query"])
+        return httpx.Response(503)
+
+    epmc = EuropePmcClient(
+        min_request_interval=0, _client=httpx.Client(transport=httpx.MockTransport(outage))
+    )
+    monkeypatch.setattr(
+        pass_commands,
+        "enrich_literature",
+        partial(enrich_literature, eutils=_eutils() if new_citation else None, europepmc=epmc),
+    )
+    command = ["literature", str(spec)]
+    if not new_citation:
+        completed = CliRunner().invoke(app, command)
+        assert (completed.exit_code, queries) == (0, [])
+        with pin.open(newline="") as stream:
+            assert next(csv.DictReader(stream)) == {**row, "supplementary_files": ""}
+        return
+
+    before = pin.read_bytes()
+    with (spec / "studies.csv").open("a") as stream:
+        stream.write(f"rs334,{_PAYWALLED}\n")
+    failed = CliRunner().invoke(app, command)
+    assert failed.exit_code == 1
+    assert "LITERATURE FAILED: Europe PMC could not be asked" in failed.output
+    assert set(queries[0].split(" OR ")) == {f"EXT_ID:{pmid}" for pmid in (_REAL, _PAYWALLED)}
+    assert queries[-1] == f"EXT_ID:{_PAYWALLED}"
+    assert pin.read_bytes() == before
+
+
+@pytest.mark.parametrize("batch_size", [1, 2], ids=["full-batch", "mixed-batch"])
+def test_an_incidental_pmid_cannot_fail_a_wanted_lookup(tmp_path: Path, batch_size: int) -> None:
+    spec = _spec(tmp_path / "s", f"rsid,pmid\nrs334,{_PAYWALLED}\nrs334,{_REAL}\n")
+    (spec / "literature.csv").write_text(f"pmid,exists\n{_REAL},true\n")
+    queries: list[set[str]] = []
+
+    def search(request: httpx.Request) -> httpx.Response:
+        ids = {q.removeprefix("EXT_ID:") for q in request.url.params["query"].split(" OR ")}
+        queries.append(ids)
+        if _REAL in ids:
+            return httpx.Response(503)
+        return httpx.Response(200, json=_supplement_search("Y"))
+
+    epmc = EuropePmcClient(
+        batch_size=batch_size,
+        min_request_interval=0,
+        _client=httpx.Client(transport=httpx.MockTransport(search)),
+    )
+    result = enrich_literature(spec, eutils=_eutils(), europepmc=epmc, crossref=_crossref())
+    assert queries[0] == ({_PAYWALLED, _REAL} if batch_size > 1 else {_PAYWALLED})
+    assert queries[-1] == {_PAYWALLED}
+    assert all(_PAYWALLED in ids for ids in queries)
+    assert {r.pmid for r in result.rows if r.exists and r.supplementary_files is None} == {_REAL, _PAYWALLED}
+
+
+def test_pass_uses_overridden_public_fulltext(tmp_path: Path) -> None:
+    quote = _title_of(_PAYWALLED)
+    calls: list[str] = []
+
+    class CustomClient(EuropePmcClient):
+        def fetch_fulltext(self, pmcid: str) -> str:
+            calls.append(pmcid)
+            return quote
+
+    recorded = _epmc()
+    client = CustomClient(gate=recorded.gate, _client=recorded._client)
+    spec = _spec(tmp_path / "s", "rsid,pmid,provenance_quote\n")
+    with (spec / "studies.csv").open("a", newline="") as stream:
+        csv.writer(stream).writerow(("rs334", _REAL, quote))
+    [row] = enrich_literature(spec, eutils=_eutils(), europepmc=client, crossref=_crossref()).rows
+    assert calls == [row.pmcid]
+    assert (row.quotes_found, row.supplementary_files) == (row.quotes_authored, None)

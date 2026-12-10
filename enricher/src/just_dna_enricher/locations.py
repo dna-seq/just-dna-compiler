@@ -19,6 +19,7 @@ resolver skips with a warning. Provisioning the reference is the deployment's jo
 import json
 import logging
 import os
+import stat
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -39,6 +40,20 @@ from just_dna_format.snapshot import read_release as read_release
 from just_dna_format.snapshot import release_label as snapshot_release_label
 from platformdirs import user_cache_dir
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+
+from just_dna_enricher.ipd_imgt_hla_snapshot import IPD_ALLELE_FILES as IPD_ALLELE_FILES
+from just_dna_enricher.ipd_imgt_hla_snapshot import IpdHlaSnapshotError, read_payload
+from just_dna_enricher.lane_io import (
+    LaneInspectionError,
+    LaneResolver,
+    entries,
+    file_mode,
+    inspecting,
+    is_directory,
+    parquet_directory,
+    parquet_files,
+    readable_file,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +132,17 @@ CONSTRAINT_SUBDIR: str = "gnomad_constraint"
 #
 # `clinpgx` had a builder and nothing else — no resolver, no `ensure_*` — so its snapshot was orphaned
 # from the plumbing and `enrich_clinpgx` skipped silently unless handed `--snapshot` by hand.
+#: The dbSNP build of the split Ensembl core served by this release.
+DBSNP_HISTORY_BUILD = 157
+#: Local directory for the archived rsID lookup tables.
+DBSNP_HISTORY_SUBDIR = "dbsnp_history"
+#: Override for the local dbSNP history snapshot.
+DBSNP_HISTORY_CACHE_VAR = "JUST_DNA_DBSNP_HISTORY_CACHE"
+#: Numeric old rsID to terminal merge target, under the snapshot data directory.
+HISTORY_MERGED = "merged.parquet"
+#: Last supported alleles by numeric rsID, under the same data directory.
+HISTORY_UNSUPPORTED = "unsupported.parquet"
+
 CLINPGX_SUBDIR: str = "clinpgx"
 CPIC_SUBDIR: str = "cpic"
 #: PharmVar's cache is **operator-built and inject-only**: it is fetched under a key PharmVar's terms §2
@@ -153,13 +179,14 @@ CIVIC_SUBDIR: str = "civic"
 #: like STRchive's.
 ACMG_SUBDIR: str = "acmg_sf"
 
+#: Directory for the host's IPD-IMGT/HLA allele-name snapshot under the cache base.
+IPD_IMGT_HLA_SUBDIR: str = "ipd_imgt_hla"
+#: Environment variable that selects the host's IPD-IMGT/HLA snapshot directory.
+IPD_IMGT_HLA_CACHE_VAR: str = "JUST_DNA_IPD_IMGT_HLA_CACHE"
+
 #: STRchive's is a **JSON catalogue**: `STRchive-loci.json` + `release.json`, also no `data/`. It is
 #: the upstream file verbatim beside the provenance of the fetch, because a repeat catalogue is read
 #: whole rather than queried. MIT-licensed, so unlike the two beside it this one may be published.
-IPD_IMGT_HLA_SUBDIR: str = "ipd_imgt_hla"
-IPD_IMGT_HLA_CACHE_VAR: str = "JUST_DNA_IPD_IMGT_HLA_CACHE"
-IPD_ALLELE_FILES: tuple[str, str] = ("Allelelist.txt", "Deleted_alleles.txt")
-
 STRCHIVE_SUBDIR: str = "strchive"
 
 #: The regulator drug labels are a **second** ClinPGx archive with its own release cadence, so they
@@ -231,7 +258,9 @@ ENSEMBL_RSID_INDEX_SUBDIR: str = "ensembl_rsid_index"
 # variable reads the registry. The base moves every lane's default directory. The answer store
 # also lives under that base, but its own override points to a private SQLite file outside the lanes.
 CACHE_BASE_VAR: str = "JUST_DNA_PIPELINES_CACHE_DIR"
+#: Environment variable that selects the live answer store path. An empty value disables it.
 ANSWER_STORE_VAR = "JUST_DNA_ANSWER_STORE"
+#: SQLite filename used for the live answer store under the cache base.
 ANSWER_STORE_FILENAME = "live-answers.sqlite3"
 ENSEMBL_CACHE_VAR: str = "JUST_DNA_ENSEMBL_CACHE"
 CLINVAR_CACHE_VAR: str = "JUST_DNA_CLINVAR_CACHE"
@@ -263,13 +292,14 @@ def parquet_footer_ok(path: Path) -> bool:
 
     Here rather than in `download` because a resolver judges a recorded file by it too (RM339), and
     this module never imports the network tier."""
-    if not path.is_file() or path.stat().st_size < 8:
-        return False
-    with path.open("rb") as fh:
-        if fh.read(4) != _PARQUET_MAGIC:
+    with inspecting(path):
+        if not stat.S_ISREG(file_mode(path)) or path.stat().st_size < 8:
             return False
-        fh.seek(-4, 2)
-        return fh.read(4) == _PARQUET_MAGIC
+        with path.open("rb") as fh:
+            if fh.read(4) != _PARQUET_MAGIC:
+                return False
+            fh.seek(-4, 2)
+            return fh.read(4) == _PARQUET_MAGIC
 
 
 def snapshot_record_missing(cache_dir: Path) -> list[str] | None:
@@ -281,16 +311,17 @@ def snapshot_record_missing(cache_dir: Path) -> list[str] | None:
     say. That is a cache built locally, or one pulled before the record existed; the resolvers treat
     it as they always did, and the provisioner compares it with the remote listing once.
 
-    A record that is present and unreadable is `None` with a warning. The provisioner rewrites it on
+    A malformed record is `None` with a warning. A filesystem error withholds the judgement. The provisioner rewrites it on
     its next pull, and refusing a whole cache over its bookkeeping would cost a reader its snapshot.
     """
     path = Path(cache_dir) / PULL_RECORD_FILENAME
-    if not path.is_file():
+    if not stat.S_ISREG(file_mode(path)):
         return None
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        with inspecting(path):
+            payload = json.loads(path.read_text(encoding="utf-8"))
         files = payload["files"]
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as exc:
         logger.warning("Could not read %s (%s); treating the cache as unrecorded.", path, exc)
         return None
     if not isinstance(files, list) or not all(isinstance(f, str) for f in files):
@@ -319,6 +350,7 @@ SNAPSHOT_REPO_IDS: dict[str, str] = {
     "ensembl": "just-dna-seq/ensembl_variations_split",
     "clinvar": "just-dna-seq/clinvar",
     "constraint": "just-dna-seq/gnomad_constraint",
+    "dbsnp_history": "just-dna-seq/dbsnp_history",
     "clinpgx": "just-dna-seq/clinpgx",
     "cpic": "just-dna-seq/cpic",
     "drug_labels": "just-dna-seq/clinpgx_drug_labels",
@@ -348,11 +380,12 @@ def pull_record_repo(cache_dir: Path) -> str | None:
     of the old release from one of the new where no manifest is present.
     """
     path = Path(cache_dir) / PULL_RECORD_FILENAME
-    if not path.is_file():
+    if not stat.S_ISREG(file_mode(path)):
         return None
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+        with inspecting(path):
+            payload = json.loads(path.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
         return None
     if not isinstance(payload, dict):
         return None
@@ -494,15 +527,15 @@ class SnapshotManifest(BaseModel):
 def read_snapshot_manifest(path: Path) -> SnapshotManifest | None:
     """The manifest at `path` (a file), or `None` when it is absent or cannot be read whole.
 
-    A caller that has to tell the two apart checks `path.is_file()`: present and unreadable is a
-    refusal (`manifest_coverage` attests nothing under it), absent is the unknown arm.
+    A malformed manifest attests nothing. A filesystem failure raises LaneInspectionError with the path.
     """
     path = Path(path)
-    if not path.is_file():
+    if not stat.S_ISREG(file_mode(path)):
         return None
     try:
-        return SnapshotManifest.model_validate_json(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError, ValidationError) as exc:
+        with inspecting(path):
+            return SnapshotManifest.model_validate_json(path.read_text(encoding="utf-8"))
+    except (ValueError, ValidationError) as exc:
         logger.warning("Could not read %s (%s); it attests no file.", path, type(exc).__name__)
         return None
 
@@ -514,11 +547,12 @@ def manifest_attests(manifest: SnapshotManifest, relative: str, local: Path) -> 
     first so a file of another release costs a `stat`, not a hash.
     """
     entry = manifest.entry(relative)
-    if entry is None or entry.size is None or not entry.sha256 or not local.is_file():
+    if entry is None or entry.size is None or not entry.sha256 or not stat.S_ISREG(file_mode(local)):
         return False
-    if local.stat().st_size != entry.size:
-        return False
-    return sha256_file(local).removeprefix("sha256:") == entry.sha256.removeprefix("sha256:").lower()
+    with inspecting(local):
+        if local.stat().st_size != entry.size:
+            return False
+        return sha256_file(local).removeprefix("sha256:") == entry.sha256.removeprefix("sha256:").lower()
 
 
 #: Why a cache its manifest disagrees with is withheld, one sentence per direction (RM372). Pairwise
@@ -566,11 +600,11 @@ def manifest_coverage(cache_dir: Path) -> ManifestCoverage | None:
     """
     cache_dir = Path(cache_dir)
     path = cache_dir / SNAPSHOT_MANIFEST_FILENAME
-    if not path.is_file():
+    if not stat.S_ISREG(file_mode(path)):
         return None
     manifest = read_snapshot_manifest(path)
     data_dir = cache_dir / SNAPSHOT_DATA_DIRNAME
-    payload = sorted(data_dir.glob("*.parquet")) if data_dir.is_dir() else []
+    payload = sorted(parquet_files(data_dir))
     unattested = []
     for local in payload:
         relative = f"{SNAPSHOT_DATA_DIRNAME}/{local.name}"
@@ -582,7 +616,7 @@ def manifest_coverage(cache_dir: Path) -> ManifestCoverage | None:
         if manifest is not None
         else []
     )
-    absent = [relative for relative in attested if not (cache_dir / relative).is_file()]
+    absent = [relative for relative in attested if not stat.S_ISREG(file_mode(cache_dir / relative))]
     return ManifestCoverage(tuple(unattested), tuple(absent))
 
 
@@ -628,8 +662,9 @@ def ensembl_release_label(reference: Path) -> str | None:
     pointed at directly states nothing either.
     """
     reference = Path(reference)
-    if not reference.is_dir():
+    if not stat.S_ISDIR(file_mode(reference)):
         return None
+    readable_file(reference / RELEASE_FILENAME)
     stated = snapshot_release_label(reference)
     if stated is not None:
         return stated
@@ -684,14 +719,16 @@ def pulled_groups(ensembl_cache: Path) -> dict[str, dict]:
     ended a sticky selection silently, since the next pull rewrote it without them, and the guard blamed a
     group "not taken by a pull"; nothing can say which groups it held, so nothing reads past it.
     """
-    if not Path(ensembl_cache).is_dir():
+    if not is_directory(Path(ensembl_cache), EnsemblGroupReleaseError):
         return {}  # a `.duckdb` handed as the cache, or nothing there: no pull record, and no groups
     path = Path(ensembl_cache) / PULL_RECORD_FILENAME
     try:
         payload = json.loads(path.read_bytes().decode("utf-8"))
     except FileNotFoundError:
         return {}
-    except (OSError, ValueError) as exc:  # UnicodeDecodeError and JSONDecodeError are both ValueErrors
+    except OSError as exc:
+        raise EnsemblGroupReleaseError(str(LaneInspectionError(path, exc))) from exc
+    except ValueError as exc:  # UnicodeDecodeError and JSONDecodeError are both ValueErrors
         raise _unreadable_pull_record(path, f"{type(exc).__name__}: {exc}") from exc
     if not isinstance(payload, dict):
         raise _unreadable_pull_record(path, "it is not a JSON object")
@@ -717,9 +754,8 @@ def _unnamed_group_files(cache: Path, group: str, manifest: SnapshotManifest | N
     directory = Path(cache) / ENSEMBL_GROUPS_DIRNAME / group
     attested = {f.path for f in manifest.group_files(group)} if manifest is not None else set()
     present = (
-        (f"{ENSEMBL_GROUPS_DIRNAME}/{group}/{p.name}" for p in directory.glob("*.parquet"))
-        if directory.is_dir()
-        else ()
+        f"{ENSEMBL_GROUPS_DIRNAME}/{group}/{p.name}"
+        for p in parquet_files(directory, EnsemblGroupReleaseError)
     )
     return sorted(relative for relative in present if relative not in attested)
 
@@ -755,7 +791,8 @@ def ensembl_group_dir(ensembl_cache: Path, group: str) -> Path:
             f"The {group} group at {directory} is a pull that did not finish, so its files may be of two "
             f"releases. Re-run `just-dna-enricher cache pull --only ensembl` to finish it."
         )
-    manifest = read_snapshot_manifest(cache / SNAPSHOT_MANIFEST_FILENAME)
+    with inspecting(cache, EnsemblGroupReleaseError):
+        manifest = read_snapshot_manifest(cache / SNAPSHOT_MANIFEST_FILENAME)
     core = (manifest.release_id or "").strip() if manifest is not None else ""
     if not core:
         raise EnsemblGroupReleaseError(
@@ -785,11 +822,12 @@ def ensembl_group_dir(ensembl_cache: Path, group: str) -> Path:
             f"cannot clear this. The snapshot's publisher must state each file's size (`bytes`) in its "
             f"{SNAPSHOT_MANIFEST_FILENAME}."
         )
-    differing = [
-        relative
-        for relative, size in sorted(attested.items())
-        if not (cache / relative).is_file() or (cache / relative).stat().st_size != size
-    ]
+    with inspecting(directory, EnsemblGroupReleaseError):
+        differing = [
+            relative
+            for relative, size in sorted(attested.items())
+            if not readable_file(cache / relative) or (cache / relative).stat().st_size != size
+        ]
     if differing:
         raise EnsemblGroupReleaseError(
             f"The {group} group at {directory} is recorded as release {core}, but {len(differing)} file(s) its "
@@ -892,6 +930,7 @@ def default_ensembl_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     return _cache_dir(ENSEMBL_SUBDIR, load_dotenv_file=load_dotenv_file)
 
 
+@LaneResolver
 def resolve_ensembl_reference(
     ensembl_cache: Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
@@ -910,25 +949,16 @@ def resolve_ensembl_reference(
         Path(candidate) if candidate else default_ensembl_cache_dir(load_dotenv_file=load_dotenv_file)
     )
 
-    # Explicit pointing at a specific DuckDB file.
-    if search_dir.is_file() and search_dir.suffix == ".duckdb":
-        return search_dir
-
-    # Otherwise return the cache directory if it holds a prebuilt db or parquet data; the
-    # connection layer decides whether the db is usable and falls back to parquet if not.
-    if search_dir.is_dir():
-        # A cache mixing releases is withheld whole (RM372), and before the prebuilt `.duckdb` is
-        # considered: just-dna-lite's db is a view over this same `data/*.parquet` glob.
+    with inspecting(search_dir):
+        if search_dir.suffix == ".duckdb" and readable_file(search_dir):
+            return search_dir
+        if not stat.S_ISDIR(file_mode(search_dir)):
+            return None
         if _withheld_by_manifest(search_dir):
             return None
-        data_dir = search_dir / "data"
-        has_db = (search_dir / DUCKDB_NAME).is_file()
-        has_parquet = (data_dir.is_dir() and any(data_dir.glob("*.parquet"))) or any(
-            search_dir.glob("*.parquet")
-        )
-        # A pull that never finished is not a snapshot (RM339). The prebuilt `.duckdb` is a built
-        # artifact and keeps its standing; only the parquet payload is judged by the pull record.
-        if has_db or (has_parquet and not snapshot_record_missing(search_dir)):
+        if readable_file(search_dir / DUCKDB_NAME) or (
+            parquet_directory(search_dir) is not None and not snapshot_record_missing(search_dir)
+        ):
             return search_dir
     return None
 
@@ -969,6 +999,16 @@ def _cache_dir(subdir: str, *, load_dotenv_file: bool = True) -> Path:
     return root / subdir
 
 
+def _parquet_cache_place(
+    explicit: Path | None, env_var: str, default_dir: Path, *, load_dotenv_file: bool = True
+) -> Path:
+    """Where the ladder looks, whatever it holds: explicit → `$env_var` → the default dir."""
+    if load_dotenv_file:
+        load_env()
+    candidate = explicit or os.getenv(env_var)
+    return Path(candidate) if candidate else default_dir
+
+
 def _resolve_parquet_cache(
     explicit: Path | None,
     env_var: str,
@@ -988,22 +1028,17 @@ def _resolve_parquet_cache(
     Six snapshots now share this body; it was copied per snapshot, and the copies had already drifted
     in exactly the way a copy does — the ClinVar one silently lacked the file case its sibling had.
     """
-    if load_dotenv_file:
-        load_env()
+    search_dir = _parquet_cache_place(explicit, env_var, default_dir, load_dotenv_file=load_dotenv_file)
 
-    candidate = explicit or os.getenv(env_var)
-    search_dir = Path(candidate) if candidate else default_dir
-
-    if accept_bare_file and search_dir.is_file() and search_dir.suffix == ".parquet":
-        return search_dir
-    # A pull that never finished is not a snapshot, however whole each of its files is (RM339); nor is
-    # one mixing releases its own manifest does not attest (RM372).
-    if (
-        holds_snapshot_payload(search_dir)
-        and not snapshot_record_missing(search_dir)
-        and not _withheld_by_manifest(search_dir)
-    ):
-        return search_dir
+    with inspecting(search_dir):
+        if accept_bare_file and search_dir.suffix == ".parquet" and readable_file(search_dir):
+            return search_dir
+        if (
+            parquet_directory(search_dir) is not None
+            and not snapshot_record_missing(search_dir)
+            and not _withheld_by_manifest(search_dir)
+        ):
+            return search_dir
     return None
 
 
@@ -1015,6 +1050,46 @@ def default_clinvar_cache_dir(*, load_dotenv_file: bool = True) -> Path:
 def default_constraint_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     """The `<base>/gnomad_constraint` directory (same base as the other two caches)."""
     return _cache_dir(CONSTRAINT_SUBDIR, load_dotenv_file=load_dotenv_file)
+
+
+def default_dbsnp_history_cache_dir(*, load_dotenv_file: bool = True) -> Path:
+    """Default installation directory for dbSNP history."""
+    return _cache_dir(DBSNP_HISTORY_SUBDIR, load_dotenv_file=load_dotenv_file)
+
+
+@LaneResolver
+def resolve_dbsnp_history_reference(
+    dbsnp_history_cache: Path | None = None, *, load_dotenv_file: bool = True
+) -> Path | None:
+    """Locate a dbSNP history snapshot with both tables and a completed release record.
+
+    A member that is missing is an absent snapshot (a build killed between its two parquets, or before
+    `release.json`), so `cache status` says the place is occupied and `prepare` pulls over it; only a
+    real filesystem error is an inspection failure, raised by `readable_file`.
+    """
+    root = _resolve_parquet_cache(
+        dbsnp_history_cache,
+        DBSNP_HISTORY_CACHE_VAR,
+        default_dbsnp_history_cache_dir(load_dotenv_file=load_dotenv_file),
+        load_dotenv_file=load_dotenv_file,
+    )
+    if root is None:
+        return None
+    data = root / SNAPSHOT_DATA_DIRNAME
+    members = (data / HISTORY_MERGED, data / HISTORY_UNSUPPORTED, root / RELEASE_FILENAME)
+    if not all(readable_file(member) for member in members):
+        return None
+    return root
+
+
+def dbsnp_history_place(dbsnp_history_cache: Path | None = None, *, load_dotenv_file: bool = True) -> Path:
+    """Where `resolve_dbsnp_history_reference` looks, whether or not a whole snapshot is there."""
+    return _parquet_cache_place(
+        dbsnp_history_cache,
+        DBSNP_HISTORY_CACHE_VAR,
+        default_dbsnp_history_cache_dir(load_dotenv_file=load_dotenv_file),
+        load_dotenv_file=load_dotenv_file,
+    )
 
 
 def default_clinpgx_cache_dir(*, load_dotenv_file: bool = True) -> Path:
@@ -1037,6 +1112,7 @@ def default_pubmind_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     return _cache_dir(PUBMIND_SUBDIR, load_dotenv_file=load_dotenv_file)
 
 
+@LaneResolver
 def resolve_constraint_reference(
     constraint_cache: Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
@@ -1055,6 +1131,7 @@ def resolve_constraint_reference(
     )
 
 
+@LaneResolver
 def resolve_clinvar_reference(
     clinvar_cache: Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
@@ -1074,6 +1151,7 @@ def resolve_clinvar_reference(
     )
 
 
+@LaneResolver
 def resolve_clinpgx_reference(
     clinpgx_cache: Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
@@ -1092,6 +1170,7 @@ def resolve_clinpgx_reference(
     )
 
 
+@LaneResolver
 def resolve_cpic_reference(cpic_cache: Path | None = None, *, load_dotenv_file: bool = True) -> Path | None:
     """Locate a built CPIC snapshot without downloading (`$JUST_DNA_CPIC_CACHE`)."""
     return _resolve_parquet_cache(
@@ -1102,6 +1181,7 @@ def resolve_cpic_reference(cpic_cache: Path | None = None, *, load_dotenv_file: 
     )
 
 
+@LaneResolver
 def resolve_pharmvar_reference(
     pharmvar_cache: Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
@@ -1124,6 +1204,7 @@ def default_civic_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     return _cache_dir(CIVIC_SUBDIR, load_dotenv_file=load_dotenv_file)
 
 
+@LaneResolver
 def resolve_civic_reference(civic_cache: Path | None = None, *, load_dotenv_file: bool = True) -> Path | None:
     """Locate an operator-built CIViC snapshot (`$JUST_DNA_CIVIC_CACHE`).
 
@@ -1138,6 +1219,7 @@ def resolve_civic_reference(civic_cache: Path | None = None, *, load_dotenv_file
     )
 
 
+@LaneResolver
 def resolve_pubmind_reference(
     pubmind_cache: Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
@@ -1166,6 +1248,7 @@ def default_opentargets_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     return _cache_dir(OPENTARGETS_SUBDIR, load_dotenv_file=load_dotenv_file)
 
 
+@LaneResolver
 def resolve_opentargets_reference(
     opentargets_cache: Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
@@ -1183,6 +1266,7 @@ def resolve_opentargets_reference(
     )
 
 
+@LaneResolver
 def resolve_mane_reference(mane_cache: Path | None = None, *, load_dotenv_file: bool = True) -> Path | None:
     """Locate an **operator-built** MANE snapshot (`$JUST_DNA_MANE_CACHE`).
 
@@ -1231,10 +1315,11 @@ def _resolve_named_cache(
     candidate = explicit or os.getenv(env_var)
     search = Path(candidate) if candidate else default_dir
 
-    if search.is_file() and search.name == payload:
-        return search
-    if holds_snapshot_payload(search, payload_filename=payload):
-        return search
+    with inspecting(search):
+        if search.name == payload and readable_file(search):
+            return search
+        if readable_file(search / payload):
+            return search
     return None
 
 
@@ -1243,17 +1328,42 @@ def default_ipd_imgt_hla_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     return _cache_dir(IPD_IMGT_HLA_SUBDIR, load_dotenv_file=load_dotenv_file)
 
 
-def resolve_ipd_imgt_hla_reference(
+def ipd_imgt_hla_reference_with_reason(
     ipd_imgt_hla_cache: Path | None = None,
     *,
     load_dotenv_file: bool = True,
-) -> Path | None:
-    """The pair of lists, their licence and their commit record are one snapshot."""
+) -> tuple[Path | None, str | None]:
+    """Resolve the installed snapshot and distinguish a corrupt copy from an unprovisioned host."""
+    try:
+        return inspect_ipd_imgt_hla_reference(ipd_imgt_hla_cache, load_dotenv_file)
+    except LaneInspectionError as exc:
+        return None, str(exc)
+
+
+def inspect_ipd_imgt_hla_reference(
+    explicit: Path | None = None, load_dotenv_file: bool = True
+) -> tuple[Path | None, str | None]:
+    """The IPD-IMGT/HLA snapshot and why it is unusable, raising `LaneInspectionError` when it cannot be listed."""
     default = default_ipd_imgt_hla_cache_dir(load_dotenv_file=load_dotenv_file)
-    directory = Path(ipd_imgt_hla_cache or os.getenv(IPD_IMGT_HLA_CACHE_VAR) or default)
-    files = [directory / SNAPSHOT_DATA_DIRNAME / name for name in IPD_ALLELE_FILES]
-    files.extend((directory / SNAPSHOT_LICENSE_FILENAME, directory / RELEASE_FILENAME))
-    return directory if all(path.is_file() for path in files) else None
+    directory = Path(explicit or os.getenv(IPD_IMGT_HLA_CACHE_VAR) or default)
+    with inspecting(directory):
+        mode = file_mode(directory)
+        if not mode or (stat.S_ISDIR(mode) and not entries(directory)):
+            return None, None
+        try:
+            read_payload(directory)
+        except IpdHlaSnapshotError as exc:
+            return None, str(exc)
+        return directory, None
+
+
+@LaneResolver
+def resolve_ipd_imgt_hla_reference(
+    ipd_imgt_hla_cache: Path | None = None, *, load_dotenv_file: bool = True
+) -> Path | None:
+    """Return the selected directory only when the release attests both lists and the licence."""
+    path, _ = inspect_ipd_imgt_hla_reference(ipd_imgt_hla_cache, load_dotenv_file)
+    return path
 
 
 def default_acmg_cache_dir(*, load_dotenv_file: bool = True) -> Path:
@@ -1261,6 +1371,7 @@ def default_acmg_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     return _cache_dir(ACMG_SUBDIR, load_dotenv_file=load_dotenv_file)
 
 
+@LaneResolver
 def resolve_acmg_reference(acmg_cache: Path | None = None, *, load_dotenv_file: bool = True) -> Path | None:
     """Locate a built ACMG SF snapshot (`$JUST_DNA_ACMG_CACHE`), without downloading.
 
@@ -1284,6 +1395,7 @@ def default_strchive_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     return _cache_dir(STRCHIVE_SUBDIR, load_dotenv_file=load_dotenv_file)
 
 
+@LaneResolver
 def resolve_strchive_reference(
     strchive_cache: Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
@@ -1308,6 +1420,7 @@ def default_mitomap_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     return _cache_dir(MITOMAP_SUBDIR, load_dotenv_file=load_dotenv_file)
 
 
+@LaneResolver
 def resolve_mitomap_reference(
     mitomap_cache: Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
@@ -1330,6 +1443,7 @@ def default_alphagenome_avi_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     return _cache_dir(ALPHAGENOME_AVI_SUBDIR, load_dotenv_file=load_dotenv_file)
 
 
+@LaneResolver
 def resolve_alphagenome_avi_reference(
     alphagenome_avi_cache: Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
@@ -1353,6 +1467,7 @@ def default_mitomap_miss_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     return _cache_dir(MITOMAP_MISS_SUBDIR, load_dotenv_file=load_dotenv_file)
 
 
+@LaneResolver
 def resolve_mitomap_miss_reference(
     mitomap_miss_cache: Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
@@ -1377,6 +1492,7 @@ def default_clinvar_gkm_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     return _cache_dir(CLINVAR_GKM_SUBDIR, load_dotenv_file=load_dotenv_file)
 
 
+@LaneResolver
 def resolve_clinvar_gkm_reference(
     clinvar_gkm_cache: Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
@@ -1398,6 +1514,7 @@ def default_ensembl_rsid_index_cache_dir(*, load_dotenv_file: bool = True) -> Pa
     return _cache_dir(ENSEMBL_RSID_INDEX_SUBDIR, load_dotenv_file=load_dotenv_file)
 
 
+@LaneResolver
 def resolve_ensembl_rsid_index_reference(
     ensembl_rsid_index_cache: Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
@@ -1420,6 +1537,7 @@ def default_drug_labels_cache_dir(*, load_dotenv_file: bool = True) -> Path:
     return _cache_dir(DRUG_LABELS_SUBDIR, load_dotenv_file=load_dotenv_file)
 
 
+@LaneResolver
 def resolve_drug_labels_reference(
     drug_labels_cache: Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:

@@ -11,6 +11,13 @@ fetches** (CONSTITUTION Principle 2) and holds no transform logic; compilation l
 > network tier), **[CONSTITUTION.md](CONSTITUTION.md)** (the invariants every model upholds).
 > `__init__.py` carries no re-exports by design — import from the submodule where a symbol lives.
 
+The C6 test compares public Python definitions in each tier's source with the same module at
+`v0.9.0`. A new class, function or public method needs its own docstring and a mention in
+inline code or a code block in the tier reference. For a new module-level assignment or type
+alias, a reference mention, a standalone `#:` comment on the line above, or a string literal
+on the line below the complete definition suffices. Source documentation must contain text.
+When two modules in a tier define the same name, qualify it with the module in the reference.
+
 ## Read beside this: the 2026-09-11 code-first re-derivation
 
 **A second reading of this tier, written from the code alone on 2026-09-11, is in
@@ -62,6 +69,10 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `verification` | `verification.json` — the attestation's binding, its proof-of-work and the table's fact hash (0.6, RM45) | `integrity`, `layout`, `manifest`, `signing` |
 | `reference` | Drift-proof authoring reference generated from live models | spec/binning/pgx/pgs/manifest/normalize/vocab |
 | `aggregate` | Cross-version log/provenance union | `manifest` |
+
+`layout.atomic_writer` and `layout.atomic_write_text` keep the mode bits of an existing file
+when they replace it. A new file gets `0o666 & ~umask`, so a process with umask `022` writes
+a `0644` file. The writer sets the mode on the staged file before the atomic rename.
 
 ## The authored surface — one CSV = one concern
 
@@ -257,8 +268,9 @@ reason its `source` column is inside its fact set while everywhere else `source`
   they are `authoring_reference()` and the constants themselves (`@fieldnames-from-model`); what a
   hand-kept table can carry without rotting is the count, the openness and what the set is *for*.
   Walked by `test_schemas_vocabulary_roster.py`, so a new vocabulary joins by existing.
-  For the members added since v0.9.0 and the records an older reader rejects, see the
-  [0.10 upgrade note](INTEGRATION_0_10.md).
+  For the members added since v0.10.0 and the records an older reader rejects, see the
+  [0.11 upgrade note](INTEGRATION_0_11.md); for 0.10's, the archived
+  [0.10 upgrade note](history/INTEGRATION_0_10.md).
 
   | constant | members | what it constrains |
   |---|---|---|
@@ -302,7 +314,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_CHECKS` | 28 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_WARNING_CODES` | 90 (closed) | every code a compile may stamp on a finding (members in `RETIRED_WARNING_CODES` are no longer emitted); the catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_WARNING_CODES` | 91 (closed) | every code a compile may stamp on a finding (members in `RETIRED_WARNING_CODES` are no longer emitted); the catalogue with texts is in [COMPILER.md](COMPILER.md) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -393,7 +405,7 @@ is what makes it checkable. **When adding a field that answers a question, find 
 | `Sources.commercial_use` / `.redistribution` (manifest) | `null` = undetermined, never permitted |
 | `LiteratureRow.exists`, `.doi_exists` | `False` is a fact — the citation does not resolve. `None` is never-checked |
 | `LiteratureRow.quotes_found` | `None` = nothing retrievable to check against; `0` = something *was* read and the quote was not in it |
-| `LiteratureRow.quote_source` | a **hit** is conclusive from either source; a **miss** is conclusive only against fulltext |
+| `LiteratureRow.quote_source`, `.supplementary_files` | A hit settles in either text. A miss settles only against `fulltext` with `supplementary_files=false`. A blank flag means the source has given no answer. |
 | `VALID_FREQUENCY_STATUS` | `not_found` (locus covered, allele absent) vs `not_covered` (the source's scope excludes the locus) |
 | `FrequencyRow.allele_frequency` | `None` when `AN` is 0 — "no information", not "frequency zero" |
 | `vrs.in_pseudoautosomal_region` / `.par_partner` / `.contig_length` / `.sole_build_naming_contig` | `None` = cannot say; a caller must not read it as `False` |
@@ -944,7 +956,11 @@ group designations (`*01:01:01G`, `*01:01P`) are outside the grammar PT2 decided
 In 0.10 the enricher recognizes the gene prefix case-insensitively and checks IPD-form names against
 a pinned IPD-IMGT/HLA release. Earlier releases accepted general haplotype names under a lowercase or
 mixed-case prefix, so those rows still validate.
-The authored grammar and the value carried through compile and reverse stay the same.
+Every optional authored table kind declares `HAPLOTYPE_NAME_COLUMNS` on its row model. An empty
+tuple means the table has no haplotype-name fields. The PGx name validators and the enricher’s
+assignment check use the same declaration. In 0.11 the check also
+reads IPD-form names from haplotype definitions and diplotype pairs. These tables retain their
+general haplotype-name grammar and their existing compile and reverse behavior.
 See [the enricher reference](ENRICHER.md#hla-allele-assignments-on-this-host-rm350).
 
 **`negatives?` and `category?` on `DiplotypeRow` (0.8, RM322)** are `VariantRow`'s columns of the same
@@ -1640,7 +1656,7 @@ hundred with the same DOI repeated — the same argument that put gene constrain
 the one that keeps the file readable by the human the DSL exists for. Facts: `pmid`, `doi?`, `pmcid?`,
 `exists?`. Everything else is provenance or time-varying state: `doi_exists?`, `doi_checked?`,
 `is_open_access?`, `license?`, `share_alike?`, `commercial_use?`, `redistribution?`,
-`quotes_authored?`, `quotes_found?`, `quote_source?`, `fulltext_status?` (0.8), `source?`, `status?`,
+`quotes_authored?`, `quotes_found?`, `quote_source?`, `supplementary_files?` (0.11), `fulltext_status?` (0.8), `source?`, `status?`,
 `fetched_at?`.
 
 - **No `dataset` column**, unlike its two siblings. gnomAD ships numbered releases; PubMed and Europe
@@ -1692,7 +1708,12 @@ the one that keeps the file readable by the human the DSL exists for. Facts: `pm
   abstract-only `0` is the third state, and the manifest missed it until RM256** (S109): it is neither
   null nor a verdict, so `quotes_unchecked`, which counts null *citations*, could not see it. The block
   now publishes `quotes_checked`, the quotes a retrieved text settled, from the one rule both tiers read
-  (`LiteratureRow.quotes_checked`): fulltext settles every quote, an abstract only its hits.
+  (`LiteratureRow.quotes_checked`). A hit settles in either text. A miss settles only for
+  `quote_source=fulltext` and `supplementary_files=false`.
+- **`supplementary_files` records what the source says about the article** (0.11, RM496). True means
+  the source flags supplementary material, false means it explicitly reports none, and a blank means
+  unknown, including on rows written before 0.11. The flag is independent of which text was searched
+  and is outside `literature_signature`.
 
 **`GeneValidityRow` — one row per curated gene–disease assertion (0.6, RM24).** The question
 `gene_metrics.csv` cannot answer: constraint says how intolerant of variation a gene looks and dosage
@@ -2053,6 +2074,10 @@ gains its `StudyRow` twin only in 0.6.5, so a roster keyed by column name would 
 facts. `stamped_identity_field` takes `first_seen` as a **required** argument, since a compiler-stamped
 column is still one an older reader refuses and the guard walks `model_fields`, which does not
 distinguish them.
+
+The first-seen tests measure each declaration against the model at its release tag. A shallow
+checkout can make an old field look new, so the tests skip that measurement locally. CI requires
+full history and release tags for the comparison. [Release cycle](RELEASE_CYCLE.md#minors)
 
 A consumer still cannot be told *which* release it is missing without also knowing its own — that
 pairing is theirs. This supplies the half nobody outside this repo can compute.
@@ -2496,16 +2521,19 @@ row's own cells alone.
   own content. The value is also **recorded, never substituted** — `weights.parquet` carries `rsid` as
   identity, so writing a merged-into label into the artifact would migrate `variant_key` by network
   lookup and break the round-trip fixed point (see ROADMAP § *the stale-identifier collision*).
-  `absent` deliberately covers both "never assigned" and "withdrawn" *as an automated verdict*: no
-  live endpoint separates them (`rs11273140`, retracted, and `rs2000000000`, never assigned, return
-  byte-identical responses), so `identifiers.classify_rsid` reports `absent` and names both readings
-  rather than guessing. **`withdrawn` is nevertheless a real fourth member**, and the distinction
-  between "nothing produces it today" and "nothing could" is the whole reason it is one: a curator who
-  has established a retraction can record it and have the tooling honour it, and a future source that
-  can tell the two apart starts emitting it without a vocabulary change — which Principle 3 would
-  otherwise make a one-way door. Its severity is deliberately not `absent`'s. A merged or absent rsID
-  leaves the annotation intact (dated, or unserved); a retracted variant may leave it describing
-  nothing, so `withdrawn` is the one resolution finding that is **fatal in `best_effort` too**.
+  The live check reports an unserved id as `absent` because its response cannot distinguish a
+  never-assigned id from a retraction. A curator can record an established retraction as `withdrawn`.
+  Offline enrichment also writes `withdrawn` when dbSNP's unsupported record supplies a last GRCh38
+  placement. Both compile modes refuse that row. For a merge with several placed targets,
+  `rsid_alternates` lists the candidates and `rsid_current` records the selected target.
+  `ResolutionRow.placed_at_merge_target` identifies the rows for which dbSNP supplied the merge
+  and Ensembl supplied the coordinates. Since 0.11 the optional derived `dbsnp_history_release`
+  records the history snapshot read for the subject, including a lookup that yielded no placement.
+  A placed merge carries `authority=ensembl`, its coordinate release in `source_release`, and the
+  history release for the dbSNP licence row. Reverse preserves all three. An empty history release
+  means the row records no history read. A pre-round placed merge with only the dbSNP release
+  retains that release at load and leaves the Ensembl release unknown. These releases are outside
+  the resolution fact signature.
 - **Reverse gives back every column a parquet's locus carries (RM380).** Each variant parquet's
   `resolution_loci` (and `studies.parquet.proxy_loci`) carries every `ResolutionRow` column but the ones
   `parquets.RESOLUTION_LOCUS_EXCLUDED` names with a reason, the struct is derived from the model, and a

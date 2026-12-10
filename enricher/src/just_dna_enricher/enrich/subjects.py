@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from just_dna_compiler.compiler import META_CSV, load_csv_rows, load_spec_variants
+from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS
 from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import HeteroplasmyRow
 from just_dna_format.meta import MetaRow, parse_members
@@ -29,13 +30,10 @@ logger = logging.getLogger(__name__)
 #: writes `resolution.csv` rows, so each must be a table `reverse_module` rebuilds those rows from
 #: (`just_dna_compiler.compiler.reverse.RESOLUTION_SOURCE_TABLES`), or `compile → reverse → compile`
 #: loses them (RM331's proxy did). Asserted equal to the `Subject(...)` origins below by an AST walk.
-SUBJECT_TABLES: tuple[str, ...] = (
-    "variants.csv",
-    "pharm_variants.csv",
-    "haplotypes.csv",
-    "heteroplasmy.csv",
-    "studies.csv",
-)
+# Collection visits the positional kinds in the opposite order to parquet materialization,
+# between variants and study proxies. Keep that precedence in the public tuple.
+_variant_table, *_positional_tables, _proxy_table = RESOLUTION_SUBJECT_KEYS
+SUBJECT_TABLES: tuple[str, ...] = (_variant_table, *reversed(_positional_tables), _proxy_table)
 
 
 @dataclass(frozen=True)

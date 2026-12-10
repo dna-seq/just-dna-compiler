@@ -67,6 +67,7 @@ from just_dna_format.manifest import VerificationRecord
 from just_dna_format.snapshot import read_release
 from just_dna_format.spelling import gene_key
 
+from just_dna_enricher.lane_io import LaneInspectionError, is_directory, readable_file
 from just_dna_enricher.locations import (
     RELEASE_FILENAME,
     STRCHIVE_CATALOGUE_FILENAME,
@@ -325,13 +326,13 @@ def load_strchive_catalogue(path: Path) -> StrchiveCatalogue:
     """
     path = Path(path)
     release_path: Path | None = None
-    if path.is_dir():
+    if is_directory(path, StrchiveUnavailable):
         release_path = path / RELEASE_FILENAME
         path = path / STRCHIVE_CATALOGUE_FILENAME
     else:
         sibling = path.parent / RELEASE_FILENAME
-        release_path = sibling if sibling.is_file() else None
-    if not path.is_file():
+        release_path = sibling if readable_file(sibling, StrchiveUnavailable) else None
+    if not readable_file(path, StrchiveUnavailable):
         raise StrchiveUnavailable(f"no STRchive catalogue at {path}")
 
     try:
@@ -366,11 +367,14 @@ def _evidence_by_locus(path: Path | None) -> dict[str, tuple[str, ...]] | None:
     *not yet curated*. `None` means the grades could not be read (no path, or the file is gone), which
     the caller withholds on rather than reading as "no locus is doubted".
     """
-    if path is None or not Path(path).is_file():
+    if path is None:
         return None
     try:
         payload = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except (FileNotFoundError, NotADirectoryError, ValueError):
+        return None
+    except OSError as exc:
+        logger.warning("%s", LaneInspectionError(path, exc))
         return None
     if not isinstance(payload, list):
         return None

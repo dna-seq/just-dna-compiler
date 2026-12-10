@@ -1037,9 +1037,9 @@ class Literature(BaseModel):
         ge=0,
         description=(
             "Of `quotes_authored`, how many a retrieved text settled, found or missed — the "
-            "denominator `quotes_found` is read against, in the same unit (quotes). A fulltext settles "
-            "every quote; an abstract settles only its hits, since a quote missing from it may still "
-            "be in the body; nothing retrievable settles none. So `quotes_authored - quotes_checked` "
+            "denominator `quotes_found` is read against, in the same unit (quotes). Hits settle in either "
+            "source. A fulltext miss settles only when the article explicitly has no supplementary "
+            "files. Nothing retrievable settles none. So `quotes_authored - quotes_checked` "
             "is how many quotes nothing established either way (RM256, S109). Null on a manifest "
             "compiled before this field existed — unknown, never zero; there, `abstract_only_count > "
             "0` is the only sign that a `quotes_found` of 0 includes unsettled abstract misses (RM264)."

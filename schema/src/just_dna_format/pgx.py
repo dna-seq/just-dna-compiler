@@ -142,6 +142,9 @@ class HaplotypeRow(AuthoredModel):
 
     Inherits `AuthoredModel` (reserved-namespace guard + shared `rsid` validator)."""
 
+    #: Columns validated as haplotype names, also read by the HLA assignment check.
+    HAPLOTYPE_NAME_COLUMNS: ClassVar[tuple[str, ...]] = ("haplotype_name",)
+
     #: rsid, or a full coordinate. Mirrors `_validate_identification` below.
     REQUIRED_ANY_OF: ClassVar[tuple[frozenset[str], ...]] = (
         frozenset({"rsid"}),
@@ -261,7 +264,7 @@ class HaplotypeRow(AuthoredModel):
         validate_allele(v, "allele")  # raises on a non-nucleotide; the value is a required str
         return v
 
-    @field_validator("haplotype_name")
+    @field_validator(*HAPLOTYPE_NAME_COLUMNS)
     @classmethod
     def _validate_haplotype_name(cls, v: str) -> str:
         return validate_haplotype_name(v, "haplotype_name")
@@ -284,6 +287,9 @@ class AlleleFunctionRow(AuthoredModel):
     permissive haplotype-name rule.
 
     Inherits `AuthoredModel` (reserved-namespace guard)."""
+
+    #: Columns validated as haplotype names, also read by the HLA assignment check.
+    HAPLOTYPE_NAME_COLUMNS: ClassVar[tuple[str, ...]] = ("allele",)
 
     #: What makes two rows the same row (see `HaplotypeRow._KEY_FIELDS`).
     _KEY_FIELDS: ClassVar[tuple[str, ...]] = ("gene", "allele")
@@ -327,7 +333,7 @@ class AlleleFunctionRow(AuthoredModel):
         description="Optional parsed tandem/hybrid orientation, e.g. *36+*10",
     )
 
-    @field_validator("allele")
+    @field_validator(*HAPLOTYPE_NAME_COLUMNS)
     @classmethod
     def _validate_allele(cls, v: str, info: ValidationInfo) -> str:
         # A name, not a star-allele grammar — see `HAPLOTYPE_NAME_PATTERN`. This column used to be the
@@ -368,6 +374,9 @@ class DiplotypeRow(ConclusionRegisters):
 
     Inherits `AuthoredModel` (reserved-namespace guard + shared `direction`/`clin_sig`/
     `evidence_level`/`trait_efo_id` validators)."""
+
+    #: Columns validated as haplotype names, also read by the HLA assignment check.
+    HAPLOTYPE_NAME_COLUMNS: ClassVar[tuple[str, ...]] = ("haplotype_a", "haplotype_b")
 
     #: What makes two rows the same row. `trait_efo_id` and `drug` keep a legitimately pleiotropic
     #: or multi-drug row from being a false duplicate; `clinical_context` joined in 0.5.1 (RM29b),
@@ -495,7 +504,7 @@ class DiplotypeRow(ConclusionRegisters):
             return None
         return v.strip() or None
 
-    @field_validator("haplotype_a", "haplotype_b")
+    @field_validator(*HAPLOTYPE_NAME_COLUMNS)
     @classmethod
     def _validate_haplotype_names(cls, v: str, info: ValidationInfo) -> str:
         return validate_haplotype_name(v, info.field_name or "haplotype")
@@ -537,6 +546,8 @@ class PharmVariantRow(CitationPair, ConclusionRegisters):
 
     Inherits `AuthoredModel` (reserved-namespace guard + shared `rsid`/`evidence_level`/
     `trait_efo_id`/`genotype` validators)."""
+
+    HAPLOTYPE_NAME_COLUMNS: ClassVar[tuple[str, ...]] = ()
 
     #: What makes two rows the same row — the full ClinPGx key, each member earned by real data
     #: (`@clinpgx-full-key`): PharmGKB publishes one annotation *per genotype*, and one

@@ -746,24 +746,59 @@ def test_a_status_off_the_list_is_could_not_ask_on_the_proxy_without_falling_thr
     assert could_not_ask_reason(failed.value) == ("retired" if status == 410 else "unreachable")
 
 
-def test_a_key_the_proxy_cannot_compare_as_the_lane_does_is_not_sent_to_it() -> None:
-    """The registry compares a whole cell exactly; CIViC's `gene` is compared by `gene_key`. With Hugging
-    Face off nothing else could answer it as the local reader does, so it is could-not-ask, naming why."""
-    asked: list[httpx.Request] = []
-    holder = _with_proxy(
-        RemoteSnapshots(proxy_url=PROXY, huggingface=False),
-        lambda request: asked.append(request) or httpx.Response(200, json={"rows": []}),
+@pytest.mark.parametrize(
+    ("lane", "table", "column"),
+    [
+        (lane, table, column)
+        for lane, spec in REMOTE_LANES.items()
+        for table, columns in spec.compares.items()
+        for column, compare in columns.items()
+        if not compare.cell_exact
+    ],
+)
+def test_a_proxy_without_compares_cannot_answer_a_folded_key_with_hf_off(
+    lane: str, table: str, column: str
+) -> None:
+    asked: list[dict[str, list[str]]] = []
+
+    def proxy(request: httpx.Request) -> httpx.Response:
+        asked.append(json.loads(request.content)["keys"])
+        return httpx.Response(200, json={"lane": lane, "table": table, "rows": [], "truncated": False})
+
+    snapshots = RemoteSnapshots(proxy_url=PROXY, huggingface=False, declared_use="non_commercial")
+    with _with_proxy(snapshots, proxy) as holder, pytest.raises(SnapshotRouteUnavailable) as failed:
+        holder.lookup(lane, table, {column: [" BRCA1 "]})
+    needed = REMOTE_LANES[lane].compare(table, column).described
+    assert asked == [{column: ["brca1"]}]
+    assert failed.value.route == "proxy"
+    assert failed.value.cause == (
+        f"{lane}/{table} requires {column} compared {needed}, but the proxy stated no compare for this column "
+        "(as on a pre-0.35 registry), and Hugging Face is off"
     )
-    with holder, pytest.raises(SnapshotRouteUnavailable) as failed:
-        holder.lookup("civic", "civic", {"gene": ["brca1"]})
-    assert asked == [] and failed.value.route is None
-    assert str(failed.value) == (
-        "civic: no remote route was asked: the registry's proxy compares a whole cell exactly, and "
-        "civic/civic compares gene by gene_key, as its local reader does, so the proxy is not asked, and "
-        "Hugging Face is off"
+
+
+@pytest.mark.parametrize(
+    ("compares", "said"),
+    [
+        ({"rsid": "by gene_key"}, "stated no compare for this column (as on a pre-0.35 registry)"),
+        ({"gene": "by gene_key "}, "said 'by gene_key '"),
+        ({"gene": "case-insensitively"}, "said 'case-insensitively'"),
+        ({"gene": False}, "said False"),
+        ("by gene_key", "stated no compare for this column (as on a pre-0.35 registry)"),
+    ],
+)
+def test_the_proxy_must_state_the_needed_compare_for_the_asked_column(compares: object, said: str) -> None:
+    body = {"lane": "civic", "table": "civic", "rows": [], "truncated": False, "compares": compares}
+    snapshots = RemoteSnapshots(proxy_url=PROXY, huggingface=False)
+    with (
+        _with_proxy(snapshots, lambda r: httpx.Response(200, json=body)) as holder,
+        pytest.raises(SnapshotRouteUnavailable) as failed,
+    ):
+        holder.lookup("civic", "civic", {"gene": ["BRCA1"]})
+    assert failed.value.route == "proxy"
+    assert failed.value.cause == (
+        f"civic/civic requires gene compared by gene_key, but the proxy {said}, and Hugging Face is off"
     )
-    assert REMOTE_LANES["civic"].proxy_compares("civic", ["rsid"])
-    assert not REMOTE_LANES["civic"].proxy_compares("civic", ["gene"])
 
 
 def test_no_route_configured_is_could_not_ask_and_asks_nothing() -> None:
@@ -1174,7 +1209,13 @@ def _handler_order_faults(source: str) -> tuple[set[str], list[str]]:
         for node in ast.walk(function):
             if not isinstance(node, ast.Try):
                 continue
-            names = [ast.unparse(handler.type) for handler in node.handlers if handler.type is not None]
+            # A handler's position is its index; a tuple handler (`except (A, B):`) names each member there.
+            names = [
+                ast.unparse(member)
+                for handler in node.handlers
+                if handler.type is not None
+                for member in (handler.type.elts if isinstance(handler.type, ast.Tuple) else [handler.type])
+            ]
             if "SnapshotRouteUnavailable" in names and "duckdb.Error" in names:
                 seen.add(function.name)
                 if names.index("duckdb.Error") < names.index("SnapshotRouteUnavailable"):
@@ -1330,7 +1371,7 @@ OVER_THE_LIMIT = {
 @pytest.mark.parametrize("lane", sorted(REMOTE_LANES))
 def test_a_request_over_the_proxys_limit_skips_it_and_is_never_a_wrong_request(lane: str) -> None:
     """The limit is the proxy's alone, so a request it cannot carry is not wrong on every route: Hugging Face is
-    asked, as for a folded key; with Hugging Face off that is could-not-ask, saying why, never `ValueError`."""
+    asked; with Hugging Face off that is could-not-ask, saying why, never `ValueError`."""
     holder = _with_proxy(
         RemoteSnapshots(proxy_url=PROXY, huggingface=False, declared_use="non_commercial"), _never
     )

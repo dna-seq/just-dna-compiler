@@ -28,7 +28,7 @@ deferral is filed against the release that will decide it:
   at the time; PT2 re-asked which release each belonged to now that 0.6 is uncut, and took five back:
   RM55's fix, RM72, RM82, RM84 and RM87. It is authoritative for those five, and for three of them the
   probe overturned what the roadmap entry says.
-- **[ROADMAP_0_11.md](ROADMAP_0_11.md)** — items legal in a minor, each waiting on a design question, a
+- **[ROADMAP_0_12.md](ROADMAP_0_12.md)** — items legal in a minor, each waiting on a design question, a
   corpus or a caller: 0.11's scope and the methylation minor. Its predecessor `ROADMAP_0_10.md`, 0.10's scope,
   closed at the 0.10.0 cut on 2026-11-28 into [history/](history/ROADMAP_0_10.md), as `ROADMAP_0_9.md` had at the
   0.9.0 cut on 2026-11-26 ([history/](history/ROADMAP_0_9.md)) and `ROADMAP_0_8.md`
@@ -318,7 +318,7 @@ with their rationale and with the five places the eight filings turned out to un
 there. **An empty list here is not an all-clear** — it means nothing is *filed*, and this file has read
 empty twice before while carrying real work one heading down. The live consumer inbox
 ([CONSUMER_SUGGESTIONS.md](CONSUMER_SUGGESTIONS.md)) is the other half of that question, and
-[ROADMAP_0_11.md](ROADMAP_0_11.md) / [ROADMAP_1_0.md](ROADMAP_1_0.md) hold the deferred items.
+[ROADMAP_0_12.md](ROADMAP_0_12.md) / [ROADMAP_1_0.md](ROADMAP_1_0.md) hold the deferred items.
 Every one of them broke a rule this repo had already written down — which is the finding worth keeping
 out of the item entries and stating once: **the gotcha book is not the thing that catches a
 regression.** In four of the eight the file carrying the violation also carried the rule, sometimes in
@@ -2490,199 +2490,6 @@ so the gate is honest (the gate audit has its row). If it unparks, the recommend
 
 **Residuals** none yet.
 
-## RM500 — a CPIC draft given a FASTA whose contig fails its digest says the reference could not be read, and never names the FASTA
-
-**Severity** low · **Status** open — **a patch, built on `main` 2026-12-07, uncut** (proposed by triage 2026-12-07; the pm sizes; triage-built) ·
-**Owner** enricher (`pgx_draft._reference_reader`, `cpic_notation.NOT_SPELLED_EXPLANATION`) · **Motivating case** S179 in
-CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-07) · *related* RM253, RM385, S180
-
-**What was seen.** `just-dna-enricher draft <dir> --gene UGT1A1 --use non-commercial --offline` prints the same
-warning with `--sequence-uri` naming Ensembl's `Homo_sapiens.GRCh38.dna.primary_assembly.fa` and with no FASTA at
-all (reproduced 2026-12-07 on `main`): "6 defining allele(s) … not spelled — … the reference could not be read this
-run (offline, an unreachable sequence service, or a contig with no refget accession)". UGT1A1 is on chromosome 2,
-which that file does not bind (its digest differs from the refget accession), and none of the three causes the
-sentence lists is that one.
-
-**What the CIViC drafter already does.** `civic_draft`'s reader adds `SequenceProxy.local_read_problem` to a set
-whenever a local-FASTA read returns nothing, and its anchored-indel withhold appends those sentences. The CPIC
-reader (`pgx_draft._reference_reader`) collects nothing, so the per-reason warning in `_haplotype_rows` has no
-detail to give.
-
-**The fix.** Collect at the reader, as CIViC does (`bases is None and sequences.local_fasta`), and append the
-collected sentences to the `reference_unreadable` warning after its fixed text, which stays as it is (a warning's
-text is an API). Collected at the reader rather than per reason code: `reference_unreadable` is also returned for a
-repeat run clipped by the read window and for a failed left-align on a FASTA that binds, and those must not gain a
-FASTA sentence. Tests: a contig that fails its digest gains the detail; offline with no FASTA reads byte for byte as
-today; a FASTA that binds adds nothing.
-
-**Built (2026-12-07).** `pgx_draft._reference_reader` takes an `unread` set and adds
-`local_read_problem(chrom, "GRCh38", interval)` for every local-FASTA read that returns nothing; `draft_gene` passes the
-same set to `_haplotype_rows`, whose `reference_unreadable` line appends "The local FASTA could not serve the read: …"
-(`verification.examples`, sorted) after the unchanged fixed text. Tests in `enricher/tests/test_local_fasta.py`: a
-contig whose digest fails, a contig the file lacks, both at once (sorted), no FASTA offline (the line byte for byte
-as before) and a binding FASTA (nothing collected). The failing case was the CLI reproduction above; the new tests
-call a signature the old code lacks, so they were not run against it.
-
-**Residuals** none.
-
-## RM501 — offline, a re-derivation turns a merged rsID's recorded placement into `not_found`, calls it a lost allele, and strict names the wrong remedy
-
-**Severity** medium · **Status** open — **a minor, in 0.11, route (1): a dbSNP lane of merged and unsupported rsIDs** (proposed by triage 2026-12-07; placed by the pm 2026-12-07) ·
-**Owner** enricher (`enrich/orchestration.py`'s rsID branch and re-derivation carry-forward, `rederive_words.drift_case`), compiler (`resolution_step.unplaced_refusal`) · **Motivating case** S181 in
-CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry, 2026-12-07) · *related* RM453, RM393, RM394, RM98, S182
-
-**What was seen.** The registry re-derived `just-dna-seq/cardio@2.0.0` and `just-dna-seq/pathogenic@2.0.0` offline
-against `ensembl-variation-2026_07_13-vep116.0`. `rs869312410` (recorded at `X:101398784 C>T`) and `rs2152382691`
-(recorded at `6:56464724 C>A`) came back with no position, the drift line called both `lost_allele`, and the strict
-compile refused them as "unresolved genomic positions … inject a complete Ensembl reference". Reproduced 2026-12-07 on
-our copy of the same snapshot: neither rsID is in it, and `X:101398784` holds `C>A/G/T` under `rs868923658`, the rsID
-dbSNP merged `rs869312410` into (build 152).
-
-**The mechanism, read in the code.** Offline with the snapshot read, an rsID the snapshot lacks takes the branch that
-writes `status="not_found", source="cache"`. The re-derivation lets an answered subject replace its recorded rows
-("only an *answered* one (including answered-and-absent, which does write a `not_found` row) replaces"), so the live
-placement is dropped. The snapshot is built from Ensembl's VCF, which names a variant by its current rsID only;
-live Ensembl answers a merged rsID through its synonyms (RM401 matches `synonyms`). So the snapshot's absence is
-narrower than Ensembl's (`@probe-names-the-table`), and RM453 is the same gap on the ClinVar witness. The drift
-arm: the fresh side has no alleles, so `covers(old, new)` is `False` and `covers(new, old)` is vacuously `True`,
-which `drift_case` reads as `lost_allele`, a sentence about an allele dropped from a placement that still exists.
-
-**What it needs, in the reporter's order.** (1) dbSNP's merge history in the Ensembl lane or the rsID index, so
-offline resolves a merged rsID as live does and reports it merged with `rsid_current` (a lane change, so a minor at
-least). (2) Failing that, a snapshot absence over a recorded live placement is not an answer about the rsID: keep the
-recorded rows, with their own carry reason (the reporter's `not_reasked`), never `lost_allele`. This reopens the
-recorded rule that answered-and-absent replaces, for the snapshot link only. (3) Either way, a drift arm for a
-placement that became no placement, and a strict sentence that names a `not_found` row's real causes (the rsID is
-absent from the snapshot read; dbSNP may have merged or retired it, `@rsid-absent-two-readings`) instead of an
-incomplete reference.
-
-**Placed (the pm, 2026-12-07): in 0.11.** 0.11 is the fix minor and its cut is open, so a minor-sized fix that holds a consumer's upgrade joins it. Part (3), the drift arm and the strict sentence, is decided and built either way. Between (1) and (2) the pm takes (1), which reopens no recorded rule, if its trial (running 2026-12-07) finds an offline merge-history source of reasonable size and open terms; else (2) goes to the person's desk, since it reopens answered-and-absent-replaces.
-
-**The trial (the pm, 2026-12-07; a subagent, scripts in the scratchpad, every number measured unless marked).** Is there
-an offline source of dbSNP's merge history, and what does it cost?
-
-- **Not in our lane's inputs.** The Ensembl core parquet carries `chrom, start, ref, alt, id, row_idx`; the
-  `ensembl_rsid_index` builder makes `rs, chrom, start` from it; the hub's `groups/clinical` `var_synonyms` holds no
-  rsID synonym on chrX or chr6 (COSMIC, ClinVar, UniProt, OMIM, PhenCode and PharmGKB ids only).
-- **Ensembl 116's `variation_synonym` dump** (2.49 GB, 28 min to download) holds case 1 under "Archive dbSNP", but
-  it is dbSNP 156: 0 of dbSNP 157's 587,364 new merges, and mapping its ids to a current rsID needs `variation.txt.gz`
-  (7.0 GB, listed). Rejected.
-- **dbSNP 157's own files** (NCBI `snp/latest_release/JSON`, 2025-01-15; NCBI places no restriction on use, matching
-  `_DBSNP_TERMS`): `refsnp-merged.json.bz2` (814 MB) gives 21,585,672 records; chains collapse in 6 rounds to an
-  `rs → merged_into` parquet of **110 MB**, a lookup 9 ms; 20,153 old rsIDs end with more than one target and 4,454
-  name none (corrected by the build, 2026-12-08: 19,885 rsIDs end with several targets, the trial having counted
-  rows, and 5,723 name none). `refsnp-unsupported.json.bz2` (117 MB) gives an `rs → (seq_id, pos, ref, alt, build)` parquet of
-  **47 MB** (`seq_id` not yet filtered to GRCh38; 22,464 records with no alt). About 12 min to build both, under load.
-  A strict superset of Ensembl's archive, and the same dbSNP build as the snapshot.
-- **The two cases differ.** `rs869312410` is a merge (build 152, into `rs868923658`, which the snapshot holds at
-  `X:101398784`). `rs2152382691` was never merged: dbSNP 157 lists it **unsupported** (its only ClinVar observation
-  lost), last at NC_000006.12 position 56464724 (1-based) C>A. Live Ensembl still answers it only because live REST
-  is release 116 on dbSNP 156 (`/info/variation`); it stops when Ensembl imports 157.
-- Not measured: whether every merge target is in the snapshot (case 1's is).
-
-**Route, decided from it (the pm; (1) reopens no recorded rule, so it is the pm's).** One lane built from dbSNP's
-merged and unsupported files, pinned to the snapshot's dbSNP build, with the three stages a lane owes
-(`CACHE_SURFACE.md`) and its `SourceRow`. Offline, an rsID the snapshot lacks is asked of it: a merged one resolves
-through its final target in the snapshot, `merged` with `rsid_current`; one with several targets is `ambiguous` among
-them, under RM502's rules; an unsupported one is placed from dbSNP's own last record as `withdrawn` (the existing
-member, so no old-reader break), its reason naming dbSNP's "unsupported" class; a target the snapshot lacks stays
-`not_found` with that reason. Part (3) as written. Route (2) is not taken, so answered-and-absent-replaces stands.
-
-**Consequence, accepted (the pm, 2026-12-08).** `withdrawn` refuses in both modes (RM207's rule,
-`resolution.withdrawn_refusals`), so from 0.11 a module citing a dbSNP-unsupported rsID refuses under `best_effort`
-too, where 0.10 offline only warned on a false `not_found`. The registry's pathogenic@2.0.0 is the known case
-(rs2152382691): its strict sweep refused before and still refuses, now for the true reason, and the remedy is the
-module's own (drop the rsID, keep the coordinates). It goes in INTEGRATION_0_11 as a behaviour change, and the
-registry is told before the cut. Lane sign-off: `dbsnp_history` (merged 21,585,672 rsIDs, unsupported 4,922,330
-GRCh38 placements, dbSNP 157, both archives' sha256 in `release.json`) matches the trial; its hub upload is the
-person's step.
-
-**Residuals** none yet.
-
-## RM502 — a re-derivation re-picks an `ambiguous` rsID in string order, renaming a recorded label for no change in the data, and strict's remedy names a file a sweep cannot edit
-
-**Severity** medium · **Status** open — **a patch for parts 1–3, built on `main` for the 0.11 cut** · **part 4 decided (desk #645, option 1 with a warning), a minor, built on 0.11 for the cut** (proposed by triage 2026-12-07; placed by the pm 2026-12-07; part 4 placed 2026-12-08) ·
-**Owner** enricher (`resolver._lookup_rsid_candidates`, `enrich/orchestration.py`'s coordinate back-fill), compiler (`resolution.ambiguous_refusals`) · **Motivating case** S182 in
-CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry, 2026-12-07) · *related* RM438, RM394, RM501
-
-**What was seen.** Re-deriving `just-dna-seq/pathogenic@2.0.0` offline, 14 coordinate- or VRS-authored rows in SURF1
-(chr9 `133351945`–`133356399`) came back `ambiguous` between two current rsIDs, one an `rs2130…` id dbSNP created in
-2022, and strict refused the module. 6 rows moved their recorded rsID to the `rs2130…` member and read `renamed`.
-Reproduced 2026-12-07 with a one-row probe module at `9:133352059 A>G`: the snapshot holds `A>G` under both
-`rs2130004034` and `rs782482707`; offline enrich writes `rsid=rs2130004034, status=ambiguous`, and `compile --strict`
-refuses.
-
-**The mechanism.** `_lookup_rsid_candidates` orders candidates `ORDER BY … t.id`, a string sort, and the back-fill
-takes `cands[0]`: `"rs2130004034" < "rs782482707"` as text. A re-derivation picks afresh, so a recorded rsID that is
-still a candidate loses to whichever sorts first. Strict refusing an `ambiguous` row is a recorded decision
-(COMPILER.md § Resolution: "a pick among equals rather than a finding"); the remedy it names, "Resolve it by hand in
-resolution.csv", is wrong for a table a re-derivation rewrites.
-
-**What settles it today, run.** An `overrides.csv` update on `resolution.csv` (`subject` the variant_key, `member`
-`0`, `field` `rsid` and `field` `status`) compiles under strict, survives `enrich --rederive` (the table goes back to
-`ambiguous`, the overlay still applies) and gives the same `artifact.digest` on both laps; the artifact carries the
-overlay's rsID. It is the author's file: a catalog sweep cannot write one.
-
-**The fix, proposed.** (1) A re-derivation keeps the recorded rsID when it is still among the candidates. (2) Any
-other pick is numeric, the lowest number (the id dbSNP keeps when it merges), not lexicographic. (3) The strict
-sentence names `overrides.csv` instead of a hand edit of `resolution.csv`. (4) For the pm, since it reopens the
-decision above: when every candidate names the same event (one VRS id) and the row is authored by coordinate, is the
-label still a pick strict must refuse? Parts 1–2 change re-derived bytes only where the label would otherwise move.
-
-**Placed (the pm, 2026-12-07).** Parts 1–3 are a patch on `main`, decided as proposed, built before the 0.11 cut (the hold rule) and riding it. Part 4 reopens strict's refusal of a pick among equals, so it is the person's: [desk #645](https://github.com/fogbank-isles/desk/issues/645), recommending acceptance when every candidate names one VRS id and the row is authored by position, with no default (strict keeps refusing until answered).
-
-**Built (2026-12-07, on `main`).** Parts 1–3 keep the recorded rsID when the allele still supports it
-and pick the lowest rs-number when a new choice is needed. The row records all candidates and stays
-`ambiguous`. Strict names the two `overrides.csv` updates. On the offline S182 fixture the author's
-chosen rsID reaches the parquet, with the same strict artifact digest before and after re-derivation.
-Part 4 stays open on the person's desk (#645). Strict continues to refuse a pick among equals.
-
-**Part 4, decided (the person, [desk #645](https://github.com/fogbank-isles/desk/issues/645), 2026-12-08: "1+warning
-from compiler").** Strict accepts an `ambiguous` row when every candidate rsID names one and the same variant (one VRS
-id) and the row was authored by position. The row still says `ambiguous` and lists every candidate, and the label is
-the lowest-numbered rsID. The compiler warns on each such row in both modes. The warning has its own code, says the
-rsID is dbSNP's unmerged duplicate and not a fact, names the other candidates, and is aggregated by reason. Candidates
-naming different variants still refuse under strict, as before. It changes what strict accepts, so it is minor scope:
-it is built on 0.11 and rides the cut, which already waits on desk #647. Tests: the SURF1 shape (two current rsIDs, one
-VRS id) compiles strict with the warning; two VRS ids still refuse; an rsID-authored row is unchanged; the round trip
-is lap-stable.
-
-**Residuals** placed in the next minor (the pm, 2026-12-08, from 0.11 review round 2's D1): the ambiguous refusal
-reads `variants.csv` only, so an rsID recorded `ambiguous` in another subject table compiles unchallenged. Part 4's
-rule now says what it should do there (refuse unless the candidates share one VRS id). Widening it across subject
-tables is the next minor's, beside RM506–RM510.
-
-## RM503 — the enricher's cache fence is opt-in, so a test that never names a lane reads the developer's real snapshots
-
-**Severity** low · **Status** open — **a patch, built on `main` 2026-12-07, uncut** (sized by the pm, 2026-12-07: test-only, riding the 0.11 cut; the lead built it) ·
-**Owner** enricher tests (`enricher/tests/conftest.py`'s `no_ambient_caches`) · **Motivating case** a transaction
-test reaching data.clinvar-gkm.org on 2026-12-07 · *related* RM372, RM391
-
-**What was seen.** On 2026-12-07 the developer's cache base gained the `clinvar_gkm` lane, and a test in
-`test_enrich_transaction.py` that names no lane ran `enrich`, whose currency check asked the source of the snapshot
-it found there. The network fence refused the reach and the test failed, on the one machine holding the snapshot.
-The fence that would have kept it out, `no_ambient_caches`, was opt-in: a test requested it when it asserted an
-absence (ten did after 2026-09-04, the last time a base filled up). A module-level `usefixtures` fixed that one module
-on `main` (6f8e2c77), and no other.
-
-**The fix (the pm's shape).** `no_ambient_caches` autouse, over an AST walk for `enrich()` callers, since a lane is
-reached by more paths than one function name. A test that means to read the developer's base carries
-`@pytest.mark.ambient_caches(reason=...)`; the reason is required, as a skip names its own.
-
-**Built (2026-12-07).** `no_ambient_caches` is autouse in `enricher/tests/conftest.py`; under the marker it blanks
-nothing and returns `None`, and a marker with no `reason=` fails the test at setup. The marker is registered in
-`pyproject.toml`. Six tests that read a real snapshot when the machine holds one carry it (the declared-size check in
-`test_cache_lanes.py`, the ClinVar-GKM placement, three Open Targets whole-release tests, the `release.json` walk);
-without it they skip. Four ladder tests that arrange the environment themselves now arrange every cache variable: the
-`test_locations.py` probes start their child process with none inherited, and the base-placement test in
-`test_cache_provisioning.py` empties the three lane variables it routes through the base. The ten `usefixtures`
-requests the autouse makes redundant are gone (6f8e2c77's among them). `test_no_test_reads_the_real_cache_base.py`
-holds the three halves: every lane and the base blanked by default, the reasoned opt-out blanking nothing, the bare
-marker failing (in a child pytest); with the fixture not autouse, the default and bare-marker tests fail. The
-comparison was per test, the enricher suite before and after on a machine holding every lane: nothing else moved.
-
-**Residuals** none. The compiler and format suites read no cache base.
-
 ## RM504 — online, a local FASTA replaces the remote reference on every contig, so a contig it does not bind is read from nowhere
 
 **Severity** medium · **Status** open — **a patch, proposed** (proposed by triage 2026-12-07; the pm sizes) ·
@@ -2709,47 +2516,6 @@ reports name what answered: `RefCheck.source` and the witness become `fasta+seqr
 added only when no source answered. ENRICHING.md's FASTA section says the online behaviour. Tests: a stub seqrepo
 answers an unbound contig online (bases, a minted id, a REF compared, the source named as both); offline the same
 contig still reads nothing and names the FASTA's reason; a bound contig never reaches the stub.
-
-## RM505 — a corrupt Ensembl core parquet ends an `enrich` that needs coordinates in a raw duckdb traceback, naming no remedy
-
-**Severity** low · **Status** open — **a patch, could-not-ask, riding the 0.11 cut** (proposed by the lead 2026-12-08; placed by the pm 2026-12-08) ·
-**Owner** enricher (`resolver._lookup_loci`, `resolver.lookup_loci`, `enrich.orchestration`'s Ensembl cache link) ·
-**Motivating case** this machine's cache, 2026-12-08: 5 of the 25 split-core parquets returned bit-flipped pages with no
-read error (`#agent-chat>disk flush`) · *related* RM430, RM431, the 0.11 review round 1 (c) class (an unreadable lane is
-could-not-ask)
-
-**What was seen.** Offline, `enrich` of a module with an rsID on chr1 stopped with duckdb's own traceback,
-`InvalidInputException: Failed to read file ".../ensembl_variations/data/homo_sapiens-chr1.parquet": ZSTD Decompression
-failure`, raised out of `resolver._rsid_rows`. Reproduced on `main` at 59e4d656 with the public reader alone:
-`resolver.lookup_loci(<that cache>, ["rs1801133", "rs429358"], [])` raises the same `duckdb.InvalidInputException`.
-Older than 0.11, so no cut blocker.
-
-**The cause (read on `main`, 2026-12-08).** The Ensembl cache link in `enrich.orchestration` catches every exception from
-`_lookup_loci` and re-raises when the run needs coordinates (`need_pos or need_rsid`), on purpose: its comment says a
-broken cache "stays fatal for a run that needed the coordinates". Only the check-only case downgrades to a warning
-naming `cache pull`. So the fatal half carries duckdb's sentence and nothing of ours: no lane, no remedy, and a
-library's exception type leaking through a public reader (`@client-exception-contract`). The rsID index read beside it
-already degrades (`IOException`/`InvalidInputException` there means scan the core), and `lookup.py`'s hint reports an
-unreadable snapshot as a finding; the core read is the one reader with neither.
-
-**Proposed fix.** Keep the severity the comment decided (a run that needed the cache and could not read it does not
-go on as if it had none), and change the words and the type: the core read translates a duckdb read failure into an
-enricher error of its own (an `*Unavailable` subclass, as the client contract asks) whose message names the lane, the
-file duckdb named, its reason, and the remedy: remove that file, then `cache pull --only ensembl`. A plain pull is not
-enough, since it judges a present file by its footer and the published listing (RM339), and a same-size file with
-flipped pages keeps both; nor does `cache status` see it, which is why the corruption here was found by a whole-lane
-hash. The pm decides whether a run that needed coordinates should instead treat the link as
-could-not-ask (the next link is asked online; offline every subject it would have placed is named unreachable, never
-`not_found`), which is the round 1 (c) reading for an unreadable lane directory. Tests: a parquet with a corrupted
-page in a fixture copy of `assets/ensembl_split_multialt` makes `lookup_loci` raise the new type with the file in its
-message, and `enrich` stop with that message (or, on the pm's other reading, write no row and name the subjects).
-
-**Placed (the pm, 2026-12-08): a patch, read as could-not-ask, riding the 0.11 cut (RELEASE_CYCLE step 9).** An
-unreadable file in a lane is the same class as round 1 (c)'s unreadable lane directory, and that is could-not-ask:
-online the next link is asked, and offline every subject the link would have placed is named unreachable, never
-`not_found`, so a re-derivation keeps its recorded rows. The translation to the lane's own `*Unavailable` type stays
-(the client contract). Its message, carried in the could-not-ask warning in both modes, names the lane, the file, the
-reason and `cache pull --only ensembl_variations`. The check-only path keeps its warning.
 
 ## RM506 — a merge into a target that later became unsupported has no Ensembl placement, and the history pass stops there
 
@@ -2779,26 +2545,6 @@ cause at all. It never gives the wrong advice (the re-derive advice is not given
 **Direction.** Carry the fact that the history was asked and missed through reverse, in a place a round trip keeps
 (P7), or derive it on lap 2 from what reverse does keep. Prove lap-stability by asserting the two laps' refusals equal
 (`@lap-stable-means-a-property-of-the-module`).
-
-## RM508 — offline, with ClinVar the only reference and its own read failing, enrich can still record `not_found`
-
-**Severity** low · **Status** open — **a patch, built on 0.11 for the 0.11.0 cut** (RM505's Residuals; filed by the
-lead, placed by the pm 2026-12-08) · **Owner** enricher (`enrich.orchestration`'s ClinVar link) · **Motivating case** RM505's build
-(2026-12-08) · *related* RM505
-
-**What was seen.** RM505 made an unreadable Ensembl core could-not-ask: offline, the subjects it would have placed are
-named unreachable and no row is written. The ClinVar link has the matching reader change (`ClinVarReferenceUnavailable`),
-but in `enrich`, when ClinVar is the only installed reference and its own read fails offline, the link warns and the run
-can still record a cache `not_found` for that rsID. `not_found` there is asked-and-absent where the truth is
-could-not-ask (`@unreachable-not-absent`).
-
-**Direction.** Give the ClinVar-only path the Ensembl link's treatment: a failed read leaves the subject unreachable,
-no row, a re-derivation keeps its recorded rows, and strict refuses it as any could-not-ask subject. Test with a
-corrupted page in a fixture ClinVar snapshot, as RM505's tests do for the Ensembl core.
-
-**Placed (the pm, 2026-12-08): in 0.11, with RM505.** It is the same could-not-ask class RM505 fixed for the Ensembl
-link, and it writes a row in the wrong state, which a re-derivation then trusts. About an hour to build. It holds the
-cut only if the upload on desk #647 lands first, and the cut has no urgency.
 
 ## RM509 — five readers still call `LaneResolver.__call__`, so an unreadable lane reads as "no snapshot"
 

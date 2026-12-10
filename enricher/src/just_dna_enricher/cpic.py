@@ -51,6 +51,7 @@ from just_dna_format.spelling import drug_key
 from tenacity import retry
 
 from just_dna_enricher.key_compare import lane_compare
+from just_dna_enricher.lane_io import parquet_files, readable_file
 from just_dna_enricher.locations import SNAPSHOT_DATA_DIRNAME
 from just_dna_enricher.net import (
     EndpointRetired,
@@ -603,7 +604,7 @@ class CpicSnapshotClient:
     def __init__(self, reference: Path) -> None:
         self.reference = Path(reference)
         data_dir = self.reference / SNAPSHOT_DATA_DIRNAME
-        if not data_dir.is_dir() or not any(data_dir.glob("*.parquet")):
+        if not parquet_files(data_dir, CpicError):
             raise CpicError(f"no CPIC snapshot at {data_dir} — build one with `just-dna-enricher cpic build`")
         self._data_dir = data_dir
         self.release: SnapshotRelease = read_release(self.reference) or SnapshotRelease()
@@ -622,7 +623,7 @@ class CpicSnapshotClient:
 
     def _rows(self, parquet: str, where: str, params: list[Any], select: str, order: str = "") -> list[dict]:
         path = self._data_dir / parquet
-        if not path.is_file():
+        if not readable_file(path, CpicError):
             # A snapshot built by an older builder can legitimately lack a table this one reads. An
             # empty answer, not a crash — the pass then reports "CPIC has nothing", which is wrong,
             # so say which file is missing instead of returning silence.

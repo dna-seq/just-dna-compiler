@@ -52,6 +52,7 @@ from just_dna_enricher.clingen_allele import ClingenAlleleClient, anchor_indel
 from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
 from just_dna_enricher.drafting import identity_refused_by_model as scaffold_identity_refused
 from just_dna_enricher.key_compare import lane_compare
+from just_dna_enricher.lane_io import is_directory, readable_file
 from just_dna_enricher.licensing import CIVIC_TERMS, CLINGEN_ALLELE_REGISTRY_TERMS
 from just_dna_enricher.locations import resolve_civic_reference
 from just_dna_enricher.resolver import _typed_rows_connection
@@ -161,8 +162,8 @@ def _snapshot_rows(reference: Path) -> list[dict]:
     scope, because a *reader* of a built snapshot must not drag the builder's `[dev]` extra in behind
     it. The whole snapshot is small (hundreds of rows), so there is nothing to stream.
     """
-    parquet = reference / "data" / CIVIC_PARQUET if reference.is_dir() else reference
-    if not parquet.exists():
+    parquet = reference / "data" / CIVIC_PARQUET if is_directory(reference, CivicDraftError) else reference
+    if not readable_file(parquet, CivicDraftError):
         raise CivicDraftError(
             f"no CIViC snapshot at {parquet}. Build one with `just-dna-enricher civic build "
             f"--release <date>`, or point at an existing one with $JUST_DNA_CIVIC_CACHE."
@@ -230,8 +231,8 @@ _RSID = lane_compare("civic", REMOTE_CIVIC_TABLE, "rsid")
 def _civic_connection(reference: Path) -> duckdb.DuckDBPyConnection:
     """A connection exposing the snapshot as `civic`, or `CivicDraftError` naming what could not be read."""
     reference = Path(reference)
-    parquet = reference / "data" / CIVIC_PARQUET if reference.is_dir() else reference
-    if not parquet.is_file():
+    parquet = reference / "data" / CIVIC_PARQUET if is_directory(reference, CivicDraftError) else reference
+    if not readable_file(parquet, CivicDraftError):
         raise CivicDraftError(
             f"no CIViC snapshot at {parquet}. Build one with `just-dna-enricher civic build "
             f"--release <date>`, or point at an existing one with $JUST_DNA_CIVIC_CACHE."
@@ -344,7 +345,7 @@ def _release_payload(reference: Path | None) -> SnapshotRelease:
     """
     if reference is None:
         return SnapshotRelease()
-    root = reference if reference.is_dir() else reference.parent.parent
+    root = reference if is_directory(reference, CivicDraftError) else reference.parent.parent
     return read_release(root) or SnapshotRelease()
 
 

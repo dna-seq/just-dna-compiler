@@ -10,7 +10,7 @@ Work runs in Claude Code sessions, each holding one seat for its whole run, on t
 2026-11-03. [seats/README.md](seats/README.md) lists the four with their primings. For a release:
 
 - the **pm** sizes each minor and major scope: what goes in, its plan and its proposals
-  ([ROADMAP_0_11.md](ROADMAP_0_11.md), [ROADMAP_1_0.md](ROADMAP_1_0.md), `proposals/`). It writes no code;
+  ([ROADMAP_0_12.md](ROADMAP_0_12.md), [ROADMAP_1_0.md](ROADMAP_1_0.md), `proposals/`). It writes no code;
 - the **lead** executes what the pm settled, working with the maintainer: each `RMn` in a worktree of its
   own, a minor's scope on that minor's branch, everything else on `main`. It merges, prepares a cut
   whole, and tags it once the maintainer has published (publishing stays theirs);
@@ -172,6 +172,10 @@ reported, never asked about, and they never freeze scope.
 7. **Release-gate sweep**: the release's INTEGRATION file covers every new warning code, manifest field,
    parquet and verify reason; every new code has a `features/` scenario; every closed item states its
    `**Residuals**`; the docs site builds under `--strict`.
+   Both Python jobs in CI check out full history and tags and set `JUST_DNA_REQUIRE_TAGS=1`.
+   If the checkout is shallow or has no `vX.Y.Z` tags, the shared `release_tags` fixture fails
+   each test that requests it. With the flag unset, a local run skips comparisons that need the
+   missing history and still runs checks it can make from the working tree.
 8. **Docs pass** (added 2026-11-04): every command in the user guides (GETTING_STARTED, COMPILING,
    CONSUMING, ENRICHING, index) is re-run against the release branch, and the release's new surfaces are
    added to them with commands that were run. The doc map in `CLAUDE.md` and the docs-site navigation are

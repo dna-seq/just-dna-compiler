@@ -294,7 +294,7 @@ every change by surface, and [SCHEMAS.md](SCHEMAS.md) holds the columns.
 
 A recompile under 0.10 moves no `artifact.digest` and no `content_signature`: every manifest gains
 `panel_provenance`, null where unstated. 0.10 does have
-old-reader breaks ([INTEGRATION_0_10.md](INTEGRATION_0_10.md) § 1.0): a 0.9 `just-dna-format` refuses a
+old-reader breaks ([INTEGRATION_0_10.md](history/INTEGRATION_0_10.md) § 1.0): a 0.9 `just-dna-format` refuses a
 manifest counting one of the new warning codes, so raise the format tier first again. What a module
 can now carry:
 
@@ -332,14 +332,48 @@ resolution.csv False
 The answer is three-valued: `None` means a release in the interval has no record, so keep whatever
 rule you used before for that case.
 
+## 7. What 0.11 added, and what to re-derive
+
+0.11 is a fixes release. A recompile under it moves `artifact.digest` but no `content_signature`: every placement
+struct (`resolution_loci`, and `proxy_loci` in `studies.parquet`) gains `dbsnp_history_release`, and
+`literature.parquet` gains `supplementary_files`. Both are null on everything a 0.10 enrichment wrote
+([INTEGRATION_0_11.md](INTEGRATION_0_11.md) § 1.8). A 0.10 `just-dna-format` refuses a `resolution.csv` or
+`literature.csv` that fills either column, so raise the format tier first, as before. What a module can now carry:
+
+- **`dbsnp_history_release`** on a placement: the dbSNP history release that placed an rsID dbSNP merged into another
+  (the coordinates are the merge target's) or no longer supports. Null on every other placement.
+- **`supplementary_files`** in `literature.parquet`: whether the source reports supplementary material for the
+  article. A quote missed in the article's body counts as checked only when this is false, so
+  `literature.quotes_checked` can be smaller than a 0.10 manifest said.
+
+What to re-derive, asked offline as for 0.10:
+
+```python
+from just_dna_enricher.derivation_records import needs_rederive, rederive_reasons
+
+for table in ("resolution.csv", "sources.csv", "literature.csv", "gene_validity.csv"):
+    print(table, needs_rederive("0.10.0", "0.11.0", table))
+print(rederive_reasons("0.10.0", "0.11.0", "resolution.csv").changes[0][1].items)
+```
+
+```text
+resolution.csv True
+sources.csv True
+literature.csv True
+gene_validity.csv False
+('RM501', 'RM502', 'RM508')
+```
+
 ## Where to go next
 
 - **[SCHEMAS.md](SCHEMAS.md)** — every model, every column, the vocabularies and the hash family.
 - **[MODULE_LIFECYCLE.md](MODULE_LIFECYCLE.md)** — where a module comes from and what a second version
   moves.
 - **[FAQ.md](FAQ.md)** — settled questions, keyed by the question you would actually ask.
-- **[Upgrading to 0.10](INTEGRATION_0_10.md)** — the 0.9.0 → 0.10 surface delta, the old-reader breaks,
-  the upgrade order and the known issues 0.10.0 ships with.
+- **[Upgrading to 0.11](INTEGRATION_0_11.md)** — the 0.10.0 → 0.11 surface delta, the old-reader breaks,
+  the upgrade order and the known issues 0.11.0 ships with.
+- **[Upgrading to 0.10](history/INTEGRATION_0_10.md)** (archived) — the 0.9.0 → 0.10 surface delta, the
+  old-reader breaks and the known issues 0.10.0 shipped with.
 - **[Upgrading to 0.9](history/INTEGRATION_0_9.md)** — the 0.8.10 → 0.9 surface delta, the upgrade order, and
   the known issues. Nothing a compiled module carries moved.
 - **[Upgrading to 0.8](history/INTEGRATION_0_8.md)** (archived) — the 0.7 → 0.8 surface delta, the upgrade

@@ -41,6 +41,7 @@ from just_dna_format.snapshot import SnapshotRelease, read_release
 from tenacity import retry
 
 from just_dna_enricher.key_compare import lane_compare
+from just_dna_enricher.lane_io import readable_file
 from just_dna_enricher.locations import SNAPSHOT_DATA_DIRNAME, env_value
 from just_dna_enricher.net import (
     EndpointRetired,
@@ -356,7 +357,7 @@ class PharmVarSnapshotClient:
     def __init__(self, reference: Path) -> None:
         self.reference = Path(reference)
         data_dir = self.reference / SNAPSHOT_DATA_DIRNAME
-        if not (data_dir / "alleles.parquet").is_file():
+        if not readable_file(data_dir / "alleles.parquet", PharmVarError):
             raise PharmVarError(
                 f"no PharmVar snapshot at {data_dir} — build one with "
                 f"`just-dna-enricher pharmvar build` (it needs your own PHARMVAR_API_KEY; the "

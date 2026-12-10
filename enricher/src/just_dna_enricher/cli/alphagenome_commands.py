@@ -18,8 +18,15 @@ from just_dna_enricher.cli._shared import _use
 from just_dna_enricher.enrich import EnrichmentError
 from just_dna_enricher.expression import DEFAULT_MAX_ROWS, ExpressionError, enrich_expression
 from just_dna_enricher.expression import SIDECAR_NAME as EXPRESSION_SIDECAR
+from just_dna_enricher.lane_io import inspecting, is_directory
 from just_dna_enricher.licensing import sidecar_path
-from just_dna_enricher.locations import env_value, missing_credential_reason, repro_out
+from just_dna_enricher.locations import (
+    SNAPSHOT_DATA_DIRNAME,
+    env_value,
+    missing_credential_reason,
+    repro_out,
+    resolve_alphagenome_avi_reference,
+)
 from just_dna_enricher.upload import DEFAULT_ALPHAGENOME_AVI_REPO_ID
 
 # ── the AlphaGenome Atlas (RM192) ───────────────────────────────────────────────────────────────
@@ -302,12 +309,7 @@ def _resolve_avi_snapshot() -> Path | None:
     `enricher/data/repro/alphagenome_avi` and refused. So the resolver comes first, which is the whole
     point of the lane having one, and the build directory is only the fallback.
     """
-    from just_dna_enricher.locations import (
-        SNAPSHOT_DATA_DIRNAME,
-        resolve_alphagenome_avi_reference,
-    )
-
-    resolved = resolve_alphagenome_avi_reference()
+    resolved = resolve_alphagenome_avi_reference.inspect()
     if resolved is not None:
         # `resolve` may hand back the `data/` directory; the publisher wants the snapshot root.
         return resolved.parent if resolved.name == SNAPSHOT_DATA_DIRNAME else resolved
@@ -329,7 +331,7 @@ def _resolve_avi_snapshot() -> Path | None:
     # **Absolute, always.** A resolved location that is relative carries the defect this function
     # exists to remove: it means a different directory the moment anything logs it, stores it, or
     # hands it to a subprocess with a different working directory.
-    found = next((c for c in candidates if (c / SNAPSHOT_DATA_DIRNAME).is_dir()), None)
+    found = next((c for c in candidates if is_directory(c / SNAPSHOT_DATA_DIRNAME)), None)
     return found.resolve() if found is not None else None
 
 
@@ -482,25 +484,26 @@ def alphagenome_publish_(
     )
 
     target = repo or DEFAULT_ALPHAGENOME_AVI_REPO_ID
-    if snapshot is None:
-        snapshot = _resolve_avi_snapshot()
-        if snapshot is None:
-            typer.secho(
-                "PUBLISH FAILED: no AVI snapshot found. Looked at "
-                f"$JUST_DNA_ALPHAGENOME_AVI_CACHE, the cache base, and "
-                f"{repro_out('alphagenome_avi').resolve()}. Build one with `alphagenome build "
-                "--input <the artifact you downloaded>`, or pass the directory explicitly.",
-                fg=typer.colors.RED,
-                err=True,
-            )
-            raise typer.Exit(code=1)
-        typer.echo(f"  using {snapshot}")
     try:
+        if snapshot is None:
+            snapshot = _resolve_avi_snapshot()
+            if snapshot is None:
+                typer.secho(
+                    "PUBLISH FAILED: no AVI snapshot found. Looked at "
+                    f"$JUST_DNA_ALPHAGENOME_AVI_CACHE, the cache base, and "
+                    f"{repro_out('alphagenome_avi').resolve()}. Build one with `alphagenome build "
+                    "--input <the artifact you downloaded>`, or pass the directory explicitly.",
+                    fg=typer.colors.RED,
+                    err=True,
+                )
+                raise typer.Exit(code=1)
+            typer.echo(f"  using {snapshot}")
         if dry_run:
             plan = rehearse_reference_snapshot(snapshot, target)
             typer.echo(f"would upload {len(plan.files)} file(s) to {plan.repo_id}:")
             for name in plan.files:
-                size = (snapshot / name).stat().st_size if (snapshot / name).is_file() else 0
+                with inspecting(snapshot):
+                    size = (snapshot / name).stat().st_size
                 typer.echo(f"  {name}  ({size / 1e9:.2f} GB)" if size > 1e8 else f"  {name}")
             typer.echo(
                 "  release.json is sent last, in its own commit — a description that arrives "
@@ -508,7 +511,7 @@ def alphagenome_publish_(
             )
             return
         plan = publish_reference_snapshot(snapshot, target, commit_message=message)
-    except (PublishRefused, PermissionError, ImportError, ValueError) as exc:
+    except (PublishRefused, OSError, ImportError, ValueError) as exc:
         typer.secho(f"PUBLISH FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
     if KNOT_FILENAME not in plan.files:

@@ -43,6 +43,8 @@ jobs:
   test:
     name: pytest (py${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    env:
+      JUST_DNA_REQUIRE_TAGS: "1"
     strategy:
       fail-fast: false
       matrix:
@@ -51,9 +53,7 @@ jobs:
         python-version: ["3.13", "3.14"]
     steps:
       - uses: actions/checkout@v5
-        # Full history and tags, so the tests that measure against a release tag run here instead of
-        # skipping: the old-reader table (test_old_reader_breaks), the new public names
-        # (test_new_public_names), first-seen releases and the re-derive records (0.10 review round 2, R4).
+        # The release_tags fixture requires a full checkout with release tags in this job.
         with:
           fetch-depth: 0
           fetch-tags: true

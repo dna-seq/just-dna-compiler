@@ -102,7 +102,8 @@ def table_releases(
 ) -> dict[str, list[str | None]]:
     """Every source the committed table names, with the release each row naming it was answered from.
 
-    A row's **authority** contributes its own `source_release`. A **placement witness** has no column of
+    A row's **authority** contributes its own `source_release`. A placed merge also contributes the
+    history release recorded on the row to the dbSNP licence. A **placement witness** has no column of
     its own, so a row this run wrote contributes the witness's release this run, and a row carried
     forward (`carried`, by identity) contributes what the licence row recorded before this run: that
     label was computed over every row then in the table, which includes every row carried now. A witness
@@ -112,6 +113,9 @@ def table_releases(
     for row in rows:
         if row.authority:
             releases.setdefault(row.authority, []).append(row.source_release)
+        if row.placed_at_merge_target:
+            # dbSNP supplied the identity transition, Ensembl supplied the target coordinates.
+            releases.setdefault("dbsnp", []).append(row.dbsnp_history_release)
         for witness in filter(None, (row.placement_witness or "").split("+")):
             stated = recorded.get(witness) if id(row) in carried else witness_release.get(witness)
             releases.setdefault(witness, []).append(stated)
@@ -128,7 +132,9 @@ def run_label(label: str | None, rows: Iterable[ResolutionRow], link: str) -> tu
     `…vep116.0`, and nothing here can equate the two. With no label, or no row the link answered,
     nothing is said.
     """
-    answered = [row for row in rows if row.source == link]
+    answered = [
+        row for row in rows if row.source == link and not (link == "cache" and row.authority == "dbsnp")
+    ]
     if label is None or not answered:
         return label, None
     other = sum(1 for row in answered if row.source_release is not None and row.source_release != label)

@@ -41,7 +41,7 @@ from just_dna_compiler.compiler.variant_checks import (
 )
 from just_dna_compiler.compiler.vrs_checks import _verify_vrs_ids, _vrs_coverage_warnings
 from just_dna_compiler.ladder import route
-from just_dna_compiler.resolution import placement_disagreements, resolve_from_table
+from just_dna_compiler.resolution import _examples, placement_disagreements, resolve_from_table
 from just_dna_compiler.resolution_findings import resolution_not_injected
 
 RESOLUTION_CSV = "resolution.csv"
@@ -245,7 +245,9 @@ def ploidy_after_resolution(variants: list[VariantRow], genome_build: str) -> li
     return _check_contig_ploidy(variants, genome_build)
 
 
-def unplaced_refusal(variants: list[VariantRow]) -> list[str]:
+def unplaced_refusal(
+    variants: list[VariantRow], table: dict[str, list[ResolutionRow]] | None = None
+) -> list[str]:
     """`strict`'s all-or-nothing aggregate: rows that still carry no position once resolution is done.
 
     Over the rows resolution left, whatever left them unplaced: no table, a table without the key, a
@@ -256,9 +258,32 @@ def unplaced_refusal(variants: list[VariantRow]) -> list[str]:
     unresolved = sorted(v.rsid or v.variant_key for v in variants if v.chrom is None or v.start is None)
     if not unresolved:
         return []
+    unchecked: set[str] = set()
+    checked: set[str] = set()
+    for v in variants:
+        if not v.rsid or (v.chrom is not None and v.start is not None):
+            continue
+        for row in (table or {}).get(v.variant_key or "", ()):
+            if row.status == "not_found":
+                if row.dbsnp_history_release is not None:
+                    checked.add(v.rsid)
+                elif row.source == "cache":
+                    unchecked.add(v.rsid)
+    unchecked -= checked
+    cause = ""
+    if unchecked:
+        cause += (
+            f" {len(unchecked)} rsID(s) are absent from the snapshot read: {_examples(sorted(unchecked))}. "
+            "dbSNP may have merged or retired them. Re-derive with the dbSNP history snapshot."
+        )
+    if checked:
+        cause += (
+            f" For {len(checked)} rsID(s), dbSNP history was read and supplied no placement: "
+            f"{_examples(sorted(checked))}."
+        )
     return [
         f"strict compile: {len(unresolved)} variant(s) have unresolved genomic "
-        f"positions after resolution: {unresolved}. A partial artifact would not be "
+        f"positions after resolution: {_examples(unresolved)}. A partial artifact would not be "
         f"byte-reproducible; inject a complete Ensembl reference (ensembl_cache=) or "
-        f"compile without strict."
+        f"compile without strict.{cause}"
     ]

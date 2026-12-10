@@ -40,6 +40,7 @@ from just_dna_enricher import (
     clinvar_gkm_build,
     constraint_build,
     cpic_build,
+    dbsnp_history_build,
     drug_labels_build,
     ensembl_rsid_index_build,
     ipd_imgt_hla_build,
@@ -257,6 +258,9 @@ _RUNS: dict[str, Callable[[Path, Path, pytest.FixtureRequest], object]] = {
         _ASSETS / "gnomad_v4.1_constraint_slice.tsv", o
     ),
     "cpic_build": lambda i, o, r: cpic_build.build_snapshot(o, client=_cpic_client()),
+    "dbsnp_history_build": lambda i, o, r: dbsnp_history_build.build_snapshot(
+        o, source=_ASSETS / "tests/dbsnp_history"
+    ),
     "drug_labels_build": lambda i, o, r: drug_labels_build.build_drug_label_snapshot(
         _zip(_ASSETS / "clinpgx_drug_labels_slice", i / "drugLabels.zip"), o
     ),

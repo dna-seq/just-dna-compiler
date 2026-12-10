@@ -25,6 +25,7 @@ import hashlib
 import json
 import logging
 import os
+import stat
 import uuid
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
@@ -52,6 +53,7 @@ from just_dna_format.manifest import (
 from just_dna_format.snapshot import _release_from_object, is_whole_build
 from pydantic import BaseModel, Field
 
+from just_dna_enricher.lane_io import file_mode, parquet_files, readable_file
 from just_dna_enricher.locations import (
     RELEASE_FILENAME,
     SNAPSHOT_DATA_DIRNAME,
@@ -133,6 +135,8 @@ DEFAULT_CONSTRAINT_REPO_ID = SNAPSHOT_REPO_IDS["constraint"]
 # its bulk data is pulled under a personal, non-transferable key and no recorded axis covers passing
 # that on, so an unestablished permission stays a refusal.
 DEFAULT_CLINPGX_REPO_ID = SNAPSHOT_REPO_IDS["clinpgx"]
+#: Published repository for the dbSNP history lane.
+DEFAULT_DBSNP_HISTORY_REPO_ID = SNAPSHOT_REPO_IDS["dbsnp_history"]
 DEFAULT_CPIC_REPO_ID = SNAPSHOT_REPO_IDS["cpic"]
 #: CIViC's snapshot repo (RM152/RM153). CC0 content, so unlike PubMind's there is nothing to refuse
 #: and unlike PharmVar's nothing to withhold — the only reason none exists yet is that nobody has run
@@ -1436,16 +1440,15 @@ def _checked_description(snapshot_dir: Path, warn_unlabelled: Callable[[], None]
     description: bytes | None = None
     record = None
     problem = None
-    if path.is_file():
-        try:
+    try:
+        if stat.S_ISREG(file_mode(path)):
             description = path.read_bytes()
             record = json.loads(description.decode("utf-8"))
-        except (OSError, ValueError) as exc:
-            problem = str(exc)
-        else:
             if not isinstance(record, dict):
                 problem = "not a JSON object"
                 record = None
+    except (OSError, ValueError) as exc:
+        problem = str(exc)
 
     if warn_unlabelled is not None:
         release = _release_from_object(record, source=str(path), problem=problem)
@@ -1506,7 +1509,7 @@ def _snapshot_plan(
 ) -> tuple[SnapshotPlan, bytes | None]:
     description = _checked_description(snapshot_dir, warn_unlabelled)
     if payload is not None:
-        if not (snapshot_dir / payload).is_file():
+        if not readable_file(snapshot_dir / payload, SnapshotNotPublishable):
             raise SnapshotNotPublishable(
                 f"no {payload} in {snapshot_dir} — build the snapshot first "
                 f"(e.g. `just-dna-enricher strchive build`)"
@@ -1514,7 +1517,7 @@ def _snapshot_plan(
         files = [payload]
     else:
         data_dir = snapshot_dir / SNAPSHOT_DATA_DIRNAME
-        parquet = sorted(p.name for p in data_dir.glob("*.parquet")) if data_dir.is_dir() else []
+        parquet = sorted(p.name for p in parquet_files(data_dir, SnapshotNotPublishable))
         if not parquet:
             raise SnapshotNotPublishable(
                 f"no {SNAPSHOT_DATA_DIRNAME}/*.parquet in {snapshot_dir} — build the snapshot first "
@@ -1525,8 +1528,9 @@ def _snapshot_plan(
         # run, so absence is normal rather than a reason to refuse.
         for sidecar in SNAPSHOT_SIDECAR_DIRNAMES:
             directory = snapshot_dir / sidecar
-            if directory.is_dir():
-                files.extend(f"{sidecar}/{p.name}" for p in sorted(directory.glob("*.parquet")))
+            files.extend(
+                f"{sidecar}/{p.name}" for p in sorted(parquet_files(directory, SnapshotNotPublishable))
+            )
     # Walked from `locations.SNAPSHOT_ROOT_FILENAMES`, never listed here. A file this function does
     # not name is a file the publish silently drops, and the snapshot still looks complete on the
     # other side — which is how a share-alike snapshot went out without its terms
@@ -1535,7 +1539,7 @@ def _snapshot_plan(
     files.extend(
         name
         for name in SNAPSHOT_ROOT_FILENAMES
-        if name != RELEASE_FILENAME and (snapshot_dir / name).is_file()
+        if name != RELEASE_FILENAME and readable_file(snapshot_dir / name, SnapshotNotPublishable)
     )
     if description is not None:
         files.append(RELEASE_FILENAME)

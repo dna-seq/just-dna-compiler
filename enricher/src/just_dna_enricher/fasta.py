@@ -6,20 +6,22 @@ import logging
 import os
 import re
 import threading
+from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import BinaryIO
 from urllib.parse import unquote, urlsplit
-from uuid import uuid4
 
 from ga4gh.core import digests
 from just_dna_format.layout import atomic_writer
 from just_dna_format.vrs import REFGET_GRCh38, refget_accession
 
+from just_dna_enricher._once import Once
 from just_dna_enricher._refseq import GRCH38_ACCESSIONS
 
+#: Reports when a FASTA digest can only be kept in memory.
 logger = logging.getLogger(__name__)
 
 FASTA_SCHEME = "fasta+file:"
@@ -227,39 +229,35 @@ def write_fasta_index(path: Path) -> Path:
                     f"before first contig, line 1: compressed FASTA is unsupported: {path}"
                 )
             entries = _scan_index(stream)
-        # A shared reference index takes ordinary creation permissions under the operator's umask.
-        # Only clean up after exclusive creation succeeds: a colliding name belongs to another writer.
-        part_path = index.with_name(f".{index.name}.{uuid4().hex}.part")
-        part = part_path.open("x", encoding="utf-8", newline="\n")  # noqa: SIM115 — closed before replace
-        try:
-            with part:
-                for entry in entries:
-                    part.write(
-                        f"{entry.name}\t{entry.length}\t{entry.offset}\t{entry.bases}\t{entry.width}\n"
-                    )
-                part.flush()
-                os.fsync(part.fileno())
-            part_path.replace(index)
-        finally:
-            part_path.unlink(missing_ok=True)
+        with atomic_writer(index, newline="\n") as handle:
+            for entry in entries:
+                handle.write(f"{entry.name}\t{entry.length}\t{entry.offset}\t{entry.bases}\t{entry.width}\n")
     except OSError as exc:
         raise FastaConfigurationError(f"cannot index FASTA {path}: {exc}") from exc
     return index
 
 
-def _stamp(stat: os.stat_result) -> tuple[int, int]:
-    return stat.st_size, stat.st_mtime_ns
+type _FileStamp = tuple[int, int, int, int]
+
+
+def _stamp(stat: os.stat_result) -> _FileStamp:
+    return stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_ino
 
 
 @dataclass
 class _CacheState:
     lock: threading.Lock = field(default_factory=threading.Lock)
-    # Set on a failed sidecar write. Fresh proxies for a read-only reference reuse these digests.
-    memory: dict[str, str] | None = None
+    cells: defaultdict[str, Once[str]] = field(default_factory=lambda: defaultdict(Once))
+    pending: dict[str, str] = field(default_factory=dict)
+    writing: bool = False
+    read_only: bool = False
+
+
+_STATES_LOCK = threading.Lock()
 
 
 @lru_cache(maxsize=64)
-def _cache_state(path: Path, fasta_stamp: tuple[int, int], index_stamp: tuple[int, int]) -> _CacheState:
+def _cache_state(path: Path, fasta_stamp: _FileStamp, index_stamp: _FileStamp) -> _CacheState:
     return _CacheState()
 
 
@@ -310,11 +308,12 @@ class FastaReference:
                     self._entries[accession] = entry
         except (OSError, ValueError) as exc:
             raise FastaConfigurationError(f"cannot open indexed FASTA {self.path}: {exc}") from exc
-        self._state = _cache_state(self.cache, self.stamp, self.index_stamp)
+        with _STATES_LOCK:
+            self._state = _cache_state(self.cache, self.stamp, self.index_stamp)
         self._digests = self._load_cache()
 
     def current(self) -> bool:
-        """Whether the FASTA and its index still have their opening sizes and modification times."""
+        """Whether both the FASTA and its index still match their opening file stamps."""
         return self.stamp == _stamp(self.path.stat()) and self.index_stamp == _stamp(self.index.stat())
 
     def _load_cache(self) -> dict[str, str]:
@@ -331,38 +330,76 @@ class FastaReference:
             return {k: v for k, v in saved["digests"].items() if k in self._entries and isinstance(v, str)}
         return {}
 
-    def _save_cache(self) -> None:
+    def _save_cache(self, accession: str, digest: str) -> None:
+        # One writer drains the digests for this file. If another hash finishes mid-write,
+        # publish a fresh snapshot before retiring so an older one cannot overwrite it.
+        state = self._state
+        with state.lock:
+            state.pending[accession] = digest
+            if state.writing or state.read_only:
+                return
+            state.writing = True
+            snapshot = state.pending.copy()
         try:
-            with atomic_writer(self.cache) as handle:
-                json.dump(
-                    {
-                        "fasta": self.stamp,
-                        "fai": self.index_stamp,
-                        "digests": self._load_cache() | self._digests,
-                    },
-                    handle,
-                )
+            while True:
+                with atomic_writer(self.cache) as handle:
+                    json.dump(
+                        {
+                            "fasta": self.stamp,
+                            "fai": self.index_stamp,
+                            "digests": self._load_cache() | snapshot,
+                        },
+                        handle,
+                    )
+                with state.lock:
+                    if snapshot == state.pending:
+                        state.pending.clear()
+                        state.writing = False
+                        return
+                    snapshot = state.pending.copy()
         except OSError as exc:
-            self._state.memory = self._digests
+            with state.lock:
+                state.pending = self._digests | state.pending
+                state.read_only = True
+                state.writing = False
             logger.warning("Could not write %s (%s); keeping FASTA digests in memory", self.cache, exc)
+        except BaseException:
+            with state.lock:
+                state.writing = False
+            raise
 
     def _identity(self, accession: str, stream: BinaryIO) -> FastaContigIdentity:
         chrom = _CHROM[accession]
         entry = self._entries.get(accession)
         if entry is None:
             return FastaContigIdentity(chrom, None, accession, None, "absent")
-        with self._state.lock:
-            if _stamp(os.fstat(stream.fileno())) != self.stamp:
-                raise OSError(f"local FASTA changed while reading {chrom}")
-            known = self._digests if self._state.memory is None else self._state.memory
-            if accession not in known:
+        if _stamp(os.fstat(stream.fileno())) != self.stamp:
+            raise OSError(f"local FASTA changed while reading {chrom}")
+        state = self._state
+        with state.lock:
+            actual = self._digests.get(accession)
+            if actual is None:
+                actual = state.pending.get(accession)
+            if actual is None:
+                cell = state.cells[accession]
+        if actual is None:
+
+            def compute() -> str:
+                # Another reader may have published this contig since we opened the index.
+                saved = self._load_cache()
+                if accession in saved:
+                    return saved[accession]
                 digest = entry.digest(stream)
                 if _stamp(os.fstat(stream.fileno())) != self.stamp:
                     raise OSError(f"local FASTA changed while digesting {chrom}")
-                known[accession] = digest
-                if self._state.memory is None:
-                    self._save_cache()
-            actual = known[accession]
+                self._save_cache(accession, digest)
+                return digest
+
+            actual = cell.result(compute)
+            with state.lock:
+                self._digests[accession] = actual
+                if state.cells.get(accession) is cell:
+                    del state.cells[accession]
         status = "bound" if actual == accession else "digest_mismatch"
         return FastaContigIdentity(chrom, entry.name, accession, actual, status)
 

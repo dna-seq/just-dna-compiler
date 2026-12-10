@@ -1,0 +1,2 @@
+variant_key,rsid,chrom,start,ref,alts,genome_build,locus_index,vrs_id,vrs_spec,caid,source,authority,status,rsid_alternates,rsid_current,rsid_status,placement_witness,placement_verdict,left_aligned,authored_event,judged_coordinate,fetched_at,source_release,source_loci
+ga4gh:VA.Es9a0f1PKt2HaojajSKS7hSMjsknJlY4,rs782482707,9,133352059,A,G,GRCh38,0,ga4gh:VA.Es9a0f1PKt2HaojajSKS7hSMjsknJlY4,2.0,,cache,ensembl,ambiguous,"rs2130004034,rs782482707",,,,,true,,,,,

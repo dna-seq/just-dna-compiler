@@ -52,6 +52,7 @@ from just_dna_format.vrs import normalize_chrom, split_vrs_ids, validate_caid, v
 # are out as the enricher's verdicts about a placement or a spelling — a check's answer recorded on the
 # row, not the fact it was checking. `judged_coordinate` (RM375) is out with `authored_event`, its pair:
 # it names the authored coordinate that verdict judged, not a fact about the placement.
+# `dbsnp_history_release` is out because it identifies the snapshot consulted for an identity transition.
 # `source_release` (RM373) is out as provenance beside the claim
 # (`@provenance-beside-a-claim-is-outside-content-identity`): it says which release of the link's source
 # answered, so two releases agreeing on a placement hash equal, and a release that moves a fact moves
@@ -255,7 +256,8 @@ class ResolutionRow(PairedFields):
         default=None,
         description=(
             "The licensed data source the link speaks for — `ensembl` for `ensembl-rest`/"
-            "`ensembl-graphql`/`cache`, `clinvar` for the snapshot, `gnomad` for the last-resort link. "
+            "`ensembl-graphql`/the Ensembl cache, `dbsnp` for an unsupported record's own coordinates, `ensembl` for a merge "
+            "target's coordinates, `clinvar` for the snapshot, `gnomad` for the last-resort link. "
             "Joins `sources.csv.source`. Empty when there is no external authority to declare "
             "(`authored`, `manual`: the module's own bytes or a human). A `reversed` row keeps the "
             "authority of the row it was reversed from, since its facts are still that source's (RM380)."
@@ -273,7 +275,8 @@ class ResolutionRow(PairedFields):
             "When a reverse (position→rsid) back-fill hit several candidate rsIDs for the *same exact "
             "allele* (a genuine dbSNP merge), the full sorted candidate list (comma-separated); `rsid` "
             "keeps the recorded candidate on re-derivation or takes the lowest rs-number otherwise. "
-            "`status` is 'ambiguous'. Empty otherwise. "
+            "`status` is 'ambiguous'. For an offline merge with several placed targets, this lists "
+            "those targets and `rsid_current` records the pick. Empty otherwise. "
             "Provenance — EXCLUDED from resolution_signature (0.5, provisional)."
         ),
     )
@@ -290,12 +293,10 @@ class ResolutionRow(PairedFields):
     rsid_status: str | None = Field(
         default=None,
         description=(
-            "What dbSNP currently says about `rsid`: live|merged|absent|withdrawn. The automated "
-            "check never emits `withdrawn` — a retracted rsID is byte-identical to a never-assigned "
-            "one through every live endpoint — so it reports `absent` and names both readings. "
-            "`withdrawn` is for a curator who has established the retraction by hand, and it refuses "
-            "in BOTH modes where `absent` refuses only under strict, because a retracted variant may "
-            "invalidate the annotation rather than merely dating it. "
+            "What dbSNP says about `rsid`: live|merged|absent|withdrawn. A live lookup reports "
+            "an unserved id as absent. Offline dbSNP history records withdrawn for a placement from "
+            "an unsupported record. A curator can also record a retraction. Withdrawn refuses "
+            "in both compile modes because the annotation may rest on a retracted variant. "
             "Provenance — EXCLUDED from resolution_signature (time-varying external state)."
         ),
         json_schema_extra={**vocabulary("rsid_status", VALID_RSID_STATUS), **since("0.5.0")},
@@ -417,6 +418,47 @@ class ResolutionRow(PairedFields):
             "the compiler reads the rows as the whole answer."
         ),
     )
+
+    dbsnp_history_release: str | None = Field(
+        default=None,
+        json_schema_extra=since("0.11.0"),
+        description=(
+            "The dbSNP history snapshot read for this Ensembl miss, including a lookup that found "
+            "no placement. On a placed merge, this release supplied the identity transition and "
+            "source_release identifies the Ensembl snapshot that supplied the coordinates. Empty "
+            "when no history read was recorded."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _upgrade_history_placement(self) -> "ResolutionRow":
+        # Early 0.11 sidecars put the history label in source_release. The Ensembl release
+        # cannot be recovered from those rows. Normalize once, before the parquet drops the
+        # time-varying dbSNP columns that identify this older spelling.
+        if (
+            self.dbsnp_history_release is None
+            and self.source == "cache"
+            and self.authority == "dbsnp"
+            and self.rsid_status == "merged"
+            and self.rsid_current is not None
+            and self.chrom is not None
+            and self.start is not None
+            and self.source_release is not None
+        ):
+            self.dbsnp_history_release = self.source_release
+            self.authority = "ensembl"
+            self.source_release = None
+        return self
+
+    @property
+    def placed_at_merge_target(self) -> bool:
+        """Whether dbSNP history supplied the merge and the Ensembl cache supplied its target locus."""
+        return (
+            self.dbsnp_history_release is not None
+            and self.authority == "ensembl"
+            and self.chrom is not None
+            and self.start is not None
+        )
 
     @field_validator("rsid")
     @classmethod

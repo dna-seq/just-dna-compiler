@@ -339,6 +339,19 @@ primary literature and disagrees with a one-star submission is doing their job. 
 would make the format arbitrate a clinical dispute, which the data-agnostic charter forbids. The
 finding therefore carries ClinVar's review-star count so a reader can weigh it themselves.
 
+**Diagnostic wording (RM469, for 0.11).** The tests catalogue the stable fragments of logger messages,
+`_warn_once` warnings and `Finding` messages, as well as calls to `warnings.warn`. The walk also
+counts `append` and `extend` when the receiver's bare name or final attribute contains `warning`,
+as in `warnings.extend(notes)` or `result.warnings.append(reason)`. A list or tuple literal passed
+to `extend` contributes one entry per element at the call's line. Any other argument contributes
+one entry for its literal wording or forwarded expression.
+The catalogue lives in `enricher/tests/emitted_texts.py`. The walk includes
+package initializers and skips the generated Atlas bindings under `just_dna_enricher/generated/`.
+Each new occurrence names a test that asserts its fragment or its named constant. The historical
+exemptions identify individual calls by module, description and occurrence number within that
+description. Pinning or removing an exempt occurrence retires its key. For a call that forwards
+all its wording, the entry identifies the template or expression and the caller supplies the words.
+
 The division of labour with the compiler is a consequence of Principle 2, not a coincidence: a check
 that can be settled by **computation over injected data** belongs in the compiler (it runs on every
 compile, offline, and cannot be bypassed), while a check that needs **a reference** can only live here.
@@ -408,6 +421,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 |---|---|---|
 | `enrich` | A package since RM260 — `__init__` re-exports every name `enrich.py` carried; the code is in `subjects`, `outcome`, `build_declaration`, `orchestration`, `verification_records` and `resolution_csv`. Orchestration: `enrich()` runs the resolver chain, writes `resolution.csv` | compiler `_load_csv_rows`, format `ResolutionRow` |
 | `transaction` | **0.7** (RM128): the run's durability — staged answers beside the target, the advisory `flock` over the read-modify-write window, and the `(done, total)` progress unit | format `atomic_writer`, stdlib `fcntl` |
+| `parquet_reads` | Classifies local snapshot read failures and formats the lane’s repair instruction from the DuckDB diagnosis (RM505) | `duckdb` |
 | `resolver` | the DuckDB rsid↔coord resolver (moved from the compiler in 0.5); since 0.9 `lookup_loci` by rsID reads the `ensembl_rsid_index` lane first when it pins the core (RM431) | `duckdb`, format, `ensembl_rsid_index_build` |
 | `events` | **0.8** (RM375): the one tri-state judge of whether two spellings of a position name one event (`same_event`, `names_event`; `covers`, one direction, since RM394), asked by the placement check, the rsid↔coordinate check, `--rederive`'s respelling test and the `authored_event` stamp | `sequences`, format |
 | `clinvar` | the DuckDB ClinVar resolver link (`lookup_loci`) + the annotation reader (`lookup_clin_sig`) | `duckdb`, format |
@@ -415,6 +429,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `concordance` | **0.7** (RM130): the other half of that check — the two verdicts, the per-authority calls behind them, and the writer that puts `clin_sig_concordance.csv` + `clin_sig_authority_calls.csv` beside the spec | format `concordance`, compiler `load_csv_rows` |
 | `clin_sig` | **0.7**: the one raw-significance → `VALID_CLIN_SIG` normalizer, shared by every source that reports one. Dependency-free on purpose, so a runtime pass reads it without the `[dev]` extra | format `VALID_CLIN_SIG` |
 | `net` | shared HTTP politeness: `PacingGate`, `batched`, `dedupe`, `attempt_floor`, and **`stream_to_file`** — the one body every bulk download in this package uses, atomic, translated and retried (RM187), with a 120 s timeout by default (RM421) | `httpx`, `tenacity` |
+| `_once` | `Once.result(compute)` shares one release probe, contig digest or reference build among callers of the same `Once` instance | standard library |
 | `answer_store` | Per-host online subject answers, release observations and per-run counts (RM468) | `sqlite3`, `locations` |
 | `eutils` | NCBI E-utilities client (esummary), shared by the literature and rsID checks | `httpx`, `tenacity` |
 | `literature` | pass 4: a module's citations (`studies.csv` + binning `pmid`s) → `literature.csv` (PubMed + Europe PMC), fulltext quote match, per-article licence, PMCID→PMID | `httpx`, `tenacity` |
@@ -480,8 +495,9 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `vrs` | GA4GH VRS allele-id minting onto `resolution.csv` (substitutions stdlib, indels normalized) | `ga4gh.vrs` |
 | `fasta` | FASTA index writer, indexed local GRCh38 reads and the per-contig digest cache | `ga4gh.core`, format |
 | `_refseq` | Versioned GRCh38 chromosome names shared by the FASTA reader and the CIViC and ClinVar GKM builders | stdlib |
-| `sequences` | reference-sequence access (cached), the reference-allele check, and the one left-alignment every pass uses (`left_normalize`, `normalize_locus`, `spelling_verdict`; RM270 writes a fill left-aligned with it) | `ga4gh.vrs` |
+| `sequences` | reference-sequence access (cached), the reference-allele check, and the one left-alignment every pass uses (`left_normalize`, `normalize_locus`, `spelling_verdict`; RM270 writes a fill left-aligned with it); `SequenceProxy.reference_for_read()` opens or rechecks the reference and hands a read the filesystem's own `OSError`, and `SequenceProxy.local_io_problem(exc)` words that error as the read's could-not-ask reason (RM479) | `ga4gh.vrs` |
 | `placement` | **0.8** (RM267): where the run's own link placed each rsID against where ClinVar and ClinVar-GKM place it, and, online, where Ensembl REST places a snapshot indel neither holds — by VRS id, else the left-aligned spelling; a disagreement withholds the rsID | `sequences`, `clinvar`, `clinvar_gkm` |
+| `lane_io` | Local cache probes that distinguish a missing path from an inspection failure and preserve the operating system’s reason (0.11, review round 1): `file_mode`, `entries`, `parquet_files`, `readable_file`, `is_directory`, `parquet_directory` and `inspected_release` answer absence only for a missing path and raise `LaneInspectionError` otherwise; `inspecting(directory, error)` wraps a block the same way, or into the caller's own error type. `LaneResolver` keeps a lane's path-or-`None` reader API (it logs the failure on `lane_io.logger` and answers `None`), and its `.inspect` raises, which `CacheLane.inspect` hands a cache judgement; `locations.inspect_ipd_imgt_hla_reference` is the IPD-IMGT/HLA lane's raising form | `pathlib`, `just_dna_format.snapshot` |
 | `locations` | cache-location resolution — **one `resolve`/`default_dir`/`env_var` triple per lane in `CACHE_LANES`**, paired by a test rather than counted here — plus `.env` and the pull record. The snapshot layout names and `read_release` are imported from `just_dna_format.snapshot` since 0.8 (RM303) and stay importable from here | `platformdirs`, `python-dotenv` |
 | `download` | HuggingFace **snapshot** download, footer-checked and atomic — **one `ensure_*` per lane whose `publish_repo` is set**, which is the registry's own answer to which lanes may be pulled rather than a second list. A lane with no repo is operator-built; see *The caches* | `huggingface_hub` (lazy) |
 | `cpic_build` | **`[dev]`** builder (0.5.1): the whole CPIC PostgREST database → parquets + `release.json` | `polars` (lazy), `cpic` |
@@ -491,12 +507,15 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `opentargets_build` | **`[dev]`** builder (0.8, RM333): one pinned Platform release (26.09) mirrored from EBI's FTP over https → the flattened lane snapshot + `release.json`; `subset_snapshot` cuts a regional or test slice | `polars` (lazy), `httpx` |
 | `ipd_imgt_hla` | HLA allele assignment, withdrawal and release-specific absence | format PGx grammar, compiler table registry |
 | `ipd_imgt_hla_build` | Fetch the tagged IPD lists and licence, verify the release, and install the verbatim files per host | `httpx`, format snapshot |
+| `ipd_imgt_hla_snapshot` | Read the installed lists and licence, checking their bytes against the recorded digests | format integrity and snapshot |
 | `strchive` | RM165: the STRchive repeat-locus catalogue — the `repeat_alleles.csv` band cross-check (offline, reports only) | format `binning`, compiler `load_csv_rows` |
 | `strchive_validity` | Records locus assertions for the module’s genes (RM498) | `strchive`, `gene_validity` |
 | `strchive_build` | RM165 builder: download `STRchive-loci.json` + `release.json`. Core `httpx` only, no parquet and no `[dev]` extra | `httpx` |
 | `strchive_draft` | RM165: STRchive → `repeat_alleles.csv` **partial** rows — identity only, bands left to a human | `strchive`, compiler `draft` |
 | `ensembl` | live Ensembl REST (the beta GraphQL leg was retired on 2026-11-04), tenacity | `httpx`, `tenacity` |
 | `key_compare` | **0.9** (the RM430 follow-up): how each keyed function compares a key with a cell on every route, `KeyCompare` (`fold` by `gene_key`, `separator` for a joined cell) and `EXACT`, and `KEY_COMPARES`, the one registry by lane, table and column that the keyed functions' local SQL and the remote holder both read (`lane_compare`). A leaf | format (`spelling`, `vrs`) |
+| `dbsnp_history_build` | `dbsnp_history_build.build_snapshot` projects dbSNP's merged and unsupported archives into two lookup tables | DuckDB, format snapshot |
+| `dbsnp_history` | `lookup_history` returns `HistoryAnswers`. `dbsnp_history.logger` reports unavailable history and groups misses by cause. The lookup reads those tables for offline Ensembl misses and looks up final merge targets in Ensembl | DuckDB, resolver |
 | `ensembl_rsid_index_build` | **0.9** (RM431 ask 4): the Ensembl rsID index, rsID → (chrom, start) sorted by rsID, built in duckdb from the split core on disk (`build_rsid_index`), and `core_pin`, what an index pins of its core (the manifest's `release_id` and a digest of its attested `data/` files). A derived lane, local only; `resolver.lookup_loci` reads it | `duckdb`, `locations` |
 | `upload` | publisher surface — push a compiled module or a reference snapshot to HF (`[dev]`) | `huggingface_hub` (lazy) |
 | `litvar` | RM167: LitVar2/PubTator3 literature coverage per locus, **with the tier that answered** (allele node / position node / absent). Reports only; writes no row and no `SourceRow` | `httpx`, `tenacity`, `clingen_allele` |
@@ -770,9 +789,27 @@ chromosome fold accepts names such as `chr1` and `1`, or `chrM` and `MT`. The re
 the versioned GRCh38 primary RefSeq names, including `NC_000001.11` and `NC_012920.1`. The index
 may contain alt, patch and unplaced contigs. Two entries naming the same primary are ambiguous and
 the reader refuses the index. In the Ensembl primary assembly trial all 25 chromosome lengths
-agreed, but only ten whole sequences matched. The reader saves the computed digests atomically in `<path.fa>.refget.json`
-and invalidates them when the size or modification time of the FASTA or index changes. On a read-only
-volume it logs once and shares the digests in memory across readers in the process.
+agreed, but only ten whole sequences matched.
+
+The reader saves computed digests atomically in `<path.fa>.refget.json`. It records the size,
+modification time (mtime), status-change time (ctime) and inode number of both the FASTA and its
+index, with both times in nanoseconds. A change to any of these values invalidates the cached digests.
+Restoring the mtime after a same-size in-place edit still exposes the edit if ctime advances.
+Replacing or restoring a file with a different inode also triggers a re-hash. On a filesystem
+where ctime stays the same, a same-size in-place edit with the mtime restored can go undetected.
+A copy or restore that reproduces all four values can likewise leave stale digests in use.
+
+Older caches record only size and mtime. The reader re-hashes each requested contig once and
+writes the new key when it saves the digest. On a read-only volume it logs once and shares
+the digests in memory across readers in the process. Concurrent
+requests for the same contig share one hash. Different contigs can hash in parallel, including while
+a completed digest is being written. One writer collects the digests that arrive during publication
+and saves them before it finishes.
+
+Both `.fai` and `.refget.json` take the process umask on creation (`0644` under umask `022`)
+and keep their existing mode on replacement. The digest sidecars written by 0.10 are `0600`,
+so re-hashing leaves those files private. To share one with the reference's group, run
+`chmod g+r` on the `.refget.json` file once. Later cache refreshes keep that permission.
 
 To plan an offline run, ask about the chromosomes its indels use. With a local FASTA, the mapping
 is keyed by canonical chromosome (`MT` for `chrM`). Each frozen `FastaContigIdentity` gives `chrom`,
@@ -804,6 +841,14 @@ at the contig length includes the final base. An interval outside those bounds r
 with the chromosome and its verified length. `SequenceProxy.subsequence` returns `None` for that
 read and memoizes only complete answers. This length check also applies to replies from seqrepo.
 
+If the FASTA or its index disappears or becomes unreadable, the affected read returns `None`,
+even for a previously memoized interval whose file stamps can no longer be checked. The diagnostic
+names the file and the filesystem error class. A run remembers the failed interval and can still
+read other intervals if access returns. A later run can retry the same interval. If every REF read
+fails, enrich records the check as `unreachable`, including under `--offline`. Ensembl withholds a
+locus whose anchor it cannot read. An invalid FASTA URI still raises `FastaConfigurationError`
+(a `ValueError`) when the reference is opened.
+
 Indel alignment reads the upstream flank and the entire REF span together. On GRCh38, an input such
 as `MT:16599 A>AA` therefore has no normalized spelling. The same applies to a deletion anchored at
 the last MT base whose REF extends beyond it. The placement witness leaves a comparison that needs
@@ -821,8 +866,6 @@ refget digest. The reader skips alt, patch and unplaced contigs. Unpack the FAST
 `<path>.fai` beside it and prints the index path and contig count. `samtools faidx PATH` writes the
 equivalent five-column index. Python hosts can call `just_dna_enricher.fasta.write_fasta_index(path)`
 to get the index path. A malformed FASTA raises `FastaConfigurationError` and preserves any existing index.
-Each successful write gives the index the permissions of an ordinary file created under the process’s
-umask, including when rebuilding an existing index.
 
 Indexing reads the FASTA once. The first full `contig_identity()` pass took 393 s here and later
 calls read the cached digests. UCSC's `hg38.fa` and
@@ -884,7 +927,13 @@ coord but no rsid), runs a **first-hit-wins chain**, and writes/merges `resoluti
 1. **Existing / human rows** — a `resolution.csv` already beside the spec is authoritative and never
    clobbered; a `variant_key` it already covers is skipped by the chain.
 2. **Local cache** (offline) — `locations.resolve_ensembl_reference` locates a cache; `resolver.lookup_loci`
-   runs the DuckDB lookups (`rsid → [loci]`, `pos → rsid`). Source `cache`.
+   runs the DuckDB lookups (`rsid → [loci]`, `pos → rsid`). Source `cache`. A failed core read raises
+   `resolver.EnsemblReferenceUnavailable`. In `enrich`, the warning names the subjects, DuckDB's reason
+   and the file when DuckDB identifies one. Remove that file, then run
+   `just-dna-enricher cache pull --only ensembl`. A pull can keep a present file with the expected size
+   and a readable footer even when a data page is damaged. The next enabled link gets the subjects. The
+   dbSNP history lane requires a completed core lookup that found the rsID absent. A run that only
+   checks authored rsID/coordinate pairs warns and records the check as unrun.
 3. **HF snapshot** — if no cache is present and not `offline`/`download=False`, `download.ensure_snapshot`
    fetches the parquet slice (populates the cache read in step 2). The snapshot is *a static slice of
    popular rsIDs*, not a canonical reference — same pains as any source (incompleteness, versions,
@@ -897,7 +946,12 @@ coord but no rsid), runs a **first-hit-wins chain**, and writes/merges `resoluti
    alleles while Ensembl carries every dbSNP allele — so a variant both caches know keeps the Ensembl
    `alts` and `source="cache"`, and **no already-compiled module's `artifact.digest` moves**. ClinVar
    is a complementary reference (4.4M clinically-curated records, 1.54M with no rsid) that makes an
-   offline clinical enrich possible without provisioning the 14 GB dbSNP cache.
+   offline clinical enrich possible without provisioning the 14 GB dbSNP cache. A failed local locus read
+   raises `clinvar.ClinVarReferenceUnavailable`. The link warns with the affected subject keys and
+   DuckDB’s reason. When DuckDB names the file, remove it and run `just-dna-enricher cache pull --only clinvar`.
+   Offline with ClinVar as the only reference (RM508), unplaced rsIDs enter `unreachable_rsids` and get
+   no new resolution row. Re-derivation keeps their recorded rows byte for byte. Strict refuses if any
+   subject still lacks a placement.
 5. **Live Ensembl** — for rsIDs every cache missed, `ensembl.EnsemblResolver.resolve_rsid`
    (REST). Source `ensembl-rest`; a row written before 0.8 may carry `ensembl-graphql`, the retired
    leg's. It has **four**
@@ -1051,7 +1105,9 @@ including their CSV quoting, line endings and provenance. An unselected gap stay
 An empty Python list selects no subjects. If a historical header omits a column with a non-null
 default, such as `locus_index`, and a fresh answer needs a different value in that column,
 the run refuses before committing.
-A full re-derivation can write the column across the table.
+A full re-derivation can write the column across the table once every recorded subject can be
+re-asked. If an unreadable Ensembl core forces the run to carry rows under that historical header,
+repair the named file before retrying.
 
 `verify_written_only=True` (`--verify-written-only`) independently limits row checks to the fresh
 resolution rows. This includes ordinary gap fills and rows answered again with identical facts.
@@ -1078,11 +1134,12 @@ because provenance columns can change on every run.
   rsID, Ensembl's or ClinVar's, was not read, so the rsID is carried rather than erased), a link asked and no usable answer,
   or every answer rejected by the hosting filter with a recorded placement standing (RM382). Each reason
   names its own remedy.
-* **The drift label has seven arms (RM394, `rederive_words.DRIFT_CASES`)**: `respelled`, `gained_allele`
+* **The drift label has eight arms (RM394, `rederive_words.DRIFT_CASES`)**: `respelled`, `gained_allele`
   (every recorded event still answered and the source names one more: `A` → `A,T`, 94 subjects across the
   examples' 0.8 regeneration), `lost_allele`, `gained_rsid` (a coordinate-only subject's rsID newly
   named), `renamed` (the same events under another rsID or none), `moved` (an event on each side the other
-  does not name, or another build) and `undecided`. `SubjectDrift.case` carries the arm and
+  does not name, or another build), `lost_placement` (a re-derivation that replaces a placement
+  with an answered miss, RM501) and `undecided`. `SubjectDrift.case` carries the arm and
   `SubjectDrift.respelled` reads it as before: `True` respelled, `None` undecided, `False` every arm where
   the source's answer changed. One drift warning counts the changed subjects by arm.
 * **A recorded locus on a patch or alt contig is left out of the comparison (RM400).** A table live REST
@@ -1256,10 +1313,8 @@ enrichment the other links can still complete.
 zero egress**). Every filled row records the link that won in `source`, so the compiler can surface
 `resolution_sources` in the manifest.
 
-**Modes.** `best_effort` fills what it can and records the rest as `status="not_found"` rows (a warning,
-not a failure). `strict` raises `EnrichmentError` unless every in-scope variant resolves to a position —
-the network analogue of the compiler's `strict=True` — **and** unless every authored `ref` agrees with
-the reference sequence. The reference check is raised *first*, deliberately: a row contradicting the
+**Modes.** `best_effort` fills what it can and records an answered absence as `status="not_found"`.
+`strict` raises `EnrichmentError` for an unresolved in-scope variant, a could-not-ask one included. It also refuses when an authored `ref` disagrees with the reference sequence. The reference check is raised *first*, deliberately: a row contradicting the
 genome is a worse diagnosis than a row the chain could not find, so it should be the error the author
 sees. `EnrichmentResult` carries `rows`,
 `unresolved` (variant_keys with no position), `sources`, `mode`, and a `fully_resolved` property.
@@ -1271,10 +1326,20 @@ the key stays `unresolved`, so `strict` still refuses and `best_effort` still wa
 a source said no — and **`EnrichmentResult.unreachable_rsids`** names them. That list is deliberately
 separate from `unresolved`, which says a key has no position and is silent about why: a key that failed
 because egress broke and one with genuinely no locus to find are the same entry there, and only one of
-them is worth re-running. Empty under `--offline`, since nothing was asked. It warns in **both** modes
+them is worth re-running. Under `--offline` it also names rsIDs whose installed dbSNP history snapshot could not be read. It warns in **both** modes
 and `strict` does not escalate it — no authored edit clears a failed request (P5), and the `not_covered`
 and VRS-coverage findings are the same class. The argument was already four lines below in the same
 function, where the non-GRCh38 branch declines to write `not_found` for precisely this reason.
+
+**An unreadable Ensembl core leaves its offline batch unchecked (RM505, 0.11).** A local ClinVar
+placement still counts. For each remaining rsID that needed coordinates, both modes report
+`unreachable_rsids` and write no new resolution row. Those keys stay in `unresolved`, so `best_effort`
+warns and `strict` refuses and commits nothing (`@unreachable-not-absent`). A re-derivation keeps the
+recorded rows byte for byte, and with every subject placed by a carried row `strict` has nothing to refuse. Both readers translate through
+`parquet_reads.reading_snapshot(lane, unavailable)`, which re-raises a read failure that
+`parquet_reads.is_parquet_read_failure` recognises (DuckDB's I/O and invalid-input errors, and the untyped Thrift
+page-header and footer-length ones) as the lane's `*ReferenceUnavailable`, and lets any other `duckdb.Error` through. For a coordinate-only subject, the authored coordinate still stands and
+a re-derivation keeps a previously back-filled rsID when its map could not be read.
 
 **A `not_found` row also says something false when the source ANSWERED and the alleles did not match
 (S85, 0.7).** That is a fourth state, and until it was named the row was byte-identical to a genuine
@@ -1302,7 +1367,7 @@ gets no row. A later link's placement is recorded in `superseded_answers`, with 
 **Three more states are named since 0.8 (RM272)**, each an rsID that is also in `unresolved` and in
 exactly one of these lists, because each has a different remedy:
 
-- `unanchored_rsids` — live Ensembl answered with a one-sided indel whose anchor base could not be read
+- `unanchored_rsids` — live Ensembl or the offline dbSNP unsupported archive supplied a one-sided indel whose anchor base could not be read
   (RM268), so no row is written. **Transient**: re-run where the GRCh38 reference can be read.
 - `non_nucleotide_rsids` — every allele the snapshot and live Ensembl gave is not a base
   (`dbSNP_novariation`, `<.>`, an `N` run; RM271), and the row is written `not_found`. **Permanent**:
@@ -1846,9 +1911,10 @@ A backwards span raises `ValueError`.
 | `None` | No matching change is known and some of the span is uncovered. Keeping the table on the strength of this answer would treat missing evidence as a measurement. |
 
 `rederive_reasons` returns a `RederiveReasons` record with two tuples in release order. Each pair
-in `.changes` gives the enricher release and a frozen `DerivationChange` with its table, cause
-and roadmap items. For `lane_moved`, it also gives the cache lane and its old and new release labels. In 0.8.0 the old Ensembl snapshot stated no
-label, so `old_release` is `None` even though the move is known. For `derivation_corrected`, the
+in `.changes` gives the enricher release and a frozen `DerivationChange` with its table, a cause from
+`VALID_ENRICHER_DERIVATION_CAUSES` and the `RoadmapItem` identifiers that explain the change.
+Each stated upstream release is a nonblank `ReleaseLabel`. A `lane_moved` change also gives the
+cache lane and its old and new release labels. In 0.8.0 the old Ensembl snapshot stated no label, so `old_release` is `None` even though the move is known. For `derivation_corrected`, the
 items identify the corrected calculation. The licence table is keyed as `sources.csv` and can
 also be queried as `licensing.csv`. The reach is table-wide. For RM438, for example, the reader
 knows to inspect coordinate-authored rows with a back-filled rsID, but the record supplies no row selector.
@@ -1892,9 +1958,9 @@ provisioned by variable derives the whole set as `{lane.env_var for lane in CACH
 **The status half is `caches.lane_status()` (S91, RM204)**, one `LaneStatus` per lane in registry
 order, and `cache status` renders it — a consumer serving the same answer over HTTP reads the function
 rather than re-writing the loop, which is two projections of one registry. Its `state` is one of
-`LANE_STATES`, four since 0.9: `present`, `absent`, **`occupied`** — the place the lane looks exists, is
+`LANE_STATES`: `present`, `absent`, **`occupied`** — the place the lane looks exists, is
 non-empty and holds no snapshot (a build that failed after its downloads, a payload deleted beside its
-`release.json`, a stray `.part`, a foreign parquet) — and **`stale`**. `occupied` used to print as
+`release.json`, a stray `.part`, a foreign parquet) — **`stale`**, or **`unreadable`**. `occupied` used to print as
 `absent`, which sends an operator to run a pull that `prepare` is going to refuse, since provisioning
 never deletes. `stale` (0.9, review round 1) is a derived lane on disk whose parents moved under it:
 its `CacheLane.stale_reason` (each parent's path as this call resolved it, the call's `locations`
@@ -1910,6 +1976,13 @@ refused index present. A named lane is judged before any unnamed lane of the cal
 the lane's `env_var` if set, else the default), `release` is what the snapshot names, and
 `release_unreadable` is the present-and-unreadable `release.json` — a provenance failure, not a data
 failure.
+When the account cannot inspect the directory or a payload, `state="unreadable"` (0.11)
+withholds the path, release and size. `looked_in` identifies the selected location.
+`unreadable_reason` names the failed path and the operating system's error. A failure while
+measuring the installed size or checking a derived lane's parent also withholds the judgement.
+Other lanes still get their own status. Restore the account's access and retry the command.
+Pull and prepare report a failed local inspection before treating the target as provisionable.
+
 **A host that configures lane paths itself passes them (S154, RM443):** `lane_status(lanes=None,
 locations={name: path_or_None})`. A named lane is resolved with that path and `load_dotenv_file=False`
 and reports it as `looked_in`; `None` is the lane's own ladder (its variable if exported, else the
@@ -1937,6 +2010,7 @@ service* below). Pre-provisioning is therefore a deployment step, not an optimiz
 | Cache | Subdir | Override | `ensure_*` | Published at | Serves |
 |---|---|---|---|---|---|
 | **Ensembl** | `ensembl_variations/` | `$JUST_DNA_ENSEMBL_CACHE` | `ensure_snapshot` | `just-dna-seq/ensembl_variations_split` (since 0.8; built by prepare-annotations) | rsID → coordinate (`enrich`) |
+| **dbSNP history** ✅ | `dbsnp_history/` | `$JUST_DNA_DBSNP_HISTORY_CACHE` | `ensure_dbsnp_history_snapshot` | `just-dna-seq/dbsnp_history` | historical rsID → final targets or last GRCh38 placement |
 | **Ensembl rsID index** ⛓ | `ensembl_rsid_index/` | `$JUST_DNA_ENSEMBL_RSID_INDEX_CACHE` | **none — derived** | **not published, deliberately** (local only, RM431) | rsID → (chrom, start) over the Ensembl core, so `lookup_loci` by rsID reads a row group or two (`cache rebuild --only ensembl_rsid_index`) |
 | **ClinVar** | `clinvar/` | `$JUST_DNA_CLINVAR_CACHE` | `ensure_clinvar_snapshot` | `just-dna-seq/clinvar` | records + `citations/` (`enrich`, `draft-panel`) |
 | **gnomAD constraint** | `gnomad_constraint/` | `$JUST_DNA_GNOMAD_CONSTRAINT_CACHE` | `ensure_constraint_snapshot` | `just-dna-seq/gnomad_constraint` | v4.1 gene constraint (`gene-metrics`) |
@@ -1984,26 +2058,45 @@ headers. Their original bytes live under `data/`. The root carries the tagged li
 `ipd-imgt-hla build` with the path to `Allelelist.txt` beside `Deleted_alleles.txt` and `LICENCE.md`.
 
 For Python callers, `locations.default_ipd_imgt_hla_cache_dir` gives the default lane directory.
-`resolve_ipd_imgt_hla_reference` returns the selected directory if both lists, the licence and the
-release record exist, or `None` if any file is missing. `IpdHlaClient.fetch` reads a file from the
-pinned tag. `load_lists` verifies the installed files against the snapshot before returning
-`AlleleLists`, which carries the assigned names, deletion descriptions and attribution.
+On every resolve, `locations.resolve_ipd_imgt_hla_reference` hashes both lists against the per-file
+`source_sha256` map in `release.json` and the installed `LICENSE.txt` against `license_sha256`.
+It returns the selected directory when the files match, or `None` otherwise.
+`locations.ipd_imgt_hla_reference_with_reason` also returns the reason a copy failed verification. For a damaged copy,
+`cache status` reports `occupied` and names the snapshot path and the failed file. `cache pull`
+and `cache prepare` report the same reason and leave the files available for inspection. Move the
+damaged copy aside and run `cache pull --only ipd_imgt_hla` to provision a fresh copy.
+`enrich` records `no_reference` and that reason for the HLA check, including offline. If a filesystem operation fails, `enrich` records `unreachable` and the path and error instead.
+The run completes with `hla_assignment.findings=None` and without attributing an answer to IPD.
+The check itself is `ipd_imgt_hla_snapshot.read_payload`, which returns the release and the verified
+bytes, and `ipd_imgt_hla_snapshot.payload_problem`, which returns the first file that fails, or `None`;
+`load_lists` reads through it before returning `AlleleLists`, which carries the assigned names, deletion
+descriptions and attribution.
+`IpdHlaClient.fetch` reads a file from the pinned tag. `load_lists` parses the bytes it verified
+and checks the lists’ release before returning the assigned names, deletion descriptions and attribution.
 
-For a module naming HLA alleles, `enrich` reads `allele_function.csv`, compares the gene symbol
-case-insensitively and preserves the allele fields and expression suffix. The verification detail
-names the table that supplied the roster. A load error, including a scaffold placeholder, skips
+For each authored table whose model pairs a gene with a haplotype name, `enrich` checks that
+name when the gene has the `HLA-` prefix (case-insensitive) and the name matches RM334's grammar.
+The check reads `HAPLOTYPE_NAME_COLUMNS` directly on every registered table kind. An empty
+declaration skips the table. It reads `allele_function.csv`'s `allele`, `haplotypes.csv`'s `haplotype_name`, and both
+`haplotype_a` and `haplotype_b` in `diplotypes.csv`. It preserves the allele fields and
+expression suffix. A haplotype with an unstated gene stays outside the check.
+The verification detail names each table successfully read. A load error, including a scaffold placeholder, skips
 the HLA check with the reason in both modes. For a readable roster, `enrich` consults this release and records
 `hla_allele_assignment` in `verification.json`. An exact assignment or a longer assignment with
 the same complete fields witnesses the name. A stated expression suffix must match. A live assignment
 wins if the deleted list also contains that name. An exact deleted name gets the curators' description.
 A name absent from both lists gets a warning naming the release, since a newer release may assign it.
-Both findings warn under `--strict`. With no usable list, the record says why the check could not ask.
+Both findings warn under `--strict`. Each distinct name counts once. The warning and verification
+detail give each affected name's CSV and row wherever it occurs, counting the header as row 1.
+With no usable list, the record says why the check could not ask.
 `--offline` reads a provisioned copy. A module without HLA names makes no request and emits no HLA record.
 
 In Python, `ipd_imgt_hla.authored_names` reads the roster and `check_names` checks it against
 the release. An empty roster returns `None`. With names to check, `HlaAssignmentCheck.findings`
 is zero when all are assigned, positive for deleted or unassigned names, and `None` when the
-reference could not answer. `check_module_names` also records the tables read or an input error.
+reference could not answer. Use `check_module_names` for a module's tables read, row locations
+and input errors. Callers passing a set of names directly to `check_names` or `compare` get
+the release findings for those names.
 
 After an answered check, `record_attribution` credits IPD-IMGT/HLA at the PGx checks' `annotation` layer.
 Its notice carries the curators' three citations and their two conditions, cut from the tagged licence, whose whole text
@@ -2629,7 +2722,8 @@ prevent, and a stale group joins to the wrong variants silently.
   `{}` for an absent record or one naming no groups, and `EnsemblGroupReleaseError` for one that is there
   and cannot be read (not UTF-8 or JSON, not an object, `groups` or a group entry not an object), which
   the readers refuse (review round 1): read as no groups, it ended the sticky selection unsaid. A pull
-  repairs it instead of refusing: `ensure_snapshot` moves the record aside under a dated name
+  leaves a record it lacks permission to read in place and reports the error. When the bytes can be read
+  and the record is malformed, `ensure_snapshot` moves it aside under a dated name
   (`pull-record.json.unreadable-<UTC stamp>`, never deleted), writes a fresh one naming the lane's repository
   and the core files the cache's manifest attests (no list without one; never an empty list, which reads as a
   finished pull), with no groups and no release digest, and pulls with this call's groups, keeping every file the manifest
@@ -2755,6 +2849,14 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
   replies to one lookup state 2 releases (…); withheld`). `served_from` is withheld when any reply leaves it
   unstated, so `local` beside an unstated reply is `None` (review round 2, F); when every reply states its place
   and they differ, the places are joined in sorted order (`local, remote:<repo>`), since each served its part.
+  Since 0.11 (RM459), the holder sends folded and joined keys too. For each requested column whose
+  local compare folds or splits a stored cell, every reply must state the local
+  `KeyCompare.described` string byte for byte in `compares[column]`. One missing or different
+  description discards the whole proxy lookup, including earlier chunks. The holder asks Hugging
+  Face for all the original keys. With Hugging Face off, it raises `SnapshotRouteUnavailable` on
+  the proxy, naming the column, the needed compare and what the proxy said. A pre-0.35 registry
+  omits `compares` and therefore gives could-not-ask for those keys with Hugging Face off.
+  A column with a whole-cell exact comparison needs no declaration in the reply.
 - **Hugging Face** is read through duckdb's `httpfs`, never through `hf://` (duckdb resolves that to
   `huggingface.co` itself, past `hf_base_url` and the test fence, and a glob over plain HTTP is
   refused). The first read of a lane in a holder asks `GET {hub}/api/datasets/{repo}/revision/main` for
@@ -2844,7 +2946,7 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     every column, in one total order. With the raising reader's semantics (`_snapshot_rows`): an absent or
     unreadable snapshot raises `CivicDraftError` naming it. Remotely: table `civic`, keys `gene` and `rsid`,
     each as asked: the holder reads them as the local reader does (an rsID as the snapshot spells one). A gene is compared by its `key_compare.KEY_COMPARES` entry on every
-    route, so `brca1` answers on Hugging Face as it does locally; the proxy is not asked for a gene (below).
+    route, so `brca1` answers on Hugging Face as it does locally.
   - `clinvar_gkm.lookup_variants(reference, positions) -> dict[tuple[str, int], list[dict]]` and
     `clinvar_gkm.lookup_rsids(reference, rsids) -> dict[str, list[dict]]`: every placement the witness holds at
     each position (contig as `clinvar_gkm.normalize_chrom` spells it) or under each rsID (as `by_rsid` reads
@@ -2863,7 +2965,7 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     `ClinPgxEnrichmentError`. Remotely (lane `clinpgx`, eligible since RM430, gated by ClinPGx's no-sale terms):
     table `annotations`, keys `rsid` and `gene`, each as asked (the holder reads them as the local reader does). A gene is
     compared by its `key_compare.KEY_COMPARES` entry on every route, member by member of the `;`-joined cell (399 of 16,117
-    rows on the 2026-08 snapshot name several); the proxy is not asked for a gene (below).
+    rows on the 2026-08 snapshot name several).
   - `drug_labels.lookup_genes(reference, genes) -> dict[str, list[dict]]` (the pm's reading 4): every
     regulator's label naming each gene, keyed as asked, every column of `drug_labels.parquet` (`LABEL_COLUMNS`,
     unparsed), in one total order. A label names a gene when a member of its `genes` cell does (`CYP2C9; VKORC1`
@@ -2872,7 +2974,7 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     `DrugLabelUnavailable`, an unreadable one `DrugLabelError`. Remotely (lane `drug_labels`, eligible since
     RM430, gated by ClinPGx's no-sale terms): table `drug_labels`, key `genes` (each gene as asked).
     A gene is compared by its `key_compare.KEY_COMPARES` entry on every route, member by member of the cell (361 of 1,433
-    labels on the 2026-08 snapshot name several); the proxy is not asked for a gene (below).
+    labels on the 2026-08 snapshot name several).
   - **The remote compare is the local compare** (the pm, 2026-11-18, fixed as a class).
     `key_compare.KEY_COMPARES` declares snapshot lookup keys by lane, payload table and column.
     `lane_compare(lane, table, column)` reads a declaration. `KeyCompare.fold` compares a gene using
@@ -2894,10 +2996,10 @@ with RemoteSnapshots(declared_use="non_commercial") as snapshots:      # proxy f
     ClinPGx and the drug labels compare the members of their semicolon-joined gene cells.
   - **Remote routes.** `RemoteLane.compare(table, column)` reads the same declaration. `exact` means
     the raw key matches the cell byte for byte. `cell_exact` means the input can be normalized before an
-    exact cell comparison, so an rsID can still go to the proxy. `RemoteLane.proxy_compares(table, columns)`
-    checks the requested columns. A gene lookup requiring a cell fold or split goes to Hugging Face.
-    With Hugging Face off, the holder reports that the lookup could not be asked and gives the comparison's
-    `described` text. Local-only keys in the registry do not extend the proxy protocol.
+    exact cell comparison. An rsID can therefore use an older proxy. Folded gene keys require the
+    proxy to state `by gene_key`. Joined gene keys require `by gene_key, member by member of a ';'-joined cell`.
+    The holder checks each requested column against its own declaration, including on a split lookup.
+    Local-only keys in the registry do not extend the proxy protocol.
     The tests walk every declared key and compare the local and remote answers over fixture snapshots.
 - **`remote_url(base, *parts)`** builds every URL a holder asks; the root `conftest.py` wraps it, so a
   test that would hand duckdb a host other than this machine is refused and recorded like a socket reach.
@@ -2943,10 +3045,28 @@ goes live on a warm run. A changed build makes only that source's old rows ineli
 release bypasses the store for that source for the run. An Ensembl batch sends only its missing rsIDs,
 and an E-utilities batch sends only its missing UIDs.
 
+For a one-sided Ensembl indel, 0.11 stores the anchor position and the padded REF and ALT alleles
+beside the raw REST record. They commit together once every required anchor is available. Each
+anchored mapping belongs to the requested rsID, chromosome, REST start and original allele list
+under the same endpoint, species and Ensembl release.
+
+The resolver checks the stored assembly and the chromosome’s refget accession against its current
+GRCh38 binding. The accession identifies the sequence bytes. A local FASTA must verify its contig
+against that accession to supply a base, so a replay can use the matching answer on a host with
+a different FASTA path or no sequence service. The usual Ensembl release probe still runs.
+
+A 0.10 SQLite file opens in place. If it has only the raw mapping, or the stored anchor belongs to
+another reference, the resolver reads the padding base and saves the refreshed anchor on success.
+When the base is unavailable it withholds the affected mapping. The log and the variant hint name
+the rsID, Ensembl REST and why the stored answer needs a sequence read. Other placeable mappings
+of that rsID still contribute their loci.
+
 `AnswerStore.read` returns the stored answers by key for the requested source and release. `AnswerStore.write`
 persists a batch of answers together, including any explicit absences. `SourceAnswers` scopes these
-operations to a source in the active run. `SourceAnswers.read` counts stored hits, `SourceAnswers.asked`
-counts subjects sent live, and `SourceAnswers.write` saves answers when the release is known.
+operations to a source in the active run. `SourceAnswers.read` counts stored subjects by default.
+The resolver passes `count_subjects=False` for an anchor because the variation already counted as a
+hit. `SourceAnswers.asked` counts subjects sent live, and `SourceAnswers.write` saves answers when
+the release is known.
 
 The scope of a lookup determines its release-probe cost.
 
@@ -2961,7 +3081,8 @@ The scope of a lookup determines its release-probe cost.
   checks the releases again. Remote seqrepo needs zero release probes in every case.
 
 `AnswerRun.current` returns the active run or a fresh one for a standalone call. `AnswerRun.release`
-holds the first probe result for that source, including an unknown release. `AnswerRun.count` adds
+holds the first probe result for that source, including an unknown release. Concurrent callers for
+the same source wait for that probe. Other sources can probe independently. `AnswerRun.count` adds
 subject counts, and `AnswerRun.report` returns one `AnswerUsage` record per source and release.
 `enrichment_answer_run` starts a fresh report even inside an existing run.
 
@@ -2985,8 +3106,11 @@ A subject the source explicitly answers as absent can be served again, including
 no-record response or NCBI's invalid-UID envelope. Refusals, outages, exhausted throttles, unreadable
 bodies and failed sequence reads are asked again. Local seqrepo reads use the existing memory memo.
 VRS normalization can still ask the underlying proxy for metadata or for bases outside its
-prefetched window. A damaged or inaccessible SQLite file logs a warning and the client continues live. SQLite transactions
-and WAL protect simultaneous users on the host. Source terms still apply and the store stays on that host.
+prefetched window. Each store operation opens its own SQLite connection. A busy connection or
+transaction gets one fresh attempt after a 50 ms backoff. Other connections can serve reads during
+the wait. If SQLite is still busy, or the file is damaged or inaccessible, the store logs the reason
+once and the client continues live. Later calls through that store instance bypass SQLite. SQLite
+transactions and WAL protect simultaneous users on the host. Source terms still apply and the store stays on that host.
 
 In Python, `enrich(spec_dir, answer_store=...)` accepts a path, an
 `answer_store.AnswerStore` instance, or `False` to bypass the store. Omit the parameter to use the
@@ -2996,11 +3120,18 @@ you can also put `--no-answer-store` before the command, for example
 `just-dna-enricher --no-answer-store enrich --rederive ./my_module`. The usual resolver chain and
 `--offline` still decide whether a live client is consulted.
 
-`EnrichmentResult.answer_usage` and the CLI report one line per source and release, for example
+`EnrichmentResult.answer_usage` records counts per source and release. With the store enabled,
+the CLI prints one line per record, for example
 `Answer store https://rest.ensembl.org release=ensembl_116 stored=2 live=0`. Counts are subjects
 served from SQLite and subjects asked live. Release probes, HTTP retries and in-memory hits do not
 increment either count. Each seqrepo accession used has its own release line. The `ld-pairs` command
 also reports this split, and its `requests` count excludes pairs served from SQLite.
+
+With the store off by setting, the report prints one line per source asked live, for example
+`Live lookups (answer store off) https://rest.ensembl.org live=2`. The seqrepo line sums the live
+counts across accessions. In Python, `AnswerUsage.store_enabled` records the setting, and
+`answer_usage_lines(result.answer_usage)` yields the same lines as the CLI. A configured store
+that fails still logs its SQLite warning and reports the usual stored and live counts.
 
 `EutilsClient.db_build` reads the requested database's build and returns `None` if it cannot
 establish one. A caller asking `esummary("clinvar", ...)` uses the ClinVar database's own build.
@@ -3013,6 +3144,7 @@ the live VCF header, and ClinVar-GKM reads its own distribution. Neither goes th
 |---|---|---|
 | `Referenced column "clin_sig" not found` | a foreign parquet in `data/` (stale layout, or an old builder) | `cache status`, then move the file aside and rebuild |
 | "present but not queryable" | as above, or a truncated download | remove the file; `cache pull` refetches it |
+| `cache status` says **unreadable** | this account could not inspect the lane or a parent needed for its currency check | check access to the path in the reason, then retry |
 | `cache status` says **occupied** | the directory the lane looks in is non-empty and holds no snapshot — a failed build, a stray `.part`, a foreign file | move it aside (or `cache prune --only <lane>` for a retired file); `prepare` refuses to build over it, by design |
 | `ensure_*` appears to hang | anonymous 429 backoff | set `HF_TOKEN` |
 | a pass says a source was "skipped: --offline and no built snapshot" | exactly what it says | `cache pull`, or `<source> build` |
@@ -3607,9 +3739,10 @@ evidence that something upstream is wrong and silence a problem the author needs
 Rows with no coordinate, and rows whose `ref` is not plain ACGT (a symbolic allele, RM5), are not
 checked — abstaining beats inventing a verdict. Reads are cached by `(accession, start, end)`, so a
 module asking about one locus repeatedly costs one round trip, and the same `SequenceProxy` is shared
-with indel minting so a run builds one proxy in total (or none, when the caller passes one, RM404). Since
-0.9 its lazy build and its memo are under a lock, so parallel runs may share one proxy; the remote read
-is outside the lock, so a thread waits on another only for the dictionary. **The proxy memoizes answers
+with indel minting so a run builds one proxy in total (or none, when the caller passes one, RM404).
+Parallel runs may share one proxy. Callers that need the same reference build wait for its result.
+Building the reference, checking a local FASTA's stamps and reading bases all leave the interval
+memo's lock free. **The proxy memoizes answers
 only** (0.9, RM404): a failed build, a read that raised and a read that came back empty are held by the run
 that saw them. Call `sequences.held_by_one_run(proxy)` once per run and pass the returned view to its readers.
 Passing that view to `held_by_one_run` again returns the same view. The run asks a failed read once and a
@@ -5111,6 +5244,26 @@ a licence**: the service's own note says the file is "available for text mining"
 terms, so `is_open_access` and `license` stay what Europe PMC said. A BioC hit is `quote_source=fulltext`,
 because that column records how far the search reached and not which host served it.
 
+**A body miss settles only on an authored `supplementary_files=false` (RM496, 0.11).**
+The literature pass writes `true` when Europe PMC returns `hasSuppl=Y` in a PMID or DOI search,
+when a preprint file listing carries `metadata.hasSupplements=true`, or when the JATS body contains
+a `<supplementary-material>` element. A search flag of `N`, a preprint flag of `false`, and silence
+all leave the field blank. None establishes that the body was the whole work. Body and abstract hits
+still count. The report names articles whose body misses remain unchecked.
+
+Cited pins with a blank flag can share spare places in a PMID search the pass already needs.
+A complete pre-0.11 pin costs no supplement request. If the shared search fails, the pass retries
+the required PMIDs on their own. A positive back-fill preserves the pinned identifiers and quote
+counts, and a re-derivation that obtains no supplement evidence preserves the stored flag. If you
+ran the review build that wrote Europe PMC negatives as `false`, clear those cells before recompiling.
+The stored value alone cannot distinguish them from authored negatives.
+
+`EuropePmcClient.fetch_article` returns an `ArticleText` with the normalized body and its
+`supplementary_files` flag, or `None` for an absent copy. Pass a PMCID for an article, or the
+repository ID and `preprint=True` for a preprint. The public `fetch_fulltext` and
+`fetch_preprint_fulltext` methods return the text from that same retrieval. The pass honours a
+caller's text-only override or 0.10 client. Its text contributes no supplement evidence of its own.
+
 **An outage is asked again; an absent copy is not (RM258, 0.8).** Both clients now have a three-way
 `fetch_fulltext`: text, `None` for a service that holds no copy (a 404, or BioC's plain-text "no result"
 200 and only that body), and `FulltextUnavailable` for a request that never got an answer (a 5xx, a 429,
@@ -5310,14 +5463,42 @@ assigned* one (`rs2000000000`). For an author these mean opposite things — fix
 variant itself was retracted and the annotation resting on it may be worthless — so the message names
 both readings and asserts neither. Guessing "typo" would send an author to fix the wrong thing.
 
-**`withdrawn` is nevertheless a real vocabulary member, and refuses in both modes.** Nothing automated
-emits it today, which is a limitation of the API rather than of the model, and the member is kept for
-two reasons: a curator who has established a retraction can record it in `resolution.csv` and have the
-tooling honour it, and a future source that *can* tell the two apart starts producing it without a
-vocabulary change — which Principle 3 would otherwise make a one-way door. Its severity is deliberately
-not `absent`'s: a merged or absent rsID leaves the annotation intact (dated, or unserved), while a
-retracted variant may leave it describing nothing, so `withdrawn` is the one resolution finding fatal
-in `best_effort` too.
+**Offline history (RM501).** When the Ensembl snapshot has no record for an rsID and the other
+local links leave it unresolved, enrichment asks the installed dbSNP history lane. A merge places
+the authored rsID using the final target's Ensembl coordinates. If several targets have placements,
+the row stays ambiguous. It keeps the recorded current target when available, otherwise it takes the
+lowest rs-number among candidates the authored genotype can host. The full candidate list travels in `rsid_alternates`. An unsupported
+record with a GRCh38 chromosome ALT supplies its own last placement and marks it `withdrawn`.
+Both compile modes refuse it. A merge without a terminal target, a target without an Ensembl
+placement, an unsupported record without a GRCh38 ALT, and an rsID absent from both history
+archives each get a distinct explanation. Each reason gives the total and up to five rsIDs.
+A read failure also names the affected rsIDs with the same cap. One
+notice covers a missing lane for the run. An unreadable lookup or a one-sided indel without a
+reference anchor withholds the fresh row. A re-derivation that replaces a placement with an answered
+miss reports `lost_placement`.
+
+`resolve_dbsnp_history_reference` locates the tables through the environment override or
+`default_dbsnp_history_cache_dir`. `dbsnp_history_place` names the directory that ladder looks in, whatever it holds: when
+something sits there and no whole snapshot does (a build killed between its members), the offline
+reader treats every miss as could-not-ask rather than absent, so a re-derivation keeps the recorded
+placements; `cache status` calls the same place occupied. Use `dbsnp-history build --source DIR` for local archives or `cache rebuild --only dbsnp_history`.
+For an offline cache rebuild pass `--source dbsnp_history=PATH` pointing at the merged archive beside
+the corresponding unsupported archive. The standalone builder defaults to `data/repro/dbsnp_history`.
+Before either bulk download the builder compares both NCBI `.md5` files with the two known
+build-157 archive digests. It verifies the downloaded bytes against their pinned SHA-256 before
+projection. Local archive pairs need no transport. The build checks the highest update build observed across both archives against 157, hashes both input
+files and commits the release record after both parquets. A merge cycle or a path exceeding 64 edges
+refuses the build. `cache rebuild --only dbsnp_history --publish` downloads, builds and uploads;
+`dbsnp-history publish DIR [--dry-run]` (`dbsnp_history_publish_`) uploads a snapshot already built, as
+`clinvar-gkm publish` does for its lane, and
+`cache pull --only dbsnp_history` acquires a published snapshot. Local placements use the existing
+`cache` link. Unsupported placements carry the dbSNP authority and release. Placed merges carry
+Ensembl as the coordinate authority and its release in `source_release`. The separate
+`dbsnp_history_release` identifies the history lookup and supplies the dbSNP licence label for a
+placed merge. An answered miss also records the history release so strict can tell whether a
+re-derivation with the lane would add evidence. A miss alone contributes no dbSNP licence row.
+Fresh sidecars omit the history column when every row lacks a recorded history read, preserving
+the CSV bytes earlier releases wrote for those runs.
 
 **Report, never repair, and here that is load-bearing.** `weights.parquet` carries both `variant_key`
 and `rsid`; for an rsid-authored row they are the same label. Writing the merged-into id back would be
@@ -6212,6 +6393,10 @@ dropped: `studies.csv` is mandatory grounding, so on a SHOX draft dropping them 
 study at all, and a count is evidence about a paper, never a verdict on a row. ClinVar's own marker, an
 `AssertionMethod` attribute in its XML, is unprobed and would be a builder of its own.
 
+If the drafter cannot read `citations/citations.parquet` for either the PMID links or their
+breadth, it keeps the drafted variants, adds no studies rows and reports the path and filesystem
+error. Once the table is readable, rerunning the draft can fill in the studies.
+
 **The snapshot is found, then provisioned — `--snapshot` used to be required (0.5).** `_resolve_snapshot`
 runs the ladder `enrich()` uses: an explicit path is taken as given (the inject-only escape hatch, and
 what an air-gapped run passes), else the cache locations, else the published snapshot is downloaded unless
@@ -6853,7 +7038,7 @@ and `EnsemblResolver` are the latter, and are exempt from the contract suite for
 | `litvar` | `LitvarError` | `LitvarUnavailable`, `LitvarRetired` (under the one before it) |
 | `mitomap` | `MitomapError` | `MitomapUnavailable`, `MitomapRetired` (under the one before it; a 410, RM361) |
 | `pgx` | `PgxEnrichmentError` | — |
-| `ipd_imgt_hla_build` | `IpdHlaUnavailable` | `IpdHlaRetired` (404/410 on the tagged file) |
+| `ipd_imgt_hla_snapshot`, `ipd_imgt_hla_build` | `IpdHlaUnavailable` | `IpdHlaSnapshotError` (local payload verification failed), `IpdHlaRetired` (404/410 on the tagged file) |
 | `strchive` | `StrchiveError` | `StrchiveUnavailable`, `StrchiveRetired` (under the one before it; a 410, RM361) |
 
 **Three surfaces raise a declared family instead of one type (RM288, 0.8).** `cpic_build.ERRORS`,
@@ -6886,6 +7071,7 @@ caller and `except` order never matters. RM310 was the list shape failing: `cach
 | module | base type | narrowed by |
 |---|---|---|
 | `alphagenome_avi_build` | `AlphaGenomeBuildError` | — |
+| `dbsnp_history_build` | `DbsnpHistoryError` | `DbsnpHistoryRetired` (the archive endpoint retired) |
 | `atlas_protos` | `ProtoFetchError` | — |
 | `civic_build` | `CivicBuildError` | `CivicUnavailable`, `CivicRetired` (under the one before it; a 410, RM361) |
 | `civic_vcf` | `CivicVcfError` | — |
@@ -6898,17 +7084,18 @@ caller and `except` order never matters. RM310 was the list shape failing: `cach
 | `pubmind_build` | `PubMindBuildError` | `PubMindUnavailable`, `PubMindRetired` (under the one before it; a 410, RM361) |
 | `upload` | `PublishRefused` (RM368: every refusal a publish raises) | `ModuleNotPublishable`, `SnapshotNotPublishable` (both still a `FileNotFoundError` within 0.8), `PlanChangedError`, `OrphanedSidecarError`, `RemoteMovedError` (RM386: the repo moved after the plan read it), `PublishCollisionError` → `ToolchainDiffersError` (RM342: the two recorded toolchains differ) |
 
-**Snapshot readers — an absent or unreadable cache, deliberately a `FileNotFoundError`**
+**Snapshot readers — missing files and failed inspections**
 
 | module | base type | narrowed by |
 |---|---|---|
-| `clinvar` | `ClinVarReferenceError` | — |
+| `clinvar` | `ClinVarReferenceError` | `ClinVarReferenceUnavailable` |
 | `download` | `ConstraintReferenceError` | — |
 | `download` | `GatedSnapshotError` | — |
 | `download` | `OpenSnapshotError` | — |
 | `download` | `SnapshotNotPublished` | — |
 | `pubmind` | `PubMindReferenceError` | — |
-| `resolver` | `EnsemblReferenceError` | — |
+| `resolver` | `EnsemblReferenceError` | `EnsemblReferenceUnavailable` |
+| `lane_io` | `LaneInspectionError` (an `OSError` while inspecting a local snapshot, including the failed path) | — |
 | `locations` | `EnsemblGroupReleaseError` (RM437: a split Ensembl group not attested to be the core's release, raised by `ensembl_group_dir`) | — |
 
 **Drafting providers, and the licence gate**
@@ -7058,6 +7245,7 @@ directly to compose passes, inject clients, or run in-process.
 | `mane build` | `mane_build.discover_current_release` + `download_mane_file` + `build_snapshot` (no publish — see *The caches*) |
 | `opentargets build` / `enrich` | `opentargets_build.download_release` + `build_snapshot` (published through `cache rebuild --publish`, RM408) / `opentargets.enrich_opentargets` |
 | `fasta index` | `fasta_commands.fasta_index` calls `fasta.write_fasta_index` |
+| `dbsnp-history build` | `cache_commands.dbsnp_history_build_` runs the dbSNP history rebuild adapter |
 | `ipd-imgt-hla build` | `cache_commands.ipd_imgt_hla_build_` calls `ipd_imgt_hla_build.build_snapshot` |
 | `acmg build` | `acmg_build.build_acmg_snapshot` → `acmg.load_acmg_snapshot` |
 | `draft` | `pgx_draft.draft_gene` |
@@ -7266,7 +7454,7 @@ the checks `enrich()` puts whose findings then survived nowhere at all:
 | `placement_agreement` | `detail=` — up to `DETAIL_LIMIT` disagreements naming both placements, the one-witness count over every placed rsID, and the undecided respellings; and **per row** in `resolution.csv` as `placement_witness` / `placement_verdict` |
 | `rsid_currency` | **per row in `resolution.csv`** — `rsid_status` and `rsid_current` are columns of the written file |
 | `genome_build_agreement` | count only, but its subjects *are* `reference_allele`'s mismatches, so the candidate rows are reachable |
-| `hla_allele_assignment` | `detail=` names the roster table and gives counts and examples by outcome, with the release and deleted-name descriptions when available |
+| `hla_allele_assignment` | `detail=` names the tables read, gives counts and examples by outcome, and locates each finding by table and row, with the release and deleted-name descriptions when available |
 | `clinical_significance` | `detail=` since S70, grouped on `opposed`. Before that: the logger, and nothing else |
 
 The conflicts always existed at runtime — `compare_clin_sig` returns them and every one is logged —

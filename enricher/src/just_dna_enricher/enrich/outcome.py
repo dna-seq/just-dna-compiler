@@ -57,7 +57,7 @@ class SubjectDrift:
     #: reference read), which is never reported as either. The default keeps an older call's `False`.
     respelled: bool | None = False
     #: Which `rederive_words.DRIFT_CASES` member this is (RM394): `respelled` and `moved` split into the
-    #: seven ways a subject's facts move, so an allele the source added reads "gained an allele" rather
+    #: eight ways a subject's facts move, so an allele the source added reads "gained an allele" rather
     #: than "moved". `respelled` is this read through `RESPELLED_BY_CASE`. `None` on construction takes
     #: the arm `respelled` names (an older call), and a case that contradicts `respelled` is refused.
     case: str | None = None
@@ -115,6 +115,8 @@ def _drift_case(
             kept = covers(old_alleles, new_alleles, mint=mint, read_window=read_window)
             nothing_new = covers(new_alleles, old_alleles, mint=mint, read_window=read_window)
     return drift_case(
+        lost_placement=any(r.chrom is not None and r.start is not None for r in before)
+        and not any(r.chrom is not None and r.start is not None for r in after),
         same_build={r.genome_build for r in before} == {r.genome_build for r in after},
         rsids_before=frozenset(r.rsid for r in before),
         rsids_after=frozenset(r.rsid for r in after),
@@ -292,11 +294,11 @@ class EnrichmentResult:
     #
     # `None` — never a coverage of zero — when the pass did not run (`mint_vrs=False`). The house rule.
     vrs: MintResult | None = None
-    # rsIDs the live Ensembl link could not be asked about — a failed request, never an empty answer
+    # rsIDs a live Ensembl request, an offline snapshot read or a dbSNP history lookup could not answer
     # (S20). Separate from `unresolved`, which says a key has no position and is silent about why: a
     # row that failed to resolve because egress broke and one with genuinely no locus to find are the
     # same entry there, and only one of them is worth re-running. Same reason `clin_sig_not_checked`
-    # exists beside an empty conflict list. Empty offline, since nothing was asked in the first place.
+    # exists beside an empty conflict list.
     unreachable_rsids: list[str] = field(default_factory=list)
     # rsIDs **no link was consulted about at all** — the `--offline` run on a machine with no Ensembl
     # and no ClinVar cache, where every link is gated off and there is nothing to ask (RM98). A third
@@ -322,7 +324,7 @@ class EnrichmentResult:
     # another, because the remedy differs. Each rsID here is also in `unresolved` (by its key), which is
     # silent about why; the three lists are disjoint.
     #
-    # `unanchored_rsids`: live Ensembl answered with one-sided indels whose anchor base could not be
+    # `unanchored_rsids`: live Ensembl or offline dbSNP supplied one-sided indels whose anchor could not be
     # read (RM268), so no locus was written. **Transient**: a re-run that can read the reference fixes it.
     unanchored_rsids: list[str] = field(default_factory=list)
     # `non_nucleotide_rsids`: every allele Ensembl gave, in the snapshot and live, is not a base

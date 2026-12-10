@@ -5,10 +5,10 @@ desk epic's answers that set its second batch, the consumers' preview and both r
 here for the record of what 0.10 took in and why. Every item 0.10 scoped shipped, and each record is in
 [ROADMAP_HISTORY.md § The 0.10 minor](../ROADMAP_HISTORY.md#the-010-minor) with its `**Residuals**`; RM471, a patch
 from `main`, shipped inside the same cut. The known issues 0.10 ships with are in
-[INTEGRATION_0_10.md § 4](../INTEGRATION_0_10.md#4-known-issues).
+[INTEGRATION_0_10.md § 4](INTEGRATION_0_10.md#4-known-issues).
 
 **Where its contents went.** RM469 and RM459 (0.11's from the start), the methylation minor and everything after it
-(the VCF 4.4 items, the vocabulary residue, RM149, RM84 and RM67) moved to [ROADMAP_0_11.md](../ROADMAP_0_11.md)
+(the VCF 4.4 items, the vocabulary residue, RM149, RM84 and RM67) moved to [ROADMAP_0_11.md](ROADMAP_0_11.md)
 unchanged but for the file they sit in. The known issues both review rounds placed in 0.11 were filed there as
 RM472 to RM482. [RM_TOC.md](../RM_TOC.md) indexes every item and is where to look one up. Nothing here is edited as
 routine work, the same rule as the rest of this folder.
@@ -126,4 +126,4 @@ Kept here as RM412's split was kept in [ROADMAP_0_9.md](ROADMAP_0_9.md): the rec
 out of this minor. RM459 was filed at the 0.9.0 cut into 0.10's scope (0.9's second known issue). **The pm,
 2026-11-27:** moved to 0.11 under the tic/tac rule, since its fix is the registry's first (its S36, reading
 `KEY_COMPARES`) and what is left here is decided fix work, an odd minor's. The item is open in
-[ROADMAP_0_11.md](../ROADMAP_0_11.md#rm459--with-the-registrys-proxy-set-and-hugging-face-off-a-gene-lookup-on-clinpgx-cpic-drug_labels-or-civic-answers-could-not-ask).
+[ROADMAP_0_11.md](../ROADMAP_HISTORY.md#rm459--with-the-registrys-proxy-set-and-hugging-face-off-a-gene-lookup-on-clinpgx-cpic-drug_labels-or-civic-answers-could-not-ask).

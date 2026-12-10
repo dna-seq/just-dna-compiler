@@ -6,11 +6,17 @@ and the anchor bases are GRCh38 reference bases read from Ensembl's sequence end
 not counts: the expected anchored rows follow from them by the VCF left-anchor rule.
 """
 
+import json
+import sqlite3
+from contextlib import closing
+from pathlib import Path
 from unittest.mock import Mock
 
 import httpx
 import pytest
-from just_dna_enricher.ensembl import EnsemblResolver, _loci_from_rest
+from just_dna_enricher.answer_store import AnswerStore, answer_run
+from just_dna_enricher.ensembl import DEFAULT_REST_ENDPOINT, EnsemblResolver, _loci_from_rest
+from just_dna_enricher.lookup import LookupClients, VariantHint, _lookup_live_loci
 from just_dna_enricher.sequences import SequenceProxy, _left_align
 from just_dna_format.vocab import ALLELE_PATTERN
 from just_dna_format.vrs import refget_accession
@@ -134,6 +140,173 @@ def test_shared_resolver_retries_an_anchor_through_its_sequence_source(
     assert resolver.resolve_rsid("rs8176719") == (loci, "ensembl-rest")
     interval = (refget_accession(chrom), pos - 1, pos)
     assert {call.args for call in proxy.subsequence.call_args_list} == {interval}
+
+
+def test_ensembl_withholds_an_anchor_after_the_fasta_is_unlinked(
+    fasta: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    sequences = SequenceProxy(uri="fasta+" + fasta.as_uri())
+    assert sequences.proxy() is not None
+    fasta.unlink()
+    resolver = EnsemblResolver(sequences=sequences)
+    with httpx.Client(transport=_rest_only({"mappings": [_INSERTION]})) as client:
+        resolver._client = client
+        assert resolver.resolve_rsid("rs8176719") == (None, "ensembl-rest")
+    assert any(str(fasta) in message and "FileNotFoundError" in message for message in caplog.messages)
+
+
+_INDELS = {"rs8176719": _INSERTION, "rs3834129": _DELETION, "rs3917": _MULTI_INSERTION}
+
+
+def _store_resolver(sequences: SequenceProxy | None, *, replay: bool) -> EnsemblResolver:
+    def rest(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/info/data":
+            return httpx.Response(200, json={"releases": [116]})
+        assert not replay, f"replay requested a variation from {request.url}"
+        if request.method == "POST":
+            ids = json.loads(request.content)["ids"]
+            return httpx.Response(200, json={rsid: {"mappings": [_INDELS[rsid]]} for rsid in ids})
+        rsid = request.url.path.rsplit("/", 1)[-1]
+        return httpx.Response(200, json={"mappings": [_INDELS[rsid]]})
+
+    return EnsemblResolver(sequences=sequences, _client=httpx.Client(transport=httpx.MockTransport(rest)))
+
+
+def _reference() -> Mock:
+    intervals = {
+        (refget_accession(chrom), pos - 1, pos): base for (chrom, pos), base in _GRCH38_BASES.items()
+    }
+    proxy = Mock(spec=SequenceProxy)
+    proxy.subsequence.side_effect = lambda accession, start, end: intervals[accession, start, end]
+    return proxy
+
+
+@pytest.mark.parametrize("batch_live", [False, True], ids=["get-then-batch", "batch-then-get"])
+def test_store_replays_the_anchored_answer_without_a_sequence_read(
+    tmp_path: Path, batch_live: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = tmp_path / "answers.sqlite3"
+    reference = _reference()
+    with answer_run(path), closing(_store_resolver(reference, replay=False)) as resolver:
+        live = (
+            dict(resolver.resolve_rsids_batched(list(_INDELS)))
+            if batch_live
+            else {rsid: resolver.resolve_rsid(rsid) for rsid in _INDELS}
+        )
+    assert live == {
+        rsid: (_loci_from_rest({"mappings": [mapping]}, _read_base)[0], "ensembl-rest")
+        for rsid, mapping in _INDELS.items()
+    }
+    assert {call.args for call in reference.subsequence.call_args_list} == {
+        (refget_accession(chrom), pos - 1, pos) for chrom, pos in _GRCH38_BASES
+    }
+    raw = {f"/variation/human/{rsid}": {"mappings": [mapping]} for rsid, mapping in _INDELS.items()}
+    assert AnswerStore(path).read(DEFAULT_REST_ENDPOINT, "ensembl_116", list(raw)) == raw
+    # A host replaying the completed mapping need not even construct the default proxy.
+    monkeypatch.setattr(
+        "just_dna_enricher.ensembl.SequenceProxy", Mock(side_effect=AssertionError("sequence setup"))
+    )
+    with answer_run(path) as run, closing(_store_resolver(None, replay=True)) as resolver:
+        replay = (
+            {rsid: resolver.resolve_rsid(rsid) for rsid in _INDELS}
+            if batch_live
+            else dict(resolver.resolve_rsids_batched(list(_INDELS)))
+        )
+    assert replay == live
+    (usage,) = run.report()
+    assert (usage.stored, usage.live) == (len(_INDELS), 0)
+
+
+def test_raw_only_010_store_explains_the_withhold_then_keeps_the_live_anchor(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = tmp_path / "answers.sqlite3"
+    rsid = "rs8176719"
+    record = {"mappings": [_INDELS[rsid]]}
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("""CREATE TABLE answers (
+            source TEXT NOT NULL, release TEXT NOT NULL, request_key TEXT NOT NULL,
+            answer TEXT NOT NULL, absent INTEGER NOT NULL, stored_at TEXT NOT NULL,
+            PRIMARY KEY (source, release, request_key)
+        ) WITHOUT ROWID""")
+        db.execute(
+            "INSERT INTO answers VALUES (?, ?, ?, ?, 0, CURRENT_TIMESTAMP)",
+            (DEFAULT_REST_ENDPOINT, "ensembl_116", f"/variation/human/{rsid}", json.dumps(record)),
+        )
+    with answer_run(path), closing(_store_resolver(SequenceProxy(offline=True), replay=True)) as resolver:
+        assert resolver.resolve_rsid(rsid) == (None, "ensembl-rest")
+        hint = VariantHint(rsid=rsid)
+        _lookup_live_loci(hint, rsid, LookupClients(ensembl=resolver))
+    assert any(
+        "stored answer predates the anchored form and needs a sequence read" in finding.message
+        and rsid in finding.message
+        and "Ensembl REST" in finding.message
+        for finding in hint.findings
+    )
+    assert {finding.message for finding in hint.findings} <= set(caplog.messages)
+    with answer_run(path), closing(_store_resolver(_reference(), replay=True)) as resolver:
+        live = resolver.resolve_rsid(rsid)
+    assert live == (_loci_from_rest(record, _read_base)[0], "ensembl-rest")
+    with answer_run(path), closing(_store_resolver(SequenceProxy(offline=True), replay=True)) as resolver:
+        assert resolver.resolve_rsid(rsid) == live
+
+
+@pytest.mark.parametrize("failure", [FileNotFoundError, httpx.ReadError])
+def test_raw_only_anchor_read_failure_reports_the_stored_subject(
+    tmp_path: Path, failure: type[Exception], caplog: pytest.LogCaptureFixture
+) -> None:
+    rsid = "rs8176719"
+    store = AnswerStore(tmp_path / "answers.sqlite3")
+    record = {"mappings": [_INDELS[rsid]]}
+    store.write(DEFAULT_REST_ENDPOINT, "ensembl_116", {f"/variation/human/{rsid}": (record, False)})
+    sequences = Mock(spec=SequenceProxy)
+    sequences.subsequence.side_effect = failure("anchor unavailable")
+    with answer_run(store), closing(_store_resolver(sequences, replay=True)) as resolver:
+        assert resolver.resolve_rsid(rsid) == (None, "ensembl-rest")
+    assert any(
+        "stored answer predates the anchored form and needs a sequence read" in line
+        and rsid in line
+        and DEFAULT_REST_ENDPOINT in line
+        for line in caplog.messages
+    )
+
+
+@pytest.mark.parametrize("identity", ["assembly", "accession"])
+def test_changed_reference_identity_requires_a_new_anchor(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, identity: str
+) -> None:
+    path = tmp_path / "answers.sqlite3"
+    rsid = "rs8176719"
+    with answer_run(path), closing(_store_resolver(_reference(), replay=False)) as resolver:
+        live = resolver.resolve_rsid(rsid)
+    # Change just one component of the binding, at the same Ensembl release and raw mapping.
+    if identity == "accession":
+        new_accession = refget_accession(_DELETION["seq_region_name"])
+        monkeypatch.setattr(
+            "just_dna_enricher.ensembl.refget_accession", lambda chrom, build="GRCh38": new_accession
+        )
+    else:
+        with closing(sqlite3.connect(path)) as db, db:
+            db.execute(
+                "UPDATE answers SET answer=json_set(answer, '$.assembly', 'GRCh37') "
+                "WHERE json_extract(answer, '$.assembly')='GRCh38'"
+            )
+    with answer_run(path), closing(_store_resolver(SequenceProxy(offline=True), replay=True)) as resolver:
+        assert resolver.resolve_rsid(rsid) == (None, "ensembl-rest")
+    assert any(
+        "stored anchor belongs to a different reference and needs a sequence read" in line
+        and rsid in line
+        and "Ensembl REST" in line
+        for line in caplog.messages
+    )
+    changed = Mock(spec=SequenceProxy)
+    changed.subsequence.return_value = "A"
+    with answer_run(path), closing(_store_resolver(changed, replay=True)) as resolver:
+        fresh = resolver.resolve_rsid(rsid)
+    assert fresh == (_loci_from_rest({"mappings": [_INSERTION]}, lambda chrom, pos: "A")[0], "ensembl-rest")
+    assert live != fresh
+    with answer_run(path), closing(_store_resolver(SequenceProxy(offline=True), replay=True)) as resolver:
+        assert resolver.resolve_rsid(rsid) == fresh
 
 
 def test_an_answer_with_every_locus_withheld_is_unchecked_not_empty() -> None:

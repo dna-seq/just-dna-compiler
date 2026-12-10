@@ -40,6 +40,7 @@ having said it.
 | `serves` | ✅ | what an operator gets. Rendered by `cache status` |
 | `build_command` | ✅ | the command as typed. **Not derivable from `name`** — there is no `drug_labels build` and no `constraint build`, and `cache status` once printed both |
 | `resolve` | ✅ | identity-checked against `locations.resolve_<name>_reference`. Two lanes sharing one resolver would report a snapshot present under both names |
+| `occupied_reason` | — | explains why the payload at an occupied path failed verification. IPD checks the two list digests and the licence digest (`test_cache_reports_corrupt_payload`). |
 | `default_dir` | ✅ | where `prepare` **writes**. `resolve` cannot answer this — it returns `None` for an absent cache, which is exactly the case provisioning is for |
 | `env_var` | ✅ | the override. The last lane attribute that was a string literal inside its resolver (RM184) |
 | `rebuild` | ✅ | the unattended adapter, or `None` with `unbuilt` stated |
@@ -59,7 +60,7 @@ having said it.
 
 ## The two routes to publishing, and the trap between them
 
-`cache rebuild --publish` walks lanes **that have a `rebuild` adapter**. That is eight of the nine
+`cache rebuild --publish` walks lanes **that have a `rebuild` adapter**. That is eleven of the twelve
 publishable lanes, so it reads like the universal route and is not.
 
 **A lane can be publishable without being rebuildable.** `alphagenome_avi` is: its source is 88.5 GB
@@ -102,6 +103,10 @@ The tests below check each part of the lane. The last two steps also exercise th
       `default_<name>_cache_dir` all exist and are wired into the lane
       (`test_every_lane_resolves_through_the_locations_family`,
       `…pairs_its_resolver_with_the_matching_default_directory`)
+- [ ] a failed directory or payload inspection withholds the verdict and reports the path and
+      operating-system error. Status and prepare exercise every registered resolver
+      (`test_status_and_prepare_withhold_uninspected_lane`), and pull exercises each acquire route
+      (`test_pull_reports_uninspected_default`).
 - [ ] the subdir and the env var are distinct from every other lane's
       (`test_every_lane_names_a_distinct_cache_subdirectory`,
       `test_the_variables_the_module_reads_are_exactly_the_ones_the_lanes_claim`)
@@ -152,7 +157,9 @@ The tests below check each part of the lane. The last two steps also exercise th
 
 **Before calling it shipped**
 - [ ] `just-dna-enricher cache status` shows the lane, and shows it **present** against a real
-      snapshot — not just listed (IPD: `test_operator_build_status_and_terms`)
+      snapshot — not just listed (IPD: `test_operator_build_status_and_terms`). For IPD, damage a built
+      snapshot and check that status, pull and prepare identify the failed file
+      (`test_cache_reports_corrupt_payload`)
 - [ ] every command you added has been **run**, not only unit-tested. RM202's tests all passed
       against a lane no operator could publish, because they asserted the registry rather than
       invoking the CLI. IPD exercises the entry points in `test_builder_command_accepts_a_pin_and_rejects_latest`,

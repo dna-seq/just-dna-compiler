@@ -359,7 +359,7 @@ def _verification_records(
             skipped(
                 "rsid_currency",
                 "offline",
-                detail="dbSNP has no offline merge table, so currency cannot be established locally",
+                detail="the live dbSNP currency check requires a connection",
                 source="dbsnp",
             )
         )

@@ -710,7 +710,7 @@ RECOMMENDED_QTL_STUDY_TYPES: frozenset[str] = frozenset({"eqtl", "sqtl", "pqtl",
 # same vocabulary and a fact-table module importing the authored-DSL module to reach a shared
 # constant is the wrong direction of dependency. `spec.py` re-exports it, the same backward-compat
 # pattern `VALID_CLIN_SIG` and `VALID_DIRECTIONS` already use, so no importer had to change.
-# Null effect on each recommended scale. NR names no scale, so it supplies no comparison.
+#: Null effect on each recommended scale. NR names no scale, so it supplies no comparison.
 EFFECT_MEASURE_NULLS: dict[str, float | None] = {
     "OR": 1,
     "HR": 1,
@@ -885,7 +885,9 @@ VALID_RSID_STATUS: frozenset[str] = frozenset({"live", "merged", "absent", "with
 # What a `provenance_quote`/`provenance_regex` was matched against. The distinction is load-bearing
 # rather than descriptive: a **hit** is conclusive from either source, but a **miss** is only
 # conclusive against fulltext — an abstract that does not contain the phrase says nothing about the
-# body. Collapsing the two would let "not in the 200-word abstract" read as "not in the paper".
+# body. Collapsing the two would let "not in the 200-word abstract" read as "not in the paper". And a
+# fulltext miss is conclusive only when the article explicitly has no supplementary files (RM496): a
+# quote may sit in a supplement the pass never searched, so unknown withholds as "has some" does.
 VALID_QUOTE_SOURCE: frozenset[str] = frozenset({"fulltext", "abstract"})
 
 # How the literature pass's fulltext question ended for one article (RM258). Three answers the two
@@ -1726,6 +1728,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "rsid_without_resolution_label",  # coordinate-authored rows the table knows no rsID for
         "rsid_expanded_to_multiple_loci",  # one authored row became several, because the source says so
         "rsid_genotype_reads_as_two_events",  # the same genotype spells an insertion and a deletion at one site
+        "rsid_ambiguous_one_variant",  # duplicate dbSNP labels on one position-authored variant
         "rsid_ambiguous",  # the table marks the rsID ambiguous; the pick is a pick
         "rsid_coordinate_disagrees",  # an authored rsID+coordinate pair the table contradicts
         "rsid_placements_disagree",  # one rsID placed two ways by two subjects of one table (RM374)

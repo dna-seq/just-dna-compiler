@@ -452,6 +452,7 @@ class ActivityPhenotypeRow(MeasureBinRow):
     """PGx metabolizer phenotype by activity score, per gene (CYP2D6 PM/IM/NM/UM). The score is a
     consumer call (Σ activity×copies over the diplotype); this table only bins it."""
 
+    HAPLOTYPE_NAME_COLUMNS: ClassVar[tuple[str, ...]] = ()
     _EXPECTED_KIND: ClassVar[str] = "activity_score"
     _KEY_FIELDS: ClassVar[tuple[str, ...]] = ("gene",)
 
@@ -495,6 +496,7 @@ class CopyNumberRow(MeasureBinRow):
     spellings of one number. Setting both is an error rather than a precedence rule.
     """
 
+    HAPLOTYPE_NAME_COLUMNS: ClassVar[tuple[str, ...]] = ()
     _EXPECTED_KIND: ClassVar[str] = "copy_number"
     # The modifier is part of the key: SMN1=0 with SMN2=3 vs SMN2=1 are distinct bins, not an overlap.
     # It enters through the **effective** value rather than either column, so the two spellings of one
@@ -598,6 +600,7 @@ class RepeatAlleleRow(MeasureBinRow):
     consumer call (ExpansionHunter / adVNTR / a span genotyper) that MUST state the motif it
     counted."""
 
+    HAPLOTYPE_NAME_COLUMNS: ClassVar[tuple[str, ...]] = ()
     _EXPECTED_KIND: ClassVar[str] = "repeat_count"
     _KEY_FIELDS: ClassVar[tuple[str, ...]] = ("gene", "repeat_unit")
 
@@ -657,6 +660,7 @@ class HeteroplasmyRow(MeasureBinRow):
     key through the derived `variant_key` property rather than one-by-one, so all the identity shapes
     collapse to the format's own notion of which variant a row is about."""
 
+    HAPLOTYPE_NAME_COLUMNS: ClassVar[tuple[str, ...]] = ()
     _EXPECTED_KIND: ClassVar[str] = "allele_fraction"
     _KEY_FIELDS: ClassVar[tuple[str, ...]] = (
         "gene",

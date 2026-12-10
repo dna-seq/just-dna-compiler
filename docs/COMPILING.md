@@ -169,6 +169,40 @@ HLA allele off IPD-IMGT/HLA's grammar on `allele_function.csv`:
 such as a preprint. `reference_examples/longevity_studies` cites one that way and validates.
 [INTEGRATION_0_8.md](history/INTEGRATION_0_8.md) § 2 step 13 is the complete list.
 
+### The refusals new in 0.11
+
+0.11 adds no new kind of refusal to `validate`. What changes is what an offline `enrich` writes into
+`resolution.csv`, which tables the withdrawn check reads, and the words of two strict refusals. Each block below was produced by editing a scratch copy of
+`reference_examples/longevity_studies` (the first, of `apoe_epsilon`) and running `validate`.
+
+**In both modes**, an rsID dbSNP lists as unsupported. 0.11's offline enrichment places it from dbSNP's last
+GRCh38 record and marks it `rsid_status=withdrawn`, which refuses under `best_effort` too, so a module 0.10 only
+warned about (an offline `not_found`) now refuses:
+
+```text
+  error: resolution: rs429358: dbSNP has WITHDRAWN rs429358 — the variant itself was retracted, so the annotation resting on it may be describing nothing. Remove the row or re-key it onto a coordinate; this refuses in best_effort too, unlike a merged or absent rsid.
+```
+
+The remedy is the module's: drop the rsID and keep the coordinates. The check now reads every table resolution
+reads, not `variants.csv` alone: each positional table's `variant_key` and a study's `proxy_rsid` too.
+
+**Under `--strict`**, a cache miss now names its likely cause. A miss the dbSNP history snapshot was never asked
+about says so; one it was asked about says "dbSNP history was read and supplied no placement" instead:
+
+```text
+  error: strict compile: 1 variant(s) have unresolved genomic positions after resolution: rs10455872. A partial artifact would not be byte-reproducible; inject a complete Ensembl reference (ensembl_cache=) or compile without strict. 1 rsID(s) are absent from the snapshot read: rs10455872. dbSNP may have merged or retired them. Re-derive with the dbSNP history snapshot.
+```
+
+**Under `--strict`**, an `ambiguous` row names the correction a sweep can apply, two update rows in
+`overrides.csv`:
+
+```text
+  error: strict resolution: rs10455872: the resolution table marks this rsid ambiguous (candidates: rs10455872,rs999999999). The label is a deterministic pick among equals, not a fact; an all-or-nothing artifact should not rest on it. In overrides.csv, add two update rows for table=resolution.csv, subject=rs10455872, member=0: set field=rsid to the chosen rsID and field=status to resolved, or compile without strict.
+```
+
+The pinned phrases of all three are in [COMPILER.md](COMPILER.md)'s warning-text catalogue, and
+[INTEGRATION_0_11.md](INTEGRATION_0_11.md) § 1.1 to § 1.3 has the whole change.
+
 ## New tables in 0.8
 
 Two authored tables are new, and `studies.csv` gained columns. All of them are optional. A module
@@ -194,7 +228,7 @@ just-dna-compiler compile reference_examples/apoe_klvs_meta ./apoe_klvs_meta
 
 ```text
 compiled: apoe_klvs_meta
-digest: sha256:db38e8e209f6624a139a59009ab4600c6560246027321ed7fc2884313ab16847
+digest: sha256:d28050cdcef3d6d382c0d5991a16734b952cc5403304fb69992c043628ad87b8
 content_signature: sha256:79305ea43a8773e6325f73441b4c0858c3a7669565f8cdaf9f3e13a840a32663
 resolution_mode: best_effort  fully_resolved: True (over 6 variant row(s))
 resolution_signature: sha256:576b454c5050039c6c36f70cbfb1e5c2e91ffb38af5097167662a5636c283c00
@@ -209,7 +243,7 @@ Its output directory holds `meta.parquet` and `meta_resolved.parquet` beside the
 
 Three optional authored additions. A module that states none of them
 compiles to the same bytes as under 0.9; a 0.9 compiler or validator refuses one that states any of them
-([INTEGRATION_0_10.md](INTEGRATION_0_10.md) § 1.0.1).
+([INTEGRATION_0_10.md](history/INTEGRATION_0_10.md) § 1.0.1).
 
 - **`panel_provenance:`** in `module_spec.yaml` records the gene selection a panel was drafted from:
   `genes`, `genes_unmatched`, `significance` and `reference_sha256`. It takes over the three fields of the
@@ -230,7 +264,7 @@ just-dna-enricher draft-panel ./pc_dry --gene HBB --dry-run
 ```
 
 ```text
-would add: variants.csv 98, studies.csv 459 — in pc_dry
+would add: variants.csv 98, studies.csv 460 — in pc_dry
 Paste into module_spec.yaml:
 panel_provenance:
   genes:
@@ -239,7 +273,7 @@ panel_provenance:
   significance:
   - likely_pathogenic
   - pathogenic
-  reference_sha256: sha256:a0984d79c24a6735c6c709142e81672d41c673e3011cafb3ce16d8d5390d6d68
+  reference_sha256: sha256:8cc9d5366fb12f6674d56c06b103780dbb4caeac7d0eb067d82b03ecb066fe8d
 ```
 
 Pasted into a fresh copy of the example, with nothing drafted, the block validates, and `compile` prints the same
@@ -269,15 +303,15 @@ contradicts the size's sign warns, here `increase` on a row whose odds ratio is 
 ```json
 {
   "artifact": {
-    "digest": "sha256:c86809…",
-    "files": [{"name": "haplotypes.parquet", "sha256": "sha256:2beb75…", "size": 12302}, "…"]
+    "digest": "sha256:066b90…",
+    "files": [{"name": "haplotypes.parquet", "sha256": "sha256:106773…", "size": 12888}, "…"]
   },
   "content_signature": "sha256:343333…",
   "compilation": {
     "compile_success": true,
     "compiled_by": null,
-    "compiler_version": "just-dna-compiler 0.10.0",
-    "toolchain": {"polars": "2.1.0", "python": "3.14.8"},
+    "compiler_version": "just-dna-compiler 0.11.0",
+    "toolchain": {"polars": "2.2.0", "python": "3.14.8"},
     "warnings": ["…"]
   }
 }
@@ -312,7 +346,7 @@ just-dna-compiler verify ./out --public-key 'GGorZF2yf8gKfK1XlPoh1c4toqVZmsxoNm3
 
 ```text
 verified: out
-digest: sha256:c868099845720b90b62336b8edd4348b72da24c2a80e97be49e1bf1b63d1feec  files: 3
+digest: sha256:066b9078234b478eeb69914f6ecb3180842216c7cced5544edac5b8d0eef2f85  files: 3
 signature: verified against the pinned key
 ```
 

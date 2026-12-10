@@ -1,19 +1,18 @@
-# Roadmap — 0.11 and later minors
+# Roadmap — 0.12 and later minors
 
-**What this file is.** The open minors' scope: what 0.11 builds, and the methylation minor, undated. Each item states
+**What this file is.** The open minors' scope: what 0.12 builds, and the methylation minor, undated. Each item states
 why it is here. The file is named for the release that will decide its contents, as
-[ROADMAP_0_10.md](history/ROADMAP_0_10.md) was; the 0.11 cut moves it to `docs/history/` and opens the next one with
-what is left. Opened at the 0.10.0 cut (2026-11-28) from ROADMAP_0_10.md's open items and everything after them, plus
-the known issues 0.10's two review rounds placed in 0.11.
+[ROADMAP_0_11.md](history/ROADMAP_0_11.md) was; the 0.12 cut moves it to `docs/history/` and opens the next one with
+what is left. Opened at the 0.11.0 cut (2026-12-10) from ROADMAP_0_11.md's open items and everything after them.
 
 | Minor | Theme | Items |
 |---|---|---|
-| **0.11** | an **odd** minor (fixes and decided work, RELEASE_CYCLE.md § Tic/tac), started at 10–20 decided items | RM469; RM459; 0.10's known issues RM472–RM482; RM486; RM496's honest half |
+| **0.12** | an **even** minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac); the pm opens its scope and interview at the 0.11.0 publish | the pm's list: RM489, RM495, RM496's supplement search, RM497; 0.11's known issues RM506, RM507, RM509, RM510; the residual homes RM511, RM512, RM513 |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
 
 Everything here is **additive under Principles 3/4/8**; an item waiting on a version belongs in
-[ROADMAP_1_0.md](ROADMAP_1_0.md). The 0.10 minor's own record (its scope, the preview and both review rounds'
-placements) is the closed [history/ROADMAP_0_10.md](history/ROADMAP_0_10.md).
+[ROADMAP_1_0.md](ROADMAP_1_0.md). The 0.11 minor's own record (its scope and the items that joined it) is the closed
+[history/ROADMAP_0_11.md](history/ROADMAP_0_11.md).
 
 **Three of these are not work at all.** RM84's own half shipped in the 0.6 PT2 batch, and only the consumer's
 discovery half is open. RM67 is a documented divergence, numbered so it stays findable and does not get re-probed. The
@@ -24,258 +23,17 @@ Indexed in [RM_TOC.md](RM_TOC.md), which is the complete list and the place to l
 
 ---
 
-# 0.11's scope — fixes and decided work
-
-RM469 (decided fix work, built and held on `build/011-rm469`), RM459 (unblocked: the registry shipped its S36 in
-just-dna-registry 0.35.0 on 2026-11-28), and the known issues 0.10 ships with, each placed in 0.11 by the pm on
-2026-11-28 and filed at the cut: RM472 to RM477 and RM479 to RM481 from the two review rounds' known-issue lists, RM478
-(R4's second half) and RM482 (single 4's wider walk). RM486, filed after the cut, joined on 2026-11-29 (the pm): it
-rewords report text a reader greps, which is minor-class. RM496's honest half joined on 2026-12-04 (the pm, sized
-in 197d7d51 on `main`, where its entry was filed): a `fulltext` miss on an article with supplementary files stops
-settling. That makes 15 items. The
-table above is the list to count from; the pm sizes the minor and says when it starts.
-
-## RM469 — the pinned-text walk sees only the texts 0.9 added, so a new text in a module older than 0.9 is held by nothing
-
-**Severity** low · **Status** open — **a minor, 0.11** (the pm, 2026-11-27: decided fix work, so the next odd minor under the tic/tac rule; it may be built early on a branch held for 0.11; from RM461's build) · **Owner** enricher
-(`test_every_new_text_is_pinned.py`, the emitted texts) · **Motivating case** RM461's fourth point, which its build in
-0.9 did not reach · *related* RM461, RM430
-
-**What was seen.** RM461 carried the proxy's `release_unreadable`, split a request on its longest column and made
-`lane_status` refuse a URL, but its fourth point was not built: the walk over every module needs a registry of the
-texts already emitted, and the build counted 387 such texts in 64 modules that no list names. Without one, the walk
-holds only the fragments 0.9's diff added, so a warning text added later to an older module is pinned by nothing.
-
-**What it would be.** A registry of every emitted warning and refusal text, each with the fragment a consumer may
-grep (`@warning-text-is-api`), and the walk over every module held to it by set equality, so a new text with no
-entry fails the suite. Filling it is the bulk of the work; the walk is small once the registry exists.
-
-**Residuals** none yet.
-
-## RM459 — with the registry's proxy set and Hugging Face off, a gene lookup on clinpgx, cpic, drug_labels or civic answers could-not-ask
-
-**Severity** low · **Status** open — **a minor, 0.11; unblocked** (the registry shipped its S36 in just-dna-registry 0.35.0, 2026-11-28; moved from 0.10 by the pm, 2026-11-27, under the tic/tac rule) · **Owner** enricher
-(`remote.RemoteLane.proxy_compares`, `key_compare.KEY_COMPARES`) · **Motivating case** the RM430 follow-up's readings,
-placed by the pm on 2026-11-18 as a 0.9 known issue, filed at the 0.9.0 cut · *related* RM430, RM454
-
-**What 0.9 ships.** The registry's proxy compares a parquet cell exactly. The local readers of four lanes fold a gene
-to its `gene_key` and, on clinpgx and drug_labels, split a `;`-joined cell into members, so the proxy would answer a
-gene lookup short (399 of 16,117 ClinPGx rows and 361 of 1,433 drug labels sit in joined cells). The holder therefore
-passes the proxy over for a key column whose compare folds or splits (`RemoteLane.proxy_compares`) and asks Hugging
-Face (`route` says `hf`). With `RemoteSnapshots(huggingface=False)` and a proxy set, those four lanes answer a gene
-lookup as could-not-ask (`SnapshotRouteUnavailable`, the reason naming the compare), pinned by a test. Lookups by
-rsID or position are not affected: their keys are normalized before the query and stored in that form.
-
-**The fix is the registry's first.** The registry decided (its S36, 2026-11-18) to read
-`just_dna_enricher.key_compare.KEY_COMPARES` from its release that floors 0.9 and to fold and split as the local
-readers do. Once it does, the holder may send those keys to the proxy again. That needs a way to tell a folding proxy
-from an exact one (a field in the lane reply, or a registry version), which is this item's design question, and
-`KEY_COMPARES` stays stable meanwhile: it is now read outside this repository.
-
-**The registry's half shipped, 2026-11-28.** just-dna-registry 0.35.0 (on PyPI, served by both of its servers)
-compares each key column of `POST /lanes/{lane}/{table}` as `KEY_COMPARES` says. What is left here is this item's
-design question: how the holder tells a folding proxy from an exact one before it sends those keys again.
-
-**Residuals** none yet.
-
-## RM472 — the answer store keeps an anchored indel's raw REST record, so a replay with no sequence service withholds what the live run anchored
-
-**Severity** low · **Status** open — **a minor, 0.11** (a known issue of 0.10, review round 1's single 1, placed by the pm
-2026-11-28; filed at the 0.10.0 cut) · **Owner** enricher (`ensembl`, `answer_store`) · **Motivating case** 0.10
-review round 1 (Argon; read at `ensembl.py:302-320`) · *related* RM468, RM385
-
-**What was seen.** RM468's store keeps the Ensembl REST record as the source answered it. For an indel the live run
-then anchors that record against the reference (the padding base REST leaves out). A replay from the store with no
-sequence service configured has the raw record and no base to anchor it with, so the subject answers could-not-ask
-where the live run answered. It is a withhold, never a wrong answer, and the host that asked for the store reads a
-local FASTA (RM385), so the case needs a store shared with a host that has none.
-
-**What it would be.** Store the anchored answer beside the raw one, or record that the replay needs a sequence read and
-say so in the could-not-ask reason. Either keeps the store's promise that a replay answers what the live run answered.
-
-**Residuals** none yet.
-
-## RM473 — a corrupt IPD-IMGT/HLA snapshot reads as present, so status, pull and prepare report a lane enrich then cannot read
-
-**Severity** low · **Status** open — **a minor, 0.11** (a known issue of 0.10, review round 1's single 5, placed by the
-pm 2026-11-28; filed at the 0.10.0 cut) · **Owner** enricher (`locations.resolve_ipd_imgt_hla_reference`,
-`ipd_imgt_hla_build.load_lists`) · **Motivating case** 0.10 review round 1 (Sol; read at `locations.py:1240-1255`) ·
-*related* RM350
-
-**What was seen.** RM350's resolver answers present when the snapshot's files exist. A truncated `Allelelist.txt`, or
-a `release.json` describing other bytes, still reads present in `cache status`, `pull` and `prepare`; `enrich` then
-withholds the HLA check with a reason about the module rather than the snapshot.
-
-**What it would be.** Judge the lane by its payload, as `@a-derived-lane-has-parents-and-an-absent-parent-is-not-an-empty-result`
-asks of every lane: the files' digests against `release.json`'s `source_sha256`, and a reason that names the snapshot.
-
-**Residuals** none yet.
-
-## RM474 — the genotype-mismatch check reads `conclusion` only, so a register that names the wrong genotype goes unchecked
-
-**Severity** low · **Status** open — **a minor, 0.11** (a known issue of 0.10, review round 1's single 8, placed by the
-pm 2026-11-28; filed at the 0.10.0 cut) · **Owner** compiler (`conclusion.py`, the genotype-mismatch check) ·
-**Motivating case** 0.10 review round 1 (Argon; read at `conclusion.py:77`) · *related* RM302
-
-**What was seen.** RM302 added `conclusion_lay` and `conclusion_concise` beside `conclusion`. The check that warns when
-a conclusion names a genotype other than its row's reads `conclusion` alone, so the same slip in either register
-passes. A register is the author's own wording of the same claim, so the check owes it the same reading.
-
-**What it would be.** Run the check over every stated register, and name the register in the warning. Pin the
-phrase (`@warning-text-is-api`).
-
-**Residuals** none yet.
-
-## RM475 — the HLA name check reads `allele_function.csv` only, while diplotype and haplotype names carry HLA names too
-
-**Severity** low · **Status** open — **a minor, 0.11** (decided by the pm 2026-11-28: review round 1's C4, split; 0.10's
-record names the tables it read, the widening is 0.11's; filed at the 0.10.0 cut) · **Owner** enricher
-(`ipd_imgt_hla.authored_names`) · **Motivating case** 0.10 review round 1, C4 (Opus, Sol; read) · *related* RM350,
-RM351
-
-**What was seen.** RM350 checks HLA allele names against IPD-IMGT/HLA's lists where RM334's grammar applies, which is
-`allele_function.csv`. `diplotypes.csv` and `haplotypes.csv` carry HLA names too (RM351 exempts them from the
-definition check), and the assignment check never reads them. Since round 1's fix the record says which tables were
-read, so the narrower answer is stated, not hidden.
-
-**What it would be.** Derive the roster from every column an HLA gene or the HLA grammar can reach
-(`@roster-is-as-wide-as-the-tables-it-reads`), and publish the wider list of tables read.
-
-**Residuals** none yet.
-
-## RM476 — three locks new in 0.10 are held across I/O, and one busy SQLite answer turns the answer store off for the run
-
-**Severity** low · **Status** open — **a minor, 0.11** (a known issue of 0.10, review round 2's R1, placed by the pm
-2026-11-28; filed at the 0.10.0 cut) · **Owner** enricher (`answer_store`, `fasta`, `sequences`) · **Motivating case**
-0.10 review round 2, R1 (three of three runs; read) · *related* RM468, RM385
-
-**What was seen.** `AnswerStore._access` holds its lock over the SQLite connect, a 15 s busy timeout and the
-operation, and one `SQLITE_BUSY` sets `_failed` for the store's life; `AnswerRun.release` runs the HTTP release probe
-under the run lock (RM468). `FastaReference._identity` hashes a whole contig and writes its cache under a shared lock,
-and `SequenceProxy.proxy()` builds the reference and calls `current()` under the proxy lock on every read, where its
-docstring says threads wait only for a dict (RM385). The repository's own rule is `@shared-pacing-gate`: lock the
-bookkeeping, not the work. The cost is latency and a store disabled by one busy answer, never a wrong answer.
-
-**What it would be.** Per-key once-cells for the identity and the release probe, a retry before `_failed`, and an AST
-walk refusing I/O inside a `with lock:` block.
-
-**Residuals** none yet.
-
-## RM477 — `layout.atomic_writer` writes every sidecar 0600, so a second account cannot read what the first wrote
-
-**Severity** low · **Status** open — **a minor, 0.11** (a known issue of 0.10, review round 2's R2, placed by the pm
-2026-11-28: fixed at the writer, the class; filed at the 0.10.0 cut) · **Owner** format (`layout.atomic_writer`) ·
-**Motivating case** 0.10 review round 2, R2 (two of three runs; ran) · *related* RM385
-
-**What was seen.** Round 1's C7 made `fasta index` write the `.fai` with the mode of the file it replaces. The
-`.refget.json` identity cache beside a FASTA goes through `layout.atomic_writer`, which stages in a 0600 temporary
-file and renames it into place, so a second account on the host cannot read the cache, re-hashes the whole reference
-(about 155 s on GRCh38) and replaces it with a 0600 copy of its own. The writer is older than 0.10 and every sidecar
-it writes is 0600.
-
-**What it would be.** The writer takes the mode of the file it replaces, or the process umask for a new one, for every
-caller at once. A test reads the mode back for each writer.
-
-**Residuals** none yet.
-
-## RM478 — the tag tests skip when the clone has no tags, and nothing turns that skip into a failure in CI
-
-**Severity** low · **Status** open — **a minor, 0.11** (review round 2's R4, second half, placed by the pm 2026-11-28;
-filed at the 0.10.0 cut) · **Owner** the suite (`conftest.release_tags`) and `.github/workflows/ci.yml` ·
-**Motivating case** 0.10 review round 2, R4 (two of three runs; read) · *related* RM441, RM399, RM435
-
-**What was seen.** `release_tags` answers `[]` on a shallow clone, and the tests built on it skip: the old-reader
-breaks test, the public-name walk, the tag half of `test_derivation_records` (RM399, RM441), the v0.9.0 half of
-`test_study_effect_direction` (RM435) and `test_first_seen`. 0.10 made CI check out with `fetch-depth: 0` and tags, so
-they run there now, but a checkout that loses the tags again would turn them back into skips with a green run.
-
-**What it would be.** An environment flag CI sets, under which an empty tag list fails instead of skipping.
-
-**Residuals** none yet.
-
-## RM479 — a FASTA removed in the middle of a run raises `FileNotFoundError` where the read should withhold
-
-**Severity** low · **Status** open — **a minor, 0.11** (a known issue of 0.10, review round 2's R5, placed by the pm
-2026-11-28; filed at the 0.10.0 cut) · **Owner** enricher (`sequences.SequenceProxy`, `fasta`) · **Motivating case**
-0.10 review round 2, R5 (two of three runs; ran) · *related* RM385
-
-**What was seen.** Once the local FASTA is unlinked mid-run, `subsequence` raises from `proxy()` → `current()` →
-`stat`, outside the try that turns a failed read into could-not-ask (`sequences.py:172`). The entry points are enrich,
-CIViC and CPIC drafting and Ensembl anchoring. Round 1's single 9 (a bad URI's documented `ValueError`) is a
-different trigger.
-
-**What it would be.** An `OSError` from the reference's `stat` or read is a could-not-ask for that read, with a reason
-naming the file, as an outage of a remote sequence service already is.
-
-**Residuals** none yet.
-
-## RM480 — the FASTA identity cache is keyed on size and mtime only, so an edited base under a restored mtime reads as bound
-
-**Severity** low · **Status** open — **a minor, 0.11** (a known issue of 0.10, review round 2's R6, placed by the pm
-2026-11-28; filed at the 0.10.0 cut) · **Owner** enricher (`fasta.FastaReference._identity`) · **Motivating case**
-0.10 review round 2, R6 (two of three runs; ran) · *related* RM385
-
-**What was seen.** RM385 caches each contig's refget digest in `.refget.json`, keyed on the file's `(size,
-mtime_ns)`. A base overwritten in place with the mtime restored leaves the key unchanged, and a fresh reader still says
-`bound` and serves the edited base. RM385's entry and ENRICHER.md state the key, not this consequence. Design-level:
-it needs a deliberate edit to reach.
-
-**What it would be.** Add `st_ctime_ns` and `st_ino` to the key, which an in-place edit moves, and say in ENRICHER.md
-what the cache does and does not notice.
-
-**Residuals** none yet.
-
-## RM481 — one mirrored site gets two contradictory sentences, "is not filled" and "so both are filled as before"
-
-**Severity** low · **Status** open — **a minor, 0.11** (a known issue of 0.10, review round 2's single 2, placed by the
-pm 2026-11-28; older than 0.10; filed at the 0.10.0 cut) · **Owner** compiler (`resolution`, the mirrored-site
-settlement) · **Motivating case** 0.10 review round 2 (Grok; ran on `11:108256251:CT:C`) · *related* RM460, RM449
-
-**What was seen.** The mirrored-site settlement is recorded before the claimed-row filter (`resolution.py:206-213`
-against `:221-243`), so a module can get both "is not filled on 11:108256251:CT:C" and "so both are filled as
-before" for one site, counted twice. RM460 moved both sentences onto `rsid_genotype_reads_as_two_events`, so the
-contradiction now sits under one code; it is older than 0.10.
-
-**What it would be.** Settle after the filter, one sentence per site, and a test asserting that no site is named by
-two sentences of that code.
-
-**Residuals** none yet.
-
-## RM482 — the public-name walk sees classes and functions, so a new constant or type alias ships undocumented
-
-**Severity** low · **Status** open — **a minor, 0.11** (review round 2's single 4, placed by the pm 2026-11-28; filed at
-the 0.10.0 cut) · **Owner** the suite (round 1's C6 walk over new public names since the tag) · **Motivating case**
-0.10 review round 2 (Sol; read) · *related* RM385, RM468, RM294, RM460
-
-**What was seen.** Round 1's C6 added a walk refusing a new public class or function with no docstring or reference
-line. It does not see module-level constants or type aliases, and five shipped in 0.10 that way: `FASTA_SCHEME` and
-`VALID_FASTA_CONTIG_STATUS` (RM385), `StoreSetting` (RM468), `REPEAT_GRADE_FACT_FIELDS` (RM294; removed before the publish with its table, RM498) and
-`ALL_SPELLINGS_CLAIMED_CODE` (RM460; removed before the publish, desk #469). The 0.10.0 cut documents the rest by
-hand.
-
-**What it would be.** Widen the walk to every new public module-level name, so the next one fails the suite.
-
-**Residuals** none yet.
-
-## RM486 — `--no-answer-store` still prints `Answer store … stored=0 live=1` lines, so a bypassed run reads as if the store ran
-
-**Severity** low · **Status** open — **a minor, 0.11** (the pm, 2026-11-29: it rewords report text a reader greps, minor-class by
-`@warning-text-is-api`; the lead, filed 2026-11-28) · **Owner**
-enricher (`answer_store.AnswerUsage.__str__`, the enrichment report) · **Motivating case** the 0.10.0 cut's docs
-pass, re-running ENRICHING's answer-store example · *related* RM468
-
-**What was seen.** With `--no-answer-store`, the enrichment report still prints one `Answer store <source>
-release=unknown stored=0 live=1` line per source. The counts are true (every subject was asked live and no release
-was probed), but the line names a store that was not open, so a reader takes it for a store that missed.
-
-**What it would be.** Say the store was off in that line (or print the live counts under another label), and pin the
-phrase (`@warning-text-is-api`).
-
-**Residuals** none yet.
+# 0.12's scope
+
+The list above is the pm's (its notes, 2026-12-10), unsized: the pm opens the scope and its interview at the 0.11.0
+publish. RM496 is the only entry this file holds; the others live in [ROADMAP.md](ROADMAP.md), where they were filed.
+RM489, RM495 and RM497 were placed in 0.12 by the pm (2026-11-30, 2026-12-03, 2026-12-04); RM506, RM507, RM509 and
+RM510 are 0.11's known issues ([INTEGRATION_0_11.md § 4](INTEGRATION_0_11.md#4-known-issues)); RM511 and RM512 carry
+RM502's residuals and RM513 carries RM481's, filed at the cut.
 
 ## RM496 — the literature pass searches an article's body and never its supplementary files, then settles a supplement quote as missed
 
-**Severity** medium · **Status** open — **a minor, the honest half in 0.11, the supplement search in 0.12** (sized by the pm, 2026-12-04) ·
+**Severity** medium · **Status** open — **the supplement search, a minor, 0.12**; the honest half built and merged into `0.11` 2026-12-07 (6b4a399c, merged 7968e3fb) and shipped in `v0.11.0`, cut 2026-12-10 (sized by the pm, 2026-12-04) ·
 **Owner** enricher (`literature`), format (`literature.settled_quotes`, `VALID_QUOTE_SOURCE`) · **Motivating case**
 S175 in CONSUMER_SUGGESTIONS.md ([dna-seq/just-dna-compiler#53](https://github.com/dna-seq/just-dna-compiler/issues/53),
 just-dna-curation, 2026-11-29) · *related* RM256, RM257, RM258, RM361
@@ -323,7 +81,31 @@ questions, so it goes in 0.12**: which file types are read, the runtime dependen
 supplement's licence, and whether `quote_source` stays per article. Those questions go to 0.12's interview. They are
 the enricher's own choices except the dependency weight and the licence reading, which are the real fork.
 
-**Residuals** none yet.
+**Built (2026-12-07, on the `0.11` branch).** Half 1 adds the optional `supplementary_files` flag
+to the per-article row. The manifest and pass settle a body miss only on an authored false.
+The pass names the affected articles and leaves the supplementary files unsearched. For INTEGRATION,
+upgrade readers before writing the column and recompile pre-0.11 pins to correct the manifest's
+`literature.quotes_checked`. An old pin already means unknown, so that correction needs no online
+back-fill.
+
+**Fixed in review round 1 (2026-12-07).** A blank flag on a cited pin rides spare capacity in an
+existing Europe PMC PMID search. If that batch fails, only the required IDs are retried. A pass
+with no PMID lookup has no supplement lookup either. The pass records affirmative search, preprint
+or JATS evidence and preserves a stored true when a later lookup returns `N`. Both article routes
+use the public client surface and accept 0.10 text-only implementations.
+
+**Residuals** A reliable search or preprint negative still needs a recorded real payload checked
+against the article. Pins beyond the spare batch capacity, or handled by a client without a known
+batch size, can remain blank. A false written by the unreleased RM496 build is indistinguishable
+from an authored false. Anyone who ran that build must clear or correct that cell if its absence
+claim came only from Europe PMC. Half 2 is sized for 0.12. Fetching and searching supplements,
+choosing PDF and spreadsheet readers and their runtime dependencies, setting archive size limits, checking reuse
+terms per supplement, adding `supplement` to `quote_source`, and recording the search source when
+body and supplement both yield hits all remain for that minor. The 0.11 cut owes the upgrade note
+for pre-0.11 rows and manifests, and the release records for the corrected literature derivation.
+Full-suite verification of the regex workers, local HTTP fixtures and loopback reachability needs
+a host that permits Unix-domain and loopback sockets. The asynchronous HTTPX network-fence
+check also timed out in this sandbox.
 
 # After 0.10: the methylation minor, undated
 

@@ -186,7 +186,9 @@ def test_the_guard_allows_the_write_handle() -> None:
 # ── the readers: a key acted on is a typed field (RM369) ────────────────────────────────────────
 
 #: Calls whose result is a `SnapshotRelease`.
-_RELEASE_CALLS = frozenset({"read_release", "read_miss_release", "_release_payload", "SnapshotRelease"})
+_RELEASE_CALLS = frozenset(
+    {"read_release", "inspected_release", "read_miss_release", "_release_payload", "SnapshotRelease"}
+)
 #: Model methods a reader may call; any other attribute must be a typed field.
 _MODEL_SURFACE = frozenset({"model_dump", "model_fields_set", "to_json", "model_copy", "model_dump_json"})
 _TYPED = frozenset(SnapshotRelease.model_fields)
@@ -339,7 +341,11 @@ def _source_modules() -> list[Path]:
 
 def test_the_reader_walk_found_the_readers() -> None:
     """The walk is only as good as its bindings: it must see the readers it exists for."""
-    readers = [path for path in _source_modules() if "read_release(" in path.read_text(encoding="utf-8")]
+    readers = [
+        path
+        for path in _source_modules()
+        if any(_is_release_call(node) for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))))
+    ]
     assert {path.stem for path in readers} >= {"opentargets", "clinvar_gkm", "acmg", "clinvar"}
 
 
@@ -355,6 +361,7 @@ def test_no_reader_acts_on_an_untyped_release_key(module: Path) -> None:
 @pytest.mark.parametrize(
     "planted",
     [
+        "release = inspected_release(path)\nrelease.misspelt",
         'release = read_release(path) or SnapshotRelease()\nv = getattr(release, "vrs_version", None)\n',
         "record = read_release(path)\nrelease = record.model_dump() if record is not None else {}\n"
         'total = release.get("parts_totl") or {}\n',

@@ -241,16 +241,17 @@ against the **union** of every locus a key resolves to, never per-expanded-row, 
 position, `C>CT` and `CT>C` both hold the strings `C` and `CT`, so an rsID row's `C/CT` is hosted by both,
 yet it means an inserted T on one and a deleted T on the other. The fill reads `ResolutionRow.placement_verdict`
 there: the spellings a second source placed as `same_event` are filled, and the others are not. If both are
-witnessed, the rsID names both events, so both stay, and a warning says so once
-per rsID in both modes. If none is (`unplaced` on every spelling, RM453, 0.8.10), that is no evidence for
-either: both stay, under a warning saying the source asked "placed neither as the same event". 0.8.9 left that
+witnessed, the rsID names both events, so both stay, and a warning says so in both compile modes. If none is (`unplaced` on every
+spelling, RM453, 0.8.10), that is no evidence for either: both stay, under a warning saying the source asked "placed neither as the same event". 0.8.9 left that
 row unpositioned instead. If no second source was asked at all (`placement_verdict` empty at the site), both
 stay as before 0.8.9, and the warning says so. A site whose only recorded verdict is `undecided` (the witness
 could not judge, as a run with no reference sequence writes) reads the same way: both stay, under a sentence
 saying the source asked "could not decide whether either is the same event". Whatever the witness, an expansion member re-keyed onto an
 authored coordinate row's exact `(variant_key, genotype)` is not filled: the coordinate row picks its event, and
-the warning names the key. Since 0.10 the mirrored-site fill sentences carry
-`rsid_genotype_reads_as_two_events` in both compile modes (RM460). The finding is actionable even when
+the warning names the key. Since 0.11 the compiler chooses that warning after the claimed rows have
+been filtered out. Each mirrored position under an rsID gets one finding in the summary. If genotypes
+at that position fill different spellings, the finding gives the fill for each genotype. Since 0.10 the mirrored-site
+fill sentences carry `rsid_genotype_reads_as_two_events` in both compile modes (RM460). The finding is actionable even when
 a witness narrows the fill to one spelling. Replacing the rsID-only row with the intended event’s
 coordinate clears the ambiguity. Where authored rows claim every spelling, the rsID row keeps
 no position, and the sentence naming the claimed keys still carries `rsid_genotype_reads_as_two_events`: a code
@@ -388,7 +389,7 @@ covers what.
 | **Is an indel's `vrs_id` right?** Cannot be recomputed without justification against the sequence. | Same. | Reported as *unverifiable* (never as verified), and carried with that said out loud — a warning in **both** modes, since no authored edit could clear it. |
 | **Is the coordinate the variant the author meant?** A perfectly valid VA for the wrong locus is indistinguishable from the right one. | Requires knowing intent. | `provenance.json`, `authorship`, and the studies table make the claim auditable by a human. **Narrowed in 0.6 (RM48):** a coordinate that could not exist in the declared build is now refused offline, and one that *reads* as the old assembly is diagnosed by the enricher against the live GRCh37 service. Neither reaches intent — a well-formed GRCh38 coordinate for the wrong GRCh38 locus is still invisible here. |
 | **Is the annotation medically correct?** Whether `A/T at HBB → sickle-cell carrier` is *true*. | Out of scope by charter — the format supplies annotation tables and never a gene–disease inference. | `authorship.kind` lets a consumer route scrutiny (AI vs human-certified); `curator`/`method` record who decided. |
-| **Does the cited study support the row?** `pmid` is grammar-checked; nobody reads the paper. | Requires the literature. | **Partly closed by the enricher (0.5).** Its literature pass confirms the PMID resolves, cross-fills the DOI/PMCID, and matches `provenance_quote`/`provenance_regex` against fulltext — for the **open-access subset only**, with coverage reported as a fraction so an unread paper is never mistaken for a failed quote. The compiler still reads nothing; it surfaces the recorded verdict from `literature.csv`. |
+| **Does the cited study support the row?** `pmid` is grammar-checked; nobody reads the paper. | Requires the literature. | **Partly closed by the enricher (0.5).** Its literature pass confirms the PMID resolves, cross-fills the DOI/PMCID, and matches `provenance_quote`/`provenance_regex` against fulltext — for the **open-access subset only**, with coverage reported as a fraction so an unread paper is never mistaken for a failed quote. The compiler reads the recorded verdict from `literature.csv`. In `manifest.literature.quotes_checked`, hits settle in either text and a body miss settles only with `supplementary_files=false`. |
 | **Is the source stale?** A v2.1.1 constraint number is well-formed and current-looking. | The compiler cannot see the world move. | `dataset` names the release; the gene-metrics pass labels its two routes differently, the snapshot by its release and the live API by a route label that claims none (RM417), and warns on the API. Generalized to **identifiers** in 0.5: the enricher checks rsIDs against dbSNP (live/merged/absent), trait CURIEs against OLS4 (obsolete + replacement) and gene symbols against HGNC (approved/retired). All report; none rewrite. Extended in 0.5.4 to the **relationship** between two identifiers (S24) — a row's `gene` against the chromosome its variant sits on — because both halves can be individually valid while the pairing is fabricated. |
 | **Is `acmg_sf` right?** A gene-list-membership flag the compiler holds no list for. | Same shape as `clin_sig`: the list is not in the module and cannot be, since a gene list inside the compiler is an un-injected reference (RM21). | **Closed by the enricher (0.5).** `acmg.check_acmg_sf` compares the flag against ACMG SF v3.2 as NCBI publishes it. Warns in `best_effort`, refuses in `strict` — list membership is a published fact, not a clinical judgement, so unlike `clin_sig` it *does* escalate. A blank cell is a note, never a defect. |
 | **Is the annotation medically correct?** — the clinical half. Whether the module's `clin_sig` is the right call. | Out of scope by charter (below), and ClinVar is not truth either. | **Surfaced, never adjudicated (0.5).** The enricher compares each authored `clin_sig` against the ClinVar snapshot's, allele-exactly, and reports opposed calls with ClinVar's review-star count. It is the one check whose severity does **not** escalate in `strict`: failing there would make the format decide a clinical dispute. |
@@ -707,10 +708,9 @@ ladder, because the checks that do have one already exist here and in the enrich
 severity the charter assigns it (including the two deliberate exceptions that warn in both modes). A
 hint that could fail a compile would be a third copy of a rule that already lives in two places.
 
-**Two findings are the exception.** The missing-sentinel warning
-(§ 1 above) and, since RM279, a `variants.csv` conclusion that names genotypes at its own locus and
-never its own (`just_dna_compiler.conclusion`) are computed here and nowhere on the compile path. The
-second waits on a warning code, which is minor-class (RM308). Neither can fail anything.
+The missing-sentinel warning (§ 1 above) is specific to hints. The genotype-mismatch hint shares
+its check with `validate` and `compile` (RM279, RM308). It points to the row and conclusion field
+whose wording names another genotype (RM474).
 
 What hints add is *when*: the same verdict, before the author has written the file, plus the allowed
 values and the reason a cell is deliberately left empty. That last part is the load-bearing one — see
@@ -1636,7 +1636,8 @@ fails in `strict` — enumerated and enforced in `compiler/tests/test_resolution
 | coordinate only, rsid **and** alt resolved | ✅ | ✅ | stable |
 | pair (rsid + coordinate), table agrees | ✅ | ✅ | stable |
 | **withdrawn** — the table records the rsid as *retracted by dbSNP* | ❌ **refuses** | ❌ refuses | — |
-| **ambiguous** — several rsIDs for one allele | ⚠️ warning | ❌ refuses | stable |
+| **ambiguous** — a positional fill with multiple rsIDs for one recorded VRS allele | ⚠️ duplicate-label warning | ⚠️ same warning | reverse drops the candidate list |
+| **ambiguous** — authored rsID or candidates without a single known VRS allele | ⚠️ warning | ❌ refuses | stable |
 | expansion drops a locus that cannot host the genotype | ⚠️ warning | ❌ refuses | stable since RM364 |
 | every candidate locus contradicts the genotype → unresolved | ⚠️ warning | ❌ refuses | stable since RM364 |
 | `not_found` — the table records the rsid as genuinely absent | ⚠️ warning | ❌ refuses | unstable |
@@ -1650,11 +1651,13 @@ Four things the table encodes that are worth saying out loud:
 **`withdrawn` is the only row that refuses in `best_effort`, and both sides ask it.** A merged or
 absent rsID leaves the annotation intact — the module is dated, or the label is unserved. A withdrawn
 one is dbSNP repudiating the variant, so the annotation may be describing something that does not
-exist, and carrying it under `best_effort` would publish a claim its own source has retracted. It is
-never produced by the automated check (a retraction is indistinguishable from a never-assigned id
-through the live API), so it fires only where a curator recorded it deliberately. **`validate` refuses
+exist, and carrying it under `best_effort` would publish a claim its own source has retracted. The offline dbSNP history lane can record a withdrawal from an unsupported record with a GRCh38
+placement. A curator can also record a withdrawal directly. The shared pre-flight uses
+`withdrawn_key_refusals` on the original subject keys, including each positional table's
+`variant_key` and a study's `proxy_rsid`. An unrelated row in the resolution table is outside
+this check. Ambiguity on these additional tables retains its existing treatment. **`validate` refuses
 it too, in both modes** — it reads the injected table's own column and no resolved row, so the
-compile-only exemption does not cover it (RM207); the same is true of `ambiguous` under `strict`, and,
+compile-only exemption does not cover it (RM207); the same is true of the strict-refusing ambiguity cases below, and,
 since RM367, of every row of this table, because the pre-flight runs the compile's resolution step.
 
 **Instability always means the *table* cannot be reproduced, never the bytes.** `artifact.digest` is a
@@ -1666,17 +1669,20 @@ version was gone. Since RM364 every variant parquet carries the table's rows for
 (`resolution_loci`), so those come back and the second lap reaches the same finding; `strict` still
 refuses each, for the finding itself.
 
-**`ambiguous` is the one exception in the other direction.** It *is* round-trip stable, because the
-enricher writes a single row carrying the deterministic pick while the candidate list rides in
-`rsid_alternates`, which is provenance and outside the fact set. Strict still refuses, not because
-anything is lost but because the label is a pick among equals rather than a finding, and an
-all-or-nothing artifact should not rest on one. (An earlier draft of this analysis concluded ambiguity
-could not be stable — from a hand-written two-row fixture the enricher would never produce. The real
-shape is one row.) On re-derivation the enricher keeps a recorded candidate and otherwise picks the
-lowest rs-number. To settle the choice for strict compilation, author two `update` rows in
+**An ambiguous label is a pick among equals.** For a `variants.csv` row authored by position,
+the coordinate identifies the variant. If the injected loci record one VRS allele across all
+candidates, strict accepts the row. Both modes warn once across the affected rows and keep the
+table's rsID. The enricher records the full candidate list in `rsid_alternates` on the same locus.
+It keeps a recorded candidate on re-derivation and otherwise picks the lowest rs-number.
+
+An authored rsID still makes the label part of the row's identity. Strict also refuses when a
+candidate lacks a VRS id, the ids differ, or the table lacks a second candidate label. To settle
+such a choice, author two `update` rows in
 `overrides.csv` targeting `resolution.csv`, with the variant_key as `subject` and `0` as `member`.
 Set `field=rsid` to the chosen candidate and `field=status` to `resolved`. A later re-derivation can
-still report the allele as ambiguous. The compiler reapplies both updates on each build.
+still report the allele as ambiguous. The compiler reapplies both updates on each build. For an ambiguous dbSNP merge, keep the authored
+`rsid`. Record the verified target in `rsid_current`, update its placement columns, and set `status`
+to `resolved`.
 
 **A contradiction is an instability, not a difference of opinion.** An authored coordinate that
 disagrees with the table used to be a warning and nothing more. It has to be stronger: the artifact
@@ -2149,6 +2155,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 - **resolution** — `resolution_disabled`, `resolution_not_injected`, `resolution_skipped_cross_build`,
   `positional_identity_contradicted`, `positional_rows_unjoinable`, `rsid_unresolved`,
   `rsid_without_resolution_label`, `rsid_expanded_to_multiple_loci`, `rsid_genotype_reads_as_two_events`, `rsid_ambiguous`,
+  `rsid_ambiguous_one_variant`,
   `rsid_coordinate_disagrees`, `rsid_placements_disagree`, `locus_hosting_undecidable`,
   `locus_cannot_host_genotype`, `rsid_no_hosting_locus`
 - **VRS** — `vrs_id_unverifiable`, `vrs_coverage_incomplete`, `vrs_version_differs`
@@ -2263,13 +2270,22 @@ At a mirrored site the code for a sentence depends on what it reports (RM460, 0.
 |---|---|
 | `rsid_genotype_reads_as_two_events` | “opposite events spelled with the same strings” when narrowed to the witnessed spelling. When both are kept, the sentence says “a second source places both under this rsID”, “placed neither as the same event”, “no second source was asked” or “could not decide whether either is the same event”. |
 | `rsid_genotype_reads_as_two_events` | “which picks that event” when an authored coordinate claims a spelling, whether the rsID row keeps a position or, every spelling claimed, stays unpositioned. |
+| `rsid_genotype_reads_as_two_events` | When genotypes at one site have different fills, the sentence lists each genotype’s outcome in order. For example, “rs1057516393: at 11:108256251, where an insertion and a deletion share allele spellings, C/CT fills C>CT and is not filled on 11:108256251:CT:C because the module authors that coordinate row with the same genotype, which picks that event, CT/CT fills C>CT, CT>C (RM449)”. A genotype with no remaining spelling reads “fills no spelling”. |
 | `rsid_no_hosting_locus` | “position remains unset” when every candidate locus contradicts the row's genotype. |
 | `rsid_expanded_to_multiple_loci` | “expanded to” counts the separate finding about actual row expansion. A site narrowed to one locus has only the mirrored-site finding. |
+
+**Duplicate labels for one variant (RM502).** `rsid_ambiguous_one_variant` says “dbSNP's unmerged
+duplicate rsID” and “not an identity fact”. It gives the total number of affected rows and up to three
+examples. Each example names the row and its label and counts the other rsIDs, showing up to three.
+The complete candidate list stays in the injected table.
 
 **Ambiguous rsID under strict (RM502).** The refusal keeps “the resolution table marks this rsid
 ambiguous” and “a deterministic pick among equals, not a fact”. Its remedy begins “In overrides.csv,
 add two update rows” and gives the table, subject and member, followed by “field=rsid to the chosen
-rsID and field=status to resolved”.
+rsID and field=status to resolved”. A historical merge instead says “In overrides.csv, keep the authored
+rsID” and asks for “the verified target in rsid_current, its chrom, start, ref and alts, and
+status=resolved”. Its warning and refusal use the placement provenance carried through reverse.
+The candidate list is available in the original enrichment's `rsid_alternates`.
 
 **Retired phrases.** A consumer may still grep manifests compiled before the retirement, so the text
 stays listed here after nothing emits it.
@@ -2387,14 +2403,16 @@ classification_date is read as current, both rows stay so the drift is visible, 
 manifest.gene_validity.classifications publishes the current one. A curating body re-curating is not
 an error in your module.
 
-conclusion_names_other_genotype (RM308, 0.8), one sentence per reason — rows naming each other, and a
-row naming a neighbour that does not name it back:
+conclusion_names_other_genotype (RM308, 0.8, extended by RM474 for 0.11). Validate and compile
+check conclusion, conclusion_lay and conclusion_concise independently, skipping empty fields.
+Each register gets a warning for rows that name each other in that register and a separate warning
+for rows that appear to have copied a neighbour's text:
 {n} variants.csv row(s) carry a conclusion that names another genotype at the locus and never the
 row's own, and the rows name each other, so two conclusions look swapped: e.g. {rsid} {genotype} names
-{named}; …. Check which text belongs to which genotype; nothing here is changed.
+{named}; …. Check which text belongs to which genotype; nothing here is changed. Register: {field}.
 {n} variants.csv row(s) carry a conclusion that names another genotype at the locus and never the
 row's own, as if copied from that row: e.g. …. Check that the text belongs to this genotype; nothing
-here is changed.
+here is changed. Register: {field}.
 
 fact_rows_contradict (RM275, 0.8): {table} carries {n} key(s) under which two rows state different
 values: {key} ({fields}); … (+{m} more). The enricher writes this table one row per key, so a consumer
@@ -2504,7 +2522,7 @@ return:
 
 | Finding | Phrase | What it says |
 |---|---|---|
-| `unresolved_positions` | `have unresolved genomic positions after resolution` | resolution left rows without a coordinate, so the parquet bytes would not be reproducible. Cleared by a complete resolution, never by an authored edit to the rows |
+| `unresolved_positions` | `have unresolved genomic positions after resolution` | resolution left rows without a coordinate, so the parquet bytes would not be reproducible. The refusal counts unplaced rows and shows examples. Cache misses without a recorded history read say “dbSNP may have merged or retired them. Re-derive with the dbSNP history snapshot.” Misses with a recorded read say “dbSNP history was read and supplied no placement”. Each group gives its own rsID count and examples. |
 | `genome_build_disagreement` | `whose coordinates the enricher diagnosed as another assembly's` | `verification.json` records the enricher's finding that rows sit on a different assembly than the module's `genome_build`: two authored files contradict each other. Cleared by fixing the coordinates and re-running the checks |
 
 Both phrases are contract, as the four constants above are, and the table is the registry:
@@ -2919,7 +2937,7 @@ modules silently vanishing from a catalogue.
 | **VRS allele identity (0.5)** | ✅ stdlib `derive_vrs_allele_id`; every member of `vrs_id` recomputed and verified per ALT, plus a coverage report (mode-dependent severity) | ✅ `variant_key` **is** the VA for a resolved substitution → `weights`/`annotations.parquet` | ✅ minted per ALT from `(chrom, start, ref, alt)`; a multi-allelic site names each allele, and the *key* still falls through to the coordinate for indels/MNVs/multi-allelic | complete (GRCh38-only; multi-build is RM15) |
 | **`frequencies.csv` path (0.5)** | ✅ `FrequencyRow`; coordinate cross-check → warning; **provisional shape** | ✅ `frequencies.parquet` (in `artifact.digest`); `frequency_signature`/`sources`/`datasets`/`populations` → **manifest** (out of digest) | ✅ `allele_frequency` = AC/AN materialized as `Float64` (never stored in the CSV) | complete (injected; enricher produces it) |
 | **`gene_metrics.csv` path (0.5)** | ✅ `GeneMetricsRow`; gene cross-check → warning; **provisional shape** | ✅ `gene_metrics.parquet` (in digest); `gene_metrics_signature`/`genes`/`datasets` → **manifest** | — | complete (injected; offline-capable upstream) |
-| **`literature.csv` path (0.5)** | ✅ `LiteratureRow`; citation cross-check + nonexistent-PMID warning; **provisional shape** | ✅ `literature.parquet` (in digest); `literature_signature`/`sources`/coverage counters → **manifest** | — | complete (injected; enricher produces it) |
+| **`literature.csv` path (0.5)** | ✅ `LiteratureRow`; citation cross-check + nonexistent-PMID warning; **provisional shape** | ✅ `literature.parquet` (includes `supplementary_files` and enters the digest); `literature_signature`/`sources`/coverage counters → **manifest** | — | complete (injected; enricher produces it) |
 | **`gene_validity.csv` path (0.6, RM24)** | ✅ `GeneValidityRow`; gene cross-check → warning; **provisional shape** | ✅ `gene_validity.parquet` (in digest); `gene_validity_signature`/`genes`/`diseases`/`classifications`/`submitters`/`datasets` → **manifest** | — | complete (injected; ClinGen, GenCC and STRchive assertions, including off-ladder `provisional`) |
 | **`clin_sig_concordance.csv` / `clin_sig_authority_calls.csv` (0.7, RM130)** | ✅ two derived fact tables — the per-variant three-way ClinVar concordance verdict, and every authority's call as it stood at the time (the only derived table recording a value *at the time*, which is what `answered-call currency` compares against); orphan rows warn under `derived_row_orphan`; **provisional shape** | ✅ `clin_sig_concordance.parquet` / `clin_sig_authority_calls.parquet` (in digest, fact-hashed); `_TABLE_DUPE_KEYS` registered; a cell key carries the value because two rows may state two claims | ✅ `clin_sig_concordance_contested` (see the phrases) | complete (written by `enrich`; the compiler cross-checks and never adjudicates) |
 | **`statistical_test` (`StudyRow`, 0.7, RM140)** | ✅ free text — which analysis produced this row's `p_value`/`effect_size`; in the dedup key by value | ✅ `studies.parquet`; reversed | — | complete (passthrough; nothing derives or checks it) |
