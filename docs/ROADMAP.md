@@ -2764,6 +2764,27 @@ behaviour change rode a minor), and part 2 adds a lane read to a public function
 network); `lookup_variant` offline over a stub history lane answering the id unsupported; `enrich` online and offline
 on one module citing it giving one state.
 
+## RM516 — the GRCh38 RefSeq accession table is private, so a host maps `NC_` names through `just_dna_enricher._refseq`
+
+**Severity** low · **Status** open — **a minor, release undecided** (proposed by triage 2026-12-10; the pm places it) ·
+**Owner** format (`just_dna_format.vrs`) and enricher (`_refseq`) · **Motivating case** S187 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry, 2026-12-10, read after the 0.11.0 cut) · *related* RM385, RM501
+
+**What was seen.** The only table of GRCh38's versioned RefSeq primary accessions (`NC_000001.11` … `NC_012920.1` →
+chromosome) is `just_dna_enricher._refseq.GRCH38_ACCESSIONS`, with `GRCH38_REFSEQ_ACCESSIONS` the nuclear half. Read
+on `main`: `fasta.py` names a FASTA's contigs by it, and `civic_build`, `clinvar_gkm_build` and `dbsnp_history_build`
+read it; nothing public exposes it. The registry's coming seqrepo-style endpoint imports the private module so the
+names it accepts are the ones the FASTA reader accepts, and it needs the enricher tier for a constant.
+
+**Proposed.** Move the table to `just_dna_format.vrs` as a public constant beside `REFGET_GRCh38` (the same class of
+fixed assembly property as `REFGET_GRCh38`, `REFGET_GRCh38_LENGTHS` and `PAR_GRCh38`, and keyed by build in its name
+as that comment asks), and have `_refseq` import it, so there is one copy and a verify-only host never needs the
+enricher for it. The reporter's other option, a public re-export in the enricher, keeps the tier on their path.
+A minor: a new public name in the format.
+
+**Tests.** The public map equals the enricher's readers' map (one object, or set equality); every value is a key of
+`REFGET_GRCh38`, and every key of `REFGET_GRCh38` is a value.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

@@ -225,6 +225,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S184** S180's cause measured: the 15 contigs that fail carry GRCh38's IUPAC codes, which Ensembl's file writes as N — reproduced (UCSC's too), the cause stated in ENRICHING.md and ENRICHER.md on `main`, text only, no RM
 - **S185** `enrich()` opens the `dbsnp_history` lane with no `<lane>_cache` parameter, so a host cannot hand it the copy it provisioned — filed RM514, a minor (proposed), severity low; the ladder documented in ENRICHER.md meanwhile
 - **S186** `lookup_variant` reports a dbSNP-unsupported rsID as `live`, while 0.11's offline `enrich` writes it `withdrawn` — reproduced and wider: eutils serves the id with no placement and `classify_rsid` reads `live`, so online `enrich` agrees with the lookup; filed RM515, a minor (proposed), severity medium
+- **S187** the GRCh38 RefSeq accession table is private (`just_dna_enricher._refseq`), a public name asked — filed RM516, a minor (proposed): move it to `just_dna_format.vrs` beside `REFGET_GRCh38`, severity low
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -9024,3 +9025,28 @@ second producer of yours). Our F190 makes our `enrich_module` name each withdraw
 
 **Reproduce.** just-module-creator `assets/lookup_route_divergence/` (`local_0.10.json`, `local_0.11.json`; its
 README names the calls), at commit `adb376b` of `github.com/dna-seq/just-module-creator`.
+
+# From just-dna-registry, 2026-12-10 (S187)
+
+## S187 — the GRCh38 RefSeq accession table is private (`just_dna_enricher._refseq`); a public name beside `REFGET_GRCh38` would let a host map `NC_` names without it
+
+**Status — accepted, filed as RM516, a minor (proposed; the pm places it).** Confirmed on `main`: `_refseq.GRCH38_ACCESSIONS` is the one table, read by `fasta.py`, `civic_build`, `clinvar_gkm_build` and `dbsnp_history_build`, and nothing public names it. A new public name is not patch scope, so nothing lands on `main` now. RM516 proposes your first option: the map moves to `just_dna_format.vrs` beside `REFGET_GRCh38`, as an assembly constant of the same class, with `_refseq` importing it, so there stays one copy and your endpoint can drop the enricher for it. Until it ships, the private import is the only route; its contents have not changed since RM385.
+<!-- triaged: filed RM516 (a minor) · sha 9dd060f355e6 -->
+
+*From just-dna-registry's liaison, read at `origin/main` after the 0.11.0 cut. Not blocking.*
+
+**What we do.** The registry's next minor serves a small seqrepo-style endpoint for GRCh38 primaries. To accept a
+RefSeq name (`refseq:NC_000001.11`, or a bare `NC_…`), it maps the accession to a chromosome and then to the refget
+accession through `just_dna_format.vrs.REFGET_GRCh38`. The only table of those accessions is
+`just_dna_enricher._refseq.GRCH38_ACCESSIONS`, the one `fasta.py` names a FASTA's contigs by (and
+`clinvar_gkm_build`, `dbsnp_history_build` read). We import it from the private module, so a rename there breaks us
+with no release note, and the endpoint needs the enricher tier for a table that is reference data, not network.
+
+**Why it matters.** The names a host serves should be exactly the ones your FASTA reader accepts as headers, which is
+why we read your table rather than writing our own: a second copy is how two readers come to disagree on one
+contig's version suffix.
+
+**Ask.** A public name for the table. Either of two places would do: `just_dna_format.vrs`, as a RefSeq alias map
+beside `REFGET_GRCh38` (keyed by build, as that constant's comment says a second build would be), which also takes
+the enricher off the path; or a public re-export in the enricher (`fasta.GRCH38_ACCESSIONS`, say). We would drop the
+private import at whichever lands.

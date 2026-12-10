@@ -54,25 +54,3 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
-
----
-
-## S187 — the GRCh38 RefSeq accession table is private (`just_dna_enricher._refseq`); a public name beside `REFGET_GRCh38` would let a host map `NC_` names without it
-
-*From just-dna-registry's liaison, read at `origin/main` after the 0.11.0 cut. Not blocking.*
-
-**What we do.** The registry's next minor serves a small seqrepo-style endpoint for GRCh38 primaries. To accept a
-RefSeq name (`refseq:NC_000001.11`, or a bare `NC_…`), it maps the accession to a chromosome and then to the refget
-accession through `just_dna_format.vrs.REFGET_GRCh38`. The only table of those accessions is
-`just_dna_enricher._refseq.GRCH38_ACCESSIONS`, the one `fasta.py` names a FASTA's contigs by (and
-`clinvar_gkm_build`, `dbsnp_history_build` read). We import it from the private module, so a rename there breaks us
-with no release note, and the endpoint needs the enricher tier for a table that is reference data, not network.
-
-**Why it matters.** The names a host serves should be exactly the ones your FASTA reader accepts as headers, which is
-why we read your table rather than writing our own: a second copy is how two readers come to disagree on one
-contig's version suffix.
-
-**Ask.** A public name for the table. Either of two places would do: `just_dna_format.vrs`, as a RefSeq alias map
-beside `REFGET_GRCh38` (keyed by build, as that constant's comment says a second build would be), which also takes
-the enricher off the path; or a public re-export in the enricher (`fasta.GRCH38_ACCESSIONS`, say). We would drop the
-private import at whichever lands.
