@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-10 22:45 CET (RM495 step 2 landed and measured; step 3 with RM517 next). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-10 23:40 CET (every 0.12 item landed; RM520 filed). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -43,22 +43,21 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **0.12 build (2026-12-10, sessions 0e76c295, 59951a67, 0f7d4606; unattended).** Scope RM489, RM495, RM514-RM517 (the
-  pm, 648983874, 648985382, 648986186). Landing target `.worktrees/012` (branch `0.12`, locked). **Landed and pushed:**
-  RM514 (361c6548), RM489 (04ec978e), RM516 (a1349a6b), RM515 (67c98c4a; post-merge suite: only the 3 Open Targets
-  reds), **RM495 step 2 (merge 0195e1d9)**: Codex's build plus the lead's QC (zero-record XML refused, the rebuild's
-  reasoning restored, public names in ENRICHER.md, S174's 933226 and 1807413 in the fixture); full suite only the 3
-  Open Targets reds; publish `--dry-run` leaves the XML, VCF and TSV out; two no-XML builds of the verified 11-17 TSV
-  byte-identical and equal to the cache's rows. RM519 filed on main (dbsnp_history licence row). INTEGRATION_0_12.md
-  is a draft: RM495's delta (column `assertion_method`, four `release.json` citations keys under `extra="allow"`, so
-  no old-reader break; `--vcv-xml`/`--download-vcv-xml`/`--vcv-xml-url`; the new public names) and RM517's
-  `genes_unmatched` correction still to write.
-  **RM495 measured (eea6b259 on `0.12`):** step 1's counts and the real-XML run (1,019 MiB, 61 min; every role equals
-  the probe's) are in its entry. **Next: RM495 step 3 with RM517 in one Codex build** (both `clinvar_draft`), on
-  default (a) while desk #694 is open (open at 22:40 CET): leave a method-only citation out of `studies.csv` and report
-  every variation left with no study as one aggregated finding; read the roles with `clinvar.assertion_method_for`.
-  Worktree `012-rm495` is done (unlocked; the person removes it). Kit pin v0.1.360. Desk #642, #643 marked Taken.
-  The 2026-12-01 rebuild's `var_citations.txt` no longer matches its recorded sha256 (disk); liaison told (649028904).
+- **0.12 build (2026-12-10, sessions 0e76c295, 59951a67, 0f7d4606, 27c4b388; unattended).** Scope RM489, RM495,
+  RM514-RM517 (the pm, 648983874, 648985382, 648986186). Landing target `.worktrees/012` (branch `0.12`, locked).
+  **Every scoped item is built and pushed:** RM514 (361c6548), RM489 (04ec978e), RM516 (a1349a6b), RM515 (67c98c4a),
+  RM495 step 2 (0195e1d9, measured eea6b259), **RM495 step 3 + RM517 (merge 5046b625)**, on desk #694's default (a)
+  while it is open. Step 3's QC (the lead's fixes in baa694ce): no no-study finding when the citations table is absent;
+  two alleles at one position named apart; full suite only the 3 Open Targets reds; a real SHOX draft on the 2026-11-29
+  roles table drafts no row on 25741868/26467025. INTEGRATION_0_12 holds RM515's break, RM495 steps 2 and 3, RM517's
+  declared correction (c8fdadc9); its per-consumer lists, upgrade order and known issues wait for the cut. RM520 filed
+  on main (d7c867db, the study dedup key drops ref; the pm sizes). RM519 filed on main (dbsnp_history licence row).
+  pm told (649050864), with the open question of when the ClinVar lane is rebuilt with the VCV XML and published (the
+  hub snapshot has no role column; drafts from it keep 0.11's rows). Fixture for drafts: 113069a0 (four VCF records of
+  the slice). Worktrees `012-rm495`, `012-rm495s3` done and unlocked. Kit pin v0.1.360.
+  **Next:** whatever the pm adds to 0.12 or the cut prep (`.claude/cut-release.py`); if desk #694 is answered (b), the
+  step-3 build is reworked. The 2026-12-01 rebuild's `var_citations.txt` no longer matches its recorded sha256 (disk);
+  liaison told (649028904).
 - **0.11.0 released 2026-12-10** (PyPI 14:49 UTC, the person; the six files match the dists built at 16c0734f byte
   for byte). Tag `v0.11.0` on 16c0734f, pushed; GitHub release up (notes in the session scratchpad,
   `release_notes_0_11_0.md`); CLAUDE.md's doc map says no minor branch is open (7273f976). README already named 0.11.0
