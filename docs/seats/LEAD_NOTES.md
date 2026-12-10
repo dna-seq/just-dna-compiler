@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-08 08:15 CET (sweep green at e012ae22; the cut waits only on the upload). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-10 13:50 CET (upload verified; RM502 part 4 building; then the cut). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -43,6 +43,12 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **0.11, 2026-12-10 13:50 CET (session fbc143ff, back after a two-day gap): the upload landed (the person,
+  2026-12-08) and is verified: hub LFS sha256 of both parquets = the verified build, `cache status` present
+  `dbsnp_157`. RM502 part 4 (desk #645 answered "1+warning from compiler", placed in 0.11 by the pm, 3a090c70) is
+  building in Codex: worktree `011-rm502p4` off 0.11 ad7a6816 (main merged in, RM_TOC conflict kept both),
+  brief `scratchpad/rm502p4/item.md`. Next: review its diff, suites niced, merge into 0.11, then the cut list
+  below (sweep re-run needed: part 4 is compiler code).**
 - **0.11, 2026-12-08 08:05 CET (session 86eef81d, unattended): every cut step that needs no hub is done; head e012ae22
   (pushed), CI 48007588658 dispatched there (the run at 3409cb84 was green).** Versions 0.11.0, floors, lock;
   RELEASE_RECORDS and DERIVATION_RECORDS["0.11.0"] measured (9d1f68dc, evidence 983faa46; RM508 added to the
@@ -69,11 +75,12 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   and a rebuild from the archives byte-identical. sha256 merged.parquet `6c2d063bb90e356464ab09b35e6332a2981aa91fdf27a43f9908cd5706016763`,
   unsupported.parquet `3f4c8a91817ecdf859e8d50b9bef5094a258872bcf27e381fa277e844ae823d4`: after the upload, compare the hub's LFS
   sha256 with these before calling the lane green. pm told of the trial/build subset counts (647995971, info).
-- **The upload:** desk [#647](https://github.com/fogbank-isles/desk/issues/647), the person's one command
-  (`dbsnp-history publish` from `.worktrees/011`). After it: `cache pull --only dbsnp_history` here, `cache status`.
-  **No cut with an unpublished lane.**
-- **Kit pin v0.1.346** since 2026-12-08 05:10 CET; vendored triage tools match it. v0.1.347 is held for the
-  Claude batch due 2026-12-09 05:06 CET: run `move-to-tag.py --take` then, re-check the vendored tools.
+- **Kit pin v0.1.355** since 2026-12-10 13:45 CET; vendored triage tools match it. `.claude/settings.local.json`
+  had vanished (with `docs/RM_TOC.md`, both atomic-rename targets; the disk): rewritten by hand at v0.1.346, then
+  moved. Sysadmin told (648877301). To file for the kit at idle: move-to-tag says "nothing pins the kit here" for a
+  pin file that vanished, rather than naming the missing file.
+- **Desk defaults now decisions (2026-12-10):** #628 applied (9283ed06, the brief preamble). #627, the cut-release
+  script, is `unattended`, after the 0.11 cut.
 - **Docs build in a fresh worktree:** `uv run --group docs` failed to install mkdocs-material on NTFS (os error 22,
   hardlink and copy both) and left a half-installed package; `uv sync --all-packages --group dev --group docs`
   repaired it. Desk #651 (install the docs group at prepare) would avoid it.
