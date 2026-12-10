@@ -53,7 +53,12 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   Friday's move** if the clone is re-made). Its readers are claim.sh (refuses), chatleak (counts) and land.sh (refuses
   outgoing commits), so it leaves out the hostname (already in seat notes, and a month) and the chat server's
   message-id form; zero tracked hits. `_D1` claimed on origin; pm told (648916382). The next decision claims D2.
-- **Desk #627 done** (22a2d694): `.claude/cut-release.py prep|archive-note|close|notes|check`. Use it at the 0.12 cut.
+- **To file for the kit at idle** (with move-to-tag's message, below): the base's `git commit --only -- <paths>`
+  drops a staged `git add --chmod=+x` on a clone with `core.fileMode false` (it re-reads the working tree's mode, 644
+  on NTFS); 22a2d694 shipped the script 100644, fixed in the next commit from the index. A new script: `git add
+  --chmod=+x`, check `git diff --cached --name-only` holds only yours, plain `git commit`.
+- **Desk #627 done** (22a2d694, mode and worktree note in the commit after it; also replayed at 3b65ab7a^, the
+  enricher-only 0.8.7 prep): `.claude/cut-release.py prep|archive-note|close|notes|check`. Use it at the 0.12 cut.
   Replays at 33da8d8d^, be5e2ea4^, 9d1f68dc^, 3409cb84^ matched the hand edits; worktrees `replay-010`, `replay-011`
   unlocked: `git -C /data/sources/just-dna-compiler worktree remove --force .worktrees/replay-010 && git -C
   /data/sources/just-dna-compiler worktree remove --force .worktrees/replay-011` (each holds an untracked `.venv` and a
