@@ -775,9 +775,7 @@ def _ambiguous_findings(
 def _ambiguous_refusal(v: VariantRow, lo: ResolutionRow) -> str:
     # The history lane's candidate list is a snapshot observation that reverse does not carry.
     candidates = (
-        f" (candidates: {lo.rsid_alternates})"
-        if lo.rsid_alternates and not lo.placed_at_merge_target
-        else ""
+        f" (candidates: {lo.rsid_alternates})" if lo.rsid_alternates and not lo.placed_at_merge_target else ""
     )
     subject = f"table=resolution.csv, subject={v.variant_key}, member={lo.locus_index}"
     if lo.placed_at_merge_target:
