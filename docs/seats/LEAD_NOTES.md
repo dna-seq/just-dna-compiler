@@ -43,6 +43,11 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **Next: 0.12, sized by the pm 2026-12-10** (648926081, 648926393, 648927734; `docs/ROADMAP_0_12.md`'s top):
+  branch `0.12` from `main`, then a Codex batch of RM489 (a local reference Path only), RM495 steps 1-2 (step 3 is
+  desk #694; if it is still open, build default (a)) and RM514 (`enrich()`'s `dbsnp_history_cache`, S185). Then a
+  records pass: the RM_TOC rows of RM506, RM507, RM509 and RM511-RM513 say 0.13, RM510 is parked, and INTEGRATION_0_11
+  § 4's "next minor" becomes 0.13. LEAD.md line 17 is fixed through `change-priming`. RM504 is triage's (building).
 - **0.11.0 released 2026-12-10** (PyPI 14:49 UTC, the person; the six files match the dists built at 16c0734f byte
   for byte). Tag `v0.11.0` on 16c0734f, pushed; GitHub release up (notes in the session scratchpad,
   `release_notes_0_11_0.md`); CLAUDE.md's doc map says no minor branch is open (7273f976). README already named 0.11.0
