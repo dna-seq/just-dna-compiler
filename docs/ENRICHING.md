@@ -413,6 +413,55 @@ just-dna-enricher cache status
   strchive      unreadable — could not inspect snapshot at <base>/strchive/STRchive-loci.json: [Errno 13] Permission denied: '<base>/strchive/STRchive-loci.json'
 ```
 
+### Merged and unsupported rsIDs offline: the `dbsnp_history` lane
+
+Since 0.11 an rsID the Ensembl snapshot does not hold is asked of a second lane, built from dbSNP build 157's
+merged and unsupported archives (the same build as the Ensembl snapshot). Pull it once per box that enriches
+offline:
+
+```bash
+just-dna-enricher cache pull --only dbsnp_history
+just-dna-enricher cache status
+```
+
+```text
+  dbsnp_history present  <base>/dbsnp_history  dbsnp_157  157.0 MB
+```
+
+A copy elsewhere is named with `JUST_DNA_DBSNP_HISTORY_CACHE`, and `dbsnp-history build --source DIR` cuts the
+lane from archives you downloaded yourself. On a scratch module of two rows, `rs332` (merged into another rsID)
+and `rs2152382691` (unsupported: dbSNP lost every observation behind it), an offline `enrich` places both:
+
+```bash
+just-dna-enricher enrich ./history_demo --offline
+```
+
+```text
+dbSNP history: dbSNP classifies as unsupported (1 rsID(s): rs2152382691)
+…
+enriched: history_demo/resolution.csv
+rows: 2  fully_resolved: True  sources: ['cache']
+```
+
+```text
+rsid          chrom  start      rsid_current  rsid_status  source_release                         dbsnp_history_release
+rs2152382691  6      56464724                 withdrawn    dbsnp_157                              dbsnp_157
+rs332         7      117559592  rs121909001   merged       ensembl-variation-2026_07_13-vep116.0  dbsnp_157
+```
+
+The merged rsID keeps its authored spelling, names its target in `rsid_current` and takes the target's
+coordinates from the Ensembl snapshot. The unsupported one is placed from dbSNP's last GRCh38 record, with
+`authority=dbsnp`, and is `withdrawn`, which the compiler refuses in **both** modes, so the module has to drop
+the rsID and keep the coordinates:
+
+```text
+  error: resolution: rs2152382691: dbSNP has WITHDRAWN rs2152382691 — the variant itself was retracted, so the annotation resting on it may be describing nothing. Remove the row or re-key it onto a coordinate; this refuses in best_effort too, unlike a merged or absent rsid.
+```
+
+The run also writes a `dbsnp` row into the licence table (public domain; NCBI asks to be cited).
+[INTEGRATION_0_11.md § 1.1](INTEGRATION_0_11.md#11-offline-placement-of-merged-and-unsupported-rsids-rm501-s181)
+has the rest: ambiguous merges, the reasons a miss is given, and a damaged snapshot.
+
 ### The Ensembl lane's optional column groups
 
 The split Ensembl snapshot keeps every annotation value (consequence, clinical flags, frequencies, CADD and
