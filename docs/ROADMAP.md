@@ -2631,6 +2631,18 @@ enricher wrote them. It moves no surface but a pinned warning text, which a mino
 line. Rejected: carrying `rsid_alternates` through reverse, which reopens `@rsid-alternates-closed` and grows what
 reverse writes for one sentence.
 
+**Checked against the closed decisions (the pm, 2026-12-10), still decided.** `@rsid-alternates-closed` records that
+reverse leaves `rsid_alternates` out on purpose (a statement about dbSNP at a moment, recovered by re-running the
+enricher); it refuses carrying the list, never shortening a text. `@warning-text-is-api` pins phrases, and the pinned
+ones here (“dbSNP's unmerged duplicate rsID”, “not an identity fact”, `test_resolution_matrix.py`) hold no rsID, so
+dropping the names breaks no pin. Scope for the builder: both published warnings drop the other rsIDs,
+`rsid_ambiguous_one_variant`'s examples and `rsid_ambiguous`'s best-effort candidates at the compiler's call of
+`ambiguous_pick` (the enricher's call keeps its list: it speaks while choosing, and has no lap 2), since both reach
+`manifest.compilation.warnings` and lap-stable is a property of the module (`@lap-stable-means-a-property-of-the-module`).
+The `strict` refusal keeps its `(candidates: …)`: it is never published, and there the names are the remedy. Lap 2
+then says the same as lap 1, the other rsIDs being in `rsid_alternates` when the enricher wrote the table. COMPILER.md's
+catalogue sentence (“counts the other rsIDs, showing up to three”) changes with it, and INTEGRATION_0_13 says so.
+
 ## RM512 — the ambiguous-rsID check reads `variants.csv` only, while the other resolution subject tables carry rsIDs too
 
 **Severity** low · **Status** open — **a minor, 0.13** (RM502's Residuals, item 2; the pm placed it in the
