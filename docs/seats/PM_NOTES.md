@@ -88,6 +88,13 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   **Owed next:** when #694 is answered, relay to the desk first, write a DECISIONS entry (claim D2 with `claim.sh D`,
   `.leak_words` now exists), and write the answer under RM495. Desk #605 got an Update (0.11 merged at the cut, ~2 h
   before the publish; default unchanged). The v0.1.329 reflection is due after 12-11.
+  **Corrections after an advisor read:** RM489's root bullet fixed (lookup_loci is a local path only; no remote
+  window in 0.12). #605's gap was ~1.5 h (cut 13:26Z, publish 14:49Z), not 2. RM495 step 3: the lead builds on the
+  default (a) if #694 still waits when it gets there, as 0.10 built on #467-#470 ((a) adds no column, so it is the
+  cheaper to undo). **Owed before 0.13 starts:** read `@rsid-alternates-closed` and `@warning-text-is-api` against
+  RM511's decision (drop the names); if either records dropping names as a refused repair, RM511 is a real fork and
+  moves to the next even interview. INTEGRATION_0_11 § 4 says "the next minor" for the known issues; they are 0.13 now
+  (the lead was told).
   **Lesson:** `git commit --only -- PATHS` takes the whole file, and I swept triage's uncommitted RM514 entry into
   5e03e4c9 (told triage; nothing lost). Read `git diff` of each path right before committing, and put `-m` before `--`.
 - **Desk #276, link `~/.claude/projects/-data-sources-just-dna-compiler` to the existing `-data-sources-just-dna-format`

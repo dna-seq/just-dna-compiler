@@ -2393,9 +2393,11 @@ before its branch.
   refusal: the files are sorted by `start`, so row groups outside the window are pruned, and a second knob would guard
   a cost `limit` already bounds. No count of the whole window either: on a chromosome that is a full scan. The build
   times one whole-chromosome call and records it in the entry. Rejected: refusing a span over a set length.
-- **The roots are the ones `lookup_loci` reaches**, through the same holder, where a root can serve the chromosome
-  file. A root that answers by key only (the registry proxy) is could-not-ask for a window, said in the reason, never
-  an empty answer. Rejected: local only, which would make the two public reads of one lane disagree on where they read.
+- **The root is a local `reference: Path`, as `lookup_loci` takes** (corrected the same day: `lookup_loci` reads an
+  injected local path only; the remote reads RM430 built go through `BatchResolver` and its holder, not through it).
+  So the window read is inject-only and local, beside `lookup_loci`, and 0.12 extends no remote route to it. Rejected:
+  a remote window through the holder, which the registry proxy (it answers by key) cannot serve and Hugging Face
+  serves at seconds a file; a caller wanting remote windows reports it, and it is its own item then.
 - **One row per ALT**: each ALT trimmed alone and the rows regrouped as every reader of the lane does
   (`@snapshot-pipe-alt`, `per_alt_loci`), so both snapshot spellings give the same rows; sorted by `start`, then `id`,
   then `alt`. Rejected: the lane's rows as stored, which hands a caller the padded frame no caller writes.
