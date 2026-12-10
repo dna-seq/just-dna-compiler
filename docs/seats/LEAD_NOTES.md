@@ -55,6 +55,10 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   pm told (649050864), with the open question of when the ClinVar lane is rebuilt with the VCV XML and published (the
   hub snapshot has no role column; drafts from it keep 0.11's rows). Fixture for drafts: 113069a0 (four VCF records of
   the slice). Worktrees `012-rm495`, `012-rm495s3` done and unlocked. Kit pin v0.1.360.
+  After the landing (advisor's QC): ENRICHER's RM494 reasoning restored (8b58945f); `under_panel_significance`
+  made Kleene on an unreadable entry (187b021d); real SHOX dry run = lap 1 = lap 2 (260 = 113 + 147, lap 2 adds 0);
+  main's `test_triage_tools` was red since RM519's filing, fixed (25385e2a: a filed item's status needs the
+  `**a patch, …**` token; run schema/tests after filing).
   **Next:** whatever the pm adds to 0.12 or the cut prep (`.claude/cut-release.py`); if desk #694 is answered (b), the
   step-3 build is reworked. The 2026-12-01 rebuild's `var_citations.txt` no longer matches its recorded sha256 (disk);
   liaison told (649028904).
