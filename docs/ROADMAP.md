@@ -2872,6 +2872,28 @@ block drafted under the new rule warns and never refuses. The cut declares the c
 corrections (the derivation record or INTEGRATION_0_12); a recompile alone moves nothing, since the list is written at
 draft time.
 
+## RM519 — `enrich` reads the `dbsnp_history` lane and writes no `dbsnp` licence row
+
+**Severity** low · **Status** open — **proposed** (filed by the lead 2026-12-10 while landing RM515; the pm sizes) ·
+**Owner** enricher (`producers.LANES_READ_WITHOUT_A_LICENCE_ROW`, `enrich.orchestration`) · *related* RM501, RM515,
+RM373, RM379
+
+**What was seen.** RM515 makes `enrich` call `resolve_dbsnp_history_reference` directly, so `test_producers.py`'s walk
+over each command's lane reads now sees the `dbsnp_history` lane, and its equality went red: the lane was neither a
+declared `release_lanes` member nor an exemption. The read is older than RM515: offline placement has read the lane
+since RM501 (through `lookup_history`, which the walk does not see), and writes `resolution.csv` rows with
+`authority=dbsnp` for withdrawn ids. No pass writes a `dbsnp` licence row; dbSNP's terms (`licensing._DBSNP_TERMS`,
+public domain, citation asked) are recorded only in the lane's `release.json`.
+
+**Landed with RM515, as a stopgap.** An exemption entry `("enrich", "dbsnp_history")` stating the above, so the walk
+says what the code does.
+
+**The question.** `@write-the-sourcerow` says every pass that consults a source writes its `SourceRow`. Is a `dbsnp`
+licence row owed for the rows RM501 and RM515 answer from the lane (moving the lane from the exemption to
+`release_lanes`, with the lane's release on the row), or is the per-row `dbsnp_history_release` enough? A patch either way.
+
+**Residuals** none yet.
+
 ## RM518 — an authored right-shifted indel is asked of ClinVar at its own spelling, and the cross-check's miss is not in `verification.json`
 
 **Severity** medium · **Status** open — **a patch, proposed** (proposed by triage 2026-12-10; the pm sizes) ·
