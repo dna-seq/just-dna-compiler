@@ -2698,6 +2698,14 @@ reader is, so tic/tac gives it to the even minor; it needs no decision, and the 
 rides the minor that branches now rather than waiting for 0.13's 10–20 items. Rejected: 0.13, which would leave a host
 unable to pass the one lane path it cannot pass today for a whole extra release.
 
+**Built (2026-12-10, on the `0.12` branch).** `enrich(dbsnp_history_cache=...)` and the CLI's
+`--dbsnp-history-cache DIR` select the sole directory inspected for offline Ensembl misses. An empty
+explicit directory leaves those lookups unanswered and a re-derivation carries their recorded rows.
+`None` preserves the environment and cache-base lookup. The change is confined to the enricher's
+path selection and adds no fields to the module or its resolution table.
+
+**Residuals** none.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

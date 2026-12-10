@@ -19,15 +19,21 @@ from just_dna_compiler.compiler.resolution_step import unplaced_refusal
 from just_dna_compiler.resolution import _answer_label
 from just_dna_enricher import dbsnp_history, dbsnp_history_build
 from just_dna_enricher.caches import LANES_BY_NAME, RebuildRequest, lane_status, prepare_lane, rebuild_lane
+from just_dna_enricher.cli import app
 from just_dna_enricher.enrich import enrich
 from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import require_sources_file
-from just_dna_enricher.locations import resolve_dbsnp_history_reference
+from just_dna_enricher.locations import (
+    DBSNP_HISTORY_CACHE_VAR,
+    default_dbsnp_history_cache_dir,
+    resolve_dbsnp_history_reference,
+)
 from just_dna_format.integrity import sha256_file
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.snapshot import read_release
 from just_dna_format.spec import VariantRow
 from just_dna_format.verification import read_verification
+from typer.testing import CliRunner
 
 from enricher.tests.test_a_position_rsid_is_narrowed_by_the_genotype import _snapshot, _spec
 
@@ -97,6 +103,84 @@ def sources(spec: Path) -> dict[str, str | None]:
     return {
         r.source: r.dataset for r in require_sources_file(spec, error=ValueError) if r.layer == "resolution"
     }
+
+
+@pytest.fixture
+def merged_rsid_case(tmp_path: Path) -> tuple[Path, Path, str, str]:
+    old = "rs869312410"
+    [target] = targets(old)
+    snap = _snapshot(tmp_path / "ens", [("X", 101398784, "C", "A", target)])
+    return spec_for(tmp_path, old), snap, old, target
+
+
+def test_cli_dbsnp_history_cache_places_merge(
+    history: Path,
+    merged_rsid_case: tuple[Path, Path, str, str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    spec, snap, old, target = merged_rsid_case
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    monkeypatch.setenv(DBSNP_HISTORY_CACHE_VAR, str(empty))
+    run = CliRunner().invoke(
+        app,
+        [
+            "enrich",
+            str(spec),
+            "--offline",
+            "--ensembl-cache",
+            str(snap),
+            "--dbsnp-history-cache",
+            str(history),
+        ],
+    )
+    assert run.exit_code == 0, run.output
+    [row], errors, _ = load_csv_rows(spec / "resolution.csv", ResolutionRow, "resolution.csv")
+    assert not errors
+    assert (row.rsid, row.rsid_current, row.rsid_status, row.status) == (old, target, "merged", "resolved")
+    assert row.dbsnp_history_release == read_release(history).dataset
+
+
+def test_empty_dbsnp_history_cache_keeps_recorded_merge(
+    history: Path,
+    merged_rsid_case: tuple[Path, Path, str, str],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    spec, snap, old, target = merged_rsid_case
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    with caplog.at_level(logging.INFO, logger=dbsnp_history.logger.name):
+        fresh = enrich(spec, offline=True, ensembl_cache=snap, dbsnp_history_cache=empty, write=False)
+    assert fresh.rows == []
+    assert "would have asked dbsnp_history" in caplog.text
+
+    [recorded] = enrich(spec, offline=True, ensembl_cache=snap).rows
+    assert (recorded.rsid_current, recorded.dbsnp_history_release) == (target, read_release(history).dataset)
+    table = spec / "resolution.csv"
+    before = table.read_bytes()
+    result = enrich(spec, offline=True, ensembl_cache=snap, dbsnp_history_cache=empty, rederive=True)
+    assert set(result.unreachable_rsids) == {old}
+    assert result.rows == [recorded]
+    assert table.read_bytes() == before
+
+
+@pytest.mark.parametrize("use_cache_base", [False, True], ids=["environment", "cache-base"])
+def test_none_dbsnp_history_cache_reads_ladder(
+    history: Path,
+    merged_rsid_case: tuple[Path, Path, str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    use_cache_base: bool,
+) -> None:
+    spec, snap, old, target = merged_rsid_case
+    if use_cache_base:
+        monkeypatch.setenv(DBSNP_HISTORY_CACHE_VAR, "")
+        dest = default_dbsnp_history_cache_dir()
+        dest.parent.mkdir(exist_ok=True)
+        history.rename(dest)
+    [row] = enrich(spec, offline=True, ensembl_cache=snap, dbsnp_history_cache=None).rows
+    assert (row.rsid, row.rsid_current, row.rsid_status, row.status) == (old, target, "merged", "resolved")
 
 
 @pytest.mark.parametrize("old", ["rs869312410", "rs193645"])

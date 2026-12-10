@@ -5479,9 +5479,12 @@ notice covers a missing lane for the run. An unreadable lookup or a one-sided in
 reference anchor withholds the fresh row. A re-derivation that replaces a placement with an answered
 miss reports `lost_placement`.
 
-`resolve_dbsnp_history_reference` locates the tables through the environment override or
-`default_dbsnp_history_cache_dir`. `enrich()` takes no path for this lane, unlike the snapshot lanes it opens through its `<lane>_cache`
-parameters: a host points a run at its copy by exporting `JUST_DNA_DBSNP_HISTORY_CACHE` (RM514 proposes the parameter). `dbsnp_history_place` names the directory that ladder looks in, whatever it holds: when
+For an offline run, pass the snapshot directory to `enrich(dbsnp_history_cache=...)` or
+`--dbsnp-history-cache DIR`. The lookup reads only that directory. An empty directory leaves
+history lookups unanswered, so a re-derivation keeps their recorded rows. With `None` or the option
+omitted, `resolve_dbsnp_history_reference` uses `JUST_DNA_DBSNP_HISTORY_CACHE` if it names a directory,
+or `default_dbsnp_history_cache_dir` under the cache base if the variable is unset or empty.
+`dbsnp_history_place` names the directory that ladder looks in, whatever it holds: when
 something sits there and no whole snapshot does (a build killed between its members), the offline
 reader treats every miss as could-not-ask rather than absent, so a re-derivation keeps the recorded
 placements; `cache status` calls the same place occupied. Use `dbsnp-history build --source DIR` for local archives or `cache rebuild --only dbsnp_history`.

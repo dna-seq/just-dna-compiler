@@ -57,6 +57,12 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
             "with neither, PubMind's leg reads unchecked rather than agreement."
         ),
     ),
+    dbsnp_history_cache: Path | None = typer.Option(
+        None,
+        "--dbsnp-history-cache",
+        help="Use only this dbSNP history snapshot for offline Ensembl misses. "
+        "Defaults to $JUST_DNA_DBSNP_HISTORY_CACHE or the lane under the cache base.",
+    ),
     use_clinvar: bool = typer.Option(
         True, "--clinvar/--no-clinvar", help="Use the ClinVar link (after the Ensembl cache)."
     ),
@@ -131,6 +137,7 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
             clinvar_cache=clinvar_cache,
             clinvar_gkm_cache=clinvar_gkm_cache,
             pubmind_cache=pubmind_cache,
+            dbsnp_history_cache=dbsnp_history_cache,
             use_clinvar=use_clinvar,
             use_gnomad=use_gnomad,
             mint_vrs=mint_vrs,

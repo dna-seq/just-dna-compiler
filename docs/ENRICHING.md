@@ -433,7 +433,9 @@ on disk: dbsnp_history
   dbsnp_history present  <base>/dbsnp_history  dbsnp_157  157.0 MB
 ```
 
-A copy elsewhere is named with `JUST_DNA_DBSNP_HISTORY_CACHE`, and `dbsnp-history build --source DIR` cuts the
+To use a local copy for one run, pass `--dbsnp-history-cache DIR` or call `enrich(dbsnp_history_cache=...)`
+in Python. The run reads only that directory. Omit the path to use `JUST_DNA_DBSNP_HISTORY_CACHE` or,
+if the variable is unset or empty, the lane under the cache base. `dbsnp-history build --source DIR` cuts the
 lane from archives you downloaded yourself. On a scratch module of two rows, `rs332` (merged into another rsID)
 and `rs2152382691` (unsupported: dbSNP lost every observation behind it), an offline `enrich` places both:
 
