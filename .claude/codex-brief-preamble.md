@@ -8,6 +8,9 @@ This is @CLASS@-class work for **@RELEASE@**, built on the `@BRANCH@` branch; th
 Rules for this build:
 - You have no network (the root conftest also refuses sockets in tests). Do not commit. Do not edit `docs/RM_TOC*.md`,
   `docs/seats/`, or anything under `data/` except where this brief says.
+- **Edit only the files and sections this brief lists** (desk #628, default applied 2026-12-10), plus the item's own
+  tests, its CHANGELOG entry, its ROADMAP paragraph and the registries a rule below names. Never reword text outside
+  them, a comment or a changelog line included; a change you think one needs goes in your report instead.
 - Tests run as `nice -n 18 uv run pytest <paths> -q`, with at most `-n @PARALLEL@`. Never un-niced.
 - Every new behaviour gets a test shown **failing first** on the unchanged code where that is possible; say in your
   report which tests you saw fail first and how. Expected values are computed at runtime from real fixtures, never
@@ -37,8 +40,10 @@ Rules for this build:
   `enricher/tests/test_every_new_text_is_pinned.py` holds the two equal): a text you add, reword or remove changes its
   entry there, in the module's source order, with `pinned_in` only where an assert in that test file contains the
   fragment.
-- Finish with: `nice -n 18 uv run pytest -n @PARALLEL@ -q` over the tiers you touched (schema/tests, compiler/tests,
-  enricher/tests as relevant), then `uv run --group docs properdocs build --strict -f mkdocs.yml` if you touched docs,
-  and report: every file changed, the test results (counts), what you decided where the brief left you a choice and
-  why, and anything you could not do.
+- **Never run a full test suite** (desk #628, default applied 2026-12-10): the sandbox refuses local sockets, so its
+  full-suite result is noise, and the lead runs every suite outside it before the merge. Run the test files this brief
+  names and the ones you add or change, then `uv run --group docs properdocs build --strict -f mkdocs.yml` if you
+  touched docs, and say in your report "full suite not run: the sandbox refuses local sockets".
+- Report: every file changed, the test results (counts), what you decided where the brief left you a choice and why,
+  and anything you could not do.
 
