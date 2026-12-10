@@ -109,14 +109,23 @@ def clin_sig_from_booleans(pathogenic: bool | None, benign: bool | None, clinvar
 
 
 def under_panel_significance(effective: str | None, significance: Collection[str]) -> bool | None:
-    """Does this effective clinical call meet the panel filter? An empty filter admits every row."""
+    """Does this effective clinical call meet the panel filter (RM517)? Three-valued, combined Kleene-wise.
+
+    An empty filter admits every row, an unknown call included: the answer does not depend on it. Otherwise a
+    call with no effective value is unknown (`None`), never outside the filter. Both sides fold through the
+    `clin_sig` vocabulary (`-` for `_`), since `PanelProvenance.significance` has no validator of its own. An
+    entry that does not fold is a predicate member nobody can read: a call matching a readable entry is still
+    under the filter (`True OR unknown` is `True`), and one matching none is unknown, never a definite no.
+    """
     if not significance:
         return True
     call = match_vocab(effective or "", VALID_CLIN_SIG)
-    allowed = {match_vocab(token, VALID_CLIN_SIG) for token in significance}
-    if call is None or None in allowed:
+    if call is None:
         return None
-    return call in allowed
+    allowed = {match_vocab(token, VALID_CLIN_SIG) for token in significance}
+    if call in allowed:
+        return True
+    return None if None in allowed else False
 
 
 def pathogenic_from_clin_sig(clin_sig: str | None) -> bool | None:

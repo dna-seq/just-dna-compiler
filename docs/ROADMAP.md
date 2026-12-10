@@ -2947,6 +2947,11 @@ is unknown. The compiler names the filter in its existing warning and withholds 
 unreadable predicate. The authored block keeps its shape and accepts the same inputs. The count
 describes rows from every source and does not attribute them to an individual draft.
 
+**Amended at QC (2026-12-10, the lead).** A `significance` entry that does not fold through the vocabulary no
+longer withholds the whole predicate: a call matching a readable entry is under it (Kleene, `True OR unknown`), and
+only a call matching none is unknown, so the compiler withholds the warning for that row alone. The brief had asked
+for the coarser rule.
+
 **Residuals** none.
 
 ## RM518 — an authored right-shifted indel is asked of ClinVar at its own spelling, and the cross-check's miss is not in `verification.json`
