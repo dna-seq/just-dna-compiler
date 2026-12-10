@@ -227,12 +227,31 @@ def _record(spec: Path, check: str) -> dict:
     return {r["check"]: r for r in doc["records"]}[check]
 
 
-def test_s189_through_enrich_the_shifted_benign_is_a_conflict(tmp_path: Path) -> None:
-    spec = _spec(tmp_path, "benign")
-    result = enrich(
-        spec, offline=True, sequences=RecordedSequences(offline=True), clinvar_cache=_snapshot(tmp_path),
-        use_gnomad=False, verify_ref=False,
+class _NoLiveEnsembl:
+    def resolve_rsid(self, rsid: str):
+        raise AssertionError(f"live Ensembl asked about {rsid}")
+
+    def resolve_rsid_rest(self, rsid: str):
+        return None, None
+
+    def close(self) -> None:
+        return None
+
+
+def _enrich(spec: Path, clinvar: Path, monkeypatch: pytest.MonkeyPatch):
+    """Online, so the run reads its proxy (`offline` outranks an injected one, RM404), with every fetch off."""
+    monkeypatch.setattr("just_dna_enricher.enrich.orchestration.SequenceProxy", RecordedSequences)
+    return enrich(
+        spec, clinvar_cache=clinvar, download=False, use_gnomad=False, verify_ref=False, verify_rsids=False,
+        verify_datasets=False, resolver=_NoLiveEnsembl(),
     )  # fmt: skip
+
+
+def test_s189_through_enrich_the_shifted_benign_is_a_conflict(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec = _spec(tmp_path, "benign")
+    result = _enrich(spec, _snapshot(tmp_path), monkeypatch)
     [row] = list(csv.DictReader(io.StringIO((spec / "resolution.csv").read_text(encoding="utf-8"))))
     assert (row["start"], row["ref"], row["alts"], row["left_aligned"]) == (
         "117559591",
@@ -247,7 +266,9 @@ def test_s189_through_enrich_the_shifted_benign_is_a_conflict(tmp_path: Path) ->
     assert "1 opposed" in record["detail"] and "no ClinVar record" not in record["detail"]
 
 
-def test_a_value_clinvar_holds_nothing_for_is_named_in_the_record(tmp_path: Path) -> None:
+def test_a_value_clinvar_holds_nothing_for_is_named_in_the_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Part 1: `subjects` counts the compared values, so a miss is said in `detail` or nowhere."""
     spec = _spec(tmp_path, "benign")
     empty = tmp_path / "empty"
@@ -256,10 +277,7 @@ def test_a_value_clinvar_holds_nothing_for_is_named_in_the_record(tmp_path: Path
     (empty / "release.json").write_text(
         '{"clinvar_file_date": "2026-12-08", "record_count": 0}', encoding="utf-8"
     )
-    enrich(
-        spec, offline=True, sequences=RecordedSequences(offline=True), clinvar_cache=empty, use_gnomad=False,
-        verify_ref=False,
-    )  # fmt: skip
+    _enrich(spec, empty, monkeypatch)
     record = _record(spec, "clinical_significance")
     assert (record["subjects"], record["findings"]) == (0, 0)
     variant_key = _variant().variant_key

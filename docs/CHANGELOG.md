@@ -41,6 +41,19 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-10 — RM518: a right-shifted indel is asked of ClinVar at its leftmost spelling (a patch, for 0.11.1, a declared corrected derivation)
+
+S189: CFTR F508del authored as `7:117559591 TCTT>T` was asked of ClinVar at that spelling, found nothing, and an
+authored `benign` drew no conflict with ClinVar's four-star pathogenic `7:117559590 ATCT>A`. Now `enrich()`'s clin_sig
+cross-check and `enrich_clinical_assertions` ask a row whose `left_aligned` is `false` at its leftmost spelling, read
+with the run's sequence source; authored cells and the written rows' coordinates stay as authored. With no readable
+sequence such a row is not asked: warned in both modes, never counted as compared, and no `clinical_assertions.csv`
+row is written for it. The `clinical_significance` record's `detail` now names the values that were not compared,
+by reason. **A corrected derivation:** `clinical_assertions.csv` gains the found records for such rows (a `not_found`
+row at the shifted spelling is withdrawn), `clin_sig_authority_calls.csv` records ClinVar's call for them, and new
+conflicts are reported; the cut declares it in `DERIVATION_RECORDS`. The public `compare_clin_sig`, the CIViC legs
+and the PubMind leg still ask at the recorded spelling. Enricher only; no model, field or vocabulary moves.
+
 ## 2026-12-10 — RM520: ClinVar drafts shared citations for alleles with different reference sequences (a patch, for 0.11.1)
 
 The ClinVar drafter now includes `ref` when deduplicating studies by coordinate and PMID. The ATM
