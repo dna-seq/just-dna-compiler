@@ -2874,7 +2874,7 @@ draft time.
 
 ## RM519 — `enrich` reads the `dbsnp_history` lane and writes no `dbsnp` licence row
 
-**Severity** low · **Status** open — **proposed** (filed by the lead 2026-12-10 while landing RM515; the pm sizes) ·
+**Severity** low · **Status** open — **a patch, proposed** (filed by the lead 2026-12-10 while landing RM515; the pm sizes) ·
 **Owner** enricher (`producers.LANES_READ_WITHOUT_A_LICENCE_ROW`, `enrich.orchestration`) · *related* RM501, RM515,
 RM373, RM379
 
@@ -2896,7 +2896,7 @@ licence row owed for the rows RM501 and RM515 answer from the lane (moving the l
 
 ## RM520 — the ClinVar drafter's study dedup key drops `ref`, so the second allele at a position drafts no study row
 
-**Severity** medium · **Status** open — **proposed** (filed by the lead 2026-12-10 while checking RM495 step 3, which
+**Severity** medium · **Status** open — **a patch, proposed** (filed by the lead 2026-12-10 while checking RM495 step 3, which
 GPT-6.2 Astra's build found; the pm sizes) · **Owner** enricher (`clinvar_draft._study_rows`) · *related* RM495, RM449,
 S158
 
