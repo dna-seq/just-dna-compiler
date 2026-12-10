@@ -6288,7 +6288,9 @@ the draft reports that and keeps the authored pin from either block. The snippet
 when all three omit the digest. Conflicting pins stop the draft before any write and the error names both.
 
 The draft recomputes `genes_unmatched` from the resulting `variants.csv`. An empty table leaves
-every requested gene unmatched. A row naming a gene establishes a match. A row with a blank gene
+every requested gene unmatched. A row naming a gene establishes a match, whatever its source or `clin_sig`: a gene
+whose only rows are hand-authored, or were drafted under another predicate, reads as matched though this predicate
+drafted nothing for it (S188; RM517 asks whether to count only the predicate's rows). A row with a blank gene
 cell decides nothing: the listed genes stay listed, and a warning counts the unnamed rows that might
 carry one of them, rather than printing an empty list that would claim every gene matched. A dry run includes the rows it would append and prints the same snippet. The
 Python result exposes it as `panel_provenance`.

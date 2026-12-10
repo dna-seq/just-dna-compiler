@@ -2811,6 +2811,38 @@ A minor: a new public name in the format.
 **Tests.** The public map equals the enricher's readers' map (one object, or set equality); every value is a key of
 `REFGET_GRCh38`, and every key of `REFGET_GRCh38` is a value.
 
+## RM517 — `panel_provenance.genes_unmatched` counts any row of a gene, so a gene the panel's predicate drafted nothing for reads as matched
+
+**Severity** low · **Status** open — **a minor, release undecided** (proposed by triage 2026-12-10; the pm sizes) ·
+**Owner** enricher (`clinvar_draft._record_unmatched`), compiler (`panel_unmatched_has_rows`), format
+(`PanelProvenance.genes_unmatched`) · **Motivating case** S188 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator,
+2026-12-10, on 0.10.0) · *related* RM4, RM71
+
+**What was seen.** A module with three hand-authored FTO rows (no `clin_sig`) and a ClinVar `draft-panel` for FTO and
+MC4R at the default predicate (`likely_pathogenic`, `pathogenic`): ClinVar gave 24 MC4R rows and none for FTO, and the
+printed block says `genes_unmatched: []`. Compiled, the manifest reads as both genes having yielded a row under the
+stated significance.
+
+**The cause (read on `main`, 2026-12-10).** `_record_unmatched` takes a gene off the list when any existing or
+projected `variants.csv` row names it, whatever its source or `clin_sig`, and `panel_unmatched_has_rows` holds the
+same reading. The pm's shape (ROADMAP_HISTORY, the `panel_provenance` entry, 2026-11-28) calls the field "the
+requested genes that drafted no row" and, in the same paragraph, recomputes it "against `variants.csv` after this
+run's rows", so the record carries both readings. The field's description now states the built rule (S188's answer,
+a text fix on `main`).
+
+**Proposed.** Count, per requested gene, only the rows the panel's predicate stands for: rows whose `clin_sig` falls
+under `significance`; narrow `panel_unmatched_has_rows` to the same rows. A hand-authored row with no `clin_sig`, or a
+row drafted under another predicate, no longer hides that this panel drew nothing for it. A hand-authored row whose
+`clin_sig` is under the predicate still counts, which is a true statement about the module. Attribution by source is
+not available per row: the ClinVar draft's release marker (`dataset`, RM4) sits on the licence row in `sources.csv`,
+and the drafter fills no per-row `curator` or `method`. A minor: the printed block, and the manifest a recompile publishes for a module that mixes rows, move.
+Rejected: keeping the any-row rule and wording it only, which leaves the block stating a significance it does not
+measure on the normal second pass (a hand-authored module growing a drafted panel).
+
+**Tests.** S188's shape: hand-authored FTO rows plus a draft that yields only MC4R lists FTO unmatched; a gene whose
+only rows were drafted under a benign predicate is unmatched under a pathogenic one; a row with a blank gene still
+decides nothing (the C2 warning unchanged).
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

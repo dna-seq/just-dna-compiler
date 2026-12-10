@@ -1296,7 +1296,10 @@ class PanelProvenance(BaseModel):
     genes_unmatched: list[str] = Field(
         default_factory=list,
         json_schema_extra=since("0.10.0"),
-        description="Requested genes with no row in variants.csv",
+        description=(
+            "Requested genes that no variants.csv row names, of any source or significance: a hand-authored "
+            "row of a gene, or a row drafted under another predicate, takes it off the list"
+        ),
     )
     significance: list[str] = Field(
         default_factory=list, json_schema_extra=since("0.10.0"), description="Significance predicate"

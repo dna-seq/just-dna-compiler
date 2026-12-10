@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-10 — S188: `genes_unmatched`'s description states the rule it is computed by (text only, on `main`)
+
+`PanelProvenance.genes_unmatched` lists the requested genes that no `variants.csv` row names, of any source or
+significance: a hand-authored row of a gene, or one drafted under another predicate, takes it off the list. The
+field's description, SCHEMAS.md and ENRICHER.md now say so; whether to count only the rows the panel's predicate drew
+is RM517, a minor. Nothing computed moves.
+
 ## 2026-12-10 — RM504: online, a local FASTA leaves the contigs it does not bind to seqrepo (a patch, on `main`)
 
 Online, `--sequence-uri fasta+file:…` (or `enrich(sequences=SequenceProxy(uri="fasta+file:…"))`) reads a contig the

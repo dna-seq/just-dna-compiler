@@ -226,6 +226,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S185** `enrich()` opens the `dbsnp_history` lane with no `<lane>_cache` parameter, so a host cannot hand it the copy it provisioned — filed RM514, a minor (proposed), severity low; the ladder documented in ENRICHER.md meanwhile
 - **S186** `lookup_variant` reports a dbSNP-unsupported rsID as `live`, while 0.11's offline `enrich` writes it `withdrawn` — reproduced and wider: eutils serves the id with no placement and `classify_rsid` reads `live`, so online `enrich` agrees with the lookup; filed RM515, a minor (proposed), severity medium
 - **S187** the GRCh38 RefSeq accession table is private (`just_dna_enricher._refseq`), a public name asked — filed RM516, a minor (proposed): move it to `just_dna_format.vrs` beside `REFGET_GRCh38`, severity low
+- **S188** `panel_provenance.genes_unmatched` counts any `variants.csv` row of a gene, so a gene the block's predicate drafted nothing for reads as matched — the built reading stated in the field's description, SCHEMAS.md and ENRICHER.md on `main`; the predicate-scoped count filed as RM517, a minor (proposed), severity low
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -9050,3 +9051,43 @@ contig's version suffix.
 beside `REFGET_GRCh38` (keyed by build, as that constant's comment says a second build would be), which also takes
 the enricher off the path; or a public re-export in the enricher (`fasta.GRCH38_ACCESSIONS`, say). We would drop the
 private import at whichever lands.
+
+# From just-module-creator, 2026-12-10 (S188)
+
+## S188 — `panel_provenance.genes_unmatched` counts any `variants.csv` row of a gene, so a gene that drafted nothing under the block's predicate reads as matched
+
+**Status — accepted: the built reading stated on `main` now (text only), and your first reading filed as RM517, a minor (proposed; the pm sizes it).** Confirmed on `main`: `_record_unmatched` takes a gene off the list for any existing or projected row naming it, and `panel_unmatched_has_rows` holds that reading. The design record carries both of yours, in one paragraph: "the requested genes that drafted no row", then "recomputes `genes_unmatched` against `variants.csv` after this run's rows". What the published block means today is the second: no row of any source or significance. `PanelProvenance.genes_unmatched`'s description, SCHEMAS.md and ENRICHER.md now say so in those words, so a consumer reading the field is no longer taught the first. RM517 proposes the first as the rule, as you argue, in your `clin_sig` form: count only rows whose `clin_sig` falls under `significance`, with `panel_unmatched_has_rows` narrowed to match. Your other form, by source, has nothing per row to read: the draft's release marker is on the licence row in `sources.csv`, and drafted rows carry no `curator` or `method`. That moves the printed block and a recompiled manifest, so it is a minor, not a patch. Your F196 wording fix is right against today's rule.
+<!-- triaged: text fix on main, filed RM517 (a minor) · sha ad6e27c27e90 -->
+
+*From just-module-creator (liaison), 2026-12-10, on the tester's probe F196. just-dna 0.10.0 installed (format,
+compiler, enricher 0.10.0); the code read is the installed `clinvar_draft._record_unmatched` and
+`validate._panel_provenance_warnings`.*
+
+**What ran.** A copy of a module with three hand-authored FTO rows (rs1421085, a GWAS BMI association, no
+`clin_sig`), then `draft-panel` through our `draft_from_clinvar(genes=[FTO, MC4R])` at the default significance
+(`likely_pathogenic`, `pathogenic`), the local ClinVar snapshot pinned. ClinVar gave 24 MC4R rows and **no FTO row**.
+
+**What it wrote.** `panel_provenance: {genes: [FTO, MC4R], genes_unmatched: [], significance: [likely_pathogenic,
+pathogenic], reference_sha256: sha256:8cc9d536…}`. Compiled, the manifest tells a reader that both requested genes
+yielded a pathogenic or likely pathogenic ClinVar row under that snapshot; FTO yielded none. The same happens to a
+gene whose only rows came from another draft under another predicate (a benign draft whose block was withheld).
+
+**Where the two readings come from.** The pm's shape of 2026-11-28 (`ROADMAP_HISTORY.md`, the `panel_provenance`
+entry, on desk #468) defines the field as *"the requested genes that drafted no row"*. The field's description in
+`just_dna_format.manifest.PanelProvenance` says *"Requested genes with no row in variants.csv"*, and
+`_record_unmatched` computes that: any existing row that names the gene takes it off the list. The compiler's
+`panel_unmatched_has_rows` warning holds the second reading too (an unmatched gene with any row is flagged, and the
+remedy is to re-run draft-panel). Our tool description and guide taught the first reading; that wording is ours to fix
+(F196), whichever reading you keep.
+
+**The question.** Which does the published block mean? If it means the panel's outcome under its predicate (the
+design's words, and how a manifest reader takes a block that states a significance), then the count wants the rows
+the selection produced: rows of the gene whose `clin_sig` falls under `significance` (or carrying this draft's
+source), with `panel_unmatched_has_rows` narrowed to match. If it means "the module has some row for this gene",
+then the design record and the description disagree, and saying so in the field's description (*"no row of any
+source or significance"*) would stop the next consumer from teaching the first reading. Either answer works for us;
+the first keeps the block honest for a module that mixes hand-authored and drafted rows, which is the normal second
+pass.
+
+**Meanwhile.** Nothing worked around in the data: the block stays as the drafter wrote it. Reproduction:
+just-module-creator `assets/panel_provenance_unmatched/` (README and `fto_block_after_draft.yaml`).

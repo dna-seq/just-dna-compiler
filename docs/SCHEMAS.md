@@ -2950,7 +2950,7 @@ carries the source and release label in `source` and `dataset`.
 | Key | Meaning | Default |
 |---|---|---|
 | `genes` | Requested gene symbols, including genes that yielded no row | `[]` |
-| `genes_unmatched` | Requested genes with no corresponding gene in `variants.csv` | `[]` |
+| `genes_unmatched` | Requested genes that no `variants.csv` row names, of any source or significance: a hand-authored row of the gene, or one drafted under another predicate, takes it off the list (S188) | `[]` |
 | `significance` | The significance calls used to select rows | `[]` |
 | `reference_sha256` | Digest of the exact reference resource used for drafting | `null` (unknown) |
 
