@@ -43,30 +43,26 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **0.12 build (2026-12-10, sessions 0e76c295 and 59951a67, unattended).** Scope RM489, RM495, RM514-RM517 (the pm,
-  648983874, 648985382, 648986186). Landing target `.worktrees/012` (branch `0.12`, locked). **Landed and pushed:**
-  RM514 (361c6548), RM489 (merge 04ec978e), RM516 (merge a1349a6b), **RM515 (merge 67c98c4a)**: its full suite found
-  15 real reds the build left (a test helper, the producers lane walk, five public names, SCHEMAS' code count, the
-  old-reader test), fixed at the merge; RM519 filed on main (a5f13800) for the `dbsnp_history` licence row, an
-  exemption meanwhile; **INTEGRATION_0_12.md opened as a draft** (its old-reader table and `test_old_reader_breaks.py`
-  now at `v0.11.0`; RM517's `genes_unmatched` correction still to write at the cut). **Post-merge suite** runs
-  detached in `.worktrees/012`, log `data/interim/suite-67c98c4a.log` (ends `suite exit N`): only the 3 Open Targets
-  reds are expected. Worktree `012-rm515` unlocked.
-  **RM495:** step 1's probe runs detached (comm `rm495probe`, `data/interim/rm495-probe/`, `out/summary.txt` at the
-  end); a partial read: var_citations.txt holds 99.9% of the XML's method pairs and **none** of its trait-only pairs,
-  19 of 83,721 var_citations pairs are absent from the XML (release skew). **Write step 1's counts into RM495's entry
-  on `0.12` once `summary.txt` exists** (file, release 2026-11-29, md5 0a0d4d4bfeabf093f13c7ba0d046ec22, nesting,
-  only/partly/never counts). Fixture committed on `0.12` (d73f14d9, `assets/clinvar_vcv_xml_slice/`, six records).
-  **Step 2 is building on Codex** in `.worktrees/012-rm495` (brief `data/interim/brief.md` there, item file
-  `data/interim/rm495-slice/item.md` in the clone; log `data/interim/rm495-codex-out/codex-build.log`, last line
-  `codex exit N`). Decided in the brief: column `assertion_method` (`only`/`partly`/`never`, null when unread or
-  unanswered), trait-context citations not counted, SCV `<Method>` citations not method, decided at the
-  `AttributeSet` end; the XML as the rebuild's third half, never published; CLI `--vcv-xml` / `--download-vcv-xml`;
-  reader `clinvar.assertion_method_for`. **QC:** run the full suite, the publish `--dry-run` (the XML not in the
-  list), and the builder on the real 6.1 GB XML (memory, time) before merging. Then step 3 with RM517 in one build
-  (both `clinvar_draft`), default (a) if desk #694 is still open. The record cutter found S174's two records (933226,
-  1807413; `data/interim/rm495-slice/recs/`, gone Friday): add them to the fixture in the build worktree after Codex
-  exits, before landing, re-running the RM495 tests. Kit pin v0.1.359.
+- **0.12 build (2026-12-10, sessions 0e76c295, 59951a67, 0f7d4606; unattended).** Scope RM489, RM495, RM514-RM517 (the
+  pm, 648983874, 648985382, 648986186). Landing target `.worktrees/012` (branch `0.12`, locked). **Landed and pushed:**
+  RM514 (361c6548), RM489 (04ec978e), RM516 (a1349a6b), RM515 (67c98c4a; post-merge suite: only the 3 Open Targets
+  reds), **RM495 step 2 (merge 0195e1d9)**: Codex's build plus the lead's QC (zero-record XML refused, the rebuild's
+  reasoning restored, public names in ENRICHER.md, S174's 933226 and 1807413 in the fixture); full suite only the 3
+  Open Targets reds; publish `--dry-run` leaves the XML, VCF and TSV out; two no-XML builds of the verified 11-17 TSV
+  byte-identical and equal to the cache's rows. RM519 filed on main (dbsnp_history licence row). INTEGRATION_0_12.md
+  is a draft: RM495's delta (column `assertion_method`, four `release.json` citations keys under `extra="allow"`, so
+  no old-reader break; `--vcv-xml`/`--download-vcv-xml`/`--vcv-xml-url`; the new public names) and RM517's
+  `genes_unmatched` correction still to write.
+  **Running detached, both on the 2026-11-29 XML** (`data/interim/rm495-probe/ClinVarVCVRelease_00-latest.xml.gz`):
+  (1) the builder on the real XML with the verified **2026-11-17** TSV (`data/interim/rm495-real/run.log` ends `wall N
+  s, peak RSS N MiB` and `real exit N`; out `rm495-real/out/release.json` holds `assertion_method_counts`); it uses
+  `.worktrees/012-rm495`'s venv, so that worktree (unlocked) stays until it ends. (2) RM495's step-1 probe (comm
+  `rm495probe`, `rm495-probe/out/summary.txt` at the end). **When both end:** write step 1's measured paragraph and the
+  real run's line (peak RSS, wall time measured beside a suite and the probe, the counts naming TSV 2026-11-17 and XML
+  2026-11-29; `unanswered` should sit near the probe's skew rate, else suspect `role_for`'s key spelling; cross-check
+  against the probe's `pairs.tsv`) into RM495's Built paragraph on `0.12`, push. Then step 3 with RM517 in one Codex
+  build (both `clinvar_draft`), default (a) if desk #694 is still open. Kit pin v0.1.360.
+  The 2026-12-01 rebuild's `var_citations.txt` no longer matches its recorded sha256 (disk); liaison told (649028904).
 - **0.11.0 released 2026-12-10** (PyPI 14:49 UTC, the person; the six files match the dists built at 16c0734f byte
   for byte). Tag `v0.11.0` on 16c0734f, pushed; GitHub release up (notes in the session scratchpad,
   `release_notes_0_11_0.md`); CLAUDE.md's doc map says no minor branch is open (7273f976). README already named 0.11.0
