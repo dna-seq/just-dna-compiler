@@ -6440,8 +6440,22 @@ variation's PMIDs in ascending breadth, the PMID breaking ties. Rows citing a PM
 variations are reported in one sentence, aggregated by PMID (`… more likely the classification method a
 submitter used than a study of the variant: 25741868 (900,244 variations, 29 row(s)) …`). They are kept, not
 dropped: `studies.csv` is mandatory grounding, so on a SHOX draft dropping them would leave 29 variants with no
-study at all, and a count is evidence about a paper, never a verdict on a row. ClinVar's own marker, an
-`AssertionMethod` attribute in its XML, is unprobed and would be a builder of its own.
+study at all, and a count is evidence about a paper, never a verdict on a row. Since 0.12, the citations builder can
+also read ClinVar's VCV XML. For each (variation, PMID) in `citations/citations.parquet`, the nullable
+String column `assertion_method` says whether the submitters cited that paper as an assertion method
+`only`, `partly` (both ways), or `never`. A citation under a test `Method` counts as ordinary.
+Citations inside a `TraitSet` describe the condition and are excluded from both counts. When the XML
+is omitted or its independently dated release has no counted occurrence of the pair, the role is null.
+`clinvar.assertion_method_for` returns the roles by variation and PMID, including null for each link
+in older two-column caches. The builder's half is `clinvar_build.read_assertion_method_roles`, one streamed
+pass returning an `AssertionMethodRoles` (`AssertionMethodRoles.items` yields every counted pair,
+`AssertionMethodRoles.role_for` answers one pair or None); a file that parses but holds no
+`VariationArchive` record is refused, never read as a release that answered nothing. The members are
+`VALID_CLINVAR_ASSERTION_METHOD`, lane-local. `download_vcv_xml` fetches `DEFAULT_VCV_XML_URL` into
+`VCV_XML_FILENAME` beside the snapshot, which the publisher's allowlist leaves out. The drafter still uses breadth. The citations block in `release.json`
+records the XML URL, SHA-256, release date and counts for each role plus `unanswered`. Without XML
+the three source fields are null and only the unanswered count is recorded. A lane rebuild downloads
+the 6.1 GB XML and spends about an hour and a half parsing it. The raw XML stays local.
 
 If the drafter cannot read `citations/citations.parquet` for either the PMID links or their
 breadth, it keeps the drafted variants, adds no studies rows and reports the path and filesystem
@@ -7307,7 +7321,7 @@ directly to compose passes, inject clients, or run in-process.
 | `clinpgx build` / `clinpgx check` | `clinpgx_build.download_clinpgx_zip` + `build_snapshot` / `clinpgx.enrich_clinpgx` |
 | `clinpgx build-labels` / `check-labels` | `drug_labels_build.download_drug_labels_zip` + `build_drug_label_snapshot` / `drug_labels.check_drug_labels` |
 | `civic build` / `citations` / `publish` / `reproduce` | `civic_build.build_snapshot` / `civic_citations.draft_civic_citations` (+ `check_evidence_status_currency`, folded into `enrich`) / `upload.publish_reference_snapshot` (CC0; RM176) / the CLI's own checks |
-| `clinvar build` / `citations` / `publish` | `clinvar_build.download_clinvar_vcf` + `build_snapshot` / `download_var_citations` + `build_citations` / `upload.publish_reference_snapshot` |
+| `clinvar build` / `citations` / `publish` | `clinvar_build.download_clinvar_vcf` + `build_snapshot` / `download_var_citations` + `build_citations` (supply `--vcv-xml PATH` or fetch with `--download-vcv-xml` and optional `--vcv-xml-url`) / `upload.publish_reference_snapshot` |
 | `gnomad constraint build` / `publish` | `constraint_build.download_constraint_tsv` + `build_snapshot` / `upload.publish_reference_snapshot` |
 | `vrs mint` | `vrs.mint_resolution_rows` |
 | `hint variant` / `citation` / `trait` / `gene` | `lookup.lookup_variant` / `lookup_citation` / `lookup_trait` / `lookup_gene` |

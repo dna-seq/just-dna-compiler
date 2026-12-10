@@ -58,6 +58,15 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "test_clinical_assertions.py",
     ),
     Text("assertions", "the clinical-assertion pass is skipped this run"),
+    Carried(
+        "caches", "the citations half did not download", "test_the_clinvar_rebuild_carries_both_halves.py"
+    ),
+    Carried("caches", "the VCV XML did not", "test_the_clinvar_rebuild_carries_both_halves.py"),
+    Carried(
+        "caches",
+        "citations and VCV XML downloaded, but the citations table did not build",
+        "test_the_clinvar_rebuild_carries_both_halves.py",
+    ),
     Text("caches", " snapshot into "),
     Text("caches", " cache raised"),
     Text("civic_api", "CIViC says variant"),
@@ -145,7 +154,17 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "report in reports)), declared_use=declared_use, error=ClinPgxEnrichmentError, "
         "license_texts={CLINPGX_TERMS.source: license_text} if license_text else None)",
     ),
+    Carried(
+        "cli.clinvar_commands",
+        "choose either --vcv-xml or --download-vcv-xml",
+        "test_clinvar_assertion_method.py",
+    ),
+    Carried(
+        "cli.clinvar_commands", "assertion-method column was not filled", "test_clinvar_assertion_method.py"
+    ),
     Text("clinvar", ": not in ", "test_remote_snapshots.py"),
+    Carried("clinvar_build", "the ClinVar VCV XML", "test_bulk_download_contract.py"),
+    Carried("clinvar_build", "could not read the ClinVar VCV XML", "test_clinvar_assertion_method.py"),
     Text("clinvar_build", "citation(s) filed under PubMed whose id is not a PMID"),
     Text("clinvar_build", "PubMed citation link(s)"),
     Text("clinvar_build", "Could not hash"),
