@@ -222,6 +222,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S181** offline, a re-derivation writes `not_found` over a merged rsID's recorded placement, calls it `lost_allele`, and strict blames the reference — filed RM501, a minor (proposed), severity medium
 - **S182** a re-derivation re-picks an `ambiguous` rsID in string order and strict's remedy names a hand edit; `overrides.csv` settles it today — filed RM502, a patch for parts 1–3 (proposed), severity medium
 - **S183** online, a local FASTA replaces the remote reference on every contig, so a contig it does not bind gets no bases where a run without the FASTA reads it — filed RM504, a patch (proposed), severity medium
+- **S185** `enrich()` opens the `dbsnp_history` lane with no `<lane>_cache` parameter, so a host cannot hand it the copy it provisioned — filed RM514, a minor (proposed), severity low; the ladder documented in ENRICHER.md meanwhile
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -8927,3 +8928,29 @@ file cannot serve, and nothing tells them the run would have done better without
 
 Our own warning says a row on an unread contig is "treated as if no FASTA were given", which is true offline
 only; that wording is ours to fix, and is tracked on our side.
+
+# From just-dna-registry's liaison, 2026-12-10
+
+## S185 — `enrich()` opens the `dbsnp_history` lane with no `<lane>_cache` parameter, so a host cannot hand it the copy it provisioned
+
+**Status — accepted, filed as RM514, a minor (proposed; the pm sizes it); the ladder documented on `main` meanwhile.** Confirmed on `main` at 0.11.0: `lookup_history` calls `resolve_dbsnp_history_reference.inspect()` with no argument, and it is the only lane `enrich()` opens without a path parameter (the five you list, plus `rsid_index`). The parameter you ask for is a new argument on a public function, so it cannot land on `main` as a patch (RELEASE_CYCLE, "Patches"); RM514 proposes it with your contract, `None` keeping today's ladder. Your second option is the interim: ENRICHER.md's dbSNP history section now says `enrich()` takes no path for this lane and a host points a run at its copy by exporting `JUST_DNA_DBSNP_HISTORY_CACHE`. That is a statement of what the code does, not a decision that the lane stays ambient.
+<!-- triaged: filed RM514 (a minor) · sha a57df0328d73 -->
+
+*From just-dna-registry's liaison, read at 0.11.0 (`65c7dd08`, and the PyPI wheels).*
+
+**What happens.** `enrich()` takes a path for each snapshot lane it opens: `ensembl_cache`, `clinvar_cache`,
+`pubmind_cache`, `civic_cache`, `clinvar_gkm_cache` (`enrich/orchestration.py:260`). RM501's lane is opened too, by
+`dbsnp_history.lookup_history` (called at `orchestration.py:1295`), but through
+`resolve_dbsnp_history_reference.inspect()` with no argument, so it is always found by the lane's own ladder
+(`JUST_DNA_DBSNP_HISTORY_CACHE`, then the cache base). There is no parameter to pass.
+
+**Why it matters to a host.** A host that configures where each lane lives passes that path to `enrich()` and
+never relies on the ladder; for this lane the only route is to export `lane.env_var` into its own process before
+the run. Where the two disagree, `cache status` reports the lane present and an offline re-derive reads another
+copy, or none, and nothing in the run says which (the report names `dbsnp_history_release`, not the place). A
+host's guard that holds the lanes it passes to `enrich()`'s `<lane>_cache` parameters also stays green while the
+run opens one more lane than it passes.
+
+**Ask.** `enrich(dbsnp_history_cache: Path | None = None)`, threaded to `lookup_history` and to
+`inspect(dbsnp_history_cache)`, the same contract as the other five (`None` keeps today's ladder). If the lane is
+meant to stay ambient, one line in ENRICHER.md saying so would let a host export the variable on purpose.
