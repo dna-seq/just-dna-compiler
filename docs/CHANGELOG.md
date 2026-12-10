@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-10 — RM519: the resolution pass declares dbSNP's history lane as a licence-row source (a minor, for 0.12)
+
+`DerivedProducer.release_lanes` for `resolution.csv` now names `(dbsnp, dbsnp_history)`, and the stopgap
+exemption RM515 added to `LANES_READ_WITHOUT_A_LICENCE_ROW` is gone. The registry now states what the code already
+did: a row the lane placed, or a placed merge, writes the `dbsnp` licence row with the lane's release. A verdict
+cell alone (the lane's `rsid_status` on a row another source placed) still writes none, because the compiler would
+call such a row unused. No behaviour moves.
+
 ## 2026-12-10 — RM495: ClinVar drafts leave method-only citations out of studies.csv (a minor, for 0.12)
 
 `draft-panel` spends its citation cap on papers still eligible as evidence after reading ClinVar’s
