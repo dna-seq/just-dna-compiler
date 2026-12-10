@@ -13,10 +13,9 @@ snapshot has no record. The cut also includes the patches built on `main` after 
 (RM500, RM502 parts 1 to 3, and RM503). RM505 and RM508 handle unreadable Ensembl and ClinVar snapshots.
 All three packages move.
 
-**Status: cut as 0.11.0 on 2026-12-10, on the branch `0.11`.** All three packages are `0.11.0`, every
-intra-workspace floor is `>=0.11.0`, and no third-party floor moved. The `dbsnp_history` snapshot is on the hub
-(`just-dna-seq/dbsnp_history`, `dbsnp_157`). Publishing to PyPI is the maintainer's; the tag `v0.11.0` follows the
-publish. PyPI's latest at the cut is 0.10.0 for all three.
+**Status: published as 0.11.0 on 2026-12-10** (cut the same day from the branch `0.11`; tag `v0.11.0` on
+16c0734f). All three packages are `0.11.0`, every intra-workspace floor is `>=0.11.0`, and no third-party floor
+moved. The `dbsnp_history` snapshot is on the hub (`just-dna-seq/dbsnp_history`, `dbsnp_157`).
 
 **Pin the release:**
 

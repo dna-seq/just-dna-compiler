@@ -221,9 +221,9 @@ reported, never asked about, and they never freeze scope.
       words; what a consumer must do at the boundary (pins, caches, re-derivation, which digests move); a
       pointer to the INTEGRATION file and the CHANGELOG; the known issues. Every claim is checked against
       the code, not copied from an entry's title. The 0.7.0 release is the model.
-    - **The docs refresh**, by a subagent on a branch off `main`, merged by the lead. It moves the
-      previous release's INTEGRATION file into `docs/history/` with its links and the site navigation, and
-      refreshes every live sentence about the present (the current release, the current upgrade note, the
+    - **The docs refresh**, by a subagent on a branch off `main`, merged by the lead. The previous release's
+      INTEGRATION file has already moved to `docs/history/` at step 8 (since the 0.10.0 cut); the refresh
+      sets the live note's status line to published, with the tag, and refreshes every live sentence about the present (the current release, the current upgrade note, the
       open minor) in README, the user guides, the tier references and `CLAUDE.md`'s doc map. Dated
       records stay as they are. The strict docs build and the doc-link tests run before the merge. The
       docs site publishes from `main` on every push (`.github/workflows/pages.yml`), so the merge is what
