@@ -55,6 +55,10 @@ was still open when it landed. No schema moves and no authored column is added.
   carries no roles at all. **The hub's ClinVar snapshot carries no roles until the lane is rebuilt with the VCV XML
   and published**, so until then a draft from it writes the same rows as 0.11, with the "kept unjudged" line
   and the no-study finding beside them.
+- **The rebuilt hub snapshot, `clinvar_2026-12-08`**, carries the roles (NCBI's weekly 20261208 VCF, `var_citations.txt`
+  and VCV XML). Its `release.json` names `builder_version` 0.11.0 because it was built from the `0.12` branch at
+  187b021d, before the cut bumped the versions; 0.11.0 cannot build the `assertion_method` column. No reader gates on
+  that field, the record is left as built, and the next rebuild stamps the right version.
 - A consumer that counted or matched `draft-panel`'s warnings sees the new lines.
 
 ### RM517: `panel_provenance.genes_unmatched` counts only the rows under the block's significance (a corrected derivation)
