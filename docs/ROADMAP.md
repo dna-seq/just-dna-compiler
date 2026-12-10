@@ -2863,6 +2863,15 @@ outside the vocabulary counts for neither side, so the drafter lists the gene an
 the block is a property of the module, equal between laps (a lap-2 test beside S188's); the warning's text names the
 significance it now reads, and its code stays.
 
+**Read against the code (the pm, 2026-12-10, same evening).** The drafter writes the `clin_sig` cell on every row it
+drafts (`clinvar_draft`), so its own rows count on lap 2. The count reads the row's `effective_clin_sig` (the cell, else
+the value derived from the legacy ClinVar booleans), as the concordance check does, never the bare cell: a hand row
+marked pathogenic by flag with a blank cell says pathogenic, and counts. "Blank" above means an effective value of
+none. `panel_unmatched_has_rows` is a plain warning, appended outside the strict ladder, so a 0.11 strict compile of a
+block drafted under the new rule warns and never refuses. The cut declares the change where the lead declares
+corrections (the derivation record or INTEGRATION_0_12); a recompile alone moves nothing, since the list is written at
+draft time.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
