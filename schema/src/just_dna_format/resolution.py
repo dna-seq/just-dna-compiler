@@ -294,8 +294,8 @@ class ResolutionRow(PairedFields):
         default=None,
         description=(
             "What dbSNP says about `rsid`: live|merged|absent|withdrawn. A live lookup reports "
-            "an unserved id as absent. Offline dbSNP history records withdrawn for a placement from "
-            "an unsupported record. A curator can also record a retraction. Withdrawn refuses "
+            "an unserved id as absent. The dbSNP history lane records withdrawn for an unsupported record, "
+            "offline for a placement and online for an id dbSNP serves without a placement. A curator can also record a retraction. Withdrawn refuses "
             "in both compile modes because the annotation may rest on a retracted variant. "
             "Provenance — EXCLUDED from resolution_signature (time-varying external state)."
         ),

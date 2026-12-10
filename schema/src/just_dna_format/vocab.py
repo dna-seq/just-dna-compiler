@@ -1724,6 +1724,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "resolution_skipped_cross_build",  # resolution is GRCh38-bound and this module is not (RM15)
         "positional_identity_contradicted",  # a positional row's authored identity the table disagrees with
         "positional_rows_unjoinable",  # positional rows with no chrom+start, so they join by rsID only
+        "rsid_served_without_placement",  # eutils serves the id without a GRCh38 placement
         "rsid_unresolved",  # an rsID the resolution table does not place
         "rsid_without_resolution_label",  # coordinate-authored rows the table knows no rsID for
         "rsid_expanded_to_multiple_loci",  # one authored row became several, because the source says so

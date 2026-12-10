@@ -307,6 +307,11 @@ LANES_READ_WITHOUT_A_LICENCE_ROW: dict[tuple[str, str], str] = {
         "read for two checks (`published_refutation`, `evidence_status_currency`) that compare authored "
         "cells with CIViC and write no row of any table, so no licence row is owed for a derived fact"
     ),
+    ("enrich", "dbsnp_history"): (
+        "read by offline placement (RM501) and by the rsID currency check (RM515), which mark each row they "
+        "answer with the lane's release (`dbsnp_history_release`); no `dbsnp` licence row is written, and "
+        "whether one is owed is RM519's open question, so this entry states the code rather than settles it"
+    ),
 }
 
 #: Tables written by **every** pass rather than by one, so they have no producer row of their own.

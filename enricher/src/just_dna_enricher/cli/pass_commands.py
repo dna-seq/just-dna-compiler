@@ -60,7 +60,8 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
     dbsnp_history_cache: Path | None = typer.Option(
         None,
         "--dbsnp-history-cache",
-        help="Use only this dbSNP history snapshot for offline Ensembl misses. "
+        help="Use only this dbSNP history snapshot, for offline Ensembl misses and for the rsID check's "
+        "placement-less records online. "
         "Defaults to $JUST_DNA_DBSNP_HISTORY_CACHE or the lane under the cache base.",
     ),
     use_clinvar: bool = typer.Option(

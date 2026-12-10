@@ -32,7 +32,7 @@ the mode** (`best_effort` warns and carries on; `strict` refuses). What exists t
 | **PMC id agreement** | an authored `PMC…` in the `pmid` cell vs PubMed's for that record (0.6) | `literature._pmcid_conflicts` (attested under `citation_identifier`, the same question one registry over) | `authored` | `pubmed` | `citation_identifier` |
 | **Article licence** | the cited article's own terms, recorded per article (0.6) | `literature.enrich_literature` → `licensing.article_terms` | — | — | — *(a recording pass: it writes a source's answer and compares nothing)* |
 | **Provenance quote** | `provenance_quote`/`provenance_regex` vs the article's fulltext (Europe PMC's open-access subset, then PMC's BioC service; for a `pmid=NONE` row, the text Europe PMC holds for its DOI, RM349), else its abstract | `literature.enrich_literature` (warning; partial coverage) | `authored` | `europepmc` | `provenance_quote` |
-| **rsID currency** | an authored rsID vs dbSNP (live / merged / absent) | `identifiers.check_rsids` | `authored` | `dbsnp` | `rsid_currency` |
+| **rsID currency** | an authored rsID vs dbSNP (live / merged / absent / history-confirmed withdrawn) | `identifiers.check_rsids` | `authored` | `dbsnp` | `rsid_currency` |
 | **Trait currency** | `trait_efo_id` vs OLS4 (obsolete + replacement) | `identifiers.OntologyClient.trait` (attested by `check-identifiers` since RM72) | `authored` | `ols4` | `trait_currency` |
 | **Gene symbol currency** | `gene` vs HGNC approved / previous symbols | `identifiers.OntologyClient.gene` (attested by `check-identifiers` since RM72) | `authored` | `hgnc` | `gene_symbol_currency` |
 | **Gene ↔ locus agreement** | the row's `gene` vs the chromosome its variant sits on (0.5.4) | `identifiers.check_identifiers` → `GeneLocusConflict` (attested since RM72) | `authored` | `hgnc` | `gene_locus_agreement` |
@@ -515,7 +515,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `ensembl` | live Ensembl REST (the beta GraphQL leg was retired on 2026-11-04), tenacity | `httpx`, `tenacity` |
 | `key_compare` | **0.9** (the RM430 follow-up): how each keyed function compares a key with a cell on every route, `KeyCompare` (`fold` by `gene_key`, `separator` for a joined cell) and `EXACT`, and `KEY_COMPARES`, the one registry by lane, table and column that the keyed functions' local SQL and the remote holder both read (`lane_compare`). A leaf | format (`spelling`, `vrs`) |
 | `dbsnp_history_build` | `dbsnp_history_build.build_snapshot` projects dbSNP's merged and unsupported archives into two lookup tables | DuckDB, format snapshot |
-| `dbsnp_history` | `lookup_history` returns `HistoryAnswers`. `dbsnp_history.logger` reports unavailable history and groups misses by cause. The lookup reads those tables for offline Ensembl misses and looks up final merge targets in Ensembl | DuckDB, resolver |
+| `dbsnp_history` | `lookup_history` returns `HistoryAnswers`. `dbsnp_history.logger` reports unavailable history and groups misses by cause. The lookup reads those tables for offline Ensembl misses and looks up final merge targets in Ensembl; `currency_history` returns `HistoryRecords` (the lane's merged and unsupported records for the asked ids, under one release label) and answers the rsID check for a record dbSNP serves without a placement (`identifiers.history_status` reads its state; `place_unsupported` places an unsupported id at its archived alleles with the reason `UNSUPPORTED_REASON`, for both modes), online and offline, and `lookup_variant`'s currency leg (RM515) | DuckDB, resolver |
 | `ensembl_rsid_index_build` | **0.9** (RM431 ask 4): the Ensembl rsID index, rsID → (chrom, start) sorted by rsID, built in duckdb from the split core on disk (`build_rsid_index`), and `core_pin`, what an index pins of its core (the manifest's `release_id` and a digest of its attested `data/` files). A derived lane, local only; `resolver.lookup_loci` reads it | `duckdb`, `locations` |
 | `upload` | publisher surface — push a compiled module or a reference snapshot to HF (`[dev]`) | `huggingface_hub` (lazy) |
 | `litvar` | RM167: LitVar2/PubTator3 literature coverage per locus, **with the tier that answered** (allele node / position node / absent). Reports only; writes no row and no `SourceRow` | `httpx`, `tenacity`, `clingen_allele` |
@@ -1382,7 +1382,7 @@ gets no row. A later link's placement is recorded in `superseded_answers`, with 
 **Three more states are named since 0.8 (RM272)**, each an rsID that is also in `unresolved` and in
 exactly one of these lists, because each has a different remedy:
 
-- `unanchored_rsids` — live Ensembl or the offline dbSNP unsupported archive supplied a one-sided indel whose anchor base could not be read
+- `unanchored_rsids` — live Ensembl or the dbSNP unsupported archive (offline placement, or the online rsID check's withdrawal, RM515) supplied a one-sided indel whose anchor base could not be read
   (RM268), so no row is written. **Transient**: re-run where the GRCh38 reference can be read.
 - `non_nucleotide_rsids` — every allele the snapshot and live Ensembl gave is not a base
   (`dbSNP_novariation`, `<.>`, an `N` run; RM271), and the row is written `not_found`. **Permanent**:
@@ -5470,6 +5470,15 @@ module perfectly well-formed and quietly out of date.
   under two keys, IL6R's rs8192284 merged into rs2228145, hides a disagreement as a difference, and NCBI
   is where it shows. Those ids are asked and reported (`stale_rsids`, and the usual ladder), never resolved:
   no `resolution.csv` row is written for an id the module does not carry.
+  Since 0.12, if dbSNP serves the requested id with `merged_sort=0` and both `chrpos` and `spdi`
+  empty, the check reads the installed `dbsnp_history` lane. An unsupported record gives
+  `withdrawn` and the snapshot release. Enrichment uses the same historical placement and row writer
+  as offline enrichment, even when live Ensembl offers coordinates. Validate and compile refuse the
+  recorded withdrawal in either mode. Without an unsupported record, the state stays `live` with
+  warning code `rsid_served_without_placement`. The id may be current with no GRCh38 contig placement
+  or may have become unsupported after the lane's build. `cache pull --only dbsnp_history` supplies
+  the snapshot used to distinguish them. The warning is available on the returned rsID status and in
+  `EnrichmentResult.rsid_warnings`, and counts as a currency finding.
 - **Traits and gene symbols** are module-level with no sidecar column to fill, so they get their own
   command, `just-dna-enricher check-identifiers`. HGNC uses the **exact** `fetch/symbol` and
   `fetch/prev_symbol` endpoints, never `search/` — `search/BRCA1` is fuzzy and returns 19 hits including
@@ -5491,6 +5500,13 @@ assigned* one (`rs2000000000`). For an author these mean opposite things — fix
 variant itself was retracted and the annotation resting on it may be worthless — so the message names
 both readings and asserts neither. Guessing "typo" would send an author to fix the wrong thing.
 
+**Lookup currency (RM515, 0.12).** `lookup_variant(rsid=…, dbsnp_history_cache=…)` reads the
+same history lane in either mode. An offline lookup can report a withdrawal or a merge with its
+release. A lane miss leaves currency unset offline. Online, a history-confirmed placement-less
+record has the same withdrawal status. If eutils and the lane give conflicting states or merge
+targets, the findings name both answers and `rsid_status` stays unset. A historical merge with
+several final targets offers no single replacement.
+
 **Offline history (RM501).** When the Ensembl snapshot has no record for an rsID and the other
 local links leave it unresolved, enrichment asks the installed dbSNP history lane. A merge places
 the authored rsID using the final target's Ensembl coordinates. If several targets have placements,
@@ -5505,9 +5521,9 @@ notice covers a missing lane for the run. An unreadable lookup or a one-sided in
 reference anchor withholds the fresh row. A re-derivation that replaces a placement with an answered
 miss reports `lost_placement`.
 
-For an offline run, pass the snapshot directory to `enrich(dbsnp_history_cache=...)` or
+For either mode, pass the snapshot directory to `enrich(dbsnp_history_cache=...)` or
 `--dbsnp-history-cache DIR`. The lookup reads only that directory. An empty directory leaves
-history lookups unanswered, so a re-derivation keeps their recorded rows. With `None` or the option
+offline history lookups unanswered, so an offline re-derivation keeps their recorded rows. With `None` or the option
 omitted, `resolve_dbsnp_history_reference` uses `JUST_DNA_DBSNP_HISTORY_CACHE` if it names a directory,
 or `default_dbsnp_history_cache_dir` under the cache base if the variable is unset or empty.
 `dbsnp_history_place` names the directory that ladder looks in, whatever it holds: when
