@@ -51,6 +51,36 @@ VRS_SPEC_VERSION: str = "2.0"
 #: `"2.0"`). Anything after the minor is a patch, and a patch never changes the id rule.
 _VRS_RELEASE_PATTERN: re.Pattern[str] = re.compile(r"^(\d+)\.(\d+)(?:\.\d+)?$")
 
+#: Versioned RefSeq accession to chromosome for every GRCh38 primary contig. The nuclear
+#: accession versions distinguish GRCh38 from GRCh37. Both builds share the mitochondrial sequence.
+REFSEQ_GRCh38: dict[str, str] = {
+    "NC_000001.11": "1",
+    "NC_000002.12": "2",
+    "NC_000003.12": "3",
+    "NC_000004.12": "4",
+    "NC_000005.10": "5",
+    "NC_000006.12": "6",
+    "NC_000007.14": "7",
+    "NC_000008.11": "8",
+    "NC_000009.12": "9",
+    "NC_000010.11": "10",
+    "NC_000011.10": "11",
+    "NC_000012.12": "12",
+    "NC_000013.11": "13",
+    "NC_000014.9": "14",
+    "NC_000015.10": "15",
+    "NC_000016.10": "16",
+    "NC_000017.11": "17",
+    "NC_000018.10": "18",
+    "NC_000019.10": "19",
+    "NC_000020.11": "20",
+    "NC_000021.9": "21",
+    "NC_000022.11": "22",
+    "NC_000023.11": "X",
+    "NC_000024.10": "Y",
+    "NC_012920.1": "MT",
+}
+
 # ── The GRCh38 refget accession per primary contig ─────────────────────────────────────────────
 # A refget accession IS the identity of a reference sequence (`SQ.` + `sha512t24u` of the uppercased
 # sequence), which is what makes a VRS allele id build-naming rather than build-ambiguous. Committed
