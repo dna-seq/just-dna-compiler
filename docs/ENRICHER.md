@@ -870,7 +870,9 @@ to get the index path. A malformed FASTA raises `FastaConfigurationError` and pr
 Indexing reads the FASTA once. The first full `contig_identity()` pass took 393 s here and later
 calls read the cached digests. UCSC's `hg38.fa` and
 Ensembl's primary assembly both bind the same 10 of 25 (4, 5, 8, 11, 14, 15, 18, 19, 20, MT): equal lengths,
-different bases elsewhere on the other 15.
+and on the other 15 they write N where GRCh38 carries an IUPAC ambiguity code (99 sites, none on the 10). That
+is the whole difference: with those sites read as N, each equals NCBI's `GCF_000001405.40` (S184, measured
+2026-12-10).
 
 The REF record names `fasta` in both `source` and `witness_source` when the local file answers.
 Missing contigs, digest mismatches and off-table coordinates have named reasons in the report. They

@@ -173,7 +173,10 @@ Each contig is checked against its GRCh38 refget digest before it is read, and o
 stays unread, named in the report. NCBI's `GCF_000001405.40` binds all 25 primary contigs. Not every
 GRCh38 FASTA does: Ensembl's whole-genome `Homo_sapiens.GRCh38.dna.primary_assembly.fa` binds 10 of 25
 (4, 5, 8, 11, 14, 15, 18, 19, 20 and MT, measured 2026-12-07), and UCSC's `hg38.fa` 10 of 25 (measured
-2026-11-27), so a run given either leaves the other 15 contigs unread. The Ensembl MT file indexed above
+2026-11-27), so a run given either leaves the other 15 contigs unread. The cause is the assembly's spelling:
+GRCh38 carries 99 IUPAC ambiguity codes (letters other than A, C, G, T and N), all on those 15, and both files
+write N there; with those 99 bases read as N, each file equals NCBI's on every contig (measured 2026-12-10). The
+refget digests are taken over the IUPAC spelling, so no file that writes N can bind those contigs. The Ensembl MT file indexed above
 binds because MT is one of its 10. The first
 digest pass over the whole file took about 393 s when measured for 0.10; the digests are then cached
 beside it, so later runs skip it. On a copy of

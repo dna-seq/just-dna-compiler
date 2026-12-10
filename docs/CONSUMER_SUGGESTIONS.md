@@ -54,25 +54,3 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
-
-## S184 — S180's cause, measured: the 15 contigs that fail are the ones where GRCh38 carries IUPAC codes, and Ensembl writes N there
-
-*A follow-up to S180 (answered, `0f33cb34`), whose answer says the cause is not established. Against the same two
-files: NCBI's `GCF_000001405.40` and Ensembl's `Homo_sapiens.GRCh38.dna.primary_assembly.fa`.*
-
-**What our tester measured** (2026-12-08). NCBI's GRCh38 carries 99 IUPAC ambiguity codes (letters other than
-A, C, G, T and N), and every one of them sits on one of the 15 primaries that fail their refget digest in Ensembl's
-file (1, 2, 3, 6, 7, 9, 10, 12, 13, 16, 17, 21, 22, X, Y). The 10 that bind carry none. At those positions Ensembl's
-file has `N`. So the bytes differ by design, a different spelling of the same assembly, and Ensembl's file can never
-match the refget digests on those contigs. NCBI's file binds all 25, so its bytes are the ones the digests were taken
-over.
-
-**A caution on our own disk.** The data disk these files sat on was found returning bit-flipped pages that week, and
-our copy of Ensembl's `.fa` is damaged on chr1 and chr10. The mismatch on the other 13 contigs does not depend on
-that, the IUPAC count was read from NCBI's file, which still binds all 25, and S165 saw the same 10 with UCSC's
-`hg38.fa` on another machine.
-
-**Ask.** If you want ENRICHING.md to give the cause, one clause after "binds 10 of 25" would do: *"GRCh38 carries IUPAC
-ambiguity codes on the other 15, which these files write as N."* Whether UCSC's `hg38.fa` does the same we have not
-checked; S165's file would tell. If you would rather not state a cause you have not reproduced, this note is the
-record.

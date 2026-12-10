@@ -222,6 +222,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S181** offline, a re-derivation writes `not_found` over a merged rsID's recorded placement, calls it `lost_allele`, and strict blames the reference — filed RM501, a minor (proposed), severity medium
 - **S182** a re-derivation re-picks an `ambiguous` rsID in string order and strict's remedy names a hand edit; `overrides.csv` settles it today — filed RM502, a patch for parts 1–3 (proposed), severity medium
 - **S183** online, a local FASTA replaces the remote reference on every contig, so a contig it does not bind gets no bases where a run without the FASTA reads it — filed RM504, a patch (proposed), severity medium
+- **S184** S180's cause measured: the 15 contigs that fail carry GRCh38's IUPAC codes, which Ensembl's file writes as N — reproduced (UCSC's too), the cause stated in ENRICHING.md and ENRICHER.md on `main`, text only, no RM
 - **S185** `enrich()` opens the `dbsnp_history` lane with no `<lane>_cache` parameter, so a host cannot hand it the copy it provisioned — filed RM514, a minor (proposed), severity low; the ladder documented in ENRICHER.md meanwhile
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
@@ -8954,3 +8955,30 @@ run opens one more lane than it passes.
 **Ask.** `enrich(dbsnp_history_cache: Path | None = None)`, threaded to `lookup_history` and to
 `inspect(dbsnp_history_cache)`, the same contract as the other five (`None` keeps today's ladder). If the lane is
 meant to stay ambient, one line in ENRICHER.md saying so would let a host export the variable on purpose.
+
+# From just-module-creator, a follow-up to S180, 2026-12-10
+
+## S184 — S180's cause, measured: the 15 contigs that fail are the ones where GRCh38 carries IUPAC codes, and Ensembl writes N there
+
+**Status — accepted, the cause now stated on `main`, text only, no RM.** Reproduced 2026-12-10, and one step further: NCBI's `GCF_000001405.40` carries 99 non-ACGTN letters, all on your 15 contigs (1: 2, 2: 9, 3: 7, 6: 1, 7: 4, 9: 3, 10: 36, 12: 3, 13: 3, 16: 1, 17: 12, 21: 3, 22: 5, X: 5, Y: 5), and with those 99 read as N, Ensembl's `primary_assembly.fa` equals NCBI's on all 25 contigs and UCSC's `hg38.fa` on all 24 nuclear ones (upper-cased, as refget digests). So the IUPAC spelling is the whole difference, not one cause among several, and UCSC does the same, which answers your open question. Ensembl's file here is a fresh pull (2026-12-08, sha256 checked); chr1 and chr10 compared clean. ENRICHING.md's FASTA section now gives the cause in your words' sense, and ENRICHER.md's "different bases elsewhere" is replaced by the same measurement.
+<!-- triaged: answered, text fix · sha 89016675793d -->
+
+*A follow-up to S180 (answered, `0f33cb34`), whose answer says the cause is not established. Against the same two
+files: NCBI's `GCF_000001405.40` and Ensembl's `Homo_sapiens.GRCh38.dna.primary_assembly.fa`.*
+
+**What our tester measured** (2026-12-08). NCBI's GRCh38 carries 99 IUPAC ambiguity codes (letters other than
+A, C, G, T and N), and every one of them sits on one of the 15 primaries that fail their refget digest in Ensembl's
+file (1, 2, 3, 6, 7, 9, 10, 12, 13, 16, 17, 21, 22, X, Y). The 10 that bind carry none. At those positions Ensembl's
+file has `N`. So the bytes differ by design, a different spelling of the same assembly, and Ensembl's file can never
+match the refget digests on those contigs. NCBI's file binds all 25, so its bytes are the ones the digests were taken
+over.
+
+**A caution on our own disk.** The data disk these files sat on was found returning bit-flipped pages that week, and
+our copy of Ensembl's `.fa` is damaged on chr1 and chr10. The mismatch on the other 13 contigs does not depend on
+that, the IUPAC count was read from NCBI's file, which still binds all 25, and S165 saw the same 10 with UCSC's
+`hg38.fa` on another machine.
+
+**Ask.** If you want ENRICHING.md to give the cause, one clause after "binds 10 of 25" would do: *"GRCh38 carries IUPAC
+ambiguity codes on the other 15, which these files write as N."* Whether UCSC's `hg38.fa` does the same we have not
+checked; S165's file would tell. If you would rather not state a cause you have not reproduced, this note is the
+record.
