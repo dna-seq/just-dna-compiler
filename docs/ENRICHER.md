@@ -874,12 +874,25 @@ and on the other 15 they write N where GRCh38 carries an IUPAC ambiguity code (9
 is the whole difference: with those sites read as N, each equals NCBI's `GCF_000001405.40` (S184, measured
 2026-12-10).
 
-The REF record names `fasta` in both `source` and `witness_source` when the local file answers.
-Missing contigs, digest mismatches and off-table coordinates have named reasons in the report. They
+**Online, a contig the FASTA does not bind is read from seqrepo (RM504, 0.11.1).** Without `offline`, a
+primary contig whose identity check fails (`absent` or `digest_mismatch`) is read from `DEFAULT_SEQREPO_URI`,
+so a run given a partial FASTA reads no less than a run given none: Ensembl's or UCSC's file answers its 10
+contigs and seqrepo the other 15. The seqrepo proxy is built at the first such read and never for a bound
+contig. Only an identity problem falls through: an interval outside a bound contig stays the FASTA's
+`ValueError`, an I/O failure stays the file's, and an off-table coordinate reads nothing from either. Offline
+nothing changes, and `offline` outranks a proxy built online: `enrich(offline=True, sequences=proxy)` and
+`held_by_one_run(proxy, offline=True)` read that FASTA alone. `SequenceProxy.answering_source(accession)`
+says which source answers a contig, `fasta` or `seqrepo`.
+
+The REF record's `witness_source` names what answered the reads it compared: `fasta`, `seqrepo` (every
+compared row on a contig the FASTA does not bind), or `fasta+seqrepo`; `source` carries the one name, and is
+empty when both answered. Missing contigs, digest mismatches and off-table coordinates have named reasons in
+the report only when no source answered them: offline that is the FASTA's reason, and online, for a contig
+seqrepo did not answer either, the reason ends `, and seqrepo, read for it online, gave no bases`. They
 contribute neither a REF comparison nor a normalized VRS ID. If every comparable read fails, the
 check publishes `unreachable`; a module off GRCh38 still gets `unsupported`. When only some reads
-fail, the report gives the checked denominator and describes the omitted reads. Seqrepo answers
-continue to name `seqrepo`.
+fail, the report gives the checked denominator and describes the omitted reads. A run with no FASTA
+names `seqrepo`, as before.
 
 ## `enrich()` — the resolver chain
 

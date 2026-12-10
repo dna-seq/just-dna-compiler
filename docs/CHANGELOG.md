@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-10 — RM504: online, a local FASTA leaves the contigs it does not bind to seqrepo (a patch, on `main`)
+
+Online, `--sequence-uri fasta+file:…` (or `enrich(sequences=SequenceProxy(uri="fasta+file:…"))`) reads a contig the
+FASTA does not bind from seqrepo, as a run with no FASTA does, so Ensembl's or UCSC's GRCh38 file no longer costs
+the other 15 contigs their REF check, indel VRS ids and CIViC indel rows (S183). **Behaviour change:** such a run now
+makes seqrepo requests it did not make in 0.11.0; pass `--offline` (or `offline=True`) to read the file alone, which
+now also holds for a proxy built online. The `reference_allele` record's `witness_source` names what answered,
+`fasta`, `seqrepo` or `fasta+seqrepo`. Enricher only; no parquet, model or vocabulary moves.
+
 ## 2026-12-10 — `v0.11.0`: format, compiler and enricher 0.11.0 (a minor, the `0.11` branch)
 
 **Cut on 2026-12-10 from the `0.11` branch.** An odd minor, fixes and decided work: 0.10's known issues (RM472 to

@@ -109,6 +109,52 @@ def _read_exact_window(
     return _complete_bases(chrom, first - 1, last, read_window(chrom, first, last))
 
 
+class _OnlineFastaReference(FastaReference):
+    """Online, a local FASTA with the default seqrepo behind it for the contigs it does not bind (RM504).
+
+    A contig the FASTA binds is the FASTA's to answer, an interval outside it included (`ValueError`, no
+    bases). A GRCh38 primary whose identity check fails (absent from the file, or a digest mismatch) is read
+    from `remote` instead, so a run given a partial FASTA reads no less than a run given none. The decision
+    is the identity status, never an error's text, and an I/O failure on the file never falls through.
+    Remote failures come back as `ValueError`, the one exception a local read is expected to raise.
+    """
+
+    def __init__(self, uri: str, remote: "SequenceProxy") -> None:
+        super().__init__(uri)
+        self.remote = remote
+
+    def unbound(self, identifier: str) -> str | None:
+        """The identity problem that hands `identifier` to seqrepo, or `None` when the FASTA answers it."""
+        accession = identifier.removeprefix("ga4gh:")
+        chrom = _CHROM.get(accession)
+        if chrom is None:
+            return None
+        return self.contig_identity((chrom,))[chrom].identity_problem()
+
+    def get_metadata(self, identifier: str) -> dict:
+        problem = self.unbound(identifier)
+        if problem is None:
+            return super().get_metadata(identifier)
+        proxy = self.remote.proxy()
+        if proxy is None:
+            raise ValueError(f"{problem}, and seqrepo, read for it online, was unreachable")
+        try:
+            return proxy.get_metadata(identifier)
+        except Exception as exc:
+            raise ValueError(f"{problem}, and seqrepo, read for it online, did not answer ({exc})") from exc
+
+    def get_sequence(self, identifier: str, start: int | None = None, end: int | None = None) -> str:
+        problem = self.unbound(identifier)
+        if problem is None:
+            return super().get_sequence(identifier, start, end)
+        lo = 0 if start is None else start
+        hi = self.get_metadata(identifier)["length"] if end is None else end
+        bases = self.remote.subsequence(identifier.removeprefix("ga4gh:"), lo, hi)
+        if bases is None:
+            raise ValueError(f"{problem}, and seqrepo, read for it online, gave no bases")
+        return bases
+
+
 @dataclass
 class SequenceProxy:
     """Lazy, cached access to reference bases. Only an explicit local FASTA can answer offline.
@@ -131,6 +177,12 @@ class SequenceProxy:
     through one, so a run asks a failed read once and a failed build once, and the next run asks again.
     Read directly, outside any such view, this object asks again on every call. **The memo is bounded**
     at 262,144 reads (`_MEMO_SIZE`), the least recently used evicted first.
+
+    **A local FASTA online reads the rest from seqrepo (RM504).** Offline, a `fasta+file:` URI is the one
+    source, and a contig it does not bind is read from nowhere. Online, a contig it does not bind (absent, or
+    its digest is not the GRCh38 primary's) is read from `DEFAULT_SEQREPO_URI`, built lazily the first time
+    one is asked, so a run with a partial FASTA reads no less than a run with none. `answering_source` names
+    which one answers a contig.
     """
 
     uri: str = DEFAULT_SEQREPO_URI
@@ -140,6 +192,8 @@ class SequenceProxy:
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
 
     _build: Once[object] = field(default_factory=Once, init=False, repr=False, compare=False)
+    #: The default seqrepo an online local FASTA reads unbound contigs from (RM504), made at first need.
+    _remote: "SequenceProxy | None" = field(default=None, init=False, repr=False, compare=False)
 
     @property
     def local_fasta(self) -> bool:
@@ -168,6 +222,26 @@ class SequenceProxy:
                 raise exc.__cause__ from None
             raise
 
+    def answering_source(self, accession: str) -> str:
+        """The source that answers reads on `accession`: `fasta` or `seqrepo` (RM504).
+
+        `seqrepo` for every contig when the URI is not a local FASTA; with one, `fasta` for a contig it binds
+        and, online, `seqrepo` for a contig it does not.
+        """
+        if not self.local_fasta:
+            return "seqrepo"
+        reference = self.reference_for_read()
+        if isinstance(reference, _OnlineFastaReference) and reference.unbound(f"ga4gh:{accession}"):
+            return "seqrepo"
+        return "fasta"
+
+    def _fallthrough(self) -> "SequenceProxy":
+        """The seqrepo proxy an online local FASTA hands its unbound contigs to, one per proxy (RM504)."""
+        with self._lock:
+            if self._remote is None:
+                self._remote = SequenceProxy(uri=DEFAULT_SEQREPO_URI)
+            return self._remote
+
     def local_io_problem(self, exc: OSError) -> str:
         """The could-not-ask reason for a local FASTA read that raised `exc`: the file and the error class (RM479)."""
         path = exc.filename or unquote(urlsplit(self.uri).path)
@@ -183,7 +257,10 @@ class SequenceProxy:
         if not self.local_fasta:
             return f"local FASTA: could not read the requested interval on {chrom}"
         try:
-            length = self.reference_for_read().get_metadata(accession)["length"]
+            reference = self.reference_for_read()
+            if isinstance(reference, _OnlineFastaReference) and (problem := reference.unbound(accession)):
+                return f"{problem}, and seqrepo, read for it online, gave no bases"
+            length = reference.get_metadata(accession)["length"]
         except OSError as exc:
             return self.local_io_problem(exc)
         except ValueError as exc:
@@ -212,7 +289,11 @@ class SequenceProxy:
 
     def _build_reference(self) -> object | None:
         if self.local_fasta:
-            built = FastaReference(self.uri)
+            built = (
+                FastaReference(self.uri)
+                if self.offline
+                else _OnlineFastaReference(self.uri, self._fallthrough())
+            )
         else:
             try:
                 built = create_dataproxy(self.uri)
@@ -378,6 +459,9 @@ def held_by_one_run(sequences: SequenceProxy, *, offline: bool = False) -> Seque
     """
     if offline and not getattr(sequences, "local_fasta", False) and not getattr(sequences, "offline", False):
         sequences = SequenceProxy(offline=True)
+    elif offline and type(sequences) is SequenceProxy and sequences.local_fasta and not sequences.offline:
+        # An online FASTA proxy reads unbound contigs from seqrepo (RM504); an offline run reads the file only.
+        sequences = SequenceProxy(uri=sequences.uri, offline=True)
     return sequences if isinstance(sequences, _RunSequences) else _RunSequences(sequences)
 
 
@@ -834,6 +918,9 @@ def verify_reference_alleles(
     subjects = 0
     unread = 0
     reasons: set[str] = set()
+    # What answered the reads compared (RM504): `fasta`, `seqrepo`, or both when an online FASTA handed
+    # the contigs it does not bind to seqrepo. Nothing answered keeps the proxy's own name.
+    answering: dict[str, str] = {}
     for row in rows:
         if row.chrom is None or row.start is None or not row.ref:
             continue
@@ -859,6 +946,8 @@ def verify_reference_alleles(
                 reasons.add(sequences.local_read_problem(row.chrom, row.genome_build, interval))
             continue
         subjects += 1
+        if accession not in answering:
+            answering[accession] = sequences.answering_source(accession)
         if actual == claimed:
             continue
         mismatches.append(
@@ -876,9 +965,8 @@ def verify_reference_alleles(
         # Rows were there to compare and no read came back: a check that could not run (RM361), never
         # `ran(subjects=0)` and a build diagnosis saying no authored ref disagreed.
         return RefCheck([], 0, "unreachable", unread, sequences.source, tuple(sorted(reasons)))
-    return RefCheck(
-        mismatches, subjects, unread=unread, source=sequences.source, unread_reasons=tuple(sorted(reasons))
-    )
+    source = "+".join(sorted(set(answering.values()))) or sequences.source
+    return RefCheck(mismatches, subjects, unread=unread, source=source, unread_reasons=tuple(sorted(reasons)))
 
 
 def _read_with_neighbours(

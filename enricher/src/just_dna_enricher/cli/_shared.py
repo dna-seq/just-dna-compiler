@@ -29,7 +29,8 @@ SequenceURI = Annotated[
     typer.Option(
         "--sequence-uri",
         help=(
-            "Reference sequence URI. fasta+file:///abs/path.fa reads an indexed GRCh38 FASTA, including offline."
+            "Reference sequence URI. fasta+file:///abs/path.fa reads an indexed GRCh38 FASTA, including offline; "
+            "online, a contig it does not bind is read from seqrepo."
         ),
     ),
 ]
