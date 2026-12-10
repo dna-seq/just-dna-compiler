@@ -2804,7 +2804,8 @@ cut only if the upload on desk #647 lands first, and the cut has no urgency.
 
 **Severity** low · **Status** open — **a minor, the next minor** (a known issue carried from 0.10 into 0.11: review round
 1's (c), RM473's Residuals; filed before the 0.11.0 cut) · **Owner** enricher (`enrich` and the drafters: the CIViC,
-ClinVar, PubMind, MITOMAP-miss and CPIC readers) · **Motivating case** 0.11 review round 1 (c) · *related* RM473
+ClinVar, PubMind, MITOMAP-miss and CPIC readers) · **Motivating case** 0.11 review round 1 (c) · *related* RM473, RM508 (its Residuals name
+this item for the directory inspection failures RM508 left)
 
 **What was seen.** 0.11 made `cache status`, `pull` and `prepare` report an unreadable lane (`unreadable`, with the
 path and the operating system's error), and RM473 does the same for a damaged IPD-IMGT/HLA snapshot. In `enrich` and
@@ -2827,6 +2828,47 @@ happened. In 0.10.0 since RM385; RM479 changed only the pin's value. Found by re
 
 **Direction.** Reproduce it first (two threads, a FASTA swapped between them), then either retry the read against the
 rebuilt proxy or withhold it with a reason that says the reference changed during the run.
+
+## RM511 — `rsid_ambiguous_one_variant` names the other rsIDs on lap 1 and says they are not recorded on lap 2
+
+**Severity** low · **Status** open — **a minor, the next minor** (RM502's Residuals, item 1; filed by the lead at the
+0.11.0 cut, told to the pm 2026-12-10) · **Owner** compiler (the ambiguous-rsID warnings) · **Motivating case** RM502
+part 4's build (5c57f079) · *related* RM502
+
+**What was seen.** RM502 part 4's warning names the other rsIDs from `rsid_alternates` on lap 1. Reverse does not carry
+`rsid_alternates` (`@rsid-alternates-closed`), so on lap 2 the same finding says the other rsIDs are not recorded and
+to re-run the enricher. The code and the count are lap-stable; the text is not. `rsid_ambiguous`'s best-effort text
+has had the same shape since before 0.11.
+
+**Direction.** Either carry the list through reverse or drop the names from the text. Each reopens a closed decision
+(`@rsid-alternates-closed`, or the warning text pinned as API), so this is the pm's to size before anyone builds it.
+
+## RM512 — the ambiguous-rsID check reads `variants.csv` only, while the other resolution subject tables carry rsIDs too
+
+**Severity** low · **Status** open — **a minor, the next minor** (RM502's Residuals, item 2; the pm placed it in the
+next minor on 2026-12-08, from 0.11 review round 2's D1; filed by the lead at the 0.11.0 cut) · **Owner** compiler (the
+ambiguous-rsID refusal and its warning) · **Motivating case** 0.11 review round 2, D1 · *related* RM502, RM501
+
+**What was seen.** RM501's withdrawn refusal reads every resolution subject table (`variants.csv`, each positional
+table's `variant_key`, a study's `proxy_rsid`). RM502's ambiguous refusal, and part 4's acceptance beside it, still
+read `variants.csv` only, so an ambiguous rsID cited from another subject table is not checked
+(`@roster-is-as-wide-as-the-tables-it-reads`).
+
+**Direction.** Derive the roster the withdrawn check reads and run the ambiguous check over it, with a test walking
+every subject table.
+
+## RM513 — at a mixed-fill mirrored site, the unclaimed genotype's sentence omits the placement verdict and the remedy
+
+**Severity** low · **Status** open — **a minor, the next minor** (RM481's Residuals; left by the review for a separate
+decision; filed by the lead at the 0.11.0 cut) · **Owner** compiler (`resolution`, the mirrored-site settlement) ·
+**Motivating case** RM481's build and 0.11 review round 1 · *related* RM481, RM449
+
+**What was seen.** Since RM481 one mirrored site gets one sentence. When the genotype fills differ at that site, the
+unclaimed genotype's sentence gives its filled spellings only: it does not say the placement verdict, nor that an
+authored coordinate row is the remedy.
+
+**Direction.** Decide the wording (the frame is pinned in the compiler warning catalogue, `@warning-text-is-api`), then
+pin the whole sentence in validation and the manifest as RM481's test does.
 
 # Not format scope
 
