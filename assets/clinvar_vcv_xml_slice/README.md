@@ -1,11 +1,17 @@
 # ClinVar VCV XML slice (RM495)
 
-Real records for the assertion-method column on `citations.parquet`, cut by the lead on 2026-12-10; eight records since S174's two joined.
+Real records for the assertion-method column on `citations.parquet`, cut by the lead on 2026-12-10; eight records since S174's two joined, and a VCF cut of the four of them a GRCh38 draft can reach.
 
 - `ClinVarVCVRelease_slice.xml.gz`: whole `<VariationArchive>` records, copied byte for byte from
   `https://ftp.ncbi.nlm.nih.gov/pub/clinvar/xml/ClinVarVCVRelease_00-latest.xml.gz`, release **2026-11-29**
   (6.1 GB, md5 `0a0d4d4bfeabf093f13c7ba0d046ec22`), inside that file's own XML declaration and root element
   (`ReleaseDate="2026-11-29"`), closed with its closing tag. Gzipped with `gzip -n`, so the bytes carry no timestamp.
+- `clinvar_GRCh38_slice.vcf.gz`: the header and every record of ClinVar's GRCh38 `clinvar.vcf.gz` whose ID is one of
+  these variations, byte for byte, from the **2026-11-29** file (`fileDate=2026-11-29`, the XML's release; the lane's
+  2026-12-01 rebuild). Four of the eight are in it: 43688 (TGFBR2, Benign), 42504 (MYBPC3, Uncertain significance),
+  933226 and 1807413 (SHOX, Pathogenic/Likely pathogenic and Pathogenic). 57048, 1048149, 4575 and 58212 have no
+  record in that VCF, so a draft cannot reach them; their roles are reachable through the citations table only.
+  Cut on 2026-12-10 for RM495 step 3 (a draft over the three files), gzipped with `gzip -n`.
 - `var_citations_slice.txt`: the header and every row of ClinVar's `var_citations.txt` (fetched 2026-12-01) for the
   same variations, byte for byte (S174's two records, 933226 and 1807413, added the same day from the 2026-11-17 copy,
   whose sha256 still matches its record; their rows are identical in both), PubMedCentral rows included. A different release from the XML on purpose: ClinVar
