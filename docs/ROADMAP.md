@@ -2725,7 +2725,7 @@ unable to pass the one lane path it cannot pass today for a whole extra release.
 
 ## RM515 — online, the rsID check reads a dbSNP-unsupported id as `live`, while offline enrich records it `withdrawn`
 
-**Severity** medium · **Status** open — **a minor, release undecided** (proposed by triage 2026-12-10; the pm sizes) ·
+**Severity** medium · **Status** open — **a minor, 0.12**, decided (proposed by triage 2026-12-10; placed by the pm after a trial, 2026-12-10) ·
 **Owner** enricher (`identifiers.classify_rsid`, `lookup._check_rsid_currency`, `dbsnp_history`) · **Motivating
 case** S186 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-10, on 0.11.0) · *related* RM501,
 RM207, RM398, RM514
@@ -2763,6 +2763,32 @@ behaviour change rode a minor), and part 2 adds a lane read to a public function
 **Tests.** `classify_rsid` against the recorded esummary payloads for rs2152382691, rs334 and an absent id (no
 network); `lookup_variant` offline over a stub history lane answering the id unsupported; `enrich` online and offline
 on one module citing it giving one state.
+
+**Measured, then placed in 0.12 (the pm, 2026-12-10).** A trial asked eutils, as `EutilsClient` does, about dbSNP 157's
+own classes (seed 515; scripts and counts kept outside the repository). Unsupported ⇒ served placement-less holds:
+300 of 300 random ids from the lane's `unsupported.parquet`, six confirmed `unsupported_snapshot_data` by the
+Variation API. **The converse fails**: dbSNP's current ids with no GRCh38 placement (25,972 in build 157's
+`refsnp-other`) are served placement-less too, 200 of 200 sampled, eight confirmed `primary_snapshot_data` (current) by
+the Variation API, with no esummary field that tells the two apart. Current ids on alt, unplaced or patch contigs come
+back placed (295 of 295), `nosnppos` ids come back `absent` (1,286 of 1,286), 298 current ids from the Ensembl snapshot
+(MT, both Y halves, X, autosomes) all placed, and `chrpos`/`spdi` were never split. No reference example cites an id
+in either lane.
+
+So neither option as filed stands. `withdrawn` for every placement-less record refuses a current id in both modes
+under a false reason; `absent` claims eutils has no record of an id it served (`@answered-is-not-absent`) and breaks
+`absent`'s definition, a record identical to a never-assigned id's (`@rsid-absent-two-readings`). **Decided:**
+1. A served, placement-less record is looked up in the `dbsnp_history` lane, as offline placement already does. Listed
+   unsupported there: `withdrawn`, with the lane's reason and release, the same row offline writes. Not listed, or no
+   lane installed: the state stays `live`, the one thing eutils did say, and a coded warning names the two readings
+   (current but placed on no GRCh38 contig, or unsupported after the lane's build) and the lane as the way to tell
+   them apart; the row's resolution already fails on GRCh38 in that case and says so on its own. The answer then
+   depends on the inputs (the lane present or not), never on the mode.
+2. Part 2 as proposed, the same lane read, so the lookup and `enrich` share one predicate.
+
+Rejected: a Variation API client, which tells the classes apart in words (about 0.35 s a request, no key, no limit
+headers seen) but adds a fourth NCBI surface for a class the lane already answers offline; and either option as filed.
+The warning's code names the finding (`@warning-code-names-the-finding`); reuse one if one already names it. **0.12,
+not 0.13**: a consumer hit it, and it is RM514's seam (the lane `enrich()` gains a parameter for).
 
 ## RM516 — the GRCh38 RefSeq accession table is private, so a host maps `NC_` names through `just_dna_enricher._refseq`
 
