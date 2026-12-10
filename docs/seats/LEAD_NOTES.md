@@ -59,6 +59,10 @@ The lead's working state, rewritten to the present before each reset. Last rewri
      in its `data/interim/brief.md`, Codex build running (out: scratchpad `rm520-build`). Then QC, full enricher
      suite niced, land on main, merge main into 0.12.
   3. `.worktrees/011` unlocked (0.11 released and merged).
+  4. **RM519** (pm f85262d8, joined 0.12): built and merged by the lead (ca38705e, pushed); producers walk 47 passed,
+     test_dbsnp_history 61 passed. **Owed:** its ROADMAP `Built` paragraph and RM_TOC row; full suite on 0.12.
+  5. Kit pin moved to v0.1.361; vendored triage tools match. Usage limit hit 2026-12-10 ~00:00 CET: the RM520
+     Codex agent and the ClinVar citations build may still be running; read their outputs first on return.
 
 - **0.12 build (2026-12-10, sessions 0e76c295, 59951a67, 0f7d4606, 27c4b388; unattended).** Scope RM489, RM495,
   RM514-RM517 (the pm, 648983874, 648985382, 648986186). Landing target `.worktrees/012` (branch `0.12`, locked).
