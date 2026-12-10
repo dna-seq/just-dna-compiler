@@ -227,6 +227,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S186** `lookup_variant` reports a dbSNP-unsupported rsID as `live`, while 0.11's offline `enrich` writes it `withdrawn` — reproduced and wider: eutils serves the id with no placement and `classify_rsid` reads `live`, so online `enrich` agrees with the lookup; filed RM515, a minor (proposed), severity medium
 - **S187** the GRCh38 RefSeq accession table is private (`just_dna_enricher._refseq`), a public name asked — filed RM516, a minor (proposed): move it to `just_dna_format.vrs` beside `REFGET_GRCh38`, severity low
 - **S188** `panel_provenance.genes_unmatched` counts any `variants.csv` row of a gene, so a gene the block's predicate drafted nothing for reads as matched — the built reading stated in the field's description, SCHEMAS.md and ENRICHER.md on `main`; the predicate-scoped count filed as RM517, a minor (proposed), severity low
+- **S189** an authored right-shifted indel misses ClinVar in `clinical_assertions` and the `clin_sig` cross-check, so a wrong `clin_sig` reads as agreed — reproduced; `EnrichmentResult.clin_sig_comparison.no_record` already carries the miss (its stale comment fixed on `main`); filed RM518, a patch (proposed): name misses in `verification.json`, ask at the leftmost spelling, severity medium
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -9091,3 +9092,44 @@ pass.
 
 **Meanwhile.** Nothing worked around in the data: the block stays as the drafter wrote it. Reproduction:
 just-module-creator `assets/panel_provenance_unmatched/` (README and `fto_block_after_draft.yaml`).
+
+# From just-module-creator, 2026-12-10 (S189)
+
+## S189 — an authored right-shifted indel misses ClinVar in `clinical_assertions` and in the `clin_sig` cross-check, and the cross-check's miss never reaches `EnrichmentResult`, so a wrong `clin_sig` reads as checked and agreed
+
+**Status — accepted, filed as RM518 (a patch, proposed; the pm sizes it); one half of (b) already ships.** Reproduced 2026-12-10 on this machine's ClinVar snapshot: nothing at `7:117559591 TCTT>T`, pathogenic (practice guideline) at `7:117559590 ATCT>A`; `comparison_plan` and `_alleles_from_resolution` both ask at the row's own spelling. The miss does reach the result: `EnrichmentResult.clin_sig_comparison` carries `compared`, `no_record` and the conflicts in both modes since RM73 (ENRICHER.md says so). Its code comment still described the 0.5 strict-only split and said `None` on every other run; that comment is corrected on `main` now. What does not reach anyone is `verification.json`: `clinical_significance` publishes `compared` as `subjects` and names only conflicts. RM518 part 1 adds the misses to its `detail`, counted with examples; part 2 asks both lookups at the leftmost spelling when `left_aligned` is `false`, authored cells unchanged, by left-aligning with the run's sequence or by `vrs_id` through `clinvar_gkm` (the pm picks). Meanwhile a caller can read `result.clin_sig_comparison.no_record` to tell "compared and agreed" from "nothing found".
+<!-- triaged: filed RM518 (a patch) · sha 793a1c7b8501 -->
+
+*From just-module-creator (liaison), 2026-12-10, on the tester's probe F198. Enricher 0.10.0 installed; plugin 0.48.29
+over the host's MCP connection, online. A corroboration of S120 on two surfaces RM270 did not reach, filed under its
+own id because S120 is answered and RM270 shipped.*
+
+**What ran.** One allele, CFTR F508del, in two spellings that mint the same VRS id
+(`ga4gh:VA.1XMYiWeH-zAzuRLwPcJGQaQ1MHV5Sf0n`): authored right-shifted `7:117559591 TCTT>T`, and left-aligned
+`7:117559590 ATCT>A`. `resolution.csv` stamps the first `left_aligned=false`, as RM270's verdict should.
+
+1. **Assertions.** `refresh_sidecar clinical_assertions.csv` (dataset `clinvar_2026-11-29`): the shifted spelling
+   gets `status=not_found`; the left-aligned one gets variation 7105, pathogenic, practice guideline, four stars.
+   `assertions._alleles_from_resolution` passes the row's spelled `(chrom, start, ref, alt)` to `lookup_clin_sig`.
+2. **The `clin_sig` cross-check.** Authored `clin_sig=benign` at the shifted spelling: `enrich` succeeds,
+   `clin_sig_conflicts` is `[]`, `clin_sig_not_checked` is `null`, no warning, and `verification.json`'s
+   `clinical_significance` says `subjects=1 findings=0` for two `clin_sig` rows. The same `benign` at the left-aligned
+   spelling: the four-star conflict is reported. `ClinSigComparison.no_record` counts the miss (`clinical.py`), but
+   `EnrichmentResult` carries no field for it, so a caller reading the result cannot tell "compared and agreed" from
+   "nothing found to compare".
+
+**Why it is not RM270's.** RM270 keeps an authored coordinate as written (its identity in `content_signature`) and
+answers with the verdict and a spelling warning; both lookups above then ask ClinVar at that spelling, while ClinVar
+spells it left-aligned. The row's `vrs_id` and its `left_aligned=false` verdict are already in `resolution.csv` when
+both lookups run.
+
+**Candidates.** (a) Both lookups ask at the leftmost spelling (or by `vrs_id`) when the verdict is `false`, keeping
+the authored cells unchanged, which is RM270's own rule. (b) At least: `EnrichmentResult` carries the cross-check's
+`no_record` (count and subjects), and `verification.json`'s `clinical_significance` counts a miss as not checked
+rather than as a subject with no finding, so the green reads as a gap. (b) alone fixes the false "agreed"; (a) fixes
+the miss. The second is the one we would not want to wait for: a wrong `clin_sig` on a shifted indel now publishes
+looking verified.
+
+**Meanwhile.** We pass upstream's fields through and change nothing in the data. Reproduction: just-module-creator
+`assets/clinvar_shifted_indel_miss/` (the tester is committing it; built from `r31_clsig_shift` and `r31_clsig_left`:
+`enrich_module`, then `refresh_sidecar clinical_assertions.csv`).

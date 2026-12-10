@@ -2872,6 +2872,40 @@ block drafted under the new rule warns and never refuses. The cut declares the c
 corrections (the derivation record or INTEGRATION_0_12); a recompile alone moves nothing, since the list is written at
 draft time.
 
+## RM518 — an authored right-shifted indel is asked of ClinVar at its own spelling, and the cross-check's miss is not in `verification.json`
+
+**Severity** medium · **Status** open — **a patch, proposed** (proposed by triage 2026-12-10; the pm sizes) ·
+**Owner** enricher (`clinical.comparison_plan`, `assertions._alleles_from_resolution`,
+`enrich.verification_records`) · **Motivating case** S189 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator,
+2026-12-10, on 0.10.0) · *related* RM270, RM45, RM73, S120
+
+**What was seen.** CFTR F508del authored right-shifted (`7:117559591 TCTT>T`, `left_aligned=false`, the same
+`vrs_id` as the left-aligned `7:117559590 ATCT>A`): `clinical_assertions.csv` writes `not_found`, and an authored
+`benign` there draws no conflict, while the left-aligned spelling gets ClinVar's four-star pathogenic. The
+`clinical_significance` record reads `subjects=1 findings=0` for a module with two `clin_sig` rows.
+
+**Reproduced (2026-12-10, `main`).** `clinvar.lookup_clin_sig` on this machine's snapshot answers nothing at
+`7:117559591 TCTT>T` and `pathogenic` (`practice_guideline`) at `7:117559590 ATCT>A`. `clinical.comparison_plan` and
+`assertions._alleles_from_resolution` both ask at the row's `(chrom, start, ref, alt)`. The miss is counted
+(`ClinSigComparison.no_record`, which `EnrichmentResult.clin_sig_comparison` carries in both modes since RM73;
+its code comment said otherwise and was corrected with S189's answer), but the record's `subjects` is `compared` and
+its `detail` names conflicts only, so `verification.json` cannot tell a module whose every value was compared from one
+where some were not found.
+
+**Proposed.** Two parts.
+1. The `clinical_significance` record names the misses: when `no_record` is above zero, `detail` adds "N authored
+   clin_sig value(s) had no ClinVar record at their resolved coordinate, so they were not compared", with
+   examples by `variant_key` (`verification.examples`). A patch: text in a free `detail`, no field.
+2. Both lookups ask ClinVar at the leftmost spelling when the row's `left_aligned` is `false`, leaving the authored
+   cells as they are (RM270's rule: identity stays as written; a join uses the justified form). How to reach that
+   spelling is the pm's: left-align with the run's sequence source (`left_normalize`, as the verdict itself does;
+   withheld with a reason where no sequence is readable), or join by `vrs_id` through the `clinvar_gkm` lane, which
+   needs no sequence but a second lane. It moves `clinical_assertions.csv` for such rows, so a declared corrected
+   derivation; whether that is a patch is the pm's.
+
+**Tests.** S189's pair: the shifted spelling's `benign` draws the four-star conflict and its assertion row is
+found; with no sequence readable, the miss is named and counted, never `compared`; the record's detail names a miss.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

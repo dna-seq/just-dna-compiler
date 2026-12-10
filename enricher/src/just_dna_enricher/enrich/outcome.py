@@ -256,12 +256,12 @@ class EnrichmentResult:
     # release a table came from rather than whether one judgement has moved. `None` when this run put
     # no such question, which its own `skip` names.
     evidence_status: EvidenceStatusCheck | None = None
-    # The per-row split behind that tautology, and **only** there: `strict` over a module whose licence
-    # row says it was drafted from this very snapshot looks every value up and reports how many are
-    # still copies, how many a human wrote, and how many conflict (RM4). `None` — never an audit of
-    # zeros — on every other run: `best_effort` deliberately does not pay for it (the reason is in
-    # `clin_sig_not_checked`), and for a module that never claimed a draft the copied/authored split
-    # would assert a provenance nobody established.
+    # What the ClinVar `clin_sig` cross-check put, in both modes since RM73: `compared` (the
+    # denominator `verification.json` publishes), `no_record` (authored values with no ClinVar record
+    # at their resolved coordinate, or no ALT to ask about, never counted as compared) and the
+    # conflicts. `None`, never an audit of zeros, when the comparison did not run, for the reason
+    # `clin_sig_not_checked` names. (Until S189 this comment described the 0.5 per-row copied/authored
+    # split RM73 removed.)
     clin_sig_comparison: ClinSigComparison | None = None
     # The N-authority concordance record this run built, or `None` when no authority could be
     # consulted at all — which is never "nothing was contested". Carried rather than recomputed: the
