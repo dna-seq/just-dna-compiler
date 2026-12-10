@@ -2896,7 +2896,7 @@ licence row owed for the rows RM501 and RM515 answer from the lane (moving the l
 
 ## RM520 — the ClinVar drafter's study dedup key drops `ref`, so the second allele at a position drafts no study row
 
-**Severity** medium · **Status** open — **a patch, proposed** (filed by the lead 2026-12-10 while checking RM495 step 3, which
+**Severity** medium · **Status** open — **a patch**, decided (filed by the lead 2026-12-10 while checking RM495 step 3, which
 GPT-6.2 Astra's build found; the pm sizes) · **Owner** enricher (`clinvar_draft._study_rows`) · *related* RM495, RM449,
 S158
 
@@ -2914,11 +2914,15 @@ so; its no-study finding now counts 3653980 under "kept links wrote no row".
 A re-draft of an affected module then appends the missing rows (drafting appends, `@draft-appends`); nothing already
 written moves. Test on the ATM pair's shape, and that a lap 2 appends nothing.
 
+**Placed: a patch on `main`, as proposed (the pm, 2026-12-10).** The key should carry the coordinate the row carries;
+no authored surface moves, and a re-draft only appends. On `main` because the defect is there too; 0.12 takes it at
+its next merge from `main`, so RM495's no-study finding stops counting such a variant. Triage or the lead builds it.
+
 **Residuals** none yet.
 
 ## RM518 — an authored right-shifted indel is asked of ClinVar at its own spelling, and the cross-check's miss is not in `verification.json`
 
-**Severity** medium · **Status** open — **a patch, proposed** (proposed by triage 2026-12-10; the pm sizes) ·
+**Severity** medium · **Status** open — **a patch**, decided (proposed by triage 2026-12-10; placed by the pm 2026-12-10) ·
 **Owner** enricher (`clinical.comparison_plan`, `assertions._alleles_from_resolution`,
 `enrich.verification_records`) · **Motivating case** S189 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator,
 2026-12-10, on 0.10.0) · *related* RM270, RM45, RM73, S120
@@ -2949,6 +2953,17 @@ where some were not found.
 
 **Tests.** S189's pair: the shifted spelling's `benign` draws the four-star conflict and its assertion row is
 found; with no sequence readable, the miss is named and counted, never `compared`; the record's detail names a miss.
+
+**Placed: a patch on `main`, both parts, part 2 by left-alignment (the pm, 2026-12-10).** A consumer hit it, and a
+wrong authored `clin_sig` reading as agreed is the harm the cross-check exists to prevent. Part 2 asks at the spelling
+`left_normalize` gives with the run's sequence source, the function the verdict already calls, and where no sequence is
+readable it asks nothing and the miss is counted and named with that reason (part 1). Rejected: joining by `vrs_id`
+through `clinvar_gkm`, which makes the check depend on a second lane whose ClinVar release need not match the
+snapshot's (RM499: the GKM set moves on its own schedule), so one row could be compared against two releases. A patch,
+not a minor (P3: a corrected derivation may ship in any release): no field, no vocabulary member, no public name; the
+moved `clinical_assertions.csv` rows and the newly found conflicts are declared in the patch's CHANGELOG entry as a
+corrected derivation. The cross-check still never escalates under `strict` (`@clinsig-never-escalates`). Triage or the
+lead builds it.
 
 # Not format scope
 

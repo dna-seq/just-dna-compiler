@@ -47,6 +47,11 @@ and an odd one the decided fixes.
 - **RM517 rides 0.12** (placed 2026-12-10): `panel_provenance.genes_unmatched` counts only rows under the block's
   `significance`, the reading the maintainer was shown on desk #468. A decided fix, so 0.13 by tic/tac; 0.12 because it
   is RM495's seam and consumer, a real pass hit it, and 0.13 has no start. Decided under its entry.
+- **The hub's ClinVar snapshot is rebuilt with the VCV XML and published before the 0.12 cut** (the pm, 2026-12-10, the
+  lead's ask). Without it, RM495's `assertion_method` column is absent from the snapshot every consumer drafts from, and
+  0.12's headline drafting change does nothing outside this machine. Build it while this machine's 6.1 GB XML is still
+  on disk (it goes in Friday's `/data` reformat; a later build re-downloads it). The cut holds for the publish, as a
+  non-urgent cut holds for work in progress. Rejected: after the cut, which ships a feature no consumer can reach.
 - **RM496's supplement search goes to the even minor after 0.12**, not 0.12. The harm it answered (a supplement
   quote published as checked and missed) is gone since 0.11's honest half, which leaves such quotes unchecked and
   names the articles. What is left is a gain with the heaviest build of the three (archive fetches of tens of MB,
