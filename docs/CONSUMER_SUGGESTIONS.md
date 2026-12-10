@@ -76,3 +76,26 @@ that, the IUPAC count was read from NCBI's file, which still binds all 25, and S
 ambiguity codes on the other 15, which these files write as N."* Whether UCSC's `hg38.fa` does the same we have not
 checked; S165's file would tell. If you would rather not state a cause you have not reproduced, this note is the
 record.
+
+---
+
+## S185 — `enrich()` opens the `dbsnp_history` lane with no `<lane>_cache` parameter, so a host cannot hand it the copy it provisioned
+
+*From just-dna-registry's liaison, read at 0.11.0 (`65c7dd08`, and the PyPI wheels).*
+
+**What happens.** `enrich()` takes a path for each snapshot lane it opens: `ensembl_cache`, `clinvar_cache`,
+`pubmind_cache`, `civic_cache`, `clinvar_gkm_cache` (`enrich/orchestration.py:260`). RM501's lane is opened too, by
+`dbsnp_history.lookup_history` (called at `orchestration.py:1295`), but through
+`resolve_dbsnp_history_reference.inspect()` with no argument, so it is always found by the lane's own ladder
+(`JUST_DNA_DBSNP_HISTORY_CACHE`, then the cache base). There is no parameter to pass.
+
+**Why it matters to a host.** A host that configures where each lane lives passes that path to `enrich()` and
+never relies on the ladder; for this lane the only route is to export `lane.env_var` into its own process before
+the run. Where the two disagree, `cache status` reports the lane present and an offline re-derive reads another
+copy, or none, and nothing in the run says which (the report names `dbsnp_history_release`, not the place). A
+host's guard that holds the lanes it passes to `enrich()`'s `<lane>_cache` parameters also stays green while the
+run opens one more lane than it passes.
+
+**Ask.** `enrich(dbsnp_history_cache: Path | None = None)`, threaded to `lookup_history` and to
+`inspect(dbsnp_history_cache)`, the same contract as the other five (`None` keeps today's ladder). If the lane is
+meant to stay ambient, one line in ENRICHER.md saying so would let a host export the variable on purpose.
