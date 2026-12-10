@@ -79,6 +79,11 @@ maintainer's, and the tag `v0.11.0` follows it; `0.11` merges into `main` at thi
   [ROADMAP_HISTORY § The 0.11 minor](ROADMAP_HISTORY.md#the-011-minor), each with its `**Residuals**`.
   [ROADMAP_0_12.md](ROADMAP_0_12.md) holds RM496's supplement search, lists 0.12's items for the pm to size, and keeps
   the methylation minor.
+- **Gates at this cut:** CI green at the cut commit (16c0734f: docs, ruff, pytest 3.13 and 3.14; the first run, at
+  65c7dd08, failed `ruff format --check` on one conditional from RM502 part 4, fixed in 522abb53, formatting only);
+  the network gates (`test_prerelease_gates.py`, 30, `dbsnp_history` included) and the strict docs build green. The
+  local suite at RM502 part 4 had 9260 passed; its three Open Targets reds are this host's corrupt cache, not code.
+  The dists were built and twine-checked at 16c0734f.
 
 ## 2026-12-10 — RM502: strict accepts duplicate rsID labels for one position-authored variant (a minor, for 0.11)
 
