@@ -2819,7 +2819,7 @@ the network tier on a verify-only host's path for a constant (CONSTITUTION Goals
 
 ## RM517 — `panel_provenance.genes_unmatched` counts any row of a gene, so a gene the panel's predicate drafted nothing for reads as matched
 
-**Severity** low · **Status** open — **a minor, release undecided** (proposed by triage 2026-12-10; the pm sizes) ·
+**Severity** low · **Status** open — **a minor, 0.12**, decided (proposed by triage 2026-12-10; placed by the pm 2026-12-10) ·
 **Owner** enricher (`clinvar_draft._record_unmatched`), compiler (`panel_unmatched_has_rows`), format
 (`PanelProvenance.genes_unmatched`) · **Motivating case** S188 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator,
 2026-12-10, on 0.10.0) · *related* RM4, RM71
@@ -2848,6 +2848,20 @@ measure on the normal second pass (a hand-authored module growing a drafted pane
 **Tests.** S188's shape: hand-authored FTO rows plus a draft that yields only MC4R lists FTO unmatched; a gene whose
 only rows were drafted under a benign predicate is unmatched under a pathogenic one; a row with a blank gene still
 decides nothing (the C2 warning unchanged).
+
+**Placed in 0.12, as proposed (the pm, 2026-12-10).** The predicate's reading is the one the maintainer was shown when
+they kept the list (desk #468: "requested and found in no variant"); their answer chose the list over a count and the
+block over the licence row, not the any-row rule, so restoring it amends no decision. Legal in any release (P3: a
+corrected derivation adds, removes and retypes nothing, and no requiredness moves), declared rather than silent: a line
+in 0.12's INTEGRATION note, since a 0.11 compiler reading a block drafted under the new rule warns
+`panel_unmatched_has_rows` once for a gene with only off-predicate rows (a warning, never a refusal). 0.12 rather than
+0.13: it is the seam 0.12 already opens for the same consumer (`clinvar_draft`, RM495), a real second pass hit it, it is
+about an hour, and 0.13 has no start until 10–20 fixes gather. Rejected: 0.13 (tic/tac's default for a decided fix),
+which would reopen the drafter a second time and leave the reporter undated. What the build must hold: one normalizer
+for `clin_sig` against `significance`, the one the drafter's predicate already uses; a row whose `clin_sig` is blank or
+outside the vocabulary counts for neither side, so the drafter lists the gene and the compiler withholds the warning;
+the block is a property of the module, equal between laps (a lap-2 test beside S188's); the warning's text names the
+significance it now reads, and its code stays.
 
 # Not format scope
 
