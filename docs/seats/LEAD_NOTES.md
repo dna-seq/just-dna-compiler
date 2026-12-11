@@ -54,7 +54,11 @@ The lead's working state, rewritten to the present before each reset. Last rewri
      pm signed off (649065978; INTEGRATION_0_12 line b733e100). **Upload is the person's move, desk #698**
      (`~/moves/run-698.sh`, log `~/moves/698.txt`); hub still `clinvar_2026-11-29` at 2026-12-11 ~02:40 CET. **Then:** hub LFS
      sha256 against the tree, `cache pull --only clinvar` (after the reformat), and the 0.12 cut. pm asked to place
-     steps 5-6, preview and review rounds (649078681). Kit pin v0.1.362.
+     steps 5-6 (649078681); **placed (649078862): preview yes**, askers just-module-creator and the registry through
+     the liaison (asked 649079103), **24 h box** from the liaison's ask; findings to the pm as classes; review round 1
+     after the preview's builds or the box; round 2 only on a round-1 blocker. Docs pass running (agent, worktree
+     `012-docs`, branch build/012-docs, unpushed); gate: the one new warning code `rsid_served_without_placement` is in
+     INTEGRATION_0_12. Kit pin v0.1.363.
   2. **RM520 landed** (fd4c99cf; main into 0.12 d009745b). Was: (patch on main, mine; triage builds RM518, agreed 649054369): worktree `main-rm520` (locked), brief
      in its `data/interim/brief.md`, Codex build running (out: scratchpad `rm520-build`). Then QC, full enricher
      suite niced, land on main, merge main into 0.12.
