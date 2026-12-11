@@ -3083,6 +3083,28 @@ forms and the public `draft_gene` entry. The patch adds no public API or warning
 
 **Residuals** none.
 
+## RM526 — the NCBI key is printed with the eutils settings and in every failed request's text
+
+**Severity** high · **Status** open — **a patch**, decided (the lead, 2026-12-11: a defect against the key being a
+credential; built and landed the same day) · **Owner** enricher (`eutils`) · **Motivating case** a pytest diagnostic in
+a Codex build of 0.12 review round 1's O1 printed an `EutilsSettings` with the developer's key, and that output went
+to an outside model's session (desk #711 asks the person whether to replace the key) · *related*
+`@credential-where-read`, `@client-exception-contract`
+
+**What was seen.** `EutilsSettings` is a dataclass whose `repr` printed `api_key`. And NCBI takes the key only as the
+`api_key` query parameter, so the URL httpx keeps on the sent request carries it: `raise_for_status()` quotes that URL
+in an `HTTPStatusError`, and the text reached `EutilsError` ("eutils request failed: …"), the retry policy's warning,
+a 410's `EutilsRetired` refusal, and the "eutils could not be asked" finding a run records.
+
+**Built (2026-12-11, on the `main` branch).** `api_key` is `field(repr=False)`. The client masks the key in the sent
+request's URL (`api_key=REDACTED`) right after the request returns or fails in transport, before anything reads the
+URL back, so every message built from it is masked at once; the key is still sent. Tests: the settings' `repr`, a 503
+and a 410 run to exhaustion (the error, its cause chain and every log record of ours), a transport failure's request,
+and that the key still reaches the transport. httpx's own INFO log line ("HTTP Request: GET <url>") is written before
+a response exists and quotes the URL as sent; that logger is the host's to configure, and ENRICHER.md says so.
+
+**Residuals** none.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

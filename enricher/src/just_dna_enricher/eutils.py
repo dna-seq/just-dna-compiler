@@ -72,6 +72,22 @@ class EutilsRetired(EutilsError, EndpointRetired):
     not an outage, and not retried; an `EutilsError` so every existing handler still catches it."""
 
 
+#: What stands in a printed request URL for the NCBI key (RM526).
+_KEY_MASK = "REDACTED"
+
+
+def _mask_key(request: httpx.Request, key: str | None) -> None:
+    """Replace the API key in a request URL that has already been sent (RM526).
+
+    NCBI takes the key only as the `api_key` query parameter, so the URL httpx keeps on the request carries
+    it, and httpx quotes that URL in an `HTTPStatusError`'s text. That text reached `EutilsError`, the
+    retry log's warning, the 410 refusal, and the "eutils could not be asked" finding a run records.
+    Masking the sent request's URL masks every one of them at once, instead of each message on its own.
+    """
+    if key and key in str(request.url):
+        request.url = request.url.copy_set_param("api_key", _KEY_MASK)
+
+
 #: The key of NCBI E-utilities' shared pacing gate (`net._service_gate`, RM418).
 _EUTILS_SERVICE = "ncbi-eutils"
 
@@ -81,7 +97,10 @@ class EutilsSettings:
     base_url: str = DEFAULT_EUTILS_BASE
     tool: str = DEFAULT_TOOL
     email: str | None = None
-    api_key: str | None = None
+    #: Kept out of `repr` (RM526): a test's failed assertion or a log line printing the settings printed
+    #: the developer's NCBI key with them, and on 2026-12-11 one such pytest diagnostic sent it into an
+    #: outside model's session.
+    api_key: str | None = field(default=None, repr=False)
     #: ids per request. NCBI accepts a few hundred for esummary; 200 is comfortably inside that and
     #: keeps a failed request from costing much.
     batch_size: int = 200
@@ -178,6 +197,9 @@ class EutilsClient:
         self.gate.wait()
         url = f"{self.settings.base_url.rstrip('/')}/{path}"
         response = self._http().get(url, params={**self.settings.identity_params(), **params})
+        # Before anything reads the URL back: `raise_for_status`, `retired_message`, the retry log
+        # and every handler that quotes the error all print `response.request.url` (RM526).
+        _mask_key(response.request, self.settings.api_key)
         if response.status_code == 429:
             raise EutilsRateLimitedError("NCBI returned HTTP 429 (rate limited)")
         response.raise_for_status()
@@ -200,6 +222,9 @@ class EutilsClient:
         try:
             return self._request(path, params)
         except (httpx.TransportError, httpx.HTTPStatusError) as exc:
+            # A transport failure has no response for `_request` to mask, so its request is masked here,
+            # outside the retry (RM526); a status error's request was masked as it came back.
+            _mask_key(exc.request, self.settings.api_key)
             raise_if_retired(exc, EutilsRetired, "NCBI eutils")
             raise EutilsError(f"eutils request failed: {exc}") from exc
         except ValueError as exc:
