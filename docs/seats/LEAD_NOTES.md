@@ -54,11 +54,17 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **0.12 review round 1 (2026-12-11 ~05:20 CET, session d892a4c7, unattended):** `main` merged into `0.12` first
-  (f809ff6f: RM518 was not in the branch; CHANGELOG kept both). Schema 1369 passed; enricher+compiler 8042 passed, the
-  3 Open Targets corrupt-cache reds only; pushed. Round 1 reads f809ff6f: brief `~/reviews/012-r1-brief.md` (#652's fourth blocker test in it), scratch
-  `~/reviews/012-r1/` (root disk: /data is reformatted today), run by seats:consensus four-leaf, cursor-grok after if
-  the Cursor legs skip. **Next:** classes to the pm with `wait:`; no fix before the pm places them.
+- **0.12 review round 1 done (2026-12-11 ~06:00 CET, session d892a4c7, unattended):** `main` merged into `0.12` first
+  (f809ff6f: RM518 was not in the branch; CHANGELOG kept both), pushed; schema 1369, enricher+compiler 8042 passed, the
+  3 Open Targets cache reds only. Round 1 (four-leaf on f809ff6f): record `/home/mau/reviews/012-r1/CLASSES.md`,
+  brief `~/reviews/012-r1-brief.md`. 2 of 4 answered (Opus, Sol). No blocker by the three clauses; by #652's fourth
+  test I read **O1** (dbsnp_history asked under three predicates; eutils outage + `--rederive` erases a withdrawn) and
+  **C1** (never-asked = found-nothing; an all-unasked clin_sig check overwrites a record) as blockers; S2, S3, O3, O4,
+  O5 not. Sent to the pm `wait:` (649120467). **Next: the pm places them; blockers built on a branch off `0.12`
+  (Codex, grok-read.sh's first real run, desk #649), then round 2, the last.**
+  **To file for the kit at idle:** both Cursor legs stopped at their first shell command ("No one can approve this
+  action in a non-interactive session"; relay withholds `--force`, `~/.cursor/cli-config.json` allow-list); Sol ran
+  another project's venv (`/home/mau/NGP/.venv`) and left probes in /tmp (removed).
 - **Reset 2026-12-11 ~05:00 CET** (d9c43741 → next): handoff `~/lead-handoff-2026-12-11b.md`. The 2026-12-10 retro is
   done (desk #704); #649's script committed (1322e8c0, Taken; first real run on the next build). Kit pin v0.1.364.
   **Next: 0.12 review round 1, now**: the preview closed early, both askers found nothing (liaison 649098360), so the
