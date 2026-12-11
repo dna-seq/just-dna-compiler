@@ -237,7 +237,10 @@ class ResolutionRow(PairedFields):
     source: str | None = Field(
         json_schema_extra=since("0.5.0"),
         default=None,
-        description="Which link filled this: cache|ensembl-graphql|ensembl-rest|manual|reversed (open)",
+        description=(
+            "Which link filled this: "
+            "cache|ensembl|ensembl-rest|ensembl-graphql|clinvar|gnomad|dbsnp|manual|reversed (open)"
+        ),
     )
     # **Two vocabularies were living under one name** (P5, across two tables). `source` here answers
     # *which link answered* and `sources.csv`'s `source` answers *which licensed source this is* — and

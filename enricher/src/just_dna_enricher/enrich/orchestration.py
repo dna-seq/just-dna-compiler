@@ -1311,6 +1311,9 @@ def _run_enrichment(
     )
     early_currency: dict[str, RsidStatus] = {}
     early_failure: IdentifierUnavailable | None = None
+    # Ids eutils answered `live` without a placement while no history lane was read: that answer says
+    # nothing decided it, so it may not replace a recorded withdrawal (`@rederive-never-shortens`).
+    undecided: set[str] = set()
     read_base = _grch38_base_reader(sequences.subsequence)
     lane_installed = (
         resolve_dbsnp_history_reference(dbsnp_history_cache) is not None if currency_ids else False
@@ -1352,6 +1355,12 @@ def _run_enrichment(
         )
         early_currency = batch.statuses
         early_failure = batch.failure
+        if batch.history is None:
+            undecided = {
+                rs
+                for rs, status in early_currency.items()
+                if status.warning is not None and status.warning.code == "rsid_served_without_placement"
+            }
         withdrawn_ids = [
             rs for rs in currency_ids if rs in early_currency and early_currency[rs].state == "withdrawn"
         ]
@@ -1361,8 +1370,13 @@ def _run_enrichment(
         for rs in currency_ids:
             if (record := batch.placements.get(rs.removeprefix("rs"))) is None:
                 continue
-            rsid_to_loci.pop(rs, None)
             loci = _resupported_loci(record, read_base)
+            if loci == []:
+                # dbSNP answered `live` but places the id on no GRCh38 primary contig this tier reads
+                # (RM400's rule): its currency verdict stands, and its placement cannot replace another
+                # link's answer, so whatever Ensembl placed stays (`@answered-is-not-absent`).
+                continue
+            rsid_to_loci.pop(rs, None)
             if loci is None:
                 unanchored_rsids.add(rs)
             elif loci:
@@ -1380,11 +1394,9 @@ def _run_enrichment(
         snapshot_unreachable.discard(rs)
     unanswered_withdrawals = (
         recorded_withdrawn.intersection(currency_ids)
-        - early_currency.keys()
+        - (early_currency.keys() - undecided)
         - history.withdrawn
         - history.current.keys()
-        if dbsnp is None or early_failure is not None
-        else set()
     )
     rsid_to_loci.update(history.loci)
     source_of_rsid.update(dict.fromkeys(history.loci, "cache"))
@@ -1583,7 +1595,7 @@ def _run_enrichment(
         if v.rsid in unanswered_withdrawals and any(
             r.rsid_status == "withdrawn" for r in existing.get(subject, ())
         ):
-            no_row_reason[subject] = "unreachable" if early_failure is not None else "not_re_answered"
+            no_row_reason[subject] = "unreachable" if early_failure is not None else "withdrawal_undecided"
             continue
         if (
             unavailable_source == "cache"

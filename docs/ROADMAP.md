@@ -2873,9 +2873,12 @@ lane read for every rsID in both modes; SCHEMAS.md's warning-code count is 93; a
 registry names the live `dbsnp` link, with its release withheld in `LINKS_WITHOUT_A_RELEASE` for the
 reason the dbSNP placement witness carries none. A standalone lookup has no recorded table, so during an
 eutils outage with no lane it withholds the state; that is the outage rule, not a gap. INTEGRATION_0_12's
-missing entries (RM489, RM514, RM516, RM519) are the cut's, already in the lead's cut list.
+missing entries (RM489, RM514, RM516, RM519) are the cut's, already in the lead's cut list. The QC also kept a
+recorded withdrawal that nothing in the run decides (no lane read, and dbSNP not asked or serving the id without a
+placement: a new carry reason, `withdrawal_undecided`), and kept Ensembl's placement when a live dbSNP record
+places the id on no GRCh38 primary contig.
 
-**Residuals** none
+**Residuals** RM519 (the `dbsnp` licence row for what the lane answers; built on the `0.12` branch)
 
 ## RM516 — the GRCh38 RefSeq accession table is private, so a host maps `NC_` names through `just_dna_enricher._refseq`
 

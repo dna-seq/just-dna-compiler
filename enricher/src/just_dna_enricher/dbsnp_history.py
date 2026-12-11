@@ -252,15 +252,13 @@ def lookup_history(
     try:
         history = _read_history(ids, dbsnp_history_cache)
         if history is None:
-            logger.info(
-                "Offline resolution would have asked dbsnp_history about %d snapshot miss(es).", len(prior)
-            )
+            logger.info("Resolution would have asked dbsnp_history about %d snapshot miss(es).", len(prior))
             # An explicitly requested snapshot owes an answer before a re-derivation can replace a row.
             return HistoryAnswers(unanswered=set(prior) if dbsnp_history_cache is not None else set())
         return _place(history, reference, rsid_index, prior, read_base, rejected, placed)
     except (OSError, ValueError, duckdb.Error) as exc:
         logger.warning(
-            "Offline resolution could not read dbSNP history for %d rsID(s): %s. %s",
+            "Resolution could not read dbSNP history for %d rsID(s): %s. %s",
             len(ids),
             examples(ids),
             exc,
