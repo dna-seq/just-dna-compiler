@@ -455,13 +455,14 @@ class _RunSequences(SequenceProxy):
 def held_by_one_run(sequences: SequenceProxy, *, offline: bool = False) -> SequenceProxy:
     """Return a view that holds failed sequence reads for one run and shares successful reads.
 
-    Pass the same view to every reader in the run. Wrapping that view again returns it unchanged.
+    Pass the same view to every reader in the run. Wrapping it again reuses it unless an offline
+    run needs its own view of an online source.
     """
-    if offline and not getattr(sequences, "local_fasta", False) and not getattr(sequences, "offline", False):
-        sequences = SequenceProxy(offline=True)
-    elif offline and type(sequences) is SequenceProxy and sequences.local_fasta and not sequences.offline:
+    if offline and not getattr(sequences, "offline", False):
         # An online FASTA proxy reads unbound contigs from seqrepo (RM504); an offline run reads the file only.
-        sequences = SequenceProxy(uri=sequences.uri, offline=True)
+        # Its memo can already hold seqrepo bases, so give this run a fresh reader and keep the original online.
+        uri = sequences.uri if getattr(sequences, "local_fasta", False) else DEFAULT_SEQREPO_URI
+        sequences = SequenceProxy(uri=uri, offline=True)
     return sequences if isinstance(sequences, _RunSequences) else _RunSequences(sequences)
 
 
