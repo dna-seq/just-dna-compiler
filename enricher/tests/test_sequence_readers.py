@@ -150,11 +150,11 @@ def test_every_run_view_receives_the_offline_keyword() -> None:
             if not isinstance(node, ast.Call):
                 continue
             func = node.func
-            if (isinstance(func, ast.Name) and func.id in names) or (
+            wraps = (isinstance(func, ast.Name) and func.id in names) or (
                 isinstance(func, ast.Attribute) and func.attr == "held_by_one_run"
-            ):
-                if not any(keyword.arg == "offline" for keyword in node.keywords):
-                    missing.append(f"{path.relative_to(package)}:{node.lineno}")
+            )
+            if wraps and not any(keyword.arg == "offline" for keyword in node.keywords):
+                missing.append(f"{path.relative_to(package)}:{node.lineno}")
     assert not missing, f"{len(missing)} calls omit offline= at {examples(missing)}"
 
 

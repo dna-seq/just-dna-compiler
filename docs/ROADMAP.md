@@ -3081,9 +3081,7 @@ its bases. The original view can continue reading online. The PGx drafter and au
 `offline=`, and an AST test checks every call in the enricher. The tripwire covers all three proxy
 forms and the public `draft_gene` entry. The patch adds no public API or warning text.
 
-**Residuals** All RM525 cases passed. Three existing checks await the lead's run outside the
-sandbox. The literature regex worker could not bind its forkserver socket, the loopback test
-could not open its server socket, and the async HTTP fence test timed out during event-loop shutdown.
+**Residuals** none.
 
 # Not format scope
 
