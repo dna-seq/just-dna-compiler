@@ -38,6 +38,10 @@ LINKS_WITHOUT_A_RELEASE: dict[str, str] = {
         "retired on 2026-11-04 and never asked again; a row written before 0.8 that names it keeps the "
         "release it was written with, which is none"
     ),
+    "dbsnp": (
+        "the `esummary db=snp` record that answers it names no dbSNP build, so the release is withheld, "
+        "never guessed (the same reason the dbSNP placement witness carries none)"
+    ),
 }
 
 

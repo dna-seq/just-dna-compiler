@@ -371,6 +371,9 @@ RESOLUTION_AUTHORITY_BY_LINK: dict[str, str] = {
     "ensembl-graphql": "ensembl",
     "clinvar": "clinvar",
     "gnomad": "gnomad",
+    # A live dbSNP placement that supersedes the history lane's withdrawal (0.12 review round 1, O1):
+    # the row is written `source="dbsnp"`, and dbSNP is the source it speaks for.
+    "dbsnp": "dbsnp",
 }
 
 

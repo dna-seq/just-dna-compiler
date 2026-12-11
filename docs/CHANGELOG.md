@@ -41,6 +41,17 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-11 — 0.12 review round 1, O1: dbSNP history gives the same withdrawal in lookup and enrichment (a minor, for 0.12)
+
+An rsID listed as unsupported now gets the same archived resolution row even when Ensembl places
+it or eutils is unreachable. If neither dbSNP source can answer, a re-derivation keeps the
+recorded withdrawal. A newer live dbSNP placement wins and the warning names both answers. A
+placement-less live record names the history release checked or gives the command to install the
+lane. Best-effort enrichment reports a withdrawal found only in a meta-table member. A re-derivation
+that reads no history lane, and gets no decisive dbSNP answer, keeps a recorded withdrawal and says
+how to install the lane. A live dbSNP record that places the id off the GRCh38 primary assembly
+leaves Ensembl's placement in place.
+
 ## 2026-12-11 — 0.12 review round 1, C1: ClinVar checks distinguish withheld questions from answered absences (a minor, for 0.12)
 
 The clin_sig result and CLI count values ClinVar was asked about separately from values the run

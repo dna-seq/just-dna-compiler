@@ -45,19 +45,17 @@ from just_dna_enricher.clients import CLIENT_FIELDS as CLIENT_FIELDS
 from just_dna_enricher.clients import LookupClients as LookupClients
 from just_dna_enricher.clinvar import lookup_clin_sig
 from just_dna_enricher.clinvar import lookup_loci as clinvar_lookup_loci
-from just_dna_enricher.dbsnp_history import currency_history
 from just_dna_enricher.ensembl import EnsemblResolver, _capture_replay_reasons
 from just_dna_enricher.eutils import EutilsClient, is_missing
 from just_dna_enricher.gnomad import GnomadClient
 from just_dna_enricher.grch37 import GRCH37_BUILD, Grch37Client, RsidRecovery, recover_rsid
 from just_dna_enricher.identifiers import (
     GeneStatus,
-    IdentifierUnavailable,
     OntologyClient,
     RsidStatus,
     TraitStatus,
     _check_rsids_with_history,
-    history_status,
+    _status_from_lane,
 )
 from just_dna_enricher.literature import (
     CrossrefClient,
@@ -282,7 +280,6 @@ def lookup_variant(
     with _lookup_clients(clients) as clients:
         remote = None if offline else clients.snapshots
         clinvar_sites = _ClinVarSites()
-        _check_rsid_currency(hint, rsid, clients, offline=offline, dbsnp_history_cache=dbsnp_history_cache)
         _lookup_from_cache(
             hint,
             rsid,
@@ -296,6 +293,7 @@ def lookup_variant(
             clinvar_sites,
             rsid_index=rsid_index,
         )
+        no_local_snapshot = not hint.checked
         if not offline:
             # The live coordinate link, in `enrich()`'s own order: caches first, live Ensembl for what
             # they missed. Without it this surface was *silently weaker than the pass it advises on* —
@@ -304,6 +302,17 @@ def lookup_variant(
             # searched was a local snapshot that did not contain it. An advisory tool that answers "no"
             # where the pass it advises on answers "6:26090951" is worse than one that answers nothing.
             _lookup_live_loci(hint, rsid, clients)
+        _check_rsid_currency(hint, rsid, clients, offline=offline, dbsnp_history_cache=dbsnp_history_cache)
+        if no_local_snapshot and "dbsnp_history" not in hint.checked:
+            hint.findings.append(
+                Finding(
+                    None,
+                    None,
+                    "info",
+                    "no local snapshot found: nothing was looked up offline (see `just-dna-enricher "
+                    "clinvar build` / the Ensembl cache)",
+                )
+            )
         if frequencies and not offline:
             _lookup_frequencies(hint, clients, alts)
         if offline:
@@ -422,16 +431,6 @@ def _lookup_from_cache(
         hint.findings.extend(Finding(None, None, "info", w) for w in warnings)
         if hint.loci:
             break  # first hit wins, the same order `enrich()` uses
-    if not hint.loci and not hint.rsid_candidates and not hint.checked:
-        hint.findings.append(
-            Finding(
-                None,
-                None,
-                "info",
-                "no local snapshot found: nothing was looked up offline (see `just-dna-enricher "
-                "clinvar build` / the Ensembl cache)",
-            )
-        )
 
 
 #: The table each snapshot link asks a remote route for: its `data/` payload, named as the registry
@@ -602,40 +601,38 @@ def _check_rsid_currency(
     """dbSNP is the oracle for merge status — Ensembl 400s on some merged ids and would misreport."""
     if not rsid:
         return
-    live = None
-    if offline:
-        history = currency_history([rsid], dbsnp_history_cache)
-    else:
-        try:
-            [live], history = _check_rsids_with_history(
-                [rsid],
-                client=clients.ensure("eutils", EutilsClient),
-                dbsnp_history_cache=dbsnp_history_cache,
-                compare_history=True,
-            )
-        except IdentifierUnavailable as exc:
-            history = currency_history([rsid], dbsnp_history_cache)
-            if history_status(rsid, history) is None:
-                raise
-            hint.findings.append(Finding(None, "rsid", "info", f"eutils could not be asked: {exc}"))
-    historical = history_status(rsid, history)
-    if history is not None:
+    batch = _check_rsids_with_history(
+        [rsid],
+        client=None if offline else clients.ensure("eutils", EutilsClient),
+        dbsnp_history_cache=dbsnp_history_cache,
+        placed=(rsid,) if hint.loci else (),
+        ask_live=not offline,
+    )
+    if batch.failure is not None:
+        hint.findings.append(Finding(None, "rsid", "warning", f"eutils could not be asked: {batch.failure}"))
+    if batch.history is not None:
         hint.checked.add("dbsnp_history")
-        hint.snapshots["dbsnp_history"] = str(history.path)
-    if live is not None:
-        if (warning := live.warning) is not None:
-            hint.findings.append(Finding(None, "rsid", "warning", warning))
-        if historical is not None and (live.state, live.current) != (historical.state, historical.current):
+        hint.snapshots["dbsnp_history"] = str(batch.history.path)
+    status = batch.statuses.get(rsid)
+    if status is not None and (warning := status.warning) is not None:
+        hint.findings.append(Finding(None, "rsid", "warning", warning))
+    if not offline and batch.failure is None and not batch.placements and status is not None:
+        historical = _status_from_lane(rsid, batch.history, None, placed=bool(hint.loci))
+        if historical is not None and (status.state, status.current) != (
+            historical.state,
+            historical.current,
+        ):
             hint.findings.append(
                 Finding(
                     None,
                     "rsid",
                     "warning",
-                    f"eutils reports {rsid} as {live.state} ({live}). dbsnp_history reports: {historical}.",
+                    f"eutils reports {rsid} as {status.state} ({status}). dbsnp_history reports: {historical}.",
                 )
             )
             return
-    status = historical or live
+        if historical is not None:
+            status = historical
     if status is None:
         return
     hint.rsid_status = status

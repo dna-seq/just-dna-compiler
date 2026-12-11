@@ -2141,12 +2141,16 @@ each is on this side:
 | `verification_findings_recorded` | a disagreement with an archive, where the archive is the stale side often enough that nothing is owed |
 | `gene_validity_superseded` | a curating body re-curated its own claim; the only edit available is deleting a true record |
 | `gene_validity_currency_undecidable` | the source published several curations of one claim and not enough to order them |
+| `rsid_currency_disagrees` | live dbSNP places an id the history lane lists unsupported: the source re-supported it after the lane's build, a change at the source no authored edit answers |
 
 **Every published code**, by the surface it comes from. Everything not in the table above is
 actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 
 - **rsID currency** (enricher) — `rsid_served_without_placement` means eutils serves the requested
-  id without a placement and the history lane has supplied no unsupported record for it.
+  id without a placement and the history lane has supplied no unsupported record for it; its text says
+  whether no lane was readable (install it) or the lane was read and does not list the id (its release
+  named). `rsid_currency_disagrees` (carried) means live dbSNP places an id the lane lists unsupported;
+  the live answer is written, and an offline run, which has only the lane, writes the withdrawal.
 - **HLA release witness** (enricher) — `hla_allele_deleted` quotes the deletion description.
   `hla_allele_not_assigned` names the release in which the authored name has no assignment.
 - **spec directory / `module_spec.yaml`** — `table_file_misplaced`, `table_file_near_miss`,

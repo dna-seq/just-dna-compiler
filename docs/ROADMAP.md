@@ -2857,7 +2857,28 @@ record. Variant lookup reads history in both modes and names conflicting answers
 state. The build uses the existing esummary client and history snapshot. It adds no Variation API call
 or authored field.
 
-**Residuals** RM519 (`enrich` reads the `dbsnp_history` lane and writes no `dbsnp` licence row; an exemption states it meanwhile). The lead fixed at the merge what the build left: the four stale descriptions and a test comment (the CLI help, `ResolutionRow.rsid_status`'s description, ENRICHER.md's `dbsnp_history` row and `unanchored_rsids` entry, `test_identifiers.py`), and what the full suite found red (a test helper still passing `stale_rsids`, the lane walk in `test_producers.py`, five new public names without a docstring or a tier-reference line, two of them made private, and SCHEMAS.md's warning-code count). INTEGRATION_0_12.md is opened, as a draft, with `rsid_served_without_placement` in its old-reader breaks table, and `test_old_reader_breaks.py` now measures against `v0.11.0`.
+The lead fixed at the merge what the build left: the four stale descriptions and a test comment (the CLI help, `ResolutionRow.rsid_status`'s description, ENRICHER.md's `dbsnp_history` row and `unanchored_rsids` entry, `test_identifiers.py`), and what the full suite found red (a test helper still passing `stale_rsids`, the lane walk in `test_producers.py`, five new public names without a docstring or a tier-reference line, two of them made private, and SCHEMAS.md's warning-code count). INTEGRATION_0_12.md is opened, as a draft, with `rsid_served_without_placement` in its old-reader breaks table, and `test_old_reader_breaks.py` now measures against `v0.11.0`.
+
+**Fixed in review round 1 (2026-12-11).** Desk #709's default is built. Lookup and enrichment
+use dbSNP's unsupported membership even when Ensembl places the id. A placed live esummary
+supersedes the historical withdrawal and the warning names both answers. During an eutils outage
+the lane can still answer. Without a fresh dbSNP answer, a re-derivation keeps the recorded
+withdrawal and reports the subject. A placement-less warning now distinguishes an unreadable or
+missing lane from an id absent from a named release. Best-effort reports a withdrawn meta-only
+member without creating a resolution row. RM519 has since declared the existing licence-row path.
+
+The lead closed at the merge what the build named as left: the CLI help for `--dbsnp-history-cache`,
+`ResolutionRow.rsid_status`'s description and ENRICHER.md's `unanchored_rsids` entry now describe the
+lane read for every rsID in both modes; SCHEMAS.md's warning-code count is 93; and the link-to-authority
+registry names the live `dbsnp` link, with its release withheld in `LINKS_WITHOUT_A_RELEASE` for the
+reason the dbSNP placement witness carries none. A standalone lookup has no recorded table, so during an
+eutils outage with no lane it withholds the state; that is the outage rule, not a gap. INTEGRATION_0_12's
+missing entries (RM489, RM514, RM516, RM519) are the cut's, already in the lead's cut list. The QC also kept a
+recorded withdrawal that nothing in the run decides (no lane read, and dbSNP not asked or serving the id without a
+placement: a new carry reason, `withdrawal_undecided`), and kept Ensembl's placement when a live dbSNP record
+places the id on no GRCh38 primary contig.
+
+**Residuals** RM519 (the `dbsnp` licence row for what the lane answers; built on the `0.12` branch)
 
 ## RM516 — the GRCh38 RefSeq accession table is private, so a host maps `NC_` names through `just_dna_enricher._refseq`
 

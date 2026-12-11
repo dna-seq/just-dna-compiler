@@ -107,9 +107,20 @@ def drift_case(
 #: coordinate-only subject whose recorded rsID came from a position→rsID map this run did not read (RM393). `unreachable`: asked, and no usable
 #: answer came back (the request failed, or an indel's anchor base could not be read). `rejected`: asked,
 #: and every link's answer sat where the authored genotype cannot (RM382), so the recorded placement
-#: stands. `not_re_answered`: a subject no branch declared a reason for, said without claiming one.
+#: stands. `withdrawal_undecided`: recorded as withdrawn from dbSNP, and nothing this run read decides
+#: it (no history lane, and dbSNP was not asked or served the id without a placement), so the recorded
+#: withdrawal stands (0.12 review round 1, O1). `not_re_answered`: a subject no branch declared a reason
+#: for, said without claiming one.
 CARRY_REASONS: frozenset[str] = frozenset(
-    {"not_asked", "off_build", "no_reverse_map", "unreachable", "rejected", "not_re_answered"}
+    {
+        "not_asked",
+        "off_build",
+        "no_reverse_map",
+        "unreachable",
+        "rejected",
+        "withdrawal_undecided",
+        "not_re_answered",
+    }
 )
 
 #: Each reason's sentence, remedy included, read by `carry_sentence` only.
@@ -125,6 +136,9 @@ CARRY_SENTENCES: dict[str, str] = {
     "anchor base could not be read); re-run when the link answers",
     "rejected": "every link answered, at a place the authored genotype cannot sit, so the recorded "
     "placement stands (the allele-mismatch finding names the answers); check the genotype against them",
+    "withdrawal_undecided": "recorded as withdrawn from dbSNP, and nothing this run read decides it (no "
+    "dbSNP history lane, and dbSNP was not asked or served the id without a placement), so the recorded "
+    "withdrawal stands; install the lane with `just-dna-enricher cache pull --only dbsnp_history` and re-run",
     "not_re_answered": "not re-answered this run, for a reason the run did not record; re-run to re-ask them",
 }
 

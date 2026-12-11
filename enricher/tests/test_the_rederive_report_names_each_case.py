@@ -112,6 +112,7 @@ _CARRY_REMEDY = {
     "no_reverse_map": "cache pull --only ensembl",
     "unreachable": "re-run when the link answers",
     "rejected": "check the genotype",
+    "withdrawal_undecided": "cache pull --only dbsnp_history",
     "not_re_answered": "re-run to re-ask them",
 }
 

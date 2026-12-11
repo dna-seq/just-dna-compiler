@@ -24,7 +24,7 @@ from just_dna_enricher.clients import LookupClients
 from just_dna_enricher.enrich import enrich
 from just_dna_enricher.ensembl import RsidAnswer
 from just_dna_enricher.eutils import EutilsClient, EutilsError
-from just_dna_enricher.identifiers import classify_rsid
+from just_dna_enricher.identifiers import check_rsids, classify_rsid
 from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import require_sources_file
 from just_dna_enricher.locations import (
@@ -57,6 +57,8 @@ def targets(rsid: str) -> list[str]:
 
 @pytest.fixture
 def history(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    # Recorded clients use no credential, including in pytest diagnostics.
+    monkeypatch.setenv("NCBI_API_KEY", "")
     out = tmp_path / "history"
     result = rebuild_lane(LANES_BY_NAME["dbsnp_history"], RebuildRequest(out, source=SAMPLE))
     assert result.built, result.detail
@@ -333,13 +335,14 @@ def test_broken_history_is_not_an_empty_answer(
     assert set(result.unreachable_rsids) == {"rs869312410"}
 
 
-def test_existing_ensembl_placement_wins(
+def test_archived_placement_supplies_the_licence_row_even_with_an_ensembl_hit(
     history: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     spec = spec_for(tmp_path, "rs2152382691")
     snap = _snapshot(tmp_path / "ens", [("6", 56464724, "C", "A", "rs2152382691")])
     [row] = enrich(spec, offline=True, ensembl_cache=snap).rows
-    assert row.rsid_status is None and set(sources(spec)) == {"ensembl"}
+    assert row.rsid_status == "withdrawn"
+    assert sources(spec) == {"dbsnp": read_release(history).dataset}
 
 
 def test_a_merge_target_must_host_the_authored_genotype(history: Path, tmp_path: Path) -> None:
@@ -705,8 +708,14 @@ def test_served_without_placement_keeps_both_readings(
     assert status.state == "live"
     assert status.warning.code == "rsid_served_without_placement"
     assert "current but placed on no GRCh38 contig" in status.warning
-    assert "unsupported after the lane's build" in status.warning
-    assert "cache pull --only dbsnp_history" in status.warning
+    if installed:
+        assert "does not list this rsID" in status.warning
+        assert read_release(history).dataset in status.warning
+        assert "unsupported after that release" in status.warning
+        assert "cache pull" not in status.warning
+    else:
+        assert "no readable dbsnp_history lane" in status.warning
+        assert "cache pull --only dbsnp_history" in status.warning
 
 
 def test_placed_and_absent_keep_their_esummary_states(history: Path) -> None:
@@ -741,7 +750,7 @@ def test_lookup_reports_both_when_eutils_and_history_disagree(
     hint = lookup_variant(
         rsid=_UNSUPPORTED, clients=LookupClients(ensembl=_LivePlacement(), eutils=_RecordedSnp())
     )
-    assert hint.rsid_status is None
+    assert hint.rsid_status.state == "live"
     assert any(
         "eutils reports" in f.message
         and "dbsnp_history" in f.message
@@ -785,6 +794,7 @@ def test_unreadable_lane_keeps_the_served_answer(history: Path, caplog: pytest.L
     status = classify_rsid(_UNSUPPORTED, _ESUMMARY[_UNSUPPORTED[2:]])
     assert "Currency check could not read dbSNP history" in caplog.text
     assert status.state == "live" and status.warning.code == "rsid_served_without_placement"
+    assert "no readable dbsnp_history lane" in status.warning
 
 
 def test_lookup_surfaces_the_placement_warning(tmp_path: Path) -> None:
@@ -828,9 +838,10 @@ def test_history_answer_survives_eutils_outage(history: Path, monkeypatch: pytes
     )
     assert hint.rsid_status.state == "withdrawn"
     assert any("eutils could not be asked" in f.message for f in hint.findings)
+    assert check_rsids([_UNSUPPORTED], client=_RecordedSnp()) == [hint.rsid_status]
 
 
-def test_online_enrich_reads_history_only_for_served_placement_less_ids(
+def test_online_enrich_batches_all_ids_for_history_comparison(
     history: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     spec = _spec(
@@ -847,7 +858,7 @@ def test_online_enrich_reads_history_only_for_served_placement_less_ids(
     monkeypatch.setattr(dbsnp_history, "_lookup", watched)
     clients = LookupClients(ensembl=_LivePlacement(), eutils=_RecordedSnp())
     _online(spec, tmp_path, ensembl_cache=snap, clients=clients, verify_rsids=True, sequences=_Bases("C"))
-    assert set(reads) == {(_UNSUPPORTED,)}
+    assert reads and all(set(batch) == {_UNSUPPORTED, "rs334"} for batch in reads)
 
 
 def test_online_lookup_reads_the_explicit_history_snapshot(
@@ -871,3 +882,220 @@ def test_unsupported_membership_survives_an_empty_historical_placement(history: 
     assert (row.status, row.start) == ("not_found", None)
     assert row.rsid_status == status.state == "withdrawn"
     assert row.dbsnp_history_release == status.source_release == read_release(history).dataset
+
+
+class _EnsemblMiss:
+    def resolve_rsid(self, rsid: str) -> RsidAnswer:
+        return [], "ensembl-rest"
+
+
+class _SnpOutage(EutilsClient):
+    def esummary(self, db: str, ids: list[str]) -> dict[str, dict]:
+        raise EutilsError("test outage")
+
+
+class _NeverAsked(EutilsClient):
+    def esummary(self, db: str, ids: list[str]) -> dict[str, dict]:
+        pytest.fail("offline asked eutils")
+
+
+def _withdrawal(root: Path, history: Path) -> tuple[Path, ResolutionRow]:
+    spec = spec_for(root, _UNSUPPORTED)
+    miss = _snapshot(root / "miss", [("X", 101398784, "C", "A", "rs868923658")])
+    [withdrawn] = _online(spec, root, offline=True, ensembl_cache=miss, dbsnp_history_cache=history).rows
+    assert (withdrawn.rsid_status, withdrawn.source_release) == ("withdrawn", read_release(history).dataset)
+    return spec, withdrawn
+
+
+@pytest.mark.parametrize("offline", [True, False], ids=["offline", "online"])
+@pytest.mark.parametrize("places", [True, False], ids=["placed", "miss"])
+@pytest.mark.parametrize("up", [True, False], ids=["up", "down"])
+def test_one_history_row(tmp_path: Path, history: Path, offline: bool, places: bool, up: bool) -> None:
+    _, expected = _withdrawal(tmp_path / "baseline", history)
+    snapshot_id = _UNSUPPORTED if places else "rs868923658"
+    snap = _snapshot(tmp_path / "ens", [("6", 56464724, "C", "A", snapshot_id)])
+    spec = spec_for(tmp_path, _UNSUPPORTED)
+    eutils = _NeverAsked() if offline else (_RecordedSnp() if up else _SnpOutage())
+    clients = LookupClients(ensembl=_EnsemblMiss(), eutils=eutils)
+    options = {"offline": offline, "ensembl_cache": snap, "dbsnp_history_cache": history, "clients": clients}
+    result = _online(spec, tmp_path, verify_rsids=True, **options)
+    assert result.rows == [expected]
+    assert any(f"dbSNP has WITHDRAWN {_UNSUPPORTED}" in e for e in validate_spec(spec).errors)
+    hint = lookup_variant(rsid=_UNSUPPORTED, **options)
+    assert hint.rsid_status.state == expected.rsid_status
+    assert hint.rsid_status.source_release == expected.dbsnp_history_release
+
+
+@pytest.mark.parametrize("installed", [False, True], ids=["absent", "present"])
+def test_rederive_withdrawal_during_outage(
+    tmp_path: Path, history: Path, installed: bool, caplog: pytest.LogCaptureFixture
+) -> None:
+    spec, expected = _withdrawal(tmp_path, history)
+    table = spec / "resolution.csv"
+    before = table.read_bytes()
+    if not installed:
+        before = before.replace(b",cache,", b',"cache",').replace(b"\r\n", b"\n")
+        table.write_bytes(before)
+    snap = _snapshot(tmp_path / "ens", [("6", 56464724, "C", "A", _UNSUPPORTED)])
+    caplog.clear()
+    result = _online(
+        spec,
+        tmp_path,
+        verify_rsids=True,
+        rederive=True,
+        ensembl_cache=snap,
+        dbsnp_history_cache=history if installed else tmp_path / "missing",
+        clients=LookupClients(eutils=_SnpOutage()),
+    )
+    assert result.rows == [expected]
+    assert table.read_bytes() == before
+    carried = [m for m in caplog.messages if "kept the recorded rows" in m]
+    assert any(_UNSUPPORTED in m for m in carried) is not installed
+    hint = lookup_variant(
+        rsid=_UNSUPPORTED,
+        ensembl_cache=snap,
+        clients=LookupClients(eutils=_SnpOutage()),
+        dbsnp_history_cache=history if installed else tmp_path / "missing",
+    )
+    # A lookup receives no recorded table. Only the re-derivation has that additional input.
+    assert (hint.rsid_status.state if hint.rsid_status else None) == ("withdrawn" if installed else None)
+
+
+@pytest.mark.parametrize(
+    "offline,up,placed",
+    [(True, True, False), (False, False, False), (False, True, False), (False, True, True)],
+)
+def test_lane_miss_preserves_placement_and_withholds_unknown_currency(
+    tmp_path: Path, history: Path, offline: bool, up: bool, placed: bool, caplog: pytest.LogCaptureFixture
+) -> None:
+    table = history / "data/unsupported.parquet"
+    pl.read_parquet(table).filter(pl.col("rs") != int(_UNSUPPORTED[2:])).write_parquet(table)
+    rsid = "rs334" if placed else _UNSUPPORTED
+    site = ("11", 5227002, "T", "A") if placed else ("6", 56464724, "C", "A")
+    snap = _snapshot(tmp_path / "ens", [(*site, rsid)])
+    spec = spec_for(tmp_path, rsid, genotype="/".join(sorted(site[2:])))
+    clients = LookupClients(eutils=_NeverAsked() if offline else (_RecordedSnp() if up else _SnpOutage()))
+    options = {"offline": offline, "ensembl_cache": snap, "dbsnp_history_cache": history, "clients": clients}
+    result = _online(spec, tmp_path, verify_rsids=True, **options)
+    [row] = result.rows
+    assert (row.chrom, row.start, row.ref, row.alts) == site
+    assert row.rsid_status == ("live" if up and not offline else None)
+    hint = lookup_variant(rsid=rsid, **options)
+    assert (hint.rsid_status.state if hint.rsid_status else None) == row.rsid_status
+    if not up:
+        [currency] = [
+            r for r in read_verification(spec / "verification.json").records if r.check == "rsid_currency"
+        ]
+        assert "dbSNP could not be asked about 1 rsID(s)" in currency.detail
+        assert "recording only answered rsID verdicts" in caplog.text
+        assert any("eutils could not be asked" in f.message for f in hint.findings)
+    if up and not offline and not placed:
+        assert hint.rsid_status.warning == result.rsid_warnings[0].warning
+        assert "does not list this rsID" in hint.rsid_status.warning
+
+
+@pytest.mark.parametrize("spdi", [True, False], ids=["spdi", "coordinate-only"])
+def test_live_placement_supersedes_older_unsupported_record(
+    tmp_path: Path, history: Path, monkeypatch: pytest.MonkeyPatch, spdi: bool
+) -> None:
+    # Put the recorded placed id in the historical fixture to model re-support after that release.
+    table = history / "data/unsupported.parquet"
+    pl.read_parquet(table).filter(pl.col("rs") == int(_UNSUPPORTED[2:])).with_columns(
+        pl.lit(334).alias("rs")
+    ).write_parquet(table)
+    if not spdi:
+        monkeypatch.setitem(_ESUMMARY["334"], "spdi", "")
+    spec = spec_for(tmp_path, "rs334", genotype="A/A")
+    snap = _snapshot(tmp_path / "ens", [("6", 56464724, "T", "A", "rs334")])
+    clients = LookupClients(eutils=_RecordedSnp())
+    options = {"ensembl_cache": snap, "dbsnp_history_cache": history, "clients": clients}
+    [offline] = _online(spec, tmp_path, offline=True, verify_rsids=True, **options).rows
+    offline_hint = lookup_variant(rsid="rs334", offline=True, **options)
+    assert offline.rsid_status == offline_hint.rsid_status.state == "withdrawn"
+    result = _online(spec, tmp_path, verify_rsids=True, rederive=True, mode="strict", **options)
+    chrom, start = _ESUMMARY["334"]["chrpos"].split(":")
+    assert {(r.rsid_status, r.chrom, r.start, r.authority) for r in result.rows} == {
+        ("live", chrom, int(start), "dbsnp")
+    }
+    if not spdi:
+        assert {(r.ref, r.alts) for r in result.rows} == {(None, None)}
+    [finding] = result.rsid_warnings
+    hint = lookup_variant(rsid="rs334", **options)
+    assert hint.rsid_status.state == finding.state == "live"
+    assert hint.rsid_status.warning == finding.warning
+    assert finding.warning.code == "rsid_currency_disagrees"
+    assert "eutils reports" in finding.warning and "dbsnp_history reports" in finding.warning
+    assert read_release(history).dataset in finding.warning
+    assert "offline" in finding.warning
+    # A live answer names no dbSNP build, so the licence row may not carry the lane's release.
+    assert sources(spec) == {"dbsnp": None}
+
+
+def test_meta_only_withdrawal_is_reported_in_best_effort(tmp_path: Path, history: Path) -> None:
+    spec = spec_for(tmp_path, "rs334", genotype="A/T")
+    (spec / "meta.csv").write_text(f"members,tier\nvariants[variant_key={_UNSUPPORTED}],B\n")
+    snap = _snapshot(tmp_path / "ens", [("11", 5227002, "T", "A", "rs334")])
+    result = _online(
+        spec, tmp_path, verify_rsids=True, ensembl_cache=snap, clients=LookupClients(eutils=_RecordedSnp())
+    )
+    assert {r.rsid for r in result.rows} == {"rs334"}
+    assert {(s.rsid, s.state) for s in result.stale_rsids} == {(_UNSUPPORTED, "withdrawn")}
+
+
+@pytest.mark.parametrize("offline", [True, False], ids=["offline", "online-served-unplaced"])
+def test_rederive_keeps_a_withdrawal_nothing_this_run_decides(
+    tmp_path: Path, history: Path, offline: bool, caplog: pytest.LogCaptureFixture
+) -> None:
+    """No lane read, and dbSNP either not asked (offline) or serving the id without a placement: neither
+    decides the id, so a recorded withdrawal is kept exactly rather than replaced by Ensembl's placement
+    (`@rederive-never-shortens`; 0.12 review round 1, O1's QC)."""
+    spec, expected = _withdrawal(tmp_path, history)
+    table = spec / "resolution.csv"
+    before = table.read_bytes()
+    snap = _snapshot(tmp_path / "ens", [("6", 56464724, "C", "A", _UNSUPPORTED)])
+    caplog.clear()
+    result = _online(
+        spec,
+        tmp_path,
+        offline=offline,
+        verify_rsids=True,
+        rederive=True,
+        ensembl_cache=snap,
+        dbsnp_history_cache=tmp_path / "missing",
+        clients=LookupClients(eutils=_NeverAsked() if offline else _RecordedSnp()),
+    )
+    assert result.rows == [expected]
+    assert table.read_bytes() == before
+    carried = [m for m in caplog.messages if "kept the recorded rows" in m and _UNSUPPORTED in m]
+    assert carried and all("cache pull --only dbsnp_history" in m for m in carried)
+
+
+def test_a_live_record_placing_nothing_on_the_primary_assembly_keeps_ensembls_placement(
+    tmp_path: Path, history: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """dbSNP answers `live` for an id the lane lists unsupported, but its only SPDI sits off the GRCh38
+    primary assembly: the verdict stands, and Ensembl's placement is not discarded for a placement this
+    tier cannot read (`@answered-is-not-absent`)."""
+    table = history / "data/unsupported.parquet"
+    pl.read_parquet(table).filter(pl.col("rs") == int(_UNSUPPORTED[2:])).with_columns(
+        pl.lit(334).alias("rs")
+    ).write_parquet(table)
+    record = dict(_ESUMMARY["334"])
+    record["spdi"] = "NT_187633.1:100:T:A"
+    record["chrpos"] = "NT_187633.1:101"
+    monkeypatch.setitem(_ESUMMARY, "334", record)
+    spec = spec_for(tmp_path, "rs334", genotype="A/T")
+    site = ("11", 5227002, "T", "A")
+    snap = _snapshot(tmp_path / "ens", [(*site, "rs334")])
+    result = _online(
+        spec,
+        tmp_path,
+        verify_rsids=True,
+        ensembl_cache=snap,
+        dbsnp_history_cache=history,
+        clients=LookupClients(eutils=_RecordedSnp()),
+    )
+    [row] = result.rows
+    assert (row.chrom, row.start, row.ref, row.alts) == site
+    assert row.status == "resolved" and row.rsid_status == "live"
+    assert {w.warning.code for w in result.rsid_warnings} == {"rsid_currency_disagrees"}
