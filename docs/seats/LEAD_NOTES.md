@@ -54,6 +54,29 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-11 ~07:20 CET (session d3c9c187, unattended): the three round-1 builds are running (Codex, detached).**
+  RM525 in `.worktrees/main-rm525` (off main, out scratchpad `rm525-build`), O1 in `012-o1` and C1 in `012-c1` (off
+  `0.12`, outs `o1-build`, `c1-build`); scratchpad = `/tmp/claude-1000/s/214817690813/scratchpad`, item briefs in
+  its `briefs/` and each worktree's `data/interim/brief.md`. O1 owns identifiers/lookup/orchestration (and the
+  `rsid_served_without_placement` text split, one code, two texts); C1 owns clinical/verification*/clinvar_draft/
+  pass_commands. O1 builds desk #709's default (dbSNP wins); the live-placed-vs-lane cell: the live source wins,
+  both named. Push each `build/` branch at its `codex exit`, before QC (/data reformat waits on the new SSD, bosun
+  649122137). grok-read.sh's first run goes on RM525.
+- **Reset 2026-12-11 ~06:40 CET** (d892a4c7 → next): handoff `~/lead-handoff-2026-12-11c.md`. **The pm placed round 1
+  (649120883): O1 blocks (eutils-down rederive keeps a withdrawn; one lane-verdict function on desk #709's default, dbSNP
+  wins in both modes), C1 all arms before the cut, both built on branches off `0.12`; S2 = RM525 a patch on main; S3,
+  O3, O4 = RM521-RM523 for 0.13; O5 = RM524 parked (filed f210d894). Round 2 (the last) runs on the merged candidate once
+  O1, C1 and RM525 land (the pm's correction 649120931). Next: the three Codex builds, grok-read.sh's first real run on one (desk #649).**
+- **0.12 review round 1 done (2026-12-11 ~06:00 CET, session d892a4c7, unattended):** `main` merged into `0.12` first
+  (f809ff6f: RM518 was not in the branch; CHANGELOG kept both), pushed; schema 1369, enricher+compiler 8042 passed, the
+  3 Open Targets cache reds only. Round 1 (four-leaf on f809ff6f): record `/home/mau/reviews/012-r1/CLASSES.md`,
+  brief `~/reviews/012-r1-brief.md`. 2 of 4 answered (Opus, Sol). No blocker by the three clauses; by #652's fourth
+  test I read **O1** (dbsnp_history asked under three predicates; eutils outage + `--rederive` erases a withdrawn) and
+  **C1** (never-asked = found-nothing; an all-unasked clin_sig check overwrites a record) as blockers; S2, S3, O3, O4,
+  O5 not. Sent to the pm `wait:` (649120467). **Next: the pm places them; blockers built on a branch off `0.12`
+  (Codex, grok-read.sh's first real run, desk #649), then round 2, the last.**
+  Kit filed: #1137 (Cursor legs refused their first shell command, no review), #1138 (Codex leg ran another
+  project's venv, probes in shared /tmp).
 - **Reset 2026-12-11 ~05:00 CET** (d9c43741 → next): handoff `~/lead-handoff-2026-12-11b.md`. The 2026-12-10 retro is
   done (desk #704); #649's script committed (1322e8c0, Taken; first real run on the next build). Kit pin v0.1.364.
   **Next: 0.12 review round 1, now**: the preview closed early, both askers found nothing (liaison 649098360), so the

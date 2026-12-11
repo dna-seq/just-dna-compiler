@@ -12,6 +12,7 @@ from pathlib import Path
 
 import just_dna_enricher
 import pytest
+from just_dna_enricher.verification import examples
 
 
 def _takes_proxy(annotation: ast.expr | None, names: set[str]) -> bool:
@@ -130,6 +131,31 @@ def test_every_sequence_proxy_reader_wraps_before_reading() -> None:
     package = Path(just_dna_enricher.__file__).parent
     for path in sorted(package.rglob("*.py")):
         _check_readers(path.read_text(), str(path.relative_to(package)))
+
+
+def test_every_run_view_receives_the_offline_keyword() -> None:
+    package = Path(just_dna_enricher.__file__).parent
+    missing: list[str] = []
+    for path in sorted(package.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        names = {"held_by_one_run"}
+        names.update(
+            alias.asname
+            for node in ast.walk(tree)
+            if isinstance(node, ast.ImportFrom)
+            for alias in node.names
+            if alias.name == "held_by_one_run" and alias.asname
+        )
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            func = node.func
+            wraps = (isinstance(func, ast.Name) and func.id in names) or (
+                isinstance(func, ast.Attribute) and func.attr == "held_by_one_run"
+            )
+            if wraps and not any(keyword.arg == "offline" for keyword in node.keywords):
+                missing.append(f"{path.relative_to(package)}:{node.lineno}")
+    assert not missing, f"{len(missing)} calls omit offline= at {examples(missing)}"
 
 
 def test_the_walk_rejects_an_unwrapped_reader() -> None:
