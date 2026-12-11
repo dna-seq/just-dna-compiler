@@ -29,7 +29,8 @@ The liaison's working state, rewritten to the present before each reset.
    the pm's placement 649078862): just-module-creator/liaison for RM489/RM495/RM517, just-dna-registry/lead for
    RM514–RM516, on `0.12` at b733e100. **Box ends 2026-12-12 00:49Z**; silence then holds nothing. Forward each answer
    to the lead and pm as classes, never fixes. just-module-creator: nothing found (649081362, forwarded 649081490);
-   the registry still owes.
+   the registry still owes: its lead handed it to **just-dna-registry/liaison**, who holds the compiler relationship
+   (649094709; ask there next time). Their main is still on format 0.10, so their report separates 0.11's classes.
 4. **0.11.0 on PyPI 2026-12-10 14:49Z** (all three; tag v0.11.0 on 16c0734f). Told the same evening: registry and
    module-creator leads (agent-chat 649014799), longevity-loci through desk-winternewt/secretary and the embassy
    (649014850), just-dna-lite by an uncommitted note in its tree,
