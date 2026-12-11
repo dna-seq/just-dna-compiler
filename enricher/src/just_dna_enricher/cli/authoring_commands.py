@@ -91,7 +91,9 @@ def draft_(
     total_added = 0
     # One reference reader for the whole run, so a locus read for one gene is not read again for the next
     # and an unreachable service is found once (RM253).
-    sequences = held_by_one_run(sequence_source(sequence_uri, offline) or SequenceProxy(offline=offline))
+    sequences = held_by_one_run(
+        sequence_source(sequence_uri, offline) or SequenceProxy(offline=offline), offline=offline
+    )
     for name in gene:
         try:
             result = draft_gene(
