@@ -354,7 +354,16 @@ def test_partly_and_unanswered_links_survive_the_filter(panel_snapshot: Path) ->
     }
 
 
-def test_legacy_draft_keeps_all_links_unjudged(panel_snapshot: Path, tmp_path: Path) -> None:
+@pytest.mark.parametrize("legacy_release", [False, True], ids=["null_digest", "missing_digest"])
+def test_legacy_draft_keeps_all_links_unjudged(
+    panel_snapshot: Path, tmp_path: Path, legacy_release: bool
+) -> None:
+    clinvar_build.build_citations(TSV, panel_snapshot)
+    if legacy_release:
+        path = panel_snapshot / "release.json"
+        record = json.loads(path.read_text())
+        del record["citations"]["vcv_xml_sha256"]
+        path.write_text(json.dumps(record))
     table = panel_snapshot / TABLE
     pl.read_parquet(table).drop("assertion_method").write_parquet(table)
     records = clinvar.select_by_gene(panel_snapshot, _GENES)
@@ -419,6 +428,7 @@ def test_mixed_roles_report_unjudged_without_rebuild(panel_snapshot: Path, tmp_p
     n = df.filter(mask & pl.col("variation_id").is_in(ids)).height
     [warning] = [w for w in run.warnings if "kept unjudged" in w]
     assert f"{n} citation link(s) kept unjudged" in warning and "--vcv-xml" not in warning
+    assert "VCV XML left these citation links without a role" in warning
 
 
 def test_role_read_failure_is_one_unreadable_table_finding(
@@ -488,3 +498,38 @@ def test_two_alleles_at_one_position_are_named_apart(tmp_path: Path) -> None:
     clinvar_draft._report_missing_studies(tmp_path / "studies.csv", [], held, {}, set(), warnings)
     [warning] = warnings
     assert "ClinVar links no PMID: 2 (11:108256251 C>CT, 11:108256251 CT>C)" in warning
+
+
+def test_an_xml_release_can_leave_every_selected_link_without_a_role(
+    panel_snapshot: Path, tmp_path: Path
+) -> None:
+    records = clinvar.select_by_gene(panel_snapshot, _GENES)
+    selected = {r["variation_id"] for r in records}
+    root = _tree()
+    for archive in root.findall("VariationArchive"):
+        if archive.attrib["VariationID"] in selected:
+            root.remove(archive)
+    assert root.findall("VariationArchive")
+    xml = tmp_path / XML.name
+    xml.write_bytes(gzip.compress(ET.tostring(root)))
+    clinvar_build.build_citations(TSV, panel_snapshot, vcv_xml=xml)
+    spec = tmp_path / "spec"
+    run = _draft(panel_snapshot, spec)
+    assert _study_set(spec) == {
+        _expected_study(r, p) for r in records for v, p in _pairs() if v == r["variation_id"]
+    }
+    [warning] = [w for w in run.warnings if "kept unjudged" in w]
+    assert "VCV XML left these citation links without a role" in warning
+    assert "Rebuild" not in warning and "--vcv-xml" not in warning
+
+
+@pytest.mark.parametrize("provenance", ["{", '{"citations": []}', '{"citations": {"vcv_xml_sha256": []}}'])
+def test_unreadable_release_withholds_the_rebuild_advice(
+    panel_snapshot: Path, tmp_path: Path, provenance: str
+) -> None:
+    table = panel_snapshot / TABLE
+    pl.read_parquet(table).drop("assertion_method").write_parquet(table)
+    (panel_snapshot / "release.json").write_text(provenance)
+    run = _draft(panel_snapshot, tmp_path / "spec")
+    [warning] = [w for w in run.warnings if "kept unjudged" in w]
+    assert "--vcv-xml" not in warning and "VCV XML left these citation links without a role" not in warning
