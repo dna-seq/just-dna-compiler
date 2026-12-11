@@ -56,6 +56,12 @@ and an odd one the decided fixes.
   (RM514–RM516), through the liaison, on `0.12` as it stands. A finding comes to the pm as a class before any fix. Time box
   24 h from the ask: a silent consumer does not hold review round 1, and reads the candidate instead. Round 1 follows
   the preview's fixes; round 2 only if round 1 finds a blocker. The cut also holds for the snapshot upload below.
+- **Review round 1 placed, 2026-12-11 (the pm; classes at f809ff6f, two of four readers answered):** the preview found
+  nothing. Blocks: O1 (one rsID gets two answers by mode, and an eutils outage on `--rederive` erases a recorded
+  `withdrawn`); which source wins is desk #709, default dbSNP in both modes. C1, all arms before the cut (an all-unasked
+  check writes a skip; unasked is never `no_record`; the new texts and `rsid_served_without_placement` say their
+  readings apart, since they pin at the cut). S2 a patch on `main` beside RM504 (offline outranks an injected
+  proxy). S3, O3, O4 go to 0.13 (O4 in RM518's Residuals); O5 parked. Round 2, the last, on the candidate once these land.
 - **The hub's ClinVar snapshot is rebuilt with the VCV XML and published before the 0.12 cut** (the pm, 2026-12-10, the
   lead's ask). Without it, RM495's `assertion_method` column is absent from the snapshot every consumer drafts from, and
   0.12's headline drafting change does nothing outside this machine. Build it while this machine's 6.1 GB XML is still
