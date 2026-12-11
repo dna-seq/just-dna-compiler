@@ -54,6 +54,14 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-11 ~07:20 CET (session d3c9c187, unattended): the three round-1 builds are running (Codex, detached).**
+  RM525 in `.worktrees/main-rm525` (off main, out scratchpad `rm525-build`), O1 in `012-o1` and C1 in `012-c1` (off
+  `0.12`, outs `o1-build`, `c1-build`); scratchpad = `/tmp/claude-1000/s/214817690813/scratchpad`, item briefs in
+  its `briefs/` and each worktree's `data/interim/brief.md`. O1 owns identifiers/lookup/orchestration (and the
+  `rsid_served_without_placement` text split, one code, two texts); C1 owns clinical/verification*/clinvar_draft/
+  pass_commands. O1 builds desk #709's default (dbSNP wins); the live-placed-vs-lane cell: the live source wins,
+  both named. Push each `build/` branch at its `codex exit`, before QC (/data reformat waits on the new SSD, bosun
+  649122137). grok-read.sh's first run goes on RM525.
 - **Reset 2026-12-11 ~06:40 CET** (d892a4c7 → next): handoff `~/lead-handoff-2026-12-11c.md`. **The pm placed round 1
   (649120883): O1 blocks (eutils-down rederive keeps a withdrawn; one lane-verdict function on desk #709's default, dbSNP
   wins in both modes), C1 all arms before the cut, both built on branches off `0.12`; S2 = RM525 a patch on main; S3,
