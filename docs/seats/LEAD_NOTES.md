@@ -62,9 +62,8 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   **C1** (never-asked = found-nothing; an all-unasked clin_sig check overwrites a record) as blockers; S2, S3, O3, O4,
   O5 not. Sent to the pm `wait:` (649120467). **Next: the pm places them; blockers built on a branch off `0.12`
   (Codex, grok-read.sh's first real run, desk #649), then round 2, the last.**
-  **To file for the kit at idle:** both Cursor legs stopped at their first shell command ("No one can approve this
-  action in a non-interactive session"; relay withholds `--force`, `~/.cursor/cli-config.json` allow-list); Sol ran
-  another project's venv (`/home/mau/NGP/.venv`) and left probes in /tmp (removed).
+  Kit filed: #1137 (Cursor legs refused their first shell command, no review), #1138 (Codex leg ran another
+  project's venv, probes in shared /tmp).
 - **Reset 2026-12-11 ~05:00 CET** (d9c43741 → next): handoff `~/lead-handoff-2026-12-11b.md`. The 2026-12-10 retro is
   done (desk #704); #649's script committed (1322e8c0, Taken; first real run on the next build). Kit pin v0.1.364.
   **Next: 0.12 review round 1, now**: the preview closed early, both askers found nothing (liaison 649098360), so the
