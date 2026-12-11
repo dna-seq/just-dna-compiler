@@ -2504,10 +2504,12 @@ clears the finding. Option (b)’s authored study column was not built.
 **Fixed in review round 1 (2026-12-11).** The drafter reads the XML digest for the citations build.
 A selection the XML left without roles keeps its links unjudged and receives no rebuild instruction.
 The other three C1 fixes correct RM518's shipped behaviour. The result and CLI count withheld
-questions separately, verification counts asked values and preserves a prior finding after an
-all-withheld run, and concordance records which authority actually asked about each subject.
+questions separately (`not_asked`, and `ClinicalAssertionResult.not_asked` for the assertion pass), an
+all-withheld run writes a skip so the merge keeps a prior finding, and concordance records which authority
+actually asked about each subject. `subjects` still counts compared values, and a module with no claim keeps
+the records it wrote before.
 
-**Residuals** RM520 (the study writer's dedup key drops `ref`; the new finding counts the second allele under "kept
+**Residuals** RM527 (a module with no authored `clin_sig` still records `ran` with zero subjects). RM520 (the study writer's dedup key drops `ref`; the new finding counts the second allele under "kept
 links wrote no row"). Not items: the hub's ClinVar snapshot has no role column until the lane is rebuilt with the
 VCV XML and published (until then every draft gets the "kept unjudged" line and the rebuild command), and study rows
 an earlier draft wrote on a method citation stay where they are, since drafting appends and never removes. The
