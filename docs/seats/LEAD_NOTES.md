@@ -4,6 +4,14 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## Retro items
 
+- Retro of 2026-12-10, desk #704 (filed 2026-12-11; term 3 days, to 2026-12-14): #705 (an `accept` step in
+  `.claude/codex-build.sh`: suite, ruff format, strict docs, schema tests, files outside the brief) and #706 (a desk
+  question of the lead's closed on its default gets its notes line in the same turn) go ahead unless refused; #489
+  (habit) carried under it. Kit wish filed: #1130 (move-to-tag syncs vendored copies).
+- **#652 (default applied):** the review brief's fourth blocker test, "does a pass fail, or write a wrong answer, when
+  an input service or file is unavailable?", goes into 0.12 round 1's brief (after the preview box, 2026-12-12 00:49 UTC).
+- **#649 (default applied):** `.claude/grok-read.sh WORKTREE ITEM`, building now (2026-12-11).
+
 - Retro of 2026-11-27, desk #486: #487 (a committed Codex launch script with the brief preamble; **done** 2026-12-01, e87e5040: `.claude/codex-build.sh prepare|brief|run|wait` and `.claude/codex-brief-preamble.md`, filled with RELEASE/BRANCH/CLASS/ROADMAP/DATE/PARALLEL; the codex-builder agent calls it; drop it when the kit ships its launcher), #488 (a committed land-a-build script with the keep-both CHANGELOG/ROADMAP resolver; **done** 2026-12-01: `.claude/land-build.sh WT TARGET_WT MSGFILE PATH...` and `.claude/keep-both.py`; never pushes; read the merged CHANGELOG top before pushing) and #490 (no reply turn for a build-still-running notice; **in force** 2026-12-01: a client notice that a build has not reported yet gets no turn; answer only an exit line, a failure or a question, and keep one long fallback check for a silent hang) go ahead after their 3-day term (2026-12-01) unless refused; then each is `unattended`, built while the person is away. #489 (shorter merge reports, one daily removal line) is a habit item and waits for the person's yes.
 
 ## First seating (2026-11-03): the handout's first work
@@ -193,19 +201,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 None open.
 
-reflect after 2026-11-24: classes/base/BASE.md as of v0.1.231 (a done-claim is checked from where the person
-looks; read 2026-11-17, no concern).
-reflect after 2026-11-23: classes/base/BASE.md as of v0.1.224 (only a real fork goes to the person; read as its
-adversary 2026-11-16, no concern: the lead's only standing wait is the PyPI publish, a step that is the person's, not
-a choice).
-reflect after 2026-12-01: classes/base/BASE.md and classes/lead/LEAD.md as of v0.1.272 (an asked action is the
-seat's until it works; a granted step is taken then reported; a procedure is run before it is handed over; no work
-parked on a quota figure; a seated lead starts its own team's idle seats, D219. Read as its adversary 2026-11-24, no
-concern: the two standing waits, the PyPI and mitomap publishes, are steps outside the grant (the classifier refuses
-a seat's publish), and the mitomap upload was rehearsed by dry run before it was handed over).
-reflect after 2026-12-05: classes/lead/LEAD.md as of v0.1.293 (a fresh auditor reads each build before it lands where the instance builds on a branch; notes rewritten when a run ends. Read 2026-11-28, no concern: 0.10's own two review rounds before the cut are that audit here).
-reflect after 2026-12-01: classes/base/BASE.md as of v0.1.275 (a direct message mentioning someone not in it is named
-in the first reply, relay or slip; read 2026-11-24, no concern: the lead takes direct messages rarely).
+Week-on reflections filed for the kit 2026-12-11 (#624, #607, #825, #829 comments; #1129).
 
 ## Plan
 
