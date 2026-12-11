@@ -60,8 +60,8 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   replacing it (default keep). RM527 filed (C1's no-claim record, the pm sizes; its reservation row on main to release
   at the 0.12 merge). **Next: O1's QC and landing** (branch `build/012-o1` 2f78dcfe; merge 0.12 in first; close its
   Residuals: SCHEMAS warning-code count, `dbsnp` authority link, three wordings; new code `rsid_currency_disagrees` into
-  INTEGRATION's old-reader list), then tell the pm, round 2 is theirs. **Tooling to do:** blank the key env vars in
-  `.claude/codex-build.sh run`. **At the cut:** INTEGRATION_0_12 lacks RM489, RM514, RM516, RM519, part of RM515.
+  INTEGRATION's old-reader list), then tell the pm, round 2 is theirs. Codex builds now run keyless (71cb3379).
+  **At the cut:** INTEGRATION_0_12 lacks RM489, RM514, RM516, RM519, part of RM515.
 - **Reset 2026-12-11 ~06:40 CET** (d892a4c7 → next): handoff `~/lead-handoff-2026-12-11c.md`. **The pm placed round 1
   (649120883): O1 blocks (eutils-down rederive keeps a withdrawn; one lane-verdict function on desk #709's default, dbSNP
   wins in both modes), C1 all arms before the cut, both built on branches off `0.12`; S2 = RM525 a patch on main; S3,
