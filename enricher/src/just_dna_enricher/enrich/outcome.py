@@ -256,10 +256,11 @@ class EnrichmentResult:
     # release a table came from rather than whether one judgement has moved. `None` when this run put
     # no such question, which its own `skip` names.
     evidence_status: EvidenceStatusCheck | None = None
-    # What the ClinVar `clin_sig` cross-check put, in both modes since RM73: `compared` (the
-    # denominator `verification.json` publishes), `no_record` (authored values with no ClinVar record
-    # at their resolved coordinate, or no ALT to ask about, never counted as compared) and the
-    # conflicts. `None`, never an audit of zeros, when the comparison did not run, for the reason
+    # What the ClinVar `clin_sig` cross-check put, in both modes since RM73: `compared` (answered with
+    # a record), `no_record` (asked, and ClinVar holds no record at the resolved coordinate; with
+    # `compared`, the denominator `verification.json` publishes), `not_asked` (withheld: no ALT, no
+    # resolved coordinate, or a right-shifted indel whose leftmost spelling could not be read; never
+    # an absence, 0.12 review round 1, C1) and the conflicts. `None`, never an audit of zeros, when the comparison did not run, for the reason
     # `clin_sig_not_checked` names. (Until S189 this comment described the 0.5 per-row copied/authored
     # split RM73 removed.)
     clin_sig_comparison: ClinSigComparison | None = None

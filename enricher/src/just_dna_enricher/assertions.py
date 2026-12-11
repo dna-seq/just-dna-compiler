@@ -95,6 +95,11 @@ class ClinicalAssertionResult:
     #: `missing` because nobody asked about them — reporting them as absences would be the false
     #: negative `gnomad.covers_locus` exists to prevent one table over.
     off_build: list[str] = field(default_factory=list)
+    #: `variant_key`s of alleles the pass could not ask about at a spelling ClinVar files them under
+    #: (RM518: a right-shifted indel whose leftmost spelling could not be read). Neither `missing`
+    #: nor `covered`: nobody asked, so it is not an absence (`@unreachable-not-absent`; 0.12 review
+    #: round 1, C1).
+    not_asked: list[str] = field(default_factory=list)
     dataset: str = ""
     mode: str = "best_effort"
     #: The pass did not run because no snapshot could be reached. A first-class answer, distinct from
@@ -304,7 +309,11 @@ def enrich_clinical_assertions(
         if write and existing_rows:
             _write_assertions_csv(out, assertions_path)
         return ClinicalAssertionResult(
-            rows=out, mode=mode, skipped_no_snapshot=True, off_build=sorted(set(off_build))
+            rows=out,
+            mode=mode,
+            skipped_no_snapshot=True,
+            off_build=sorted(set(off_build)),
+            not_asked=sorted(set(not_asked)),
         )
 
     dataset = snapshot_dataset(reference)
@@ -338,7 +347,11 @@ def enrich_clinical_assertions(
         if write and existing_rows:
             _write_assertions_csv(kept, assertions_path)
         return ClinicalAssertionResult(
-            rows=kept, mode=mode, skipped_no_snapshot=True, off_build=sorted(set(off_build))
+            rows=kept,
+            mode=mode,
+            skipped_no_snapshot=True,
+            off_build=sorted(set(off_build)),
+            not_asked=sorted(set(not_asked)),
         )
 
     try:
@@ -434,6 +447,7 @@ def enrich_clinical_assertions(
         covered=sorted(set(covered)),
         missing=sorted(set(missing)),
         off_build=sorted(set(off_build)),
+        not_asked=sorted(set(not_asked)),
         dataset=dataset,
         mode=mode,
     )

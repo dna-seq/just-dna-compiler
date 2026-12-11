@@ -382,6 +382,7 @@ def test_with_no_sequence_nothing_is_asked_and_lap_one_rows_survive(
         result = enrich_clinical_assertions(spec, offline=True, clinvar_cache=snapshot)
     assert (spec / "clinical_assertions.csv").read_bytes() == lap_one
     assert result.missing == [], "not asked is not missing"
+    assert result.not_asked and set(result.not_asked).isdisjoint(result.covered), "not asked is named apart"
     assert any(
         "Clinical-assertion pass did not ask ClinVar about 1 allele(s)" in r.getMessage()
         for r in caplog.records
