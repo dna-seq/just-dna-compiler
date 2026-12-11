@@ -45,8 +45,10 @@ The chain is **first-hit-wins**, in this order:
      compared recorded subjects: rs1800562
    ```
 
-   Run on a copy of `reference_examples/hfe_hemochromatosis`, whose answer had not moved: the table came
-   back byte-identical. A subject whose answer moved is listed as a drift, as `--rederive` lists one.
+   Run on a copy of `reference_examples/hfe_hemochromatosis`, whose answer had not moved. One cell of the
+   table did: rs1800562's `placement_witness` came back `clinvar+clinvar_gkm` where the example records
+   `clinvar`, because the machine also held the ClinVar-GKM lane, which then witnessed the placement too.
+   A subject whose answer moved is listed as a drift, as `--rederive` lists one.
 2. **Local Ensembl cache** — DuckDB lookups, offline. Since 0.8 this is the split snapshot
    (dbSNP 157 / VEP 116, `just-dna-seq/ensembl_variations_split`).
 3. **HuggingFace snapshot** — fetched if no cache is present. A static slice of popular rsIDs, not a
@@ -111,6 +113,7 @@ moved it finishes at once:
 
 ```text
   ensembl: <base>/ensembl_variations
+on disk: ensembl
 ```
 
 (`<base>` stands for the cache base directory the run printed.)
@@ -213,7 +216,7 @@ ordinary `enrich` draws, beside the answer-store counts, only currency findings:
 ClinVar release older than the one ClinVar publishes today.
 
 ```text
-  dataset moved on: clinvar (resolution): drafted from clinvar_2026-06-27, now clinvar_2026-11-22
+  dataset moved on: clinvar (resolution): drafted from clinvar_2026-06-27, now clinvar_2026-12-08
 ```
 
 | Flag | Asks |
@@ -290,6 +293,39 @@ added 1 row(s) from 1 strchive locus/loci (strchive_v2.29.1)
   every drafted row needs its bands and its conclusion written; the placeholder is what stops the module compiling until they are
 ```
 
+Since 0.12 `draft-panel` leaves out of `studies.csv` a paper ClinVar's VCV XML marks only as a submitter's
+assertion method (a classification framework such as the ACMG criteria) for that variant, and spends
+`--max-citations` on the papers that remain (RM495). It reads the role from the ClinVar lane's citations table,
+and a table built before 0.12 carries none. The hub's ClinVar snapshot was still such a one,
+`clinvar_2026-11-29`, when this was run, so a draft from it writes the same rows as 0.11 and says why. On a
+scratch copy of `reference_examples/pathogenic_clinvar`:
+
+```bash
+just-dna-enricher draft-panel ./pc_dry --gene HBB --dry-run
+```
+
+```text
+  studies.csv: 460 added, 0 already present, 0 differing (left unchanged)
+  …
+  warning: 2474 citation link(s) kept unjudged: the citations table gives them no assertion-method role, so they were ranked and drafted as before RM495. For this selection the table carries no assertion-method roles. Rebuild with `just-dna-enricher clinvar citations --vcv-xml PATH` or `--download-vcv-xml`.
+```
+
+Against a lane rebuilt with the VCV XML (`clinvar_2026-12-08`, passed as `--snapshot DIR`), the same dry run
+drafts 443 study rows and reports what it left out and which variants now have no study:
+
+```text
+  studies.csv: 443 added, 0 already present, 0 differing (left unchanged)
+  …
+  warning: 304 method-only citation link(s) left out of this studies.csv draft, covering 5 distinct PMID(s) (25741868, 26467025, 28492532, 33116287, 40093400). ClinVar's VCV XML marks each as a submitter's assertion method (a classification framework), not evidence about the variant.
+  warning: 1 citation link(s) kept unjudged: the citations table gives them no assertion-method role, so they were ranked and drafted as before RM495.
+  …
+  warning: 3 panel variant(s) have no studies.csv row. For the citation links in this snapshot, every link is method-only: 3 (rs2133588176 GGT>G, rs35395625 AG>A, rs63750320 TTC>T). Find a paper or drop the variant. Grounding is checked per table at compile time, so a missing study for an individual variant is not reported there.
+```
+
+A study you add by hand clears a variant from that last report on the next run. A re-draft never removes a row
+an earlier draft wrote on a method citation. [ENRICHER.md](ENRICHER.md#a-gene-panel-is-drafted-never-decided)
+has the rules.
+
 Drafting **appends, never mutates** — new rows go at the end, and a partial row validates by omission
 and matches on `match_on` rather than the natural key. Where a human must decide something, the
 drafter writes a **placeholder** rather than a plausible value, and a generated stub is built so that
@@ -319,7 +355,7 @@ just-dna-enricher cache prune       # asks before deleting
 `cache status` prints one line per lane (three shown):
 
 ```text
-  ensembl       present  <base>/ensembl_variations  ensembl-variation-2026_07_13-vep116.0  14540.0 MB
+  ensembl       present  <base>/ensembl_variations  ensembl-variation-2026_07_13-vep116.0  14539.7 MB
   opentargets   present  <base>/opentargets  opentargets_26.09  5455.6 MB
   clinvar_gkm   absent   — ClinVar-GKM indels, the placement witness (RM292's checks, RM267); provision with `cache pull` or `clinvar-gkm build`
 ```
@@ -435,9 +471,7 @@ on disk: dbsnp_history
   dbsnp_history present  <base>/dbsnp_history  dbsnp_157  157.0 MB
 ```
 
-To use a local copy for one run, pass `--dbsnp-history-cache DIR` or call `enrich(dbsnp_history_cache=...)`
-in Python. The run reads only that directory. Omit the path to use `JUST_DNA_DBSNP_HISTORY_CACHE` or,
-if the variable is unset or empty, the lane under the cache base. `dbsnp-history build --source DIR` cuts the
+`dbsnp-history build --source DIR` cuts the
 lane from archives you downloaded yourself. On a scratch module of two rows, `rs332` (merged into another rsID)
 and `rs2152382691` (unsupported: dbSNP lost every observation behind it), an offline `enrich` places both:
 
@@ -478,6 +512,62 @@ The run also writes a `dbsnp` row into the licence table (public domain; NCBI as
 [INTEGRATION_0_11.md § 1.1](INTEGRATION_0_11.md#11-offline-placement-of-merged-and-unsupported-rsids-rm501-s181)
 has the rest: ambiguous merges, the reasons a miss is given, and a damaged snapshot.
 
+Since 0.12 an online run reads the lane too (RM515). dbSNP's live service still serves `rs2152382691`, with no
+placement, and the same module enriched without `--offline` now records it `withdrawn` from `dbsnp_157` as the
+offline run did, reporting `stale rsid: rs2152382691: dbSNP classifies as unsupported (dbsnp_157)`.
+
+Also since 0.12, a host that provisioned its own copy of the lane names it for one run with
+`--dbsnp-history-cache DIR`, or `enrich(dbsnp_history_cache=...)` in Python (RM514). The run then reads only
+that directory. With the path omitted it reads `JUST_DNA_DBSNP_HISTORY_CACHE`, or, if that is unset or empty,
+the lane under the cache base, as before:
+
+```bash
+just-dna-enricher enrich ./history_demo --offline --dbsnp-history-cache ./hosts_copy/dbsnp_history
+```
+
+```text
+dbSNP history: dbSNP classifies as unsupported (1 rsID(s): rs2152382691)
+enriched: history_demo/resolution.csv
+rows: 2  fully_resolved: True  sources: ['cache']
+```
+
+The table matches the one above. Pointed at an empty directory instead, the same run places neither rsID
+(`rows: 0  fully_resolved: False`, `unresolved: ['rs2152382691', 'rs332']`), since the run asks no other copy.
+[ENRICHER.md § Identifier currency](ENRICHER.md#identifier-currency-identifierspy-online) has the order
+in which a path is chosen.
+
+### List the Ensembl lane's records in a window
+
+Since 0.12 `resolver.variants_in_region` reads every nucleotide ALT the local Ensembl lane holds in an
+inclusive GRCh38 window, so a curator can search the snapshot by gene or region rather than by rsID (RM489).
+Pass a gene's MANE span, or any window:
+
+```python
+from just_dna_enricher.gene_spans import gene_span
+from just_dna_enricher.locations import resolve_ensembl_reference
+from just_dna_enricher.resolver import variants_in_region
+
+reference = resolve_ensembl_reference()
+span = gene_span("BRCA1").span
+window = variants_in_region(reference, span.chrom, span.start, span.end)
+print(span.chrom, span.start, span.end, len(window.rows), window.truncated)
+print(window.rows[0])
+whole = variants_in_region(reference, span.chrom, span.start, span.end, limit=100_000)
+print(len(whole.rows), whole.truncated)
+```
+
+```text
+17 43044295 43125364 10000 True
+RegionVariant(id='rs1279709306', chrom='17', start=43044295, ref='T', alt='TG')
+60787 False
+```
+
+One row per ALT, ordered by start, rsID and ALT, and `start` is the trimmed one, so a stored record anchored
+just before the window still counts when its event falls inside. A read stops at `limit` (10,000 by default)
+and says so in `truncated`; BRCA1's window holds 60,787 rows. The window is read locally only, from the lane
+`cache status` lists. [ENRICHER.md § Cache internals](ENRICHER.md#cache-internals--locations-resolver-download)
+has the rest.
+
 ### The Ensembl lane's optional column groups
 
 The split Ensembl snapshot keeps every annotation value (consequence, clinical flags, frequencies, CADD and
@@ -485,7 +575,7 @@ more) in `groups/<name>/` beside the core, joined to it on `(chrom, row_idx)`, w
 release only. Since 0.9 the lane pulls them, attested by the same manifest and re-pulled with the core
 whenever its release moves: `just-dna-enricher cache pull --only ensembl --groups consequence,clinical --use
 non-commercial` names two (no docs pass has run that pull, which writes gigabytes into the cache; the two
-refusals below were run for 0.9, and for 0.10 checked through the tests that pin them).
+refusals below were run for 0.9 and again for 0.12).
 
 Read a group's directory from `locations.ensembl_group_dir(cache, group)`, which refuses a group of
 another release than the core's, never by spelling the path. Each group is licensed by its own licensor:
@@ -538,19 +628,19 @@ print([(l["chrom"], l["start"], l["ref"], l["alts"]) for l in hint.loci])
 Run against the registry's test server on a box with no ClinVar or Ensembl cache:
 
 ```text
-1 RemoteRoute(route='proxy', release='clinvar_2026-11-15', served_from='local', revision=None, release_unreadable=False)
-RemoteRoute(route='proxy', release='clinvar_2026-11-15', served_from='local', revision=None, release_unreadable=False)
+1 RemoteRoute(route='proxy', release='clinvar_2026-11-29', served_from='local', revision=None, release_unreadable=False)
+RemoteRoute(route='proxy', release='clinvar_2026-11-29', served_from='local', revision=None, release_unreadable=False)
 [('19', 44908684, 'T', 'C')]
 ```
 
 Every answer says where it came from. The proxy is `proxy_url=`, else `$JUST_DNA_SNAPSHOT_PROXY_URL`, and
-unset by default; a proxy answer's `release` is what its reply states, here `clinvar_2026-11-15`, and
+unset by default; a proxy answer's `release` is what its reply states, here `clinvar_2026-11-29`, and
 `release_unreadable` is the proxy's own flag for a `release.json` it could not read. With no proxy, or
 when it paces you, Hugging Face answers at a pinned commit with the release it read, and in seconds
 rather than tenths:
 
 ```text
-1 RemoteRoute(route='hf', release='clinvar_2026-11-15', served_from=None, revision='50db2b896a42744f6d5a19c604eaf807a2dd2d31', release_unreadable=None)
+1 RemoteRoute(route='hf', release='clinvar_2026-11-29', served_from=None, revision='f7cc3cc4b057b5395f5b8cec375e50fbc1375b20', release_unreadable=None)
 ```
 
 Ensembl is asked remotely by position only, so an rsID alone is placed by ClinVar, asked next. A route
@@ -653,6 +743,8 @@ allele: 2
 position: 2
 absent: 1
 unchecked: 0
+papers on a position node that no allele node claims: 4604
+allele-level questions answered position-level: rs10455872, rs2802292
 ```
 
 ## Where to go next
