@@ -54,16 +54,25 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **2026-12-11 ~08:40 CET (session d3c9c187, unattended): round-1 fixes.** **RM525 landed on main** (37287556,
-  pushed; main into 0.12 8392c167, pushed). main baseline 0d7f1cd5: 7958 passed + the 3 Open Targets reds; a fresh
-  worktree skips ~23 more (no data/interim fixtures). **C1** built (6ad610a3) + the lead's fixes (a004be64:
-  `ClinicalAssertionResult.not_asked`, stale comments), 0.12 merged in; full suites running, then land with
-  land-build.sh into `.worktrees/012`. **O1** still building in `012-o1` (out scratchpad `o1-build`; scratchpad =
-  `/tmp/claude-1000/s/214817690813/scratchpad`); land C1 first, merge 0.12 into O1 before landing (both touch
-  orchestration.py). grok-read.sh: first real run on RM525 passed five content checks and failed one on a
-  base-tip artifact, fixed (merge-base; a8-commit on main); rerun pending, then post desk #649's Taken.
-  **At the cut:** INTEGRATION_0_12 lacks RM489, RM514, RM516, RM519, part of RM515 (C1's audit); `producers.py` I001
-  on 0.12 (ruff). Then round 2 (the pm) on the merged candidate.
+- **2026-12-11 ~10:30 CET (session d3c9c187, unattended): round-1 fixes.**
+  - **RM525 landed** on main (37287556; main into 0.12 8392c167). **RM526 landed** on main (58d24100, b0e2aa66): the
+    NCBI key was in `EutilsSettings`' repr and every failed eutils request's text; O1's Codex build printed the
+    person's key into its OpenAI session. Local copy overwritten with X's; **desk #711** asks the person whether to
+    replace the key (default: keep; never a seat's act). RM526 still to merge into 0.12 (with C1's landing or after).
+  - **C1** (branch `build/012-c1`, worktree `012-c1`): Codex build + the lead's fixes, then **narrowed to the finding**
+    (331df107 + roadmap fix): no-claim modules keep their records, `subjects` = compared, a new format reader
+    `snapshot.release_block`; **RM527 filed** (no-claim zero record, for the pm; its reservation still in
+    RM_TOC.md on main, release it after 0.12 merges to main). Full suites re-running (`c1-qc2.txt` in the
+    scratchpad); then `land-build.sh` into `.worktrees/012`, push, merge main (RM526) into 0.12.
+  - **O1** (branch `build/012-o1`, 2f78dcfe, pushed, not QC'd): report at the end of scratchpad
+    `o1-build/codex-build.log` (~line 12490). Adds warning code `rsid_currency_disagrees` (a second 0.12 closed
+    member: INTEGRATION old-reader list + pm). Its Residuals to close before landing: SCHEMAS warning-code roster count
+    (92 vs 93, a guard), the link-to-authority registry lacks `dbsnp`, CLI help + `ResolutionRow.rsid_status`
+    description + `unanchored_rsids` inventory wording. Merge 0.12 (after C1) into it first: both touch
+    orchestration.py. Then full suites, land, push, tell the pm all three landed → round 2 (the pm's).
+  - grok-read.sh: first real run done (RM525), base fix 4999e101, desk #649 Taken posted.
+  - **At the cut:** INTEGRATION_0_12 lacks RM489, RM514, RM516, RM519 and part of RM515; `producers.py` I001 on 0.12.
+  - scratchpad = `/tmp/claude-1000/s/214817690813/scratchpad` (briefs/, *-build/, *-qc*.txt).
 - **Reset 2026-12-11 ~06:40 CET** (d892a4c7 → next): handoff `~/lead-handoff-2026-12-11c.md`. **The pm placed round 1
   (649120883): O1 blocks (eutils-down rederive keeps a withdrawn; one lane-verdict function on desk #709's default, dbSNP
   wins in both modes), C1 all arms before the cut, both built on branches off `0.12`; S2 = RM525 a patch on main; S3,
