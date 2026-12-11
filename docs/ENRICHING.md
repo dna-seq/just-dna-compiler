@@ -95,8 +95,8 @@ Every rsID the enricher places is also put to a second authority, the ClinVar sn
 ClinVar-GKM (and online, for an indel neither holds, Ensembl REST). A placement two authorities give
 as two different events is withheld: that locus gets no row, and `--strict` refuses an rsID it leaves
 unresolved. `resolution.csv`'s `placement_witness` and `placement_verdict` record who was asked and
-what they said. ClinVar-GKM is read from `--clinvar-gkm-cache` or `$JUST_DNA_CLINVAR_GKM_CACHE` and never
-downloaded by `enrich`.
+what they said. ClinVar-GKM is read from `--clinvar-gkm-cache`, `$JUST_DNA_CLINVAR_GKM_CACHE` or the lane under the cache
+base, and never downloaded by `enrich`.
 
 ### After the 0.8 snapshot switch
 
@@ -249,7 +249,7 @@ STRchive: 1 matched genes, 0 without a locus
 
 ```text
 gene,gene_id,disease_id,disease_label,moi,classification,classification_raw,classification_date,submitter,assertion_id,report_url,dataset,source,status,fetched_at
-HTT,,MONDO:0007739,Huntington disease,autosomal_dominant,definitive,Definitive,,STRchive,HD_HTT,,strchive_v2.29.1,strchive,resolved,2026-12-08T06:10:48Z
+HTT,,MONDO:0007739,Huntington disease,autosomal_dominant,definitive,Definitive,,STRchive,HD_HTT,,strchive_v2.29.1,strchive,resolved,2026-12-11T01:05:35Z
 ```
 
 The pass writes one `gene_validity.csv` row per STRchive locus for the module’s genes, including genes
@@ -527,11 +527,13 @@ just-dna-enricher enrich ./history_demo --offline --dbsnp-history-cache ./hosts_
 
 ```text
 dbSNP history: dbSNP classifies as unsupported (1 rsID(s): rs2152382691)
+…
 enriched: history_demo/resolution.csv
 rows: 2  fully_resolved: True  sources: ['cache']
+…
 ```
 
-The table matches the one above. Pointed at an empty directory instead, the same run places neither rsID
+It writes the same table as above. Pointed at an empty directory instead, the same run places neither rsID
 (`rows: 0  fully_resolved: False`, `unresolved: ['rs2152382691', 'rs332']`), since the run asks no other copy.
 [ENRICHER.md § Identifier currency](ENRICHER.md#identifier-currency-identifierspy-online) has the order
 in which a path is chosen.
