@@ -8,7 +8,7 @@ what is left. Opened at the 0.11.0 cut (2026-12-10) from ROADMAP_0_11.md's open 
 | Minor | Theme | Items |
 |---|---|---|
 | **0.12** | an **even** minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac); sized by the pm at the 0.11.0 publish (2026-12-10) | RM489, RM495: the curator's drafting surface, just-module-creator's two asks (S168, S174). One question for the interview, RM495's drafter fork. Plus RM514, the registry's one missing lane parameter (S185), and RM515 on the same lane (S186); RM516, a public GRCh38 RefSeq map (S187); RM517, the panel block's unmatched count on RM495's drafter (S188); RM519, RM515's licence-row stopgap corrected |
-| **0.13** | an **odd** minor (fixes and decided work), started by the pm at 10–20 decided items | RM506, RM507, RM509, RM511, RM512, RM513: 0.11's known issues and RM502's and RM481's residuals |
+| **0.13** | an **odd** minor (fixes and decided work), started by the pm at 10–20 decided items | RM506, RM507, RM509, RM511, RM512, RM513: 0.11's known issues and RM502's and RM481's residuals; RM521, RM522, RM523 from 0.12's review round 1 |
 | **the even minor after 0.12** | features | RM496's supplement search |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
 
@@ -56,6 +56,12 @@ and an odd one the decided fixes.
   (RM514–RM516), through the liaison, on `0.12` as it stands. A finding comes to the pm as a class before any fix. Time box
   24 h from the ask: a silent consumer does not hold review round 1, and reads the candidate instead. Round 1 follows
   the preview's fixes; round 2 only if round 1 finds a blocker. The cut also holds for the snapshot upload below.
+- **Review round 1 placed, 2026-12-11 (the pm; classes at f809ff6f, two of four readers answered):** the preview found
+  nothing. Blocks: O1 (one rsID gets two answers by mode, and an eutils outage on `--rederive` erases a recorded
+  `withdrawn`); which source wins is desk #709, default dbSNP in both modes. C1, all arms before the cut (an all-unasked
+  check writes a skip; unasked is never `no_record`; the new texts and `rsid_served_without_placement` say their
+  readings apart, since they pin at the cut). S2 a patch on `main` beside RM504 (offline outranks an injected
+  proxy). S3, O3, O4 go to 0.13 (O4 in RM518's Residuals); O5 parked. Round 2, the last, on the candidate once these land.
 - **The hub's ClinVar snapshot is rebuilt with the VCV XML and published before the 0.12 cut** (the pm, 2026-12-10, the
   lead's ask). Without it, RM495's `assertion_method` column is absent from the snapshot every consumer drafts from, and
   0.12's headline drafting change does nothing outside this machine. Build it while this machine's 6.1 GB XML is still

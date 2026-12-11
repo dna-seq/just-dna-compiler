@@ -62,6 +62,11 @@ if [ -z "$base" ]; then
         if [ -z "$best" ] || [ "$n" -lt "$best" ]; then best=$n base=$mb; fi
     done
     [ -n "$base" ] || die "no base found; give BASE"
+else
+    # A given branch is read at its merge-base with the build, never at its tip: a commit landed on the branch
+    # after the worktree was cut would read as the build deleting it (RM525's first run, 2026-12-11: the
+    # lead's own notes commit on main came back as a forbidden edit to docs/seats/).
+    base=$(git -C "$wt" merge-base HEAD "$base") || die "no merge-base of HEAD and $base"
 fi
 
 # The build as a commit object, through a temporary index; WT's own index and refs are untouched.

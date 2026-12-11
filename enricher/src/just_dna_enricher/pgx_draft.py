@@ -152,7 +152,7 @@ def _reference_reader(
     `reference_unreadable` also covers a repeat run clipped by the window on a FASTA that binds.
     """
 
-    sequences = held_by_one_run(sequences)
+    sequences = held_by_one_run(sequences, offline=offline)
 
     def read_window(chrom: str, start: int, end: int) -> str | None:
         if offline and not sequences.local_fasta:

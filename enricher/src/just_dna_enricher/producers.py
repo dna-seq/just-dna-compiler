@@ -29,6 +29,7 @@ not this question asked in another place.
 from dataclasses import dataclass
 
 from just_dna_enricher.licensing import (
+    _DBSNP_TERMS,
     ALPHAGENOME_ATLAS_TERMS,
     CIVIC_TERMS,
     CLINGEN_TERMS,
@@ -41,7 +42,6 @@ from just_dna_enricher.licensing import (
     OPENTARGETS_TERMS,
     PUBMIND_TERMS,
     STRCHIVE_TERMS,
-    _DBSNP_TERMS,
 )
 
 

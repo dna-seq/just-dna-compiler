@@ -49,7 +49,7 @@ from just_dna_format.base import DEFAULT_GENOME_BUILD, coordinate_key
 from just_dna_format.derive import clin_sig_from_booleans, under_panel_significance
 from just_dna_format.integrity import SHA256_PREFIX
 from just_dna_format.manifest import PanelProvenance
-from just_dna_format.snapshot import read_release
+from just_dna_format.snapshot import read_release, release_block
 from just_dna_format.spec import ModuleSpecConfig, StudyRow, VariantRow
 from just_dna_format.spelling import fold_chrom, gene_key
 from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
@@ -1085,15 +1085,26 @@ def draft_gene_panel(
                 "submitter's assertion method (a classification framework), not evidence about the variant."
             )
         if draft.unjudged:
-            rebuild = ""
-            if all(role is None for group in roles.values() for role in group.values()):
-                rebuild = (
-                    " For this selection the table carries no assertion-method roles. Rebuild with "
-                    "`just-dna-enricher clinvar citations --vcv-xml PATH` or `--download-vcv-xml`."
-                )
+            release = read_release(reference)
+            provenance = ""
+            # The block `clinvar citations` writes (clinvar_build's `begin_block_write(..., "citations")`).
+            # No record at all withholds the advice; a record without the block is a citations build
+            # that predates the XML, or none.
+            block = release_block(release, "citations")
+            if release is not None and (block is None or isinstance(block, dict)):
+                digest = (block or {}).get("vcv_xml_sha256")
+                if isinstance(digest, str) and digest.strip():
+                    provenance = " The VCV XML left these citation links without a role."
+                elif digest is None and all(
+                    role is None for group in roles.values() for role in group.values()
+                ):
+                    provenance = (
+                        " For this selection the table carries no assertion-method roles. Rebuild with "
+                        "`just-dna-enricher clinvar citations --vcv-xml PATH` or `--download-vcv-xml`."
+                    )
             warnings.append(
                 f"{draft.unjudged} citation link(s) kept unjudged: the citations table gives them no "
-                f"assertion-method role, so they were ranked and drafted as before RM495.{rebuild}"
+                f"assertion-method role, so they were ranked and drafted as before RM495.{provenance}"
             )
         broad = _broad_citations(draft.rows, breadth)
         if broad:

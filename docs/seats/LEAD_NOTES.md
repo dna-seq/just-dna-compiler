@@ -54,6 +54,40 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-11 ~10:30 CET (session d3c9c187, unattended): round-1 fixes.**
+  - **RM525 landed** on main (37287556; main into 0.12 8392c167). **RM526 landed** on main (58d24100, b0e2aa66): the
+    NCBI key was in `EutilsSettings`' repr and every failed eutils request's text; O1's Codex build printed the
+    person's key into its OpenAI session. Local copy overwritten with X's; **desk #711** asks the person whether to
+    replace the key (default: keep; never a seat's act). RM526 still to merge into 0.12 (with C1's landing or after).
+  - **C1** (branch `build/012-c1`, worktree `012-c1`): Codex build + the lead's fixes, then **narrowed to the finding**
+    (331df107 + roadmap fix): no-claim modules keep their records, `subjects` = compared, a new format reader
+    `snapshot.release_block`; **RM527 filed** (no-claim zero record, for the pm; its reservation still in
+    RM_TOC.md on main, release it after 0.12 merges to main). Full suites re-running (`c1-qc2.txt` in the
+    scratchpad); then `land-build.sh` into `.worktrees/012`, push, merge main (RM526) into 0.12.
+  - **O1** (branch `build/012-o1`, 2f78dcfe, pushed, not QC'd): report at the end of scratchpad
+    `o1-build/codex-build.log` (~line 12490). Adds warning code `rsid_currency_disagrees` (a second 0.12 closed
+    member: INTEGRATION old-reader list + pm). Its Residuals to close before landing: SCHEMAS warning-code roster count
+    (92 vs 93, a guard), the link-to-authority registry lacks `dbsnp`, CLI help + `ResolutionRow.rsid_status`
+    description + `unanchored_rsids` inventory wording. Merge 0.12 (after C1) into it first: both touch
+    orchestration.py. Then full suites, land, push, tell the pm all three landed → round 2 (the pm's).
+  - grok-read.sh: first real run done (RM525), base fix 4999e101, desk #649 Taken posted.
+  - **At the cut:** INTEGRATION_0_12 lacks RM489, RM514, RM516, RM519 and part of RM515; `producers.py` I001 on 0.12.
+  - scratchpad = `/tmp/claude-1000/s/214817690813/scratchpad` (briefs/, *-build/, *-qc*.txt).
+- **Reset 2026-12-11 ~06:40 CET** (d892a4c7 → next): handoff `~/lead-handoff-2026-12-11c.md`. **The pm placed round 1
+  (649120883): O1 blocks (eutils-down rederive keeps a withdrawn; one lane-verdict function on desk #709's default, dbSNP
+  wins in both modes), C1 all arms before the cut, both built on branches off `0.12`; S2 = RM525 a patch on main; S3,
+  O3, O4 = RM521-RM523 for 0.13; O5 = RM524 parked (filed f210d894). Round 2 (the last) runs on the merged candidate once
+  O1, C1 and RM525 land (the pm's correction 649120931). Next: the three Codex builds, grok-read.sh's first real run on one (desk #649).**
+- **0.12 review round 1 done (2026-12-11 ~06:00 CET, session d892a4c7, unattended):** `main` merged into `0.12` first
+  (f809ff6f: RM518 was not in the branch; CHANGELOG kept both), pushed; schema 1369, enricher+compiler 8042 passed, the
+  3 Open Targets cache reds only. Round 1 (four-leaf on f809ff6f): record `/home/mau/reviews/012-r1/CLASSES.md`,
+  brief `~/reviews/012-r1-brief.md`. 2 of 4 answered (Opus, Sol). No blocker by the three clauses; by #652's fourth
+  test I read **O1** (dbsnp_history asked under three predicates; eutils outage + `--rederive` erases a withdrawn) and
+  **C1** (never-asked = found-nothing; an all-unasked clin_sig check overwrites a record) as blockers; S2, S3, O3, O4,
+  O5 not. Sent to the pm `wait:` (649120467). **Next: the pm places them; blockers built on a branch off `0.12`
+  (Codex, grok-read.sh's first real run, desk #649), then round 2, the last.**
+  Kit filed: #1137 (Cursor legs refused their first shell command, no review), #1138 (Codex leg ran another
+  project's venv, probes in shared /tmp).
 - **Reset 2026-12-11 ~05:00 CET** (d9c43741 → next): handoff `~/lead-handoff-2026-12-11b.md`. The 2026-12-10 retro is
   done (desk #704); #649's script committed (1322e8c0, Taken; first real run on the next build). Kit pin v0.1.364.
   **Next: 0.12 review round 1, now**: the preview closed early, both askers found nothing (liaison 649098360), so the

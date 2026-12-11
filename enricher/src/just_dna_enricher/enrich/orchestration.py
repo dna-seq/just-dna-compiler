@@ -2199,7 +2199,8 @@ def _run_enrichment(
     clin_sig_conflicts: list[ClinSigConflict] = []
     clin_sig_not_checked: str | None = None
     clin_sig_comparison: ClinSigComparison | None = None
-    # The comparisons the cross-check counted as `no_record`, with why (RM518 part 1).
+    # The comparisons the cross-check withheld (`not_asked`) or asked and found no record for
+    # (`none_held`), each with its reason (RM518 part 1; split apart in 0.12 review round 1, C1).
     clin_sig_misses: list[tuple[str, str]] = []
     # Read once for the whole clinical pass, because both the two-way skip and every leg of the
     # concordance record ask the same licence table the same question.
@@ -2320,6 +2321,7 @@ def _run_enrichment(
             spec_dir=spec_dir,
             checked_at=now_utc_iso(),
             clinvar_comparison=clin_sig_comparison,
+            clinvar_unusable=clin_sig_not_checked == "unusable_snapshot",
         )
     for line in concordance_sentences(clin_sig_record):
         # Warned in BOTH modes and escalated in neither (`@clinsig-never-escalates`), with more force

@@ -113,7 +113,8 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   builder_version 0.11.0 caveat goes in INTEGRATION_0_12, never a release.json edit); the upload is the person's HF login.
   0.12 all built; preview + review placed (reply 649078862, ROADMAP_0_12.md): preview by the askers, 24 h box, then
   round 1, round 2 only on a blocker. Upload is desk #698 (the person's).
-  **Owed next:** nothing placed; #694 open; v0.1.329 reflection after 12-11.
+  Preview: nothing found (both). Round 1 placed (649120883 + correction: round 2 runs), desk #709 filed (O1's fork,
+  default dbSNP wins). **Owed next:** round 2's classes; #694, #709 open; v0.1.329 reflection after 12-11.
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
   commit those blobs through a temporary `GIT_INDEX_FILE`, then `git reset -q -- PATHS` (only when the shared index had
   nothing staged for them). Used twice today; peers' hunks stayed in the tree.

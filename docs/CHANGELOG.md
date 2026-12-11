@@ -49,6 +49,18 @@ recorded withdrawal. A newer live dbSNP placement wins and the warning names bot
 placement-less live record names the history release checked or gives the command to install the
 lane. Best-effort enrichment reports a withdrawal found only in a meta-table member.
 
+## 2026-12-11 — 0.12 review round 1, C1: ClinVar checks distinguish withheld questions from answered absences (a minor, for 0.12)
+
+The clin_sig result and CLI count values ClinVar was asked about separately from values the run
+could not place, and give the reason for withholding them. The verification denominator includes
+answered absences. A run that could ask nothing records a skip, so a previous finding over the same
+authored bytes survives. Concordance uses the subjects each authority actually checked. A ClinVar
+call can read `unchecked` on a subject that PubMind answered even when ClinVar answered other subjects.
+
+When a panel draft keeps citations with unknown roles, it reads the citations build's XML digest
+before suggesting a rebuild. If the build used the VCV XML, the warning says those links had no role
+in that XML. The eligible study rows stay the same.
+
 ## 2026-12-10 — RM519: the resolution pass declares dbSNP's history lane as a licence-row source (a minor, for 0.12)
 
 `DerivedProducer.release_lanes` for `resolution.csv` now names `(dbsnp, dbsnp_history)`, and the stopgap
@@ -109,6 +121,20 @@ A host can pass its snapshot directory to `enrich(dbsnp_history_cache=...)` or u
 `--dbsnp-history-cache DIR` on the `enrich` command. An explicit path is the only directory searched.
 If it is empty, a re-derivation keeps the recorded rows for rsIDs it would have asked about. With the
 path omitted or set to `None`, enrichment uses `JUST_DNA_DBSNP_HISTORY_CACHE` or the cache base as before.
+
+## 2026-12-11 — RM526: the NCBI key no longer appears in printed eutils settings or error text (a patch, for 0.11.1)
+
+`EutilsSettings` leaves `api_key` out of its `repr`, and a failed E-utilities request's error, retry warning and
+recorded finding now read `api_key=REDACTED` where they quoted the request URL with the key in it. The key is still
+sent. httpx's own INFO request line still quotes the URL as sent; a host that logs `httpx` at INFO should raise that
+logger to WARNING.
+
+## 2026-12-11 — RM525: offline sequence reads stay local with an injected proxy (a patch, for 0.11.1)
+
+An offline run given an online FASTA proxy now reads only the contigs the file binds, even when the
+proxy is a subclass or another run has already wrapped it. The offline view has its own read cache,
+so an interval previously answered by seqrepo is withheld and the original run can keep reading online.
+The PGx drafter and its CLI pass the offline flag through to the sequence reader.
 
 ## 2026-12-10 — RM518: a right-shifted indel is asked of ClinVar at its leftmost spelling (a patch, for 0.11.1, a declared corrected derivation)
 

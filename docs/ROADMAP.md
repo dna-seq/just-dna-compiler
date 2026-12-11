@@ -2501,7 +2501,15 @@ widens (a) to include variants ClinVar never cited and variants whose eligible l
 It reads existing and appended studies, or projected studies on a dry run, so a hand-added paper
 clears the finding. Option (b)’s authored study column was not built.
 
-**Residuals** RM520 (the study writer's dedup key drops `ref`; the new finding counts the second allele under "kept
+**Fixed in review round 1 (2026-12-11).** The drafter reads the XML digest for the citations build.
+A selection the XML left without roles keeps its links unjudged and receives no rebuild instruction.
+The other three C1 fixes correct RM518's shipped behaviour. The result and CLI count withheld
+questions separately (`not_asked`, and `ClinicalAssertionResult.not_asked` for the assertion pass), an
+all-withheld run writes a skip so the merge keeps a prior finding, and concordance records which authority
+actually asked about each subject. `subjects` still counts compared values, and a module with no claim keeps
+the records it wrote before.
+
+**Residuals** RM527 (a module with no authored `clin_sig` still records `ran` with zero subjects). RM520 (the study writer's dedup key drops `ref`; the new finding counts the second allele under "kept
 links wrote no row"). Not items: the hub's ClinVar snapshot has no role column until the lane is rebuilt with the
 VCV XML and published (until then every draft gets the "kept unjudged" line and the rebuild command), and study rows
 an earlier draft wrote on a method citation stay where they are, since drafting appends and never removes. The
@@ -3109,7 +3117,120 @@ bytes. The cut adds `_correction("clinical_assertions.csv", "RM518")` to `DERIVA
 
 **Residuals.** The CIViC refutation and citation legs and the PubMind concordance leg still ask at the recorded
 spelling (PubMind's indel alignment is not established, `pubmind_build`); the public `compare_clin_sig` and
-`verify_clin_sig` take no sequence source. Unfiled: the pm decides whether either is an item.
+`verify_clin_sig` take no sequence source. Unfiled: the pm decides whether either is an item. `enrich_clinical_assertions` builds
+its own `SequenceProxy` and takes no sequence source, so offline it asks no right-shifted indel while `enrich --offline
+--sequence-uri fasta+file://` does: RM523.
+
+## RM521 — the optional ClinVar citation readers let a `duckdb` error escape the drafter after `variants.csv` is committed
+
+**Severity** low · **Status** open — **a minor, 0.13** (0.12 review round 1, class S3; placed by the pm, 2026-12-11) ·
+**Owner** enricher (`clinvar`, `clinvar_draft`) · **Motivating case** 0.12 review round 1 (Sol, by code; a real
+corrupt parquet not run) · *related* RM495, RM505, `@client-exception-contract`
+
+**What was seen.** `_citation_rows` (RM495's `assertion_method_for` reads through it), `citations_for` and
+`_citation_breadth` translate no `duckdb.Error`. `clinvar_draft` catches `ClinVarReferenceError` only (~1065), so a
+corrupt or unreadable citations sidecar raises the driver's error out of the drafter after `variants.csv` is written.
+The class is older than 0.12; RM495 adds an instance.
+
+**Direction.** One snapshot-read boundary that every optional reader goes through, translating the driver's error to
+the lane's could-not-ask arm; a test over every optional reader with a corrupt sidecar.
+
+## RM522 — the ClinVar citations build records the "latest" URL for a VCV XML it read from a local file
+
+**Severity** low · **Status** open — **a minor, 0.13** (0.12 review round 1, class O3; placed by the pm, 2026-12-11) ·
+**Owner** enricher (`clinvar_build`, `cli/clinvar_commands.py`) · **Motivating case** 0.12 review round 1 (Opus, ran)
+· *related* RM495, `@current-discovers-a-version-a-directory-pins`
+
+**What was seen.** `build_citations(vcv_xml=<local file>)` writes `vcv_xml_url` as the `…00-latest.xml.gz` default
+(~567), and the CLI does the same: provenance names a URL the bytes never came from. An older sibling: `source_url` for
+a local `--citations`. The signed-off `clinvar_2026-12-08` upload is not affected in substance: its `vcv_xml_sha256`
+pins the bytes.
+
+**Direction.** A URL is recorded only for bytes this build fetched from it; a local file records none (null).
+
+## RM523 — the clinical-assertion pass cannot be handed the run's sequence source
+
+**Severity** low · **Status** open — **a minor, 0.13** (0.12 review round 1, class O4; RM518's Residuals; placed by the
+pm, 2026-12-11) · **Owner** enricher (`assertions`, its CLI) · **Motivating case** 0.12 review round 1 (Opus, by code)
+· *related* RM518, `@flag-means-same`
+
+**What was seen.** `enrich_clinical_assertions` builds `SequenceProxy(offline=offline)` itself and takes no sequence
+URI, nor does its command. Offline it therefore asks no right-shifted indel at its leftmost spelling, while
+`enrich --offline --sequence-uri fasta+file://` does. ENRICHER.md states the limit.
+
+**Direction.** One sequence-source parameter shared with `enrich()`, meaning the same thing in both passes.
+
+## RM524 — two hand-kept rosters: the clin_sig miss reasons and the carried warning codes
+
+**Severity** low · **Status** open — **a minor, parked** (0.12 review round 1, class O5; parked by the pm,
+2026-12-11) · **Owner** enricher (`clinical`), compiler (`CARRIED_WARNING_CODES`) · **Motivating case** 0.12 review
+round 1 (Opus, by grep) · *related* RM518, RM515, `@registry-completeness`
+
+**What was seen.** `_misses_detail` lists the `_MISS_*` reasons as a literal tuple. `rsid_served_without_placement`
+is not in `CARRIED_WARNING_CODES`, and no compiler path emits it into `warnings_summary`: its old-reader break is
+listed in INTEGRATION_0_12 but unreachable today.
+
+**Parked until** a warning code goes unreported in a real run, or the roadmap has nothing else open.
+
+## RM525 — `offline` holds only for an exact `SequenceProxy`, so a pre-wrapped online FASTA proxy reads seqrepo
+
+**Severity** medium · **Status** open — **a patch** (0.12 review round 1, class S2; placed by the pm, 2026-12-11:
+beside RM504, rides 0.11.1 and merges into 0.12) · **Owner** enricher (`sequences`, `pgx_draft`) · **Motivating case**
+0.12 review round 1 (Sol, ran) · *related* RM504, `@flag-means-same`, `@gated-source-caches`
+
+**What was seen.** `sequences.py` (~462) converts only `type(...) is SequenceProxy`: an online FASTA proxy already
+wrapped, passed again with `offline=True`, comes back unchanged and online, and since RM504 it reads the contigs the
+FASTA does not bind from seqrepo. `pgx_draft.py:155` omits `offline=`, and its gate checks only `local_fasta`.
+
+**Direction.** `offline` outranks an injected proxy: decided inside the wrapper whatever the proxy's concrete type;
+`pgx_draft` passes `offline=`. A remote tripwire test over a plain, a pre-wrapped and a subclassed proxy.
+
+**Built (2026-12-11, on the `main` branch).** `held_by_one_run` gives an offline run a fresh reader
+when the injected proxy is online, including a subclass or an existing run view. Only the FASTA
+answers, and an unbound contig gets the existing could-not-read reason even if an online run cached
+its bases. The original view can continue reading online. The PGx drafter and authoring CLI forward
+`offline=`, and an AST test checks every call in the enricher. The tripwire covers all three proxy
+forms and the public `draft_gene` entry. The patch adds no public API or warning text.
+
+**Residuals** none.
+
+## RM526 — the NCBI key is printed with the eutils settings and in every failed request's text
+
+**Severity** high · **Status** open — **a patch**, decided (the lead, 2026-12-11: a defect against the key being a
+credential; built and landed the same day) · **Owner** enricher (`eutils`) · **Motivating case** a pytest diagnostic in
+a Codex build of 0.12 review round 1's O1 printed an `EutilsSettings` with the developer's key, and that output went
+to an outside model's session (desk #711 asks the person whether to replace the key) · *related*
+`@credential-where-read`, `@client-exception-contract`
+
+**What was seen.** `EutilsSettings` is a dataclass whose `repr` printed `api_key`. And NCBI takes the key only as the
+`api_key` query parameter, so the URL httpx keeps on the sent request carries it: `raise_for_status()` quotes that URL
+in an `HTTPStatusError`, and the text reached `EutilsError` ("eutils request failed: …"), the retry policy's warning,
+a 410's `EutilsRetired` refusal, and the "eutils could not be asked" finding a run records.
+
+**Built (2026-12-11, on the `main` branch).** `api_key` is `field(repr=False)`. The client masks the key in the sent
+request's URL (`api_key=REDACTED`) right after the request returns or fails in transport, before anything reads the
+URL back, so every message built from it is masked at once; the key is still sent. Tests: the settings' `repr`, a 503
+and a 410 run to exhaustion (the error, its cause chain and every log record of ours), a transport failure's request,
+and that the key still reaches the transport. httpx's own INFO log line ("HTTP Request: GET <url>") is written before
+a response exists and quotes the URL as sent; that logger is the host's to configure, and ENRICHER.md says so.
+
+**Residuals** none.
+
+## RM527 — `clinical_significance` records `ran` with zero subjects for a module with no authored `clin_sig`
+
+**Severity** low · **Status** open — **a minor**, for the pm to size (the lead, 2026-12-11, from 0.12 review round 1's
+C1 build) · **Owner** enricher (`enrich/verification_records`) · **Motivating case** C1's build turned this into a
+`nothing_to_check` skip, which rewrote the `verification.json` of every module with no `clin_sig` claim (a test pinning
+0.8.10's bytes went red); the lead kept C1 to the finding it was filed for · *related* `@tautology-zero`, C1
+
+**What was seen.** A module whose `variants.csv` authors no `clin_sig` gets `clinical_significance` as
+`ran(subjects=0, findings=0)`, a check that could not fail reporting a zero (`@tautology-zero`). C1 fixed the harmful
+case, every authored value withheld, where the empty `ran` replaced an earlier finding.
+
+**Direction.** A `nothing_to_check` skip, as the other checks with no subject write; it moves every such module's
+`verification.json` bytes once, so it belongs in a minor with an INTEGRATION line, never a round fix.
+
+**Residuals** none yet.
 
 # Not format scope
 

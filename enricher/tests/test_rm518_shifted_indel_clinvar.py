@@ -19,13 +19,23 @@ import polars as pl
 import pytest
 from ga4gh.vrs.dataproxy import _DataProxy
 from just_dna_enricher.assertions import enrich_clinical_assertions
-from just_dna_enricher.clinical import _compare_clin_sig, _leftmost_spelling, _misses_detail, compare_clin_sig
+from just_dna_enricher.cli import app
+from just_dna_enricher.clinical import (
+    _compare_clin_sig,
+    _leftmost_spelling,
+    _misses_detail,
+    clin_sig_concordance,
+    compare_clin_sig,
+)
 from just_dna_enricher.enrich import enrich
 from just_dna_enricher.sequences import SequenceProxy, _grch38_window
 from just_dna_format.layout import VERIFICATION_JSON
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spec import VariantRow
 from just_dna_format.vrs import refget_accession
+from typer.testing import CliRunner
+
+from enricher.tests.test_pubmind_concordance import _pubmind
 
 _ROOT = Path(__file__).resolve().parents[2]
 _WINDOW = json.loads((_ROOT / "assets" / "grch38_rm518_cftr_window.json").read_text(encoding="utf-8"))
@@ -117,11 +127,11 @@ def _snapshot(tmp_path: Path) -> Path:
     return root
 
 
-def _variant(clin_sig: str = "benign") -> VariantRow:
-    chrom, start, ref, alt = SHIFTED
+def _variant(clin_sig: str = "benign", *, locus: tuple[str, int, str, str] = SHIFTED) -> VariantRow:
+    chrom, start, ref, alt = locus
     return VariantRow(
-        chrom=chrom, start=start, ref=ref, alts=alt, genotype=f"{alt}/{ref}", state="risk", conclusion="c",
-        clin_sig=clin_sig,
+        chrom=chrom, start=start, ref=ref, alts=alt, genotype="/".join(sorted((ref, alt))),
+        state="risk", conclusion="c", clin_sig=clin_sig,
     )  # fmt: skip
 
 
@@ -180,8 +190,10 @@ def test_with_no_readable_sequence_the_row_is_not_asked_and_never_compared(
         for r in caplog.records
     ), "warned in both modes: nobody asked is not an archive with no record"
     assert comparison is not None
-    assert (comparison.compared, comparison.no_record, comparison.conflicts) == (0, 1, [])
+    assert (comparison.compared, comparison.no_record, comparison.conflicts) == (0, 0, [])
     assert misses == [(variant.variant_key, "not_asked")]
+    assert comparison.not_asked == len(misses)
+    assert comparison.not_asked_reasons == misses
     detail = _misses_detail(misses)
     assert (
         detail is not None
@@ -370,7 +382,174 @@ def test_with_no_sequence_nothing_is_asked_and_lap_one_rows_survive(
         result = enrich_clinical_assertions(spec, offline=True, clinvar_cache=snapshot)
     assert (spec / "clinical_assertions.csv").read_bytes() == lap_one
     assert result.missing == [], "not asked is not missing"
+    assert result.not_asked and set(result.not_asked).isdisjoint(result.covered), "not asked is named apart"
     assert any(
         "Clinical-assertion pass did not ask ClinVar about 1 allele(s)" in r.getMessage()
         for r in caplog.records
     )
+
+
+@pytest.mark.parametrize("has_locus", [True, False], ids=["no_alt", "unresolved"])
+def test_a_claim_without_an_allele_has_a_not_asked_reason(tmp_path: Path, has_locus: bool) -> None:
+    variant = _variant()
+    rows = [_row(variant, left_aligned=None).model_copy(update={"alts": None})] if has_locus else []
+    comparison = compare_clin_sig([variant], rows, reference=_snapshot(tmp_path))
+    assert comparison is not None
+    reason = "no_alt" if has_locus else "unresolved"
+    assert comparison.not_asked_reasons == [(variant.variant_key, reason)]
+    assert comparison.not_asked == 1 and comparison.no_record == comparison.compared == 0
+    assert ("no ALT to ask about" if has_locus else "no resolved coordinate") in str(comparison)
+
+
+def test_cli_reports_the_unasked_reason_and_writes_a_skip(tmp_path: Path) -> None:
+    spec = _assertion_spec(tmp_path)
+    run = CliRunner().invoke(
+        app, ["enrich", str(spec), "--offline", "--clinvar-cache", str(_snapshot(tmp_path))]
+    )
+    assert run.exit_code == 0, run.output
+    [line] = [line for line in run.output.splitlines() if line.strip().startswith("clin_sig:")]
+    assert "0 had no ClinVar record" in line and "1 not asked" in line
+    assert "no reference sequence was readable" in line
+    record = _record(spec, "clinical_significance")
+    assert record["skipped"] == "unsupported"
+    assert _variant().variant_key in record["detail"] and "were not asked about" in record["detail"]
+
+
+def test_an_all_unasked_second_lap_keeps_the_first_finding(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec = _spec(tmp_path)
+    snapshot = _snapshot(tmp_path)
+    first = _enrich(spec, snapshot, monkeypatch)
+    prior = _record(spec, "clinical_significance")
+    assert prior["findings"] == len(first.clin_sig_conflicts) == 1
+    monkeypatch.setattr("just_dna_enricher.enrich.orchestration.SequenceProxy", NoSequences)
+    second = enrich(spec, offline=True, clinvar_cache=snapshot)
+    assert second.clin_sig_comparison is not None and second.clin_sig_comparison.compared == 0
+    assert _record(spec, "clinical_significance") == prior
+
+
+@pytest.mark.parametrize("second_leg", [False, True], ids=["clinvar_only", "pubmind_answers"])
+@pytest.mark.parametrize("also_asked", [False, True], ids=["all_unasked", "partly_asked"])
+def test_concordance_uses_each_legs_asked_subjects(
+    tmp_path: Path, second_leg: bool, also_asked: bool
+) -> None:
+    snapshot = _snapshot(tmp_path)
+    shifted = _variant()
+    variants = [shifted]
+    rows = [_row(shifted, left_aligned=False)]
+    if also_asked:
+        chrom, start, ref, alt = LEFTMOST
+        placed = _variant(locus=LEFTMOST)
+        variants.append(placed)
+        rows.append(
+            ResolutionRow(variant_key=placed.variant_key, chrom=chrom, start=start, ref=ref, alts=alt)
+        )
+    pubmind = (
+        _pubmind(tmp_path / "pubmind", [(*SHIFTED, "PV1", "Pathogenic", "0.9", "2")]) if second_leg else None
+    )
+    comparison, _ = _compare_clin_sig(variants, rows, reference=snapshot, spelling=_leftmost_spelling(None))
+    record = clin_sig_concordance(
+        variants, rows, reference=snapshot, pubmind_reference=pubmind, clinvar_comparison=comparison
+    )
+    if not second_leg and not also_asked:
+        assert record is None
+        return
+    assert record is not None
+    expected_keys = {v.variant_key for v in variants if second_leg or v is not shifted}
+    assert record.subjects == len(expected_keys)
+    assert {p.variant_key for p in record.parents} == expected_keys
+    assert set(record.consulted) == ({"pubmind"} if second_leg else set()) | (
+        {"clinvar"} if also_asked else set()
+    )
+    if second_leg:
+        assert {(c.authority, c.status) for c in record.calls if c.variant_key == shifted.variant_key} == {
+            ("clinvar", "unchecked"),
+            ("pubmind", "recorded"),
+        }
+
+
+def test_a_partly_asked_run_counts_the_answered_absence_and_names_the_withheld_value(tmp_path: Path) -> None:
+    spec = _assertion_spec(tmp_path)
+    chrom, start, ref, alt = LEFTMOST
+    with (spec / "variants.csv").open("a") as handle:
+        handle.write(f"{chrom},{start},{ref},{alt},{alt}/{ref},risk,c,benign\n")
+    snapshot = _snapshot(tmp_path)
+    table = snapshot / "data" / "chr.parquet"
+    pl.read_parquet(table).clear().write_parquet(table)
+    result = enrich(spec, offline=True, clinvar_cache=snapshot)
+    comparison = result.clin_sig_comparison
+    assert comparison is not None
+    assert {(s.variant_key, s.calls[0].status) for s in comparison.subjects} == {
+        (_variant(locus=LEFTMOST).variant_key, "no_record")
+    }
+    record = _record(spec, "clinical_significance")
+    # An answered absence is a question put, so the record is `ran`; `subjects` counts compared values
+    # (C1 keeps that count), and the detail names both the absence and the withheld value.
+    assert record.get("skipped") is None and record["subjects"] == comparison.compared
+    assert "had no ClinVar record" in record["detail"] and "were not asked about" in record["detail"]
+
+
+def test_no_authored_claim_keeps_its_record_as_it_was(tmp_path: Path) -> None:
+    """C1 leaves a module with no claim on the record it always wrote; RM527 is whether it should skip."""
+    spec = _spec(tmp_path, clin_sig="")
+    enrich(spec, offline=True, clinvar_cache=_snapshot(tmp_path))
+    record = _record(spec, "clinical_significance")
+    assert (record["skipped"], record["subjects"], record["findings"]) == (None, 0, 0)
+
+
+def test_concordance_does_not_retry_an_unusable_clinvar_at_the_recorded_spelling(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    attempts: list[tuple[str, int, str, str]] = []
+
+    def unavailable(reference: Path, wanted: list[tuple[str, int, str, str]]) -> dict:
+        attempts.extend(wanted)
+        raise OSError("unreadable ClinVar partition")
+
+    monkeypatch.setattr("just_dna_enricher.clinical.lookup_clin_sig", unavailable)
+    result = _enrich(_spec(tmp_path), _snapshot(tmp_path), monkeypatch)
+    assert result.clin_sig_not_checked == "unusable_snapshot"
+    assert attempts == [LEFTMOST]
+
+
+def test_a_claim_with_no_resolved_allele_leaves_both_provisioned_legs_unchecked(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Claims nobody could ask about are `unchecked`; a module with no claim keeps its consulted, empty legs."""
+    pubmind = _pubmind(tmp_path / "pubmind", [(*SHIFTED, "PV1", "Pathogenic", "0.9", "2")])
+    snapshot = _snapshot(tmp_path)
+    with caplog.at_level(logging.INFO, logger="just_dna_enricher.clinical"):
+        record = clin_sig_concordance([_variant()], [], reference=snapshot, pubmind_reference=pubmind)
+    assert record is None
+    assert "no resolved coordinate to ask about" in caplog.text
+    assert "no resolved allele to ask about" in caplog.text
+    empty = clin_sig_concordance([], [], reference=snapshot, pubmind_reference=pubmind)
+    assert empty is not None and {leg.state for leg in empty.legs} == {"consulted"}
+
+
+def test_one_batch_partitions_compared_absent_and_withheld_values(tmp_path: Path) -> None:
+    shifted = _variant()
+    placed = _variant(locus=LEFTMOST)
+    # The snapshot has the deletion at LEFTMOST and no substitution at the same anchor.
+    chrom, start, ref, alt = LEFTMOST
+    substitution = _variant(locus=(chrom, start, alt, "G"))
+    rows = [
+        _row(shifted, left_aligned=False),
+        ResolutionRow(variant_key=placed.variant_key, chrom=chrom, start=start, ref=ref, alts=alt),
+        ResolutionRow(variant_key=substitution.variant_key, chrom=chrom, start=start, ref=alt, alts="G"),
+    ]
+    comparison, misses = _compare_clin_sig(
+        [shifted, placed, substitution],
+        rows,
+        reference=_snapshot(tmp_path),
+        spelling=_leftmost_spelling(None),
+    )
+    assert comparison is not None
+    expected = {(placed.variant_key, "recorded"), (substitution.variant_key, "no_record")}
+    assert {(s.variant_key, s.calls[0].status) for s in comparison.subjects} == expected
+    assert comparison.no_record == sum(status == "no_record" for _, status in expected)
+    assert comparison.compared == sum(status == "recorded" for _, status in expected)
+    assert comparison.not_asked_reasons == [(shifted.variant_key, "not_asked")]
+    assert comparison.not_asked == len(comparison.not_asked_reasons)
+    assert set(misses) == {(shifted.variant_key, "not_asked"), (substitution.variant_key, "none_held")}

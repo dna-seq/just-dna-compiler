@@ -312,10 +312,11 @@ class PlannedComparison:
 _Spelling = Callable[[str, int, str, str], tuple[str, int, str, str] | None]
 
 #: Why a planned comparison put no question, or got no answer (RM518 part 1). Lane-local words for one
-#: free-text `detail`, never a vocabulary: no field carries them.
+#: free-text `detail` and the in-memory comparison result, never a wire vocabulary.
 _MISS_NONE_HELD = "none_held"
 _MISS_NOT_ASKED = "not_asked"
 _MISS_NO_ALT = "no_alt"
+_MISS_UNRESOLVED = "unresolved"
 
 
 def _leftmost_spelling(read_window: Callable[[str, int, int], str | None] | None) -> _Spelling:
@@ -357,7 +358,7 @@ def comparison_plan(
     leftmost spelling instead (RM518), through `_plan`; the CIViC legs and PubMind still ask here.
     """
     plan, wanted, misses = _plan(variants, resolution_rows, authored=authored, spelling=None)
-    return plan, wanted, len(misses)
+    return plan, wanted, sum(reason == _MISS_NO_ALT for _, reason in misses)
 
 
 def _plan(
@@ -375,8 +376,7 @@ def _plan(
     """
     resolved: dict[str, list[ResolutionRow]] = {}
     for row in resolution_rows:
-        if row.chrom is not None and row.start is not None and row.ref and row.alts:
-            resolved.setdefault(row.variant_key, []).append(row)
+        resolved.setdefault(row.variant_key, []).append(row)
 
     wanted: list[tuple[str, int, str, str]] = []
     seen: set[tuple[str, int, str, str]] = set()
@@ -384,21 +384,28 @@ def _plan(
     misses: list[tuple[str, str]] = []
     for variant in variants:
         cell = authored(variant)
-        if not cell or variant.variant_key not in resolved:
+        if not cell:
             continue
-        for row in resolved[variant.variant_key]:
+        key = variant.variant_key or ""
+        if key not in resolved:
+            misses.append((key, _MISS_UNRESOLVED))
+            continue
+        for row in resolved[key]:
+            if row.chrom is None or row.start is None or not row.ref:
+                misses.append((key, _MISS_UNRESOLVED))
+                continue
             alts = [a.strip() for a in (row.alts or "").split(",") if a.strip()]
-            chosen = _effect_allele(variant, row.ref or "", alts)
-            targets = [(row.chrom, row.start, row.ref, alt) for alt in ([chosen] if chosen else alts)]
-            if not targets:
+            if not alts:
                 # Resolved, but nothing to ask: the row names no ALT at this locus. Counted, not
                 # dropped — an unasked question is not an answered one.
-                misses.append((variant.variant_key or "", _MISS_NO_ALT))
+                misses.append((key, _MISS_NO_ALT))
                 continue
+            chosen = _effect_allele(variant, row.ref, alts)
+            targets = [(row.chrom, row.start, row.ref, alt) for alt in ([chosen] if chosen else alts)]
             if spelling is not None and row.left_aligned is False:
                 respelled = [spelling(*target) for target in targets]
                 if any(target is None for target in respelled):
-                    misses.append((variant.variant_key or "", _MISS_NOT_ASKED))
+                    misses.append((key, _MISS_NOT_ASKED))
                     continue
                 targets = list(dict.fromkeys(t for t in respelled if t is not None))
             for target in targets:
@@ -420,7 +427,7 @@ def _plan(
 class ClinSigComparison:
     """What the cross-check actually put, and what it found (RM4, simplified by RM73).
 
-    Two numbers and the findings. It carried a *provenance* breakdown until 0.6 — copied / authored /
+    The counts and the findings. It carried a *provenance* breakdown until 0.6 — copied / authored /
     conflicting / no_record — which existed for one reason: the module-level release marker could not
     see a cell edited after the draft, so `strict` paid for a per-row look-up to recover the split the
     marker was blind to. `provenance.draft_digest` answers that question directly and offline, so the
@@ -432,9 +439,10 @@ class ClinSigComparison:
     by the path below it.
 
     * `compared` — comparisons the snapshot could answer. One per resolved locus, which is one per row
-      in the ordinary case, and the denominator `verification.json` publishes beside the findings.
-    * `no_record` — resolved, but nothing at those coordinates to compare (or no ALT to ask about).
+      in the ordinary case. Together with `no_record` this counts the questions actually put.
+    * `no_record` — asked, but nothing at those coordinates to compare.
       Counted rather than folded into `compared`, which would claim a comparison nobody made.
+    * `not_asked` — the number withheld, derived from `not_asked_reasons` (key and reason per value).
     * `conflicts` — the disagreements, exactly as before.
     * `subjects` — every `(variant_key, genotype)` the comparison put a question about, with the
       authority's answer attached (RM130). The input to the concordance record, kept here rather
@@ -447,11 +455,20 @@ class ClinSigComparison:
     no_record: int = 0
     conflicts: list[ClinSigConflict] = field(default_factory=list)
     subjects: list[ConcordanceSubject] = field(default_factory=list)
+    not_asked_reasons: list[tuple[str, str]] = field(default_factory=list)
+
+    @property
+    def not_asked(self) -> int:
+        """How many authored values were withheld, never asked: `len(not_asked_reasons)` (C1)."""
+        return len(self.not_asked_reasons)
 
     def __str__(self) -> str:
+        reasons = dict.fromkeys(_WITHHELD_REASONS[reason] for _, reason in self.not_asked_reasons)
+        detail = "; ".join(reasons)
         return (
             f"{self.compared} authored clin_sig value(s) compared against ClinVar, "
-            f"{len(self.conflicts)} in conflict; {self.no_record} had no ClinVar record to compare"
+            f"{len(self.conflicts)} in conflict; {self.no_record} had no ClinVar record to compare; "
+            f"{self.not_asked} not asked" + (f" ({detail})" if detail else "")
         )
 
 
@@ -505,8 +522,8 @@ def _compare_clin_sig(
 ) -> tuple[ClinSigComparison | None, list[tuple[str, str]]]:
     """`compare_clin_sig`, asking a right-shifted indel at `spelling`, and its misses (RM518).
 
-    The misses are `(variant_key, reason)`, one per comparison `no_record` counts, built where it is
-    counted, so the record's detail and its count cannot disagree.
+    The misses are `(variant_key, reason)`, one per withheld or unanswered comparison, built at the decision
+    so the record's detail and its count cannot disagree.
     """
     if reference is None:
         logger.info("ClinVar clin_sig cross-check skipped: no snapshot provisioned this run.")
@@ -525,8 +542,10 @@ def _compare_clin_sig(
             _NOT_ASKED_REASON,
             examples(sorted(set(not_asked))),
         )
+    # At planning time every miss is a question withheld. Only the lookup can establish an absence.
+    comparison = ClinSigComparison(not_asked_reasons=misses.copy())
     if not wanted:
-        return ClinSigComparison(no_record=len(misses)), misses
+        return comparison, misses
     try:
         records = lookup_clin_sig(reference, wanted)
     except Exception as exc:
@@ -541,8 +560,6 @@ def _compare_clin_sig(
         )
         return None, []
 
-    conflicts: list[ClinSigConflict] = []
-    compared = 0
     # Per `(variant_key, genotype)` rather than per plan entry, because that is the concordance
     # record's key and one authored subject legitimately spans several loci when its rsID expands.
     # Insertion-ordered, so the record comes out in the module's own row order (Principle 7).
@@ -562,9 +579,10 @@ def _compare_clin_sig(
         authored_by_subject[subject] = authored
         pooled.setdefault(subject, []).extend(record for _t, record in candidates)
         if not candidates:
+            comparison.no_record += 1
             misses.append((subject[0], _MISS_NONE_HELD))
             continue
-        compared += 1
+        comparison.compared += 1
         if authored_camp in {"undecided", "orthogonal"}:
             continue
         # Agreement anywhere at the locus settles it — especially in the locus-wide fallback, where
@@ -596,7 +614,7 @@ def _compare_clin_sig(
             opposed=CLIN_SIG_CAMP.get(record["clin_sig"], "undecided") != authored_camp
             and CLIN_SIG_CAMP.get(record["clin_sig"], "undecided") in {"pathogenic", "benign"},
         )
-        conflicts.append(conflict)
+        comparison.conflicts.append(conflict)
         conflicted.setdefault(subject, conflict)
         if entry.locus_wide:
             logger.debug(
@@ -605,12 +623,8 @@ def _compare_clin_sig(
                 variant.variant_key,
                 variant.genotype,
             )
-    return ClinSigComparison(
-        compared=compared,
-        no_record=len(misses),
-        conflicts=conflicts,
-        subjects=_concordance_subjects(pooled, conflicted, authored_by_subject, reference),
-    ), misses
+    comparison.subjects = _concordance_subjects(pooled, conflicted, authored_by_subject, reference)
+    return comparison, misses
 
 
 #: Why a right-shifted indel was not asked (RM518): the clause the warning and the record's detail share.
@@ -620,10 +634,17 @@ _NOT_ASKED_REASON = (
 )
 
 
+_WITHHELD_REASONS = {
+    _MISS_NOT_ASKED: _NOT_ASKED_REASON,
+    _MISS_NO_ALT: "no ALT to ask about",
+    _MISS_UNRESOLVED: "no resolved coordinate to ask about",
+}
+
+
 def _misses_detail(misses: Sequence[tuple[str, str]]) -> str | None:
     """The ClinVar cross-check's misses, grouped by reason, for the record's `detail` (RM518 part 1).
 
-    `subjects` counts what was compared, so without this a module whose every value was compared and one
+    `subjects` counts what was asked, so without this a module whose every value was compared and one
     where some found no record read alike in `verification.json`.
     """
     parts = []
@@ -634,7 +655,11 @@ def _misses_detail(misses: Sequence[tuple[str, str]]) -> str | None:
             "were not compared",
         ),
         (_MISS_NOT_ASKED, f"authored clin_sig value(s) were not asked about: {_NOT_ASKED_REASON}"),
-        (_MISS_NO_ALT, "authored clin_sig value(s) resolved to a locus naming no ALT to ask about"),
+        (
+            _MISS_NO_ALT,
+            f"authored clin_sig value(s) resolved to a locus naming {_WITHHELD_REASONS[_MISS_NO_ALT]}",
+        ),
+        (_MISS_UNRESOLVED, f"authored clin_sig value(s) had {_WITHHELD_REASONS[_MISS_UNRESOLVED]}"),
     ):
         keys = [key for key, why in misses if why == reason]
         if keys:
@@ -1026,6 +1051,7 @@ def clin_sig_concordance(
     spec_dir: Path | None = None,
     checked_at: str | None = None,
     clinvar_comparison: ClinSigComparison | None = None,
+    clinvar_unusable: bool = False,
 ) -> ConcordanceRecord | None:
     """The N-authority concordance record for a module, or `None` when nobody could be consulted.
 
@@ -1062,10 +1088,13 @@ def clin_sig_concordance(
     `clinvar_comparison` is the comparison a caller has **already run this run**, reused rather than
     repeated: `enrich()` performs it for the two-way findings, and asking the snapshot twice costs a
     consumer the whole look-up again (25 s on a 7,818-row panel) for an answer already in hand. It is
-    ignored where the leg is tautological, which is the one case a caller holds no comparison for.
+    ignored where the leg is tautological. A caller whose lookup failed sets `clinvar_unusable`
+    so the leg keeps the snapshot label and never retries the comparison at the recorded spelling.
     """
     recorded_sources = list(sources) if sources is not None else []
-    plan, wanted, _no_alt = comparison_plan(variants, resolution_rows)
+    plan, wanted, misses = _plan(
+        variants, resolution_rows, authored=lambda variant: variant.effective_clin_sig, spelling=None
+    )
 
     # ── the legs, walked from AUTHORITY_ORDER so the record cannot silently lose one ──────────────
     clinvar_dataset = clinvar_dataset_label(reference)
@@ -1088,7 +1117,7 @@ def clin_sig_concordance(
         )
     else:
         comparison = clinvar_comparison
-        if comparison is None:
+        if comparison is None and not clinvar_unusable:
             comparison = compare_clin_sig(variants, resolution_rows, reference=reference)
         if comparison is None:
             outcomes[CLINVAR_AUTHORITY] = AuthorityLegOutcome(
@@ -1096,6 +1125,15 @@ def clin_sig_concordance(
                 "unchecked",
                 clinvar_dataset,
                 "no ClinVar snapshot was provisioned, or the one present would not answer",
+            )
+        elif not comparison.subjects and comparison.not_asked_reasons:
+            # Claims existed and none could be put: say so. A module with no claim at all keeps the
+            # consulted, empty leg it always had, which is what clears or vindicates an earlier record.
+            outcomes[CLINVAR_AUTHORITY] = AuthorityLegOutcome(
+                CLINVAR_AUTHORITY,
+                "unchecked",
+                clinvar_dataset,
+                _misses_detail(comparison.not_asked_reasons),
             )
         else:
             outcomes[CLINVAR_AUTHORITY] = AuthorityLegOutcome(CLINVAR_AUTHORITY, "consulted", clinvar_dataset)
@@ -1114,6 +1152,10 @@ def clin_sig_concordance(
             pubmind_dataset,
             "no PubMind snapshot was provisioned; it is operator-built and nothing provisions it "
             "for you (`just-dna-enricher pubmind build`)",
+        )
+    elif not wanted and misses:
+        outcomes[PUBMIND_AUTHORITY] = AuthorityLegOutcome(
+            PUBMIND_AUTHORITY, "unchecked", pubmind_dataset, "no resolved allele to ask about"
         )
     else:
         answered = _pubmind_calls_by_subject(pubmind_reference, plan, wanted, pubmind_dataset)
@@ -1149,21 +1191,14 @@ def clin_sig_concordance(
         authored_by_subject.setdefault(entry.subject, entry.authored)
     subjects: list[ConcordanceSubject] = []
     for subject, authored in authored_by_subject.items():
+        if not any(subject in answers for answers in by_authority.values()):
+            continue
         calls_for_subject: list[AuthorityCall] = []
         for authority in AUTHORITY_ORDER:
-            answers = by_authority.get(authority)
-            if answers is not None:
-                calls_for_subject.append(
-                    answers.get(
-                        subject,
-                        AuthorityCall(
-                            authority=authority,
-                            status="no_record",
-                            dataset=outcomes[authority].dataset,
-                        ),
-                    )
-                )
-            elif outcomes[authority].state == "unchecked":
+            answer = by_authority.get(authority, {}).get(subject)
+            if answer is not None:
+                calls_for_subject.append(answer)
+            elif outcomes[authority].state != "tautological":
                 # An authority nobody could ask still gets a row, and it says so. Omitting it would
                 # leave a reader unable to tell a two-authority agreement from a one-authority one,
                 # and `classify_concordance` would read the silence as a closed set and answer
