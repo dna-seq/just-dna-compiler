@@ -8,9 +8,13 @@ answers it from recorded bases, counting what it was asked.
 
 import shutil
 from pathlib import Path
+from unittest.mock import Mock
 
+import pytest
 from just_dna_compiler.compiler import load_csv_rows
+from just_dna_enricher.cpic import CpicDefiningVariant, CpicSnapshotClient
 from just_dna_enricher.enrich.orchestration import enrich
+from just_dna_enricher.pgx_draft import draft_gene
 from just_dna_enricher.sequences import (
     SequenceProxy,
     _OnlineFastaReference,
@@ -134,6 +138,50 @@ def test_an_offline_run_given_an_online_fasta_proxy_never_reaches_seqrepo(fasta:
     check = verify_reference_alleles([*_mt_rows(), _chr7_row()], sequences=view, offline=True)
     assert (check.source, check.subjects, check.unread) == ("fasta", len(_mt_rows()), 1)
     assert check.unread_reasons == ("local FASTA: no such contig 7",)
+
+
+@pytest.mark.parametrize("injected", ["plain", "pre-wrapped", "subclass"])
+def test_offline_reads_only_the_injected_fasta(fasta: Path, injected: str) -> None:
+    class _CustomProxy(SequenceProxy):
+        pass
+
+    proxy_type = _CustomProxy if injected == "subclass" else SequenceProxy
+    proxy = proxy_type(uri="fasta+" + fasta.as_uri())
+    proxy._remote = _NoSeqrepo()
+    view = held_by_one_run(held_by_one_run(proxy) if injected == "pre-wrapped" else proxy, offline=True)
+
+    assert view.subsequence(refget_accession("7"), 0, 1) is None
+    assert view.local_read_problem("7", "GRCh38", (0, 1)) == "local FASTA: no such contig 7"
+    assert view.subsequence(refget_accession("MT"), 0, 1) == fasta.read_text().splitlines()[1][:1]
+    assert held_by_one_run(view, offline=True) is view
+
+
+def test_offline_view_withholds_the_online_runs_cached_answer(fasta: Path) -> None:
+    service = _StubSeqrepo()
+    online = held_by_one_run(_online(fasta, _seqrepo(service)))
+    accession = refget_accession("7")
+    assert online.subsequence(accession, 0, 1) == _CHR7[:1]
+    offline = held_by_one_run(online, offline=True)
+    assert offline.subsequence(accession, 0, 1) is None
+    assert online.subsequence(accession, 1, 2) == _CHR7[1:2]
+
+
+def test_offline_pgx_draft_withholds_notation_outside_the_injected_fasta(fasta: Path) -> None:
+    variant = CpicDefiningVariant("UGT1A1", "*28", None, "2", 233760235, "TA(8)", unusable="notation")
+    cpic = Mock(spec=CpicSnapshotClient, dataset=None)
+    cpic.alleles_for_gene.return_value = []
+    cpic.diplotypes_for_gene.return_value = []
+    cpic.defining_variants.return_value = ([variant], [])
+    result = draft_gene(
+        fasta.parent,
+        variant.gene,
+        client=cpic,
+        declared_use="non_commercial",
+        sequences=_online(fasta, _NoSeqrepo()),
+        offline=True,
+    )
+    assert any("local FASTA: no such contig 2" in warning for warning in result.warnings)
+    assert not (fasta.parent / "haplotypes.csv").exists()
 
 
 def test_enrich_offline_with_an_online_fasta_proxy_reads_the_file_only(

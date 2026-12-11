@@ -3760,7 +3760,9 @@ Building the reference, checking a local FASTA's stamps and reading bases all le
 memo's lock free. **The proxy memoizes answers
 only** (0.9, RM404): a failed build, a read that raised and a read that came back empty are held by the run
 that saw them. Call `sequences.held_by_one_run(proxy)` once per run and pass the returned view to its readers.
-Passing that view to `held_by_one_run` again returns the same view. The run asks a failed read once and a
+Passing a view to `held_by_one_run` again reuses it unless `offline=True` is requested for an online
+source (including a subclass), in which case a separate view reads only contigs the local FASTA binds.
+The run asks a failed read once and a
 failed build once (a REST seqrepo's data proxy is built without the
 network, so a service that is down is met once per distinct interval); the next run sharing the proxy asks again. Read
 directly, outside a run's view, the proxy asks again on every call. A failed build's warning says so: `Could

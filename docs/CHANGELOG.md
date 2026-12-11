@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-11 — RM525: offline sequence reads stay local with an injected proxy (a patch, for 0.11.1)
+
+An offline run given an online FASTA proxy now reads only the contigs the file binds, even when the
+proxy is a subclass or another run has already wrapped it. The offline view has its own read cache,
+so an interval previously answered by seqrepo is withheld and the original run can keep reading online.
+The PGx drafter and its CLI pass the offline flag through to the sequence reader.
+
 ## 2026-12-10 — RM518: a right-shifted indel is asked of ClinVar at its leftmost spelling (a patch, for 0.11.1, a declared corrected derivation)
 
 S189: CFTR F508del authored as `7:117559591 TCTT>T` was asked of ClinVar at that spelling, found nothing, and an
