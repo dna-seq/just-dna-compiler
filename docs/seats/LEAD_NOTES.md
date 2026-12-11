@@ -51,7 +51,10 @@ The lead's working state, rewritten to the present before each reset. Last rewri
      **Built and verified 2026-12-11 00:30 CET**: VCF + XML md5 = NCBI's; var_citations hashed equal twice; full decode
      4,613,787 records, 4,213,448 links, roles only 2,981,220 / partly 62,381 / never 1,168,754 / unanswered 1,093;
      the published 0.11.0 wheels read it (scratchpad `oldreader/`). Dry run: 27 files. pm sign-off asked (649065848).
-     **Then:** the person's `clinvar publish` (their HF login), hub LFS sha256 against the tree, `cache pull --only clinvar`.
+     pm signed off (649065978; INTEGRATION_0_12 line b733e100). **Upload is the person's move, desk #698**
+     (`~/moves/run-698.sh`, log `~/moves/698.txt`); hub still `clinvar_2026-11-29` at 2026-12-11 ~02:40 CET. **Then:** hub LFS
+     sha256 against the tree, `cache pull --only clinvar` (after the reformat), and the 0.12 cut. pm asked to place
+     steps 5-6, preview and review rounds (649078681). Kit pin v0.1.362.
   2. **RM520 landed** (fd4c99cf; main into 0.12 d009745b). Was: (patch on main, mine; triage builds RM518, agreed 649054369): worktree `main-rm520` (locked), brief
      in its `data/interim/brief.md`, Codex build running (out: scratchpad `rm520-build`). Then QC, full enricher
      suite niced, land on main, merge main into 0.12.
