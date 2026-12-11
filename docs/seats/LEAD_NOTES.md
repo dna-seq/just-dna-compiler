@@ -21,6 +21,9 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## Standing rules from the person
 
+- **A desk item's Taken goes with its step (desk #650, default applied 2026-12-11):** when a step a desk question asked
+  of the lead is done, post its `**Taken:**` line in the same turn; `land-build.sh` names the desk items a landing's
+  message cites.
 - **HF uploads on the pm's sign-off (the maintainer, 2026-11-07):** "you have HF upload rights on PM's signoff
   (basically, two-agent consensus instead of human)". Reference snapshots only, never a registry module or
   PyPI. Ask the pm with lane, label, dry-run file count and reason; quote its yes. RELEASE_CYCLE § Patches.
