@@ -4,6 +4,14 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## Retro items
 
+- Retro of 2026-12-10, desk #704 (filed 2026-12-11; term 3 days, to 2026-12-14): #705 (an `accept` step in
+  `.claude/codex-build.sh`: suite, ruff format, strict docs, schema tests, files outside the brief) and #706 (a desk
+  question of the lead's closed on its default gets its notes line in the same turn) go ahead unless refused; #489
+  (habit) carried under it. Kit wish filed: #1130 (move-to-tag syncs vendored copies).
+- **#652 (default applied):** the review brief's fourth blocker test, "does a pass fail, or write a wrong answer, when
+  an input service or file is unavailable?", goes into 0.12 round 1's brief (after the preview box, 2026-12-12 00:49 UTC).
+- **#649 (default applied):** `.claude/grok-read.sh WT ITEM S [BASE]` + `run S` committed 2026-12-11, syntax-checked only: **not yet run on a real build**; run it on the next Codex build, fix, then post Taken on #649.
+
 - Retro of 2026-11-27, desk #486: #487 (a committed Codex launch script with the brief preamble; **done** 2026-12-01, e87e5040: `.claude/codex-build.sh prepare|brief|run|wait` and `.claude/codex-brief-preamble.md`, filled with RELEASE/BRANCH/CLASS/ROADMAP/DATE/PARALLEL; the codex-builder agent calls it; drop it when the kit ships its launcher), #488 (a committed land-a-build script with the keep-both CHANGELOG/ROADMAP resolver; **done** 2026-12-01: `.claude/land-build.sh WT TARGET_WT MSGFILE PATH...` and `.claude/keep-both.py`; never pushes; read the merged CHANGELOG top before pushing) and #490 (no reply turn for a build-still-running notice; **in force** 2026-12-01: a client notice that a build has not reported yet gets no turn; answer only an exit line, a failure or a question, and keep one long fallback check for a silent hang) go ahead after their 3-day term (2026-12-01) unless refused; then each is `unattended`, built while the person is away. #489 (shorter merge reports, one daily removal line) is a habit item and waits for the person's yes.
 
 ## First seating (2026-11-03): the handout's first work
@@ -21,6 +29,9 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## Standing rules from the person
 
+- **A desk item's Taken goes with its step (desk #650, default applied 2026-12-11):** when a step a desk question asked
+  of the lead is done, post its `**Taken:**` line in the same turn; `land-build.sh` names the desk items a landing's
+  message cites.
 - **HF uploads on the pm's sign-off (the maintainer, 2026-11-07):** "you have HF upload rights on PM's signoff
   (basically, two-agent consensus instead of human)". Reference snapshots only, never a registry module or
   PyPI. Ask the pm with lane, label, dry-run file count and reason; quote its yes. RELEASE_CYCLE § Patches.
@@ -43,24 +54,38 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **Reset 2026-12-11 ~05:00 CET** (d9c43741 → next): handoff `~/lead-handoff-2026-12-11b.md`. The 2026-12-10 retro is
+  done (desk #704); #649's script committed (1322e8c0, Taken; first real run on the next build). Kit pin v0.1.364.
+  **Next: 0.12 review round 1, now**: the preview closed early, both askers found nothing (liaison 649098360), so the
+  pm's placement (649078862) starts round 1 without waiting for the box. Its brief carries #652's fourth blocker test.
 - **2026-12-10 ~23:45 CET (session 7c70edd2, unattended), the pm's 200d1357:**
   1. **ClinVar lane rebuilt as `clinvar_2026-12-08`** for the hub, before the 0.12 cut (the cut holds for it).
      A new label on purpose: a pulled cache follows the hub only when `dataset` differs (RM420). Inputs NCBI weekly
      20261208 VCF + var_citations.txt (12-08) + weekly XML `ClinVarVCVRelease_2026-1208`; output
      `~/clinvar-rebuild-20261208/clinvar` (root disk: /data rots files and is reformatted 12-11; move it back after).
-     VCF half built, md5 = NCBI's (9ffe0ba7…), 4,613,787 records. Citations+XML running (scratchpad
-     `clinvar_cit.sh`, log `clinvar_cit.log`; step 4 checks the XML md5). **Then:** full-decode the parquets; role
-     counts against eea6b259's shape; run the **published 0.11.0 wheels** against the tree (cache status, a ClinVar
-     draft, citations_for) to prove no old-reader break; `clinvar publish --dry-run`; ask the pm's sign-off (lane,
-     label, dry-run file count, reason; `builder_version` stamps 0.11.0 on a column 0.11.0 cannot build, no reader
-     gates on it, name it); the upload is the person's HF login: a desk move like #647, one script. Liaison told
-     (649054536).
-  2. **RM520** (patch on main, mine; triage builds RM518, agreed 649054369): worktree `main-rm520` (locked), brief
+     **Built and verified 2026-12-11 00:30 CET**: VCF + XML md5 = NCBI's; var_citations hashed equal twice; full decode
+     4,613,787 records, 4,213,448 links, roles only 2,981,220 / partly 62,381 / never 1,168,754 / unanswered 1,093;
+     the published 0.11.0 wheels read it (scratchpad `oldreader/`). Dry run: 27 files. pm sign-off asked (649065848).
+     pm signed off (649065978; INTEGRATION_0_12 line b733e100). **Upload is the person's move, desk #698**
+     (`~/moves/run-698.sh`, log `~/moves/698.txt`); hub still `clinvar_2026-11-29` at 2026-12-11 ~02:40 CET. **Then:** hub LFS
+     sha256 against the tree, `cache pull --only clinvar` (after the reformat), and the 0.12 cut. pm asked to place
+     steps 5-6 (649078681); **placed (649078862): preview yes**, askers just-module-creator and the registry through
+     the liaison (asked 649079103), **24 h box** from the liaison's ask; findings to the pm as classes; review round 1
+     after the preview's builds or the box; round 2 only on a round-1 blocker. Docs pass running (agent, worktree
+     `012-docs`) **merged into 0.12 (0142d932)**; schema tests 1369 passed. **At the ClinVar upload:** COMPILING's HBB
+     block (460 rows), ENRICHING's hub-label sentence, the remote-read release and revision. **At the cut:** compiler_version
+     in COMPILING's manifest block, CONSUMING §8's unchanged-digest claim re-checked, index.md's 'Coming from' line,
+     `archive-note 0.11`, DERIVATION_RECORDS 0.12.0 (RM518, RM520 corrections). HFE re-derive now writes
+     `clinvar+clinvar_gkm` (lane present), recorded in ENRICHING. Gate: the one new warning code `rsid_served_without_placement` is in
+     INTEGRATION_0_12. Kit pin v0.1.364.
+  2. **RM520 landed** (fd4c99cf; main into 0.12 d009745b). Was: (patch on main, mine; triage builds RM518, agreed 649054369): worktree `main-rm520` (locked), brief
      in its `data/interim/brief.md`, Codex build running (out: scratchpad `rm520-build`). Then QC, full enricher
      suite niced, land on main, merge main into 0.12.
   3. `.worktrees/011` unlocked (0.11 released and merged).
   4. **RM519** (pm f85262d8, joined 0.12): built and merged by the lead (ca38705e, pushed); producers walk 47 passed,
-     test_dbsnp_history 61 passed. **Owed:** its ROADMAP `Built` paragraph and RM_TOC row; full suite on 0.12.
+     test_dbsnp_history 61 passed; Built paragraph 1f15e507, TOC rows 69e86029. Full 0.12 suite: 9398 passed, the 3
+     Open Targets corrupt-cache reds only. RM518 (triage, 3243c03a, main): the cut adds its DERIVATION_RECORDS
+     `_correction("clinical_assertions.csv", "RM518")`, and RM520's draft correction likewise.
   5. Kit pin moved to v0.1.361; vendored triage tools match. Usage limit hit 2026-12-10 ~00:00 CET: the RM520
      Codex agent and the ClinVar citations build may still be running; read their outputs first on return.
 
@@ -178,19 +203,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 None open.
 
-reflect after 2026-11-24: classes/base/BASE.md as of v0.1.231 (a done-claim is checked from where the person
-looks; read 2026-11-17, no concern).
-reflect after 2026-11-23: classes/base/BASE.md as of v0.1.224 (only a real fork goes to the person; read as its
-adversary 2026-11-16, no concern: the lead's only standing wait is the PyPI publish, a step that is the person's, not
-a choice).
-reflect after 2026-12-01: classes/base/BASE.md and classes/lead/LEAD.md as of v0.1.272 (an asked action is the
-seat's until it works; a granted step is taken then reported; a procedure is run before it is handed over; no work
-parked on a quota figure; a seated lead starts its own team's idle seats, D219. Read as its adversary 2026-11-24, no
-concern: the two standing waits, the PyPI and mitomap publishes, are steps outside the grant (the classifier refuses
-a seat's publish), and the mitomap upload was rehearsed by dry run before it was handed over).
-reflect after 2026-12-05: classes/lead/LEAD.md as of v0.1.293 (a fresh auditor reads each build before it lands where the instance builds on a branch; notes rewritten when a run ends. Read 2026-11-28, no concern: 0.10's own two review rounds before the cut are that audit here).
-reflect after 2026-12-01: classes/base/BASE.md as of v0.1.275 (a direct message mentioning someone not in it is named
-in the first reply, relay or slip; read 2026-11-24, no concern: the lead takes direct messages rarely).
+Week-on reflections filed for the kit 2026-12-11 (#624, #607, #825, #829 comments; #1129).
 
 ## Plan
 

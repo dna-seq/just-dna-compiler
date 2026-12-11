@@ -109,6 +109,10 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   already write the dbsnp licence row (table_releases; test_dbsnp_history.py asserts it), so the 0.12 stopgap exemption
   is wrong; verdict cells stay rowless (compiler `sources_in_use` would call the row unused). Lead told (649054931).
   0.12 = RM489, RM495, RM514–RM517, RM519. Desk in line: #605, #693/#694, #276 unchanged, nothing waited in chat.
+  RM519 built on 0.12 (ca38705e). **2026-12-11:** signed off the clinvar_2026-12-08 hub upload (reply 649065978;
+  builder_version 0.11.0 caveat goes in INTEGRATION_0_12, never a release.json edit); the upload is the person's HF login.
+  0.12 all built; preview + review placed (reply 649078862, ROADMAP_0_12.md): preview by the askers, 24 h box, then
+  round 1, round 2 only on a blocker. Upload is desk #698 (the person's).
   **Owed next:** nothing placed; #694 open; v0.1.329 reflection after 12-11.
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
   commit those blobs through a temporary `GIT_INDEX_FILE`, then `git reset -q -- PATHS` (only when the shared index had

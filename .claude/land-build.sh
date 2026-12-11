@@ -16,6 +16,7 @@
 #    file is resolved by keeping both sides (.claude/keep-both.py); a conflict anywhere else aborts the merge and
 #    exits 4 with the files named, the target left as it was.
 # 4. Unlocks WT and prints the line that removes it, for the person.
+# 5. Names the desk items MSGFILE cites (`desk #N`), so their Taken line is posted in the same turn (desk #650).
 #
 # It never pushes and never runs the tests: the lead reads the merged CHANGELOG top and the diff, runs the suite at
 # nice 18, and pushes. Exit 0 landed; 2 a refusal before anything changed; 4 a conflict it would not resolve.
@@ -117,3 +118,9 @@ git -C "$target" log --oneline -1
 git -C "$CLONE" worktree unlock "$wt" 2>/dev/null || true
 rel=${wt#"$CLONE"/}
 echo "unlocked: to delete git -C $CLONE worktree remove $rel && git -C $CLONE branch -d $branch"
+
+# 5. desk items the landed message cites: post their Taken line in this same turn (desk #650, default applied).
+desk=$(grep -o -i -E 'desk #[0-9]+' "$msg" 2>/dev/null | grep -o -E '[0-9]+' | sort -un | tr '\n' ' ')
+if [ -n "$desk" ]; then
+    echo "desk: this landing cites desk item(s) $desk: post each one's **Taken:** line now (classes/desk/post.py), where the step was the lead's"
+fi

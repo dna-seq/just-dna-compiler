@@ -2,7 +2,7 @@
 # codex-build.sh: the lead's one launch for a Codex build of a roadmap item (desk #487, default applied 2026-12-01).
 #
 #   codex-build.sh prepare NAME BASE        make .worktrees/NAME on branch build/NAME off BASE, lock it,
-#                                           create data/interim, sync the workspace (niced)
+#                                           create data/interim, sync the workspace with the docs group (niced; desk #651)
 #   codex-build.sh brief WT ITEMFILE KEY=VALUE...
 #                                           write WT/data/interim/brief.md: codex-brief-preamble.md with its
 #                                           @KEY@ placeholders filled, then ITEMFILE; refuses an unfilled one
@@ -49,7 +49,7 @@ prepare)
     git -C "$CLONE" worktree add -q -b "build/$name" "$wt" "$base"
     git -C "$CLONE" worktree lock --reason "just-dna-compiler/lead: Codex build $name" "$wt"
     mkdir -p "$wt/data/interim"
-    (cd "$wt" && nice -n 18 uv sync -q --all-packages --group dev)
+    (cd "$wt" && nice -n 18 uv sync -q --all-packages --group dev --group docs)
     printf '%s\n' "$wt"
     ;;
 brief)

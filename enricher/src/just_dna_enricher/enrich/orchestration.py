@@ -32,7 +32,7 @@ from just_dna_format.resolution import ResolutionRow, source_loci_cell
 from just_dna_format.snapshot import release_label as snapshot_release_label
 from just_dna_format.spec import VariantRow
 from just_dna_format.vocab import ALLELE_PATTERN
-from just_dna_format.vrs import normalize_chrom, par_partner, refget_accession
+from just_dna_format.vrs import normalize_chrom, par_partner
 
 from just_dna_enricher import clinvar, ipd_imgt_hla
 from just_dna_enricher.answer_store import StoreSetting, answer_usage_lines, enrichment_answer_run
@@ -43,9 +43,10 @@ from just_dna_enricher.clinical import (
     ClinSigComparison,
     ClinSigConflict,
     ConcordanceRecord,
+    _compare_clin_sig,
+    _leftmost_spelling,
     answered_call_shift,
     clin_sig_concordance,
-    compare_clin_sig,
     concordance_notes,
     concordance_sentences,
     tautology_reason,
@@ -166,6 +167,7 @@ from just_dna_enricher.sequences import (
     SequenceProxy,
     SpellingCheck,
     SpellingVerdict,
+    _grch38_window,
     _indel_payloads,
     _spelled,
     held_by_one_run,
@@ -494,20 +496,6 @@ def enrich(
         for line in answer_usage_lines(result.answer_usage):
             logger.info("%s", line)
         return result
-
-
-def _grch38_window(
-    subsequence: Callable[[str, int, int], str | None],
-) -> Callable[[str, int, int], str | None]:
-    """GRCh38 reference bases over 1-based `[start, end]`, or `None` (offline, unreachable, off-table)."""
-
-    def read_window(chrom: str, start: int, end: int) -> str | None:
-        accession = refget_accession(chrom)
-        if accession is None or start < 1 or end < start:
-            return None
-        return subsequence(accession, start - 1, end)
-
-    return read_window
 
 
 def _settle_by_reference(
@@ -2139,6 +2127,8 @@ def _run_enrichment(
     clin_sig_conflicts: list[ClinSigConflict] = []
     clin_sig_not_checked: str | None = None
     clin_sig_comparison: ClinSigComparison | None = None
+    # The comparisons the cross-check counted as `no_record`, with why (RM518 part 1).
+    clin_sig_misses: list[tuple[str, str]] = []
     # Read once for the whole clinical pass, because both the two-way skip and every leg of the
     # concordance record ask the same licence table the same question.
     recorded_sources = read_sources_file(spec_dir)
@@ -2171,7 +2161,14 @@ def _run_enrichment(
             clin_sig_skip = "tautology"
             logger.info("ClinVar clin_sig cross-check not run: %s.", drafted_from_it)
         else:
-            comparison = compare_clin_sig(check_variants, check_rows, reference=clinvar_ref)
+            # A right-shifted indel is asked at its leftmost spelling, read with this run's
+            # sequence source, since ClinVar files it there (RM518); its cells stay as authored.
+            comparison, clin_sig_misses = _compare_clin_sig(
+                check_variants,
+                check_rows,
+                reference=clinvar_ref,
+                spelling=_leftmost_spelling(read_window),
+            )
             if comparison is None:
                 clin_sig_not_checked = "unusable_snapshot"
                 clin_sig_skip = "no_reference"
@@ -2903,6 +2900,7 @@ def _run_enrichment(
                 verify_clinsig=verify_clinsig,
                 clin_sig_compared=clin_sig_compared,
                 clin_sig_conflicts=clin_sig_conflicts,
+                clin_sig_misses=clin_sig_misses,
                 clin_sig_skip=clin_sig_skip,
                 clin_sig_detail=clin_sig_not_checked,
                 clinvar_ref=clinvar_ref,

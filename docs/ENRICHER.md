@@ -4388,6 +4388,22 @@ is *about* is taken from `effect_allele` when set, otherwise from the genotype a
 reference; when neither pins it down, the comparison falls back to the whole locus and reports only if
 **no** record there supports the authored call.
 
+**A right-shifted indel is asked at its leftmost spelling (RM518, S189).** ClinVar's VCF files an indel
+at its leftmost spelling, so a row `resolution.csv` records with `left_aligned` `false` (an authored
+`7:117559591 TCTT>T` for CFTR F508del, which ClinVar files as `7:117559590 ATCT>A`) is asked at the
+spelling `sequences.left_normalize` gives with the run's sequence source; its authored cells stay as
+written. The effect allele is chosen in the authored frame first. With no readable sequence the row is
+**not asked**, warned in both modes, and never counted as compared. This is `enrich()`'s ClinVar leg
+only: the public `compare_clin_sig`/`verify_clin_sig`, the CIViC legs and the PubMind leg still ask at
+the recorded spelling.
+
+**The record names what was not compared.** `clinical_significance`'s `subjects` counts compared values,
+so its `detail` adds, after the conflicts, the misses grouped by reason with examples by `variant_key`:
+"N authored clin_sig value(s) had no ClinVar record at their resolved coordinate, so they were not
+compared", "N … were not asked about: …" (the not-asked arm above), and "N … resolved to a locus naming
+no ALT to ask about". Before RM518 a module whose every value was compared and one where some found no
+record read alike.
+
 **What counts as a disagreement** is coarser than the vocabulary: `pathogenic` vs `likely_pathogenic`
 is a difference of confidence inside one conclusion, not a conflict, and anything paired with
 `uncertain_significance`/`conflicting`/`not_provided` is not a conflict either — ClinVar has no opinion
@@ -5161,6 +5177,14 @@ the VariationID. `just-dna-enricher assertions spec/`.
 and kept nothing. So a compiled module flattened a one-star single submission and a practice guideline
 to the same `clin_sig`, and every consumer that wanted the difference re-derived it. A number
 recomputed downstream is a place to drift (RM40/RM41, a fourth time).
+
+**A right-shifted indel is asked at its leftmost spelling (RM518).** A `resolution.csv` row whose
+`left_aligned` is `false` is asked at the spelling `sequences.left_normalize` gives, read through the
+sequence source `enrich()` builds when given none (built only when such a row is in scope). The written
+row keeps the resolved coordinate and the `variant_key` minted from it, so it joins the module as
+authored. With no readable sequence the allele is not asked and gets **no row**, never `not_found`, and
+the pass warns in both modes; a `not_found` row an earlier release wrote at the shifted spelling is
+withdrawn once the record is found, as any answered absence is.
 
 **It records; it does not adjudicate.** `clinical.verify_clin_sig` — comparing the *author's*
 `clin_sig` against ClinVar's — is untouched, and still warns in **both** modes on purpose, because

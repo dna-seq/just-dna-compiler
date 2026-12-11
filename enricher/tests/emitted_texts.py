@@ -50,6 +50,11 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("answer_store", "Continuing live", "test_answer_store.py"),
     Carried("answer_store", "Live lookups (answer store off)", "test_ensembl_rest_batch.py"),
     Text("answer_store", "stated no usable release. Bypassing the answer store for this run"),
+    Text(
+        "assertions",
+        "Clinical-assertion pass did not ask ClinVar about",
+        "test_rm518_shifted_indel_clinvar.py",
+    ),
     Text("assertions", "Clinical-assertion enrichment skipped"),
     Text("assertions", "ClinVar snapshot provisioning failed"),
     Text(
@@ -113,6 +118,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("clingen_allele", "ClinGen Allele Registry returned"),
     Text("clingen_allele", "ClinGen Allele Registry could not be consulted for"),
     Text("clinical", "ClinVar clin_sig cross-check skipped: no snapshot provisioned this run"),
+    Text("clinical", "ClinVar clin_sig cross-check did not ask about", "test_rm518_shifted_indel_clinvar.py"),
     Text("clinical", "the clin_sig cross-check is skipped"),
     Text("clinical", "compared against the whole locus"),
     Text("clinical", "its leg of the clin_sig concordance check reads unchecked"),

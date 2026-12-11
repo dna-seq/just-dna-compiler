@@ -3035,7 +3035,7 @@ the missing allele’s studies, and a further draft leaves `studies.csv` byte-fo
 
 ## RM518 — an authored right-shifted indel is asked of ClinVar at its own spelling, and the cross-check's miss is not in `verification.json`
 
-**Severity** medium · **Status** open — **a patch**, decided (proposed by triage 2026-12-10; placed by the pm 2026-12-10) ·
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-10, uncut** (proposed by triage 2026-12-10; placed by the pm 2026-12-10; triage-built) ·
 **Owner** enricher (`clinical.comparison_plan`, `assertions._alleles_from_resolution`,
 `enrich.verification_records`) · **Motivating case** S189 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator,
 2026-12-10, on 0.10.0) · *related* RM270, RM45, RM73, S120
@@ -3077,6 +3077,21 @@ not a minor (P3: a corrected derivation may ship in any release): no field, no v
 moved `clinical_assertions.csv` rows and the newly found conflicts are declared in the patch's CHANGELOG entry as a
 corrected derivation. The cross-check still never escalates under `strict` (`@clinsig-never-escalates`). Triage or the
 lead builds it.
+
+**Built (triage, 2026-12-10).** Private names only: `clinical._plan` (the plan with a per-ALT spelling map and the
+misses as `(variant_key, reason)`, built where `no_record` is counted), `_compare_clin_sig`, `_leftmost_spelling`,
+`_misses_detail`; `comparison_plan` and `compare_clin_sig` wrap them unchanged. `enrich()` passes the run's
+`read_window`; `enrich_clinical_assertions` builds the proxy `enrich()` builds when given none, only when a `false`
+row is in scope, asks at the respelled coordinate and writes the authored one; `_grch38_window` moved to
+`sequences`. The effect allele is chosen in the authored frame; a row with any undecidable target is not asked.
+Tests `enricher/tests/test_rm518_shifted_indel_clinvar.py` on real GRCh38 bases (`assets/grch38_rm518_cftr_window.json`):
+the S189 pair through `enrich()` (red on the old code: no conflict, `detail` `None`), the not-asked arm, an unjudged
+row asked as written, the assertion pass's row, a prior `not_found` withdrawn, and an offline lap 2 leaving lap 1's
+bytes. The cut adds `_correction("clinical_assertions.csv", "RM518")` to `DERIVATION_RECORDS`.
+
+**Residuals.** The CIViC refutation and citation legs and the PubMind concordance leg still ask at the recorded
+spelling (PubMind's indel alignment is not established, `pubmind_build`); the public `compare_clin_sig` and
+`verify_clin_sig` take no sequence source. Unfiled: the pm decides whether either is an item.
 
 # Not format scope
 

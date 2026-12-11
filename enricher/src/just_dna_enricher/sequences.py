@@ -510,6 +510,25 @@ def _left_align(
     return chrom, pos, ref, alt
 
 
+def _grch38_window(
+    subsequence: Callable[[str, int, int], str | None],
+) -> Callable[[str, int, int], str | None]:
+    """GRCh38 reference bases over 1-based `[start, end]`, or `None` (offline, unreachable, off-table).
+
+    Here rather than in `enrich` since RM518: the clinical-assertion pass reads the same window to find
+    the spelling ClinVar files a right-shifted indel under, and one way to read it keeps the two passes
+    asking the same question.
+    """
+
+    def read_window(chrom: str, start: int, end: int) -> str | None:
+        accession = refget_accession(chrom)
+        if accession is None or start < 1 or end < start:
+            return None
+        return subsequence(accession, start - 1, end)
+
+    return read_window
+
+
 def left_normalize(
     chrom: str,
     pos: int,

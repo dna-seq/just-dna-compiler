@@ -51,6 +51,11 @@ and an odd one the decided fixes.
   licence row, but the rows whose placement it supplies already write one (tests assert it); the walk is made to say
   so, and a verdict cell stays rowless, since the compiler's `sources_in_use` would call its row unused. It corrects a
   0.12-only entry. Decided under its entry.
+- **Preview and review, placed 2026-12-11 (the pm, the lead's ask, scope all built):** the consumers' preview runs
+  (an even minor, RELEASE_CYCLE step 6), by the askers only: just-module-creator (RM489, RM495, RM517) and the registry
+  (RM514–RM516), through the liaison, on `0.12` as it stands. A finding comes to the pm as a class before any fix. Time box
+  24 h from the ask: a silent consumer does not hold review round 1, and reads the candidate instead. Round 1 follows
+  the preview's fixes; round 2 only if round 1 finds a blocker. The cut also holds for the snapshot upload below.
 - **The hub's ClinVar snapshot is rebuilt with the VCV XML and published before the 0.12 cut** (the pm, 2026-12-10, the
   lead's ask). Without it, RM495's `assertion_method` column is absent from the snapshot every consumer drafts from, and
   0.12's headline drafting change does nothing outside this machine. Build it while this machine's 6.1 GB XML is still
