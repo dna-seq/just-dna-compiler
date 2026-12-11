@@ -276,6 +276,12 @@ panel_provenance:
   reference_sha256: sha256:8cc9d5366fb12f6674d56c06b103780dbb4caeac7d0eb067d82b03ecb066fe8d
 ```
 
+That run read `clinvar_2026-11-29`, the hub's ClinVar snapshot when it was made. Against `clinvar_2026-12-08`,
+rebuilt with ClinVar's VCV XML, the same dry run says `would add: variants.csv 98, studies.csv 443` and the block
+names `reference_sha256: sha256:cfdad8dd8215e51d385a34184fd20699dc840924182c14224bdf66d572e295e6`. Since 0.12 a
+draft leaves out the papers ClinVar marks only as a submitter's method;
+[Resolve, draft and enrich](ENRICHING.md#2-draft--rows-from-a-source) shows both runs.
+
 Pasted into a fresh copy of the example, with nothing drafted, the block validates, and `compile` prints the same
 `digest` and `content_signature` as the unedited example. The block sits outside both. The manifest
 carries it as `panel_provenance`, and `reverse` writes it back into `module_spec.yaml`. When

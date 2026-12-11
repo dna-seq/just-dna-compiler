@@ -364,12 +364,45 @@ gene_validity.csv False
 ('RM501', 'RM502', 'RM508')
 ```
 
+## 8. What 0.12 adds
+
+0.12 is open on its branch, and [its upgrade note](INTEGRATION_0_12.md) is a draft until the cut. Three things
+reach a consumer:
+
+- **One old-reader break.** The enricher's rsID check can record a new warning code,
+  `rsid_served_without_placement`, which a 0.11 `just-dna-format` refuses in `compilation.warnings_summary`.
+  Raise the format tier first, as before. Recompiled under 0.12, `apoe_epsilon` and `apoe_klvs_meta` keep the
+  `artifact.digest` they had under 0.11.
+- **`panel_provenance.genes_unmatched`** keeps a gene until a row under the block's `significance` names it, where
+  0.11 took one off for any row (RM517). The list is written when the panel is drafted, so a recompile moves no
+  block.
+- **`just_dna_format.vrs.REFSEQ_GRCh38`** maps a versioned RefSeq accession to the chromosome name the modules
+  use, so a host reading a VCF whose contigs are spelled `NC_000017.11` can join it with the format tier alone
+  (RM516):
+
+```python
+from just_dna_format.vrs import REFSEQ_GRCh38
+
+print(REFSEQ_GRCh38["NC_000017.11"], REFSEQ_GRCh38["NC_012920.1"], len(REFSEQ_GRCh38))
+print(REFSEQ_GRCh38.get("NC_000017.10"))
+```
+
+```text
+17 MT 25
+None
+```
+
+The table holds GRCh38's 25 primary accessions only, so a GRCh37 accession such as `NC_000017.10` answers
+`None`. [SCHEMAS.md](SCHEMAS.md#allele-identity--the-vrs-allele-id-05) has it beside `REFGET_GRCh38`.
+
 ## Where to go next
 
 - **[SCHEMAS.md](SCHEMAS.md)** — every model, every column, the vocabularies and the hash family.
 - **[MODULE_LIFECYCLE.md](MODULE_LIFECYCLE.md)** — where a module comes from and what a second version
   moves.
 - **[FAQ.md](FAQ.md)** — settled questions, keyed by the question you would actually ask.
+- **[Upgrading to 0.12](INTEGRATION_0_12.md)** (draft) — the 0.11 → 0.12 surface delta as it lands, finished at
+  the cut.
 - **[Upgrading to 0.11](INTEGRATION_0_11.md)** — the 0.10.0 → 0.11 surface delta, the old-reader breaks,
   the upgrade order and the known issues 0.11.0 ships with.
 - **[Upgrading to 0.10](history/INTEGRATION_0_10.md)** (archived) — the 0.9.0 → 0.10 surface delta, the

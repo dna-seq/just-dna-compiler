@@ -1482,8 +1482,8 @@ haplotypes. The wrong anchor is a real base, so the reference-allele check passe
 tolerance calls an indel's position difference undecided.
 
 So after the links have run, `placement.compare_placements` asks the two offline witnesses this tier
-holds, the ClinVar snapshot and ClinVar-GKM (`--clinvar-gkm-cache`, or `$JUST_DNA_CLINVAR_GKM_CACHE`;
-read locally, never downloaded by `enrich`), where they place every rsID this run placed. For each allele
+holds, the ClinVar snapshot and ClinVar-GKM (`--clinvar-gkm-cache`, `$JUST_DNA_CLINVAR_GKM_CACHE`, or the
+`clinvar_gkm` lane under the cache base; read locally, never downloaded by `enrich`), where they place every rsID this run placed. For each allele
 the first authority gave, the witness's counterparts are its alleles for that rsID on the same contig,
 within the window an indel can slide in, with the same kind of event (an insertion or deletion of the
 same length, or a substitution to the same bases). A counterpart is the same event when the spellings
