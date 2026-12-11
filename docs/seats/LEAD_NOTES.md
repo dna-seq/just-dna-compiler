@@ -57,8 +57,8 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 - **Reset 2026-12-11 ~06:40 CET** (d892a4c7 → next): handoff `~/lead-handoff-2026-12-11c.md`. **The pm placed round 1
   (649120883): O1 blocks (eutils-down rederive keeps a withdrawn; one lane-verdict function on desk #709's default, dbSNP
   wins in both modes), C1 all arms before the cut, both built on branches off `0.12`; S2 = RM525 a patch on main; S3,
-  O3, O4 = RM521-RM523 for 0.13; O5 = RM524 parked (filed f210d894). No round 2 unless these raise a new blocker.
-  Next: the three Codex builds, grok-read.sh's first real run on one (desk #649).**
+  O3, O4 = RM521-RM523 for 0.13; O5 = RM524 parked (filed f210d894). Round 2 (the last) runs on the merged candidate once
+  O1, C1 and RM525 land (the pm's correction 649120931). Next: the three Codex builds, grok-read.sh's first real run on one (desk #649).**
 - **0.12 review round 1 done (2026-12-11 ~06:00 CET, session d892a4c7, unattended):** `main` merged into `0.12` first
   (f809ff6f: RM518 was not in the branch; CHANGELOG kept both), pushed; schema 1369, enricher+compiler 8042 passed, the
   3 Open Targets cache reds only. Round 1 (four-leaf on f809ff6f): record `/home/mau/reviews/012-r1/CLASSES.md`,
