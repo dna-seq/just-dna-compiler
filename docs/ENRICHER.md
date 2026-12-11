@@ -4397,12 +4397,16 @@ written. The effect allele is chosen in the authored frame first. With no readab
 only: the public `compare_clin_sig`/`verify_clin_sig`, the CIViC legs and the PubMind leg still ask at
 the recorded spelling.
 
-**The record names what was not compared.** `clinical_significance`'s `subjects` counts compared values,
-so its `detail` adds, after the conflicts, the misses grouped by reason with examples by `variant_key`:
-"N authored clin_sig value(s) had no ClinVar record at their resolved coordinate, so they were not
-compared", "N … were not asked about: …" (the not-asked arm above), and "N … resolved to a locus naming
-no ALT to ask about". Before RM518 a module whose every value was compared and one where some found no
-record read alike.
+**The record names what was asked.** The CLI reports three counts. `compared` counts values compared
+with a ClinVar call, `no_record` counts questions ClinVar answered without a record to compare, and
+`not_asked` counts values the pass withheld. `not_asked_reasons` holds a `(variant_key, reason)` pair
+for each withheld value. The reasons are an indel with no readable sequence for its leftmost spelling
+(`not_asked`), a locus with no ALT (`no_alt`), and a claim without a resolved coordinate (`unresolved`).
+
+In `verification.json`, `clinical_significance.subjects` counts the questions actually put
+(`compared + no_record`). Its detail groups misses by reason and shows example keys. When every
+claim was withheld, the run records an `unsupported` skip with that detail. A module with no claim
+gets `nothing_to_check`. Either skip preserves an earlier finding while the authored bytes still match.
 
 **What counts as a disagreement** is coarser than the vocabulary: `pathogenic` vs `likely_pathogenic`
 is a difference of confidence inside one conclusion, not a conflict, and anything paired with
@@ -4483,7 +4487,7 @@ unmoved digest — and either half missing runs the check in full.
 look-up because deciding whether a value was still a copy *was* the look-up; the digest answers it
 offline, so there is nothing left for a mode to switch on. `EnrichmentResult.clin_sig_audit` and its
 copied/authored/no_record split are **gone** — what remains is `clin_sig_comparison`, carrying
-`compared`, `no_record` and the conflicts. `strict` still does not escalate a conflict into a failure;
+`compared`, `no_record`, `not_asked`, its reasons and the conflicts. `strict` still does not escalate a conflict into a failure;
 that is this check's standing exception and it is unchanged.
 
 **Why the digest is scoped to the column and not the row.** A ClinVar-drafted module *always* has
@@ -4516,7 +4520,7 @@ typed the `clin_sig`, nothing changes — that is the case this check exists for
 
 The check above counts its findings and, until 0.7, kept none of them. `clin_sig_concordance(variants,
 resolution_rows, *, reference, pubmind_reference=None, sources=None, spec_dir=None, checked_at=None,
-clinvar_comparison=None)` in `clinical.py` consults every authority and returns a `ConcordanceRecord`
+clinvar_comparison=None, clinvar_unusable=False)` in `clinical.py` consults every authority and returns a `ConcordanceRecord`
 whose two tables `concordance.write_concordance_tables` puts beside the spec. `enrich()` calls it once
 per run and commits both tables **at the gate**, so a refused `strict` run leaves none behind.
 
@@ -4530,6 +4534,11 @@ distinction is the whole tri-state: two empty tables are a claim (*nothing here 
 `None` says the question was never put. A caller must not write a file that says the first when the
 second happened, and `enrich()` writing nothing on `None` is what leaves an earlier record readable
 instead of overwriting it with a comparison nobody made.
+
+Each subject in the denominator was asked about by at least one authority. If PubMind contests a
+subject that the ClinVar pass withheld, its ClinVar detail row reads `unchecked`. This also applies
+when ClinVar answered other subjects in the same run. A failed ClinVar lookup keeps its release
+label and the concordance pass does not retry it at a different spelling.
 
 **An empty record is written only over a record already on disk (RM370).** Like every enricher
 sidecar, the pair goes through `layout.nothing_to_write`: zero rows and no file there writes
@@ -6473,8 +6482,10 @@ XML leaves unanswered.
 paper as a submitter's classification framework for one variation even when the same paper supplies
 evidence for another. The draft leaves out each link marked `only` and reports the number of links
 and distinct PMIDs. Links marked `partly` or `never` remain eligible. An unanswered role also remains
-eligible and is counted as unjudged. If every selected link is unanswered, the report names the XML
-rebuild command. Among eligible links, `--max-citations` still takes the narrowest papers first by
+eligible and is counted as unjudged. A citations build with a recorded `vcv_xml_sha256` used the
+VCV XML, so the report says the XML left those links without a role. When every selected link is
+unanswered and the readable release records no XML digest, the report gives the rebuild command.
+If the release cannot be read, the draft reports the unjudged links without guessing how the table was built. Among eligible links, `--max-citations` still takes the narrowest papers first by
 snapshot-wide breadth, breaking ties by PMID. RM494's broad-paper warning applies to drafted rows.
 
 The draft also reports selected panel variants that have no study row after this run, including on

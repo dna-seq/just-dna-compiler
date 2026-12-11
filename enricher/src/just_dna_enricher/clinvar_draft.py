@@ -1085,15 +1085,23 @@ def draft_gene_panel(
                 "submitter's assertion method (a classification framework), not evidence about the variant."
             )
         if draft.unjudged:
-            rebuild = ""
-            if all(role is None for group in roles.values() for role in group.values()):
-                rebuild = (
-                    " For this selection the table carries no assertion-method roles. Rebuild with "
-                    "`just-dna-enricher clinvar citations --vcv-xml PATH` or `--download-vcv-xml`."
-                )
+            release = read_release(reference)
+            provenance = ""
+            citations = (release.model_extra or {}).get("citations", {}) if release is not None else None
+            if isinstance(citations, dict):
+                digest = citations.get("vcv_xml_sha256")
+                if isinstance(digest, str) and digest.strip():
+                    provenance = " The VCV XML left these citation links without a role."
+                elif digest is None and all(
+                    role is None for group in roles.values() for role in group.values()
+                ):
+                    provenance = (
+                        " For this selection the table carries no assertion-method roles. Rebuild with "
+                        "`just-dna-enricher clinvar citations --vcv-xml PATH` or `--download-vcv-xml`."
+                    )
             warnings.append(
                 f"{draft.unjudged} citation link(s) kept unjudged: the citations table gives them no "
-                f"assertion-method role, so they were ranked and drafted as before RM495.{rebuild}"
+                f"assertion-method role, so they were ranked and drafted as before RM495.{provenance}"
             )
         broad = _broad_citations(draft.rows, breadth)
         if broad:

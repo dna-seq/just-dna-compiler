@@ -2248,6 +2248,7 @@ def _run_enrichment(
             spec_dir=spec_dir,
             checked_at=now_utc_iso(),
             clinvar_comparison=clin_sig_comparison,
+            clinvar_unusable=clin_sig_not_checked == "unusable_snapshot",
         )
     for line in concordance_sentences(clin_sig_record):
         # Warned in BOTH modes and escalated in neither (`@clinsig-never-escalates`), with more force

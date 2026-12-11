@@ -73,6 +73,13 @@ was still open when it landed. No schema moves and no authored column is added.
   only rows are off the predicate (a plain warning, never a refusal, `strict` included). Compile with 0.12 to clear it.
 - New format name: `just_dna_format.derive.under_panel_significance(effective, significance)`, which both tiers call.
 
+### Review round 1, C1
+
+- `EnrichmentResult.clin_sig_comparison` and the CLI distinguish `compared`, `no_record` and `not_asked`. The last is the length of `ClinSigComparison.not_asked_reasons`, a default-empty list of (variant key, reason) pairs on the in-memory result.
+- `clinical_significance.subjects` in `verification.json` now includes answered absences. An all-withheld run submits an `unsupported` skip with its reasons, preserving a previous finding for the same authored bytes. No authored claim gives `nothing_to_check`.
+- Concordance counts subjects asked by at least one leg. A contested subject withheld by ClinVar has an `unchecked` ClinVar call. `clin_sig_concordance(..., clinvar_unusable=True)` carries a failed lookup forward without querying the snapshot again.
+- `draft-panel` checks `release.json`’s `citations.vcv_xml_sha256` for unjudged links. A recorded digest means the XML left the links without a role. Rebuild advice requires a readable release with no XML digest and a selection without roles.
+
 ### Still to write at the cut
 
 - The rest of § 1 item by item, the upgrade order, the per-consumer lists and the known issues 0.12 ships with.

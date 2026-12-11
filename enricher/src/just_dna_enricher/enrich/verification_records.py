@@ -15,7 +15,7 @@ from just_dna_enricher.civic_refutation import (
     REFUTATION_WITHOUT_CLAIM,
     RefutationFinding,
 )
-from just_dna_enricher.clinical import ClinSigConflict, _misses_detail
+from just_dna_enricher.clinical import _MISS_NONE_HELD, ClinSigConflict, _misses_detail
 from just_dna_enricher.clinvar import clinvar_dataset_label
 from just_dna_enricher.currency import CurrencyCheck, summarize_currency
 from just_dna_enricher.grch37 import BuildDiagnosisResult
@@ -267,6 +267,7 @@ def _verification_records(
     # consumer needs to know *which* ClinVar the calls were weighed against — the same reason a
     # frequency row carries its `dataset`. `None` when the snapshot cannot state one, never a guess.
     clinvar_release = _clinvar_release(clinvar_ref)
+    asked_absences = sum(reason == _MISS_NONE_HELD for _, reason in clin_sig_misses)
     if clin_sig_compared is None:
         # The look-up did not run, and `clin_sig_skip` says which of the closed reasons applies. Keyed
         # on the *count being absent* rather than on re-testing the flags, so the record cannot claim a
@@ -281,16 +282,26 @@ def _verification_records(
                 source="clinvar",
             )
         )
+    elif clin_sig_compared == 0 and not asked_absences:
+        records.append(
+            skipped(
+                "clinical_significance",
+                "unsupported" if clin_sig_misses else "nothing_to_check",
+                detail=_misses_detail(clin_sig_misses),
+                source="clinvar",
+            )
+        )
     else:
         records.append(
             ran(
                 "clinical_significance",
-                subjects=clin_sig_compared,
+                subjects=clin_sig_compared + asked_absences,
                 findings=len(clin_sig_conflicts),
                 source="clinvar",
                 release=clinvar_release,
                 # The conflicts, then what was not compared and why (RM518): `subjects` counts the
-                # compared values only, so a miss is otherwise invisible here.
+                # asked values, so only this detail distinguishes an answered absence from a comparison
+                # and accounts for a value the run could not ask about.
                 detail="; ".join(
                     part
                     for part in (_clin_sig_detail(clin_sig_conflicts), _misses_detail(clin_sig_misses))

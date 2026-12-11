@@ -41,6 +41,18 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-11 — 0.12 review round 1, C1: ClinVar checks distinguish withheld questions from answered absences (a minor, for 0.12)
+
+The clin_sig result and CLI count values ClinVar was asked about separately from values the run
+could not place, and give the reason for withholding them. The verification denominator includes
+answered absences. A run that could ask nothing records a skip, so a previous finding over the same
+authored bytes survives. Concordance uses the subjects each authority actually checked. A ClinVar
+call can read `unchecked` on a subject that PubMind answered even when ClinVar answered other subjects.
+
+When a panel draft keeps citations with unknown roles, it reads the citations build's XML digest
+before suggesting a rebuild. If the build used the VCV XML, the warning says those links had no role
+in that XML. The eligible study rows stay the same.
+
 ## 2026-12-10 — RM519: the resolution pass declares dbSNP's history lane as a licence-row source (a minor, for 0.12)
 
 `DerivedProducer.release_lanes` for `resolution.csv` now names `(dbsnp, dbsnp_history)`, and the stopgap

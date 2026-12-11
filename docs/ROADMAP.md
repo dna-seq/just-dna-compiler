@@ -2501,7 +2501,19 @@ widens (a) to include variants ClinVar never cited and variants whose eligible l
 It reads existing and appended studies, or projected studies on a dry run, so a hand-added paper
 clears the finding. Option (b)’s authored study column was not built.
 
-**Residuals** RM520 (the study writer's dedup key drops `ref`; the new finding counts the second allele under "kept
+**Fixed in review round 1 (2026-12-11).** The drafter reads the XML digest for the citations build.
+A selection the XML left without roles keeps its links unjudged and receives no rebuild instruction.
+The other three C1 fixes correct RM518's shipped behaviour. The result and CLI count withheld
+questions separately, verification counts asked values and preserves a prior finding after an
+all-withheld run, and concordance records which authority actually asked about each subject.
+
+**Residuals** The separate clinical-assertion pass still reports its withheld indels only in its log.
+Exposing those keys on `ClinicalAssertionResult` needs a change in `assertions.py`, outside C1's file list.
+The comments on `EnrichmentResult.clin_sig_comparison` and orchestration's `clin_sig_misses` still
+describe the pre-C1 counts. At the cut the integration note still needs RM489, RM514, RM516 and
+RM519, the behaviour behind RM515's warning code, and reconciliation of its earlier RM495 snapshot
+and rebuild wording with the published snapshot and C1.
+RM520 (the study writer's dedup key drops `ref`; the new finding counts the second allele under "kept
 links wrote no row"). Not items: the hub's ClinVar snapshot has no role column until the lane is rebuilt with the
 VCV XML and published (until then every draft gets the "kept unjudged" line and the rebuild command), and study rows
 an earlier draft wrote on a method citation stay where they are, since drafting appends and never removes. The
