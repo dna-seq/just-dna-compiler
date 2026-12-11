@@ -46,6 +46,8 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **Reset 2026-12-11 ~04:30 CET** (7c70edd2 → next): handoff `~/lead-handoff-2026-12-11.md`. Next: the 2026-12-10 retro
+  (tally in the handoff), then desk #649's `.claude/grok-read.sh` (default applied; #650, #651 done and Taken).
 - **2026-12-10 ~23:45 CET (session 7c70edd2, unattended), the pm's 200d1357:**
   1. **ClinVar lane rebuilt as `clinvar_2026-12-08`** for the hub, before the 0.12 cut (the cut holds for it).
      A new label on purpose: a pulled cache follows the hub only when `dataset` differs (RM420). Inputs NCBI weekly
