@@ -54,6 +54,11 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **0.12 review round 1 (2026-12-11 ~05:20 CET, session d892a4c7, unattended):** `main` merged into `0.12` first
+  (f809ff6f: RM518 was not in the branch; CHANGELOG kept both). Schema 1369 passed; enricher+compiler 8042 passed, the
+  3 Open Targets corrupt-cache reds only; pushed. Round 1 reads f809ff6f: brief `~/reviews/012-r1-brief.md` (#652's fourth blocker test in it), scratch
+  `~/reviews/012-r1/` (root disk: /data is reformatted today), run by seats:consensus four-leaf, cursor-grok after if
+  the Cursor legs skip. **Next:** classes to the pm with `wait:`; no fix before the pm places them.
 - **Reset 2026-12-11 ~05:00 CET** (d9c43741 → next): handoff `~/lead-handoff-2026-12-11b.md`. The 2026-12-10 retro is
   done (desk #704); #649's script committed (1322e8c0, Taken; first real run on the next build). Kit pin v0.1.364.
   **Next: 0.12 review round 1, now**: the preview closed early, both askers found nothing (liaison 649098360), so the
