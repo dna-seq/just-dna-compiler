@@ -2867,15 +2867,15 @@ withdrawal and reports the subject. A placement-less warning now distinguishes a
 missing lane from an id absent from a named release. Best-effort reports a withdrawn meta-only
 member without creating a resolution row. RM519 has since declared the existing licence-row path.
 
-**Residuals** A lookup has no recorded-table input, so during an outage only re-derivation can
-return a withdrawal whose sole evidence is the previous row. The CLI help for
-`--dbsnp-history-cache` and the format description of `ResolutionRow.rsid_status` still describe
-the narrower RM515 lookup. The separate ENRICHER.md inventory for `unanchored_rsids` also needs
-to mention a re-supported live indel whose reference anchor cannot be read. SCHEMAS.md's warning
-vocabulary roster needs its count refreshed.
-The live placement writes its dbSNP authority explicitly. The shared link-to-authority registry
-still lacks that live link. The draft integration note still needs individual entries for RM489,
-RM514, RM516 and RM519 at the cut.
+The lead closed at the merge what the build named as left: the CLI help for `--dbsnp-history-cache`,
+`ResolutionRow.rsid_status`'s description and ENRICHER.md's `unanchored_rsids` entry now describe the
+lane read for every rsID in both modes; SCHEMAS.md's warning-code count is 93; and the link-to-authority
+registry names the live `dbsnp` link, with its release withheld in `LINKS_WITHOUT_A_RELEASE` for the
+reason the dbSNP placement witness carries none. A standalone lookup has no recorded table, so during an
+eutils outage with no lane it withholds the state; that is the outage rule, not a gap. INTEGRATION_0_12's
+missing entries (RM489, RM514, RM516, RM519) are the cut's, already in the lead's cut list.
+
+**Residuals** none
 
 ## RM516 — the GRCh38 RefSeq accession table is private, so a host maps `NC_` names through `just_dna_enricher._refseq`
 

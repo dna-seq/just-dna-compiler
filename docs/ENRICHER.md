@@ -1382,7 +1382,7 @@ gets no row. A later link's placement is recorded in `superseded_answers`, with 
 **Three more states are named since 0.8 (RM272)**, each an rsID that is also in `unresolved` and in
 exactly one of these lists, because each has a different remedy:
 
-- `unanchored_rsids` — live Ensembl or the dbSNP unsupported archive (offline placement, or the online rsID check's withdrawal, RM515) supplied a one-sided indel whose anchor base could not be read
+- `unanchored_rsids` — live Ensembl, the dbSNP unsupported archive (its withdrawal, in either mode, RM515), or a live dbSNP record that places an archived-unsupported id again (0.12 review round 1, O1) supplied a one-sided indel whose anchor base could not be read
   (RM268), so no row is written. **Transient**: re-run where the GRCh38 reference can be read.
 - `non_nucleotide_rsids` — every allele the snapshot and live Ensembl gave is not a base
   (`dbSNP_novariation`, `<.>`, an `N` run; RM271), and the row is written `not_found`. **Permanent**:
