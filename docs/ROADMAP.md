@@ -3006,7 +3006,73 @@ bytes. The cut adds `_correction("clinical_assertions.csv", "RM518")` to `DERIVA
 
 **Residuals.** The CIViC refutation and citation legs and the PubMind concordance leg still ask at the recorded
 spelling (PubMind's indel alignment is not established, `pubmind_build`); the public `compare_clin_sig` and
-`verify_clin_sig` take no sequence source. Unfiled: the pm decides whether either is an item.
+`verify_clin_sig` take no sequence source. Unfiled: the pm decides whether either is an item. `enrich_clinical_assertions` builds
+its own `SequenceProxy` and takes no sequence source, so offline it asks no right-shifted indel while `enrich --offline
+--sequence-uri fasta+file://` does: RM523.
+
+## RM521 — the optional ClinVar citation readers let a `duckdb` error escape the drafter after `variants.csv` is committed
+
+**Severity** low · **Status** open — **a minor, 0.13** (0.12 review round 1, class S3; placed by the pm, 2026-12-11) ·
+**Owner** enricher (`clinvar`, `clinvar_draft`) · **Motivating case** 0.12 review round 1 (Sol, by code; a real
+corrupt parquet not run) · *related* RM495, RM505, `@client-exception-contract`
+
+**What was seen.** `_citation_rows` (RM495's `assertion_method_for` reads through it), `citations_for` and
+`_citation_breadth` translate no `duckdb.Error`. `clinvar_draft` catches `ClinVarReferenceError` only (~1065), so a
+corrupt or unreadable citations sidecar raises the driver's error out of the drafter after `variants.csv` is written.
+The class is older than 0.12; RM495 adds an instance.
+
+**Direction.** One snapshot-read boundary that every optional reader goes through, translating the driver's error to
+the lane's could-not-ask arm; a test over every optional reader with a corrupt sidecar.
+
+## RM522 — the ClinVar citations build records the "latest" URL for a VCV XML it read from a local file
+
+**Severity** low · **Status** open — **a minor, 0.13** (0.12 review round 1, class O3; placed by the pm, 2026-12-11) ·
+**Owner** enricher (`clinvar_build`, `cli/clinvar_commands.py`) · **Motivating case** 0.12 review round 1 (Opus, ran)
+· *related* RM495, `@current-discovers-a-version-a-directory-pins`
+
+**What was seen.** `build_citations(vcv_xml=<local file>)` writes `vcv_xml_url` as the `…00-latest.xml.gz` default
+(~567), and the CLI does the same: provenance names a URL the bytes never came from. An older sibling: `source_url` for
+a local `--citations`. The signed-off `clinvar_2026-12-08` upload is not affected in substance: its `vcv_xml_sha256`
+pins the bytes.
+
+**Direction.** A URL is recorded only for bytes this build fetched from it; a local file records none (null).
+
+## RM523 — the clinical-assertion pass cannot be handed the run's sequence source
+
+**Severity** low · **Status** open — **a minor, 0.13** (0.12 review round 1, class O4; RM518's Residuals; placed by the
+pm, 2026-12-11) · **Owner** enricher (`assertions`, its CLI) · **Motivating case** 0.12 review round 1 (Opus, by code)
+· *related* RM518, `@flag-means-same`
+
+**What was seen.** `enrich_clinical_assertions` builds `SequenceProxy(offline=offline)` itself and takes no sequence
+URI, nor does its command. Offline it therefore asks no right-shifted indel at its leftmost spelling, while
+`enrich --offline --sequence-uri fasta+file://` does. ENRICHER.md states the limit.
+
+**Direction.** One sequence-source parameter shared with `enrich()`, meaning the same thing in both passes.
+
+## RM524 — two hand-kept rosters: the clin_sig miss reasons and the carried warning codes
+
+**Severity** low · **Status** open — **a minor, parked** (0.12 review round 1, class O5; parked by the pm,
+2026-12-11) · **Owner** enricher (`clinical`), compiler (`CARRIED_WARNING_CODES`) · **Motivating case** 0.12 review
+round 1 (Opus, by grep) · *related* RM518, RM515, `@registry-completeness`
+
+**What was seen.** `_misses_detail` lists the `_MISS_*` reasons as a literal tuple. `rsid_served_without_placement`
+is not in `CARRIED_WARNING_CODES`, and no compiler path emits it into `warnings_summary`: its old-reader break is
+listed in INTEGRATION_0_12 but unreachable today.
+
+**Parked until** a warning code goes unreported in a real run, or the roadmap has nothing else open.
+
+## RM525 — `offline` holds only for an exact `SequenceProxy`, so a pre-wrapped online FASTA proxy reads seqrepo
+
+**Severity** medium · **Status** open — **a patch** (0.12 review round 1, class S2; placed by the pm, 2026-12-11:
+beside RM504, rides 0.11.1 and merges into 0.12) · **Owner** enricher (`sequences`, `pgx_draft`) · **Motivating case**
+0.12 review round 1 (Sol, ran) · *related* RM504, `@flag-means-same`, `@gated-source-caches`
+
+**What was seen.** `sequences.py` (~462) converts only `type(...) is SequenceProxy`: an online FASTA proxy already
+wrapped, passed again with `offline=True`, comes back unchanged and online, and since RM504 it reads the contigs the
+FASTA does not bind from seqrepo. `pgx_draft.py:155` omits `offline=`, and its gate checks only `local_fasta`.
+
+**Direction.** `offline` outranks an injected proxy: decided inside the wrapper whatever the proxy's concrete type;
+`pgx_draft` passes `offline=`. A remote tripwire test over a plain, a pre-wrapped and a subclassed proxy.
 
 # Not format scope
 
