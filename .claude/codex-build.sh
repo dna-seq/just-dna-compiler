@@ -92,6 +92,9 @@ run)
     brief=$(cd "$(dirname "$brief")" && pwd)/$(basename "$brief")
     WT="$wt" BRIEF="$brief" OUT="$out" MODEL="$MODEL" setsid nohup sh -c '
         cd "$WT" || exit 1
+        # Every credential the enricher reads is blanked for the build (RM526: a pytest diagnostic printed the
+        # NCBI key from .env into a Codex session). An exported "" wins over .env (`@credential-where-read`).
+        NCBI_API_KEY= PHARMVAR_API_KEY= ALPHAGENOME_API_KEY= HF_TOKEN= JUST_DNA_SNAPSHOT_PROXY_TOKEN= \
         UV_CACHE_DIR="$WT/data/interim/uv-cache" UV_NO_SYNC=1 nice -n 18 codex exec -p secrets-denied \
             -m "$MODEL" -s workspace-write -C "$WT" --ephemeral -o "$OUT/codex-build.txt" \
             "$(cat "$BRIEF")" > "$OUT/codex-build.log" 2>&1
