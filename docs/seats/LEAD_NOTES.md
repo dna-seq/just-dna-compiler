@@ -57,7 +57,11 @@ The lead's working state, rewritten to the present before each reset. Last rewri
      steps 5-6 (649078681); **placed (649078862): preview yes**, askers just-module-creator and the registry through
      the liaison (asked 649079103), **24 h box** from the liaison's ask; findings to the pm as classes; review round 1
      after the preview's builds or the box; round 2 only on a round-1 blocker. Docs pass running (agent, worktree
-     `012-docs`, branch build/012-docs, unpushed); gate: the one new warning code `rsid_served_without_placement` is in
+     `012-docs`) **merged into 0.12 (0142d932)**; schema tests 1369 passed. **At the ClinVar upload:** COMPILING's HBB
+     block (460 rows), ENRICHING's hub-label sentence, the remote-read release and revision. **At the cut:** compiler_version
+     in COMPILING's manifest block, CONSUMING §8's unchanged-digest claim re-checked, index.md's 'Coming from' line,
+     `archive-note 0.11`, DERIVATION_RECORDS 0.12.0 (RM518, RM520 corrections). HFE re-derive now writes
+     `clinvar+clinvar_gkm` (lane present), recorded in ENRICHING. Gate: the one new warning code `rsid_served_without_placement` is in
      INTEGRATION_0_12. Kit pin v0.1.363.
   2. **RM520 landed** (fd4c99cf; main into 0.12 d009745b). Was: (patch on main, mine; triage builds RM518, agreed 649054369): worktree `main-rm520` (locked), brief
      in its `data/interim/brief.md`, Codex build running (out: scratchpad `rm520-build`). Then QC, full enricher
