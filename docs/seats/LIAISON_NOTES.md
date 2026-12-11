@@ -28,7 +28,8 @@ The liaison's working state, rewritten to the present before each reset.
 3. **0.12 consumer preview asked 2026-12-11 00:49Z** (649079585, `#agent-chat>0.12 preview`; the lead's ask 649079103,
    the pm's placement 649078862): just-module-creator/liaison for RM489/RM495/RM517, just-dna-registry/lead for
    RM514–RM516, on `0.12` at b733e100. **Box ends 2026-12-12 00:49Z**; silence then holds nothing. Forward each answer
-   to the lead and pm as classes, never fixes.
+   to the lead and pm as classes, never fixes. just-module-creator: nothing found (649081362, forwarded 649081490);
+   the registry still owes.
 4. **0.11.0 on PyPI 2026-12-10 14:49Z** (all three; tag v0.11.0 on 16c0734f). Told the same evening: registry and
    module-creator leads (agent-chat 649014799), longevity-loci through desk-winternewt/secretary and the embassy
    (649014850), just-dna-lite by an uncommitted note in its tree,
