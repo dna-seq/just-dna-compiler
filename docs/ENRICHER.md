@@ -4405,10 +4405,11 @@ with a ClinVar call, `no_record` counts questions ClinVar answered without a rec
 for each withheld value. The reasons are an indel with no readable sequence for its leftmost spelling
 (`not_asked`), a locus with no ALT (`no_alt`), and a claim without a resolved coordinate (`unresolved`).
 
-In `verification.json`, `clinical_significance.subjects` counts the questions actually put
-(`compared + no_record`). Its detail groups misses by reason and shows example keys. When every
-claim was withheld, the run records an `unsupported` skip with that detail. A module with no claim
-gets `nothing_to_check`. Either skip preserves an earlier finding while the authored bytes still match.
+In `verification.json`, `clinical_significance.subjects` counts the compared values, as before 0.12.
+Its detail groups the answered absences and the withheld values by reason and shows example keys
+(`ClinSigComparison.not_asked` is the withheld count). When every claim was withheld, the run records
+an `unsupported` skip with that detail, which preserves an earlier finding while the authored bytes
+still match. A module with no claim still records `ran` with zero subjects (RM527).
 
 **What counts as a disagreement** is coarser than the vocabulary: `pathogenic` vs `likely_pathogenic`
 is a difference of confidence inside one conclusion, not a conflict, and anything paired with

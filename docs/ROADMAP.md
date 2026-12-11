@@ -3174,6 +3174,22 @@ forms and the public `draft_gene` entry. The patch adds no public API or warning
 
 **Residuals** none.
 
+## RM527 — `clinical_significance` records `ran` with zero subjects for a module with no authored `clin_sig`
+
+**Severity** low · **Status** open — **a minor**, for the pm to size (the lead, 2026-12-11, from 0.12 review round 1's
+C1 build) · **Owner** enricher (`enrich/verification_records`) · **Motivating case** C1's build turned this into a
+`nothing_to_check` skip, which rewrote the `verification.json` of every module with no `clin_sig` claim (a test pinning
+0.8.10's bytes went red); the lead kept C1 to the finding it was filed for · *related* `@tautology-zero`, C1
+
+**What was seen.** A module whose `variants.csv` authors no `clin_sig` gets `clinical_significance` as
+`ran(subjects=0, findings=0)`, a check that could not fail reporting a zero (`@tautology-zero`). C1 fixed the harmful
+case, every authored value withheld, where the empty `ran` replaced an earlier finding.
+
+**Direction.** A `nothing_to_check` skip, as the other checks with no subject write; it moves every such module's
+`verification.json` bytes once, so it belongs in a minor with an INTEGRATION line, never a round fix.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

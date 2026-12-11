@@ -288,7 +288,7 @@ def test_s189_through_enrich_the_shifted_benign_is_a_conflict(
 def test_a_value_clinvar_holds_nothing_for_is_named_in_the_record(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An answered absence counts toward subjects, and only the detail identifies it as a miss."""
+    """Part 1: `subjects` counts the compared values, so a miss is said in `detail` or nowhere."""
     spec = _spec(tmp_path, "benign")
     empty = tmp_path / "empty"
     (empty / "data").mkdir(parents=True)
@@ -298,7 +298,7 @@ def test_a_value_clinvar_holds_nothing_for_is_named_in_the_record(
     )
     _enrich(spec, empty, monkeypatch)
     record = _record(spec, "clinical_significance")
-    assert (record["subjects"], record["findings"]) == (len({_variant().variant_key}), 0)
+    assert (record["subjects"], record["findings"]) == (0, 0)
     variant_key = _variant().variant_key
     assert record["detail"] == (
         "1 authored clin_sig value(s) had no ClinVar record at their resolved coordinate, so they were not "
@@ -484,14 +484,18 @@ def test_a_partly_asked_run_counts_the_answered_absence_and_names_the_withheld_v
         (_variant(locus=LEFTMOST).variant_key, "no_record")
     }
     record = _record(spec, "clinical_significance")
-    assert record.get("skipped") is None and record["subjects"] == len(comparison.subjects)
+    # An answered absence is a question put, so the record is `ran`; `subjects` counts compared values
+    # (C1 keeps that count), and the detail names both the absence and the withheld value.
+    assert record.get("skipped") is None and record["subjects"] == comparison.compared
     assert "had no ClinVar record" in record["detail"] and "were not asked about" in record["detail"]
 
 
-def test_no_authored_claim_has_nothing_to_check(tmp_path: Path) -> None:
+def test_no_authored_claim_keeps_its_record_as_it_was(tmp_path: Path) -> None:
+    """C1 leaves a module with no claim on the record it always wrote; RM527 is whether it should skip."""
     spec = _spec(tmp_path, clin_sig="")
     enrich(spec, offline=True, clinvar_cache=_snapshot(tmp_path))
-    assert _record(spec, "clinical_significance")["skipped"] == "nothing_to_check"
+    record = _record(spec, "clinical_significance")
+    assert (record["skipped"], record["subjects"], record["findings"]) == (None, 0, 0)
 
 
 def test_concordance_does_not_retry_an_unusable_clinvar_at_the_recorded_spelling(
@@ -509,15 +513,19 @@ def test_concordance_does_not_retry_an_unusable_clinvar_at_the_recorded_spelling
     assert attempts == [LEFTMOST]
 
 
-def test_no_eligible_claim_leaves_both_provisioned_legs_unchecked(
+def test_a_claim_with_no_resolved_allele_leaves_both_provisioned_legs_unchecked(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
+    """Claims nobody could ask about are `unchecked`; a module with no claim keeps its consulted, empty legs."""
     pubmind = _pubmind(tmp_path / "pubmind", [(*SHIFTED, "PV1", "Pathogenic", "0.9", "2")])
+    snapshot = _snapshot(tmp_path)
     with caplog.at_level(logging.INFO, logger="just_dna_enricher.clinical"):
-        record = clin_sig_concordance([], [], reference=_snapshot(tmp_path), pubmind_reference=pubmind)
+        record = clin_sig_concordance([_variant()], [], reference=snapshot, pubmind_reference=pubmind)
     assert record is None
-    assert "no authored clin_sig value to ask about" in caplog.text
+    assert "no resolved coordinate to ask about" in caplog.text
     assert "no resolved allele to ask about" in caplog.text
+    empty = clin_sig_concordance([], [], reference=snapshot, pubmind_reference=pubmind)
+    assert empty is not None and {leg.state for leg in empty.legs} == {"consulted"}
 
 
 def test_one_batch_partitions_compared_absent_and_withheld_values(tmp_path: Path) -> None:

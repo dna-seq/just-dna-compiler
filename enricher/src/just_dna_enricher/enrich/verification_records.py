@@ -282,11 +282,15 @@ def _verification_records(
                 source="clinvar",
             )
         )
-    elif clin_sig_compared == 0 and not asked_absences:
+    elif clin_sig_compared == 0 and not asked_absences and clin_sig_misses:
+        # Claims existed and every one was withheld (0.12 review round 1, C1): a skip, so the merge keeps
+        # an earlier record's finding instead of replacing it with an empty `ran`. A module with no claim
+        # at all keeps writing the `ran(subjects=0)` it always wrote (RM527 asks whether that should be
+        # a skip too); changing it here would rewrite every such module's verification.json.
         records.append(
             skipped(
                 "clinical_significance",
-                "unsupported" if clin_sig_misses else "nothing_to_check",
+                "unsupported",
                 detail=_misses_detail(clin_sig_misses),
                 source="clinvar",
             )
@@ -295,13 +299,13 @@ def _verification_records(
         records.append(
             ran(
                 "clinical_significance",
-                subjects=clin_sig_compared + asked_absences,
+                subjects=clin_sig_compared,
                 findings=len(clin_sig_conflicts),
                 source="clinvar",
                 release=clinvar_release,
                 # The conflicts, then what was not compared and why (RM518): `subjects` counts the
-                # asked values, so only this detail distinguishes an answered absence from a comparison
-                # and accounts for a value the run could not ask about.
+                # compared values only, as before C1, so this detail is what names the answered absences
+                # and the values the run could not ask about.
                 detail="; ".join(
                     part
                     for part in (_clin_sig_detail(clin_sig_conflicts), _misses_detail(clin_sig_misses))

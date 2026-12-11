@@ -77,8 +77,9 @@ was still open when it landed. No schema moves and no authored column is added.
 
 - `EnrichmentResult.clin_sig_comparison` and the CLI distinguish `compared`, `no_record` and `not_asked`. The last is the length of `ClinSigComparison.not_asked_reasons`, a default-empty list of (variant key, reason) pairs on the in-memory result.
 - `ClinicalAssertionResult.not_asked` (default empty) lists the `variant_key`s the clinical-assertion pass could not ask ClinVar about (RM518's unreadable leftmost spelling), apart from `missing` and `covered`.
-- `clinical_significance.subjects` in `verification.json` now includes answered absences. An all-withheld run submits an `unsupported` skip with its reasons, preserving a previous finding for the same authored bytes. No authored claim gives `nothing_to_check`.
+- `clinical_significance` in `verification.json`: `subjects` still counts compared values, as in 0.11. A run whose authored values were all withheld (none asked) now writes an `unsupported` skip with its reasons, so the merge keeps an earlier record's finding; before, it wrote an empty `ran` that replaced it. A module with no authored `clin_sig` writes the same record as before (RM527 asks whether that should be a skip).
 - Concordance counts subjects asked by at least one leg. A contested subject withheld by ClinVar has an `unchecked` ClinVar call. `clin_sig_concordance(..., clinvar_unusable=True)` carries a failed lookup forward without querying the snapshot again.
+- New format name: `just_dna_format.snapshot.release_block(release, name)`, the reader of a block a second half wrote into `release.json`.
 - `draft-panel` checks `release.json`’s `citations.vcv_xml_sha256` for unjudged links. A recorded digest means the XML left the links without a role. Rebuild advice requires a readable release with no XML digest and a selection without roles.
 
 ### Still to write at the cut

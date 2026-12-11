@@ -124,7 +124,6 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("clinical", "compared against the whole locus"),
     Carried("clinical", "no resolved coordinate", "test_rm518_shifted_indel_clinvar.py"),
     Text("clinical", "its leg of the clin_sig concordance check reads unchecked"),
-    Carried("clinical", "no authored clin_sig value to ask about", "test_rm518_shifted_indel_clinvar.py"),
     Carried("clinical", "no resolved allele to ask about", "test_rm518_shifted_indel_clinvar.py"),
     Text("clinical", "no authority could be consulted"),
     Text("clinpgx", "ClinPGx cross-check skipped: the module carries no pharm_variants.csv."),

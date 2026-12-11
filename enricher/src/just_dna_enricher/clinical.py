@@ -459,6 +459,7 @@ class ClinSigComparison:
 
     @property
     def not_asked(self) -> int:
+        """How many authored values were withheld, never asked: `len(not_asked_reasons)` (C1)."""
         return len(self.not_asked_reasons)
 
     def __str__(self) -> str:
@@ -1091,7 +1092,9 @@ def clin_sig_concordance(
     so the leg keeps the snapshot label and never retries the comparison at the recorded spelling.
     """
     recorded_sources = list(sources) if sources is not None else []
-    plan, wanted, _no_alt = comparison_plan(variants, resolution_rows)
+    plan, wanted, misses = _plan(
+        variants, resolution_rows, authored=lambda variant: variant.effective_clin_sig, spelling=None
+    )
 
     # ── the legs, walked from AUTHORITY_ORDER so the record cannot silently lose one ──────────────
     clinvar_dataset = clinvar_dataset_label(reference)
@@ -1123,12 +1126,14 @@ def clin_sig_concordance(
                 clinvar_dataset,
                 "no ClinVar snapshot was provisioned, or the one present would not answer",
             )
-        elif not comparison.subjects:
+        elif not comparison.subjects and comparison.not_asked_reasons:
+            # Claims existed and none could be put: say so. A module with no claim at all keeps the
+            # consulted, empty leg it always had, which is what clears or vindicates an earlier record.
             outcomes[CLINVAR_AUTHORITY] = AuthorityLegOutcome(
                 CLINVAR_AUTHORITY,
                 "unchecked",
                 clinvar_dataset,
-                _misses_detail(comparison.not_asked_reasons) or "no authored clin_sig value to ask about",
+                _misses_detail(comparison.not_asked_reasons),
             )
         else:
             outcomes[CLINVAR_AUTHORITY] = AuthorityLegOutcome(CLINVAR_AUTHORITY, "consulted", clinvar_dataset)
@@ -1148,7 +1153,7 @@ def clin_sig_concordance(
             "no PubMind snapshot was provisioned; it is operator-built and nothing provisions it "
             "for you (`just-dna-enricher pubmind build`)",
         )
-    elif not wanted:
+    elif not wanted and misses:
         outcomes[PUBMIND_AUTHORITY] = AuthorityLegOutcome(
             PUBMIND_AUTHORITY, "unchecked", pubmind_dataset, "no resolved allele to ask about"
         )
