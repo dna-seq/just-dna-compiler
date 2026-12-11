@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-10 23:40 CET (every 0.12 item landed; RM520 filed). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-11 07:10 CET (O1 landed; round 2 is the pm's). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -54,6 +54,16 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **O1 landed 2026-12-11 ~07:10 CET (session 1f80f3a5, unattended): every round-1 blocker is on `0.12`** (a84bd3ab,
+  pushed). QC on top of Codex's build: residuals closed (f09db369: `dbsnp` link in the authority registry with its
+  release withheld, SCHEMAS count 93, three descriptions); 367f6b58 keeps a recorded withdrawal nothing decides (carry
+  reason `withdrawal_undecided`) and keeps Ensembl's placement when a live dbSNP record places nothing on the primary
+  assembly; COMPILER.md's catalogue and carried table name `rsid_currency_disagrees`. Suites: schema 1369, enricher+
+  compiler 8100, the 3 Open Targets reds only; strict docs green. The #709 switch flipped reddens only the
+  Ensembl-places cells. pm told (649132939: two new surfaces, `source=dbsnp`, lookup no longer raising on an outage).
+  Worktree `012-o1` unlocked: `git -C /data/sources/just-dna-compiler worktree remove .worktrees/012-o1`.
+  **Next: the pm starts round 2 (the last) on a84bd3ab; then the cut** (INTEGRATION_0_12 still lacks RM489, RM514,
+  RM516, RM519, part of RM515; release RM527's reservation at the 0.12 merge into main).
 - **Reset 2026-12-11 ~10:50 CET** (d3c9c187 → next): handoff `~/lead-handoff-2026-12-11d.md`. **RM525, RM526 landed on
   main and merged into 0.12; C1 landed into 0.12 (712b30e1); 0.12 pushed at 0eba11c0.** RM526: the NCBI key was printed
   by EutilsSettings' repr and eutils error text; O1's Codex build sent it to OpenAI; **desk #711** asks the person about
