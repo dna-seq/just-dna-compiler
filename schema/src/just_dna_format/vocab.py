@@ -1724,6 +1724,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "resolution_skipped_cross_build",  # resolution is GRCh38-bound and this module is not (RM15)
         "positional_identity_contradicted",  # a positional row's authored identity the table disagrees with
         "positional_rows_unjoinable",  # positional rows with no chrom+start, so they join by rsID only
+        "rsid_currency_disagrees",  # live dbSNP places an id the history snapshot lists as unsupported
         "rsid_served_without_placement",  # eutils serves the id without a GRCh38 placement
         "rsid_unresolved",  # an rsID the resolution table does not place
         "rsid_without_resolution_label",  # coordinate-authored rows the table knows no rsID for
@@ -1849,6 +1850,7 @@ CARRIED_WARNING_CODES: frozenset[str] = frozenset(
         "resolution_skipped_cross_build",
         "contig_ploidy_undecidable",
         "rsid_expanded_to_multiple_loci",
+        "rsid_currency_disagrees",  # a later live placement is a change at the source
         "locus_hosting_undecidable",
         "vrs_id_unverifiable",
         "vrs_coverage_incomplete",

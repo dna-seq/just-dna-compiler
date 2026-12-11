@@ -118,7 +118,9 @@ def test_withdrawn_is_a_real_state_that_the_live_api_cannot_produce() -> None:
     """Kept in the vocabulary deliberately: the live esummary records tested here never produce it.
 
     Since RM515 the history lane does, for a served placement-less id it lists as unsupported
-    (`test_dbsnp_history.py`); a record that is absent or placed stays out of its reach.
+    (`test_dbsnp_history.py`). The records below have no such archive evidence. With the lane
+    installed, its membership can distinguish a withdrawal from the live API's ambiguous absence.
+    A placed live record has priority over an older unsupported entry.
 
     Two reasons it earns a slot rather than being dropped: a curator who has established a retraction
     can record it in `resolution.csv` and have the tooling honour it, and a future source that *can*

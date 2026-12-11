@@ -515,7 +515,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `ensembl` | live Ensembl REST (the beta GraphQL leg was retired on 2026-11-04), tenacity | `httpx`, `tenacity` |
 | `key_compare` | **0.9** (the RM430 follow-up): how each keyed function compares a key with a cell on every route, `KeyCompare` (`fold` by `gene_key`, `separator` for a joined cell) and `EXACT`, and `KEY_COMPARES`, the one registry by lane, table and column that the keyed functions' local SQL and the remote holder both read (`lane_compare`). A leaf | format (`spelling`, `vrs`) |
 | `dbsnp_history_build` | `dbsnp_history_build.build_snapshot` projects dbSNP's merged and unsupported archives into two lookup tables | DuckDB, format snapshot |
-| `dbsnp_history` | `lookup_history` returns `HistoryAnswers`. `dbsnp_history.logger` reports unavailable history and groups misses by cause. The lookup reads those tables for offline Ensembl misses and looks up final merge targets in Ensembl; `currency_history` returns `HistoryRecords` (the lane's merged and unsupported records for the asked ids, under one release label) and answers the rsID check for a record dbSNP serves without a placement (`identifiers.history_status` reads its state; `place_unsupported` places an unsupported id at its archived alleles with the reason `UNSUPPORTED_REASON`, for both modes), online and offline, and `lookup_variant`'s currency leg (RM515) | DuckDB, resolver |
+| `dbsnp_history` | `lookup_history` returns `HistoryAnswers`. It checks `currency_ids` for withdrawals, including ids already `placed`, and resolves final merge targets for Ensembl misses. `currency_history` returns the asked ids' `HistoryRecords` with the archive release. `identifiers.history_status` reads the lane's state alone. Lookup and enrichment weigh that evidence against esummary. `place_unsupported` places the archived alleles and `UNSUPPORTED_REASON` gives the reason. `dbsnp_history.logger` groups misses by cause and reports unreadable history. | DuckDB, resolver |
 | `ensembl_rsid_index_build` | **0.9** (RM431 ask 4): the Ensembl rsID index, rsID → (chrom, start) sorted by rsID, built in duckdb from the split core on disk (`build_rsid_index`), and `core_pin`, what an index pins of its core (the manifest's `release_id` and a digest of its attested `data/` files). A derived lane, local only; `resolver.lookup_loci` reads it | `duckdb`, `locations` |
 | `upload` | publisher surface — push a compiled module or a reference snapshot to HF (`[dev]`) | `huggingface_hub` (lazy) |
 | `litvar` | RM167: LitVar2/PubTator3 literature coverage per locus, **with the tier that answered** (allele node / position node / absent). Reports only; writes no row and no `SourceRow` | `httpx`, `tenacity`, `clingen_allele` |
@@ -5494,15 +5494,20 @@ module perfectly well-formed and quietly out of date.
   under two keys, IL6R's rs8192284 merged into rs2228145, hides a disagreement as a difference, and NCBI
   is where it shows. Those ids are asked and reported (`stale_rsids`, and the usual ladder), never resolved:
   no `resolution.csv` row is written for an id the module does not carry.
-  Since 0.12, if dbSNP serves the requested id with `merged_sort=0` and both `chrpos` and `spdi`
-  empty, the check reads the installed `dbsnp_history` lane. An unsupported record gives
-  `withdrawn` and the snapshot release. Enrichment uses the same historical placement and row writer
-  as offline enrichment, even when live Ensembl offers coordinates. Validate and compile refuse the
-  recorded withdrawal in either mode. Without an unsupported record, the state stays `live` with
-  warning code `rsid_served_without_placement`. The id may be current with no GRCh38 contig placement
-  or may have become unsupported after the lane's build. `cache pull --only dbsnp_history` supplies
-  the snapshot used to distinguish them. The warning is available on the returned rsID status and in
-  `EnrichmentResult.rsid_warnings`, and counts as a currency finding.
+  Since 0.12, enrichment and lookup apply one currency rule to the history lane and the available
+  esummary answer. In both modes an unsupported record outranks an Ensembl placement. Enrichment
+  writes the archived alleles, withdrawal and release, and validate and compile refuse the row.
+  If live dbSNP places the id again, enrichment uses the live placement and reports both answers
+  under `rsid_currency_disagrees`. The row records `dbsnp` as its source and authority. If the
+  live record gives only a chromosome position, the row carries that position with empty alleles.
+  A withdrawal found only in a meta member appears in `stale_rsids` in best-effort mode and
+  refuses in strict mode.
+  When eutils serves the id with empty `chrpos` and `spdi` and history cannot establish a withdrawal,
+  the state stays `live`. The `rsid_served_without_placement` warning names the checked release
+  when it does not list the id. The id may be current but unplaced or may have become unsupported
+  after that release. When the lane is absent or unreadable the warning gives
+  `cache pull --only dbsnp_history`. Both coded findings travel on the returned rsID status and
+  in `EnrichmentResult.rsid_warnings`.
 - **Traits and gene symbols** are module-level with no sidecar column to fill, so they get their own
   command, `just-dna-enricher check-identifiers`. HGNC uses the **exact** `fetch/symbol` and
   `fetch/prev_symbol` endpoints, never `search/` — `search/BRCA1` is fuzzy and returns 19 hits including
@@ -5526,13 +5531,16 @@ both readings and asserts neither. Guessing "typo" would send an author to fix t
 
 **Lookup currency (RM515, 0.12).** `lookup_variant(rsid=…, dbsnp_history_cache=…)` reads the
 same history lane in either mode. An offline lookup can report a withdrawal or a merge with its
-release. A lane miss leaves currency unset offline. Online, a history-confirmed placement-less
-record has the same withdrawal status. If eutils and the lane give conflicting states or merge
-targets, the findings name both answers and `rsid_status` stays unset. A historical merge with
-several final targets offers no single replacement.
+release. A lane miss leaves currency unset offline. During an eutils outage a history withdrawal
+still answers the currency question. With no such answer a fresh Ensembl placement has no currency
+state, and a re-derivation keeps an existing withdrawal verbatim and names the subject. Lookup
+takes no recorded table. A live dbSNP placement supersedes an archived withdrawal because only
+the online request received that newer evidence. Other conflicting states or merge targets are
+reported together and lookup withholds the status. A historical merge with several final targets
+offers no single replacement.
 
-**Offline history (RM501).** When the Ensembl snapshot has no record for an rsID and the other
-local links leave it unresolved, enrichment asks the installed dbSNP history lane. A merge places
+**Offline history (RM501).** Enrichment checks unsupported membership for fresh rsIDs, including
+ids the Ensembl snapshot places. When a snapshot miss is still unresolved, a merge places
 the authored rsID using the final target's Ensembl coordinates. If several targets have placements,
 the row stays ambiguous. It keeps the recorded current target when available, otherwise it takes the
 lowest rs-number among candidates the authored genotype can host. The full candidate list travels in `rsid_alternates`. An unsupported

@@ -364,7 +364,8 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("enrich.orchestration", "clin_sig concordance"),
     Text("enrich.orchestration", "clin_sig answers"),
     Text("enrich.orchestration", "clin_sig answers"),
-    Text("enrich.orchestration", "dbSNP rsID check failed"),
+    Text("enrich.orchestration", "recording only answered rsID verdicts", "test_dbsnp_history.py"),
+    Carried("enrich.orchestration", "dbSNP could not be asked about", "test_dbsnp_history.py"),
     Text("enrich.orchestration", "Stale rsID —"),
     Text(
         "enrich.orchestration", "the live dbSNP currency check requires a connection", "test_dbsnp_history.py"
@@ -482,7 +483,9 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("gwas", "association(s) the Catalog published without an id"),
     Text("gwas", "GWAS pass withheld the effect columns of"),
     Text("gwas", "GWAS association"),
-    Carried("identifiers", "current but placed on no GRCh38 contig", "test_dbsnp_history.py"),
+    Carried("identifiers", "dbsnp_history reports", "test_dbsnp_history.py"),
+    Carried("identifiers", "no readable dbsnp_history lane", "test_dbsnp_history.py"),
+    Carried("identifiers", "does not list this rsID", "test_dbsnp_history.py"),
     Text("identifiers", "merged_sort=1 but snp_id is the requested id"),
     Text("identifiers", "rsID(s): %s", "test_dbsnp_history.py"),
     Text("identifiers", "The PGS Catalog's release record could not be read"),
@@ -552,6 +555,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("locations", "it attests no file"),
     Text("locations", "to re-fetch what the manifest names"),
     Text("locations", "answer the missing files' rsIDs as absent"),
+    Text("lookup", "nothing was looked up offline"),
     Text("lookup", "offline: live dbSNP currency and frequencies were not checked", "test_dbsnp_history.py"),
     Text("lookup", "a pick among equals is not a finding"),
     Text("lookup", "remains unset", "test_lookup.py"),
@@ -562,7 +566,6 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Text("lookup", "snapshot unreadable:"),
     Forwarded("lookup", "w"),
-    Text("lookup", "nothing was looked up offline"),
     Text(
         "lookup", ": no local snapshot, and an rsID alone is never asked remotely", "test_remote_snapshots.py"
     ),
@@ -1066,7 +1069,6 @@ HISTORICALLY_UNPINNED: frozenset[TextKey] = frozenset(
         ("enrich.orchestration", "clin_sig concordance", 2),
         ("enrich.orchestration", "clin_sig answers", 1),
         ("enrich.orchestration", "clin_sig answers", 2),
-        ("enrich.orchestration", "dbSNP rsID check failed", 1),
         ("enrich.orchestration", "Stale rsID —", 1),
         ("enrich.orchestration", "rsid↔coordinate disagreement", 1),
         ("enrich.orchestration", "already answered in overrides.csv", 1),

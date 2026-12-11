@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-11 — 0.12 review round 1, O1: dbSNP history gives the same withdrawal in lookup and enrichment (a minor, for 0.12)
+
+An rsID listed as unsupported now gets the same archived resolution row even when Ensembl places
+it or eutils is unreachable. If neither dbSNP source can answer, a re-derivation keeps the
+recorded withdrawal. A newer live dbSNP placement wins and the warning names both answers. A
+placement-less live record names the history release checked or gives the command to install the
+lane. Best-effort enrichment reports a withdrawal found only in a meta-table member.
+
 ## 2026-12-10 — RM519: the resolution pass declares dbSNP's history lane as a licence-row source (a minor, for 0.12)
 
 `DerivedProducer.release_lanes` for `resolution.csv` now names `(dbsnp, dbsnp_history)`, and the stopgap

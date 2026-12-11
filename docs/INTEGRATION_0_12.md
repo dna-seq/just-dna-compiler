@@ -19,6 +19,14 @@ else.
 | Closed vocabulary and field binding | New member |
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `rsid_served_without_placement` |
+| `VALID_WARNING_CODES` (field binding `warning_code`) | `rsid_currency_disagrees` |
+
+### RM515 review round 1 — offline withdrawal over an Ensembl placement
+
+Offline `enrich` now writes `withdrawn` when the dbSNP history lane lists an rsID as unsupported,
+even when the Ensembl snapshot places it. After re-derivation, validate and compile refuse that
+module offline as they already did online. A live dbSNP placement supersedes the archive and
+produces the carried warning `rsid_currency_disagrees`.
 
 ### RM495 step 2: ClinVar's citations table says which links are a submitter's assertion method
 

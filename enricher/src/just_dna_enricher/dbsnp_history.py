@@ -5,11 +5,13 @@ from collections import defaultdict
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import duckdb
 from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME
 
 from just_dna_enricher.clingen_allele import anchor_indel
+from just_dna_enricher.eutils import is_missing
 from just_dna_enricher.lane_io import LaneInspectionError, inspected_release, occupied
 from just_dna_enricher.locations import (
     DBSNP_HISTORY_BUILD,
@@ -114,19 +116,55 @@ def currency_history(ids: list[str], dbsnp_history_cache: Path | None) -> Histor
         return None
 
 
+_PREFER_HISTORY_OVER_PLACEMENT = True
+
+
+def _lane_verdict(
+    rsid: str,
+    history: HistoryRecords | None,
+    live: dict[str, Any] | Exception | None,
+    *,
+    placed: bool,
+) -> str | None:
+    """Decide what the archive establishes given a placement and an esummary, outage or unasked id."""
+    if history is None:
+        return None
+    if rsid in history.unsupported:
+        if isinstance(live, dict) and not is_missing(live):
+            if str(live.get("snp_id")) != rsid.removeprefix("rs"):
+                return None  # The live record names a different, surviving id.
+            if live.get("chrpos") or live.get("spdi"):
+                return "resupported"
+        # Desk #709: the archived withdrawal outranks even a placement from Ensembl.
+        return "withdrawn" if _PREFER_HISTORY_OVER_PLACEMENT or not placed else None
+    if rsid in history.merged:
+        return "merged"
+    return None
+
+
 def _place(
     records: HistoryRecords,
-    reference: Path,
+    reference: Path | None,
     rsid_index: Path | None,
     prior: dict[str, str | None],
     read_base: Callable[[str, int], str | None],
     rejected: Callable[[str, list[dict]], bool],
+    placed: Collection[str],
 ) -> HistoryAnswers:
-    result = place_unsupported(records, records.unsupported.keys(), read_base)
+    withdrawn = [
+        rs
+        for rs in records.unsupported
+        if _lane_verdict(rs, records, None, placed=rs in placed) == "withdrawn"
+    ]
+    result = place_unsupported(records, withdrawn, read_base)
     result.consulted.update(prior)
-    merged = records.merged
+    merged = {rs: records.merged[rs] for rs in prior if rs in records.merged}
     targets = sorted({t for candidates in merged.values() for t in candidates})
-    places = _lookup_loci(reference, targets, [], rsid_index=rsid_index)[0] if targets else {}
+    places = (
+        _lookup_loci(reference, targets, [], rsid_index=rsid_index)[0]
+        if targets and reference is not None
+        else {}
+    )
     reasons: dict[str, list[str]] = defaultdict(list)
     for rs, candidates in merged.items():
         found = [target for target in candidates if target in places]
@@ -199,29 +237,32 @@ def place_unsupported(
 
 
 def lookup_history(
-    reference: Path,
+    reference: Path | None,
     prior: dict[str, str | None],
     rsid_index: Path | None,
     read_base: Callable[[str, int], str | None],
     rejected: Callable[[str, list[dict]], bool],
     *,
     dbsnp_history_cache: Path | None = None,
+    currency_ids: Collection[str] = (),
+    placed: Collection[str] = (),
 ) -> HistoryAnswers:
-    """Place Ensembl misses from installed dbSNP history, preserving unknowns on read failures."""
+    """Check unsupported membership for all currency ids and resolve merge targets for snapshot misses."""
+    ids = sorted(set(prior).union(currency_ids))
     try:
-        history = _read_history(list(prior), dbsnp_history_cache)
+        history = _read_history(ids, dbsnp_history_cache)
         if history is None:
             logger.info(
                 "Offline resolution would have asked dbsnp_history about %d snapshot miss(es).", len(prior)
             )
             # An explicitly requested snapshot owes an answer before a re-derivation can replace a row.
             return HistoryAnswers(unanswered=set(prior) if dbsnp_history_cache is not None else set())
-        return _place(history, reference, rsid_index, prior, read_base, rejected)
+        return _place(history, reference, rsid_index, prior, read_base, rejected, placed)
     except (OSError, ValueError, duckdb.Error) as exc:
         logger.warning(
             "Offline resolution could not read dbSNP history for %d rsID(s): %s. %s",
-            len(prior),
-            examples(sorted(prior)),
+            len(ids),
+            examples(ids),
             exc,
         )
         return HistoryAnswers(unanswered=set(prior))
