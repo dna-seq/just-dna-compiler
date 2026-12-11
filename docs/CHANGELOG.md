@@ -114,6 +114,13 @@ A host can pass its snapshot directory to `enrich(dbsnp_history_cache=...)` or u
 If it is empty, a re-derivation keeps the recorded rows for rsIDs it would have asked about. With the
 path omitted or set to `None`, enrichment uses `JUST_DNA_DBSNP_HISTORY_CACHE` or the cache base as before.
 
+## 2026-12-11 — RM526: the NCBI key no longer appears in printed eutils settings or error text (a patch, for 0.11.1)
+
+`EutilsSettings` leaves `api_key` out of its `repr`, and a failed E-utilities request's error, retry warning and
+recorded finding now read `api_key=REDACTED` where they quoted the request URL with the key in it. The key is still
+sent. httpx's own INFO request line still quotes the URL as sent; a host that logs `httpx` at INFO should raise that
+logger to WARNING.
+
 ## 2026-12-11 — RM525: offline sequence reads stay local with an injected proxy (a patch, for 0.11.1)
 
 An offline run given an online FASTA proxy now reads only the contigs the file binds, even when the

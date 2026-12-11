@@ -153,3 +153,65 @@ def test_a_non_json_body_is_a_clear_error() -> None:
     client.gate = PacingGate(interval=0.0, clock=lambda: 0.0, sleeper=lambda _s: None)
     with pytest.raises(EutilsError, match="non-JSON"):
         client.esummary("pubmed", ["1"])
+
+
+# ── RM526: the NCBI key never reaches printed text ─────────────────────────────────────────────────
+#
+# A made-up key, never a real one: the point is that whatever value is configured stays out of every
+# string a caller, a log or a pytest diagnostic can print.
+_FAKE_KEY = "rm526fakekey0123456789abcdef"
+
+
+def test_the_settings_never_print_their_key() -> None:
+    settings = EutilsSettings(api_key=_FAKE_KEY)
+    assert settings.api_key == _FAKE_KEY
+    assert _FAKE_KEY not in repr(settings)
+    assert _FAKE_KEY not in repr(EutilsClient(settings=settings).settings)
+
+
+@pytest.mark.parametrize("status", [503, 410])
+def test_a_failed_request_names_no_key(status: int, caplog: pytest.LogCaptureFixture) -> None:
+    recorder = _Recorder({}, status=status)
+    with caplog.at_level("DEBUG"), pytest.raises(EutilsError) as raised:
+        _client(recorder, api_key=_FAKE_KEY).esummary("snp", ["rs334"])
+    assert recorder.requests and all(
+        request.url.params.get("api_key") == "REDACTED" for request in recorder.requests
+    ), "the sent request is masked after sending, so the transport saw the real key first"
+    # httpx's own INFO line ("HTTP Request: GET <url>") is logged before any response exists, so it
+    # quotes the URL as sent; it is the host's logger to configure (ENRICHER.md, RM526), not ours.
+    ours = [r for r in caplog.records if not r.name.startswith("httpx")]
+    printed = [str(raised.value), repr(raised.value), *(r.getMessage() for r in ours)]
+    cause = raised.value.__cause__
+    while cause is not None:
+        printed.append(str(cause))
+        cause = cause.__cause__
+    assert not [text for text in printed if _FAKE_KEY in text]
+    assert "api_key=REDACTED" in str(raised.value)
+
+
+def test_the_key_is_still_sent() -> None:
+    sent: list[str | None] = []
+
+    def transport(request: httpx.Request) -> httpx.Response:
+        sent.append(request.url.params.get("api_key"))
+        return httpx.Response(200, json=_summary())
+
+    client = EutilsClient(settings=EutilsSettings(api_key=_FAKE_KEY))
+    client._client = httpx.Client(transport=httpx.MockTransport(transport))
+    client.gate = PacingGate(interval=0.0, clock=lambda: 0.0, sleeper=lambda _s: None)
+    client.esummary("snp", ["rs334"])
+    assert sent == [_FAKE_KEY]
+
+
+def test_a_transport_failure_names_no_key() -> None:
+    def transport(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError(f"refused for {request.url}", request=request)
+
+    client = EutilsClient(settings=EutilsSettings(api_key=_FAKE_KEY))
+    client._client = httpx.Client(transport=httpx.MockTransport(transport))
+    client.gate = PacingGate(interval=0.0, clock=lambda: 0.0, sleeper=lambda _s: None)
+    with pytest.raises(EutilsError) as raised:
+        client.esummary("snp", ["rs334"])
+    cause = raised.value.__cause__
+    assert isinstance(cause, httpx.ConnectError)
+    assert _FAKE_KEY not in str(cause.request.url)
