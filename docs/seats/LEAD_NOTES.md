@@ -54,8 +54,10 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **Reset 2026-12-11 ~04:30 CET** (7c70edd2 → next): handoff `~/lead-handoff-2026-12-11.md`. Next: the 2026-12-10 retro
-  (tally in the handoff), then desk #649's `.claude/grok-read.sh` (default applied; #650, #651 done and Taken).
+- **Reset 2026-12-11 ~05:00 CET** (d9c43741 → next): handoff `~/lead-handoff-2026-12-11b.md`. The 2026-12-10 retro is
+  done (desk #704); #649's script committed (1322e8c0, Taken; first real run on the next build). Kit pin v0.1.364.
+  **Next: 0.12 review round 1, now**: the preview closed early, both askers found nothing (liaison 649098360), so the
+  pm's placement (649078862) starts round 1 without waiting for the box. Its brief carries #652's fourth blocker test.
 - **2026-12-10 ~23:45 CET (session 7c70edd2, unattended), the pm's 200d1357:**
   1. **ClinVar lane rebuilt as `clinvar_2026-12-08`** for the hub, before the 0.12 cut (the cut holds for it).
      A new label on purpose: a pulled cache follows the hub only when `dataset` differs (RM420). Inputs NCBI weekly
@@ -75,7 +77,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
      in COMPILING's manifest block, CONSUMING §8's unchanged-digest claim re-checked, index.md's 'Coming from' line,
      `archive-note 0.11`, DERIVATION_RECORDS 0.12.0 (RM518, RM520 corrections). HFE re-derive now writes
      `clinvar+clinvar_gkm` (lane present), recorded in ENRICHING. Gate: the one new warning code `rsid_served_without_placement` is in
-     INTEGRATION_0_12. Kit pin v0.1.363.
+     INTEGRATION_0_12. Kit pin v0.1.364.
   2. **RM520 landed** (fd4c99cf; main into 0.12 d009745b). Was: (patch on main, mine; triage builds RM518, agreed 649054369): worktree `main-rm520` (locked), brief
      in its `data/interim/brief.md`, Codex build running (out: scratchpad `rm520-build`). Then QC, full enricher
      suite niced, land on main, merge main into 0.12.
