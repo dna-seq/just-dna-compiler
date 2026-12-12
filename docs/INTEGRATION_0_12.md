@@ -309,7 +309,8 @@ From 0.12's review round 2:
 - **`check_rsids` during an eutils outage returns the history lane's answers** with no sign that dbSNP was not asked
   (K1; RM529, 0.13).
 - **An empty SPDI writes the dbSNP row with no alleles**, and the clin_sig plan counts it as having no coordinate;
-  whether NCBI serves such records is unverified (OP3; RM530, 0.13).
+  no real run reaches it today: of 8,523 records eutils served, every placed one carried both fields, and the
+  shape can appear only once eutils serves a dbSNP build newer than the lane (OP3; RM530, parked).
 - **`rsid_currency_disagrees` reaches no `warnings_summary`** either, like `rsid_served_without_placement` (OP4;
   RM524, parked).
 
