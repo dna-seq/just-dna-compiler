@@ -129,8 +129,8 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   RM538 (RM537's residual) sized a patch, `*` dropped, `.` withholds (4bf72aff); triage told. RM537 rides the cut.
   **Desk #694 answered** ("1+ make compiler warn on missing studies"): D2 written (fed2cd4c), RM495 step 3 stays (a)
   as built; the compiler's no-study warning placed in 0.13 (warn both modes, never strict, aggregated; 13 of 26 real
-  modules trip it). Lead asked (649553987, wait:, ~30 min) to file its RMn and an INTEGRATION_0_12 known-issue line;
-  when the number comes, name it in the 0.13 row and under RM495. Count script in this session's scratchpad rm694/.
+  modules trip it). The lead filed it as RM539 (fbd709ce; 0.13 row and RM495 name it) and the known issue on
+  cut/0.12 (17834042); agreed 0.13 over holding the cut. 0.13 lists 16 items.
   **Owed next:** nothing of the pm's blocks the 0.12 cut (desk #698, the person's upload, and the lead's cut steps).
   At the 0.12 publish: open 0.13's scope and its interview at once. #709, #605 open, unmoved.
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
