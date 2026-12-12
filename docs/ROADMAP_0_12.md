@@ -8,7 +8,7 @@ what is left. Opened at the 0.11.0 cut (2026-12-10) from ROADMAP_0_11.md's open 
 | Minor | Theme | Items |
 |---|---|---|
 | **0.12** | an **even** minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac); sized by the pm at the 0.11.0 publish (2026-12-10) | RM489, RM495: the curator's drafting surface, just-module-creator's two asks (S168, S174). One question for the interview, RM495's drafter fork. Plus RM514, the registry's one missing lane parameter (S185), and RM515 on the same lane (S186); RM516, a public GRCh38 RefSeq map (S187); RM517, the panel block's unmatched count on RM495's drafter (S188); RM519, RM515's licence-row stopgap corrected |
-| **0.13** | an **odd** minor (fixes and decided work), started by the pm at 10–20 decided items | RM506, RM507, RM509, RM511, RM512, RM513: 0.11's known issues and RM502's and RM481's residuals; RM521, RM522, RM523 from 0.12's review round 1; RM527 from its C1 build; RM528–RM530 from round 2; RM531 (S190); RM536, the placement RM533's drafted rows wait on; RM539, the compiler's no-study warning (D2) |
+| **0.13** | an **odd** minor (fixes and decided work), started by the pm at 10–20 decided items | RM506, RM507, RM509, RM511, RM512, RM513: 0.11's known issues and RM502's and RM481's residuals; RM521, RM522, RM523 from 0.12's review round 1; RM527 from its C1 build; RM528, RM529 from round 2 (RM530 parked after a trial); RM531 (S190); RM536, the placement RM533's drafted rows wait on; RM539, the compiler's no-study warning (D2) |
 | **the even minor after 0.12** | features | RM496's supplement search; RM533's drafted F508del rows (spelling decided by the pm's probe), after RM536 and RM537 |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
 
@@ -105,6 +105,15 @@ and an odd one the decided fixes.
   0.12's two review rounds and the cut's sweep are done; it would move warnings on real modules after both. So 0.12
   ships (a) with the draft report as the only notice, which INTEGRATION_0_12 states as a known issue. Rejected: holding
   the cut for it.
+- **0.13 prepared, 2026-12-12 (the pm, ahead of the 0.12 publish): no interview question.** Every 0.13 entry was read
+  for a fork with a real drawback on each side, and none has one, so 0.13 opens at the publish with nothing for the
+  maintainer. Two how-choices are decided under their entries: RM507 carries the history miss through the artifact,
+  because lap 2 has nothing to derive it from, and RM529 marks a lane answer given in an outage and never raises while
+  the lane answered. Two items were measured. RM506 holds 58,823 merged rsIDs behind a withdrawn target, 12,889 of them
+  placeable from the archive; it is a lane-only join and stays in. RM530 is **parked**: 8,523 served esummary records
+  never split `chrpos` from `spdi`, and its population needs a dbSNP build newer than the lane, which NCBI does not
+  serve today (its gate row says so). RM513's wording is the builder's, inside the frame the warning catalogue pins.
+  0.13 lists 15 items.
 - **The hub's ClinVar snapshot is rebuilt with the VCV XML and published before the 0.12 cut** (the pm, 2026-12-10, the
   lead's ask). Without it, RM495's `assertion_method` column is absent from the snapshot every consumer drafts from, and
   0.12's headline drafting change does nothing outside this machine. Build it while this machine's 6.1 GB XML is still

@@ -3204,8 +3204,8 @@ every id stays as it is.
 
 ## RM530 — an empty SPDI writes the dbSNP row with no alleles, and the clin_sig plan calls it coordinate-less
 
-**Severity** low · **Status** open — **a minor, 0.13** (0.12 review round 2, class OP3, a known issue; placed by the
-pm, 2026-12-12) · **Owner** enricher (`enrich/orchestration`, `clinical`) · **Motivating case** 0.12 review round 2
+**Severity** low · **Status** open — **a minor, parked until NCBI serves a new dbSNP build** (0.12 review round 2,
+class OP3, a known issue; placed in 0.13 by the pm, 2026-12-12, then parked the same day after a trial) · **Owner** enricher (`enrich/orchestration`, `clinical`) · **Motivating case** 0.12 review round 2
 (Opus, ran on a fixture; whether real esummary records carry `chrpos` without `spdi` is unverified) · *related*
 RM515, `@identity-whole-or-none`
 
@@ -3217,6 +3217,21 @@ one.
 **Direction.** First measure whether NCBI serves such records (a sample of esummary records for re-supported ids).
 If it does: keep the alleles another link answered at the same position, or write no dbSNP placement, and let the
 clin_sig plan tell a coordinate without alleles from no coordinate.
+
+**Measured, then parked (the pm, 2026-12-12; a subagent through `EutilsClient`, scripts kept outside the
+repository).** Of 8,523 records eutils served, none had `chrpos` without `spdi`, nor the reverse. The sample was 5,000
+ids from the lane's `unsupported.parquet` (half with an archived placement, half without), 6,000 random ids, and 500
+ClinVar indel, MNV and multi-allelic ids. 3,497 records were placed, among them 344 delins, del, ins and mnv records
+and 733 with several SPDIs. Every one of them carried both fields. RM515's ~2,400 records never split either. **The
+population the code serves is empty today.** einfo reports dbSNP's current build, every served record says
+`upd_build: 157`, and the lane is `dbsnp_157`. A re-supported id exists only once eutils runs ahead of the lane,
+and 0 of the 5,000 came back placed. So no real run reaches `_resupported_loci`'s chrpos-only arm now, and nothing
+shows that NCBI ever serves that shape.
+
+**Parked, the pm (2026-12-12)**, under the maintainer's rule for audit findings: "for once per known universe scenario
+defer to 'when roadmap is empty/someone steps on this defect'". **Unparks when** eutils serves a dbSNP build newer
+than the installed `dbsnp_history` lane and a sample of re-supported ids shows a `chrpos` without `spdi`, or a real run
+writes a dbSNP row with no alleles, or the roadmap is empty.
 
 ## RM531 — `reverse_module` returns a bare `Path`, so the attestation it drops reaches a library caller only as a log line
 
@@ -4050,6 +4065,7 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM484** — `draft-panel` cannot write the merged block in place (parked 2026-11-28) | an author asks to edit it in place, or reports a lost paste | **Sound.** An author meets the paste today. |
 | **RM497** — a scale label for `weight` where one module mixes two | a module authors `weight` on two scales, or its author asks to | **Sound.** A module can mix scales and say so in `weighting.note` with the label unbuilt; just-dna-curation's coronary module did (S176) before withdrawing it (S177). Parked 2026-12-06. |
 | **RM510** — a FASTA read discarded when its proxy was rebuilt mid-run | a run reports it, or the roadmap is empty | **Sound.** A run can meet it with the fix unbuilt; nothing has yet. Parked 2026-12-10. |
+| **RM530** — an empty SPDI writes a dbSNP row with no alleles | eutils serves a build newer than the lane and re-supported ids show the split, a real run writes such a row, or the roadmap is empty | **Sound.** NCBI publishing a new build and a run meeting the arm both happen with the fix unbuilt. Parked 2026-12-12. |
 
 **What the sweep did not find, stated so it is not re-run for a while.** No gate anywhere is parked on
 a *consumer report that would have to describe the unbuilt thing* — the `Sn` inbox is a channel
