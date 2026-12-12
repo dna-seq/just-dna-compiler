@@ -54,6 +54,11 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-12 ~07:20 CET (session 2013442d, unattended): K1's Codex build running** in `.worktrees/012-k1` (branch
+  `build/012-k1` off origin/0.12 7aaa563c), brief `data/interim/brief.md` (item file in the session scratchpad
+  `k1-item.md`; advisor's fixes in: guard keyed on the recorded currency answer, both shapes (source=dbsnp and
+  367f6b58's off-primary arm), the merge restamp at orchestration ~2437, licence rows equal). Out:
+  scratchpad `k1-build/`. Meanwhile K2 on main, then the three RM filings. QC adds schema/tests.
 - **2026-12-12 ~06:50 CET: round 2 placed (pm 649494632, record `~/reviews/012-r2/CLASSES.md`, placement e560c4e7 on
   main); taken (649496423). Next, in order:** (1) **K1 blocks the cut**, build on `build/012-k1` off `0.12`: a lap that
   does not ask dbSNP live (outage, `--offline`, verify off; merge or `--rederive`) never overturns a recorded dbSNP
