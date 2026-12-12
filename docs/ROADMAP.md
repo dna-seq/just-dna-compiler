@@ -3265,7 +3265,7 @@ length anywhere in the record stays skipped, as S44 decided.
 
 ## RM534 — a second `gene_metrics` pass records ClinGen's terms at layer `gene_metrics`, because it labels every source in the merged table
 
-**Severity** medium · **Status** open — **a patch**, proposed (by triage 2026-12-12; the pm sizes) · **Owner** enricher
+**Severity** medium · **Status** open — **a patch**, decided (proposed by triage 2026-12-12; sized by the pm, 2026-12-12) · **Owner** enricher
 (`gene_metrics.enrich_gene_metrics`, its `before_commit`) · **Motivating case** S194 in CONSUMER_SUGGESTIONS_HISTORY.md
 (just-module-creator, 2026-12-12, on 0.10.0) · *related* RM373, RM383, S77, `@write-the-sourcerow`
 
@@ -3286,9 +3286,14 @@ by this run's answers only, the false label RM373 removed. A test runs the two p
 `(source, layer)` set does not move on the second lap. The result's `sources` field reads the same merged table and
 names no layer; it is left as it is.
 
+**Sized (the pm, 2026-12-12).** A patch on `main`, as proposed. A normal authoring loop reaches it (any second run
+after the dosage pass), the fix narrows one pass's label to its own rows and adds no word or field. A module that
+already carries the stray `(clingen, gene_metrics)` row keeps it: a merge never retires a licence row, so the patch's
+CHANGELOG line says to delete `sources.csv`'s row (or the sidecar) and re-run. Not a cut blocker for 0.12.
+
 ## RM535 — `hints.inspect_rows` passes a blank cell in a defaulted column that the compile's loader refuses
 
-**Severity** medium · **Status** open — **a patch**, proposed (by triage 2026-12-12; the pm sizes) · **Owner** compiler
+**Severity** medium · **Status** open — **a patch**, decided (proposed by triage 2026-12-12; sized by the pm, 2026-12-12) · **Owner** compiler
 (`hints._validate_row`, `compiler.load.load_csv_rows`) · **Motivating case** S195 in CONSUMER_SUGGESTIONS_HISTORY.md
 (just-module-creator, 2026-12-12, on 0.10.0) · *related* `@validate-refuses-all`, S18
 
@@ -3304,6 +3309,12 @@ today errors on both sides with different input.
 **Direction.** The reporter's (b): one cell-normalising function that both call, so the pre-flight and the compile
 cannot drift again. The stub guard is unaffected (a stub is never empty). A test feeds the same text to both and
 asserts the same set of `(line, column)` errors, blank and whitespace-only cells included.
+
+**Sized (the pm, 2026-12-12).** A patch on `main`. One constraint on the direction: the shared normaliser takes the
+**loader's** semantics (strip, blank → `None`), never `_validate_row`'s omission. The compile is the contract, so the
+pre-flight moves to meet it and only refuses more (`@validate-refuses-all`); moving the loader the other way would make
+compiles that refuse today succeed on model defaults, a behaviour change no patch carries. The stub path's omission
+(`@partial-row-omission`) is separate and stays. Not a cut blocker for 0.12.
 
 # Not format scope
 
