@@ -120,9 +120,12 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   dbSNP row carried by any lap that does not ask dbSNP live), K2 a patch on main, 3 known issues for 0.13, OP4 into
   RM524. No third round. K1 (4d2e5514) and K2 (8fc8d69a) landed; the cut waits on desk #698 and cut prep.
   RM531 0.13 (sibling function), RM532 patch, RM533 warning patch + drafted rows the even minor after 0.12.
-  **Owed next:** RM533's spelling probe (`<DEL:3>` vs anchored, F508del vs a padded `ATCT>A`), running 2026-12-12
-  as a background subagent (three arms: symbolic, anchored in ClinPGx's CTT frame, left-normalized ATCT/A); result
-  goes under RM533. #694, #709 open.
+  **2026-12-12 (unattended):** RM533 probe done (7d838189): spelling C decided; the carrier rows wait on two items
+  the lead was asked to file (649512456, wait:): placement at a mirrored del/dup rsID site (a minor) and
+  `event_profile`'s symbolic guard (a patch). RM534, RM535 sized as patches (17a092be; RM535 takes the loader's
+  semantics), triage told. Lead's cut prep on cut/0.12 (48fd9b6d, 067a0c03); the cut waits on desk #698 (the person's).
+  **Owed next:** read the lead's reply with the two RM numbers and name them under RM533's Residuals line.
+  #694, #709 open, unmoved.
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
   commit those blobs through a temporary `GIT_INDEX_FILE`, then `git reset -q -- PATHS` (only when the shared index had
   nothing staged for them). Used twice today; peers' hunks stayed in the tree.
