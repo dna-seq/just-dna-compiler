@@ -322,14 +322,13 @@ Filed since round 2, open at the cut:
   at one position being placed (RM536, 0.13).
 - **`alleles.event_profile` counts VCF's `*` and `.` as one-base alleles** (RM538, a patch; RM537's residual).
 
-Carried from 0.11 (their entries are re-read against 0.12's code at the cut, since O1 and C1 touched the history
-verdict and the ClinVar readers):
+Carried from 0.11, each re-read against 0.12's code at the cut (2026-12-12) and still present; O1 widened RM509:
 
 - **A merge into a target that later became unsupported** has no Ensembl target placement, and the history pass does
   not follow it (RM506, 0.13).
 - **After reverse, strict's refusal for a history miss names no history cause** (RM507, 0.13).
-- **Readers that still call the lane resolver directly**, so an unreadable lane can read as "no snapshot" (RM509,
-  0.13).
+- **Readers that still call the lane resolver directly**, now including O1's check of whether the dbSNP history
+  lane is installed, so an unreadable lane can read as "no snapshot" or as nobody-asked (RM509, 0.13).
 - **`rsid_ambiguous_one_variant`'s text is not lap-stable** (RM511, 0.13).
 - **The ambiguous refusal reads `variants.csv` only** (RM512, 0.13).
 - **At a mixed-fill mirrored site** the unclaimed genotype's sentence omits the placement verdict and the remedy
