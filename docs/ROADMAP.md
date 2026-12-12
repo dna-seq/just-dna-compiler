@@ -2420,7 +2420,7 @@ underlying files, so each call pays for the contig scan.
 
 ## RM495 — the citations table cannot tell a submitter's assertion-method citation from evidence, though ClinVar's XML marks each one
 
-**Severity** medium · **Status** open — **a minor, 0.12**, one question at its interview (the pm, 2026-12-03; 2026-12-10) · **Owner** enricher (the ClinVar
+**Severity** medium · **Status** open — **a minor, 0.12**, step 3 decided on desk #694 (D2, 2026-12-12; the pm, 2026-12-03; 2026-12-10) · **Owner** enricher (the ClinVar
 citations builder, `clinvar.citations_for`, `clinvar_draft._study_rows`) · **Motivating case** S174 in
 CONSUMER_SUGGESTIONS.md (just-module-creator, 2026-12-03, their tester's F184) · *related* RM494 (its residual), RM489
 (0.12 beside it), S173
@@ -2508,6 +2508,11 @@ questions separately (`not_asked`, and `ClinicalAssertionResult.not_asked` for t
 all-withheld run writes a skip so the merge keeps a prior finding, and concordance records which authority
 actually asked about each subject. `subjects` still counts compared values, and a module with no claim keeps
 the records it wrote before.
+
+**Answered (desk #694, 2026-12-12, D2).** The person: "1+ make compiler warn on missing studies". Step 3 is (a), as
+built on 0.12 on the default (5046b625); nothing in the drafter moves. The "+" is new work outside this item: the
+compiler warns on a `variants.csv` variant no `studies.csv` row names, the compile-time half the paragraph on grounding
+above found missing. Placed in 0.13 by the pm; filed as RM539.
 
 **Residuals** RM527 (a module with no authored `clin_sig` still records `ran` with zero subjects). RM520 (the study writer's dedup key drops `ref`; the new finding counts the second allele under "kept
 links wrote no row"). Not items: the hub's ClinVar snapshot has no role column until the lane is rebuilt with the
@@ -2638,6 +2643,27 @@ placement, marked withdrawn as RM501 marks an unsupported rsID, so both compile 
 never returns a wrong answer today: the miss withholds. Whether every final merge target has a placement in the full
 snapshot is unmeasured (RM501's Residuals); measure it first, so the item's size is known.
 
+**Measured (the pm, 2026-12-12; a subagent over the local `dbsnp_157` lane and
+`ensembl-variation-2026_07_13-vep116.0`, scripts kept outside the repository, every number counted).** The lane's merge
+targets are already final: no target is itself an `rs` in `merged.parquet`. Of 21,585,672 merged rsIDs, behind
+10,615,194 distinct final targets:
+- **RM506's population is 58,823 merged rsIDs.** None of their targets is placed in Ensembl, and at least one target
+  of each sits in `unsupported.parquet`. That covers 32,428 targets. Of these, 6,087 carry a placement in the archive,
+  which places 12,889 of the 58,823 rsIDs, all on primary contigs. The other 45,934 rsIDs have a withdrawn target with
+  no recorded placement. Nothing rescues any of the 58,823 another way: Ensembl lists none of them under their own id,
+  and none has an unsupported record of its own.
+- **RM501's open question is answered: not every final target is placed.** 549,556 targets (5.2%) are neither placed
+  in Ensembl nor in the unsupported archive, and 880,396 merged rsIDs point at them, about 15 times RM506's
+  population. These ids are old (456k below rs100M), so the cause is not Ensembl lagging dbSNP. Why Ensembl lacks them
+  is unmeasured; Ensembl dropping variants it fails (mapped to several places, for example) is a guess. Today they
+  withhold, as RM506's do, so no wrong answer comes out. This is no part of RM506. It needs its own item only when a
+  real module hits one.
+
+**Sized for 0.13 (the pm): unchanged, as the direction says.** A lane-only join, since the targets are final. The 12,889
+rsIDs get the archive's coordinate, stamped `withdrawn`. The 45,934 whose target has no recorded placement get
+`withdrawn` with no coordinate. Both then refuse in both modes with the true cause, where today `best_effort` warns of a
+miss. Whether any published module cites one of the 58,823 is unchecked.
+
 ## RM507 — after reverse, strict's refusal for a history miss names no history cause
 
 **Severity** low · **Status** open — **a minor, 0.13** (a known issue of 0.11, review round 2's item 4 from
@@ -2651,6 +2677,14 @@ cause at all. It never gives the wrong advice (the re-derive advice is not given
 **Direction.** Carry the fact that the history was asked and missed through reverse, in a place a round trip keeps
 (P7), or derive it on lap 2 from what reverse does keep. Prove lap-stability by asserting the two laps' refusals equal
 (`@lap-stable-means-a-property-of-the-module`).
+
+**Decided for 0.13 (the pm, 2026-12-12): carry it.** Lap 2 has nothing to derive the cause from: lap 1 learns it from a
+`not_found` resolution row with `dbsnp_history_release` set (`resolution_step.unplaced_refusal`), and reverse rebuilds
+`resolution.csv` from resolved subjects only (`reverse._write_resolution_csv`), so no kept value implies the miss.
+The fact goes in the artifact, priced at the parquet layer (P9: approximately free) or the manifest, never an authored
+column, and reverse re-emits the miss row from it. A module with a history miss moves its `artifact.digest` once, so
+INTEGRATION_0_13 says so. Rejected: deriving on lap 2, which would need the history lane, and the compiler reads no lane
+(P2: it consumes the injected table only). The acceptance test is the one above, the two laps' refusals equal.
 
 ## RM509 — five readers still call `LaneResolver.__call__`, so an unreadable lane reads as "no snapshot"
 
@@ -2667,6 +2701,13 @@ it is could-not-ask.
 
 **Direction.** Those paths call `.inspect` and record could-not-ask with the failed path and the reason. Then remove
 `__call__`'s silent `None` for an unreadable lane, so the class cannot recur, and hold it with a walk over every caller.
+
+**Re-read at the 0.12 cut (2026-12-12, the lead).** The named readers are unchanged, and 0.12 adds one: O1's
+`lane_installed = resolve_dbsnp_history_reference(...) is not None` (`enrich/orchestration.py` ~1327), so an
+unreadable history lane skips the early currency batch online and, offline with no recorded withdrawal, the lane
+lookup, reading as nobody-asked. The list was already short before 0.12: `assertions.py`, `lookup.py` (three sites),
+`civic_draft.py`, `pubmind_draft.py` and the `clinvar_gkm` read in `orchestration.py` also call `__call__`; the walk
+over every caller is what finds them.
 
 ## RM510 — a local FASTA read whose proxy was rebuilt meanwhile is discarded and pinned unread with a misleading reason
 
@@ -3284,10 +3325,18 @@ live dbSNP was not asked. `enrich` keeps the failure (`early_failure`), so only 
 live was asked), so "the archive says" and "dbSNP says" stay apart; a test with `_SnpOutage` over a lane covering every
 id.
 
+**Decided for 0.13 (the pm, 2026-12-12): a marker on the answer, never a raise while the lane answered.** `check_rsids`
+returns `list[RsidStatus]`, an enricher dataclass, so a new defaulted field (or a coded `warning` in the slot it
+already has) is additive. Every status the lane answered during the outage says live dbSNP was not asked, and stays
+three-valued: asked, not asked, or no batch at all (`@unreachable-not-absent`). Rejected: raising the could-not-ask type
+when nothing live was asked. Today that call returns the archive's answers, which are true and which a caller can use;
+a raise would discard them and turn a call that returns into one that raises. The raise when the lane does not cover
+every id stays as it is.
+
 ## RM530 — an empty SPDI writes the dbSNP row with no alleles, and the clin_sig plan calls it coordinate-less
 
-**Severity** low · **Status** open — **a minor, 0.13** (0.12 review round 2, class OP3, a known issue; placed by the
-pm, 2026-12-12) · **Owner** enricher (`enrich/orchestration`, `clinical`) · **Motivating case** 0.12 review round 2
+**Severity** low · **Status** open — **a minor, parked until NCBI serves a new dbSNP build** (0.12 review round 2,
+class OP3, a known issue; placed in 0.13 by the pm, 2026-12-12, then parked the same day after a trial) · **Owner** enricher (`enrich/orchestration`, `clinical`) · **Motivating case** 0.12 review round 2
 (Opus, ran on a fixture; whether real esummary records carry `chrpos` without `spdi` is unverified) · *related*
 RM515, `@identity-whole-or-none`
 
@@ -3299,6 +3348,21 @@ one.
 **Direction.** First measure whether NCBI serves such records (a sample of esummary records for re-supported ids).
 If it does: keep the alleles another link answered at the same position, or write no dbSNP placement, and let the
 clin_sig plan tell a coordinate without alleles from no coordinate.
+
+**Measured, then parked (the pm, 2026-12-12; a subagent through `EutilsClient`, scripts kept outside the
+repository).** Of 8,523 records eutils served, none had `chrpos` without `spdi`, nor the reverse. The sample was 5,000
+ids from the lane's `unsupported.parquet` (half with an archived placement, half without), 6,000 random ids, and 500
+ClinVar indel, MNV and multi-allelic ids. 3,497 records were placed, among them 344 delins, del, ins and mnv records
+and 733 with several SPDIs. Every one of them carried both fields. RM515's ~2,400 records never split either. **The
+population the code serves is empty today.** einfo reports dbSNP's current build, every served record says
+`upd_build: 157`, and the lane is `dbsnp_157`. A re-supported id exists only once eutils runs ahead of the lane,
+and 0 of the 5,000 came back placed. So no real run reaches `_resupported_loci`'s chrpos-only arm now, and nothing
+shows that NCBI ever serves that shape.
+
+**Parked, the pm (2026-12-12)**, under the maintainer's rule for audit findings: "for once per known universe scenario
+defer to 'when roadmap is empty/someone steps on this defect'". **Unparks when** eutils serves a dbSNP build newer
+than the installed `dbsnp_history` lane and a sample of re-supported ids shows a `chrpos` without `spdi`, or a real run
+writes a dbSNP row with no alleles, or the roadmap is empty.
 
 ## RM531 — `reverse_module` returns a bare `Path`, so the attestation it drops reaches a library caller only as a log line
 
@@ -3542,7 +3606,7 @@ Residual: RM538 (`*` and `.` still counted as one-base members).
 
 ## RM538 — `alleles.event_profile` counts VCF's `*` and `.` as one-base alleles, so a joint-called site reads as a different event
 
-**Severity** medium · **Status** open — **a patch**, proposed (by triage 2026-12-12, RM537's residual; the pm sizes) ·
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-12, uncut** (proposed by triage 2026-12-12, RM537's residual; sized by the pm, 2026-12-12, decision below; triage-built) ·
 **Owner** format (`just_dna_format.alleles.event_profile`) · **Motivating case** measured on `main` at RM537 · *related*
 RM537, RM59, `@hosting-tri-state`
 
@@ -3557,6 +3621,46 @@ reads one deletion as two different events.
 left (`None` if fewer than two distinct remain). Whether `.` (`MISSING_ALLELE`) is dropped the same way or withholds is
 the open half; `hosting_verdict` does not name it. Not folded into RM537 because drop-vs-withhold is a design call RM59
 made for one function only.
+
+**Sized and decided (the pm, 2026-12-12).** A patch on `main`, triage's to build. No caller in any tier or in
+just-dna-lite runs `event_profile` today (just-dna-lite names it in a comment only), so the fix replaces no exercised
+code; it is a documented consumer surface, and `ALT=AG,*` is ordinary data, so it is not parked. The open half:
+- **`*` is dropped**, as proposed: RM59's reading, and the one `hosting_verdict` already applies on both sides.
+- **`.` withholds** (`None`), never dropped. In an ALT column `.` stands alone (a monomorphic record), where dropping
+  and withholding both give `None` from fewer than two members; beside other members it can only be a genotype's
+  missing call, an allele nobody observed, and an unknown member makes the profile unknown (the house's Kleene
+  reading). Dropping it would state a confident profile for a half-called genotype. Rejected: dropping `.` like `*`.
+Tests: `["AGAG", "AG", "*"]` equals `["AGAG", "AG"]`; `["*", "CTT"]` and `["C", "."]` give `None`;
+`["AGAG", "AG", "."]` gives `None`.
+
+**Built (triage, 2026-12-12).** `*` dropped by `is_unobservable_allele` before the RM537 guard, `.` (`MISSING_ALLELE`,
+stripped) withholds; the four listed cases plus a consumer comparison of ClinVar's `C/CAG` against `AGAG>AG,*` (now one
+event) in `schema/tests/test_alleles.py`, red on the old code. Residuals: none.
+
+## RM539 — a `variants.csv` variant no `studies.csv` row names compiles with no finding, so an ungrounded variant ships silently
+
+**Severity** medium · **Status** open — **a minor, 0.13**, decided (desk #694's answer, D2, 2026-12-12; placed by the
+pm, filed by the lead) · **Owner** compiler (`compiler/validate.py`, beside the `studies.csv is missing` check) ·
+**Motivating case** RM495 step 3: a ClinVar draft that leaves out a method-only citation can leave a variant with no
+study, and only the draft report says so · *related* RM495, RM47, S19, `@bin-grounding`, `@warning-code-names-the-finding`
+
+**What was seen.** Grounding is enforced only per file: a module with variants and no `studies.csv` is an error, and a
+present but empty one is too, but a `variants.csv` row that no study row names compiles with no finding at all. The
+pm measured it on 2026-12-12: 13 of the 26 modules here and in just-dna-lite that have a `studies.csv` carry at least
+one such variant (multimorbidity_aging 71 of 177).
+
+**Direction (the person's answer, "1+ make compiler warn on missing studies", sized by the pm).** One aggregated
+finding per module, with its count and its denominator (variants checked), never one line per row; a new warning code
+naming the finding, so a new closed member and an old-reader line in the 0.13 upgrade note. It warns in **both modes
+and never escalates under `strict`**: `strict` refusing the 13 modules would stop modules it passes today (P3). A
+study row names a variant by rsID or by chrom+start; the check compares what both rows resolve to, not the raw cells,
+so a study naming the rsID and a variant authored by position meet. `validate_spec` reports it as `compile` does
+(`@parity-by-check`), once (`@first-fact-check-on-both-sides`). A missing `studies.csv` stays the error it is.
+Tests: a module with every variant named warns nothing; one unnamed variant warns once with `1 of N`; the rsID-vs-
+position case matches; `strict` passes the module and still prints the warning; the real multimorbidity_aging count
+is computed at test time, never copied.
+
+**Residuals** none yet.
 
 # Not format scope
 
@@ -4096,6 +4200,7 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM484** — `draft-panel` cannot write the merged block in place (parked 2026-11-28) | an author asks to edit it in place, or reports a lost paste | **Sound.** An author meets the paste today. |
 | **RM497** — a scale label for `weight` where one module mixes two | a module authors `weight` on two scales, or its author asks to | **Sound.** A module can mix scales and say so in `weighting.note` with the label unbuilt; just-dna-curation's coronary module did (S176) before withdrawing it (S177). Parked 2026-12-06. |
 | **RM510** — a FASTA read discarded when its proxy was rebuilt mid-run | a run reports it, or the roadmap is empty | **Sound.** A run can meet it with the fix unbuilt; nothing has yet. Parked 2026-12-10. |
+| **RM530** — an empty SPDI writes a dbSNP row with no alleles | eutils serves a build newer than the lane and re-supported ids show the split, a real run writes such a row, or the roadmap is empty | **Sound.** NCBI publishing a new build and a run meeting the arm both happen with the fix unbuilt. Parked 2026-12-12. |
 
 **What the sweep did not find, stated so it is not re-run for a while.** No gate anywhere is parked on
 a *consumer report that would have to describe the unbuilt thing* — the `Sn` inbox is a channel

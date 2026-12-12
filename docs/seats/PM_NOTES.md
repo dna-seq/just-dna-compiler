@@ -126,8 +126,29 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   semantics), triage told. Lead's cut prep on cut/0.12 (48fd9b6d, 067a0c03); the cut waits on desk #698 (the person's).
   **Later, 2026-12-12:** the lead filed them as RM536 and RM537 (f1a6267f); sized in a4f685f1: RM536 0.13 (15 items
   there now), RM537 a patch on main for triage (told, 649512956); RM533's status names both. Probe scratch deleted.
+  RM538 (RM537's residual) sized a patch, `*` dropped, `.` withholds (4bf72aff); triage told. RM537 rides the cut.
+  **Desk #694 answered** ("1+ make compiler warn on missing studies"): D2 written (fed2cd4c), RM495 step 3 stays (a)
+  as built; the compiler's no-study warning placed in 0.13 (warn both modes, never strict, aggregated; 13 of 26 real
+  modules trip it). The lead filed it as RM539 (fbd709ce; 0.13 row and RM495 name it) and the known issue on
+  cut/0.12 (17834042); agreed 0.13 over holding the cut. 0.13 lists 16 items.
   **Owed next:** nothing of the pm's blocks the 0.12 cut (desk #698, the person's upload, and the lead's cut steps).
-  At the 0.12 publish: open 0.13's scope and its interview at once. #694, #709, #605 open, unmoved.
+  At the 0.12 publish: open 0.13's scope and its interview at once. #709, #605 open, unmoved.
+  **2026-12-12 afternoon (unattended, after a /clear): 0.13 prepared, done.** No interview question: every entry read,
+  none a real fork (bullet in ROADMAP_0_12.md, a834b943). RM507 carries, RM529 a marker never a raise (a0250ed6);
+  RM506 measured, stays (443389bc: 58,823 merged rsIDs behind a withdrawn target, 12,889 placeable; 880,396 more behind
+  targets placed nowhere, recorded, no item until a module hits one); RM530 parked with a gate row (8,523 records never
+  split; needs a dbSNP build newer than the lane). 0.13 = 15 items. Lead told (649556167): INTEGRATION_0_12:312 and the
+  RM_TOC row still say RM530 0.13 on cut/0.12, theirs. Desk #694 taken (comment 7651719422).
+  **Owed next:** at the 0.12 publish, open 0.13 (nothing to ask; the lead may branch at once).
+  **2026-12-12 evening (unattended, after a /clear):** desk in line (#709, #605 unchanged; nothing waited in chat).
+  #276's facts moved: the new-name folder is real now (52 transcripts, its own 2-lesson memory), so option 1 became
+  "copy the 93 old memory files in"; Update posted, default unchanged (7651835753, date corrected in 7651867021).
+  **RM69 decided** (f718e016): done in v0.8.0 by RM364, residuals RM15; the sweep's first-lap assert holds it. The
+  records pass is the lead's (649556748, info:). **The `state` post was stale since 11-26**: PM_STATE.md rewritten
+  and kept (639799797). Keep it current at each release and scope change. No plan-watch is wired here: the
+  lead's queue count is unknown (by hand, 0.13 holds 15 items and patches wait on `main`). Asked the lead to wire
+  `plan-watch.py --watch-lead-queue` into the pm's watchers (649611594, after the cut).
+  **Commits:** the `Seat:` line goes last, after Co-Authored-By (base B42, 2026-12-12).
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
   commit those blobs through a temporary `GIT_INDEX_FILE`, then `git reset -q -- PATHS` (only when the shared index had
   nothing staged for them). Used twice today; peers' hunks stayed in the tree.

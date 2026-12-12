@@ -321,7 +321,6 @@ Filed since round 2, open at the cut:
 - **`clinpgx_draft` drafts no row for a deletion ClinPGx spells `del`**; 0.12 ships only the skip warning's words and
   rsIDs (RM533's rows half, 0.13), and those rows wait on a `pharm_variants` row with a mirrored insertion and deletion
   at one position being placed (RM536, 0.13).
-- **`alleles.event_profile` counts VCF's `*` and `.` as one-base alleles** (RM538, a patch; RM537's residual).
 - **A ClinVar draft can leave a variant with no study row**: RM495 step 3 leaves out a submitter's
   assertion-method citation, and when that was a variant's only citation no `studies.csv` row names it. Only the
   draft report says so; the compiler warns on such a variant from 0.13 (desk #694's answer, D2; RM539, 0.13).

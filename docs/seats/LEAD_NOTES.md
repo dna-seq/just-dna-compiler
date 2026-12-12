@@ -54,12 +54,44 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-12 ~21:00 CET (session 81720a4a, unattended).** RM530 parked by the pm (a834b943): records match on
+  `cut/0.12` (2c0a20c4: INTEGRATION § 4, the cut entry's known issues, RM_TOC) and main's RM_TOC (0bf2640f); main's
+  ROADMAP_0_12 already says parked, so take main's at the cut merge. **Kit pin v0.1.369** (urgent for Claude seats;
+  `classes/lead` unchanged since 367), `.claude/triage_conf.py` re-copied (075f1128, 17 passed). The pm's
+  lead-queue watcher (649611594) is **not wired**: it reads `docs/LEAD_INBOX.md` (absent) and counts `**Owner** lead`
+  (we name tiers), so it can never fire; kit #1207, wire it once that lands. **After the cut, the pm's RM69 records
+  pass** (649556748, list at the end of RM69's entry): move it to ROADMAP_HISTORY, close its RM_TOC row, reword RM15's
+  "closes outright" bullet and ROADMAP_1_0's "third class" paragraph; MODULE_LIFECYCLE § 6 links its anchor.
+- **2026-12-12 ~12:45 UTC (session 81720a4a, unattended): desk #694 answered (D2, pm fed2cd4c).** RM539 filed on
+  main (fbd709ce: the compiler warns on a variant no study row names; a minor, 0.13). Its known-issue line is on
+  `cut/0.12` (17834042: INTEGRATION § 4 + the cut entry's list). RM539 stays open: **not** in `close --shipped`. pm
+  answered (649554411): holding the cut for it is not free; 0.13 agreed. Kit v0.1.368 announced (beads S1); pin left
+  at v0.1.367 then (moved to v0.1.369 the same evening). Hub still `clinvar_2026-11-29` at 07:30 UTC.
+- **2026-12-12 08:00 UTC (session 586b87cc): the advisor's corrections to the cut entry, 15a6f021 on `cut/0.12`.**
+  RM534 (a patch from main) added to `DERIVATION_RECORDS["0.12.0"]`'s sources.csv correction; the release record's
+  evidence names RM532-RM535, RM537; INTEGRATION § 1 + § 4 and the cut entry match (§ 4 adds RM531, RM533's rows half,
+  RM536, RM538). No format model gains a field (all of schema/src checked); carry reasons are enricher re-derive words
+  only. Triage + liaison told the 0.11.1 patches ship in 0.12.0 (649519731). **Open Targets reds = 6 of 428 cache
+  files differ from the hub's LFS sha256** (disk), liaison asked to re-pull (649519897); the Gates line says so.
+  **`close`: leave RM533 off `--shipped`** (close moves whole sections; its rows half stays open for 0.13). A background
+  re-read of § 4's 0.11 carry-overs: done, 0e65a703 (all still present; O1 widened RM509, also recorded in RM509's
+  entry on main, 79a9976e). RM538 sized a patch on main (pm 4bf72aff), triage's to build; if it lands before the
+  cut, merge main → 0.12 → cut/0.12, drop it from § 4's "filed since" list and the cut entry, add it to `--shipped`.
+- **2026-12-12 07:40 UTC (session 586b87cc, unattended): cut entry half-filled on `cut/0.12` (584c43de, pushed).**
+  Old-reader breaks, both records, reviews, known issues and floors are written; the seven "for 0.11.1" patch
+  headings now say "for 0.12"; 15ed5d1b folded into K1's entry. Also fixed a `ruff format` failure in
+  release_records.py (CI would have refused the cut). **Four markers stay**: the lead paragraph + date, the commit
+  the sweep was last green at (027e215a unless more lands), Residuals (written by `close`), Gates at the cut. Strict
+  docs green; schema 1371 passed, only `test_cut_release`'s skeleton red. #698 pre-flight clean at 07:30 UTC:
+  dry run 27 files, full decode 4,613,787 records + 4,213,448 citations = release.json, VCF and var_citations
+  sha256 match; hub still `clinvar_2026-11-29`; no desk Update needed. ROADMAP.md:3183's "rides 0.11.1" is left
+  for `close` (ROADMAP is pm/triage's on main).
 - **2026-12-12 06:30 UTC (session a6b9a669, unattended): main's patches merged into the cut.** `main` → `0.12`
   (a049e479, CHANGELOG kept both, schema+hints 1488 passed) → `cut/0.12` (27490056, clean), both pushed. Sweep AFTER
   re-run on 27490056 (the earlier AFTER kept as `after-e1611855/`): 0/22 moved on every axis, record covers it; only
   `compiled_at` differs from the earlier AFTER. Full enricher+compiler suite: 8161 passed, only the 3 Open Targets corrupt-cache reds; log `data/interim/suite-cut-27490056.log`
   in the cut worktree. Hub still `clinvar_2026-11-29` (release.json built 2026-12-01) at 06:28 UTC; `~/moves/698.txt`
-  absent. At the upload, the "main first" step below is done unless more patches land (RM537).
+  absent. **RM537 merged too** (triage f2f3404c): `0.12` ac889428, `cut/0.12` 027e215a, pushed; sweep AFTER re-run, 0/22; schema tests green but the expected `test_cut_release` skeleton red; event_profile has no compiler/enricher caller, so no full suite. At the upload, the "main first" step below is done unless more patches land (RM538 if the pm sizes it a patch); add RM537 to the `close --shipped` list.
 - **2026-12-12 06:17 UTC (session e1b7c22f, unattended): 0.12.0 cut prep done to the hub, on `cut/0.12`.**
   (Older entries below are stamped in CET by hand and some read later than this one; this is the newest.)
   - `main` merged into `0.12` (260a8614: S191's text fixes, RM531-RM533 filing; CHANGELOG kept both; schema 1369).

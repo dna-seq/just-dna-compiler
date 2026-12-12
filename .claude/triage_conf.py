@@ -14,10 +14,11 @@ scripts bare:
 
 The clone is the working directory's, at its main worktree: these scripts run from the kit's copy, so their own
 location says nothing about the repository they serve (RM2), and the inbox a reporter leaves uncommitted, and the
-watcher reads, is the shared checkout's, never a linked worktree's committed copy. The archiver is the exception: it
+watcher reads, is the shared checkout's, never a linked worktree's committed copy. The archiver works locally: it
 writes the inbox and the history, and a seat that wrote its reply in a linked worktree archives there, so it resolves
 them against the working directory's own worktree (`here=True`); run from a linked worktree, it had moved the shared
-checkout's section, unanswered, beside other seats' edits (#262). A `.blueprints.toml` that cannot be read is refused,
+checkout's section, unanswered, beside other seats' edits (#262). The allocator also uses its own worktree for
+the default index, so a reservation lands beside the entry (#1142). A `.blueprints.toml` that cannot be read is refused,
 never taken for an empty table.
 """
 from __future__ import annotations
@@ -37,12 +38,26 @@ def _prog() -> str:
     return pathlib.Path(sys.argv[0]).name
 
 
+def worktrees(directory: pathlib.Path) -> list[pathlib.Path]:
+    """Registered worktrees, main first. An empty list means the directory is outside a repository."""
+    r = subprocess.run(["git", "-C", str(directory), "worktree", "list", "--porcelain", "-z"],
+                       capture_output=True, env={**os.environ, "LC_ALL": "C"})
+    if r.returncode == 128 and r.stderr.startswith(b"fatal: not a git repository (or any"):
+        return []
+    roots = [pathlib.Path(os.fsdecode(field.removeprefix(b"worktree ")))
+             for field in r.stdout.split(b"\0") if field.startswith(b"worktree ")]
+    if r.returncode == 0 and roots:
+        return roots
+    reason = os.fsdecode(r.stderr).strip() or "no worktree paths returned"
+    print(f"could not list worktrees for {directory} ({reason}), so their contents are unknown", file=sys.stderr)
+    raise SystemExit(3)
+
+
 @functools.cache
 def clone_root() -> pathlib.Path | None:
     """The main worktree of the working directory's clone; None outside one."""
-    r = subprocess.run(["git", "worktree", "list", "--porcelain"], capture_output=True, text=True)
-    first = r.stdout.splitlines()[0] if r.returncode == 0 and r.stdout else ""
-    return pathlib.Path(first[len("worktree "):]) if first.startswith("worktree ") else None
+    roots = worktrees(pathlib.Path.cwd())
+    return roots[0] if roots else None
 
 
 @functools.cache
@@ -86,12 +101,12 @@ def text(var: str, default: str) -> str:
 
 def path(var: str, default: str | None, here: bool = False) -> pathlib.Path | None:
     """A path setting, resolved: the environment's as given, the table's against the clone's root, else DEFAULT
-    (a path under the clone's root, or None for one the caller derives). None outside a clone with neither. HERE
-    resolves against the working directory's own worktree instead of the clone's main one (the archiver, #262)."""
+    (under the current worktree with HERE, otherwise the main worktree). None for a caller-derived default."""
     if os.environ.get(var):
         return pathlib.Path(os.environ[var]).resolve()
-    root = worktree_root() if here else clone_root()
-    return table_path(root, table(), var, default)
+    settings = table()
+    root = worktree_root() if here and not settings.get(KEYS[var]) else clone_root()
+    return table_path(root, settings, var, default)
 
 
 def table_path(root, settings, var, default):

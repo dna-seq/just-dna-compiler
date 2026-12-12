@@ -69,7 +69,7 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 - **Known issues** ([INTEGRATION_0_12 § 4](INTEGRATION_0_12.md#4-known-issues)), each carried by an `RMn`: from round 1,
   RM521, RM522, RM523 and RM527 (0.13) and RM524 (parked); from round 2, RM528 and RM529 (0.13) and RM530 (parked); carried
   from 0.11, RM506, RM507, RM509, RM511, RM512 and RM513 (0.13), and RM510, RM388 and RM390 (parked); filed since,
-  RM531, RM533's rows half, RM536 and RM539 (0.13) and RM538 (a patch).
+  RM531, RM533's rows half, RM536 and RM539 (0.13).
 - **Residuals:** <!-- cut-release: fill -->
 - **Gates at the cut:** <!-- cut-release: fill -->
 
@@ -83,6 +83,14 @@ the archived alleles and withdrawal status replace the live placement together. 
 places an id the archive says was merged, lookup returns the live status and reports the historical merge. The
 `rsid_currency_disagrees` warning says it too: an offline run that has no recorded live answer has only the
 historical one.
+
+## 2026-12-12 — RM538: `alleles.event_profile` drops VCF's `*` and withholds on `.` (a patch, for 0.12)
+
+`event_profile` counted VCF's `*` (allele unobservable under an overlapping deletion) and `.` (a missing call) as
+one-base alleles. `ALT=AG,*` is ordinary joint-caller output, and `["AGAG", "AG", "*"]` returned `{1, 2, 4}` where
+`["AGAG", "AG"]` returns `{0, 2}`, so a consumer comparing profiles read one deletion as two events. `*` is now dropped
+before reduction, as `hosting_verdict` drops it (RM59); `.` beside other members is an allele nobody called, so the
+profile withholds (`None`). A profile over bases is unchanged.
 
 ## 2026-12-12 — RM537: `alleles.event_profile` withholds on a symbolic allele (a patch)
 
