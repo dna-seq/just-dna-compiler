@@ -134,9 +134,10 @@ class GwasEffectRow(CitationPair, PairedFields):
         json_schema_extra=since("0.6.0"),
         description=(
             "The module row's own `variant_key` for the rsID the Catalog was asked about (the first "
-            "table naming it, `variants.csv` first), usually that rsID. It equals the weights key except "
-            "for an rsID the compiler expanded onto several loci, whose weights rows are re-keyed by "
-            "coordinate; `rsid` joins those"
+            "table naming it, `variants.csv` first), not a coordinate-derived key. For a `variants.csv` "
+            "row it is the weights key, except for an rsID the compiler expanded onto several loci, "
+            "whose weights rows are re-keyed by coordinate; `rsid` joins those. An rsID named only by "
+            "a PGx table has no weights row"
         ),
     )
     rsid: str | None = Field(

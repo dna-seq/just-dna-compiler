@@ -9231,6 +9231,7 @@ rsID re-keyed. (b) is declined because it would not give one shape. The compiler
 reads sequence), so a coordinate-authored indel's weights key is `chrom:start:ref:alts`. Keying the frequency row by
 its minted id would then break the one case that agrees today, and would make a stored key depend on whether a sequence
 was readable.
+*Added 2026-12-12, triage:* the 16 of 16 by `vrs_id` above was measured with `resolution.csv`'s ids, not a frequency row's. On a real `frequencies.csv` (`hboc_palb2`), 12 of 24 rows carry a `vrs_id` (gnomAD's own, empty where gnomAD gives none), all 12 join weights' `vrs_id`, and the coordinate joins 24. So the coordinate is the join, and `vrs_id` where both carry one, as the description says. The GWAS sentence is narrowed in a follow-up commit: it is the weights key for a `variants.csv` row only, and an rsID named only by a PGx table has no weights row.
 <!-- triaged: text fix on main, (b) declined · sha e8e7208c936b -->
 
 ## S192 — `recover_rsid`'s `none` note reads every allele miss as an indel anchor problem, and never names the overlapping record's alleles, so a strand-flipped SNV is sent one base right, where a different variant answers
