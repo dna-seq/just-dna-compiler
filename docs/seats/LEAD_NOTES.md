@@ -54,6 +54,14 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-12 08:00 UTC (session 586b87cc): the advisor's corrections to the cut entry, 15a6f021 on `cut/0.12`.**
+  RM534 (a patch from main) added to `DERIVATION_RECORDS["0.12.0"]`'s sources.csv correction; the release record's
+  evidence names RM532-RM535, RM537; INTEGRATION § 1 + § 4 and the cut entry match (§ 4 adds RM531, RM533's rows half,
+  RM536, RM538). No format model gains a field (all of schema/src checked); carry reasons are enricher re-derive words
+  only. Triage + liaison told the 0.11.1 patches ship in 0.12.0 (649519731). **Open Targets reds = 6 of 428 cache
+  files differ from the hub's LFS sha256** (disk), liaison asked to re-pull (649519897); the Gates line says so.
+  **`close`: leave RM533 off `--shipped`** (close moves whole sections; its rows half stays open for 0.13). A background
+  agent is re-reading § 4's six 0.11 carry-overs against 0.12's code; apply its corrections to § 4 + the cut entry.
 - **2026-12-12 07:40 UTC (session 586b87cc, unattended): cut entry half-filled on `cut/0.12` (584c43de, pushed).**
   Old-reader breaks, both records, reviews, known issues and floors are written; the seven "for 0.11.1" patch
   headings now say "for 0.12"; 15ed5d1b folded into K1's entry. Also fixed a `ruff format` failure in

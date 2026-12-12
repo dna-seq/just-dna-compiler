@@ -12,3 +12,4 @@
 - 2026-12-06: 0.10.0 released and merged into main, 0.11 opened; the ClinVar, STRchive and MITOMAP uploads landed and the cache followed.
 - 2026-12-07: 0.11's fifteen items built by Codex and merged; review round 1 placed and its fixes merged; RM501 and RM502 built; the ClinVar-GKM snapshot pulled; RM503 fences tests off the real cache.
 - 2026-12-10: 0.11.0 published and tagged; all 0.12 items built and merged (RM489, RM495, RM514-RM517, RM519, RM520); ClinVar rebuilt with the VCV roles for the hub.
+- 2026-12-11: 0.12 review round 1 ran; its blockers O1 and C1 and the patches RM525 and RM526 landed; round 2 began.
