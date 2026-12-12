@@ -25,7 +25,9 @@ The liaison's working state, rewritten to the present before each reset.
    `--upgrade` (RM344 open). Suite 8716 passed, 4 failed on the old lock too (RM502's status line; two resolver tests on
    the corrupt Ensembl cache). Rebuilds sent to the lead (647947112): mitomap (dump 2026-12-06), Open Targets 26.12
    (staged on the FTP, API still 26.09). **Next bump Tuesday 2026-12-15**; if the drive has not moved by then, run it anyway and read the cache
-   lanes' test failures against the 12-08 baseline (the re-pull waits on the move). Commit the ledgers after the lock on the bump branch, so it fast-forwards. Ensembl monthly
+   lanes' test failures against the 12-08 baseline (the re-pull waits on the move). october powers off Mon 12-14 09:50 CET and
+   Tue 12-15 08:20 CET until the person restarts it (649493992): start the bump after the restart, never in the
+   hour before the cut. Commit the ledgers after the lock on the bump branch, so it fast-forwards. Ensembl monthly
    next 2027-01-04.
 3. **0.12 consumer preview closed early 2026-12-11, both askers: nothing found** (asked 649079585 at 00:49Z on
    b733e100). just-module-creator 649081362 (fwd 649081490); the registry 649098256 (fwd to lead and pm). The
