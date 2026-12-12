@@ -3103,6 +3103,21 @@ and a 410 run to exhaustion (the error, its cause chain and every log record of 
 and that the key still reaches the transport. httpx's own INFO log line ("HTTP Request: GET <url>") is written before
 a response exists and quotes the URL as sent; that logger is the host's to configure, and ENRICHER.md says so.
 
+**Built (2026-12-12, on the `main` branch), the second half: 0.12 review round 2's K2.** The review showed the mask
+came too late for two copies: httpx logs each request URL at INFO inside `send`, before any response exists, and a
+200 `{"error": …}` envelope was quoted unscrubbed into `EutilsError`, from where it reached `rsid_unanswered`'s
+detail and `verification.json`. Built: `redact_key` (the `api_key=` parameter, whatever its value, and the literal
+key) applied before any quote is cut; a `logging.Filter` on httpx's logger and on each of httpcore's by name (a filter
+never sees a child logger's records); a transport failure's request and text scrubbed inside the retry, so its
+attempt lines are clean too; a 410's quoted body scrubbed through a `redact` argument on `net.raise_if_retired`. The
+earlier sentence above that the httpx logger is the host's to configure is superseded. Tests, each failing first on
+the unchanged code: a success and a 503/410 at DEBUG over every log record, the error and its cause chain; an envelope
+echoing the key at the head and across the 200-character cut; a transport message quoting the URL; a 410 page quoting
+the key; an `enrich` run whose every written file is read back; and a walk of the logging registry, broken on
+purpose by dropping `httpcore.http11` from the tuple. httpcore's records carry no URL today (a request prints as
+`<Request [b'GET']>`), so its filter guards the next version, not this one. Not run: NCBI's real refusal payload,
+which nobody has seen echo the key.
+
 **Residuals** none.
 
 # Not format scope
