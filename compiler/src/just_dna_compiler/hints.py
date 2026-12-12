@@ -47,6 +47,7 @@ from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
 from pydantic import BaseModel
 
 from just_dna_compiler.compiler import _FACT_TABLES, _list_cell, _list_fields, _scalar_cell
+from just_dna_compiler.compiler.load import _cells_as_loaded
 from just_dna_compiler.compiler.tables import same_row
 from just_dna_compiler.conclusion import conclusion_genotype_mismatches
 from just_dna_compiler.draft import (
@@ -679,14 +680,16 @@ def _validate_row(
     rather than on the message alone, so a placeholder error nothing reported per cell would still be
     shown — the aim is no duplicates, not fewer findings — and that guard is exact rather than
     approximate here: both layers apply the identical `strip() == TEMPLATE_PLACEHOLDER` test to the
-    same flat dict of cells (the `!= ""` filter below cannot drop a stub, which is never empty), so a
+    same flat dict of cells (the loader's normaliser below cannot blank a stub, which is never empty), so a
     non-empty `stubbed` means every path the model's message lists was already reported with its
     column. Located errors are dropped only on a column that *is* a stub, which is `draft.PartialRow`'s
     rule for the same situation. And the row is still validated rather than skipped: the raw guard
     runs first and aborts the rest today, but that is a fact about the current validator order, not a
     decision — if it ever changes, the errors it stops masking surface here rather than being
     swallowed by a shortcut."""
-    payload = {k: v for k, v in cells.items() if v != ""}
+    # The cells as the compile's loader reads them (RM535): an empty cell is `None`, never omitted, so
+    # the lint refuses what the compile refuses. A stub is never empty, so the guard above is unchanged.
+    payload = _cells_as_loaded(cells)
     try:
         return model.model_validate(payload)
     except Exception as exc:  # pydantic ValidationError

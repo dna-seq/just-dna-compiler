@@ -174,7 +174,7 @@ def test_the_symbolic_skip_names_the_length_and_not_the_grammar() -> None:
     drops. Writing the row anyway would hand the author work the next command in the documented
     workflow undoes, which is why this pass still declines."""
     _, warnings = _rows_from_snapshot(_RECORDS, genes=(), drugs=(), min_evidence_level=None)
-    symbolic = next(w for w in warnings if "structural allele" in w)
+    symbolic = next(w for w in warnings if "whose length ClinPGx does not state" in w)
     assert "length" in symbolic
     assert _symbolic_types("del/del") == ["DEL", "DEL"]
     assert _symbolic_types("C/del") == ["DEL"]
@@ -433,3 +433,57 @@ def test_the_licence_terms_are_pinned_to_the_text_that_governed_them(tmp_path: P
     clinpgx = [r for r in sources if r["layer"] == "annotation"]
     assert clinpgx, "the pass must write its SourceRow"
     assert {r["license_sha256"] for r in clinpgx} == {expected}
+
+
+#: F508del's real ClinPGx records for two annotations (snapshot `clinpgx_2026-08-05`), the fields the
+#: projection reads, verbatim: each annotation spells the record's three bases `CTT` beside `del`.
+_F508DEL_RECORDS = [
+    {
+        "annotation_id": annotation,
+        "rsid": "rs113993960",
+        "gene": "CFTR",
+        "genotype": genotype,
+        "drugs": drug,
+        "phenotype_category": "Efficacy",
+        "evidence_level": level,
+    }
+    for annotation, drug, level in (("1447964142", "cysteamine", "3"), ("981755820", "ivacaftor", "4"))
+    for genotype in ("CTT/CTT", "CTT/del", "del/del")
+]
+
+
+def test_the_symbolic_skip_names_its_rsids_and_says_deletion() -> None:
+    """RM533 (S193): every F508del carrier row was skipped as "a structural allele" with no rsID named.
+
+    The rows stay skipped (S44's refusal; drafting them is the pm's, sized for the even minor after 0.12);
+    what moves is the line, which now says what kind of allele and whose. Red on the old words.
+    """
+    rows, warnings = _rows_from_snapshot(_F508DEL_RECORDS, genes=["CFTR"], drugs=[], min_evidence_level=None)
+    assert {r.genotype for r in rows} == {"CTT/CTT"}, "the carrier rows stay skipped in the patch"
+    [line] = [w for w in warnings if "whose length ClinPGx does not state" in w]
+    assert line.startswith("4 annotation(s) skipped: naming a deletion whose length ClinPGx does not state")
+    assert "(rs113993960 ×4)" in line
+    assert "structural allele" not in line
+
+
+def test_the_symbolic_skip_ranks_its_rsids_and_counts_the_tail() -> None:
+    """Commonest first, ties by id, at most ten named: one line on a whole-database draft."""
+    records = [
+        {"rsid": f"rs{n}", "gene": "G", "genotype": "A/del", "drugs": "d"}
+        for n in range(1, 13)
+        for _ in range(1 + (n == 7))
+    ]
+    _, warnings = _rows_from_snapshot(records, genes=[], drugs=[], min_evidence_level=None)
+    [line] = [w for w in warnings if "whose length ClinPGx does not state" in w]
+    assert (
+        "(rs7 ×2, rs1 ×1, rs10 ×1, rs11 ×1, rs12 ×1, rs2 ×1, rs3 ×1, rs4 ×1, rs5 ×1, rs6 ×1, and 2 more rsID(s))"
+        in line
+    )
+    assert line.startswith("13 annotation(s) skipped")
+
+
+@_needs_snapshot
+def test_the_real_snapshot_names_f508del_in_the_symbolic_skip(tmp_path: Path) -> None:
+    result = draft_pharm_variants(tmp_path, snapshot=_SNAPSHOT, genes=["CFTR"], declared_use="non_commercial")
+    [line] = [w for w in result.warnings if "whose length ClinPGx does not state" in w]
+    assert "rs113993960 ×" in line

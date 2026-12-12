@@ -40,6 +40,7 @@ provider must not write rows the next command in the documented workflow discard
 
 import logging
 import re
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -75,6 +76,14 @@ _SLASHED = re.compile(r"^[ACGT]+/[ACGT]+$", re.IGNORECASE)
 #: boundary, not in the schema** — the `CC` → `C/C` rule one function down is the precedent, and a
 #: grammar that accepted every source's spelling would owe every consumer the same union.
 _CLINPGX_SYMBOLIC: dict[str, str] = {"del": "DEL", "ins": "INS", "dup": "DUP"}
+
+#: What the skip warning calls each symbolic type (RM533). "A structural allele" read as an SV of unknown
+#: extent, while F508del's `CTT/del` is a three-base deletion whose bases sit in the same cell.
+_SYMBOLIC_WORDS: dict[str, str] = {"DEL": "a deletion", "INS": "an insertion", "DUP": "a duplication"}
+
+#: How many rsIDs the symbolic skip names before it says how many more: the collapse rule, with the
+#: commonest first, so the line stays one line on a whole-database draft (42 rsIDs on the 2026-08-05 snapshot).
+_SYMBOLIC_RSIDS_NAMED = 10
 
 #: ClinPGx joins the drugs one annotation covers with `;` — **and the genes too** (R2-1). The drug
 #: half was known and handled from the first release; the gene half was not, and both readers here
@@ -172,6 +181,23 @@ def _symbolic_types(raw: str | None) -> list[str]:
     return found
 
 
+def _symbolic_words(kinds: set[str]) -> str:
+    """`{'DEL'}` → `a deletion`; several types joined with "or", in the dialect map's order."""
+    return " or ".join(_SYMBOLIC_WORDS[kind] for kind in _SYMBOLIC_WORDS if kind in kinds)
+
+
+def _named_counts(counts: Counter[str]) -> str:
+    """`rs1799752 ×32, rs113993960 ×14`: commonest first, ties by id, the tail counted (RM533).
+
+    The skip named no rsID, so an author could not tell that every carrier row of the commonest CF
+    variant had gone (S193). Sorted explicitly, never `most_common`'s insertion order on a tie.
+    """
+    ranked = sorted(counts.items(), key=lambda pair: (-pair[1], pair[0]))
+    named = ", ".join(f"{rsid} ×{count}" for rsid, count in ranked[:_SYMBOLIC_RSIDS_NAMED])
+    rest = len(ranked) - _SYMBOLIC_RSIDS_NAMED
+    return named + (f", and {rest} more rsID(s)" if rest > 0 else "")
+
+
 def _rows_from_snapshot(
     records: Sequence[dict],
     *,
@@ -184,7 +210,9 @@ def _rows_from_snapshot(
     wanted_genes = {gene_key(g) for g in genes if g.strip()}
     rows: list[PharmVariantRow] = []
     warnings: list[str] = []
-    skipped_haplotype = skipped_symbolic = skipped_unidentified = 0
+    skipped_haplotype = skipped_unidentified = 0
+    symbolic_rsids: Counter[str] = Counter()
+    symbolic_kinds: set[str] = set()
     skipped_other = skipped_gene = 0
     withheld_gene: list[str] = []
 
@@ -211,8 +239,9 @@ def _rows_from_snapshot(
         if genotype is None:
             if raw_genotype.startswith("*"):
                 skipped_haplotype += 1
-            elif _symbolic_types(raw_genotype):
-                skipped_symbolic += 1
+            elif kinds := _symbolic_types(raw_genotype):
+                symbolic_rsids[rsid] += 1
+                symbolic_kinds.update(kinds)
             else:
                 skipped_other += 1
             continue
@@ -264,11 +293,11 @@ def _rows_from_snapshot(
         ),
         (skipped_haplotype, "haplotype-keyed (a star allele belongs on diplotypes.csv)"),
         (
-            skipped_symbolic,
-            "naming a structural allele (del/ins/dup). The grammar holds these since RM5 — "
-            "<DEL:1500> — but only with a length, and ClinPGx publishes none, so a row written here "
-            "would state a rule nothing can apply and the compiler would drop it. Add the length by "
-            "hand if you know it",
+            symbolic_rsids.total(),
+            f"naming {_symbolic_words(symbolic_kinds)} whose length ClinPGx does not state "
+            f"({_named_counts(symbolic_rsids)}). The grammar holds these since RM5 — <DEL:1500> — but "
+            "only with a length, so a row written here would state a rule nothing can apply and the "
+            "compiler would drop it. Add the length by hand if you know it",
         ),
         (skipped_other, "a genotype this format cannot spell (not two bases, not a star allele)"),
         (skipped_unidentified, "carrying no rsID, so nothing this format can key on"),

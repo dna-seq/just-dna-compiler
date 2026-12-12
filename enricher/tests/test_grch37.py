@@ -319,6 +319,112 @@ class TestWhatTheRecoveryTextClaims:
         assert "`ref`/`alts`" in str(recovery)
 
 
+#: The real GRCh37 `/overlap/region/human/6:26093141-26093141?feature=variation` and `6:26091179` payloads
+#: (HFE C282Y and H63D), trimmed to the fields this module reads, recorded 2026-12-12. The HGMD-PUBLIC
+#: records the service lists beside them are kept: the client drops them, and the test should see it do so.
+_HFE_C282Y_OVERLAP = [
+    {
+        "id": "CM004391",
+        "assembly_name": "GRCh37",
+        "start": 26093141,
+        "end": 26093141,
+        "alleles": ["HGMD_MUTATION"],
+        "source": "HGMD-PUBLIC",
+    },
+    {
+        "id": "CM960828",
+        "assembly_name": "GRCh37",
+        "start": 26093141,
+        "end": 26093141,
+        "alleles": ["HGMD_MUTATION"],
+        "source": "HGMD-PUBLIC",
+    },
+    {
+        "id": "rs1800562",
+        "assembly_name": "GRCh37",
+        "start": 26093141,
+        "end": 26093141,
+        "alleles": ["G", "A"],
+        "source": "dbSNP",
+    },
+]
+_HFE_H63D_OVERLAP = [
+    {
+        "id": "CM960827",
+        "assembly_name": "GRCh37",
+        "start": 26091179,
+        "end": 26091179,
+        "alleles": ["HGMD_MUTATION"],
+        "source": "HGMD-PUBLIC",
+    },
+    {
+        "id": "rs1799945",
+        "assembly_name": "GRCh37",
+        "start": 26091179,
+        "end": 26091179,
+        "alleles": ["C", "G", "T"],
+        "source": "dbSNP",
+    },
+]
+
+
+class TestANoneNamesTheRecordThatStartsHere:
+    """RM532 (S192): an allele miss at a record that starts at the position is not an anchor problem.
+
+    The old note sent every miss to a neighbouring anchor. Followed for HFE C282Y asked on the other strand,
+    it landed one base right on rs1177377262, a different variant, which `recovered` then told the author to
+    use. Each test was red on the old note (it named no record and always gave the anchor advice).
+    """
+
+    def _ask(self, start: int, payload: list[dict], ref: str | None, alts: str | None):
+        handler = _overlap_handler(payload=payload)
+        recovery = recover_rsid("6", start, ref=ref, alts=alts, client=_client(handler))
+        assert recovery.outcome == "none", "the strand is the author's call, so a flip never recovers"
+        return str(recovery)
+
+    def test_the_complement_is_named_as_a_possible_strand_flip(self) -> None:
+        text = self._ask(26093141, _HFE_C282Y_OVERLAP, "C", "T")
+        assert "rs1800562 starts here as G/A; the alleles given were C/T." in text
+        assert "other strand of rs1800562's" in text
+        assert "neighbouring anchor" not in text, "the advice that sent S192 one base right"
+        assert "none starting at it" not in text, "a record does start at it, with other alleles"
+
+    def test_a_wrong_alt_names_the_record_and_says_no_flip(self) -> None:
+        text = self._ask(26093141, _HFE_C282Y_OVERLAP, "G", "T")
+        assert "rs1800562 starts here as G/A; the alleles given were G/T." in text
+        assert "strand" not in text
+        assert "neighbouring anchor" not in text
+
+    def test_a_flip_both_readings_fit_is_not_claimed(self) -> None:
+        """H63D is `C>G`; its complement `G>C` already fits `C/G/T` raw, so no flip is established."""
+        text = self._ask(26091179, _HFE_H63D_OVERLAP, "G", "C")
+        assert "rs1799945 starts here as C/G/T; the alleles given were G/C." in text
+        assert "strand" not in text
+
+    def test_an_allele_that_cannot_be_complemented_withholds_the_flip(self) -> None:
+        text = self._ask(26093141, _HFE_C282Y_OVERLAP, "C", "R")
+        assert "rs1800562 starts here as G/A" in text
+        assert "strand" not in text
+
+    def test_hgmd_records_are_not_named(self) -> None:
+        text = self._ask(26093141, _HFE_C282Y_OVERLAP, "C", "T")
+        assert "CM004391" not in text and "CM960828" not in text
+        assert "1 dbSNP record(s) overlap the position" in text
+
+    def test_an_indel_given_keeps_the_anchor_advice_beside_the_record(self) -> None:
+        """F508del asked at VCF's anchor: rs1801178 starts there, and the anchor advice is still right."""
+        handler = _overlap_handler(payload=_F508DEL_AT_VCF_ANCHOR)
+        text = str(recover_rsid("7", 117199644, ref="ATCT", alts="A", client=_client(handler)))
+        assert "rs1801178 starts here as" in text
+        assert "neighbouring anchor" in text
+
+    def test_no_record_starting_here_keeps_the_anchor_advice(self) -> None:
+        handler = _overlap_handler(payload=_F508DEL_AT_HGVS_POSITION)
+        text = str(recover_rsid("7", 117199646, ref="T", alts="C", client=_client(handler)))
+        assert "starts here as" not in text
+        assert "neighbouring anchor" in text
+
+
 class TestTheWrongBuildDiagnosis:
     """Only rows the reference check already rejected, and three tiers of evidence.
 

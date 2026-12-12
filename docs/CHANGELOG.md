@@ -63,6 +63,44 @@ assembly and left Ensembl's coordinate on the row. If a later live check confirm
 the archived alleles and withdrawal status replace the live placement together. When live dbSNP
 places an id the archive says was merged, lookup returns the live status and reports the historical merge.
 
+## 2026-12-12 — RM535: `hints.inspect_rows` refuses a blank defaulted cell, as the compile does (a patch)
+
+`inspect_rows` (the lint behind `hint` and the authoring plugin's `lint_rows`) dropped an empty cell before validating
+the row, so the model's default filled it, while the compile's loader keeps the cell as `None`. A defaulted column whose
+type is not optional (`measure_kind`, `unresolved`) therefore linted clean and failed the compile: 0 errors against 9 on
+FMR1's `repeat_alleles.csv` with those cells blank (S195). Both now read a cell through one normaliser, the loader's
+(stripped, empty → `None`), so the lint reports the same `(line, column)` errors the compile does. The lint only
+refuses more; nothing a compile accepted changes. `draft`'s partial rows keep validating by omission.
+
+## 2026-12-12 — RM534: a second `gene_metrics` pass no longer records ClinGen at its own layer (a patch)
+
+The gnomAD constraint pass recorded a licence row for every source in `gene_metrics.csv`, the whole merged table. After
+ClinGen's dosage pass had merged its rows in, a second run of the gnomAD pass added `clingen` at layer
+`gene_metrics`, a source it never consulted, so which licence rows a module carried depended on how many times the
+tools ran (S194). The pass now labels gnomAD's rows only, all of them in the table, so the label still describes the
+committed table (RM373). **A module that already carries the stray row keeps it**, since a merge never retires a licence
+row: delete the `clingen`/`gene_metrics` row from `sources.csv` (ClinGen's own row is the one at layer `annotation`)
+and re-run, or delete the sidecar and re-run.
+
+## 2026-12-12 — RM533, the warning half: the ClinPGx symbolic skip names its rsIDs and says "a deletion" (a patch, for 0.11.1)
+
+`draft_from_clinpgx` skips a genotype ClinPGx spells with `del`/`ins`/`dup` and no length, and the line said only
+"N annotation(s) skipped: naming a structural allele (del/ins/dup)". F508del's 14 carrier rows (`CTT/del`, `del/del`)
+went that way with nothing saying whose (S193). The line now names the kind and the rsIDs, commonest first, ten named
+and the rest counted: *"14 annotation(s) skipped: naming a deletion whose length ClinPGx does not state
+(rs113993960 ×14)"*. The rows are still skipped; drafting them is RM533's other half, for a later minor. A host that
+matched the old phrase "structural allele" must match the new one.
+
+## 2026-12-12 — RM532: `recover_rsid`'s `none` note names the record that starts at the position, and a strand flip (a patch, for 0.11.1)
+
+When the alleles given miss, the `none` note used to say "N dbSNP record(s) overlap the position, none starting at it"
+and advise a neighbouring anchor, SNVs included. HFE C282Y asked on the other strand (`C>T` at GRCh37 6:26093141)
+was sent one base right, where a different variant answers (S192). The note now names a record that starts at the
+position with its alleles (`rs1800562 starts here as G/A; the alleles given were C/T.`), and says the given alleles are
+its other strand where `strand_flip_explains` establishes it, withheld where an allele cannot be complemented or both
+readings fit. "None starting at it" is said only where no record starts there, and the anchor advice stays for an
+indel given or for that case. The outcome stays `none`. Text only: no field, no outcome moves.
+
 ## 2026-12-12 — S191: the frequency and clinical-assertion keys say they are not the weights key, and name the join (text only, on `main`)
 
 `FrequencyRow.variant_key` and `ClinicalAssertionRow.variant_key` said they matched "the post-expansion weights key".
