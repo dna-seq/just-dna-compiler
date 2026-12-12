@@ -112,7 +112,9 @@ order. It is a string, it is stable across recompiles, and it is what the derive
     `just_dna_format.alleles.parsimony_reduce`, which is pure Python with no dependencies: it strips the
     flank a set of alleles shares, so `{C, CAG}` and `{AGAG, AG}` both become `{'', 'AG'}`. It cannot
     reconcile a homozygous indel call, because one allele has no flank to strip (see
-    `alleles.event_profile`). This is RM31's consumer half, which until 2026-09-27 lived only in its
+    `alleles.event_profile`, which returns `None` there and for a symbolic member such as `<DEL:3>`;
+    compare two profiles only when both are stated, since a `None` is *cannot say*, never a different
+    variant). This is RM31's consumer half, which until 2026-09-27 lived only in its
     closing entry.
 
 ### What one row is: read the key, never restate it

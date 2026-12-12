@@ -411,7 +411,7 @@ is what makes it checkable. **When adding a field that answers a question, find 
 | `vrs.in_pseudoautosomal_region` / `.par_partner` / `.contig_length` / `.sole_build_naming_contig` | `None` = cannot say; a caller must not read it as `False` |
 | `vocab.vcf_field_number` | `None` for a key the reserved tables do not carry, **and** for a bare colliding key whose two namespaces disagree |
 | `vocab.is_multi_valued_number` | `None` is not "multi-valued" — withhold, never negate |
-| `alleles.event_profile` | `None` = the frame is unknown, which is not "the profile is empty" |
+| `alleles.event_profile` | `None` = cannot say (no frame, or a symbolic member, RM537), which is not "the profile is empty"; a `None` on either side of a comparison is never "different" |
 | `binning.DEFAULT_MEASURE_TILING["activity_score"]` | `None` = neither dense nor gap-checked |
 | `AuthoredModel._KEY_INCLUDES_ALTS` | `None` = stamps nothing, distinguishable from `False` = stamps without `alts` |
 | `Compilation.expanded_keys` / `.expanded_rows` / `.positional_rows` / `.positional_rows_placed` | `None` = this compiler did not say; `0` = it said zero. **Do not coalesce** — it is how the eras are told apart |

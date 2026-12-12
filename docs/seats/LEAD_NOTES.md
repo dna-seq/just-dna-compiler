@@ -54,7 +54,13 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **2026-12-12 06:17 UTC (session e1b7c22f, unattended), the current entry: 0.12.0 cut prep done to the hub, on `cut/0.12`.**
+- **2026-12-12 06:30 UTC (session a6b9a669, unattended): main's patches merged into the cut.** `main` → `0.12`
+  (a049e479, CHANGELOG kept both, schema+hints 1488 passed) → `cut/0.12` (27490056, clean), both pushed. Sweep AFTER
+  re-run on 27490056 (the earlier AFTER kept as `after-e1611855/`): 0/22 moved on every axis, record covers it; only
+  `compiled_at` differs from the earlier AFTER. Full enricher+compiler suite: 8161 passed, only the 3 Open Targets corrupt-cache reds; log `data/interim/suite-cut-27490056.log`
+  in the cut worktree. Hub still `clinvar_2026-11-29` (release.json built 2026-12-01) at 06:28 UTC; `~/moves/698.txt`
+  absent. At the upload, the "main first" step below is done unless more patches land (RM537).
+- **2026-12-12 06:17 UTC (session e1b7c22f, unattended): 0.12.0 cut prep done to the hub, on `cut/0.12`.**
   (Older entries below are stamped in CET by hand and some read later than this one; this is the newest.)
   - `main` merged into `0.12` (260a8614: S191's text fixes, RM531-RM533 filing; CHANGELOG kept both; schema 1369).
   - Branch `cut/0.12`, worktree `.worktrees/012-cut` (locked), pushed at e1611855: 48fd9b6d (versions 0.12.0, floors,
