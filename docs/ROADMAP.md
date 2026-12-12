@@ -2616,6 +2616,13 @@ it is could-not-ask.
 **Direction.** Those paths call `.inspect` and record could-not-ask with the failed path and the reason. Then remove
 `__call__`'s silent `None` for an unreadable lane, so the class cannot recur, and hold it with a walk over every caller.
 
+**Re-read at the 0.12 cut (2026-12-12, the lead).** The named readers are unchanged, and 0.12 adds one: O1's
+`lane_installed = resolve_dbsnp_history_reference(...) is not None` (`enrich/orchestration.py` ~1327), so an
+unreadable history lane skips the early currency batch online and, offline with no recorded withdrawal, the lane
+lookup, reading as nobody-asked. The list was already short before 0.12: `assertions.py`, `lookup.py` (three sites),
+`civic_draft.py`, `pubmind_draft.py` and the `clinvar_gkm` read in `orchestration.py` also call `__call__`; the walk
+over every caller is what finds them.
+
 ## RM510 — a local FASTA read whose proxy was rebuilt meanwhile is discarded and pinned unread with a misleading reason
 
 **Severity** low · **Status** open — **a minor, parked until a real run hits it** (a known issue of 0.11, review round 1's G1, older
