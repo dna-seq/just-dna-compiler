@@ -3236,7 +3236,7 @@ unfiled.
 ## RM533 — `clinpgx_draft` skips a three-base deletion ClinPGx spells `del` beside its own reference allele as a lengthless structural allele, and the skip names no rsID
 
 **Severity** medium · **Status** open — **a patch**, decided, for the skip warning's words and its rsIDs, **built on `main` 2026-12-12, uncut** (triage-built); drafting the rows **a minor,
-the even minor after 0.12**, waiting on the pm's probe (proposed by triage 2026-12-12; sized by the pm, 2026-12-12) · **Owner** enricher (`clinpgx_draft._symbolic_types`, the
+not before the even minor after 0.12**, spelling decided by the pm's probe (below), waiting on the two items it found (proposed by triage 2026-12-12; sized by the pm, 2026-12-12) · **Owner** enricher (`clinpgx_draft._symbolic_types`, the
 skip warning) · **Motivating case** S193 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-12, on
 0.10.0, snapshot `clinpgx_2026-08-05`) · *related* RM5, S44, `@symbolic-alleles`
 
@@ -3269,6 +3269,39 @@ in the cell or its sibling the refusal does not reach it. What is open is the sp
 asked: the pm probes it (both spellings compiled at this site and matched against a sample's padded `ATCT>A`), then
 the rows ride the even minor after 0.12, a feature that changes what the pass writes. A lengthless `del` with no
 length anywhere in the record stays skipped, as S44 decided.
+
+**Probe (the pm, 2026-12-12, measured at `a117005f`, snapshots `clinpgx_2026-08-05` and Ensembl
+`2026_07_13-vep116.0`, local GRCh38 FASTA).** S193's counts reproduce (21 annotations: 7 × `CTT/CTT`, `CTT/del`,
+`del/del`; 7 kept). The FASTA puts `CTT` at 7:117559592-94; the left-normalized event is `7:117559590 ATCT>A`
+(`sequences.left_normalize` maps `TCTT>T`@591 onto it). Ensembl files **two** events under rs113993960 at 117559590:
+this deletion and the TCT duplication (`A>ATCT`). Three spellings of the carrier rows were added to a real CFTR draft
+and run through enrich, validate and compile in both modes, with and without the FASTA: A `<DEL:3>`, B anchored in
+ClinPGx's frame (`T/TCTT`, `T/T`), C left-normalized (`A/ATCT`, `A/A`), each with the shipped `CTT/CTT` sibling kept
+and respelled. A consumer holding `chr7 117559590 ATCT A` (0/1 and 1/1) was matched by CONSUMING.md's paths only.
+
+- **Every arm compiles in both modes, drops nothing, and the shipped `CTT/CTT` rows are byte-unchanged** when not
+  respelled (respelling moves `content_signature`, so it is not done).
+- **No arm is reachable by coordinate or `vrs_id`: the rows are never placed.** With two loci at one position,
+  every spelling (and today's `CTT/CTT` rows) is non-False at both, so `chrom`/`start`/`ref`/`alts`/`vrs_id` stay null
+  ("7 of 261 row(s) have no chrom+start" today, 21 of 275 with the carriers). `placement_verdict=same_event` on the
+  deletion locus is not consulted by the positional fill.
+- **On the genotype cell alone:** A is undecided everywhere (no false claim, no true one); B matches the het only by
+  reduction and its hom is undecided; C matches het and hom raw, but **also matches the duplication's het** (`{A, ATCT}`
+  is one set for both events, RM449's direction-blindness on the consumer side). Authoring the coordinate (`ref=ATCT`)
+  places all 21 rows, yet `alts` stays null, so the documented `chrom:start:ref:alts` join still cannot complete.
+- **`event_profile(['<DEL:3>','CTT'])` returns `{3, 7}`** (checked by the pm): it counts the token's characters, so a
+  consumer following CONSUMING.md gets a confident "different variant" for arm A. `hosting_verdict` has the RM5 guard;
+  `event_profile` lacks it.
+
+**Decided from it (the pm, 2026-12-12).** The spelling is C, the deletion locus's own strings as Ensembl and a
+left-normalizing caller write them (`A/ATCT`, `A/A`), the sibling `CTT/CTT` left as shipped: it is the only spelling
+that decides zygosity on a raw compare, and the drafter (enricher tier) can read it off the Ensembl snapshot without a
+FASTA. A is rejected (never matches anything a consumer holds), B rejected (needs a reference to become C anyway).
+**The rows do not ride the even minor after 0.12 on their own:** drafted today they would land unplaced and match the
+duplication's carriers by genotype. They wait on two new items, which the lead files: (1) a pharm_variants row whose
+rsID has a mirrored insertion and deletion at one position places on the locus `placement_verdict` names
+`same_event` (a minor; the shipped `CTT/CTT` rows are unplaced today), and (2) `event_profile` returns `None` for a
+symbolic member, as `hosting_verdict` does (a patch). RM533's warning half is unaffected.
 
 **The warning half, built (triage, 2026-12-12).** The skip now reads, on the 2026-08-05 snapshot's CFTR draft, *"14
 annotation(s) skipped: naming a deletion whose length ClinPGx does not state (rs113993960 ×14)"*, then the RM5 sentence
