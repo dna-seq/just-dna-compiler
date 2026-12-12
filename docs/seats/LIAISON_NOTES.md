@@ -17,8 +17,8 @@ The liaison's working state, rewritten to the present before each reset.
    recorded b1ba2af8…, with invalid UTF-8 (649028904; the 11-17 copy matches), so check that rebuild's
    `citations.parquet` against the hub's and against one built from the 11-17 copy. Until then pull nothing into `/data`. Found by this seat on
    2026-12-08: 5 of 25 Ensembl lane parquets wrong (647948864), bad pages one per 128 (647991829); the registry lead
-   re-pulled the lane and the GRCh38 FASTA on 12-08 (648096345, 25/25 equal), but the same disk. The lead found
-   `opentargets` failing three tests too (648013142): it rides the Friday re-pull. The lead checked dbsnp_history
+   re-pulled the lane and the GRCh38 FASTA on 12-08 (648096345, 25/25 equal), but the same disk. `opentargets` repaired in place 2026-12-12
+   (649615689): 6 colocalisations files re-fetched, cp over (no rename), O_DIRECT read-back, 428/428 equal the hub. The lead checked dbsnp_history
    intact before its upload (647995947).
 2. **Fifth bump done 2026-12-08** (18d5df2e lock, 8862f297 ledgers; worktree `.worktrees/liaison-deps-2026-12-08`
    unlocked, branch merged): six moves, duckdb held on 1.5.6 with `uv lock --upgrade-package 'duckdb==1.5.6'` after
@@ -33,24 +33,27 @@ The liaison's working state, rewritten to the present before each reset.
    b733e100). just-module-creator 649081362 (fwd 649081490); the registry 649098256 (fwd to lead and pm). The
    registry's contact for the compiler is **just-dna-registry/liaison** (its lead, 649094709); their main is still on
    format 0.10. Nothing further owed.
-4. **0.11.0 on PyPI 2026-12-10 14:49Z** (all three; tag v0.11.0 on 16c0734f). Told the same evening: registry and
+4. **0.11.1 never published; its patches ship in 0.12.0** (the lead, 649519731). Both consumer liaisons told
+   2026-12-12 (649615778). **Owed: tell every consumer when 0.12.0 is on PyPI** (registry and module-creator
+   liaisons, longevity-loci via the secretary, just-dna-lite by a note), as for 0.11.0 below.
+5. **0.11.0 on PyPI 2026-12-10 14:49Z** (all three; tag v0.11.0 on 16c0734f). Told the same evening: registry and
    module-creator leads (agent-chat 649014799), longevity-loci through desk-winternewt/secretary and the embassy
    (649014850), just-dna-lite by an uncommitted note in its tree,
    `docs/UPSTREAM_RELEASE_0_11_from_just-dna-compiler.md` (its lock on 0.10.0 at 3d28995). No third-party floor
    moved. The registry was told of pathogenic@2.0.0 / rs2152382691 (§1.2) earlier that day, late (after the cut;
    the pm asked on 12-08): agent-chat 648915698. Forward any answer to lead and pm.
-5. **Reflect lines** due 2026-11-29 (base v0.1.259) and 2026-12-01 (base v0.1.266): the nightly retro files them.
-6. **0.10.0 on PyPI 2026-12-06 16:47Z** (all three packages; the lead told the registry and module-creator leads,
+6. **Reflect lines** due 2026-11-29 (base v0.1.259) and 2026-12-01 (base v0.1.266): the nightly retro files them.
+7. **0.10.0 on PyPI 2026-12-06 16:47Z** (all three packages; the lead told the registry and module-creator leads,
    647524278). Told by this seat the same day: just-dna-lite by an uncommitted note in its tree,
    `docs/UPSTREAM_RELEASE_0_10_from_just-dna-compiler.md` (its lock on 0.9.0 at 85a04e5); longevity-loci through
    desk-winternewt/secretary and the embassy (647534812). 0.10.0 floors polars `>=1.42`, so polars-bio's cap blocks no
    one's upgrade. Forward any answer to lead and pm.
-7. **polars-bio** caps `polars<2.2` (0.38.0, re-read 2026-12-10 on PyPI, polars still 2.2.0; our lock is on 2.2.0 since that day): just-dna-lite and just-vcf hold on polars 2.1 until it
+8. **polars-bio** caps `polars<2.2` (0.38.0, re-read 2026-12-10 on PyPI, polars still 2.2.0; our lock is on 2.2.0 since that day): just-dna-lite and just-vcf hold on polars 2.1 until it
    widens; re-read at each polars-bio release. just-vcf's upstream liaison waits for polars-bio too.
-8. **No-AVX2 check recipe** (whale, an Ivy Bridge Xeon, needs `[compat]`): `apt-get download qemu-user`, `dpkg-deb -x`
+9. **No-AVX2 check recipe** (whale, an Ivy Bridge Xeon, needs `[compat]`): `apt-get download qemu-user`, `dpkg-deb -x`
    into the scratchpad, `qemu-x86_64 -cpu IvyBridge` (control: AVX2/BMI2/FMA SIGILL). Run QEMU inside
    `uv run --isolated ... sh -c` so the env lives; xdist workers escape the emulator, so shard by hand.
-9. **The person's, waiting, on the desk (`fogbank-isles/desk`):** #348 (VCF filing) still open, default stands.
+10. **The person's, waiting, on the desk (`fogbank-isles/desk`):** #348 (VCF filing) still open, default stands.
    #515 done by the person (one branch left, `liaison/deps-2026-12-01`, both commits on main; theirs to `-D`).
    #516 done 2026-12-06: page re-read, AVI still Permissive, vendored as its classification only (f513a1f3);
    the motif-table lever and the stale "three artifacts" prose sent to the lead (647537089). Told the person that
