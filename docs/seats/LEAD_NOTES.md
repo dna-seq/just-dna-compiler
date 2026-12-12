@@ -54,6 +54,15 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-12 07:40 UTC (session 586b87cc, unattended): cut entry half-filled on `cut/0.12` (584c43de, pushed).**
+  Old-reader breaks, both records, reviews, known issues and floors are written; the seven "for 0.11.1" patch
+  headings now say "for 0.12"; 15ed5d1b folded into K1's entry. Also fixed a `ruff format` failure in
+  release_records.py (CI would have refused the cut). **Four markers stay**: the lead paragraph + date, the commit
+  the sweep was last green at (027e215a unless more lands), Residuals (written by `close`), Gates at the cut. Strict
+  docs green; schema 1371 passed, only `test_cut_release`'s skeleton red. #698 pre-flight clean at 07:30 UTC:
+  dry run 27 files, full decode 4,613,787 records + 4,213,448 citations = release.json, VCF and var_citations
+  sha256 match; hub still `clinvar_2026-11-29`; no desk Update needed. ROADMAP.md:3183's "rides 0.11.1" is left
+  for `close` (ROADMAP is pm/triage's on main).
 - **2026-12-12 06:30 UTC (session a6b9a669, unattended): main's patches merged into the cut.** `main` → `0.12`
   (a049e479, CHANGELOG kept both, schema+hints 1488 passed) → `cut/0.12` (27490056, clean), both pushed. Sweep AFTER
   re-run on 27490056 (the earlier AFTER kept as `after-e1611855/`): 0/22 moved on every axis, record covers it; only
