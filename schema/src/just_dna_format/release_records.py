@@ -2024,5 +2024,24 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "RM501's placements, RM472, RM475, RM505 and RM459 change enricher inputs or checks, not these "
             "fixed-input compilations."
         ),
+    ),    "0.12.0": ReleaseRecord(
+        version="0.12.0",
+        previous="0.11.0",
+        axes=dict.fromkeys(VALID_RELEASE_OUTPUT_AXES, False),
+        manifest_fields=[],
+        declared=[],
+        evidence=(
+            "22 reference module(s) compiled under 0.11.0 and 0.12.0 from one spec root, so the compiler is the "
+            "only variable; modules moved per axis: content_signature 0/22, manifest_fields 0/22, parquet_bytes "
+            "0/22, parquet_schema 0/22, warnings 0/22. Both sides on polars 2.2.0 and Python 3.14.8, the lock's "
+            "(the lock names the same third-party versions as v0.11.0's), the BEFORE side from the published "
+            "0.11.0 wheels. RM517 changes the compile warning `panel_unmatched_has_rows`, which now counts only "
+            "rows under the block's significance and names that filter; no reference module states a "
+            "`panel_provenance:` block. The new warning codes `rsid_served_without_placement` (RM515) and "
+            "`rsid_currency_disagrees` (O1) are the enricher's, and no compile writes either. RM489, RM495, "
+            "RM514, RM518-RM520, C1, K1 and K2 change enricher inputs, drafts, checks or lookups; RM516 adds a "
+            "public accession table to the format package; S191 changes field descriptions only. None changes "
+            "these fixed-input compilations."
+        ),
     ),
 }

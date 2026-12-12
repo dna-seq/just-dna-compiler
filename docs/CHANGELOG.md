@@ -41,6 +41,19 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-12 — `v0.12.0`: format, compiler, enricher 0.12.0 (a minor, the `0.12` branch)
+
+**Cut on 2026-12-12.** <!-- cut-release: fill -->
+
+- **Versions and floors (one number per cut):** format 0.12.0, compiler 0.12.0, enricher 0.12.0; floors compiler `just-dna-format>=0.12.0`, enricher `just-dna-format>=0.12.0`, enricher `just-dna-compiler>=0.12.0`, enricher `just-dna-compiler[compat]>=0.12.0`. Third-party floors and PyPI's latest at the cut: <!-- cut-release: fill -->
+- **Old-reader breaks:** <!-- cut-release: fill -->
+- **The release record** (`RELEASE_RECORDS["0.12.0"]`): <!-- cut-release: fill -->
+- **The derivation record** (`DERIVATION_RECORDS["0.12.0"]`): <!-- cut-release: fill -->
+- **Reviews:** <!-- cut-release: fill -->
+- **Known issues:** <!-- cut-release: fill -->
+- **Residuals:** <!-- cut-release: fill -->
+- **Gates at the cut:** <!-- cut-release: fill -->
+
 ## 2026-12-12 — 0.12 review round 2, K1: a recorded live dbSNP answer survives an unanswered check (a minor, for 0.12)
 
 If dbSNP previously placed an rsID its archive lists as unsupported, a merge or re-derivation

@@ -174,13 +174,28 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
         _correction(SOURCES_CSV, "RM501", "RM508"),
         _correction("literature.csv", "RM496"),
     ),
+    # RM515 (with review round 1's O1 and round 2's K1): an rsID dbSNP serves without a placement, or one the
+    # history lane lists unsupported, is judged against the lane online as offline, so a re-derive may write
+    # `withdrawn` where 0.11 kept Ensembl's placement, or a live dbSNP placement (`authority` dbsnp) with its
+    # licence row. RM504 reads an online contig a local FASTA does not bind from seqrepo and RM525 keeps an
+    # offline run's sequence reads local, so the sequence-derived cells move for those runs. RM518 asks ClinVar
+    # at a right-shifted indel's leftmost spelling; review round 1's C1 corrected it, so a subject no authority
+    # was asked about leaves the concordance and an unasked leg is recorded `unchecked`. RM495 and RM517 change
+    # drafts, which are authored tables; RM514, RM489, RM516, RM519 and RM526 move no derived row.
+    "0.12.0": (
+        _correction("resolution.csv", "RM504", "RM515", "RM525"),
+        _correction(SOURCES_CSV, "RM515"),
+        _correction("clinical_assertions.csv", "RM518"),
+        _correction("clin_sig_concordance.csv", "RM518"),
+        _correction("clin_sig_authority_calls.csv", "RM518"),
+    ),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag
 # test checks this inventory against each tag's enricher/pyproject.toml; wheels need no checkout.
 _RELEASES = tuple(
     Version(0, minor, patch)
-    for minor, last_patch in ((5, 4), (6, 6), (7, 3), (8, 10), (9, 0), (10, 0), (11, 0))
+    for minor, last_patch in ((5, 4), (6, 6), (7, 3), (8, 10), (9, 0), (10, 0), (11, 0), (12, 0))
     for patch in range(last_patch + 1)
 )
 

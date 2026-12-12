@@ -152,12 +152,34 @@ No behaviour moves; the registry now says what the code did.
 - `lookup_variant` returns the live status `check_rsids` returns when live dbSNP places an id the lane says merged,
   and still reports the historical merge as a finding; before, `rsid_status` was `None`.
 
+### What a recompile and a re-derive move
+
+`release_records.RELEASE_RECORDS["0.12.0"]`, measured against the published compiler 0.11.0 wheels on the 22 reference
+modules, polars 2.2.0 and Python 3.14.8 on both sides, records **no axis moving**: no `content_signature`, manifest
+field, parquet schema, parquet byte or warning moved on any of the 22. `needs_recompile(stamp, "0.12.0")` answers
+`False` on every axis for a 0.11.0 stamp, so a recompile under 0.12 reproduces a 0.11 artifact's `artifact.digest`.
+One compile warning changes outside that corpus: `panel_unmatched_has_rows` counts only rows under the block's
+significance and names the filter (RM517), so a module stating a `panel_provenance:` block may see it fire for fewer
+genes, or not at all. The two new warning codes are the enricher's and no compile writes either.
+
+For derived tables, `needs_rederive("0.11.0", "0.12.0", table)` answers `True` for:
+
+- `resolution.csv`: RM515 judges an rsID dbSNP serves without a placement, or one the history lane lists unsupported,
+  against the lane online as offline (O1 and K1 settle which answer wins), so a re-derive may write `withdrawn` where
+  0.11 kept Ensembl's placement, or a live dbSNP placement with `authority` `dbsnp`. RM504 reads an online contig a
+  partial local FASTA does not bind from seqrepo, and RM525 keeps an offline run's reads local, so the
+  sequence-derived cells move for runs that used either.
+- `sources.csv` (and its old name `licensing.csv`): the `dbsnp` licence row a live dbSNP placement now writes (RM515).
+- `clinical_assertions.csv`, `clin_sig_concordance.csv` and `clin_sig_authority_calls.csv`: RM518 asks ClinVar at a
+  right-shifted indel's leftmost spelling, and C1's corrections to it drop a subject no authority was asked about from
+  the concordance and record an unasked leg as `unchecked` rather than `no_record`.
+
+It answers `False` for the rest. RM495 and RM517 change what `draft-panel` writes, which is authored: a re-draft
+appends and never removes, so a study row an earlier draft wrote on a method-only citation stays until an author
+removes it. RM514, RM489, RM516, RM519 and RM526 move no derived row.
+
 ### Still to write at the cut
 
-- § 1 holds every scoped item (RM489, RM495, RM514 to RM517, RM519) and review round 1's O1 and C1, and round 2's one blocker, K1.
-- **What a recompile and a re-derive move**, from `RELEASE_RECORDS["0.12.0"]` and `DERIVATION_RECORDS["0.12.0"]`
-  (RM518's and RM520's corrections among them) once the cut measures them, and the release sweep against the published
-  0.11.0 wheels.
 - The hub label of the rebuilt ClinVar lane in § 2 and § 3, once desk #698's upload is on the hub.
 
 ---
@@ -176,7 +198,8 @@ No behaviour moves; the registry now says what the code did.
    wrote warns `panel_unmatched_has_rows` for genes whose rows sit off the block's significance (RM517).
 3. **`uv lock`**, regenerated, committed with the floors.
 4. **Ask both release questions for what you hold**: `needs_recompile(stamp, "0.12.0")` and
-   `needs_rederive(from, "0.12.0", table)`. Their answers are written at the cut.
+   `needs_rederive(from, "0.12.0", table)`. From 0.11.0 nothing needs a recompile, and the re-derive answers are in § 1
+   (What a recompile and a re-derive move).
 5. **Per box that drafts panels from the hub's ClinVar snapshot:** `cache pull --only clinvar` once the rebuilt lane
    is published (RM495 step 3). Until then a draft writes 0.11's rows and says the roles are missing.
 
