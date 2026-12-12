@@ -3531,6 +3531,31 @@ is computed at test time, never copied.
 
 **Residuals** none yet.
 
+## RM540 — the ClinGen dosage pass adds an identical row per gene each time the export's date line moves
+
+**Severity** medium · **Status** open — **a patch**, proposed (by triage 2026-12-12; the pm sizes) · **Owner** enricher
+(`clingen.enrich_dosage_sensitivity`, its `done` set) · **Motivating case** S196 in CONSUMER_SUGGESTIONS_HISTORY.md
+(just-module-creator, 2026-12-12, on 0.10.0) · *related* RM373, RM534, RM361, S51, `@rederive-never-shortens`
+
+**What was seen.** `parse_curation_list` reads the file's date line (`#12 Dec,2026`) as the release, the `dataset` label
+is `clingen_dosage_<date>`, and the pass skips a gene only when a row carries this run's label. Reproduced on `main`
+2026-12-12 with `curation_text=` injected three times, one HFE row with the same ratings: `11 Dec` writes a row, `11 Dec`
+again writes nothing, `12 Dec` writes a second, identical row. The live file read `#12 Dec,2026` with `Last-Modified:
+Sat, 12 Dec 2026 08:32:11 GMT` the same evening. That is one reading; the reporter saw all four curation files
+regenerated at the same minute, which looks like a scheduled export. So a module re-enriched over N exports carries N
+rows per curated gene from one authority, and RM373's labelling (correctly, by its rule) blanks the ClinGen licence
+row's `dataset`. S51 keyed `gene_metrics.csv` on `(gene, dataset)` so that a gene can carry **a row per authority**.
+Gaining a row per export date was not part of that design.
+
+**Direction (proposed).** S196's (a): a gene whose newest ClinGen row states the same `haploinsufficiency` and
+`triplosensitivity` as this run's file is covered. It gets no new row, and its existing row and label stand, since the
+rating as of that export is still true. A gene whose ratings moved gets a new row as today, so a curation change
+still shows up. The pass's docstring states the rule. Existing duplicate rows are left in place (a re-run never shortens
+a table); the CHANGELOG says to delete the stray rows and re-run. Rejected: (b), a content digest as the lane's label.
+It needs a new label family that `stated_release` and RM373 do not read. Rejected: (c) alone, documenting each export
+as a release. It describes the growth without stopping it. A test runs three laps (same date, new date with the same
+ratings, new date with changed ratings) and asserts 1, 1 and 2 rows.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
