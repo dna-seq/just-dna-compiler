@@ -50,6 +50,17 @@ assembly and left Ensembl's coordinate on the row. If a later live check confirm
 the archived alleles and withdrawal status replace the live placement together. When live dbSNP
 places an id the archive says was merged, lookup returns the live status and reports the historical merge.
 
+## 2026-12-12 — S191: the frequency and clinical-assertion keys say they are not the weights key, and name the join (text only, on `main`)
+
+`FrequencyRow.variant_key` and `ClinicalAssertionRow.variant_key` said they matched "the post-expansion weights key".
+They do not, for most rows: each is the allele's own key, minted from its coordinate with no rsID (the VRS id for a
+GRCh38 single-base substitution, else `chrom:start:ref:alt`), while a weights row authored by rsID keeps the rsID. On
+`hfe_hemochromatosis` 2 of 16 frequency alleles matched. Both descriptions, SCHEMAS.md and the frequency pass's
+docstring now name the join: `chrom`, `start`, `ref` and `alt` against one member of weights' `alts`, which matches all
+16, or for frequencies `vrs_id` where both carry one. `GwasEffectRow.variant_key`, which claimed to be
+coordinate-derived, is the module row's own key; its description now says so, and that `rsid` joins the weights rows
+an expanded rsID re-keyed. Nothing computed or stored moves.
+
 ## 2026-12-12 — RM526, second half: the NCBI key stays out of httpx's request log and quoted error bodies (a patch, for 0.11.1)
 
 The enricher now puts a redacting filter on httpx's and httpcore's loggers, so httpx's own `HTTP Request: GET <url>`

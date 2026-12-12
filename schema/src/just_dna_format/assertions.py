@@ -93,12 +93,17 @@ class ClinicalAssertionRow(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # ── join key ──
-    # The COORDINATE-derived key, exactly as `FrequencyRow` documents: a one-to-many rsid is re-keyed
-    # to distinct coordinate keys when the compiler expands it, so an rsid-keyed row would not line up
-    # with the weights rows it describes.
+    # The COORDINATE-derived key of this one allele, exactly as `FrequencyRow` documents, and like it
+    # not the weights key (S191): a weights row authored by rsID keeps the rsID. This table carries no
+    # `vrs_id`, so its join to weights is the coordinate alone.
     variant_key: str = Field(
         json_schema_extra=since("0.6.0"),
-        description="Coordinate-derived identity of the allele (matches the post-expansion weights key)",
+        description=(
+            "This allele's own identity, derived from its coordinate with no rsID: the VRS id "
+            "(`ga4gh:VA.…`) for a GRCh38 single-base substitution, else `chrom:start:ref:alt`. Not the "
+            "weights key: a weights row authored by rsID keeps the rsID. Join to weights on `chrom`, "
+            "`start`, `ref` and `alt` (one member of weights' `alts`)"
+        ),
     )
 
     # ── the allele this record is about ──

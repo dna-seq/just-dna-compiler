@@ -100,8 +100,10 @@ class GwasEffectRow(CitationPair, PairedFields):
 
     **This row carries no coordinates, and that is deliberate.** The Catalog's association payload has
     none: they live on the SNP object behind a link, and a coordinate copied from the module's own
-    `resolution.csv` would be the module's fact rather than the source's. `variant_key` joins it to the
-    weights rows; `rsid` is what the archive itself names.
+    `resolution.csv` would be the module's fact rather than the source's. `variant_key` is the module
+    row's own key, not a coordinate-derived one (S191), so it joins the weights rows except where the
+    compiler expanded an rsID onto several loci and re-keyed them; `rsid`, what the archive itself
+    names, joins those too.
     """
 
     #: What makes two rows the same row: the Catalog's own association id, and nothing else.
@@ -130,7 +132,13 @@ class GwasEffectRow(CitationPair, PairedFields):
     )
     variant_key: str = Field(
         json_schema_extra=since("0.6.0"),
-        description="Coordinate-derived identity of the locus (matches the post-expansion weights key)",
+        description=(
+            "The module row's own `variant_key` for the rsID the Catalog was asked about (the first "
+            "table naming it, `variants.csv` first), not a coordinate-derived key. For a `variants.csv` "
+            "row it is the weights key, except for an rsID the compiler expanded onto several loci, "
+            "whose weights rows are re-keyed by coordinate; `rsid` joins those. An rsID named only by "
+            "a PGx table has no weights row"
+        ),
     )
     rsid: str | None = Field(
         json_schema_extra=since("0.6.0"),

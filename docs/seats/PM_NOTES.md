@@ -118,7 +118,10 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   4 runs, brief /home/mau/reviews/012-r2-brief.md, out /home/mau/reviews/012-r2/CLASSES.md; lead told ~09:00 CET
   (reply 649486333). RM527 sized: 0.13. Round 2 placed (649494632, ROADMAP_0_12.md): K1 blocks (a recorded live
   dbSNP row carried by any lap that does not ask dbSNP live), K2 a patch on main, 3 known issues for 0.13, OP4 into
-  RM524. No third round. **Owed next:** the cut after K1, K2 and desk #698; #694, #709 open; v0.1.329 reflection.
+  RM524. No third round. K1 (4d2e5514) and K2 (8fc8d69a) landed; the cut waits on desk #698 and cut prep.
+  RM531 0.13 (sibling function), RM532 patch, RM533 warning patch + drafted rows the even minor after 0.12.
+  **Owed next:** RM533's spelling probe (`<DEL:3>` vs anchored, F508del vs a padded `ATCT>A`, under docs/probes/);
+  #694, #709 open; v0.1.329 reflection.
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
   commit those blobs through a temporary `GIT_INDEX_FILE`, then `git reset -q -- PATHS` (only when the shared index had
   nothing staged for them). Used twice today; peers' hunks stayed in the tree.

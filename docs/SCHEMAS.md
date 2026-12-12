@@ -1610,8 +1610,9 @@ module therefore reads `licensing.csv` → `sources.parquet` → `manifest.sourc
 legibility regression against today's single consistent (bad) name, and it is the price of not paying
 for the rename twice.
 
-**`FrequencyRow` — one row per (allele, ancestry group).** Facts: `variant_key` (coordinate-derived, so
-it lines up with post-expansion weights rows), `rsid?`, `chrom?`/`start?`/`ref?`, `alt?` (**one** alt, not
+**`FrequencyRow` — one row per (allele, ancestry group).** Facts: `variant_key` (coordinate-derived, the
+allele's own identity and **not** the weights key: a weights row authored by rsID keeps the rsID, so the
+join to weights is `chrom`/`start`/`ref`/`alt`, or `vrs_id` where both carry one; S191), `rsid?`, `chrom?`/`start?`/`ref?`, `alt?` (**one** alt, not
 `resolution.csv`'s comma-joined `alts` — a frequency is per-allele), `population`, `allele_count` (AC),
 `allele_number` (AN), `homozygote_count?`, `hemizygote_count?`, `faf95?`, `dataset`, `genome_build`.
 Provenance (excluded): `source?`, `status?`, `fetched_at?`. Cross-references `vrs_id?`/`caid?` are also
