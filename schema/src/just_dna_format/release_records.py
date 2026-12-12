@@ -2024,7 +2024,8 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "RM501's placements, RM472, RM475, RM505 and RM459 change enricher inputs or checks, not these "
             "fixed-input compilations."
         ),
-    ),    "0.12.0": ReleaseRecord(
+    ),
+    "0.12.0": ReleaseRecord(
         version="0.12.0",
         previous="0.11.0",
         axes=dict.fromkeys(VALID_RELEASE_OUTPUT_AXES, False),

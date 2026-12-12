@@ -45,12 +45,30 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 **Cut on 2026-12-12.** <!-- cut-release: fill -->
 
-- **Versions and floors (one number per cut):** format 0.12.0, compiler 0.12.0, enricher 0.12.0; floors compiler `just-dna-format>=0.12.0`, enricher `just-dna-format>=0.12.0`, enricher `just-dna-compiler>=0.12.0`, enricher `just-dna-compiler[compat]>=0.12.0`. Third-party floors and PyPI's latest at the cut: <!-- cut-release: fill -->
-- **Old-reader breaks:** <!-- cut-release: fill -->
-- **The release record** (`RELEASE_RECORDS["0.12.0"]`): <!-- cut-release: fill -->
-- **The derivation record** (`DERIVATION_RECORDS["0.12.0"]`): <!-- cut-release: fill -->
-- **Reviews:** <!-- cut-release: fill -->
-- **Known issues:** <!-- cut-release: fill -->
+- **Versions and floors (one number per cut):** format 0.12.0, compiler 0.12.0, enricher 0.12.0; floors compiler `just-dna-format>=0.12.0`, enricher `just-dna-format>=0.12.0`, enricher `just-dna-compiler>=0.12.0`, enricher `just-dna-compiler[compat]>=0.12.0`. No third-party floor moved. PyPI's latest at the cut is 0.11.0 for all three.
+- **Old-reader breaks: raise the format floor first.** Two new closed-vocabulary members, the warning codes
+  `rsid_served_without_placement` (RM515) and `rsid_currency_disagrees` (review round 1's O1), listed by a test
+  against `v0.11.0`. A 0.11 manifest reader refuses a `compilation.warnings_summary` naming either; no 0.12 compile
+  writes one, since both are the enricher's. No format model gains a field.
+  [INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#old-reader-breaks) has them.
+- **The release record** (`RELEASE_RECORDS["0.12.0"]`, measured from the published 0.11.0 wheels with polars
+  2.2.0 and Python 3.14.8 on both sides): no axis moves on any of the 22 reference modules, so a recompile under 0.12
+  reproduces a 0.11 artifact's `artifact.digest`. RM517's `panel_unmatched_has_rows` now counts only rows under the
+  block's significance; no reference module states a `panel_provenance:` block. The sweep was re-run after main's
+  patches (RM535 touches `compiler.load`) at <!-- cut-release: fill -->
+- **The derivation record** (`DERIVATION_RECORDS["0.12.0"]`): `needs_rederive("0.11.0", "0.12.0", table)` is
+  `True` for `resolution.csv` (RM504, RM515, RM525), `sources.csv` (RM515), and `clinical_assertions.csv`,
+  `clin_sig_concordance.csv` and `clin_sig_authority_calls.csv` (RM518, as round 1's C1 corrected it); `False`
+  elsewhere ([INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move)). RM495 and RM517
+  change drafts, which are authored: a re-draft appends and never removes a study row an earlier draft wrote.
+- **Reviews:** the consumers' preview (just-module-creator and the registry, 24 h box) found nothing. Review round 1
+  ran on f809ff6f and round 2, the last, on a84bd3ab; in each, 2 of 4 readers answered (Opus and Sol; both Cursor
+  legs refused to run headless). Round 1's blockers O1 and C1 and round 2's K1 are built, and so is K2 (the NCBI
+  key kept out of httpx's request log); their entries are the "review round" ones below. The rest of both rounds'
+  findings are filed for 0.13 or parked (Known issues).
+- **Known issues** ([INTEGRATION_0_12 § 4](INTEGRATION_0_12.md#4-known-issues)), each carried by an `RMn`: from round 1,
+  RM521, RM522, RM523 and RM527 (0.13) and RM524 (parked); from round 2, RM528, RM529 and RM530 (0.13); carried
+  from 0.11, RM506, RM507, RM509, RM511, RM512 and RM513 (0.13), and RM510, RM388 and RM390 (parked).
 - **Residuals:** <!-- cut-release: fill -->
 - **Gates at the cut:** <!-- cut-release: fill -->
 
@@ -61,7 +79,9 @@ keeps its recorded rows and their licence attribution during an eutils outage, o
 rsID verification off. This also covers a live dbSNP answer that placed the id off the primary
 assembly and left Ensembl's coordinate on the row. If a later live check confirms the withdrawal,
 the archived alleles and withdrawal status replace the live placement together. When live dbSNP
-places an id the archive says was merged, lookup returns the live status and reports the historical merge.
+places an id the archive says was merged, lookup returns the live status and reports the historical merge. The
+`rsid_currency_disagrees` warning says it too: an offline run that has no recorded live answer has only the
+historical one.
 
 ## 2026-12-12 — RM537: `alleles.event_profile` withholds on a symbolic allele (a patch)
 
@@ -91,7 +111,7 @@ committed table (RM373). **A module that already carries the stray row keeps it*
 row: delete the `clingen`/`gene_metrics` row from `sources.csv` (ClinGen's own row is the one at layer `annotation`)
 and re-run, or delete the sidecar and re-run.
 
-## 2026-12-12 — RM533, the warning half: the ClinPGx symbolic skip names its rsIDs and says "a deletion" (a patch, for 0.11.1)
+## 2026-12-12 — RM533, the warning half: the ClinPGx symbolic skip names its rsIDs and says "a deletion" (a patch, for 0.12)
 
 `draft_from_clinpgx` skips a genotype ClinPGx spells with `del`/`ins`/`dup` and no length, and the line said only
 "N annotation(s) skipped: naming a structural allele (del/ins/dup)". F508del's 14 carrier rows (`CTT/del`, `del/del`)
@@ -100,7 +120,7 @@ and the rest counted: *"14 annotation(s) skipped: naming a deletion whose length
 (rs113993960 ×14)"*. The rows are still skipped; drafting them is RM533's other half, for a later minor. A host that
 matched the old phrase "structural allele" must match the new one.
 
-## 2026-12-12 — RM532: `recover_rsid`'s `none` note names the record that starts at the position, and a strand flip (a patch, for 0.11.1)
+## 2026-12-12 — RM532: `recover_rsid`'s `none` note names the record that starts at the position, and a strand flip (a patch, for 0.12)
 
 When the alleles given miss, the `none` note used to say "N dbSNP record(s) overlap the position, none starting at it"
 and advise a neighbouring anchor, SNVs included. HFE C282Y asked on the other strand (`C>T` at GRCh37 6:26093141)
@@ -121,7 +141,7 @@ docstring now name the join: `chrom`, `start`, `ref` and `alt` against one membe
 coordinate-derived, is the module row's own key; its description now says so, and that `rsid` joins the weights rows
 an expanded rsID re-keyed. Nothing computed or stored moves.
 
-## 2026-12-12 — RM526, second half: the NCBI key stays out of httpx's request log and quoted error bodies (a patch, for 0.11.1)
+## 2026-12-12 — RM526, second half: the NCBI key stays out of httpx's request log and quoted error bodies (a patch, for 0.12)
 
 The enricher now puts a redacting filter on httpx's and httpcore's loggers, so httpx's own `HTTP Request: GET <url>`
 line reads `api_key=REDACTED` at INFO and DEBUG; a host no longer has to raise that logger to keep the key out of its
@@ -213,21 +233,21 @@ A host can pass its snapshot directory to `enrich(dbsnp_history_cache=...)` or u
 If it is empty, a re-derivation keeps the recorded rows for rsIDs it would have asked about. With the
 path omitted or set to `None`, enrichment uses `JUST_DNA_DBSNP_HISTORY_CACHE` or the cache base as before.
 
-## 2026-12-11 — RM526: the NCBI key no longer appears in printed eutils settings or error text (a patch, for 0.11.1)
+## 2026-12-11 — RM526: the NCBI key no longer appears in printed eutils settings or error text (a patch, for 0.12)
 
 `EutilsSettings` leaves `api_key` out of its `repr`, and a failed E-utilities request's error, retry warning and
 recorded finding now read `api_key=REDACTED` where they quoted the request URL with the key in it. The key is still
 sent. httpx's own INFO request line still quotes the URL as sent; a host that logs `httpx` at INFO should raise that
 logger to WARNING.
 
-## 2026-12-11 — RM525: offline sequence reads stay local with an injected proxy (a patch, for 0.11.1)
+## 2026-12-11 — RM525: offline sequence reads stay local with an injected proxy (a patch, for 0.12)
 
 An offline run given an online FASTA proxy now reads only the contigs the file binds, even when the
 proxy is a subclass or another run has already wrapped it. The offline view has its own read cache,
 so an interval previously answered by seqrepo is withheld and the original run can keep reading online.
 The PGx drafter and its CLI pass the offline flag through to the sequence reader.
 
-## 2026-12-10 — RM518: a right-shifted indel is asked of ClinVar at its leftmost spelling (a patch, for 0.11.1, a declared corrected derivation)
+## 2026-12-10 — RM518: a right-shifted indel is asked of ClinVar at its leftmost spelling (a patch, for 0.12, a declared corrected derivation)
 
 S189: CFTR F508del authored as `7:117559591 TCTT>T` was asked of ClinVar at that spelling, found nothing, and an
 authored `benign` drew no conflict with ClinVar's four-star pathogenic `7:117559590 ATCT>A`. Now `enrich()`'s clin_sig
@@ -240,7 +260,7 @@ row at the shifted spelling is withdrawn), `clin_sig_authority_calls.csv` record
 conflicts are reported; the cut declares it in `DERIVATION_RECORDS`. The public `compare_clin_sig`, the CIViC legs
 and the PubMind leg still ask at the recorded spelling. Enricher only; no model, field or vocabulary moves.
 
-## 2026-12-10 — RM520: ClinVar drafts shared citations for alleles with different reference sequences (a patch, for 0.11.1)
+## 2026-12-10 — RM520: ClinVar drafts shared citations for alleles with different reference sequences (a patch, for 0.12)
 
 The ClinVar drafter now includes `ref` when deduplicating studies by coordinate and PMID. The ATM
 insertion `C>CT` and deletion `CT>C` at the same position each get a study row for every shared
