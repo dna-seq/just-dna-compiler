@@ -120,8 +120,9 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   dbSNP row carried by any lap that does not ask dbSNP live), K2 a patch on main, 3 known issues for 0.13, OP4 into
   RM524. No third round. K1 (4d2e5514) and K2 (8fc8d69a) landed; the cut waits on desk #698 and cut prep.
   RM531 0.13 (sibling function), RM532 patch, RM533 warning patch + drafted rows the even minor after 0.12.
-  **Owed next:** RM533's spelling probe (`<DEL:3>` vs anchored, F508del vs a padded `ATCT>A`, under docs/probes/);
-  #694, #709 open; v0.1.329 reflection.
+  **Owed next:** RM533's spelling probe (`<DEL:3>` vs anchored, F508del vs a padded `ATCT>A`), running 2026-12-12
+  as a background subagent (three arms: symbolic, anchored in ClinPGx's CTT frame, left-normalized ATCT/A); result
+  goes under RM533. #694, #709 open.
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
   commit those blobs through a temporary `GIT_INDEX_FILE`, then `git reset -q -- PATHS` (only when the shared index had
   nothing staged for them). Used twice today; peers' hunks stayed in the tree.
@@ -220,9 +221,8 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 - reflected 2026-12-10: v0.1.287 (handed steps, self-counting wakes, claim-first): neutral; one note, four important
   all-posts for other seats sat unacked ~60 h across a reset; kit #1074.
 - reflected 2026-12-02: v0.1.274 (covered steps, done-means-works, reset, post scoping): neutral to good; kit #825.
-- reflect after 2026-12-11: classes/base/BASE.md as of v0.1.329 (an issue or desk item named for a person is a
-  link; the person's corrections go to the shared CORRECTIONS.md; a turn that only read counts itself; a leaked secret's
-  rotate notice carries the six-mark gate). Read 2026-12-04 as adversary, no concern: RMn names are not forge items.
+- reflected 2026-12-12: v0.1.329 (links, CORRECTIONS.md, self-counting reads, the rotate gate): neutral to good; 34
+  posts, 5 item numbers all linked; the self-count fired once against 12 button presses; kit #1173.
 - **RM442 filed 2026-11-14** (0d84b3d6), the lead's ask: the AlphaGenome licence rows' three strings, a patch on
   `main`; caution sent on the AVI bar (June 2025 Output Terms' restriction 2 may still bind a downstream holder).
 - **0.8's scope, agreed 2026-11-04.**
