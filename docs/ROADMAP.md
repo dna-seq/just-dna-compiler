@@ -3362,6 +3362,43 @@ pre-flight moves to meet it and only refuses more (`@validate-refuses-all`); mov
 compiles that refuse today succeed on model defaults, a behaviour change no patch carries. The stub path's omission
 (`@partial-row-omission`) is separate and stays. Not a cut blocker for 0.12.
 
+## RM536 — a `pharm_variants` row whose rsID has a mirrored insertion and deletion at one position stays unplaced
+
+**Severity** medium · **Status** open — **a minor, 0.13**, decided (found by the pm's RM533 probe, 2026-12-12; filed by
+the lead on the pm's word: a minor, 0.13 or later) · **Owner** compiler (`resolution`, the positional fill) ·
+**Motivating case** RM533's probe (measured at `a117005f`, snapshots `clinpgx_2026-08-05` and Ensembl
+`2026_07_13-vep116.0`) · *related* RM449, RM481, RM513, RM533, RM267, `@hosting-tri-state`
+
+**What was seen.** Ensembl files two events under rs113993960 at `7:117559590`: F508del (`ATCT>A`) and the TCT
+duplication (`A>ATCT`). With two loci at one position every genotype spelling is non-False at both, so the positional
+fill places neither: `chrom`, `start`, `ref`, `alts` and `vrs_id` stay null on the shipped `CTT/CTT` rows today ("7 of
+261 row(s) have no chrom+start" on a real CFTR draft), and on any carrier rows drafted beside them. The resolution row
+already says which locus is the event: `placement_verdict=same_event` on the deletion locus. The fill does not read it
+for a `pharm_variants` row.
+
+**Direction.** The positional fill places a row on the locus `placement_verdict` names `same_event` when the genotype
+alone leaves two loci non-False, as RM449 lets the witnessed spelling decide a mirrored site for hosting. With no
+`same_event` locus the row stays unplaced, as now. Tests: the CFTR site with the verdict places the `CTT/CTT` rows on
+the deletion locus; without it nothing is placed; the duplication's rows are never placed on the deletion. RM533's
+carrier rows (spelling C, `A/ATCT` and `A/A`, decided by the pm) wait on this item and on RM537.
+
+## RM537 — `alleles.event_profile` counts a symbolic allele's characters, so a consumer reads a confident different variant
+
+**Severity** medium · **Status** open — **a patch**, decided (found by the pm's RM533 probe, 2026-12-12; filed by the
+lead on the pm's word) · **Owner** format (`just_dna_format.alleles.event_profile`) · **Motivating case** RM533's probe
+· *related* RM5, RM533, `@symbolic-alleles`, `@hosting-tri-state`
+
+**What was seen.** `event_profile(["<DEL:3>", "CTT"])` returns `frozenset({3, 7})` (checked by the pm, and again by the
+lead on `main` 2026-12-12): it counts the token's seven characters as an allele's length. A consumer following
+CONSUMING.md's matching paths compares profiles, so a three-base deletion written symbolically reads as a confidently
+different variant from the same deletion spelled in bases. `hosting_verdict` already withholds on a symbolic member
+(RM5's guard); `event_profile` has no such guard.
+
+**Direction.** `event_profile` returns `None` when any member is symbolic (`<…>`), the unknown arm its docstring
+already defines for an unknowable frame, never a length read off the token. Tests: `<DEL:3>` beside `CTT` gives `None`,
+a plain pair is unchanged, and the consumer path that compares profiles withholds rather than reporting a different
+variant.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
