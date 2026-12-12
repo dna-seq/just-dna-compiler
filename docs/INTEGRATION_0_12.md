@@ -169,7 +169,9 @@ For derived tables, `needs_rederive("0.11.0", "0.12.0", table)` answers `True` f
   0.11 kept Ensembl's placement, or a live dbSNP placement with `authority` `dbsnp`. RM504 reads an online contig a
   partial local FASTA does not bind from seqrepo, and RM525 keeps an offline run's reads local, so the
   sequence-derived cells move for runs that used either.
-- `sources.csv` (and its old name `licensing.csv`): the `dbsnp` licence row a live dbSNP placement now writes (RM515).
+- `sources.csv` (and its old name `licensing.csv`): the `dbsnp` licence row a live dbSNP placement now writes (RM515), and no
+  `clingen` row at layer `gene_metrics` from a second gnomAD constraint pass (RM534, a patch from `main`; a merge keeps
+  a stray row already written, so delete it or the sidecar and re-run).
 - `clinical_assertions.csv`, `clin_sig_concordance.csv` and `clin_sig_authority_calls.csv`: RM518 asks ClinVar at a
   right-shifted indel's leftmost spelling, and C1's corrections to it drop a subject no authority was asked about from
   the concordance and record an unasked leg as `unchecked` rather than `no_record`.
@@ -310,6 +312,15 @@ From 0.12's review round 2:
   whether NCBI serves such records is unverified (OP3; RM530, 0.13).
 - **`rsid_currency_disagrees` reaches no `warnings_summary`** either, like `rsid_served_without_placement` (OP4;
   RM524, parked).
+
+Filed since round 2, open at the cut:
+
+- **`reverse_module` returns a bare `Path`**, so the attestation it drops reaches a library caller only as a log line
+  (RM531, 0.13).
+- **`clinpgx_draft` drafts no row for a deletion ClinPGx spells `del`**; 0.12 ships only the skip warning's words and
+  rsIDs (RM533's rows half, 0.13), and those rows wait on a `pharm_variants` row with a mirrored insertion and deletion
+  at one position being placed (RM536, 0.13).
+- **`alleles.event_profile` counts VCF's `*` and `.` as one-base alleles** (RM538, a patch; RM537's residual).
 
 Carried from 0.11 (their entries are re-read against 0.12's code at the cut, since O1 and C1 touched the history
 verdict and the ClinVar readers):

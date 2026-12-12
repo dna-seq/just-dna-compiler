@@ -57,7 +57,7 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
   block's significance; no reference module states a `panel_provenance:` block. The sweep was re-run after main's
   patches (RM535 touches `compiler.load`) at <!-- cut-release: fill -->
 - **The derivation record** (`DERIVATION_RECORDS["0.12.0"]`): `needs_rederive("0.11.0", "0.12.0", table)` is
-  `True` for `resolution.csv` (RM504, RM515, RM525), `sources.csv` (RM515), and `clinical_assertions.csv`,
+  `True` for `resolution.csv` (RM504, RM515, RM525), `sources.csv` (RM515, RM534), and `clinical_assertions.csv`,
   `clin_sig_concordance.csv` and `clin_sig_authority_calls.csv` (RM518, as round 1's C1 corrected it); `False`
   elsewhere ([INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move)). RM495 and RM517
   change drafts, which are authored: a re-draft appends and never removes a study row an earlier draft wrote.
@@ -68,7 +68,8 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
   findings are filed for 0.13 or parked (Known issues).
 - **Known issues** ([INTEGRATION_0_12 § 4](INTEGRATION_0_12.md#4-known-issues)), each carried by an `RMn`: from round 1,
   RM521, RM522, RM523 and RM527 (0.13) and RM524 (parked); from round 2, RM528, RM529 and RM530 (0.13); carried
-  from 0.11, RM506, RM507, RM509, RM511, RM512 and RM513 (0.13), and RM510, RM388 and RM390 (parked).
+  from 0.11, RM506, RM507, RM509, RM511, RM512 and RM513 (0.13), and RM510, RM388 and RM390 (parked); filed since,
+  RM531, RM533's rows half and RM536 (0.13) and RM538 (a patch).
 - **Residuals:** <!-- cut-release: fill -->
 - **Gates at the cut:** <!-- cut-release: fill -->
 

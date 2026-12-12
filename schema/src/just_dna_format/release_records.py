@@ -2041,8 +2041,10 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "`panel_provenance:` block. The new warning codes `rsid_served_without_placement` (RM515) and "
             "`rsid_currency_disagrees` (O1) are the enricher's, and no compile writes either. RM489, RM495, "
             "RM514, RM518-RM520, C1, K1 and K2 change enricher inputs, drafts, checks or lookups; RM516 adds a "
-            "public accession table to the format package; S191 changes field descriptions only. None changes "
-            "these fixed-input compilations."
+            "public accession table to the format package; S191 changes field descriptions only. RM532-RM535 and "
+            "RM537, patches from main, were in the re-measured AFTER side (RM535 touches `compiler.load`, RM537 the "
+            "format's `alleles.event_profile`, which no compile calls). None changes these fixed-input "
+            "compilations."
         ),
     ),
 }
