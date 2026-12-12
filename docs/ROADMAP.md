@@ -3169,6 +3169,78 @@ one.
 If it does: keep the alleles another link answered at the same position, or write no dbSNP placement, and let the
 clin_sig plan tell a coordinate without alleles from no coordinate.
 
+## RM531 — `reverse_module` returns a bare `Path`, so the attestation it drops reaches a library caller only as a log line
+
+**Severity** low · **Status** open — **a minor, release undecided** (proposed by triage 2026-12-12; the pm places it) ·
+**Owner** compiler (`compiler.reverse`) · **Motivating case** S190 in CONSUMER_SUGGESTIONS_HISTORY.md
+(just-module-creator, 2026-12-12, on 0.10.0) · *related* RM45, RM73 (its gate half, in ROADMAP_1_0.md)
+
+**What was seen.** `compile → reverse_module → compile` on `hfe_hemochromatosis` (a closure and nine checks): the fixed
+point holds, the reversed tree has no `verification.json`, and the recompile's manifest has `verification: null`.
+`reverse_module` knows it dropped them and says so with the remedy (`_verification_loss_notice`: re-run the enricher to
+re-attest, close it yourself), but only through `logger.warning`. Over MCP the reporter's tool answers with the path and
+a matching signature, and the agent learns of the loss from a later compile's "records no closure", without the remedy.
+
+**Why it is not a patch.** The reporter's first candidate, a report instead of the `Path`, retypes a public function's
+return, which P3 allows only additively (a sibling function, or a keyword that selects the report). Their second, a
+public function that answers what a reverse would drop, is new public surface. Either is a minor.
+
+**What a caller has today (measured on `main`, 2026-12-12).** The *fact* is public: `read_manifest(<artifact>/manifest.json)
+.verification` holds the closure and the checks (nine on `hfe_hemochromatosis`), and
+`REVERSE_MANIFEST_EXCLUDED["verification"]` says reverse drops the block. Only the *remedy text* is private.
+
+**Direction.** The pm chooses between the two shapes. The notice's text stays one function either way, so a caller passes
+it through rather than writing its own; RM73's gate half reads the same text if it is ever built.
+
+## RM532 — `recover_rsid`'s `none` note gives the indel-anchor advice for every allele miss, and never names the record that starts at the position with other alleles
+
+**Severity** medium · **Status** open — **a patch, proposed** (proposed by triage 2026-12-12; the pm sizes) ·
+**Owner** enricher (`grch37.recover_rsid`) · **Motivating case** S192 in CONSUMER_SUGGESTIONS_HISTORY.md
+(just-module-creator, 2026-12-12, on 0.10.0) · *related* RM444, RM382 (`alleles.strand_flip_explains`)
+
+**What was seen.** HFE's C282Y asked on GRCh37 at `6:26093141` as `G>A` recovers rs1800562; asked as the complement
+`C>T`, or as `G>T`, the answer is `none` with *"1 dbSNP record(s) overlap the position, none starting at it with the
+alleles given. An indel is recorded at one anchor only: retry at a neighbouring anchor before reading this as
+absence."* Followed, `6:26093142 C>T` recovers rs1177377262, a different variant, whose `recovered` text then tells the
+author to use that id. The same for H63D's complement at `6:26091179`. Not re-run here (Ensembl's GRCh37 REST is
+network); the reporter's table is the evidence, and the cause below is read from the code.
+
+**The cause (read on `main`, 2026-12-12).** The match loop skips a feature whose first allele is not the given `ref`, or
+whose alleles do not hold the given `alts`, and the note keeps only `len(features)`. One sentence covers two different
+misses: a record that starts at the position with other alleles, and records that overlap without starting there. The
+indel sentence fires for both, SNVs included, and a complement is never named, though `strand_flip_explains` decides it.
+
+**Direction.** Split the note by what overlapped. A record that starts at the position with other alleles is named with
+them (`rs1800562 starts here as G/A; the alleles given were C/T`), and where the given alleles are its complement the
+note says a strand flip may explain it, withheld where an allele cannot be complemented, as `strand_flip_explains`
+does. The neighbouring-anchor sentence stays for an indel given, or for overlapping records none of which start at the
+position. The outcome stays `none`: whether the source printed the other strand is the author's call. The reporter's
+third candidate, the skipped records as a field on `RsidRecovery`, is new public surface and so a minor; not part of
+this patch unless the pm takes it.
+
+## RM533 — `clinpgx_draft` skips a three-base deletion ClinPGx spells `del` beside its own reference allele as a lengthless structural allele, and the skip names no rsID
+
+**Severity** medium · **Status** open — **a patch, proposed** for the skip warning's words and its rsIDs; drafting the
+rows is the pm's to size (proposed by triage 2026-12-12) · **Owner** enricher (`clinpgx_draft._symbolic_types`, the
+skip warning) · **Motivating case** S193 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-12, on
+0.10.0, snapshot `clinpgx_2026-08-05`) · *related* RM5, S44, `@symbolic-alleles`
+
+**What was seen.** `draft_from_clinpgx` for `CFTR,MT-RNR1` keeps 7 of rs113993960's (F508del) 21 annotations, the
+`CTT/CTT` ones. The 14 carrier rows (`CTT/del`, `del/del`) are the whole of *"14 annotation(s) skipped: naming a
+structural allele (del/ins/dup) … ClinPGx publishes none [length]"*, while the kept rows compare against "the CTT/del or
+del/del genotypes" the draft does not hold.
+
+**The cause (read on `main`, 2026-12-12).** `_symbolic_types` matches the token `del` whatever stands beside it, so a
+deletion whose deleted bases are in the same cell (`CTT/del`), or are the record's reference allele that a sibling cell
+spells (`CTT/CTT` beside `del/del`), skips as an SV of unknown length would. The warning counts and names no rsID, so an
+author cannot tell every carrier row of the commonest CF variant went.
+
+**Direction.** The patch: the skip names its rsIDs with a count each, and says "a deletion whose length ClinPGx does
+not state" rather than "a structural allele". Drafting these rows is a separate question for the pm: which spelling the
+compiler applies at this site (`<DEL:3>`, which validates on 0.10.0, against a sample's padded `ATCT>A`, or a
+nucleotide spelling from the record's anchor, which needs the reference base before `CTT`) is unmeasured, and a new
+drafted row changes what the pass writes.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

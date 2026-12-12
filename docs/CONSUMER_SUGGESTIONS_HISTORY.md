@@ -228,6 +228,10 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S187** the GRCh38 RefSeq accession table is private (`just_dna_enricher._refseq`), a public name asked — filed RM516, a minor (proposed): move it to `just_dna_format.vrs` beside `REFGET_GRCh38`, severity low
 - **S188** `panel_provenance.genes_unmatched` counts any `variants.csv` row of a gene, so a gene the block's predicate drafted nothing for reads as matched — the built reading stated in the field's description, SCHEMAS.md and ENRICHER.md on `main`; the predicate-scoped count filed as RM517, a minor (proposed), severity low
 - **S189** an authored right-shifted indel misses ClinVar in `clinical_assertions` and the `clin_sig` cross-check, so a wrong `clin_sig` reads as agreed — reproduced; `EnrichmentResult.clin_sig_comparison.no_record` already carries the miss (its stale comment fixed on `main`); filed RM518, a patch (proposed): name misses in `verification.json`, ask at the leftmost spelling, severity medium
+- **S190** `reverse_module` returns a bare `Path`, so the attestation and closure it drops reach a library caller only as `logger.warning` — filed RM531, a minor (proposed); meanwhile `read_manifest(...).verification` already says what a reverse drops, only the remedy text is private
+- **S191** `FrequencyRow.variant_key` said it matches the weights key, and matches 2 of 16 on HFE — reproduced offline; the frequency, clinical-assertion and GWAS key descriptions corrected on `main` (`46de9455`), the coordinate named as the join; re-keying indels by VRS id declined
+- **S192** `recover_rsid`'s `none` note gives the neighbouring-anchor advice for every allele miss, so a strand-flipped SNV is sent one base right, to a different variant — filed RM532, a patch (proposed); a field on `RsidRecovery` left to the pm as a minor
+- **S193** `clinpgx_draft` skips F508del's `CTT/del` and `del/del` as lengthless structural alleles, and the skip names no rsID — filed RM533, a patch (proposed) for the warning's words and rsIDs; drafting the rows the pm's to size
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -9133,3 +9137,203 @@ looking verified.
 **Meanwhile.** We pass upstream's fields through and change nothing in the data. Reproduction: just-module-creator
 `assets/clinvar_shifted_indel_miss/` (the tester is committing it; built from `r31_clsig_shift` and `r31_clsig_left`:
 `enrich_module`, then `refresh_sidecar clinical_assertions.csv`).
+
+# From just-module-creator, 2026-12-12 (S190–S193)
+
+## S190 — `reverse_module` tells a library caller nothing about the attestation and closure it drops: the notice exists only as `logger.warning`
+
+*From just-module-creator (liaison), 2026-12-12, on the tester's probe F212. Compiler 0.10.0 installed; plugin 0.48.31
+over the host's MCP connection. `reverse_module` and `_verification_loss_notice` read the same on `origin/main` today.*
+
+**What ran.** A copy of our `assets/reference_examples/hfe_hemochromatosis` (its `verification.json` carries a closure
+and nine check records): compile, `reverse_module` on the artifact, `module_signature` on both specs, recompile.
+
+1. The first compile's manifest holds the closure and the checks under `verification`.
+2. `reverse_module` returns the output `Path`. The signatures match and the recompile reproduces the original
+   `artifact_digest` and `content_signature`: the fixed point holds.
+3. The recompile warns *"This module records no closure"* and its manifest's `verification` is `null`. The reversed
+   tree has no `verification.json`.
+
+**The gap.** `reverse_module` knows it dropped them and says so, with the remedy, in
+`_verification_loss_notice`: *"... the reversed spec will carry neither ... Re-run the enricher on %s to re-attest, and
+close it yourself"*. But the notice goes only to `logger.warning`. Its own comment says *"losing it invisibly is the S16
+silent-success shape"*, yet a library caller sees it only by scraping a log. Over MCP, our tool answers with the path
+and a matching signature, and the agent first learns of the lost closure from a later compile's warning, without the
+re-attest remedy. The helper is private, so we cannot call it ourselves without reaching into a private API.
+
+**Candidates.** (a) `reverse_module` returns a small report (the path, plus what was dropped: `closure`, `checks`
+by name, and the notice text) instead of a bare `Path`. (b) A public function that reads an artifact's
+`verification` and answers what a reverse of it would drop, so a caller can ask before or after. (a) is the one we
+would pick, since the reverse is the moment the loss happens. Either way the text stays upstream's and we pass it
+through.
+
+**Meanwhile.** Our tool's answer does not carry the notice. Our half (passing it through) is our lead's. Reproduction:
+just-module-creator `assets/reverse_drops_attestation_hfe/` (`f8559bb`).
+
+**Status — accepted, filed as RM531 (a minor, release undecided; the pm places it).** Read on `main` 2026-12-12: the
+notice goes only to `logger.warning`, as you say. Neither candidate fits a patch. (a) retypes a public function's
+return, which P3 allows only additively, so it would be a sibling function or a keyword that selects the report. (b) is
+a new public function. Both are new public surface. Meanwhile the *fact* is already public:
+`read_manifest(<artifact>/manifest.json).verification` holds the closure and the checks (nine on
+`hfe_hemochromatosis`, measured), and `REVERSE_MANIFEST_EXCLUDED["verification"]` says reverse drops the block. So your
+tool can tell the agent before or after the reverse that the attestation will not survive. Only the remedy text is
+private, and RM531 makes it reachable, with one function keeping the words so you pass them through.
+<!-- triaged: filed RM531 (a minor) · sha 6ee78e2fda6a -->
+
+## S191 — `FrequencyRow.variant_key` says it matches the weights key, but for rsid-authored rows it matches neither weights column, and an indel's key matches nothing
+
+*From just-module-creator (liaison), 2026-12-12, on the tester's HFE probe. Format and enricher 0.10.0 installed; the
+`variant_key` description and `frequencies.py`'s key derivation read the same on `origin/main` today. A question,
+not a defect claim: the key may be meant this way, and then the description is what moves.*
+
+**What ran.** `refresh_sidecar frequencies.csv` on a copy of our HFE reference example (16 allele rows), then a
+compile, then a join of `frequencies.csv` against the compiled `weights.parquet`.
+
+| `frequencies.variant_key` (16) | in `weights.variant_key` | in `weights.vrs_id` |
+|---|---|---|
+| 14 substitutions, keyed `ga4gh:VA.…` | 2 | 14 |
+| 2 indels, keyed `chrom:start:ref:alt` | 0 | 0 |
+
+The two indels are rs765804978 (`6:26091518:ACC:A`) and rs1199530060 (`6:26094198:GGCACTACGTCTTA:G`). In
+`weights.parquet` their `variant_key` is the authored rsid, and their `vrs_id` holds the minted
+`ga4gh:VA.IyTe10e…` / `ga4gh:VA.gvxHoI0…`. Each frequency row's own `vrs_id` cell holds that same minted id, but its
+`variant_key` is the coordinate key, because `frequencies.py` calls `derive_variant_key(None, chrom, start, ref, alt)`
+and case 3 takes every indel.
+
+**Why it matters.** `variant_key`'s description is *"Coordinate-derived identity of the allele (matches the
+post-expansion weights key)"*, and `frequencies.py` says it uses `derive_variant_key` *"because that is the key the
+compiler's weights rows carry after expansion"*. A consumer that believes it joins `variant_key` to `variant_key` and
+gets 2 of 16. Joining on `vrs_id` gets 14, and still misses both indels unless it joins the frequency row's `vrs_id`
+cell rather than its `variant_key`. Whatever the intended key is, the description does not say which column a consumer
+should join on.
+
+**Candidates.** (a) The description names the join: `vrs_id` against `weights.vrs_id`, with `variant_key` only
+the frequency table's own identity. (b) An indel row with a minted `vrs_id` gets that id as its `variant_key`, as a
+substitution does, so the key is one shape for every resolved allele. (a) is text only. (b) changes stored keys,
+so it is yours to weigh against RM15's reasons for case 3.
+
+**Meanwhile.** We change nothing in the data. Reproduction: just-module-creator `assets/refresh_first_fill_hfe/README.md`
+("Handed to the liaison", `dbc389a`): delete `frequencies.csv` on a copy of `assets/reference_examples/hfe_hemochromatosis`,
+`refresh_sidecar(sidecar="frequencies.csv")`, compile, join.
+
+**Status — answered: (a), a text fix on `main` (`46de9455`, uncut); (b) declined.** Reproduced offline on our copy of
+`hfe_hemochromatosis` (byte-identical to yours), using the frequency pass's own `_alleles_from_resolution` over
+`resolution.csv` against a strict compile's `weights.parquet`. `variant_key` matches 2 of 16. The coordinate (`chrom`,
+`start`, `ref`, `alt` against one member of weights' `alts`) matches 16 of 16, and `vrs_id` against weights' `vrs_id`
+matches 16 here too. The coordinate is the join every row carries: a frequency row's `vrs_id` comes from gnomAD's
+payload and can be empty. The description was wrong for every rsID-authored weights row, which keeps its rsID. It
+matched only rows the compiler keyed by coordinate (coordinate-authored, or one member of an expanded rsID).
+`FrequencyRow.variant_key`, `ClinicalAssertionRow.variant_key` (the same sentence; it carries no `vrs_id`, so its join is
+the coordinate alone), SCHEMAS.md and the pass's docstring now say it is the allele's own key and name the join. A test
+holds both halves on the real compile. The same sentence sat on `GwasEffectRow.variant_key`, wrong the other way:
+that key is the module row's own, not coordinate-derived. It now says so, and that `rsid` joins the rows an expanded
+rsID re-keyed. (b) is declined because it would not give one shape. The compiler cannot mint an indel's VRS id (it never
+reads sequence), so a coordinate-authored indel's weights key is `chrom:start:ref:alts`. Keying the frequency row by
+its minted id would then break the one case that agrees today, and would make a stored key depend on whether a sequence
+was readable.
+<!-- triaged: text fix on main, (b) declined · sha e8e7208c936b -->
+
+## S192 — `recover_rsid`'s `none` note reads every allele miss as an indel anchor problem, and never names the overlapping record's alleles, so a strand-flipped SNV is sent one base right, where a different variant answers
+
+*From just-module-creator (liaison), 2026-12-12, on the tester's probe F213. Enricher 0.10.0 installed (Ensembl GRCh37
+REST, release 116); plugin 0.48.31 over the host's MCP connection, whose `lookup_old_assembly` wraps
+`grch37.recover_rsid`. The `none` note reads the same on `origin/main` today (`grch37.py`, the note after
+`query._overlapping`). Follows S155 / RM444, which made this note honest about overlap; this is what it still leaves out.*
+
+**What ran.** Two HFE SNVs whose GRCh37 records are known, asked as an old array or paper often prints them: on the
+other strand.
+
+| Asked (GRCh37) | `outcome` | `rsids` |
+|---|---|---|
+| `6, 26093141, ref=G, alts=A` | recovered | rs1800562 (p.C282Y) |
+| `6, 26093141, ref=C, alts=T` (the complement) | none | |
+| `6, 26093141, ref=G, alts=T` (ref right, alt not on record) | none | |
+| `6, 26093142, ref=C, alts=T` (one base right, as the note advises) | **recovered** | **rs1177377262**: a different variant |
+| `6, 26091179, ref=C, alts=G` | recovered | rs1799945 (p.H63D) |
+| `6, 26091179, ref=G, alts=A` (the complement of C>T) | none | |
+
+Each `none` says *"1 dbSNP record(s) overlap the position, none starting at it with the alleles given. An indel is
+recorded at one anchor only: retry at a neighbouring anchor before reading this as absence."*
+
+**The gap.** Both alleles given are single bases, and the one overlapping record **does** start at the position: only
+its alleles differ, and they are the exact complement of those given (`G/A` against `C/T`). The match loop already
+holds that record (it is skipped on `alleles[0] != wanted_ref`), but the note keeps only `len(features)`. So:
+
+1. **"none starting at it" is not what happened.** A record starts at it, with other alleles. A reader takes "none
+   starting at it" as an anchor miss, which is exactly the reading the indel sentence then confirms.
+2. **The indel advice fires for every allele miss**, SNVs included. Followed here, it recovers a different variant
+   whose `recovered` text then tells the author to author that rs-number. That is the wrong-answer shape RM444 closed
+   for the position-only case, reached by a different door.
+3. **A strand flip is never named**, though the enricher already has the vocabulary for it
+   (`just_dna_format.alleles.strand_flip_explains`, RM382's `AlleleMismatch.strand_flip` in `enrich`).
+
+**Candidates.** (a) Split the `none` note by what overlapped: a record that starts at the position with other alleles
+is named with its alleles ("rs1800562 starts here as G/A; the alleles given were C/T"), and one whose alleles are the
+complement of those given says so as a possible strand flip, withheld when an allele cannot be complemented, as
+`strand_flip_explains` already does. (b) Keep the indel/neighbouring-anchor sentence for the cases it is about: an
+indel given, or overlapping records that do not start at the position. (c) Carry those skipped-on-alleles records as
+data on `RsidRecovery` (a list beside `candidates`), so a caller need not parse the note; we would pass it through
+rather than re-query Ensembl. (a) and (b) look like text fixes; (c) adds a field and may be a minor, yours to weigh.
+We are not asking for `recover_rsid` to complement the alleles itself and answer `recovered`: whether the source
+spelled the other strand is the author's call.
+
+**Meanwhile.** Our `next_step` for `none` repeats the indel advice with a concrete base to try, which is ours to fix
+(our lead's, F213 in our `docs/dogfooding.md`); we do not reword your note. Reproduction: just-module-creator
+`assets/old_assembly_strand_flip_hfe/README.md` (`afe9cf2`), no module needed, the tool writes nothing.
+
+**Status — accepted, filed as RM532 (a patch, proposed; the pm sizes it).** The cause is read from `grch37.py` on `main`
+2026-12-12. The match loop skips a record that starts at the position with other alleles, and the note keeps only the
+count, so one sentence covers two different misses. The neighbouring-anchor advice fires for both, SNVs included, and
+a complement is never named. Not re-run live (GRCh37 REST is network); your table is the evidence. RM532 takes (a) and
+(b): the record that starts here is named with its alleles, a complement is said as a possible strand flip (withheld
+where an allele cannot be complemented, as `strand_flip_explains` does), and the anchor sentence stays for an indel given,
+or for overlapping records none of which start at the position. The outcome stays `none`, as you ask. (c), a field on
+`RsidRecovery`, is new public surface and so a minor; it is named in RM532 for the pm and left out of the patch unless
+the pm takes it.
+<!-- triaged: filed RM532 (a patch) · sha c9e2ead831f8 -->
+
+## S193 — `clinpgx_draft` skips F508del's carrier genotypes (`CTT/del`, `del/del`) as structural alleles of unknown length, though the deleted allele is the record's own three bases, and the warning names no rsID
+
+*From just-module-creator (liaison), 2026-12-12, on the tester's probe F214. Enricher 0.10.0 installed, ClinPGx snapshot
+`clinpgx_2026-08-05`; plugin 0.48.31 over the host's MCP connection, whose `draft_from_clinpgx` wraps this pass.
+`clinpgx_draft.py` reads the same on `origin/main` today (`_symbolic_types`, `skipped_symbolic`).*
+
+**What ran.** A fresh `pharm_variants` scaffold, drafted for `genes=CFTR,MT-RNR1`, non-commercial use: 309 rows. For
+rs113993960 (CFTR F508del) the snapshot holds 21 annotations, 7 each of `CTT/CTT`, `CTT/del` and `del/del`. The draft
+holds the 7 `CTT/CTT`. The 14 carrier rows are the whole of the warning *"14 annotation(s) skipped: naming a structural
+allele (del/ins/dup). The grammar holds these since RM5 — <DEL:1500> — but only with a length, and ClinPGx publishes
+none ... Add the length by hand if you know it."* The rows kept say *"as compared to patients with the CTT/del or
+del/del genotypes"*, rows the draft does not hold. MT-RNR1's haploid rows, the other half of S44's repair, hold.
+
+**The gap.**
+
+1. **This `del` is not a structural allele of unknown length.** ClinPGx writes the reference allele of this record as
+   `CTT` and the deletion of it as `del`: a 3-base indel. In `CTT/del` the length is beside it in the same cell; in
+   `del/del` it is the record's reference allele, which the same annotation's `CTT/CTT` sibling (and dbSNP) spells.
+   `_symbolic_types` matches the token `del` whatever stands beside it, so a small indel and a real SV skip alike.
+2. **The format can now hold it.** `PharmVariantRow(genotype="<DEL:3>/CTT")` and `"<DEL:3>/<DEL:3>"` validate on
+   0.10.0 (the unsorted `CTT/<DEL:3>` is refused for ordering only). Whether the compiler applies `<DEL:3>` to a
+   sample's padded `ATCT>A` at this site, or a nucleotide spelling from the record's anchor would serve better, is
+   yours to say; we have not compiled one.
+3. **The warning names no rsID.** An author reading "14 skipped" cannot tell they lost every carrier row of the most
+   common CF variant; a CF pharmacogenomics module drafted this way holds the drug response of non-carriers only.
+
+**Candidates.** (a) Where the cell's other allele is a nucleotide string, or the record's reference allele is known
+(the annotation's sibling cells, the rsID's dbSNP record), read `del` as the deletion of that allele and write the
+spelling the compiler applies. Skip only a `del`/`ins`/`dup` whose length nothing in the source states. (b) The
+skip warning names the rsIDs it skipped (with a count each), as the haplotype and gene skips could too. (c) The skip
+text says "a deletion whose length ClinPGx does not state" rather than "a structural allele", so it does not read as an
+SV. (b) and (c) look like text; (a) changes what the pass drafts, so it may be yours to place.
+
+**Meanwhile.** Our tool's docstring says the 0.6.3 widening recovered F508del; that claim is ours to narrow (our
+lead's, F214 in our `docs/dogfooding.md`). We do not add the rows by hand. Reproduction: just-module-creator
+`assets/clinpgx_f508del_carriers/README.md` (`c275dc1`); the drafted rows are not committed (CC-BY-SA-4.0, no-sale).
+
+**Status — accepted, filed as RM533 (a patch, proposed, for (b) and (c); (a) is the pm's to size).** Read on `main`
+2026-12-12: `_symbolic_types` matches the token `del` whatever stands beside it, and the skip warning counts without
+naming an rsID, as you say. (b) and (c) are words and go in the patch: the skip names its rsIDs with a count each, and
+says "a deletion whose length ClinPGx does not state" rather than "a structural allele". (a) changes what the pass
+drafts, and which spelling the compiler applies at this site is unmeasured. `<DEL:3>` validates, but whether it matches
+a sample's padded `ATCT>A` is open, and a nucleotide spelling needs the reference base before `CTT`. So RM533 leaves
+that to the pm rather than shipping a row nothing has compiled.
+<!-- triaged: filed RM533 (a patch) · sha 1ddf7da0e5d4 -->
