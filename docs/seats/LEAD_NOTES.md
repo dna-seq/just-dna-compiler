@@ -54,12 +54,12 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **2026-12-12 ~08:30 CET: K2 built** on `build/main-k2` (51494f5f, worktree `.worktrees/main-k2`, locked):
-  filter on httpx/httpcore loggers, `redact_key` before quote cuts, transport text scrubbed inside the retry,
-  410 body via `raise_if_retired(redact=)`. Full enricher+schema suite running (log `data/interim/k2-suite.log`
-  there). RM528-RM530 reserved and pushed (5fde326d); entries drafted in scratchpad `rm528-530.md`; OP4's line in
-  RM524 is in the K2 worktree's tree, uncommitted. Next: suite green → commit RM528-530 + OP4 there, land on
-  main, push, merge main into 0.12. K1 Codex build still running.
+- **2026-12-12 ~09:10 CET: K2 landed** on main (8fc8d69a, pushed) and merged into 0.12 (d9bff303, pushed); RM528-RM530
+  filed and OP4's line in RM524 (66887091); pm told (649499927). The full enricher+schema suite at d335bf04^ was green
+  but the 3 Open Targets reds, after two fixes (retry guard widened, redactor private). Worktree `main-k2` unlocked:
+  `git -C /data/sources/just-dna-compiler worktree remove .worktrees/main-k2 && git -C /data/sources/just-dna-compiler branch -d build/main-k2`.
+  To file for the kit at idle: `item-next.py --release` run in a worktree writes to the main clone's index (path from
+  `.blueprints.toml`) and, not finding the entries there, tombstones the ids; reverted by hand. **Next: K1's QC.**
 - **2026-12-12 ~07:20 CET (session 2013442d, unattended): K1's Codex build running** in `.worktrees/012-k1` (branch
   `build/012-k1` off origin/0.12 7aaa563c), brief `data/interim/brief.md` (item file in the session scratchpad
   `k1-item.md`; advisor's fixes in: guard keyed on the recorded currency answer, both shapes (source=dbsnp and
