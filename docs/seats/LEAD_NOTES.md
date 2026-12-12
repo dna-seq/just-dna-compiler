@@ -61,7 +61,9 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   only. Triage + liaison told the 0.11.1 patches ship in 0.12.0 (649519731). **Open Targets reds = 6 of 428 cache
   files differ from the hub's LFS sha256** (disk), liaison asked to re-pull (649519897); the Gates line says so.
   **`close`: leave RM533 off `--shipped`** (close moves whole sections; its rows half stays open for 0.13). A background
-  agent is re-reading § 4's six 0.11 carry-overs against 0.12's code; apply its corrections to § 4 + the cut entry.
+  re-read of § 4's 0.11 carry-overs: done, 0e65a703 (all still present; O1 widened RM509, also recorded in RM509's
+  entry on main, 79a9976e). RM538 sized a patch on main (pm 4bf72aff), triage's to build; if it lands before the
+  cut, merge main → 0.12 → cut/0.12, drop it from § 4's "filed since" list and the cut entry, add it to `--shipped`.
 - **2026-12-12 07:40 UTC (session 586b87cc, unattended): cut entry half-filled on `cut/0.12` (584c43de, pushed).**
   Old-reader breaks, both records, reviews, known issues and floors are written; the seven "for 0.11.1" patch
   headings now say "for 0.12"; 15ed5d1b folded into K1's entry. Also fixed a `ruff format` failure in
