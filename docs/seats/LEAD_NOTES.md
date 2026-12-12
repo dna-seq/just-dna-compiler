@@ -54,6 +54,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-12 ~04:50 CET (session 1b65d4b1, unattended):** INTEGRATION_0_12 § 1 now holds every scoped item (0b2adf22 on `0.12`, pushed; strict docs and the old-reader test green); at the cut only the upgrade order, the per-consumer lists and the known issues remain. `land-build.sh` now carries MSGFILE onto the landing merge when the build commits nothing (0e1827dc on main, pushed; ours, so fixed rather than filed). Waiting on round 2's placement (~09:00 CET); #698 log still absent.
 - **2026-12-12 ~05:10 CET (session 1f80f3a5, unattended): round 2 running.** The pm started round 2 on `0.12` at
   a84bd3ab (649486333), placement expected **~09:00 CET**; then execute what it places, then the cut. RM527 sized by the
   pm: **0.13, a minor**; its Status line on 0.12 is 1e2fd922 (pushed); the pm adds it to ROADMAP_0_12's 0.13 rows on
