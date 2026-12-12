@@ -1303,7 +1303,15 @@ def _run_enrichment(
     # It wraps a caller's `clients.eutils` when there is one (RM404); the wrapper is closed below, never it.
     dbsnp = _dbsnp_client(eutils) if verify_rsids and not offline else None
     history = HistoryAnswers()
-    currency_ids = sorted(judges) if genome_build == "GRCh38" else []
+    # Currency is checked on a merge too. A covered row can hold dbSNP's live verdict
+    # even when its coordinate came from Ensembl (no GRCh38 primary placement in the esummary).
+    recorded_live = {
+        row.rsid
+        for v in check_subjects
+        for row in existing.get(_subject_key(v), ())
+        if row.rsid and row.rsid_status == "live"
+    }
+    currency_ids = sorted(judges.keys() | recorded_live) if genome_build == "GRCh38" else []
     recorded_withdrawn = (
         {row.rsid for rows in existing.values() for row in rows if row.rsid_status == "withdrawn"}
         if rederive
@@ -1340,6 +1348,7 @@ def _run_enrichment(
                 dbsnp_history_cache=dbsnp_history_cache,
                 currency_ids=currency_ids,
                 placed=rsid_to_loci.keys(),
+                recorded_live=recorded_live,
             )
     # A live placement can already exist for an unsupported id. Confirm its esummary shape
     # before selecting the historical alleles, so both modes run the same placement writer.
@@ -1347,6 +1356,7 @@ def _run_enrichment(
         live_ids = set(currency_ids)
         if not verify_written_only:
             live_ids.update(member_rsids)
+            live_ids.update(r.rsid for v in subjects for r in covered.get(_subject_key(v), ()) if r.rsid)
         batch = _check_rsids_with_history(
             sorted(live_ids),
             client=dbsnp,
@@ -1364,10 +1374,25 @@ def _run_enrichment(
         withdrawn_ids = [
             rs for rs in currency_ids if rs in early_currency and early_currency[rs].state == "withdrawn"
         ]
-        if batch.history is not None and withdrawn_ids:
-            history = place_unsupported(batch.history, withdrawn_ids, read_base)
+        if batch.history is not None:
+            history = place_unsupported(
+                batch.history,
+                withdrawn_ids,
+                read_base,
+                recorded_live=recorded_live if early_failure is not None else (),
+            )
+            for rs in history.resupport_undecided:
+                early_currency.pop(rs, None)
+            # A confirmed withdrawal replaces the placement with its archived alleles on a
+            # merge too. Restamping the covered live coordinate would combine the two answers.
+            if not rederive and history.withdrawn & recorded_live:
+                covered = {
+                    key: rows
+                    for key, rows in covered.items()
+                    if not any(r.rsid in history.withdrawn and r.rsid_status == "live" for r in rows)
+                }
         # Read the newer record's actual SPDI, so its row cannot inherit the snapshot's coordinates.
-        for rs in currency_ids:
+        for rs in sorted(judges):
             if (record := batch.placements.get(rs.removeprefix("rs"))) is None:
                 continue
             loci = _resupported_loci(record, read_base)
@@ -1578,6 +1603,11 @@ def _run_enrichment(
     # (RM394): the carry-forward's report names the reason per group, so a subject a link answered is
     # never described as one nobody could ask. A `rederive_words.CARRY_REASONS` member.
     no_row_reason: dict[tuple, str] = {}
+    resupport_subjects = {
+        key
+        for key, rows in existing.items()
+        if any(r.rsid in history.resupport_undecided and r.rsid_status == "live" for r in rows)
+    }
     unanswered_rsids = unreachable_rsids | unanchored_rsids | history.unanswered | snapshot_unreachable
     for v in subjects:
         key = v.variant_key
@@ -1591,6 +1621,9 @@ def _run_enrichment(
             carried_rows.update(id(row) for row in covered[subject])
             if not any(r.chrom is not None for r in covered[subject]):
                 unresolved.append(key)
+            continue
+        if subject in resupport_subjects:
+            no_row_reason[subject] = "unreachable" if early_failure is not None else "resupport_undecided"
             continue
         if v.rsid in unanswered_withdrawals and any(
             r.rsid_status == "withdrawn" for r in existing.get(subject, ())
@@ -2030,7 +2063,11 @@ def _run_enrichment(
         # A disputed subject WAS asked, and the answer is "two authorities disagree" (RM267): carrying
         # its recorded placement forward would keep exactly the row the comparison withheld.
         fresh_keys |= {
-            _subject_key(v) for v in subjects if v.rsid in disputed and v.rsid not in unanswered_withdrawals
+            _subject_key(v)
+            for v in subjects
+            if v.rsid in disputed
+            and v.rsid not in unanswered_withdrawals
+            and _subject_key(v) not in resupport_subjects
         }
         # So is a subject every link answered and no answer could host (RM382) — when what it recorded
         # places nothing (a pre-0.8 `not_found` row, the false absence itself). A recorded placement is
@@ -2131,7 +2168,10 @@ def _run_enrichment(
         or (unavailable_source is not None and rederive)
         or bool(unanswered_withdrawals)
     )
-    writable_rows = fresh_rows if preserve_carried else out
+    preserved_rows = (
+        carried_rows if preserve_carried else {id(r) for key in resupport_subjects for r in existing[key]}
+    )
+    writable_rows = [row for row in out if id(row) not in preserved_rows] if preserved_rows else out
     check_rows = fresh_rows if verify_written_only else out
     checked_keys = {r.variant_key for r in check_rows} if verify_written_only else None
     check_variants = (
@@ -2938,7 +2978,7 @@ def _run_enrichment(
             out,
             resolution_path,
             recorded=recorded_rows,
-            preserve=carried_rows if preserve_carried else set(),
+            preserve=preserved_rows,
             unavailable_lane=unavailable_source,
             before_commit=lambda: record_table_sources(
                 # The link's authority, and every placement witness a written row names (RM267):

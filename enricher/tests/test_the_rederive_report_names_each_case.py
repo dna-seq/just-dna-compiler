@@ -113,6 +113,7 @@ _CARRY_REMEDY = {
     "unreachable": "re-run when the link answers",
     "rejected": "check the genotype",
     "withdrawal_undecided": "cache pull --only dbsnp_history",
+    "resupport_undecided": "re-run online with rsID verification enabled",
     "not_re_answered": "re-run to re-ask them",
 }
 

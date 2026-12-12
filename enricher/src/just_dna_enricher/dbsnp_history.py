@@ -54,6 +54,7 @@ class HistoryAnswers:
     consulted: set[str] = field(default_factory=set)
     unanswered: set[str] = field(default_factory=set)
     withdrawn: set[str] = field(default_factory=set)
+    resupport_undecided: set[str] = field(default_factory=set)
 
 
 def _lookup(data: Path, ids: list[str], filename: str) -> list[tuple]:
@@ -150,13 +151,14 @@ def _place(
     read_base: Callable[[str, int], str | None],
     rejected: Callable[[str, list[dict]], bool],
     placed: Collection[str],
+    recorded_live: Collection[str],
 ) -> HistoryAnswers:
     withdrawn = [
         rs
         for rs in records.unsupported
         if _lane_verdict(rs, records, None, placed=rs in placed) == "withdrawn"
     ]
-    result = place_unsupported(records, withdrawn, read_base)
+    result = place_unsupported(records, withdrawn, read_base, recorded_live=recorded_live)
     result.consulted.update(prior)
     merged = {rs: records.merged[rs] for rs in prior if rs in records.merged}
     targets = sorted({t for candidates in merged.values() for t in candidates})
@@ -202,13 +204,22 @@ def place_unsupported(
     records: HistoryRecords,
     rsids: Collection[str],
     read_base: Callable[[str, int], str | None],
+    *,
+    recorded_live: Collection[str] = (),
 ) -> HistoryAnswers:
     """Place each unsupported rsID at its archived GRCh38 alleles, the one placement both modes write (RM515).
 
-    Every id asked is withdrawn; its alleles are placed where `read_base` can anchor them, and a record that
-    cannot be placed is counted under its reason, never dropped.
+    Each withdrawal gets its archived alleles where `read_base` can anchor them, and a record that
+    cannot be placed is counted under its reason, never dropped. A recorded live answer that this run
+    could not verify is returned separately so the caller can carry its rows.
     """
-    result = HistoryAnswers(release=records.release, consulted=set(rsids), withdrawn=set(rsids))
+    # An older unsupported record cannot supersede a live verdict on file. Callers supply
+    # recorded_live only when there was no live answer, even if Ensembl supplied the coordinate.
+    undecided = records.unsupported.keys() & recorded_live
+    rsids = [rs for rs in rsids if rs not in undecided]
+    result = HistoryAnswers(
+        release=records.release, consulted=set(rsids), withdrawn=set(rsids), resupport_undecided=undecided
+    )
     reasons: dict[str, list[str]] = defaultdict(list)
     unsupported: dict[str, list[tuple[str, int, str, str]]] = defaultdict(list)
     for rs in rsids:
@@ -246,6 +257,7 @@ def lookup_history(
     dbsnp_history_cache: Path | None = None,
     currency_ids: Collection[str] = (),
     placed: Collection[str] = (),
+    recorded_live: Collection[str] = (),
 ) -> HistoryAnswers:
     """Check unsupported membership for all currency ids and resolve merge targets for snapshot misses."""
     ids = sorted(set(prior).union(currency_ids))
@@ -255,7 +267,7 @@ def lookup_history(
             logger.info("Resolution would have asked dbsnp_history about %d snapshot miss(es).", len(prior))
             # An explicitly requested snapshot owes an answer before a re-derivation can replace a row.
             return HistoryAnswers(unanswered=set(prior) if dbsnp_history_cache is not None else set())
-        return _place(history, reference, rsid_index, prior, read_base, rejected, placed)
+        return _place(history, reference, rsid_index, prior, read_base, rejected, placed, recorded_live)
     except (OSError, ValueError, duckdb.Error) as exc:
         logger.warning(
             "Resolution could not read dbSNP history for %d rsID(s): %s. %s",

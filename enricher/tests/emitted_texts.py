@@ -414,6 +414,11 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "test_the_rederive_report_names_each_case.py",
     ),
     Carried(
+        "enrich.rederive_words",
+        "re-run online with rsID verification enabled",
+        "test_dbsnp_history.py",
+    ),
+    Carried(
         "enrich.verification_records",
         "the live dbSNP currency check requires a connection",
         "test_dbsnp_history.py",

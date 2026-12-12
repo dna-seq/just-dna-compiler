@@ -1147,8 +1147,11 @@ because provenance columns can change on every run.
   `rederive_words.CARRY_REASONS`): nobody could be asked (`--offline` with no snapshot), a build no link
   serves, no position→rsID map read for a coordinate-only subject (RM393: the map that back-filled its
   rsID, Ensembl's or ClinVar's, was not read, so the rsID is carried rather than erased), a link asked and no usable answer,
-  or every answer rejected by the hosting filter with a recorded placement standing (RM382). Each reason
-  names its own remedy.
+  or every answer rejected by the hosting filter with a recorded placement standing (RM382). A recorded
+  withdrawal that neither source can decide is `withdrawal_undecided`. A recorded live answer for an
+  archived withdrawal is `resupport_undecided` when live verification was off or the run was offline.
+  When a failed live request leaves the recorded answer undecided, the reason is `unreachable`.
+  Each reason names its own remedy.
 * **The drift label has eight arms (RM394, `rederive_words.DRIFT_CASES`)**: `respelled`, `gained_allele`
   (every recorded event still answered and the source names one more: `A` → `A,T`, 94 subjects across the
   examples' 0.8 regeneration), `lost_allele`, `gained_rsid` (a coordinate-only subject's rsID newly
@@ -5547,8 +5550,11 @@ release. A lane miss leaves currency unset offline. During an eutils outage a hi
 still answers the currency question. With no such answer a fresh Ensembl placement has no currency
 state, and a re-derivation keeps an existing withdrawal verbatim and names the subject. Lookup
 takes no recorded table. A live dbSNP placement supersedes an archived withdrawal because only
-the online request received that newer evidence. Other conflicting states or merge targets are
-reported together and lookup withholds the status. A historical merge with several final targets
+the online request received that newer evidence. During an eutils outage, offline, or with rsID
+verification off, a merge or re-derivation keeps that recorded live answer, its rows and their
+licence attribution, even when dbSNP placed the id off the primary assembly and Ensembl supplied
+the coordinate. Lookup reports conflicting states or merge targets together and returns the status
+from the live check. A historical merge with several final targets
 offers no single replacement.
 
 **Offline history (RM501).** Enrichment checks unsupported membership for fresh rsIDs, including
