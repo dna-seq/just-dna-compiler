@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-12 05:10 CET (round 2 running, placement ~09:00 CET). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-12 10:00 CET (round 2 executed; cut waits on desk #698). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -54,31 +54,23 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **2026-12-12 ~09:10 CET: K2 landed** on main (8fc8d69a, pushed) and merged into 0.12 (d9bff303, pushed); RM528-RM530
-  filed and OP4's line in RM524 (66887091); pm told (649499927). The full enricher+schema suite at d335bf04^ was green
-  but the 3 Open Targets reds, after two fixes (retry guard widened, redactor private). Worktree `main-k2` unlocked:
-  `git -C /data/sources/just-dna-compiler worktree remove .worktrees/main-k2 && git -C /data/sources/just-dna-compiler branch -d build/main-k2`.
-  To file for the kit at idle: `item-next.py --release` run in a worktree writes to the main clone's index (path from
-  `.blueprints.toml`) and, not finding the entries there, tombstones the ids; reverted by hand. **Next: K1's QC.**
-- **2026-12-12 ~07:20 CET (session 2013442d, unattended): K1's Codex build running** in `.worktrees/012-k1` (branch
-  `build/012-k1` off origin/0.12 7aaa563c), brief `data/interim/brief.md` (item file in the session scratchpad
-  `k1-item.md`; advisor's fixes in: guard keyed on the recorded currency answer, both shapes (source=dbsnp and
-  367f6b58's off-primary arm), the merge restamp at orchestration ~2437, licence rows equal). Out:
-  scratchpad `k1-build/`. Meanwhile K2 on main, then the three RM filings. QC adds schema/tests.
-- **2026-12-12 ~06:50 CET: round 2 placed (pm 649494632, record `~/reviews/012-r2/CLASSES.md`, placement e560c4e7 on
-  main); taken (649496423). Next, in order:** (1) **K1 blocks the cut**, build on `build/012-k1` off `0.12`: a lap that
-  does not ask dbSNP live (outage, `--offline`, verify off; merge or `--rederive`) never overturns a recorded dbSNP
-  answer either way (mirror of `withdrawal_undecided`); never a live coordinate stamped withdrawn; acceptance matrix
-  recorded live row × {up, down, offline, verify off} × {merge, rederive} validates, down/offline/off keep the row, for
-  both `_PREFER_HISTORY_OVER_PLACEMENT` values; same function: `lookup_variant`'s `rsid_status` None on merged+live
-  (pinned test ~743 of test_dbsnp_history). (2) **K2, a patch on main** beside RM526: a redacting filter on the
-  httpx/httpcore loggers (the eutils URL with the key at INFO) and every quoted 200 error body scrubbed (error text,
-  verification.json); DEBUG test with a fake key over logs, exceptions, written files; it bears on desk #711's facts.
-  Then merge main into 0.12. (3) File three RMs for 0.13 (known issues): lookup reports Ensembl's position where enrich
-  writes dbSNP's; `check_rsids` in an outage gives no sign dbSNP was not asked; OP3, an empty SPDI writes the dbSNP row
-  with no alleles. (4) OP4: one line into RM524; at the cut, INTEGRATION_0_12's "carried" wording for
-  `rsid_currency_disagrees` corrected. No round 3: tests + the lead's review at merge. #649's first full grok-read run
-  goes on K1's Codex build. Then the cut.
+- **2026-12-12 ~10:00 CET (session 2013442d, unattended): round 2 is fully executed; the cut waits on desk #698 only.**
+  - **K1 landed on `0.12`** (658c3530, INTEGRATION 4d2e5514, pushed): a recorded `live` answer for an id the lane lists
+    unsupported is carried by any lap that cannot ask dbSNP (outage → `unreachable`; offline/verify-off → new carry
+    reason `resupport_undecided`); a live confirmation replaces coordinate and status together; lookup's
+    `rsid_status` equals check_rsids' on merged+live. Codex build, lead QC, suite green but the 3 Open Targets reds,
+    Grok read PASS (#649's first full run; Taken posted). Codex's residual, unfiled: identifiers.py ~590's warning says
+    "An offline run has only the historical answer", which omits enrichment's recorded-answer case (wording; 0.13 or
+    at the cut).
+  - **K2 landed on `main`** (8fc8d69a) and merged into `0.12` (d9bff303). RM528-RM530 filed (66887091); OP4's line in
+    RM524; INTEGRATION_0_12 § 4 lists all four and OP4's "carried" wording is fixed. pm told (649499927, 649502881).
+  - Desk #711 got an Update (K2's facts; question unchanged). Kit #1169 filed (item-next --release from a worktree).
+  - Unlocked for the person: `012-k1`, `main-k2` (remove lines printed by land-build.sh / in the report).
+  - **Next:** the cut, once desk #698's ClinVar upload is on the hub (`~/moves/698.txt` absent at 10:00 CET). Cut
+    steps that need no hub can go first (as 0.11 did): versions, floors, lock, RELEASE_RECORDS/DERIVATION_RECORDS
+    0.12.0 (RM518, RM520 corrections), the sweep against the published 0.11.0 wheels, `.claude/cut-release.py`, the
+    INTEGRATION recompile/re-derive answers. Then at the upload: hub LFS sha256, `cache pull --only clinvar`, COMPILING's
+    HBB block, ENRICHING's hub label, the ClinVar label in INTEGRATION §§ 2-3.
 - **2026-12-12 ~06:30 CET (session 40f8288c, unattended):** INTEGRATION_0_12 § 2–§ 4 drafted on `0.12` (e0a4ce63,
   pushed): upgrade order, per-consumer lists, known issues (round 1's RM521–RM524, RM527 + 0.11's carried). Left for the
   cut: the recompile/re-derive answers (RELEASE_RECORDS/DERIVATION_RECORDS 0.12.0), the ClinVar hub label (#698), round
