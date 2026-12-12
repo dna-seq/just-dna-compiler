@@ -1,8 +1,8 @@
 # Integrating 0.12 — what changed against the 0.11 surfaces
 
-**Draft.** Opened on the `0.12` branch when RM515 landed the minor's first old-reader break (2026-12-10); the rest of
-the note is written at the cut, in the shape of [INTEGRATION_0_11.md](INTEGRATION_0_11.md), for the same four
-consumers: **just-dna-registry**, **just-dna-lite**, **just-dna-pipelines** (inside just-dna-lite) and
+**Draft.** Opened on the `0.12` branch when RM515 landed the minor's first old-reader break (2026-12-10); § 2 to § 4
+were drafted on 2026-12-12 before review round 2's placement, and the cut finishes the note in the shape of
+[INTEGRATION_0_11.md](INTEGRATION_0_11.md), for the same four consumers: **just-dna-registry**, **just-dna-lite**, **just-dna-pipelines** (inside just-dna-lite) and
 **just-module-creator**.
 
 **What 0.12 is.** An even minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac), scoped in
@@ -141,4 +141,139 @@ No behaviour moves; the registry now says what the code did.
 ### Still to write at the cut
 
 - § 1 holds every scoped item (RM489, RM495, RM514 to RM517, RM519) and review round 1's O1 and C1; round 2's blockers, if any, join it as they land.
-- The upgrade order, what a recompile and a re-derive move, the per-consumer lists and the known issues 0.12 ships with.
+- **What a recompile and a re-derive move**, from `RELEASE_RECORDS["0.12.0"]` and `DERIVATION_RECORDS["0.12.0"]`
+  (RM518's and RM520's corrections among them) once the cut measures them, and the release sweep against the published
+  0.11.0 wheels.
+- The hub label of the rebuilt ClinVar lane in § 2 and § 3, once desk #698's upload is on the hub.
+- Round 2's non-blockers in § 4.
+
+---
+
+## 2. What to change
+
+**Drafted 2026-12-12 on `0.12` before review round 2's placement; the cut re-reads it.**
+
+### Upgrade order
+
+1. **Format first, in every reader of a 0.12 manifest** (§ 1, old-reader breaks): raise `just-dna-format>=0.12.0`
+   before a 0.12-compiled manifest reaches it. As drafted, no compiler check emits either new code (both are the
+   enricher's findings, and the compiler has no path that writes them), so a 0.12 compile writes neither key today;
+   the break is the vocabulary's, and format first is what keeps a later emitter from turning it into a refusal.
+2. **Then the compiler and the enricher**, all on `>=0.12.0`. A 0.11 compiler reading a panel block a 0.12 `draft-panel`
+   wrote warns `panel_unmatched_has_rows` for genes whose rows sit off the block's significance (RM517).
+3. **`uv lock`**, regenerated, committed with the floors.
+4. **Ask both release questions for what you hold**: `needs_recompile(stamp, "0.12.0")` and
+   `needs_rederive(from, "0.12.0", table)`. Their answers are written at the cut.
+5. **Per box that drafts panels from the hub's ClinVar snapshot:** `cache pull --only clinvar` once the rebuilt lane
+   is published (RM495 step 3). Until then a draft writes 0.11's rows and says the roles are missing.
+
+### Changes, by surface
+
+1. **If you host the dbSNP history lane yourself:** pass it as `enrich(..., dbsnp_history_cache=)` or
+   `--dbsnp-history-cache DIR` (RM514). A directory given that holds no snapshot is unreachable, never empty.
+2. **If you read `lookup_variant`'s `rsid_status`:** it is `None` (withheld) when eutils and the history snapshot
+   disagree about an id eutils serves without a placement, with a warning naming both (RM515). The offline info line
+   now reads "offline: live dbSNP currency and frequencies were not checked".
+3. **If you branch on `resolution.csv`'s `authority`:** it gains `dbsnp`, for a live placement written over the history
+   lane's withdrawal (RM519, O1).
+4. **If you read `clin_sig_comparison` or `verification.json`'s `clinical_significance`:** `not_asked` is now apart
+   from `no_record`, and a run that could ask nothing writes a skip instead of an empty `ran` (C1).
+5. **If you draft panels:** a ClinVar link whose every PMID occurrence is a submitter's assertion method drafts no
+   `studies.csv` row, and `genes_unmatched` counts only rows under the block's significance (RM495, RM517).
+6. **If you imported `just_dna_enricher._refseq`:** import `just_dna_format.vrs.REFSEQ_GRCh38` instead (RM516).
+
+---
+
+## 3. Per-consumer check / change lists
+
+Written from this repository's own record of each consumer (the liaison's notes, the consumers' suggestions in
+[CONSUMER_SUGGESTIONS_HISTORY.md](CONSUMER_SUGGESTIONS_HISTORY.md)); no consumer checkout was re-read for this file.
+The 0.12 preview, by the two askers, found nothing (2026-12-11).
+
+### just-dna-registry (spec storage, catalog, serving)
+
+The consumer RM514 (S185), RM515's lane and RM516 (S187) were built for. Its main was still on format 0.10 when the
+preview closed.
+
+**Change**
+
+1. **Raise the format floor on every server first** (§ 2, upgrade order).
+2. **Pass its provisioned history snapshot** as `dbsnp_history_cache` on every `enrich()` call; exporting
+   `JUST_DNA_DBSNP_HISTORY_CACHE` into its process is no longer the only route (RM514).
+3. **Import `REFSEQ_GRCh38` from the format** for its seqrepo-style endpoint, in place of the private enricher table
+   (RM516).
+
+**Check**
+
+4. A re-derive with the history lane writes `withdrawn` for an unsupported rsID even where Ensembl places it, online and
+   offline alike, unless live dbSNP places it (RM515, O1); strict then refuses the module, as it already did online.
+5. A placed row may now credit `dbsnp` in `sources.csv`, and `authority=dbsnp` may appear (RM519).
+
+### just-dna-lite (reference consumer, the annotating engine)
+
+**Change**
+
+1. **Raise the floors together**, format first (§ 2). Its lock was on 0.10.0 when 0.11.0 shipped.
+
+**Check**
+
+2. Ask both release questions for the modules it serves (§ 2, upgrade order); their answers are written at the cut.
+
+### just-dna-pipelines (inside just-dna-lite)
+
+**Check**
+
+1. Its wrapped enricher CLI gains `enrich --dbsnp-history-cache` and `clinvar citations --vcv-xml`,
+   `--download-vcv-xml` and `--vcv-xml-url` (RM514, RM495 step 2).
+2. `enrich`'s ClinVar cross-check output names `not_asked` beside `compared` and `no_record` (C1).
+
+### just-module-creator (the MCP authoring plugin)
+
+The consumer RM489 (S168), RM495 (S174), RM515 (S186) and RM517 (S188) were built for.
+
+**Change**
+
+1. **Its region and gene search of the Ensembl lane can read `variants_in_region`** (RM489), the public reader it
+   asked for.
+2. **Pass `rsid_status=None` through as withheld**, never as live, and match the new offline info line (RM515).
+
+**Check**
+
+3. `draft-panel` leaves method-only citations out and says so in new warning lines; a hand-kept list of its warnings
+   does not see them (RM495 step 3). With the hub's snapshot before the rebuilt lane is pulled, the "kept unjudged"
+   line appears.
+4. `genes_unmatched` keeps a gene whose only rows are off the block's significance (RM517), and a 0.11 compiler warns
+   on such a block.
+
+---
+
+## 4. Known issues
+
+**Drafted 2026-12-12 from review round 1's sorting; round 2's non-blockers join it at the cut.** Each line names the
+`RMn` that carries it. 0.13, the next odd minor, holds the decided fixes (RELEASE_CYCLE § Tic/tac).
+
+From 0.12's review round 1:
+
+- **A corrupt ClinVar citations sidecar escapes the drafter** as a `duckdb.Error` after `variants.csv` is written: the
+  optional citation readers translate none (S3; RM521, 0.13).
+- **A citations build from a local VCV XML records the `latest` URL** as its source (O3; RM522, 0.13).
+- **`enrich_clinical_assertions` takes no sequence source**, so offline it asks no right-shifted indel (O4, RM518's
+  Residuals; RM523, 0.13).
+- **A module with no authored `clin_sig` records `clinical_significance` as `ran` with zero subjects**, where C1 made
+  an all-unasked run a skip (C1's residual; RM527, 0.13).
+- **Two hand-kept rosters**, the ClinVar miss reasons and `CARRIED_WARNING_CODES` (O5; RM524, parked).
+
+Carried from 0.11, unchanged by 0.12:
+
+- **A merge into a target that later became unsupported** has no Ensembl target placement, and the history pass does
+  not follow it (RM506, 0.13).
+- **After reverse, strict's refusal for a history miss names no history cause** (RM507, 0.13).
+- **Five readers still call the lane resolver directly** (CIViC, ClinVar, PubMind, MITOMAP-miss, CPIC), so an
+  unreadable lane can read as "no snapshot" (RM509, 0.13).
+- **`rsid_ambiguous_one_variant`'s text is not lap-stable** (RM511, 0.13).
+- **The ambiguous refusal reads `variants.csv` only** (RM512, 0.13).
+- **At a mixed-fill mirrored site** the unclaimed genotype's sentence omits the placement verdict and the remedy
+  (RM513, 0.13).
+- **Two threads and a FASTA replaced mid-run** (RM510, parked until a real run hits it).
+- Placement readers that bypass `usable_loci` (RM388, parked); the enricher does not say what compile will refuse
+  (RM390, parked).

@@ -3221,7 +3221,7 @@ a response exists and quotes the URL as sent; that logger is the host's to confi
 
 ## RM527 — `clinical_significance` records `ran` with zero subjects for a module with no authored `clin_sig`
 
-**Severity** low · **Status** open — **0.13, a minor** (sized by the pm, 2026-12-12: it moves every no-`clin_sig` module's
+**Severity** low · **Status** open — **a minor, 0.13** (sized by the pm, 2026-12-12: it moves every no-`clin_sig` module's
 `verification.json` bytes once, so it needs an INTEGRATION line and is no round fix; filed by the lead, 2026-12-11,
 from 0.12 review round 1's C1 build) · **Owner** enricher (`enrich/verification_records`) · **Motivating case** C1's build turned this into a
 `nothing_to_check` skip, which rewrote the `verification.json` of every module with no `clin_sig` claim (a test pinning
