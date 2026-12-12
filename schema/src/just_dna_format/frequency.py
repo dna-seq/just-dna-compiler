@@ -80,13 +80,22 @@ class FrequencyRow(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     # ── join key ──
-    # The COORDINATE-derived key, not an authored-rsid one: a one-to-many rsid is re-keyed to distinct
-    # coordinate keys when the compiler expands it, so an rsid-keyed frequency row would fail to line
-    # up with the weights rows it describes. The table is standalone regardless (the compiler does no
-    # join, only a cross-check), but the key has to mean the same thing on both sides.
+    # The COORDINATE-derived key of this one allele, not an authored-rsid one, because a frequency is
+    # per ALT and an rsID is per position. It is this table's own identity and NOT the weights key
+    # (S191): a weights row authored by rsID keeps the rsID as its `variant_key`, so the two agree only
+    # where the compiler keyed the weights row by coordinate (a coordinate-authored row, or one member
+    # of an rsID expanded onto several loci). Measured on `hfe_hemochromatosis`: 2 of 16. The join to
+    # weights is the coordinate, which every row carries; the compiler's own cross-check matches at
+    # position level for the same reason.
     variant_key: str = Field(
         json_schema_extra=since("0.5.0"),
-        description="Coordinate-derived identity of the allele (matches the post-expansion weights key)",
+        description=(
+            "This allele's own identity, derived from its coordinate with no rsID: the VRS id "
+            "(`ga4gh:VA.…`) for a GRCh38 single-base substitution, else `chrom:start:ref:alt`. Not the "
+            "weights key: a weights row authored by rsID keeps the rsID. Join to weights on `chrom`, "
+            "`start`, `ref` and `alt` (one member of weights' `alts`), or on `vrs_id` (one member of "
+            "weights' `vrs_id`) where both carry one"
+        ),
     )
 
     # ── the allele this row is about ──

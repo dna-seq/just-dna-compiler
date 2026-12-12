@@ -132,7 +132,8 @@ def _alleles_from_resolution(
     is not the one gnomAD serves.
 
     A multi-allelic `alts` cell becomes several entries, each re-keyed to *its own* allele identity via
-    `derive_variant_key`, because that is the key the compiler's weights rows carry after expansion.
+    `derive_variant_key`, because a frequency is per ALT. That key is the table's own and not the
+    weights key (S191): a weights row authored by rsID keeps the rsID, so the join is the coordinate.
     Emitted in first-occurrence order, de-duplicated, so the request order (and so the written table)
     is deterministic.
 
