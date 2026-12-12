@@ -3475,7 +3475,7 @@ Residual: RM538 (`*` and `.` still counted as one-base members).
 
 ## RM538 — `alleles.event_profile` counts VCF's `*` and `.` as one-base alleles, so a joint-called site reads as a different event
 
-**Severity** medium · **Status** open — **a patch**, decided (proposed by triage 2026-12-12, RM537's residual; sized by the pm, 2026-12-12, decision below) ·
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-12, uncut** (proposed by triage 2026-12-12, RM537's residual; sized by the pm, 2026-12-12, decision below; triage-built) ·
 **Owner** format (`just_dna_format.alleles.event_profile`) · **Motivating case** measured on `main` at RM537 · *related*
 RM537, RM59, `@hosting-tri-state`
 
@@ -3501,6 +3501,10 @@ code; it is a documented consumer surface, and `ALT=AG,*` is ordinary data, so i
   reading). Dropping it would state a confident profile for a half-called genotype. Rejected: dropping `.` like `*`.
 Tests: `["AGAG", "AG", "*"]` equals `["AGAG", "AG"]`; `["*", "CTT"]` and `["C", "."]` give `None`;
 `["AGAG", "AG", "."]` gives `None`.
+
+**Built (triage, 2026-12-12).** `*` dropped by `is_unobservable_allele` before the RM537 guard, `.` (`MISSING_ALLELE`,
+stripped) withholds; the four listed cases plus a consumer comparison of ClinVar's `C/CAG` against `AGAG>AG,*` (now one
+event) in `schema/tests/test_alleles.py`, red on the old code. Residuals: none.
 
 ## RM539 — a `variants.csv` variant no `studies.csv` row names compiles with no finding, so an ungrounded variant ships silently
 

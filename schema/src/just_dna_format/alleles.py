@@ -468,6 +468,16 @@ def event_profile(alleles: Iterable[str]) -> frozenset[int] | None:
       `<…>`, as `is_symbolic_allele` reads it) has no bases to count, and its token's characters are not
       the event's length. `<DEL:3>` beside `CTT` once returned `{3, 7}`, a confident profile counted off
       the token. The same withhold `just_dna_compiler.resolution.hosting_verdict` makes (RM5).
+    - **A member is a missing call** (RM538): VCF's `.` (`MISSING_ALLELE`) beside other members can only
+      be a genotype's allele nobody called, and an unknown member makes the profile unknown (Kleene),
+      so `["AGAG", "AG", "."]` withholds. Alone in an ALT column it is a monomorphic record, which
+      withholds anyway for want of a second member.
+
+    VCF's `*` (`UNOBSERVABLE_ALLELE`) is neither: it names no variant, only that the sample's allele
+    could not be seen here, so it is **dropped** before reduction, as `hosting_verdict` drops it on both
+    sides (RM59), and the profile is computed over what remains. Left in, its one character blocked the
+    flank strip and counted as a length: `["AGAG", "AG", "*"]` returned `{1, 2, 4}` where `["AGAG",
+    "AG"]` returns `{0, 2}` (RM538).
 
     Length is the load-bearing invariant. Sliding an indel within a repeat changes its position and can
     rotate the inserted/deleted string, but the number of bases added or removed is a property of the
@@ -476,8 +486,10 @@ def event_profile(alleles: Iterable[str]) -> frozenset[int] | None:
     A `None` on either side proves nothing: compare only when both are sets, and withhold otherwise —
     `None != {0, 3}` is `True` in Python, and reading that as "different" is the defect RM537 closed.
     """
-    members = list(alleles)
+    members = [member for member in alleles if not is_unobservable_allele(member)]
     if any(is_symbolic_allele(member) for member in members):
+        return None
+    if any(member is not None and member.strip() == MISSING_ALLELE for member in members):
         return None
     reduced = parsimony_reduce(members)
     if len(reduced) < 2:
