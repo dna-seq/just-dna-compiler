@@ -3241,6 +3241,13 @@ compiler applies at this site (`<DEL:3>`, which validates on 0.10.0, against a s
 nucleotide spelling from the record's anchor, which needs the reference base before `CTT`) is unmeasured, and a new
 drafted row changes what the pass writes.
 
+**A recorded refusal stands in front of part (a).** S44 (0.6.4, CONSUMER_SUGGESTIONS_HISTORY_0_6.md) kept these rows
+skipped on purpose: "ClinPGx publishes no length, and a lengthless symbolic allele is a rule the compiler drops", with a
+test that lets this pass decline what `PharmVariantRow` would accept ("the converse stays allowed — that is what keeps
+`del/del` skipped deliberately"). S193 adds a fact S44 did not weigh: for this record the length is in the same cell
+(`CTT/del`) or in the sibling annotation's `CTT/CTT`. Drafting the rows reverses S44's reasoning for that case, so it is
+the pm's call with S44 read, not part of the patch. Parts (b) and (c) touch only the warning and do not move it.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
