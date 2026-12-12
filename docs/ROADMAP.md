@@ -3533,7 +3533,7 @@ is computed at test time, never copied.
 
 ## RM540 — the ClinGen dosage pass adds an identical row per gene each time the export's date line moves
 
-**Severity** medium · **Status** open — **a patch**, proposed (by triage 2026-12-12; the pm sizes) · **Owner** enricher
+**Severity** medium · **Status** open — **a patch**, decided (proposed by triage 2026-12-12; sized by the pm, 2026-12-12) · **Owner** enricher
 (`clingen.enrich_dosage_sensitivity`, its `done` set) · **Motivating case** S196 in CONSUMER_SUGGESTIONS_HISTORY.md
 (just-module-creator, 2026-12-12, on 0.10.0) · *related* RM373, RM534, RM361, S51, `@rederive-never-shortens`
 
@@ -3555,6 +3555,18 @@ a table); the CHANGELOG says to delete the stray rows and re-run. Rejected: (b),
 It needs a new label family that `stated_release` and RM373 do not read. Rejected: (c) alone, documenting each export
 as a release. It describes the growth without stopping it. A test runs three laps (same date, new date with the same
 ratings, new date with changed ratings) and asserts 1, 1 and 2 rows.
+
+**Sized (the pm, 2026-12-12).** A patch on `main`, (a) as proposed, with "newest" pinned. Any re-run after a new
+export reaches it, and the fix stops a growth without adding a word, a field or a label family. Newest is decided by
+the date each ClinGen row's label states (`stated_release`, read in the file's `%d %b,%Y` form), never by string order:
+`11 Dec,2026` sorts after `01 Jan,2027`. When any ClinGen row of the gene states no date that parses (a bare
+`clingen_dosage` label, RM361's no-release case), its newest row is unknown and the gene is **not** covered: the pass
+writes a row as today, the side that loses nothing. Compare the newest row only, never any row: ratings that go A, B,
+then back to A must still add the third row. A run where every gene is covered this way writes no row and so no licence
+row (S77's `covered` predicate, unchanged); a mixed run leaves two releases in the table and RM373 blanks the licence
+row's `dataset` by its own rule, which is correct. The test gains a fourth lap (A, B, A gives 3 rows) and a lap with a
+dateless label. Nothing else reads `clingen_dosage_*` (no currency check), so the kept older label misleads nothing.
+Not a cut blocker for 0.12.
 
 # Not format scope
 
