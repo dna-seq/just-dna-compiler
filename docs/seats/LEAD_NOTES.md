@@ -54,6 +54,14 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-12 ~06:30 CET (session 40f8288c, unattended):** INTEGRATION_0_12 § 2–§ 4 drafted on `0.12` (e0a4ce63,
+  pushed): upgrade order, per-consumer lists, known issues (round 1's RM521–RM524, RM527 + 0.11's carried). Left for the
+  cut: the recompile/re-derive answers (RELEASE_RECORDS/DERIVATION_RECORDS 0.12.0), the ClinVar hub label (#698), round
+  2's non-blockers. Found: no compiler path emits either new warning code (the old-reader break is the vocabulary's);
+  said in § 2. Same commit fixed RM527's status token ("0.13, a minor" hid it from the triage counter, schema tests red
+  on 0.12 since 1e2fd922); pm told (649495694). #649: `grok-read.sh` prepare half run on `012-o1` (RM515, base
+  2f78dcfe^): clean, nothing in the worktree moved; no model called, so the first real run is still the next build.
+  Still waiting on round 2's placement (~09:00 CET).
 - **2026-12-12 ~04:50 CET (session 1b65d4b1, unattended):** INTEGRATION_0_12 § 1 now holds every scoped item (0b2adf22 on `0.12`, pushed; strict docs and the old-reader test green); at the cut only the upgrade order, the per-consumer lists and the known issues remain. `land-build.sh` now carries MSGFILE onto the landing merge when the build commits nothing (0e1827dc on main, pushed; ours, so fixed rather than filed). Waiting on round 2's placement (~09:00 CET); #698 log still absent.
 - **2026-12-12 ~05:10 CET (session 1f80f3a5, unattended): round 2 running.** The pm started round 2 on `0.12` at
   a84bd3ab (649486333), placement expected **~09:00 CET**; then execute what it places, then the cut. RM527 sized by the
