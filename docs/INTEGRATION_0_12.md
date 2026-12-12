@@ -6,7 +6,7 @@ consumers: **just-dna-registry**, **just-dna-lite**, **just-dna-pipelines** (ins
 **just-module-creator**.
 
 **What 0.12 is.** An even minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac), scoped in
-ROADMAP_0_12.md: RM489, RM495, RM514 to RM517.
+ROADMAP_0_12.md: RM489, RM495, RM514 to RM517, and RM519, which joined it.
 
 ## 1. The surface delta
 
@@ -20,6 +20,20 @@ else.
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `rsid_served_without_placement` |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `rsid_currency_disagrees` |
+
+### RM515: an rsID dbSNP serves without a placement is judged against the history snapshot
+
+- When eutils serves an rsID with no GRCh38 placement, the currency check reads the installed `dbsnp_history`
+  snapshot. An id the snapshot lists unsupported is `withdrawn`, online and offline alike (rs2152382691 under
+  build 157 writes the same resolution row in both modes). An id it does not list stays live and carries the new
+  warning code `rsid_served_without_placement`, the first of the two old-reader breaks above.
+- `lookup_variant` reads the history snapshot offline too, and records it in the hint's `checked` and `snapshots`
+  as `dbsnp_history`. Online, when eutils serves the id without a placement and the snapshot judges it differently,
+  the hint's `rsid_status` stays `None` (withheld, where 0.11 always set eutils' answer) and a warning names both
+  answers. Agreeing answers set the snapshot's status. The offline info line now reads "offline: live dbSNP currency and
+  frequencies were not checked"; a consumer matching the 0.11 wording ("offline: rsID currency and frequencies
+  were not checked") sees the new one.
+- `lookup_variant` takes `dbsnp_history_cache: Path | None = None`, with the meaning RM514 gives it below.
 
 ### RM515 review round 1 — offline withdrawal over an Ensembl placement
 
@@ -81,6 +95,40 @@ was still open when it landed. No schema moves and no authored column is added.
   only rows are off the predicate (a plain warning, never a refusal, `strict` included). Compile with 0.12 to clear it.
 - New format name: `just_dna_format.derive.under_panel_significance(effective, significance)`, which both tiers call.
 
+### RM514: a host names the dbSNP history snapshot it supplies
+
+- `enrich(..., dbsnp_history_cache: Path | None = None)` and the CLI's `just-dna-enricher enrich
+  --dbsnp-history-cache DIR`. A path given is the only directory searched; `None` keeps 0.11's search
+  (`JUST_DNA_DBSNP_HISTORY_CACHE`, then the lane under the cache base).
+- A given directory that holds no snapshot is an unreachable source, never an empty answer: a `--rederive` keeps the
+  recorded rows of the rsIDs it would have asked about (`@rederive-never-shortens`).
+
+### RM519: `resolution.csv` credits dbSNP's history lane with a licence row
+
+No behaviour moves; the registry now says what the code did.
+
+- `DerivedProducer.release_lanes` for `resolution.csv` names `(dbsnp, dbsnp_history)`, and RM515's stopgap entry in
+  `LANES_READ_WITHOUT_A_LICENCE_ROW` is gone. A row the lane placed, or a placed merge, writes the `dbsnp` row in
+  `sources.csv` with the lane's release; a status cell alone writes none.
+- `authority` gains the member `dbsnp` (an open vocabulary, so no old-reader break): a row a live dbSNP placement
+  wrote over the history lane's withdrawal (review round 1, O1), `source=dbsnp`, its release withheld because the
+  `esummary` record names no dbSNP build. A consumer that branches on `authority` sees one new value.
+
+### RM516: the GRCh38 RefSeq accession map is in the format package
+
+- `just_dna_format.vrs.REFSEQ_GRCh38`: a versioned RefSeq primary accession (`NC_000001.11`, …, `NC_012920.1`) to its
+  chromosome. A host accepting the contig names the enricher's FASTA reader accepts no longer needs the enricher;
+  the enricher's private `_refseq` now imports the table from there.
+
+### RM489: Ensembl variants in a GRCh38 window
+
+- New in `just_dna_enricher.resolver`: `variants_in_region(reference, chrom, start, end, *, limit=10_000) ->
+  RegionVariants`, reading an inclusive 1-based window from a local Ensembl reference (no network). Each
+  `RegionVariant` (`id`, `chrom`, `start`, `ref`, `alt`) is one nucleotide ALT in its trimmed spelling, kept when its
+  trimmed start falls in the window, including records stored upstream of it. Rows come ordered by start, id, ALT,
+  then ref; `RegionVariants.truncated` says whether the window holds more than `limit`.
+- Bad bounds raise `ValueError`; an unreadable reference raises `EnsemblReferenceUnavailable`.
+
 ### Review round 1, C1
 
 - `EnrichmentResult.clin_sig_comparison` and the CLI distinguish `compared`, `no_record` and `not_asked`. The last is the length of `ClinSigComparison.not_asked_reasons`, a default-empty list of (variant key, reason) pairs on the in-memory result.
@@ -92,4 +140,5 @@ was still open when it landed. No schema moves and no authored column is added.
 
 ### Still to write at the cut
 
-- The rest of § 1 item by item, the upgrade order, the per-consumer lists and the known issues 0.12 ships with.
+- § 1 holds every scoped item (RM489, RM495, RM514 to RM517, RM519) and review round 1's O1 and C1; round 2's blockers, if any, join it as they land.
+- The upgrade order, what a recompile and a re-derive move, the per-consumer lists and the known issues 0.12 ships with.
