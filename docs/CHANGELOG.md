@@ -41,6 +41,16 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-12 — RM532: `recover_rsid`'s `none` note names the record that starts at the position, and a strand flip (a patch, for 0.11.1)
+
+When the alleles given miss, the `none` note used to say "N dbSNP record(s) overlap the position, none starting at it"
+and advise a neighbouring anchor, SNVs included. HFE C282Y asked on the other strand (`C>T` at GRCh37 6:26093141)
+was sent one base right, where a different variant answers (S192). The note now names a record that starts at the
+position with its alleles (`rs1800562 starts here as G/A; the alleles given were C/T.`), and says the given alleles are
+its other strand where `strand_flip_explains` establishes it, withheld where an allele cannot be complemented or both
+readings fit. "None starting at it" is said only where no record starts there, and the anchor advice stays for an
+indel given or for that case. The outcome stays `none`. Text only: no field, no outcome moves.
+
 ## 2026-12-12 — S191: the frequency and clinical-assertion keys say they are not the weights key, and name the join (text only, on `main`)
 
 `FrequencyRow.variant_key` and `ClinicalAssertionRow.variant_key` said they matched "the post-expansion weights key".

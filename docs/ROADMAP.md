@@ -3201,8 +3201,8 @@ decided consumer ask, low severity); a docstring, a COMPILER.md line and a test 
 
 ## RM532 — `recover_rsid`'s `none` note gives the indel-anchor advice for every allele miss, and never names the record that starts at the position with other alleles
 
-**Severity** medium · **Status** open — **a patch**, decided (proposed by triage 2026-12-12; sized by the pm, 2026-12-12: the note split
-as Direction says; the `RsidRecovery` field not taken) ·
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-12, uncut** (proposed by triage 2026-12-12; sized by the pm, 2026-12-12: the note split
+as Direction says; the `RsidRecovery` field not taken; triage-built) ·
 **Owner** enricher (`grch37.recover_rsid`) · **Motivating case** S192 in CONSUMER_SUGGESTIONS_HISTORY.md
 (just-module-creator, 2026-12-12, on 0.10.0) · *related* RM444, RM382 (`alleles.strand_flip_explains`)
 
@@ -3225,6 +3225,13 @@ does. The neighbouring-anchor sentence stays for an indel given, or for overlapp
 position. The outcome stays `none`: whether the source printed the other strand is the author's call. The reporter's
 third candidate, the skipped records as a field on `RsidRecovery`, is new public surface and so a minor; not part of
 this patch unless the pm takes it.
+
+**Built (triage, 2026-12-12).** `grch37._overlap_note`: a dbSNP record that starts at the position with other alleles is
+named with them, "none starting at it" is said only where none does, and a strand flip is said where
+`strand_flip_explains` establishes it (H63D's `G>C` fits `C/G/T` raw, so no flip is claimed). The anchor advice stays
+for an indel given or no record starting here. Tests on the real GRCh37 overlap payloads at HFE C282Y and H63D
+(recorded 2026-12-12), red on the old note. Residuals: the `RsidRecovery` field, (c), left to the pm as a minor,
+unfiled.
 
 ## RM533 — `clinpgx_draft` skips a three-base deletion ClinPGx spells `del` beside its own reference allele as a lengthless structural allele, and the skip names no rsID
 
