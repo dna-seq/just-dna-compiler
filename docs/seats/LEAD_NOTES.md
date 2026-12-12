@@ -65,6 +65,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   - **K2 landed on `main`** (8fc8d69a) and merged into `0.12` (d9bff303). RM528-RM530 filed (66887091); OP4's line in
     RM524; INTEGRATION_0_12 § 4 lists all four and OP4's "carried" wording is fixed. pm told (649499927, 649502881).
   - Desk #711 got an Update (K2's facts; question unchanged). Kit #1169 filed (item-next --release from a worktree).
+  - Kit pin moved v0.1.366 → v0.1.367 (~10:20 CET); vendored triage tools match it (the handoff's v0.1.366 is stale).
   - Unlocked for the person: `012-k1`, `main-k2` (remove lines printed by land-build.sh / in the report).
   - **Next:** the cut, once desk #698's ClinVar upload is on the hub (`~/moves/698.txt` absent at 10:00 CET). Cut
     steps that need no hub can go first (as 0.11 did): versions, floors, lock, RELEASE_RECORDS/DERIVATION_RECORDS
