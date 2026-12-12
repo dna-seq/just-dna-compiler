@@ -54,6 +54,11 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-12 ~12:45 UTC (session 81720a4a, unattended): desk #694 answered (D2, pm fed2cd4c).** RM539 filed on
+  main (fbd709ce: the compiler warns on a variant no study row names; a minor, 0.13). Its known-issue line is on
+  `cut/0.12` (17834042: INTEGRATION § 4 + the cut entry's list). RM539 stays open: **not** in `close --shipped`. pm
+  answered (649554411): holding the cut for it is not free; 0.13 agreed. Kit v0.1.368 announced (beads S1); pin left
+  at v0.1.367 until after the cut. Hub still `clinvar_2026-11-29` at 07:30 UTC.
 - **2026-12-12 08:00 UTC (session 586b87cc): the advisor's corrections to the cut entry, 15a6f021 on `cut/0.12`.**
   RM534 (a patch from main) added to `DERIVATION_RECORDS["0.12.0"]`'s sources.csv correction; the release record's
   evidence names RM532-RM535, RM537; INTEGRATION § 1 + § 4 and the cut entry match (§ 4 adds RM531, RM533's rows half,
