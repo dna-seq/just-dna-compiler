@@ -126,6 +126,7 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   semantics), triage told. Lead's cut prep on cut/0.12 (48fd9b6d, 067a0c03); the cut waits on desk #698 (the person's).
   **Later, 2026-12-12:** the lead filed them as RM536 and RM537 (f1a6267f); sized in a4f685f1: RM536 0.13 (15 items
   there now), RM537 a patch on main for triage (told, 649512956); RM533's status names both. Probe scratch deleted.
+  RM538 (RM537's residual) sized a patch, `*` dropped, `.` withholds (4bf72aff); triage told. RM537 rides the cut.
   **Owed next:** nothing of the pm's blocks the 0.12 cut (desk #698, the person's upload, and the lead's cut steps).
   At the 0.12 publish: open 0.13's scope and its interview at once. #694, #709, #605 open, unmoved.
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
