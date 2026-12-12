@@ -12,7 +12,8 @@ ROADMAP_0_12.md: RM489, RM495, RM514 to RM517, and RM519, which joined it.
 
 ### Old-reader breaks
 
-A 0.11 manifest reader refuses the new key in `compilation.warnings_summary`. The table is checked against the
+A 0.11 manifest reader refuses a `compilation.warnings_summary` naming either new key; no 0.12 compile writes one
+(§ 2, upgrade order). The table is checked against the
 vocabularies at `v0.11.0` by `schema/tests/test_old_reader_breaks.py`, so it lists every new closed member and nothing
 else.
 
@@ -156,9 +157,9 @@ No behaviour moves; the registry now says what the code did.
 ### Upgrade order
 
 1. **Format first, in every reader of a 0.12 manifest** (§ 1, old-reader breaks): raise `just-dna-format>=0.12.0`
-   before a 0.12-compiled manifest reaches it. As drafted, no compiler check emits either new code (both are the
-   enricher's findings, and the compiler has no path that writes them), so a 0.12 compile writes neither key today;
-   the break is the vocabulary's, and format first is what keeps a later emitter from turning it into a refusal.
+   before a 0.12-compiled manifest reaches it. Both new codes are the enricher's findings: the summary counts only the
+   compiler's own coded warnings (`findings.classify`), and no compiler check emits either, so a 0.12 compile writes
+   neither key. The break is in the shared vocabulary, not in any manifest 0.12 writes.
 2. **Then the compiler and the enricher**, all on `>=0.12.0`. A 0.11 compiler reading a panel block a 0.12 `draft-panel`
    wrote warns `panel_unmatched_has_rows` for genes whose rows sit off the block's significance (RM517).
 3. **`uv lock`**, regenerated, committed with the floors.
@@ -206,7 +207,8 @@ preview closed.
 **Check**
 
 4. A re-derive with the history lane writes `withdrawn` for an unsupported rsID even where Ensembl places it, online and
-   offline alike, unless live dbSNP places it (RM515, O1); strict then refuses the module, as it already did online.
+   offline alike, unless live dbSNP places it (RM515, O1); validate and compile then refuse the module in both modes,
+   as a `withdrawn` rsID already did.
 5. A placed row may now credit `dbsnp` in `sources.csv`, and `authority=dbsnp` may appear (RM519).
 
 ### just-dna-lite (reference consumer, the annotating engine)
@@ -263,13 +265,14 @@ From 0.12's review round 1:
   an all-unasked run a skip (C1's residual; RM527, 0.13).
 - **Two hand-kept rosters**, the ClinVar miss reasons and `CARRIED_WARNING_CODES` (O5; RM524, parked).
 
-Carried from 0.11, unchanged by 0.12:
+Carried from 0.11 (their entries are re-read against 0.12's code at the cut, since O1 and C1 touched the history
+verdict and the ClinVar readers):
 
 - **A merge into a target that later became unsupported** has no Ensembl target placement, and the history pass does
   not follow it (RM506, 0.13).
 - **After reverse, strict's refusal for a history miss names no history cause** (RM507, 0.13).
-- **Five readers still call the lane resolver directly** (CIViC, ClinVar, PubMind, MITOMAP-miss, CPIC), so an
-  unreadable lane can read as "no snapshot" (RM509, 0.13).
+- **Readers that still call the lane resolver directly**, so an unreadable lane can read as "no snapshot" (RM509,
+  0.13).
 - **`rsid_ambiguous_one_variant`'s text is not lap-stable** (RM511, 0.13).
 - **The ambiguous refusal reads `variants.csv` only** (RM512, 0.13).
 - **At a mixed-fill mirrored site** the unclaimed genotype's sentence omits the placement verdict and the remedy
