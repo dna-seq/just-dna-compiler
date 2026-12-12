@@ -2464,7 +2464,7 @@ real grounding, while the draft-time finding names every variant left with none.
 **Answered (desk #694, 2026-12-12, D2).** The person: "1+ make compiler warn on missing studies". Step 3 is (a), as
 built on 0.12 on the default (5046b625); nothing in the drafter moves. The "+" is new work outside this item: the
 compiler warns on a `variants.csv` variant no `studies.csv` row names, the compile-time half the paragraph on grounding
-above found missing. Placed in 0.13 by the pm; the lead files its number.
+above found missing. Placed in 0.13 by the pm; filed as RM539.
 
 **Residuals** none yet.
 
@@ -3449,6 +3449,31 @@ code; it is a documented consumer surface, and `ALT=AG,*` is ordinary data, so i
   reading). Dropping it would state a confident profile for a half-called genotype. Rejected: dropping `.` like `*`.
 Tests: `["AGAG", "AG", "*"]` equals `["AGAG", "AG"]`; `["*", "CTT"]` and `["C", "."]` give `None`;
 `["AGAG", "AG", "."]` gives `None`.
+
+## RM539 — a `variants.csv` variant no `studies.csv` row names compiles with no finding, so an ungrounded variant ships silently
+
+**Severity** medium · **Status** open — **a minor, 0.13**, decided (desk #694's answer, D2, 2026-12-12; placed by the
+pm, filed by the lead) · **Owner** compiler (`compiler/validate.py`, beside the `studies.csv is missing` check) ·
+**Motivating case** RM495 step 3: a ClinVar draft that leaves out a method-only citation can leave a variant with no
+study, and only the draft report says so · *related* RM495, RM47, S19, `@bin-grounding`, `@warning-code-names-the-finding`
+
+**What was seen.** Grounding is enforced only per file: a module with variants and no `studies.csv` is an error, and a
+present but empty one is too, but a `variants.csv` row that no study row names compiles with no finding at all. The
+pm measured it on 2026-12-12: 13 of the 26 modules here and in just-dna-lite that have a `studies.csv` carry at least
+one such variant (multimorbidity_aging 71 of 177).
+
+**Direction (the person's answer, "1+ make compiler warn on missing studies", sized by the pm).** One aggregated
+finding per module, with its count and its denominator (variants checked), never one line per row; a new warning code
+naming the finding, so a new closed member and an old-reader line in the 0.13 upgrade note. It warns in **both modes
+and never escalates under `strict`**: `strict` refusing the 13 modules would stop modules it passes today (P3). A
+study row names a variant by rsID or by chrom+start; the check compares what both rows resolve to, not the raw cells,
+so a study naming the rsID and a variant authored by position meet. `validate_spec` reports it as `compile` does
+(`@parity-by-check`), once (`@first-fact-check-on-both-sides`). A missing `studies.csv` stays the error it is.
+Tests: a module with every variant named warns nothing; one unnamed variant warns once with `1 of N`; the rsID-vs-
+position case matches; `strict` passes the module and still prints the warning; the real multimorbidity_aging count
+is computed at test time, never copied.
+
+**Residuals** none yet.
 
 # Not format scope
 
