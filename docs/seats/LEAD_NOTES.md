@@ -54,11 +54,19 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-12 ~21:00 CET (session 81720a4a, unattended).** RM530 parked by the pm (a834b943): records match on
+  `cut/0.12` (2c0a20c4: INTEGRATION § 4, the cut entry's known issues, RM_TOC) and main's RM_TOC (0bf2640f); main's
+  ROADMAP_0_12 already says parked, so take main's at the cut merge. **Kit pin v0.1.369** (urgent for Claude seats;
+  `classes/lead` unchanged since 367), `.claude/triage_conf.py` re-copied (075f1128, 17 passed). The pm's
+  lead-queue watcher (649611594) is **not wired**: it reads `docs/LEAD_INBOX.md` (absent) and counts `**Owner** lead`
+  (we name tiers), so it can never fire; kit #1207, wire it once that lands. **After the cut, the pm's RM69 records
+  pass** (649556748, list at the end of RM69's entry): move it to ROADMAP_HISTORY, close its RM_TOC row, reword RM15's
+  "closes outright" bullet and ROADMAP_1_0's "third class" paragraph; MODULE_LIFECYCLE § 6 links its anchor.
 - **2026-12-12 ~12:45 UTC (session 81720a4a, unattended): desk #694 answered (D2, pm fed2cd4c).** RM539 filed on
   main (fbd709ce: the compiler warns on a variant no study row names; a minor, 0.13). Its known-issue line is on
   `cut/0.12` (17834042: INTEGRATION § 4 + the cut entry's list). RM539 stays open: **not** in `close --shipped`. pm
   answered (649554411): holding the cut for it is not free; 0.13 agreed. Kit v0.1.368 announced (beads S1); pin left
-  at v0.1.367 until after the cut. Hub still `clinvar_2026-11-29` at 07:30 UTC.
+  at v0.1.367 then (moved to v0.1.369 the same evening). Hub still `clinvar_2026-11-29` at 07:30 UTC.
 - **2026-12-12 08:00 UTC (session 586b87cc): the advisor's corrections to the cut entry, 15a6f021 on `cut/0.12`.**
   RM534 (a patch from main) added to `DERIVATION_RECORDS["0.12.0"]`'s sources.csv correction; the release record's
   evidence names RM532-RM535, RM537; INTEGRATION § 1 + § 4 and the cut entry match (§ 4 adds RM531, RM533's rows half,
