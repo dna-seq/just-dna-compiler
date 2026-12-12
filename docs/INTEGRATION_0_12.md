@@ -41,7 +41,8 @@ else.
 Offline `enrich` now writes `withdrawn` when the dbSNP history lane lists an rsID as unsupported,
 even when the Ensembl snapshot places it. After re-derivation, validate and compile refuse that
 module offline as they already did online. A live dbSNP placement supersedes the archive and
-produces the carried warning `rsid_currency_disagrees`.
+produces the enricher's warning `rsid_currency_disagrees`, which no compile writes into `warnings_summary`
+today (review round 2, OP4; RM524).
 
 ### RM495 step 2: ClinVar's citations table says which links are a submitter's assertion method
 
@@ -139,14 +140,25 @@ No behaviour moves; the registry now says what the code did.
 - New format name: `just_dna_format.snapshot.release_block(release, name)`, the reader of a block a second half wrote into `release.json`.
 - `draft-panel` checks `release.json`’s `citations.vcv_xml_sha256` for unjudged links. A recorded digest means the XML left the links without a role. Rebuild advice requires a readable release with no XML digest and a selection without roles.
 
+### Review round 2, K1: a recorded live dbSNP answer is carried by a lap that cannot ask dbSNP
+
+- A `resolution.csv` row recorded `live` for an rsID the history lane lists as unsupported (O1's live placement,
+  `source=dbsnp`, or Ensembl's placement kept when dbSNP placed the id off the primary assembly) is carried verbatim,
+  with its licence rows, by a merge or a `--rederive` during an eutils outage, offline, or with rsID verification off.
+  Before, any such lap stamped it `withdrawn` (keeping dbSNP's coordinate on a merge) and validate and compile refused
+  the module. A live check that confirms the withdrawal replaces the coordinate and the status together.
+- New carry reason `resupport_undecided` (log text only, `rederive_words.CARRY_REASONS`; no schema vocabulary, no
+  warning code): nobody asked dbSNP. A failed live request carries under `unreachable`.
+- `lookup_variant` returns the live status `check_rsids` returns when live dbSNP places an id the lane says merged,
+  and still reports the historical merge as a finding; before, `rsid_status` was `None`.
+
 ### Still to write at the cut
 
-- § 1 holds every scoped item (RM489, RM495, RM514 to RM517, RM519) and review round 1's O1 and C1; round 2's blockers, if any, join it as they land.
+- § 1 holds every scoped item (RM489, RM495, RM514 to RM517, RM519) and review round 1's O1 and C1, and round 2's one blocker, K1.
 - **What a recompile and a re-derive move**, from `RELEASE_RECORDS["0.12.0"]` and `DERIVATION_RECORDS["0.12.0"]`
   (RM518's and RM520's corrections among them) once the cut measures them, and the release sweep against the published
   0.11.0 wheels.
 - The hub label of the rebuilt ClinVar lane in § 2 and § 3, once desk #698's upload is on the hub.
-- Round 2's non-blockers in § 4.
 
 ---
 
@@ -251,7 +263,7 @@ The consumer RM489 (S168), RM495 (S174), RM515 (S186) and RM517 (S188) were buil
 
 ## 4. Known issues
 
-**Drafted 2026-12-12 from review round 1's sorting; round 2's non-blockers join it at the cut.** Each line names the
+**Drafted 2026-12-12 from both review rounds' sortings.** Each line names the
 `RMn` that carries it. 0.13, the next odd minor, holds the decided fixes (RELEASE_CYCLE § Tic/tac).
 
 From 0.12's review round 1:
@@ -264,6 +276,17 @@ From 0.12's review round 1:
 - **A module with no authored `clin_sig` records `clinical_significance` as `ran` with zero subjects**, where C1 made
   an all-unasked run a skip (C1's residual; RM527, 0.13).
 - **Two hand-kept rosters**, the ClinVar miss reasons and `CARRIED_WARNING_CODES` (O5; RM524, parked).
+
+From 0.12's review round 2:
+
+- **`lookup_variant` reports Ensembl's position for an id where `enrich` writes dbSNP's** (a hint, never the compiled
+  row), online and offline (K1; RM528, 0.13).
+- **`check_rsids` during an eutils outage returns the history lane's answers** with no sign that dbSNP was not asked
+  (K1; RM529, 0.13).
+- **An empty SPDI writes the dbSNP row with no alleles**, and the clin_sig plan counts it as having no coordinate;
+  whether NCBI serves such records is unverified (OP3; RM530, 0.13).
+- **`rsid_currency_disagrees` reaches no `warnings_summary`** either, like `rsid_served_without_placement` (OP4;
+  RM524, parked).
 
 Carried from 0.11 (their entries are re-read against 0.12's code at the cut, since O1 and C1 touched the history
 verdict and the ClinVar readers):
