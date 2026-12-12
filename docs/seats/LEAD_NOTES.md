@@ -62,6 +62,10 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   (we name tiers), so it can never fire; kit #1207, wire it once that lands. **After the cut, the pm's RM69 records
   pass** (649556748, list at the end of RM69's entry): move it to ROADMAP_HISTORY, close its RM_TOC row, reword RM15's
   "closes outright" bullet and ROADMAP_1_0's "third class" paragraph; MODULE_LIFECYCLE § 6 links its anchor.
+- **RM538 landed on main (triage, 450cc1f4) and is merged into `cut/0.12` (b0846fe3)**: it left § 4 and the cut
+  entry's known issues. **At the upload:** `close --shipped` includes RM538; the AFTER sweep **must** re-run (schema
+  source moved: `alleles.event_profile`, which no compile calls), and RM538 joins `RELEASE_RECORDS["0.12.0"]`'s
+  evidence beside RM537.
 - **2026-12-12 ~12:45 UTC (session 81720a4a, unattended): desk #694 answered (D2, pm fed2cd4c).** RM539 filed on
   main (fbd709ce: the compiler warns on a variant no study row names; a minor, 0.13). Its known-issue line is on
   `cut/0.12` (17834042: INTEGRATION § 4 + the cut entry's list). RM539 stays open: **not** in `close --shipped`. pm
