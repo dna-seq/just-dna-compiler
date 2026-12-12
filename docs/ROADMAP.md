@@ -3311,7 +3311,7 @@ stays open for them.
 
 ## RM534 — a second `gene_metrics` pass records ClinGen's terms at layer `gene_metrics`, because it labels every source in the merged table
 
-**Severity** medium · **Status** open — **a patch**, decided (proposed by triage 2026-12-12; sized by the pm, 2026-12-12) · **Owner** enricher
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-12, uncut** (proposed by triage 2026-12-12; sized by the pm, 2026-12-12; triage-built) · **Owner** enricher
 (`gene_metrics.enrich_gene_metrics`, its `before_commit`) · **Motivating case** S194 in CONSUMER_SUGGESTIONS_HISTORY.md
 (just-module-creator, 2026-12-12, on 0.10.0) · *related* RM373, RM383, S77, `@write-the-sourcerow`
 
@@ -3336,6 +3336,8 @@ names no layer; it is left as it is.
 after the dosage pass), the fix narrows one pass's label to its own rows and adds no word or field. A module that
 already carries the stray `(clingen, gene_metrics)` row keeps it: a merge never retires a licence row, so the patch's
 CHANGELOG line says to delete `sources.csv`'s row (or the sidecar) and re-run. Not a cut blocker for 0.12.
+
+**Built (triage, 2026-12-12).** The hook labels `row.source == GNOMAD_TERMS.source` rows only, all of them. `test_clingen.py` runs both passes twice on BRCA1 (the constraint slice, ClinGen's 2026-08-01 list): on the old hook lap 2 adds `(clingen, gene_metrics)`, now both laps read `{(gnomad, gene_metrics), (clingen, annotation)}`. Residuals: none.
 
 ## RM535 — `hints.inspect_rows` passes a blank cell in a defaulted column that the compile's loader refuses
 

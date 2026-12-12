@@ -50,6 +50,7 @@ from just_dna_enricher.identifiers import _id_bearing_tables, authored_rows
 from just_dna_enricher.key_compare import lane_compare
 from just_dna_enricher.lane_io import LaneInspectionError, parquet_directory, readable_file
 from just_dna_enricher.licensing import (
+    GNOMAD_TERMS,
     record_table_sources,
     require_sources_file,
     sidecar_path,
@@ -528,10 +529,17 @@ def enrich_gene_metrics(
         _write_gene_metrics_csv(
             out,
             output_path,
-            # Each source's licence row labelled by the release every committed row it answered
-            # states, or withheld when they differ (RM373, `licensing.record_table_sources`).
+            # gnomAD's licence row labelled by the release every committed gnomAD row states, or
+            # withheld when they differ (RM373, `licensing.record_table_sources`). **gnomAD's rows
+            # only (RM534):** `out` is the whole table, and on a second run it holds the rows ClinGen's
+            # dosage pass merged in, which this pass never consulted; labelling them here declared
+            # ClinGen a second time at this layer (S194). `clingen.py` filters to its own source the
+            # same way. All of gnomAD's rows, not this run's (`covered`): the label describes the table.
             before_commit=lambda: record_table_sources(
-                table_datasets(out, release=lambda row: stated_release(row.dataset, CONSTRAINT_LANE)),
+                table_datasets(
+                    (row for row in out if row.source == GNOMAD_TERMS.source),
+                    release=lambda row: stated_release(row.dataset, CONSTRAINT_LANE),
+                ),
                 "gene_metrics",
                 spec_dir,
                 error=GeneMetricsEnrichmentError,

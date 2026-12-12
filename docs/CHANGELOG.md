@@ -41,6 +41,16 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-12 — RM534: a second `gene_metrics` pass no longer records ClinGen at its own layer (a patch)
+
+The gnomAD constraint pass recorded a licence row for every source in `gene_metrics.csv`, the whole merged table. After
+ClinGen's dosage pass had merged its rows in, a second run of the gnomAD pass added `clingen` at layer
+`gene_metrics`, a source it never consulted, so which licence rows a module carried depended on how many times the
+tools ran (S194). The pass now labels gnomAD's rows only, all of them in the table, so the label still describes the
+committed table (RM373). **A module that already carries the stray row keeps it**, since a merge never retires a licence
+row: delete the `clingen`/`gene_metrics` row from `sources.csv` (ClinGen's own row is the one at layer `annotation`)
+and re-run, or delete the sidecar and re-run.
+
 ## 2026-12-12 — RM533, the warning half: the ClinPGx symbolic skip names its rsIDs and says "a deletion" (a patch, for 0.11.1)
 
 `draft_from_clinpgx` skips a genotype ClinPGx spells with `del`/`ins`/`dup` and no length, and the line said only
