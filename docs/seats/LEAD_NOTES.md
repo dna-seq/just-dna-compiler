@@ -54,6 +54,20 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-12 ~06:50 CET: round 2 placed (pm 649494632, record `~/reviews/012-r2/CLASSES.md`, placement e560c4e7 on
+  main); taken (649496423). Next, in order:** (1) **K1 blocks the cut**, build on `build/012-k1` off `0.12`: a lap that
+  does not ask dbSNP live (outage, `--offline`, verify off; merge or `--rederive`) never overturns a recorded dbSNP
+  answer either way (mirror of `withdrawal_undecided`); never a live coordinate stamped withdrawn; acceptance matrix
+  recorded live row × {up, down, offline, verify off} × {merge, rederive} validates, down/offline/off keep the row, for
+  both `_PREFER_HISTORY_OVER_PLACEMENT` values; same function: `lookup_variant`'s `rsid_status` None on merged+live
+  (pinned test ~743 of test_dbsnp_history). (2) **K2, a patch on main** beside RM526: a redacting filter on the
+  httpx/httpcore loggers (the eutils URL with the key at INFO) and every quoted 200 error body scrubbed (error text,
+  verification.json); DEBUG test with a fake key over logs, exceptions, written files; it bears on desk #711's facts.
+  Then merge main into 0.12. (3) File three RMs for 0.13 (known issues): lookup reports Ensembl's position where enrich
+  writes dbSNP's; `check_rsids` in an outage gives no sign dbSNP was not asked; OP3, an empty SPDI writes the dbSNP row
+  with no alleles. (4) OP4: one line into RM524; at the cut, INTEGRATION_0_12's "carried" wording for
+  `rsid_currency_disagrees` corrected. No round 3: tests + the lead's review at merge. #649's first full grok-read run
+  goes on K1's Codex build. Then the cut.
 - **2026-12-12 ~06:30 CET (session 40f8288c, unattended):** INTEGRATION_0_12 § 2–§ 4 drafted on `0.12` (e0a4ce63,
   pushed): upgrade order, per-consumer lists, known issues (round 1's RM521–RM524, RM527 + 0.11's carried). Left for the
   cut: the recompile/re-derive answers (RELEASE_RECORDS/DERIVATION_RECORDS 0.12.0), the ClinVar hub label (#698), round
