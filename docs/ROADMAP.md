@@ -3106,7 +3106,7 @@ a response exists and quotes the URL as sent; that logger is the host's to confi
 **Built (2026-12-12, on the `main` branch), the second half: 0.12 review round 2's K2.** The review showed the mask
 came too late for two copies: httpx logs each request URL at INFO inside `send`, before any response exists, and a
 200 `{"error": …}` envelope was quoted unscrubbed into `EutilsError`, from where it reached `rsid_unanswered`'s
-detail and `verification.json`. Built: `redact_key` (the `api_key=` parameter, whatever its value, and the literal
+detail and `verification.json`. Built: `_redact_key` (the `api_key=` parameter, whatever its value, and the literal
 key) applied before any quote is cut; a `logging.Filter` on httpx's logger and on each of httpcore's by name (a filter
 never sees a child logger's records); a transport failure's request and text scrubbed inside the retry, so its
 attempt lines are clean too; a 410's quoted body scrubbed through a `redact` argument on `net.raise_if_retired`. The

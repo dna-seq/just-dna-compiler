@@ -81,7 +81,7 @@ _KEY_MASK = "REDACTED"
 _KEY_PARAM = re.compile(r"(?<![A-Za-z0-9_])(api_key=)[^&\s\"'#<>]+")
 
 
-def redact_key(text: str, key: str | None = None) -> str:
+def _redact_key(text: str, key: str | None = None) -> str:
     """`text` with every `api_key=` parameter value, and the literal `key` when given, replaced by the mask.
 
     RM526 masks the sent request's URL, but two copies are made before or beside it: httpx's own INFO line
@@ -104,7 +104,7 @@ class _KeyRedactingFilter(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         message = record.getMessage()
-        redacted = redact_key(message)
+        redacted = _redact_key(message)
         if redacted != message:
             record.msg, record.args = redacted, None
         return True
@@ -135,7 +135,7 @@ def _scrub_transport_error(exc: httpx.TransportError, key: str | None) -> None:
     text too; the request is masked the same way RM526 masks a response's.
     """
     _mask_key(exc.request, key)
-    exc.args = tuple(redact_key(arg, key) if isinstance(arg, str) else arg for arg in exc.args)
+    exc.args = tuple(_redact_key(arg, key) if isinstance(arg, str) else arg for arg in exc.args)
 
 
 def _mask_key(request: httpx.Request, key: str | None) -> None:
@@ -292,10 +292,13 @@ class EutilsClient:
             # back, a transport failure's request and text as it was raised, so the retry log read them
             # masked too. A 410 quotes its body, which may echo the key: the redactor goes into the quote.
             raise_if_retired(
-                exc, EutilsRetired, "NCBI eutils", redact=lambda text: redact_key(text, self.settings.api_key)
+                exc,
+                EutilsRetired,
+                "NCBI eutils",
+                redact=lambda text: _redact_key(text, self.settings.api_key),
             )
             raise EutilsError(
-                f"eutils request failed: {redact_key(str(exc), self.settings.api_key)}"
+                f"eutils request failed: {_redact_key(str(exc), self.settings.api_key)}"
             ) from exc
         except ValueError as exc:
             raise EutilsError(f"eutils returned a non-JSON body for {path}: {exc}") from exc
@@ -351,7 +354,7 @@ class EutilsClient:
                 # `not_found` on real PMIDs (RM361); it is the could-not-ask type instead.
                 # Scrubbed before the cut (K2): NCBI's refusal may echo the key, and from here the text
                 # reaches `rsid_unanswered`'s detail and `verification.json`.
-                said = " ".join(redact_key(str(payload), self.settings.api_key).split())[:200]
+                said = " ".join(_redact_key(str(payload), self.settings.api_key).split())[:200]
                 raise EutilsError(f"eutils answered esummary for {db} with no summary block: {said}")
             storable = {}
             for uid in batch:
