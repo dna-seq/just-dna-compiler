@@ -9,10 +9,11 @@ change listed, no file touched.
 import csv
 import dataclasses
 import io
+import re
 from pathlib import Path
 
 import pytest
-from just_dna_compiler.compiler import _FACT_TABLES
+from just_dna_compiler.compiler import _FACT_TABLES, load_csv_rows
 from just_dna_compiler.draft import DRAFTABLE, DraftError, model_for, natural_key, stub_template
 from just_dna_compiler.hints import (
     ALTERATION_KINDS,
@@ -523,3 +524,46 @@ def test_describe_table_carries_the_key_its_docstring_has_always_promised() -> N
     }
     assert described["key"] == expected
     assert set(described["key"]) == {f.name for f in dataclasses.fields(TableKey)}
+
+
+def _blank_defaulted(text: str, *, fill: str) -> str:
+    """FMR1's rows with `measure_kind` set to `fill` everywhere and `unresolved` to `fill` where it was `false`."""
+    rows = list(csv.reader(io.StringIO(text)))
+    header = rows[0]
+    kind, unresolved = header.index("measure_kind"), header.index("unresolved")
+    for row in rows[1:]:
+        row[kind] = fill
+        if row[unresolved] == "false":
+            row[unresolved] = fill
+    out = io.StringIO()
+    csv.writer(out, lineterminator="\n").writerows(rows)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("fill", [None, "", "   "], ids=["as-authored", "blank", "whitespace"])
+def test_the_lint_refuses_exactly_what_the_compiles_loader_refuses(tmp_path: Path, fill: str | None) -> None:
+    """RM535 (S195): one file, one answer, from `inspect_rows` and from `load_csv_rows`.
+
+    `_validate_row` dropped an empty cell and let the model's default fill it, where the loader keeps the
+    key as `None`, which a defaulted non-optional field refuses: 0 lint errors against 9 on FMR1. The two now
+    share `_cells_as_loaded`, so the `(line, column)` sets are compared, not counts. Red on the old filter
+    for `blank`.
+    """
+    text = (_EXAMPLES / "fmr1_cgg_repeat" / "repeat_alleles.csv").read_text(encoding="utf-8")
+    if fill is not None:
+        text = _blank_defaulted(text, fill=fill)
+    path = tmp_path / "repeat_alleles.csv"
+    path.write_text(text, encoding="utf-8")
+
+    _, loader_errors, _ = load_csv_rows(path, model_for("repeat_alleles.csv"), "repeat_alleles.csv")
+    loaded = set()
+    for error in loader_errors:
+        match = re.match(r"repeat_alleles\.csv line (\d+) \[([^\]→ ]+)", error)
+        assert match, error
+        loaded.add((int(match.group(1)), match.group(2)))
+    linted = {
+        (f.line, f.column) for f in inspect_rows("repeat_alleles.csv", text).findings if f.level == "error"
+    }
+    assert linted == loaded
+    if fill == "":
+        assert loaded, "the blanked file must be refused, or this compares two empty sets"

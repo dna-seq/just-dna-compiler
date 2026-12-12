@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-12 — RM535: `hints.inspect_rows` refuses a blank defaulted cell, as the compile does (a patch)
+
+`inspect_rows` (the lint behind `hint` and the authoring plugin's `lint_rows`) dropped an empty cell before validating
+the row, so the model's default filled it, while the compile's loader keeps the cell as `None`. A defaulted column whose
+type is not optional (`measure_kind`, `unresolved`) therefore linted clean and failed the compile: 0 errors against 9 on
+FMR1's `repeat_alleles.csv` with those cells blank (S195). Both now read a cell through one normaliser, the loader's
+(stripped, empty → `None`), so the lint reports the same `(line, column)` errors the compile does. The lint only
+refuses more; nothing a compile accepted changes. `draft`'s partial rows keep validating by omission.
+
 ## 2026-12-12 — RM534: a second `gene_metrics` pass no longer records ClinGen at its own layer (a patch)
 
 The gnomAD constraint pass recorded a licence row for every source in `gene_metrics.csv`, the whole merged table. After

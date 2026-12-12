@@ -111,6 +111,25 @@ def _load_yaml(
         return None, errors, dropped
 
 
+def _cells_as_loaded(raw_row: dict[Any, Any]) -> dict[str, str | None]:
+    """One CSV row's cells as a row model receives them: each cell stripped, an empty one `None`, the key kept.
+
+    **The one normaliser for an authored cell, shared by the compile and the pre-flight lint (RM535).**
+    `hints._validate_row` used to drop an empty cell, so the model's default filled it, where this loader
+    keeps the key as `None` and a defaulted field with a non-optional type refuses it (`measure_kind`,
+    `unresolved`). The lint then passed a file the compile refused (S195: 0 errors against 9 on FMR1's
+    `repeat_alleles.csv`). The loader's reading is the one that decides, so the lint calls this.
+
+    A key of `None` is `csv.DictReader`'s bucket for cells past the header, reported by the caller and
+    never a column.
+    """
+    return {
+        k.strip(): (v.strip() if isinstance(v, str) and v.strip() != "" else None)
+        for k, v in raw_row.items()
+        if k is not None
+    }
+
+
 def load_csv_rows(
     path: Path, row_model: type, file_label: str, genome_build: str = DEFAULT_GENOME_BUILD
 ) -> tuple[list[Any], list[str], list[str]]:
@@ -159,11 +178,7 @@ def load_csv_rows(
                     f"(surplus: {surplus}) — check for a shifted or extra column"
                 )
                 continue
-            cleaned = {
-                k.strip(): (v.strip() if isinstance(v, str) and v.strip() != "" else None)
-                for k, v in raw_row.items()
-                if k is not None
-            }
+            cleaned = _cells_as_loaded(raw_row)
             try:
                 row = row_model.model_validate(cleaned)
                 if isinstance(row, AuthoredModel):

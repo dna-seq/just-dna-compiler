@@ -3341,7 +3341,7 @@ CHANGELOG line says to delete `sources.csv`'s row (or the sidecar) and re-run. N
 
 ## RM535 — `hints.inspect_rows` passes a blank cell in a defaulted column that the compile's loader refuses
 
-**Severity** medium · **Status** open — **a patch**, decided (proposed by triage 2026-12-12; sized by the pm, 2026-12-12) · **Owner** compiler
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-12, uncut** (proposed by triage 2026-12-12; sized by the pm, 2026-12-12; triage-built) · **Owner** compiler
 (`hints._validate_row`, `compiler.load.load_csv_rows`) · **Motivating case** S195 in CONSUMER_SUGGESTIONS_HISTORY.md
 (just-module-creator, 2026-12-12, on 0.10.0) · *related* `@validate-refuses-all`, S18
 
@@ -3363,6 +3363,8 @@ asserts the same set of `(line, column)` errors, blank and whitespace-only cells
 pre-flight moves to meet it and only refuses more (`@validate-refuses-all`); moving the loader the other way would make
 compiles that refuse today succeed on model defaults, a behaviour change no patch carries. The stub path's omission
 (`@partial-row-omission`) is separate and stays. Not a cut blocker for 0.12.
+
+**Built (triage, 2026-12-12).** `compiler.load._cells_as_loaded` is the loader's cell reading, and `hints._validate_row` validates through it. `test_hints.py` feeds FMR1's `repeat_alleles.csv` as authored, with the defaulted cells blank, and whitespace-only, to both, and asserts equal `(line, column)` error sets; red on the old filter for the blank case (none against nine). `draft.PartialRow`'s omission untouched. Residuals: none.
 
 ## RM536 — a `pharm_variants` row whose rsID has a mirrored insertion and deletion at one position stays unplaced
 
