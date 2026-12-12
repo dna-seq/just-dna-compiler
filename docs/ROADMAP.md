@@ -3411,7 +3411,7 @@ Residual: RM538 (`*` and `.` still counted as one-base members).
 
 ## RM538 — `alleles.event_profile` counts VCF's `*` and `.` as one-base alleles, so a joint-called site reads as a different event
 
-**Severity** medium · **Status** open — **a patch**, proposed (by triage 2026-12-12, RM537's residual; the pm sizes) ·
+**Severity** medium · **Status** open — **a patch**, decided (proposed by triage 2026-12-12, RM537's residual; sized by the pm, 2026-12-12, decision below) ·
 **Owner** format (`just_dna_format.alleles.event_profile`) · **Motivating case** measured on `main` at RM537 · *related*
 RM537, RM59, `@hosting-tri-state`
 
@@ -3426,6 +3426,17 @@ reads one deletion as two different events.
 left (`None` if fewer than two distinct remain). Whether `.` (`MISSING_ALLELE`) is dropped the same way or withholds is
 the open half; `hosting_verdict` does not name it. Not folded into RM537 because drop-vs-withhold is a design call RM59
 made for one function only.
+
+**Sized and decided (the pm, 2026-12-12).** A patch on `main`, triage's to build. No caller in any tier or in
+just-dna-lite runs `event_profile` today (just-dna-lite names it in a comment only), so the fix replaces no exercised
+code; it is a documented consumer surface, and `ALT=AG,*` is ordinary data, so it is not parked. The open half:
+- **`*` is dropped**, as proposed: RM59's reading, and the one `hosting_verdict` already applies on both sides.
+- **`.` withholds** (`None`), never dropped. In an ALT column `.` stands alone (a monomorphic record), where dropping
+  and withholding both give `None` from fewer than two members; beside other members it can only be a genotype's
+  missing call, an allele nobody observed, and an unknown member makes the profile unknown (the house's Kleene
+  reading). Dropping it would state a confident profile for a half-called genotype. Rejected: dropping `.` like `*`.
+Tests: `["AGAG", "AG", "*"]` equals `["AGAG", "AG"]`; `["*", "CTT"]` and `["C", "."]` give `None`;
+`["AGAG", "AG", "."]` gives `None`.
 
 # Not format scope
 
