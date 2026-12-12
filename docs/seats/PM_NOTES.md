@@ -116,7 +116,9 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   Preview: nothing found (both). Round 1 placed (649120883 + correction: round 2 runs), desk #709 filed (O1's fork,
   default dbSNP wins). 2026-12-12: round 1's fixes landed on 0.12 (a84bd3ab); round 2 (the last) started by me, consensus
   4 runs, brief /home/mau/reviews/012-r2-brief.md, out /home/mau/reviews/012-r2/CLASSES.md; lead told ~09:00 CET
-  (reply 649486333). RM527 sized: 0.13. **Owed next:** place round 2's classes; #694, #709 open; v0.1.329 reflection.
+  (reply 649486333). RM527 sized: 0.13. Round 2 placed (649494632, ROADMAP_0_12.md): K1 blocks (a recorded live
+  dbSNP row carried by any lap that does not ask dbSNP live), K2 a patch on main, 3 known issues for 0.13, OP4 into
+  RM524. No third round. **Owed next:** the cut after K1, K2 and desk #698; #694, #709 open; v0.1.329 reflection.
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
   commit those blobs through a temporary `GIT_INDEX_FILE`, then `git reset -q -- PATHS` (only when the shared index had
   nothing staged for them). Used twice today; peers' hunks stayed in the tree.
