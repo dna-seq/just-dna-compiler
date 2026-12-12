@@ -3235,7 +3235,7 @@ unfiled.
 
 ## RM533 — `clinpgx_draft` skips a three-base deletion ClinPGx spells `del` beside its own reference allele as a lengthless structural allele, and the skip names no rsID
 
-**Severity** medium · **Status** open — **a patch**, decided, for the skip warning's words and its rsIDs; drafting the rows **a minor,
+**Severity** medium · **Status** open — **a patch**, decided, for the skip warning's words and its rsIDs, **built on `main` 2026-12-12, uncut** (triage-built); drafting the rows **a minor,
 the even minor after 0.12**, waiting on the pm's probe (proposed by triage 2026-12-12; sized by the pm, 2026-12-12) · **Owner** enricher (`clinpgx_draft._symbolic_types`, the
 skip warning) · **Motivating case** S193 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-12, on
 0.10.0, snapshot `clinpgx_2026-08-05`) · *related* RM5, S44, `@symbolic-alleles`
@@ -3269,6 +3269,12 @@ in the cell or its sibling the refusal does not reach it. What is open is the sp
 asked: the pm probes it (both spellings compiled at this site and matched against a sample's padded `ATCT>A`), then
 the rows ride the even minor after 0.12, a feature that changes what the pass writes. A lengthless `del` with no
 length anywhere in the record stays skipped, as S44 decided.
+
+**The warning half, built (triage, 2026-12-12).** The skip now reads, on the 2026-08-05 snapshot's CFTR draft, *"14
+annotation(s) skipped: naming a deletion whose length ClinPGx does not state (rs113993960 ×14)"*, then the RM5 sentence
+as before; rsIDs commonest first, ties by id, ten named and the rest counted (182 rows over 42 rsIDs on a
+whole-database draft). Tests on F508del's real records, red on the old words. The rows are still skipped; this item
+stays open for them.
 
 ## RM534 — a second `gene_metrics` pass records ClinGen's terms at layer `gene_metrics`, because it labels every source in the merged table
 

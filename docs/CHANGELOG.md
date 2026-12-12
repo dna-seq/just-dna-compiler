@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-12 — RM533, the warning half: the ClinPGx symbolic skip names its rsIDs and says "a deletion" (a patch, for 0.11.1)
+
+`draft_from_clinpgx` skips a genotype ClinPGx spells with `del`/`ins`/`dup` and no length, and the line said only
+"N annotation(s) skipped: naming a structural allele (del/ins/dup)". F508del's 14 carrier rows (`CTT/del`, `del/del`)
+went that way with nothing saying whose (S193). The line now names the kind and the rsIDs, commonest first, ten named
+and the rest counted: *"14 annotation(s) skipped: naming a deletion whose length ClinPGx does not state
+(rs113993960 ×14)"*. The rows are still skipped; drafting them is RM533's other half, for a later minor. A host that
+matched the old phrase "structural allele" must match the new one.
+
 ## 2026-12-12 — RM532: `recover_rsid`'s `none` note names the record that starts at the position, and a strand flip (a patch, for 0.11.1)
 
 When the alleles given miss, the `none` note used to say "N dbSNP record(s) overlap the position, none starting at it"
