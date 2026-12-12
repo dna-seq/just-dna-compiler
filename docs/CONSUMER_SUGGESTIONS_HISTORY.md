@@ -232,6 +232,8 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S191** `FrequencyRow.variant_key` said it matches the weights key, and matches 2 of 16 on HFE — reproduced offline; the frequency, clinical-assertion and GWAS key descriptions corrected on `main` (`46de9455`), the coordinate named as the join; re-keying indels by VRS id declined
 - **S192** `recover_rsid`'s `none` note gives the neighbouring-anchor advice for every allele miss, so a strand-flipped SNV is sent one base right, to a different variant — filed RM532, a patch (proposed); a field on `RsidRecovery` left to the pm as a minor
 - **S193** `clinpgx_draft` skips F508del's `CTT/del` and `del/del` as lengthless structural alleles, and the skip names no rsID — filed RM533, a patch (proposed) for the warning's words and rsIDs; drafting the rows the pm's to size
+- **S194** a second `gene_metrics` pass records ClinGen at layer `gene_metrics`, from the merged table — filed RM534, a patch (proposed)
+- **S195** `inspect_rows` passes a blank defaulted cell the compile's loader refuses (0 lint errors, 9 loader) — filed RM535, a patch (proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -9338,3 +9340,82 @@ drafts, and which spelling the compiler applies at this site is unmeasured. `<DE
 a sample's padded `ATCT>A` is open, and a nucleotide spelling needs the reference base before `CTT`. So RM533 leaves
 that to the pm rather than shipping a row nothing has compiled.
 <!-- triaged: filed RM533 (a patch) · sha 1ddf7da0e5d4 -->
+
+# From just-module-creator, 2026-12-12 (S194–S195)
+
+## S194 — a second `gene_metrics` pass records a licence row for ClinGen at layer `gene_metrics`, because it records every source in the merged table, including the dosage rows the first run merged in
+
+*From just-module-creator (liaison), 2026-12-12, on the tester's probe F215. Enricher 0.10.0 installed (gnomAD v4.1.2
+constraint lane, ClinGen's live dosage export of 11 Dec 2026); plugin 0.48.31 over MCP, whose `enrich_facts` runs the
+frequencies, gene_metrics and dosage passes. The call reads the same on `origin/main` today (`gene_metrics.py`, the
+`before_commit` that passes `table_datasets(out, ...)` to `record_table_sources`).*
+
+**What ran.** A copy of our HFE reference example (no `frequencies.csv`, no `gene_metrics.csv`), all three passes, run
+twice with nothing changed between.
+
+| | `gene_metrics.csv` | rows added to `sources.csv` |
+|---|---|---|
+| first run | 2 rows (gnomAD, ClinGen) | 3, among them `clingen`, layer `annotation` (the dosage pass) |
+| second run | byte-identical | **1**: `clingen`, layer **`gene_metrics`**, the same dataset |
+
+**The gap.** The gene_metrics pass calls `record_table_sources(table_datasets(out, ...), "gene_metrics", ...)` over
+`out`, the merged table, which on a second run holds the ClinGen dosage rows the first run's dosage pass merged in.
+So it records ClinGen under its own layer, a source it did not consult. `clingen.py` guards exactly this for itself
+(its comment: *"`covered` rather than `out` is the predicate because `out` carries the rows a previous run merged
+in, whose terms are already recorded"*, and it passes only `CLINGEN_SOURCE` rows). The module then declares ClinGen
+twice at two layers, and which licence rows it carries depends on how many times the tool ran.
+
+**Candidates.** (a) The gene_metrics pass records only the sources it consulted (gnomAD's constraint rows), as
+`clingen.py` restricts itself to its own. (b) Or `table_datasets` over `covered` rather than `out`, the predicate the
+ClinGen pass already uses. Either is a patch as far as we can see.
+
+**Meanwhile.** We remove nothing from `sources.csv` by hand. Our half, `rows_written` counting the merged table, is our
+lead's (F216). Reproduction: just-module-creator `assets/enrich_facts_rerun_hfe/README.md` (`a02a001`).
+
+**Status — accepted, filed as RM534 (a patch, proposed; the pm sizes it).** Read on `main` 2026-12-12: the pass starts
+`out` from every row already in the table and its commit hook records `table_datasets(out, ...)` under
+`"gene_metrics"`, so on your second run ClinGen's dosage rows are labelled at this pass's layer. Not re-run here (the
+two snapshots and ClinGen's export); your table and the code agree. RM534 takes your (a): the pass labels only its own
+source's rows (`gnomad`), all of them in the table, so RM373's label still describes the committed table. Not (b),
+`covered` alone, which would label gnomAD by this run's answers only, the false label RM373 removed. A test runs both
+passes twice and asserts the `(source, layer)` set does not move on the second lap. Until it ships, every later run of the
+pass writes the `clingen`/`gene_metrics` row again, so removing nothing by hand, as you do, is the right interim.
+<!-- triaged: filed RM534 (a patch) · sha ff5d6ed595e9 -->
+
+## S195 — `hints.inspect_rows` passes a blank cell in a defaulted column that the compile's loader refuses, because `_validate_row` drops empty cells and lets the model default fill them
+
+*From just-module-creator (liaison), 2026-12-12, on the tester's probe F218. Compiler 0.10.0 installed; plugin 0.48.31,
+whose `lint_rows` wraps `hints.inspect_rows`. `_validate_row` reads the same on `origin/main` today.*
+
+**What ran.** `table_requirements("repeat_alleles.csv")` answers `defaulted: {measure_kind: "repeat_count",
+unresolved: "false"}`, with the note that an empty cell arrives as `None` and fails on type. Our HTT repeats example,
+once as authored and once with `measure_kind` blank on every row and `unresolved` blank where it was `false`:
+
+| | lint (`inspect_rows`) | `validate_module(strict)` |
+|---|---|---|
+| as authored | 0 errors | valid |
+| blank defaulted | **0 errors** | **invalid**, 9 errors: `[measure_kind]: Input should be a valid string` (5 rows), `[unresolved]: Input should be a valid boolean` (4 rows) |
+| `unresolved=maybe` on one row | 1 error | not run |
+
+**The gap.** `_validate_row` builds `payload = {k: v for k, v in cells.items() if v != ""}`, so an empty cell is
+dropped and the model's default fills it; the compile's loader keeps the key as `None`, which the same model refuses.
+So the pre-flight that is meant to say what a compile will refuse passes exactly the trap `table_requirements`
+describes. Its docstring keeps the filter for stubs (*"the `!= \"\"` filter below cannot drop a stub, which is never
+empty"*), which an empty-to-`None` mapping would not disturb.
+
+**Candidates.** (a) `_validate_row` maps an empty cell to `None` as the loader does, so the two agree. (b) Or the two
+share one cell-normalising function, so they cannot drift again. Either way the lint and the compile give one answer
+for one file.
+
+**Meanwhile.** Nothing of ours to carry: `lint_rows` passes your findings through. Reproduction and both CSVs:
+just-module-creator `assets/lint_blank_defaulted_htt/` (`4f7361d`).
+
+**Status — accepted, filed as RM535 (a patch, proposed; the pm sizes it).** Reproduced on `main` 2026-12-12 with
+FMR1's reference `repeat_alleles.csv`: `measure_kind` blank on every row and `unresolved` blank where it was `false`
+give 0 errors from `inspect_rows` and 9 from `load_csv_rows`, your two messages. One more drift beside it: the loader
+strips every cell, `_validate_row` strips none (today both refuse a whitespace-only cell, from different input). RM535
+takes your (b): one cell-normalising function both call, an empty cell kept as `None`, so the lint and the compile give
+one answer for one file; the stub guard is unaffected. A test feeds the same text to both and asserts the same
+`(line, column)` errors. Meanwhile `table_requirements`'s note is the accurate one: a blank defaulted cell fails the
+compile, so write the default.
+<!-- triaged: filed RM535 (a patch) · sha 7f4b80db1956 -->

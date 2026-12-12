@@ -3263,6 +3263,48 @@ asked: the pm probes it (both spellings compiled at this site and matched agains
 the rows ride the even minor after 0.12, a feature that changes what the pass writes. A lengthless `del` with no
 length anywhere in the record stays skipped, as S44 decided.
 
+## RM534 — a second `gene_metrics` pass records ClinGen's terms at layer `gene_metrics`, because it labels every source in the merged table
+
+**Severity** medium · **Status** open — **a patch**, proposed (by triage 2026-12-12; the pm sizes) · **Owner** enricher
+(`gene_metrics.enrich_gene_metrics`, its `before_commit`) · **Motivating case** S194 in CONSUMER_SUGGESTIONS_HISTORY.md
+(just-module-creator, 2026-12-12, on 0.10.0) · *related* RM373, RM383, S77, `@write-the-sourcerow`
+
+**What was seen.** HFE's reference example with no `gene_metrics.csv`, the frequencies, gene_metrics and dosage passes
+run twice with nothing changed: the first run adds `clingen` at layer `annotation` (the dosage pass), the second adds
+`clingen` again at layer **`gene_metrics`**, with `gene_metrics.csv` byte-identical. Which licence rows a module carries
+then depends on how many times the tool ran.
+
+**The cause (read on `main`, 2026-12-12).** `out` starts as `list(existing.values())`, every row of the table, and the
+commit hook records `table_datasets(out, ...)` under `"gene_metrics"`. On a second run the table holds the ClinGen rows
+the dosage pass merged in, so ClinGen is recorded under a layer whose pass never consulted it. `clingen.py` guards the
+mirror case by filtering to `row.source == CLINGEN_SOURCE`; this pass has no such filter. Reproduction: just-module-creator
+`assets/enrich_facts_rerun_hfe/README.md` (`a02a001`).
+
+**Direction.** The reporter's (a): the pass labels only its own source's rows (`row.source == "gnomad"`, every one in
+the table, so RM373's label still describes the committed table). Not their (b), `covered` alone: it would label gnomAD
+by this run's answers only, the false label RM373 removed. A test runs the two passes twice and asserts the
+`(source, layer)` set does not move on the second lap. The result's `sources` field reads the same merged table and
+names no layer; it is left as it is.
+
+## RM535 — `hints.inspect_rows` passes a blank cell in a defaulted column that the compile's loader refuses
+
+**Severity** medium · **Status** open — **a patch**, proposed (by triage 2026-12-12; the pm sizes) · **Owner** compiler
+(`hints._validate_row`, `compiler.load.load_csv_rows`) · **Motivating case** S195 in CONSUMER_SUGGESTIONS_HISTORY.md
+(just-module-creator, 2026-12-12, on 0.10.0) · *related* `@validate-refuses-all`, S18
+
+**What was seen.** `repeat_alleles.csv` with `measure_kind` blank on every row and `unresolved` blank where it was
+`false`: `inspect_rows` reports no error, the compile refuses with `Input should be a valid string` /
+`valid boolean`. Reproduced on `main` with FMR1's reference example: 0 lint errors against 9 loader errors.
+
+**The cause (read on `main`, 2026-12-12).** `_validate_row` drops an empty cell (`{k: v ... if v != ""}`), so the
+model's default fills it; `load_csv_rows` keeps the key as `None` (its docstring names this exact trap for
+`measure_kind`). The two also differ on whitespace: the loader strips every cell, `_validate_row` strips none, which
+today errors on both sides with different input.
+
+**Direction.** The reporter's (b): one cell-normalising function that both call, so the pre-flight and the compile
+cannot drift again. The stub guard is unaffected (a stub is never empty). A test feeds the same text to both and
+asserts the same set of `(line, column)` errors, blank and whitespace-only cells included.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
