@@ -54,7 +54,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **2026-12-12 06:55 UTC (session e1b7c22f, unattended), the current entry: 0.12.0 cut prep done to the hub, on `cut/0.12`.**
+- **2026-12-12 06:17 UTC (session e1b7c22f, unattended), the current entry: 0.12.0 cut prep done to the hub, on `cut/0.12`.**
   (Older entries below are stamped in CET by hand and some read later than this one; this is the newest.)
   - `main` merged into `0.12` (260a8614: S191's text fixes, RM531-RM533 filing; CHANGELOG kept both; schema 1369).
   - Branch `cut/0.12`, worktree `.worktrees/012-cut` (locked), pushed at e1611855: 48fd9b6d (versions 0.12.0, floors,
