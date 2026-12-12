@@ -6,7 +6,8 @@
 # 1. In the build worktree WT (under the clone's .worktrees/), stages exactly the PATHs named, shows what is staged,
 #    and commits it on WT's branch with MSGFILE as the message. Never a blind stage: a path not named stays out, and
 #    anything left unstaged afterwards is printed. When none of the PATHs has a change and WT is clean (a re-run after
-#    resolving step 2's conflict by hand), the commit is skipped.
+#    resolving step 2's conflict by hand, or a build already committed), the commit is skipped, and MSGFILE becomes
+#    step 3's merge message instead, so it is never dropped.
 # 2. Merges the target branch into WT's branch first, inside WT, when another build landed on the target since WT
 #    branched (desk #642, default applied 2026-12-10). The CHANGELOG and roadmap files are resolved by keeping both
 #    sides; any other conflict is left in WT for the lead, with the files named, and the script exits 4: resolve and
@@ -39,11 +40,13 @@ tbranch=$(git -C "$target" symbolic-ref --short HEAD) || die "$target has a deta
 [ -z "$(git -C "$target" status --porcelain --untracked-files=no)" ] || die "$target has uncommitted changes"
 [ -z "$(git -C "$wt" diff --cached --name-only)" ] || die "$wt already has staged changes; land-build stages only the paths it is given"
 
-# 1. commit the named paths on the build branch
+# 1. commit the named paths on the build branch; with nothing to commit, MSGFILE is the landing merge's message
+msg_on_merge=0
 git -C "$wt" add -- "$@"
 if [ -z "$(git -C "$wt" diff --cached --name-only)" ]; then
     [ -z "$(git -C "$wt" status --porcelain --untracked-files=no)" ] || die "nothing staged from the named paths"
-    echo "== nothing to commit in $wt: landing $branch as it stands"
+    echo "== nothing to commit in $wt: landing $branch as it stands, MSGFILE as the merge message"
+    msg_on_merge=1
 else
     echo "== staged in $wt ($branch):"
     git -C "$wt" diff --cached --stat
@@ -90,7 +93,9 @@ fi
 
 # 3. merge into the target
 echo "== merging $branch into $tbranch in $target"
-if git -C "$target" merge -q --no-ff --no-edit "$branch"; then
+# The landing merge's message: MSGFILE when step 1 committed nothing, else git's own (the build commit carries MSGFILE).
+if [ "$msg_on_merge" = 1 ]; then set -- -F "$msg"; else set -- --no-edit; fi
+if git -C "$target" merge -q --no-ff "$@" "$branch"; then
     :
 else
     conflicted=$(git -C "$target" diff --name-only --diff-filter=U)
@@ -108,7 +113,7 @@ else
         fi
         git -C "$target" add -- "$f"
     done
-    git -C "$target" commit -q --no-edit
+    git -C "$target" commit -q "$@"
     echo "== resolved by keeping both sides (read the top of each before pushing):"
     printf '%s\n' "$conflicted"
 fi

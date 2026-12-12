@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-10 23:40 CET (every 0.12 item landed; RM520 filed). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-12 05:10 CET (round 2 running, placement ~09:00 CET). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -54,25 +54,64 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **2026-12-11 ~10:30 CET (session d3c9c187, unattended): round-1 fixes.**
-  - **RM525 landed** on main (37287556; main into 0.12 8392c167). **RM526 landed** on main (58d24100, b0e2aa66): the
-    NCBI key was in `EutilsSettings`' repr and every failed eutils request's text; O1's Codex build printed the
-    person's key into its OpenAI session. Local copy overwritten with X's; **desk #711** asks the person whether to
-    replace the key (default: keep; never a seat's act). RM526 still to merge into 0.12 (with C1's landing or after).
-  - **C1** (branch `build/012-c1`, worktree `012-c1`): Codex build + the lead's fixes, then **narrowed to the finding**
-    (331df107 + roadmap fix): no-claim modules keep their records, `subjects` = compared, a new format reader
-    `snapshot.release_block`; **RM527 filed** (no-claim zero record, for the pm; its reservation still in
-    RM_TOC.md on main, release it after 0.12 merges to main). Full suites re-running (`c1-qc2.txt` in the
-    scratchpad); then `land-build.sh` into `.worktrees/012`, push, merge main (RM526) into 0.12.
-  - **O1** (branch `build/012-o1`, 2f78dcfe, pushed, not QC'd): report at the end of scratchpad
-    `o1-build/codex-build.log` (~line 12490). Adds warning code `rsid_currency_disagrees` (a second 0.12 closed
-    member: INTEGRATION old-reader list + pm). Its Residuals to close before landing: SCHEMAS warning-code roster count
-    (92 vs 93, a guard), the link-to-authority registry lacks `dbsnp`, CLI help + `ResolutionRow.rsid_status`
-    description + `unanchored_rsids` inventory wording. Merge 0.12 (after C1) into it first: both touch
-    orchestration.py. Then full suites, land, push, tell the pm all three landed → round 2 (the pm's).
-  - grok-read.sh: first real run done (RM525), base fix 4999e101, desk #649 Taken posted.
-  - **At the cut:** INTEGRATION_0_12 lacks RM489, RM514, RM516, RM519 and part of RM515; `producers.py` I001 on 0.12.
-  - scratchpad = `/tmp/claude-1000/s/214817690813/scratchpad` (briefs/, *-build/, *-qc*.txt).
+- **2026-12-12 ~08:30 CET: K2 built** on `build/main-k2` (51494f5f, worktree `.worktrees/main-k2`, locked):
+  filter on httpx/httpcore loggers, `redact_key` before quote cuts, transport text scrubbed inside the retry,
+  410 body via `raise_if_retired(redact=)`. Full enricher+schema suite running (log `data/interim/k2-suite.log`
+  there). RM528-RM530 reserved and pushed (5fde326d); entries drafted in scratchpad `rm528-530.md`; OP4's line in
+  RM524 is in the K2 worktree's tree, uncommitted. Next: suite green → commit RM528-530 + OP4 there, land on
+  main, push, merge main into 0.12. K1 Codex build still running.
+- **2026-12-12 ~07:20 CET (session 2013442d, unattended): K1's Codex build running** in `.worktrees/012-k1` (branch
+  `build/012-k1` off origin/0.12 7aaa563c), brief `data/interim/brief.md` (item file in the session scratchpad
+  `k1-item.md`; advisor's fixes in: guard keyed on the recorded currency answer, both shapes (source=dbsnp and
+  367f6b58's off-primary arm), the merge restamp at orchestration ~2437, licence rows equal). Out:
+  scratchpad `k1-build/`. Meanwhile K2 on main, then the three RM filings. QC adds schema/tests.
+- **2026-12-12 ~06:50 CET: round 2 placed (pm 649494632, record `~/reviews/012-r2/CLASSES.md`, placement e560c4e7 on
+  main); taken (649496423). Next, in order:** (1) **K1 blocks the cut**, build on `build/012-k1` off `0.12`: a lap that
+  does not ask dbSNP live (outage, `--offline`, verify off; merge or `--rederive`) never overturns a recorded dbSNP
+  answer either way (mirror of `withdrawal_undecided`); never a live coordinate stamped withdrawn; acceptance matrix
+  recorded live row × {up, down, offline, verify off} × {merge, rederive} validates, down/offline/off keep the row, for
+  both `_PREFER_HISTORY_OVER_PLACEMENT` values; same function: `lookup_variant`'s `rsid_status` None on merged+live
+  (pinned test ~743 of test_dbsnp_history). (2) **K2, a patch on main** beside RM526: a redacting filter on the
+  httpx/httpcore loggers (the eutils URL with the key at INFO) and every quoted 200 error body scrubbed (error text,
+  verification.json); DEBUG test with a fake key over logs, exceptions, written files; it bears on desk #711's facts.
+  Then merge main into 0.12. (3) File three RMs for 0.13 (known issues): lookup reports Ensembl's position where enrich
+  writes dbSNP's; `check_rsids` in an outage gives no sign dbSNP was not asked; OP3, an empty SPDI writes the dbSNP row
+  with no alleles. (4) OP4: one line into RM524; at the cut, INTEGRATION_0_12's "carried" wording for
+  `rsid_currency_disagrees` corrected. No round 3: tests + the lead's review at merge. #649's first full grok-read run
+  goes on K1's Codex build. Then the cut.
+- **2026-12-12 ~06:30 CET (session 40f8288c, unattended):** INTEGRATION_0_12 § 2–§ 4 drafted on `0.12` (e0a4ce63,
+  pushed): upgrade order, per-consumer lists, known issues (round 1's RM521–RM524, RM527 + 0.11's carried). Left for the
+  cut: the recompile/re-derive answers (RELEASE_RECORDS/DERIVATION_RECORDS 0.12.0), the ClinVar hub label (#698), round
+  2's non-blockers. Found: no compiler path emits either new warning code (the old-reader break is the vocabulary's);
+  said in § 2. Same commit fixed RM527's status token ("0.13, a minor" hid it from the triage counter, schema tests red
+  on 0.12 since 1e2fd922); pm told (649495694). #649: `grok-read.sh` prepare half run on `012-o1` (RM515, base
+  2f78dcfe^): clean, nothing in the worktree moved; no model called, so the first real run is still the next build.
+  Still waiting on round 2's placement (~09:00 CET).
+- **2026-12-12 ~04:50 CET (session 1b65d4b1, unattended):** INTEGRATION_0_12 § 1 now holds every scoped item (0b2adf22 on `0.12`, pushed; strict docs and the old-reader test green); at the cut only the upgrade order, the per-consumer lists and the known issues remain. `land-build.sh` now carries MSGFILE onto the landing merge when the build commits nothing (0e1827dc on main, pushed; ours, so fixed rather than filed). Waiting on round 2's placement (~09:00 CET); #698 log still absent.
+- **2026-12-12 ~05:10 CET (session 1f80f3a5, unattended): round 2 running.** The pm started round 2 on `0.12` at
+  a84bd3ab (649486333), placement expected **~09:00 CET**; then execute what it places, then the cut. RM527 sized by the
+  pm: **0.13, a minor**; its Status line on 0.12 is 1e2fd922 (pushed); the pm adds it to ROADMAP_0_12's 0.13 rows on
+  main. Kit pin v0.1.366 (triage tools match, 17 passed). Desk #698 (the person's ClinVar upload, `~/moves/run-698.sh`)
+  still not run and still holds the cut; #705/#706 go ahead 2026-12-14 unless refused; #709, #711 the person's.
+  Daily line posted 2026-12-12 (649485971). Handoff `~/lead-handoff-2026-12-12a.md`.
+- **O1 landed 2026-12-11 ~07:10 CET (session 1f80f3a5, unattended): every round-1 blocker is on `0.12`** (a84bd3ab,
+  pushed). QC on top of Codex's build: residuals closed (f09db369: `dbsnp` link in the authority registry with its
+  release withheld, SCHEMAS count 93, three descriptions); 367f6b58 keeps a recorded withdrawal nothing decides (carry
+  reason `withdrawal_undecided`) and keeps Ensembl's placement when a live dbSNP record places nothing on the primary
+  assembly; COMPILER.md's catalogue and carried table name `rsid_currency_disagrees`. Suites: schema 1369, enricher+
+  compiler 8100, the 3 Open Targets reds only; strict docs green. The #709 switch flipped reddens only the
+  Ensembl-places cells. pm told (649132939: two new surfaces, `source=dbsnp`, lookup no longer raising on an outage).
+  Worktree `012-o1` unlocked: `git -C /data/sources/just-dna-compiler worktree remove .worktrees/012-o1`.
+  **Next: the pm starts round 2 (the last) on a84bd3ab; then the cut** (INTEGRATION_0_12 still lacks RM489, RM514,
+  RM516, RM519, part of RM515; release RM527's reservation at the 0.12 merge into main).
+- **Reset 2026-12-11 ~10:50 CET** (d3c9c187 → next): handoff `~/lead-handoff-2026-12-11d.md`. **RM525, RM526 landed on
+  main and merged into 0.12; C1 landed into 0.12 (712b30e1); 0.12 pushed at 0eba11c0.** RM526: the NCBI key was printed
+  by EutilsSettings' repr and eutils error text; O1's Codex build sent it to OpenAI; **desk #711** asks the person about
+  replacing it (default keep). RM527 filed (C1's no-claim record, the pm sizes; its reservation row on main to release
+  at the 0.12 merge). **Next: O1's QC and landing** (branch `build/012-o1` 2f78dcfe; merge 0.12 in first; close its
+  Residuals: SCHEMAS warning-code count, `dbsnp` authority link, three wordings; new code `rsid_currency_disagrees` into
+  INTEGRATION's old-reader list), then tell the pm, round 2 is theirs. Codex builds now run keyless (71cb3379).
+  **At the cut:** INTEGRATION_0_12 lacks RM489, RM514, RM516, RM519, part of RM515.
 - **Reset 2026-12-11 ~06:40 CET** (d892a4c7 → next): handoff `~/lead-handoff-2026-12-11c.md`. **The pm placed round 1
   (649120883): O1 blocks (eutils-down rederive keeps a withdrawn; one lane-verdict function on desk #709's default, dbSNP
   wins in both modes), C1 all arms before the cut, both built on branches off `0.12`; S2 = RM525 a patch on main; S3,

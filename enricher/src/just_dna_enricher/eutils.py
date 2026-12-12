@@ -22,6 +22,7 @@ be worse than sending none, because it would misattribute the traffic to someone
 """
 
 import logging
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -74,6 +75,67 @@ class EutilsRetired(EutilsError, EndpointRetired):
 
 #: What stands in a printed request URL for the NCBI key (RM526).
 _KEY_MASK = "REDACTED"
+
+
+#: The `api_key=` query parameter in any printed URL, whatever its value (K2, 0.12 review round 2).
+_KEY_PARAM = re.compile(r"(?<![A-Za-z0-9_])(api_key=)[^&\s\"'#<>]+")
+
+
+def _redact_key(text: str, key: str | None = None) -> str:
+    """`text` with every `api_key=` parameter value, and the literal `key` when given, replaced by the mask.
+
+    RM526 masks the sent request's URL, but two copies are made before or beside it: httpx's own INFO line
+    quotes the URL as it is sent, and a body NCBI answers with (a 200 `{"error": …}` envelope, a 410 page)
+    may echo the key. The parameter form covers every URL whatever key it carries; the literal covers a
+    body that quotes the key in some other shape. Applied before any cut to a quote's length, so a key
+    straddling the cut leaves no prefix of itself behind.
+    """
+    text = _KEY_PARAM.sub(rf"\g<1>{_KEY_MASK}", text)
+    return text.replace(key, _KEY_MASK) if key else text
+
+
+class _KeyRedactingFilter(logging.Filter):
+    """Rewrites a transport log record whose text carries an `api_key=` parameter (K2).
+
+    httpx logs `HTTP Request: GET <url>` at INFO inside `send`, before any response exists, so the mask on
+    the request comes too late for it. A filter on a logger only sees records created on that logger,
+    never a child's, so it is installed on each logger by name (`_TRANSPORT_LOGGERS`).
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        message = record.getMessage()
+        redacted = _redact_key(message)
+        if redacted != message:
+            record.msg, record.args = redacted, None
+        return True
+
+
+#: Every logger the HTTP stack writes to: httpx's one, and httpcore's per module (httpcore 1.0's names; the
+#: http2 and socks ones exist only with their optional extras). httpcore's records carry no URL (its
+#: traces print a request as `<Request [b'GET']>`), so they are filtered for the next version's sake, not
+#: this one's. `test_every_transport_logger_carries_the_redacting_filter` walks the logging registry.
+_TRANSPORT_LOGGERS = (
+    "httpx",
+    "httpcore",
+    "httpcore.connection",
+    "httpcore.http11",
+    "httpcore.http2",
+    "httpcore.proxy",
+    "httpcore.socks",
+)
+_KEY_FILTER = _KeyRedactingFilter()
+for _name in _TRANSPORT_LOGGERS:
+    logging.getLogger(_name).addFilter(_KEY_FILTER)
+
+
+def _scrub_transport_error(exc: httpx.TransportError, key: str | None) -> None:
+    """Mask a transport failure's request and scrub its own text, in place, before anything quotes it.
+
+    Called inside the retry, so the retry policy's attempt and give-up lines (net.py) read the scrubbed
+    text too; the request is masked the same way RM526 masks a response's.
+    """
+    _mask_key(exc.request, key)
+    exc.args = tuple(_redact_key(arg, key) if isinstance(arg, str) else arg for arg in exc.args)
 
 
 def _mask_key(request: httpx.Request, key: str | None) -> None:
@@ -196,7 +258,11 @@ class EutilsClient:
         assert self.gate is not None
         self.gate.wait()
         url = f"{self.settings.base_url.rstrip('/')}/{path}"
-        response = self._http().get(url, params={**self.settings.identity_params(), **params})
+        try:
+            response = self._http().get(url, params={**self.settings.identity_params(), **params})
+        except httpx.TransportError as exc:
+            _scrub_transport_error(exc, self.settings.api_key)
+            raise
         # Before anything reads the URL back: `raise_for_status`, `retired_message`, the retry log
         # and every handler that quotes the error all print `response.request.url` (RM526).
         _mask_key(response.request, self.settings.api_key)
@@ -222,11 +288,18 @@ class EutilsClient:
         try:
             return self._request(path, params)
         except (httpx.TransportError, httpx.HTTPStatusError) as exc:
-            # A transport failure has no response for `_request` to mask, so its request is masked here,
-            # outside the retry (RM526); a status error's request was masked as it came back.
-            _mask_key(exc.request, self.settings.api_key)
-            raise_if_retired(exc, EutilsRetired, "NCBI eutils")
-            raise EutilsError(f"eutils request failed: {exc}") from exc
+            # Both kinds were masked inside `_request` (RM526, K2): a status error's request as it came
+            # back, a transport failure's request and text as it was raised, so the retry log read them
+            # masked too. A 410 quotes its body, which may echo the key: the redactor goes into the quote.
+            raise_if_retired(
+                exc,
+                EutilsRetired,
+                "NCBI eutils",
+                redact=lambda text: _redact_key(text, self.settings.api_key),
+            )
+            raise EutilsError(
+                f"eutils request failed: {_redact_key(str(exc), self.settings.api_key)}"
+            ) from exc
         except ValueError as exc:
             raise EutilsError(f"eutils returned a non-JSON body for {path}: {exc}") from exc
 
@@ -279,7 +352,9 @@ class EutilsClient:
                 # API-key refusal), or a schema it changed — answered nothing about any uid in the batch.
                 # Reading it as "no such document" for every uid stamped `absent` on live rsIDs and
                 # `not_found` on real PMIDs (RM361); it is the could-not-ask type instead.
-                said = " ".join(str(payload).split())[:200]
+                # Scrubbed before the cut (K2): NCBI's refusal may echo the key, and from here the text
+                # reaches `rsid_unanswered`'s detail and `verification.json`.
+                said = " ".join(_redact_key(str(payload), self.settings.api_key).split())[:200]
                 raise EutilsError(f"eutils answered esummary for {db} with no summary block: {said}")
             storable = {}
             for uid in batch:
