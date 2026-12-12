@@ -72,7 +72,22 @@ def _caught_types(func: ast.FunctionDef) -> list[type]:
         # match the type, which is the correct shape and not the defect. `gwas._get` had exactly one
         # of these and was a true negative here; its real defect was the opposite, a leg nothing
         # translated once the attempts were spent, and that is pinned in the contract suite instead.
-        if all(isinstance(stmt, ast.Raise) and stmt.exc is None for stmt in node.body):
+        #
+        # So does one that does something first and then re-raises: `eutils._request` scrubs a transport
+        # failure's text in place before the retry policy logs it (K2, 0.12 review round 2). The test is
+        # that every way out of the handler is the bare `raise`: it ends in one, and nothing in it returns,
+        # raises something else, or leaves a loop.
+        last = node.body[-1]
+        escapes = (ast.Return, ast.Break, ast.Continue)
+        if (
+            isinstance(last, ast.Raise)
+            and last.exc is None
+            and not any(
+                isinstance(inner, escapes) or (isinstance(inner, ast.Raise) and inner.exc is not None)
+                for stmt in node.body
+                for inner in ast.walk(stmt)
+            )
+        ):
             continue
         members = node.type.elts if isinstance(node.type, ast.Tuple) else [node.type]
         for member in members:

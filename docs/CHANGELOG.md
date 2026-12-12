@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-12 — RM526, second half: the NCBI key stays out of httpx's request log and quoted error bodies (a patch, for 0.11.1)
+
+The enricher now puts a redacting filter on httpx's and httpcore's loggers, so httpx's own `HTTP Request: GET <url>`
+line reads `api_key=REDACTED` at INFO and DEBUG; a host no longer has to raise that logger to keep the key out of its
+logs. A body NCBI answers with (a 200 `{"error": …}` envelope, a 410 page) is scrubbed of the key before it is quoted
+into an error, so the key no longer reaches `rsid_unanswered`'s detail or `verification.json`, and a transport failure
+whose text quotes the URL is scrubbed before the retry policy logs it. Found by 0.12's review round 2 (K2).
+
 ## 2026-12-11 — RM526: the NCBI key no longer appears in printed eutils settings or error text (a patch, for 0.11.1)
 
 `EutilsSettings` leaves `api_key` out of its `repr`, and a failed E-utilities request's error, retry warning and

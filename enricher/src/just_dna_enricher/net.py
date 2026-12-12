@@ -398,27 +398,31 @@ def _body_text(response: httpx.Response) -> str:
         return "(body not read: a streamed response)"
 
 
-def retired_message(source: str, response: httpx.Response) -> str:
+def retired_message(source: str, response: httpx.Response, redact: Callable[[str], str] | None = None) -> str:
     """What a client's `*Retired` error says: the URL, the 410, and the source's own text.
 
     For a client that reads the status itself rather than raising on it; `raise_if_retired` is the
-    same message for one that translates an `HTTPStatusError`.
+    same message for one that translates an `HTTPStatusError`. `redact` scrubs the quoted body before it
+    is cut, for a client whose credential the source may echo (eutils, K2).
     """
-    said = " ".join(_body_text(response).split())[:RETIRED_QUOTE_CHARS] or "(no body)"
+    body = _body_text(response)
+    said = " ".join((redact(body) if redact else body).split())[:RETIRED_QUOTE_CHARS] or "(no body)"
     return (
         f"{source} retired the endpoint {response.request.url} (HTTP 410): {said} — this enricher "
         f"reads an API the source no longer serves; upgrade just-dna-enricher"
     )
 
 
-def raise_if_retired(exc: BaseException, error: type[Exception], source: str) -> None:
+def raise_if_retired(
+    exc: BaseException, error: type[Exception], source: str, redact: Callable[[str], str] | None = None
+) -> None:
     """Raise `error` — a client's `*Retired` type — when `exc` is a 410; otherwise return.
 
     Called first in a client's status-translating `except` arm, so the arm keeps translating every
-    other status the way it did.
+    other status the way it did. `redact` is `retired_message`'s.
     """
     if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code == GONE:
-        raise error(retired_message(source, exc.response)) from exc
+        raise error(retired_message(source, exc.response, redact)) from exc
 
 
 # ── the reason a question went unanswered (RM361) ───────────────────────────────────────────────

@@ -3057,7 +3057,9 @@ round 1 (Opus, by grep) · *related* RM518, RM515, `@registry-completeness`
 
 **What was seen.** `_misses_detail` lists the `_MISS_*` reasons as a literal tuple. `rsid_served_without_placement`
 is not in `CARRIED_WARNING_CODES`, and no compiler path emits it into `warnings_summary`: its old-reader break is
-listed in INTEGRATION_0_12 but unreachable today.
+listed in INTEGRATION_0_12 but unreachable today. 0.12 review round 2 (OP4, Opus, ran, with `studies.csv` before
+lap 1) found the same of `rsid_currency_disagrees`: emitted by the enricher only (identifiers.py ~587, ~641), in no
+lap's `warnings_summary`; placed here by the pm, 2026-12-12.
 
 **Parked until** a warning code goes unreported in a real run, or the roadmap has nothing else open.
 
@@ -3103,7 +3105,69 @@ and a 410 run to exhaustion (the error, its cause chain and every log record of 
 and that the key still reaches the transport. httpx's own INFO log line ("HTTP Request: GET <url>") is written before
 a response exists and quotes the URL as sent; that logger is the host's to configure, and ENRICHER.md says so.
 
+**Built (2026-12-12, on the `main` branch), the second half: 0.12 review round 2's K2.** The review showed the mask
+came too late for two copies: httpx logs each request URL at INFO inside `send`, before any response exists, and a
+200 `{"error": …}` envelope was quoted unscrubbed into `EutilsError`, from where it reached `rsid_unanswered`'s
+detail and `verification.json`. Built: `_redact_key` (the `api_key=` parameter, whatever its value, and the literal
+key) applied before any quote is cut; a `logging.Filter` on httpx's logger and on each of httpcore's by name (a filter
+never sees a child logger's records); a transport failure's request and text scrubbed inside the retry, so its
+attempt lines are clean too; a 410's quoted body scrubbed through a `redact` argument on `net.raise_if_retired`. The
+earlier sentence above that the httpx logger is the host's to configure is superseded. Tests, each failing first on
+the unchanged code: a success and a 503/410 at DEBUG over every log record, the error and its cause chain; an envelope
+echoing the key at the head and across the 200-character cut; a transport message quoting the URL; a 410 page quoting
+the key; an `enrich` run whose every written file is read back; and a walk of the logging registry, broken on
+purpose by dropping `httpcore.http11` from the tuple. httpcore's records carry no URL today (a request prints as
+`<Request [b'GET']>`), so its filter guards the next version, not this one. Not run: NCBI's real refusal payload,
+which nobody has seen echo the key.
+
 **Residuals** none.
+
+## RM528 — `lookup_variant` reports Ensembl's position for an id where `enrich` writes dbSNP's
+
+**Severity** low · **Status** open — **a minor, 0.13** (0.12 review round 2, class K1, a known issue; placed by the pm,
+2026-12-12) · **Owner** enricher (`lookup`, `identifiers`) · **Motivating case** 0.12 review round 2 (Sol, ran; the
+lead re-ran it online; the offline instance holds by code only) · *related* RM515, `@hint-redundancy-bearing`
+
+**What was seen.** For an rsID the history lane lists as unsupported and a live dbSNP record places (round 1's O1),
+`enrich` writes dbSNP's coordinate (`source=dbsnp`, from `batch.placements`), while `lookup_variant` never applies
+`batch.placements` (lookup.py ~616) and reports Ensembl's placement as `live`: online, rs334 at 11:5227002 in the
+table and 6:56464724 in the hint. Offline, `enrich` replaces Ensembl's placement with the archive's alleles while
+lookup keeps Ensembl's and stamps it `withdrawn`. A hint is never the compiled row, so nothing refuses; a reader
+comparing the two sees two answers to one question.
+
+**Direction.** One decision object (status, placement, provenance, findings) that `enrich`, `lookup_variant` and
+`check_rsids` all apply, as round 2's mechanism proposed; a test over {up, down, offline} × {enrich, lookup} asserting
+the hint's placement equals the row's.
+
+## RM529 — `check_rsids` in an eutils outage returns the history lane's answers with no sign dbSNP was not asked
+
+**Severity** low · **Status** open — **a minor, 0.13** (0.12 review round 2, class K1, a known issue; placed by the pm,
+2026-12-12) · **Owner** enricher (`identifiers`) · **Motivating case** 0.12 review round 2 (Opus, by code) · *related*
+RM515, `@unreachable-not-absent`, `@a-source-recuring-is-not-a-strict-matter`
+
+**What was seen.** When the history lane covers every id asked, `check_rsids` (identifiers.py ~665-668) returns the
+lane's statuses during an eutils outage and raises nothing, so a public caller reads `withdrawn` and cannot tell that
+live dbSNP was not asked. `enrich` keeps the failure (`early_failure`), so only a direct caller is affected.
+
+**Direction.** The batch's failure reaches the public return as well (a field, or the could-not-ask type when nothing
+live was asked), so "the archive says" and "dbSNP says" stay apart; a test with `_SnpOutage` over a lane covering every
+id.
+
+## RM530 — an empty SPDI writes the dbSNP row with no alleles, and the clin_sig plan calls it coordinate-less
+
+**Severity** low · **Status** open — **a minor, 0.13** (0.12 review round 2, class OP3, a known issue; placed by the
+pm, 2026-12-12) · **Owner** enricher (`enrich/orchestration`, `clinical`) · **Motivating case** 0.12 review round 2
+(Opus, ran on a fixture; whether real esummary records carry `chrpos` without `spdi` is unverified) · *related*
+RM515, `@identity-whole-or-none`
+
+**What was seen.** With an empty `spdi`, `_resupported_loci` (orchestration.py ~228) places the dbSNP row from
+`chrpos` alone, `chrom` and `start` with `ref` and `alts` None, and Ensembl's alleles are dropped. `_plan`
+(clinical.py ~391-395) then counts the row among those that "had no resolved coordinate to ask about", though it has
+one.
+
+**Direction.** First measure whether NCBI serves such records (a sample of esummary records for re-supported ids).
+If it does: keep the alleles another link answered at the same position, or write no dbSNP placement, and let the
+clin_sig plan tell a coordinate without alleles from no coordinate.
 
 # Not format scope
 
