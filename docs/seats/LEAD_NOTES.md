@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-11 07:10 CET (O1 landed; round 2 is the pm's). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-12 05:10 CET (round 2 running, placement ~09:00 CET). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -54,6 +54,12 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-12 ~05:10 CET (session 1f80f3a5, unattended): round 2 running.** The pm started round 2 on `0.12` at
+  a84bd3ab (649486333), placement expected **~09:00 CET**; then execute what it places, then the cut. RM527 sized by the
+  pm: **0.13, a minor**; its Status line on 0.12 is 1e2fd922 (pushed); the pm adds it to ROADMAP_0_12's 0.13 rows on
+  main. Kit pin v0.1.366 (triage tools match, 17 passed). Desk #698 (the person's ClinVar upload, `~/moves/run-698.sh`)
+  still not run and still holds the cut; #705/#706 go ahead 2026-12-14 unless refused; #709, #711 the person's.
+  Daily line posted 2026-12-12 (649485971). Handoff `~/lead-handoff-2026-12-12a.md`.
 - **O1 landed 2026-12-11 ~07:10 CET (session 1f80f3a5, unattended): every round-1 blocker is on `0.12`** (a84bd3ab,
   pushed). QC on top of Codex's build: residuals closed (f09db369: `dbsnp` link in the authority registry with its
   release withheld, SCHEMAS count 93, three descriptions); 367f6b58 keeps a recorded withdrawal nothing decides (carry
