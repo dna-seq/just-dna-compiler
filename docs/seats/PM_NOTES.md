@@ -133,6 +133,14 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   cut/0.12 (17834042); agreed 0.13 over holding the cut. 0.13 lists 16 items.
   **Owed next:** nothing of the pm's blocks the 0.12 cut (desk #698, the person's upload, and the lead's cut steps).
   At the 0.12 publish: open 0.13's scope and its interview at once. #709, #605 open, unmoved.
+  **2026-12-12 afternoon (unattended, after a /clear): 0.13 prepared ahead of the publish.** Read all 16 entries for
+  a fork: none goes to the person (no interview question). RM507 (carry the miss through the artifact) and RM529 (a
+  marker field, never a raise while the lane answered) decided under their entries (a0250ed6, pushed). Two trials
+  started as subagents, scripts in the scratchpad `rm530/`, `rm506/`: RM530 (does esummary serve `chrpos` without
+  `spdi`, on re-supported ids; RM515's ~2,400 records never split; park it with a gate row if never seen) and RM506
+  (merge targets in the unsupported archive, the item's size). **Owed:** write both findings under the entries, then a
+  "0.13 prepared" bullet in ROADMAP_0_12.md after the D2 bullet (main-only text, so the cut merges clean); info: the
+  lead. Desk #694 taken (comment 7651719422).
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
   commit those blobs through a temporary `GIT_INDEX_FILE`, then `git reset -q -- PATHS` (only when the shared index had
   nothing staged for them). Used twice today; peers' hunks stayed in the tree.
