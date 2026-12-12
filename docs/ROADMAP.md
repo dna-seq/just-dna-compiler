@@ -2406,7 +2406,7 @@ before its branch.
 
 ## RM495 — the citations table cannot tell a submitter's assertion-method citation from evidence, though ClinVar's XML marks each one
 
-**Severity** medium · **Status** open — **a minor, 0.12**, one question at its interview (the pm, 2026-12-03; 2026-12-10) · **Owner** enricher (the ClinVar
+**Severity** medium · **Status** open — **a minor, 0.12**, step 3 decided on desk #694 (D2, 2026-12-12; the pm, 2026-12-03; 2026-12-10) · **Owner** enricher (the ClinVar
 citations builder, `clinvar.citations_for`, `clinvar_draft._study_rows`) · **Motivating case** S174 in
 CONSUMER_SUGGESTIONS.md (just-module-creator, 2026-12-03, their tester's F184) · *related* RM494 (its residual), RM489
 (0.12 beside it), S173
@@ -2460,6 +2460,11 @@ since nothing later would say it.
 interview question, on the desk; the pm recommends (a), the default: it adds no authored column (the maintainer's
 rule, weight proposals toward fewer entities), and a method citation was never evidence, so leaving it out loses no
 real grounding, while the draft-time finding names every variant left with none.
+
+**Answered (desk #694, 2026-12-12, D2).** The person: "1+ make compiler warn on missing studies". Step 3 is (a), as
+built on 0.12 on the default (5046b625); nothing in the drafter moves. The "+" is new work outside this item: the
+compiler warns on a `variants.csv` variant no `studies.csv` row names, the compile-time half the paragraph on grounding
+above found missing. Placed in 0.13 by the pm; the lead files its number.
 
 **Residuals** none yet.
 

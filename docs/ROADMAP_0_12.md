@@ -8,7 +8,7 @@ what is left. Opened at the 0.11.0 cut (2026-12-10) from ROADMAP_0_11.md's open 
 | Minor | Theme | Items |
 |---|---|---|
 | **0.12** | an **even** minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac); sized by the pm at the 0.11.0 publish (2026-12-10) | RM489, RM495: the curator's drafting surface, just-module-creator's two asks (S168, S174). One question for the interview, RM495's drafter fork. Plus RM514, the registry's one missing lane parameter (S185), and RM515 on the same lane (S186); RM516, a public GRCh38 RefSeq map (S187); RM517, the panel block's unmatched count on RM495's drafter (S188); RM519, RM515's licence-row stopgap corrected |
-| **0.13** | an **odd** minor (fixes and decided work), started by the pm at 10–20 decided items | RM506, RM507, RM509, RM511, RM512, RM513: 0.11's known issues and RM502's and RM481's residuals; RM521, RM522, RM523 from 0.12's review round 1; RM527 from its C1 build; RM528–RM530 from round 2; RM531 (S190); RM536, the placement RM533's drafted rows wait on |
+| **0.13** | an **odd** minor (fixes and decided work), started by the pm at 10–20 decided items | RM506, RM507, RM509, RM511, RM512, RM513: 0.11's known issues and RM502's and RM481's residuals; RM521, RM522, RM523 from 0.12's review round 1; RM527 from its C1 build; RM528–RM530 from round 2; RM531 (S190); RM536, the placement RM533's drafted rows wait on; the compiler's no-study warning (D2, its number to come) |
 | **the even minor after 0.12** | features | RM496's supplement search; RM533's drafted F508del rows (spelling decided by the pm's probe), after RM536 and RM537 |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
 
@@ -96,6 +96,15 @@ and an odd one the decided fixes.
   `CTT/CTT` rows gain coordinates, so their module's digest moves): decided, a fix, so the odd minor. RM537 only
   withholds where a symbolic token's characters were read as a length. RM533's drafted rows stay in the even minor after
   0.12, behind both. 0.13 lists 15 items now, inside the 10–20 start band; it opens at the 0.12 publish.
+- **Desk #694 answered, 2026-12-12 (D2): RM495 step 3 is (a), as built; the compiler warning the answer adds goes to
+  0.13**, decided work, its number the lead's to file. A variant with no `studies.csv` row naming it (rsID or
+  chrom+start) warns, one aggregated finding per module with its count and denominator, in both modes, and **never
+  escalates under `strict`**: measured 2026-12-12, 13 of the 26 modules here and in just-dna-lite that have a
+  `studies.csv` carry at least one such variant (multimorbidity_aging 71 of 177), and `strict` refusing them would
+  stop modules it passes today (P3). A missing `studies.csv` is already an error and stays one. Not 0.12: a new warning code is a new closed member, and
+  0.12's two review rounds and the cut's sweep are done; it would move warnings on real modules after both. So 0.12
+  ships (a) with the draft report as the only notice, which INTEGRATION_0_12 states as a known issue. Rejected: holding
+  the cut for it.
 - **The hub's ClinVar snapshot is rebuilt with the VCV XML and published before the 0.12 cut** (the pm, 2026-12-10, the
   lead's ask). Without it, RM495's `assertion_method` column is absent from the snapshot every consumer drafts from, and
   0.12's headline drafting change does nothing outside this machine. Build it while this machine's 6.1 GB XML is still
