@@ -587,7 +587,7 @@ def _status_from_lane(
             "rsid_currency_disagrees",
             "eutils reports a live rsID with a placement. dbsnp_history reports: "
             f"{UNSUPPORTED_REASON} ({history.release}). The live answer takes precedence. "
-            "An offline run has only the historical answer.",
+            "An offline run that has no recorded live answer has only the historical one.",
         )
         return RsidStatus(rsid, "live", warning=warning)
     if verdict == "withdrawn":

@@ -25,4 +25,4 @@ Feature: Reading dbSNP currency from esummary and the history snapshot
     Given the installed snapshot lists the requested id as unsupported
     When eutils serves the id with a placement
     Then the id is live and the warning says "The live answer takes precedence"
-    And it explains "An offline run has only the historical answer"
+    And it explains "An offline run that has no recorded live answer has only the historical one"
