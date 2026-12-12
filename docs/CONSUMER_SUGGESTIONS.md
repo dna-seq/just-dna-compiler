@@ -54,3 +54,41 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
+
+## S196 — the ClinGen dosage pass adds an identical row per gene each time the export's date line moves, because that line is read as a release and ClinGen regenerates the file
+
+*From just-module-creator (liaison), 2026-12-12, on the tester's probe F220. Enricher 0.10.0 installed; plugin 0.48.32
+over MCP (`enrich_facts`: frequencies, gene_metrics, dosage). The two lines below read the same on `origin/main` today
+(`090dbe22`): `clingen.py`, `dataset = release_dataset(DOSAGE_LANE, released)` and
+`done = {gene_key(row.gene) for row in existing.values() if row.dataset == dataset}`.*
+
+**What ran.** A copy of our HFE reference example, enriched twice at 05:09Z on 12 Dec (S194's copy), then a third time
+at 20:58Z the same day with nothing changed in the spec. The third run wrote `dosage` 2 → 3:
+
+| gene | haploinsufficiency | triplosensitivity | dataset | fetched_at |
+|---|---|---|---|---|
+| HFE | autosomal_recessive | no_evidence | `clingen_dosage_11 Dec,2026` | 2026-12-12T05:09:51Z |
+| HFE | autosomal_recessive | no_evidence | `clingen_dosage_12 Dec,2026` | 2026-12-12T20:58:25Z |
+
+`compile_module(strict=true)` succeeds with `gene_metrics.parquet` at 3 rows (the two above and gnomAD's) and no
+warning.
+
+**Why.** `parse_curation_list` takes the file's date line as the release (its docstring: *"ClinGen publishes no
+numbered release"*), and the pass skips a gene only when a row carries this run's dataset. The line read `11 Dec` at
+05:09Z and `12 Dec` at 20:58Z. ClinGen's FTP listing, read 2026-12-12 ~21:30Z, shows all four curation files
+(GRCh37/38, gene and region) regenerated at the same minute, 2026-12-12 03:32 server time (`Last-Modified` 08:32:11
+GMT), which looks like a scheduled export rather than a curation release. One reading only: we did not watch it over
+several days, and we compared HFE's ratings only, so whether any gene's ratings moved between the two exports is
+not known. If the line moves on a schedule, a module re-enriched across N exports carries N rows per curated gene from
+one authority, each naming a "release" that is a file date, and RM373's labelling then (correctly, by its rule) blanks
+the ClinGen `annotation` licence row's `dataset`, since the table now states two releases. We read that blank as
+RM373 working as designed; it is listed only because it is the second visible effect.
+
+**Candidates.** (a) Skip a gene whose newest ClinGen row carries the same ratings, so a new row means a new
+curation, and let the existing row's label stand. (b) Or treat the date line as `fetched_at`-like and key the lane by
+something that changes only with content (a digest of the rated columns, say). (c) Or keep the design and say in the
+pass's docstring that each export is a release, so a consumer knows a re-run adds rows. Keeping each release's row is
+your stated design, so (c) is a real answer; (a) looks like a patch to us.
+
+**Meanwhile.** We change no rows. Our half, a warning when a pass adds a row for a gene it already carried, is our
+lead's (from F216). Reproduction: just-module-creator `assets/clingen_dosage_daily_rows/README.md` (`23936ad`).
