@@ -145,8 +145,9 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   "copy the 93 old memory files in"; Update posted, default unchanged (7651835753, date corrected in 7651867021).
   **RM69 decided** (f718e016): done in v0.8.0 by RM364, residuals RM15; the sweep's first-lap assert holds it. The
   records pass is the lead's (649556748, info:). **The `state` post was stale since 11-26**: PM_STATE.md rewritten
-  and kept (639799797). Keep it current at each release and scope change. No plan-watch is wired here, so the
-  next-item duty reads the 0.13 list by hand: not dry.
+  and kept (639799797). Keep it current at each release and scope change. No plan-watch is wired here: the
+  lead's queue count is unknown (by hand, 0.13 holds 15 items and patches wait on `main`). Owed at an idle turn: ask
+  the lead to wire `plan-watch.py --watch-lead-queue` into the pm's watchers.
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
   commit those blobs through a temporary `GIT_INDEX_FILE`, then `git reset -q -- PATHS` (only when the shared index had
   nothing staged for them). Used twice today; peers' hunks stayed in the tree.

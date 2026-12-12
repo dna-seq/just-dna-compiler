@@ -404,8 +404,10 @@ fill itself, which is RM15's. Whether that is still an item or is now RM15 alone
 
 ### Decided 2026-12-12 (the pm): RM69 is done, and the fill is RM15's alone
 
-**Closed as done in v0.8.0 by RM364. Residuals: RM15** (the positional fill off GRCh38, which RM15's "What lands
-with it" list already names; RM15 is the item that carries it).
+**Closed as done in v0.8.0 by RM364** (the tag's copy of the sweep already holds the first-lap assert).
+
+**Residuals** RM15: the positional fill off GRCh38, which RM15's "What lands with it" list already names and links
+back here.
 
 - **The title's defect is gone, and a test holds it.** `test_reference_example_round_trips_to_a_fixed_point` asserts
   `resolution_signature` equal from the first lap on every reference example, with no build-derived exemption; its
@@ -418,8 +420,8 @@ with it" list already names; RM15 is the item that carries it).
 - **The 2026-08-27 argument for keeping it open is answered.** It feared that closing retires the record of five
   refused repairs just as RM15 arrives. A closed entry moves whole to ROADMAP_HISTORY, RM_TOC keeps its row, and
   RM15's bullet links it, so whoever builds RM15 still reaches the five refusals in one click. RM364's repair is
-  none of the five, as the addendum above says. That 2026-08-27 call was a session's reasoning, not the
-  maintainer's words, so this reverses no decision of theirs.
+  none of the five, as the addendum above says. The two commits that made the 2026-08-27 call (77f8c9f6,
+  bd636929) quote no words of the maintainer, and no decision record names it: checked 2026-12-12.
 - **Rejected: keep it open until RM15 lands.** It costs nothing to build, but it leaves a 1.0 entry claiming a
   P7 limit the sweep disproves, and the "third class" paragraph at the top of this file keeps citing a case that no
   longer exists.
