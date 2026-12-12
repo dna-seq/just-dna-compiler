@@ -148,6 +148,10 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   and kept (639799797). Keep it current at each release and scope change. No plan-watch is wired here: the
   lead's queue count is unknown (by hand, 0.13 holds 15 items and patches wait on `main`). Asked the lead to wire
   `plan-watch.py --watch-lead-queue` into the pm's watchers (649611594, after the cut).
+  **Night, 2026-12-12 (unattended, after a reload to v0.1.369):** RM540 sized a patch on main (4913d146; (a), newest
+  ClinGen row by parsed label date, a dateless row withholds the skip); triage builds (reply 649620263). Desk #276's term
+  ran out: withdrawn `default applied:` (nothing copied), the mover closes it. The lead: queue watcher not wired, kit
+  [#1207] first; RM530 rows fixed on cut/0.12 and main. RM538 rides the 0.12 cut. 0.11.1 will not be published.
   **Commits:** the `Seat:` line goes last, after Co-Authored-By (base B42, 2026-12-12).
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
   commit those blobs through a temporary `GIT_INDEX_FILE`, then `git reset -q -- PATHS` (only when the shared index had
