@@ -59,7 +59,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   re-run on 27490056 (the earlier AFTER kept as `after-e1611855/`): 0/22 moved on every axis, record covers it; only
   `compiled_at` differs from the earlier AFTER. Full enricher+compiler suite: 8161 passed, only the 3 Open Targets corrupt-cache reds; log `data/interim/suite-cut-27490056.log`
   in the cut worktree. Hub still `clinvar_2026-11-29` (release.json built 2026-12-01) at 06:28 UTC; `~/moves/698.txt`
-  absent. At the upload, the "main first" step below is done unless more patches land (RM537).
+  absent. **RM537 merged too** (triage f2f3404c): `0.12` ac889428, `cut/0.12` 027e215a, pushed; sweep AFTER re-run, 0/22; schema tests green but the expected `test_cut_release` skeleton red; event_profile has no compiler/enricher caller, so no full suite. At the upload, the "main first" step below is done unless more patches land (RM538 if the pm sizes it a patch); add RM537 to the `close --shipped` list.
 - **2026-12-12 06:17 UTC (session e1b7c22f, unattended): 0.12.0 cut prep done to the hub, on `cut/0.12`.**
   (Older entries below are stamped in CET by hand and some read later than this one; this is the newest.)
   - `main` merged into `0.12` (260a8614: S191's text fixes, RM531-RM533 filing; CHANGELOG kept both; schema 1369).
