@@ -2591,6 +2591,27 @@ placement, marked withdrawn as RM501 marks an unsupported rsID, so both compile 
 never returns a wrong answer today: the miss withholds. Whether every final merge target has a placement in the full
 snapshot is unmeasured (RM501's Residuals); measure it first, so the item's size is known.
 
+**Measured (the pm, 2026-12-12; a subagent over the local `dbsnp_157` lane and
+`ensembl-variation-2026_07_13-vep116.0`, scripts kept outside the repository, every number counted).** The lane's merge
+targets are already final: no target is itself an `rs` in `merged.parquet`. Of 21,585,672 merged rsIDs, behind
+10,615,194 distinct final targets:
+- **RM506's population is 58,823 merged rsIDs.** None of their targets is placed in Ensembl, and at least one target
+  of each sits in `unsupported.parquet`. That covers 32,428 targets. Of these, 6,087 carry a placement in the archive,
+  which places 12,889 of the 58,823 rsIDs, all on primary contigs. The other 45,934 rsIDs have a withdrawn target with
+  no recorded placement. Nothing rescues any of the 58,823 another way: Ensembl lists none of them under their own id,
+  and none has an unsupported record of its own.
+- **RM501's open question is answered: not every final target is placed.** 549,556 targets (5.2%) are neither placed
+  in Ensembl nor in the unsupported archive, and 880,396 merged rsIDs point at them, about 15 times RM506's
+  population. These ids are old (456k below rs100M), so the cause is not Ensembl lagging dbSNP. Why Ensembl lacks them
+  is unmeasured; Ensembl dropping variants it fails (mapped to several places, for example) is a guess. Today they
+  withhold, as RM506's do, so no wrong answer comes out. This is no part of RM506. It needs its own item only when a
+  real module hits one.
+
+**Sized for 0.13 (the pm): unchanged, as the direction says.** A lane-only join, since the targets are final. The 12,889
+rsIDs get the archive's coordinate, stamped `withdrawn`. The 45,934 whose target has no recorded placement get
+`withdrawn` with no coordinate. Both then refuse in both modes with the true cause, where today `best_effort` warns of a
+miss. Whether any published module cites one of the 58,823 is unchecked.
+
 ## RM507 — after reverse, strict's refusal for a history miss names no history cause
 
 **Severity** low · **Status** open — **a minor, 0.13** (a known issue of 0.11, review round 2's item 4 from
