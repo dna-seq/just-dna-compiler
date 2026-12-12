@@ -140,6 +140,13 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   split; needs a dbSNP build newer than the lane). 0.13 = 15 items. Lead told (649556167): INTEGRATION_0_12:312 and the
   RM_TOC row still say RM530 0.13 on cut/0.12, theirs. Desk #694 taken (comment 7651719422).
   **Owed next:** at the 0.12 publish, open 0.13 (nothing to ask; the lead may branch at once).
+  **2026-12-12 evening (unattended, after a /clear):** desk in line (#709, #605 unchanged; nothing waited in chat).
+  #276's facts moved: the new-name folder is real now (52 transcripts, its own 2-lesson memory), so option 1 became
+  "copy the 93 old memory files in"; Update posted, default unchanged (7651835753, date corrected in 7651867021).
+  **RM69 decided** (f718e016): done in v0.8.0 by RM364, residuals RM15; the sweep's first-lap assert holds it. The
+  records pass is the lead's (649556748, info:). **The `state` post was stale since 11-26**: PM_STATE.md rewritten
+  and kept (639799797). Keep it current at each release and scope change. No plan-watch is wired here, so the
+  next-item duty reads the 0.13 list by hand: not dry.
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
   commit those blobs through a temporary `GIT_INDEX_FILE`, then `git reset -q -- PATHS` (only when the shared index had
   nothing staged for them). Used twice today; peers' hunks stayed in the tree.
