@@ -2605,6 +2605,14 @@ cause at all. It never gives the wrong advice (the re-derive advice is not given
 (P7), or derive it on lap 2 from what reverse does keep. Prove lap-stability by asserting the two laps' refusals equal
 (`@lap-stable-means-a-property-of-the-module`).
 
+**Decided for 0.13 (the pm, 2026-12-12): carry it.** Lap 2 has nothing to derive the cause from: lap 1 learns it from a
+`not_found` resolution row with `dbsnp_history_release` set (`resolution_step.unplaced_refusal`), and reverse rebuilds
+`resolution.csv` from resolved subjects only (`reverse._write_resolution_csv`), so no kept value implies the miss.
+The fact goes in the artifact, priced at the parquet layer (P9: approximately free) or the manifest, never an authored
+column, and reverse re-emits the miss row from it. A module with a history miss moves its `artifact.digest` once, so
+INTEGRATION_0_13 says so. Rejected: deriving on lap 2, which would need the history lane, and the compiler reads no lane
+(P2: it consumes the injected table only). The acceptance test is the one above, the two laps' refusals equal.
+
 ## RM509 — five readers still call `LaneResolver.__call__`, so an unreadable lane reads as "no snapshot"
 
 **Severity** low · **Status** open — **a minor, 0.13** (a known issue carried from 0.10 into 0.11: review round
@@ -3164,6 +3172,14 @@ live dbSNP was not asked. `enrich` keeps the failure (`early_failure`), so only 
 **Direction.** The batch's failure reaches the public return as well (a field, or the could-not-ask type when nothing
 live was asked), so "the archive says" and "dbSNP says" stay apart; a test with `_SnpOutage` over a lane covering every
 id.
+
+**Decided for 0.13 (the pm, 2026-12-12): a marker on the answer, never a raise while the lane answered.** `check_rsids`
+returns `list[RsidStatus]`, an enricher dataclass, so a new defaulted field (or a coded `warning` in the slot it
+already has) is additive. Every status the lane answered during the outage says live dbSNP was not asked, and stays
+three-valued: asked, not asked, or no batch at all (`@unreachable-not-absent`). Rejected: raising the could-not-ask type
+when nothing live was asked. Today that call returns the archive's answers, which are true and which a caller can use;
+a raise would discard them and turn a call that returns into one that raises. The raise when the lane does not cover
+every id stays as it is.
 
 ## RM530 — an empty SPDI writes the dbSNP row with no alleles, and the clin_sig plan calls it coordinate-less
 
