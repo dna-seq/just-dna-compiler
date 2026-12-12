@@ -110,3 +110,32 @@ def test_a_consumer_comparing_profiles_withholds_rather_than_reports_a_different
     # The stated cases keep their answers.
     assert _same_event_by_profile(["C", "CAG"], ["AGAG", "AG"]) is True
     assert _same_event_by_profile(["G", "GT"], ["GTT", "G"]) is False
+
+
+# ── RM538: VCF's `*` is dropped (RM59's reading), `.` withholds ───────────────────────────────────
+#
+# `ALT=AG,*` is ordinary joint-caller output at a site an upstream deletion overlaps. `*` claims only
+# that the sample's allele was not observable, so the event is what the other members spell. A `.`
+# beside other members is a genotype's missing call: an unknown member, so the profile is unknown.
+
+
+def test_an_unobservable_member_is_dropped_and_the_rest_reduces() -> None:
+    """The SHOX deletion's Ensembl spelling with a joint caller's `*`: the old code said `{1, 2, 4}`."""
+    assert event_profile(["AGAG", "AG", "*"]) == event_profile(["AGAG", "AG"]) == frozenset({0, 2})
+    assert event_profile([" * ", "AGAG", "AG"]) == frozenset({0, 2})
+    # Dropping `*` can leave one member, which has no frame: withheld, never `{1, 3}`.
+    assert event_profile(["*", "CTT"]) is None
+    assert event_profile(["*"]) is None
+
+
+def test_a_missing_call_withholds_the_profile() -> None:
+    """`.` is an allele nobody observed; dropping it would state a confident profile for a half call."""
+    assert event_profile(["C", "."]) is None
+    assert event_profile(["AGAG", "AG", "."]) is None
+    assert event_profile([".", "AGAG", "AG", "*"]) is None
+
+
+def test_a_consumer_comparing_a_joint_called_site_reads_one_event() -> None:
+    """ClinVar's `C/CAG` and Ensembl's `AGAG>AG,*` are one deletion; before RM538 they compared `False`."""
+    assert _same_event_by_profile(["C", "CAG"], ["AGAG", "AG", "*"]) is True
+    assert _same_event_by_profile(["C", "CAG"], ["AGAG", "AG", "."]) is None

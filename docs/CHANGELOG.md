@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-12 — RM538: `alleles.event_profile` drops VCF's `*` and withholds on `.` (a patch, for 0.12)
+
+`event_profile` counted VCF's `*` (allele unobservable under an overlapping deletion) and `.` (a missing call) as
+one-base alleles. `ALT=AG,*` is ordinary joint-caller output, and `["AGAG", "AG", "*"]` returned `{1, 2, 4}` where
+`["AGAG", "AG"]` returns `{0, 2}`, so a consumer comparing profiles read one deletion as two events. `*` is now dropped
+before reduction, as `hosting_verdict` drops it (RM59); `.` beside other members is an allele nobody called, so the
+profile withholds (`None`). A profile over bases is unchanged.
+
 ## 2026-12-12 — RM537: `alleles.event_profile` withholds on a symbolic allele (a patch)
 
 `event_profile` counted a symbolic token's characters as an allele's length: `["<DEL:3>", "CTT"]` returned `{3, 7}`, so a
