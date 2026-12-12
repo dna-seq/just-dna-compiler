@@ -8,7 +8,7 @@ what is left. Opened at the 0.11.0 cut (2026-12-10) from ROADMAP_0_11.md's open 
 | Minor | Theme | Items |
 |---|---|---|
 | **0.12** | an **even** minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac); sized by the pm at the 0.11.0 publish (2026-12-10) | RM489, RM495: the curator's drafting surface, just-module-creator's two asks (S168, S174). One question for the interview, RM495's drafter fork. Plus RM514, the registry's one missing lane parameter (S185), and RM515 on the same lane (S186); RM516, a public GRCh38 RefSeq map (S187); RM517, the panel block's unmatched count on RM495's drafter (S188); RM519, RM515's licence-row stopgap corrected |
-| **0.13** | an **odd** minor (fixes and decided work), started by the pm at 10–20 decided items | RM506, RM507, RM509, RM511, RM512, RM513: 0.11's known issues and RM502's and RM481's residuals; RM521, RM522, RM523 from 0.12's review round 1 |
+| **0.13** | an **odd** minor (fixes and decided work), started by the pm at 10–20 decided items | RM506, RM507, RM509, RM511, RM512, RM513: 0.11's known issues and RM502's and RM481's residuals; RM521, RM522, RM523 from 0.12's review round 1; RM527 from its C1 build |
 | **the even minor after 0.12** | features | RM496's supplement search |
 | **methylation** | after 0.10, undated until the PacBio samples are in hand | RM317–RM319, RM433, RM56, RM65, RM66 |
 
@@ -62,6 +62,35 @@ and an odd one the decided fixes.
   check writes a skip; unasked is never `no_record`; the new texts and `rsid_served_without_placement` say their
   readings apart, since they pin at the cut). S2 a patch on `main` beside RM504 (offline outranks an injected
   proxy). S3, O3, O4 go to 0.13 (O4 in RM518's Residuals); O5 parked. Round 2, the last, on the candidate once these land.
+- **RM527 sized, 2026-12-12: 0.13**, a minor. Turning an empty `ran(subjects=0)` into a `nothing_to_check` skip
+  moves the `verification.json` bytes of every module with no `clin_sig` once, so it needs an INTEGRATION line and
+  is no round fix; low severity, a decided fix, so the next odd minor. Round 2 started on a84bd3ab the same morning.
+- **Review round 2 placed, 2026-12-12 (the last; no third round).** On a84bd3ab, 2 of 4 readers answered (Opus, Sol;
+  both Cursor legs refused headless again, kit #1137). Record: `~/reviews/012-r2/CLASSES.md`. Placed:
+  - **K1 blocks the cut** (0.12's own, a valid module refused; checked against the probe and `_lane_verdict`). A row O1
+    writes from a live dbSNP placement (`source=dbsnp`) is overturned by any later lap that does not ask dbSNP live:
+    an outage refuses the module, without `--rederive` the row keeps dbSNP's coordinate stamped `withdrawn`. **The
+    rule, decided here, not a desk fork:** a lap that does not ask dbSNP live (outage, `--offline`, rsID verification
+    off; merge or `--rederive`) never overturns a recorded dbSNP answer in either direction, the mirror of
+    `withdrawal_undecided` (`@rederive-never-shortens`: could-not-ask keeps its rows). Desk #709 weighs the archive
+    against an *Ensembl* placement, never against dbSNP's own recorded live word, so offline is in the rule too. No
+    row ever carries a live coordinate with `withdrawn`. Accepted when a recorded live row × {eutils up, down,
+    offline, verify off} × {merge, `--rederive`} gives a row that validates (down/offline/off: the recorded row),
+    for both values of `_PREFER_HISTORY_OVER_PLACEMENT`. Also before the cut, same function: `lookup_variant`'s
+    `rsid_status` is `None` when the lane says merged and live dbSNP places the id (new in 0.12; the pinned test at
+    `test_dbsnp_history.py` ~743 states both).
+  - **Known issues, 0.13:** `lookup_variant` reports Ensembl's position where `enrich` writes dbSNP's (a hint, never
+    the compiled row), online and offline; `check_rsids` during an outage returns the lane's answers with no sign
+    that dbSNP was not asked; OP3, an empty SPDI writes the dbSNP row with no alleles and the clin_sig check calls it
+    coordinate-less (whether real esummary records do this is unverified). One RMn per class, filed by the lead.
+  - **K2, a patch on `main` beside RM526, before the cut:** httpx logs each eutils request URL, key included, at INFO
+    before the mask runs; a 200 error body is quoted unscrubbed into the error text and from there into
+    `verification.json`. Mechanism: a redacting filter on the `httpx`/`httpcore` loggers and the key scrubbed from
+    every quoted payload; a test at DEBUG with a fake key over logs, exception text and written files.
+  - **OP4, no new item:** `rsid_currency_disagrees` reaches no `warnings_summary` either; it joins RM524 (parked)
+    beside `rsid_served_without_placement`, and INTEGRATION_0_12's "carried" wording says so at the cut.
+  - **Not re-read on the candidate:** RM495/RM517, RM489, RM514, RM516, RM519, RM520, RM504 (read in round 1, unchanged
+    since but by C1). Accepted: the rounds are capped at two.
 - **The hub's ClinVar snapshot is rebuilt with the VCV XML and published before the 0.12 cut** (the pm, 2026-12-10, the
   lead's ask). Without it, RM495's `assertion_method` column is absent from the snapshot every consumer drafts from, and
   0.12's headline drafting change does nothing outside this machine. Build it while this machine's 6.1 GB XML is still

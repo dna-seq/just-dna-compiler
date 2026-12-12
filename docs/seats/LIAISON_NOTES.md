@@ -2,12 +2,14 @@
 
 The liaison's working state, rewritten to the present before each reset.
 
-## Now (2026-12-10, machine october): open items, in order
+## Now (2026-12-12, machine october): open items, in order
 
-1. **The data disk (`/data`, Magnesium) is failing; reformatted Btrfs on a new SSD Friday 2026-12-11** (october-mx
+1. **The data disk (`/data`, Magnesium) is failing; it did not move on Friday 2026-12-11**: on 12-12 `/data` is still
+   ntfs3, and the incident's Next waits on the replacement drive (desk #656, the person buys). Our `.venv` checked
+   clean on 12-12 against every RECORD sha256 (20,474 files; the uv cache's 7 damaged packages are not ours). (october-mx
    D22, the person's word; incident `october-mx docs/incidents/DATA_SSD_SILENT_CORRUPTION.md`). The sysadmin's verdict
    (648002873): the drive returns bit-flipped pages with no read error, ntfs3 cleared; no all-clear for this disk.
-   `/data/just-dna-cache` is deleted that day, and the clones in `/data/sources` move to the new SSD (path to be
+   `/data/just-dna-cache` is deleted on the move day, and the clones in `/data/sources` move to the new SSD (path to be
    announced: then fix the liaison state file's clone paths for vrs-python, polars and the rest). **After it, every
    cache lane is pulled again; this seat hashes each against the hub (`lanehash.py` shape: HF `paths-info` LFS sha256
    vs a full read) and tells the lead which differ.** The pass also reads the clone's own rebuild trees against their
@@ -22,8 +24,8 @@ The liaison's working state, rewritten to the present before each reset.
    unlocked, branch merged): six moves, duckdb held on 1.5.6 with `uv lock --upgrade-package 'duckdb==1.5.6'` after
    `--upgrade` (RM344 open). Suite 8716 passed, 4 failed on the old lock too (RM502's status line; two resolver tests on
    the corrupt Ensembl cache). Rebuilds sent to the lead (647947112): mitomap (dump 2026-12-06), Open Targets 26.12
-   (staged on the FTP, API still 26.09). **Next bump Tuesday 2026-12-15**, after the reformat: the cache lanes' tests
-   need the re-pull first. Commit the ledgers after the lock on the bump branch, so it fast-forwards. Ensembl monthly
+   (staged on the FTP, API still 26.09). **Next bump Tuesday 2026-12-15**; if the drive has not moved by then, run it anyway and read the cache
+   lanes' test failures against the 12-08 baseline (the re-pull waits on the move). Commit the ledgers after the lock on the bump branch, so it fast-forwards. Ensembl monthly
    next 2027-01-04.
 3. **0.12 consumer preview closed early 2026-12-11, both askers: nothing found** (asked 649079585 at 00:49Z on
    b733e100). just-module-creator 649081362 (fwd 649081490); the registry 649098256 (fwd to lead and pm). The
