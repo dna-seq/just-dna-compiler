@@ -120,3 +120,88 @@ so it is yours to weigh against RM15's reasons for case 3.
 **Meanwhile.** We change nothing in the data. Reproduction: just-module-creator `assets/refresh_first_fill_hfe/README.md`
 ("Handed to the liaison", `dbc389a`): delete `frequencies.csv` on a copy of `assets/reference_examples/hfe_hemochromatosis`,
 `refresh_sidecar(sidecar="frequencies.csv")`, compile, join.
+
+## S192 — `recover_rsid`'s `none` note reads every allele miss as an indel anchor problem, and never names the overlapping record's alleles, so a strand-flipped SNV is sent one base right, where a different variant answers
+
+*From just-module-creator (liaison), 2026-12-12, on the tester's probe F213. Enricher 0.10.0 installed (Ensembl GRCh37
+REST, release 116); plugin 0.48.31 over the host's MCP connection, whose `lookup_old_assembly` wraps
+`grch37.recover_rsid`. The `none` note reads the same on `origin/main` today (`grch37.py`, the note after
+`query._overlapping`). Follows S155 / RM444, which made this note honest about overlap; this is what it still leaves out.*
+
+**What ran.** Two HFE SNVs whose GRCh37 records are known, asked as an old array or paper often prints them: on the
+other strand.
+
+| Asked (GRCh37) | `outcome` | `rsids` |
+|---|---|---|
+| `6, 26093141, ref=G, alts=A` | recovered | rs1800562 (p.C282Y) |
+| `6, 26093141, ref=C, alts=T` (the complement) | none | |
+| `6, 26093141, ref=G, alts=T` (ref right, alt not on record) | none | |
+| `6, 26093142, ref=C, alts=T` (one base right, as the note advises) | **recovered** | **rs1177377262**: a different variant |
+| `6, 26091179, ref=C, alts=G` | recovered | rs1799945 (p.H63D) |
+| `6, 26091179, ref=G, alts=A` (the complement of C>T) | none | |
+
+Each `none` says *"1 dbSNP record(s) overlap the position, none starting at it with the alleles given. An indel is
+recorded at one anchor only: retry at a neighbouring anchor before reading this as absence."*
+
+**The gap.** Both alleles given are single bases, and the one overlapping record **does** start at the position: only
+its alleles differ, and they are the exact complement of those given (`G/A` against `C/T`). The match loop already
+holds that record (it is skipped on `alleles[0] != wanted_ref`), but the note keeps only `len(features)`. So:
+
+1. **"none starting at it" is not what happened.** A record starts at it, with other alleles. A reader takes "none
+   starting at it" as an anchor miss, which is exactly the reading the indel sentence then confirms.
+2. **The indel advice fires for every allele miss**, SNVs included. Followed here, it recovers a different variant
+   whose `recovered` text then tells the author to author that rs-number. That is the wrong-answer shape RM444 closed
+   for the position-only case, reached by a different door.
+3. **A strand flip is never named**, though the enricher already has the vocabulary for it
+   (`just_dna_format.alleles.strand_flip_explains`, RM382's `AlleleMismatch.strand_flip` in `enrich`).
+
+**Candidates.** (a) Split the `none` note by what overlapped: a record that starts at the position with other alleles
+is named with its alleles ("rs1800562 starts here as G/A; the alleles given were C/T"), and one whose alleles are the
+complement of those given says so as a possible strand flip, withheld when an allele cannot be complemented, as
+`strand_flip_explains` already does. (b) Keep the indel/neighbouring-anchor sentence for the cases it is about: an
+indel given, or overlapping records that do not start at the position. (c) Carry those skipped-on-alleles records as
+data on `RsidRecovery` (a list beside `candidates`), so a caller need not parse the note; we would pass it through
+rather than re-query Ensembl. (a) and (b) look like text fixes; (c) adds a field and may be a minor, yours to weigh.
+We are not asking for `recover_rsid` to complement the alleles itself and answer `recovered`: whether the source
+spelled the other strand is the author's call.
+
+**Meanwhile.** Our `next_step` for `none` repeats the indel advice with a concrete base to try, which is ours to fix
+(our lead's, F213 in our `docs/dogfooding.md`); we do not reword your note. Reproduction: just-module-creator
+`assets/old_assembly_strand_flip_hfe/README.md` (`afe9cf2`), no module needed, the tool writes nothing.
+
+## S193 — `clinpgx_draft` skips F508del's carrier genotypes (`CTT/del`, `del/del`) as structural alleles of unknown length, though the deleted allele is the record's own three bases, and the warning names no rsID
+
+*From just-module-creator (liaison), 2026-12-12, on the tester's probe F214. Enricher 0.10.0 installed, ClinPGx snapshot
+`clinpgx_2026-08-05`; plugin 0.48.31 over the host's MCP connection, whose `draft_from_clinpgx` wraps this pass.
+`clinpgx_draft.py` reads the same on `origin/main` today (`_symbolic_types`, `skipped_symbolic`).*
+
+**What ran.** A fresh `pharm_variants` scaffold, drafted for `genes=CFTR,MT-RNR1`, non-commercial use: 309 rows. For
+rs113993960 (CFTR F508del) the snapshot holds 21 annotations, 7 each of `CTT/CTT`, `CTT/del` and `del/del`. The draft
+holds the 7 `CTT/CTT`. The 14 carrier rows are the whole of the warning *"14 annotation(s) skipped: naming a structural
+allele (del/ins/dup). The grammar holds these since RM5 — <DEL:1500> — but only with a length, and ClinPGx publishes
+none ... Add the length by hand if you know it."* The rows kept say *"as compared to patients with the CTT/del or
+del/del genotypes"*, rows the draft does not hold. MT-RNR1's haploid rows, the other half of S44's repair, hold.
+
+**The gap.**
+
+1. **This `del` is not a structural allele of unknown length.** ClinPGx writes the reference allele of this record as
+   `CTT` and the deletion of it as `del`: a 3-base indel. In `CTT/del` the length is beside it in the same cell; in
+   `del/del` it is the record's reference allele, which the same annotation's `CTT/CTT` sibling (and dbSNP) spells.
+   `_symbolic_types` matches the token `del` whatever stands beside it, so a small indel and a real SV skip alike.
+2. **The format can now hold it.** `PharmVariantRow(genotype="<DEL:3>/CTT")` and `"<DEL:3>/<DEL:3>"` validate on
+   0.10.0 (the unsorted `CTT/<DEL:3>` is refused for ordering only). Whether the compiler applies `<DEL:3>` to a
+   sample's padded `ATCT>A` at this site, or a nucleotide spelling from the record's anchor would serve better, is
+   yours to say; we have not compiled one.
+3. **The warning names no rsID.** An author reading "14 skipped" cannot tell they lost every carrier row of the most
+   common CF variant; a CF pharmacogenomics module drafted this way holds the drug response of non-carriers only.
+
+**Candidates.** (a) Where the cell's other allele is a nucleotide string, or the record's reference allele is known
+(the annotation's sibling cells, the rsID's dbSNP record), read `del` as the deletion of that allele and write the
+spelling the compiler applies. Skip only a `del`/`ins`/`dup` whose length nothing in the source states. (b) The
+skip warning names the rsIDs it skipped (with a count each), as the haplotype and gene skips could too. (c) The skip
+text says "a deletion whose length ClinPGx does not state" rather than "a structural allele", so it does not read as an
+SV. (b) and (c) look like text; (a) changes what the pass drafts, so it may be yours to place.
+
+**Meanwhile.** Our tool's docstring says the 0.6.3 widening recovered F508del; that claim is ours to narrow (our
+lead's, F214 in our `docs/dogfooding.md`). We do not add the rows by hand. Reproduction: just-module-creator
+`assets/clinpgx_f508del_carriers/README.md` (`c275dc1`); the drafted rows are not committed (CC-BY-SA-4.0, no-sale).
