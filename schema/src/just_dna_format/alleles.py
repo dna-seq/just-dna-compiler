@@ -459,16 +459,27 @@ def parsimony_reduce(alleles: Iterable[str]) -> frozenset[str]:
 def event_profile(alleles: Iterable[str]) -> frozenset[int] | None:
     """The length of each reduced allele — what left-alignment cannot change.
 
-    Returns `None` when the collection cannot be reduced at all (fewer than two distinct alleles), which
-    is a different answer from "the profile is empty" and must not be read as one: it means the *frame*
-    is unknown, so nothing about the event can be stated. A homozygous indel genotype (`C/C`) lands here.
+    Returns `None` — *cannot say*, a different answer from "the profile is empty" and never to be read as
+    one — for two causes:
+
+    - **No frame**: the collection cannot be reduced at all (fewer than two distinct alleles). A
+      homozygous indel genotype (`C/C`) lands here.
+    - **A member spells no sequence** (RM537): a symbolic allele (`<DEL:3>`, `<DEL>`, anything shaped
+      `<…>`, as `is_symbolic_allele` reads it) has no bases to count, and its token's characters are not
+      the event's length. `<DEL:3>` beside `CTT` once returned `{3, 7}`, a confident profile counted off
+      the token. The same withhold `just_dna_compiler.resolution.hosting_verdict` makes (RM5).
 
     Length is the load-bearing invariant. Sliding an indel within a repeat changes its position and can
     rotate the inserted/deleted string, but the number of bases added or removed is a property of the
-    event itself. So profiles that differ prove two different variants, while equal profiles with
-    different content are exactly the case a reference would have to settle.
+    event itself. So two profiles that are **both stated** and differ prove two different variants,
+    while equal profiles with different content are exactly the case a reference would have to settle.
+    A `None` on either side proves nothing: compare only when both are sets, and withhold otherwise —
+    `None != {0, 3}` is `True` in Python, and reading that as "different" is the defect RM537 closed.
     """
-    reduced = parsimony_reduce(alleles)
+    members = list(alleles)
+    if any(is_symbolic_allele(member) for member in members):
+        return None
+    reduced = parsimony_reduce(members)
     if len(reduced) < 2:
         return None
     return frozenset(len(member) for member in reduced)

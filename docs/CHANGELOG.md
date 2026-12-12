@@ -63,6 +63,15 @@ assembly and left Ensembl's coordinate on the row. If a later live check confirm
 the archived alleles and withdrawal status replace the live placement together. When live dbSNP
 places an id the archive says was merged, lookup returns the live status and reports the historical merge.
 
+## 2026-12-12 — RM537: `alleles.event_profile` withholds on a symbolic allele (a patch)
+
+`event_profile` counted a symbolic token's characters as an allele's length: `["<DEL:3>", "CTT"]` returned `{3, 7}`, so a
+consumer comparing profiles read a three-base deletion written symbolically as a confidently different variant from the
+same deletion in bases (found by the RM533 probe on CFTR F508del). It now returns `None`, *cannot say*, when any member is
+shaped `<…>`, as `hosting_verdict` already withholds (RM5). A profile over bases is unchanged. A consumer must treat
+`None` on either side of a comparison as *cannot say*: in Python `None != frozenset(...)` is `True`, and the docstring,
+SCHEMAS.md and CONSUMING.md now say so. VCF's `*` and `.` are still counted as one base; that is RM538, proposed.
+
 ## 2026-12-12 — RM535: `hints.inspect_rows` refuses a blank defaulted cell, as the compile does (a patch)
 
 `inspect_rows` (the lint behind `hint` and the authoring plugin's `lint_rows`) dropped an empty cell before validating

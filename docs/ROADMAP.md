@@ -3519,8 +3519,8 @@ carrier rows (spelling C, `A/ATCT` and `A/A`, decided by the pm) wait on this it
 
 ## RM537 — `alleles.event_profile` counts a symbolic allele's characters, so a consumer reads a confident different variant
 
-**Severity** medium · **Status** open — **a patch**, decided (found by the pm's RM533 probe, 2026-12-12; filed by the
-lead on the pm's word) · **Owner** format (`just_dna_format.alleles.event_profile`) · **Motivating case** RM533's probe
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-12, uncut** (found by the pm's RM533 probe,
+2026-12-12; filed by the lead on the pm's word; triage-built) · **Owner** format (`just_dna_format.alleles.event_profile`) · **Motivating case** RM533's probe
 · *related* RM5, RM533, `@symbolic-alleles`, `@hosting-tri-state`
 
 **What was seen.** `event_profile(["<DEL:3>", "CTT"])` returns `frozenset({3, 7})` (checked by the pm, and again by the
@@ -3533,6 +3533,30 @@ different variant from the same deletion spelled in bases. `hosting_verdict` alr
 already defines for an unknowable frame, never a length read off the token. Tests: `<DEL:3>` beside `CTT` gives `None`,
 a plain pair is unchanged, and the consumer path that compares profiles withholds rather than reporting a different
 variant.
+
+**Built (triage, 2026-12-12).** The guard is `is_symbolic_allele`, the shape test `hosting_verdict` uses, so `<DEL>` and
+a malformed `<…` withhold too; the input is read once, so a generator still reduces. The docstring, SCHEMAS.md's
+tri-state row and CONSUMING.md now say that a `None` on either side of a comparison is *cannot say*, since
+`None != frozenset(...)` is `True` in Python. Tests in `schema/tests/test_alleles.py`, three red on the old code.
+Residual: RM538 (`*` and `.` still counted as one-base members).
+
+## RM538 — `alleles.event_profile` counts VCF's `*` and `.` as one-base alleles, so a joint-called site reads as a different event
+
+**Severity** medium · **Status** open — **a patch**, proposed (by triage 2026-12-12, RM537's residual; the pm sizes) ·
+**Owner** format (`just_dna_format.alleles.event_profile`) · **Motivating case** measured on `main` at RM537 · *related*
+RM537, RM59, `@hosting-tri-state`
+
+**What was seen.** With RM537's symbolic guard in, `event_profile(["AGAG", "AG", "*"])` returns `{1, 2, 4}` where
+`["AGAG", "AG"]` returns `{0, 2}`; `["*", "CTT"]` returns `{1, 3}` and `["C", "."]` returns `{1}`. The same bug class
+as RM537 and as RM59's note in `hosting_verdict`: characters counted out of a token that spells no sequence, which also
+blocks `parsimony_reduce`'s flank strip. `ALT=AG,*` is ordinary joint-caller output, so a consumer comparing profiles
+reads one deletion as two different events.
+
+**Direction (proposed).** Follow RM59 rather than RM537: `*` is an observability claim, not a variant, so it is
+**dropped** from the members (as `hosting_verdict` drops it on both sides), and the profile is computed over what is
+left (`None` if fewer than two distinct remain). Whether `.` (`MISSING_ALLELE`) is dropped the same way or withholds is
+the open half; `hosting_verdict` does not name it. Not folded into RM537 because drop-vs-withhold is a design call RM59
+made for one function only.
 
 # Not format scope
 

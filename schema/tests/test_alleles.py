@@ -69,3 +69,44 @@ def test_the_reciprocal_pair_reduces_to_one_event_and_that_is_correct() -> None:
 
 def test_case_and_whitespace_do_not_decide_anything() -> None:
     assert parsimony_reduce([" c ", "cag"]) == frozenset({"", "AG"})
+
+
+# ── RM537: a symbolic member spells no sequence, so the profile withholds ─────────────────────────
+#
+# The case is RM533's probe: CFTR F508del (`rs113993960`), a three-base deletion of `CTT`, left-normalized
+# `7:117559590 ATCT>A` (the probe's FASTA read, ROADMAP RM533). A source
+# that cannot write the bases writes `<DEL:3>`; `event_profile` used to count the token's seven
+# characters and return `{3, 7}`, a confident profile no spelling in bases of the same event has.
+
+
+def test_a_symbolic_member_withholds_the_profile() -> None:
+    """`<DEL:3>` beside the deleted bases is the same event; the old code said `{3, 7}`."""
+    assert event_profile(["<DEL:3>", "CTT"]) is None
+    # Lengthless and malformed tokens withhold too: the guard is the shape (`<`), not a parse.
+    assert event_profile(["<DEL>", "CTT"]) is None
+    assert event_profile([" <del:3> ", "CTT"]) is None
+    assert event_profile(["CTT", "C", "<DEL:3>"]) is None
+
+
+def test_the_guard_reads_a_one_shot_iterable_once() -> None:
+    """The parameter is an `Iterable`: a generator must reach the reduction whole, not exhausted."""
+    assert event_profile(a for a in ["C", "CAG"]) == frozenset({0, 2})
+    assert event_profile(a for a in ["<DEL:3>", "CTT"]) is None
+
+
+def _same_event_by_profile(left: list[str], right: list[str]) -> bool | None:
+    """CONSUMING.md's comparison, spelled as a consumer must: `None` on either side is *cannot say*."""
+    a, b = event_profile(left), event_profile(right)
+    if a is None or b is None:
+        return None
+    return a == b
+
+
+def test_a_consumer_comparing_profiles_withholds_rather_than_reports_a_different_variant() -> None:
+    """The symbolic spelling and the base spelling of F508del are one event: never a confident `False`."""
+    symbolic, in_bases = ["<DEL:3>", "CTT"], ["ATCT", "A"]
+    assert event_profile(in_bases) == frozenset({0, 3})
+    assert _same_event_by_profile(symbolic, in_bases) is None
+    # The stated cases keep their answers.
+    assert _same_event_by_profile(["C", "CAG"], ["AGAG", "AG"]) is True
+    assert _same_event_by_profile(["G", "GT"], ["GTT", "G"]) is False
