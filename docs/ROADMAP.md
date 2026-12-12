@@ -3171,7 +3171,8 @@ clin_sig plan tell a coordinate without alleles from no coordinate.
 
 ## RM531 — `reverse_module` returns a bare `Path`, so the attestation it drops reaches a library caller only as a log line
 
-**Severity** low · **Status** open — **a minor, release undecided** (proposed by triage 2026-12-12; the pm places it) ·
+**Severity** low · **Status** open — **a minor, 0.13**, decided (proposed by triage 2026-12-12; placed by the pm, 2026-12-12: the
+sibling shape, see Decided) ·
 **Owner** compiler (`compiler.reverse`) · **Motivating case** S190 in CONSUMER_SUGGESTIONS_HISTORY.md
 (just-module-creator, 2026-12-12, on 0.10.0) · *related* RM45, RM73 (its gate half, in ROADMAP_1_0.md)
 
@@ -3192,9 +3193,16 @@ public function that answers what a reverse would drop, is new public surface. E
 **Direction.** The pm chooses between the two shapes. The notice's text stays one function either way, so a caller passes
 it through rather than writing its own; RM73's gate half reads the same text if it is ever built.
 
+**Decided (the pm, 2026-12-12).** The second shape: one public function beside `reverse_module` that answers, for an
+artifact, what a reverse would drop and the remedy, as the notice's one text (`None` where nothing is dropped).
+`reverse_module` keeps its `Path` and its log line, which calls the same function. Rejected: a keyword that turns
+the return into a report, since one function then has two return types a caller must branch on. 0.13 by tic/tac (a
+decided consumer ask, low severity); a docstring, a COMPILER.md line and a test pinning the text with it.
+
 ## RM532 — `recover_rsid`'s `none` note gives the indel-anchor advice for every allele miss, and never names the record that starts at the position with other alleles
 
-**Severity** medium · **Status** open — **a patch, proposed** (proposed by triage 2026-12-12; the pm sizes) ·
+**Severity** medium · **Status** open — **a patch**, decided (proposed by triage 2026-12-12; sized by the pm, 2026-12-12: the note split
+as Direction says; the `RsidRecovery` field not taken) ·
 **Owner** enricher (`grch37.recover_rsid`) · **Motivating case** S192 in CONSUMER_SUGGESTIONS_HISTORY.md
 (just-module-creator, 2026-12-12, on 0.10.0) · *related* RM444, RM382 (`alleles.strand_flip_explains`)
 
@@ -3220,8 +3228,8 @@ this patch unless the pm takes it.
 
 ## RM533 — `clinpgx_draft` skips a three-base deletion ClinPGx spells `del` beside its own reference allele as a lengthless structural allele, and the skip names no rsID
 
-**Severity** medium · **Status** open — **a patch, proposed** for the skip warning's words and its rsIDs; drafting the
-rows is the pm's to size (proposed by triage 2026-12-12) · **Owner** enricher (`clinpgx_draft._symbolic_types`, the
+**Severity** medium · **Status** open — **a patch**, decided, for the skip warning's words and its rsIDs; drafting the rows **a minor,
+the even minor after 0.12**, waiting on the pm's probe (proposed by triage 2026-12-12; sized by the pm, 2026-12-12) · **Owner** enricher (`clinpgx_draft._symbolic_types`, the
 skip warning) · **Motivating case** S193 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-12, on
 0.10.0, snapshot `clinpgx_2026-08-05`) · *related* RM5, S44, `@symbolic-alleles`
 
@@ -3247,6 +3255,13 @@ test that lets this pass decline what `PharmVariantRow` would accept ("the conve
 `del/del` skipped deliberately"). S193 adds a fact S44 did not weigh: for this record the length is in the same cell
 (`CTT/del`) or in the sibling annotation's `CTT/CTT`. Drafting the rows reverses S44's reasoning for that case, so it is
 the pm's call with S44 read, not part of the patch. Parts (b) and (c) touch only the warning and do not move it.
+
+**Sized (the pm, 2026-12-12).** The warning half is a patch on `main`, now. Drafting the rows is no desk fork yet:
+S44's refusal rested on "ClinPGx publishes no length", a premise this record does not meet, so where the length is
+in the cell or its sibling the refusal does not reach it. What is open is the spelling, and that is measured, not
+asked: the pm probes it (both spellings compiled at this site and matched against a sample's padded `ATCT>A`), then
+the rows ride the even minor after 0.12, a feature that changes what the pass writes. A lengthless `del` with no
+length anywhere in the record stays skipped, as S44 decided.
 
 # Not format scope
 
