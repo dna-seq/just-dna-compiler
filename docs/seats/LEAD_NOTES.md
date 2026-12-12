@@ -54,7 +54,8 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **2026-12-12 ~07:45 CET (session e1b7c22f, unattended): 0.12.0 cut prep done to the hub, on `cut/0.12`.**
+- **2026-12-12 06:55 UTC (session e1b7c22f, unattended), the current entry: 0.12.0 cut prep done to the hub, on `cut/0.12`.**
+  (Older entries below are stamped in CET by hand and some read later than this one; this is the newest.)
   - `main` merged into `0.12` (260a8614: S191's text fixes, RM531-RM533 filing; CHANGELOG kept both; schema 1369).
   - Branch `cut/0.12`, worktree `.worktrees/012-cut` (locked), pushed at e1611855: 48fd9b6d (versions 0.12.0, floors,
     lock; `RELEASE_RECORDS["0.12.0"]` all axes False, measured 22/22 vs the published 0.11.0 wheels, polars 2.2.0, Py
@@ -62,8 +63,10 @@ The lead's working state, rewritten to the present before each reset. Last rewri
     sources.csv RM515, clinical_assertions + clin_sig_concordance + clin_sig_authority_calls RM518; `(12, 0)` in
     `_RELEASES`; INTEGRATION § 1 answers both release questions). 067a0c03 (archive-note 0.11, live-note pointers,
     CONSUMING § 8 re-derive example run, COMPILING compiler_version, RM504 "0.11.1" → 0.12, test_first_seen `_UNCUT`
-    0.12.0). Sweep tree `.worktrees/012-cut/data/interim/sweep-0.12.0/` (BEFORE via `uvx --from
-    just-dna-compiler==0.11.0 --with polars==2.2.0`; script in this session's scratchpad, recipe in 48fd9b6d's message).
+    0.12.0). Sweep tree `.worktrees/012-cut/data/interim/sweep-0.12.0/`, its driver `sweep-compile.sh before|after` beside it
+    (BEFORE = `uvx --python 3.14.8 --from just-dna-compiler==0.11.0 --with polars==2.2.0`, AFTER = `uv run`; then
+    `uv run just-dna-compiler sweep before after --release 0.12.0`). Full enricher+compiler suites on cut/0.12:
+    log `data/interim/suite-cut-e1611855.log` in that worktree (expect the 3 Open Targets reds).
   - RM520 gets no derivation entry: drafting writes an authored table (studies.csv); the earlier note was wrong.
   - K1's residual wording fixed on `0.12` (15ed5d1b, merged into cut/0.12).
   - **pm (649509810): scope closed; RM532 and RM533's patch half ride only if they land on main before the cut merge;
@@ -74,7 +77,10 @@ The lead's working state, rewritten to the present before each reset. Last rewri
     `cache pull --only clinvar`, COMPILING's HBB block (460 rows), ENRICHING's hub label, INTEGRATION §§ 2-3 ClinVar label
     (and drop its "Still to write" subsection). Then on cut/0.12: merge `0.12` (and main first if patches landed;
     re-run the sweep AFTER only if compiler/schema src moved), fill the CHANGELOG cut entry (`cut-release.py check`),
-    `close 0.12.0 --shipped ...`, INTEGRATION status line + nav "(draft)" dropped, merge cut/0.12 → 0.12 → main, release
+    `close 0.12.0 --shipped RM489,RM495,RM514,RM515,RM516,RM517,RM519,RM504,RM518,RM520,RM525,RM526` (+ any patch that
+    lands before the merge; RM526 includes K2). The cut entry says the CHANGELOG entries headed "for 0.11.1" (RM518,
+    RM520, RM525, RM526 both halves) ship in 0.12.0, 0.11.1 never published; ROADMAP.md:3183's "rides 0.11.1" too.
+    Fold 15ed5d1b (rsid_currency_disagrees' reworded offline sentence) into K1's CHANGELOG entry. INTEGRATION status line + nav "(draft)" dropped, merge cut/0.12 → 0.12 → main, release
     RM527's reservation, dists built and checked, `JUST_DNA_NETWORK_TESTS=1 ... test_prerelease_gates.py`, CI at the cut
     commit, hand to the person to publish.
 - **2026-12-12 ~10:00 CET (session 2013442d, unattended): round 2 is fully executed; the cut waits on desk #698 only.**
