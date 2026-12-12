@@ -3332,8 +3332,8 @@ decided consumer ask, low severity); a docstring, a COMPILER.md line and a test 
 
 ## RM532 — `recover_rsid`'s `none` note gives the indel-anchor advice for every allele miss, and never names the record that starts at the position with other alleles
 
-**Severity** medium · **Status** open — **a patch**, decided (proposed by triage 2026-12-12; sized by the pm, 2026-12-12: the note split
-as Direction says; the `RsidRecovery` field not taken) ·
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-12, uncut** (proposed by triage 2026-12-12; sized by the pm, 2026-12-12: the note split
+as Direction says; the `RsidRecovery` field not taken; triage-built) ·
 **Owner** enricher (`grch37.recover_rsid`) · **Motivating case** S192 in CONSUMER_SUGGESTIONS_HISTORY.md
 (just-module-creator, 2026-12-12, on 0.10.0) · *related* RM444, RM382 (`alleles.strand_flip_explains`)
 
@@ -3357,10 +3357,17 @@ position. The outcome stays `none`: whether the source printed the other strand 
 third candidate, the skipped records as a field on `RsidRecovery`, is new public surface and so a minor; not part of
 this patch unless the pm takes it.
 
+**Built (triage, 2026-12-12).** `grch37._overlap_note`: a dbSNP record that starts at the position with other alleles is
+named with them, "none starting at it" is said only where none does, and a strand flip is said where
+`strand_flip_explains` establishes it (H63D's `G>C` fits `C/G/T` raw, so no flip is claimed). The anchor advice stays
+for an indel given or no record starting here. Tests on the real GRCh37 overlap payloads at HFE C282Y and H63D
+(recorded 2026-12-12), red on the old note. Residuals: the `RsidRecovery` field, (c), left to the pm as a minor,
+unfiled.
+
 ## RM533 — `clinpgx_draft` skips a three-base deletion ClinPGx spells `del` beside its own reference allele as a lengthless structural allele, and the skip names no rsID
 
-**Severity** medium · **Status** open — **a patch**, decided, for the skip warning's words and its rsIDs; drafting the rows **a minor,
-the even minor after 0.12**, waiting on the pm's probe (proposed by triage 2026-12-12; sized by the pm, 2026-12-12) · **Owner** enricher (`clinpgx_draft._symbolic_types`, the
+**Severity** medium · **Status** open — **a patch**, decided, for the skip warning's words and its rsIDs, **built on `main` 2026-12-12, uncut** (triage-built); drafting the rows **a minor,
+not before the even minor after 0.12**, spelling decided by the pm's probe (below), waiting on the two items it found, RM536 (placement at a mirrored site, 0.13) and RM537 (`event_profile`'s symbolic guard, a patch) (proposed by triage 2026-12-12; sized by the pm, 2026-12-12) · **Owner** enricher (`clinpgx_draft._symbolic_types`, the
 skip warning) · **Motivating case** S193 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-12, on
 0.10.0, snapshot `clinpgx_2026-08-05`) · *related* RM5, S44, `@symbolic-alleles`
 
@@ -3393,6 +3400,139 @@ in the cell or its sibling the refusal does not reach it. What is open is the sp
 asked: the pm probes it (both spellings compiled at this site and matched against a sample's padded `ATCT>A`), then
 the rows ride the even minor after 0.12, a feature that changes what the pass writes. A lengthless `del` with no
 length anywhere in the record stays skipped, as S44 decided.
+
+**Probe (the pm, 2026-12-12, measured at `a117005f`, snapshots `clinpgx_2026-08-05` and Ensembl
+`2026_07_13-vep116.0`, local GRCh38 FASTA).** S193's counts reproduce (21 annotations: 7 × `CTT/CTT`, `CTT/del`,
+`del/del`; 7 kept). The FASTA puts `CTT` at 7:117559592-94; the left-normalized event is `7:117559590 ATCT>A`
+(`sequences.left_normalize` maps `TCTT>T`@591 onto it). Ensembl files **two** events under rs113993960 at 117559590:
+this deletion and the TCT duplication (`A>ATCT`). Three spellings of the carrier rows were added to a real CFTR draft
+and run through enrich, validate and compile in both modes, with and without the FASTA: A `<DEL:3>`, B anchored in
+ClinPGx's frame (`T/TCTT`, `T/T`), C left-normalized (`A/ATCT`, `A/A`), each with the shipped `CTT/CTT` sibling kept
+and respelled. A consumer holding `chr7 117559590 ATCT A` (0/1 and 1/1) was matched by CONSUMING.md's paths only.
+
+- **Every arm compiles in both modes, drops nothing, and the shipped `CTT/CTT` rows are byte-unchanged** when not
+  respelled (respelling moves `content_signature`, so it is not done).
+- **No arm is reachable by coordinate or `vrs_id`: the rows are never placed.** With two loci at one position,
+  every spelling (and today's `CTT/CTT` rows) is non-False at both, so `chrom`/`start`/`ref`/`alts`/`vrs_id` stay null
+  ("7 of 261 row(s) have no chrom+start" today, 21 of 275 with the carriers). `placement_verdict=same_event` on the
+  deletion locus is not consulted by the positional fill.
+- **On the genotype cell alone:** A is undecided everywhere (no false claim, no true one); B matches the het only by
+  reduction and its hom is undecided; C matches het and hom raw, but **also matches the duplication's het** (`{A, ATCT}`
+  is one set for both events, RM449's direction-blindness on the consumer side). Authoring the coordinate (`ref=ATCT`)
+  places all 21 rows, yet `alts` stays null, so the documented `chrom:start:ref:alts` join still cannot complete.
+- **`event_profile(['<DEL:3>','CTT'])` returns `{3, 7}`** (checked by the pm): it counts the token's characters, so a
+  consumer following CONSUMING.md gets a confident "different variant" for arm A. `hosting_verdict` has the RM5 guard;
+  `event_profile` lacks it.
+
+**Decided from it (the pm, 2026-12-12).** The spelling is C, the deletion locus's own strings as Ensembl and a
+left-normalizing caller write them (`A/ATCT`, `A/A`), the sibling `CTT/CTT` left as shipped: it is the only spelling
+that decides zygosity on a raw compare, and the drafter (enricher tier) can read it off the Ensembl snapshot without a
+FASTA. A is rejected (never matches anything a consumer holds), B rejected (needs a reference to become C anyway).
+**The rows do not ride the even minor after 0.12 on their own:** drafted today they would land unplaced and match the
+duplication's carriers by genotype. They wait on two new items, which the lead files: (1) a pharm_variants row whose
+rsID has a mirrored insertion and deletion at one position places on the locus `placement_verdict` names
+`same_event` (a minor; the shipped `CTT/CTT` rows are unplaced today), and (2) `event_profile` returns `None` for a
+symbolic member, as `hosting_verdict` does (a patch). RM533's warning half is unaffected.
+
+**The warning half, built (triage, 2026-12-12).** The skip now reads, on the 2026-08-05 snapshot's CFTR draft, *"14
+annotation(s) skipped: naming a deletion whose length ClinPGx does not state (rs113993960 ×14)"*, then the RM5 sentence
+as before; rsIDs commonest first, ties by id, ten named and the rest counted (182 rows over 42 rsIDs on a
+whole-database draft). Tests on F508del's real records, red on the old words. The rows are still skipped; this item
+stays open for them.
+
+## RM534 — a second `gene_metrics` pass records ClinGen's terms at layer `gene_metrics`, because it labels every source in the merged table
+
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-12, uncut** (proposed by triage 2026-12-12; sized by the pm, 2026-12-12; triage-built) · **Owner** enricher
+(`gene_metrics.enrich_gene_metrics`, its `before_commit`) · **Motivating case** S194 in CONSUMER_SUGGESTIONS_HISTORY.md
+(just-module-creator, 2026-12-12, on 0.10.0) · *related* RM373, RM383, S77, `@write-the-sourcerow`
+
+**What was seen.** HFE's reference example with no `gene_metrics.csv`, the frequencies, gene_metrics and dosage passes
+run twice with nothing changed: the first run adds `clingen` at layer `annotation` (the dosage pass), the second adds
+`clingen` again at layer **`gene_metrics`**, with `gene_metrics.csv` byte-identical. Which licence rows a module carries
+then depends on how many times the tool ran.
+
+**The cause (read on `main`, 2026-12-12).** `out` starts as `list(existing.values())`, every row of the table, and the
+commit hook records `table_datasets(out, ...)` under `"gene_metrics"`. On a second run the table holds the ClinGen rows
+the dosage pass merged in, so ClinGen is recorded under a layer whose pass never consulted it. `clingen.py` guards the
+mirror case by filtering to `row.source == CLINGEN_SOURCE`; this pass has no such filter. Reproduction: just-module-creator
+`assets/enrich_facts_rerun_hfe/README.md` (`a02a001`).
+
+**Direction.** The reporter's (a): the pass labels only its own source's rows (`row.source == "gnomad"`, every one in
+the table, so RM373's label still describes the committed table). Not their (b), `covered` alone: it would label gnomAD
+by this run's answers only, the false label RM373 removed. A test runs the two passes twice and asserts the
+`(source, layer)` set does not move on the second lap. The result's `sources` field reads the same merged table and
+names no layer; it is left as it is.
+
+**Sized (the pm, 2026-12-12).** A patch on `main`, as proposed. A normal authoring loop reaches it (any second run
+after the dosage pass), the fix narrows one pass's label to its own rows and adds no word or field. A module that
+already carries the stray `(clingen, gene_metrics)` row keeps it: a merge never retires a licence row, so the patch's
+CHANGELOG line says to delete `sources.csv`'s row (or the sidecar) and re-run. Not a cut blocker for 0.12.
+
+**Built (triage, 2026-12-12).** The hook labels `row.source == GNOMAD_TERMS.source` rows only, all of them. `test_clingen.py` runs both passes twice on BRCA1 (the constraint slice, ClinGen's 2026-08-01 list): on the old hook lap 2 adds `(clingen, gene_metrics)`, now both laps read `{(gnomad, gene_metrics), (clingen, annotation)}`. Residuals: none.
+
+## RM535 — `hints.inspect_rows` passes a blank cell in a defaulted column that the compile's loader refuses
+
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-12, uncut** (proposed by triage 2026-12-12; sized by the pm, 2026-12-12; triage-built) · **Owner** compiler
+(`hints._validate_row`, `compiler.load.load_csv_rows`) · **Motivating case** S195 in CONSUMER_SUGGESTIONS_HISTORY.md
+(just-module-creator, 2026-12-12, on 0.10.0) · *related* `@validate-refuses-all`, S18
+
+**What was seen.** `repeat_alleles.csv` with `measure_kind` blank on every row and `unresolved` blank where it was
+`false`: `inspect_rows` reports no error, the compile refuses with `Input should be a valid string` /
+`valid boolean`. Reproduced on `main` with FMR1's reference example: 0 lint errors against 9 loader errors.
+
+**The cause (read on `main`, 2026-12-12).** `_validate_row` drops an empty cell (`{k: v ... if v != ""}`), so the
+model's default fills it; `load_csv_rows` keeps the key as `None` (its docstring names this exact trap for
+`measure_kind`). The two also differ on whitespace: the loader strips every cell, `_validate_row` strips none, which
+today errors on both sides with different input.
+
+**Direction.** The reporter's (b): one cell-normalising function that both call, so the pre-flight and the compile
+cannot drift again. The stub guard is unaffected (a stub is never empty). A test feeds the same text to both and
+asserts the same set of `(line, column)` errors, blank and whitespace-only cells included.
+
+**Sized (the pm, 2026-12-12).** A patch on `main`. One constraint on the direction: the shared normaliser takes the
+**loader's** semantics (strip, blank → `None`), never `_validate_row`'s omission. The compile is the contract, so the
+pre-flight moves to meet it and only refuses more (`@validate-refuses-all`); moving the loader the other way would make
+compiles that refuse today succeed on model defaults, a behaviour change no patch carries. The stub path's omission
+(`@partial-row-omission`) is separate and stays. Not a cut blocker for 0.12.
+
+**Built (triage, 2026-12-12).** `compiler.load._cells_as_loaded` is the loader's cell reading, and `hints._validate_row` validates through it. `test_hints.py` feeds FMR1's `repeat_alleles.csv` as authored, with the defaulted cells blank, and whitespace-only, to both, and asserts equal `(line, column)` error sets; red on the old filter for the blank case (none against nine). `draft.PartialRow`'s omission untouched. Residuals: none.
+
+## RM536 — a `pharm_variants` row whose rsID has a mirrored insertion and deletion at one position stays unplaced
+
+**Severity** medium · **Status** open — **a minor, 0.13**, decided (found by the pm's RM533 probe, 2026-12-12; filed by
+the lead on the pm's word: a minor, 0.13 or later) · **Owner** compiler (`resolution`, the positional fill) ·
+**Motivating case** RM533's probe (measured at `a117005f`, snapshots `clinpgx_2026-08-05` and Ensembl
+`2026_07_13-vep116.0`) · *related* RM449, RM481, RM513, RM533, RM267, `@hosting-tri-state`
+
+**What was seen.** Ensembl files two events under rs113993960 at `7:117559590`: F508del (`ATCT>A`) and the TCT
+duplication (`A>ATCT`). With two loci at one position every genotype spelling is non-False at both, so the positional
+fill places neither: `chrom`, `start`, `ref`, `alts` and `vrs_id` stay null on the shipped `CTT/CTT` rows today ("7 of
+261 row(s) have no chrom+start" on a real CFTR draft), and on any carrier rows drafted beside them. The resolution row
+already says which locus is the event: `placement_verdict=same_event` on the deletion locus. The fill does not read it
+for a `pharm_variants` row.
+
+**Direction.** The positional fill places a row on the locus `placement_verdict` names `same_event` when the genotype
+alone leaves two loci non-False, as RM449 lets the witnessed spelling decide a mirrored site for hosting. With no
+`same_event` locus the row stays unplaced, as now. Tests: the CFTR site with the verdict places the `CTT/CTT` rows on
+the deletion locus; without it nothing is placed; the duplication's rows are never placed on the deletion. RM533's
+carrier rows (spelling C, `A/ATCT` and `A/A`, decided by the pm) wait on this item and on RM537.
+
+## RM537 — `alleles.event_profile` counts a symbolic allele's characters, so a consumer reads a confident different variant
+
+**Severity** medium · **Status** open — **a patch**, decided (found by the pm's RM533 probe, 2026-12-12; filed by the
+lead on the pm's word) · **Owner** format (`just_dna_format.alleles.event_profile`) · **Motivating case** RM533's probe
+· *related* RM5, RM533, `@symbolic-alleles`, `@hosting-tri-state`
+
+**What was seen.** `event_profile(["<DEL:3>", "CTT"])` returns `frozenset({3, 7})` (checked by the pm, and again by the
+lead on `main` 2026-12-12): it counts the token's seven characters as an allele's length. A consumer following
+CONSUMING.md's matching paths compares profiles, so a three-base deletion written symbolically reads as a confidently
+different variant from the same deletion spelled in bases. `hosting_verdict` already withholds on a symbolic member
+(RM5's guard); `event_profile` has no such guard.
+
+**Direction.** `event_profile` returns `None` when any member is symbolic (`<…>`), the unknown arm its docstring
+already defines for an unknowable frame, never a length read off the token. Tests: `<DEL:3>` beside `CTT` gives `None`,
+a plain pair is unchanged, and the consumer path that compares profiles withholds rather than reporting a different
+variant.
 
 # Not format scope
 

@@ -39,6 +39,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import httpx
+from just_dna_format.alleles import strand_flip_explains
 from tenacity import retry
 
 from just_dna_enricher.answer_store import AnswerRun, SourceAnswers
@@ -345,8 +346,10 @@ def recover_rsid(
     alleles mix a deletion and an insertion at its own anchor: CFTR F508del (rs113993960) is
     `TCTT/T/TCTTCTT` at GRCh37 7:117199645, one base right of VCF's `ATCT>A` at 117199644 and one left of
     HGVS's 117199646. Asked at either of those, it comes back `none` rather than wrong. A `none` whose
-    note counts overlapping records is therefore a reason to retry at a neighbouring anchor, never a
-    statement that dbSNP records nothing. And without `ref`, a padded indel's VCF position recovers
+    note counts overlapping records is therefore never a statement that dbSNP records nothing; for an
+    indel, or where no record starts at the position, it is a reason to retry at a neighbouring anchor.
+    A record that does start there with other alleles is named with them instead, and a strand flip
+    said where the alleles given are its complement (RM532: a flipped SNV was sent one base right). And without `ref`, a padded indel's VCF position recovers
     whatever record starts there, which is the anchor base's (rs1801178 under F508del): the text says
     so. That is RM31's one-indel-several-spellings problem, and this reports the shorter search rather
     than reconciling frames it was not given (RM444).
@@ -396,17 +399,71 @@ def recover_rsid(
     else:
         query.outcome = "none"
         query._overlapping = len(features)
-        given = " with the alleles given" if wanted_ref is not None or wanted_alts else ""
         query.note = (
             "The search is anchored on the exact position, and an indel is recorded at Ensembl's anchor "
             "only, which may be neither VCF's padded spelling nor HGVS's: a record that is really "
             "there can start a base or more away."
             if not features
-            else f"{len(features)} dbSNP record(s) overlap the position, none starting at it{given}. "
-            f"An indel is recorded at one anchor only: retry at a neighbouring anchor before reading "
-            f"this as absence."
+            else _overlap_note(features, query.start, wanted_ref, alts)
         )
     return query
+
+
+def _overlap_note(features: list[dict], start: int, wanted_ref: str | None, alts: str | None) -> str:
+    """The `none` note when records overlap the position: what overlapped, split by the miss it is (RM532).
+
+    **Two misses had one sentence.** A record that starts at the position with other alleles, and records
+    that overlap without starting there, both got the neighbouring-anchor advice, SNVs included. Followed
+    for a strand-flipped SNV (HFE C282Y asked as `C>T` at its GRCh37 position), it sent the author one base
+    right, where a different variant answers and `recovered` then tells them to author it (S192). So a
+    record that starts here is named with its alleles, and where the alleles given are its other strand
+    the note says a flip may explain it, as `strand_flip_explains` decides it: withheld when an allele
+    cannot be complemented. The outcome stays `none`: which strand the source printed is the author's
+    call. The anchor advice stays for what it is about: an indel given, or no record starting here.
+    """
+    given_alts = [a.strip().upper() for a in (alts or "").split(",") if a.strip()]
+    given = ([wanted_ref] if wanted_ref is not None else []) + given_alts
+    asked = bool(given)
+    starting_here = sorted(
+        (
+            (str(feature["id"]), [str(a).strip().upper() for a in feature.get("alleles") or []])
+            for feature in features
+            if feature.get("start") == start and feature.get("alleles")
+        ),
+        key=lambda pair: pair[0],
+    )
+    # "None starting at it" is false of a record that starts here with other alleles (S192's first
+    # point), so that sentence is kept for the case it describes, and the record is named otherwise.
+    head = f"{len(features)} dbSNP record(s) overlap the position" + (
+        "." if starting_here else ", none starting at it" + (" with the alleles given." if asked else ".")
+    )
+    parts = [head]
+    if starting_here:
+        named = "; ".join(f"{rsid} starts here as {'/'.join(alleles)}" for rsid, alleles in starting_here)
+        given_text = (
+            f"the alleles given were {'/'.join(given)}"
+            if wanted_ref is not None
+            else f"the alt(s) given were {'/'.join(given)}, with no reference allele"
+        )
+        parts.append(f"{named}; {given_text}.")
+        flipped = [
+            rsid
+            for rsid, alleles in starting_here
+            if strand_flip_explains("/".join(given), alleles[0], ",".join(alleles[1:]))
+        ]
+        if flipped:
+            parts.append(
+                f"The alleles given are the other strand of {', '.join(flipped)}'s: a strand flip in the "
+                f"source may explain the miss. Whether it does is the source's to say, so this stays "
+                f"`none`."
+            )
+    indel_given = any(len(allele) != 1 for allele in given)
+    if not starting_here or indel_given:
+        parts.append(
+            "An indel is recorded at one anchor only: retry at a neighbouring anchor before reading "
+            "this as absence."
+        )
+    return " ".join(parts)
 
 
 @dataclass

@@ -120,8 +120,14 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   dbSNP row carried by any lap that does not ask dbSNP live), K2 a patch on main, 3 known issues for 0.13, OP4 into
   RM524. No third round. K1 (4d2e5514) and K2 (8fc8d69a) landed; the cut waits on desk #698 and cut prep.
   RM531 0.13 (sibling function), RM532 patch, RM533 warning patch + drafted rows the even minor after 0.12.
-  **Owed next:** RM533's spelling probe (`<DEL:3>` vs anchored, F508del vs a padded `ATCT>A`, under docs/probes/);
-  #694, #709 open; v0.1.329 reflection.
+  **2026-12-12 (unattended):** RM533 probe done (7d838189): spelling C decided; the carrier rows wait on two items
+  the lead was asked to file (649512456, wait:): placement at a mirrored del/dup rsID site (a minor) and
+  `event_profile`'s symbolic guard (a patch). RM534, RM535 sized as patches (17a092be; RM535 takes the loader's
+  semantics), triage told. Lead's cut prep on cut/0.12 (48fd9b6d, 067a0c03); the cut waits on desk #698 (the person's).
+  **Later, 2026-12-12:** the lead filed them as RM536 and RM537 (f1a6267f); sized in a4f685f1: RM536 0.13 (15 items
+  there now), RM537 a patch on main for triage (told, 649512956); RM533's status names both. Probe scratch deleted.
+  **Owed next:** nothing of the pm's blocks the 0.12 cut (desk #698, the person's upload, and the lead's cut steps).
+  At the 0.12 publish: open 0.13's scope and its interview at once. #694, #709, #605 open, unmoved.
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
   commit those blobs through a temporary `GIT_INDEX_FILE`, then `git reset -q -- PATHS` (only when the shared index had
   nothing staged for them). Used twice today; peers' hunks stayed in the tree.
@@ -220,9 +226,8 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 - reflected 2026-12-10: v0.1.287 (handed steps, self-counting wakes, claim-first): neutral; one note, four important
   all-posts for other seats sat unacked ~60 h across a reset; kit #1074.
 - reflected 2026-12-02: v0.1.274 (covered steps, done-means-works, reset, post scoping): neutral to good; kit #825.
-- reflect after 2026-12-11: classes/base/BASE.md as of v0.1.329 (an issue or desk item named for a person is a
-  link; the person's corrections go to the shared CORRECTIONS.md; a turn that only read counts itself; a leaked secret's
-  rotate notice carries the six-mark gate). Read 2026-12-04 as adversary, no concern: RMn names are not forge items.
+- reflected 2026-12-12: v0.1.329 (links, CORRECTIONS.md, self-counting reads, the rotate gate): neutral to good; 34
+  posts, 5 item numbers all linked; the self-count fired once against 12 button presses; kit #1173.
 - **RM442 filed 2026-11-14** (0d84b3d6), the lead's ask: the AlphaGenome licence rows' three strings, a patch on
   `main`; caution sent on the AVI bar (June 2025 Output Terms' restriction 2 may still bind a downstream holder).
 - **0.8's scope, agreed 2026-11-04.**

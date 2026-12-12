@@ -16,6 +16,8 @@ from just_dna_enricher.clingen import (
     enrich_dosage_sensitivity,
     parse_curation_list,
 )
+from just_dna_enricher.constraint_build import build_snapshot
+from just_dna_enricher.gene_metrics import enrich_gene_metrics
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.layout import SOURCES_CSV, preferred_spelling
 from just_dna_format.sources import SourceRow
@@ -25,6 +27,7 @@ from just_dna_format.vocab import DOSAGE_SENSITIVITY_BY_CODE, VALID_DOSAGE_SENSI
 #: spelling in 0.6 (RM51) and the older one retires at 1.0, so a literal here would pin a test
 #: to whichever spelling happened to be current when it was written.
 _LICENCE_CSV = preferred_spelling(SOURCES_CSV)
+_ASSETS = Path(__file__).resolve().parents[2] / "assets"
 
 # Columns and values transcribed from ClinGen_gene_curation_list_GRCh38.tsv (2026-08-01 release).
 _CURATION_TSV = "#ClinGen Gene Curation Results\n#01 Aug,2026\n#Genomic Locations are reported on GRCh38 (hg38): GCF_000001405.36\n#Gene Symbol\tGene ID\tHaploinsufficiency Score\tHaploinsufficiency Description\tTriplosensitivity Score\tTriplosensitivity Description\nBRCA1\t672\t3\tSufficient evidence for dosage pathogenicity\t0\tNo evidence available\nA4GALT\t53947\t30\tGene associated with autosomal recessive phenotype\t0\tNo evidence available\nHBB\t3043\t40\tDosage sensitivity unlikely\tNot yet evaluated\t\nMTHFR\t4524\t0\tNo evidence available\tNot yet evaluated\t"
@@ -246,3 +249,27 @@ def test_recording_clingen_does_not_clobber_another_sources_row(tmp_path: Path) 
         ("clingen", "annotation"),
     }
     assert {r.source: r.commercial_use for r in written} == {"cpic": False, "clingen": True}
+
+
+def test_a_second_gene_metrics_pass_does_not_declare_clingen_at_its_layer(tmp_path: Path) -> None:
+    """RM534 (S194): which licence rows a module carries may not depend on how many times the tools ran.
+
+    The gnomAD pass labelled every source in the merged table, so after ClinGen's dosage pass had
+    merged its rows in, a second gnomAD pass recorded `clingen` at layer `gene_metrics`, a source it
+    never consulted. Both passes, twice, and the `(source, layer)` set read after each lap. Red on the
+    old hook: lap 2 added `("clingen", "gene_metrics")`.
+    """
+    constraint_cache = tmp_path / "constraint"
+    build_snapshot(_ASSETS / "gnomad_v4.1_constraint_slice.tsv", constraint_cache)
+    spec = _spec(tmp_path, ["BRCA1"])
+
+    def lap() -> set[tuple[str, str]]:
+        enrich_gene_metrics(spec, offline=True, constraint_cache=constraint_cache)
+        enrich_dosage_sensitivity(spec, curation_text=_CURATION_TSV)
+        written, errors, _ = _load_csv_rows(spec / _LICENCE_CSV, SourceRow, _LICENCE_CSV)
+        assert not errors
+        return {(r.source, r.layer) for r in written}
+
+    first = lap()
+    assert first == {("gnomad", "gene_metrics"), ("clingen", "annotation")}
+    assert lap() == first
