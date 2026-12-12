@@ -177,7 +177,7 @@ stays unread, named in the report. NCBI's `GCF_000001405.40` binds all 25 primar
 GRCh38 FASTA does: Ensembl's whole-genome `Homo_sapiens.GRCh38.dna.primary_assembly.fa` binds 10 of 25
 (4, 5, 8, 11, 14, 15, 18, 19, 20 and MT, measured 2026-12-07), and UCSC's `hg38.fa` 10 of 25 (measured
 2026-11-27), so an offline run given either leaves the other 15 contigs unread. Online (no `--offline`),
-since 0.11.1 those 15 are read from seqrepo instead, as a run with no FASTA reads them, and the report
+since 0.12 those 15 are read from seqrepo instead, as a run with no FASTA reads them, and the report
 says `compared N row(s) against local FASTA, and seqrepo for the contigs it does not bind` (RM504). The cause is the assembly's spelling:
 GRCh38 carries 99 IUPAC ambiguity codes (letters other than A, C, G, T and N), all on those 15, and both files
 write N there; with those 99 bases read as N, each file equals NCBI's on every contig (measured 2026-12-10). The
@@ -509,7 +509,7 @@ COMPILE FAILED: history_demo
 ```
 
 The run also writes a `dbsnp` row into the licence table (public domain; NCBI asks to be cited).
-[INTEGRATION_0_11.md § 1.1](INTEGRATION_0_11.md#11-offline-placement-of-merged-and-unsupported-rsids-rm501-s181)
+[INTEGRATION_0_11.md § 1.1](history/INTEGRATION_0_11.md#11-offline-placement-of-merged-and-unsupported-rsids-rm501-s181)
 has the rest: ambiguous merges, the reasons a miss is given, and a damaged snapshot.
 
 Since 0.12 an online run reads the lane too (RM515). dbSNP's live service still serves `rs2152382691`, with no

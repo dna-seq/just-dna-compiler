@@ -2,7 +2,7 @@
 
 **Draft.** Opened on the `0.12` branch when RM515 landed the minor's first old-reader break (2026-12-10); § 2 to § 4
 were drafted on 2026-12-12 before review round 2's placement, and the cut finishes the note in the shape of
-[INTEGRATION_0_11.md](INTEGRATION_0_11.md), for the same four consumers: **just-dna-registry**, **just-dna-lite**, **just-dna-pipelines** (inside just-dna-lite) and
+[INTEGRATION_0_11.md](history/INTEGRATION_0_11.md), for the same four consumers: **just-dna-registry**, **just-dna-lite**, **just-dna-pipelines** (inside just-dna-lite) and
 **just-module-creator**.
 
 **What 0.12 is.** An even minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac), scoped in

@@ -89,9 +89,10 @@ full map of `docs/` with a grep hint per file.
   [`docs/ENRICHER.md`](docs/ENRICHER.md) — one reference per tier.
 - [`docs/MODULE_LIFECYCLE.md`](docs/MODULE_LIFECYCLE.md) — origin → publish → a consumer's join, and
   what a second pass moves.
-- [`docs/INTEGRATION_0_11.md`](docs/INTEGRATION_0_11.md) — the surface delta a consumer upgrading from
-  0.10.0 checks against, with the old-reader breaks, the upgrade order and the known issues 0.11 ships
-  with; the current release is 0.11.0. The earlier notes are archived: 0.9.0 → 0.10 is
+- [`docs/INTEGRATION_0_12.md`](docs/INTEGRATION_0_12.md) — the surface delta a consumer upgrading from
+  0.11.0 checks against, with the old-reader breaks, the upgrade order and the known issues 0.12 ships
+  with; the current release is 0.12.0. The earlier notes are archived: 0.10.0 → 0.11 is
+  [`INTEGRATION_0_11.md`](docs/history/INTEGRATION_0_11.md), 0.9.0 → 0.10 is
   [`INTEGRATION_0_10.md`](docs/history/INTEGRATION_0_10.md), 0.8.10 → 0.9 is
   [`INTEGRATION_0_9.md`](docs/history/INTEGRATION_0_9.md), 0.7 → 0.8 is
   [`INTEGRATION_0_8.md`](docs/history/INTEGRATION_0_8.md), 0.6.6 → 0.7 is

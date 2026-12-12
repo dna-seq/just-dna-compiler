@@ -337,7 +337,7 @@ rule you used before for that case.
 0.11 is a fixes release. A recompile under it moves `artifact.digest` but no `content_signature`: every placement
 struct (`resolution_loci`, and `proxy_loci` in `studies.parquet`) gains `dbsnp_history_release`, and
 `literature.parquet` gains `supplementary_files`. Both are null on everything a 0.10 enrichment wrote
-([INTEGRATION_0_11.md](INTEGRATION_0_11.md) § 1.8). A 0.10 `just-dna-format` refuses a `resolution.csv` or
+([INTEGRATION_0_11.md](history/INTEGRATION_0_11.md) § 1.8). A 0.10 `just-dna-format` refuses a `resolution.csv` or
 `literature.csv` that fills either column, so raise the format tier first, as before. What a module can now carry:
 
 - **`dbsnp_history_release`** on a placement: the dbSNP history release that placed an rsID dbSNP merged into another
@@ -364,15 +364,15 @@ gene_validity.csv False
 ('RM501', 'RM502', 'RM508')
 ```
 
-## 8. What 0.12 adds
+## 8. What 0.12 adds, and what to re-derive
 
-0.12 is open on its branch, and [its upgrade note](INTEGRATION_0_12.md) is a draft until the cut. Three things
-reach a consumer:
+A recompile under 0.12 moves nothing: on all 22 reference modules the `artifact.digest` and `content_signature`
+are the ones 0.11.0 wrote, and `needs_recompile(stamp, "0.12.0")` answers `False` on every axis for a 0.11.0 stamp
+([INTEGRATION_0_12.md](INTEGRATION_0_12.md) § 1). Three things reach a consumer:
 
-- **One old-reader break.** The enricher's rsID check can record a new warning code,
-  `rsid_served_without_placement`, which a 0.11 `just-dna-format` refuses in `compilation.warnings_summary`.
-  Raise the format tier first, as before. Recompiled under 0.12, `apoe_epsilon` and `apoe_klvs_meta` keep the
-  `artifact.digest` they had under 0.11.
+- **Two new warning codes in the shared vocabulary**, `rsid_served_without_placement` and `rsid_currency_disagrees`.
+  Both are the enricher's findings, and no 0.12 compile writes either into `compilation.warnings_summary`, but a
+  0.11 `just-dna-format` refuses either name there. Raise the format tier first, as before.
 - **`panel_provenance.genes_unmatched`** keeps a gene until a row under the block's `significance` names it, where
   0.11 took one off for any row (RM517). The list is written when the panel is drafted, so a recompile moves no
   block.
@@ -395,16 +395,37 @@ None
 The table holds GRCh38's 25 primary accessions only, so a GRCh37 accession such as `NC_000017.10` answers
 `None`. [SCHEMAS.md](SCHEMAS.md#allele-identity--the-vrs-allele-id-05) has it beside `REFGET_GRCh38`.
 
+What to re-derive, asked offline as before:
+
+```python
+from just_dna_enricher.derivation_records import needs_rederive, rederive_reasons
+
+for table in ("resolution.csv", "sources.csv", "clinical_assertions.csv", "literature.csv"):
+    print(table, needs_rederive("0.11.0", "0.12.0", table))
+print(rederive_reasons("0.11.0", "0.12.0", "resolution.csv").changes[0][1].items)
+```
+
+```text
+resolution.csv True
+sources.csv True
+clinical_assertions.csv True
+literature.csv False
+('RM504', 'RM515', 'RM525')
+```
+
+`clin_sig_concordance.csv` and `clin_sig_authority_calls.csv` answer `True` too, for the same ClinVar change as
+`clinical_assertions.csv` (RM518); the integration note says what each correction moves.
+
 ## Where to go next
 
 - **[SCHEMAS.md](SCHEMAS.md)** — every model, every column, the vocabularies and the hash family.
 - **[MODULE_LIFECYCLE.md](MODULE_LIFECYCLE.md)** — where a module comes from and what a second version
   moves.
 - **[FAQ.md](FAQ.md)** — settled questions, keyed by the question you would actually ask.
-- **[Upgrading to 0.12](INTEGRATION_0_12.md)** (draft) — the 0.11 → 0.12 surface delta as it lands, finished at
-  the cut.
-- **[Upgrading to 0.11](INTEGRATION_0_11.md)** — the 0.10.0 → 0.11 surface delta, the old-reader breaks,
-  the upgrade order and the known issues 0.11.0 ships with.
+- **[Upgrading to 0.12](INTEGRATION_0_12.md)** — the 0.11.0 → 0.12 surface delta, the old-reader breaks,
+  the upgrade order and the known issues 0.12.0 ships with.
+- **[Upgrading to 0.11](history/INTEGRATION_0_11.md)** (archived) — the 0.10.0 → 0.11 surface delta, the
+  old-reader breaks and the known issues 0.11.0 shipped with.
 - **[Upgrading to 0.10](history/INTEGRATION_0_10.md)** (archived) — the 0.9.0 → 0.10 surface delta, the
   old-reader breaks and the known issues 0.10.0 shipped with.
 - **[Upgrading to 0.9](history/INTEGRATION_0_9.md)** — the 0.8.10 → 0.9 surface delta, the upgrade order, and

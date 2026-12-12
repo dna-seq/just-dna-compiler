@@ -5,7 +5,7 @@ the items that joined it while it was open, and the pm's placements. It is kept 
 in and why. Every item 0.11 scoped shipped but RM496's second half, and each record is in
 [ROADMAP_HISTORY.md § The 0.11 minor](../ROADMAP_HISTORY.md#the-011-minor) with its `**Residuals**`; RM500, RM502's
 parts 1–3 and RM503, patches from `main`, and RM505 and RM508, patches built for the cut, shipped inside it. The known
-issues 0.11 ships with are in [INTEGRATION_0_11.md § 4](../INTEGRATION_0_11.md#4-known-issues).
+issues 0.11 ships with are in [INTEGRATION_0_11.md § 4](INTEGRATION_0_11.md#4-known-issues).
 
 **Where its contents went.** RM496, whose honest half shipped and whose supplement search is 0.12's, the methylation
 minor and everything after it (the VCF 4.4 items, the vocabulary residue, RM149, RM84 and RM67) moved to

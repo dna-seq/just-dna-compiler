@@ -874,7 +874,7 @@ and on the other 15 they write N where GRCh38 carries an IUPAC ambiguity code (9
 is the whole difference: with those sites read as N, each equals NCBI's `GCF_000001405.40` (S184, measured
 2026-12-10).
 
-**Online, a contig the FASTA does not bind is read from seqrepo (RM504, 0.11.1).** Without `offline`, a
+**Online, a contig the FASTA does not bind is read from seqrepo (RM504, 0.12).** Without `offline`, a
 primary contig whose identity check fails (`absent` or `digest_mismatch`) is read from `DEFAULT_SEQREPO_URI`,
 so a run given a partial FASTA reads no less than a run given none: Ensembl's or UCSC's file answers its 10
 contigs and seqrepo the other 15. The seqrepo proxy is built at the first such read and never for a bound

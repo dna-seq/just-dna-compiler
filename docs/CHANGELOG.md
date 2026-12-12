@@ -223,7 +223,7 @@ RM482), RM469's registry of every emitted enricher text, RM459's proxy gene look
 RM496's honest half (a `fulltext` miss settles only on an article with no supplementary files), RM501's offline
 placement of merged and unsupported rsIDs from the new `dbsnp_history` lane, and RM502's ambiguous-rsID rules. Parts
 1–3 of RM502, RM500 and RM503, patches built on `main` after the 0.10.0 publish, ride the cut, and so do RM505 and
-RM508, patches built for it. The upgrade note is [INTEGRATION_0_11.md](INTEGRATION_0_11.md). Publishing to PyPI is the
+RM508, patches built for it. The upgrade note is [INTEGRATION_0_11.md](history/INTEGRATION_0_11.md). Publishing to PyPI is the
 maintainer's, and the tag `v0.11.0` follows it; `0.11` merges into `main` at this cut.
 
 - **Versions and floors (one number per cut):** all three packages are `0.11.0`, every intra-workspace floor (and the
@@ -232,23 +232,23 @@ maintainer's, and the tag `v0.11.0` follows it; `0.11` merges into `main` at thi
 - **Old-reader breaks: raise the format floor first.** One new closed-vocabulary member, the warning code
   `rsid_ambiguous_one_variant`, listed by a test against `v0.10.0`; two new optional fields on `extra="forbid"`
   models (`ResolutionRow.dbsnp_history_release`, `LiteratureRow.supplementary_files`), which a 0.10 format reader
-  refuses in a row that fills them. [INTEGRATION_0_11 § 1.0](INTEGRATION_0_11.md#10-what-a-010-reader-refuses) has
+  refuses in a row that fills them. [INTEGRATION_0_11 § 1.0](history/INTEGRATION_0_11.md#10-what-a-010-reader-refuses) has
   them.
 - **Behaviour change:** a module citing an rsID dbSNP lists as unsupported now refuses in both modes, since an offline
-  enrichment records it `withdrawn` ([INTEGRATION_0_11 § 1.2](INTEGRATION_0_11.md#12-behaviour-change-a-module-citing-a-dbsnp-unsupported-rsid-refuses-in-both-modes)).
+  enrichment records it `withdrawn` ([INTEGRATION_0_11 § 1.2](history/INTEGRATION_0_11.md#12-behaviour-change-a-module-citing-a-dbsnp-unsupported-rsid-refuses-in-both-modes)).
 - **The release record** (`RELEASE_RECORDS["0.11.0"]`, measured from 0.10.0 with polars 2.2.0 on both sides):
   `parquet_schema` and `parquet_bytes` move on 20 of the 22 reference modules (`dbsnp_history_release` in every
   placement struct, `supplementary_files` in `literature.parquet`), every other axis 0/22; `sweep --release 0.11.0`
   green at 8a53d7d6, after RM502 part 4.
 - **The derivation record** (`DERIVATION_RECORDS["0.11.0"]`): `needs_rederive("0.10.0", "0.11.0", table)` is `True`
   for `resolution.csv`, `sources.csv` and `literature.csv`, `False` elsewhere
-  ([INTEGRATION_0_11 § 1.8](INTEGRATION_0_11.md#18-what-a-recompile-moves)).
+  ([INTEGRATION_0_11 § 1.8](history/INTEGRATION_0_11.md#18-what-a-recompile-moves)).
 - **The new lane:** `dbsnp_history` (dbSNP build 157's merged and unsupported archives) is on the hub as
   `just-dna-seq/dbsnp_history`, label `dbsnp_157`; its LFS digests match the verified build.
   [ENRICHING.md](ENRICHING.md#merged-and-unsupported-rsids-offline-the-dbsnp_history-lane) runs it end to end.
 - **Reviews:** two review rounds ran on the branch (2026-12-07 and 2026-12-08); neither found a blocker, and their
   fixes are the "review round" entries below.
-- **Known issues** ([INTEGRATION_0_11 § 4](INTEGRATION_0_11.md#4-known-issues)), each filed for the next minor: RM506,
+- **Known issues** ([INTEGRATION_0_11 § 4](history/INTEGRATION_0_11.md#4-known-issues)), each filed for the next minor: RM506,
   RM507, RM509, RM510, and RM511 to RM513, which carry RM502's and RM481's residuals. None returns a wrong answer.
 - **Residuals:** `ROADMAP_0_11.md` closed into [history/](history/ROADMAP_0_11.md); the items' records are in
   [ROADMAP_HISTORY § The 0.11 minor](ROADMAP_HISTORY.md#the-011-minor), each with its `**Residuals**`.

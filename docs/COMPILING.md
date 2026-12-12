@@ -201,7 +201,7 @@ about says so; one it was asked about says "dbSNP history was read and supplied 
 ```
 
 The pinned phrases of all three are in [COMPILER.md](COMPILER.md)'s warning-text catalogue, and
-[INTEGRATION_0_11.md](INTEGRATION_0_11.md) § 1.1 to § 1.3 has the whole change.
+[INTEGRATION_0_11.md](history/INTEGRATION_0_11.md) § 1.1 to § 1.3 has the whole change.
 
 ## New tables in 0.8
 
@@ -317,7 +317,7 @@ contradicts the size's sign warns, here `increase` on a row whose odds ratio is 
   "compilation": {
     "compile_success": true,
     "compiled_by": null,
-    "compiler_version": "just-dna-compiler 0.11.0",
+    "compiler_version": "just-dna-compiler 0.12.0",
     "toolchain": {"polars": "2.2.0", "python": "3.14.8"},
     "warnings": ["…"]
   }

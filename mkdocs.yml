@@ -248,7 +248,7 @@ nav:
   # otherwise.
   - Upgrading:
       - "0.11 → 0.12 (draft)": INTEGRATION_0_12.md
-      - "0.10 → 0.11": INTEGRATION_0_11.md
+      - "0.10 → 0.11 (archived)": history/INTEGRATION_0_11.md
       - "0.9 → 0.10 (archived)": history/INTEGRATION_0_10.md
       - "0.8 → 0.9 (archived)": history/INTEGRATION_0_9.md
       - "0.7 → 0.8 (archived)": history/INTEGRATION_0_8.md
@@ -307,6 +307,7 @@ not_in_nav: |
   !history/INTEGRATION_0_8.md
   !history/INTEGRATION_0_9.md
   !history/INTEGRATION_0_10.md
+  !history/INTEGRATION_0_11.md
   probes/
   proposals/
   seats/
