@@ -321,6 +321,9 @@ Filed since round 2, open at the cut:
   rsIDs (RM533's rows half, 0.13), and those rows wait on a `pharm_variants` row with a mirrored insertion and deletion
   at one position being placed (RM536, 0.13).
 - **`alleles.event_profile` counts VCF's `*` and `.` as one-base alleles** (RM538, a patch; RM537's residual).
+- **A ClinVar draft can leave a variant with no study row**: RM495 step 3 leaves out a submitter's
+  assertion-method citation, and when that was a variant's only citation no `studies.csv` row names it. Only the
+  draft report says so; the compiler warns on such a variant from 0.13 (desk #694's answer, D2; RM539, 0.13).
 
 Carried from 0.11, each re-read against 0.12's code at the cut (2026-12-12) and still present; O1 widened RM509:
 

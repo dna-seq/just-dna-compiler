@@ -69,7 +69,7 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 - **Known issues** ([INTEGRATION_0_12 § 4](INTEGRATION_0_12.md#4-known-issues)), each carried by an `RMn`: from round 1,
   RM521, RM522, RM523 and RM527 (0.13) and RM524 (parked); from round 2, RM528, RM529 and RM530 (0.13); carried
   from 0.11, RM506, RM507, RM509, RM511, RM512 and RM513 (0.13), and RM510, RM388 and RM390 (parked); filed since,
-  RM531, RM533's rows half and RM536 (0.13) and RM538 (a patch).
+  RM531, RM533's rows half, RM536 and RM539 (0.13) and RM538 (a patch).
 - **Residuals:** <!-- cut-release: fill -->
 - **Gates at the cut:** <!-- cut-release: fill -->
 
