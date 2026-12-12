@@ -295,7 +295,7 @@ Findings from the measurement:
 
 ## RM69 — `resolution_signature` is not a round-trip invariant when the positional fill is skipped
 
-**Severity** low · **Status** **gated on [RM15](#rm15--build-agnostic-identity--multi-build-support),
+**Severity** low · **Status** **decided 2026-12-12 (the pm): done in v0.8.0 by RM364, residuals: RM15; the move to ROADMAP_HISTORY is the lead's records pass** (the decision is at the end of this entry). Before it: **gated on [RM15](#rm15--build-agnostic-identity--multi-build-support),
 moved here from `ROADMAP_0_7.md` ([now closed](history/ROADMAP_0_7.md)) on 2026-08-27** — the repair itself needs no major, but
 every route to it before RM15 lands is refused below, so 1.0 is the release that decides it. Until then
 it is a documented limit of Principle 7 on non-GRCh38 modules, not a breach · **Owner** compiler ·
@@ -401,6 +401,33 @@ row), there is no `resolution.parquet`, and the comparison is kept. The fifth re
 stable hash over unplaced rows, does not reach it either: the rows stay unplaced and the manifest says so
 on both laps, in `positional_rows_placed` and the joinability warning. What is left of this entry is the
 fill itself, which is RM15's. Whether that is still an item or is now RM15 alone is the pm's to decide.
+
+### Decided 2026-12-12 (the pm): RM69 is done, and the fill is RM15's alone
+
+**Closed as done in v0.8.0 by RM364. Residuals: RM15** (the positional fill off GRCh38, which RM15's "What lands
+with it" list already names; RM15 is the item that carries it).
+
+- **The title's defect is gone, and a test holds it.** `test_reference_example_round_trips_to_a_fixed_point` asserts
+  `resolution_signature` equal from the first lap on every reference example, with no build-derived exemption; its
+  `cyp2c9_warfarin_grch37` case passed at `097cd237` (run 2026-12-12). The three `source=manual` rows this entry
+  feared losing come back off `resolution_loci`, so nothing authored or hand-curated is lost across a round trip
+  either.
+- **What is left is not this entry's defect.** The fill being skipped off GRCh38 is a feature gap (identity minting
+  is GRCh38-only), and that gap is RM15's scope, not a round-trip limit. An entry kept open for it would describe a
+  symptom the tests show is fixed.
+- **The 2026-08-27 argument for keeping it open is answered.** It feared that closing retires the record of five
+  refused repairs just as RM15 arrives. A closed entry moves whole to ROADMAP_HISTORY, RM_TOC keeps its row, and
+  RM15's bullet links it, so whoever builds RM15 still reaches the five refusals in one click. RM364's repair is
+  none of the five, as the addendum above says. That 2026-08-27 call was a session's reasoning, not the
+  maintainer's words, so this reverses no decision of theirs.
+- **Rejected: keep it open until RM15 lands.** It costs nothing to build, but it leaves a 1.0 entry claiming a
+  P7 limit the sweep disproves, and the "third class" paragraph at the top of this file keeps citing a case that no
+  longer exists.
+
+**For the lead's records pass:** move this entry to ROADMAP_HISTORY under v0.8.0; mark its RM_TOC row closed; RM15's
+bullet "closes outright" becomes "closed in v0.8.0 by RM364; the fill stays here"; the "third class" paragraph at the
+top of this file names RM69 as the case it was, and needs a live example or a past tense; MODULE_LIFECYCLE § 6
+(line ~707) already says it in the past tense but links RM69's anchor in this file, which moves with the entry.
 
 ---
 
