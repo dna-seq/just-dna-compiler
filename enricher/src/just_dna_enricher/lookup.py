@@ -622,6 +622,7 @@ def _check_rsid_currency(
             historical.state,
             historical.current,
         ):
+            hint.rsid_status = status
             hint.findings.append(
                 Finding(
                     None,

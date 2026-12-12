@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-12 — 0.12 review round 2, K1: a recorded live dbSNP answer survives an unanswered check (a minor, for 0.12)
+
+If dbSNP previously placed an rsID its archive lists as unsupported, a merge or re-derivation
+keeps its recorded rows and their licence attribution during an eutils outage, offline, or with
+rsID verification off. This also covers a live dbSNP answer that placed the id off the primary
+assembly and left Ensembl's coordinate on the row. If a later live check confirms the withdrawal,
+the archived alleles and withdrawal status replace the live placement together. When live dbSNP
+places an id the archive says was merged, lookup returns the live status and reports the historical merge.
+
 ## 2026-12-11 — 0.12 review round 1, O1: dbSNP history gives the same withdrawal in lookup and enrichment (a minor, for 0.12)
 
 An rsID listed as unsupported now gets the same archived resolution row even when Ensembl places

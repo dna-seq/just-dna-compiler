@@ -119,6 +119,7 @@ CARRY_REASONS: frozenset[str] = frozenset(
         "unreachable",
         "rejected",
         "withdrawal_undecided",
+        "resupport_undecided",
         "not_re_answered",
     }
 )
@@ -139,6 +140,8 @@ CARRY_SENTENCES: dict[str, str] = {
     "withdrawal_undecided": "recorded as withdrawn from dbSNP, and nothing this run read decides it (no "
     "dbSNP history lane, and dbSNP was not asked or served the id without a placement), so the recorded "
     "withdrawal stands; install the lane with `just-dna-enricher cache pull --only dbsnp_history` and re-run",
+    "resupport_undecided": "dbSNP previously reported these rsIDs live after the archived withdrawal. "
+    "To check that answer, re-run online with rsID verification enabled",
     "not_re_answered": "not re-answered this run, for a reason the run did not record; re-run to re-ask them",
 }
 

@@ -761,6 +761,27 @@ def test_lookup_reports_both_when_eutils_and_history_disagree(
     )
 
 
+def test_lookup_reports_live_status_and_historical_merge(
+    history: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old = "rs869312410"
+    [target] = targets(old)
+    uid = old.removeprefix("rs")
+    monkeypatch.setitem(_ESUMMARY, uid, {**_ESUMMARY["334"], "uid": uid, "snp_id": int(uid)})
+    client = _RecordedSnp()
+    snap = _snapshot(tmp_path / "ens", [("11", 5227002, "T", "A", old)])
+    hint = lookup_variant(
+        rsid=old, ensembl_cache=snap, dbsnp_history_cache=history, clients=LookupClients(eutils=client)
+    )
+    [expected] = check_rsids([old], client=client, dbsnp_history_cache=history)
+    assert hint.rsid_status is not None
+    assert hint.rsid_status.state == expected.state == "live"
+    assert any(
+        "eutils reports" in f.message and "dbsnp_history reports" in f.message and target in f.message
+        for f in hint.findings
+    )
+
+
 def test_both_modes_write_the_history_row(
     history: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1099,3 +1120,105 @@ def test_a_live_record_placing_nothing_on_the_primary_assembly_keeps_ensembls_pl
     assert (row.chrom, row.start, row.ref, row.alts) == site
     assert row.status == "resolved" and row.rsid_status == "live"
     assert {w.warning.code for w in result.rsid_warnings} == {"rsid_currency_disagrees"}
+
+
+@pytest.fixture(params=["dbsnp", "cache"], ids=["primary", "off-primary"])
+def resupported_source(request: pytest.FixtureRequest, history: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    table = history / "data/unsupported.parquet"
+    pl.read_parquet(table).filter(pl.col("rs") == int(_UNSUPPORTED[2:])).with_columns(
+        pl.lit(334).alias("rs")
+    ).write_parquet(table)
+    if request.param == "cache":
+        monkeypatch.setitem(_ESUMMARY["334"], "spdi", "NT_187633.1:100:T:A")
+        monkeypatch.setitem(_ESUMMARY["334"], "chrpos", "NT_187633.1:101")
+    return request.param
+
+
+@pytest.mark.parametrize("prefer_history", [True, False], ids=["history-first", "placement-first"])
+@pytest.mark.parametrize("rederive", [False, True], ids=["merge", "rederive"])
+@pytest.mark.parametrize("lap", ["up", "outage", "offline", "verify-off"])
+def test_recorded_resupport_on_the_next_lap(
+    tmp_path: Path,
+    history: Path,
+    resupported_source: str,
+    prefer_history: bool,
+    rederive: bool,
+    lap: str,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setattr(dbsnp_history, "_PREFER_HISTORY_OVER_PLACEMENT", prefer_history)
+    spec = spec_for(tmp_path, "rs334", genotype="A/A")
+    (spec / "studies.csv").write_text("rsid,pmid\nrs334,9545397\n")
+    snapshot_site = ("6", 56464724)
+    snap = _snapshot(tmp_path / "ens", [(*snapshot_site, "T", "A", "rs334")])
+    options = {"ensembl_cache": snap, "dbsnp_history_cache": history}
+    first = _online(
+        spec,
+        tmp_path,
+        verify_rsids=True,
+        rederive=True,
+        clients=LookupClients(eutils=_RecordedSnp()),
+        **options,
+    )
+    chrom, pos = _ESUMMARY["334"]["chrpos"].split(":")
+    expected_site = (chrom, int(pos)) if resupported_source == "dbsnp" else snapshot_site
+    assert {(r.rsid, r.rsid_status, r.source, r.chrom, r.start) for r in first.rows} == {
+        ("rs334", "live", resupported_source, *expected_site)
+    }
+    assert not validate_spec(spec).errors
+    built = compile_module(spec, tmp_path / "first")
+    assert built.success, built.errors
+    recorded = {tuple(row.model_dump().items()) for row in first.rows}
+    licences = sources(spec)
+    table = spec / "resolution.csv"
+    original = table.read_bytes().replace(b",live,", b',"live",')
+    table.write_bytes(original)
+    caplog.clear()
+    client = {"up": _RecordedSnp, "outage": _SnpOutage}.get(lap, _NeverAsked)()
+    second = _online(
+        spec,
+        tmp_path,
+        rederive=rederive,
+        offline=lap == "offline",
+        verify_rsids=lap != "verify-off",
+        clients=LookupClients(eutils=client),
+        **options,
+    )
+    for row in [*first.rows, *second.rows]:
+        assert (row.rsid_status, row.source, row.chrom, row.start) != ("withdrawn", "dbsnp", chrom, int(pos))
+    assert {tuple(row.model_dump().items()) for row in second.rows} == recorded
+    assert sources(spec) == licences
+    assert not validate_spec(spec).errors
+    built = compile_module(spec, tmp_path / "second")
+    assert built.success, built.errors
+    if lap != "up":
+        assert table.read_bytes() == original
+    if rederive and lap != "up":
+        carried = [m for m in caplog.messages if "kept the recorded rows" in m and "rs334" in m]
+        if lap == "outage":
+            assert any("re-run when the link answers" in m for m in carried)
+        else:
+            assert any("re-run online with rsID verification enabled" in m for m in carried)
+
+
+@pytest.mark.parametrize("rederive", [False, True], ids=["merge", "rederive"])
+def test_live_confirmation_of_withdrawal_replaces_the_recorded_placement(
+    tmp_path: Path, history: Path, resupported_source: str, rederive: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec = spec_for(tmp_path, "rs334", genotype="A/A")
+    snap = _snapshot(tmp_path / "ens", [("6", 56464724, "T", "A", "rs334")])
+    options = {
+        "ensembl_cache": snap,
+        "dbsnp_history_cache": history,
+        "verify_rsids": True,
+        "clients": LookupClients(eutils=_RecordedSnp()),
+    }
+    first = _online(spec, tmp_path, rederive=True, **options)
+    assert {(r.rsid_status, r.source) for r in first.rows} == {("live", resupported_source)}
+    monkeypatch.setitem(_ESUMMARY["334"], "chrpos", "")
+    monkeypatch.setitem(_ESUMMARY["334"], "spdi", "")
+    baseline = spec_for(tmp_path / "baseline", "rs334", genotype="A/A")
+    expected = _online(baseline, tmp_path, **options)
+    assert {r.rsid_status for r in expected.rows} == {"withdrawn"}
+    assert _online(spec, tmp_path, rederive=rederive, **options).rows == expected.rows
