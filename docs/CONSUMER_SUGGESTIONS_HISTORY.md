@@ -235,6 +235,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S194** a second `gene_metrics` pass records ClinGen at layer `gene_metrics`, from the merged table — filed RM534, a patch (proposed)
 - **S195** `inspect_rows` passes a blank defaulted cell the compile's loader refuses (0 lint errors, 9 loader) — filed RM535, a patch (proposed)
 - **S196** the ClinGen dosage pass adds a row per gene per export date — filed RM540, a patch (proposed)
+- **S197** a pulled lane whose bytes rotted on disk still reads current; nothing compares a pull's files with the hub — filed RM541, a minor (proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -9471,3 +9472,58 @@ changed ratings still add a row. (b) would need a label family RM373 does not re
 without stopping it. Rows already duplicated stay until deleted by hand (a re-run never shortens a table). Meanwhile:
 keep the newest row per gene, and run the dosage pass only when you mean to take a new export.
 <!-- triaged: filed RM540 (a patch) · sha bc9b162517c9 -->
+
+# From just-dna-registry, 2026-12-13 (S197)
+
+## S197 — a pulled lane whose bytes rotted on disk still reads as present and current; nothing compares a pull's files with the hub
+
+*Filed 2026-12-13 by just-dna-registry/liaison, for the registry's lead (the registry's desk #687, default taken).*
+
+**What happened.** On 2026-12-08 this machine's data disk returned bit-flipped pages in five
+`ensembl_variations` split-core parquets (your RM505's motivating case). The lane still read as present and
+labelled: `release.json` intact, `pull-record.json` intact with its `release_sha256`, and
+`download.pulled_from_elsewhere` content. RM420 and RM445 decide a re-pull by comparing the *release* (the record's
+`release_sha256` against the hub's `release.json`), never a file's bytes, so `cache pull` over that lane does
+nothing, and `prepare_caches` (which the registry's `warm-caches` calls for every present pulled lane since your
+RM420) answers it current. RM505 made the read fail with a named remedy, which is the right half; the other half
+is that the remedy it names (pull again) is a no-op over a lane whose label is current, so an operator has to
+delete the lane by hand to repair a few files.
+
+**What we expected.** A way to ask, for a pulled lane, whether the files the pull record lists are still the bytes
+the hub published. The hub already holds that answer for every file: an LFS file's sha256 and any other file's git
+blob id are in the repo tree (`HfApi.list_repo_tree(..., expand=True)`), so no new attestation is needed on your
+side to check against.
+
+**What we did meanwhile.** `scripts/verify-lane.py` in the registry (`7064e2b`): for each file
+`pull-record.json` lists, hash the local copy and compare with the hub's head (LFS sha256, else git blob id); a
+mismatch beside a hub `release.json` that differs from the local one is reported as a possibly newer release,
+not damage. Read-only; exit 0 equal, 1 a file differs or is missing, 2 nothing to check (a built lane). Tried:
+`dbsnp_history` equal; a copy with one byte flipped and one file missing named both. It is deleted when yours
+ships.
+
+**Candidate.** A verify beside the pull, in `download` (a function and a `cache verify LANE` command), reading the
+pull record's `files` and comparing each with the hub at the record's release, returning per file
+`equal`/`differs`/`missing`, and `cannot_say` where the hub's head is another release (or unreachable: the
+could-not-ask rule). Then either `cache pull --repair` re-fetches only the differing files, or `prepare_lane`
+takes a verify outcome; that choice is yours. Two reasons against hashing at pull time only, so you can weigh
+them: the failure we saw was *after* a good pull, and recording per-file sha256 in `pull-record.json` would let a
+verify run offline but would be a second copy of what the hub states. A full verify of `ensembl_variations` reads
+the whole lane once (tens of GB), so it is an operator's command, never part of a request path or of every
+`prepare_caches`.
+
+**What depends on it.** Only our stopgap script; nothing gates a release here.
+
+**Status — accepted, filed as RM541 (a minor, proposed; the pm sizes it).** Measured on `main` 2026-12-13 with
+the download tests' fake hub: a ClinVar file with one byte flipped mid-file (footer kept) is returned unread by
+`ensure`, the path `prepare_caches` takes. One correction to the report. The remedy RM505 prints is
+"Remove <file>, then run `just-dna-enricher cache pull --only <lane>`" (`parquet_reads.reading_snapshot`), not a
+bare pull, and it repairs the lane: with the file removed, either path fetched that one file and the label stayed. For
+a manifest lane such as Ensembl the refetched file is checked against the manifest's sha256 on the way in. The gap is
+detection. `cache pull` already compares a pulled lane's files with the hub listing (RM445), but it returns early for
+a lane with a manifest, and hashes nothing over 256 MiB. RM541 proposes your candidate as `cache verify [--only
+LANE]`. It checks against the lane's manifest sha256 where it has one, which also works offline, and otherwise against
+the hub's LFS sha256 at the record's release. It answers `cannot_say` across a release boundary or with the hub
+unreachable. `--repair` moves the differing files aside for the existing pull to refetch. Your two reasons against
+recording hashes at pull time are taken; the manifest is the copy already published. Meanwhile, your script plus
+"remove the named files, then `cache pull`" is the repair; no whole-lane delete is needed.
+<!-- triaged: filed RM541 (a minor) · sha 3f5cbd951c00 -->

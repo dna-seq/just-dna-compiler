@@ -3580,6 +3580,39 @@ parser. Red on the old code: three failed (the laps, the date order, the licence
 measured on a hand-built duplicate module: deleting only the older duplicates leaves the licence row's `dataset`
 blank (RM373) until a run adds a row; deleting every ClinGen dosage row and re-running relabels it. Residuals: none.
 
+## RM541 — nothing tells an operator that a pulled lane's bytes rotted on disk until a read trips on them
+
+**Severity** medium · **Status** open — **a minor, proposed** (triage 2026-12-13, from S197; the pm sizes) · **Owner** enricher
+(`download`, the `cache` commands) · **Motivating case** S197 in CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry,
+2026-12-13; the 2026-12-08 disk fault behind RM505) · *related* RM505, RM445, RM420, RM339
+
+**What was seen.** A disk returned bit-flipped pages in five `ensembl_variations` core parquets. Their footers and
+sizes were intact, so the lane read as present and current. Measured on `main` 2026-12-13 against the download tests'
+fake hub, one ClinVar file with a byte flipped mid-file, footer kept:
+- `ensure` (what `prepare_caches` and `enrich` use) returned the lane unread and fetched nothing;
+- after the file was removed by hand, either path fetched that one file, and the label stayed.
+
+So RM505's runtime remedy, "Remove <file>, then run `cache pull --only <lane>`" (`parquet_reads.reading_snapshot`),
+repairs it. What is missing is detection before a read fails. `cache pull` over a whole lane this repo pulled
+compares each file with the hub listing (`_differs_from_listing`, RM445), but:
+- it returns early for a lane with a manifest (`coverage is not None`), which is Ensembl, the reported lane;
+- it hashes only files up to `_LISTING_SHA256_MAX_BYTES` (256 MiB) and compares the size of anything larger.
+
+A manifest lane's read compares the manifest's `bytes`, never its sha256 (`locations.manifest_coverage`, by design: a
+read is not a 14.5 GB hash).
+
+**Direction (proposed).** An operator command, never part of a read or of `prepare_caches`:
+`cache verify [--only LANE]`, over `download.verify_lane`. For each file the pull record lists it answers `equal`,
+`differs`, `missing` or `cannot_say`. The reference is the lane's manifest sha256 where it has one, which also lets it
+run offline. Otherwise it is the hub listing's LFS sha256 (or git blob id) at the record's release. It answers
+`cannot_say` when the hub's head is another release, when the hub cannot be asked, or for a built lane (no pull
+record). Every file is hashed whatever its size. Repair is `--repair`: each `differs` file is moved aside under a dated
+name, as an unreadable pull record already is, never deleted. The existing pull then fetches it, checked against the
+manifest's sha256 on the way in. Rejected: per-file sha256 in `pull-record.json`, a second copy of what the manifest or
+the hub already states. Rejected: hashing in `prepare_caches`, tens of GB on a request path. Open for the pm: whether
+`cache pull` should also drop the manifest-lane early return and the 256 MiB cap behind a flag, rather than adding a
+command.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
