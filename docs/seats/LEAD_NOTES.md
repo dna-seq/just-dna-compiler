@@ -66,6 +66,9 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   entry's known issues. **At the upload:** `close --shipped` includes RM538; the AFTER sweep **must** re-run (schema
   source moved: `alleles.event_profile`, which no compile calls), and RM538 joins `RELEASE_RECORDS["0.12.0"]`'s
   evidence beside RM537.
+- **RM540 (ClinGen dosage rows per export date)** sized a patch on main (pm 4913d146), triage's to build. If it
+  lands before the upload, the step-3 merge of main carries it: add it to `--shipped`, the cut entry and the evidence
+  as for RM538; if not, it ships in the first 0.12 patch.
 - **2026-12-12 ~12:45 UTC (session 81720a4a, unattended): desk #694 answered (D2, pm fed2cd4c).** RM539 filed on
   main (fbd709ce: the compiler warns on a variant no study row names; a minor, 0.13). Its known-issue line is on
   `cut/0.12` (17834042: INTEGRATION § 4 + the cut entry's list). RM539 stays open: **not** in `close --shipped`. pm
@@ -76,7 +79,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   evidence names RM532-RM535, RM537; INTEGRATION § 1 + § 4 and the cut entry match (§ 4 adds RM531, RM533's rows half,
   RM536, RM538). No format model gains a field (all of schema/src checked); carry reasons are enricher re-derive words
   only. Triage + liaison told the 0.11.1 patches ship in 0.12.0 (649519731). **Open Targets reds = 6 of 428 cache
-  files differ from the hub's LFS sha256** (disk), liaison asked to re-pull (649519897); the Gates line says so.
+  files differ from the hub's LFS sha256** (disk), liaison asked to re-pull (649519897), **repaired** (649615689: all 428 equal the hub; `-k opentargets` 151 passed, rechecked 2026-12-13): the Gates line expects a full green suite, no Open Targets reds.
   **`close`: leave RM533 off `--shipped`** (close moves whole sections; its rows half stays open for 0.13). A background
   re-read of § 4's 0.11 carry-overs: done, 0e65a703 (all still present; O1 widened RM509, also recorded in RM509's
   entry on main, 79a9976e). RM538 sized a patch on main (pm 4bf72aff), triage's to build; if it lands before the
