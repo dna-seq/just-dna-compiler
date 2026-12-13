@@ -70,7 +70,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   (34ccd637; its CHANGELOG entry sits under the cut entry). **At the upload:** `--shipped` includes RM540, and it joins
   the `RELEASE_RECORDS["0.12.0"]` evidence beside RM537/RM538. It changes no derivation record (it stops duplicate
   rows; a re-run never shortens a table). That merge commit's trailers sit above a stray `# Conflicts:` block.
-- **Kit pin v0.1.370** (2026-12-13 03:28 UTC, settings.local only; vendored triage_conf unchanged). Kit #1207: gap 1
+- **Kit pin v0.1.372** (2026-12-13 ~06:00 UTC, settings.local only; vendored triage_conf unchanged since 0.1.369). Kit #1207: gap 1
   fixed in v0.1.370, gap 2 (Owner names tiers, so the lead's count is 0) is the kit's L472: wire
   `plan-watch.py --watch-lead-queue` once L472 lands.
 - **2026-12-12 ~12:45 UTC (session 81720a4a, unattended): desk #694 answered (D2, pm fed2cd4c).** RM539 filed on
