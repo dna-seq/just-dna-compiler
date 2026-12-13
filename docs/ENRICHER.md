@@ -7453,7 +7453,7 @@ one subject legitimately carries several rows.
 |---|---|---|---|
 | `resolution.csv` | `variant_key` | **subject** | one rsID resolves to several loci (`locus_index` orders them); the pass replaces the group whole, so several rows sharing this key is the normal shape and **not** a duplicate |
 | `frequencies.csv` | `(variant_key, population)` | equality | one variant carries a row per ancestry group |
-| `gene_metrics.csv` | `(gene, dataset)` | equality | two writers (gnomAD constraint, ClinGen dosage); one gene legitimately carries a row per authority |
+| `gene_metrics.csv` | `(gene, dataset)` | equality | two writers (gnomAD constraint, ClinGen dosage); one gene legitimately carries a row per authority, and a ClinGen row per export only when its ratings moved against the gene's newest ClinGen row (RM540) |
 | `gene_validity.csv` | `assertion_id`, falling back to `(gene, disease_id, moi, submitter, dataset)` | equality | the source's own id where it published one. Never `(gene, disease)` alone, which collapses 59 real ClinGen curations, and never without `submitter`, which collapses the disagreement GenCC exists to publish |
 | `clinical_assertions.csv` | `(variant_key, variation_id)` | equality | a null `variation_id` is a **value**, carrying the `not_found` row that states the archive was consulted and holds no record |
 | `gwas_effects.csv` | `association_id` | equality | per record, not per variant — a variant gains associations as papers publish |

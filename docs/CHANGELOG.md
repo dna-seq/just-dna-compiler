@@ -41,6 +41,22 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-13 — RM540: the ClinGen dosage pass adds no row when only the export's date moved (a patch, for 0.12)
+
+`enrich_dosage_sensitivity` labels each row with the curation list's date line (`clingen_dosage_12 Dec,2026`) and
+skipped a gene only when a row carried this run's label. ClinGen regenerates the file on a schedule, so a module
+re-enriched over N exports carried N identical rows per curated gene (S196). A gene whose newest ClinGen row, by the date
+its label states and never by string order, has the same `haploinsufficiency` and `triplosensitivity` as this run's file
+now gets no new row; its row and label stand. A changed rating still adds a row, and so do ratings that return to an
+earlier value. A gene with any ClinGen row whose label states no date (the bare `clingen_dosage`) is written as before.
+The `dosage` command's count line now reads `genes with a new row: N` (it read `genes curated:`, which a re-run
+made look like "ClinGen curates none of these").
+Rows already duplicated stay, since a re-run never shortens a table. Deleting the older duplicates by hand (an older
+`clingen_dosage_<date>` label, the same two ratings as the gene's newest row) stops the growth, but leaves the ClinGen
+licence row's `dataset` blank, as RM373 wrote it while the table held two releases, until a run adds a ClinGen row. To
+relabel it at once, delete every ClinGen dosage row (`source` `clingen`) and re-run the pass; this also drops the rows
+that recorded an earlier, different rating. Both measured on a hand-built duplicate module.
+
 ## 2026-12-12 — RM538: `alleles.event_profile` drops VCF's `*` and withholds on `.` (a patch, for 0.12)
 
 `event_profile` counted VCF's `*` (allele unobservable under an overlapping deletion) and `.` (a missing call) as

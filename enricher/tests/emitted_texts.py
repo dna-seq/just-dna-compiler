@@ -106,6 +106,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("clingen", "ClinGen dosage rating is not a known code, leaving it unset"),
     Text("clingen", "ClinGen dosage code"),
     Text("clingen", "ClinGen dosage pass skipped: --offline"),
+    Text("clingen", "state the same ratings as their newest ClinGen row; no new row", "test_clingen.py"),
     Text("clingen_allele", "ClinGen Allele Registry returned"),
     Text("clingen_allele", "ClinGen Allele Registry could not be consulted for"),
     Text("clinical", "ClinVar clin_sig cross-check skipped: no snapshot provisioned this run"),

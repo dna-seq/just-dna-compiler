@@ -31,7 +31,9 @@ are different facts and the file distinguishes them.
 import csv
 import io
 import logging
+import re
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 import httpx
@@ -61,6 +63,16 @@ DOSAGE_LANE = "clingen_dosage"
 # The header line the file's comment block ends with (see the module docstring).
 _HEADER_PREFIX = "#Gene Symbol"
 _NOT_EVALUATED = "not yet evaluated"
+# The release line's form, `%d %b,%Y` (`#12 Dec,2026`), read with a fixed month table rather than
+# `strptime`, whose `%b` follows the host's LC_TIME: a host that set a German locale would read no
+# date at all, silently (RM540).
+_RELEASE_RE = re.compile(r"(\d{1,2}) ([A-Za-z]{3}),\s*(\d{4})")
+_MONTHS = {
+    name: number
+    for number, name in enumerate(
+        ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"), start=1
+    )
+}
 
 
 class ClinGenError(RuntimeError):
@@ -168,6 +180,46 @@ def parse_curation_list(text: str) -> tuple[dict[str, DosageRating], str | None]
     return ratings, released
 
 
+def _release_date(released: str | None) -> date | None:
+    """The date a release line states (`12 Dec,2026`), or `None` when it states none that parses (RM540).
+
+    The order of two exports is this date, never the string: `11 Dec,2026` sorts after `01 Jan,2027`."""
+    match = _RELEASE_RE.fullmatch((released or "").strip())
+    month = _MONTHS.get(match.group(2).lower()) if match else None
+    if match is None or month is None:
+        return None
+    try:
+        return date(int(match.group(3)), month, int(match.group(1)))
+    except ValueError:
+        return None
+
+
+def _label_date(dataset: str | None) -> date | None:
+    """The export date a ClinGen dosage row's `dataset` label states, or `None` (the bare lane, RM361)."""
+    label = stated_release(dataset, DOSAGE_LANE)
+    prefix = f"{DOSAGE_LANE}_"
+    if label is None or not label.startswith(prefix):
+        return None
+    return _release_date(label[len(prefix) :])
+
+
+def _unchanged_since_newest(rows: list[GeneMetricsRow], candidate: GeneMetricsRow) -> bool:
+    """True when the newest of a gene's ClinGen rows states the candidate's two ratings (RM540).
+
+    Newest by the date each label states. Any row with no readable date makes the newest unknown, so
+    the answer is False and the caller writes a row, the side that loses nothing; so is a tie on the
+    newest date whose rows disagree. Only the newest row is compared, never any row: ratings that went
+    A, B and back to A are a curation change, and the third export gets its row."""
+    dated = [(_label_date(row.dataset), row) for row in rows]
+    if not dated or any(when is None for when, _ in dated):
+        return False
+    newest = max(when for when, _ in dated)
+    ratings = (candidate.haploinsufficiency, candidate.triplosensitivity)
+    return all(
+        (row.haploinsufficiency, row.triplosensitivity) == ratings for when, row in dated if when == newest
+    )
+
+
 def fetch_curation_list(url: str = DEFAULT_CLINGEN_URL, *, timeout: float = 60.0) -> str:
     """Download the gene-curation list (a few hundred KB — small enough to fetch whole)."""
     try:
@@ -202,6 +254,16 @@ def enrich_dosage_sensitivity(
     licence-disagreement warning against a conflict that does not exist. `ClinGenResult.source_row` is
     still populated, so a caller can see the terms of what was consulted — that is a different fact
     and it has a different home.
+
+    **A new export date is not a new row (RM540, S196).** ClinGen regenerates the curation list on a
+    schedule, and its date line is the row's `dataset` label, so a gene used to gain an identical row
+    per export. A gene whose newest ClinGen row (by the date its label states, never string order)
+    states the same `haploinsufficiency` and `triplosensitivity` as this run's file gets no new row:
+    the existing row and its label stand, since that export's rating is still true. A gene whose
+    ratings moved gets a new row, so a curation change still shows. Any ClinGen row of the gene whose
+    label states no date (the bare `clingen_dosage`, RM361) withholds this skip. Such a gene is in
+    neither `covered` nor `missing`, like one this run's own label already covers; a run where every
+    gene is such writes no row and so no licence row.
 
     **`offline` (RM39).** This was the one pass in the family without the flag, so it downloaded the
     curation TSV unconditionally and the only way to stop it was to inject `curation_text=` — which
@@ -256,7 +318,13 @@ def enrich_dosage_sensitivity(
     # `GeneMetricsRow._KEY_FIELDS` instead of restating `(gene, dataset)` (S51).
     # Both sides by `gene_key` (RM363): ClinGen writes `APOE`, and an authored `Apoe` is that gene.
     done = {gene_key(row.gene) for row in existing.values() if row.dataset == dataset}
+    # Every ClinGen row a gene already has, for the newest-row comparison (RM540).
+    earlier: dict[str, list[GeneMetricsRow]] = {}
+    for row in existing.values():
+        if row.source == CLINGEN_SOURCE:
+            earlier.setdefault(gene_key(row.gene), []).append(row)
     rated = {gene_key(symbol): rating for symbol, rating in ratings.items()}
+    unchanged: list[str] = []
     for gene in module_genes(spec_dir):
         if gene_key(gene) in done:
             continue
@@ -264,17 +332,28 @@ def enrich_dosage_sensitivity(
         if rating is None or (rating.haploinsufficiency is None and rating.triplosensitivity is None):
             missing.append(gene)
             continue
+        candidate = GeneMetricsRow(
+            gene=gene,
+            dataset=dataset,
+            source=CLINGEN_SOURCE,
+            status="resolved",
+            fetched_at=fetched_at,
+            haploinsufficiency=rating.haploinsufficiency,
+            triplosensitivity=rating.triplosensitivity,
+        )
+        # Compared as the model stores the two ratings, so a spelling the validator normalizes on an
+        # existing row cannot read as a change.
+        if _unchanged_since_newest(earlier.get(gene_key(gene), []), candidate):
+            unchanged.append(gene)
+            continue
         covered.append(gene)
-        out.append(
-            GeneMetricsRow(
-                gene=gene,
-                dataset=dataset,
-                source=CLINGEN_SOURCE,
-                status="resolved",
-                fetched_at=fetched_at,
-                haploinsufficiency=rating.haploinsufficiency,
-                triplosensitivity=rating.triplosensitivity,
-            )
+        out.append(candidate)
+    if unchanged:
+        logger.info(
+            "ClinGen dosage: %d gene(s) state the same ratings as their newest ClinGen row; no new row "
+            "for %s (RM540)",
+            len(unchanged),
+            dataset,
         )
 
     out.sort(key=lambda r: (r.gene, r.dataset))

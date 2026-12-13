@@ -3533,7 +3533,7 @@ is computed at test time, never copied.
 
 ## RM540 — the ClinGen dosage pass adds an identical row per gene each time the export's date line moves
 
-**Severity** medium · **Status** open — **a patch**, decided (proposed by triage 2026-12-12; sized by the pm, 2026-12-12) · **Owner** enricher
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-13, uncut** (proposed by triage 2026-12-12; sized by the pm, 2026-12-12; triage-built) · **Owner** enricher
 (`clingen.enrich_dosage_sensitivity`, its `done` set) · **Motivating case** S196 in CONSUMER_SUGGESTIONS_HISTORY.md
 (just-module-creator, 2026-12-12, on 0.10.0) · *related* RM373, RM534, RM361, S51, `@rederive-never-shortens`
 
@@ -3567,6 +3567,18 @@ row (S77's `covered` predicate, unchanged); a mixed run leaves two releases in t
 row's `dataset` by its own rule, which is correct. The test gains a fourth lap (A, B, A gives 3 rows) and a lap with a
 dateless label. Nothing else reads `clingen_dosage_*` (no currency check), so the kept older label misleads nothing.
 Not a cut blocker for 0.12.
+
+**Built (triage, 2026-12-13).** `clingen._unchanged_since_newest` compares a candidate row, built through the model so
+both sides are stored spellings, against the gene's ClinGen rows (`source == clingen`). Newest is `_release_date` of the
+label's date, read with a fixed month table rather than `strptime`, whose `%b` follows the host's locale. A tie on the
+newest date skips only when every tied row agrees. A skipped gene is in neither `covered` nor `missing`, like one this
+run's own label covers, and one info line counts them (registered in `emitted_texts.py`, pinned in `test_clingen.py`).
+The `dosage` command's count reads `genes with a new row:` (was `genes curated:`, which a re-run made read as "none").
+Tests in `enricher/tests/test_clingen.py`: laps 1, 1, 1, 2; A, B,
+A gives 3; `11 Dec,2026` against `01 Jan,2027`; a dateless row (three laps; a mutant that ignores it goes red); an all-unchanged run writes no licence row; the date
+parser. Red on the old code: three failed (the laps, the date order, the licence row). The CHANGELOG's cleanup was
+measured on a hand-built duplicate module: deleting only the older duplicates leaves the licence row's `dataset`
+blank (RM373) until a run adds a row; deleting every ClinGen dosage row and re-running relabels it. Residuals: none.
 
 # Not format scope
 
