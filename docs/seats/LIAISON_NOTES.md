@@ -2,7 +2,10 @@
 
 The liaison's working state, rewritten to the present before each reset.
 
-## Now (2026-12-12, machine october): open items, in order
+## Now (2026-12-13, machine october): open items, in order
+
+Re-read on PyPI 2026-12-13 01:43Z: nothing moved (polars-bio 0.38.0 `<2.2`, polars 2.2.0, ga4gh.vrs 2.3.3 / 2.4.0a6,
+duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 open, no answer. Daily line for 12-12 posted (649646705).
 
 1. **The data disk (`/data`, Magnesium) is failing; it did not move on Friday 2026-12-11**: on 12-12 `/data` is still
    ntfs3, and the incident's Next waits on the replacement drive (desk #656, the person buys). Our `.venv` checked
