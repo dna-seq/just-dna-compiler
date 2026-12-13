@@ -66,6 +66,9 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   entry's known issues. **At the upload:** `close --shipped` includes RM538; the AFTER sweep **must** re-run (schema
   source moved: `alleles.event_profile`, which no compile calls), and RM538 joins `RELEASE_RECORDS["0.12.0"]`'s
   evidence beside RM537.
+- **D3 (2026-12-13, 097d92f9): this seat publishes patches and tac (odd) minors of the three packages itself**,
+  token from `~/.pypirc` (checked: one `pypi-` token, 179 chars, never printed). 0.12.0 is a tic minor: still the
+  person's to publish; the first under D3 is a 0.12.x patch or 0.13.0.
 - **RM540 (ClinGen dosage rows per export date)** landed on main (triage 9f26ca38) and is merged into `cut/0.12`
   (34ccd637; its CHANGELOG entry sits under the cut entry). **At the upload:** `--shipped` includes RM540, and it joins
   the `RELEASE_RECORDS["0.12.0"]` evidence beside RM537/RM538. It changes no derivation record (it stops duplicate
