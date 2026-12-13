@@ -54,3 +54,41 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
+
+## S197 — a pulled lane whose bytes rotted on disk still reads as present and current; nothing compares a pull's files with the hub
+
+*Filed 2026-12-13 by just-dna-registry/liaison, for the registry's lead (the registry's desk #687, default taken).*
+
+**What happened.** On 2026-12-08 this machine's data disk returned bit-flipped pages in five
+`ensembl_variations` split-core parquets (your RM505's motivating case). The lane still read as present and
+labelled: `release.json` intact, `pull-record.json` intact with its `release_sha256`, and
+`download.pulled_from_elsewhere` content. RM420 and RM445 decide a re-pull by comparing the *release* (the record's
+`release_sha256` against the hub's `release.json`), never a file's bytes, so `cache pull` over that lane does
+nothing, and `prepare_caches` (which the registry's `warm-caches` calls for every present pulled lane since your
+RM420) answers it current. RM505 made the read fail with a named remedy, which is the right half; the other half
+is that the remedy it names (pull again) is a no-op over a lane whose label is current, so an operator has to
+delete the lane by hand to repair a few files.
+
+**What we expected.** A way to ask, for a pulled lane, whether the files the pull record lists are still the bytes
+the hub published. The hub already holds that answer for every file: an LFS file's sha256 and any other file's git
+blob id are in the repo tree (`HfApi.list_repo_tree(..., expand=True)`), so no new attestation is needed on your
+side to check against.
+
+**What we did meanwhile.** `scripts/verify-lane.py` in the registry (`7064e2b`): for each file
+`pull-record.json` lists, hash the local copy and compare with the hub's head (LFS sha256, else git blob id); a
+mismatch beside a hub `release.json` that differs from the local one is reported as a possibly newer release,
+not damage. Read-only; exit 0 equal, 1 a file differs or is missing, 2 nothing to check (a built lane). Tried:
+`dbsnp_history` equal; a copy with one byte flipped and one file missing named both. It is deleted when yours
+ships.
+
+**Candidate.** A verify beside the pull, in `download` (a function and a `cache verify LANE` command), reading the
+pull record's `files` and comparing each with the hub at the record's release, returning per file
+`equal`/`differs`/`missing`, and `cannot_say` where the hub's head is another release (or unreachable: the
+could-not-ask rule). Then either `cache pull --repair` re-fetches only the differing files, or `prepare_lane`
+takes a verify outcome; that choice is yours. Two reasons against hashing at pull time only, so you can weigh
+them: the failure we saw was *after* a good pull, and recording per-file sha256 in `pull-record.json` would let a
+verify run offline but would be a second copy of what the hub states. A full verify of `ensembl_variations` reads
+the whole lane once (tens of GB), so it is an operator's command, never part of a request path or of every
+`prepare_caches`.
+
+**What depends on it.** Only our stopgap script; nothing gates a release here.
