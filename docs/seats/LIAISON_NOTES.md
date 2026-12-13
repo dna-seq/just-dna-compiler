@@ -232,4 +232,7 @@ the liaison's live-read rule of 2026-11-16 says the same for upstream states; no
 (a worktree goes in `.worktrees/`, never the scratchpad; this seat's three were there, unlocked and handed to the person,
 whose settings keep removal theirs; the next bump uses `bin/wt.sh`).
 
+reflect after 2026-12-20: classes/base/BASE.md as of v0.1.372 (a patch for an outside upstream carries no `Seat:` line;
+this seat's upstream drafts are shown whole and posted on the person's word, so nothing changes; no concern).
+
 **Priming c339487** (a cap on a proven break; adoption maps to the lead) was read; no concern.
