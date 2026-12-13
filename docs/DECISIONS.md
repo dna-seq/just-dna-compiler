@@ -29,3 +29,14 @@ new optional `StudyRow` column marking the row as the source's method citation (
 to weight proposals toward fewer entities, and the row would still read as a citation to any reader ignoring the
 column). The drafter half is RM495 step 3, built on 0.12 on this default; the compiler warning is placed in 0.13 by the
 pm, its item filed by the lead.
+
+## D3 — the lead publishes the fix releases of the three packages itself (2026-12-13)
+
+The person, in the lead's session: "You now get a grant to auto-publish 'tac' bugfix versions to pypi, use
+UV_PUBLISH_TOKEN from pypirc", then "For three packages (compiler, format, enricher)". The lead publishes, without
+handing the step to the person, every patch release and every tac (odd, fix) minor of `just-dna-format`,
+`just-dna-compiler` and `just-dna-enricher`, once the cut's gates are green; the token comes from `~/.pypirc` and
+never enters a log or a transcript. Why: a fix release waited on the person's terminal for a step with no judgement
+left in it (0.11.1 was never published while its patches waited). Rejected: the standing rule of 2026-11-03,
+"pypi stays human gated", which this amends for fix releases only; a tic (even, feature) minor and a major stay the
+person's. Amends the lead's grant in `docs/seats/LEAD.md`.

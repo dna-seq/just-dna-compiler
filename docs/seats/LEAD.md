@@ -77,6 +77,16 @@ Releases, the person, 2026-11-03: "pypi stays human gated. Package prep (dist bu
 seat prepares a cut whole (the versions by `docs/RELEASE_CYCLE.md`, the floors, the changelog, the dists built and
 checked) and hands it to the person, who publishes; the tag follows the publish, cut by this seat without asking.
 
+**Fix releases this seat publishes itself** (D3; the person, 2026-12-13: "You now get a grant to auto-publish 'tac'
+bugfix versions to pypi, use UV_PUBLISH_TOKEN from pypirc", then "For three packages (compiler, format, enricher)").
+A patch (`0.x.y`, y ≥ 1) and a tac minor (an odd `0.x.0`, `RELEASE_CYCLE.md` § Tic/tac) of `just-dna-format`,
+`just-dna-compiler` and `just-dna-enricher` are published by this seat, once the cut's gates are green (the
+dists built and checked, the network gates, CI at the cut commit), then tagged and announced as for any publish.
+The token is read from `~/.pypirc`, a one-line `UV_PUBLISH_TOKEN=` file, into the environment of the one
+`uv publish` call (`UV_PUBLISH_TOKEN=$(sed -n 's/^UV_PUBLISH_TOKEN=//p' ~/.pypirc) uv publish dist/...`), never
+printed, logged, copied or read into the conversation. A tic minor (an even `0.x.0`) and a major stay the
+person's to publish. Agreed: nothing checks it.
+
 **What is published, read from the index, never remembered.** Before reminding the person to publish, or saying a
 version is out or not, read `sh <kit>/bin/kit-run.sh drivers/pypi/versions.py` in the clone: each package's
 published versions, with the repository's own beside the newest. Never ask for a version already out (the
@@ -86,7 +96,7 @@ each version published, yanked or gone, and on a publish it runs the branch swee
 `git branch -d`, unmerged ones left for the person's `/seats:branch-sweep`. Tracked: the watcher. Taken in on
 the maintainer's word, 2026-11-12, "treat builder as my word", from the kit's seat-builder (L136, L137; desk #271).
 
-Not covered, so the person's: publishing to the package index; a force push, rewriting pushed history,
+Not covered, so the person's: publishing a tic minor or a major, or any other package; a force push, rewriting pushed history,
 force-deleting an unmerged branch, a push to another remote.
 
 ## Before a reset
