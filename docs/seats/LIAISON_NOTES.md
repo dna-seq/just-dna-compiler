@@ -2,7 +2,10 @@
 
 The liaison's working state, rewritten to the present before each reset.
 
-## Now (2026-12-12, machine october): open items, in order
+## Now (2026-12-13, machine october): open items, in order
+
+Re-read on PyPI 2026-12-13 01:43Z: nothing moved (polars-bio 0.38.0 `<2.2`, polars 2.2.0, ga4gh.vrs 2.3.3 / 2.4.0a6,
+duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 open, no answer. Daily line for 12-12 posted (649646705).
 
 1. **The data disk (`/data`, Magnesium) is failing; it did not move on Friday 2026-12-11**: on 12-12 `/data` is still
    ntfs3, and the incident's Next waits on the replacement drive (desk #656, the person buys). Our `.venv` checked
@@ -59,6 +62,11 @@ The liaison's working state, rewritten to the present before each reset.
    the motif-table lever and the stale "three artifacts" prose sent to the lead (647537089). Told the person that
    the 2026-09-10 `alphagenome_download_page.html.gz`, tracked in this public repo, carries their name and email;
    removing it rewrites history, theirs.
+
+Hash tools (`lanehash.py LANE_DIR REPO_ID [--direct]`, `venv_record_check.py VENV`, `fetch6.py`) kept at
+`/home/mau/.local/state/agent-seat-blueprints/liaison/tools/` (root disk, survives the power cuts; run with `uv run --package just-dna-enricher python -I`).
+Repairing a file on /data: good copy to the root disk, `cp` over (same inode, never a rename), `sync -f`, read back
+with `dd iflag=direct`.
 
 Lesson (twice, 2026-11-24 and 2026-11-26): never type an id into a message before it exists; send, then cite.
 

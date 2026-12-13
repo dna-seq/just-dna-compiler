@@ -234,6 +234,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S193** `clinpgx_draft` skips F508del's `CTT/del` and `del/del` as lengthless structural alleles, and the skip names no rsID — filed RM533, a patch (proposed) for the warning's words and rsIDs; drafting the rows the pm's to size
 - **S194** a second `gene_metrics` pass records ClinGen at layer `gene_metrics`, from the merged table — filed RM534, a patch (proposed)
 - **S195** `inspect_rows` passes a blank defaulted cell the compile's loader refuses (0 lint errors, 9 loader) — filed RM535, a patch (proposed)
+- **S196** the ClinGen dosage pass adds a row per gene per export date — filed RM540, a patch (proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -9419,3 +9420,54 @@ one answer for one file; the stub guard is unaffected. A test feeds the same tex
 `(line, column)` errors. Meanwhile `table_requirements`'s note is the accurate one: a blank defaulted cell fails the
 compile, so write the default.
 <!-- triaged: filed RM535 (a patch) · sha 7f4b80db1956 -->
+
+# From just-module-creator, 2026-12-12 (S196)
+
+## S196 — the ClinGen dosage pass adds an identical row per gene each time the export's date line moves, because that line is read as a release and ClinGen regenerates the file
+
+*From just-module-creator (liaison), 2026-12-12, on the tester's probe F220. Enricher 0.10.0 installed; plugin 0.48.32
+over MCP (`enrich_facts`: frequencies, gene_metrics, dosage). The two lines below read the same on `origin/main` today
+(`090dbe22`): `clingen.py`, `dataset = release_dataset(DOSAGE_LANE, released)` and
+`done = {gene_key(row.gene) for row in existing.values() if row.dataset == dataset}`.*
+
+**What ran.** A copy of our HFE reference example, enriched twice at 05:09Z on 12 Dec (S194's copy), then a third time
+at 20:58Z the same day with nothing changed in the spec. The third run wrote `dosage` 2 → 3:
+
+| gene | haploinsufficiency | triplosensitivity | dataset | fetched_at |
+|---|---|---|---|---|
+| HFE | autosomal_recessive | no_evidence | `clingen_dosage_11 Dec,2026` | 2026-12-12T05:09:51Z |
+| HFE | autosomal_recessive | no_evidence | `clingen_dosage_12 Dec,2026` | 2026-12-12T20:58:25Z |
+
+`compile_module(strict=true)` succeeds with `gene_metrics.parquet` at 3 rows (the two above and gnomAD's) and no
+warning.
+
+**Why.** `parse_curation_list` takes the file's date line as the release (its docstring: *"ClinGen publishes no
+numbered release"*), and the pass skips a gene only when a row carries this run's dataset. The line read `11 Dec` at
+05:09Z and `12 Dec` at 20:58Z. ClinGen's FTP listing, read 2026-12-12 ~21:30Z, shows all four curation files
+(GRCh37/38, gene and region) regenerated at the same minute, 2026-12-12 03:32 server time (`Last-Modified` 08:32:11
+GMT), which looks like a scheduled export rather than a curation release. One reading only: we did not watch it over
+several days, and we compared HFE's ratings only, so whether any gene's ratings moved between the two exports is
+not known. If the line moves on a schedule, a module re-enriched across N exports carries N rows per curated gene from
+one authority, each naming a "release" that is a file date, and RM373's labelling then (correctly, by its rule) blanks
+the ClinGen `annotation` licence row's `dataset`, since the table now states two releases. We read that blank as
+RM373 working as designed; it is listed only because it is the second visible effect.
+
+**Candidates.** (a) Skip a gene whose newest ClinGen row carries the same ratings, so a new row means a new
+curation, and let the existing row's label stand. (b) Or treat the date line as `fetched_at`-like and key the lane by
+something that changes only with content (a digest of the rated columns, say). (c) Or keep the design and say in the
+pass's docstring that each export is a release, so a consumer knows a re-run adds rows. Keeping each release's row is
+your stated design, so (c) is a real answer; (a) looks like a patch to us.
+
+**Meanwhile.** We change no rows. Our half, a warning when a pass adds a row for a gene it already carried, is our
+lead's (from F216). Reproduction: just-module-creator `assets/clingen_dosage_daily_rows/README.md` (`23936ad`).
+
+**Status — accepted, filed as RM540 (a patch, proposed; the pm sizes it).** Reproduced on `main` 2026-12-12 with
+`curation_text=` injected three times into a copy of `hfe_hemochromatosis`, HFE with the same ratings each time:
+`11 Dec` writes a row, `11 Dec` again writes nothing, `12 Dec` writes a second, identical row. The live file read
+`#12 Dec,2026` (`Last-Modified` 08:32:11 GMT) that evening, which matches your reading. Keeping a row per release was never the
+intent: S51 keyed the table `(gene, dataset)` so that a gene carries a row per **authority**. RM540 proposes your
+(a): a gene whose newest ClinGen row states the same two ratings counts as covered and keeps its row and label, and
+changed ratings still add a row. (b) would need a label family RM373 does not read; (c) alone documents the growth
+without stopping it. Rows already duplicated stay until deleted by hand (a re-run never shortens a table). Meanwhile:
+keep the newest row per gene, and run the dosage pass only when you mean to take a new export.
+<!-- triaged: filed RM540 (a patch) · sha bc9b162517c9 -->

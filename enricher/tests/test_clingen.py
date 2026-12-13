@@ -6,12 +6,14 @@ with the release date, the `#`-prefixed header, the non-ordinal codes, and the l
 comment-free tidy TSV would prove nothing about the file we actually read.
 """
 
+from datetime import date
 from pathlib import Path
 
 import pytest
 from just_dna_compiler.compiler import _load_csv_rows
 from just_dna_enricher.clingen import (
     ClinGenError,
+    _release_date,
     decode_rating,
     enrich_dosage_sensitivity,
     parse_curation_list,
@@ -273,3 +275,122 @@ def test_a_second_gene_metrics_pass_does_not_declare_clingen_at_its_layer(tmp_pa
     first = lap()
     assert first == {("gnomad", "gene_metrics"), ("clingen", "annotation")}
     assert lap() == first
+
+
+# ── RM540: a new export date with the same ratings is not a new row ──────────────────────────────
+#
+# S196: ClinGen regenerates the curation list on a schedule, so its date line moves while the
+# ratings do not. The pass used to skip a gene only when a row carried this run's label, so every
+# new export date added an identical row per gene. The rule now: a gene whose NEWEST ClinGen row
+# states this run's ratings is covered; newest by the date the label states, never string order;
+# any ClinGen row of the gene with no readable date withholds the skip (a row is written, as before).
+
+
+def _curation(released: str | None, haplo: str = "3", triplo: str = "0") -> str:
+    """The fixture's shape, one gene (BRCA1), with the date line and the two codes chosen."""
+    date_line = f"#{released}\n" if released is not None else ""
+    return (
+        "#ClinGen Gene Curation Results\n"
+        f"{date_line}"
+        "#Genomic Locations are reported on GRCh38 (hg38): GCF_000001405.36\n"
+        "#Gene Symbol\tGene ID\tHaploinsufficiency Score\tHaploinsufficiency Description\t"
+        "Triplosensitivity Score\tTriplosensitivity Description\n"
+        f"BRCA1\t672\t{haplo}\tx\t{triplo}\tx"
+    )
+
+
+def _clingen_rows(spec: Path) -> list[GeneMetricsRow]:
+    rows, errors, _ = _load_csv_rows(spec / "gene_metrics.csv", GeneMetricsRow, "gene_metrics.csv")
+    assert not errors
+    return [row for row in rows if row.dataset and row.dataset.startswith("clingen_dosage")]
+
+
+def test_a_new_export_date_with_the_same_ratings_adds_no_row(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, ["BRCA1"])
+    laps = [
+        _curation("11 Dec,2026"),  # first export
+        _curation("11 Dec,2026"),  # the same export again
+        _curation("12 Dec,2026"),  # a new date line, the same ratings
+        _curation("13 Dec,2026", haplo="2"),  # a new date line, a changed rating
+    ]
+    counts = []
+    for text in laps:
+        enrich_dosage_sensitivity(spec, curation_text=text)
+        counts.append(len(_clingen_rows(spec)))
+    assert counts == [1, 1, 1, 2]
+    # The kept row keeps the label of the export it was read from: that rating is still true of it.
+    assert sorted(row.dataset for row in _clingen_rows(spec)) == [
+        "clingen_dosage_11 Dec,2026",
+        "clingen_dosage_13 Dec,2026",
+    ]
+
+
+def test_a_rating_that_returns_to_an_earlier_value_is_a_new_row(tmp_path: Path) -> None:
+    """Compared against the newest row only: A, B, then A again is a curation change, not a repeat."""
+    spec = _spec(tmp_path, ["BRCA1"])
+    for text in (_curation("01 Nov,2026"), _curation("01 Dec,2026", haplo="2"), _curation("01 Jan,2027")):
+        enrich_dosage_sensitivity(spec, curation_text=text)
+    assert len(_clingen_rows(spec)) == 3
+
+
+def test_newest_is_the_parsed_date_and_never_string_order(tmp_path: Path) -> None:
+    """`11 Dec,2026` sorts after `01 Jan,2027` as a string; the January row is the newer one."""
+    spec = _spec(tmp_path, ["BRCA1"])
+    enrich_dosage_sensitivity(spec, curation_text=_curation("11 Dec,2026"))  # rating A
+    enrich_dosage_sensitivity(spec, curation_text=_curation("01 Jan,2027", haplo="2"))  # rating B
+    assert len(_clingen_rows(spec)) == 2
+    # The newest row states B, so a later export stating B is covered...
+    enrich_dosage_sensitivity(spec, curation_text=_curation("02 Jan,2027", haplo="2"))
+    assert len(_clingen_rows(spec)) == 2
+    # ...and one stating A again is a change against it, whatever the December row says.
+    enrich_dosage_sensitivity(spec, curation_text=_curation("03 Jan,2027"))
+    assert len(_clingen_rows(spec)) == 3
+
+
+def test_a_dateless_clingen_row_withholds_the_skip(tmp_path: Path) -> None:
+    """A row labelled with the bare lane (the file stated no release, RM361) has no date, so the gene's
+    newest row is unknown: the pass writes a row as it always did, the side that loses nothing."""
+    spec = _spec(tmp_path, ["BRCA1"])
+    enrich_dosage_sensitivity(spec, curation_text=_curation(None))
+    assert [row.dataset for row in _clingen_rows(spec)] == ["clingen_dosage"]
+    enrich_dosage_sensitivity(spec, curation_text=_curation("12 Dec,2026"))
+    assert sorted(row.dataset for row in _clingen_rows(spec)) == [
+        "clingen_dosage",
+        "clingen_dosage_12 Dec,2026",
+    ]
+    # The dated row is newer and states the same ratings, but the dateless row still makes the
+    # gene's newest row unknown: the next export is written too.
+    enrich_dosage_sensitivity(spec, curation_text=_curation("13 Dec,2026"))
+    assert len(_clingen_rows(spec)) == 3
+
+
+def test_a_run_where_every_gene_is_unchanged_writes_no_licence_row(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """S77's predicate is unchanged: a pass that added no row records nothing, so the licence row the
+    first export wrote stands, still labelled with that export's date. The skip is counted in one line."""
+    spec = _spec(tmp_path, ["BRCA1"])
+    enrich_dosage_sensitivity(spec, curation_text=_curation("11 Dec,2026"))
+    licence_before = (spec / _LICENCE_CSV).read_text(encoding="utf-8")
+    with caplog.at_level("INFO", logger="just_dna_enricher.clingen"):
+        result = enrich_dosage_sensitivity(spec, curation_text=_curation("12 Dec,2026"))
+    assert "1 gene(s) state the same ratings as their newest ClinGen row; no new row" in caplog.text
+    assert result.covered == []
+    assert result.missing == []
+    assert (spec / _LICENCE_CSV).read_text(encoding="utf-8") == licence_before
+
+
+@pytest.mark.parametrize(
+    ("released", "expected"),
+    [
+        ("12 Dec,2026", date(2026, 12, 12)),
+        ("01 Aug,2026", date(2026, 8, 1)),
+        ("1 jan, 2027", date(2027, 1, 1)),
+        ("31 Feb,2026", None),  # a date that does not exist states none
+        ("2026-12-12", None),  # another form is not this file's release line
+        ("", None),
+        (None, None),
+    ],
+)
+def test_the_release_line_is_read_as_a_date_or_withheld(released: str | None, expected: date | None) -> None:
+    assert _release_date(released) == expected

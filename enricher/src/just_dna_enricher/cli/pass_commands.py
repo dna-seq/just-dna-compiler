@@ -394,7 +394,10 @@ def dosage_(
         f"dosage sensitivity: {sidecar_path(spec_dir, 'gene_metrics.csv', error=ClinGenError)}",
         fg=typer.colors.GREEN,
     )
-    typer.echo(f"dataset: {result.dataset}  genes curated: {len(result.covered)}")
+    # `covered` is the genes this run gave a row: a gene already recorded at this export, or with
+    # unchanged ratings since its newest ClinGen row (RM540), is in neither list. So "0" on a re-run
+    # is not "ClinGen curates none of these".
+    typer.echo(f"dataset: {result.dataset}  genes with a new row: {len(result.covered)}")
     if result.missing:
         # ClinGen curates a subset by design, so this is information rather than a problem.
         typer.secho(f"  not in the ClinGen curation list: {result.missing}", fg=typer.colors.YELLOW)

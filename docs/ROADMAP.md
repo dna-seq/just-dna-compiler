@@ -3662,6 +3662,55 @@ is computed at test time, never copied.
 
 **Residuals** none yet.
 
+## RM540 — the ClinGen dosage pass adds an identical row per gene each time the export's date line moves
+
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-13, uncut** (proposed by triage 2026-12-12; sized by the pm, 2026-12-12; triage-built) · **Owner** enricher
+(`clingen.enrich_dosage_sensitivity`, its `done` set) · **Motivating case** S196 in CONSUMER_SUGGESTIONS_HISTORY.md
+(just-module-creator, 2026-12-12, on 0.10.0) · *related* RM373, RM534, RM361, S51, `@rederive-never-shortens`
+
+**What was seen.** `parse_curation_list` reads the file's date line (`#12 Dec,2026`) as the release, the `dataset` label
+is `clingen_dosage_<date>`, and the pass skips a gene only when a row carries this run's label. Reproduced on `main`
+2026-12-12 with `curation_text=` injected three times, one HFE row with the same ratings: `11 Dec` writes a row, `11 Dec`
+again writes nothing, `12 Dec` writes a second, identical row. The live file read `#12 Dec,2026` with `Last-Modified:
+Sat, 12 Dec 2026 08:32:11 GMT` the same evening. That is one reading; the reporter saw all four curation files
+regenerated at the same minute, which looks like a scheduled export. So a module re-enriched over N exports carries N
+rows per curated gene from one authority, and RM373's labelling (correctly, by its rule) blanks the ClinGen licence
+row's `dataset`. S51 keyed `gene_metrics.csv` on `(gene, dataset)` so that a gene can carry **a row per authority**.
+Gaining a row per export date was not part of that design.
+
+**Direction (proposed).** S196's (a): a gene whose newest ClinGen row states the same `haploinsufficiency` and
+`triplosensitivity` as this run's file is covered. It gets no new row, and its existing row and label stand, since the
+rating as of that export is still true. A gene whose ratings moved gets a new row as today, so a curation change
+still shows up. The pass's docstring states the rule. Existing duplicate rows are left in place (a re-run never shortens
+a table); the CHANGELOG says to delete the stray rows and re-run. Rejected: (b), a content digest as the lane's label.
+It needs a new label family that `stated_release` and RM373 do not read. Rejected: (c) alone, documenting each export
+as a release. It describes the growth without stopping it. A test runs three laps (same date, new date with the same
+ratings, new date with changed ratings) and asserts 1, 1 and 2 rows.
+
+**Sized (the pm, 2026-12-12).** A patch on `main`, (a) as proposed, with "newest" pinned. Any re-run after a new
+export reaches it, and the fix stops a growth without adding a word, a field or a label family. Newest is decided by
+the date each ClinGen row's label states (`stated_release`, read in the file's `%d %b,%Y` form), never by string order:
+`11 Dec,2026` sorts after `01 Jan,2027`. When any ClinGen row of the gene states no date that parses (a bare
+`clingen_dosage` label, RM361's no-release case), its newest row is unknown and the gene is **not** covered: the pass
+writes a row as today, the side that loses nothing. Compare the newest row only, never any row: ratings that go A, B,
+then back to A must still add the third row. A run where every gene is covered this way writes no row and so no licence
+row (S77's `covered` predicate, unchanged); a mixed run leaves two releases in the table and RM373 blanks the licence
+row's `dataset` by its own rule, which is correct. The test gains a fourth lap (A, B, A gives 3 rows) and a lap with a
+dateless label. Nothing else reads `clingen_dosage_*` (no currency check), so the kept older label misleads nothing.
+Not a cut blocker for 0.12.
+
+**Built (triage, 2026-12-13).** `clingen._unchanged_since_newest` compares a candidate row, built through the model so
+both sides are stored spellings, against the gene's ClinGen rows (`source == clingen`). Newest is `_release_date` of the
+label's date, read with a fixed month table rather than `strptime`, whose `%b` follows the host's locale. A tie on the
+newest date skips only when every tied row agrees. A skipped gene is in neither `covered` nor `missing`, like one this
+run's own label covers, and one info line counts them (registered in `emitted_texts.py`, pinned in `test_clingen.py`).
+The `dosage` command's count reads `genes with a new row:` (was `genes curated:`, which a re-run made read as "none").
+Tests in `enricher/tests/test_clingen.py`: laps 1, 1, 1, 2; A, B,
+A gives 3; `11 Dec,2026` against `01 Jan,2027`; a dateless row (three laps; a mutant that ignores it goes red); an all-unchanged run writes no licence row; the date
+parser. Red on the old code: three failed (the laps, the date order, the licence row). The CHANGELOG's cleanup was
+measured on a hand-built duplicate module: deleting only the older duplicates leaves the licence row's `dataset`
+blank (RM373) until a run adds a row; deleting every ClinGen dosage row and re-running relabels it. Residuals: none.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
