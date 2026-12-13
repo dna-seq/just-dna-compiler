@@ -3582,7 +3582,7 @@ blank (RM373) until a run adds a row; deleting every ClinGen dosage row and re-r
 
 ## RM541 — nothing tells an operator that a pulled lane's bytes rotted on disk until a read trips on them
 
-**Severity** medium · **Status** open — **a minor, proposed** (triage 2026-12-13, from S197; the pm sizes) · **Owner** enricher
+**Severity** medium · **Status** open — **a minor, 0.13**, decided (proposed by triage 2026-12-13, from S197; sized by the pm, 2026-12-13) · **Owner** enricher
 (`download`, the `cache` commands) · **Motivating case** S197 in CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry,
 2026-12-13; the 2026-12-08 disk fault behind RM505) · *related* RM505, RM445, RM420, RM339
 
@@ -3612,6 +3612,22 @@ manifest's sha256 on the way in. Rejected: per-file sha256 in `pull-record.json`
 the hub already states. Rejected: hashing in `prepare_caches`, tens of GB on a request path. Open for the pm: whether
 `cache pull` should also drop the manifest-lane early return and the 256 MiB cap behind a flag, rather than adding a
 command.
+
+**Sized (the pm, 2026-12-13).** A minor, **0.13**: a new CLI command is minor surface (never on `main`), and once
+decided it is decided work, which the odd minor takes (RM531 went there the same way). Not a patch and not a 0.12
+blocker. **The fork is closed: a command, `cache verify`, and `cache pull` is left as it is.** A pull is the fetch
+path; a verify asks nothing of the network for a manifest lane and must be able to run offline. A flag on `pull` would
+make the one command mean "fetch" or "hash 14.5 GB and maybe fetch" by a switch, and lifting its 256 MiB cap there
+moves the cost onto every operator who meant only to fetch. Pinned with it:
+- **The lanes come from `CACHE_LANES`**, never a list in the command; a lane with neither a manifest sha256 nor a pull
+  record answers `cannot_say` with its reason as a field (`@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`).
+- **`--repair` only moves aside**, under a dated name, and fetches nothing: the next `ensure` (a pull, `prepare_caches`,
+  `enrich`) refetches a missing file, as the measurement above showed. Its output names the `cache pull --only LANE`
+  that does it at once. So `cache verify --repair` stays offline-safe and has one remedy path, the existing one.
+- **The summary counts all four answers**, `cannot_say` included, and exits non-zero only on `differs` or `missing`;
+  `cannot_say` alone never fails it (`@vrs-coverage`, `@tautology-zero`).
+- A test flips a byte mid-file in a manifest lane and in a listing lane on the fake hub, footer kept, and asserts
+  `differs`, then `--repair` and a pull restore `equal`; a hub at another release gives `cannot_say`, never `equal`.
 
 # Not format scope
 
