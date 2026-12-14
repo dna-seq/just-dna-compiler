@@ -3856,6 +3856,110 @@ with operands, plus a new row type or table only where needed. Rejected: a stand
 facts block, the bolt-on to `meta.csv` the pm offered (number, sum combiner, intercept row, link, model id), and
 enumerating genotype combinations. A design read from a second model (Fable) was asked for.
 
+**Adversarial round 1 on the RC, placed (the pm, 2026-12-14).** Fable, GPT-6.3 Astra and Gemini 4 Carbon attacked it
+(reads kept privately on `pm/surveys`, `rc/`). The two-table split survives in all three. Each repair below is the pm's
+call unless marked **fork**; "3/3" means all three found it.
+1. **Missing input (3/3, blocker).** A `multinomial_logit` model needs every term: a floor other than empty or 1.0 is
+   refused. An `identity` score below a full match yields the observed partial sum, labelled partial, and withholds
+   every published reference (mean, sd, quantile); only an analytic reference recomputed over the matched terms may
+   be shown, labelled. The floor's denominator is the term rows, the constant excluded. `requires_callable` is not
+   copied from `haplotypes.csv`'s permissive `false`: an absent call counts as `ref/ref` (dosage 2 when the effect
+   allele is REF, else 0) only where the consumer knows the site was callable and `ref` is known; otherwise the term
+   is missing. The column is dropped from `model_terms` (the consumer's callability is the rule, not a per-term flag).
+2. **Constant rows vs the positional machinery (2/3, blocker).** Rows with a `covariate` are excluded from
+   joinability, placement counts and the locus roster.
+3. **Scored rows vs meta's machinery (3/3, blocker).** A stated `link` satisfies `MetaRow`'s statement rule; a
+   `model_terms` member requires `link` and a single member, and `link` requires that member. The class every
+   `versus` names keeps its row (it carries the label and `phenotype_id`) with no terms and no constant, exempt from
+   the zero-match warning. Scored rows are skipped in `_resolve` and `_outranks`; their selector count is the
+   `(model, phenotype)` join, never existential expansion. `link`, `versus`, `trait_efo_id`, `sex`, `drug`,
+   `training_ancestry` and the floor agree across a model's rows; hair colour, hair shade and skin are separate models.
+4. **Derived analytic rows break P7 (3/3, blocker).** They go to their own parquet, never `score_references.csv`, and
+   `reverse` never emits them. Only for an `identity` model with a single, non-`multi` ancestry and one cohort's
+   frequencies, no repeated locus, labelled as assuming independent loci.
+5. **One locus, two keys (3/3, blocker).** After placement the compiler checks `(model, phenotype, placed locus)` and
+   refuses two terms at one placed locus per outcome. A D10 override matches the base on the placed locus without
+   `effect_allele`, so an allele correction is a replace, reported as an alteration.
+6. **Counted allele unchecked (3/3, blocker).** `model_terms` loci enter `collect_subjects` with `effect_allele` as the
+   hosting constraint, and `_check_allele_membership` runs on them; an A/T or C/G term with no
+   `effect_allele_frequency` warns in both modes, and the enricher compares a stated frequency with gnomAD.
+7. **D10's overrides (Fable, Astra).** A bound model whose derived terms are absent refuses in both modes
+   (could-not-run, never an empty base). The base and the authored rows stay two parquets, both reversed verbatim; the
+   effective set is derived; each authored row is classified against the pristine base. Coefficient 0 is a deletion
+   only on a bound model and is refused on a local one. The derived terms table is outside `OVERRIDABLE_TABLES`, so
+   `overrides.csv` is not a second mechanism. A fact signature over the canonical materialized terms is stamped and
+   refused on mismatch. `model`, `scoring_digest`, `training_ancestry` and `match_rate_floor` agree across a
+   `pgs_id`'s rows; a bound model's meta rows may not state the last two. One handle per `pgs_id`, never shared with
+   a local model. Binding and materializing are separate states: a bound, unmaterialized model may carry references.
+   An altered bound model inherits no published calibration.
+8. **Keys and doubles (3/3).** `-0.0` folds to `0.0` at parse; the new free-text key columns (`model`, `phenotype`,
+   `cohort`, `versus`) are normalized in the new models' own validators through RM543's typed keys; `level` is a D8
+   double; `training_ancestry` is sorted and unique.
+9. **References (3/3).** `ancestry` is bound to the closed superpopulations (a sub-cohort goes in `cohort`); a `mean`
+   needs its `sd` in the same group; quantile levels are unique; a score at or between cut points reports the
+   bracket by the empirical-CDF convention, ties give the tied interval, and beyond the outermost cut point the open
+   tail, never an extrapolation.
+10. **Scope (Carbon, Astra).** 0.12 carries single-stage additive per-allele models only. HIrisPlex-S's composite
+   MC1R counts and two-stage hair, non-additive Catalog scores (GenoBoost) and warfarin's genotype indicators and
+   measured covariates are refused by name, each additive later.
+11. **Dropped-list reasons corrected (3/3).** `phenotype_hpo_id`: HPO holds abnormal-trait classes and some normal
+   ones (HP:0000635), not all; the drop stands on `phenotype_id` being ontology-neutral. Per-SNP frequencies for a
+   second cohort do exist in the literature; the deferral stands on cost (P9), not on absence. `pgs.csv.model` is
+   back under D10.
+12. **Forks for the person:** (a) decided, D11: `phenotype` is a key part where stated and absent from the key, and
+   from any shown key, where not; never a wildcard. (b) decided, D12: a partial identity sum below a full match is allowed,
+   labelled partial.
+Consumer-side, filed for just-dna-lite, not this repository: discovering a model-only module (Astra M12).
+
+**Amended by D10 (the same day):** a Catalog score is bound on its `pgs.csv` row (`model`, `scoring_digest`); the
+enricher materializes it as a derived terms table in `model_terms`'s shape; authored `model_terms.csv` rows for a bound
+model are overrides (replace, add, coefficient 0 removes), each reported as redundant or an alteration;
+`score_references.csv` names its subject by `model` only. Item 3's `pgs_id` column and "`pgs.csv` is untouched" below
+are superseded.
+
+**RC shape, RM542 + RM16 together (the pm with the person, 2026-12-14; three adversarial reads running, nothing built
+until they are placed).** Supersedes the defaults above where they differ. All reads are kept privately on
+`pm/surveys`.
+
+1. **`meta.csv`, one row per outcome class.** New optional columns `phenotype`, `phenotype_id` (any ontology:
+   `HP:`, `EFO:`, `OBA:`), `link` (closed: `multinomial_logit`, `identity`), `versus` (the reference class),
+   `training_ancestry`, `match_rate_floor`. New member `model_terms[model=X]`: exactly one model binding, no other
+   filter; its rows join their terms on `(model, phenotype)`. `phenotype` joins `_KEY_FIELDS`. Model-level facts
+   (`training_ancestry`, `match_rate_floor`) repeat on a model's outcome rows and must agree; an empty floor is 1.0.
+   Scored rows stay in `meta.parquet` (diverting them breaks `MetaSelectorCount.row`, `meta_resolved`'s
+   `meta_rows` and `reverse`).
+2. **`model_terms.csv`, new, one row per coefficient**, a lead table: `model, phenotype, rsid, chrom, start, ref,
+   alts, gene, effect_allele, covariate, coefficient, effect_allele_frequency, requires_callable`. The locus is
+   authored as a human writes it (rsid, or chrom+start); `variant_key` is stamped, never authored. Key `(model,
+   phenotype, locus, effect_allele, covariate)`, normalized (D5, D6). `coefficient` a canonical double (D8).
+   `constant` covariate = intercept, exclusive with a locus. `effect_allele_frequency` = the training cohort's, named
+   by the outcome row's `training_ancestry` and citation. `requires_callable` as `haplotypes.csv`'s: an absent call
+   reads as reference only where the site is known callable. Every model's terms have outcome rows and vice versa.
+3. **`score_references.csv`, new, model-level distributions only, one row type:** `model, pgs_id, ancestry, cohort,
+   statistic, level, value, pmid, doi`. Exactly one of `model` (a local model) or `pgs_id` (a `pgs.csv` row): the
+   reference names its subject, and a model may name a PGS score as its source, never the other way. `pgs.csv` is
+   untouched. `statistic` closed: `mean`, `sd`, `quantile`; `level` only on a quantile. Key `(model | pgs_id,
+   ancestry, cohort, statistic, level)`. Checks: `sd > 0`, quantiles non-decreasing in level, levels in [0, 1].
+4. **Derived (free):** the coefficient digest stamped on a local model's rows; analytic mean and SD rows with
+   `basis=analytic_hwe`, only when every term has a frequency; gnomAD frequencies for `model_terms` loci through the
+   enricher's roster.
+5. **Drafter:** an eighth provider for a PRS supplement. `other_allele` is a witness only (may rewrite
+   `effect_allele` to the forward strand on an unambiguous flip; fills nothing else; a palindromic term it cannot
+   decide is a stub that cannot compile). Zero-weight terms dropped with a warning. A `maf` copied into
+   `effect_allele_frequency` only when its orientation is established. `traits` dropped, reported.
+6. **Consumer contract:** below the floor, no prediction, missing loci named; never an imputed genotype; a percentile
+   or Z against one reference group; ancestry match, mismatch or unknown (the last two withhold the percentile);
+   between two quantiles the bracket; an analytic or normal approximation labelled as one.
+
+**Dropped, with why:** per-locus frequency rows for further cohorts (no real case publishes per-SNP frequencies for
+more than one cohort; additive later); `reference` + `reference_version` (one `cohort` label, cited); an authored
+digest (derived); an authored `variant_key` (a machine value on the authored surface); a digested YAML cohort block
+(the person: it erodes the module design); `pgs.csv.model` (retracted by the person: a model references a PGS score
+as its source); `other_allele`, `maf`, `source_traits` columns (witness, renamed frequency, `studies.csv` or
+nothing); filling the locus at draft (`@hint-redundancy-bearing`); separate scored parquets; `phenotype` keyed only
+when stated; an exact-decimal coefficient (D8); five fixed superpopulation columns (papers report their own
+cohorts); `phenotype_hpo_id` (HPO holds no normal-trait classes). RM16 closes in 0.12 with this.
+
 **The shape, the pm's defaults (2026-12-14), after a Fable read and a GPT-6.3 Astra advisor pass; the person accepted
 the split, outcomes in `meta.csv` and coefficients in a new table, as the trade-off.** Not built until the person
 says go or vetoes a line.
@@ -3981,7 +4085,7 @@ as the second guard, and the AGENT_NOTES entry names the class (RM214, RM215, RM
 `just_dna_format.keys` and CI's key type gate; `members_key` and the meta matcher; the 0.8+ duplicate key; the
 overlay's match and the enricher's answered sets (`overrides.overlay_key`); `merge_key` moved into the layer (every
 sidecar merge and its probes); D9's `duplicate_row_by_spelling` on pre-0.8 tables and `variants.csv`;
-`content_signature`'s gene and drug identity spellings (22 reference signatures unchanged); free-text, CURIE and
+`content_signature`'s drug identity spelling (22 reference signatures unchanged; the gene fold reverted, RM545); free-text, CURIE and
 genotype key rules; `sources.csv`'s merge; a re-draft's sameness; two raw-dict coordinate keys; the walked guard over
 every key column (red on the old rules for 43 columns); `@anything-keyed-is-normalized`. Each part's test was red on
 the code before it, save the expression contig, which the model already folded.
@@ -4008,7 +4112,9 @@ the code before it, save the expression contig, which the model already folded.
 9. Haplotype and allele names (`*2` and `CYP2C19*2`) in the haplotype and allele-function keys.
 10. String-typed numbers in fact fields (concordance `confidence`, overlay `_cell`).
 
-**Residuals** RM545 (a DOI's case and a CURIE's form in `content_signature`; a draft's pmid key).
+**Residuals** RM545 (a gene's case, a DOI's case and a CURIE's form in `content_signature`; a draft's pmid key).
+`meta.parquet` moves on the three reference modules carrying `meta.csv` (its canonical `members_key`), declared in
+INTEGRATION_0_12; the release record is re-measured at the cut.
 
 ## RM544 — the three packages are not type-checked, so `Any`, unhinted signatures and warnings ship unseen (D7)
 
@@ -4040,7 +4146,10 @@ plugin is on. A pass may split it into three items at the 0.13 start.
 **Severity** low · **Status** open — **a minor, proposed** (filed by the lead 2026-12-14 as RM543's residual; the pm
 sizes) · **Owner** format, compiler · *related* RM543, D5
 
-1. **`content_signature` hashes a `doi` and a `trait_efo_id`/`disease_id` as spelled.** The keys fold both (a DOI
+1. **`content_signature` hashes a `gene`, a `doi` and a `trait_efo_id`/`disease_id` as spelled.** A gene: the keys
+   fold its case, but HGNC symbols are mixed case (`C9orf72`), so upper-casing it, as RM543 first did, moved a
+   correctly spelled module's identity, and was reverted before the cut (2842eb91); folding needs an HGNC-canonical
+   spelling (a symbol table), not a case rule. The keys fold both (a DOI
    through `doi_key`, a CURIE through `keys.key_curie`), but the signature cannot fold them without moving published
    signatures: two reference modules write a DOI with capitals, and the reference corpus writes `MONDO:` with a colon
    and `EFO_` with an underscore. Folding needs an identity spelling per kind that keeps today's signatures, or a

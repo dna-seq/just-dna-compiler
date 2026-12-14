@@ -120,3 +120,45 @@ that from 1.0 it is a compile refusal under `strict`. Hashing and lookups are ca
 Principle 3, existing modules keep validating within a major, deprecated in a minor and refused at the major.
 Rejected: (B), refusing everywhere in 0.12, which needs a Principle 3 amendment and breaks published modules on
 upgrade. The 1.0 refusal goes on the 1.0-cleanup tracker.
+
+## D10 — a Catalog score is bound on its pgs.csv row; the enricher materializes it, authored rows override (2026-12-14)
+
+The person, in the pm's chat, on RM542 and RM16's shape. The pm had offered the link from a local model to the PGS
+Catalog score it comes from either on the model's outcome rows in `meta.csv` (`source_pgs_id`, `source_role`,
+`source_digest`) or on `pgs.csv` (`model`, `scoring_digest`). The person: "Then, this decides, not taste preference",
+since the second costs two columns fewer and needs no role. Against the pm's claim that an override-only model leaves
+the module not self-contained: "I do not agree, enricher can convert pgs catalog item into model-like machined table.
+And overrides can be authored lines". So:
+- `pgs.csv` gains optional `model` (the local handle of this Catalog score) and `scoring_digest` (the pin of the
+  Catalog scoring file, copied by the drafter). Rows sharing a `pgs_id` must agree on both.
+- The enricher materializes the bound Catalog score as a derived, machine-written terms table, in `model_terms`'s
+  shape. The module is self-contained after enrichment, as with `resolution.csv`.
+- Authored `model_terms.csv` rows for a bound model are overrides on the derived table: a row replaces the
+  coefficient at its key, a new key adds a term, coefficient 0 removes one. The enricher reports which authored rows
+  equal the base (redundant) and which differ (alterations), so altered weights are spelled as derived facts.
+- `score_references.csv` names its subject by `model` only (its `pgs_id` column dropped). A bound model takes
+  `training_ancestry` and `match_rate_floor` from its `pgs.csv` row.
+Why: the binding is a fact about the Catalog item, which `pgs.csv` already describes, and it costs two columns fewer
+with one meaning. Rejected: the three-column link on `meta.csv` with a copy/override role. Amends RM542's RC shape
+(D4, written under RM542 in ROADMAP.md).
+
+## D11 — `phenotype` is a key part of a meta-conclusion where it is stated, and absent from the key where it is not (2026-12-14)
+
+The person, in the pm's chat, on fork (a) of RM542's adversarial round 1: "That makes perfect sense semantically,
+isn't it? Metaconclusion is unique to fenotype if all other items match. Different phenotypes are not duplicate.
+extra key part - also makes sense, key when it is defined only, don't mandate it everywhere". So `phenotype` joins
+`MetaRow`'s key. Two rows that agree on everything else and state different phenotypes are not duplicates. A row
+that states none keys exactly as before, and wherever a key is shown or published the absent part is omitted, not
+written as an empty fifth component. An empty phenotype is its own value, never a wildcard that collides with every
+stated one (`@absent-is-not-different` does not apply). Why: a scored outcome is one class of a model, so the class
+is part of what makes the row unique. Rejected: a separate uniqueness check on scored rows only, which kept meta's
+key at four parts (Astra's repair for the published key gaining a fifth part).
+
+## D12 — a score below full coverage is a labelled partial sum, never refused outright (2026-12-14)
+
+The person, in the pm's chat, on fork (b) of RM542's adversarial round 1: "b - default". So an `identity` model whose
+sample matches fewer than all of its terms, but at least the floor, yields the observed partial sum, labelled
+partial. Every published reference (mean, sd, quantile) is withheld for it. Only an analytic reference recomputed over
+the matched terms may be shown, labelled as one. A `multinomial_logit` model still needs every term (round 1,
+item 1). Why: an array genotype almost never covers every term of a large score. Rejected: refusing any score below
+full coverage.
