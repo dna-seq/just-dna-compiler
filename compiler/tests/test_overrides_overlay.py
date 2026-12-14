@@ -348,7 +348,7 @@ def test_the_overlay_parquet_is_registered_last_and_it_is_absence_that_protects_
     # same reason.
     authored = tuple(name for table in AUTHORED_NON_KIND_TABLES for name in table.parquets)
     assert authored[0] == "overrides.parquet"
-    assert ARTIFACT_PARQUETS[-len(authored):] == authored
+    assert ARTIFACT_PARQUETS[-len(authored) :] == authored
 
     entries = [
         FileEntry(name="weights.parquet", sha256=f"sha256:{'a' * 64}", size=1),

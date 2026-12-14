@@ -145,6 +145,14 @@ def _replacement(edit: ModelTermRow, base: _EffectiveTerm | None) -> _EffectiveT
     )
 
 
+def _scored(term: _EffectiveTerm) -> tuple[object, ...]:
+    """The fields a score is computed from. Redundancy is judged on these alone: a published
+    calibration describes the score, and `effect_allele_frequency` changes no score (it feeds only the
+    analytic reference), so an override that restates a Catalog term without its frequency alters
+    nothing that calibration describes and must not withhold it (D14 c)."""
+    return tuple(getattr(term, name) for name in _EFFECTIVE_FIELDS if name != "effect_allele_frequency")
+
+
 def _effective_terms(
     base: Sequence[CatalogScoreTermRow], edits: Sequence[ModelTermRow]
 ) -> tuple[list[_EffectiveTerm], int]:
@@ -183,7 +191,7 @@ def _effective_terms(
             redundant += int(original is None)
         else:
             term = _replacement(edit, original)
-            redundant += int(original == term)
+            redundant += int(original is not None and _scored(original) == _scored(term))
             effective[place] = term
     return list(effective.values()), redundant
 

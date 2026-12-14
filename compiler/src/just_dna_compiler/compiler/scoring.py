@@ -25,6 +25,7 @@ def _agreement(label: str, rows: Sequence[MetaRow | PgsRow], columns: Sequence[s
         values: dict[object, str] = {}
         for row in rows:
             value = getattr(row, column)
+            key: object
             if isinstance(value, list):
                 key = frozenset(cell_key(type(row), column, member) for member in value)
             else:

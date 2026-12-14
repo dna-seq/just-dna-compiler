@@ -372,7 +372,11 @@ def test_constants_alone_add_no_subject_or_joinability_finding(tmp_path: Path) -
     assert "positional_rows_unjoinable" not in result.warnings_summary
     subjects = module_subjects({"model_terms.csv": [ModelTermRow.model_validate(term)]})
     assert subjects.identities == subjects.positions == subjects.placed == frozenset()
-    row = pl.read_parquet(tmp_path / "out/model_terms.parquet").filter(pl.col("covariate") == "constant").row(0, named=True)
+    row = (
+        pl.read_parquet(tmp_path / "out/model_terms.parquet")
+        .filter(pl.col("covariate") == "constant")
+        .row(0, named=True)
+    )
     assert all(
         row[k] is None
         for k in ("chrom", "start", "ref", "alts", "variant_key", "vrs_id", "vrs_spec", "resolution_loci")
@@ -841,3 +845,19 @@ def test_unrepresentable_analytic_reference_is_withheld(
     assert result.success, result.errors
     assert result.manifest.scoring.analytic_models == 0
     assert not (tmp_path / "out" / "analytic_score_references.parquet").exists()
+
+
+def test_restating_a_catalog_term_without_its_frequency_is_redundant(tmp_path: Path) -> None:
+    """The frequency feeds no score, so leaving it out alters nothing a published calibration describes."""
+    spec = _spec(
+        tmp_path, [], [TERM], [MEAN, SD], pgs=[{**PGS, "training_ancestry": "EUR"}], resolution=[PLACEMENT]
+    )
+    (spec / "derived").mkdir()
+    _write(spec / "derived", CATALOG_CSV, [CATALOG_TERM])
+    out = tmp_path / "out"
+    result = compile_module(spec, out)
+    assert result.success, result.errors
+    entry = result.manifest.scoring.bound_models[PGS["model"]]
+    assert (entry.catalog_identical, entry.redundant, entry.alteration) == (True, 1, 0)
+    assert not any("published reference(s) withheld" in w for w in result.warnings)
+    assert not pl.read_parquet(out / "score_references.parquet").is_empty()
