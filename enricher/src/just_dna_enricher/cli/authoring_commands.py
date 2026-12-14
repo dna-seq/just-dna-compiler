@@ -20,6 +20,7 @@ from just_dna_enricher.identifiers import verification_records as identifier_rec
 from just_dna_enricher.licensing import sidecar_path
 from just_dna_enricher.net import could_not_ask_reason
 from just_dna_enricher.pgx_draft import draft_gene
+from just_dna_enricher.prs_supplement_draft import draft_model_terms
 from just_dna_enricher.sequences import SequenceProxy, held_by_one_run
 from just_dna_enricher.verification import record_verification, skipped
 from just_dna_enricher.vrs import MintResult, VrsMinter, mint_resolution_rows
@@ -457,3 +458,41 @@ def vrs_mint_(
         # the mint here would tell the author the opposite of what happened.
         typer.secho(f"MINTED, BUT NOT ATTESTED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
+
+
+@app.command("draft-model-terms")
+def draft_model_terms_(
+    spec_dir: Path = typer.Argument(..., exists=True, file_okay=False, help="Module spec directory"),
+    file: Path = typer.Option(
+        ..., exists=True, dir_okay=False, help="Local supplement (TSV or CSV, optionally gzipped)."
+    ),
+    model: str = typer.Option(..., help="Local model handle."),
+    phenotype: str | None = typer.Option(None, help="Outcome label, if stated."),
+    source: str = typer.Option(..., help="Name of the paper supplying the terms."),
+    citation: str | None = typer.Option(None, help="Outcome citation as pmid:N or doi:X."),
+    use: str = typer.Option(..., help="Declared use: unstated | non-commercial | commercial."),
+    column: list[str] = typer.Option([], help="Bind FIELD=HEADER (repeatable)."),
+    frequency_of: str | None = typer.Option(None, help="Allele the frequency describes: effect or minor."),
+    offline: bool = typer.Option(False, help="Read local Ensembl placements only."),
+    dry_run: bool = typer.Option(False, "--dry-run", help="Report what would be added; write nothing."),
+) -> None:
+    """Draft model_terms.csv and its meta.csv outcome from a paper's supplementary table."""
+    try:
+        result = draft_model_terms(
+            spec_dir,
+            file,
+            model=model,
+            phenotype=phenotype,
+            source=source,
+            citation=citation,
+            declared_use=_use(use),
+            column=column,
+            frequency_of=frequency_of,
+            offline=offline,
+            dry_run=dry_run,
+        )
+    except (DraftError, EnrichmentError) as exc:
+        typer.secho(f"DRAFT FAILED: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
+    for line in result.lines(dry_run):
+        typer.echo(line)

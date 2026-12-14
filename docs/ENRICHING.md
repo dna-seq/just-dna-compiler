@@ -298,6 +298,22 @@ added 1 row(s) from 1 strchive locus/loci (strchive_v2.29.1)
   every drafted row needs its bands and its conclusion written; the placeholder is what stops the module compiling until they are
 ```
 
+For a score published in a supplementary table, save the file locally and give the model a local handle.
+The European Heart Journal Table S3 transcription names its coefficient `metaprs_weight` and its minor
+allele frequency `maf`. To inspect the proposed rows with local Ensembl placements, run
+
+```bash
+just-dna-enricher draft-model-terms ./my_module --file metaprs_weights.tsv \
+  --model metaPRS --source "European Heart Journal Table S3" --use unstated \
+  --column coefficient=metaprs_weight --offline --dry-run
+```
+
+Remove `--dry-run` to append the terms and their `identity` outcome. Add `--citation pmid:N` or
+`--citation doi:X` for the paper, and `--phenotype LABEL` if it names the outcome. Omitting `--offline`
+allows Ensembl lookups for missing rsIDs. Review the reported stubs in `model_terms.csv`, clear the
+conclusion placeholder in the scored `meta.csv` row, and check the article’s licence row before compiling.
+The table’s `maf` stays out of the model unless you explicitly establish that it describes the counted allele.
+
 Since 0.12 `draft-panel` leaves out of `studies.csv` a paper ClinVar's VCV XML marks only as a submitter's
 assertion method (a classification framework such as the ACMG criteria) for that variant, and spends
 `--max-citations` on the papers that remain (RM495). It reads the role from the ClinVar lane's citations table,

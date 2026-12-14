@@ -165,8 +165,10 @@ from just_dna_enricher.resolver import (
     AlleleMismatch,
     EnsemblReferenceUnavailable,
     _hosting_rsids,
-    _lookup_loci,
     _lowest_rsid,
+)
+from just_dna_enricher.resolver import (
+    lookup_loci_with_candidates as _lookup_loci,
 )
 from just_dna_enricher.sequences import (
     RefCheck,

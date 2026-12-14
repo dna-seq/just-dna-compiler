@@ -514,6 +514,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `strchive` | RM165: the STRchive repeat-locus catalogue — the `repeat_alleles.csv` band cross-check (offline, reports only) | format `binning`, compiler `load_csv_rows` |
 | `strchive_validity` | Records locus assertions for the module’s genes (RM498) | `strchive`, `gene_validity` |
 | `strchive_build` | RM165 builder: download `STRchive-loci.json` + `release.json`. Core `httpx` only, no parquet and no `[dev]` extra | `httpx` |
+| `prs_supplement_draft` | Drafts a paper’s local additive model from a supplementary table. | Ensembl resolver, compiler `draft` |
 | `strchive_draft` | RM165: STRchive → `repeat_alleles.csv` **partial** rows — identity only, bands left to a human | `strchive`, compiler `draft` |
 | `ensembl` | live Ensembl REST (the beta GraphQL leg was retired on 2026-11-04), tenacity | `httpx`, `tenacity` |
 | `key_compare` | **0.9** (the RM430 follow-up): how each keyed function compares a key with a cell on every route, `KeyCompare` (`fold` by `gene_key`, `separator` for a joined cell) and `EXACT`, and `KEY_COMPARES`, the one registry by lane, table and column that the keyed functions' local SQL and the remote holder both read (`lane_compare`). A leaf | format (`spelling`, `vrs`) |
@@ -5708,6 +5709,66 @@ each `FrequencyClaim` that gnomAD's global answer contradicts. It withholds on a
 an absent global count or a multi-allelic counted REF, and labels an A/T or C/G disagreement
 strand-ambiguous without inferring a flip.
 
+### Drafting a paper’s supplementary model terms (0.12)
+
+`draft-model-terms` accepts a local CSV or TSV, including a gzip file named with the `.gz` suffix.
+It reads one header line, strips a leading `#` from its first cell and matches names case-insensitively.
+Use a repeatable `--column FIELD=HEADER` to select one of two matching headers or name a paper-specific column.
+
+| Field | Default headers |
+| --- | --- |
+| `rsid` | `rsid`, `snp`, `variant_id` |
+| `chrom` | `chr_name`, `chrom`, `chr` |
+| `start` | `chr_position`, `pos`, `position`, `bp` |
+| `effect_allele` (required) | `effect_allele`, `ea` |
+| `other_allele` | `other_allele`, `oa`, `non_effect_allele` |
+| `coefficient` (required) | `effect_weight`, `weight`, `beta`, `coefficient` |
+| `frequency` | `allelefrequency_effect`, `eaf`, `maf`, `freq` |
+
+Use explicit bindings for PLINK’s A1 and A2 after establishing which allele the paper counted.
+The report’s **columns dropped** line names every unused column, including gene or trait labels.
+A row needs an rsID or a chromosome and position. The report counts repeated loci, missing identities,
+unusable coefficients and invalid alleles separately. **Zero coefficients dropped** names examples
+of terms the local model cannot use. Other coefficients are written as canonical doubles.
+
+For a GRCh38 module, `resolver.lookup_loci_with_candidates` reads the Ensembl snapshot by rsID
+and supplies the alleles at a requested position. Online, the drafter provisions a missing snapshot
+and asks the Ensembl batch resolver about remaining rsIDs. With another module build it withholds the
+strand judgement. The authored row keeps the supplied locus. Run `enrich` separately for resolution.
+
+The report counts forward terms, including those accepted without a witness (`no_witness`), and
+lists examples of flips. A unique reverse-complement match needs both published alleles.
+For an indel, a confirmed forward pair can supply REF from the counted allele and ALT from the witness.
+If the witness is REF, the pair is flipped, or the event otherwise needs completing, review the event
+before compiling. A single-base term leaves the allele hints empty. The local report uses
+`PRS_SUPPLEMENT_STUB_REASONS` for decisions requiring an effect-allele placeholder.
+
+| Reason | What the author needs to check |
+| --- | --- |
+| `prs_supplement_strand_not_asked` | The lookup could not answer, including an offline rsID without a cached placement. |
+| `prs_supplement_locus_absent` | Ensembl was the only source asked and returned an empty placement. |
+| `prs_supplement_locus_ambiguous` | Ensembl returned several placements or reference spellings and the published locus does not distinguish them. |
+| `prs_supplement_locus_mismatch` | The paper’s stated coordinate disagrees with every placement of its rsID. |
+| `prs_supplement_palindromic` | A/T or C/G can read both ways, including a single reported allele whose complement also occurs at the site. |
+| `prs_supplement_strand_ambiguous` | Both strand readings fit the alleles at the site. |
+| `prs_supplement_alleles_not_at_site` | Neither reading of the pair fits the reported locus. |
+| `prs_supplement_no_witness` | The counted allele is absent and the supplement supplies no other allele to establish a flip. |
+
+**Frequency withheld** counts nonempty values left out because the frequency’s orientation was minor
+or unspecified. An effect-named header or an explicit `--frequency-of effect` carries its value through
+a flip. An explicit `--frequency-of minor` withholds even an effect-named column.
+
+Each append commits the paper’s annotation licence row. Unknown article terms are recorded as unknown
+for every declared use. The outcome in `meta.csv` holds the optional phenotype and citation. An identity
+model has one outcome and its terms carry an empty phenotype. Clear the outcome’s conclusion
+placeholder after review, since a scored row cannot assert a finding. Fill the allele stubs from
+independent evidence. A later draft can append missing terms while preserving a curated cell or an
+earlier offline stub.
+
+Python callers use `prs_supplement_draft.draft_model_terms` with an optional `LookupClients` bundle.
+The CLI callback `draft_model_terms_` renders the returned `SupplementDraftResult` through
+`SupplementDraftResult.lines`.
+
 ### The PGS Catalog — the fourth registry, and a licence that is per score (0.7, RM163)
 
 `pgs.csv` is a manifest of PGS Catalog accessions and `PgsRow` is *keyed* on `pgs_id`, so until 0.7
@@ -7453,6 +7514,7 @@ directly to compose passes, inject clients, or run in-process.
 | `draft-clinpgx` | `clinpgx_draft.draft_pharm_variants` |
 | `draft-panel` | `clinvar_draft.draft_gene_panel` / `pubmind_draft.draft_gene_panel_from_pubmind` / `civic_draft.draft_panel_from_civic` / `mitomap_draft.draft_panel_from_mitomap_miss`, by `--source` |
 | `mitomap build` / `miss` / `publish` | `mitomap_build.download_mitomap_dump` + `build_snapshot` / `mitomap_miss_build.build_miss_snapshot` (+ `stale_parents`) / `upload.publish_reference_snapshot` |
+| `draft-model-terms` | `prs_supplement_draft.draft_model_terms` |
 | `draft-repeats` | `strchive_draft.draft_repeat_loci` |
 | `strchive build` | `strchive_build.build_strchive_snapshot` → `strchive.load_strchive_catalogue` |
 | `clinpgx build` / `clinpgx check` | `clinpgx_build.download_clinpgx_zip` + `build_snapshot` / `clinpgx.enrich_clinpgx` |

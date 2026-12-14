@@ -372,7 +372,7 @@ def lookup_loci(
     `<base>/ensembl_rsid_index`, no `.env` loaded). Either way an index is read only when it pins
     `reference`, and the answer is the scan's.
     """
-    return _lookup_loci(reference, rsids, positions, non_nucleotide, rsid_index=rsid_index)
+    return lookup_loci_with_candidates(reference, rsids, positions, non_nucleotide, rsid_index=rsid_index)
 
 
 @dataclass(frozen=True)
@@ -500,7 +500,7 @@ def variants_in_region(
     return RegionVariants(tuple(ordered[:limit]), len(ordered) > limit)
 
 
-def _lookup_loci(
+def lookup_loci_with_candidates(
     reference: Path,
     rsids: list[str],
     positions: list[tuple[str | None, int | None, str | None, str | None]],
@@ -513,7 +513,8 @@ def _lookup_loci(
     """`lookup_loci`, plus each reverse candidate's alleles at its position into `candidate_loci` (RM438).
 
     What `enrich` calls, so its back-fill narrows the candidates by the row's alleles (`_hosting_rsids`)
-    from the same query. Private, so the public signature `clinvar.lookup_loci` mirrors stays as it was.
+    from the same query. The supplement drafter reads those alleles without filling an rsID.
+    The simpler public signature `clinvar.lookup_loci` mirrors stays as it was.
     """
     index_files = _rsid_index_beside(Path(reference), rsid_index) if rsids else None
     with reading_snapshot("ensembl", EnsemblReferenceUnavailable), _connect(reference) as con:

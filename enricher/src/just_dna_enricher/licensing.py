@@ -1084,6 +1084,7 @@ def record_source_terms(
     declared_use: str = "unstated",
     datasets: Mapping[str, str] | None = None,
     license_texts: Mapping[str, str] | None = None,
+    source_terms: Mapping[str, SourceTerms] | None = None,
 ) -> list[SourceRow]:
     """Record the terms of every licensed source a pass consulted, at `layer`.
 
@@ -1120,9 +1121,12 @@ def record_source_terms(
     A name with no terms constant is skipped rather than guessed at: `TERMS_BY_SOURCE` is what this tier
     can state, and inventing a row for the rest would be worse than the compiler's honest warning that
     the terms are unrecorded. Existing rows are never clobbered (`merge_sources_file`), so a human's
-    hand-written terms survive a re-run.
+    hand-written terms survive a re-run. A caller with article-specific terms can supply its own
+    name-to-terms mapping for this operation.
     """
-    terms = [TERMS_BY_SOURCE[name] for name in sorted(set(source_names)) if name in TERMS_BY_SOURCE]
+    # A local article has its own terms even when its author chose a registered service's name.
+    registry = TERMS_BY_SOURCE if source_terms is None else source_terms
+    terms = [registry[name] for name in sorted(set(source_names)) if name in registry]
     if not terms:
         return []
     labels = datasets or {}
