@@ -3677,6 +3677,12 @@ that boundary.
   goes in a cell.
 - P3: a new optional table is additive, legal in a minor.
 - P9: it is an authored table, full cost, carried only by a module that uses it.
+- Non-goals, which this sits closest to of anything shipped. "Not a runtime" (a consumer must be able to read a
+  module without executing anything the module ships) holds: a coefficient table executes nothing. "No gene–disease
+  inference … interpretation and presentation belong to those consumers" is the nearer line, since the evaluated
+  output is a phenotype probability. The entry rests on one reading: the module ships a published model's terms as
+  curated data, and the consumer computes and presents the probability. Whether that reading holds is the pm's or
+  the maintainer's to confirm, not triage's.
 
 **The reporter's candidate, theirs and not decided.** A `model` table: `model_id`, `outcome`, `term` (`intercept`, or
 an rsID with its counted allele), `coefficient`, `link` (`logit`, `multinomial-logit`, with a reference outcome),
@@ -3686,7 +3692,8 @@ an rsID with its counted allele), `coefficient`, `link` (`logit`, `multinomial-l
 - **Where model-level facts live.** `link` and the reference outcome describe the model, so on every row they repeat
   and can disagree.
 - **Which allele a coefficient counts**, on which strand and in which frame. It must be checked against the paper per
-  model, never assumed to be the GRCh38 forward ALT (`@one-normalizer-two-spellings`).
+  model, never assumed to be the GRCh38 forward ALT: a coefficient read on the other allele inverts the claim
+  (`@weight-has-no-unit`'s sign trap), and an unstated one is never filled with the reference (`@unknown-effect-allele`).
 - **Coefficient precision** through compile → reverse → compile (P7), and how the digest sees it.
 - **The name.** `model` is generic: audit it against likely future additions (P5) and keep it apart from RM23's
   `predictions.csv`, which holds per-variant predictor scores, a different object.
