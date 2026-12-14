@@ -61,14 +61,21 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **2026-12-14 08:20 UTC (session b2a16cfb, unattended): C2 raw 7eec17fc, QC f9a65e2c (the 5 registry reds the
-  sandbox could not run), both pushed on `build/rm542`; accept re-running on f9a65e2c
-  (`data/interim/accept-pieceC2-qc.out`).** **Live probes not run:** `ftp.ebi.ac.uk:443` refuses connects since
-  07:16 UTC while its HTTP and the REST host answer; never relax HTTPS-only for it. Still to check on C2 before
-  landing: NR warning lap 2, a mid-stream `httpx.DecodingError` through `prepare_catalog_terms`, the seventh probe
-  file, Codex's CHANGELOG/ROADMAP/INTEGRATION diffs whole, private `_binding_errors`/`_close` imported across tiers.
-  Piece D's item needs four fixes before `brief` (match_on without `effect_allele`; palindromy judged on the site;
-  the resolver factory named from `clients.LookupClients`; `prs_supplement_*` are lane-local report reasons).
+- **2026-12-14 08:14 UTC (session b2a16cfb, unattended): C2 QC'd in two rounds, final accept running on 37e3977a
+  (`.worktrees/rm542/data/interim/accept-pieceC2-qc.out`); residuals RM551–RM554 filed on main (5255446c); pm told
+  (649879522).** **Supersedes every line below** for what is next. (The entry first written here was stamped 08:20
+  from memory; the clock said 08:0x.) QC: f9a65e2c the five registry reds; 37e3977a a mid-stream `DecodingError`
+  no longer leaks httpx (test failed first), `_close`/`_binding_errors` made public as `relatively_close`/
+  `binding_errors`, ROADMAP's C2 paragraph corrected. Read and kept: per-score withhold in `prepare_catalog_terms`
+  (exempt from the pass walk with its reason), an unkeyable row (no rsid, no position) refuses its score.
+  **Live probes not run:** `ftp.ebi.ac.uk:443` refuses connects since 07:16 UTC; HTTP and REST answer; never relax
+  HTTPS-only; re-try then `JUST_DNA_NETWORK_TESTS=1 nice -n 18 uv run pytest -m network enricher/tests/test_catalog_materialization.py -q`.
+  **At the cut:** Codex wrote its own CHANGELOG entry for C2 (fold into RM542's one entry); its release audit lists
+  RM520, RM532, RM535, RM537, RM538, RM540, RM548, S191, K2 missing from the 0.12 derivation record and INTEGRATION
+  note, and RM533, RM543, RM546, RM547, S188 from the derivation record (codex-build-pieceC2.txt); RM554 fixed or a
+  known issue. **Next:** accept green → `codex-build.sh brief WT data/interim/pieceD-item.md RELEASE=0.12
+  BRANCH=cut/0.12 CLASS=minor ROADMAP=docs/ROADMAP.md DATE=2026-12-14 PARALLEL=2` (brief.md is C2's; kept as
+  brief-pieceC2.md), `run`, watcher on `codex exit`; then piece E.
 
 - **2026-12-14 07:32 UTC (session b2a16cfb, unattended): C2's Codex build still running; piece D's item written.**
   **Supersedes every line below** for what is next; their "At the cut" lists still stand. C2 steps on exit are
