@@ -251,8 +251,9 @@ def test_reference_on_a_bound_model_needs_no_outcome_row(tmp_path: Path) -> None
     # for a model nothing binds stay refused (test_reference_groups' last case).
     spec = _spec(tmp_path, [], [], [MEAN, SD], pgs=[PGS])
     validation = validate_spec(spec)
-    assert validation.valid, validation.errors
-    assert not any("score_references.csv" in error for error in validation.errors)
+    compiled = compile_module(spec, tmp_path / "out")
+    assert validation.valid and compiled.success, (validation.errors, compiled.errors)
+    assert (tmp_path / "out" / "score_references.parquet").exists()
 
 
 def test_reference_for_softmax(tmp_path: Path) -> None:
@@ -308,7 +309,7 @@ def test_strand_ambiguity(tmp_path: Path, strict: bool) -> None:
         ("training_ancestry", "EUR"),
         ("match_rate_floor", "0.5"),
         ("weight_coverage_floor", "0.5"),
-        ("scoring_digest", "v1:" + "ab" * 32),
+        ("scoring_digest", "jdf1:" + "ab" * 32),
     ],
 )
 def test_pgs_agreement(tmp_path: Path, field: str, value: str) -> None:

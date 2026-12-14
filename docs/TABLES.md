@@ -160,6 +160,32 @@ varies, so a score whose record restricts use needs its own row in
 [`licensing.csv`](#licensingcsv) — and that row is what the gate reads, keyed on that file and
 nothing else.
 
+## model_terms.csv
+
+**One row is one term of one published prediction model**: a constant, or the coefficient a model gives
+each copy of one allele at one locus. A model is a set of rows sharing its `model` handle, and the
+outcome it predicts lives in `meta.csv`, on rows whose only member is `model_terms[model=X]`. The module
+carries the model as data. Nothing here evaluates it: the consumer counts the alleles and does the
+arithmetic.
+
+**A person decides every cell.** The coefficients, the constant and the counted allele are copied from
+the paper, which is why the counted allele is always stated and never inferred: a model whose counted
+allele is wrong produces a confident wrong number, and an A/T or C/G term with no stated frequency
+cannot be oriented against a genotype at all (`model_term_strand_ambiguous`). The compiler fills only a
+rsID-only term's coordinate, through `resolution.csv`, and writes back the shape the author wrote.
+
+## score_references.csv
+
+**One row is one published statistic of a score's distribution in one cohort**: a mean, a standard
+deviation or a quantile, for one model, ancestry and cohort. It lets a consumer place a computed score
+on the scale the paper reported, and it asserts nothing a genome is matched against, so a directory
+holding only this table is not a module.
+
+**A person copies every cell from the source.** A mean comes with its standard deviation, quantiles do
+not decrease, and only an additive score (`link` identity, or a score a `pgs.csv` row binds) may carry
+one: a reference distribution of a class probability, or of a score with a locus on X, Y or the
+mitochondrion, has no columns yet for what it would need.
+
 ## activity_phenotype.csv
 
 **One row is one activity-score band → one metabolizer phenotype, per gene** (CYP2D6 PM/IM/NM/UM).

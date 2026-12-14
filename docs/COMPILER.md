@@ -1727,7 +1727,8 @@ outcome contributes no row to `meta_resolved.parquet`. The consumer evaluates th
   warns in best effort and refuses in strict. Missing placement withholds a position-based judgement.
   At a biallelic A/T or C/G site the compiler warns if the term lacks an effect-allele frequency.
   It reads the authored allele pair first, then the resolved pair where available.
-* Published reference groups name an identity outcome. Within each model, ancestry and cohort, mean
+* Published reference groups name an identity outcome, or a model a `pgs.csv` row binds, which needs
+  no `meta.csv` row of its own (D10). Within each model, ancestry and cohort, mean
   and standard deviation must occur together, and quantile values must be non-decreasing in level.
   A placed X (including PAR), Y or MT term rules out a published distribution for that model. Sex
   and X dosage coding need additional reference columns.
