@@ -1344,10 +1344,15 @@ reverse writes those back as stored, several under one key where the table had s
 compile reads the one-to-many the first read. **Since RM380 every column a locus carries comes back** —
 every `ResolutionRow` column but the ones `parquets.RESOLUTION_LOCUS_EXCLUDED` names, so `authority`,
 `status`, the placement witness and verdict, `left_aligned`, `source_release` and `caid` survive the
-round trip. Reverse stamps the key, the module's `genome_build`, `source="reversed"` and a blank
-`fetched_at` itself, and leaves out `rsid_alternates`/`rsid_current`/`rsid_status`. A row whose
-`resolution_loci` is null (its own cells rebuild the key's loci exactly, or a parquet compiled before
-the column) is rebuilt from its cells, and there a positional table still contributes one row per key,
+round trip. Reverse stamps the key, the module's `genome_build` and `source="reversed"`. It leaves out
+`rsid_alternates` and `rsid_current`. A recorded non-`live` `rsid_status` keeps a positioned locus
+even when its placement can be rebuilt from cells. Every kept locus carries its status and `fetched_at`
+as recorded, so a placed withdrawal replays the same dated warning after reverse (D13, RM547). A
+`live` observation or a fetch date alone lets the cells answer. If another positional row or study
+proxy carries a locus for the same key, reverse can read the observation there. A withdrawal recorded
+only on an unpositioned sibling has no locus of its own to carry that record. A row with null
+`resolution_loci` and no other carrier (or an older parquet without that column) is rebuilt from its
+cells with both fields blank. On that path a positional table still contributes one row per key,
 since a second row rebuilt from cells would invent a one-to-many the table never stated. A module that
 resolved nothing anywhere and has no `weights.parquet` gets no file, rather than a header-only sidecar
 invented out of an absence, unless the compiled spec carried a table: then a header-only table comes
@@ -1696,7 +1701,8 @@ such a choice, author two `update` rows in
 Set `field=rsid` to the chosen candidate and `field=status` to `resolved`. A later re-derivation can
 still report the allele as ambiguous. The compiler reapplies both updates on each build. For an ambiguous dbSNP merge, keep the authored
 `rsid`. Record the verified target in `rsid_current`, update its placement columns, and set `status`
-to `resolved`.
+to `resolved`. For an ambiguous rsID dbSNP lists as withdrawn that Ensembl still places, there is no
+target to record: set `status` to `resolved` to accept the placement (RM548).
 
 **A contradiction is an instability, not a difference of opinion.** An authored coordinate that
 disagrees with the table used to be a warning and nothing more. It has to be stronger: the artifact
@@ -1958,10 +1964,11 @@ plus each authored table that is not a kind (`overrides.csv` since 0.7, RM124; `
   the value it replaced, which is a derived cell inside an authored table and rots the moment the source
   moves. `overrides.csv` is written at the spec **root** under its one legal name, not through
   `sidecar_write_path`: it is authored, like `variants.csv`.
-- **Provenance is deliberately dropped** on the way back: `source`/`status`/`fetched_at` are reset and
-  `rsid_alternates`/`rsid_current`/`rsid_status` are not written, because those columns are kept out of
-  the fact set precisely so they never enter the artifact — there is nothing for reverse to read. Recover
-  them by re-running the enricher.
+- **Resolution provenance follows the locus.** Reverse writes `source=reversed`. On a carried locus
+  it restores the placement `status`, dbSNP's recorded `rsid_status` and the original `fetched_at`.
+  On a row rebuilt from cells it writes `status=resolved` and leaves the dbSNP status and date blank.
+  Reading a recorded date needs no clock. Re-running the enricher recovers `rsid_alternates` and
+  `rsid_current`, which reverse omits. All of these columns stay outside the resolution fact signature.
 - **`vrs_id` and `vrs_spec` come back (RM270, 0.8).** Every variant parquet carries them — see *The VRS
   ids on the variant parquets* under § Resolution — so reverse writes each positioned row's ids into
   `resolution.csv`, holes kept, and the recompile carries the same ids. Before 0.8 no parquet held one,
@@ -2345,7 +2352,10 @@ ambiguous” and “a deterministic pick among equals, not a fact”. Its remedy
 add two update rows” and gives the table, subject and member, followed by “field=rsid to the chosen
 rsID and field=status to resolved”. A historical merge instead says “In overrides.csv, keep the authored
 rsID” and asks for “the verified target in rsid_current, its chrom, start, ref and alts, and
-status=resolved”. Its warning and refusal use the placement provenance carried through reverse.
+status=resolved”. A placed withdrawal (RM546) answers the same predicate, so the refusal asks
+`placed_withdrawal` first (RM548): it says “setting field=status to resolved, to accept the placement
+Ensembl records” and “there is no merge target to record”, and never asks for `rsid_current`. Its
+warning and refusal use the placement provenance carried through reverse.
 The candidate list is available in the original enrichment's `rsid_alternates`.
 
 **Retired phrases.** A consumer may still grep manifests compiled before the retirement, so the text

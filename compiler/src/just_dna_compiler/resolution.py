@@ -761,6 +761,8 @@ def _duplicate_label(v: VariantRow, rows: list[ResolutionRow], genome_build: str
     # more members, and each vrs_id cell can itself name several ALTs or have an unidentified ALT.
     loci = usable_loci(rows, genome_build)
     supplier = _rsid_supplier(loci)
+    # `placed_at_merge_target` is the placement half only (RM548): a placed merge and a placed
+    # withdrawal both carry a history read this table cannot replay, so both withhold the label.
     if supplier is None or any(
         lo.status == "ambiguous"
         and (lo.genome_build != genome_build or lo.chrom is None or lo.placed_at_merge_target)
@@ -808,6 +810,8 @@ def _ambiguous_findings(
         if example is not None:
             duplicates.append(example)
             continue
+        # A history read's candidate list is withheld whichever reading the row is (RM548): reverse
+        # does not carry `rsid_alternates`, so naming it would make lap 1 and lap 2 disagree.
         warning = ambiguous_pick(
             subject=v.variant_key,
             observed="rsid resolved as AMBIGUOUS",
@@ -834,7 +838,15 @@ def _ambiguous_refusal(v: VariantRow, lo: ResolutionRow) -> str:
         f" (candidates: {lo.rsid_alternates})" if lo.rsid_alternates and not lo.placed_at_merge_target else ""
     )
     subject = f"table=resolution.csv, subject={v.variant_key}, member={lo.locus_index}"
-    if lo.placed_at_merge_target:
+    # The one caller that must tell a merge from a withdrawal (RM548): only a merge has a target
+    # to record, so it asks the withdrawal reading by name before the placement half.
+    if lo.placed_withdrawal:
+        remedy = (
+            f"In overrides.csv, add an update row for {subject} setting field=status to resolved, to "
+            "accept the placement Ensembl records; dbSNP lists this rsID as withdrawn, so there is no "
+            "merge target to record"
+        )
+    elif lo.placed_at_merge_target:
         remedy = (
             f"In overrides.csv, keep the authored rsID. Add update rows for {subject} to record "
             "the verified target in rsid_current, its chrom, start, ref and alts, and status=resolved"

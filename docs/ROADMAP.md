@@ -4239,13 +4239,86 @@ the existing resolution row. Lookup, enrichment and both compile modes report th
 An unplaced withdrawal still refuses. Offline enrichment replays the row and online re-derivation can replace the
 withdrawal with a live verdict. The change adds one warning code and uses the existing columns and verification options.
 
-**Residuals** To file (the lead, next session): reverse reconstructs placements and authored identity, but the
-parquet projection omits `rsid_status` and `fetched_at`, so a reverse-only copy needs the original resolution
-sidecar or another currency check to replay the dated reminder; and `placed_at_merge_target` also matches a placed
-withdrawal, so a caller telling a merge from a withdrawal needs the recorded status. At the cut: RM546 joins the
+**Residuals** RM547 (reverse reconstructs placements and authored identity, but the parquet projection omits
+`rsid_status` and `fetched_at`, so a reverse-only copy needs the original resolution sidecar or another currency
+check to replay the dated reminder) and RM548 (`placed_at_merge_target` also matches a placed withdrawal, so a
+caller telling a merge from a withdrawal needs the recorded status), both filed on `main` 2026-12-14. At the cut: RM546 joins the
 derivation and release records, and `CLAUDE.md`'s INTEGRATION_0_12 row names the new warning code. The lead's QC
 fixed the `dbsnp_history_release` description and the `VALID_RSID_STATUS` comment, registered the new emission site
 in `test_warning_codes`'s exerciser, and left `not_re_answered` to the carry-forward's default.
+
+## RM547 — `reverse` drops `rsid_status` and `fetched_at` from `resolution.csv`, so a reverse-only copy cannot replay D13's dated reminder
+
+**Severity** medium · **Status** open — **a minor, 0.12** (filed by the lead 2026-12-14 as RM546's residual; sized by the
+pm the same day under D4, the last train) · **Owner** compiler, enricher · *related* RM546, D13
+
+RM546 records an online dbSNP retraction in `resolution.csv` (its `rsid_status` and `fetched_at`), and an offline run
+replays the warning from that record (D13: a warning never depends on the mode once seen online). The compiled
+parquets do not carry those two columns, so `reverse_module` rebuilds a `resolution.csv` that places the id but has
+lost the retraction and its date. A module someone holds only as an artifact therefore compiles offline with no
+reminder, until an online currency check runs again. Both are derived values (outside `content_signature`), so this is
+not a Principle 7 loss of an authored value; it is D13's parity broken for the reverse path. The question is whether
+the two columns earn a parquet home (free by Principle 9) or the reverse path says, in a warning, that the record of
+drift was not carried.
+
+**Sized (the pm, 2026-12-14, unattended): the two columns get a parquet home and `reverse` writes them back.** A
+parquet column is free (Principle 9), and the warning alternative leaves D13's parity broken on the reverse path, which
+is the thing D13 forbids. They stay outside `content_signature` and `resolution_signature`, as in the CSV.
+
+**Built (the lead, 2026-12-14, on `cut/0.12`), option B, the pm's pick:** only a non-`live` `rsid_status` keeps a
+locus; both columns ride any locus kept. The struct schema moves every recompiled `artifact.digest` regardless of the
+values (16 reference modules, no `content_signature` moved), so B's gain over carrying the columns on every locus is
+that a routine re-enrichment's new `fetched_at` does not move the bytes.
+
+**Residuals** RM549 (a withheld `live` answer is re-judged offline from the history snapshot; a withdrawal recorded
+only on an unpositioned sibling row is lost through reverse).
+
+## RM548 — `placed_at_merge_target` also matches a placed withdrawal, so it cannot tell a merge from a withdrawal by itself
+
+**Severity** low · **Status** open — **a minor, 0.12** (filed by the lead 2026-12-14 as RM546's residual; sized by the pm
+the same day under D4) · **Owner** enricher · *related* RM546, D13
+
+RM546's predicate `placed_at_merge_target` answers true for an id Ensembl places at a merge target and also for a
+withdrawn id Ensembl still places, since D13 lets the placement win in both cases. A caller that must tell the two
+apart has to read the recorded `rsid_status` beside it. Either the predicate is split by name (one per reading), or its
+docstring and every caller say that it is the placement half only; the call sites decide which is cheaper.
+
+**Sized (the pm, 2026-12-14, unattended):** the docstring and every caller say it is the placement half only, unless
+a caller must tell a merge from a withdrawal, in which case it is split by name. The lead reads the call sites and
+picks; both are decided.
+
+**Built (2026-12-14, on the `cut/0.12` branch).** The lead read the five call sites. Four need only the
+placement half: `sources_in_use` and `releases.table_releases` credit dbSNP for the identity transition or
+the retraction alike, and the two ambiguous-label paths withhold the history lane's candidate list
+whichever reading the row is. Each now says so in a comment, and the predicate's docstring and SCHEMAS.md
+name both readings. The fifth, the strict refusal's remedy for an ambiguous row, must tell them apart, so
+it is split by name: a new property `ResolutionRow.placed_withdrawal` (additive) answers the withdrawal
+reading, and the remedy no longer asks a withdrawn id for a target in `rsid_current`. A test over the
+`hfe_hemochromatosis` example marks its rsID row ambiguous with each reading and checks both predicates
+and both remedies at validate and compile; it failed on the old remedy first.
+
+**Residuals** none. The ambiguous-and-withdrawn shape is reachable only by hand or through the overlay
+today: the enricher marks a row ambiguous only for a merge with several targets.
+
+## RM549 — two reverse-path edges where a reverse-only copy's D13 replay differs from the online run
+
+**Severity** low · **Status** open — **a minor, proposed** (RM547's residual, filed by the lead 2026-12-14; the pm
+sizes) · **Owner** compiler, enricher · *related* RM547, RM546, D13
+
+RM547 gives `rsid_status` and `fetched_at` a parquet home, so a reverse-only copy of a module replays D13's dated
+reminder offline. Two edges remain where it does not match the online run:
+- **A recorded `live` answer is re-judged.** Under the decided scope (only a non-`live` status keeps a locus), a
+  `live` observation rides only a locus something else keeps. A reverse-only copy whose locus was withheld has no
+  recorded answer, so an offline run judges the id from the dbSNP history snapshot and may warn where the online run
+  did not (the pm, 2026-12-14, choosing RM547's option B).
+- **A withdrawal recorded only on an unpositioned sibling row is lost.** When a key's positioned row carries the
+  placement and a separate evidence row with no locus carries the withdrawal, the parquets have nowhere to put the
+  second, and reverse drops the reminder (measured by RM547's build: one warning before reverse, none after). The
+  compiler reference states the boundary.
+
+Either both edges are accepted and documented as the reverse path's limits, or each gets a carrier; the pm decides.
+
+**Residuals** none yet.
 
 # Not format scope
 
