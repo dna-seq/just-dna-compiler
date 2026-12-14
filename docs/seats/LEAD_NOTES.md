@@ -77,7 +77,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   `codex-build.sh accept .worktrees/rm542 --known-red schema/tests/test_cut_release.py::test_no_tracked_file_carries_an_unfilled_skeleton`,
   read the diff against the brief, `.claude/grok-read.sh` on it (#649), fix or send back, commit on `build/rm542`; then
   piece C's brief.
-- **2026-12-14 05:35 UTC (session ed12c68f, unattended): piece C's digest fork is with the pm, `wait:` (649845783).**
+- **2026-12-14 05:11 UTC (session ed12c68f, unattended): piece C's digest fork is with the pm, `wait:` (649845783).**
   just-prs never calls its logical `scoring_fingerprint()`; what it records under that name is the file-bytes digest.
   The four options I gave: import just-prs (not resolvable: it pins `huggingface-hub<2.0`, our lock has 2.6.0),
   reimplement with test vectors, ask upstream to publish the logical digest (**my default**, with the check as one
