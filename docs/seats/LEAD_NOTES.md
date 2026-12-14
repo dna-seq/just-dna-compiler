@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-12 10:00 CET (round 2 executed; cut waits on desk #698). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 ~04:30 UTC (RM542 piece A building; RM546 filed; cut waits on RM542, RM546, desk #698). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -69,14 +69,37 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   entry's known issues. **At the upload:** `close --shipped` includes RM538; the AFTER sweep **must** re-run (schema
   source moved: `alleles.event_profile`, which no compile calls), and RM538 joins `RELEASE_RECORDS["0.12.0"]`'s
   evidence beside RM537.
-- **RM542 + RM16 taken 2026-12-14 (pm 649826423), building on `cut/0.12`.** Brief: RM542's ROADMAP entry, read
-  "Adversarial round 1 … placed" (12 repairs) first, then "Amended by D10", then the "RC shape"; D8, D10, D11; fork (b)
-  on its default (an identity score below full coverage = a labelled partial sum, every published reference withheld).
-  Pieces, each landing green: **A** format (MetaRow columns + `model_terms[model=X]` member, `ModelTermRow`,
-  `ScoreReferenceRow`, `pgs.csv` `model`/`scoring_digest`, keys via RM543, D8 doubles), about 6 h; **B** compiler
-  (load, parquets, reverse, scored-row rules, floor/partial, analytic parquet), 10 to 12 h; **C** enricher (D10
-  materialization, override classification, fact signature, gnomAD frequency check), 8 to 10 h; **D** PRS drafter,
-  4 h; **E** docs + IrisPlex reference example, 4 h. Estimate 30 to 38 h, told the pm.
+- **2026-12-14 ~04:30 UTC (session e7bef3fc, unattended since 03:52Z): RM542 piece A building on Codex.**
+  Worktree `.worktrees/rm542` (locked), branch `build/rm542` off `cut/0.12` with main merged in (894fd518). Brief:
+  `.worktrees/rm542/data/interim/brief.md`, also on the private overlay `fogbank-isles/just-dna-compiler` branch
+  `lead/briefs` (fdeb3861). Codex OUT: session scratchpad `rm542a-build/` (log `codex-build.log`, final
+  `codex-build.txt`). **QC plan:** compiler tests first (new MetaRow/PgsRow columns may trip walked compiler guards:
+  sort which reds are piece B's), then `.claude/codex-build.sh accept .worktrees/rm542 --known-red <cut skeleton
+  test>` (never beside a live build: `-n 4`), then compile the four meta examples on the branch and diff manifests and
+  warnings against the cut's sweep AFTER tree, `compiled_at` aside (D11 is about a *shown* key, which the brief's
+  signature test cannot see). A stays on the branch until B lands.
+- **RM542's shape, as built (supersedes the ROADMAP entry where they differ):** D10 (pgs.csv `model` +
+  `scoring_digest`, enricher materializes, authored rows override), D11 (`phenotype` a key part where stated, never
+  shown empty), D12 amended by **D14** (below full coverage a matched-terms reference, analytic or empirical, labelled
+  with basis and coverage; a bound model's manifest carries `catalog_identical` + a fact signature of its effective
+  terms), **D15** (`weight_coverage_floor` on meta.csv and pgs.csv, the share of total |weight| matched;
+  `pgs.csv.match_rate_floor` deprecated warn-only in 0.12, removed at 1.0: at landing add the 1.0-cleanup tracker line
+  and INTEGRATION_0_12's line; the warning is piece B). **scoring_digest grammar, mine (told the pm 649831904):**
+  `v<N>:<64 lowercase hex>`, just-prs's `scoring_fingerprint` with its version made visible; pieces C/D treat it as
+  an opaque pin (reimplementing just-prs's normaliser would be a second implementation). The pm confirmed my four
+  defaults (0e177a35): digest one token; score_references.ancestry the five superpopulations, no `multi`; a scored row
+  states no direction/conclusion/negatives; `phenotype` keyed through cell_key. Pieces: **A** format ~6 h (building),
+  **B** compiler 10-12 h, **C** enricher 8-10 h, **D** PRS drafter 4 h, **E** docs + IrisPlex example 4 h.
+- **RM546 filed 2026-12-14 (7a283f64, D13, desk #709 answered option 2): a minor, 0.12, 10 to 14 h; the cut waits
+  on it.** Replace option 1 on `cut/0.12` (`dbsnp_history._PREFER_HISTORY_OVER_PLACEMENT`): Ensembl's placement wins,
+  an online retraction warns and is recorded with its date, offline replays it, the lookup agrees. **Before its
+  brief:** write the cells (online/offline x lane present/absent x record present/absent, the warning in each) and
+  send them to the pm, since an offline run with the lane installed already knows the archived withdrawal (it may
+  need no new file); decide `withdrawal_undecided`/`resupport_undecided` under placement-wins; list every doc stating
+  option 1 (INTEGRATION_0_12, the cut entry, ENRICHER.md, COMPILER.md's catalogue, `release_records.py` ~2042). Its
+  ROADMAP_0_12 row is the pm's (asked).
+- **#705 `accept` (this session):** `.claude/codex-build.sh accept WT [--known-red NODEID]...` written, syntax-checked,
+  **uncommitted in the main checkout**; first real run on piece A, then commit. Desk #705, #706 Taken posted.
 - **RM543 (D5/D6/D9) built and merged into `cut/0.12` (590149c8, 2026-12-14).** The cut branch's three suites:
   9799 passed, the only red the cut's unfilled skeleton; ruff, format and the key type gate green. **At the cut:**
   `--shipped` includes RM543; the AFTER sweep re-runs (schema, compiler and enricher keying moved); RM543 joins the
