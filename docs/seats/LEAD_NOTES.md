@@ -61,6 +61,10 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-14 08:30 UTC (session b2a16cfb, unattended): C2 accepted green on 37e3977a; piece D's Codex build
+  running** (log `/tmp/claude-1000/s/798931052074/scratchpad/pieceD/codex-build.log`). Next steps in
+  `~/lead-handoff-2026-12-14g.md`. The entry below still holds the cut lists and the EBI probe.
+
 - **2026-12-14 08:14 UTC (session b2a16cfb, unattended): C2 QC'd in two rounds, final accept running on 37e3977a
   (`.worktrees/rm542/data/interim/accept-pieceC2-qc.out`); residuals RM551–RM554 filed on main (5255446c); pm told
   (649879522).** **Supersedes every line below** for what is next. (The entry first written here was stamped 08:20
