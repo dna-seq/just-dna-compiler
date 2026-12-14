@@ -900,3 +900,28 @@ def test_tradeoff_is_not_authorable_on_meta_csv(tmp_path: Path) -> None:
     result = compile_module(_module(tmp_path / "spec", meta), tmp_path / "out")
     assert not result.success
     assert any("'tradeoff' is a verdict the compiler computes" in e for e in result.errors), result.errors
+
+
+# ── D9 (RM543): a spelling-only duplicate on a table a published module can hold ─────────────────────────
+
+
+def test_a_pre_0_8_table_with_one_key_spelled_two_ways_warns_and_still_compiles(tmp_path: Path) -> None:
+    # allele_function.csv is keyed (gene, allele) and predates 0.8, so P3 keeps it compiling; D9 warns.
+    spec = _module(tmp_path / "spec")
+    (spec / "allele_function.csv").write_text("gene,allele\nAPOE,ε2\nAPOE,ε4\napoe,ε4\n", encoding="utf-8")
+    result = _compile(spec, tmp_path / "out")
+    assert _codes(result).get("duplicate_row_by_spelling") == 1
+    text = next(w for w in result.warnings if "one key spelled two ways" in w)
+    assert "from 1.0 this is a compile refusal under strict" in text
+    strict = compile_module(spec, tmp_path / "out_strict", strict=True)
+    assert strict.success, strict.errors
+    assert _codes(strict).get("duplicate_row_by_spelling") == 1
+
+
+def test_a_0_8_table_with_one_key_spelled_two_ways_is_refused(tmp_path: Path) -> None:
+    meta = (
+        _META_HEADER
+        + '"variants[variant_key=rs9536314, genotype=G/T]",,,,One.,,,,,,,,\n'
+        + '"variants[variant_key=rs9536314, genotype=g/t]",,,,One again.,,,,,,,,\n'
+    )
+    assert not compile_module(_module(tmp_path / "spec", meta), tmp_path / "out").success

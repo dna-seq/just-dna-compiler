@@ -264,6 +264,11 @@ def _key_compared(model: type[BaseModel]) -> bool:
     return bool(seen) and min(tuple(int(part) for part in v.split(".")) for v in seen) >= _KEY_COMPARED_SINCE
 
 
+def key_is_canonical(model: type[BaseModel]) -> bool:
+    """Does `model`'s duplicate refusal key on canonical cells (`_key_compared`)? Public for D9's warning."""
+    return _key_compared(model)
+
+
 def _key_of(row: Any) -> tuple:
     """A keyed row's identity tuple, read off the model's declared `_KEY_FIELDS`.
 

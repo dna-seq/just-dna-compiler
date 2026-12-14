@@ -13,8 +13,9 @@ for a multi-SNP prediction model (IrisPlex, S198), which joined it on 2026-12-14
 
 ### Old-reader breaks
 
-A 0.11 manifest reader refuses a `compilation.warnings_summary` naming either new key; no 0.12 compile writes one
-(§ 2, upgrade order). The table is checked against the
+A 0.11 manifest reader refuses a `compilation.warnings_summary` naming any of the three new keys. No 0.12 compile
+writes the two rsID codes; `duplicate_row_by_spelling` (RM543, D9) is written by a compile of a module carrying one
+key spelled two ways on a table older than 0.8, so raise the format floor first (§ 2, upgrade order). The table is checked against the
 vocabularies at `v0.11.0` by `schema/tests/test_old_reader_breaks.py`, so it lists every new closed member and nothing
 else.
 
@@ -22,6 +23,7 @@ else.
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `rsid_served_without_placement` |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `rsid_currency_disagrees` |
+| `VALID_WARNING_CODES` (field binding `warning_code`) | `duplicate_row_by_spelling` |
 
 ### RM515: an rsID dbSNP serves without a placement is judged against the history snapshot
 

@@ -10,6 +10,7 @@ from typing import Any
 from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import MeasureBinRow, format_group_key, validate_bins
 from just_dna_format.findings import CodedWarning, restate
+from just_dna_format.keys import row_key
 from just_dna_format.layout import DERIVED_SUBDIR, VERIFICATION_JSON, sidecar_spellings
 from just_dna_format.pgx import is_hla_gene
 from just_dna_format.spec import StudyRow, citation_key, cited_as
@@ -25,6 +26,7 @@ from just_dna_compiler.compiler.tables import (
     _TABLE_DUPE_KEYS,
     _TABLE_KIND_CSVS,
     AUTHORED_NON_KIND_TABLES,
+    key_is_canonical,
     same_row,
 )
 
@@ -539,12 +541,35 @@ def _validate_table_kind(
         # the message is byte-identical either way. A refused row stays in the bucket: it is still in the
         # table, and since the relation is not transitive it can be the one a later row collides with.
         seen: dict[tuple, list[Any]] = {}
+        # D9 (RM543): a table a published module can hold keys its refusal on the stored cells (P3), so two
+        # rows differing only in spelling compile. They are still one key, so they warn in both modes,
+        # and the warning says `strict` refuses them from 1.0. A table new in 0.8 or later already keys
+        # canonically, so there the refusal above has caught them and this never runs.
+        canonical: dict[tuple, list[Any]] = {}
+        spelled_twice: list[tuple[tuple, tuple]] = []
         for r in rows:
             key = keyfn(r)
             earlier = seen.setdefault(key, [])
             if same_row(r, earlier) is not None:
                 errors.append(f"{csv_name}: duplicate row for key {key}")
+            elif not key_is_canonical(model):
+                twins = canonical.setdefault(row_key(r, r._KEY_FIELDS), [])
+                first = same_row(r, twins)
+                if first is not None:
+                    spelled_twice.append((keyfn(first), key))
+                twins.append(r)
             earlier.append(r)
+        for first_key, second_key in spelled_twice:
+            warnings.append(
+                CodedWarning(
+                    "duplicate_row_by_spelling",
+                    f"{csv_name}: the rows keyed {first_key} and {second_key} are one key spelled two ways "
+                    f"(a key compares each value in its canonical form: case, unphased allele order, "
+                    f"number form, a vocabulary's separator). Both compile today; from 1.0 this is a "
+                    f"compile refusal under strict. Keep one row, or make the rows differ in a key "
+                    f"column.",
+                )
+            )
 
     return errors, warnings
 

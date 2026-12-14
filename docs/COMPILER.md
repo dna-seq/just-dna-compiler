@@ -539,7 +539,15 @@ relation is not transitive (a gene-less `*2` collides with both genes' rows, whi
 each other), so no hashable key can carry it: the compile/validate refusal, `draft.append_rows` and the
 hints lint each bucket by the key and ask one predicate, `compiler.tables.same_row`, within the bucket.
 `hints.key_fields` publishes the column as `TableKey.distinct_when_stated`, beside `columns` rather than
-inside it. The change only narrows what is refused, and nothing it reads feeds the parquet row order or
+inside it.
+
+**A key compares each value in its canonical form (0.12, RM543, D5, D6, D9).** On a table new in 0.8 or later
+(`compiler.tables.key_is_canonical`: `meta.csv`, `model_organisms.csv`) the refusal keys every cell through
+`keys.row_key`, so two rows that differ only in a value's spelling (case, unphased allele order, number form, a
+vocabulary's separator) are refused as `duplicate row for key …`. A table a published module can hold keeps its
+refusal on the stored cells (Principle 3), and two such rows compile with the warning `duplicate_row_by_spelling`
+in both modes, whose text says that from 1.0 it is a compile refusal under `strict` (D9; the 1.0-cleanup tracker
+holds the switch). The change only narrows what is refused, and nothing it reads feeds the parquet row order or
 `content_signature`: the reference examples with this table compile to the same `artifact.digest` with
 and without the declaration (`compiler/tests/test_haplotype_key_gene.py`).
 
@@ -2188,6 +2196,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
   `overlay_answer_vindicated`, `overlay_targets_missing_table`, `overlay_rows_suppressed`
 - **the meta-table** (0.8) — `meta_selector_matches_nothing`, `meta_member_allele_ambiguous`,
   `meta_member_drug_disagrees`
+- **keys** (0.12) — `duplicate_row_by_spelling`
 - **verification and closure** — `verification_two_copies`, `verification_unreadable`,
   `verification_stale`, `verification_findings_recorded`, `module_not_closed`,
   `closure_discarded_unreadable_record`
