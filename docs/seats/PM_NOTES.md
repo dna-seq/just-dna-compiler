@@ -177,6 +177,11 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   **Later, unattended:** RM546 fork (a) (warn+compile on placed withdrawal); RM547, RM548 sized into 0.12 (5fcecfe3);
   desk #788 filed (scoring_digest: own `jdf1:` checked digest vs D14's just-prs function, which has no production
   caller), default 1, lead builds on it (649846273). Next: #788's answer; review rounds as RM542's pieces land.
+  **2026-12-15 evening:** machine back from a planned power-down + hw maintenance (not quota). 0.12 status: cut/0.12
+  has RM489/495/514–517/519/543/546/547/548; RM542+RM16 on build/rm542: A, B, C1, C2 QC'd, D raw unreviewed, E not
+  started; then merge + one review round. RM551–RM554 sized (1bedf653): RM553, RM554 in 0.12 before the cut. Desk:
+  #698 (the person's upload, cut gate), #788 (jdf1 default), #790 (IrisPlex example; default: metaPRS + a Catalog
+  score, IrisPlex a known gap). Lead pinged for its order and estimate (650103485).
   **Lesson (2026-12-14, desk #709):** its Blocks line said "nothing" while it gated the 0.12 release; the person
   noticed. A question that gates a release says so in Blocks (CORRECTIONS). Answered: D13, lead told (649830110).
   **Expensive outputs go to the private overlay** `fogbank-isles/just-dna-compiler`, branch `pm/surveys` (pushed
