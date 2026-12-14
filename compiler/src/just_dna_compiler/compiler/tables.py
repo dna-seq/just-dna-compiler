@@ -42,7 +42,7 @@ from just_dna_format.manifest import FileEntry
 from just_dna_format.meta import MetaRow
 from just_dna_format.model_organisms import ModelOrganismRow
 from just_dna_format.overrides import OverrideRow, overlay_coherence_errors
-from just_dna_format.pgs import PgsRow
+from just_dna_format.pgs import CatalogScoreTermRow, PgsRow
 from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, HaplotypeRow, PharmVariantRow
 from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
@@ -157,11 +157,20 @@ MODEL_ORGANISMS_CSV: str = "model_organisms.csv"
 MODEL_ORGANISMS_PARQUET: str = "model_organisms.parquet"
 
 
+#: The pristine Catalog input and its reversible fact parquet.
+CATALOG_SCORE_TERMS_CSV = "catalog_score_terms.csv"
+#: Compiled base coefficients from the injected Catalog file.
+CATALOG_SCORE_TERMS_PARQUET = "catalog_score_terms.parquet"
+
 #: A published distribution describes the scale of a score. It carries no statement matched
 #: against a genome, so it contributes authored input and a reversible parquet but cannot lead a module.
 SCORE_REFERENCES_CSV = "score_references.csv"
-#: The authored distribution in row order, read by reverse.
+#: Usable published statistics in authored order. Reverse reads these when all rows are usable.
 SCORE_REFERENCES_PARQUET = "score_references.parquet"
+#: Complete sequence for reverse when some published calibrations are withheld.
+AUTHORED_REFERENCES_PARQUET = "authored_score_references.parquet"
+#: Independent-loci HWE summaries, computed from the effective terms.
+ANALYTIC_REFERENCES_PARQUET = "analytic_score_references.parquet"
 
 
 def _reference_group_errors(rows: Sequence[ScoreReferenceRow]) -> list[str]:
@@ -239,7 +248,7 @@ AUTHORED_NON_KIND_TABLES: tuple[NonKindTable, ...] = (
     NonKindTable(MODEL_ORGANISMS_CSV, (MODEL_ORGANISMS_PARQUET,), ModelOrganismRow),
     NonKindTable(
         SCORE_REFERENCES_CSV,
-        (SCORE_REFERENCES_PARQUET,),
+        (SCORE_REFERENCES_PARQUET, AUTHORED_REFERENCES_PARQUET),
         ScoreReferenceRow,
         row_checks=_reference_group_errors,
     ),
@@ -364,6 +373,7 @@ _TABLE_DUPE_KEYS: dict[type[BaseModel], Callable[[Any], tuple]] = dict.fromkeys(
         PgsRow,
         PharmVariantRow,
         ModelTermRow,
+        CatalogScoreTermRow,
         SourceRow,
         # The concordance record and its paired detail table (RM130). The parent keys on
         # `(variant_key, genotype)` and the detail on `(variant_key, genotype, authority)`, and both
@@ -446,6 +456,7 @@ _FACT_TABLES: tuple[tuple[str, str, type[BaseModel]], ...] = (
     ("colocalisations.csv", "colocalisations.parquet", ColocalisationRow),
     ("consequences.csv", "consequences.parquet", ConsequenceRow),
     ("ld_pairs.csv", "ld_pairs.parquet", LdPairRow),
+    (CATALOG_SCORE_TERMS_CSV, CATALOG_SCORE_TERMS_PARQUET, CatalogScoreTermRow),
     ("sources.csv", "sources.parquet", SourceRow),
 )
 
@@ -454,6 +465,7 @@ ARTIFACT_PARQUETS: tuple[str, ...] = (
     *(pq for parquets in SNP_CORE_PARQUETS.values() for pq in parquets),
     *(parquet for _, parquet, _ in _TABLE_KINDS),
     *(parquet for _, parquet, _ in _FACT_TABLES),
+    ANALYTIC_REFERENCES_PARQUET,
     # Authored non-kind tables come last in the manifest listing (RM357).
     *(parquet for table in AUTHORED_NON_KIND_TABLES for parquet in table.parquets),
 )
@@ -522,6 +534,8 @@ def table_bindings() -> dict[str, tuple[str, ...]]:
         bound[csv_name] = (parquet,)
     for table in AUTHORED_NON_KIND_TABLES:
         bound[table.csv] = table.parquets
+    for terms_csv in ("model_terms.csv", CATALOG_SCORE_TERMS_CSV):
+        bound[terms_csv] += (ANALYTIC_REFERENCES_PARQUET,)
     return bound
 
 

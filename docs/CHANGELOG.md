@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-14 — RM542: bound Catalog models compile with reversible term overrides (a minor, for 0.12)
+
+A model bound in `pgs.csv` requires the injected Catalog terms for that score and build. The
+compiler compares their `jdf1` fingerprint with the author’s pin, reports redundant edits and
+alterations, and withholds published calibration for an altered score. Compile and reverse keep
+both inputs. Eligible identity models also carry an analytic mean and standard deviation over
+their effective terms.
+
 ## 2026-12-12 — `v0.12.0`: format, compiler, enricher 0.12.0 (a minor, the `0.12` branch)
 
 **Cut on 2026-12-12.** <!-- cut-release: fill -->

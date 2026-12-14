@@ -75,3 +75,35 @@ Feature: The meta-table's members and what they match
     Given a model term whose authored alternate allele occurs at none of its resolved loci
     When the module is validated or compiled
     Then best effort warns and strict refuses the contradicted allele
+
+  # source: compiler/src/just_dna_compiler/compiler/catalog_scores.py
+  # anchor: _digest_findings
+  @code:scoring_digest_unpinned @actionable @both_modes @parity
+  Scenario: A bound model has no pin for its Catalog base
+    Given a Catalog binding with no scoring digest
+    When the module is compiled
+    Then the finding contains "pin this value"
+
+  # source: compiler/src/just_dna_compiler/compiler/catalog_scores.py
+  # anchor: _digest_findings
+  @code:scoring_digest_mismatch @actionable @ladder @parity
+  Scenario: Strict refuses the mismatch
+    Given a binding whose pinned digest differs from its materialized terms
+    When the module is compiled
+    Then best effort warns with "differs from computed" and strict refuses with both fingerprints
+
+  # source: compiler/src/just_dna_compiler/compiler/catalog_scores.py
+  # anchor: _check_scores
+  @code:catalog_term_overrides @actionable @both_modes @parity
+  Scenario: One line counts redundant edits and alterations per model
+    Given two authored overrides of one bound model, one identical and one changing a coefficient
+    When the module is compiled
+    Then the finding contains "authored override(s)"
+
+  # source: compiler/src/just_dna_compiler/compiler/catalog_scores.py
+  # anchor: _check_scores
+  @code:altered_score_reference_withheld @actionable @both_modes @parity
+  Scenario: The effective model differs from the calibrated Catalog score
+    Given a published reference for a bound model whose authored override changes a coefficient
+    When the module is compiled
+    Then the finding contains "published reference(s) withheld"

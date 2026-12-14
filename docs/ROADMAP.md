@@ -3784,6 +3784,20 @@ moves the cost onto every operator who meant only to fetch. Pinned with it:
 ([#55](https://github.com/dna-seq/just-dna-compiler/issues/55), just-dna-curation, 2026-12-14: eye colour by IrisPlex,
 hair and skin by HIrisPlex-S, for the skin_looks module, evaluated by just-dna-lite) · *related* RM16, RM28, RM23, RM92
 
+**Built (2026-12-14, on the `cut/0.12` branch).** Piece C1 reads injected Catalog terms, checks
+the build and optional `jdf1` pin, applies authored term overrides, and records the effective
+signature and calibration eligibility. The Catalog base and authored inputs round-trip.
+Analytic HWE references for eligible local and bound scores are regenerated on compile.
+
+**Residuals** — C2 owns the Catalog fetch and materializer, per-score licence rows, verification
+record and gnomAD frequency comparison, including the producer and writable-sidecar test rosters.
+An analytic summary outside the finite double range is withheld. Piece D owns the PRS drafter.
+Piece E owns the guides and IrisPlex reference example. The cut still needs the reference-corpus
+remeasurement and release-record reconciliation. C2 should update the licence-source comments
+that predate a fact row naming the per-score annotation source. The introductory PGS module
+docstring describes the older declaration-only path. Piece B’s `_agreement` also needs a
+type annotation for the scalar-or-set key to pass the normalized-key type gate.
+
 **What was asked.** A module that carries a small published prediction model: per outcome, an intercept and a
 coefficient per counted allele at a handful of SNPs, combined through a logistic or multinomial link into a probability
 per class. IrisPlex is two logistic equations over six SNPs (blue vs brown, intermediate vs brown), turned into three

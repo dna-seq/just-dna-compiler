@@ -174,6 +174,13 @@ allele is wrong produces a confident wrong number, and an A/T or C/G term with n
 cannot be oriented against a genotype at all (`model_term_strand_ambiguous`). The compiler fills only a
 rsID-only term's coordinate, through `resolution.csv`, and writes back the shape the author wrote.
 
+## catalog_score_terms.csv
+
+One row is one additive term in a published Catalog score on the module’s genome assembly.
+The enricher’s PGS terms pass is the designated producer. Authors make corrections in
+`model_terms.csv` so the original score can still be compared with the edited one.
+A missing base prevents compilation. A different base can be detected by its pinned fingerprint.
+
 ## score_references.csv
 
 **One row is one published statistic of a score's distribution in one cohort**: a mean, a standard

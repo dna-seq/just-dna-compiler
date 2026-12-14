@@ -32,6 +32,8 @@ from just_dna_compiler.compiler.tables import (
     _PROVENANCE_FILE,
     _TABLE_KINDS,
     AUTHORED_NON_KIND_TABLES,
+    AUTHORED_REFERENCES_PARQUET,
+    SCORE_REFERENCES_CSV,
     _list_cell,
     _scalar_cell,
     _write_table_csv,
@@ -152,6 +154,7 @@ REVERSE_MANIFEST_RECONSTRUCTED: frozenset[str] = frozenset(
         "colocalisations",
         "consequences",
         "ld_pairs",
+        "scoring",  # Recomputed from the restored Catalog base, authored terms and model declarations.
         "literature",
         "clin_sig_concordance",
         "sources",
@@ -757,6 +760,8 @@ def reverse_module(
     # checked by test, never assumed — Principle 7 requires that of every derivation.
     for table in AUTHORED_NON_KIND_TABLES:
         authored_parquet = parquet_dir / table.parquets[0]
+        if table.csv == SCORE_REFERENCES_CSV and (parquet_dir / AUTHORED_REFERENCES_PARQUET).is_file():
+            authored_parquet = parquet_dir / AUTHORED_REFERENCES_PARQUET
         if authored_parquet.is_file():
             _write_table_csv(pl.read_parquet(authored_parquet), table.model, output_dir / table.csv)
 

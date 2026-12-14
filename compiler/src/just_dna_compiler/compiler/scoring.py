@@ -207,6 +207,9 @@ def _check_scoring(
                 errors.append(f"{label} has no outcome row in meta.csv and no pgs.csv row binds it.")
         elif outcomes[model][0].link != "identity":
             errors.append(f"{label} requires link identity; found {outcomes[model][0].link!r}.")
+        # Catalog models check ploidy over the effective terms after applying deletions.
+        if model in bound:
+            continue
         for term in by_model.get(model, []):
             if (
                 names_locus(term)

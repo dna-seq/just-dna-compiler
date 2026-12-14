@@ -31,6 +31,20 @@ MEAN = {"model": "irisplex", "statistic": "mean", "value": "1"}
 SD = {**MEAN, "statistic": "sd"}
 Row = dict[str, str]
 
+CATALOG_CSV = "catalog_score_terms.csv"
+CATALOG_TERM = {
+    "pgs_id": PGS["pgs_id"],
+    "source": "pgs_catalog:" + PGS["pgs_id"],
+    "source_build": "GRCh38",
+    "rsid": TERM["rsid"],
+    "chrom": PLACEMENT["chrom"],
+    "start": PLACEMENT["start"],
+    "effect_allele": "a",
+    "other_allele": "G",
+    "coefficient": "0.50",
+    "effect_allele_frequency": "0.125",
+}
+
 
 def _irisplex() -> tuple[list[Row], list[Row]]:
     meta = [
@@ -250,6 +264,7 @@ def test_reference_on_a_bound_model_needs_no_outcome_row(tmp_path: Path) -> None
     # D10: a model a pgs.csv row binds may carry a reference with no meta.csv row; the same rows
     # for a model nothing binds stay refused (test_reference_groups' last case).
     spec = _spec(tmp_path, [], [], [MEAN, SD], pgs=[PGS])
+    _write(spec, CATALOG_CSV, [CATALOG_TERM])
     validation = validate_spec(spec)
     compiled = compile_module(spec, tmp_path / "out")
     assert validation.valid and compiled.success, (validation.errors, compiled.errors)
@@ -332,6 +347,7 @@ def test_bound_outcome_inherits(tmp_path: Path, field: str, value: str) -> None:
 def test_deprecation_and_bound_zero_matches(tmp_path: Path, strict: bool) -> None:
     pgs = [{**PGS, "match_rate_floor": "0.5", "weight_coverage_floor": "0.6"}]
     spec = _spec(tmp_path, [IDENTITY], [], pgs=pgs)
+    _write(spec, CATALOG_CSV, [CATALOG_TERM])
     result = compile_module(spec, tmp_path / "out", strict=strict)
     assert result.success, result.errors
     assert result.warnings_summary.get("meta_selector_matches_nothing") == 1
@@ -343,14 +359,20 @@ def test_deprecation_and_bound_zero_matches(tmp_path: Path, strict: bool) -> Non
 
 def test_constants_alone_add_no_subject_or_joinability_finding(tmp_path: Path) -> None:
     term = {"model": "irisplex", "covariate": "constant", "coefficient": "1"}
-    spec = _spec(tmp_path, [IDENTITY], [term], pgs=[PGS], resolution=[PLACEMENT])
+    # A local multinomial equation permits a constant; a bound Catalog score is identity.
+    meta = [
+        {**IDENTITY, "link": "multinomial_logit", "phenotype": "blue", "versus": "brown"},
+        {**IDENTITY, "link": "multinomial_logit", "phenotype": "brown"},
+    ]
+    terms = [{**t, "phenotype": "blue"} for t in (term, TERM)]
+    spec = _spec(tmp_path, meta, terms, resolution=[PLACEMENT])
     result = compile_module(spec, tmp_path / "out")
     assert result.success, result.errors
-    assert result.manifest.compilation.positional_rows == 0
+    assert result.manifest.compilation.positional_rows == sum("rsid" in t for t in terms)
     assert "positional_rows_unjoinable" not in result.warnings_summary
     subjects = module_subjects({"model_terms.csv": [ModelTermRow.model_validate(term)]})
     assert subjects.identities == subjects.positions == subjects.placed == frozenset()
-    row = pl.read_parquet(tmp_path / "out/model_terms.parquet").row(0, named=True)
+    row = pl.read_parquet(tmp_path / "out/model_terms.parquet").filter(pl.col("covariate") == "constant").row(0, named=True)
     assert all(
         row[k] is None
         for k in ("chrom", "start", "ref", "alts", "variant_key", "vrs_id", "vrs_spec", "resolution_loci")
@@ -444,6 +466,7 @@ def test_bound_agreement_uses_canonical_handles_and_ancestry(tmp_path: Path) -> 
         },
     ]
     spec = _spec(tmp_path, [IDENTITY], [{**TERM, "coefficient": "0"}], pgs=pgs)
+    _write(spec, CATALOG_CSV, [CATALOG_TERM])
     result = compile_module(spec, tmp_path / "out")
     assert result.success, result.errors
     assert [s.matches for s in result.manifest.meta_selectors] == [1]
@@ -482,3 +505,339 @@ def test_resolution_fact_shared_with_a_haplotype_keeps_the_term_digest(tmp_path:
     assert again.success, again.errors
     assert first.manifest.artifact.digest == again.manifest.artifact.digest
     assert first.manifest.content_signature == again.manifest.content_signature
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("other_present", [False, True])
+def test_bound_base_required_per_score(tmp_path: Path, strict: bool, other_present: bool) -> None:
+    spec = _spec(tmp_path, [], [], pgs=[PGS])
+    if other_present:
+        _write(
+            spec, CATALOG_CSV, [{**CATALOG_TERM, "pgs_id": "PGS000136", "source": "pgs_catalog:PGS000136"}]
+        )
+    _refused(spec, "the enricher's PGS terms pass", strict)
+
+
+def test_unbound_catalog_terms_affect_only_artifact_identity(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, [], [], pgs=[{"pgs_id": PGS["pgs_id"]}])
+    first = compile_module(spec, tmp_path / "before").manifest
+    _write(spec, CATALOG_CSV, [CATALOG_TERM])
+    result = compile_module(spec, tmp_path / "after")
+    assert result.success and result.warnings_summary.get("derived_row_orphan") == 1
+    assert any("no pgs.csv row binds" in w for w in result.warnings)
+    assert first.content_signature == result.manifest.content_signature
+    assert first.artifact.digest != result.manifest.artifact.digest
+
+
+@pytest.mark.parametrize("altered", [True, False])
+def test_bound_overlay_round_trip(tmp_path: Path, altered: bool) -> None:
+    unplaced = {**CATALOG_TERM, "rsid": LOCI[1], "chrom": "", "start": ""}
+    terms = [{**TERM, "effect_allele_frequency": CATALOG_TERM["effect_allele_frequency"]}]
+    if altered:
+        terms[0].update(effect_allele="G", coefficient="-0.2", effect_allele_frequency="0.3")
+        terms.extend(
+            [
+                {**TERM, "rsid": LOCI[1], "coefficient": "0"},
+                {**TERM, "rsid": LOCI[2], "effect_allele_frequency": "0.75"},
+            ]
+        )
+    spec = _spec(
+        tmp_path, [], terms, [MEAN, SD], pgs=[{**PGS, "training_ancestry": "EUR"}], resolution=[PLACEMENT]
+    )
+    (spec / "derived").mkdir()
+    _write(spec / "derived", CATALOG_CSV, [CATALOG_TERM, unplaced])
+    out = tmp_path / "out"
+    result = compile_module(spec, out)
+    assert result.success, result.errors
+    block = result.manifest.scoring
+    entry = block.bound_models[PGS["model"]]
+    assert entry.pgs_id == PGS["pgs_id"] and entry.catalog_identical is (not altered)
+    assert (entry.redundant, entry.alteration) == ((0, len(terms)) if altered else (len(terms), 0))
+    assert sum("authored override(s)" in w for w in result.warnings) == 1
+    assert any(entry.scoring_digest in w and "pin this value" in w for w in result.warnings)
+    assert any("published reference(s) withheld" in w for w in result.warnings) is altered
+    assert pl.read_parquet(out / "score_references.parquet").is_empty() == altered
+    effective = [terms[0], terms[-1]] if altered else [CATALOG_TERM, unplaced]
+    values = [(float(r["effect_allele_frequency"]), float(r["coefficient"])) for r in effective]
+    analytic = pl.read_parquet(out / "analytic_score_references.parquet").row(0, named=True)
+    assert (analytic["model"], analytic["ancestry"], analytic["basis"]) == (
+        TERM["model"],
+        "EUR",
+        "analytic_hwe",
+    )
+    assert analytic["mean"] == pytest.approx(sum(2 * p * w for p, w in values))
+    assert analytic["sd"] == pytest.approx(sum(2 * p * (1 - p) * w * w for p, w in values) ** 0.5)
+    assert block.analytic_models == 1
+    back = reverse_module(out, tmp_path / "back")
+    assert not (back / "analytic_score_references.csv").exists()
+    assert set(pl.read_csv(back / "score_references.csv")["statistic"]) == {
+        MEAN["statistic"],
+        SD["statistic"],
+    }
+    second = compile_module(back, tmp_path / "again")
+    assert second.success, second.errors
+    assert second.manifest.scoring == block
+    assert second.manifest.content_signature == result.manifest.content_signature
+    assert second.manifest.artifact.digest == result.manifest.artifact.digest
+
+
+def test_score_digest_ladder(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, [], [], pgs=[PGS])
+    _write(spec, CATALOG_CSV, [CATALOG_TERM])
+    computed = (
+        compile_module(spec, tmp_path / "before").manifest.scoring.bound_models[PGS["model"]].scoring_digest
+    )
+    _write(spec, "pgs.csv", [{**PGS, "scoring_digest": computed}])
+    assert not any("scoring_digest" in w for w in validate_spec(spec, strict=True).warnings)
+    wrong = "jdf1:" + "ab" * 32
+    _write(spec, "pgs.csv", [{**PGS, "scoring_digest": wrong}])
+    result = compile_module(spec, tmp_path / "loose")
+    assert result.success and any(computed in w and wrong in w for w in result.warnings)
+    _refused(spec, computed, strict=True)
+
+
+@pytest.mark.parametrize(
+    ("ancestry", "frequency", "eligible"),
+    [
+        ("EUR", "0", True),
+        ("", "0.25", False),
+        ("multi", "0.25", False),
+        ("EUR,AFR", "0.25", False),
+        ("EUR", "", False),
+    ],
+)
+def test_local_analytic_preconditions(tmp_path: Path, ancestry: str, frequency: str, eligible: bool) -> None:
+    spec = _spec(
+        tmp_path,
+        [{**IDENTITY, "training_ancestry": ancestry}],
+        [{**TERM, "effect_allele_frequency": frequency}],
+    )
+    out = tmp_path / "out"
+    result = compile_module(spec, out)
+    assert result.success, result.errors
+    assert result.manifest.scoring.analytic_models == int(eligible)
+    assert (out / "analytic_score_references.parquet").exists() == eligible
+
+
+@pytest.mark.parametrize(
+    ("defect", "fragment"),
+    [
+        ("build", "source_build"),
+        ("repeated base", "repeated locus"),
+        ("repeated override", "repeated locus"),
+        ("phenotype", "identity"),
+        ("covariate", "identity"),
+        ("nonidentity", "identity"),
+    ],
+)
+def test_bound_term_integrity(tmp_path: Path, defect: str, fragment: str) -> None:
+    base = [dict(CATALOG_TERM)]
+    terms = [dict(TERM)]
+    meta = []
+    if defect == "build":
+        base[0]["source_build"] = "GRCh37"
+    elif defect == "repeated base":
+        base.append({**CATALOG_TERM, "rsid": LOCI[1]})
+    elif defect == "repeated override":
+        terms.append({**TERM, "chrom": PLACEMENT["chrom"], "start": PLACEMENT["start"], "effect_allele": "G"})
+    elif defect == "phenotype":
+        terms[0]["phenotype"] = "blue"
+    elif defect == "covariate":
+        terms = [{"model": TERM["model"], "covariate": "constant", "coefficient": "1"}]
+    else:
+        meta, _ = _irisplex()
+    spec = _spec(tmp_path, meta, terms, pgs=[PGS], resolution=[PLACEMENT])
+    _write(spec, CATALOG_CSV, base)
+    _refused(spec, fragment)
+
+
+def test_reusing_output_drops_removed_catalog_base(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, [], [], pgs=[{"pgs_id": PGS["pgs_id"]}])
+    out = tmp_path / "out"
+    plain = compile_module(spec, out).manifest
+    _write(spec, CATALOG_CSV, [CATALOG_TERM])
+    enriched = compile_module(spec, out).manifest
+    assert enriched.content_signature == plain.content_signature
+    assert enriched.artifact.digest != plain.artifact.digest
+    (spec / CATALOG_CSV).unlink()
+    again = compile_module(spec, out).manifest
+    assert again.artifact.digest == plain.artifact.digest
+    assert not (reverse_module(out, tmp_path / "back") / CATALOG_CSV).exists()
+
+
+def test_hwe_mean_handles_cancellation_at_double_limit(tmp_path: Path) -> None:
+    weights = ["1e308", "1e308", "-1e308", "-1e308"]
+    terms = [
+        {**TERM, "rsid": rsid, "coefficient": weight, "effect_allele_frequency": "1"}
+        for rsid, weight in zip(LOCI[: len(weights)], weights, strict=True)
+    ]
+    spec = _spec(tmp_path, [{**IDENTITY, "training_ancestry": "EUR"}], terms)
+    out = tmp_path / "out"
+    result = compile_module(spec, out)
+    assert result.success, result.errors
+    assert pl.read_parquet(out / "analytic_score_references.parquet").select("mean", "sd").row(0) == (0, 0)
+
+
+def test_effective_signature_matches_independent_materialization(tmp_path: Path) -> None:
+    # The override names the allele through its position only. Keep the base rsID on the
+    # replacement and retain a separate zero-weight Catalog term in the effective inventory.
+    changed = {
+        **TERM,
+        "rsid": "",
+        "chrom": PLACEMENT["chrom"],
+        "start": PLACEMENT["start"],
+        "effect_allele": "G",
+        "coefficient": "-0.25",
+        "effect_allele_frequency": "0.375",
+    }
+    zero = {**CATALOG_TERM, "rsid": LOCI[1], "chrom": "", "start": "", "coefficient": "0"}
+    spec = _spec(tmp_path, [], [changed], pgs=[PGS])
+    _write(spec, CATALOG_CSV, [zero, CATALOG_TERM])
+    first = compile_module(spec, tmp_path / "edited")
+    assert first.success, first.errors
+    edit = first.manifest.scoring.bound_models[PGS["model"]]
+    (spec / "model_terms.csv").unlink()
+    corrected = {
+        **CATALOG_TERM,
+        "effect_allele": "g",
+        "other_allele": "a",
+        "coefficient": "-0.250",
+        "effect_allele_frequency": "0.3750",
+    }
+    _write(spec, CATALOG_CSV, [corrected, zero])
+    fresh = compile_module(spec, tmp_path / "independent").manifest.scoring.bound_models[PGS["model"]]
+    assert fresh.catalog_identical and not edit.catalog_identical
+    assert fresh.scoring_digest != edit.scoring_digest
+    assert fresh.effective_signature == edit.effective_signature
+    _write(spec, CATALOG_CSV, [corrected])
+    fewer = compile_module(spec, tmp_path / "fewer").manifest.scoring.bound_models[PGS["model"]]
+    assert fewer.effective_signature != fresh.effective_signature
+
+
+@pytest.mark.parametrize("strict", [False, True])
+def test_withholding_is_per_model_and_reverses_interleaved_statistics(tmp_path: Path, strict: bool) -> None:
+    second = {"model": "second", "pgs_id": "PGS000136"}
+    refs = [MEAN, {**MEAN, "model": "second"}, SD, {**SD, "model": "second"}]
+    spec = _spec(tmp_path, [], [{**TERM, "coefficient": "-1"}], refs, pgs=[PGS, second])
+    _write(
+        spec,
+        CATALOG_CSV,
+        [
+            CATALOG_TERM,
+            {**CATALOG_TERM, "pgs_id": second["pgs_id"], "source": "pgs_catalog:" + second["pgs_id"]},
+        ],
+    )
+    out = tmp_path / "out"
+    validation = validate_spec(spec, strict=strict)
+    result = compile_module(spec, out, strict=strict)
+    assert result.success and validation.valid
+    (finding,) = (w for w in result.warnings if "published reference(s) withheld" in w)
+    assert PGS["model"] in finding and finding in validation.warnings
+    assert set(
+        pl.read_parquet(out / "score_references.parquet").select("model", "statistic").iter_rows()
+    ) == {(r["model"], r["statistic"]) for r in refs if r["model"] == second["model"]}
+    back = reverse_module(out, tmp_path / "back")
+    assert pl.read_csv(back / "score_references.csv").select("model", "statistic").rows() == [
+        (r["model"], r["statistic"]) for r in refs
+    ]
+
+    (spec / "score_references.csv").unlink()
+    rebuilt = compile_module(spec, out, strict=strict)
+    assert rebuilt.success, rebuilt.errors
+    for name in ("score_references.parquet", "authored_score_references.parquet"):
+        assert not (out / name).exists()
+    assert not (reverse_module(out, tmp_path / "without-reference") / "score_references.csv").exists()
+
+
+def test_catalog_terms_reach_licensing(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, [], [], pgs=[PGS])
+    _write(spec, CATALOG_CSV, [CATALOG_TERM])
+    licence = {"layer": "annotation", "source": "pgs_catalog:PGS000136", "commercial_use": "true"}
+    _write(spec, "licensing.csv", [licence])
+    checked = validate_spec(spec)
+    assert any(CATALOG_TERM["source"] in w and "their terms are unrecorded" in w for w in checked.warnings)
+    _write(spec, "licensing.csv", [{**licence, "source": CATALOG_TERM["source"], "commercial_use": "false"}])
+    _refused(spec, "non-commercial declaration")
+
+
+def test_distinct_allele_sets_at_an_indel_are_distinct_effective_terms(tmp_path: Path) -> None:
+    base = {**CATALOG_TERM, "effect_allele": "AT", "other_allele": ""}
+    edit = {
+        **TERM,
+        "chrom": PLACEMENT["chrom"],
+        "start": PLACEMENT["start"],
+        "ref": "A",
+        "alts": "AT,AG",
+        "effect_allele": "AT",
+        "effect_allele_frequency": CATALOG_TERM["effect_allele_frequency"],
+    }
+    spec = _spec(tmp_path, [], [edit], pgs=[PGS])
+    _write(spec, CATALOG_CSV, [base])
+    first = compile_module(spec, tmp_path / "out").manifest.scoring.bound_models[PGS["model"]]
+    assert not first.catalog_identical
+    _write(spec, "model_terms.csv", [{**edit, "alts": "ag,at"}])
+    respelled = compile_module(spec, tmp_path / "respelled").manifest.scoring.bound_models[PGS["model"]]
+    assert respelled == first
+    _write(spec, "model_terms.csv", [{**edit, "alts": "AT,AC"}])
+    second = compile_module(spec, tmp_path / "changed").manifest.scoring.bound_models[PGS["model"]]
+    assert second.effective_signature != first.effective_signature
+
+
+def test_one_unplaced_name_cannot_count_twice_in_hwe(tmp_path: Path) -> None:
+    term = {**TERM, "effect_allele_frequency": "0.5"}
+    spec = _spec(
+        tmp_path,
+        [{**IDENTITY, "training_ancestry": "EUR"}],
+        [term, {**term, "effect_allele": "G", "chrom": PLACEMENT["chrom"], "start": PLACEMENT["start"]}],
+    )
+    result = compile_module(spec, tmp_path / "out")
+    assert result.success, result.errors
+    assert result.manifest.scoring.analytic_models == 0
+
+
+def test_reusing_output_reverses_only_current_bindings_and_edits(tmp_path: Path) -> None:
+    meta = [{**IDENTITY, "members": "model_terms[model=local]"}]
+    local = {**TERM, "model": "local"}
+    spec = _spec(tmp_path, [], [{**TERM, "coefficient": "-1"}], pgs=[PGS])
+    _write(spec, CATALOG_CSV, [CATALOG_TERM])
+    out = tmp_path / "out"
+    first = compile_module(spec, out)
+    assert first.success, first.errors
+    # With just the Catalog binding left there are no authored terms to reverse.
+    (spec / "model_terms.csv").unlink()
+    unedited = compile_module(spec, out)
+    assert unedited.success, unedited.errors
+    assert not (out / "model_terms.parquet").exists()
+    # With just the local model left there is no Catalog binding to reverse.
+    _write(spec, "model_terms.csv", [local])
+    _write(spec, "meta.csv", meta)
+    (spec / "pgs.csv").unlink()
+    (spec / CATALOG_CSV).unlink()
+    unbound = compile_module(spec, out)
+    assert unbound.success, unbound.errors
+    assert not (reverse_module(out, tmp_path / "back") / "pgs.csv").exists()
+
+
+def test_bound_published_reference_checks_the_effective_loci(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, [], [], [MEAN, SD], pgs=[PGS])
+    _write(spec, CATALOG_CSV, [{**CATALOG_TERM, "chrom": "X"}])
+    _refused(spec, "sex and X dosage coding")
+    _write(spec, "model_terms.csv", [{**TERM, "coefficient": "0"}])
+    altered = compile_module(spec, tmp_path / "altered", strict=True)
+    assert altered.success, altered.errors
+    assert any("published reference(s) withheld" in w for w in altered.warnings)
+
+
+@pytest.mark.parametrize("weights,frequency", [(["1e308"], "1"), (["1.7e308", "-1.7e308", "1.7e308"], "0.5")])
+def test_unrepresentable_analytic_reference_is_withheld(
+    tmp_path: Path, weights: list[str], frequency: str
+) -> None:
+    terms = [
+        {**TERM, "rsid": rsid, "coefficient": weight, "effect_allele_frequency": frequency}
+        for rsid, weight in zip(LOCI[: len(weights)], weights, strict=True)
+    ]
+    spec = _spec(tmp_path, [{**IDENTITY, "training_ancestry": "EUR"}], terms)
+    result = compile_module(spec, tmp_path / "out")
+    assert result.success, result.errors
+    assert result.manifest.scoring.analytic_models == 0
+    assert not (tmp_path / "out" / "analytic_score_references.parquet").exists()

@@ -51,6 +51,7 @@ from just_dna_format.model_organisms import ModelOrganismRow
 from just_dna_format.normalize import IDENTITY_AUTHORITY_KEYS, IDENTITY_AUTHORITY_REASONS
 from just_dna_format.overrides import OverrideRow
 from just_dna_format.pgs import (
+    CatalogScoreTermRow,
     PgsRow,
 )
 from just_dna_format.pgx import (
@@ -148,6 +149,7 @@ _SCORING_MODELS: dict[str, type[BaseModel]] = {
 # human assembled is the forgery the binding hash exists to catch, so `authoring_reference()`
 # describing its shape is a description of what a consumer will read, never an invitation to author it.
 _FACT_MODELS: dict[str, type[BaseModel]] = {
+    "CatalogScoreTermRow": CatalogScoreTermRow,
     "SourceRow": SourceRow,
     "ResolutionRow": ResolutionRow,
     "FrequencyRow": FrequencyRow,

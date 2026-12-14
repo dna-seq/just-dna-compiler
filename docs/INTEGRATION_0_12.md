@@ -30,13 +30,26 @@ else.
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `duplicate_row_by_spelling` |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `match_rate_floor_deprecated` |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `model_term_strand_ambiguous` |
+| `VALID_WARNING_CODES` (field binding `warning_code`) | `scoring_digest_unpinned` |
+| `VALID_WARNING_CODES` (field binding `warning_code`) | `scoring_digest_mismatch` |
+| `VALID_WARNING_CODES` (field binding `warning_code`) | `catalog_term_overrides` |
+| `VALID_WARNING_CODES` (field binding `warning_code`) | `altered_score_reference_withheld` |
 | `VALID_LINKS` (field binding `link`) | `identity` |
 | `VALID_LINKS` (field binding `link`) | `multinomial_logit` |
 | `VALID_COVARIATES` (field binding `covariate`) | `constant` |
 | `VALID_STATISTICS` (field binding `statistic`) | `mean` |
 | `VALID_STATISTICS` (field binding `statistic`) | `sd` |
 | `VALID_STATISTICS` (field binding `statistic`) | `quantile` |
-| `VALID_SCORING_DIGEST_ALGORITHMS` (the prefix of a pgs.csv scoring digest) | `jdf1` |
+| `VALID_SCORING_DIGEST_ALGORITHMS` (field binding `scoring_digest_algorithm`, the prefix of a pgs.csv scoring digest) | `jdf1` |
+
+### RM542 piece C1 — consuming a bound score
+
+Read the optional `scoring` block for Catalog identity, effective signatures and analytic
+reference counts. Older manifest readers ignore this field. The four new score warnings above
+require a reader that recognizes their codes. Score licences use the existing annotation layer.
+Read usable calibration from `score_references.parquet` and the independently derived HWE
+summaries from `analytic_score_references.parquet`. A consumer applying an altered model
+must combine the Catalog base with the authored overrides described in COMPILER.md.
 
 ### RM515: an rsID dbSNP serves without a placement is judged against the history snapshot
 
@@ -218,9 +231,7 @@ removes it. RM514, RM489, RM516, RM519 and RM526 move no derived row.
 ### Still to write at the cut
 
 - The hub label of the rebuilt ClinVar lane in § 2 and § 3, once desk #698's upload is on the hub.
-- RM542 (D4): its table in § 1 (a new optional authored table, additive, no old-reader break unless it adds a closed
-  member), its row in § 2's changes by surface, and a line for just-dna-lite (the evaluator) and just-module-creator
-  in § 3, once its shape is decided and built.
+- RM542 (D4): finish § 2’s changes by surface and the lines for just-dna-lite and just-module-creator in § 3 at the cut.
 
 ---
 

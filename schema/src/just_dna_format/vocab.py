@@ -1813,6 +1813,10 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "overlay_targets_missing_table",  # an overlay correcting a table this module does not carry
         "overlay_rows_suppressed",  # rows removed by a `suppress`, invisible in the build product
         # ── the meta-table (meta.csv, 0.8) ──
+        "scoring_digest_unpinned",  # the author can pin the materialized Catalog terms
+        "scoring_digest_mismatch",  # the Catalog terms differ from the pinned fingerprint
+        "catalog_term_overrides",  # authored terms replace, add to or remove Catalog terms
+        "altered_score_reference_withheld",  # the effective model has no published calibration
         "model_term_strand_ambiguous",  # an A/T or C/G scoring term with no effect_allele_frequency to orient it
         "match_rate_floor_deprecated",  # pgs.csv states match_rate_floor; weight_coverage_floor replaces it (D15)
         "meta_selector_matches_nothing",  # a meta member that matches no row of its table — a typo

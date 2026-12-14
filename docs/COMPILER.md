@@ -774,6 +774,28 @@ so reverse can recover the original row. A constant participates only in its cla
 An optional `score_references.csv` compiles to `score_references.parquet` in authored order and
 reverses with its citations. A distribution alone cannot lead a module.
 
+For each binding in `pgs.csv`, both modes require matching terms in `catalog_score_terms.csv`
+for the module’s build. Compile and reverse preserve this base and the authored overrides in
+separate parquets. The compiler matches an override to the pristine base by placed chromosome
+and start, or by canonical rsID when the override is unplaced. At a matching locus the row replaces
+the term, including an allele correction. At a new locus it adds a term. Zero removes the term.
+A second edit targeting the same locus refuses. An absent frequency on a replacement stays unknown.
+The compiler compares the recomputed `jdf1` against the authored pin before applying any edits.
+
+Read `manifest.scoring.bound_models[model]` for the Catalog ID, recomputed digest, effective
+signature, counts of redundant overrides and alterations, and `catalog_identical`. Consumers
+of an altered score use its effective terms. Its published calibration rows are withheld from
+`score_references.parquet`. When any rows are withheld, `authored_score_references.parquet`
+preserves the complete authored sequence for reverse.
+
+An identity score with one stated ancestry other than `multi`, distinct loci, and a training
+frequency at every locus can carry `analytic_score_references.parquet`. Its row gives the mean
+Σ 2pw and SD √(Σ 2p(1−p)w²), assuming Hardy–Weinberg equilibrium and independent loci. Here
+p is the counted allele’s frequency and w is its effective coefficient. Read the ancestry and
+`basis=analytic_hwe` with the numbers. An unplaced rsID repeated at another term makes the
+loci ambiguous. The compiler withholds a summary whose mean or SD exceeds the finite double
+range. Recompiling a reversed module regenerates the parquet.
+
 **A file the compiler has no meaning for is ignored, and that is a contract** (S16). A spec directory
 may carry a README (every `reference_examples/` module does), curation notes, or a publisher's receipt
 recording the identity a registry stamps — those keys cannot live in `module_spec.yaml`, where
@@ -2036,11 +2058,13 @@ frequencies  gene_metrics  literature  gene_validity
 clinical_assertions  gwas_effects
 clin_sig_concordance  clin_sig_authority_calls  expression_effects
 locus_to_gene  colocalisations  consequences  ld_pairs             ← the derived-fact sidecars (the Open Targets three and ld_pairs: 0.8)
+catalog_score_terms                                               ← harmonized Catalog base
 sources                                                           ← the licence table
+analytic_score_references                                         ← full-score HWE summaries
 overrides                                                         ← the authored overlay (0.7)
 meta  meta_resolved                                               ← the meta-table (0.8); not lead tables
 model_organisms                                                   ← the model-organism table (0.8, RM335); not a lead table
-score_references                                                  ← published score distributions
+score_references  authored_score_references                       ← usable distributions and the authored copy when withholding
 ```
 
 **It is not digest order, and this section said it was.** `artifact_digest` sorts the listing by name
@@ -2051,7 +2075,7 @@ late it sits in the tuple. What the position does govern is the order a consumer
 listing, not the hash; what keeps an already-published digest still is that the module has no such
 file at all.
 
-Thirty-two names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
+Thirty-five names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
 per table kind — which is the publisher's *is this a module* rule and what discovery probes.
 
 **The per-parquet column lists are deliberately not reproduced here.** They are derivable from the
@@ -2146,6 +2170,10 @@ the concrete form of the standing rule: never derive an emitted row or a manifes
 
 | Code | Pinned fragment | Meaning in both modes |
 |---|---|---|
+| `scoring_digest_unpinned` | “pin this value” | A bound model has no pin for its Catalog base. |
+| `scoring_digest_mismatch` | “differs from computed” | Strict refuses the mismatch. |
+| `catalog_term_overrides` | “authored override(s)” | One line counts redundant edits and alterations per model. |
+| `altered_score_reference_withheld` | “published reference(s) withheld” | The effective model differs from the calibrated Catalog score. |
 | `model_term_strand_ambiguous` | “strand-ambiguous term(s) lack effect_allele_frequency” | One warning counts the terms whose strand cannot be distinguished by their two bases. |
 | `match_rate_floor_deprecated` | “match_rate_floor is removed at 1.0” | One warning counts PGS rows using the count floor. Use `weight_coverage_floor`. Where both are stated the weight floor applies. Strict accepts the deprecated column. |
 

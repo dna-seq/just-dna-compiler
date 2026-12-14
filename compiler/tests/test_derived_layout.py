@@ -73,6 +73,7 @@ _MOVABLE = (
     "colocalisations.csv",
     "consequences.csv",
     "ld_pairs.csv",
+    "catalog_score_terms.csv",
     "sources.csv",
     LICENSING_CSV,
 )

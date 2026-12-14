@@ -61,7 +61,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `binning` | Measure→phenotype binning rows (the binning table kinds) | `base`, `spec`, `spelling`, `vocab` |
 | `pgx` | PGx star-allele rows (the PGx table kinds) | `base`, `spec`, `spelling`, `vocab` |
 | `scoring` | `ModelTermRow` and `ScoreReferenceRow` for published model coefficients and distributions | `base`, `spec`, `spelling`, `vocab` |
-| `pgs` | `PgsRow` (PGS-Catalog-ID manifest) | `base`, `scoring`, `vocab` |
+| `pgs` | `PgsRow` (Catalog declaration), `CatalogScoreTermRow` and the `jdf1` fingerprint | `base`, `keys`, `scoring`, `spelling`, `vocab` |
 | `overrides` | `OverrideRow` + `OVERRIDABLE_TABLES` + `apply_overrides` — the 0.7 authored overlay over the covered derived tables (RM124); `overlay_key` puts an overlay's raw subject or member in its target column's key form (RM543) | `base`, `normalize`, `vocab`, and the covered derived row models |
 | `keys` | The keying layer (RM543, D5, D6): the normalized key types (`KeyText`, `KeyCompared`, `KeyVocab`, `KeyRsid`, `KeyVariant`, `KeyAllele`, `KeyNumber`, `KeyInt`, `KeyBool`, `RowKey`), their normalizers (`key_text`, `key_compared`, `key_rsid`, `key_variant`, `key_allele`, `key_number`, `key_int`, `key_bool`), `cell_key` (a column's rule, read off the model; free text case- and whitespace-folded, an ontology CURIE through `key_curie`), `key_of`, `row_key`, `merge_key` (a derived table's merge identity, every cell canonical, moved here from `base`), `render`, and `identity_spelling` with `IDENTITY_SPELLINGS` (how `content_signature` hashes a drug, lower-case). A raw value reaching `key_of` is a static type error that CI's key type gate refuses | `base`, `spelling`, `vocab` |
 | `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `canonical_value`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `keys`, `pgs`, `pgx`, `scoring`, `spec`, `vocab` |
@@ -119,10 +119,10 @@ existence and identifiers exactly like a study-grounded one. `sources.csv` does 
 either: it records a *dataset's* terms and attribution, which answers where a table came from, never
 why a bound is where it is. `resolution.csv` is compiler *input*, produced by the enricher, not authored
 annotation (see [§ resolution table](#the-resolution-table-05-provisional)) — and the same is true of
-the **fourteen** derived-fact sidecars `frequencies.csv` / `gene_metrics.csv` / `literature.csv` /
+the **fifteen** derived-fact sidecars `frequencies.csv` / `gene_metrics.csv` / `literature.csv` /
 `gene_validity.csv` / `clinical_assertions.csv` / `gwas_effects.csv` / `clin_sig_concordance.csv` /
 `clin_sig_authority_calls.csv` / `expression_effects.csv` / `locus_to_gene.csv` /
-`colocalisations.csv` / `consequences.csv` / `ld_pairs.csv` / `sources.csv`, which are therefore absent
+`colocalisations.csv` / `consequences.csv` / `ld_pairs.csv` / `catalog_score_terms.csv` / `sources.csv`, which are therefore absent
 from the table below. **The number is `len(_FACT_TABLES)`** — stated here so a release that lands a
 sidecar moves it by one, rather than left to be recounted off a list that has gone stale twice.
 Since 0.7 an author corrects them through `overrides.csv`, which *is* authored and therefore *is* in
@@ -131,10 +131,10 @@ merge path and is the one derived table a human is told to write. `clin_sig_auth
 excluded for the opposite reason: it records what each archive published, and an author answers the
 question a conflict asks rather than rewriting the answer an archive gave. `ld_pairs.csv` (0.8, RM331)
 is out because there is nothing of the author's to correct: it is a reference panel's r², and a wrong
-`ancestry` is fixed on the study row, after which the pass asks again. `resolution.csv` *is*
+`ancestry` is fixed on the study row, after which the pass asks again. A Catalog score takes its overrides from `model_terms.csv`. `resolution.csv` *is*
 covered — see [§ the authored overlay](#the-authored-overlay-07-rm124--overridescsv).
 
-**`sources.csv` is the one of those fourteen a human is expected to write, and 0.5.4 stopped pretending
+**`sources.csv` is the one of those fifteen a human is expected to write, and 0.5.4 stopped pretending
 otherwise (S21).** The others are produced by an enricher pass, so an author never starts one by
 hand; this one the schema tells them to write — a source read **by hand** leaves no `source` cell
 anywhere for the compiler's coverage check to find, so declaring it as a row here is the only route
@@ -318,7 +318,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_CHECKS` | 28 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_WARNING_CODES` | 97 (closed) | every code a compile may stamp on a finding (members in `RETIRED_WARNING_CODES` are no longer emitted); the catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_WARNING_CODES` | 101 (closed) | every code a compile may stamp on a finding (members in `RETIRED_WARNING_CODES` are no longer emitted); the catalogue with texts is in [COMPILER.md](COMPILER.md) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -2057,6 +2057,7 @@ grammar was rejected. The meaning of both is the named table's own:
 | `consequences.csv` | `variant_key` | `transcript` |
 
 Each derived sidecar outside `OVERRIDABLE_TABLES` is out for its own reason.
+`catalog_score_terms.csv` preserves the published score. Only authored `model_terms.csv` rows override it.
 `sources.csv` /
 `licensing.csv` has its own merge path and is the one derived table the schema tells a human to
 hand-write, so an overlay over it would put a second spelling of the licence position beside the first.
@@ -2345,6 +2346,24 @@ training frequency. `ScoreReferenceRow` in `score_references.csv` names the mode
 deviation must be positive. Ancestry, cohort and citation identify the reference population and source.
 `canonical_double` rejects non-finite numbers and folds signed zero. `validate_unit_double` also
 checks that proportions fall in [0, 1].
+
+A `pgs.csv` row with a `model` binds an identity score. Each `CatalogScoreTermRow` in
+`catalog_score_terms.csv` carries one harmonized term for that score and build. Zero weights
+and unplaced rsIDs survive. The licensed source name is `pgs_catalog:<pgs_id>` at the existing
+annotation layer. The optional manifest block `scoring` (type `Scoring`) records the table’s
+fact signature, a `BoundScore` comparison for each bound model, and the number of models with
+analytic references.
+
+`pgs.scoring_digest(rows)` takes terms for one score and build. For `jdf1` each row is a fixed
+array of strings in the order rsID, chromosome, start, effect allele, other allele, coefficient.
+The key layer folds the chromosome, lowercases the rsID, uppercases the alleles, and renders
+numbers in canonical decimal form. An absent cell is the empty string. Sort the arrays
+lexicographically and encode them as a compact JSON array in UTF-8 without whitespace or ASCII
+escaping. Prefix the lowercase SHA-256 hex of those bytes with `jdf1:`. A duplicate canonical
+term refuses. Positions make the fingerprint build-specific. Frequency and provenance do not
+enter it. The effective signature in `scoring.bound_models` uses `fact_signature` over the same
+six canonical fields plus the counted allele’s frequency, with native numeric types. An authored
+event with several non-counted alleles represents them in sorted, comma-separated order.
 
 ### Precedence, from the conditions
 
@@ -2701,7 +2720,7 @@ row's own cells alone.
 
 ## The hash family — the complete roster
 
-Twenty-one functions, in three groups. The fact-signature family is now **sixteen**, with
+Twenty-two functions, in three groups. The fact-signature family is now **seventeen**, with
 one function per derived sidecar, including resolution, plus the shared `fact_signature`.
 The remaining five cover content and byte identity and verification.
 
@@ -2716,7 +2735,7 @@ built on it: `frequency_signature`, `gene_metrics_signature`, `literature_signat
 `gene_validity_signature`, `clinical_assertion_signature`, `gwas_effect_signature`,
 `clin_sig_concordance_signature`, `clin_sig_authority_call_signature`, `expression_effect_signature`,
 `locus_to_gene_signature`, `colocalisation_signature`, `consequence_signature`, `ld_pair_signature`,
-`source_signature`, `resolution_signature`. Each hashes a **normalized fact tuple** rather than raw bytes, which is the
+`catalog_score_term_signature`, `source_signature`, `resolution_signature`. Each hashes a **normalized fact tuple** rather than raw bytes, which is the
 whole point — these tables are multi-producer (enricher, human, `reverse`), so a raw-bytes hash would be
 unstable across producers writing the same facts. It is also why none of them appears in
 `manifest.inputs`, which *is* raw-bytes hashed.

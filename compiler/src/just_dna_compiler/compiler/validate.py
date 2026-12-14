@@ -23,6 +23,7 @@ from just_dna_format.overrides import (
     apply_overrides,
     update_targets,
 )
+from just_dna_format.pgs import CatalogScoreTermRow
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import RESERVED_FLAGS, StudyRow, VariantRow
@@ -41,6 +42,7 @@ from just_dna_compiler.compiler.binning_checks import (
     _check_binning_grounding,
     _check_measure_shape,
 )
+from just_dna_compiler.compiler.catalog_scores import _check_scores
 from just_dna_compiler.compiler.fact_checks import (
     FACT_CONTRADICTION_FIELDS,
     _check_ba1_lint,
@@ -809,6 +811,17 @@ def _validate_spec(
         survivors.get("pgs.csv", []),
         reference_rows,
     )
+    scores = _check_scores(
+        meta_rows,
+        terms,
+        survivors.get("pgs.csv", []),
+        reference_rows,
+        fact_rows.get(CatalogScoreTermRow, []),
+        declared_build,
+        strict=strict,
+    )
+    all_errors.extend(scores.errors)
+    all_warnings.extend(scores.warnings)
     all_errors.extend(scoring_errors)
     all_warnings.extend(scoring_warnings)
     all_errors.extend(meta_errors)
