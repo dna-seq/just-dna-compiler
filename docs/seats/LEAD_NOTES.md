@@ -61,6 +61,17 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-14 07:32 UTC (session b2a16cfb, unattended): C2's Codex build still running; piece D's item written.**
+  **Supersedes every line below** for what is next; their "At the cut" lists still stand. C2 steps on exit are
+  `~/lead-handoff-2026-12-14f.md` steps 1–5 (watchers: exit line, and a 20-minute stale-log check). Piece D item:
+  `.worktrees/rm542/data/interim/pieceD-item.md`, overlay 7e5e246 with the probed real supplement
+  (`metaprs_weights.tsv`, 540 rows: `maf` ≤ 0.5 so it is minor-allele frequency, 61 palindromic, 30 zero weights).
+  **Defaults taken (an a/b on how; tell the pm with D's landing):** a local file only, with a `--column` map; strand
+  judged against the resolver chain, read-only, each undecidable case a placeholder stub with its own reason;
+  `maf` never copied (only a column stated as the effect allele's); `alts` written only on a forward indel term;
+  `gene`/`traits` dropped and reported; one outcome row appended with placeholders. **Next:** C2 accept + QC, then
+  `codex-build.sh brief` + `run` for D (keep C2's brief as `brief-pieceC2.md` first), then piece E.
+
 - **2026-12-14 07:23 UTC (session e0b8aa32, unattended): accept on 548465da green through suite, format and keytypes (docs
   running at writing); C2's item probed and rewritten.** **Supersedes every line below.** `codex-build.sh accept` now
   runs CI's key type gate where the worktree carries it (586f284d, pushed). The C1 brief is kept as
