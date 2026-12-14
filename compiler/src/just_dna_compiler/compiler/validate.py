@@ -911,7 +911,9 @@ def _validate_spec(
         )
         all_errors.extend(
             f"resolution: {error}"
-            for error in withdrawn_key_refusals(other_keys, membership_table, declared_build)
+            for error in withdrawn_key_refusals(
+                other_keys, membership_table, declared_build, warnings=all_warnings
+            )
         )
     resolved_variants = authored_survivors
     legacy_places_rows = legacy_reference and not membership_table

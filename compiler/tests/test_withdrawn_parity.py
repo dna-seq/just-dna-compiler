@@ -88,7 +88,13 @@ def _findings(spec: Path, tmp_path: Path, *, strict: bool) -> tuple[list[str], l
 def test_a_withdrawn_rsid_refuses_at_validate_in_both_modes(tmp_path: Path, strict: bool) -> None:
     """The fatal-in-both-modes refusal, on a row the fill merely completes."""
     spec = _spec(tmp_path)
-    key = _mark(spec, "rsid_status", "withdrawn")
+    rows = _rows(spec)
+    unplaced = next(r for r in rows if r["variant_key"].startswith("rs"))
+    key = unplaced["variant_key"]
+    unplaced.update(
+        rsid_status="withdrawn", chrom="", start="", ref="", alts="", vrs_id="", status="not_found"
+    )
+    _write(spec, rows)
 
     validate_errors, compile_errors = _findings(spec, tmp_path, strict=strict)
 
@@ -100,19 +106,17 @@ def test_a_withdrawn_rsid_refuses_at_validate_in_both_modes(tmp_path: Path, stri
 
 
 @pytest.mark.parametrize("strict", [False, True])
-def test_the_refusal_survives_the_row_being_expanded(tmp_path: Path, strict: bool) -> None:
+def test_the_warning_survives_the_row_being_expanded(tmp_path: Path, strict: bool) -> None:
     """The half that used to compile clean: the expansion rewrites the key the lookup used."""
     spec = _spec(tmp_path)
     authored_key = _expand_with(spec, "rsid_status", "withdrawn")
 
-    validate_errors, compile_errors = _findings(spec, tmp_path, strict=strict)
-
-    withdrawn = [e for e in validate_errors if "WITHDRAWN" in e]
-    assert withdrawn, "an expanded row's withdrawn locus is invisible again"
-    # The AUTHORED key, which is what the table is keyed by — the bug was naming (and looking up)
-    # the `ga4gh:VA.…` id the expansion had just minted.
-    assert all(e.startswith(f"resolution: {authored_key}:") for e in withdrawn), withdrawn
-    assert set(validate_errors) == set(compile_errors)
+    report = validate_spec(spec, strict=strict)
+    result = compile_module(spec, tmp_path / "out", strict=strict)
+    [warning] = [w for w in report.warnings if "dbSNP retracted" in w]
+    assert authored_key in warning
+    assert warning in result.warnings
+    assert not any("WITHDRAWN" in error for error in result.errors)
 
 
 def test_an_ambiguous_locus_refuses_at_validate_under_strict_only(tmp_path: Path) -> None:
@@ -146,12 +150,22 @@ def test_the_finding_is_published_once_though_both_sides_ask(tmp_path: Path, str
     what would catch it.
     """
     spec = _spec(tmp_path)
-    _mark(spec, "rsid_status", "withdrawn")
+    key = _mark(spec, "rsid_status", "withdrawn")
+    rows = _rows(spec)
+    subject = next(r["rsid"] for r in rows if r["variant_key"] == key)
+    for row in rows:
+        if row["rsid"] == subject:
+            row["rsid_status"] = "withdrawn"
+    _write(spec, rows)
 
     result = compile_module(spec, tmp_path / "out", strict=strict)
 
-    withdrawn = [e for e in result.errors if "WITHDRAWN" in e]
-    assert len(withdrawn) == 1, withdrawn
+    assert result.success, result.errors
+    [warning] = [w for w in result.manifest.compilation.warnings if "dbSNP retracted" in w]
+    assert subject in warning and "compile used Ensembl's placement" in warning
+    assert "fetched_at unknown" in warning and "dbsnp_history_release unknown" in warning
+    assert validate_spec(spec, strict=strict).warnings.count(warning) == 1
+    assert result.manifest.compilation.warnings_summary["rsid_retracted_but_placed"] == 1
 
 
 def test_the_untouched_example_still_compiles(tmp_path: Path) -> None:
@@ -159,3 +173,29 @@ def test_the_untouched_example_still_compiles(tmp_path: Path) -> None:
     spec = _spec(tmp_path)
     assert validate_spec(spec, strict=True).valid
     assert compile_module(spec, tmp_path / "out", strict=True).success
+
+
+@pytest.mark.parametrize("empty_rsid_cell", [False, True])
+def test_a_sibling_locus_places_the_retracted_id(tmp_path: Path, empty_rsid_cell: bool) -> None:
+    spec = _spec(tmp_path)
+    rows = _rows(spec)
+    placed = next(r for r in rows if r["variant_key"].startswith("rs"))
+    rsid = placed["rsid"]
+    withdrawal = dict(placed)
+    withdrawal.update(
+        rsid="" if empty_rsid_cell else rsid,
+        chrom="",
+        start="",
+        ref="",
+        alts="",
+        vrs_id="",
+        locus_index="1",
+        status="not_found",
+        rsid_status="withdrawn",
+    )
+    _write(spec, [withdrawal, *rows])
+    checked = validate_spec(spec)
+    built = compile_module(spec, tmp_path / "out")
+    assert built.success and checked.valid, built.errors
+    [warning] = [w for w in checked.warnings if "dbSNP retracted" in w]
+    assert rsid in warning and built.warnings.count(warning) == 1

@@ -5510,10 +5510,14 @@ module perfectly well-formed and quietly out of date.
   is where it shows. Those ids are asked and reported (`stale_rsids`, and the usual ladder), never resolved:
   no `resolution.csv` row is written for an id the module does not carry.
   Since 0.12, enrichment and lookup apply one currency rule to the history lane and the available
-  esummary answer. In both modes an unsupported record outranks an Ensembl placement. Enrichment
-  writes the archived alleles, withdrawal and release, and validate and compile refuse the row.
-  If live dbSNP places the id again, enrichment uses the live placement and reports both answers
-  under `rsid_currency_disagrees`. The row records `dbsnp` as its source and authority. If the
+  esummary answer. When Ensembl places an unsupported id, enrichment keeps the Ensembl coordinate and
+  authority and writes `rsid_status=withdrawn`, `fetched_at` and `dbsnp_history_release` on the row.
+  Enrichment, lookup and compile give the same `rsid_retracted_but_placed` warning. Offline enrichment
+  replays the dated finding from the row even without the lane. Removing or re-keying the subject clears
+  its reminder. An online re-derivation with rsID verification asks dbSNP about the withdrawal again.
+  If live dbSNP places the id again, enrichment uses the live placement. When the history lane
+  still lists the id as unsupported, it reports both answers under `rsid_currency_disagrees`.
+  The row records `dbsnp` as its source and authority. If the
   live record gives only a chromosome position, the row carries that position with empty alleles.
   A withdrawal found only in a meta member appears in `stale_rsids` in best-effort mode and
   refuses in strict mode.
@@ -5521,7 +5525,7 @@ module perfectly well-formed and quietly out of date.
   the state stays `live`. The `rsid_served_without_placement` warning names the checked release
   when it does not list the id. The id may be current but unplaced or may have become unsupported
   after that release. When the lane is absent or unreadable the warning gives
-  `cache pull --only dbsnp_history`. Both coded findings travel on the returned rsID status and
+  `cache pull --only dbsnp_history`. The coded findings travel on the returned rsID status and
   in `EnrichmentResult.rsid_warnings`.
 - **Traits and gene symbols** are module-level with no sidecar column to fill, so they get their own
   command, `just-dna-enricher check-identifiers`. HGNC uses the **exact** `fetch/symbol` and
@@ -5562,8 +5566,8 @@ ids the Ensembl snapshot places. When a snapshot miss is still unresolved, a mer
 the authored rsID using the final target's Ensembl coordinates. If several targets have placements,
 the row stays ambiguous. It keeps the recorded current target when available, otherwise it takes the
 lowest rs-number among candidates the authored genotype can host. The full candidate list travels in `rsid_alternates`. An unsupported
-record with a GRCh38 chromosome ALT supplies its own last placement and marks it `withdrawn`.
-Both compile modes refuse it. A merge without a terminal target, a target without an Ensembl
+record with a GRCh38 chromosome ALT supplies its own last placement on an Ensembl miss and marks it
+`withdrawn`. Both compile modes warn when a coordinate is recorded and refuse a withdrawal with no placement. A merge without a terminal target, a target without an Ensembl
 placement, an unsupported record without a GRCh38 ALT, and an rsID absent from both history
 archives each get a distinct explanation. Each reason gives the total and up to five rsIDs.
 A read failure also names the affected rsIDs with the same cap. One
@@ -5590,10 +5594,10 @@ refuses the build. `cache rebuild --only dbsnp_history --publish` downloads, bui
 `dbsnp-history publish DIR [--dry-run]` (`dbsnp_history_publish_`) uploads a snapshot already built, as
 `clinvar-gkm publish` does for its lane, and
 `cache pull --only dbsnp_history` acquires a published snapshot. Local placements use the existing
-`cache` link. Unsupported placements carry the dbSNP authority and release. Placed merges carry
-Ensembl as the coordinate authority and its release in `source_release`. The separate
-`dbsnp_history_release` identifies the history lookup and supplies the dbSNP licence label for a
-placed merge. An answered miss also records the history release so strict can tell whether a
+`cache` link. Coordinates supplied by the unsupported archive carry the dbSNP authority and release.
+An Ensembl-placed withdrawal or merge carries Ensembl as the coordinate authority and its release in
+`source_release`. The separate `dbsnp_history_release` identifies the history lookup and supplies the
+dbSNP licence label for either row. An answered miss also records the history release so strict can tell whether a
 re-derivation with the lane would add evidence. A miss alone contributes no dbSNP licence row.
 Fresh sidecars omit the history column when every row lacks a recorded history read, preserving
 the CSV bytes earlier releases wrote for those runs.

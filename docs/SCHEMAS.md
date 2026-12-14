@@ -316,7 +316,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_CHECKS` | 28 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_WARNING_CODES` | 94 (closed) | every code a compile may stamp on a finding (members in `RETIRED_WARNING_CODES` are no longer emitted); the catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_WARNING_CODES` | 95 (closed) | every code a compile may stamp on a finding (members in `RETIRED_WARNING_CODES` are no longer emitted); the catalogue with texts is in [COMPILER.md](COMPILER.md) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -2561,7 +2561,7 @@ row's own cells alone.
   The live check reports an unserved id as `absent` because its response cannot distinguish a
   never-assigned id from a retraction. A curator can record an established retraction as `withdrawn`.
   Offline enrichment also writes `withdrawn` when dbSNP's unsupported record supplies a last GRCh38
-  placement. Both compile modes refuse that row. For a merge with several placed targets,
+  placement. Both compile modes warn on a placed withdrawal and refuse an unplaced one. For a merge with several placed targets,
   `rsid_alternates` lists the candidates and `rsid_current` records the selected target.
   `ResolutionRow.placed_at_merge_target` identifies the rows for which dbSNP supplied the merge
   and Ensembl supplied the coordinates. Since 0.11 the optional derived `dbsnp_history_release`

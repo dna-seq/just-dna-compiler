@@ -13,8 +13,9 @@ for a multi-SNP prediction model (IrisPlex, S198), which joined it on 2026-12-14
 
 ### Old-reader breaks
 
-A 0.11 manifest reader refuses a `compilation.warnings_summary` naming any of the three new keys. No 0.12 compile
-writes the two rsID codes; `duplicate_row_by_spelling` (RM543, D9) is written by a compile of a module carrying one
+A 0.11 manifest reader refuses a `compilation.warnings_summary` naming any new key below. A placed withdrawal writes
+`rsid_retracted_but_placed` into the manifest. The other two rsID currency codes are emitted by the enricher.
+The warning `duplicate_row_by_spelling` (RM543, D9) is written by a compile of a module carrying one
 key spelled two ways on a table older than 0.8, so raise the format floor first (§ 2, upgrade order). The table is checked against the
 vocabularies at `v0.11.0` by `schema/tests/test_old_reader_breaks.py`, so it lists every new closed member and nothing
 else.
@@ -23,6 +24,7 @@ else.
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `rsid_served_without_placement` |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `rsid_currency_disagrees` |
+| `VALID_WARNING_CODES` (field binding `warning_code`) | `rsid_retracted_but_placed` |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `duplicate_row_by_spelling` |
 | `VALID_LINKS` (field binding `link`) | `identity` |
 | `VALID_LINKS` (field binding `link`) | `multinomial_logit` |
@@ -35,23 +37,21 @@ else.
 
 - When eutils serves an rsID with no GRCh38 placement, the currency check reads the installed `dbsnp_history`
   snapshot. An id the snapshot lists unsupported is `withdrawn`, online and offline alike (rs2152382691 under
-  build 157 writes the same resolution row in both modes). An id it does not list stays live and carries the new
-  warning code `rsid_served_without_placement`, the first of the two old-reader breaks above.
+  build 157 gets the same withdrawal verdict in both modes). An id it does not list stays live and carries the new
+  warning code `rsid_served_without_placement`, one of the old-reader breaks above.
 - `lookup_variant` reads the history snapshot offline too, and records it in the hint's `checked` and `snapshots`
   as `dbsnp_history`. Online, when eutils serves the id without a placement and the snapshot judges it differently,
-  the hint's `rsid_status` stays `None` (withheld, where 0.11 always set eutils' answer) and a warning names both
-  answers. Agreeing answers set the snapshot's status. The offline info line now reads "offline: live dbSNP currency and
+  an unsupported record supplies the withdrawal. When Ensembl places the id, the hint carries
+  `rsid_retracted_but_placed` with the same text as enrichment. The offline info line now reads "offline: live dbSNP currency and
   frequencies were not checked"; a consumer matching the 0.11 wording ("offline: rsID currency and frequencies
   were not checked") sees the new one.
 - `lookup_variant` takes `dbsnp_history_cache: Path | None = None`, with the meaning RM514 gives it below.
 
 ### RM515 review round 1 — offline withdrawal over an Ensembl placement
 
-Offline `enrich` now writes `withdrawn` when the dbSNP history lane lists an rsID as unsupported,
-even when the Ensembl snapshot places it. After re-derivation, validate and compile refuse that
-module offline as they already did online. A live dbSNP placement supersedes the archive and
-produces the enricher's warning `rsid_currency_disagrees`, which no compile writes into `warnings_summary`
-today (review round 2, OP4; RM524).
+Under RM546 (D13), enrichment keeps Ensembl's coordinate and records the dated dbSNP withdrawal in `resolution.csv`.
+Both compile modes warn once per placed rsID. A hand-recorded `withdrawn` on a placed row now warns where it refused.
+A live dbSNP placement supersedes the archive and produces the enricher's warning `rsid_currency_disagrees`.
 
 ### RM495 step 2: ClinVar's citations table says which links are a submitter's assertion method
 
@@ -182,13 +182,13 @@ no `content_signature`, manifest field, parquet schema, parquet byte or warning 
 cut and will declare that axis.
 One compile warning changes outside that corpus: `panel_unmatched_has_rows` counts only rows under the block's
 significance and names the filter (RM517), so a module stating a `panel_provenance:` block may see it fire for fewer
-genes, or not at all. The two new warning codes are the enricher's and no compile writes either.
+genes, or not at all. A recompile of a placed withdrawal now writes `rsid_retracted_but_placed`.
 
 For derived tables, `needs_rederive("0.11.0", "0.12.0", table)` answers `True` for:
 
 - `resolution.csv`: RM515 judges an rsID dbSNP serves without a placement, or one the history lane lists unsupported,
-  against the lane online as offline (O1 and K1 settle which answer wins), so a re-derive may write `withdrawn` where
-  0.11 kept Ensembl's placement, or a live dbSNP placement with `authority` `dbsnp`. RM504 reads an online contig a
+  against the lane online as offline (D13 and K1 settle which answer wins), so a re-derive may write `withdrawn` alongside
+  Ensembl's placement, or a live dbSNP placement with `authority` `dbsnp`. RM504 reads an online contig a
   partial local FASTA does not bind from seqrepo, and RM525 keeps an offline run's reads local, so the
   sequence-derived cells move for runs that used either.
 - `sources.csv` (and its old name `licensing.csv`): the `dbsnp` licence row a live dbSNP placement now writes (RM515), and no
@@ -218,9 +218,9 @@ removes it. RM514, RM489, RM516, RM519 and RM526 move no derived row.
 ### Upgrade order
 
 1. **Format first, in every reader of a 0.12 manifest** (§ 1, old-reader breaks): raise `just-dna-format>=0.12.0`
-   before a 0.12-compiled manifest reaches it. Both new codes are the enricher's findings: the summary counts only the
-   compiler's own coded warnings (`findings.classify`), and no compiler check emits either, so a 0.12 compile writes
-   neither key. The break is in the shared vocabulary, not in any manifest 0.12 writes.
+   before a 0.12-compiled manifest reaches it. The summary counts the compiler's coded warnings
+   (`findings.classify`), including `rsid_retracted_but_placed` and `duplicate_row_by_spelling`.
+   The other two new rsID codes appear only in enricher findings.
 2. **Then the compiler and the enricher**, all on `>=0.12.0`. A 0.11 compiler reading a panel block a 0.12 `draft-panel`
    wrote warns `panel_unmatched_has_rows` for genes whose rows sit off the block's significance (RM517).
 3. **`uv lock`**, regenerated, committed with the floors.
@@ -234,8 +234,8 @@ removes it. RM514, RM489, RM516, RM519 and RM526 move no derived row.
 
 1. **If you host the dbSNP history lane yourself:** pass it as `enrich(..., dbsnp_history_cache=)` or
    `--dbsnp-history-cache DIR` (RM514). A directory given that holds no snapshot is unreachable, never empty.
-2. **If you read `lookup_variant`'s `rsid_status`:** it is `None` (withheld) when eutils and the history snapshot
-   disagree about an id eutils serves without a placement, with a warning naming both (RM515). The offline info line
+2. **If you read `lookup_variant`'s `rsid_status`:** an unsupported record can establish a withdrawal when eutils
+   serves the id without a placement. The status carries `rsid_retracted_but_placed` when Ensembl places it (RM546). The offline info line
    now reads "offline: live dbSNP currency and frequencies were not checked".
 3. **If you branch on `resolution.csv`'s `authority`:** it gains `dbsnp`, for a live placement written over the history
    lane's withdrawal (RM519, O1).
@@ -268,9 +268,9 @@ preview closed.
 
 **Check**
 
-4. A re-derive with the history lane writes `withdrawn` for an unsupported rsID even where Ensembl places it, online and
-   offline alike, unless live dbSNP places it (RM515, O1); validate and compile then refuse the module in both modes,
-   as a `withdrawn` rsID already did.
+4. A re-derive with the history lane keeps Ensembl's coordinate for an unsupported rsID and records the
+   withdrawal, date and history release. Validate and compile warn in both modes. Without a placement the withdrawal
+   still refuses. A live dbSNP record placing the id again clears the withdrawal (RM546, D13).
 5. A placed row may now credit `dbsnp` in `sources.csv`, and `authority=dbsnp` may appear (RM519).
 
 ### just-dna-lite (reference consumer, the annotating engine)

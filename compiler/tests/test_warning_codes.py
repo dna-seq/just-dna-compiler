@@ -572,6 +572,9 @@ def _exercise_carried_findings() -> None:
             for row in loci
         ]
         resolve_from_table(variants, {rsid: judged})
+    # A dbSNP withdrawal recorded on a row Ensembl places (RM546, D13): warned, never refused.
+    withdrawn = [row.model_copy(update={"rsid_status": "withdrawn"}) for row in loci]
+    resolve_from_table(variants, {rsid: withdrawn})
     unobservable = next(row for row in variants if row.rsid == rsid).model_copy(update={"genotype": "*/*"})
     resolve_from_table([unobservable], {rsid: loci})
     resolve_from_table(variants, {rsid: loci}, genome_build="GRCh37")

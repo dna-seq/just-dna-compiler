@@ -171,6 +171,9 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   **RM542+RM16 (2026-12-14 night):** RC shape (516d3630), D10 (bbe25f02), adversarial round 1 placed (8fc74140):
   12 repairs, forks (a) phenotype key field (b) partial identity sums, defaults taken. Reads on pm/surveys `rc/`.
   Next: the person's word on (a)/(b), then hand the RC to the lead as a build brief.
+  **2026-12-14 night, unattended:** D13 (#709 → RM546), D14, D15; just-prs survey placed (7f43ea50), six format
+  repairs to the lead (649832551); upstream note uncommitted in just-prs docs/UPSTREAM_FROM_JUST_DNA_FORMAT.md (copy on
+  pm/surveys). Next: review rounds over RM542 when its pieces land; nothing waits on the person from the pm.
   **Lesson (2026-12-14, desk #709):** its Blocks line said "nothing" while it gated the 0.12 release; the person
   noticed. A question that gates a release says so in Blocks (CORRECTIONS). Answered: D13, lead told (649830110).
   **Expensive outputs go to the private overlay** `fogbank-isles/just-dna-compiler`, branch `pm/surveys` (pushed

@@ -3856,6 +3856,30 @@ with operands, plus a new row type or table only where needed. Rejected: a stand
 facts block, the bolt-on to `meta.csv` the pm offered (number, sum combiner, intercept row, link, model id), and
 enumerating genotype combinations. A design read from a second model (Fable) was asked for.
 
+**The just-prs consumer survey, placed (the pm, 2026-12-14, unattended; Opus and GPT-6.3 Astra, reads on
+`pm/surveys`, `prs/`).** Nothing breaks at runtime: just-prs reads no module yet. D14 and D15 took three of its
+blockers. The rest, each the pm's call on its default, the person able to veto:
+1. **What "matched" means, in the consumer contract.** A term is matched when its genotype was observed, or when the
+   site is proven callable and the reference is known. Never by frequency fill, LD proxy or an assumed hom-ref.
+   `weight_coverage_floor` sums only such terms. A multinomial model needs every term, whatever the rounding.
+2. **Ploidy.** A term's dosage is the copies of its effect allele at the locus, by the sample's ploidy there (X, Y,
+   MT and PAR included), not a fixed 2. `score_references.csv` rows are refused in 0.12 for a model with any X, Y or
+   MT term, since sex and X coding have no column yet; additive later.
+3. **Indel identity.** An indel term states `ref` and `alts`, so a consumer can tell two indels at one position apart;
+   the drafter fills `alts` from a forward-strand `other_allele` where resolution agrees.
+4. **Materializing a Catalog score is lossless or refused.** The materializer keeps zero-weight rows and rows with no
+   harmonized position as terms (the coverage denominator counts them), and refuses by name a file with a model flag
+   (dominant, recessive, interaction, haplotype, diplotype), a ratio `weight_type`, dosage weights or a repeated
+   locus. It materializes the harmonized file for the module's build and records the source build.
+5. **`scoring_digest`** is just-prs's `scoring_fingerprint` (the logical digest), never its `scoring_file_fingerprint`
+   (a filename-and-bytes hash); the cell reads `v<N>:<hex>` (the lead's grammar).
+6. **Out of scope, said so in the docs:** absolute risk (prevalence, OR per SD, AUROC) is never inferred from a
+   reference distribution; training vs evaluation vs discovery ancestry stays `pgs.csv`'s existing single column.
+**just-prs's own changes** go to it as an upstream note, never patched here: a strict module scoring path (present-only
+unless callability is supplied; no MAF fill, LD proxy or implicit REF), the hom-ref fill gated on restoration scope,
+coverage and ancestry gates before enrichment (no EUR default, no `sorted(avail)[0]` fallback), a multinomial
+evaluator with intercepts, empirical quantile brackets, and the weight-coverage doc/metric mismatch in `quality.py`.
+
 **Adversarial round 1 on the RC, placed (the pm, 2026-12-14).** Fable, GPT-6.3 Astra and Gemini 4 Carbon attacked it
 (reads kept privately on `pm/surveys`, `rc/`). The two-table split survives in all three. Each repair below is the pm's
 call unless marked **fork**; "3/3" means all three found it.
@@ -4159,6 +4183,69 @@ sizes) · **Owner** format, compiler · *related* RM543, D5
    compile. Key the draft through `citation_key`.
 
 **Residuals** none yet.
+
+## RM546 — an rsID dbSNP retracted but Ensembl still places refuses offline (option 1 of desk #709), where D13 wants placement to win and the retraction recorded as drift
+
+**Severity** high · **Status** open — **a minor, 0.12** (filed by the lead 2026-12-14 on the pm's request, from D13;
+the 0.12 cut waits on it) · **Owner** enricher · *related* RM515, RM542, D13, [desk #709](https://github.com/fogbank-isles/desk/issues/709)
+
+**What is on `cut/0.12`.** O1 built desk #709's option 1 behind one switch,
+`dbsnp_history._PREFER_HISTORY_OVER_PLACEMENT = True`: `_lane_verdict` answers `withdrawn` for an id the history
+lane lists unsupported even when Ensembl places it, so the archived withdrawal outranks the placement in both modes
+and an offline compile of such a module refuses. Flipping the switch alone was measured on O1's build: only the
+Ensembl-places cells of the verdict tests move.
+
+**What D13 asks (the person, desk #709: "A: 2 … record such drift detection into machined files").**
+1. Ensembl's placement wins in both modes; the module compiles.
+2. An online run that finds dbSNP's retraction warns and records the finding with its date in a machine-written file.
+3. An offline run replays that record with the same warning (the warning never depends on the mode once seen).
+4. The warning keeps reminding until the author acts; the next online run rescans the recorded ids.
+5. The single-variant lookup answers the same way (one id, one answer across both entry points).
+
+**Build questions, the lead's (decided at build, by the house rules):**
+- Where the record lives: an existing derived record that already carries dated currency findings before a new
+  sidecar (P9: a new derived CSV is half cost, and `@currency-cannot-be-a-column` asks which run writes it). If a
+  new file, it goes through `layout`, writes atomically, merges and never clobbers, and `--rederive` never shortens
+  it (`@rederive-never-shortens`).
+- "Online" when the history lane is installed: the archive is itself an offline snapshot, so an offline run with the
+  lane already knows the archived withdrawal. The record must not make the lane's answer and the record's answer two
+  findings for one id (`@one-finding-one-channel`, dedupe on the message).
+- "Until the author acts": what clears it (the author drops or replaces the rsID, or a later live answer shows
+  dbSNP re-supported it) is a fact of the module or the source, never a flag a person flips.
+- The warning code: reuse `rsid_currency_disagrees` if its remediation is the same, else one new code with a
+  `features/` scenario and a pinned fragment (`@warning-code-names-the-finding`).
+
+**Decided by the pm under D13 (2026-12-14, fork (a)).** The record is `resolution.csv` itself: the Ensembl-placed row
+keeps `rsid_status=withdrawn`, its `fetched_at` the date and `dbsnp_history_release` the release, all outside
+`resolution_signature`, and `enrich --rederive` already rescans every id recorded withdrawn. No new file. A
+withdrawn row that also carries a placement (chrom+start) warns in both modes under a new code,
+`rsid_retracted_but_placed`, naming the date and the release, and the compile proceeds on Ensembl's coordinate; a
+withdrawn row with no placement still refuses. Rejected: (b), a new `rsid_status` member for the case (a closed
+member is an old-reader break, and two names for one dbSNP fact). Cells: online with the lane listing the id and
+the live record unplaced, the row is withdrawn+placed and warns; online with the live record placed, `live` and
+`rsid_currency_disagrees` as today; offline with the lane and no row, the lane's answer and the same warning;
+offline with a recorded row, the row replayed with the same warning (one finding, deduped on the message); offline
+with neither, nothing known and no warning; the author removing or re-keying the id, or a live answer placing it
+again, ends the warning. The lookup answers a withdrawn-but-placed id with the same text. In the same commit:
+`ResolutionRow.rsid_status`'s description and COMPILER.md's warning catalogue (the refusal promise narrows to a
+withdrawn row with no placement, `@warning-text-is-api`), and INTEGRATION_0_12 names the loosening for a
+hand-recorded withdrawal on a placed row.
+
+**Estimate:** 10 to 14 h on a worktree off `cut/0.12` (switch and verdict tests 1 h; the record, its writer, replay
+and rescan 6 to 8 h; lookup parity 1 to 2 h; ENRICHER.md, INTEGRATION_0_12 and the CHANGELOG 2 h).
+
+**Built (2026-12-14, on the `cut/0.12` branch).** The Ensembl coordinate and the dated dbSNP withdrawal share
+the existing resolution row. Lookup, enrichment and both compile modes report the placed withdrawal once per rsID.
+An unplaced withdrawal still refuses. Offline enrichment replays the row and online re-derivation can replace the
+withdrawal with a live verdict. The change adds one warning code and uses the existing columns and verification options.
+
+**Residuals** To file (the lead, next session): reverse reconstructs placements and authored identity, but the
+parquet projection omits `rsid_status` and `fetched_at`, so a reverse-only copy needs the original resolution
+sidecar or another currency check to replay the dated reminder; and `placed_at_merge_target` also matches a placed
+withdrawal, so a caller telling a merge from a withdrawal needs the recorded status. At the cut: RM546 joins the
+derivation and release records, and `CLAUDE.md`'s INTEGRATION_0_12 row names the new warning code. The lead's QC
+fixed the `dbsnp_history_release` description and the `VALID_RSID_STATUS` comment, registered the new emission site
+in `test_warning_codes`'s exerciser, and left `not_re_answered` to the carry-forward's default.
 
 # Not format scope
 
