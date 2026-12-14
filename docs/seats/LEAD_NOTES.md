@@ -66,6 +66,11 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   entry's known issues. **At the upload:** `close --shipped` includes RM538; the AFTER sweep **must** re-run (schema
   source moved: `alleles.event_profile`, which no compile calls), and RM538 joins `RELEASE_RECORDS["0.12.0"]`'s
   evidence beside RM537.
+- **RM542 joined 0.12 (D4, pm fac76017, 2026-12-14): the cut now also waits on RM542** (a multi-SNP prediction model
+  table, IrisPlex, S198): its shape (the pm decides it with the person, written under the ROADMAP entry), then the
+  lead's build on a worktree off `cut/0.12`, then a review round over it, then the ClinVar upload steps below. Done:
+  RM_TOC row (2b0ae33e), main merged into the cut (1c61ee34), INTEGRATION scope line + "Still to write" (bf166bbb).
+  At the cut: RM542 in `--shipped`, its INTEGRATION sections, the cut entry, and the release record re-measured.
 - **D3 (2026-12-13, 097d92f9): this seat publishes patches and tac (odd) minors of the three packages itself**,
   token from `~/.pypirc` (checked: one `pypi-` token, 179 chars, never printed). 0.12.0 is a tic minor: still the
   person's to publish; the first under D3 is a 0.12.x patch or 0.13.0.
