@@ -3725,6 +3725,49 @@ with operands, plus a new row type or table only where needed. Rejected: a stand
 facts block, the bolt-on to `meta.csv` the pm offered (number, sum combiner, intercept row, link, model id), and
 enumerating genotype combinations. A design read from a second model (Fable) was asked for.
 
+**RC shape, RM542 + RM16 together (the pm with the person, 2026-12-14; three adversarial reads running, nothing built
+until they are placed).** Supersedes the defaults above where they differ. All reads are kept privately on
+`pm/surveys`.
+
+1. **`meta.csv`, one row per outcome class.** New optional columns `phenotype`, `phenotype_id` (any ontology:
+   `HP:`, `EFO:`, `OBA:`), `link` (closed: `multinomial_logit`, `identity`), `versus` (the reference class),
+   `training_ancestry`, `match_rate_floor`. New member `model_terms[model=X]`: exactly one model binding, no other
+   filter; its rows join their terms on `(model, phenotype)`. `phenotype` joins `_KEY_FIELDS`. Model-level facts
+   (`training_ancestry`, `match_rate_floor`) repeat on a model's outcome rows and must agree; an empty floor is 1.0.
+   Scored rows stay in `meta.parquet` (diverting them breaks `MetaSelectorCount.row`, `meta_resolved`'s
+   `meta_rows` and `reverse`).
+2. **`model_terms.csv`, new, one row per coefficient**, a lead table: `model, phenotype, rsid, chrom, start, ref,
+   alts, gene, effect_allele, covariate, coefficient, effect_allele_frequency, requires_callable`. The locus is
+   authored as a human writes it (rsid, or chrom+start); `variant_key` is stamped, never authored. Key `(model,
+   phenotype, locus, effect_allele, covariate)`, normalized (D5, D6). `coefficient` a canonical double (D8).
+   `constant` covariate = intercept, exclusive with a locus. `effect_allele_frequency` = the training cohort's, named
+   by the outcome row's `training_ancestry` and citation. `requires_callable` as `haplotypes.csv`'s: an absent call
+   reads as reference only where the site is known callable. Every model's terms have outcome rows and vice versa.
+3. **`score_references.csv`, new, model-level distributions only, one row type:** `model, pgs_id, ancestry, cohort,
+   statistic, level, value, pmid, doi`. Exactly one of `model` (a local model) or `pgs_id` (a `pgs.csv` row): the
+   reference names its subject, and a model may name a PGS score as its source, never the other way. `pgs.csv` is
+   untouched. `statistic` closed: `mean`, `sd`, `quantile`; `level` only on a quantile. Key `(model | pgs_id,
+   ancestry, cohort, statistic, level)`. Checks: `sd > 0`, quantiles non-decreasing in level, levels in [0, 1].
+4. **Derived (free):** the coefficient digest stamped on a local model's rows; analytic mean and SD rows with
+   `basis=analytic_hwe`, only when every term has a frequency; gnomAD frequencies for `model_terms` loci through the
+   enricher's roster.
+5. **Drafter:** an eighth provider for a PRS supplement. `other_allele` is a witness only (may rewrite
+   `effect_allele` to the forward strand on an unambiguous flip; fills nothing else; a palindromic term it cannot
+   decide is a stub that cannot compile). Zero-weight terms dropped with a warning. A `maf` copied into
+   `effect_allele_frequency` only when its orientation is established. `traits` dropped, reported.
+6. **Consumer contract:** below the floor, no prediction, missing loci named; never an imputed genotype; a percentile
+   or Z against one reference group; ancestry match, mismatch or unknown (the last two withhold the percentile);
+   between two quantiles the bracket; an analytic or normal approximation labelled as one.
+
+**Dropped, with why:** per-locus frequency rows for further cohorts (no real case publishes per-SNP frequencies for
+more than one cohort; additive later); `reference` + `reference_version` (one `cohort` label, cited); an authored
+digest (derived); an authored `variant_key` (a machine value on the authored surface); a digested YAML cohort block
+(the person: it erodes the module design); `pgs.csv.model` (retracted by the person: a model references a PGS score
+as its source); `other_allele`, `maf`, `source_traits` columns (witness, renamed frequency, `studies.csv` or
+nothing); filling the locus at draft (`@hint-redundancy-bearing`); separate scored parquets; `phenotype` keyed only
+when stated; an exact-decimal coefficient (D8); five fixed superpopulation columns (papers report their own
+cohorts); `phenotype_hpo_id` (HPO holds no normal-trait classes). RM16 closes in 0.12 with this.
+
 **The shape, the pm's defaults (2026-12-14), after a Fable read and a GPT-6.3 Astra advisor pass; the person accepted
 the split, outcomes in `meta.csv` and coefficients in a new table, as the trade-off.** Not built until the person
 says go or vetoes a line.
