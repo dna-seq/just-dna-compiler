@@ -61,6 +61,7 @@ from just_dna_format.base import derive_variant_key
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import StudyRow, VariantRow
+from just_dna_format.spelling import fold_chrom
 
 from just_dna_enricher.civic_api import (
     CIVIC_STATUS_UNIT,
@@ -184,7 +185,15 @@ class CivicSubject:
         cells = self.identity_cells
         if not (cells.get("rsid") or cells.get("chrom")):
             return None
-        return derive_variant_key(cells.get("rsid"), cells.get("chrom"), cells.get("start"), cells.get("ref"))
+        # The cells are CIViC's, unvalidated: fold the contig and the rsID's case as `StudyRow` stores them (RM543).
+        rsid = cells.get("rsid")
+        chrom = cells.get("chrom")
+        return derive_variant_key(
+            rsid.strip().lower() if isinstance(rsid, str) and rsid.strip() else rsid,
+            fold_chrom(chrom) if isinstance(chrom, str) else chrom,
+            cells.get("start"),
+            cells.get("ref"),
+        )
 
     def restate(self) -> str:
         """`CIViC variant 1955 (VHL P71fs (c.211insT))` — what a line puts in front of an author."""

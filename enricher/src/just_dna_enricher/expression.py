@@ -43,6 +43,7 @@ from just_dna_format.expression import ExpressionEffectRow
 from just_dna_format.keys import merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.normalize import now_utc_iso
+from just_dna_format.spelling import fold_chrom
 
 from just_dna_enricher.atlas_protos import ATLAS_IMPORT_FAILURES, client_absence
 from just_dna_enricher.enrich import source_build_mismatch
@@ -498,8 +499,9 @@ def enrich_expression(
             continue
 
         # The artifact ships `chr22`; a `VariantRow` stores `22`. RM193 found this exact join
-        # matching nothing while looking like an uncovered region, so the strip happens here.
-        contig = str(score.chrom).removeprefix("chr")
+        # matching nothing while looking like an uncovered region, so the fold happens here, through the
+        # model's own (RM543): `chrM` is `MT`, as `ChromCell` stores it, where a bare strip gave `M`.
+        contig = fold_chrom(str(score.chrom)) or str(score.chrom)
         row = ExpressionEffectRow(
             variant_key=derive_variant_key(
                 None, contig, score.position, score.ref, score.alt, build=SOURCE_BUILD
