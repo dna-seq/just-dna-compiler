@@ -168,6 +168,9 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   D6 typed key layer, D7 strict typing green by 0.13 (RM544), D8 coefficients a canonical double. RM542's shape
   defaults written (1ded655e, cc4b82e9): meta outcomes + `model_terms.csv` by locus; awaiting the person's go.
   **Open:** the lead's A/B on spelling-only duplicate keys (default A) put to the person, unanswered.
+  **RM542+RM16 (2026-12-14 night):** RC shape (516d3630), D10 (bbe25f02), adversarial round 1 placed (8fc74140):
+  12 repairs, forks (a) phenotype key field (b) partial identity sums, defaults taken. Reads on pm/surveys `rc/`.
+  Next: the person's word on (a)/(b), then hand the RC to the lead as a build brief.
   **Expensive outputs go to the private overlay** `fogbank-isles/just-dna-compiler`, branch `pm/surveys` (pushed
   2026-12-14: RM542's Astra brief+report and desk body, RM544's strict mypy baseline). Push each new one there.
   **Commits:** the `Seat:` line goes last, after Co-Authored-By (base B42, 2026-12-12).
