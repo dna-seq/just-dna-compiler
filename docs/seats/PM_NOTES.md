@@ -158,6 +158,12 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   D3 read: the lead publishes patches and odd minors, so 0.13 is the lead's to publish; 0.12 stays the person's.
   PM_STATE.md brought to the present (16 items, D3). Nothing of the pm's is unblocked: the 0.12 cut waits on desk
   #698; at its publish, open 0.13 at once.
+  **2026-12-14, later (unattended): RM542 sized** (bab98cc6): the even minor after 0.12, its one new table kind, on
+  desk #777's default (placement departs from my 'no new table kind' reading; Anton, the reporter, maintains
+  just-dna-curation, so his 'the maintainer asked' is not the person's word). RM16 stays parked, gate unchanged,
+  designed together with RM542 (one table for both). Triage's non-goal reading confirmed. Triage + lead answered
+  (649799481). IrisPlex trial running (subagent, scratchpad rm542-trial/); its finding goes under RM542, then
+  delete the scratch. RM_TOC row: the lead's.
   **Commits:** the `Seat:` line goes last, after Co-Authored-By (base B42, 2026-12-12).
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
   commit those blobs through a temporary `GIT_INDEX_FILE`, then `git reset -q -- PATHS` (only when the shared index had
