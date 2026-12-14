@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 05:31 UTC (piece B built, QC next; RM548 landed; RM547 to brief; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 05:45 UTC (piece B QC'd, RM547 briefed; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -60,6 +60,27 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   Sent to the seat-builder for LEAD.md and LIAISON.md.
 
 ## In flight
+
+- **2026-12-14 05:45 UTC (session 871d14de, unattended): piece B QC'd on `build/rm542` (327ea16f, 1f3a5fbc, pushed); RM547 brief
+  ready, its fork with the pm.** **This entry supersedes the "Next" lines below.** QC round 1: `scoring_digest` grammar
+  `<algorithm>:<64 hex>`, closed `VALID_SCORING_DIGEST_ALGORITHMS = {jdf1}` (desk #788's default; `v1:` gets a specific
+  refusal); a `pgs.csv`-bound model's `score_references` needs no meta row (QC item 8); the enricher's
+  `collect_subjects` admits `model_terms.csv` locus terms (Codex's red registry test); INTEGRATION § 1 lists the two
+  warning codes + jdf1. Round 2: TABLES.md sections for both tables; `reverse.py` back to Codex's model_terms-only
+  unstated-status scope (my widening was unproven). Dropped `test_existing_meta_artifact` (pinned to commit
+  37e53a52, a time bomb); it passed in the mixed-tree accept: **re-run it by hand at the final head before landing**
+  (`git show 7ecf9d1a:compiler/tests/test_model_terms.py`). REQUIRED_ANY_OF is identity-only by design (piece A's
+  test): Codex's `draft.authoring_requirements` special case stays. Accept on the mixed tree: 10012 passed, 2 expected
+  reds (both fixed since). **Accept on 1f3a5fbc running** (`.worktrees/rm542/data/interim/accept-pieceB-qc2.out`).
+  Grok read (#649's first real run): nothing new; Taken posted on desk #649; kit #1264 filed (outbound copy drops
+  `.feature`). **At landing, tell the pm:** Codex's `pgs.csv` agreement applies only once a row uses a 0.12 column
+  (P3, pleiotropic legacy rows); `VALID_SCORING_DIGEST_ALGORITHMS` has no `vocabulary()` binding, check `reference`
+  publishes it; run the full enricher suite + one offline enrich→compile of a terms-only spec.
+  **RM547:** worktree `.worktrees/rm547` (branch `build/rm547` off cut/0.12 74916dba, locked, synced), brief
+  `data/interim/brief.md` on default B: only a non-`live` `rsid_status` keeps a locus in `resolution_loci` (corpus:
+  `live` on most rows, so carrying it everywhere moves most digests). Fork sent to the pm `wait:` (649850407); switch
+  to A (carry on every locus) if it says so. **Next:** when accept ends green, `codex-build.sh run` RM547
+  (never beside an accept), then piece C's brief (handoff 14c § 3).
 
 - **2026-12-14 05:31 UTC (session 2cb97e69, unattended): piece B built, raw diff pushed; RM548 landed; QC next.**
   **This entry supersedes the "first action" lines below.** Piece B's Codex build exited 0 at 05:23 UTC; the raw
