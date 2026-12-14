@@ -120,3 +120,24 @@ that from 1.0 it is a compile refusal under `strict`. Hashing and lookups are ca
 Principle 3, existing modules keep validating within a major, deprecated in a minor and refused at the major.
 Rejected: (B), refusing everywhere in 0.12, which needs a Principle 3 amendment and breaks published modules on
 upgrade. The 1.0 refusal goes on the 1.0-cleanup tracker.
+
+## D10 — a Catalog score is bound on its pgs.csv row; the enricher materializes it, authored rows override (2026-12-14)
+
+The person, in the pm's chat, on RM542 and RM16's shape. The pm had offered the link from a local model to the PGS
+Catalog score it comes from either on the model's outcome rows in `meta.csv` (`source_pgs_id`, `source_role`,
+`source_digest`) or on `pgs.csv` (`model`, `scoring_digest`). The person: "Then, this decides, not taste preference",
+since the second costs two columns fewer and needs no role. Against the pm's claim that an override-only model leaves
+the module not self-contained: "I do not agree, enricher can convert pgs catalog item into model-like machined table.
+And overrides can be authored lines". So:
+- `pgs.csv` gains optional `model` (the local handle of this Catalog score) and `scoring_digest` (the pin of the
+  Catalog scoring file, copied by the drafter). Rows sharing a `pgs_id` must agree on both.
+- The enricher materializes the bound Catalog score as a derived, machine-written terms table, in `model_terms`'s
+  shape. The module is self-contained after enrichment, as with `resolution.csv`.
+- Authored `model_terms.csv` rows for a bound model are overrides on the derived table: a row replaces the
+  coefficient at its key, a new key adds a term, coefficient 0 removes one. The enricher reports which authored rows
+  equal the base (redundant) and which differ (alterations), so altered weights are spelled as derived facts.
+- `score_references.csv` names its subject by `model` only (its `pgs_id` column dropped). A bound model takes
+  `training_ancestry` and `match_rate_floor` from its `pgs.csv` row.
+Why: the binding is a fact about the Catalog item, which `pgs.csv` already describes, and it costs two columns fewer
+with one meaning. Rejected: the three-column link on `meta.csv` with a copy/override role. Amends RM542's RC shape
+(D4, written under RM542 in ROADMAP.md).

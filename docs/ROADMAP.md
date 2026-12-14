@@ -3725,6 +3725,12 @@ with operands, plus a new row type or table only where needed. Rejected: a stand
 facts block, the bolt-on to `meta.csv` the pm offered (number, sum combiner, intercept row, link, model id), and
 enumerating genotype combinations. A design read from a second model (Fable) was asked for.
 
+**Amended by D10 (the same day):** a Catalog score is bound on its `pgs.csv` row (`model`, `scoring_digest`); the
+enricher materializes it as a derived terms table in `model_terms`'s shape; authored `model_terms.csv` rows for a bound
+model are overrides (replace, add, coefficient 0 removes), each reported as redundant or an alteration;
+`score_references.csv` names its subject by `model` only. Item 3's `pgs_id` column and "`pgs.csv` is untouched" below
+are superseded.
+
 **RC shape, RM542 + RM16 together (the pm with the person, 2026-12-14; three adversarial reads running, nothing built
 until they are placed).** Supersedes the defaults above where they differ. All reads are kept privately on
 `pm/surveys`.
