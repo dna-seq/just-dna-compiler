@@ -4239,10 +4239,10 @@ the existing resolution row. Lookup, enrichment and both compile modes report th
 An unplaced withdrawal still refuses. Offline enrichment replays the row and online re-derivation can replace the
 withdrawal with a live verdict. The change adds one warning code and uses the existing columns and verification options.
 
-**Residuals** To file (the lead, next session): reverse reconstructs placements and authored identity, but the
-parquet projection omits `rsid_status` and `fetched_at`, so a reverse-only copy needs the original resolution
-sidecar or another currency check to replay the dated reminder; and `placed_at_merge_target` also matches a placed
-withdrawal, so a caller telling a merge from a withdrawal needs the recorded status. At the cut: RM546 joins the
+**Residuals** RM547 (reverse reconstructs placements and authored identity, but the parquet projection omits
+`rsid_status` and `fetched_at`, so a reverse-only copy needs the original resolution sidecar or another currency
+check to replay the dated reminder) and RM548 (`placed_at_merge_target` also matches a placed withdrawal, so a
+caller telling a merge from a withdrawal needs the recorded status), both filed on `main` 2026-12-14. At the cut: RM546 joins the
 derivation and release records, and `CLAUDE.md`'s INTEGRATION_0_12 row names the new warning code. The lead's QC
 fixed the `dbsnp_history_release` description and the `VALID_RSID_STATUS` comment, registered the new emission site
 in `test_warning_codes`'s exerciser, and left `not_re_answered` to the carry-forward's default.
