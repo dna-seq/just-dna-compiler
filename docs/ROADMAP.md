@@ -4198,7 +4198,7 @@ published mirror is a licence question per score, not a build step. The item dec
 **Residuals** none yet.
 
 
-**Sized (the pm, 2026-12-15):** the even minor after 0.12, with RM552 as one seam (offline input for a bound Catalog score). The materialized table is a derived sidecar, so an offline compile already works on it; only re-materialization needs the network. A new cache lane is a feature, so tic/tac sends it to an even minor.
+**Sized (the pm, 2026-12-14):** the even minor after 0.12, with RM552 as one seam (offline input for a bound Catalog score). The materialized table is a derived sidecar, so an offline compile already works on it; only re-materialization needs the network. A new cache lane is a feature, so tic/tac sends it to an even minor.
 ## RM552 — an air-gapped author cannot bind a Catalog score from a file they already hold
 
 **Severity** low · **Status** open — **a minor, the even minor after 0.12** (RM542 piece C2's residual, filed by the lead 2026-12-14; sized by the pm 2026-12-15)
@@ -4212,7 +4212,7 @@ The item adds a local-file input to the materializer, read by the same parser an
 **Residuals** none yet.
 
 
-**Sized (the pm, 2026-12-15):** the even minor after 0.12, beside RM551: a local harmonized file is the air-gapped half of the same seam.
+**Sized (the pm, 2026-12-14):** the even minor after 0.12, beside RM551: a local harmonized file is the air-gapped half of the same seam.
 ## RM553 — a Catalog score with two alleles at one site is refused, since the term key carries no allele
 
 **Severity** medium · **Status** open — **a minor, 0.12** (RM542 pieces C1 and C2, filed by the lead 2026-12-14; sized by the pm 2026-12-15 under D4) · **Owner** format (schema) + enricher · *related* RM542, D5
@@ -4226,7 +4226,7 @@ by the pm; a test binds a real multi-allelic score and round-trips it.
 **Residuals** none yet.
 
 
-**Sized (the pm, 2026-12-15): 0.12, before the table ships.** A derived Catalog term is keyed on (placed locus, effect allele), so PGS000007–009 materialize instead of refusing. An authored override still matches on the placed locus (round 1 item 5), except at a site where the base weights two alleles: there the override must state its `effect_allele` and is refused without one, naming the two. Decided now because a new table's key is read by every consumer from its first release.
+**Sized (the pm, 2026-12-14): 0.12, before the table ships.** A derived Catalog term is keyed on (placed locus, effect allele), so PGS000007–009 materialize instead of refusing. An authored override still matches on the placed locus (round 1 item 5), except at a site where the base weights two alleles: there the override must state its `effect_allele` and is refused without one, naming the two. Decided now because a new table's key is read by every consumer from its first release.
 ## RM554 — the NR and per-score count lines of a Catalog materialization fire only on a lap that fetches
 
 **Severity** medium · **Status** open — **a minor, 0.12, before the cut** (found in RM542 piece C2's QC, filed by the lead 2026-12-14; sized by the pm 2026-12-15) · **Owner** enricher · *related* RM542, `@lap-stable-means-a-property-of-the-module`
@@ -4237,6 +4237,8 @@ silent: reproduced on C2's own fixture (lap 1 warns `1 score(s) report weight_ty
 facts belong to the module's bound score, so they are lap-stable by the house rule. Either the stored table carries
 what the warning needs (a derived-CSV column, half cost) or the line moves to the compile, reading the stored terms;
 the item decides, and a test enriches twice and asserts the two laps' lines are equal.
+
+**Sized (the pm, 2026-12-14): fixed before the 0.12 cut, never a known issue.** A finding a second lap drops is a lap-stability defect in the release's own new code (`@lap-stable-means-a-property-of-the-module`): the counts are stored with the materialized table and re-emitted from it on every lap.
 
 **Residuals** none yet.
 
@@ -4288,6 +4290,8 @@ eQTL half is downloaded and dropped. Two routes follow, for the pm:
 - **Tissue names.** Kept as the source spells them, and as an ontology term (UBERON) where the source gives one.
 - **The lane's checklist**, `docs/CACHE_SURFACE.md`, every line with its test.
 
+**Sized (the pm, 2026-12-14): the even minor after 0.12, a probe first, the route chosen by what it measures.** A new or widened cache lane is a feature, so tic/tac sends it to an even minor; it changes no format surface, so 0.12 owes it nothing. Neither route is picked on paper, because the two give different objects and the deciding fact on each side is unmeasured. The probe (the pm's, unattended, before the even minor opens) answers four things and is filed under `docs/probes/`: (a) the size of the molQTL half of Open Targets' `credible_set` kept with gene and biosample, and whether any Open Targets dataset says which variants a study tested; (b) GTEx's open-access terms, read whole, and the size of its significant-pairs files and of the per-tissue tested-variant set, for v10 beside the reporter's v8; (c) the reporter's 171 Longevity Map variants placed against both, so the coverage difference is a number; (d) which route can tell not-tested from none (the first must above). **Default after the probe: route 1**, widening `opentargets`, unless the probe shows it cannot say tested-and-null for the reporter's variants and GTEx can, at a size and under terms the lane can hold; then route 2, on v10, with v8 only if its terms or the reporter's comparison need it. A result where each side loses something the consumer named goes to the desk with both numbers.
+
 **Meanwhile.** just-dna-lite's report shows Ensembl's prediction only, as S199 says; nothing here changes that until
 a lane ships.
 
@@ -4296,7 +4300,6 @@ a lane ships.
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
 
 
-**Sized (the pm, 2026-12-15): fixed before the 0.12 cut, never a known issue.** A finding a second lap drops is a lap-stability defect in the release's own new code (`@lap-stable-means-a-property-of-the-module`): the counts are stored with the materialized table and re-emitted from it on every lap.
 ## RM7 — Evaluation-output / report-card schema
 
 **Severity** — · **Status** **not format scope** — a consumer contract · **Owner** consumer
