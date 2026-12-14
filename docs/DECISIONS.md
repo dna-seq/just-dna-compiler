@@ -162,3 +162,23 @@ partial. Every published reference (mean, sd, quantile) is withheld for it. Only
 the matched terms may be shown, labelled as one. A `multinomial_logit` model still needs every term (round 1,
 item 1). Why: an array genotype almost never covers every term of a large score. Rejected: refusing any score below
 full coverage.
+
+## D13 — an rsID dbSNP retracted but Ensembl still places keeps its placement; the retraction is recorded drift that warns in both modes (2026-12-14)
+
+The person, on [desk #709](https://github.com/fogbank-isles/desk/issues/709) (which wins when dbSNP calls an rsID
+unsupported and Ensembl still places it): "A: 2 … We're offline first and 1 breaks reproducibility. Retraction is
+data-drift, and online should warn about the fact, not only that, record such drift detection into machined files
+(cache online findings with date), so that offline replays gain parity on warnings if previously were done online
+(keep the reminders to nag authors about the problem, rescan them when online)". So:
+- Ensembl's placement wins in both modes, and the module compiles.
+- An online run that finds dbSNP's retraction warns, and records the finding with its date in a machine-written
+  file.
+- An offline run replays that record and gives the same warning, so a warning never depends on the mode once it has
+  been seen online.
+- The warning keeps reminding the author until they act, and the next online run rescans the recorded ids.
+- The single-variant lookup answers the same way, so a project using both never gets two answers for one id (the
+  cost option 2 named).
+Why: offline-first reproducibility; a retraction is drift in a source, never a property that may split the modes.
+Rejected: option 1 (dbSNP wins in both modes), the pm's default, which the lead had built on `0.12`; it made offline
+compiles refuse. The pm's question said it blocked nothing; it gated the 0.12 release, which is how it should have
+read.
