@@ -4,6 +4,10 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## Retro items
 
+- **Habits from the retro of 2026-12-13 (desk #786), the lead's own, no question:** read the script a command runs
+  (its credential handling above all) before handing the command to the person; read a conflicted merge's message
+  (`git log -1 --format=%B`) before pushing it; stamp a notes entry from `date -u`, never from memory; a wake that
+  needed nothing gets `watchdog.sh nothing` and no reply text.
 - **Standing rule (#706, default applied 2026-12-14):** when the desk watcher says a question of the lead's closed on
   its default, the same turn writes that item's line here: built now if it takes under ten minutes, else its state
   (`unattended`, built while the person is away).
@@ -32,10 +36,6 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## Standing rules from the person
 
-- **Habits from the retro of 2026-12-13 (desk #786), the lead's own, no question:** read the script a command runs
-  (its credential handling above all) before handing the command to the person; read a conflicted merge's message
-  (`git log -1 --format=%B`) before pushing it; stamp a notes entry from `date -u`, never from memory; a wake that
-  needed nothing gets `watchdog.sh nothing` and no reply text.
 - **A desk item's Taken goes with its step (desk #650, default applied 2026-12-11):** when a step a desk question asked
   of the lead is done, post its `**Taken:**` line in the same turn; `land-build.sh` names the desk items a landing's
   message cites.
@@ -78,7 +78,20 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   read the diff against the brief, `.claude/grok-read.sh` on it (#649), fix or send back, commit on `build/rm542`; then
   piece C's brief.
 - **RM547, RM548 filed on main (71057bfd)**, RM546's Residuals point at them on `cut/0.12` (b9b5bbc6); pm sizes them.
-- **Retro due** (retro-due: read 2026-12-13): run before the next handoff.
+- **Retro of 2026-12-13 done:** epic desk #786, question #787 (a D3 publish script, goes ahead after its term,
+  2026-12-17; then `unattended` under Retro items), #489 moved under it.
+- **First action of the next session:** arm a `run_in_background` until-loop on the build log's `codex exit` line
+  (`until grep -q '^codex exit' LOG; do sleep 60; done`), plus one long fallback check; nothing else wakes the seat when
+  Codex exits. When it exits: copy `codex-build.txt` out of `/tmp`, commit the raw diff on `build/rm542` and push
+  **before** QC; QC fixes go on top. Briefs are also on the private overlay, `fogbank-isles/just-dna-compiler` branch
+  `pm/surveys`, `lead/rm542/` (ff33457). Handoff `~/lead-handoff-2026-12-14a.md` holds the QC checklist.
+- **Brief defect to fix at QC (QC item 8):** § 5h refuses a `score_references` model unless it has `identity` outcome
+  rows, and § 5i has no carve-out either, but a model bound only on `pgs.csv` (no `meta.csv` row) may carry
+  references (D10; round 1 item 7). Loosen both to "has outcome rows **or** is bound by a `pgs.csv` row", fix the tests.
+- **At the cut:** `match_rate_floor_deprecated` IS written by an ordinary 0.12 compile of a module stating
+  `match_rate_floor`, so INTEGRATION_0_12 and CLAUDE.md's row ("no 0.12 compile writes" the new codes) change at
+  RM542's landing. No reference example states it (checked 05:10 UTC), so the "recompile moves nothing on the corpus"
+  answer stands; tell the pm at landing.
 - **2026-12-12 ~21:00 CET (session 81720a4a, unattended).** RM530 parked by the pm (a834b943): records match on
   `cut/0.12` (2c0a20c4: INTEGRATION § 4, the cut entry's known issues, RM_TOC) and main's RM_TOC (0bf2640f); main's
   ROADMAP_0_12 already says parked, so take main's at the cut merge. **Kit pin v0.1.369** (urgent for Claude seats;
