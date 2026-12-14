@@ -522,6 +522,9 @@ questions vs answers. A blocker is never a dead end: dissolved, closed additivel
   never demoted. Major-only: removing, promoting to required, retyping. A recompile's `artifact.digest`
   moving is not by itself a reason to defer.
 - **Round-trip must stay lossless and idempotent** (P7) — prove it with tests.
+- **ANYTHING KEYED IS ALWAYS NORMALIZED, HARMONIZED, DETERMINISTICALLY SORTED AND BROUGHT TO A CANONICAL,
+  ABSOLUTE SHAPE** before it is compared or hashed (the maintainer, 2026-12-14, D5): `0.5` and `0.50`, `A/G` and
+  `G/A`, `rs1` and `RS1` are one key. The authored cell stays verbatim for `reverse`; the key is its canonical form.
 - **Deterministic ordering is load-bearing.** Parquet bytes depend on row order, so **authored row
   order is preserved** through compile → reverse → recompile. Never derive emitted rows or manifest
   fields from `set`/`dict` iteration or polars `mode()`/`unique()` without an explicit stable sort or

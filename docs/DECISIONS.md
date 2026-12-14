@@ -51,3 +51,15 @@ building on it now, and the next train is a release cycle away. Rejected: the pm
 with its shape decided at that minor's interview, and the desk question it raised
 ([desk #777](https://github.com/fogbank-isles/desk/issues/777)), whose options were that or parking. Amends, for
 such items, the pm's 2026-11-15 reading of the smaller-minors rule ("no new table kind").
+
+## D5 — anything keyed is normalized to one canonical shape before it is compared or hashed (2026-12-14)
+
+The person, in the pm's chat, on the pm's remark that a coefficient inside `meta.csv`'s `members` cell would make
+`0.5` and `0.50` two row keys: "It is a bug. Fix repo-wide. All such items are to be normalized before hashing and
+afair we do that for other stuf like this. Add to repo memory in capsbold that Anything keyed is always normalized,
+harmonized, deteministically sorted and brought to a canonical, absolute shape." Written into `CLAUDE.md`'s coding
+standards. The pm then measured the shipped case: `meta.normalize_members` sorts members and conditions but keeps
+each value as spelled, so `variants[genotype=G/A]` and `variants[genotype=A/G]`, and `rsid=RS123` and `rsid=rs123`,
+are two `members_key`s today. The fix, and a sweep of every other key for the same defect, is the lead's, on `0.12`
+under D4. Why: a key that two spellings of one value can split lets a duplicate through, and a digest over it is a
+digest of the spelling. Rejected: keeping a key as authored and canonicalizing only at a later join.
