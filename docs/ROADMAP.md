@@ -3713,6 +3713,18 @@ IrisPlex outside the module, and no other consumer can reuse it until this ships
 **Moved into 0.12 (D4, the person, 2026-12-14):** "if something like this drops it gets into uncut one. The last
 train thing". The placement below is superseded; the shape questions are decided before it is built on `0.12`.
 
+**The person's steer on the shape (2026-12-14, the pm's chat), not yet a design; nothing is built on it until the
+shape is written here:** "On HPO - yes, add HPO column, as optional outcome. Trait eye color, phenotype - blue. etc;
+lut tables you suggest are kind of overkill and not scalable. Model-level facts table, kind of assumes you have one
+model per module, which is a very narrow reading from this example. Generalize to like having a face module for
+multiple traits w different moldes. ... I don't like either of your shapes so far. Gut feeling is met extension of
+hpo + some operands and potentialy some new table/row type(s)". So: an optional HPO outcome column beside
+`trait_efo_id` (trait EFO:0003949 eye color, phenotype HP:0000635 Blue irides; brown and intermediate have no HPO
+term, hence optional); several models per module, for several traits; the direction is an extension of `meta.csv`
+with operands, plus a new row type or table only where needed. Rejected: a standalone model table with a per-model
+facts block, the bolt-on to `meta.csv` the pm offered (number, sum combiner, intercept row, link, model id), and
+enumerating genotype combinations. A design read from a second model (Fable) was asked for.
+
 **Sized (the pm, 2026-12-14): a minor, the even minor after 0.12, on desk [#777](https://github.com/fogbank-isles/desk/issues/777)'s default.** A new authored table is a
 feature that needs the maintainer's decisions, so tic/tac sends it to an even minor and never to 0.13. It is also a new
 table kind, which the smaller-minors rule (2026-11-15, the pm's reading: "no new table kind") excludes, so the
