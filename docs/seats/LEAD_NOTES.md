@@ -90,14 +90,13 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   defaults (0e177a35): digest one token; score_references.ancestry the five superpopulations, no `multi`; a scored row
   states no direction/conclusion/negatives; `phenotype` keyed through cell_key. Pieces: **A** format ~6 h (building),
   **B** compiler 10-12 h, **C** enricher 8-10 h, **D** PRS drafter 4 h, **E** docs + IrisPlex example 4 h.
-- **RM546 filed 2026-12-14 (7a283f64, D13, desk #709 answered option 2): a minor, 0.12, 10 to 14 h; the cut waits
-  on it.** Replace option 1 on `cut/0.12` (`dbsnp_history._PREFER_HISTORY_OVER_PLACEMENT`): Ensembl's placement wins,
-  an online retraction warns and is recorded with its date, offline replays it, the lookup agrees. **Before its
-  brief:** write the cells (online/offline x lane present/absent x record present/absent, the warning in each) and
-  send them to the pm, since an offline run with the lane installed already knows the archived withdrawal (it may
-  need no new file); decide `withdrawal_undecided`/`resupport_undecided` under placement-wins; list every doc stating
-  option 1 (INTEGRATION_0_12, the cut entry, ENRICHER.md, COMPILER.md's catalogue, `release_records.py` ~2042). Its
-  ROADMAP_0_12 row is the pm's (asked).
+- **RM546 (D13), decided by the pm as fork (a) (d75c36cf): Codex building** in `.worktrees/rm546` (locked, branch
+  `build/rm546` off `cut/0.12` + main), OUT scratchpad `rm546-build/`, brief also `rm546-item.md` there. The record is
+  resolution.csv's withdrawn row with its placement; new warning `rsid_retracted_but_placed`, both modes; a withdrawn
+  row with no placement still refuses. QC: the cells as tests, validate/compile parity, the docs list in the brief.
+- **Piece A QC owes one change from the pm's just-prs survey (7f43ea50, repair 3):** `ModelTermRow.alts` is an
+  authored optional column (briefed as stamped): ref+alts stated together, effect_allele one of them; an indel term
+  states both. Repairs 2 and 4 are pieces B/C, 1 and 6 piece E.
 - **#705 `accept` (this session):** `.claude/codex-build.sh accept WT [--known-red NODEID]...` written, syntax-checked,
   **uncommitted in the main checkout**; first real run on piece A, then commit. Desk #705, #706 Taken posted.
 - **RM543 (D5/D6/D9) built and merged into `cut/0.12` (590149c8, 2026-12-14).** The cut branch's three suites:
