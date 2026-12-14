@@ -11,6 +11,16 @@
 #                                           OUT/codex-build.txt, and a last line `codex exit N` in the log
 #   codex-build.sh wait OUT [SECONDS]       wait up to SECONDS (default 540) for that line; exit 0 when it is
 #                                           there, 3 when still running
+#   codex-build.sh accept WT [--known-red NODEID]...
+#                                           the one acceptance every build gets (desk #705, default applied
+#                                           2026-12-14), outside the sandbox, in order, stopping at the first red
+#                                           with its output whole: the full suite at nice 18 (`-n 4`; the schema
+#                                           tests are its first testpath, so they are not run twice), `ruff format
+#                                           --check`, the strict docs build. Then, red or green, the files the build
+#                                           touched whose path its brief (WT/data/interim/brief.md) never names, by
+#                                           path, basename or a named directory. A --known-red test (a cut branch's
+#                                           unfilled skeleton) is deselected and printed, never silently skipped.
+#                                           Logs in WT/data/interim/accept-*.log; exit 0 green, 1 red
 #
 # Placeholders the preamble takes: RELEASE (0.11), BRANCH (0.11 or main), CLASS (minor or patch), ROADMAP
 # (docs/ROADMAP_0_11.md), DATE (2026-12-01), PARALLEL (2 when several builds run at once).
@@ -36,7 +46,7 @@ in_worktrees() {
 }
 
 cmd=${1:-}
-[ -n "$cmd" ] || die "usage: codex-build.sh prepare|brief|run|wait ..."
+[ -n "$cmd" ] || die "usage: codex-build.sh prepare|brief|run|wait|accept ..."
 shift
 
 case "$cmd" in
@@ -116,7 +126,65 @@ wait)
     printf 'still running: %s\n' "$log"
     exit 3
     ;;
+accept)
+    [ $# -ge 1 ] || die "usage: codex-build.sh accept WT [--known-red NODEID]..."
+    wt=$(cd "$1" && pwd)
+    shift
+    deselect=""
+    while [ $# -gt 0 ]; do
+        [ "$1" = --known-red ] && [ $# -ge 2 ] || die "usage: codex-build.sh accept WT [--known-red NODEID]..."
+        printf 'accept: known red, deselected: %s\n' "$2"
+        deselect="$deselect --deselect $2"
+        shift 2
+    done
+    in_worktrees "$wt" || die "$wt is not under $CLONE/.worktrees/"
+    logs="$wt/data/interim"
+    mkdir -p "$logs"
+    red=0
+    step() {
+        name=$1
+        shift
+        printf 'accept: %s ... ' "$name"
+        if (cd "$wt" && "$@") > "$logs/accept-$name.log" 2>&1; then
+            printf 'green\n'
+            return 0
+        fi
+        printf 'RED (%s)\n' "$logs/accept-$name.log"
+        # The log stays whole on disk; the screen gets pytest's failure sections and summary, not its
+        # progress dots (the first real run, on RM546, printed ten thousand of them). A log with no such
+        # section (ruff, the docs build) is printed whole.
+        awk '/^=+ (FAILURES|ERRORS|short test summary info) =+$/ {on=1} on' "$logs/accept-$name.log" > "$logs/accept-$name.red"
+        if [ -s "$logs/accept-$name.red" ]; then cat "$logs/accept-$name.red"; else cat "$logs/accept-$name.log"; fi
+        return 1
+    }
+    # shellcheck disable=SC2086
+    step suite nice -n 18 uv run pytest -n 4 -q $deselect -p no:cacheprovider -o addopts=--import-mode=importlib \
+        && step format nice -n 18 uv run ruff format --check . \
+        && step docs nice -n 18 uv run --group docs properdocs build --strict -f mkdocs.yml \
+            -d "$logs/accept-site" \
+        || red=1
+    brief="$logs/brief.md"
+    if [ -f "$brief" ]; then
+        unnamed=$(git -C "$wt" status --porcelain --untracked-files=all -- . ':!data' | cut -c4- \
+            | sed 's/.* -> //' | while read -r path; do
+                named=""
+                grep -qF "$path" "$brief" && named=1
+                grep -qF "\`$(basename "$path")\`" "$brief" && named=1
+                dir=$(dirname "$path")
+                [ "$dir" != . ] && grep -qF "\`$dir/\`" "$brief" && named=1
+                [ -n "$named" ] || printf '%s\n' "$path"
+            done)
+        if [ -n "$unnamed" ]; then
+            printf 'accept: touched, never named in the brief (read each against the item):\n%s\n' "$unnamed"
+        else
+            printf 'accept: every touched file is named in the brief\n'
+        fi
+    else
+        printf 'accept: no brief at %s, so the touched-files check did not run\n' "$brief"
+    fi
+    exit $red
+    ;;
 *)
-    die "unknown command $cmd: prepare|brief|run|wait"
+    die "unknown command $cmd: prepare|brief|run|wait|accept"
     ;;
 esac

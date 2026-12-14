@@ -28,7 +28,8 @@ import shutil
 from pathlib import Path
 
 import pytest
-from just_dna_compiler.compiler import compile_module, validate_spec
+from just_dna_compiler.compiler import compile_module, load_csv_rows, validate_spec
+from just_dna_format.resolution import ResolutionRow
 
 _EXAMPLE = Path(__file__).resolve().parents[2] / "reference_examples" / "hfe_hemochromatosis"
 
@@ -199,3 +200,45 @@ def test_a_sibling_locus_places_the_retracted_id(tmp_path: Path, empty_rsid_cell
     assert built.success and checked.valid, built.errors
     [warning] = [w for w in checked.warnings if "dbSNP retracted" in w]
     assert rsid in warning and built.warnings.count(warning) == 1
+
+
+@pytest.mark.parametrize("reading", ["merged", "withdrawn"])
+def test_an_ambiguous_placed_history_row_gets_the_remedy_its_reading_needs(
+    tmp_path: Path, reading: str
+) -> None:
+    """`placed_at_merge_target` is the placement half only (RM548), true for a placed merge and a
+    placed withdrawal alike. The strict refusal's remedy is the one caller that must tell them apart:
+    only a merge has a target to record in `rsid_current`, so a withdrawal is never told to record one.
+    """
+    spec = _spec(tmp_path)
+    rows = _rows(spec)
+    for row in rows:  # the fixture predates the history columns; the writer takes its header off row 0
+        for column in ("authority", "dbsnp_history_release", "rsid_status", "rsid_current"):
+            row.setdefault(column, "")
+    placed = next(r for r in rows if r["variant_key"].startswith("rs"))
+    placed.update(
+        status="ambiguous",
+        authority="ensembl",
+        dbsnp_history_release="dbsnp-history-test",
+        rsid_status=reading,
+        # A merge records its selected target; the history lane never gives a withdrawal one.
+        rsid_current=placed["rsid"] if reading == "merged" else "",
+    )
+    _write(spec, rows)
+
+    rows_read, errors, _ = load_csv_rows(spec / "resolution.csv", ResolutionRow, "resolution.csv")
+    assert not errors
+    [row] = [r for r in rows_read if r.variant_key == placed["variant_key"] and r.locus_index == 0]
+    assert row.placed_at_merge_target, "both readings answer the placement half"
+    assert row.placed_withdrawal == (reading == "withdrawn")
+
+    validate_errors, compile_errors = _findings(spec, tmp_path, strict=True)
+
+    [refusal] = [e for e in validate_errors if "marks this rsid ambiguous" in e]
+    assert set(validate_errors) == set(compile_errors)
+    if reading == "merged":
+        assert "verified target in rsid_current" in refusal
+    else:
+        assert "rsid_current" not in refusal
+        assert "listed as withdrawn" not in refusal and "lists this rsID as withdrawn" in refusal
+        assert "no merge target to record" in refusal

@@ -1,9 +1,13 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 ~04:30 UTC (RM542 piece A building; RM546 filed; cut waits on RM542, RM546, desk #698). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 ~05:00 UTC (RM542 piece B building on build/rm542; RM547/RM548 filed; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
 
 ## Retro items
 
+- **Habits from the retro of 2026-12-13 (desk #786), the lead's own, no question:** read the script a command runs
+  (its credential handling above all) before handing the command to the person; read a conflicted merge's message
+  (`git log -1 --format=%B`) before pushing it; stamp a notes entry from `date -u`, never from memory; a wake that
+  needed nothing gets `watchdog.sh nothing` and no reply text.
 - **Standing rule (#706, default applied 2026-12-14):** when the desk watcher says a question of the lead's closed on
   its default, the same turn writes that item's line here: built now if it takes under ten minutes, else its state
   (`unattended`, built while the person is away).
@@ -57,6 +61,54 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-14 ~05:00 UTC (session 10466146, unattended since 03:52Z): RM542 piece B's Codex build running.**
+  `build/rm542` merged with `cut/0.12` and `main` (37e53a52, pushed); schema+compiler on it: 4327 passed, the two
+  expected reds (cut skeleton; `test_authored_non_kind_tables`). Brief `.worktrees/rm542/data/interim/brief.md`
+  (item file `pieceB-item.md`; piece A's kept as `brief-pieceA.md`); build log
+  `/tmp/claude-1000/s/828232211115/scratchpad/rm542-B/codex-build.log` (`codex-build.sh wait` on that folder; last
+  line `codex exit N`). **Pieces re-cut (told pm 649842857):** B = local models only (model_terms a lead
+  `_TABLE_KINDS` member, score_references a non-kind, `authored_ident` added to ModelTermRow, parquets + reverse,
+  scored rows skipped in `_resolve`/`_outranks`, rules a-k incl. survey repair 2, two new warning codes
+  `model_term_strand_ambiguous` and `match_rate_floor_deprecated` → INTEGRATION old-reader list). **C = D10/D14 end to
+  end** (derived terms sidecar + fact model, compiler read + could-not-run refusal, override classification,
+  `catalog_identical` + fact signature in the manifest: new `extra="forbid"` fields, an old-reader break) **plus round 1
+  item 4's analytic references and the gnomAD frequency compare.** My defaults (additive later): an identity model has
+  one outcome row and no constant; score_references refused on a multinomial model. **Next:** when the build exits,
+  `codex-build.sh accept .worktrees/rm542 --known-red schema/tests/test_cut_release.py::test_no_tracked_file_carries_an_unfilled_skeleton`,
+  read the diff against the brief, `.claude/grok-read.sh` on it (#649), fix or send back, commit on `build/rm542`; then
+  piece C's brief.
+- **2026-12-14 05:14 UTC (session ed12c68f): the pm answered (649846273): desk #788 (amends D14, the person's), build on
+  its default.** `scoring_digest` is a **format-owned** logical digest over the canonical materialized base terms (the
+  fact signature's canonicalization), grammar `<algo><N>:<hex>`, this one `jdf1:`; `prs1:` admissible later. No just-prs
+  import, no copy. **At piece B's QC:** change piece A's `PgsRow.scoring_digest` validator from `v<N>:` to the prefixed
+  grammar (and its tests, the field description). Piece C draft updated on the overlay (`pm/surveys`
+  `lead/rm542/pieceC-item-draft.md`, 93e4cb7); its registration sites still to fill (an Explore agent was mapping them
+  when this session reset: re-run that search if its result is not here). Liaison filed the upstream note (649846215:
+  just-prs item 11; huggingface-hub bites only if we floor >=2). **RM547 and RM548 sized into 0.12 (pm 5fcecfe3), mine
+  to build:** RM547 gives `rsid_status`/`fetched_at` a parquet home that reverse writes back; RM548 docstring + callers
+  unless a caller needs the split (my pick). Build both on a worktree off `cut/0.12`, `unattended`, after or beside
+  piece B's QC.
+- **2026-12-14 05:11 UTC (session ed12c68f, unattended): piece C's digest fork is with the pm, `wait:` (649845783).**
+  just-prs never calls its logical `scoring_fingerprint()`; what it records under that name is the file-bytes digest.
+  The four options I gave: import just-prs (not resolvable: it pins `huggingface-hub<2.0`, our lock has 2.6.0),
+  reimplement with test vectors, ask upstream to publish the logical digest (**my default**, with the check as one
+  three-outcome seam and `unverifiable` until upstream publishes), or an opaque pin. Liaison told the upstream symptom
+  (649845845), the ask held for the pm. Two background watchers: the build log's `codex exit` line, and pid 1191968.
+- **RM547, RM548 filed on main (71057bfd)**, RM546's Residuals point at them on `cut/0.12` (b9b5bbc6); pm sizes them.
+- **Retro of 2026-12-13 done:** epic desk #786, question #787 (a D3 publish script, goes ahead after its term,
+  2026-12-17; then `unattended` under Retro items), #489 moved under it.
+- **First action of the next session:** arm a `run_in_background` until-loop on the build log's `codex exit` line
+  (`until grep -q '^codex exit' LOG; do sleep 60; done`), plus one long fallback check; nothing else wakes the seat when
+  Codex exits. When it exits: copy `codex-build.txt` out of `/tmp`, commit the raw diff on `build/rm542` and push
+  **before** QC; QC fixes go on top. Briefs are also on the private overlay, `fogbank-isles/just-dna-compiler` branch
+  `pm/surveys`, `lead/rm542/` (ff33457). Handoff `~/lead-handoff-2026-12-14a.md` holds the QC checklist.
+- **Brief defect to fix at QC (QC item 8):** § 5h refuses a `score_references` model unless it has `identity` outcome
+  rows, and § 5i has no carve-out either, but a model bound only on `pgs.csv` (no `meta.csv` row) may carry
+  references (D10; round 1 item 7). Loosen both to "has outcome rows **or** is bound by a `pgs.csv` row", fix the tests.
+- **At the cut:** `match_rate_floor_deprecated` IS written by an ordinary 0.12 compile of a module stating
+  `match_rate_floor`, so INTEGRATION_0_12 and CLAUDE.md's row ("no 0.12 compile writes" the new codes) change at
+  RM542's landing. No reference example states it (checked 05:10 UTC), so the "recompile moves nothing on the corpus"
+  answer stands; tell the pm at landing.
 - **2026-12-12 ~21:00 CET (session 81720a4a, unattended).** RM530 parked by the pm (a834b943): records match on
   `cut/0.12` (2c0a20c4: INTEGRATION § 4, the cut entry's known issues, RM_TOC) and main's RM_TOC (0bf2640f); main's
   ROADMAP_0_12 already says parked, so take main's at the cut merge. **Kit pin v0.1.369** (urgent for Claude seats;
@@ -69,15 +121,15 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   entry's known issues. **At the upload:** `close --shipped` includes RM538; the AFTER sweep **must** re-run (schema
   source moved: `alleles.event_profile`, which no compile calls), and RM538 joins `RELEASE_RECORDS["0.12.0"]`'s
   evidence beside RM537.
-- **2026-12-14 ~04:30 UTC (session e7bef3fc, unattended since 03:52Z): RM542 piece A building on Codex.**
-  Worktree `.worktrees/rm542` (locked), branch `build/rm542` off `cut/0.12` with main merged in (894fd518). Brief:
-  `.worktrees/rm542/data/interim/brief.md`, also on the private overlay `fogbank-isles/just-dna-compiler` branch
-  `lead/briefs` (fdeb3861). Codex OUT: session scratchpad `rm542a-build/` (log `codex-build.log`, final
-  `codex-build.txt`). **QC plan:** compiler tests first (new MetaRow/PgsRow columns may trip walked compiler guards:
-  sort which reds are piece B's), then `.claude/codex-build.sh accept .worktrees/rm542 --known-red <cut skeleton
-  test>` (never beside a live build: `-n 4`), then compile the four meta examples on the branch and diff manifests and
-  warnings against the cut's sweep AFTER tree, `compiled_at` aside (D11 is about a *shown* key, which the brief's
-  signature test cannot see). A stays on the branch until B lands.
+- **2026-12-14 ~06:30 UTC (session e7bef3fc, unattended): RM542 piece A done on `build/rm542` (bc7acac0, pushed),
+  RM546 landed on `cut/0.12` (f12d62a2, pushed).** Piece A: Codex build + lead QC (`model_terms.alts` authored, ref+alts
+  together, effect allele one of them; meta round-trip pins widened). Schema suite green but the cut skeleton; compiler
+  green but `test_authored_non_kind_tables` (the two new models are piece B's table kinds); D11 checked on the four
+  meta examples: `content_signature` and findings equal to the cut's, only `meta.parquet` bytes move (six new empty
+  columns: the cut's AFTER sweep and RELEASE_RECORDS meta.parquet axis owe it). **A lands with B** (worktree
+  `.worktrees/rm542`, locked). **Next: piece B's brief** (compiler: load the two tables, parquets, reverse, the
+  cross-row/cross-table rules of round 1 items 2-7 and 9, the just-prs survey's repair 2 (score_references refused
+  for a model with X/Y/MT terms), the `match_rate_floor` deprecation warning, `test_authored_non_kind_tables`).
 - **RM542's shape, as built (supersedes the ROADMAP entry where they differ):** D10 (pgs.csv `model` +
   `scoring_digest`, enricher materializes, authored rows override), D11 (`phenotype` a key part where stated, never
   shown empty), D12 amended by **D14** (below full coverage a matched-terms reference, analytic or empirical, labelled
@@ -90,16 +142,14 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   defaults (0e177a35): digest one token; score_references.ancestry the five superpopulations, no `multi`; a scored row
   states no direction/conclusion/negatives; `phenotype` keyed through cell_key. Pieces: **A** format ~6 h (building),
   **B** compiler 10-12 h, **C** enricher 8-10 h, **D** PRS drafter 4 h, **E** docs + IrisPlex example 4 h.
-- **RM546 filed 2026-12-14 (7a283f64, D13, desk #709 answered option 2): a minor, 0.12, 10 to 14 h; the cut waits
-  on it.** Replace option 1 on `cut/0.12` (`dbsnp_history._PREFER_HISTORY_OVER_PLACEMENT`): Ensembl's placement wins,
-  an online retraction warns and is recorded with its date, offline replays it, the lookup agrees. **Before its
-  brief:** write the cells (online/offline x lane present/absent x record present/absent, the warning in each) and
-  send them to the pm, since an offline run with the lane installed already knows the archived withdrawal (it may
-  need no new file); decide `withdrawal_undecided`/`resupport_undecided` under placement-wins; list every doc stating
-  option 1 (INTEGRATION_0_12, the cut entry, ENRICHER.md, COMPILER.md's catalogue, `release_records.py` ~2042). Its
-  ROADMAP_0_12 row is the pm's (asked).
-- **#705 `accept` (this session):** `.claude/codex-build.sh accept WT [--known-red NODEID]...` written, syntax-checked,
-  **uncommitted in the main checkout**; first real run on piece A, then commit. Desk #705, #706 Taken posted.
+- **RM546 (D13) landed on `cut/0.12` (f12d62a2).** Full suite 9797 passed; one red, `test_eutils`' 429 retry
+  count (order-dependent retry-floor leak, not RM546's; told triage 649840900). **To file next session (its
+  Residuals line says so):** reverse drops `rsid_status`/`fetched_at` (replay needs the sidecar); `placed_at_merge_target`
+  also matches a placed withdrawal. **At the cut:** RM546 in `--shipped`, DERIVATION/RELEASE_RECORDS, CLAUDE.md's
+  INTEGRATION_0_12 row names `rsid_retracted_but_placed`; the AFTER sweep re-runs. Worktree `rm546` unlocked:
+  `git -C /data/sources/just-dna-compiler worktree remove .worktrees/rm546 && git -C /data/sources/just-dna-compiler branch -d build/rm546`.
+- **#705 done (91c58eeb):** `.claude/codex-build.sh accept WT [--known-red NODEID]...`; use it on every build, never
+  beside a live build (`-n 4`). Codex-builds wrote probe logs under shared `/tmp` (rm546-*.log): a kit #1138-class habit.
 - **RM543 (D5/D6/D9) built and merged into `cut/0.12` (590149c8, 2026-12-14).** The cut branch's three suites:
   9799 passed, the only red the cut's unfilled skeleton; ruff, format and the key type gate green. **At the cut:**
   `--shipped` includes RM543; the AFTER sweep re-runs (schema, compiler and enricher keying moved); RM543 joins the
