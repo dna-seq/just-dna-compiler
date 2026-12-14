@@ -3746,9 +3746,11 @@ says go or vetoes a line.
 - **The counted allele** is stated in the module build's forward frame, checked against resolution where injected,
   withheld where ambiguous. It is never assumed to be ALT, the minor allele or REF (`@unknown-effect-allele`).
 - **Keys (D5, D6):** term key `(model, phenotype, variant_key, effect_allele, covariate)`, all normalized;
-  `coefficient` is payload, and two coefficients on one key are a duplicate. A coefficient is kept as an exact
-  canonical decimal for identity and `reverse`, with a derived `Float64` for arithmetic. A float alone loses digits
-  (`0.1234567890123456789` comes back `0.12345678901234568`).
+  `coefficient` is payload, and two coefficients on one key are a duplicate. **A coefficient is a `Float64`, rounded
+  at parse to its canonical IEEE-754 double and written back by its shortest round-tripping form** (the person, D8:
+  no exact-decimal store). `0.50` and `0.5` are one value; digits past double precision are not kept, and that
+  precision is the contract. Identity, keys and `reverse` all see the canonical double, so compile → reverse →
+  compile is a fixed point from lap 1.
 - **Compile:** `model_outcomes.parquet` and `model_terms.parquet`, never `meta.parquet`, so an old reader never shows
   "blue" as an asserted finding. The scored rows keep their authored ordinal, so `reverse` re-interleaves them into
   `meta.csv`.

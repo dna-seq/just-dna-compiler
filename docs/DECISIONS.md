@@ -98,3 +98,14 @@ The checker and its plugins are the lead's choice. D6's keying layer gets its st
 this widens the gate to everything for 0.13. Why: the person's standing rule for code quality had eroded unenforced.
 Rejected: a warning-level or advisory check, and a baseline file that freezes today's errors. Both leave the yellows
 in place.
+
+## D8 — a model coefficient is a canonical double, never an exact decimal (2026-12-14)
+
+The person, in the pm's chat, on RM542's default of an exact decimal store beside a derived float: "Fake fidelity.
+Better round to machine-epsilon. Or you're to meet the infamous 0.99999999-fifteen-times float comarsion and
+reproducibility hell". So a coefficient is parsed to its IEEE-754 double, and that double is its canonical value for
+the key, the identity and `reverse`, which writes the shortest form that reads back to the same double. Digits past
+double precision are dropped at parse, and that precision is the contract. Why: two representations of one number
+(a decimal for identity, a float for arithmetic) can disagree. Every comparison then has to pick one, which is the
+reproducibility trap this format's keys exist to avoid (D5). Rejected: the pm's exact canonical decimal with a
+derived `Float64`.
