@@ -61,6 +61,15 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-14 06:38 UTC (session c5ff74fb, unattended): accept on ea6e2fbf green (10026 passed); piece C1's Codex build running.**
+  **Supersedes every line below.** Brief written by `codex-build.sh brief` (RELEASE=0.12 BRANCH=cut/0.12 CLASS=minor
+  ROADMAP=docs/ROADMAP.md DATE=2026-12-14 PARALLEL=2) into `.worktrees/rm542/data/interim/brief.md`; piece B's brief
+  kept as `brief-pieceB.md` beside it. Log `/tmp/claude-1000/s/193106283578/scratchpad/pieceC1/codex-build.log` (last
+  line `codex exit N`; final message `codex-build.txt` beside it); watcher task brry9filg. **Next:** on exit copy the
+  report and log into `.worktrees/rm542/data/interim/codex-build-pieceC1.*`, commit the raw diff on `build/rm542`,
+  push, then `codex-build.sh accept` (C1's enricher registry reds are expected and named in its report: C2 owns the
+  producer, so pass them as `--known-red` only after reading each), QC against `pieceC1-item.md`, then C2's brief.
+
 - **2026-12-14 06:28 UTC (session b41a0aad, unattended): RM547 landed on `cut/0.12` (dea28d69); RM549 filed on main (055428c7);
   `cut/0.12` merged into `build/rm542` (ea6e2fbf, pushed); accept on that merge running.** **Supersedes every line below.**
   RM547: accept green; lead QC fixed four stale references (AGENT_NOTES, FAQ, MODULE_LIFECYCLE, SCHEMAS reproducibility
