@@ -3776,8 +3776,8 @@ call unless marked **fork**; "3/3" means all three found it.
    second cohort do exist in the literature; the deferral stands on cost (P9), not on absence. `pgs.csv.model` is
    back under D10.
 12. **Forks for the person:** (a) decided, D11: `phenotype` is a key part where stated and absent from the key, and
-   from any shown key, where not; never a wildcard. (b) Partial identity sums below a full match: allowed as labelled partial
-   (default) or refused outright.
+   from any shown key, where not; never a wildcard. (b) decided, D12: a partial identity sum below a full match is allowed,
+   labelled partial.
 Consumer-side, filed for just-dna-lite, not this repository: discovering a model-only module (Astra M12).
 
 **Amended by D10 (the same day):** a Catalog score is bound on its `pgs.csv` row (`model`, `scoring_digest`); the

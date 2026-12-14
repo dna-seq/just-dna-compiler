@@ -153,3 +153,12 @@ written as an empty fifth component. An empty phenotype is its own value, never 
 stated one (`@absent-is-not-different` does not apply). Why: a scored outcome is one class of a model, so the class
 is part of what makes the row unique. Rejected: a separate uniqueness check on scored rows only, which kept meta's
 key at four parts (Astra's repair for the published key gaining a fifth part).
+
+## D12 — a score below full coverage is a labelled partial sum, never refused outright (2026-12-14)
+
+The person, in the pm's chat, on fork (b) of RM542's adversarial round 1: "b - default". So an `identity` model whose
+sample matches fewer than all of its terms, but at least the floor, yields the observed partial sum, labelled
+partial. Every published reference (mean, sd, quantile) is withheld for it. Only an analytic reference recomputed over
+the matched terms may be shown, labelled as one. A `multinomial_logit` model still needs every term (round 1,
+item 1). Why: an array genotype almost never covers every term of a large score. Rejected: refusing any score below
+full coverage.
