@@ -1240,6 +1240,12 @@ weights, this entry's unpark condition, but its shape is not this entry's: the o
 with no reference distribution and no percentile. It is filed as its own item, and whether this one unparks,
 merges into it or stays apart is the pm's call. Status and parking text above are unchanged.
 
+**The pm's call (2026-12-14): stays parked, gate unchanged, decided together with RM542 and never merged into it.**
+RM542 answers none of the three shape questions in this entry's live gate (2026-11-05): a calibrated model has no
+reference distribution and no percentile. Its design must leave this entry an additive path into the same table, so
+the format never gets two weighted-term table kinds. The reasoning is under
+[RM542](#rm542--a-module-cannot-carry-a-multi-snp-prediction-model-intercepts-per-allele-weights-a-link-so-irisplex-has-no-home).
+
 ## RM68 — a drafting provider on a non-GRCh38 module: refuse, or strip to the rsID
 
 **Parked, the pm (2026-11-05)**, out of `ROADMAP_0_9.md`, under the maintainer's rule that a minor takes the zones they name and nothing by default ("'Auto-next minor' was a policy when we didn't have a dedicated decision maker for this"). It reached 0.9 by the 2026-11-03 sweep that moved everything outside 0.8's scope to 0.9. **Unparks when** its own gate below is met: an author with a non-GRCh38 module says which outcome they wanted, when a scope the maintainer highlights touches it, or when the roadmap is empty.
@@ -3642,7 +3648,7 @@ moves the cost onto every operator who meant only to fetch. Pinned with it:
 
 ## RM542 — a module cannot carry a multi-SNP prediction model (intercepts, per-allele weights, a link), so IrisPlex has no home
 
-**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-14, from S198; the pm sizes it)
+**Severity** medium · **Status** open — **a minor, the even minor after 0.12** (proposed by triage 2026-12-14, from S198; sized by the pm the same day, on [desk #777](https://github.com/fogbank-isles/desk/issues/777)'s default)
 · **Owner** format (schema + compiler) · **Motivating case** S198 in CONSUMER_SUGGESTIONS_HISTORY.md
 ([#55](https://github.com/dna-seq/just-dna-compiler/issues/55), just-dna-curation, 2026-12-14: eye colour by IrisPlex,
 hair and skin by HIrisPlex-S, for the skin_looks module, evaluated by just-dna-lite) · *related* RM16, RM28, RM23, RM92
@@ -3703,6 +3709,61 @@ an rsID with its counted allele), `coefficient`, `link` (`logit`, `multinomial-l
 
 **Meanwhile.** Nothing in the format holds the model. The reporter's own fallback stands: just-dna-lite computes
 IrisPlex outside the module, and no other consumer can reuse it until this ships.
+
+**Sized (the pm, 2026-12-14): a minor, the even minor after 0.12, on desk [#777](https://github.com/fogbank-isles/desk/issues/777)'s default.** A new authored table is a
+feature that needs the maintainer's decisions, so tic/tac sends it to an even minor and never to 0.13. It is also a new
+table kind, which the smaller-minors rule (2026-11-15, the pm's reading: "no new table kind") excludes, so the
+placement is the maintainer's: desk [#777](https://github.com/fogbank-isles/desk/issues/777), default *into the even minor after 0.12, as its one new table*, the
+alternative being to park it while just-dna-lite computes IrisPlex outside the format. The shape is decided at that
+minor's interview, before its branch; nothing is built before then.
+
+*Why no shipped brick holds it (beyond the four triage read).*
+- `variants.csv`'s per-genotype `weight` is keyed `(variant_key, genotype)`, so a module states one number per genotype:
+  one equation. IrisPlex has two, and neither the intercept nor the link has a cell (`weighting:` is free text outside
+  both identity halves, `@weight-has-no-unit`).
+- `meta.csv` (RM28's combination half, 0.8) is the enumerative answer, and the compiler expands it so a consumer
+  evaluates no rule. Here that means every genotype combination: 3^6 = 729 rows for IrisPlex, each with three
+  probabilities and no column to put them in, and far more for HIrisPlex-S. It would write out the model's output,
+  not the model, which RM16's table says a new combiner has to beat. It does beat it, on arity.
+
+*The pm's charter check.*
+- **P1 and the "not a runtime" non-goal.** The module ships coefficients and a member of a closed link vocabulary.
+  The consumer applies a fixed, published function named by that member, as RM16's deferred table always assumed
+  ("the module carries terms, the consumer does the arithmetic"). No expression is authored, so this is narrower than
+  the sanctioned predicate escape, not wider. It is still the first table whose consumer computes rather than looks
+  up, a departure from `meta.csv`'s "a consumer evaluates no rule". The interview states that departure.
+- **The "no gene–disease inference" non-goal: triage's reading confirmed.** The module ships a published model's
+  terms as curated data, and the consumer computes and presents the probability. That is the line `pgs.csv` already
+  stands on (it names scores the consumer evaluates), and a per-genotype `conclusion` is a curated claim of the same
+  kind. The format infers nothing.
+- **P3/P8.** A new optional table is additive and minor-legal. It adds nothing required to an existing model.
+- **P5.** The names are permanent within 0.x. They are audited against RM16's deferred `effect_allele` +
+  `effect_weight` table, and against a term that is not a genotype (below), before they are fixed.
+- **P7.** Float coefficients go through compile → reverse → compile. The interview's shape pins how a coefficient
+  is stored and re-emitted (the trial measures the published strings against a float round trip).
+- **P9.** Full cost: about ten authored columns by the 2026-11-04 rule, carried only by a module that uses it.
+
+*RM16's fate: stays parked, gate unchanged, and is decided together with this item, never merged into it.* RM16's
+live gate is its 2026-11-05 shape question (how weights combine, the reference distribution a score is stated
+against, whether a percentile travels with it). This item answers none of the three. A calibrated model has no
+reference distribution, so the "real consumer" sighting triage added meets RM16's superseded gate, not its live one.
+What the two share is the precondition RM16 records with RM28: *where the combining rule lives* is decided once. So
+this item's design must leave RM16 an additive path into the same table (a `link` member such as `identity` with no
+intercept, plus RM16's own reference-distribution facet when that is decided), and the format never gets two
+weighted-term table kinds (the 2026-11-04 reduction rule).
+
+*Questions for that interview, beyond triage's six (each gets a pm default when the interview opens).*
+- **A term that is not a genotype.** CPIC's warfarin algorithm (IWPC) has the same shape, an intercept plus
+  coefficients over a transform, but it mixes genotype terms with age, height, weight and co-medication, which are
+  measurements the consumer supplies. The default is genotype terms only, with the term column named so that a
+  covariate term stays an additive member later. RM28's warfarin corpus entry is the same model seen from the
+  pairing side.
+- **The unknown arm.** A model with a missing input yields no prediction, said as missing (the house algebra). The
+  table carries nothing for it, and the consumer contract says so.
+
+*Trial (unattended, the pm, 2026-12-14): running*, on IrisPlex's published parameters (the counted allele against
+GRCh38 forward, coefficient precision, HIrisPlex-S's term count and model form, the coefficients' terms). The finding
+goes here.
 
 # Not format scope
 
