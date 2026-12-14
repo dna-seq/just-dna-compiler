@@ -77,7 +77,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   `codex-build.sh accept .worktrees/rm542 --known-red schema/tests/test_cut_release.py::test_no_tracked_file_carries_an_unfilled_skeleton`,
   read the diff against the brief, `.claude/grok-read.sh` on it (#649), fix or send back, commit on `build/rm542`; then
   piece C's brief.
-- **2026-12-14 05:30 UTC (session ed12c68f): the pm answered (649846273): desk #788 (amends D14, the person's), build on
+- **2026-12-14 05:14 UTC (session ed12c68f): the pm answered (649846273): desk #788 (amends D14, the person's), build on
   its default.** `scoring_digest` is a **format-owned** logical digest over the canonical materialized base terms (the
   fact signature's canonicalization), grammar `<algo><N>:<hex>`, this one `jdf1:`; `prs1:` admissible later. No just-prs
   import, no copy. **At piece B's QC:** change piece A's `PgsRow.scoring_digest` validator from `v<N>:` to the prefixed
