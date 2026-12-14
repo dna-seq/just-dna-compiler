@@ -286,31 +286,7 @@ here; that is the second failure of this counter, the first having been that it 
 number that then shipped. The third was an item filed with no such token at all — RM235, on
 2026-09-12 — so the field is now **asserted by a test** rather than only described:
 `schema/tests/test_triage_tools.py` walks every `## RMn` between this heading and
-`## RM543 — a keyed value is compared and hashed as spelled, so two spellings of one value are two keys (`meta.csv`'s `members_key` first)
-
-**Severity** high · **Status** open — **a minor, 0.12, urgent** (filed by the lead 2026-12-14 on D5; placed in 0.12 by
-D4, the last train) · **Owner** format (schema), compiler, enricher · **Motivating case** the pm's measurement under D5
-· *related* RM542, RM502, D5
-
-**What is wrong.** `meta.normalize_members` (`schema/src/just_dna_format/meta.py`) sorts a cell's members and each
-member's conditions, but keeps every condition's value as the author spelled it. So `variants[genotype=G/A]` and
-`variants[genotype=A/G]`, `rsid=RS123` and `rsid=rs123`, and `weight=0.5` and `0.50` are distinct `members_key`s: the
-duplicate check lets both rows through, and the stamped identity is a digest of the spelling. D5, the person: "It is
-a bug. Fix repo-wide. All such items are to be normalized before hashing".
-
-**The fix.**
-1. Each condition value in a `members` cell is canonicalized by its column's own normalizer before `members_key` is
-   built: genotype order, rsID case, a numeric value as a number, a closed vocabulary's declared member. The authored
-   cell stays verbatim on the row (P7); `members_key` is the stamped canonical form.
-2. **The sweep.** Every other key and stamped identity in schema, compiler and enricher (each table's `_KEY_FIELDS`,
-   dedup keys, overlay keys, signature inputs) is checked for the same defect, each with a two-spellings test that is
-   red on the old code.
-3. **INTEGRATION_0_12** names the consequence: a module that today carries both spellings as two rows is refused as a
-   duplicate after 0.12, and a recompile may move `content_signature` where a key's spelling changes.
-
-**Residuals** none yet.
-
-# Not format scope` and refuses the one the counters cannot see. Write the token, or the suite says
+`# Not format scope` and refuses the one the counters cannot see. Write the token, or the suite says
 which item is invisible and to whom.
 
 **The 2026-08-21 decision round is what emptied the other half.** Six items stood here, every one of
@@ -3804,6 +3780,30 @@ weighted-term table kinds (the 2026-11-04 reduction rule).
 meant to check IrisPlex's published parameters (the counted allele against GRCh38 forward, coefficient precision,
 HIrisPlex-S's term count and model form, the coefficients' terms). Nothing was measured. Not rerun: the interview's
 questions stand without it, and the maintainer decides whether it runs another way.
+
+## RM543 — a keyed value is compared and hashed as spelled, so two spellings of one value are two keys (`meta.csv`'s `members_key` first)
+
+**Severity** high · **Status** open — **a minor, 0.12, urgent** (filed by the lead 2026-12-14 on D5; placed in 0.12 by
+D4, the last train) · **Owner** format (schema), compiler, enricher · **Motivating case** the pm's measurement under D5
+· *related* RM542, RM502, D5
+
+**What is wrong.** `meta.normalize_members` (`schema/src/just_dna_format/meta.py`) sorts a cell's members and each
+member's conditions, but keeps every condition's value as the author spelled it. So `variants[genotype=G/A]` and
+`variants[genotype=A/G]`, `rsid=RS123` and `rsid=rs123`, and `weight=0.5` and `0.50` are distinct `members_key`s: the
+duplicate check lets both rows through, and the stamped identity is a digest of the spelling. D5, the person: "It is
+a bug. Fix repo-wide. All such items are to be normalized before hashing".
+
+**The fix.**
+1. Each condition value in a `members` cell is canonicalized by its column's own normalizer before `members_key` is
+   built: genotype order, rsID case, a numeric value as a number, a closed vocabulary's declared member. The authored
+   cell stays verbatim on the row (P7); `members_key` is the stamped canonical form.
+2. **The sweep.** Every other key and stamped identity in schema, compiler and enricher (each table's `_KEY_FIELDS`,
+   dedup keys, overlay keys, signature inputs) is checked for the same defect, each with a two-spellings test that is
+   red on the old code.
+3. **INTEGRATION_0_12** names the consequence: a module that today carries both spellings as two rows is refused as a
+   duplicate after 0.12, and a recompile may move `content_signature` where a key's spelling changes.
+
+**Residuals** none yet.
 
 # Not format scope
 
