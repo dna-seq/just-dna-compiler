@@ -61,6 +61,21 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-14 06:28 UTC (session b41a0aad, unattended): RM547 landed on `cut/0.12` (dea28d69); RM549 filed on main (055428c7);
+  `cut/0.12` merged into `build/rm542` (ea6e2fbf, pushed); accept on that merge running.** **Supersedes every line below.**
+  RM547: accept green; lead QC fixed four stale references (AGENT_NOTES, FAQ, MODULE_LIFECYCLE, SCHEMAS reproducibility
+  formula); CHANGELOG entry, INTEGRATION recompile paragraph (16 reference modules move `artifact.digest` through the
+  struct schema, no `content_signature`), Residuals RM549 (K1 edge + unpositioned-sibling withdrawal). pm told
+  (649857256). Worktree `rm547` unlocked: `git -C /data/sources/just-dna-compiler worktree remove .worktrees/rm547 &&
+  git -C /data/sources/just-dna-compiler branch -d build/rm547`. **At the cut:** RM547 in `--shipped`; the release
+  record's parquet-schema axis now moves on 16 modules (re-measure); CLAUDE.md's INTEGRATION_0_12 row "a recompile
+  (nothing, on the reference corpus)" is false now (RM543 meta.parquet, RM547 structs, RM542 piece A meta columns).
+  The ea6e2fbf merge message carries a stray `# Conflicts:` block (harmless; strip it next time before pushing).
+  **Accept:** `.worktrees/rm542/data/interim/accept-merged-ea6e2fbf.out`, pid 3100537 (setsid). **Next:** when green,
+  `sh .claude/codex-build.sh brief /data/sources/just-dna-compiler/.worktrees/rm542 .worktrees/rm542/data/interim/pieceC1-item.md KEY=VALUE...`
+  (keys as the preamble names: RELEASE/BRANCH/CLASS/ROADMAP/DATE/PARALLEL; see `brief-pieceA.md`'s filled header for
+  the values used), then `codex-build.sh run`, watcher on its log's `codex exit` line. Never beside an accept.
+
 - **2026-12-14 05:58 UTC (session b41a0aad, unattended): piece C split, both item files written and on the overlay; RM547 building.**
   **Supersedes the piece-C lines below.** C1 = format + compiler (the derived terms fact model, a class distinct from
   `ModelTermRow`; `jdf1` frozen on its own field list rsid/chrom/start/effect_allele/other_allele/coefficient, canonical
