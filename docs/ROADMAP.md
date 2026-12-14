@@ -3912,10 +3912,6 @@ meant to check IrisPlex's published parameters (the counted allele against GRCh3
 HIrisPlex-S's term count and model form, the coefficients' terms). Nothing was measured. Not rerun: the interview's
 questions stand without it, and the maintainer decides whether it runs another way.
 
-# Not format scope
-
-Listed so they are not mistaken for format scope, and so nobody re-proposes them.
-
 ## RM543 — a keyed value is compared and hashed as spelled, so two spellings of one value are two keys (`meta.csv`'s `members_key` first)
 
 **Severity** high · **Status** open — **a minor, 0.12, urgent** (filed by the lead 2026-12-14 on D5; placed in 0.12 by
@@ -3939,6 +3935,10 @@ a bug. Fix repo-wide. All such items are to be normalized before hashing".
    duplicate after 0.12, and a recompile may move `content_signature` where a key's spelling changes.
 
 **Residuals** none yet.
+
+# Not format scope
+
+Listed so they are not mistaken for format scope, and so nobody re-proposes them.
 
 ## RM7 — Evaluation-output / report-card schema
 
