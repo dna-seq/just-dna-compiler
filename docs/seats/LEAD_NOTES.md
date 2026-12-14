@@ -61,6 +61,17 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-14 05:53 UTC (session 871d14de, unattended): piece B accepted green; RM547's Codex build running.** Accept on
+  1f3a5fbc: suite, format, docs green, every touched file named. The dropped `test_existing_meta_artifact` passed by
+  hand at 1f3a5fbc. **Piece B is done until landing** (A+B land with C..E). **pm chose RM547 B** (649850593): at
+  landing record the K1 edge (a reverse-only copy re-judges a recorded `live` answer from the history snapshot, so it
+  may warn where the online run did not) as RM547's stated residual, with Codex's corpus digest diff. **RM547 build:**
+  log `/tmp/claude-1000/s/325316197683/scratchpad/rm547/codex-build.log` (last line `codex exit N`; final message
+  `codex-build.txt` beside it). **Next:** arm `until grep -q '^codex exit' LOG; do sleep 60; done` in the
+  background; on exit copy the report into `.worktrees/rm547/data/interim/`, commit the raw diff on `build/rm547`, push,
+  then accept (no other accept meanwhile), QC, merge into `cut/0.12`. Beside it: piece C's brief (handoff 14c § 3,
+  re-read desk #788 and the overlay's `lead/rm542/pieceC-*`).
+
 - **2026-12-14 05:45 UTC (session 871d14de, unattended): piece B QC'd on `build/rm542` (327ea16f, 1f3a5fbc, pushed); RM547 brief
   ready, its fork with the pm.** **This entry supersedes the "Next" lines below.** QC round 1: `scoring_digest` grammar
   `<algorithm>:<64 hex>`, closed `VALID_SCORING_DIGEST_ALGORITHMS = {jdf1}` (desk #788's default; `v1:` gets a specific
