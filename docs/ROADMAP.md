@@ -4141,6 +4141,26 @@ picks; both are decided.
 
 **Residuals** none yet.
 
+## RM549 — two reverse-path edges where a reverse-only copy's D13 replay differs from the online run
+
+**Severity** low · **Status** open — **a minor, proposed** (RM547's residual, filed by the lead 2026-12-14; the pm
+sizes) · **Owner** compiler, enricher · *related* RM547, RM546, D13
+
+RM547 gives `rsid_status` and `fetched_at` a parquet home, so a reverse-only copy of a module replays D13's dated
+reminder offline. Two edges remain where it does not match the online run:
+- **A recorded `live` answer is re-judged.** Under the decided scope (only a non-`live` status keeps a locus), a
+  `live` observation rides only a locus something else keeps. A reverse-only copy whose locus was withheld has no
+  recorded answer, so an offline run judges the id from the dbSNP history snapshot and may warn where the online run
+  did not (the pm, 2026-12-14, choosing RM547's option B).
+- **A withdrawal recorded only on an unpositioned sibling row is lost.** When a key's positioned row carries the
+  placement and a separate evidence row with no locus carries the withdrawal, the parquets have nowhere to put the
+  second, and reverse drops the reminder (measured by RM547's build: one warning before reverse, none after). The
+  compiler reference states the boundary.
+
+Either both edges are accepted and documented as the reverse path's limits, or each gets a carrier; the pm decides.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
