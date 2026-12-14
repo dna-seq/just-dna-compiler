@@ -171,6 +171,8 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   **RM542+RM16 (2026-12-14 night):** RC shape (516d3630), D10 (bbe25f02), adversarial round 1 placed (8fc74140):
   12 repairs, forks (a) phenotype key field (b) partial identity sums, defaults taken. Reads on pm/surveys `rc/`.
   Next: the person's word on (a)/(b), then hand the RC to the lead as a build brief.
+  **Lesson (2026-12-14, desk #709):** its Blocks line said "nothing" while it gated the 0.12 release; the person
+  noticed. A question that gates a release says so in Blocks (CORRECTIONS). Answered: D13, lead told (649830110).
   **Expensive outputs go to the private overlay** `fogbank-isles/just-dna-compiler`, branch `pm/surveys` (pushed
   2026-12-14: RM542's Astra brief+report and desk body, RM544's strict mypy baseline). Push each new one there.
   **Commits:** the `Seat:` line goes last, after Co-Authored-By (base B42, 2026-12-12).
