@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 07:35 UTC (C1 QC'd, C2 next; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 07:23 UTC (C1 accepted, C2 brief next; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -60,6 +60,21 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   Sent to the seat-builder for LEAD.md and LIAISON.md.
 
 ## In flight
+
+- **2026-12-14 07:23 UTC (session e0b8aa32, unattended): accept on 548465da green through suite, format and keytypes (docs
+  running at writing); C2's item probed and rewritten.** **Supersedes every line below.** `codex-build.sh accept` now
+  runs CI's key type gate where the worktree carries it (586f284d, pushed). The C1 brief is kept as
+  `brief-pieceC1.md` (worktree and overlay 76e6bce). **C2 item § 0** (overlay f825b44): the lead probed the harmonized
+  files of PGS000001–150 because Codex has no network; each line marked [seen]/[spec]/[default]. Defaults taken (an
+  a/b on how; tell the pm with C2's landing): `NR` weight_type accepted and warned in both modes; `other_allele` never
+  from `hm_inferOtherAllele` (it would move a pinned `jdf1` on re-harmonization); unflagged non-ACGT cells (`D`, `I`,
+  `-`, `P`, empty) refuse the score with the cell quoted; multi-allelic site and repeated term two distinct refusal
+  reasons; `.md5` checked. **Residuals to file at C2's landing:** a PGS cache lane, a local-file input, a C1 key
+  widened by allele (multi-allelic sites, PGS000007). **HTTPS to ftp.ebi.ac.uk refused connects 07:16–07:20 UTC**
+  while HTTP answered: check 443 before running C2's network test by hand (accept runs no network test).
+  **Next:** on a green docs step, `codex-build.sh brief .worktrees/rm542 .worktrees/rm542/data/interim/pieceC2-item.md
+  RELEASE=0.12 BRANCH=cut/0.12 CLASS=minor ROADMAP=docs/ROADMAP.md DATE=2026-12-14 PARALLEL=2`, then `run` with OUT in
+  the scratchpad, a watcher on `codex exit`.
 
 - **2026-12-14 07:35 UTC (session c5ff74fb, unattended): piece C1 built (5abe5111) and QC'd (548465da) on `build/rm542`,
   pushed; RM550 filed on main (e2762326).** **Supersedes every line below.** C1's accept on 5abe5111: suite green
