@@ -3803,6 +3803,38 @@ a bug. Fix repo-wide. All such items are to be normalized before hashing".
 3. **INTEGRATION_0_12** names the consequence: a module that today carries both spellings as two rows is refused as a
    duplicate after 0.12, and a recompile may move `content_signature` where a key's spelling changes.
 
+**Shape, D6 (the person, 2026-12-14).** One keying layer whose parameters take only normalized types, each made only
+by its column's normalizer, and a static type check in CI that refuses a raw value. The walked two-spellings test stays
+as the second guard, and the AGENT_NOTES entry names the class (RM214, RM215, RM270, RM273, RM363, RM375, RM454).
+
+**Built on `build/rm543` (off `cut/0.12`).** Part 1 (7821f6b0): `members_key` and the meta matcher compare each value
+in its column's canonical shape. Part 2 (7d528c57): `just_dna_format.keys` (the `Key*` types, `cell_key`, `key_of`,
+`row_key`), the CI key type gate (`.github/scripts/key_type_gate.py`, mypy), and an AST walk holding the constructors to
+`keys.py`. Part 3a (eb7521d0): a table new in 0.8 or later keys its duplicate check through `row_key`.
+
+**Open: a fork for the person** (asked through the pm, 2026-12-14, default A): a spelling-only duplicate on a table a
+published module can hold (pre-0.8, P3). (A) warned until 1.0, refused from 1.0; (B) refused in 0.12, which needs a P3
+amendment.
+
+**The sweep, inventoried 2026-12-14** (every key site, as-spelled ones ranked by how likely two spellings reach them):
+1. Overlay keys against gene or genotype columns (`overrides._canonical_key_cell` and its matches,
+   `overlay_coherence_errors`) and the enricher's raw answered sets (`licensing.overlay_answers`,
+   `overlay_answered_subjects`, `placement.answered_placements`).
+2. `base.merge_key` on sidecars keyed by gene (gene_metrics, expression, gene_validity's grain), whose fetch-suppression
+   sets already use `gene_key`, so the merge and the skip disagree on one column.
+3. Pre-0.8 `_KEY_FIELDS` through `_key_of` (the fork above), and `integrity.content_signature` (gene, drug,
+   `trait_efo_id` hashed as spelled): to be measured on the reference corpus before any signature moves.
+4. `SourceRow.source` case in `licensing.merge_sources_csv` and the duplicate check.
+5. Draft append keys: `draft.append_partial_rows`' `match_on` over raw CSV text, and the `StudyRow` pmid key against
+   the compile's `citation_key`.
+6. `ClinSigConcordanceRow.genotype` (stripped only: order and case as spelled) in its key, its merge and
+   `fact_signature`.
+7. Genotype case on authored rows (`variant_checks` duplicate and wording keys, `parquets` annotation dedupe).
+8. Coordinate keys built from raw dicts (`coordinate_key`'s ref case against `authored_coordinate_key`'s;
+   `civic_citations.study_key`, `resolver` snapshot chrom, `expression`'s `removeprefix("chr")`).
+9. Haplotype and allele names (`*2` and `CYP2C19*2`) in the haplotype and allele-function keys.
+10. String-typed numbers in fact fields (concordance `confidence`, overlay `_cell`).
+
 **Residuals** none yet.
 
 ## RM544 — the three packages are not type-checked, so `Any`, unhinted signatures and warnings ship unseen (D7)
