@@ -4105,6 +4105,34 @@ and rescan 6 to 8 h; lookup parity 1 to 2 h; ENRICHER.md, INTEGRATION_0_12 and t
 
 **Residuals** none yet.
 
+## RM547 — `reverse` drops `rsid_status` and `fetched_at` from `resolution.csv`, so a reverse-only copy cannot replay D13's dated reminder
+
+**Severity** medium · **Status** open — **a minor, proposed** (filed by the lead 2026-12-14 as RM546's residual; the pm
+sizes) · **Owner** compiler, enricher · *related* RM546, D13
+
+RM546 records an online dbSNP retraction in `resolution.csv` (its `rsid_status` and `fetched_at`), and an offline run
+replays the warning from that record (D13: a warning never depends on the mode once seen online). The compiled
+parquets do not carry those two columns, so `reverse_module` rebuilds a `resolution.csv` that places the id but has
+lost the retraction and its date. A module someone holds only as an artifact therefore compiles offline with no
+reminder, until an online currency check runs again. Both are derived values (outside `content_signature`), so this is
+not a Principle 7 loss of an authored value; it is D13's parity broken for the reverse path. The question is whether
+the two columns earn a parquet home (free by Principle 9) or the reverse path says, in a warning, that the record of
+drift was not carried.
+
+**Residuals** none yet.
+
+## RM548 — `placed_at_merge_target` also matches a placed withdrawal, so it cannot tell a merge from a withdrawal by itself
+
+**Severity** low · **Status** open — **a minor, proposed** (filed by the lead 2026-12-14 as RM546's residual; the pm
+sizes) · **Owner** enricher · *related* RM546, D13
+
+RM546's predicate `placed_at_merge_target` answers true for an id Ensembl places at a merge target and also for a
+withdrawn id Ensembl still places, since D13 lets the placement win in both cases. A caller that must tell the two
+apart has to read the recorded `rsid_status` beside it. Either the predicate is split by name (one per reading), or its
+docstring and every caller say that it is the placement half only; the call sites decide which is cheaper.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
