@@ -162,8 +162,8 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   desk #777's default (placement departs from my 'no new table kind' reading; Anton, the reporter, maintains
   just-dna-curation, so his 'the maintainer asked' is not the person's word). RM16 stays parked, gate unchanged,
   designed together with RM542 (one table for both). Triage's non-goal reading confirmed. Triage + lead answered
-  (649799481). IrisPlex trial running (subagent, scratchpad rm542-trial/); its finding goes under RM542, then
-  delete the scratch. RM_TOC row: the lead's.
+  (649799481). IrisPlex trial stopped by the provider's safeguards (bio flag) before reporting; recorded under
+  RM542, not rerun, the person told. RM_TOC row: the lead's.
   **Commits:** the `Seat:` line goes last, after Co-Authored-By (base B42, 2026-12-12).
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
   commit those blobs through a temporary `GIT_INDEX_FILE`, then `git reset -q -- PATHS` (only when the shared index had

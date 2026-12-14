@@ -3761,9 +3761,10 @@ weighted-term table kinds (the 2026-11-04 reduction rule).
 - **The unknown arm.** A model with a missing input yields no prediction, said as missing (the house algebra). The
   table carries nothing for it, and the consumer contract says so.
 
-*Trial (unattended, the pm, 2026-12-14): running*, on IrisPlex's published parameters (the counted allele against
-GRCh38 forward, coefficient precision, HIrisPlex-S's term count and model form, the coefficients' terms). The finding
-goes here.
+*Trial (the pm, 2026-12-14): started and stopped before it reported*, by the model provider's safeguards. It was
+meant to check IrisPlex's published parameters (the counted allele against GRCh38 forward, coefficient precision,
+HIrisPlex-S's term count and model form, the coefficients' terms). Nothing was measured. Not rerun: the interview's
+questions stand without it, and the maintainer decides whether it runs another way.
 
 # Not format scope
 
