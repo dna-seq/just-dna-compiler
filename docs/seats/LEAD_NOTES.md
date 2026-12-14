@@ -77,6 +77,17 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   `codex-build.sh accept .worktrees/rm542 --known-red schema/tests/test_cut_release.py::test_no_tracked_file_carries_an_unfilled_skeleton`,
   read the diff against the brief, `.claude/grok-read.sh` on it (#649), fix or send back, commit on `build/rm542`; then
   piece C's brief.
+- **2026-12-14 05:30 UTC (session ed12c68f): the pm answered (649846273): desk #788 (amends D14, the person's), build on
+  its default.** `scoring_digest` is a **format-owned** logical digest over the canonical materialized base terms (the
+  fact signature's canonicalization), grammar `<algo><N>:<hex>`, this one `jdf1:`; `prs1:` admissible later. No just-prs
+  import, no copy. **At piece B's QC:** change piece A's `PgsRow.scoring_digest` validator from `v<N>:` to the prefixed
+  grammar (and its tests, the field description). Piece C draft updated on the overlay (`pm/surveys`
+  `lead/rm542/pieceC-item-draft.md`, 93e4cb7); its registration sites still to fill (an Explore agent was mapping them
+  when this session reset: re-run that search if its result is not here). Liaison filed the upstream note (649846215:
+  just-prs item 11; huggingface-hub bites only if we floor >=2). **RM547 and RM548 sized into 0.12 (pm 5fcecfe3), mine
+  to build:** RM547 gives `rsid_status`/`fetched_at` a parquet home that reverse writes back; RM548 docstring + callers
+  unless a caller needs the split (my pick). Build both on a worktree off `cut/0.12`, `unattended`, after or beside
+  piece B's QC.
 - **2026-12-14 05:11 UTC (session ed12c68f, unattended): piece C's digest fork is with the pm, `wait:` (649845783).**
   just-prs never calls its logical `scoring_fingerprint()`; what it records under that name is the file-bytes digest.
   The four options I gave: import just-prs (not resolvable: it pins `huggingface-hub<2.0`, our lock has 2.6.0),
