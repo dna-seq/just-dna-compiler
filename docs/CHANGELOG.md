@@ -46,10 +46,11 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 **Cut on 2026-12-12.** <!-- cut-release: fill -->
 
 - **Versions and floors (one number per cut):** format 0.12.0, compiler 0.12.0, enricher 0.12.0; floors compiler `just-dna-format>=0.12.0`, enricher `just-dna-format>=0.12.0`, enricher `just-dna-compiler>=0.12.0`, enricher `just-dna-compiler[compat]>=0.12.0`. No third-party floor moved. PyPI's latest at the cut is 0.11.0 for all three.
-- **Old-reader breaks: raise the format floor first.** Two new closed-vocabulary members, the warning codes
-  `rsid_served_without_placement` (RM515) and `rsid_currency_disagrees` (review round 1's O1), listed by a test
-  against `v0.11.0`. A 0.11 manifest reader refuses a `compilation.warnings_summary` naming either; no 0.12 compile
-  writes one, since both are the enricher's. No format model gains a field.
+- **Old-reader breaks: raise the format floor first.** Three new closed-vocabulary members, the warning codes
+  `rsid_served_without_placement` (RM515), `rsid_currency_disagrees` (review round 1's O1) and
+  `duplicate_row_by_spelling` (RM543, D9), listed by a test against `v0.11.0`. A 0.11 manifest reader refuses a
+  `compilation.warnings_summary` naming any of them; a 0.12 compile writes only the last, and only for a module
+  carrying one key spelled two ways on a table older than 0.8. No format model gains a field.
   [INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#old-reader-breaks) has them.
 - **The release record** (`RELEASE_RECORDS["0.12.0"]`, measured from the published 0.11.0 wheels with polars
   2.2.0 and Python 3.14.8 on both sides): no axis moves on any of the 22 reference modules, so a recompile under 0.12
@@ -61,6 +62,16 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
   `clin_sig_concordance.csv` and `clin_sig_authority_calls.csv` (RM518, as round 1's C1 corrected it); `False`
   elsewhere ([INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move)). RM495 and RM517
   change drafts, which are authored: a re-draft appends and never removes a study row an earlier draft wrote.
+- **Every key is normalized before it is compared or hashed (RM543; the person's D5, D6, D9).** One keying layer,
+  `just_dna_format.keys`, builds every key from normalized types (a gene's case, an unphased genotype's order, a
+  number's form, a vocabulary's separator, an rsID's case, a CURIE's form, free text's case and spacing), and a
+  raw value reaching a key is a static type error that CI's new key type gate refuses before the tests. `meta.csv`'s
+  `members_key` and member matcher, the duplicate checks, every sidecar's `merge_key`, the overlay's match and the
+  enricher's answered sets, `sources.csv`'s merge and a re-draft's sameness all key that way. `content_signature`
+  hashes a gene upper-case and a drug lower-case: all 22 reference signatures unchanged, a module spelled otherwise
+  moves (a corrected derivation). A table new in 0.8 or later refuses a spelling-only duplicate; an older one warns,
+  `duplicate_row_by_spelling`, and `strict` refuses it from 1.0 (D9). A walked test feeds every model's key columns
+  two spellings of one value. [INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move).
 - **Reviews:** the consumers' preview (just-module-creator and the registry, 24 h box) found nothing. Review round 1
   ran on f809ff6f and round 2, the last, on a84bd3ab; in each, 2 of 4 readers answered (Opus and Sol; both Cursor
   legs refused to run headless). Round 1's blockers O1 and C1 and round 2's K1 are built, and so is K2 (the NCBI
