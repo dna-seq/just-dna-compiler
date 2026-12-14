@@ -3846,14 +3846,17 @@ a bug. Fix repo-wide. All such items are to be normalized before hashing".
 by its column's normalizer, and a static type check in CI that refuses a raw value. The walked two-spellings test stays
 as the second guard, and the AGENT_NOTES entry names the class (RM214, RM215, RM270, RM273, RM363, RM375, RM454).
 
-**Built on `build/rm543` (off `cut/0.12`).** Part 1 (7821f6b0): `members_key` and the meta matcher compare each value
-in its column's canonical shape. Part 2 (7d528c57): `just_dna_format.keys` (the `Key*` types, `cell_key`, `key_of`,
-`row_key`), the CI key type gate (`.github/scripts/key_type_gate.py`, mypy), and an AST walk holding the constructors to
-`keys.py`. Part 3a (eb7521d0): a table new in 0.8 or later keys its duplicate check through `row_key`.
+**Built on `build/rm543` (off `cut/0.12`), 2026-12-14, merged into `cut/0.12`.** The keying layer
+`just_dna_format.keys` and CI's key type gate; `members_key` and the meta matcher; the 0.8+ duplicate key; the
+overlay's match and the enricher's answered sets (`overrides.overlay_key`); `merge_key` moved into the layer (every
+sidecar merge and its probes); D9's `duplicate_row_by_spelling` on pre-0.8 tables and `variants.csv`;
+`content_signature`'s gene and drug identity spellings (22 reference signatures unchanged); free-text, CURIE and
+genotype key rules; `sources.csv`'s merge; a re-draft's sameness; two raw-dict coordinate keys; the walked guard over
+every key column (red on the old rules for 43 columns); `@anything-keyed-is-normalized`. Each part's test was red on
+the code before it, save the expression contig, which the model already folded.
 
-**Open: a fork for the person** (asked through the pm, 2026-12-14, default A): a spelling-only duplicate on a table a
-published module can hold (pre-0.8, P3). (A) warned until 1.0, refused from 1.0; (B) refused in 0.12, which needs a P3
-amendment.
+**The fork, answered (D9, 2026-12-14):** (A), a spelling-only duplicate on a pre-0.8 table warns until 1.0, then
+`strict` refuses it; queued on the 1.0-cleanup tracker.
 
 **The sweep, inventoried 2026-12-14** (every key site, as-spelled ones ranked by how likely two spellings reach them):
 1. Overlay keys against gene or genotype columns (`overrides._canonical_key_cell` and its matches,
@@ -3874,7 +3877,7 @@ amendment.
 9. Haplotype and allele names (`*2` and `CYP2C19*2`) in the haplotype and allele-function keys.
 10. String-typed numbers in fact fields (concordance `confidence`, overlay `_cell`).
 
-**Residuals** none yet.
+**Residuals** RM545 (a DOI's case and a CURIE's form in `content_signature`; a draft's pmid key).
 
 ## RM544 — the three packages are not type-checked, so `Any`, unhinted signatures and warnings ship unseen (D7)
 
@@ -3898,6 +3901,22 @@ lines name `Any`. D7, the person: "no yelows/warnings was my shipment rule for c
 
 **Estimate.** About 25 to 35 hours of build: compiler 3 to 4, format 8 to 10, enricher 14 to 20, re-measured after the
 plugin is on. A pass may split it into three items at the 0.13 start.
+
+**Residuals** none yet.
+
+## RM545 — the key spellings RM543's sweep left: a DOI's case and a CURIE's form in `content_signature`, and a draft's pmid key
+
+**Severity** low · **Status** open — **a minor, proposed** (filed by the lead 2026-12-14 as RM543's residual; the pm
+sizes) · **Owner** format, compiler · *related* RM543, D5
+
+1. **`content_signature` hashes a `doi` and a `trait_efo_id`/`disease_id` as spelled.** The keys fold both (a DOI
+   through `doi_key`, a CURIE through `keys.key_curie`), but the signature cannot fold them without moving published
+   signatures: two reference modules write a DOI with capitals, and the reference corpus writes `MONDO:` with a colon
+   and `EFO_` with an underscore. Folding needs an identity spelling per kind that keeps today's signatures, or a
+   declared corrected derivation that moves them; the measured cost decides which.
+2. **A draft decides a `studies.csv` row's sameness on its raw `pmid`** (`draft._CORE_DUPE_KEYS`), while the compile
+   groups the same rows by `spec.citation_key`, so `[PMID: 1]` beside `1` is two rows to a draft and one to the
+   compile. Key the draft through `citation_key`.
 
 **Residuals** none yet.
 
