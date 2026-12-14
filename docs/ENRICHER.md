@@ -37,6 +37,7 @@ the mode** (`best_effort` warns and carries on; `strict` refuses). What exists t
 | **Gene symbol currency** | `gene` vs HGNC approved / previous symbols | `identifiers.OntologyClient.gene` (attested by `check-identifiers` since RM72) | `authored` | `hgnc` | `gene_symbol_currency` |
 | **Gene ↔ locus agreement** | the row's `gene` vs the chromosome its variant sits on (0.5.4) | `identifiers.check_identifiers` → `GeneLocusConflict` (attested since RM72) | `authored` | `hgnc` | `gene_locus_agreement` |
 | **PGS accession currency** | an authored `pgs_id` vs the PGS Catalog's own record for it (0.7, RM163) — the Catalog answers 200 with `{}` for a never-assigned id and for a malformed one, so the check reads the body | `identifiers._check_pgs` (attested by `check-identifiers`; `--no-pgs` records `not_requested`) | `authored` | `pgs_catalog` | `pgs_accession_currency` |
+| **Bound score fingerprint** | the pin in `pgs.csv` against the harmonized terms for the module’s build | `catalog_terms.prepare_catalog_terms` during `enrich` (RM542) | `authored` (undecided without a pin or readable fingerprint) | `pgs_catalog` | `scoring_digest` |
 | **PGS metadata agreement** | authored `training_ancestry` / `training_cohort` vs the score record's `ancestry_distribution` / `samples_training` (0.7, RM163) — its own member, because currency asks whether the id still names a score and this asks whether two cells beside it still match | `identifiers._check_pgs` (attested by `check-identifiers`) | `authored` | `pgs_catalog` | `pgs_metadata_agreement` |
 | **ACMG secondary findings** | authored `acmg_sf` vs the published SF gene list (v3.3 via `--sf-list`; the scraped v3.2 page reports `unverifiable`) | `acmg.check_acmg_sf` (attested by `check-acmg` since RM72) | `authored` | `acmg` | `acmg_secondary_findings` |
 | **Repeat bands** | an authored `repeat_alleles.csv` band table vs STRchive's `benign_*`/`intermediate_*`/`pathogenic_*` (0.7, RM165) | `strchive.check_repeat_bands` (**warns in both modes**; the catalogue's `pathogenic_max` is reported and never written) | `authored` | `strchive` | `repeat_band_agreement` |
@@ -440,6 +441,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `verdict` | **0.7** (RM235): a gate's yes/no with the reason codes that made it a `no` — the one place the house tri-state is deliberately not used, because `--strict` must choose an exit code | — |
 | `derivation_records` | **0.10** (RM399, RM441): which releases changed a derived table, what caused each change, and where its history is unknown | `caches`, `producers`, format version and layout helpers |
 | `producers` | **0.7**: which pass fills each machine-produced table, from which source, checking what — the derived counterpart to `drafting.DRAFT_PROVIDERS`, and what lets the docs site's per-table reference name a writer instead of hand-keeping one | `licensing` |
+| `catalog_terms` | Reads the harmonized scoring file for a bound PGS model, stages its rows and compares the author’s fingerprint. | PGS client, format `scoring_digest` |
 | `pgs` | **0.7** (RM163): the PGS Catalog REST client, its release record, and the per-score shape `identifiers` compares against | `httpx`, `tenacity` |
 | `licensing` | per-source terms + the declared-use gate; emits `SourceRow` | format `SourceRow` |
 | `clingen` | ClinGen dosage sensitivity → `gene_metrics.csv` rows (CC0, so a module stays sellable) | `httpx`, format |
@@ -489,6 +491,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `clinpgx_build` | `[dev]`: `summaryAnnotations.zip` → snapshot parquet + pinned `LICENSE.txt`; refuses the retired `clinicalAnnotations.zip` by name | `polars`, `httpx` |
 | `clinpgx` | pass 6: evidence-level cross-check over the snapshot (offline). **0.9** (RM431): the keyed functions `lookup_rsids` and `lookup_genes` | `duckdb` (core, not polars) |
 | `gnomad` | live gnomAD GraphQL: batched + paced rsid resolution, frequency, gene constraint | `httpx`, `tenacity` |
+| `model_frequencies` | Identifies scoring alleles for the frequency pass and compares their stated frequencies with gnomAD global AC/AN. | format scoring and frequency rows |
 | `frequencies` | pass 2: `resolution.csv` → `frequencies.csv` (per-ancestry-group AC/AN) | compiler `load_csv_rows`, format |
 | `gene_metrics` | pass 3: the module's genes → `gene_metrics.csv` (snapshot first, live API second) | `duckdb`, format |
 | `constraint_build` | **`[dev]`** builder: gnomAD constraint TSV → gene-level parquet + `release.json` | `polars` (lazy), `httpx` |
@@ -3606,6 +3609,19 @@ already-resolved `chrom-pos-ref-alt`.
 coordinates in `resolution.csv` and writes `frequencies.csv`: **one row per (allele, ancestry group)**
 carrying AC/AN. Existing rows are authoritative and merged, never clobbered.
 
+Scoring loci from `model_terms.csv` and `catalog_score_terms.csv` join this roster on GRCh38.
+The pass uses resolved alleles or an authored REF/ALT. For a Catalog term it can ask gnomAD to
+place the rsID. When only a position and two unordered alleles identify the variant, it asks for
+both REF/ALT spellings and keeps only a positive answer. An ambiguous placement withholds the comparison.
+
+A stated training frequency is compared with gnomAD’s global AC/AN for the counted ALT, or its
+complement for a biallelic REF. A multiallelic REF, an absent count or denominator, or a run
+without a global frequency leaves the comparison unanswered. The tolerance is the frequency
+arithmetic check’s `1e-6` on the unit interval. Differences are advisory in both modes because
+the training and gnomAD cohorts can differ. At an A/T or C/G site the message identifies strand
+ambiguity and gives both frequencies. The author decides the orientation. An offline run can
+compare counts already recorded in the module.
+
 Three things the raw payload does that the pass undoes, all visible in the committed recording:
 
 - it carries **sex splits** (`nfe_XX`) beside ancestry groups — a second axis (Principle 5), dropped;
@@ -5649,6 +5665,34 @@ Four design points:
 `IdentifierReport.gene_loci_not_checked` carries the reason when the comparison could not run, for the
 reason `EnrichmentResult.clin_sig_not_checked` exists — an empty conflict list otherwise says both
 "compared everything, nothing disagreed" and "never compared". The CLI prints it.
+
+### Materialize a bound PGS model with `enrich` (RM542, 0.12)
+
+For each `pgs.csv` row with a model, `enrich` reads the build-specific harmonized positions
+URL from the score’s REST record. It downloads the gzip over HTTPS, checks the adjacent EBI
+MD5 before opening the file, and reads the columns by name. A missing build entry, a missing
+file, a failed download or a header naming another score or build leaves that score unanswered.
+An offline run reports which scores nobody asked. A normal run fills gaps. A full `--rederive`
+refreshes complete scores and carries the prior terms of a score it could not read.
+
+`catalog_score_terms.csv` retains zero weights and unplaced rsIDs. Placement comes from
+`hm_chr` and `hm_pos` on `HmPOS_build`. An empty `hm_rsID` falls back to `rsID`. The training
+frequency comes from `allelefrequency_effect`, and only the author’s `other_allele` cell enters
+the fingerprint. Each fresh score’s report counts missing other alleles and `hm_match_pos=False`
+rows. The harmonized position wins when the author’s position differs. The terms come from every
+harmonized row. PGS000028, for example, has more rows than its author-reported `variants_number`.
+
+Beta, logarithmic OR/HR weights, unweighted scores and NR use the published additive weight.
+NR warns in both modes. Ratio weights, unrecognized weight types, a set model flag, a dosage
+weight, an invalid cell or an unkeyable row refuse the whole score. Repeated terms and
+multiallelic sites have distinct reasons. A sibling score with usable rows can still contribute.
+
+The `scoring_digest` verification record counts verified, mismatching and unverifiable scores.
+An absent pin is unverifiable and the report gives the computed `jdf1` value to pin in `pgs.csv`.
+A mismatch warns in best effort. Strict mode refuses before the commit. The table commits with
+the PGS Catalog floor and each materialized score’s licence at C1’s `annotation` layer.
+`--use non-commercial` records the operator’s declaration for restricted scores. A consumer
+reading this verification member needs the 0.12 format vocabulary.
 
 ### The PGS Catalog — the fourth registry, and a licence that is per score (0.7, RM163)
 

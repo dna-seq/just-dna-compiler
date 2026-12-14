@@ -34,6 +34,7 @@ else.
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `scoring_digest_mismatch` |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `catalog_term_overrides` |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `altered_score_reference_withheld` |
+| `VALID_VERIFICATION_CHECKS` (field binding `verification_check`) | `scoring_digest` |
 | `VALID_LINKS` (field binding `link`) | `identity` |
 | `VALID_LINKS` (field binding `link`) | `multinomial_logit` |
 | `VALID_COVARIATES` (field binding `covariate`) | `constant` |

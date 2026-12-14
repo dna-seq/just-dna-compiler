@@ -644,6 +644,7 @@ def test_every_live_client_reads_the_floor_rather_than_a_frozen_constant(
         # retried inner paces and returns the response, the outer translates both legs into
         # `PgsCatalogUnavailable`.
         "pgs.PgsCatalogClient._request",
+        "pgs.PgsCatalogClient._download",
         "pharmvar.PharmVarClient._request",
     }, sorted(found)
     assert all(isinstance(p.stop, attempt_floor) for p in found.values()), [

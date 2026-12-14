@@ -19,6 +19,7 @@ written it *is* the pin, and every later compile reads it offline and determinis
 import csv
 import logging
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -47,6 +48,8 @@ from just_dna_enricher.licensing import (
     sidecar_path,
     table_datasets,
 )
+from just_dna_enricher.model_frequencies import model_frequencies
+from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +109,7 @@ class FrequencyResult:
     sources: list[str] = field(default_factory=list)
     mode: str = "best_effort"
     skipped_offline: bool = False
+    model_frequency_differences: list[str] = field(default_factory=list)
 
 
 def format_faf95(value: float | None) -> str:
@@ -194,7 +198,19 @@ def enrich_frequencies(
     to `resolution.csv`, and it is what makes a hand-corrected number survive a re-run. Note the same
     consequence, too: to regenerate after a machinery change you must delete the file first.
     """
-    spec_dir = Path(spec_dir)
+    with nullcontext(client) if client is not None or offline else GnomadClient() as gnomad:
+        return _enrich_frequencies(Path(spec_dir), mode, offline, populations, dataset, write, gnomad)
+
+
+def _enrich_frequencies(
+    spec_dir: Path,
+    mode: str,
+    offline: bool,
+    populations: list[str] | None,
+    dataset: str,
+    write: bool,
+    client: GnomadClient | None,
+) -> FrequencyResult:
     # Both through the shared resolver: the module may keep either table under `derived/` (RM49), and
     # a pass that read one layout and wrote the other would leave two copies behind.
     resolution_path = sidecar_path(spec_dir, "resolution.csv", error=FrequencyEnrichmentError)
@@ -236,6 +252,17 @@ def enrich_frequencies(
             existing[merge_key(row)] = row
 
     alleles, off_build = _alleles_from_resolution(resolution_rows)
+    try:
+        models = model_frequencies(
+            spec_dir, resolution_rows, None if offline else client, FrequencyEnrichmentError
+        )
+    except GnomadError as exc:
+        raise FrequencyUnavailable(f"gnomAD could not place model terms: {exc}") from exc
+    original = {a[1:] for a in alleles}
+    probes = models.candidates - original
+    for chrom, start, ref, alt in sorted((models.known | probes) - original):
+        key = derive_variant_key(None, chrom, start, ref, alt, build=FREQUENCY_GENOME_BUILD)
+        alleles.append((key, chrom, start, ref, alt))
     if off_build:
         # One counted line, not one per row, and it names the build rather than the count alone: an
         # author on GRCh37 needs to know the pass declined rather than found nothing.
@@ -259,7 +286,10 @@ def enrich_frequencies(
         out = sorted(existing.values(), key=_sort_key)
         if write and existing:
             _write_frequencies_csv(out, frequencies_path)
+        differences = models.differences(out, dataset)
+        _report_frequency_differences(differences)
         return FrequencyResult(
+            model_frequency_differences=differences,
             rows=out,
             sources=sorted({r.source for r in out if r.source}),
             mode=mode,
@@ -282,18 +312,14 @@ def enrich_frequencies(
     fetched: dict[str, dict] = {}
     unanswered_ids: set[str] = set()
     if to_fetch:
-        owned = client is None
-        gnomad = client or GnomadClient()
+        assert client is not None  # the online roster and the fetch share one pacing gate
         try:
-            fetched = gnomad.fetch_frequencies(
+            fetched = client.fetch_frequencies(
                 [_variant_id(chrom, start, ref, alt) for _, chrom, start, ref, alt in to_fetch]
             )
         except GnomadError as exc:
             raise FrequencyUnavailable(f"gnomAD could not be reached: {exc}") from exc
-        finally:
-            if owned:
-                gnomad.close()
-        unanswered_ids = set(getattr(gnomad, "unanswered", {})) & {
+        unanswered_ids = set(getattr(client, "unanswered", {})) & {
             _variant_id(chrom, start, ref, alt) for _, chrom, start, ref, alt in to_fetch
         }
 
@@ -302,8 +328,11 @@ def enrich_frequencies(
     covered: list[str] = []
     missing: list[str] = []
     unanswered: list[str] = []
+    filtered_global: list[FrequencyRow] = []
     for key, chrom, start, ref, alt in to_fetch:
         payload = fetched.get(_variant_id(chrom, start, ref, alt))
+        if not payload and (chrom, start, ref, alt) in probes:
+            continue
         if not payload and _variant_id(chrom, start, ref, alt) in unanswered_ids:
             # gnomAD answered this allele's alias with an error, not with an absence (RM361): no row,
             # so nothing is pinned, and the next run asks again.
@@ -332,28 +361,32 @@ def enrich_frequencies(
             continue
         covered.append(key)
         for entry in payload["populations"]:
-            if wanted_populations is not None and entry["population"] not in wanted_populations:
+            selected = wanted_populations is None or entry["population"] in wanted_populations
+            if not selected and not (models.claims and entry["population"] == "global"):
                 continue
-            out.append(
-                FrequencyRow(
-                    variant_key=key,
-                    rsid=payload.get("rsid"),
-                    chrom=chrom,
-                    start=start,
-                    ref=ref,
-                    alt=alt,
-                    dataset=dataset,
-                    vrs_id=payload.get("vrs_id"),
-                    caid=payload.get("caid"),
-                    source="gnomad",
-                    status="resolved",
-                    fetched_at=fetched_at,
-                    **entry,
-                )
+            row = FrequencyRow(
+                variant_key=key,
+                rsid=payload.get("rsid"),
+                chrom=chrom,
+                start=start,
+                ref=ref,
+                alt=alt,
+                dataset=dataset,
+                vrs_id=payload.get("vrs_id"),
+                caid=payload.get("caid"),
+                source="gnomad",
+                status="resolved",
+                fetched_at=fetched_at,
+                **entry,
             )
+            if selected:
+                out.append(row)
+            else:
+                filtered_global.append(row)
 
     # Recorded rather than omitted: an author looking at the table should be able to see that gnomAD has
     # no answer here, instead of wondering why the row is absent. One aggregated line, not one per row.
+    uncovered = [a for a in uncovered if a[1:] not in probes]
     for key, chrom, start, ref, alt in uncovered:
         out.append(
             FrequencyRow(
@@ -380,7 +413,10 @@ def enrich_frequencies(
         )
 
     out.sort(key=_sort_key)
+    differences = models.differences(out + filtered_global, dataset)
+    _report_frequency_differences(differences)
     result = FrequencyResult(
+        model_frequency_differences=differences,
         rows=out,
         covered=sorted(set(covered)),
         missing=sorted(set(missing)),
@@ -431,6 +467,15 @@ def enrich_frequencies(
             ),
         )
     return result
+
+
+def _report_frequency_differences(differences: list[str]) -> None:
+    if differences:
+        logger.warning(
+            "For %d term(s) the stated effect-allele frequency differs from gnomAD: %s. Check cohort and strand.",
+            len(differences),
+            examples(differences),
+        )
 
 
 def _sort_key(row: FrequencyRow) -> tuple:

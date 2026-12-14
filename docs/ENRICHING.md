@@ -17,6 +17,11 @@ It reads every table that can ask for a coordinate — `variants.csv`, `pharm_va
 `haplotypes.csv` — works out which rows still need something (an rsID with no coordinate, a coordinate
 with no rsID), and writes `resolution.csv` beside the spec.
 
+If `pgs.csv` binds a model, the same command fills `catalog_score_terms.csv` for the module’s
+build. Pin the reported `jdf1` value in that row’s `scoring_digest` cell. For an academic-use
+score, pass `--use non-commercial` when that describes your use. `--offline` keeps the stored
+terms and reports the skipped Catalog lookup. A full `--rederive` asks the Catalog again.
+
 The chain is **first-hit-wins**, in this order:
 
 1. **What is already there.** A `resolution.csv` beside the spec is authoritative and never clobbered.

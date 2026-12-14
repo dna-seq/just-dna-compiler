@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-14 — RM542: enrich materializes bound PGS models and verifies their pins (a minor, for 0.12)
+
+`enrich` reads the Catalog’s harmonized file for the module build and writes its additive terms
+with the score’s licence. A score whose rows cannot all be represented carries a reason. A
+failed re-derivation keeps its previous rows. The new verification member `scoring_digest`
+requires a 0.12 reader. It records an absent pin as unverifiable and reports a computed pin when
+available. The frequency pass compares a stated training frequency with gnomAD for the same
+allele and identifies strand-ambiguous differences.
+
 ## 2026-12-14 — RM542: bound Catalog models compile with reversible term overrides (a minor, for 0.12)
 
 A model bound in `pgs.csv` requires the injected Catalog terms for that score and build. The

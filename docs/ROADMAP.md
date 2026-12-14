@@ -3789,14 +3789,20 @@ the build and optional `jdf1` pin, applies authored term overrides, and records 
 signature and calibration eligibility. The Catalog base and authored inputs round-trip.
 Analytic HWE references for eligible local and bound scores are regenerated on compile.
 
-**Residuals** — C2 owns the Catalog fetch and materializer, per-score licence rows, verification
-record and gnomAD frequency comparison, including the producer and writable-sidecar test rosters.
-An analytic summary outside the finite double range is withheld. Piece D owns the PRS drafter.
-Piece E owns the guides and IrisPlex reference example. The cut still needs the reference-corpus
-remeasurement and release-record reconciliation. C2 should update the licence-source comments
-that predate a fact row naming the per-score annotation source. The introductory PGS module
-docstring describes the older declaration-only path. Piece B’s `_agreement` also needs a
-type annotation for the scalar-or-set key to pass the normalized-key type gate.
+**Built (2026-12-14, on the `cut/0.12` branch).** Piece C2 materializes harmonized additive
+Catalog terms during `enrich`, verifies the build, transport checksum and optional author pin,
+and commits the Catalog and per-score licence rows with the table. It reports unsupported scores
+individually. The frequency pass compares identifiable authored and Catalog scoring alleles
+with gnomAD. The live two-score acceptance probe is written and awaits a networked run.
+
+**Residuals** — A wider Catalog term key is needed to represent distinct alleles at one position.
+There is no PGS cache lane or local-file input for an air-gapped author. Piece D owns the PRS
+drafter. Piece E owns the guides and IrisPlex reference example. A frequency comparison with no
+identifiable allele, placement or usable global counts is withheld, including the counted REF at
+a multiallelic site. Training-cohort matching and strand inference are outside this comparison.
+The live PGS acceptance probe, reference-corpus remeasurement and release-record reconciliation
+remain for the cut. The format’s introductory PGS module docstring still describes the older
+declaration-only path. C1 withholds analytic summaries outside the finite double range.
 
 **What was asked.** A module that carries a small published prediction model: per outcome, an intercept and a
 coefficient per counted allele at a handful of SNPs, combined through a logistic or multinomial link into a probability

@@ -1061,6 +1061,7 @@ VALID_VERIFICATION_CHECKS: frozenset[str] = frozenset(
         #   `check-identifiers`. The Catalog answers 200 with `{}` for a
         #   never-assigned id AND for a malformed one, so the check reads
         #   the body; the verdict is about the accession, never the status.
+        "scoring_digest",  # the bound score pin against the harmonized Catalog terms
         "pgs_metadata_agreement",  # authored `training_ancestry`/`training_cohort` vs the score
         #   record's `ancestry_distribution`/`samples_training` —
         #   `check-identifiers`. Its own member rather than a second

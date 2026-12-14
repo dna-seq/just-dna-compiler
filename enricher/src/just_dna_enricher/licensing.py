@@ -766,8 +766,8 @@ def pgs_score_terms(pgs_id: str, license_text: str | None) -> SourceTerms:
     The row's `source` namespaces the accession under the service (`pgs_catalog:PGS000013`) because
     `SourceRow` is keyed `(source, layer)` and the terms genuinely differ per score — one row per
     service would have to pick one of them, and picking the majority is picking the permissive answer
-    for the minority. Nothing joins this value: `PgsRow` carries no `source` column, and the
-    `annotation` layer is structurally exempt from the compiler's orphan check
+    for the minority. Catalog term rows join this value. A declaration-only `PgsRow` carries no
+    `source` column, and the `annotation` layer is structurally exempt from the compiler's orphan check
     (`@orphan-check-exempt`), so the namespaced name costs nothing and says which score it is about.
 
     **The published string goes in `notice`; a short name goes in `license`.** `license_sha256` is
@@ -1187,6 +1187,7 @@ def record_table_sources(
     answered_every_row: bool = False,
     owned_source: str | None = None,
     declared_use: str = "unstated",
+    score_licenses: Mapping[str, str | None] | None = None,
 ) -> list[SourceRow]:
     """Record the terms of every source a derived table's rows came from, `dataset` labelled by the table.
 
@@ -1217,6 +1218,33 @@ def record_table_sources(
     `test_a_rederive_retires_an_unused_licence_row.py` walks. Returns the licence table as written, or
     `[]` when nothing was written.
     """
+    if score_licenses is not None:
+        # check-identifiers owns the release on the shared annotation row. A scoring file
+        # supplies per-score terms, never a release label for that other surface.
+        if not releases:
+            return []
+        prior = require_sources_file(spec_dir, error=error)
+        by_key = {merge_key(r): r for r in prior}
+        floor = PGS_TERMS.row(layer, declared_use=declared_use)
+        by_key.setdefault(merge_key(floor), floor)
+        for source, text in sorted(score_licenses.items()):
+            score = source.removeprefix(PGS_TERMS.source + ":")
+            row = pgs_score_terms(score, text).row(layer, declared_use=declared_use, license_text=text)
+            key = merge_key(row)
+            if old := by_key.get(key):
+                # The score record and the file can share an annotation row. Keep a curator's
+                # declaration and unrelated metadata, including the release the other pass read.
+                changes = row.model_dump(
+                    exclude_unset=True, exclude={"source", "layer", "dataset", "fetched_at"}
+                )
+                if declared_use == "unstated":
+                    changes.pop("declared_use")
+                if all(getattr(old, name) == value for name, value in changes.items()):
+                    continue
+                row = old.model_copy(update={**changes, "fetched_at": row.fetched_at})
+            by_key[key] = row
+        return merge_sources_csv(list(by_key.values()), sources_path(spec_dir, error=error), [])
+
     labels = {source: table_release(rows) for source, rows in releases.items()}
     recorded = record_source_terms(
         labels,
