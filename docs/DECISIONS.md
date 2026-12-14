@@ -109,3 +109,14 @@ double precision are dropped at parse, and that precision is the contract. Why: 
 (a decimal for identity, a float for arithmetic) can disagree. Every comparison then has to pick one, which is the
 reproducibility trap this format's keys exist to avoid (D5). Rejected: the pm's exact canonical decimal with a
 derived `Float64`.
+
+## D9 — a duplicate that differs only in spelling warns until 1.0, then strict refuses it (2026-12-14)
+
+The person, in the pm's chat, on the lead's fork for RM543 (normalizing a table's duplicate key makes two rows that
+differ only in spelling one key): "on refusals - A, that's a contract. Warn on compiling such and warn that in 1.0
+it will be compile denial in strict". So on tables new in 0.8 or later, such a duplicate is refused, as those tables'
+keys already fold. On tables first seen before 0.8, it compiles with a warning in both modes. The warning's text says
+that from 1.0 it is a compile refusal under `strict`. Hashing and lookups are canonical everywhere (D5, D6). Why:
+Principle 3, existing modules keep validating within a major, deprecated in a minor and refused at the major.
+Rejected: (B), refusing everywhere in 0.12, which needs a Principle 3 amendment and breaks published modules on
+upgrade. The 1.0 refusal goes on the 1.0-cleanup tracker.
