@@ -457,7 +457,14 @@ class ResolutionRow(PairedFields):
 
     @property
     def placed_at_merge_target(self) -> bool:
-        """Whether dbSNP history supplied the merge and the Ensembl cache supplied its target locus."""
+        """Whether a dbSNP history read is recorded beside a locus the Ensembl cache supplied: the placement half only.
+
+        True for two readings that D13 lets the placement win in both: a merge whose target Ensembl
+        places, and an id dbSNP lists as withdrawn that Ensembl still places (RM546). The name is the
+        older of the two. It does not tell them apart, so a caller that must (a remedy naming a merge
+        target, say) reads `rsid_status` beside it (RM548). A caller that only needs to know dbSNP
+        answered for the row, which is every licence and release caller, reads this alone.
+        """
         return (
             self.dbsnp_history_release is not None
             and self.authority == "ensembl"

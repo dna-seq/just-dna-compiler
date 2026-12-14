@@ -933,6 +933,8 @@ def sources_in_use(resolution_rows: list[ResolutionRow], fact_rows: dict[type, l
     literature row's `source` names the registry that answered, whose terms are per article (RM46).
     """
     used = {row.authority for row in resolution_rows if row.authority}
+    # The placement half only (RM548): dbSNP supplied the identity transition of a placed merge and
+    # the retraction of a placed withdrawal, so both readings credit it.
     if any(row.placed_at_merge_target for row in resolution_rows):
         used.add("dbsnp")
     used |= {

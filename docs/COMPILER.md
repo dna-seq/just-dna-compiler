@@ -1686,7 +1686,8 @@ such a choice, author two `update` rows in
 Set `field=rsid` to the chosen candidate and `field=status` to `resolved`. A later re-derivation can
 still report the allele as ambiguous. The compiler reapplies both updates on each build. For an ambiguous dbSNP merge, keep the authored
 `rsid`. Record the verified target in `rsid_current`, update its placement columns, and set `status`
-to `resolved`.
+to `resolved`. For an ambiguous rsID dbSNP lists as withdrawn that Ensembl still places, there is no
+target to record: set `status` to `resolved` to accept the placement (RM548).
 
 **A contradiction is an instability, not a difference of opinion.** An authored coordinate that
 disagrees with the table used to be a warning and nothing more. It has to be stronger: the artifact
@@ -2297,7 +2298,10 @@ ambiguous” and “a deterministic pick among equals, not a fact”. Its remedy
 add two update rows” and gives the table, subject and member, followed by “field=rsid to the chosen
 rsID and field=status to resolved”. A historical merge instead says “In overrides.csv, keep the authored
 rsID” and asks for “the verified target in rsid_current, its chrom, start, ref and alts, and
-status=resolved”. Its warning and refusal use the placement provenance carried through reverse.
+status=resolved”. A placed withdrawal (RM546) reads the same predicate, so the refusal reads
+`rsid_status` beside it (RM548): it says “setting field=status to resolved, to accept the placement
+Ensembl records” and “there is no merge target to record”, and never asks for `rsid_current`. Its
+warning and refusal use the placement provenance carried through reverse.
 The candidate list is available in the original enrichment's `rsid_alternates`.
 
 **Retired phrases.** A consumer may still grep manifests compiled before the retirement, so the text
