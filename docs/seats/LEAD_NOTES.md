@@ -61,7 +61,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **2026-12-14 08:30 UTC (session b2a16cfb, unattended): C2 accepted green on 37e3977a; piece D's Codex build
+- **2026-12-14 08:23 UTC (session b2a16cfb, unattended): C2 accepted green on 37e3977a; piece D's Codex build
   running** (log `/tmp/claude-1000/s/798931052074/scratchpad/pieceD/codex-build.log`). Next steps in
   `~/lead-handoff-2026-12-14g.md`. The entry below still holds the cut lists and the EBI probe.
 
