@@ -1643,7 +1643,8 @@ fails in `strict` — enumerated and enforced in `compiler/tests/test_resolution
 | coordinate + alt, rsid resolved | ✅ | ✅ | stable |
 | coordinate only, rsid **and** alt resolved | ✅ | ✅ | stable |
 | pair (rsid + coordinate), table agrees | ✅ | ✅ | stable |
-| **withdrawn** — the table records the rsid as *retracted by dbSNP* | ❌ **refuses** | ❌ refuses | — |
+| **withdrawn**, no row places the rsID | ❌ **refuses** | ❌ refuses | — |
+| **withdrawn**, a row places the rsID | ⚠️ uses placement and warns | ⚠️ same warning | placement stable, currency is sidecar provenance |
 | **ambiguous** — a positional fill with multiple rsIDs for one recorded VRS allele | ⚠️ duplicate-label warning | ⚠️ same warning | reverse drops the candidate list |
 | **ambiguous** — authored rsID or candidates without a single known VRS allele | ⚠️ warning | ❌ refuses | stable |
 | expansion drops a locus that cannot host the genotype | ⚠️ warning | ❌ refuses | stable since RM364 |
@@ -1656,17 +1657,12 @@ fails in `strict` — enumerated and enforced in `compiler/tests/test_resolution
 
 Four things the table encodes that are worth saying out loud:
 
-**`withdrawn` is the only row that refuses in `best_effort`, and both sides ask it.** A merged or
-absent rsID leaves the annotation intact — the module is dated, or the label is unserved. A withdrawn
-one is dbSNP repudiating the variant, so the annotation may be describing something that does not
-exist, and carrying it under `best_effort` would publish a claim its own source has retracted. The offline dbSNP history lane can record a withdrawal from an unsupported record with a GRCh38
-placement. A curator can also record a withdrawal directly. The shared pre-flight uses
-`withdrawn_key_refusals` on the original subject keys, including each positional table's
-`variant_key` and a study's `proxy_rsid`. An unrelated row in the resolution table is outside
-this check. Ambiguity on these additional tables retains its existing treatment. **`validate` refuses
-it too, in both modes** — it reads the injected table's own column and no resolved row, so the
-compile-only exemption does not cover it (RM207); the same is true of the strict-refusing ambiguity cases below, and,
-since RM367, of every row of this table, because the pre-flight runs the compile's resolution step.
+**A withdrawal refuses in both modes only when no resolution row for the rsID carries `chrom` and `start`.**
+The shared pre-flight calls `withdrawn_key_refusals` on the original subject keys, including each positional table's `variant_key` and a
+study's `proxy_rsid`. A placed withdrawal gives one `rsid_retracted_but_placed` warning for the rsID, including
+when a curator recorded it by hand. The coordinate remains usable. The warning names its source and the withdrawal's
+`fetched_at` date and `dbsnp_history_release`, with `unknown` for either missing value. An unrelated withdrawal
+in the resolution table gives no finding. Ambiguity on the additional tables retains its existing treatment.
 
 **Instability always means the *table* cannot be reproduced, never the bytes.** `artifact.digest` is a
 fixed point in every row above, including the unstable one — a module that compiles at all compiles to
@@ -2150,6 +2146,7 @@ each is on this side:
 | `gene_validity_superseded` | a curating body re-curated its own claim; the only edit available is deleting a true record |
 | `gene_validity_currency_undecidable` | the source published several curations of one claim and not enough to order them |
 | `rsid_currency_disagrees` | live dbSNP places an id the history lane lists unsupported: the source re-supported it after the lane's build, a change at the source no authored edit answers |
+| `rsid_retracted_but_placed` | dbSNP retracted the rsID and a resolution row still places it. For an Ensembl coordinate the warning says `The compile used Ensembl's placement.` |
 
 **Every published code**, by the surface it comes from. Everything not in the table above is
 actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
@@ -2158,7 +2155,8 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
   id without a placement and the history lane has supplied no unsupported record for it; its text says
   whether no lane was readable (install it) or the lane was read and does not list the id (its release
   named). `rsid_currency_disagrees` (carried) means live dbSNP places an id the lane lists unsupported;
-  the live answer is written, and an offline run, which has only the lane, writes the withdrawal.
+  the live answer is written. With only the history lane, an offline run records the withdrawal.
+  Enrichment, lookup, validate and compile share the placed-withdrawal finding `rsid_retracted_but_placed`.
 - **HLA release witness** (enricher) — `hla_allele_deleted` quotes the deletion description.
   `hla_allele_not_assigned` names the release in which the authored name has no assignment.
 - **spec directory / `module_spec.yaml`** — `table_file_misplaced`, `table_file_near_miss`,

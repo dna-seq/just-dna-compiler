@@ -380,7 +380,6 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("enrich.orchestration", "clin_sig answers"),
     Text("enrich.orchestration", "recording only answered rsID verdicts", "test_dbsnp_history.py"),
     Carried("enrich.orchestration", "dbSNP could not be asked about", "test_dbsnp_history.py"),
-    Text("enrich.orchestration", "Stale rsID —"),
     Text(
         "enrich.orchestration", "the live dbSNP currency check requires a connection", "test_dbsnp_history.py"
     ),
@@ -388,6 +387,8 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("enrich.orchestration", "already answered in overrides.csv"),
     Text("enrich.orchestration", "the injected Ensembl snapshot carries no record for"),
     Text("enrich.orchestration", "Undecided, never reported as a disagreement"),
+    Text("enrich.orchestration", "Stale rsID —"),
+    Text("enrich.orchestration", "rsid_retracted_but_placed:", "test_dbsnp_history.py"),
     Text("enrich.orchestration", "re-asked subject(s) sit on a GRCh38", "test_rederive_off_primary.py"),
     Text(
         "enrich.orchestration", "now answer differently from the recorded table", "test_enrich_transaction.py"

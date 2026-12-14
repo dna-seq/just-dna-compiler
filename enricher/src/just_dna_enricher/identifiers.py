@@ -45,10 +45,12 @@ from typing import Any
 import httpx
 from just_dna_compiler.compiler import load_csv_rows, load_spec_variants
 from just_dna_compiler.draft import DRAFTABLE
+from just_dna_compiler.resolution import _retracted_but_placed
 from just_dna_format.base import AuthoredModel
 from just_dna_format.findings import CodedWarning
 from just_dna_format.layout import SidecarCollision, resolve_sidecar
 from just_dna_format.manifest import VerificationRecord
+from just_dna_format.normalize import now_utc_iso
 from just_dna_format.pgs import PGS_ID_PATTERN
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.sources import SourceRow
@@ -178,7 +180,7 @@ class RsidStatus:
     def is_fatal(self) -> bool:
         """Whether this refuses in **both** modes rather than only under `strict`.
 
-        Only `withdrawn` does. A merged rsID still resolves to the right locus (the module is dated,
+        Only `withdrawn` without a placement does. A merged rsID still resolves to the right locus (the module is dated,
         not wrong) and an absent one may be a typo, a very new id, or API lag — all leave the
         annotation itself intact. A withdrawn one is dbSNP repudiating the variant, so the annotation
         may be describing nothing.
@@ -187,9 +189,11 @@ class RsidStatus:
         and the history lane establishes unsupported membership even when live esummary serves the id.
         Both offline placement and the online check can record that withdrawal for the compile gate.
         """
-        return self.state == "withdrawn"
+        return self.state == "withdrawn" and self.warning is None
 
     def __str__(self) -> str:
+        if self.state == "withdrawn" and self.warning is not None:
+            return self.warning
         if self.source_release is not None and self.state == "withdrawn":
             return f"{self.rsid}: {UNSUPPORTED_REASON} ({self.source_release})"
         if self.source_release is not None and self.state == "merged":
@@ -579,7 +583,7 @@ def history_status(rsid: str, history: HistoryRecords | None) -> RsidStatus | No
 def _status_from_lane(
     rsid: str, history: HistoryRecords | None, live: dict[str, Any] | Exception | None, *, placed: bool
 ) -> RsidStatus | None:
-    verdict = _lane_verdict(rsid, history, live, placed=placed)
+    verdict = _lane_verdict(rsid, history, live)
     if history is None:
         return None
     if verdict == "resupported":
@@ -591,7 +595,8 @@ def _status_from_lane(
         )
         return RsidStatus(rsid, "live", warning=warning)
     if verdict == "withdrawn":
-        return RsidStatus(rsid, "withdrawn", source_release=history.release)
+        warning = _retracted_but_placed(rsid, now_utc_iso(), history.release, "ensembl") if placed else None
+        return RsidStatus(rsid, "withdrawn", source_release=history.release, warning=warning)
     if verdict == "merged":
         targets = tuple(history.merged[rsid])
         current = targets[0] if len(targets) == 1 else None
@@ -600,10 +605,10 @@ def _status_from_lane(
 
 
 def classify_rsid(
-    rsid: str, record: dict[str, Any], *, dbsnp_history_cache: Path | None = None
+    rsid: str, record: dict[str, Any], *, dbsnp_history_cache: Path | None = None, placed: bool = False
 ) -> RsidStatus:
-    """Classify an esummary record against the installed history release."""
-    return _classify_rsid(rsid, record, currency_history([rsid], dbsnp_history_cache))
+    """Classify an esummary record against history. Pass `placed` when Ensembl supplies a coordinate."""
+    return _classify_rsid(rsid, record, currency_history([rsid], dbsnp_history_cache), placed=placed)
 
 
 def _classify_rsid(
@@ -676,6 +681,7 @@ class _CurrencyBatch:
     statuses: dict[str, RsidStatus] = field(default_factory=dict)
     placements: dict[str, dict[str, Any]] = field(default_factory=dict)
     failure: IdentifierUnavailable | None = None
+    unconfirmed: set[str] = field(default_factory=set)
 
 
 def _check_rsids_with_history(
@@ -685,6 +691,7 @@ def _check_rsids_with_history(
     dbsnp_history_cache: Path | None,
     placed: Collection[str] = (),
     ask_live: bool = True,
+    recorded_withdrawn: Collection[str] = (),
 ) -> _CurrencyBatch:
     """Keep the currency verdict, the contributing records and any live failure together for each run."""
     wanted = dedupe(r for r in rsids if r)
@@ -708,6 +715,14 @@ def _check_rsids_with_history(
         if ask_live and batch.failure is None:
             record = records.get(uid, {})
             status = _classify_rsid(rs, record, batch.history, placed=rs in placed)
+            if rs in recorded_withdrawn and status.state != "withdrawn":
+                # Neither an absent record nor one served without a placement clears a recorded withdrawal.
+                if not (status.is_current and (record.get("chrpos") or record.get("spdi"))):
+                    batch.unconfirmed.add(rs)
+                    continue
+                # The sidecar can be the only remaining evidence of the withdrawal. Keep the live
+                # placement that supersedes it even when the history lane is no longer installed.
+                batch.placements[uid] = record
         else:
             status = _status_from_lane(rs, batch.history, batch.failure, placed=rs in placed)
         if status is not None:

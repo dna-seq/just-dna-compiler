@@ -12,7 +12,13 @@ import duckdb
 import httpx
 import polars as pl
 import pytest
-from just_dna_compiler.compiler import compile_module, load_csv_rows, reverse_module, validate_spec
+from just_dna_compiler.compiler import (
+    compile_module,
+    content_signature,
+    load_csv_rows,
+    reverse_module,
+    validate_spec,
+)
 from just_dna_compiler.compiler.allele_checks import _stale_reading
 from just_dna_compiler.compiler.manifest import sources_in_use
 from just_dna_compiler.compiler.resolution_step import unplaced_refusal
@@ -239,11 +245,12 @@ def test_ambiguous_keeps_a_recorded_target(history: Path, tmp_path: Path) -> Non
     )
 
 
-def test_unsupported_placement_refuses_both_compiles(
+def test_archived_placement_warns_in_both_compiles(
     history: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     rs = "rs2152382691"
     spec = spec_for(tmp_path, rs)
+    (spec / "studies.csv").write_text(f"rsid,pmid\n{rs},9545397\n")
     snap = _snapshot(tmp_path / "ens", [("X", 101398784, "C", "A", "rs868923658")])
     [row] = enrich(spec, offline=True, ensembl_cache=snap).rows
     assert (row.chrom, row.start, row.ref, row.alts, row.rsid_status) == (
@@ -257,7 +264,8 @@ def test_unsupported_placement_refuses_both_compiles(
     assert sources(spec) == {"dbsnp": read_release(history).dataset}
     for strict in (False, True):
         result = compile_module(spec, tmp_path / str(strict), strict=strict)
-        assert not result.success and any(f"dbSNP has WITHDRAWN {rs}" in e for e in result.errors)
+        assert result.success, result.errors
+        assert any(rs in w and "archived dbSNP placement" in w for w in result.warnings)
 
 
 @pytest.mark.parametrize("rs", ["rs3056478", "rs962", "rs3044362", "rs332"])
@@ -335,14 +343,14 @@ def test_broken_history_is_not_an_empty_answer(
     assert set(result.unreachable_rsids) == {"rs869312410"}
 
 
-def test_archived_placement_supplies_the_licence_row_even_with_an_ensembl_hit(
+def test_ensembl_hit_credits_placement_and_history(
     history: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     spec = spec_for(tmp_path, "rs2152382691")
     snap = _snapshot(tmp_path / "ens", [("6", 56464724, "C", "A", "rs2152382691")])
     [row] = enrich(spec, offline=True, ensembl_cache=snap).rows
-    assert row.rsid_status == "withdrawn"
-    assert sources(spec) == {"dbsnp": read_release(history).dataset}
+    assert (row.rsid_status, row.authority) == ("withdrawn", "ensembl")
+    assert sources(spec) == {"dbsnp": read_release(history).dataset, "ensembl": row.source_release}
 
 
 def test_a_merge_target_must_host_the_authored_genotype(history: Path, tmp_path: Path) -> None:
@@ -522,7 +530,10 @@ def test_withdrawn_subject_tables(
     checked = validate_spec(spec, strict=strict)
     built = compile_module(spec, tmp_path / "built", strict=strict)
     assert checked.errors == built.errors
-    assert any(f"dbSNP has WITHDRAWN {rs}" in e for e in checked.errors), checked.errors
+    assert [w for w in checked.warnings if "dbSNP retracted" in w] == [
+        w for w in built.warnings if "dbSNP retracted" in w
+    ]
+    assert any(rs in w and "dbSNP retracted" in w for w in checked.warnings)
 
 
 def test_absent_from_both_archives(history: Path, tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
@@ -782,7 +793,7 @@ def test_lookup_reports_live_status_and_historical_merge(
     )
 
 
-def test_both_modes_write_the_history_row(
+def test_a_live_ensembl_hit_supplies_the_online_placement(
     history: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv(DBSNP_HISTORY_CACHE_VAR, str(tmp_path / "missing"))
@@ -797,7 +808,8 @@ def test_both_modes_write_the_history_row(
     clients = LookupClients(ensembl=_LivePlacement(), eutils=_RecordedSnp())
     _online(spec, tmp_path, clients=clients, sequences=_Bases("C"), **options)
     [online] = load_csv_rows(table, ResolutionRow, table.name)[0]
-    assert online == offline
+    assert online.rsid_status == offline.rsid_status
+    assert (online.source, online.authority) == ("ensembl-rest", "ensembl")
 
 
 @pytest.mark.parametrize("rsid", ["rs869312410", "rs5779359", "rs3044362"])
@@ -859,7 +871,8 @@ def test_history_answer_survives_eutils_outage(history: Path, monkeypatch: pytes
     )
     assert hint.rsid_status.state == "withdrawn"
     assert any("eutils could not be asked" in f.message for f in hint.findings)
-    assert check_rsids([_UNSUPPORTED], client=_RecordedSnp()) == [hint.rsid_status]
+    assert hint.rsid_status.warning.code == "rsid_retracted_but_placed"
+    assert check_rsids([_UNSUPPORTED], client=_RecordedSnp())[0].state == hint.rsid_status.state
 
 
 def test_online_enrich_batches_all_ids_for_history_comparison(
@@ -936,15 +949,29 @@ def test_one_history_row(tmp_path: Path, history: Path, offline: bool, places: b
     snapshot_id = _UNSUPPORTED if places else "rs868923658"
     snap = _snapshot(tmp_path / "ens", [("6", 56464724, "C", "A", snapshot_id)])
     spec = spec_for(tmp_path, _UNSUPPORTED)
+    (spec / "studies.csv").write_text(f"rsid,pmid\n{_UNSUPPORTED},9545397\n")
     eutils = _NeverAsked() if offline else (_RecordedSnp() if up else _SnpOutage())
     clients = LookupClients(ensembl=_EnsemblMiss(), eutils=eutils)
     options = {"offline": offline, "ensembl_cache": snap, "dbsnp_history_cache": history, "clients": clients}
     result = _online(spec, tmp_path, verify_rsids=True, **options)
-    assert result.rows == [expected]
-    assert any(f"dbSNP has WITHDRAWN {_UNSUPPORTED}" in e for e in validate_spec(spec).errors)
+    [row] = result.rows
+    if places:
+        assert (row.source, row.authority, row.rsid_status) == ("cache", "ensembl", "withdrawn")
+        assert row.fetched_at and row.dbsnp_history_release == read_release(history).dataset
+    else:
+        assert row == expected
+    [finding] = result.rsid_warnings
+    assert finding.warning.code == "rsid_retracted_but_placed"
+    checked = validate_spec(spec)
+    assert not checked.errors and checked.warnings.count(finding.warning) == 1
     hint = lookup_variant(rsid=_UNSUPPORTED, **options)
     assert hint.rsid_status.state == expected.rsid_status
     assert hint.rsid_status.source_release == expected.dbsnp_history_release
+    if places:
+        assert [f.message for f in hint.findings if f.column == "rsid" and f.message == finding.warning] == [
+            finding.warning
+        ]
+        assert hint.rsid_status.warning == finding.warning
 
 
 @pytest.mark.parametrize("installed", [False, True], ids=["absent", "present"])
@@ -968,8 +995,12 @@ def test_rederive_withdrawal_during_outage(
         dbsnp_history_cache=history if installed else tmp_path / "missing",
         clients=LookupClients(eutils=_SnpOutage()),
     )
-    assert result.rows == [expected]
-    assert table.read_bytes() == before
+    if installed:
+        [row] = result.rows
+        assert (row.rsid_status, row.authority) == ("withdrawn", "ensembl")
+    else:
+        assert result.rows == [expected]
+        assert table.read_bytes() == before
     carried = [m for m in caplog.messages if "kept the recorded rows" in m]
     assert any(_UNSUPPORTED in m for m in carried) is not installed
     hint = lookup_variant(
@@ -1033,6 +1064,16 @@ def test_live_placement_supersedes_older_unsupported_record(
     [offline] = _online(spec, tmp_path, offline=True, verify_rsids=True, **options).rows
     offline_hint = lookup_variant(rsid="rs334", offline=True, **options)
     assert offline.rsid_status == offline_hint.rsid_status.state == "withdrawn"
+    assert offline.authority == "ensembl" and offline.fetched_at
+    [prior] = _online(
+        spec,
+        tmp_path,
+        offline=True,
+        rederive=True,
+        ensembl_cache=snap,
+        dbsnp_history_cache=tmp_path / "missing",
+    ).rows
+    assert prior == offline
     result = _online(spec, tmp_path, verify_rsids=True, rederive=True, mode="strict", **options)
     chrom, start = _ESUMMARY["334"]["chrpos"].split(":")
     assert {(r.rsid_status, r.chrom, r.start, r.authority) for r in result.rows} == {
@@ -1050,6 +1091,32 @@ def test_live_placement_supersedes_older_unsupported_record(
     assert "offline" in finding.warning
     # A live answer names no dbSNP build, so the licence row may not carry the lane's release.
     assert sources(spec) == {"dbsnp": None}
+
+
+def test_recorded_withdrawal_accepts_a_new_live_placement_without_the_lane(
+    tmp_path: Path, history: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    spec = spec_for(tmp_path, _UNSUPPORTED)
+    snap = _snapshot(tmp_path / "ens", [("6", 56464725, "C", "A", _UNSUPPORTED)])
+    first = _online(spec, tmp_path, offline=True, ensembl_cache=snap)
+    assert [s.warning.code for s in first.rsid_warnings] == ["rsid_retracted_but_placed"]
+    uid = _UNSUPPORTED.removeprefix("rs")
+    placed = dict(_ESUMMARY["334"], snp_id=int(uid), uid=uid)
+    monkeypatch.setitem(_ESUMMARY, uid, placed)
+    second = _online(
+        spec,
+        tmp_path,
+        rederive=True,
+        verify_rsids=True,
+        ensembl_cache=snap,
+        dbsnp_history_cache=tmp_path / "missing",
+        clients=LookupClients(eutils=_RecordedSnp()),
+    )
+    chrom, start = placed["chrpos"].split(":")
+    assert {(r.rsid_status, r.chrom, r.start, r.authority) for r in second.rows} == {
+        ("live", chrom, int(start), "dbsnp")
+    }
+    assert all(s.warning.code != "rsid_retracted_but_placed" for s in second.rsid_warnings)
 
 
 def test_meta_only_withdrawal_is_reported_in_best_effort(tmp_path: Path, history: Path) -> None:
@@ -1134,20 +1201,16 @@ def resupported_source(request: pytest.FixtureRequest, history: Path, monkeypatc
     return request.param
 
 
-@pytest.mark.parametrize("prefer_history", [True, False], ids=["history-first", "placement-first"])
 @pytest.mark.parametrize("rederive", [False, True], ids=["merge", "rederive"])
 @pytest.mark.parametrize("lap", ["up", "outage", "offline", "verify-off"])
 def test_recorded_resupport_on_the_next_lap(
     tmp_path: Path,
     history: Path,
     resupported_source: str,
-    prefer_history: bool,
     rederive: bool,
     lap: str,
-    monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    monkeypatch.setattr(dbsnp_history, "_PREFER_HISTORY_OVER_PLACEMENT", prefer_history)
     spec = spec_for(tmp_path, "rs334", genotype="A/A")
     (spec / "studies.csv").write_text("rsid,pmid\nrs334,9545397\n")
     snapshot_site = ("6", 56464724)
@@ -1221,4 +1284,153 @@ def test_live_confirmation_of_withdrawal_replaces_the_recorded_placement(
     baseline = spec_for(tmp_path / "baseline", "rs334", genotype="A/A")
     expected = _online(baseline, tmp_path, **options)
     assert {r.rsid_status for r in expected.rows} == {"withdrawn"}
-    assert _online(spec, tmp_path, rederive=rederive, **options).rows == expected.rows
+    [observed] = _online(spec, tmp_path, rederive=rederive, **options).rows
+    [baseline_row] = expected.rows
+    assert observed.fetched_at and baseline_row.fetched_at
+    assert observed.model_dump(exclude={"fetched_at"}) == baseline_row.model_dump(exclude={"fetched_at"})
+
+
+@pytest.mark.parametrize("offline", [True, False], ids=["fresh-offline", "online-unplaced"])
+def test_ensembl_placement_and_currency_reach_both_compile_modes(
+    tmp_path: Path, history: Path, offline: bool, caplog: pytest.LogCaptureFixture
+) -> None:
+    spec = spec_for(tmp_path, _UNSUPPORTED)
+    (spec / "studies.csv").write_text(f"rsid,pmid\n{_UNSUPPORTED},9545397\n")
+    site = ("6", 56464725, "C", "A")
+    snap = _snapshot(tmp_path / "ens", [(*site, _UNSUPPORTED), ("11", 5227002, "T", "A", "rs334")])
+    options = {"ensembl_cache": snap, "clients": LookupClients(eutils=_RecordedSnp())}
+    result = _online(spec, tmp_path, offline=offline, verify_rsids=True, mode="strict", **options)
+    [row] = result.rows
+    assert (row.chrom, row.start, row.ref, row.alts) == site
+    assert (row.rsid_status, row.authority) == ("withdrawn", "ensembl")
+    [status] = result.rsid_warnings
+    warning = status.warning
+    assert warning.code == "rsid_retracted_but_placed"
+    assert _UNSUPPORTED in warning and "compile used Ensembl's placement" in warning
+    assert row.fetched_at and row.fetched_at[:10] in warning
+    assert read_release(history).dataset in warning
+    assert sum("rsid_retracted_but_placed:" in m for m in caplog.messages) == 1
+    assert result.stale_rsids == []
+    for strict in (False, True):
+        checked = validate_spec(spec, strict=strict)
+        compiled = compile_module(spec, tmp_path / str(strict), strict=strict)
+        assert compiled.success and checked.valid, compiled.errors
+        assert compiled.warnings.count(warning) == checked.warnings.count(warning) == 1
+    hint = lookup_variant(rsid=_UNSUPPORTED, offline=offline, **options)
+    assert hint.rsid_status.warning == warning
+    assert hint.rsid_status.warning.code == warning.code
+    assert [f.message for f in hint.findings if f.column == "rsid" and f.level == "warning"] == [warning]
+    classified = classify_rsid(_UNSUPPORTED, _ESUMMARY[_UNSUPPORTED[2:]], placed=True)
+    assert classified.warning == warning and str(classified) == warning
+    reversed_spec = reverse_module(tmp_path / "True", tmp_path / "reversed")
+    second = compile_module(reversed_spec, tmp_path / "second", strict=True)
+    assert second.success, second.errors
+    assert content_signature(spec) == content_signature(reversed_spec)
+    assert (
+        second.manifest.compilation.resolution_signature == compiled.manifest.compilation.resolution_signature
+    )
+    assert second.manifest.artifact.digest == compiled.manifest.artifact.digest
+
+
+@pytest.mark.parametrize("keep_lane", [False, True])
+def test_offline_replays_the_recorded_date_once(
+    tmp_path: Path, history: Path, caplog: pytest.LogCaptureFixture, keep_lane: bool
+) -> None:
+    spec = spec_for(tmp_path, _UNSUPPORTED)
+    snap = _snapshot(tmp_path / "ens", [("6", 56464725, "C", "A", _UNSUPPORTED)])
+    first = _online(spec, tmp_path, offline=True, ensembl_cache=snap)
+    [finding] = first.rsid_warnings
+    stamp = records("unsupported")[_UNSUPPORTED]["create_date"]
+    table = spec / "resolution.csv"
+    [row] = first.rows
+    assert row.fetched_at is not None
+    table.write_text(table.read_text().replace(row.fetched_at, stamp))
+    caplog.clear()
+    replay = _online(
+        spec, tmp_path, offline=True, dbsnp_history_cache=history if keep_lane else tmp_path / "missing"
+    )
+    [status] = replay.rsid_warnings
+    assert status.warning == finding.warning.replace(row.fetched_at[:10], stamp[:10])
+    assert sum("rsid_retracted_but_placed:" in m for m in caplog.messages) == 1
+    assert validate_spec(spec).warnings.count(status.warning) == 1
+    rederived = _online(
+        spec,
+        tmp_path,
+        offline=True,
+        rederive=True,
+        ensembl_cache=snap,
+        dbsnp_history_cache=history if keep_lane else tmp_path / "missing",
+    )
+    assert rederived.rows == replay.rows
+    assert [s.warning for s in rederived.rsid_warnings] == [status.warning]
+
+
+@pytest.mark.parametrize("keep_coordinate", [False, True], ids=["replace-rsid", "rekey-to-coordinate"])
+def test_removing_the_authored_rsid_ends_the_reminder(
+    tmp_path: Path, history: Path, keep_coordinate: bool
+) -> None:
+    spec = spec_for(tmp_path, _UNSUPPORTED)
+    snap = _snapshot(
+        tmp_path / "ens", [("6", 56464725, "C", "A", _UNSUPPORTED), ("11", 5227002, "T", "A", "rs334")]
+    )
+    first = _online(spec, tmp_path, offline=True, ensembl_cache=snap)
+    [row] = first.rows
+    [status] = first.rsid_warnings
+    if keep_coordinate:
+        (spec / "variants.csv").write_text(
+            f"chrom,start,ref,genotype,state,conclusion\n{row.chrom},{row.start},{row.ref},A/C,risk,c\n"
+        )
+    else:
+        (spec / "variants.csv").write_text("rsid,genotype,state,conclusion\nrs334,A/T,risk,c\n")
+    assert status.warning not in validate_spec(spec).warnings
+    result = _online(spec, tmp_path, offline=True, ensembl_cache=snap)
+    assert result.rsid_warnings == []
+    assert all(r.rsid_status != "withdrawn" for r in result.rows)
+    online = _online(
+        spec, tmp_path, verify_rsids=True, ensembl_cache=snap, clients=LookupClients(eutils=_RecordedSnp())
+    )
+    assert online.rsid_warnings == []
+
+
+def test_offline_without_lane_or_record_withholds_currency(tmp_path: Path) -> None:
+    spec = spec_for(tmp_path, _UNSUPPORTED)
+    (spec / "studies.csv").write_text(f"rsid,pmid\n{_UNSUPPORTED},9545397\n")
+    snap = _snapshot(tmp_path / "ens", [("6", 56464724, "C", "A", _UNSUPPORTED)])
+    result = _online(spec, tmp_path, offline=True, ensembl_cache=snap)
+    [row] = result.rows
+    assert row.rsid_status is None and result.rsid_warnings == []
+    compiled = compile_module(spec, tmp_path / "out")
+    assert compiled.success and "rsid_retracted_but_placed" not in compiled.warnings_summary
+
+
+@pytest.mark.parametrize("rederive", [True, False])
+def test_recorded_ensembl_placement_survives_unknown_currency(
+    tmp_path: Path, history: Path, rederive: bool
+) -> None:
+    spec = spec_for(tmp_path, _UNSUPPORTED)
+    snap = _snapshot(tmp_path / "ens", [("6", 56464725, "C", "A", _UNSUPPORTED)])
+    first = _online(spec, tmp_path, offline=True, ensembl_cache=snap)
+    before = (spec / "resolution.csv").read_bytes()
+    checked = _online(
+        spec,
+        tmp_path,
+        verify_rsids=True,
+        rederive=rederive,
+        ensembl_cache=snap,
+        dbsnp_history_cache=tmp_path / "missing",
+        clients=LookupClients(eutils=_RecordedSnp()),
+    )
+    assert checked.rows == first.rows and (spec / "resolution.csv").read_bytes() == before
+    assert [s.warning.code for s in checked.rsid_warnings] == ["rsid_retracted_but_placed"]
+
+
+def test_offline_rederive_with_only_history_keeps_recorded_ensembl_coordinate(
+    tmp_path: Path, history: Path
+) -> None:
+    spec = spec_for(tmp_path, _UNSUPPORTED)
+    snap = _snapshot(tmp_path / "ens", [("6", 56464725, "C", "A", _UNSUPPORTED)])
+    first = _online(spec, tmp_path, offline=True, ensembl_cache=snap)
+    before = (spec / "resolution.csv").read_bytes()
+    second = _online(spec, tmp_path, offline=True, rederive=True)
+    assert second.rows == first.rows and (spec / "resolution.csv").read_bytes() == before
+    assert second.rsid_warnings == first.rsid_warnings

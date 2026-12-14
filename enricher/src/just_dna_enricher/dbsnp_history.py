@@ -117,15 +117,10 @@ def currency_history(ids: list[str], dbsnp_history_cache: Path | None) -> Histor
         return None
 
 
-_PREFER_HISTORY_OVER_PLACEMENT = True
-
-
 def _lane_verdict(
     rsid: str,
     history: HistoryRecords | None,
     live: dict[str, Any] | Exception | None,
-    *,
-    placed: bool,
 ) -> str | None:
     """Decide what the archive establishes given a placement and an esummary, outage or unasked id."""
     if history is None:
@@ -136,8 +131,9 @@ def _lane_verdict(
                 return None  # The live record names a different, surviving id.
             if live.get("chrpos") or live.get("spdi"):
                 return "resupported"
-        # Desk #709: the archived withdrawal outranks even a placement from Ensembl.
-        return "withdrawn" if _PREFER_HISTORY_OVER_PLACEMENT or not placed else None
+        # The archive establishes a withdrawal even when Ensembl places the id. D13 keeps
+        # both facts until a newer live record places the id again.
+        return "withdrawn"
     if rsid in history.merged:
         return "merged"
     return None
@@ -153,12 +149,9 @@ def _place(
     placed: Collection[str],
     recorded_live: Collection[str],
 ) -> HistoryAnswers:
-    withdrawn = [
-        rs
-        for rs in records.unsupported
-        if _lane_verdict(rs, records, None, placed=rs in placed) == "withdrawn"
-    ]
-    result = place_unsupported(records, withdrawn, read_base, recorded_live=recorded_live)
+    result = place_unsupported(
+        records, records.unsupported.keys(), read_base, placed=placed, recorded_live=recorded_live
+    )
     result.consulted.update(prior)
     merged = {rs: records.merged[rs] for rs in prior if rs in records.merged}
     targets = sorted({t for candidates in merged.values() for t in candidates})
@@ -205,11 +198,12 @@ def place_unsupported(
     rsids: Collection[str],
     read_base: Callable[[str, int], str | None],
     *,
+    placed: Collection[str] = (),
     recorded_live: Collection[str] = (),
 ) -> HistoryAnswers:
-    """Place each unsupported rsID at its archived GRCh38 alleles, the one placement both modes write (RM515).
+    """Use archived GRCh38 alleles for unsupported rsIDs without an Ensembl placement in either mode (RM515).
 
-    Each withdrawal gets its archived alleles where `read_base` can anchor them, and a record that
+    Each such withdrawal gets its archived alleles where `read_base` can anchor them, and a record that
     cannot be placed is counted under its reason, never dropped. A recorded live answer that this run
     could not verify is returned separately so the caller can carry its rows.
     """
@@ -222,7 +216,10 @@ def place_unsupported(
     )
     reasons: dict[str, list[str]] = defaultdict(list)
     unsupported: dict[str, list[tuple[str, int, str, str]]] = defaultdict(list)
-    for rs in rsids:
+    # A usable Ensembl placement already supplies the coordinate. Only the remaining
+    # withdrawals need archived alleles (and, for indels, a reference anchor).
+    unplaced = [rs for rs in rsids if rs not in placed]
+    for rs in unplaced:
         for chrom, start, ref, alts in records.unsupported[rs]:
             if chrom is None:
                 reasons["unsupported record has no GRCh38 chromosome ALT"].append(rs)
@@ -241,8 +238,8 @@ def place_unsupported(
             result.loci[rs] = per_alt_loci(alleles)
     if result.unanswered:
         reasons["unsupported indel needs a reference anchor"].extend(sorted(result.unanswered))
-    if rsids:
-        reasons[UNSUPPORTED_REASON].extend(rsids)
+    if unplaced:
+        reasons[UNSUPPORTED_REASON].extend(unplaced)
     _report(reasons)
     return result
 

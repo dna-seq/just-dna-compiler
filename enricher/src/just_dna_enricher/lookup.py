@@ -280,7 +280,7 @@ def lookup_variant(
     with _lookup_clients(clients) as clients:
         remote = None if offline else clients.snapshots
         clinvar_sites = _ClinVarSites()
-        _lookup_from_cache(
+        cache_placement = _lookup_from_cache(
             hint,
             rsid,
             chrom,
@@ -302,7 +302,14 @@ def lookup_variant(
             # searched was a local snapshot that did not contain it. An advisory tool that answers "no"
             # where the pass it advises on answers "6:26090951" is worse than one that answers nothing.
             _lookup_live_loci(hint, rsid, clients)
-        _check_rsid_currency(hint, rsid, clients, offline=offline, dbsnp_history_cache=dbsnp_history_cache)
+        _check_rsid_currency(
+            hint,
+            rsid,
+            clients,
+            offline=offline,
+            dbsnp_history_cache=dbsnp_history_cache,
+            ensembl_placed=bool(hint.loci) and cache_placement != "clinvar",
+        )
         if no_local_snapshot and "dbsnp_history" not in hint.checked:
             hint.findings.append(
                 Finding(
@@ -370,7 +377,7 @@ def _lookup_from_cache(
     clinvar_sites: _ClinVarSites,
     *,
     rsid_index: Path | None = None,
-) -> None:
+) -> str | None:
     """The snapshot links: the Ensembl snapshot, then ClinVar, in `enrich()`'s own order.
 
     Each reference gets **its own** lookup — the two are signature-identical but read different
@@ -430,7 +437,8 @@ def _lookup_from_cache(
                     hint.rsid_candidates.append(candidate)
         hint.findings.extend(Finding(None, None, "info", w) for w in warnings)
         if hint.loci:
-            break  # first hit wins, the same order `enrich()` uses
+            return label  # first hit wins, the same order `enrich()` uses
+    return None
 
 
 #: The table each snapshot link asks a remote route for: its `data/` payload, named as the registry
@@ -597,6 +605,7 @@ def _check_rsid_currency(
     *,
     offline: bool,
     dbsnp_history_cache: Path | None,
+    ensembl_placed: bool,
 ) -> None:
     """dbSNP is the oracle for merge status — Ensembl 400s on some merged ids and would misreport."""
     if not rsid:
@@ -605,7 +614,7 @@ def _check_rsid_currency(
         [rsid],
         client=None if offline else clients.ensure("eutils", EutilsClient),
         dbsnp_history_cache=dbsnp_history_cache,
-        placed=(rsid,) if hint.loci else (),
+        placed=(rsid,) if ensembl_placed else (),
         ask_live=not offline,
     )
     if batch.failure is not None:
@@ -617,7 +626,7 @@ def _check_rsid_currency(
     if status is not None and (warning := status.warning) is not None:
         hint.findings.append(Finding(None, "rsid", "warning", warning))
     if not offline and batch.failure is None and not batch.placements and status is not None:
-        historical = _status_from_lane(rsid, batch.history, None, placed=bool(hint.loci))
+        historical = _status_from_lane(rsid, batch.history, None, placed=ensembl_placed)
         if historical is not None and (status.state, status.current) != (
             historical.state,
             historical.current,
@@ -637,7 +646,7 @@ def _check_rsid_currency(
     if status is None:
         return
     hint.rsid_status = status
-    if hint.rsid_status.state == "live":
+    if hint.rsid_status.is_current or hint.rsid_status.warning is not None:
         return
     hint.findings.append(Finding(None, "rsid", "warning", str(hint.rsid_status)))
     if hint.rsid_status.current:

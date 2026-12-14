@@ -299,8 +299,8 @@ class ResolutionRow(PairedFields):
             "What dbSNP says about `rsid`: live|merged|absent|withdrawn. A live lookup reports "
             "an unserved id as absent. The dbSNP history lane records withdrawn for an id it lists unsupported, "
             "in both modes and even where Ensembl places it, unless a live dbSNP record places the id again. "
-            "A curator can also record a retraction. Withdrawn refuses "
-            "in both compile modes because the annotation may rest on a retracted variant. "
+            "A curator can also record a retraction. Both compile modes warn and use the placement when "
+            "a row for that rsID carries chrom and start. A withdrawal without a placement refuses in both modes. "
             "Provenance — EXCLUDED from resolution_signature (time-varying external state)."
         ),
         json_schema_extra={**vocabulary("rsid_status", VALID_RSID_STATUS), **since("0.5.0")},
@@ -429,7 +429,8 @@ class ResolutionRow(PairedFields):
         description=(
             "The dbSNP history snapshot read for this Ensembl miss, including a lookup that found "
             "no placement. On a placed merge, this release supplied the identity transition and "
-            "source_release identifies the Ensembl snapshot that supplied the coordinates. Empty "
+            "source_release identifies the Ensembl snapshot that supplied the coordinates. On a "
+            "placed withdrawal (RM546) it is the release that listed the id unsupported. Empty "
             "when no history read was recorded."
         ),
     )
