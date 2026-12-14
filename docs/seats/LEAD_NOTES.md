@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 ~05:00 UTC (RM542 piece B building on build/rm542; RM547/RM548 filed; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 05:45 UTC (piece B QC'd, RM547 briefed; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -61,6 +61,74 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-14 05:58 UTC (session b41a0aad, unattended): piece C split, both item files written and on the overlay; RM547 building.**
+  **Supersedes the piece-C lines below.** C1 = format + compiler (the derived terms fact model, a class distinct from
+  `ModelTermRow`; `jdf1` frozen on its own field list rsid/chrom/start/effect_allele/other_allele/coefficient, canonical
+  per D5, pinned hex vectors; the could-not-run refusal on absent derived terms; overrides; the manifest block; analytic
+  references), tested on a hand-written derived CSV, no fetch. C2 = enricher (materializer, fetch, per-score licence
+  rows, the `jdf1` verification record, gnomAD compare). Files: `.worktrees/rm542/data/interim/pieceC1-item.md`,
+  `pieceC2-item.md`; overlay `pm/surveys` `lead/rm542/` (358a6525, 14a95d5e). **Source, my default (an a/b on how):**
+  live HTTPS EBI `…/Harmonized/<id>_hmPOS_<build>.txt.gz` per score, no cache lane in 0.12 (per-score
+  `academic_research_only` terms make a mirror a licence question), `--offline` = nobody-asked; a PGS lane and a
+  local-file input are residuals to file at C2's landing; tell the pm then. **Correction:** `catalog_identical` and the
+  effective-terms signature go on `ModuleManifest`, which is NOT `extra="forbid"`, so they are no old-reader break; the
+  breaks are new closed members (source layer, warning codes, the verification check). **Order:** RM547 lands on
+  `cut/0.12` first, then merge the cut into `build/rm542`, re-run, then `codex-build.sh brief` + `run` C1 (never beside
+  an accept). Watcher on RM547's log armed (task bo8uad1dw).
+
+- **2026-12-14 05:53 UTC (session 871d14de, unattended): piece B accepted green; RM547's Codex build running.** Accept on
+  1f3a5fbc: suite, format, docs green, every touched file named. The dropped `test_existing_meta_artifact` passed by
+  hand at 1f3a5fbc. **Piece B is done until landing** (A+B land with C..E). **pm chose RM547 B** (649850593): at
+  landing record the K1 edge (a reverse-only copy re-judges a recorded `live` answer from the history snapshot, so it
+  may warn where the online run did not) as RM547's stated residual, with Codex's corpus digest diff. **RM547 build:**
+  log `/tmp/claude-1000/s/325316197683/scratchpad/rm547/codex-build.log` (last line `codex exit N`; final message
+  `codex-build.txt` beside it). **Next:** arm `until grep -q '^codex exit' LOG; do sleep 60; done` in the
+  background; on exit copy the report into `.worktrees/rm547/data/interim/`, commit the raw diff on `build/rm547`, push,
+  then accept (no other accept meanwhile), QC, merge into `cut/0.12`. Beside it: piece C's brief (handoff 14c § 3,
+  re-read desk #788 and the overlay's `lead/rm542/pieceC-*`).
+
+- **2026-12-14 05:45 UTC (session 871d14de, unattended): piece B QC'd on `build/rm542` (327ea16f, 1f3a5fbc, pushed); RM547 brief
+  ready, its fork with the pm.** **This entry supersedes the "Next" lines below.** QC round 1: `scoring_digest` grammar
+  `<algorithm>:<64 hex>`, closed `VALID_SCORING_DIGEST_ALGORITHMS = {jdf1}` (desk #788's default; `v1:` gets a specific
+  refusal); a `pgs.csv`-bound model's `score_references` needs no meta row (QC item 8); the enricher's
+  `collect_subjects` admits `model_terms.csv` locus terms (Codex's red registry test); INTEGRATION § 1 lists the two
+  warning codes + jdf1. Round 2: TABLES.md sections for both tables; `reverse.py` back to Codex's model_terms-only
+  unstated-status scope (my widening was unproven). Dropped `test_existing_meta_artifact` (pinned to commit
+  37e53a52, a time bomb); it passed in the mixed-tree accept: **re-run it by hand at the final head before landing**
+  (`git show 7ecf9d1a:compiler/tests/test_model_terms.py`). REQUIRED_ANY_OF is identity-only by design (piece A's
+  test): Codex's `draft.authoring_requirements` special case stays. Accept on the mixed tree: 10012 passed, 2 expected
+  reds (both fixed since). **Accept on 1f3a5fbc running** (`.worktrees/rm542/data/interim/accept-pieceB-qc2.out`).
+  Grok read (#649's first real run): nothing new; Taken posted on desk #649; kit #1264 filed (outbound copy drops
+  `.feature`). **At landing, tell the pm:** Codex's `pgs.csv` agreement applies only once a row uses a 0.12 column
+  (P3, pleiotropic legacy rows); `VALID_SCORING_DIGEST_ALGORITHMS` has no `vocabulary()` binding, check `reference`
+  publishes it; run the full enricher suite + one offline enrich→compile of a terms-only spec.
+  **RM547:** worktree `.worktrees/rm547` (branch `build/rm547` off cut/0.12 74916dba, locked, synced), brief
+  `data/interim/brief.md` on default B: only a non-`live` `rsid_status` keeps a locus in `resolution_loci` (corpus:
+  `live` on most rows, so carrying it everywhere moves most digests). Fork sent to the pm `wait:` (649850407); switch
+  to A (carry on every locus) if it says so. **Next:** when accept ends green, `codex-build.sh run` RM547
+  (never beside an accept), then piece C's brief (handoff 14c § 3).
+
+- **2026-12-14 05:31 UTC (session 2cb97e69, unattended): piece B built, raw diff pushed; RM548 landed; QC next.**
+  **This entry supersedes the "first action" lines below.** Piece B's Codex build exited 0 at 05:23 UTC; the raw
+  diff is `7ecf9d1a` on `build/rm542` (pushed; 32 files, +1118). Report and log copied out of `/tmp` into
+  `.worktrees/rm542/data/interim/codex-build-pieceB.txt` / `.log`. **QC not started.** Next: read the report,
+  `sh .claude/codex-build.sh accept .worktrees/rm542 --known-red schema/tests/test_cut_release.py::test_no_tracked_file_carries_an_unfilled_skeleton`,
+  the 8-item QC checklist (handoff 2026-12-14a § 1; item 8 = loosen § 5h/§ 5i to "outcome rows or bound by a pgs.csv
+  row"), the `scoring_digest` grammar change to `<algo><N>:<hex>` with `jdf1:` (desk #788's default; piece A's
+  validator in `schema/src/just_dna_format/pgs.py`), `.claude/grok-read.sh`, fixes as commits on top, push.
+  **RM548 landed on `cut/0.12` (74916dba)**: docstring + a comment at each of the five callers, plus an additive
+  `ResolutionRow.placed_withdrawal` for the one caller that must tell the two apart (the strict ambiguous remedy).
+  That merge also brought main's RM547/RM548 filings into the cut. **At the cut:** RM548 in `--shipped`;
+  INTEGRATION_0_12 § 1 names the new `placed_withdrawal` property (Python API, not wire). Worktree unlocked:
+  `git -C /data/sources/just-dna-compiler worktree remove .worktrees/rm548 && git -C /data/sources/just-dna-compiler branch -d build/rm548`.
+  **Piece C's registration-sites map is saved** (the agent finished after the reset): overlay `pm/surveys`
+  `lead/rm542/pieceC-registration-sites.md` (0f68ce3), copy in `.worktrees/rm542/data/interim/`. Headlines: no
+  compiler path refuses on an absent derived sidecar today (C's could-not-run refusal is new machinery); the PGS
+  licence path bypasses `record_table_sources`; no PGS cache lane; four hand-kept test rosters need a manual entry.
+  **RM547 not started**: needs a Codex brief. Watch for: `RESOLUTION_LOCUS_EXCLUDED` states reasons for leaving out
+  `rsid_status`/`fetched_at` (rewrite them, never just delete); `_LOCUS_ONLY` means a locus holding a value in a
+  non-cell column is never withheld as reproduced, so carrying `rsid_status` can grow `resolution_loci` and move
+  artifact digests: the cut's release record re-measures after it lands.
 - **2026-12-14 ~05:00 UTC (session 10466146, unattended since 03:52Z): RM542 piece B's Codex build running.**
   `build/rm542` merged with `cut/0.12` and `main` (37e53a52, pushed); schema+compiler on it: 4327 passed, the two
   expected reds (cut skeleton; `test_authored_non_kind_tables`). Brief `.worktrees/rm542/data/interim/brief.md`
