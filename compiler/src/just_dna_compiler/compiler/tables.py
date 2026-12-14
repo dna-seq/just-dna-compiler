@@ -32,6 +32,7 @@ from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
 from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.integrity import newline_normalized_file_entries
+from just_dna_format.keys import row_key
 from just_dna_format.layout import VERIFICATION_JSON, SidecarCollision, deprecation_notice, resolve_sidecar
 from just_dna_format.ld_pairs import LdPairRow
 from just_dna_format.literature import LiteratureRow
@@ -264,10 +265,14 @@ def _key_compared(model: type[BaseModel]) -> bool:
 
 
 def _key_of(row: Any) -> tuple:
-    """A keyed row's identity tuple, read off the model's declared `_KEY_FIELDS` (compared through
-    `comparison_key` on a model `_key_compared` admits)."""
+    """A keyed row's identity tuple, read off the model's declared `_KEY_FIELDS`.
+
+    On a model `_key_compared` admits, every cell goes through the keying layer (`keys.row_key`, RM543,
+    D5, D6), so two spellings of one value (`G/A` and `A/G`, `0.50` and `0.5`, a gene's case) are one key
+    and the second row is refused as a duplicate. A model whose rows a published module can hold keeps
+    its stored cells, by P3: a refusal there would stop a module that compiles today."""
     if _key_compared(type(row)):
-        return tuple(comparison_key(name, getattr(row, name)) for name in row._KEY_FIELDS)
+        return row_key(row, row._KEY_FIELDS)
     return tuple(getattr(row, name) for name in row._KEY_FIELDS)
 
 
