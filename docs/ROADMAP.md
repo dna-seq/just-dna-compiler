@@ -3725,6 +3725,62 @@ with operands, plus a new row type or table only where needed. Rejected: a stand
 facts block, the bolt-on to `meta.csv` the pm offered (number, sum combiner, intercept row, link, model id), and
 enumerating genotype combinations. A design read from a second model (Fable) was asked for.
 
+**Adversarial round 1 on the RC, placed (the pm, 2026-12-14).** Fable, GPT-6.3 Astra and Gemini 4 Carbon attacked it
+(reads kept privately on `pm/surveys`, `rc/`). The two-table split survives in all three. Each repair below is the pm's
+call unless marked **fork**; "3/3" means all three found it.
+1. **Missing input (3/3, blocker).** A `multinomial_logit` model needs every term: a floor other than empty or 1.0 is
+   refused. An `identity` score below a full match yields the observed partial sum, labelled partial, and withholds
+   every published reference (mean, sd, quantile); only an analytic reference recomputed over the matched terms may
+   be shown, labelled. The floor's denominator is the term rows, the constant excluded. `requires_callable` is not
+   copied from `haplotypes.csv`'s permissive `false`: an absent call counts as `ref/ref` (dosage 2 when the effect
+   allele is REF, else 0) only where the consumer knows the site was callable and `ref` is known; otherwise the term
+   is missing. The column is dropped from `model_terms` (the consumer's callability is the rule, not a per-term flag).
+2. **Constant rows vs the positional machinery (2/3, blocker).** Rows with a `covariate` are excluded from
+   joinability, placement counts and the locus roster.
+3. **Scored rows vs meta's machinery (3/3, blocker).** A stated `link` satisfies `MetaRow`'s statement rule; a
+   `model_terms` member requires `link` and a single member, and `link` requires that member. The class every
+   `versus` names keeps its row (it carries the label and `phenotype_id`) with no terms and no constant, exempt from
+   the zero-match warning. Scored rows are skipped in `_resolve` and `_outranks`; their selector count is the
+   `(model, phenotype)` join, never existential expansion. `link`, `versus`, `trait_efo_id`, `sex`, `drug`,
+   `training_ancestry` and the floor agree across a model's rows; hair colour, hair shade and skin are separate models.
+4. **Derived analytic rows break P7 (3/3, blocker).** They go to their own parquet, never `score_references.csv`, and
+   `reverse` never emits them. Only for an `identity` model with a single, non-`multi` ancestry and one cohort's
+   frequencies, no repeated locus, labelled as assuming independent loci.
+5. **One locus, two keys (3/3, blocker).** After placement the compiler checks `(model, phenotype, placed locus)` and
+   refuses two terms at one placed locus per outcome. A D10 override matches the base on the placed locus without
+   `effect_allele`, so an allele correction is a replace, reported as an alteration.
+6. **Counted allele unchecked (3/3, blocker).** `model_terms` loci enter `collect_subjects` with `effect_allele` as the
+   hosting constraint, and `_check_allele_membership` runs on them; an A/T or C/G term with no
+   `effect_allele_frequency` warns in both modes, and the enricher compares a stated frequency with gnomAD.
+7. **D10's overrides (Fable, Astra).** A bound model whose derived terms are absent refuses in both modes
+   (could-not-run, never an empty base). The base and the authored rows stay two parquets, both reversed verbatim; the
+   effective set is derived; each authored row is classified against the pristine base. Coefficient 0 is a deletion
+   only on a bound model and is refused on a local one. The derived terms table is outside `OVERRIDABLE_TABLES`, so
+   `overrides.csv` is not a second mechanism. A fact signature over the canonical materialized terms is stamped and
+   refused on mismatch. `model`, `scoring_digest`, `training_ancestry` and `match_rate_floor` agree across a
+   `pgs_id`'s rows; a bound model's meta rows may not state the last two. One handle per `pgs_id`, never shared with
+   a local model. Binding and materializing are separate states: a bound, unmaterialized model may carry references.
+   An altered bound model inherits no published calibration.
+8. **Keys and doubles (3/3).** `-0.0` folds to `0.0` at parse; the new free-text key columns (`model`, `phenotype`,
+   `cohort`, `versus`) are normalized in the new models' own validators through RM543's typed keys; `level` is a D8
+   double; `training_ancestry` is sorted and unique.
+9. **References (3/3).** `ancestry` is bound to the closed superpopulations (a sub-cohort goes in `cohort`); a `mean`
+   needs its `sd` in the same group; quantile levels are unique; a score at or between cut points reports the
+   bracket by the empirical-CDF convention, ties give the tied interval, and beyond the outermost cut point the open
+   tail, never an extrapolation.
+10. **Scope (Carbon, Astra).** 0.12 carries single-stage additive per-allele models only. HIrisPlex-S's composite
+   MC1R counts and two-stage hair, non-additive Catalog scores (GenoBoost) and warfarin's genotype indicators and
+   measured covariates are refused by name, each additive later.
+11. **Dropped-list reasons corrected (3/3).** `phenotype_hpo_id`: HPO holds abnormal-trait classes and some normal
+   ones (HP:0000635), not all; the drop stands on `phenotype_id` being ontology-neutral. Per-SNP frequencies for a
+   second cohort do exist in the literature; the deferral stands on cost (P9), not on absence. `pgs.csv.model` is
+   back under D10.
+12. **Forks for the person, each with a default the build takes:** (a) `phenotype` in meta's `_KEY_FIELDS` (Fable,
+   Carbon: moves no shipped module) or a separate uniqueness check on scored rows (Astra: the public key gains a
+   fifth component); default the key field. (b) Partial identity sums below a full match: allowed as labelled partial
+   (default) or refused outright.
+Consumer-side, filed for just-dna-lite, not this repository: discovering a model-only module (Astra M12).
+
 **Amended by D10 (the same day):** a Catalog score is bound on its `pgs.csv` row (`model`, `scoring_digest`); the
 enricher materializes it as a derived terms table in `model_terms`'s shape; authored `model_terms.csv` rows for a bound
 model are overrides (replace, add, coefficient 0 removes), each reported as redundant or an alteration;
