@@ -216,3 +216,45 @@ def render(part: KeyPart) -> str:
     if isinstance(part, int | float):
         return json.dumps(part)
     return "" if part is None else str(part)
+
+
+def merge_key(row: BaseModel) -> RowKey:
+    """The key that decides two rows of a machine-produced table are the same row.
+
+    The enricher pass that writes each sidecar merges rather than clobbers, so it holds an `existing`
+    dict and needs this tuple; **the pass reads it from here rather than restating it**, which is the
+    half that makes the pass and `hints.key_fields` unable to disagree (S51). Restated, they were two
+    statements of one fact — and the fact was legible nowhere outside the pass's own body, so every
+    consumer re-deriving a sidecar was guessing it.
+
+    `_KEY_FALLBACK_FIELDS`, where a kind declares one, is used when **every** primary member is null:
+    `GeneValidityRow` keys on the source's own `assertion_id` and falls back to the gene's grain when
+    the source published none. The two levels are tagged (`"id"` / `"grain"`) so a grain tuple can
+    never collide with an id that happens to equal it.
+
+    Raises `AttributeError` for a model declaring no key, which is the honest failure: a caller
+    reaching here for an unkeyed kind has a bug, and a silent `()` would merge every row into one.
+
+    **An EMPTY `_KEY_FIELDS` is the same bug and used to slip through** (RM213). `MeasureBinRow`
+    declares `()` as a base-class default meaning *subclasses set this*, and every subclass does — but
+    a bare `MeasureBinRow`, or a future kind that inherits the default and forgets, reached here and
+    got `()` back. Two rows differing in every column returned equal keys, which is exactly the
+    collapse the paragraph above says this function raises to prevent. Measured, not argued.
+
+    `hints.table_key` treats the same falsy value as *no declared key* and returns `None`; that is the
+    right answer to a different question (does this table publish a key?) and is deliberately not
+    changed. Here the question is what two rows' identity IS, and there is no such thing as an empty
+    answer to it.
+    """
+    declared: tuple[str, ...] = row._KEY_FIELDS  # type: ignore[attr-defined]
+    if not declared:
+        raise AttributeError(
+            f"{type(row).__name__} declares an empty `_KEY_FIELDS`, so it has no merge identity. "
+            f"A subclass pins the real key; merging on `()` would collapse every row into one."
+        )
+    model = type(row)
+    primary = tuple(cell_key(model, name, getattr(row, name)) for name in declared)
+    fallback: tuple[str, ...] = getattr(row, "_KEY_FALLBACK_FIELDS", ())
+    if not fallback or any(v is not None and v != "" for v in primary):
+        return key_of(KeyText("id"), *primary) if fallback else key_of(*primary)
+    return key_of(KeyText("grain"), *(cell_key(model, name, getattr(row, name)) for name in fallback))

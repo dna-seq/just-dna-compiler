@@ -35,7 +35,8 @@ from pathlib import Path
 
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_format.assertions import ClinicalAssertionRow
-from just_dna_format.base import derive_variant_key, merge_key
+from just_dna_format.base import derive_variant_key
+from just_dna_format.keys import cell_key, key_of, merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.resolution import ResolutionRow
@@ -377,9 +378,10 @@ def enrich_clinical_assertions(
             # allele — and is materially different from an allele that was never queried, which has
             # no row at all. Carried under `(key, None)` so re-running against the same snapshot
             # re-states the absence rather than appending a second copy of it.
-            if (key, None) in seen:
+            absent = key_of(cell_key(ClinicalAssertionRow, "variant_key", key), None)
+            if absent in seen:
                 continue
-            seen.add((key, None))
+            seen.add(absent)
             out.append(
                 ClinicalAssertionRow(
                     variant_key=key,
@@ -400,9 +402,13 @@ def enrich_clinical_assertions(
         answered.add(key)
         for record in found:
             variation_id = _text(record.get("variation_id"))
-            if (key, variation_id) in seen:
+            pair = key_of(
+                cell_key(ClinicalAssertionRow, "variant_key", key),
+                cell_key(ClinicalAssertionRow, "variation_id", variation_id),
+            )
+            if pair in seen:
                 continue
-            seen.add((key, variation_id))
+            seen.add(pair)
             # A record this reader cannot load is the snapshot being unusable, not this row being
             # interesting — same verdict as a failed query, reached above. Caught narrowly
             # (`ValidationError`, not `Exception`) so a genuine bug in the lines below still surfaces

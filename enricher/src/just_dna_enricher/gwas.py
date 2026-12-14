@@ -62,8 +62,8 @@ from pathlib import Path
 
 import httpx
 from just_dna_compiler.compiler import load_csv_rows, load_spec_variants
-from just_dna_format.base import merge_key
 from just_dna_format.gwas import GwasEffectRow
+from just_dna_format.keys import merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.sources import SourceRow

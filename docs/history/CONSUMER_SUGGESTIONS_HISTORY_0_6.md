@@ -2771,7 +2771,7 @@ case `follow`'s 404 arm deliberately produces.
 `hints.key_fields(csv_name)` now answers for `resolution.csv` and all seven fact CSVs — it already
 routed derived names through `derived_model_for` after RM113, so the gap was that the seven models
 declared no key and it correctly withheld. Your candidate fix is what shipped, in the tier you named:
-each model declares `_KEY_FIELDS`, `just_dna_format.base.merge_key(row)` is the row-level answer, and
+each model declares `_KEY_FIELDS`, `just_dna_format.keys.merge_key(row)` is the row-level answer, and
 **every pass keys its `existing` map off it** rather than restating the tuple — which is the half you
 identified as the one that makes the two unable to disagree.
 

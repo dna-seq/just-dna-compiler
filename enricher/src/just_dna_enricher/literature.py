@@ -64,7 +64,7 @@ from pathlib import Path
 
 import httpx
 from just_dna_compiler.compiler import load_citing_rows, load_csv_rows, table_citations
-from just_dna_format.base import merge_key
+from just_dna_format.keys import merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.literature import LiteratureRow, settled_quotes
 from just_dna_format.manifest import VerificationRecord

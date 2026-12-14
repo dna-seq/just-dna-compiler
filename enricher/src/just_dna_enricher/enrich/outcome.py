@@ -5,7 +5,7 @@ report (RM260 split this out of the former single-file `enrich.py`).
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from just_dna_format.base import merge_key
+from just_dna_format.keys import RowKey, cell_key, key_of, merge_key
 from just_dna_format.resolution import RESOLUTION_FACT_FIELDS, ResolutionRow
 from just_dna_format.vrs import PRIMARY_CONTIG_LENGTHS, contig_length, split_vrs_ids
 
@@ -380,12 +380,14 @@ class EnrichmentResult:
         return not self.unresolved
 
 
-def _subject_key(subject: object) -> tuple:
+def _subject_key(subject: object) -> RowKey:
     """The `existing` key for a subject awaiting resolution, over the columns `ResolutionRow` declares.
 
-    The dict is built with `base.merge_key` over real rows; a subject is a different type and cannot go
+    The dict is built with `keys.merge_key` over real rows; a subject is a different type and cannot go
     through it, so the columns are read off the same `_KEY_FIELDS` rather than restated as
     `(v.variant_key,)`. A test asserts the two sides agree on a row built from a subject, which is what
     keeps a future member added to the key from silently splitting the two halves of this lookup (S51).
     """
-    return tuple(getattr(subject, name) for name in ResolutionRow._KEY_FIELDS)
+    return key_of(
+        *(cell_key(ResolutionRow, name, getattr(subject, name)) for name in ResolutionRow._KEY_FIELDS)
+    )

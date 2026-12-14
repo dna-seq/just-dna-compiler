@@ -214,7 +214,7 @@ it — 3,668 quotes across four published modules that the rule had produced, al
   fact models simply declared no key. The reporter's approximation was coarse on exactly the two tables
   where one subject carries several rows, both reproduced. `KEY_RULES` gains `subject` for
   `resolution.csv` (one rsID, several loci — reporting `equality` would call a legal file a duplicate)
-  and `TableKey` gains `fallback` for `gene_validity.csv`'s two-level key. `base.merge_key` is the
+  and `TableKey` gains `fallback` for `gene_validity.csv`'s two-level key. `keys.merge_key` is the
   row-level answer and **every pass keys its `existing` map through it**, which is what stops the two
   drifting. The rewire exposed three lookup sites restating the key positionally; one would have
   refetched every cited article on every run.

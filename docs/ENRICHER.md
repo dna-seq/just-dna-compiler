@@ -7537,7 +7537,7 @@ spellings agree gets the green check the report describes. Both states are pinne
 
 Every derived sidecar is merge-not-clobber, so each pass holds an `existing` map and must decide when
 an incoming row is one it already has. That decision **is published**: each row model declares
-`_KEY_FIELDS`, `just_dna_format.base.merge_key(row)` is what every pass keys its map on, and
+`_KEY_FIELDS`, `just_dna_format.keys.merge_key(row)` is what every pass keys its map on, and
 `just_dna_compiler.hints.key_fields(csv_name)` reports the same columns to a consumer holding only a
 filename. The pass and the surface are one statement rather than two, which is the half that keeps them
 from drifting — before 0.6.5 the key existed only as a dict-key expression inside each pass's body, so

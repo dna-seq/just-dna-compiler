@@ -16,7 +16,7 @@ import polars as pl
 import pytest
 from just_dna_enricher.enrich import enrich
 from just_dna_enricher.enrich.outcome import _drift_case, _rederived_drift
-from just_dna_format.base import merge_key
+from just_dna_format.keys import merge_key
 from just_dna_format.resolution import ResolutionRow
 
 _YAML = (

@@ -9,7 +9,7 @@ tables where one subject legitimately carries several rows, so the coarse key de
 assertion into an ambiguity a human had to adjudicate.
 
 The repair is one source of truth — each model declares `_KEY_FIELDS`, `hints.key_fields` reports it
-and every pass keys its `existing` dict off it through `base.merge_key`. The tests below are what
+and every pass keys its `existing` dict off it through `keys.merge_key`. The tests below are what
 makes that structural rather than asserted: they run the real passes and compare what the passes
 actually merged against the published answer, so a future edit that reintroduces a restated tuple
 fails here instead of shipping.
@@ -22,8 +22,8 @@ import pytest
 from just_dna_compiler.draft import DRAFTABLE, model_for
 from just_dna_compiler.hints import DERIVED_TABLE_MODELS, derived_model_for, key_fields
 from just_dna_format.assertions import ClinicalAssertionRow
-from just_dna_format.base import merge_key
 from just_dna_format.gene_validity import GeneValidityRow
+from just_dna_format.keys import merge_key
 from just_dna_format.resolution import ResolutionRow
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"

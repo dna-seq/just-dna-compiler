@@ -17,8 +17,8 @@ to that.
 """
 
 import pytest
-from just_dna_format.base import merge_key
 from just_dna_format.binning import ActivityPhenotypeRow, MeasureBinRow
+from just_dna_format.keys import merge_key
 from just_dna_format.spec import VariantRow
 
 _COMMON = {"measure_kind": "activity_score", "conclusion": "a conclusion"}

@@ -25,8 +25,9 @@ from just_dna_format.alleles import (
     split_genotype,
     strand_flip_explains,
 )
-from just_dna_format.base import derive_variant_key, merge_key
+from just_dna_format.base import derive_variant_key
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
+from just_dna_format.keys import RowKey, merge_key
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.resolution import ResolutionRow, source_loci_cell
 from just_dna_format.snapshot import release_label as snapshot_release_label
@@ -765,7 +766,7 @@ def _run_enrichment(
         # own copy, and repeating them would double every message an author sees for one cause.
         _restamp_for_build(variants, genome_build)
 
-    # Existing/human rows are authoritative — merge, never clobber. Keyed by `base.merge_key`,
+    # Existing/human rows are authoritative — merge, never clobber. Keyed by `keys.merge_key`,
     # which returns a **tuple** — the annotation said `str` and nothing reads it, but a wrong one
     # beside a new lookup is how the next reader learns the key shape wrong.
     existing: dict[tuple, list[ResolutionRow]] = {}
@@ -1598,7 +1599,7 @@ def _run_enrichment(
     # The unresolved keys every link answered at a locus the authored genotype cannot host (RM382),
     # named in the refusal, and their subjects, which `--rederive` counts as answered.
     hosting_unresolved: list[str] = []
-    hosting_rejected_subjects: set[tuple] = set()
+    hosting_rejected_subjects: set[RowKey] = set()
     # Why each subject the loop wrote no fresh row for has none, declared by the branch that wrote nothing
     # (RM394): the carry-forward's report names the reason per group, so a subject a link answered is
     # never described as one nobody could ask. A `rederive_words.CARRY_REASONS` member.

@@ -37,8 +37,8 @@ from just_dna_format.alleles import parsimony_reduce as parsimony_reduce
 from just_dna_format.alleles import split_genotype as split_genotype
 from just_dna_format.alleles import strand_flip_explains as strand_flip_explains
 from just_dna_format.base import derive_variant_key as derive_variant_key
-from just_dna_format.base import merge_key as merge_key
 from just_dna_format.binning import HeteroplasmyRow as HeteroplasmyRow
+from just_dna_format.keys import merge_key as merge_key
 from just_dna_format.layout import atomic_writer as atomic_writer
 from just_dna_format.manifest import VerificationRecord as VerificationRecord
 from just_dna_format.normalize import now_utc_iso as now_utc_iso
