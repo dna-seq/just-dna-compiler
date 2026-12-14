@@ -3725,6 +3725,43 @@ with operands, plus a new row type or table only where needed. Rejected: a stand
 facts block, the bolt-on to `meta.csv` the pm offered (number, sum combiner, intercept row, link, model id), and
 enumerating genotype combinations. A design read from a second model (Fable) was asked for.
 
+**The shape, the pm's defaults (2026-12-14), after a Fable read and a GPT-6.3 Astra advisor pass; the person accepted
+the split, outcomes in `meta.csv` and coefficients in a new table, as the trade-off.** Not built until the person
+says go or vetoes a line.
+- **`meta.csv` states the outcome.** New optional columns `phenotype` (the class label, e.g. blue), `phenotype_hpo_id`
+  (HP:0000635 where one exists), `link` and `versus` (the reference class). `phenotype` joins the row key only when
+  stated (`@absent-is-not-different`); `phenotype_hpo_id` stays out of it. A new member, `model_terms[model=X]`, takes
+  exactly one model binding and no other filter. Its rows join their terms on `(model, phenotype)`, never by ordinary
+  existential expansion, which would hand blue intermediate's coefficients.
+- **`model_terms.csv` holds the numbers**, one row per coefficient: `model`, `phenotype`, the locus by `rsid` or
+  `chrom`+`start` (optional `ref`/`alts`, stamped `variant_key`, as `HaplotypeRow` names a defining variant),
+  `effect_allele`, `covariate` (`constant` for the intercept), `coefficient`. **A term names its locus directly,
+  never through a `variants[...]` selector**: a selector matches authored `variants.csv` rows, so a 540-variant score
+  would force 540 manufactured annotation rows, each with its `studies.csv` link. It is a lead table, so a model-only
+  module is valid. Name: `model_terms`, which names the row grain and leaves `models.csv` free for model-level facts
+  and the bare word `terms` free (both checked unregistered).
+- **`link`, closed:** `multinomial_logit` (exactly one reference, its linear predictor zero, one softmax over the
+  group, one constant per non-reference class) and `identity` (a raw additive score). Plain `logit` is not offered:
+  it is ambiguous between one softmax and independent binary probabilities.
+- **The counted allele** is stated in the module build's forward frame, checked against resolution where injected,
+  withheld where ambiguous. It is never assumed to be ALT, the minor allele or REF (`@unknown-effect-allele`).
+- **Keys (D5, D6):** term key `(model, phenotype, variant_key, effect_allele, covariate)`, all normalized;
+  `coefficient` is payload, and two coefficients on one key are a duplicate. A coefficient is kept as an exact
+  canonical decimal for identity and `reverse`, with a derived `Float64` for arithmetic. A float alone loses digits
+  (`0.1234567890123456789` comes back `0.12345678901234568`).
+- **Compile:** `model_outcomes.parquet` and `model_terms.parquet`, never `meta.parquet`, so an old reader never shows
+  "blue" as an asserted finding. The scored rows keep their authored ordinal, so `reverse` re-interleaves them into
+  `meta.csv`.
+- **Consumer contract:** any missing input withholds the whole trait's prediction, naming the loci. Never a dropped
+  term, never a reference-filled genotype, never a renormalized remainder.
+- **No cheap `meta.csv` alteration replaces the table** (Astra's table of five, all refused): a per-member
+  coefficient mixes an operand into a statement, `&` is a conjunction with no arithmetic, and a member-less intercept
+  row would demote the required `members` (P8).
+- **RM16, two birds:** its authored-weight half is this table (link `identity`, no constant; the 540-variant
+  supplement is 540 `model_terms` rows), so RM16's own entry narrows to calibration: the reference distribution
+  (keyed by model, population and reference version) and a published percentile mapping. Those are additive
+  later, without a second coefficient table. `pgs.csv` is untouched; a custom score never mints a PGS id.
+
 **Sized (the pm, 2026-12-14): a minor, the even minor after 0.12, on desk [#777](https://github.com/fogbank-isles/desk/issues/777)'s default.** A new authored table is a
 feature that needs the maintainer's decisions, so tic/tac sends it to an even minor and never to 0.13. It is also a new
 table kind, which the smaller-minors rule (2026-11-15, the pm's reading: "no new table kind") excludes, so the
