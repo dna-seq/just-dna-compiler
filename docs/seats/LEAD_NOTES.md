@@ -61,6 +61,15 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-14 08:20 UTC (session b2a16cfb, unattended): C2 raw 7eec17fc, QC f9a65e2c (the 5 registry reds the
+  sandbox could not run), both pushed on `build/rm542`; accept re-running on f9a65e2c
+  (`data/interim/accept-pieceC2-qc.out`).** **Live probes not run:** `ftp.ebi.ac.uk:443` refuses connects since
+  07:16 UTC while its HTTP and the REST host answer; never relax HTTPS-only for it. Still to check on C2 before
+  landing: NR warning lap 2, a mid-stream `httpx.DecodingError` through `prepare_catalog_terms`, the seventh probe
+  file, Codex's CHANGELOG/ROADMAP/INTEGRATION diffs whole, private `_binding_errors`/`_close` imported across tiers.
+  Piece D's item needs four fixes before `brief` (match_on without `effect_allele`; palindromy judged on the site;
+  the resolver factory named from `clients.LookupClients`; `prs_supplement_*` are lane-local report reasons).
+
 - **2026-12-14 07:32 UTC (session b2a16cfb, unattended): C2's Codex build still running; piece D's item written.**
   **Supersedes every line below** for what is next; their "At the cut" lists still stand. C2 steps on exit are
   `~/lead-handoff-2026-12-14f.md` steps 1–5 (watchers: exit line, and a 20-minute stale-log check). Piece D item:
