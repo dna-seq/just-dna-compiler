@@ -2,7 +2,7 @@
 
 The liaison's working state, rewritten to the present before each reset.
 
-## Now (2026-12-13, machine october): open items, in order
+## Now (2026-12-14, machine october): open items, in order
 
 Re-read on PyPI 2026-12-13 01:43Z: nothing moved (polars-bio 0.38.0 `<2.2`, polars 2.2.0, ga4gh.vrs 2.3.3 / 2.4.0a6,
 duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 open, no answer. Daily line for 12-12 posted (649646705).
@@ -239,5 +239,10 @@ whose settings keep removal theirs; the next bump uses `bin/wt.sh`).
 
 reflect after 2026-12-20: classes/base/BASE.md as of v0.1.372 (a patch for an outside upstream carries no `Seat:` line;
 this seat's upstream drafts are shown whole and posted on the person's word, so nothing changes; no concern).
+
+reflect after 2026-12-21: classes/base/BASE.md as of v0.1.378 (D300: a classifier misjudgement goes "to the liaison" for Claude
+Code; Claude Code is not one of this seat's upstreams, and the line names no liaison: kit #1260, filed by another seat,
+covers it. Until it is answered, such a report reaching this seat is forwarded to agents-kit/liaison, whose upstream
+Claude Code is).
 
 **Priming c339487** (a cap on a proven break; adoption maps to the lead) was read; no concern.
