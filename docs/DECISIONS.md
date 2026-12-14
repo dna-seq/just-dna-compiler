@@ -68,3 +68,16 @@ digest of the spelling. Rejected: keeping a key as authored and canonicalizing o
 It's programmers abc on keying"). The class had fired per site at least seven times before (RM214, RM215, RM270,
 RM273, RM363, RM375, RM454), each fixed where it fired. So the rule stays out of `CONSTITUTION.md`, and RM543 also
 ships a CI test that walks every key field and asserts that two spellings of one value give one key.
+
+## D6 — a key is built only from normalized types, and a static type check refuses anything else (2026-12-14)
+
+The person, in the pm's chat, amending D5's means: "In code, make some middleware/decorator for anything that is
+keyed upon and add I dunno, derivative types? Ie NormalizedFloat etc, if something goes intodecorator that is not of
+Normalized class derivative, it's caugt statically, buld-time by linter, even pre-tests. Proper typing saves lives".
+So every key and stamped identity is built through one keying layer (a decorator or a key builder) whose parameters
+accept only normalized types (`NormalizedFloat`, a canonical genotype, a canonical rsID and so on), each constructed
+only by its column's normalizer. A raw `str` or `float` passed to it is a type error, and a static type checker run
+in CI before the tests refuses it. CI runs `ruff` only today, so the type-check gate is part of this. Why: D5 written
+as a rule is still remembered rather than enforced, and the class fired seven times. Rejected: the runtime CI test
+D5 named as the guard, which is kept but is no longer the primary gate, since it catches a missing normalizer only
+for the spellings it tries. Amends D5. Built by the lead as part of RM543 on `0.12`.
