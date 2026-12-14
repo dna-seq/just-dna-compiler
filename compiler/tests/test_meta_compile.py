@@ -925,3 +925,11 @@ def test_a_0_8_table_with_one_key_spelled_two_ways_is_refused(tmp_path: Path) ->
         + '"variants[variant_key=rs9536314, genotype=g/t]",,,,One again.,,,,,,,,\n'
     )
     assert not compile_module(_module(tmp_path / "spec", meta), tmp_path / "out").success
+
+
+def test_a_genotype_in_two_cases_on_variants_csv_warns_and_still_compiles(tmp_path: Path) -> None:
+    # Both spellings validate (the grammar is case-insensitive) and the refusal keys the stored cell (P3).
+    variants = _VARIANTS + "rs3184504,12,111446804,C,T,c/t,protective,One C allele again.,SH2B3,,T\n"
+    result = _compile(_module(tmp_path / "spec", variants=variants), tmp_path / "out")
+    assert _codes(result).get("duplicate_row_by_spelling") == 1
+    assert any("from 1.0 this is a compile refusal under strict" in w for w in result.warnings)

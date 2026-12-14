@@ -7,6 +7,7 @@ from typing import Any, NamedTuple
 
 from just_dna_format.base import ConclusionRegisters, derive_variant_key
 from just_dna_format.findings import CodedWarning
+from just_dna_format.keys import row_key
 from just_dna_format.spec import VariantRow
 from just_dna_format.vrs import (
     builds_containing_position,
@@ -121,6 +122,9 @@ def _cross_validate_variants(variants: list[VariantRow]) -> tuple[list[str], lis
                 key_refs[key] = row.ref
 
     seen_keys: set[tuple[str, str]] = set()
+    # D9 (RM543): `variants.csv` predates 0.8, so its refusal keys the stored cells (P3) and a genotype written
+    # `a/g` beside `A/G` compiles; the canonical key sees one row twice and warns, refused under strict at 1.0.
+    canonical_first: dict[Any, tuple[str, str]] = {}
     # As with key_refs above, only a stated value can disagree. A repeated (variant, genotype)
     # already refuses the compile; name the conflicting register only when the claim also matches.
     stated_wordings: dict[tuple[str, str, str, str | None, str], str] = {}
@@ -128,6 +132,18 @@ def _cross_validate_variants(variants: list[VariantRow]) -> tuple[list[str], lis
         key = (row.variant_key, row.genotype)
         if key in seen_keys:
             errors.append(f"Duplicate (variant, genotype): ({row.variant_key}, {row.genotype})")
+        else:
+            first = canonical_first.setdefault(row_key(row, ("variant_key", "genotype")), key)
+            if first != key:
+                warnings.append(
+                    CodedWarning(
+                        "duplicate_row_by_spelling",
+                        f"variants.csv: the rows keyed {first} and {key} are one key spelled two ways (a key "
+                        f"compares each value in its canonical form: case, unphased allele order, number form, "
+                        f"a vocabulary's separator). Both compile today; from 1.0 this is a compile refusal "
+                        f"under strict. Keep one row, or make the rows differ in a key column.",
+                    )
+                )
         seen_keys.add(key)
         for name in ConclusionRegisters.model_fields:
             wording = getattr(row, name)
