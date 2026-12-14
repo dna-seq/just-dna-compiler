@@ -346,3 +346,27 @@ def test_the_authors_csv_is_never_truncated_in_place() -> None:
         ]
         assert not truncating, f"{name} writes the author's file in place: {truncating}"
         assert "atomic_writer" in inspect.getsource(getattr(draft, name))
+
+
+def test_a_re_draft_matches_a_row_the_author_spelled_another_way(tmp_path: Path) -> None:
+    # RM543 (D5): the covered-set compares in key form, so `chr12` and `RS…` in the file name the drafted row.
+    (tmp_path / "variants.csv").write_text(
+        "rsid,chrom,start,ref,genotype,state,conclusion\nRS1801133,chr1,11796321,G,A/G,risk,c\n",
+        encoding="utf-8",
+    )
+    drafted = PartialRow(
+        model=VariantRow,
+        cells={
+            "rsid": "rs1801133",
+            "chrom": "1",
+            "start": 11796321,
+            "ref": "G",
+            "state": "risk",
+            "conclusion": "c",
+        },
+        stubbed=("genotype",),
+        match_on=("rsid", "chrom", "start", "ref"),
+    )
+    report = append_partial_rows(tmp_path, "variants.csv", [drafted])
+    assert [o.status for o in report.outcomes] == ["already_present"]
+    assert len(_rows(tmp_path / "variants.csv")) == 1
