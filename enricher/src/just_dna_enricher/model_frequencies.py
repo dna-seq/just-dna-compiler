@@ -23,6 +23,8 @@ type Allele = tuple[str, int, str, str]
 
 @dataclass
 class FrequencyClaim:
+    """A term's stated `effect_allele_frequency`, with the placed alleles it may be compared against."""
+
     model: str
     effect: str
     frequency: float
@@ -31,6 +33,8 @@ class FrequencyClaim:
 
 @dataclass
 class ModelFrequencies:
+    """The model-term alleles the gnomAD pass must ask about, and the frequency claims to compare."""
+
     claims: list[FrequencyClaim] = field(default_factory=list)
     known: set[Allele] = field(default_factory=set)
     # Ordered hypotheses for a Catalog row with no published REF. Only a positive gnomAD
@@ -38,6 +42,7 @@ class ModelFrequencies:
     candidates: set[Allele] = field(default_factory=set)
 
     def differences(self, rows: list[FrequencyRow], dataset: str) -> list[str]:
+        """Each stated frequency gnomAD's global answer contradicts; an ambiguous placement withholds."""
         observed = {
             (r.chrom, r.start, r.ref, r.alt): r.allele_frequency
             for r in rows
@@ -84,6 +89,7 @@ def _placed(chrom: str | None, start: int | None, ref: str | None, alts: str | N
 def model_frequencies(
     spec: Path, resolution: list[ResolutionRow], client: GnomadClient | None, error: type[Exception]
 ) -> ModelFrequencies:
+    """Collect the authored and Catalog model terms' placed alleles and frequency claims (GRCh38 only)."""
     result = ModelFrequencies()
     authored = spec / "model_terms.csv"
     catalog = sidecar_path(spec, CATALOG_SCORE_TERMS_CSV, error=error)

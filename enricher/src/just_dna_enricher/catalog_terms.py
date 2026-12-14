@@ -38,6 +38,8 @@ _DOSAGES = ("dosage_0_weight", "dosage_1_weight", "dosage_2_weight")
 
 @dataclass
 class ScoreReport:
+    """One bound score's answer: its `scoring_digest` outcome, the reason, and the counts the run reports."""
+
     outcome: str = "unverifiable"
     reason: str = ""
     digest: str | None = None
@@ -48,6 +50,8 @@ class ScoreReport:
 
 @dataclass
 class CatalogTerms:
+    """The planned `catalog_score_terms.csv`: its rows, per-score reports, licence texts and the record."""
+
     path: Path
     rows: list[CatalogScoreTermRow] = field(default_factory=list)
     reports: dict[str, ScoreReport] = field(default_factory=dict)
@@ -173,6 +177,11 @@ def prepare_catalog_terms(
     client: PgsCatalogClient | None,
     error: type[Exception],
 ) -> CatalogTerms:
+    """Materialize each bound score's harmonized file for `build`, lossless or refused by name.
+
+    A score the Catalog could not serve, or whose file the model cannot hold, keeps its prior rows and is
+    `unverifiable` with its reason; `--offline` asks nothing. Writes nothing: `commit_catalog_terms` does.
+    """
     path = sidecar_path(spec, CATALOG_SCORE_TERMS_CSV, error=error)
     plan = CatalogTerms(path)
     bindings: list[PgsRow] = []
@@ -271,6 +280,7 @@ def _report(
 
 
 def commit_catalog_terms(plan: CatalogTerms, *, before_commit: Callable[[], object]) -> None:
+    """Write the planned table atomically, its licence rows inside the same commit, or nothing."""
     if nothing_to_write(plan.path, plan.rows) or not plan.changed:
         return
 

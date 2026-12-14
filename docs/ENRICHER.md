@@ -5694,6 +5694,20 @@ the PGS Catalog floor and each materialized score’s licence at C1’s `annotat
 `--use non-commercial` records the operator’s declaration for restricted scores. A consumer
 reading this verification member needs the 0.12 format vocabulary.
 
+Where it lives: `catalog_terms.py`. `prepare_catalog_terms` plans the table (a `CatalogTerms`, with
+one `ScoreReport` per bound score) and fetches nothing it does not need; `commit_catalog_terms`
+writes it, licence rows inside the commit. The download is `PgsCatalogClient.download_scoring_file`
+(staged through `.part`, transport failures as `PgsCatalogUnavailable`), and the NR line and the
+per-outcome lines go to the module's `catalog_terms.logger`. A score the Catalog cannot serve is the
+withhold, never a raise: `prepare_catalog_terms` catches the client's errors per score.
+
+The frequency compare lives in `model_frequencies.py`. `model_frequencies` collects the placed
+alleles of `model_terms.csv` and the GRCh38 Catalog terms (each a `model_frequencies.Allele`) into a
+`ModelFrequencies`, so the gnomAD pass asks about them, and its `ModelFrequencies.differences` names
+each `FrequencyClaim` that gnomAD's global answer contradicts. It withholds on an ambiguous placement,
+an absent global count or a multi-allelic counted REF, and labels an A/T or C/G disagreement
+strand-ambiguous without inferring a flip.
+
 ### The PGS Catalog — the fourth registry, and a licence that is per score (0.7, RM163)
 
 `pgs.csv` is a manifest of PGS Catalog accessions and `PgsRow` is *keyed* on `pgs_id`, so until 0.7
