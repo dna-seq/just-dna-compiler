@@ -105,7 +105,6 @@ _PGX_MODELS: dict[str, type[BaseModel]] = {
 _PGS_MODELS: dict[str, type[BaseModel]] = {"PgsRow": PgsRow}
 _SCORING_MODELS: dict[str, type[BaseModel]] = {
     "ModelTermRow": ModelTermRow,
-    "ScoreReferenceRow": ScoreReferenceRow,
 }
 
 # `sources.csv` is the one fact sidecar a HUMAN writes, so it belongs on the authoring surface even
@@ -199,6 +198,7 @@ _AUTHORED_NON_KIND_MODELS: dict[str, type[BaseModel]] = {
     "OverrideRow": OverrideRow,
     "MetaRow": MetaRow,
     "ModelOrganismRow": ModelOrganismRow,
+    "ScoreReferenceRow": ScoreReferenceRow,
 }
 
 _ALL_MODELS: dict[str, type[BaseModel]] = {

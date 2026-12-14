@@ -31,6 +31,7 @@ from just_dna_format.overrides import (
     update_targets,
 )
 from just_dna_format.resolution import ResolutionRow
+from just_dna_format.scoring import ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import StudyRow, VariantRow
 from just_dna_format.verification import (
@@ -142,6 +143,8 @@ from just_dna_compiler.compiler.tables import (
     MODEL_ORGANISMS_PARQUET,
     OVERRIDES_CSV,
     OVERRIDES_PARQUET,
+    SCORE_REFERENCES_CSV,
+    SCORE_REFERENCES_PARQUET,
     SNP_CORE_PARQUETS,
     _build_table,
     _locate_sidecar,
@@ -946,6 +949,12 @@ def compile_module(
         model_organism_df = _build_table(model_organism_rows, ModelOrganismRow, module_name)
         model_organism_df.write_parquet(output_dir / MODEL_ORGANISMS_PARQUET, compression=compression)
         table_rows[MODEL_ORGANISMS_PARQUET] = model_organism_df.height
+
+    reference_rows = non_kind[SCORE_REFERENCES_CSV][0]
+    if reference_rows:
+        reference_df = _build_table(reference_rows, ScoreReferenceRow, module_name)
+        reference_df.write_parquet(output_dir / SCORE_REFERENCES_PARQUET, compression=compression)
+        table_rows[SCORE_REFERENCES_PARQUET] = reference_df.height
 
     frequency_rows: list[FrequencyRow] = fact_rows.get(FrequencyRow, [])
     gene_metrics_rows: list[GeneMetricsRow] = fact_rows.get(GeneMetricsRow, [])

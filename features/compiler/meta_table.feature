@@ -51,3 +51,27 @@ Feature: The meta-table's members and what they match
     # one-member allele_function row is checked against the diplotypes it reaches by containment too. A
     # reached row stating no drug, or a meta row stating none, is unknown and adds nothing. Never a
     # refusal and nothing is withheld: the expansion is unchanged, only the pairing is named.
+
+  # source: compiler/src/just_dna_compiler/compiler/allele_checks.py
+  # anchor: _term_alleles
+  @code:model_term_strand_ambiguous @actionable @both_modes @parity
+  Scenario: a complementary allele pair has no training frequency
+    Given a locus term with effect allele A and other allele T and no effect-allele frequency
+    When the module is compiled
+    Then one warning contains "strand-ambiguous term(s) lack" and the number of affected terms
+
+  # source: compiler/src/just_dna_compiler/compiler/scoring.py
+  # anchor: _deprecated_floors
+  @code:match_rate_floor_deprecated @actionable @both_modes @parity
+  Scenario: a Catalog binding still states its count floor
+    Given a pgs.csv row with both coverage floors
+    When the module is compiled in strict mode
+    Then it succeeds and warns that "match_rate_floor is removed at 1.0"
+
+  # source: compiler/src/just_dna_compiler/compiler/allele_checks.py
+  # anchor: _term_alleles
+  @code:positional_identity_contradicted @actionable @ladder @parity
+  Scenario: an authored term ALT contradicts the resolved allele set
+    Given a model term whose authored alternate allele occurs at none of its resolved loci
+    When the module is validated or compiled
+    Then best effort warns and strict refuses the contradicted allele

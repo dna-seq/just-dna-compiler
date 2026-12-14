@@ -40,12 +40,14 @@ from typing import Any, NamedTuple
 
 import polars as pl
 from just_dna_format.findings import CodedWarning
+from just_dna_format.keys import cell_key
 from just_dna_format.manifest import MetaSelectorCount
 from just_dna_format.meta import (
     LOCUS_TABLES,
     META_FACT_COLUMNS,
     META_FINDING_COLUMNS,
     META_MEMBER_TABLES,
+    MODEL_TERMS_MEMBER_TABLE,
     MetaMember,
     MetaRow,
     allele_bearing,
@@ -152,7 +154,7 @@ def member_tables(variants: list[Any], kind_rows: Mapping[str, list[Any]]) -> di
     """The rows each member table holds, keyed by the name a member uses (`variants`, not the file)."""
     return {
         name: (variants if name == "variants" else list(kind_rows.get(f"{name}.csv") or []))
-        for name in _TABLE_ORDER
+        for name in (*_TABLE_ORDER, MODEL_TERMS_MEMBER_TABLE)
     }
 
 
@@ -268,6 +270,8 @@ def _outranks(a: _Candidate, b: _Candidate, rows: list[MetaRow]) -> bool:
     maintainer, 2026-11-04). Otherwise the rank decides, between candidates reaching the same way.
     """
     ra, rb = rows[a.meta], rows[b.meta]
+    if ra.link is not None or rb.link is not None:
+        return False
     if (ra.members_key, ra.trait_efo_id) == (rb.members_key, rb.trait_efo_id) and _refines(
         _scope(ra), _scope(rb)
     ):
@@ -348,7 +352,7 @@ def _resolve(
     diplotypes = tables.get("diplotypes") or []
     by_gene = _diplotypes_by_gene(diplotypes)
     for index, row_members in enumerate(members):
-        if len(row_members) != 1:
+        if rows[index].link is not None or len(row_members) != 1:
             continue
         (member,) = row_members
         table = _TABLE_ORDER.index(member.table)
@@ -450,6 +454,26 @@ def build_meta(rows: list[MetaRow], tables: dict[str, list[Any]], tier_scale: st
         for position, (authored, text) in enumerate(zip(row_members, texts, strict=True)):
             member = authored.as_stored()
             table_rows = tables.get(member.table) or []
+            if row.link is not None:
+                handle = dict(member.conditions)["model"]
+                phenotype = cell_key(MetaRow, "phenotype", row.phenotype)
+                row_matches.extend(
+                    MetaMatch(position, member.table, k, _key(term))
+                    for k, term in enumerate(table_rows)
+                    if cell_key(type(term), "model", term.model) == handle
+                    and (
+                        row.link == "identity"
+                        or cell_key(type(term), "phenotype", term.phenotype) == phenotype
+                    )
+                )
+                reference = row.link == "multinomial_logit" and row.versus is None
+                if not row_matches and not reference:
+                    warnings.append(
+                        CodedWarning(
+                            "meta_selector_matches_nothing", _matches_nothing(index, text, member.table)
+                        )
+                    )
+                continue
             locus = dict(member.conditions).get("variant_key")
             positions = (
                 by_key.setdefault(member.table, _variant_key_index(member.table, table_rows)).get(locus, [])

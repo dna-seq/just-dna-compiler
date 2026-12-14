@@ -764,6 +764,16 @@ masquerading as a mismatch.
 
 ## The compile pipeline
 
+A local score compiles from `model_terms.csv` and its outcome rows in `meta.csv`. The terms are a
+lead table. Each coefficient has a row in `model_terms.parquet`, in authored order. Coefficients
+and effect-allele frequencies use Float64. The shared `names_locus` predicate admits locus terms
+to positional resolution, placement counts and VRS lookup. A term’s gene joins the module’s gene
+scope. The compiler can fill the term’s coordinate and reference base.
+It preserves the authored ALT and counted allele, and freezes the identity columns the author supplied
+so reverse can recover the original row. A constant participates only in its class equation.
+An optional `score_references.csv` compiles to `score_references.parquet` in authored order and
+reverses with its citations. A distribution alone cannot lead a module.
+
 **A file the compiler has no meaning for is ignored, and that is a contract** (S16). A spec directory
 may carry a README (every `reference_examples/` module does), curation notes, or a publisher's receipt
 recording the identity a registry stamps — those keys cannot live in `module_spec.yaml`, where
@@ -1697,6 +1707,35 @@ contradiction alone (RM380 corrected the refusal sentence, which still gave the 
 
 ## The meta-table (0.8) — expansion, precedence and the two parquets
 
+A scored row has one member, `model_terms[model=X]`, and declares its link. Its authored ordinal
+stays in `meta.parquet`. Its selector count measures joined terms, including the constant. The
+ordinary existential expansion and precedence rules apply only to unscored statements. A scored
+outcome contributes no row to `meta_resolved.parquet`. The consumer evaluates the model.
+
+* Model handles and class labels compare by their canonical keys. All outcomes of a model agree on
+  `link`, `trait_efo_id`, `sex`, `drug`, `training_ancestry` and `weight_coverage_floor`.
+* A multinomial model has one reference outcome with empty `versus`. Every other outcome names it
+  in `versus` and joins the terms for its own phenotype, exactly one constant and at least one locus.
+  The reference has no terms and its zero selector count is expected. Any other empty join warns.
+  An identity model has one outcome and joins every term of its model. Its terms leave phenotype and
+  covariate empty.
+* Each local model's terms and outcomes must name one another. A zero coefficient is reserved for a
+  deletion on a Catalog-bound model. Once placed, a local class equation may name each chromosome
+  and start only once, including when one term was authored by rsID and another by position.
+* Resolution uses the counted allele to select a hosting locus. The compiler checks the effect allele
+  and each authored REF and ALT against the union of the key's resolved alleles. A known mismatch
+  warns in best effort and refuses in strict. Missing placement withholds a position-based judgement.
+  At a biallelic A/T or C/G site the compiler warns if the term lacks an effect-allele frequency.
+  It reads the authored allele pair first, then the resolved pair where available.
+* Published reference groups name an identity outcome. Within each model, ancestry and cohort, mean
+  and standard deviation must occur together, and quantile values must be non-decreasing in level.
+  A placed X (including PAR), Y or MT term rules out a published distribution for that model. Sex
+  and X dosage coding need additional reference columns.
+* For a Catalog score using the 0.12 scoring columns, rows sharing its PGS id must agree on model,
+  scoring digest, training ancestry and both floors. One model handle binds at most one PGS id.
+  Its outcome rows take training ancestry and the weight floor from `pgs.csv`. A binding allows
+  an outcome to name a model with no local terms. Legacy rows retain their per-trait facts.
+
 `meta.csv` (RM28, RM323, RM324, RM327's rows, RM330's `sex`, and `drug`) maps a member set to a finding and/or the
 per-locus facts; the grammar and the model are in [SCHEMAS.md § The meta-table](SCHEMAS.md#the-meta-table-08--metacsv).
 The compiler's part is to **expand every member into the rows it matches**, so a consumer evaluates no
@@ -1984,7 +2023,7 @@ plus each authored table that is not a kind (`overrides.csv` since 0.7, RM124; `
 ```
 weights  annotations  studies                                    ← the SNP core
 activity_phenotype  copynumbers  repeat_alleles  heteroplasmy
-haplotypes  allele_function  diplotypes  pgs  pharm_variants      ← the table kinds
+haplotypes  allele_function  diplotypes  pgs  pharm_variants  model_terms   ← the table kinds
 frequencies  gene_metrics  literature  gene_validity
 clinical_assertions  gwas_effects
 clin_sig_concordance  clin_sig_authority_calls  expression_effects
@@ -1993,6 +2032,7 @@ sources                                                           ← the licenc
 overrides                                                         ← the authored overlay (0.7)
 meta  meta_resolved                                               ← the meta-table (0.8); not lead tables
 model_organisms                                                   ← the model-organism table (0.8, RM335); not a lead table
+score_references                                                  ← published score distributions
 ```
 
 **It is not digest order, and this section said it was.** `artifact_digest` sorts the listing by name
@@ -2003,7 +2043,7 @@ late it sits in the tuple. What the position does govern is the order a consumer
 listing, not the hash; what keeps an already-published digest still is that the module has no such
 file at all.
 
-Thirty names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
+Thirty-two names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
 per table kind — which is the publisher's *is this a module* rule and what discovery probes.
 
 **The per-parquet column lists are deliberately not reproduced here.** They are derivable from the
@@ -2020,11 +2060,11 @@ including which columns the compiler stamps rather than reads, is in
   leaves the SNP core's bytes untouched (an explicit test). **It is public because the publisher tier
   has to agree with it**: `just_dna_enricher.upload` derives its allow-patterns from this tuple, after a
   hand-kept copy covering three of the sixteen names silently dropped the rest at upload (S35/RM89).
-  `LEAD_PARQUETS` beside it names the ten that carry a module's own annotation rows — `weights` plus the
-  nine 0.4 families — which is the publisher's "is this a module" rule and what discovery probes.
+  `LEAD_PARQUETS` beside it names the parquets that carry a module's own annotation rows, including
+  `model_terms.parquet` since 0.12. Discovery and the publisher use this roster to identify a module.
 - **`_INPUT_FILES`** (feed `manifest.inputs`, raw-bytes hashed): `module_spec.yaml` + `variants.csv` +
-  `studies.csv` + the 9 table-kind CSVs + `overrides.csv` (0.7 — every row of it is written by a
-  human, which is what puts it here) + `meta.csv` and `model_organisms.csv` (0.8) — the authored
+  `studies.csv` + the 10 table-kind CSVs + `overrides.csv` (0.7 — every row of it is written by a
+  human, which is what puts it here) + `meta.csv` and `model_organisms.csv` (0.8) + `score_references.csv` (0.12) — the authored
   surface, and the reason only the *other* files gained a second legal name and location in 0.6. **`resolution.csv` is deliberately NOT here** (nor in
   `ARTIFACT_PARQUETS`) — it is a multi-producer artifact hashed only by the normalized `resolution_signature`
   (a raw-bytes hash would be unstable across enricher/human/reverse producers). Every derived-fact
@@ -2093,6 +2133,13 @@ the concrete form of the standing rule: never derive an emitted row or a manifes
 `set`/`dict` iteration or from `mode()`/`unique()` without an explicit sort or tie-break.
 
 ## Warning texts a consumer keys on
+
+### Scored models (0.12, RM542)
+
+| Code | Pinned fragment | Meaning in both modes |
+|---|---|---|
+| `model_term_strand_ambiguous` | “strand-ambiguous term(s) lack effect_allele_frequency” | One warning counts the terms whose strand cannot be distinguished by their two bases. |
+| `match_rate_floor_deprecated` | “match_rate_floor is removed at 1.0” | One warning counts PGS rows using the count floor. Use `weight_coverage_floor`. Where both are stated the weight floor applies. Strict accepts the deprecated column. |
 
 ### Panel provenance (0.10, RM265)
 
@@ -2930,6 +2977,8 @@ modules silently vanishing from a catalogue.
 
 | 0.3 / 0.4 feature | Validated | Materialized (→ parquet) | Computed / derived | Status |
 |---|---|---|---|---|
+| Local score terms and outcomes | Model facts, equations, alleles and placed-locus uniqueness | `model_terms.parquet` and `meta.parquet` | Positional fill, VRS columns and per-outcome term counts | Local models, 0.12 |
+| Published score distributions | Identity model, reference ploidy and grouped statistics | `score_references.parquet` | Authored statistics | 0.12 |
 | `direction` (`VariantRow`) | ✅ full vocab | ✅ `weights.parquet` — the **authored** value only, never a derivation | ✅ **Python read-time only**: `effective_direction` / `upgraded()` from `state`(+`weight`) | complete — but read the two cells apart: a `state`-only module ships an empty column |
 | `stat_significance` (`VariantRow`, `StudyRow`) | ✅ full vocab | ✅ authored value only | ✅ Python read-time, derived from `state` (not inferred from `p_value`) | complete, same split as `direction` |
 | `effect_size` (`VariantRow`, `StudyRow`) | ✅ float | ✅ | — | complete |

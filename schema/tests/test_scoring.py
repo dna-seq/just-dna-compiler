@@ -78,10 +78,14 @@ def test_term_surface_and_coefficient_payload() -> None:
         "coefficient",
         "effect_allele_frequency",
         "variant_key",
+        "authored_ident",
     )
     assert ModelTermRow._KEY_FIELDS == ("model", "phenotype", "variant_key", "effect_allele", "covariate")
     # `alts` is authored on a term (the pm's just-prs survey, repair 3); only the identity is stamped.
-    assert set(ModelTermRow.model_fields) - set(authored_field_names(ModelTermRow)) == {"variant_key"}
+    assert set(ModelTermRow.model_fields) - set(authored_field_names(ModelTermRow)) == {
+        "variant_key",
+        "authored_ident",
+    }
     cells = {"model": "local", "chrom": "15", "start": 0, "effect_allele": "a", "effect_allele_frequency": 1}
     one, other = [
         ModelTermRow.model_validate({**cells, "coefficient": spelling}) for spelling in ("0.50", "0.5")

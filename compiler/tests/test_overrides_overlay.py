@@ -342,11 +342,12 @@ def test_the_overlay_parquet_is_registered_last_and_it_is_absence_that_protects_
     """
     # Last until 0.8, which appended the meta-table's pair and the model-organism table after it, for the
     # same reason.
-    assert ARTIFACT_PARQUETS[-4:] == (
+    assert ARTIFACT_PARQUETS[-5:] == (
         "overrides.parquet",
         "meta.parquet",
         "meta_resolved.parquet",
         "model_organisms.parquet",
+        "score_references.parquet",
     )
 
     entries = [

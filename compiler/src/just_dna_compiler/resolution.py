@@ -16,7 +16,7 @@ Since 0.8 the parity holds when the table records no `vrs_id`: the ids it does r
 """
 
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from just_dna_format.alleles import (
@@ -31,6 +31,7 @@ from just_dna_format.alleles import (
 from just_dna_format.base import derive_variant_key
 from just_dna_format.findings import CodedWarning
 from just_dna_format.resolution import ResolutionRow, authored_coordinate_key, split_source_loci
+from just_dna_format.scoring import ModelTermRow
 from just_dna_format.spec import VariantRow
 from just_dna_format.vocab import RSID_PATTERN
 from just_dna_format.vrs import normalize_chrom, par_partner, split_vrs_ids
@@ -424,6 +425,16 @@ class PositionalFill:
     undecided: list[str] = field(default_factory=list)
 
 
+def names_locus(row: object) -> bool:
+    """Positional rows participate in placement unless they explicitly name a covariate.
+
+    A legacy gene-only heteroplasmy row still needs its established joinability diagnosis.
+    Parquet readers pass mappings; the fill and subject collectors pass parsed models.
+    """
+    covariate = row.get("covariate") if isinstance(row, Mapping) else getattr(row, "covariate", None)
+    return covariate is None
+
+
 def resolve_positional_rows(
     rows: list[object],
     resolution: dict[str, list[ResolutionRow]],
@@ -463,12 +474,14 @@ def resolve_positional_rows(
     module rather than joining rows this tier cannot re-derive an identity for.
     """
     report = PositionalFill()
-    for row in rows:
+    for row in filter(names_locus, rows):
         loci = usable_loci(resolution.get(getattr(row, "variant_key", None) or ""), genome_build)
         fillable = [
             name
             for name in ("rsid", "chrom", "start", "ref", "alts")
-            if name in type(row).model_fields and getattr(row, name) is None
+            if name in type(row).model_fields
+            and getattr(row, name) is None
+            and not (name == "alts" and isinstance(row, ModelTermRow))
         ]
         # Deliberately **not** short-circuited on `not fillable`. A fully-populated row has nothing to
         # fill and can still contradict the table it is keyed into — reachable on `heteroplasmy.csv`,
@@ -513,8 +526,11 @@ def _stated_allele(row: object) -> str | None:
     A `PharmVariantRow` states a `genotype` (optional, so it really can be absent), a `HaplotypeRow`
     states its defining `allele`, and a `HeteroplasmyRow` states neither. Reading the two field names
     rather than branching on the model keeps this agreeing with `enrich.collect_subjects`, which
-    feeds the identical pair into the identical predicate.
+    feeds the identical pair into the identical predicate for those tables. A scoring term adds its
+    counted effect allele to the same hosting test.
     """
+    if isinstance(row, ModelTermRow):
+        return row.effect_allele
     return getattr(row, "genotype", None) or getattr(row, "allele", None)
 
 

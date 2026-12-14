@@ -7,7 +7,6 @@ from pydantic import Field, ValidationInfo, field_validator, model_validator
 from just_dna_format.base import (
     CASE_INSENSITIVE_ALLELE,
     AuthoredModel,
-    derive_variant_key,
     since,
     stamped_identity_field,
     vocabulary,
@@ -113,6 +112,13 @@ class ModelTermRow(AuthoredModel):
         "Frozen locus identity derived from rsid or chrom, start and ref.", first_seen="0.12.0"
     )
 
+    authored_ident: list[str] | None = stamped_identity_field(
+        "Which identity columns the author supplied. Reverse emits this shape after positional fill.",
+        first_seen="0.12.0",
+    )
+    _KEY_INCLUDES_ALTS: ClassVar[bool] = False
+    HAPLOTYPE_NAME_COLUMNS: ClassVar[tuple[str, ...]] = ()
+
     _frequency = field_validator("effect_allele_frequency")(validate_unit_double)
 
     @field_validator("coefficient")
@@ -158,7 +164,6 @@ class ModelTermRow(AuthoredModel):
             ):
                 if getattr(self, name) is not None:
                     raise ValueError(f"a constant row cannot state {name}")
-            self.variant_key = None
         else:
             if self.rsid is None and (self.chrom is None or self.start is None):
                 raise ValueError("a model term needs rsid or chrom + start, or covariate=constant")
@@ -177,7 +182,6 @@ class ModelTermRow(AuthoredModel):
                         f"effect_allele {self.effect_allele!r} is neither ref {self.ref!r} nor one of alts "
                         f"{self.alts!r}"
                     )
-            self.variant_key = derive_variant_key(self.rsid, self.chrom, self.start, self.ref)
         return self
 
 
