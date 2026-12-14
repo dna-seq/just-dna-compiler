@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Protocol
 
 from just_dna_compiler.compiler import load_csv_rows, load_overlay
+from just_dna_format.keys import RowKey, merge_key
 from just_dna_format.layout import (
     SOURCES_CSV,
     SidecarCollision,
@@ -1391,10 +1392,11 @@ def merge_sources_csv(rows: list[SourceRow], path: Path, existing: list[SourceRo
 
     Sorted by (source, layer) so the emitted order is deterministic (Principle 7).
     """
-    merged: dict[tuple[str, str], SourceRow] = {(r.source, r.layer): r for r in existing}
+    # Keyed through the keying layer (RM543): a hand-written `gnomAD` row and the pass's `gnomad` are one source.
+    merged: dict[RowKey, SourceRow] = {merge_key(r): r for r in existing}
     for row in rows:
-        merged.setdefault((row.source, row.layer), row)
-    out = [merged[key] for key in sorted(merged)]
+        merged.setdefault(merge_key(row), row)
+    out = sorted(merged.values(), key=lambda r: (r.source, r.layer))
     write_sources_csv(out, path)
     return out
 
