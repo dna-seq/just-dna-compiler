@@ -61,6 +61,21 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-14 05:58 UTC (session b41a0aad, unattended): piece C split, both item files written and on the overlay; RM547 building.**
+  **Supersedes the piece-C lines below.** C1 = format + compiler (the derived terms fact model, a class distinct from
+  `ModelTermRow`; `jdf1` frozen on its own field list rsid/chrom/start/effect_allele/other_allele/coefficient, canonical
+  per D5, pinned hex vectors; the could-not-run refusal on absent derived terms; overrides; the manifest block; analytic
+  references), tested on a hand-written derived CSV, no fetch. C2 = enricher (materializer, fetch, per-score licence
+  rows, the `jdf1` verification record, gnomAD compare). Files: `.worktrees/rm542/data/interim/pieceC1-item.md`,
+  `pieceC2-item.md`; overlay `pm/surveys` `lead/rm542/` (358a6525, 14a95d5e). **Source, my default (an a/b on how):**
+  live HTTPS EBI `…/Harmonized/<id>_hmPOS_<build>.txt.gz` per score, no cache lane in 0.12 (per-score
+  `academic_research_only` terms make a mirror a licence question), `--offline` = nobody-asked; a PGS lane and a
+  local-file input are residuals to file at C2's landing; tell the pm then. **Correction:** `catalog_identical` and the
+  effective-terms signature go on `ModuleManifest`, which is NOT `extra="forbid"`, so they are no old-reader break; the
+  breaks are new closed members (source layer, warning codes, the verification check). **Order:** RM547 lands on
+  `cut/0.12` first, then merge the cut into `build/rm542`, re-run, then `codex-build.sh brief` + `run` C1 (never beside
+  an accept). Watcher on RM547's log armed (task bo8uad1dw).
+
 - **2026-12-14 05:53 UTC (session 871d14de, unattended): piece B accepted green; RM547's Codex build running.** Accept on
   1f3a5fbc: suite, format, docs green, every touched file named. The dropped `test_existing_meta_artifact` passed by
   hand at 1f3a5fbc. **Piece B is done until landing** (A+B land with C..E). **pm chose RM547 B** (649850593): at
