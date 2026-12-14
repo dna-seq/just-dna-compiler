@@ -3805,6 +3805,31 @@ a bug. Fix repo-wide. All such items are to be normalized before hashing".
 
 **Residuals** none yet.
 
+## RM544 — the three packages are not type-checked, so `Any`, unhinted signatures and warnings ship unseen (D7)
+
+**Severity** medium · **Status** open — **a minor, 0.13** (filed by the lead 2026-12-14 on D7; placed in 0.13 by the
+person's D7) · **Owner** format, compiler, enricher · **Motivating case** D7 · *related* RM543, D6
+
+**What is wrong.** CI runs `ruff` only, and nothing type-checks `src`. The pm measured `mypy --strict` (no plugins) on
+`main`, 2026-12-14: **1,724 errors in 161 of 211 files**, by package 615 format, 144 compiler, 965 enricher; led by
+`arg-type` 579, `type-arg` 475, `dict-item` 137, `attr-defined` 107, `call-arg` 104, `no-untyped-def` 70. About 170
+lines name `Any`. D7, the person: "no yelows/warnings was my shipment rule for code quality".
+
+**The fix.**
+1. A strict static type check in CI before the tests, over the three `src` trees: mypy `--strict` with the pydantic
+   plugin (it may clear part of the `call-arg`/`arg-type` count, since pydantic constructors are what it types), no
+   `Any` (`disallow_any_explicit`, `disallow_any_expr` where workable, and an `Any` import refused), every signature
+   hinted. No baseline file (D7).
+2. No lint or runtime warning ships: the suite runs with warnings as errors once green.
+3. Built per package, smallest first, so each lands green on its own: compiler, then format, then enricher. RM543's
+   gate (D6) is the first slice, already in 0.12.
+4. CLAUDE.md states the shipment rule.
+
+**Estimate.** About 25 to 35 hours of build: compiler 3 to 4, format 8 to 10, enricher 14 to 20, re-measured after the
+plugin is on. A pass may split it into three items at the 0.13 start.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
