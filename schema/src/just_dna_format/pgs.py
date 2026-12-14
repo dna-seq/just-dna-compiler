@@ -29,7 +29,8 @@ from typing import ClassVar
 
 from pydantic import Field, field_validator
 
-from just_dna_format.base import AuthoredModel, since, vocabulary
+from just_dna_format.base import AuthoredModel, Companion, since, vocabulary
+from just_dna_format.scoring import validate_unit_double
 from just_dna_format.vocab import MULTI_SEP, VALID_SUPERPOPULATIONS, check_vocab, validate_finite
 
 PGS_ID_PATTERN: re.Pattern[str] = re.compile(r"^PGS\d+$")
@@ -51,6 +52,10 @@ class PgsRow(AuthoredModel):
     #: PGS reported against two traits — is not a false duplicate. Declared here so the compiler
     #: derives its dupe key from one place and `hints.key_fields` can name the columns (S48).
     _KEY_FIELDS: ClassVar[tuple[str, ...]] = ("pgs_id", "trait_efo_id")
+
+    _PAIRED_FIELDS: ClassVar[tuple[Companion, ...]] = (
+        Companion("scoring_digest", ("model",), "name the local model bound to this Catalog file"),
+    )
 
     pgs_id: str = Field(json_schema_extra=since("0.4.0"), description="PGS Catalog id, e.g. PGS000135")
     trait_efo_id: str | None = Field(
@@ -84,7 +89,8 @@ class PgsRow(AuthoredModel):
         default=None,
         description=(
             "Author-set variant-match floor in [0,1]; a score computed below it is invalid. Only the "
-            "floor lives in-module — the observed per-sample match rate is a measurement (consumer-side)."
+            "floor lives in-module — the observed per-sample match rate is a measurement (consumer-side). "
+            "Deprecated in 0.12 in favour of weight_coverage_floor, which applies where both are set, and removed at 1.0."
         ),
     )
     research_tier: str | None = Field(
@@ -97,6 +103,40 @@ class PgsRow(AuthoredModel):
             "licensing.csv row, which is the only thing the gate reads."
         ),
     )
+
+    model: str | None = Field(
+        default=None,
+        json_schema_extra=since("0.12.0"),
+        pattern=r"\S",
+        description="Local model handle bound to this PGS Catalog score.",
+    )
+    scoring_digest: str | None = Field(
+        default=None,
+        json_schema_extra=since("0.12.0"),
+        description="Versioned just-prs scoring_fingerprint, written v<N>:<64 lowercase hex>. "
+        "SHA-256 covers the version line followed by the sorted chromosome, position, "
+        "effect allele, weight(s) and other allele of the Catalog scoring rows.",
+    )
+    weight_coverage_floor: float | None = Field(
+        default=None,
+        json_schema_extra=since("0.12.0"),
+        description="Minimum matched share of total absolute model weight, excluding the constant. Empty means 1.0.",
+    )
+
+    _floor = field_validator("weight_coverage_floor")(validate_unit_double)
+
+    @field_validator("scoring_digest")
+    @classmethod
+    def _validate_scoring_digest(cls, value: str | None) -> str | None:
+        if value is None or re.fullmatch(r"v[1-9][0-9]*:[0-9a-f]{64}", value):
+            return value
+        if re.fullmatch(r"[0-9A-Fa-f]{64}", value):
+            raise ValueError(
+                "prefix just-prs's lowercase scoring_fingerprint with its SCORING_FINGERPRINT_VERSION (v1:)"
+            )
+        raise ValueError(
+            "scoring_digest must have the form v<N>:<64 lowercase hex> with a positive version and no leading zero"
+        )
 
     @field_validator("pgs_id")
     @classmethod

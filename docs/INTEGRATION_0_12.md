@@ -24,6 +24,12 @@ else.
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `rsid_served_without_placement` |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `rsid_currency_disagrees` |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `duplicate_row_by_spelling` |
+| `VALID_LINKS` (field binding `link`) | `identity` |
+| `VALID_LINKS` (field binding `link`) | `multinomial_logit` |
+| `VALID_COVARIATES` (field binding `covariate`) | `constant` |
+| `VALID_STATISTICS` (field binding `statistic`) | `mean` |
+| `VALID_STATISTICS` (field binding `statistic`) | `sd` |
+| `VALID_STATISTICS` (field binding `statistic`) | `quantile` |
 
 ### RM515: an rsID dbSNP serves without a placement is judged against the history snapshot
 

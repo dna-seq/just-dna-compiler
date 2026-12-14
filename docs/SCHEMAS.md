@@ -60,10 +60,11 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `spec` | Authored DSL — `ModuleSpecConfig`, `VariantRow`, `StudyRow` | `base`, `derive`, `identity`, `manifest`, `spelling`, `vocab` |
 | `binning` | Measure→phenotype binning rows (the binning table kinds) | `base`, `spec`, `spelling`, `vocab` |
 | `pgx` | PGx star-allele rows (the PGx table kinds) | `base`, `spec`, `spelling`, `vocab` |
-| `pgs` | `PgsRow` (PGS-Catalog-ID manifest) | `base`, `vocab` |
+| `scoring` | `ModelTermRow` and `ScoreReferenceRow` for published model coefficients and distributions | `base`, `spec`, `spelling`, `vocab` |
+| `pgs` | `PgsRow` (PGS-Catalog-ID manifest) | `base`, `scoring`, `vocab` |
 | `overrides` | `OverrideRow` + `OVERRIDABLE_TABLES` + `apply_overrides` — the 0.7 authored overlay over the covered derived tables (RM124); `overlay_key` puts an overlay's raw subject or member in its target column's key form (RM543) | `base`, `normalize`, `vocab`, and the covered derived row models |
 | `keys` | The keying layer (RM543, D5, D6): the normalized key types (`KeyText`, `KeyCompared`, `KeyVocab`, `KeyRsid`, `KeyVariant`, `KeyAllele`, `KeyNumber`, `KeyInt`, `KeyBool`, `RowKey`), their normalizers (`key_text`, `key_compared`, `key_rsid`, `key_variant`, `key_allele`, `key_number`, `key_int`, `key_bool`), `cell_key` (a column's rule, read off the model; free text case- and whitespace-folded, an ontology CURIE through `key_curie`), `key_of`, `row_key`, `merge_key` (a derived table's merge identity, every cell canonical, moved here from `base`), `render`, and `identity_spelling` with `IDENTITY_SPELLINGS` (how `content_signature` hashes a drug, lower-case). A raw value reaching `key_of` is a static type error that CI's key type gate refuses | `base`, `spelling`, `vocab` |
-| `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `canonical_value`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `keys`, `pgx`, `spec`, `vocab` |
+| `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `canonical_value`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `keys`, `pgs`, `pgx`, `scoring`, `spec`, `vocab` |
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
 | `signing` | Ed25519 private-key signing (over `artifact.digest`) | `integrity`, `manifest`, `cryptography` |
@@ -992,8 +993,11 @@ full duplicate key is `(variant_key, drug, genotype, phenotype_category, annotat
 
 **`PgsRow` → `pgs.csv`.** Required `pgs_id` (`^PGS\d+$`). Optional `trait_efo_id`, `note`, `group`,
 `training_ancestry?` (list, `VALID_TRAINING_ANCESTRY`), `training_cohort`, `match_rate_floor?` ([0,1]),
-`research_tier?` (`VALID_RESEARCH_TIERS`). A manifest of Catalog IDs — not authored per-variant weights
-(that is roadmap RM16).
+`research_tier?` (`VALID_RESEARCH_TIERS`), `model`, `scoring_digest` and `weight_coverage_floor`.
+The local `model` handle binds a Catalog score. Its optional `scoring_digest` prefixes just-prs's
+logical scoring fingerprint with its version (for example, `v1:` followed by 64 lowercase hex digits).
+The weight-based floor takes precedence when both floors are set. The count-based `match_rate_floor`
+is deprecated in 0.12 and scheduled for removal at 1.0.
 
 ## The consumer join contract — three states, and the one that gets collapsed
 
@@ -2269,7 +2273,7 @@ RM324's `tier`, RM327's per-trait judgements and RM330's `sex` condition (the ma
 A row's `members` cell is one or more members joined by `&` at bracket depth 0, each
 `table[column=value, column=value]`:
 
-- the member tables are `variants`, `diplotypes`, `pharm_variants` and `allele_function`
+- the existential member tables are `variants`, `diplotypes`, `pharm_variants` and `allele_function`
   (`META_MEMBER_TABLES`); `haplotypes.csv` defines alleles and is not one, and `studies.csv` is out of
   bounds;
 - a column is any authored column of that table, plus `variant_key`;
@@ -2291,7 +2295,7 @@ one-condition selector (the legacy tag) it is incomparable and a disagreeing fac
 
 ### The key, and what a row must say
 
-The key is `(members_key, trait_efo_id, sex, drug)`. `members_key` is stamped from `members`: members
+The key is `(members_key, trait_efo_id, sex, drug)` with `phenotype` appended where stated. `members_key` is stamped from `members`: members
 sorted, conditions sorted within each, so `A & B` and `B & A` are one key and are refused as a duplicate.
 Since 0.12 (RM543, D5) each value is in its column's canonical shape too (`canonical_value`, through
 `MetaMember.key`, `MetaMember.as_stored` and `MetaMember.swapped`): a closed vocabulary's declared member, a gene, drug or contig
@@ -2308,7 +2312,7 @@ written and is named by the matches-nothing finding. The cell itself stays verba
 there: the drug the statement is about. It is not a member condition: `diplotypes[drug=…]` selects the
 diplotype rows that carry that drug, while the row's `drug` scopes what the row itself says.
 
-A row must state at least one of `conclusion`, `direction`, `negatives`, `tier`, `age_of_action`,
+A row must state at least one of `conclusion`, `link`, `direction`, `negatives`, `tier`, `age_of_action`,
 `age_of_action_confidence` or `flags` (`REQUIRED_ANY_OF`). `trait_role` (closed: `mediator`; empty means
 the trait is an effect) needs `trait_efo_id`. `sex` is closed: `male`, `female`. `direction` is the shared
 vocabulary, and every member of a row stating one must fix an allele (`allele_bearing`, three-valued): a
@@ -2319,6 +2323,24 @@ withheld); anything else is `false` and refused. `tier` is open text graded on t
 `module_spec.yaml` names once as `tier_scale`; a `tier` with no scale is refused. `pmid` and `doi` follow
 the citing tables' rules: `MetaRow` inherits `spec.CitationPair`, so `pmid=NONE` makes `doi` mandatory
 (RM336).
+
+### Published prediction models (0.12)
+
+A scored outcome binds a single `model_terms[model=X]` member. Its `link` chooses the prediction
+scale (`VALID_LINKS`, checked by `validate_link`). For `multinomial_logit`, each row names its
+`phenotype`, optionally identified by one ontology CURIE in `phenotype_id`. Each equation names the
+reference class in `versus`, and the reference class leaves that cell empty. An `identity` link
+describes an additive score. Either can state sorted, unique `training_ancestry` and a
+`weight_coverage_floor`, the matched share of total absolute weight excluding the constant.
+An empty floor means full coverage. A multinomial model requires every term.
+
+`ModelTermRow` in `model_terms.csv` holds a coefficient per counted allele or an intercept
+(`covariate`, from `VALID_COVARIATES`). A locus term states its `effect_allele` and can carry its
+training frequency. `ScoreReferenceRow` in `score_references.csv` names the model and a published
+`statistic` from `VALID_STATISTICS`. A quantile states its probability level, and a standard
+deviation must be positive. Ancestry, cohort and citation identify the reference population and source.
+`canonical_double` rejects non-finite numbers and folds signed zero. `validate_unit_double` also
+checks that proportions fall in [0, 1].
 
 ### Precedence, from the conditions
 

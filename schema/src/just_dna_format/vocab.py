@@ -1620,6 +1620,12 @@ def validate_finite(value: float | None, field_name: str) -> float | None:
     return value
 
 
+def canonical_double(value: float | None, field_name: str) -> float | None:
+    """Store one finite IEEE-754 double, including one spelling for either sign of zero."""
+    validate_finite(value, field_name)
+    return 0.0 if value == 0.0 else value
+
+
 # ── What a release changed about compiled output (RM126) ────────────────────────────────────────
 # Principle 3, as amended 2026-08-21, lets a corrected derivation ship in any release but never
 # *silently*: each release declares its corrections, readable offline and without recompiling. These

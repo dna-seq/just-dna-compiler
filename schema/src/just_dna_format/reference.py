@@ -60,6 +60,7 @@ from just_dna_format.pgx import (
     PharmVariantRow,
 )
 from just_dna_format.resolution import ResolutionRow
+from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import (
     Defaults,
@@ -102,6 +103,11 @@ _PGX_MODELS: dict[str, type[BaseModel]] = {
     "PharmVariantRow": PharmVariantRow,
 }
 _PGS_MODELS: dict[str, type[BaseModel]] = {"PgsRow": PgsRow}
+_SCORING_MODELS: dict[str, type[BaseModel]] = {
+    "ModelTermRow": ModelTermRow,
+    "ScoreReferenceRow": ScoreReferenceRow,
+}
+
 # `sources.csv` is the one fact sidecar a HUMAN writes, so it belongs on the authoring surface even
 # though its row model is not an `AuthoredModel` (S21). Every other sidecar is produced by an
 # enricher pass, where omission costs an author nothing; this one the schema explicitly tells them to
@@ -201,6 +207,7 @@ _ALL_MODELS: dict[str, type[BaseModel]] = {
     **_BINNING_MODELS,
     **_PGX_MODELS,
     **_PGS_MODELS,
+    **_SCORING_MODELS,
     **_FACT_MODELS,
     **_AUTHORED_NON_KIND_MODELS,
 }

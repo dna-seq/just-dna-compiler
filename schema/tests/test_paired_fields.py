@@ -91,6 +91,7 @@ def test_a_statistic_with_its_method_still_loads() -> None:
 _BASE_ROWS: dict[str, dict[str, object]] = {
     "VariantRow": {"rsid": "rs1801133", "genotype": "C/T", "state": "risk", "conclusion": "x"},
     "StudyRow": {"rsid": "rs1801133", "pmid": "12345"},
+    "PgsRow": {"pgs_id": "PGS000135"},
     "MetaRow": {"members": "variants[rsid=rs1801133]", "conclusion": "x"},
     "MeasureBinRow": {"measure_kind": "repeat_count", "measure_min": 40, "conclusion": "x"},
     "ActivityPhenotypeRow": {"gene": "CYP2D6", "measure_min": 0, "measure_max": 0, "conclusion": "x"},
@@ -128,6 +129,10 @@ _SAMPLE: dict[str, object] = {
     "sample_unit": "individuals",
     "stratum": "sex",
     "stratum_level": "male",
+    "model": "local",
+    "scoring_digest": "v1:" + "ab" * 32,
+    "phenotype": "blue",
+    "phenotype_id": "HP:0000635",
     "trait_role": "mediator",
     "trait_efo_id": "EFO_0004611",
     "source_element": "largest",
@@ -193,7 +198,7 @@ def test_a_half_stated_pair_is_refused_or_reported_and_the_whole_pair_loads(
     assert rule not in half_stated(model(**whole))
 
 
-#: The refusing rules on AUTHORED models whose columns are not all new in 0.8 — each one refused
+#: The refusing rules on AUTHORED models outside the pairs introduced together in 0.8 or 0.12. Each one refused
 #: before RM366 declared it, so declaring it changed nothing a published module sees. A new entry
 #: here is a new refusal on a column a published module may hold half-stated, which P3/P8 forbid
 #: inside a major: declare it `refuse=False` instead, and the compiler reports it.
@@ -223,9 +228,9 @@ def test_no_new_refusal_lands_on_a_published_authored_column() -> None:
         for name, rule in _RULES
         if rule.refuse
         and issubclass(_PAIRED_MODELS[name], AuthoredModel)
-        and any(
-            field_first_seen(_PAIRED_MODELS[name]).get(col) != "0.8.0" for col in (rule.field, *rule.needs)
-        )
+        # Both columns may be introduced together. A pair mixing releases still needs review.
+        and {field_first_seen(_PAIRED_MODELS[name]).get(col) for col in (rule.field, *rule.needs)}
+        not in ({"0.8.0"}, {"0.12.0"})
     }
     assert published == _REFUSING_SINCE_BEFORE_0_8
 
