@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 ~06:30 UTC (RM542 piece A on its branch, B next; RM546 on cut/0.12; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 ~07:45 UTC (RM542 piece B building on build/rm542; RM547/RM548 filed; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -57,6 +57,24 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-14 ~07:45 UTC (session 10466146, unattended since 03:52Z): RM542 piece B's Codex build running.**
+  `build/rm542` merged with `cut/0.12` and `main` (37e53a52, pushed); schema+compiler on it: 4327 passed, the two
+  expected reds (cut skeleton; `test_authored_non_kind_tables`). Brief `.worktrees/rm542/data/interim/brief.md`
+  (item file `pieceB-item.md`; piece A's kept as `brief-pieceA.md`); build log
+  `/tmp/claude-1000/s/828232211115/scratchpad/rm542-B/codex-build.log` (`codex-build.sh wait` on that folder; last
+  line `codex exit N`). **Pieces re-cut (told pm 649842857):** B = local models only (model_terms a lead
+  `_TABLE_KINDS` member, score_references a non-kind, `authored_ident` added to ModelTermRow, parquets + reverse,
+  scored rows skipped in `_resolve`/`_outranks`, rules a-k incl. survey repair 2, two new warning codes
+  `model_term_strand_ambiguous` and `match_rate_floor_deprecated` → INTEGRATION old-reader list). **C = D10/D14 end to
+  end** (derived terms sidecar + fact model, compiler read + could-not-run refusal, override classification,
+  `catalog_identical` + fact signature in the manifest: new `extra="forbid"` fields, an old-reader break) **plus round 1
+  item 4's analytic references and the gnomAD frequency compare.** My defaults (additive later): an identity model has
+  one outcome row and no constant; score_references refused on a multinomial model. **Next:** when the build exits,
+  `codex-build.sh accept .worktrees/rm542 --known-red schema/tests/test_cut_release.py::test_no_tracked_file_carries_an_unfilled_skeleton`,
+  read the diff against the brief, `.claude/grok-read.sh` on it (#649), fix or send back, commit on `build/rm542`; then
+  piece C's brief.
+- **RM547, RM548 filed on main (71057bfd)**, RM546's Residuals point at them on `cut/0.12` (b9b5bbc6); pm sizes them.
+- **Retro due** (retro-due: read 2026-12-13): run before the next handoff.
 - **2026-12-12 ~21:00 CET (session 81720a4a, unattended).** RM530 parked by the pm (a834b943): records match on
   `cut/0.12` (2c0a20c4: INTEGRATION § 4, the cut entry's known issues, RM_TOC) and main's RM_TOC (0bf2640f); main's
   ROADMAP_0_12 already says parked, so take main's at the cut merge. **Kit pin v0.1.369** (urgent for Claude seats;
