@@ -15,12 +15,16 @@ from just_dna_format.meta import (
     MetaMember,
     MetaRow,
     MetaSelectorError,
+    canonical_value,
     member_rank,
     normalize_members,
     parse_members,
 )
+from just_dna_format.base import case_insensitive_allele_fields, field_vocabularies
+from just_dna_format.meta import selectable_columns
 from just_dna_format.pgx import DiplotypeRow
 from just_dna_format.spec import VariantRow
+from just_dna_format.spelling import COMPARISON_KEYS
 from pydantic import ValidationError
 
 
@@ -110,6 +114,108 @@ def test_member_order_and_condition_order_do_not_change_the_key() -> None:
     a = normalize_members("variants[genotype=C/T, variant_key=rs1] & allele_function[gene=APOE, allele=ε4]")
     b = normalize_members("allele_function[allele=ε4, gene=APOE] & variants[variant_key=rs1, genotype=C/T]")
     assert a == b
+
+
+# RM543 (D5): anything keyed is normalized before it is compared or hashed. Each pair is one value
+# spelled two ways; the old `normalize_members` kept the spelling, so every pair below was two keys.
+_TWO_SPELLINGS = [
+    ("variants[genotype=G/A]", "variants[genotype=A/G]"),
+    ("variants[genotype=a/g]", "variants[genotype=A/G]"),
+    ("variants[rsid=RS123]", "variants[rsid=rs123]"),
+    ("variants[variant_key=RS123]", "variants[variant_key=rs123]"),
+    ("variants[weight=0.50]", "variants[weight=0.5]"),
+    ("variants[weight=1]", "variants[weight=1.0]"),
+    ("variants[clinvar=TRUE]", "variants[clinvar=true]"),
+    ("variants[gene=apoe]", "variants[gene=APOE]"),
+    ("variants[chrom=chr12]", "variants[chrom=12]"),
+    (
+        "allele_function[gene=CYP2C19, function_status=no-function]",
+        "allele_function[gene=CYP2C19, function_status=no_function]",
+    ),
+    ("allele_function[gene=CYP2D6, activity_value=0.50]", "allele_function[gene=CYP2D6, activity_value=0.5]"),
+    (
+        "diplotypes[gene=TPMT, haplotype_a=*3A, haplotype_b=*1]",
+        "diplotypes[gene=TPMT, haplotype_a=*1, haplotype_b=*3A]",
+    ),
+]
+
+
+@pytest.mark.parametrize(("one", "other"), _TWO_SPELLINGS)
+def test_two_spellings_of_one_value_are_one_key(one: str, other: str) -> None:
+    assert normalize_members(one) == normalize_members(other)
+
+
+@pytest.mark.parametrize(("one", "other"), _TWO_SPELLINGS)
+def test_two_spellings_in_one_cell_are_one_member_named_twice(one: str, other: str) -> None:
+    with pytest.raises(MetaSelectorError, match="names one member twice"):
+        parse_members(f"{one} & {other}")
+
+
+@pytest.mark.parametrize(("one", "other"), _TWO_SPELLINGS)
+def test_the_key_is_a_fixed_point(one: str, other: str) -> None:
+    key = normalize_members(one)
+    assert normalize_members(key) == key
+
+
+def test_a_phased_genotype_keeps_its_order() -> None:
+    # P7 pins the authored order of a phased call: `A|G` and `G|A` are two claims, so two keys.
+    assert normalize_members("variants[genotype=A|G]") != normalize_members("variants[genotype=G|A]")
+    assert normalize_members("variants[genotype=a|g]") == normalize_members("variants[genotype=A|G]")
+
+
+def test_a_value_the_column_refuses_stays_as_written() -> None:
+    # Not a new refusal: the matcher's matches-nothing finding still names it as the author wrote it.
+    assert canonical_value("variants", "weight", "heavy") == "heavy"
+    assert canonical_value("variants", "rsid", "rsX1") == "rsX1"
+
+
+def test_the_authored_cell_stays_verbatim_beside_the_canonical_key() -> None:
+    row = _row(members="variants[weight=0.50, genotype=G/A]", tier="A")
+    assert row.members == "variants[weight=0.50, genotype=G/A]"
+    assert row.members_key == "variants[genotype=A/G, weight=0.5]"
+
+
+#: The selectable columns a key compares as written, each with why. Every other selectable column has a
+#: canonical shape that two spellings below must meet in; a new column lands in one or the other.
+_VERBATIM: dict[str, str] = {
+    "free text": "a sentence, a name or an identifier whose grammar has no second spelling",
+}
+
+
+def _second_spelling(table: str, column: str) -> tuple[str, str] | None:
+    """Two spellings of one value of `table.column`, from the column's own rule, or `None` for none."""
+    model = META_MEMBER_TABLES[table]
+    vocab = field_vocabularies(model).get(column)
+    if vocab and vocab.get("closed"):
+        member = next((m for m in sorted(vocab["options"]) if "_" in m), None)
+        return (member.replace("_", "-"), member) if member else None
+    if column in COMPARISON_KEYS:
+        return ("chr12", "12") if column == "chrom" else ("abc1", "ABC1")
+    if column in {"rsid", "variant_key"}:
+        return ("RS1", "rs1")
+    if column in case_insensitive_allele_fields(model):
+        return ("g/a", "A/G") if column == "genotype" else ("a", "A")
+    annotation = str(model.model_fields[column].annotation)
+    if "float" in annotation:
+        return ("1", "1.00")
+    if "bool" in annotation:
+        return ("TRUE", "true")
+    if "int" in annotation:
+        return ("07", "7")
+    return None
+
+
+@pytest.mark.parametrize(
+    ("table", "column"), [(t, c) for t in sorted(META_MEMBER_TABLES) for c in sorted(selectable_columns(t))]
+)
+def test_every_selectable_column_with_a_second_spelling_keys_it_once(table: str, column: str) -> None:
+    pair = _second_spelling(table, column)
+    if pair is None:
+        annotation = str(META_MEMBER_TABLES[table].model_fields[column].annotation)
+        assert "str" in annotation, f"{table}.{column} ({annotation}) has no canonical shape: {_VERBATIM}"
+        return
+    one, other = pair
+    assert canonical_value(table, column, one) == canonical_value(table, column, other), (table, column, pair)
 
 
 def test_the_row_key_is_members_trait_sex_and_drug_and_the_cell_stays_verbatim() -> None:

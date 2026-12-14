@@ -135,6 +135,36 @@ def test_a_and_b_against_b_and_a_is_a_duplicate_key(tmp_path: Path) -> None:
     assert not compile_module(tmp_path / "spec", tmp_path / "out").success
 
 
+def test_two_spellings_of_one_genotype_are_a_duplicate_key(tmp_path: Path) -> None:
+    # RM543 (D5): before it, `G/T` and `T/G` were two keys and both rows compiled.
+    meta = (
+        _META_HEADER
+        + '"variants[variant_key=rs9536314, genotype=G/T]",,,,One.,,,,,,,,\n'
+        + '"variants[variant_key=RS9536314, genotype=t/g]",,,,One again.,,,,,,,,\n'
+    )
+    result = validate_spec(_module(tmp_path / "spec", meta))
+    assert not result.valid
+    assert any("meta.csv: duplicate row for key" in e for e in result.errors), result.errors
+    assert not compile_module(tmp_path / "spec", tmp_path / "out").success
+
+
+@pytest.mark.parametrize(
+    "member",
+    [
+        "variants[variant_key=rs9536314, genotype=T/G]",
+        "variants[variant_key=RS9536314, genotype=g/t]",
+        "variants[gene=kl, genotype=T/G]",
+        "variants[chrom=chr13, start=33054000, genotype=G/T]",
+    ],
+)
+def test_a_member_spelled_another_way_matches_the_stored_row(tmp_path: Path, member: str) -> None:
+    # The stored row is `rs9536314,13,33054000,…,G/T`; each spelling names it and none warns.
+    result = _compile(_module(tmp_path / "spec", _META + f'"{member}",,,,,,B,,,,,,\n'), tmp_path / "out")
+    assert "meta_selector_matches_nothing" not in _codes(result)
+    counts = {s.selector: s.matches for s in result.manifest.meta_selectors}
+    assert counts[member] == 1
+
+
 def test_the_same_members_for_two_sexes_are_two_rows_not_a_duplicate(tmp_path: Path) -> None:
     meta = _META_HEADER + _E4 + _E4.replace(",,\n", ",,male\n").replace(",A,LATE", ",B,LATE")
     assert validate_spec(_module(tmp_path / "spec", meta)).valid

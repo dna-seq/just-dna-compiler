@@ -62,7 +62,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `pgx` | PGx star-allele rows (the PGx table kinds) | `base`, `spec`, `spelling`, `vocab` |
 | `pgs` | `PgsRow` (PGS-Catalog-ID manifest) | `base`, `vocab` |
 | `overrides` | `OverrideRow` + `OVERRIDABLE_TABLES` + `apply_overrides` — the 0.7 authored overlay over the covered derived tables (RM124) | `base`, `normalize`, `vocab`, and the covered derived row models |
-| `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `pgx`, `spec`, `vocab` |
+| `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `canonical_value`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `pgx`, `spec`, `vocab` |
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
 | `signing` | Ed25519 private-key signing (over `artifact.digest`) | `integrity`, `manifest`, `cryptography` |
@@ -2292,7 +2292,14 @@ one-condition selector (the legacy tag) it is incomparable and a disagreeing fac
 
 The key is `(members_key, trait_efo_id, sex, drug)`. `members_key` is stamped from `members`: members
 sorted, conditions sorted within each, so `A & B` and `B & A` are one key and are refused as a duplicate.
-The cell itself stays verbatim. `sex` and `drug` are in the key because each scopes the whole row: a
+Since 0.12 (RM543, D5) each value is in its column's canonical shape too (`canonical_value`, through
+`MetaMember.key` and `MetaMember.as_stored`): a closed vocabulary's declared member, a gene, drug or contig
+through its comparison, an rsID lower-cased, an allele cell upper-cased with an unphased genotype's alleles
+sorted (a phased one keeps its order), and a number or boolean parsed by the field's type, so
+`genotype=G/A` and `A/G`, `rsid=RS123` and `rs123`, `weight=0.50` and `0.5` are one key, and a diplotype
+member naming both halves is swapped to the stored order. The matcher compares the stored cell through the
+same function, so a member matches the rows its key says it does. A value the column would refuse stays as
+written and is named by the matches-nothing finding. The cell itself stays verbatim. `sex` and `drug` are in the key because each scopes the whole row: a
 `male` and a `female` row for one member set are two statements, and so are an `azathioprine` and a
 `mercaptopurine` row for one TPMT × NUDT15 phenotype pair, which CPIC answers once per thiopurine.
 `drug` is free text, as `DiplotypeRow.drug` and `PharmVariantRow.drug` are, and means what it means

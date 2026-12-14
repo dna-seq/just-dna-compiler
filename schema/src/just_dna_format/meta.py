@@ -20,23 +20,29 @@ other tables in hand.
 Dependency-light like the rest of the format tier: `re`, `pydantic`, and the member tables' models.
 """
 
+import json
 import re
+import types
 from collections.abc import Mapping
-from typing import Any, ClassVar, NamedTuple
+from functools import cache
+from typing import Any, ClassVar, NamedTuple, Union, get_args, get_origin
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, TypeAdapter, ValidationError, field_validator, model_validator
 
 from just_dna_format.base import (
     AuthoredModel,
     Companion,
     authored_field_names,
+    case_insensitive_allele_fields,
+    field_vocabularies,
     since,
     stamped_identity_field,
     vocabulary,
 )
 from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, PharmVariantRow
 from just_dna_format.spec import CitationPair, VariantRow, validate_pmid_cell
-from just_dna_format.vocab import MULTI_SEP, check_vocab
+from just_dna_format.spelling import COMPARISON_KEYS, comparison_key, fold_chrom
+from just_dna_format.vocab import MULTI_SEP, check_vocab, match_vocab
 
 #: The single-statement tables a member may name, in the order the compiler expands and sorts them.
 #: The pm seat's setting (2026-11-04): the tables that carry a finding, plus `allele_function.csv` as
@@ -87,9 +93,108 @@ class MetaMember(NamedTuple):
         return frozenset(column for column, _value in self.conditions)
 
     def canonical(self) -> str:
-        """The member with its conditions sorted by column — one spelling per member, for the key."""
+        """The member with its conditions sorted by column, values as authored — the text a message quotes."""
         inner = ", ".join(f"{column}={value}" for column, value in sorted(self.conditions))
         return f"{self.table}[{inner}]"
+
+    def as_stored(self) -> "MetaMember":
+        """The member with every value in its column's canonical shape (RM543, D5), in authored order.
+
+        Each value goes through `canonical_value`, and a diplotype member naming both halves is
+        swapped to `haplotype_a <= haplotype_b`, the order `DiplotypeRow` stores. The matcher compares
+        this against stored rows, and the key is built from it, so one value spelled two ways is one
+        key and matches the same rows.
+        """
+        conditions = {column: canonical_value(self.table, column, value) for column, value in self.conditions}
+        if self.table == "diplotypes":
+            a, b = conditions.get("haplotype_a"), conditions.get("haplotype_b")
+            if a is not None and b is not None and b < a:
+                conditions["haplotype_a"], conditions["haplotype_b"] = b, a
+        return MetaMember(
+            self.table, tuple((column, conditions[column]) for column, _value in self.conditions)
+        )
+
+    def key(self) -> str:
+        """The member's part of `members_key`: `as_stored()`, conditions sorted by column."""
+        return self.as_stored().canonical()
+
+
+#: The value types a member's condition is parsed as before it is rendered for the key. Any other
+#: annotation (free text, a list) is compared as written.
+_SCALAR_TYPES: tuple[type, ...] = (bool, int, float)
+
+#: `variants[rsid=RS123]` names the row stored `rs123`: the prefix is case-insensitive to a reader, and
+#: `rsid`'s validator stores the lower-case spelling only.
+_RSID_ANY_CASE: re.Pattern[str] = re.compile(r"^rs\d+$", re.IGNORECASE)
+
+
+def _scalar_type(annotation: Any) -> type | None:
+    """The one scalar type of an optional field's annotation (`float | None` gives `float`), or `None`."""
+    if get_origin(annotation) in (Union, types.UnionType):
+        members = [arg for arg in get_args(annotation) if arg is not type(None)]
+        annotation = members[0] if len(members) == 1 else None
+    return annotation if annotation in _SCALAR_TYPES else None
+
+
+@cache
+def _closed_vocabulary(table: str, column: str) -> frozenset[str] | None:
+    marker = field_vocabularies(META_MEMBER_TABLES[table]).get(column)
+    if not marker or not marker.get("closed"):
+        return None
+    return frozenset(marker["options"])
+
+
+def _canonical_variant_key(value: str) -> str:
+    """A `variant_key` value: an rsID lower-cased, a coordinate's contig folded (`chr12` → `12`).
+    `ref` and `alts` stay as written, because neither is grammar-checked (`@non-nucleotide-spelling`)."""
+    if _RSID_ANY_CASE.match(value):
+        return value.lower()
+    parts = value.split(":")
+    if len(parts) >= 3 and parts[1].isdigit():
+        parts[0] = fold_chrom(parts[0]) or parts[0]
+        return ":".join(parts)
+    return value
+
+
+def canonical_value(table: str, column: str, value: str) -> str:
+    """`value` of `table.column` in the one shape every spelling of it shares (RM543, D5).
+
+    Anything keyed is normalized before it is compared or hashed. The column's own rule decides:
+    a closed vocabulary's declared member (`-` for `_`), a compared kind through its comparison
+    (`gene`, `drug`, `chrom`: `spelling.COMPARISON_KEYS`), an rsID lower-cased, an allele cell whose
+    grammar is case-insensitive upper-cased with an unphased genotype's alleles sorted (a phased one
+    keeps its order, P7), and a number or a boolean parsed by the field's type and written once
+    (`0.50` and `0.5` are `0.5`; `TRUE` is `true`). A value the column would refuse stays as written,
+    so the matcher's matches-nothing finding still names it.
+    """
+    model = META_MEMBER_TABLES[table]
+    text = value.strip()
+    if column in COMPARISON_KEYS:
+        text = str(comparison_key(column, text))
+    vocab = _closed_vocabulary(table, column)
+    if vocab is not None:
+        return match_vocab(text, vocab) or text
+    if column in COMPARISON_KEYS:
+        return text
+    if column == "variant_key":
+        return _canonical_variant_key(text)
+    if column == "rsid":
+        return text.lower() if _RSID_ANY_CASE.match(text) else text
+    if column in case_insensitive_allele_fields(model):
+        upper = text.upper()
+        if column == "genotype" and "/" in upper and "|" not in upper:
+            return "/".join(sorted(upper.split("/")))
+        return upper
+    field = model.model_fields.get(column)
+    scalar = _scalar_type(field.annotation) if field is not None else None
+    if scalar is None:
+        return text
+    adapter = TypeAdapter(scalar)
+    try:
+        parsed = adapter.validate_python(text)
+    except ValidationError:
+        return text
+    return json.dumps(adapter.dump_python(parsed, mode="json"))
 
 
 def selectable_columns(table: str) -> frozenset[str]:
@@ -245,7 +350,7 @@ def parse_members(cell: str) -> list[MetaMember]:
             f"checked"
         )
     members = [_parse_member(part) for part in _split_depth0(cell)]
-    canon = [member.canonical() for member in members]
+    canon = [member.key() for member in members]
     if len(set(canon)) != len(canon):
         raise MetaSelectorError(f"members {cell!r} names one member twice")
     return members
@@ -263,11 +368,13 @@ def split_members(cell: str) -> list[str]:
 def normalize_members(cell: str) -> str:
     """The row key's member half: members sorted, conditions sorted within each, joined by ` & `.
 
-    `A & B` and `B & A` are one key, as are `[gene=X, allele=Y]` and `[allele=Y, gene=X]`. The authored
-    cell is kept verbatim on the row (P7: `reverse` writes back what the author wrote); this is a stamped
-    column beside it.
+    `A & B` and `B & A` are one key, as are `[gene=X, allele=Y]` and `[allele=Y, gene=X]`, and since
+    RM543 (D5) so are two spellings of one value (`genotype=G/A` and `A/G`, `rsid=RS123` and `rs123`,
+    `weight=0.50` and `0.5`): each value is in its column's canonical shape (`MetaMember.key`). The
+    authored cell is kept verbatim on the row (P7: `reverse` writes back what the author wrote); this is
+    a stamped column beside it.
     """
-    return " & ".join(sorted(member.canonical() for member in parse_members(cell)))
+    return " & ".join(sorted(member.key() for member in parse_members(cell)))
 
 
 def allele_bearing(member: MetaMember) -> bool | None:
