@@ -21,7 +21,15 @@ KEY_ERROR = re.compile(r"\b(" + "|".join(KEY_TYPES) + r")\b")
 
 def main() -> int:
     run = subprocess.run(
-        [sys.executable, "-m", "mypy", "--no-error-summary", "--hide-error-context", *PACKAGES],
+        [
+            sys.executable,
+            "-m",
+            "mypy",
+            "--no-error-summary",
+            "--hide-error-context",
+            "--check-untyped-defs",
+            *PACKAGES,
+        ],
         capture_output=True,
         text=True,
         check=False,

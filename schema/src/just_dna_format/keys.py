@@ -286,16 +286,12 @@ def merge_key(row: BaseModel) -> RowKey:
     return key_of(KeyText("grain"), *(cell_key(model, name, getattr(row, name)) for name in fallback))
 
 
-#: How `integrity.content_signature` spells a compared kind before hashing (RM543, D5). A key compares a gene
-#: case-blind (`gene_key` folds to lower case); the signature cannot use that fold, because it would move every
-#: published signature, so it writes each kind in the spelling its registry publishes: an HGNC symbol upper-case,
-#: a drug name lower-case, as CPIC and PharmGKB write it. Every reference module already spells them so, so a
-#: module that did keeps its signature byte for byte, and only one spelled otherwise moves (the RM215 argument).
-#: `doi` and `chrom` are not here: `chrom` is folded on input, and two reference modules write a DOI with
-#: upper-case letters, so folding it would move their signatures; a DOI's case is filed as a residual.
+#: How `integrity.content_signature` spells a compared kind before hashing (RM543, D5). A key compares a drug
+#: case-blind; the signature writes it lower-case, as CPIC and PharmGKB write an INN and every reference module
+#: does, so a module that did keeps its signature byte for byte and only one spelled otherwise moves (the RM215
+#: argument). A gene is not here: HGNC symbols are mixed case (`C9orf72`), so no case fold keeps a correctly spelled
+#: module's signature, and it is RM545's. Nor `doi` (two reference DOIs carry capitals) or `chrom` (folded on input).
 IDENTITY_SPELLINGS: dict[str, Callable[[str], str]] = {
-    "gene": lambda value: value.strip().upper(),
-    "modifier_gene": lambda value: value.strip().upper(),
     "drug": lambda value: value.strip().lower(),
 }
 

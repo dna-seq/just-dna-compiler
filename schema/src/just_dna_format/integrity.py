@@ -266,8 +266,8 @@ def content_signature(
             value = dump.get(field)
             if isinstance(value, str):
                 dump[field] = value.upper()
-        # RM543 (D5): a compared kind (a gene, a drug) is hashed in its one identity spelling, so `APOE` and
-        # `Apoe` are one content identity as they are one key (`keys.IDENTITY_SPELLINGS`).
+        # RM543 (D5): a drug is hashed in its one identity spelling, so `Warfarin` and `warfarin` are one content
+        # identity as they are one key (`keys.IDENTITY_SPELLINGS`; a gene's case is RM545's).
         for field, value in list(dump.items()):
             if isinstance(value, str):
                 dump[field] = identity_spelling(field, value)

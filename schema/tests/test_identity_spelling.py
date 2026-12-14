@@ -1,4 +1,4 @@
-"""A gene or a drug is hashed in one identity spelling (RM543, D5): two cases of one are one content identity."""
+"""A drug is hashed in one identity spelling (RM543, D5); a gene keeps its case (HGNC symbols are mixed case, RM545)."""
 
 from just_dna_format import integrity
 from just_dna_format.keys import IDENTITY_SPELLINGS
@@ -25,10 +25,11 @@ def _diplotype(drug: str) -> DiplotypeRow:
     )
 
 
-def test_two_cases_of_one_gene_are_one_content_identity() -> None:
-    upper = integrity.content_signature({"variants.csv": [_variant("APOE")]})
-    for spelling in ("apoe", "Apoe", " APOE "):
-        assert integrity.content_signature({"variants.csv": [_variant(spelling)]}) == upper
+def test_a_gene_keeps_its_case_in_the_signature() -> None:
+    # `C9orf72` is the correct HGNC spelling; folding it would move a correctly spelled module's signature.
+    assert integrity.content_signature(
+        {"variants.csv": [_variant("C9orf72")]}
+    ) != integrity.content_signature({"variants.csv": [_variant("C9ORF72")]})
 
 
 def test_two_cases_of_one_drug_are_one_content_identity() -> None:
@@ -42,11 +43,11 @@ def test_a_different_gene_still_hashes_differently() -> None:
 
 
 def test_the_authored_cell_is_not_rewritten() -> None:
-    row = _variant("apoe")
-    integrity.content_signature({"variants.csv": [row]})
-    assert row.gene == "apoe"
+    row = _diplotype("Azathioprine")
+    integrity.content_signature({"diplotypes.csv": [row]})
+    assert row.drug == "Azathioprine"
 
 
 def test_the_identity_spellings_are_the_compared_kinds_a_signature_may_fold() -> None:
     # `chrom` is folded on input and `doi` is left: a DOI's case is a residual (two reference DOIs carry capitals).
-    assert set(IDENTITY_SPELLINGS) == {"gene", "modifier_gene", "drug"}
+    assert set(IDENTITY_SPELLINGS) == {"drug"}

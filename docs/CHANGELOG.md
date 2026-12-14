@@ -53,8 +53,9 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
   carrying one key spelled two ways on a table older than 0.8. No format model gains a field.
   [INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#old-reader-breaks) has them.
 - **The release record** (`RELEASE_RECORDS["0.12.0"]`, measured from the published 0.11.0 wheels with polars
-  2.2.0 and Python 3.14.8 on both sides): no axis moves on any of the 22 reference modules, so a recompile under 0.12
-  reproduces a 0.11 artifact's `artifact.digest`. RM517's `panel_unmatched_has_rows` now counts only rows under the
+  2.2.0 and Python 3.14.8 on both sides): measured before RM543, no axis moved on any of the 22 reference modules;
+  RM543 moves `meta.parquet` (its canonical `members_key`) on the three carrying `meta.csv`, re-measured at the cut.
+  RM517's `panel_unmatched_has_rows` now counts only rows under the
   block's significance; no reference module states a `panel_provenance:` block. The sweep was re-run after main's
   patches (RM535 touches `compiler.load`) at <!-- cut-release: fill -->
 - **The derivation record** (`DERIVATION_RECORDS["0.12.0"]`): `needs_rederive("0.11.0", "0.12.0", table)` is
@@ -68,8 +69,9 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
   raw value reaching a key is a static type error that CI's new key type gate refuses before the tests. `meta.csv`'s
   `members_key` and member matcher, the duplicate checks, every sidecar's `merge_key`, the overlay's match and the
   enricher's answered sets, `sources.csv`'s merge and a re-draft's sameness all key that way. `content_signature`
-  hashes a gene upper-case and a drug lower-case: all 22 reference signatures unchanged, a module spelled otherwise
-  moves (a corrected derivation). A table new in 0.8 or later refuses a spelling-only duplicate; an older one warns,
+  hashes a drug lower-case: all 22 reference signatures unchanged, a module spelled otherwise moves (a corrected
+  derivation). `meta.parquet`'s stamped `members_key` is now canonical, so the three reference modules carrying
+  `meta.csv` get a new `artifact.digest`. A table new in 0.8 or later refuses a spelling-only duplicate; an older one warns,
   `duplicate_row_by_spelling`, and `strict` refuses it from 1.0 (D9). A walked test feeds every model's key columns
   two spellings of one value. [INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move).
 - **Reviews:** the consumers' preview (just-module-creator and the registry, 24 h box) found nothing. Review round 1

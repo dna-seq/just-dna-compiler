@@ -62,7 +62,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `pgx` | PGx star-allele rows (the PGx table kinds) | `base`, `spec`, `spelling`, `vocab` |
 | `pgs` | `PgsRow` (PGS-Catalog-ID manifest) | `base`, `vocab` |
 | `overrides` | `OverrideRow` + `OVERRIDABLE_TABLES` + `apply_overrides` — the 0.7 authored overlay over the covered derived tables (RM124); `overlay_key` puts an overlay's raw subject or member in its target column's key form (RM543) | `base`, `normalize`, `vocab`, and the covered derived row models |
-| `keys` | The keying layer (RM543, D5, D6): the normalized key types (`KeyText`, `KeyCompared`, `KeyVocab`, `KeyRsid`, `KeyVariant`, `KeyAllele`, `KeyNumber`, `KeyInt`, `KeyBool`, `RowKey`), their normalizers (`key_text`, `key_compared`, `key_rsid`, `key_variant`, `key_allele`, `key_number`, `key_int`, `key_bool`), `cell_key` (a column's rule, read off the model; free text case- and whitespace-folded, an ontology CURIE through `key_curie`), `key_of`, `row_key`, `merge_key` (a derived table's merge identity, every cell canonical, moved here from `base`), `render`, and `identity_spelling` with `IDENTITY_SPELLINGS` (how `content_signature` hashes a gene, upper-case, and a drug, lower-case). A raw value reaching `key_of` is a static type error that CI's key type gate refuses | `base`, `spelling`, `vocab` |
+| `keys` | The keying layer (RM543, D5, D6): the normalized key types (`KeyText`, `KeyCompared`, `KeyVocab`, `KeyRsid`, `KeyVariant`, `KeyAllele`, `KeyNumber`, `KeyInt`, `KeyBool`, `RowKey`), their normalizers (`key_text`, `key_compared`, `key_rsid`, `key_variant`, `key_allele`, `key_number`, `key_int`, `key_bool`), `cell_key` (a column's rule, read off the model; free text case- and whitespace-folded, an ontology CURIE through `key_curie`), `key_of`, `row_key`, `merge_key` (a derived table's merge identity, every cell canonical, moved here from `base`), `render`, and `identity_spelling` with `IDENTITY_SPELLINGS` (how `content_signature` hashes a drug, lower-case). A raw value reaching `key_of` is a static type error that CI's key type gate refuses | `base`, `spelling`, `vocab` |
 | `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `canonical_value`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `keys`, `pgx`, `spec`, `vocab` |
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
@@ -2294,11 +2294,12 @@ one-condition selector (the legacy tag) it is incomparable and a disagreeing fac
 The key is `(members_key, trait_efo_id, sex, drug)`. `members_key` is stamped from `members`: members
 sorted, conditions sorted within each, so `A & B` and `B & A` are one key and are refused as a duplicate.
 Since 0.12 (RM543, D5) each value is in its column's canonical shape too (`canonical_value`, through
-`MetaMember.key` and `MetaMember.as_stored`): a closed vocabulary's declared member, a gene, drug or contig
+`MetaMember.key`, `MetaMember.as_stored` and `MetaMember.swapped`): a closed vocabulary's declared member, a gene, drug or contig
 through its comparison, an rsID lower-cased, an allele cell upper-cased with an unphased genotype's alleles
 sorted (a phased one keeps its order), and a number or boolean parsed by the field's type, so
 `genotype=G/A` and `A/G`, `rsid=RS123` and `rs123`, `weight=0.50` and `0.5` are one key, and a diplotype
-member naming both halves is swapped to the stored order. The matcher compares the stored cell through the
+member naming both halves is one key in either order and matched both ways, since `DiplotypeRow` orders a pair on the
+raw names. The matcher compares the stored cell through the
 same function, so a member matches the rows its key says it does. A value the column would refuse stays as
 written and is named by the matches-nothing finding. The cell itself stays verbatim. `sex` and `drug` are in the key because each scopes the whole row: a
 `male` and a `female` row for one member set are two statements, and so are an `azathioprine` and a

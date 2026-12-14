@@ -223,9 +223,10 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   before the tests. The second guard, `schema/tests/test_keys.py`, walks every model's `_KEY_FIELDS` and
   `_KEY_FALLBACK_FIELDS` and feeds each column two spellings of one value: a new keyed column with no rule fails it.
   **What is not folded, and why.** The authored cell is never rewritten (P7: `reverse` writes back what the author
-  wrote; the key is a stamped or computed form beside it). `content_signature` cannot use the key fold for a gene
-  (lower case) without moving every published signature, so it hashes a gene upper-case and a drug lower-case
-  (`keys.IDENTITY_SPELLINGS`), the spellings every reference module already uses, measured unchanged on all 22. A
+  wrote; the key is a stamped or computed form beside it). `content_signature` cannot use the key fold without
+  moving published signatures, so it hashes a drug lower-case (`keys.IDENTITY_SPELLINGS`), the spelling every
+  reference module already uses, measured unchanged on all 22. A gene is left as spelled: HGNC symbols are mixed case
+  (`C9orf72`), so any fold moves a correctly spelled module (RM545). `meta.parquet`'s `members_key` did move. A
   table older than 0.8 keeps its duplicate refusal on stored cells (P3), and a spelling-only duplicate there warns,
   `duplicate_row_by_spelling`, until 1.0 refuses it under `strict` (D9). **The rejected repair** is the one every
   earlier fix took: normalize at the site that was caught. Eight sites later the class was still open, because the

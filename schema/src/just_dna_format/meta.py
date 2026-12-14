@@ -95,23 +95,36 @@ class MetaMember(NamedTuple):
     def as_stored(self) -> "MetaMember":
         """The member with every value in its column's canonical shape (RM543, D5), in authored order.
 
-        Each value goes through `canonical_value`, and a diplotype member naming both halves is
-        swapped to `haplotype_a <= haplotype_b`, the order `DiplotypeRow` stores. The matcher compares
-        this against stored rows, and the key is built from it, so one value spelled two ways is one
-        key and matches the same rows.
+        What the matcher compares against stored rows, each stored cell through the same `canonical_value`. A
+        diplotype pair is not reordered here: `DiplotypeRow` orders its pair on the raw names, and a fold of case
+        can reverse that order (`Z1` sorts before `a2`, `z1` after), so the matcher tries the pair both ways
+        (`swapped`) rather than guess which way the row stored it.
         """
-        conditions = {column: canonical_value(self.table, column, value) for column, value in self.conditions}
-        if self.table == "diplotypes":
-            a, b = conditions.get("haplotype_a"), conditions.get("haplotype_b")
-            if a is not None and b is not None and b < a:
-                conditions["haplotype_a"], conditions["haplotype_b"] = b, a
+        return MetaMember(
+            self.table,
+            tuple((column, canonical_value(self.table, column, value)) for column, value in self.conditions),
+        )
+
+    def swapped(self) -> "MetaMember | None":
+        """A diplotype member naming both halves, with the halves exchanged; `None` for any other member."""
+        conditions = dict(self.conditions)
+        a, b = conditions.get("haplotype_a"), conditions.get("haplotype_b")
+        if self.table != "diplotypes" or a is None or b is None:
+            return None
+        conditions["haplotype_a"], conditions["haplotype_b"] = b, a
         return MetaMember(
             self.table, tuple((column, conditions[column]) for column, _value in self.conditions)
         )
 
     def key(self) -> str:
-        """The member's part of `members_key`: `as_stored()`, conditions sorted by column."""
-        return self.as_stored().canonical()
+        """The member's part of `members_key`: `as_stored()`, a diplotype pair in canonical order, conditions sorted.
+
+        A pair is one pair whichever half is written first, so its key orders the canonical names."""
+        stored = self.as_stored()
+        other = stored.swapped()
+        if other is not None and other.canonical() < stored.canonical():
+            stored = other
+        return stored.canonical()
 
 
 def canonical_value(table: str, column: str, value: str) -> str:

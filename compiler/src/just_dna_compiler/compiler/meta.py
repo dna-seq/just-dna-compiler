@@ -456,12 +456,18 @@ def build_meta(rows: list[MetaRow], tables: dict[str, list[Any]], tier_scale: st
                 if locus is not None and member.table in LOCUS_TABLES
                 else range(len(table_rows))
             )
+            # A diplotype pair is tried both ways: the row orders it on raw names, the member is in key form.
+            shapes = [member, *([member.swapped()] if member.swapped() is not None else [])]
             hits = [
                 MetaMatch(position, member.table, k, _key(table_rows[k]))
                 for k in positions
-                if all(
-                    _condition_holds(table_rows[k], member.table, column, value)
-                    for column, value in member.conditions
+                if any(
+                    all(
+                        _condition_holds(table_rows[k], shape.table, column, value)
+                        for column, value in shape.conditions
+                    )
+                    for shape in shapes
+                    if shape is not None
                 )
             ]
             if not hits:

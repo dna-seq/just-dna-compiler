@@ -64,7 +64,7 @@ from pathlib import Path
 
 import httpx
 from just_dna_compiler.compiler import load_citing_rows, load_csv_rows, table_citations
-from just_dna_format.keys import merge_key
+from just_dna_format.keys import RowKey, cell_key, key_of, merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.literature import LiteratureRow, settled_quotes
 from just_dna_format.manifest import VerificationRecord
@@ -1543,7 +1543,7 @@ def enrich_literature(
             f"pharm_variants row."
         )
 
-    existing: dict[tuple, LiteratureRow] = {}
+    existing: dict[RowKey, LiteratureRow] = {}
     if output_path.exists():
         rows, errors, _ = load_csv_rows(output_path, LiteratureRow, "literature.csv")
         if errors:
@@ -1692,7 +1692,7 @@ def enrich_literature(
                 epmc_record = indexed.get(pmid, {})
                 doi = ids.get("doi") or epmc_record.get("doi")
                 pmcid = ids.get("pmcid") or epmc_record.get("pmcid")
-                previous = existing.get((pmid,))
+                previous = existing.get(key_of(cell_key(LiteratureRow, "pmid", pmid)))
                 supplements = epmc_record.get("supplementary_files")
                 if supplements is None and previous is not None:
                     supplements = previous.supplementary_files

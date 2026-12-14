@@ -933,3 +933,18 @@ def test_a_genotype_in_two_cases_on_variants_csv_warns_and_still_compiles(tmp_pa
     result = _compile(_module(tmp_path / "spec", variants=variants), tmp_path / "out")
     assert _codes(result).get("duplicate_row_by_spelling") == 1
     assert any("from 1.0 this is a compile refusal under strict" in w for w in result.warnings)
+
+
+def test_a_mixed_case_diplotype_pair_matches_its_own_row(tmp_path: Path) -> None:
+    # RM543: `DiplotypeRow` orders a pair on the raw names (`Z1` before `a2`); the member's canonical form
+    # folds case, so a swap decided on folded names must not turn the member away from the row it names.
+    spec = _module(
+        tmp_path / "spec",
+        _META_HEADER + '"diplotypes[gene=GX, haplotype_a=Z1, haplotype_b=a2]",,,,,,B,,,,,,\n',
+    )
+    (spec / "diplotypes.csv").write_text(
+        (spec / "diplotypes.csv").read_text(encoding="utf-8") + "GX,Z1,a2,,,GX Z1/a2,A pair.\n",
+        encoding="utf-8",
+    )
+    result = _compile(spec, tmp_path / "out")
+    assert "meta_selector_matches_nothing" not in _codes(result)

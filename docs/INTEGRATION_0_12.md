@@ -157,16 +157,23 @@ No behaviour moves; the registry now says what the code did.
 
 ### What a recompile and a re-derive move
 
-**RM543 (D5): `content_signature` hashes a gene upper-case and a drug lower-case.** A module whose `gene`,
-`modifier_gene` or `drug` cells are spelled otherwise gets a new `content_signature` on recompile, the corrected
-derivation of the identity two spellings of one gene used to split. All 22 reference modules keep theirs byte for byte
-(measured before and after). A module carrying one key spelled two ways on a table older than 0.8 now compiles with the
-warning `duplicate_row_by_spelling` (D9).
+**RM543 (D5): `content_signature` hashes a drug lower-case.** A module whose `drug` cells are spelled otherwise gets
+a new `content_signature` on recompile, the corrected derivation of the identity two spellings of one drug used to
+split. A gene keeps its case in the signature (HGNC symbols are mixed case, `C9orf72`; RM545). All 22 reference modules keep theirs byte for byte
+(measured before and after). **`meta.parquet` moves**: its stamped `members_key` is now the canonical member set, every
+value in its key form (a gene, a phenotype label, a haplotype name case-folded; an unphased genotype sorted; a number
+written once), so a recompile of a module carrying `meta.csv` gets a new `artifact.digest`. Measured on the reference
+corpus, compiled at the commit before RM543 and after it: `apoe_klvs_meta`, `cpic_gene_pairs` and `hla_alleles`, the
+three carrying `meta.csv`, move `meta.parquet` and nothing else; the other 19 are byte-identical. On `meta.csv` and
+`model_organisms.csv` (tables new in 0.8) two rows that are one key spelled two ways are now refused as a duplicate,
+and a member matches the rows its key names in any spelling (`gene=apoe` the row stored `APOE`, `genotype=G/A` the
+one stored `A/G`). On a table older than 0.8 such a pair compiles with the warning `duplicate_row_by_spelling` (D9).
 
 `release_records.RELEASE_RECORDS["0.12.0"]`, measured against the published compiler 0.11.0 wheels on the 22 reference
-modules, polars 2.2.0 and Python 3.14.8 on both sides, records **no axis moving**: no `content_signature`, manifest
-field, parquet schema, parquet byte or warning moved on any of the 22. `needs_recompile(stamp, "0.12.0")` answers
-`False` on every axis for a 0.11.0 stamp, so a recompile under 0.12 reproduces a 0.11 artifact's `artifact.digest`.
+modules, polars 2.2.0 and Python 3.14.8 on both sides, recorded **no axis moving** when it was measured, before RM543:
+no `content_signature`, manifest field, parquet schema, parquet byte or warning moved on any of the 22. RM543 moves
+`meta.parquet`'s bytes on the three reference modules carrying `meta.csv` (above), so the record is re-measured at the
+cut and will declare that axis.
 One compile warning changes outside that corpus: `panel_unmatched_has_rows` counts only rows under the block's
 significance and names the filter (RM517), so a module stating a `panel_provenance:` block may see it fire for fewer
 genes, or not at all. The two new warning codes are the enricher's and no compile writes either.
