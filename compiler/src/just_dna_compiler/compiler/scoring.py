@@ -38,7 +38,8 @@ def _agreement(label: str, rows: Sequence[MetaRow | PgsRow], columns: Sequence[s
     return errors
 
 
-def _binding_errors(rows: Sequence[PgsRow]) -> list[str]:
+def binding_errors(rows: Sequence[PgsRow]) -> list[str]:
+    """Each conflict among `pgs.csv` bindings: a `pgs_id` whose rows disagree, or one handle on two ids."""
     by_id: dict[str, list[PgsRow]] = defaultdict(list)
     by_handle: dict[str, set[str]] = defaultdict(set)
     for row in rows:
@@ -178,7 +179,7 @@ def _check_scoring(
             outcomes[_outcome_model(outcome)].append(outcome)
     for term in terms:
         by_model[key_text(term.model)].append(term)
-    errors = _binding_errors(pgs)
+    errors = binding_errors(pgs)
     for model in sorted(by_model.keys() - outcomes.keys() - bound):
         errors.append(f"model_terms.csv model {model!r} has no outcome row in meta.csv.")
     for model, rows in outcomes.items():

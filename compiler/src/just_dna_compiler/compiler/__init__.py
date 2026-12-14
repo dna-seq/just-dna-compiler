@@ -221,7 +221,6 @@ from just_dna_compiler.compiler.fact_checks import (
 from just_dna_compiler.compiler.fact_checks import (
     _classify_deferred_overlay_updates as _classify_deferred_overlay_updates,
 )
-from just_dna_compiler.compiler.fact_checks import _close as _close
 from just_dna_compiler.compiler.fact_checks import (
     _cross_check_clin_sig_concordance as _cross_check_clin_sig_concordance,
 )
@@ -236,6 +235,7 @@ from just_dna_compiler.compiler.fact_checks import _cross_check_literature as _c
 from just_dna_compiler.compiler.fact_checks import _currency_group_names as _currency_group_names
 from just_dna_compiler.compiler.fact_checks import cited_pmids as cited_pmids
 from just_dna_compiler.compiler.fact_checks import literature_target_survives as literature_target_survives
+from just_dna_compiler.compiler.fact_checks import relatively_close as relatively_close
 from just_dna_compiler.compiler.fact_checks import resolution_target_survives as resolution_target_survives
 from just_dna_compiler.compiler.fact_checks import split_cited_literature as split_cited_literature
 from just_dna_compiler.compiler.load import _DEFAULTED_VARIANT_FIELDS as _DEFAULTED_VARIANT_FIELDS

@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 from typing import TextIO
 
 from just_dna_compiler.compiler import load_csv_rows
-from just_dna_compiler.compiler.scoring import _binding_errors
+from just_dna_compiler.compiler.scoring import binding_errors
 from just_dna_compiler.compiler.tables import CATALOG_SCORE_TERMS_CSV
 from just_dna_format.keys import RowKey, merge_key, render, row_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
@@ -189,7 +189,7 @@ def prepare_catalog_terms(
         bindings, errors, _ = load_csv_rows(spec / "pgs.csv", PgsRow, "pgs.csv")
         if errors:
             raise error(f"pgs.csv is invalid: {errors[0]}")
-    if conflicts := _binding_errors(bindings):
+    if conflicts := binding_errors(bindings):
         raise error(f"pgs.csv has {len(conflicts)} binding conflict(s): {examples(conflicts)}")
     bound = {r.pgs_id: r for r in bindings if r.model}
     existing: dict[str, list[CatalogScoreTermRow]] = defaultdict(list)

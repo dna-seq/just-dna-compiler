@@ -184,6 +184,10 @@ detectable without any reference. This is where most real authoring bugs are cau
 | star allele used but not defined | `allele_function`/`diplotypes` name it; `haplotypes` defines it — matched on `(gene, allele)`, a `haplotypes` row with no `gene` defining its name for every gene, genes compared case-blind, and an HLA gene that `haplotypes` defines nothing for exempt, since its alleles are typed (RM351) | warning |
 | **phase-ambiguous diplotypes** (0.5) | two *different* haplotype pairs of one gene whose unphased genotype is identical while their conclusions differ; each haplotype's defining variants are that gene's own (RM351) | warning |
 
+The `faf95 ≤` AF and `obs_lof / exp_lof == oe_lof` rows compare through `fact_checks.relatively_close` (a
+relative tolerance that behaves at zero); the enricher's model-term frequency compare (RM542) uses the same
+function at its default tolerance.
+
 **"warning / error in `strict`" names one channel per mode, never both (RM359).** Under `strict` such a
 finding is in `errors` and is not also in `warnings`: `compile_module` runs its pre-flight in its own
 mode, and a resolution finding whose refusal is a longer sentence publishes the refusal *instead of*
@@ -780,7 +784,9 @@ separate parquets. The compiler matches an override to the pristine base by plac
 and start, or by canonical rsID when the override is unplaced. At a matching locus the row replaces
 the term, including an allele correction. At a new locus it adds a term. Zero removes the term.
 A second edit targeting the same locus refuses. An absent frequency on a replacement stays unknown.
-The compiler compares the recomputed `jdf1` against the authored pin before applying any edits.
+The compiler compares the recomputed `jdf1` against the authored pin before applying any edits. The binding rules (one
+`model` handle per `pgs_id`, agreeing model-level cells across a `pgs_id`'s rows) are
+`scoring.binding_errors`, which the enricher's materializer runs before it fetches.
 
 Read `manifest.scoring.bound_models[model]` for the Catalog ID, recomputed digest, effective
 signature, counts of redundant overrides and alterations, and `catalog_identical`. Consumers

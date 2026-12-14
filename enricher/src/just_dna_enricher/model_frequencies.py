@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from just_dna_compiler.compiler import load_csv_rows
-from just_dna_compiler.compiler.fact_checks import _close
+from just_dna_compiler.compiler.fact_checks import relatively_close
 from just_dna_compiler.compiler.tables import CATALOG_SCORE_TERMS_CSV
 from just_dna_format.alleles import reverse_complement
 from just_dna_format.frequency import FrequencyRow
@@ -69,7 +69,7 @@ class ModelFrequencies:
                 if len({a[3] for a in alleles if a[2] == ref}) != 1:
                     continue
                 frequency = 1 - frequency
-            if not _close(frequency, claim.frequency):
+            if not relatively_close(frequency, claim.frequency):
                 ambiguous = len(ref) == len(alt) == 1 and reverse_complement(ref) == alt
                 note = ", strand-ambiguous" if ambiguous else ""
                 findings.append(

@@ -127,7 +127,7 @@ def _check_fact_rows_contradict(table: str, model: type, rows: list[Any]) -> lis
     ]
 
 
-def _close(left: float, right: float, tolerance: float = _REDUNDANCY_TOLERANCE) -> bool:
+def relatively_close(left: float, right: float, tolerance: float = _REDUNDANCY_TOLERANCE) -> bool:
     """Relative comparison that behaves at zero (where a relative test alone is meaningless)."""
     return abs(left - right) <= tolerance * max(1.0, abs(left), abs(right))
 
@@ -164,7 +164,7 @@ def _check_frequency_arithmetic(rows: list[FrequencyRow]) -> tuple[list[str], li
         if row.faf95 is not None and frequency is not None and row.faf95 > frequency:  # noqa: SIM102
             # Separate layer on purpose: the outer asks whether it is above, this asks whether it is
             # above by more than float tolerance.
-            if not _close(row.faf95, frequency):
+            if not relatively_close(row.faf95, frequency):
                 warnings_out.append(
                     CodedWarning(
                         "faf95_exceeds_frequency",
@@ -199,7 +199,7 @@ def _check_gene_metrics_arithmetic(rows: list[GeneMetricsRow]) -> list[str]:
             )
         if row.obs_lof is not None and row.exp_lof and point is not None:
             derived = row.obs_lof / row.exp_lof
-            if not _close(derived, point, 1e-4):
+            if not relatively_close(derived, point, 1e-4):
                 warnings_out.append(
                     CodedWarning(
                         "oe_lof_disagrees_with_counts",

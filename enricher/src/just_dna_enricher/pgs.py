@@ -430,7 +430,9 @@ class PgsCatalogClient:
         try:
             self._download(url, part)
             part.replace(target)
-        except httpx.TransportError as exc:
+        except httpx.HTTPError as exc:
+            # Wider than the retry's `TransportError` on purpose: a body httpx cannot decode
+            # (`DecodingError`) is not retried, but it is still this client's failure, never httpx's.
             raise PgsCatalogUnavailable(f"{pgs_id} harmonized download failed: {exc}") from exc
         finally:
             part.unlink(missing_ok=True)

@@ -418,3 +418,33 @@ def test_malformed_rest_license_withholds_only_the_score(tmp_path: Path, host: H
     report = run(spec, host).catalog_scores[SCORE]
     assert report.outcome == "unverifiable" and "license" in report.reason
     assert not (spec / TABLE).exists() and not (spec / LICENSING_CSV).exists()
+
+
+def test_an_undecodable_body_withholds_its_score_and_never_leaks_httpx(tmp_path: Path, host: Host) -> None:
+    """A body httpx cannot decode is not a transport error, so the retry never sees it.
+
+    It must still reach the pass as the client's own type and land as that score's `unverifiable`, the
+    withhold `test_pass_exception_contract.py` exempts `prepare_catalog_terms` for: an `httpx` type
+    escaping `enrich` would turn a Catalog fault into a crash of the whole run.
+    """
+
+    class UndecodableBody(httpx.SyncByteStream):
+        def __iter__(self) -> Iterator[bytes]:
+            yield b"partial"
+            raise httpx.DecodingError("incorrect header check")
+
+    def undecodable(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith(".gz"):
+            return httpx.Response(200, stream=UndecodableBody())
+        return host.respond(request)
+
+    host.client = PgsCatalogClient(
+        client=httpx.Client(transport=httpx.MockTransport(undecodable)), gate=PacingGate(0)
+    )
+    target = tmp_path / "score.gz"
+    with pytest.raises(PgsCatalogUnavailable):
+        host.client.download_scoring_file(SCORE, "GRCh38", target)
+    assert set(tmp_path.iterdir()) == set()
+    result = run(module(tmp_path), host)
+    assert result.catalog_scores[SCORE].outcome == "unverifiable"
+    assert "incorrect header check" in result.catalog_scores[SCORE].reason
