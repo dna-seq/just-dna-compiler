@@ -32,6 +32,10 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## Standing rules from the person
 
+- **Habits from the retro of 2026-12-13 (desk #786), the lead's own, no question:** read the script a command runs
+  (its credential handling above all) before handing the command to the person; read a conflicted merge's message
+  (`git log -1 --format=%B`) before pushing it; stamp a notes entry from `date -u`, never from memory; a wake that
+  needed nothing gets `watchdog.sh nothing` and no reply text.
 - **A desk item's Taken goes with its step (desk #650, default applied 2026-12-11):** when a step a desk question asked
   of the lead is done, post its `**Taken:**` line in the same turn; `land-build.sh` names the desk items a landing's
   message cites.
