@@ -552,10 +552,12 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   open loose end and is neither open nor a writer defect. **RM380 changed the rationale, not the
   decision:** every other `ResolutionRow` column now rides the parquets' resolution loci and comes back
   (`parquets.RESOLUTION_LOCUS_EXCLUDED` is the walked list of what does not, each with its reason), so
-  "the artifact carries no provenance" is no longer true. `rsid_alternates`/`rsid_current`/`rsid_status`
-  stay excluded on purpose: each is a statement about dbSNP at a moment, not about the module, and
-  re-running the enricher is how it is recovered. `source`/`fetched_at` are reverse's own stamps; `status`
-  is carried, so an `ambiguous` pick is no longer laundered into `resolved` by a round trip.
+  "the artifact carries no provenance" is no longer true. `rsid_alternates`/`rsid_current` stay excluded on
+  purpose: each is a statement about dbSNP at a moment, not about the module, and re-running the enricher is
+  how it is recovered. **RM547 carried `rsid_status` and `fetched_at`** (D13 replays a dated withdrawal
+  offline): a non-`live` status keeps its locus, and both ride any locus that is kept; a `live` status or a
+  date alone does not keep one. `source` is reverse's own stamp; `status` is carried, so an `ambiguous`
+  pick is no longer laundered into `resolved` by a round trip.
   Before RM380 the struct was a hand-kept list and silently dropped `authority`, the placement witness and
   verdict, `left_aligned`, `source_release` and `caid` as well — the shape `@fieldnames-from-model` names.
 

@@ -2737,7 +2737,10 @@ an embargo lifted would no longer be reproducible from the module alone.
 
 Reproducibility identity is **`(content_signature, resolution_signature, compiler_version,
 compilation.toolchain) ⟹ artifact.digest`** — a holder of the two small CSVs reproduces the artifact
-byte-for-byte, offline, under the same compiler and toolchain.
+byte-for-byte, offline, under the same compiler and toolchain. The CSVs mean the whole files, not only the
+columns the signatures hash: a carried locus also holds provenance outside `resolution_signature`
+(`authority`, the witness, `rsid_status`, `fetched_at`, ...), so two tables with equal signatures can still
+compile to different bytes.
 
 **The toolchain is the fourth term since 0.8 (RM342).** From polars 2 the parquet footer names the
 polars release that wrote it, so one `compiler_version` beside two polars releases mints two digests
