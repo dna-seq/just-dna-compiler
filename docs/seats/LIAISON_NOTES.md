@@ -63,6 +63,11 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 open, no answer. Dai
    the 2026-09-10 `alphagenome_download_page.html.gz`, tracked in this public repo, carries their name and email;
    removing it rewrites history, theirs.
 
+**Local-only files have a remote** (the person, 2026-12-14: "Make sure all scratchpad/local shit have remote copies"):
+`~/.local/state/agent-seat-blueprints/liaison/backup.sh` pushes the state folder and the scratchpads listed in its
+`scratchpads.txt` (add each new session's) to the private overlay `fogbank-isles/agent-seat-blueprints`, branch
+`just-dna-compiler/liaison/local`; first push b8ee310 (34 files). Run it after any write worth keeping, and before a power cut.
+
 Hash tools (`lanehash.py LANE_DIR REPO_ID [--direct]`, `venv_record_check.py VENV`, `fetch6.py`) kept at
 `/home/mau/.local/state/agent-seat-blueprints/liaison/tools/` (root disk, survives the power cuts; run with `uv run --package just-dna-enricher python -I`).
 Repairing a file on /data: good copy to the root disk, `cp` over (same inode, never a rename), `sync -f`, read back
