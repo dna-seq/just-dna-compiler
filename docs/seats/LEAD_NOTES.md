@@ -4,10 +4,13 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## Retro items
 
-- Retro of 2026-12-10, desk #704 (filed 2026-12-11; term 3 days, to 2026-12-14): #705 (an `accept` step in
-  `.claude/codex-build.sh`: suite, ruff format, strict docs, schema tests, files outside the brief) and #706 (a desk
-  question of the lead's closed on its default gets its notes line in the same turn) go ahead unless refused; #489
-  (habit) carried under it. Kit wish filed: #1130 (move-to-tag syncs vendored copies).
+- **Standing rule (#706, default applied 2026-12-14):** when the desk watcher says a question of the lead's closed on
+  its default, the same turn writes that item's line here: built now if it takes under ten minutes, else its state
+  (`unattended`, built while the person is away).
+- **#705 (default applied 2026-12-14): `unattended`, about an hour.** Add `.claude/codex-build.sh accept WORKTREE`:
+  the full suite at nice 18, `ruff format --check`, the strict docs build, the schema tests, in that order, stopping at
+  the first red with its output whole, then the files the build touched that its brief did not name. Use it on the
+  next Codex build. #489 (habit) carried under the retro of 2026-12-10 (desk #704). Kit wish filed: #1130.
 - **#652 (default applied):** the review brief's fourth blocker test, "does a pass fail, or write a wrong answer, when
   an input service or file is unavailable?", goes into 0.12 round 1's brief (after the preview box, 2026-12-12 00:49 UTC).
 - **#649 (default applied):** `.claude/grok-read.sh WT ITEM S [BASE]` + `run S` committed 2026-12-11, syntax-checked only: **not yet run on a real build**; run it on the next Codex build, fix, then post Taken on #649.
@@ -66,6 +69,15 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   entry's known issues. **At the upload:** `close --shipped` includes RM538; the AFTER sweep **must** re-run (schema
   source moved: `alleles.event_profile`, which no compile calls), and RM538 joins `RELEASE_RECORDS["0.12.0"]`'s
   evidence beside RM537.
+- **RM543 (D5/D6, urgent, 0.12) is in build on `build/rm543`** (worktree `.worktrees/rm543`, locked), parts 1, 2, 3a
+  pushed; its ROADMAP entry holds the shape, what is built, the open P3 fork (asked through the pm, default A) and the
+  ranked sweep list, which is the remaining work, in order. Estimate given to the pm: 8 to 12 hours. RM544 (D7, the
+  strict type check, 0.13) filed, estimate 25 to 35 hours.
+- **RM543 resume point (2026-12-14):** `build/rm543` head d4fa7ea8 is a pushed WIP, not green: merge_key moved into
+  `keys`; two key-gate errors left (ld_pairs.py:550, enrich/orchestration.py:1690), suites not run, literal-key tests to
+  update. **Its sed also rewrote `base.merge_key` in closed records** (docs/history/, docs/audit/, docs/proposals/,
+  ROADMAP_HISTORY, RM_TOC rows, CHANGELOG_0_6): revert those files to d1f63670 in the next commit. Then the rest of the
+  ROADMAP sweep list (items 3 to 10).
 - **RM542 joined 0.12 (D4, pm fac76017, 2026-12-14): the cut now also waits on RM542** (a multi-SNP prediction model
   table, IrisPlex, S198): its shape (the pm decides it with the person, written under the ROADMAP entry), then the
   lead's build on a worktree off `cut/0.12`, then a review round over it, then the ClinVar upload steps below. Done:

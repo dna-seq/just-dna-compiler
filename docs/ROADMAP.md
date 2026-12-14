@@ -3856,6 +3856,45 @@ with operands, plus a new row type or table only where needed. Rejected: a stand
 facts block, the bolt-on to `meta.csv` the pm offered (number, sum combiner, intercept row, link, model id), and
 enumerating genotype combinations. A design read from a second model (Fable) was asked for.
 
+**The shape, the pm's defaults (2026-12-14), after a Fable read and a GPT-6.3 Astra advisor pass; the person accepted
+the split, outcomes in `meta.csv` and coefficients in a new table, as the trade-off.** Not built until the person
+says go or vetoes a line.
+- **`meta.csv` states the outcome.** New optional columns `phenotype` (the class label, e.g. blue), `phenotype_hpo_id`
+  (HP:0000635 where one exists), `link` and `versus` (the reference class). `phenotype` joins the row key only when
+  stated (`@absent-is-not-different`); `phenotype_hpo_id` stays out of it. A new member, `model_terms[model=X]`, takes
+  exactly one model binding and no other filter. Its rows join their terms on `(model, phenotype)`, never by ordinary
+  existential expansion, which would hand blue intermediate's coefficients.
+- **`model_terms.csv` holds the numbers**, one row per coefficient: `model`, `phenotype`, the locus by `rsid` or
+  `chrom`+`start` (optional `ref`/`alts`, stamped `variant_key`, as `HaplotypeRow` names a defining variant),
+  `effect_allele`, `covariate` (`constant` for the intercept), `coefficient`. **A term names its locus directly,
+  never through a `variants[...]` selector**: a selector matches authored `variants.csv` rows, so a 540-variant score
+  would force 540 manufactured annotation rows, each with its `studies.csv` link. It is a lead table, so a model-only
+  module is valid. Name: `model_terms`, which names the row grain and leaves `models.csv` free for model-level facts
+  and the bare word `terms` free (both checked unregistered).
+- **`link`, closed:** `multinomial_logit` (exactly one reference, its linear predictor zero, one softmax over the
+  group, one constant per non-reference class) and `identity` (a raw additive score). Plain `logit` is not offered:
+  it is ambiguous between one softmax and independent binary probabilities.
+- **The counted allele** is stated in the module build's forward frame, checked against resolution where injected,
+  withheld where ambiguous. It is never assumed to be ALT, the minor allele or REF (`@unknown-effect-allele`).
+- **Keys (D5, D6):** term key `(model, phenotype, variant_key, effect_allele, covariate)`, all normalized;
+  `coefficient` is payload, and two coefficients on one key are a duplicate. **A coefficient is a `Float64`, rounded
+  at parse to its canonical IEEE-754 double and written back by its shortest round-tripping form** (the person, D8:
+  no exact-decimal store). `0.50` and `0.5` are one value; digits past double precision are not kept, and that
+  precision is the contract. Identity, keys and `reverse` all see the canonical double, so compile → reverse →
+  compile is a fixed point from lap 1.
+- **Compile:** `model_outcomes.parquet` and `model_terms.parquet`, never `meta.parquet`, so an old reader never shows
+  "blue" as an asserted finding. The scored rows keep their authored ordinal, so `reverse` re-interleaves them into
+  `meta.csv`.
+- **Consumer contract:** any missing input withholds the whole trait's prediction, naming the loci. Never a dropped
+  term, never a reference-filled genotype, never a renormalized remainder.
+- **No cheap `meta.csv` alteration replaces the table** (Astra's table of five, all refused): a per-member
+  coefficient mixes an operand into a statement, `&` is a conjunction with no arithmetic, and a member-less intercept
+  row would demote the required `members` (P8).
+- **RM16, two birds:** its authored-weight half is this table (link `identity`, no constant; the 540-variant
+  supplement is 540 `model_terms` rows), so RM16's own entry narrows to calibration: the reference distribution
+  (keyed by model, population and reference version) and a published percentile mapping. Those are additive
+  later, without a second coefficient table. `pgs.csv` is untouched; a custom score never mints a PGS id.
+
 **Sized (the pm, 2026-12-14): a minor, the even minor after 0.12, on desk [#777](https://github.com/fogbank-isles/desk/issues/777)'s default.** A new authored table is a
 feature that needs the maintainer's decisions, so tic/tac sends it to an even minor and never to 0.13. It is also a new
 table kind, which the smaller-minors rule (2026-11-15, the pm's reading: "no new table kind") excludes, so the
@@ -3933,6 +3972,82 @@ a bug. Fix repo-wide. All such items are to be normalized before hashing".
    red on the old code.
 3. **INTEGRATION_0_12** names the consequence: a module that today carries both spellings as two rows is refused as a
    duplicate after 0.12, and a recompile may move `content_signature` where a key's spelling changes.
+
+**Shape, D6 (the person, 2026-12-14).** One keying layer whose parameters take only normalized types, each made only
+by its column's normalizer, and a static type check in CI that refuses a raw value. The walked two-spellings test stays
+as the second guard, and the AGENT_NOTES entry names the class (RM214, RM215, RM270, RM273, RM363, RM375, RM454).
+
+**Built on `build/rm543` (off `cut/0.12`), 2026-12-14, merged into `cut/0.12`.** The keying layer
+`just_dna_format.keys` and CI's key type gate; `members_key` and the meta matcher; the 0.8+ duplicate key; the
+overlay's match and the enricher's answered sets (`overrides.overlay_key`); `merge_key` moved into the layer (every
+sidecar merge and its probes); D9's `duplicate_row_by_spelling` on pre-0.8 tables and `variants.csv`;
+`content_signature`'s gene and drug identity spellings (22 reference signatures unchanged); free-text, CURIE and
+genotype key rules; `sources.csv`'s merge; a re-draft's sameness; two raw-dict coordinate keys; the walked guard over
+every key column (red on the old rules for 43 columns); `@anything-keyed-is-normalized`. Each part's test was red on
+the code before it, save the expression contig, which the model already folded.
+
+**The fork, answered (D9, 2026-12-14):** (A), a spelling-only duplicate on a pre-0.8 table warns until 1.0, then
+`strict` refuses it; queued on the 1.0-cleanup tracker.
+
+**The sweep, inventoried 2026-12-14** (every key site, as-spelled ones ranked by how likely two spellings reach them):
+1. Overlay keys against gene or genotype columns (`overrides._canonical_key_cell` and its matches,
+   `overlay_coherence_errors`) and the enricher's raw answered sets (`licensing.overlay_answers`,
+   `overlay_answered_subjects`, `placement.answered_placements`).
+2. `base.merge_key` on sidecars keyed by gene (gene_metrics, expression, gene_validity's grain), whose fetch-suppression
+   sets already use `gene_key`, so the merge and the skip disagree on one column.
+3. Pre-0.8 `_KEY_FIELDS` through `_key_of` (the fork above), and `integrity.content_signature` (gene, drug,
+   `trait_efo_id` hashed as spelled): to be measured on the reference corpus before any signature moves.
+4. `SourceRow.source` case in `licensing.merge_sources_csv` and the duplicate check.
+5. Draft append keys: `draft.append_partial_rows`' `match_on` over raw CSV text, and the `StudyRow` pmid key against
+   the compile's `citation_key`.
+6. `ClinSigConcordanceRow.genotype` (stripped only: order and case as spelled) in its key, its merge and
+   `fact_signature`.
+7. Genotype case on authored rows (`variant_checks` duplicate and wording keys, `parquets` annotation dedupe).
+8. Coordinate keys built from raw dicts (`coordinate_key`'s ref case against `authored_coordinate_key`'s;
+   `civic_citations.study_key`, `resolver` snapshot chrom, `expression`'s `removeprefix("chr")`).
+9. Haplotype and allele names (`*2` and `CYP2C19*2`) in the haplotype and allele-function keys.
+10. String-typed numbers in fact fields (concordance `confidence`, overlay `_cell`).
+
+**Residuals** RM545 (a DOI's case and a CURIE's form in `content_signature`; a draft's pmid key).
+
+## RM544 — the three packages are not type-checked, so `Any`, unhinted signatures and warnings ship unseen (D7)
+
+**Severity** medium · **Status** open — **a minor, 0.13** (filed by the lead 2026-12-14 on D7; placed in 0.13 by the
+person's D7) · **Owner** format, compiler, enricher · **Motivating case** D7 · *related* RM543, D6
+
+**What is wrong.** CI runs `ruff` only, and nothing type-checks `src`. The pm measured `mypy --strict` (no plugins) on
+`main`, 2026-12-14: **1,724 errors in 161 of 211 files**, by package 615 format, 144 compiler, 965 enricher; led by
+`arg-type` 579, `type-arg` 475, `dict-item` 137, `attr-defined` 107, `call-arg` 104, `no-untyped-def` 70. About 170
+lines name `Any`. D7, the person: "no yelows/warnings was my shipment rule for code quality".
+
+**The fix.**
+1. A strict static type check in CI before the tests, over the three `src` trees: mypy `--strict` with the pydantic
+   plugin (it may clear part of the `call-arg`/`arg-type` count, since pydantic constructors are what it types), no
+   `Any` (`disallow_any_explicit`, `disallow_any_expr` where workable, and an `Any` import refused), every signature
+   hinted. No baseline file (D7).
+2. No lint or runtime warning ships: the suite runs with warnings as errors once green.
+3. Built per package, smallest first, so each lands green on its own: compiler, then format, then enricher. RM543's
+   gate (D6) is the first slice, already in 0.12.
+4. CLAUDE.md states the shipment rule.
+
+**Estimate.** About 25 to 35 hours of build: compiler 3 to 4, format 8 to 10, enricher 14 to 20, re-measured after the
+plugin is on. A pass may split it into three items at the 0.13 start.
+
+**Residuals** none yet.
+
+## RM545 — the key spellings RM543's sweep left: a DOI's case and a CURIE's form in `content_signature`, and a draft's pmid key
+
+**Severity** low · **Status** open — **a minor, proposed** (filed by the lead 2026-12-14 as RM543's residual; the pm
+sizes) · **Owner** format, compiler · *related* RM543, D5
+
+1. **`content_signature` hashes a `doi` and a `trait_efo_id`/`disease_id` as spelled.** The keys fold both (a DOI
+   through `doi_key`, a CURIE through `keys.key_curie`), but the signature cannot fold them without moving published
+   signatures: two reference modules write a DOI with capitals, and the reference corpus writes `MONDO:` with a colon
+   and `EFO_` with an underscore. Folding needs an identity spelling per kind that keeps today's signatures, or a
+   declared corrected derivation that moves them; the measured cost decides which.
+2. **A draft decides a `studies.csv` row's sameness on its raw `pmid`** (`draft._CORE_DUPE_KEYS`), while the compile
+   groups the same rows by `spec.citation_key`, so `[PMID: 1]` beside `1` is two rows to a draft and one to the
+   compile. Key the draft through `citation_key`.
 
 **Residuals** none yet.
 
@@ -4021,6 +4136,19 @@ release is assembled.
 Version-axis note: `schema_version` is `"1.0"` while the packages are `0.x` (now `0.5.0`). At `1.0`,
 either align them or document explicitly that they track different things (wire format vs. package
 release).
+
+### RM543's 1.0 switch — a duplicate that differs only in spelling becomes a `strict` refusal (D9)
+
+**Severity** medium · **Status** queued for 1.0 — **filed 2026-12-14 by the lead** under the person's D9 ·
+**Owner** compiler · *related* RM543, D5, D6, D9
+
+From 0.12, two rows of a table older than 0.8 (`allele_function.csv`, `diplotypes.csv`, `pharm_variants.csv`,
+`haplotypes.csv`, `pgs.csv`, `sources.csv`, the concordance records, `overrides.csv`) that are one key spelled two
+ways compile with the warning `duplicate_row_by_spelling`, whose text promises that from 1.0 it is a compile refusal
+under `strict`. At 1.0 the duplicate check keys every table canonically (`compiler.tables.key_is_canonical` true for
+all), the warning becomes that refusal under `strict` (D9: "warn that in 1.0 it will be compile denial in strict";
+under `best_effort` it stays a warning unless 1.0 decides otherwise), and the code moves to `RETIRED_WARNING_CODES`
+if nothing emits it any more. Upgrade line (RM52): keep one of the two rows, or make them differ in a key column.
 
 ### RM135 — `ProvenanceItem.outranks` is superseded by the overlay, and one of them has to go
 

@@ -564,6 +564,8 @@ questions vs answers. A blocker is never a dead end: dissolved, closed additivel
   `recommendation_strength` is CPIC's, `evidence_level` is PharmGKB's — different axes.
 - **A star allele can be *used* without being *defined*** — `_cross_validate_haplotype_definitions`
   warns when `haplotypes.csv` is present; `*1` is exempt.
+- **SHIPMENT RULE: NO YELLOWS.** A release ships with the strict type check green, no `Any`, no signature
+  missing a hint, and no lint or runtime warning (the maintainer, 2026-12-14, D7; green from 0.13).
 - Type hints mandatory; **pathlib** for paths; **absolute imports only**; **no inline imports** (a
   guarded module-level `try/except ImportError` for an optional dep is the only exception).
 - **Avoid nested try/except** — it hides the real error. Use it only where an error is an unavoidable,

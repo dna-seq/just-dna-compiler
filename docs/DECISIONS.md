@@ -81,3 +81,42 @@ in CI before the tests refuses it. CI runs `ruff` only today, so the type-check 
 as a rule is still remembered rather than enforced, and the class fired seven times. Rejected: the runtime CI test
 D5 named as the guard, which is kept but is no longer the primary gate, since it catches a missing normalizer only
 for the spellings it tries. Amends D5. Built by the lead as part of RM543 on `0.12`.
+
+## D7 — the code base is strictly typed and warning-free, and green by 0.13 (2026-12-14)
+
+The person, in the pm's chat: "Add a type-check and make that type check strict and green by 0.13, so that there's no
+'Any' imports, no Typehints missing in signatures and tbh this should've been in my core rules, I feel some erosion
+took place while I was not looking into the code sternly. Might've been lost when I switched from Cursor, no
+yelows/warnings was my shipment rule for code quality." So a strict static type check runs in CI before the tests,
+over the three packages' `src` trees. `typing.Any` is banned (an explicit `Any`, an `Any` import, an `Any` return). Every
+function signature is fully hinted. No lint warning and no runtime warning ships. It is green at the 0.13 cut, and
+written into `CLAUDE.md` as the shipment rule. Measured by the pm the same hour (mypy `--strict`, no plugins, on
+`main`): **1,724 errors in 161 of 211 files**, led by `arg-type` 579, `type-arg` 475, `dict-item` 137,
+`attr-defined` 107, `call-arg` 104, `no-untyped-def` 70. Some of the `call-arg` and `arg-type` errors may be pydantic
+constructors that the pydantic mypy plugin would clear, so that count is an upper bound. About 170 lines name `Any`.
+The checker and its plugins are the lead's choice. D6's keying layer gets its strict gate in 0.12 on its own modules;
+this widens the gate to everything for 0.13. Why: the person's standing rule for code quality had eroded unenforced.
+Rejected: a warning-level or advisory check, and a baseline file that freezes today's errors. Both leave the yellows
+in place.
+
+## D8 — a model coefficient is a canonical double, never an exact decimal (2026-12-14)
+
+The person, in the pm's chat, on RM542's default of an exact decimal store beside a derived float: "Fake fidelity.
+Better round to machine-epsilon. Or you're to meet the infamous 0.99999999-fifteen-times float comarsion and
+reproducibility hell". So a coefficient is parsed to its IEEE-754 double, and that double is its canonical value for
+the key, the identity and `reverse`, which writes the shortest form that reads back to the same double. Digits past
+double precision are dropped at parse, and that precision is the contract. Why: two representations of one number
+(a decimal for identity, a float for arithmetic) can disagree. Every comparison then has to pick one, which is the
+reproducibility trap this format's keys exist to avoid (D5). Rejected: the pm's exact canonical decimal with a
+derived `Float64`.
+
+## D9 — a duplicate that differs only in spelling warns until 1.0, then strict refuses it (2026-12-14)
+
+The person, in the pm's chat, on the lead's fork for RM543 (normalizing a table's duplicate key makes two rows that
+differ only in spelling one key): "on refusals - A, that's a contract. Warn on compiling such and warn that in 1.0
+it will be compile denial in strict". So on tables new in 0.8 or later, such a duplicate is refused, as those tables'
+keys already fold. On tables first seen before 0.8, it compiles with a warning in both modes. The warning's text says
+that from 1.0 it is a compile refusal under `strict`. Hashing and lookups are canonical everywhere (D5, D6). Why:
+Principle 3, existing modules keep validating within a major, deprecated in a minor and refused at the major.
+Rejected: (B), refusing everywhere in 0.12, which needs a Principle 3 amendment and breaks published modules on
+upgrade. The 1.0 refusal goes on the 1.0-cleanup tracker.
