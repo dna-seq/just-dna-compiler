@@ -61,6 +61,14 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-14 08:35 UTC (session 26bdb2c7, after a /clear, unattended): piece D's Codex build still running** (watcher re-armed
+  on the same log; handoff `~/lead-handoff-2026-12-14g.md` steps 1–4 on exit). **Piece E's item written** (overlay
+  290fc7d, `lead/rm542/pieceE-item.md`): the metaPRS paper (PMID 35195259) is in the Catalog as **PGS002262**, the
+  same 540 terms, so the example carries the whole score by both doors (bound via `pgs.csv`, drafted from the
+  supplement) and compares them term by term; no slice. E1 is the lead's by hand (needs network), E2 (the docs) goes
+  to Codex after D's accept. `ftp.ebi.ac.uk:443` still refuses TCP at 08:31 (IPv4 only, under 50 ms, HTTP answers):
+  maybe this machine's path, not EBI; the Catalog half waits on it. Desk #790 open, building under its default.
+
 - **2026-12-14 08:28 UTC (session 2cbc3527, after a /clear, unattended): piece D's Codex build still running**
   (watcher armed on the same log; handoff `~/lead-handoff-2026-12-14g.md` steps 1–4 on exit). `ftp.ebi.ac.uk:443`
   still refuses at 08:25. **Piece E:** `docs/TABLES.md` already carries `model_terms.csv`, `catalog_score_terms.csv`
