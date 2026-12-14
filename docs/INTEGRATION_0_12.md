@@ -6,7 +6,8 @@ were drafted on 2026-12-12 before review round 2's placement, and the cut finish
 **just-module-creator**.
 
 **What 0.12 is.** An even minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac), scoped in
-ROADMAP_0_12.md: RM489, RM495, RM514 to RM517, and RM519, which joined it.
+ROADMAP_0_12.md: RM489, RM495, RM514 to RM517, and RM519, which joined it, and RM542, a new optional authored table
+for a multi-SNP prediction model (IrisPlex, S198), which joined it on 2026-12-14 as the last train (D4).
 
 ## 1. The surface delta
 
@@ -183,6 +184,9 @@ removes it. RM514, RM489, RM516, RM519 and RM526 move no derived row.
 ### Still to write at the cut
 
 - The hub label of the rebuilt ClinVar lane in § 2 and § 3, once desk #698's upload is on the hub.
+- RM542 (D4): its table in § 1 (a new optional authored table, additive, no old-reader break unless it adds a closed
+  member), its row in § 2's changes by surface, and a line for just-dna-lite (the evaluator) and just-module-creator
+  in § 3, once its shape is decided and built.
 
 ---
 
