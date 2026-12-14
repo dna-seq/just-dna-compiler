@@ -40,3 +40,14 @@ never enters a log or a transcript. Why: a fix release waited on the person's te
 left in it (0.11.1 was never published while its patches waited). Rejected: the standing rule of 2026-11-03,
 "pypi stays human gated", which this amends for fix releases only; a tic (even, feature) minor and a major stay the
 person's. Amends the lead's grant in `docs/seats/LEAD.md`.
+
+## D4 — an item that drops before a cut rides the release still uncut, the last train (2026-12-14)
+
+The person, in the pm's chat, of RM542 (a module carrying a multi-SNP prediction model, IrisPlex, S198), which the
+pm had placed in the even minor after 0.12: "The rule is that if something like this drops it gets into uncut one.
+The last train thing". So a new item of this kind, a consumer's ask the pm sizes as a minor, goes into the release
+that is not yet cut, here 0.12, not into the next minor of its class. RM542 moves into 0.12. Why: a consumer is
+building on it now, and the next train is a release cycle away. Rejected: the pm's placement in the next even minor
+with its shape decided at that minor's interview, and the desk question it raised
+([desk #777](https://github.com/fogbank-isles/desk/issues/777)), whose options were that or parking. Amends, for
+such items, the pm's 2026-11-15 reading of the smaller-minors rule ("no new table kind").

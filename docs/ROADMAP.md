@@ -3648,7 +3648,7 @@ moves the cost onto every operator who meant only to fetch. Pinned with it:
 
 ## RM542 — a module cannot carry a multi-SNP prediction model (intercepts, per-allele weights, a link), so IrisPlex has no home
 
-**Severity** medium · **Status** open — **a minor, the even minor after 0.12** (proposed by triage 2026-12-14, from S198; sized by the pm the same day, on [desk #777](https://github.com/fogbank-isles/desk/issues/777)'s default)
+**Severity** medium · **Status** open — **a minor, 0.12** (proposed by triage 2026-12-14, from S198; sized by the pm the same day; moved into 0.12 by the person's D4, the last train)
 · **Owner** format (schema + compiler) · **Motivating case** S198 in CONSUMER_SUGGESTIONS_HISTORY.md
 ([#55](https://github.com/dna-seq/just-dna-compiler/issues/55), just-dna-curation, 2026-12-14: eye colour by IrisPlex,
 hair and skin by HIrisPlex-S, for the skin_looks module, evaluated by just-dna-lite) · *related* RM16, RM28, RM23, RM92
@@ -3709,6 +3709,9 @@ an rsID with its counted allele), `coefficient`, `link` (`logit`, `multinomial-l
 
 **Meanwhile.** Nothing in the format holds the model. The reporter's own fallback stands: just-dna-lite computes
 IrisPlex outside the module, and no other consumer can reuse it until this ships.
+
+**Moved into 0.12 (D4, the person, 2026-12-14):** "if something like this drops it gets into uncut one. The last
+train thing". The placement below is superseded; the shape questions are decided before it is built on `0.12`.
 
 **Sized (the pm, 2026-12-14): a minor, the even minor after 0.12, on desk [#777](https://github.com/fogbank-isles/desk/issues/777)'s default.** A new authored table is a
 feature that needs the maintainer's decisions, so tic/tac sends it to an even minor and never to 0.13. It is also a new
