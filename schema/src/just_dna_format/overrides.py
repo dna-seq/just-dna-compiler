@@ -62,6 +62,7 @@ from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
 from just_dna_format.gwas import GwasEffectRow
+from just_dna_format.keys import cell_key, render
 from just_dna_format.literature import LiteratureRow
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
 from just_dna_format.normalize import normalize_utc_timestamp
@@ -506,18 +507,6 @@ class OverrideRow(AuthoredModel):
         return self
 
 
-def _cell(row: BaseModel, name: str) -> str:
-    """A derived row's column as the overlay spells it: absent is `""`, everything else is `str`.
-
-    `locus_index` is the one integer a `member` ever carries, and `variation_id` the one column that
-    is a number in some sources and a string in others, so the comparison is on the rendered value
-    rather than on the type. Read through `getattr` rather than `model_dump()`, which honours
-    `exclude=True` and would silently answer `""` for a stamped column.
-    """
-    value = getattr(row, name, None)
-    return "" if value is None else str(value)
-
-
 def _rebuild(row: BaseModel, changes: dict[str, str | None]) -> BaseModel:
     """`row` with `changes` written into it, re-validated through its own model.
 
@@ -530,6 +519,12 @@ def _rebuild(row: BaseModel, changes: dict[str, str | None]) -> BaseModel:
     data: dict[str, Any] = {name: getattr(row, name) for name in model.model_fields}
     data.update(changes)
     return model.model_validate(data)
+
+
+def _key_cell(row: BaseModel, name: str) -> str:
+    """A derived row's column as a key compares it: through the keying layer (RM543, D5), so a stored
+    `APOE` and an overlay's `apoe`, or a stored `A/G` and an overlay's `G/A`, are one key."""
+    return render(cell_key(type(row), name, getattr(row, name, None)))
 
 
 def _canonical_key_cell(sample: BaseModel | None, field_name: str | None, value: str) -> str:
@@ -557,9 +552,11 @@ def _canonical_key_cell(sample: BaseModel | None, field_name: str | None, value:
     if sample is None or field_name is None or not value:
         return value
     try:
-        return _cell(_rebuild(sample, {field_name: value}), field_name)
+        return _key_cell(_rebuild(sample, {field_name: value}), field_name)
     except ValidationError:
-        return value
+        # Refused by the model: keyed by the column's rule all the same, so `G/A` meets a stored `A/G`
+        # on a table whose validator refuses the unsorted spelling (RM543).
+        return render(cell_key(type(sample), field_name, value))
 
 
 def overlay_coherence_errors(overrides: Sequence[OverrideRow]) -> list[str]:
@@ -739,8 +736,10 @@ def apply_overrides(
         matched = [
             index
             for index, row in enumerate(result)
-            if _cell(row, target.subject_field) == subject_key
-            and (target.member_field is None or not member or _cell(row, target.member_field) == member_key)
+            if _key_cell(row, target.subject_field) == subject_key
+            and (
+                target.member_field is None or not member or _key_cell(row, target.member_field) == member_key
+            )
         ]
 
         if operation == "update":
@@ -779,7 +778,7 @@ def apply_overrides(
                 index
                 for index in matched
                 if all(
-                    _cell(result[index], name) == _canonical_key_cell(sample, name, value)
+                    _key_cell(result[index], name) == _canonical_key_cell(sample, name, value)
                     for name, value in extra_keys.items()
                 )
             ]
@@ -803,9 +802,11 @@ def apply_overrides(
             # it, so this is the one place the answer needs no re-derivation. Placing an insert by a
             # spelling the table does not use would put it at the end of the table instead of at the
             # end of its group — a row-order difference, and parquet bytes follow row order.
-            built_subject = _cell(built, target.subject_field)
+            built_subject = _key_cell(built, target.subject_field)
             tail = [
-                index for index, row in enumerate(result) if _cell(row, target.subject_field) == built_subject
+                index
+                for index, row in enumerate(result)
+                if _key_cell(row, target.subject_field) == built_subject
             ]
             result.insert(tail[-1] + 1 if tail else len(result), built)
 
@@ -852,8 +853,10 @@ def update_targets(
         subject_key = _canonical_key_cell(sample, target.subject_field, subject)
         member_key = _canonical_key_cell(sample, target.member_field, member)
         matched = any(
-            _cell(row, target.subject_field) == subject_key
-            and (target.member_field is None or not member or _cell(row, target.member_field) == member_key)
+            _key_cell(row, target.subject_field) == subject_key
+            and (
+                target.member_field is None or not member or _key_cell(row, target.member_field) == member_key
+            )
             for row in result
         )
         targets.append((key, matched))

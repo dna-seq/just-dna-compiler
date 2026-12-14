@@ -16,6 +16,7 @@ from __future__ import annotations
 import pytest
 from just_dna_format.base import authored_field_names, content_identity_exclusions, field_category
 from just_dna_format.frequency import FrequencyRow
+from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.integrity import content_signature
 from just_dna_format.overrides import (
     OVERRIDABLE_TABLES,
@@ -818,3 +819,33 @@ def test_two_spellings_of_one_key_are_one_key_group() -> None:
     assert [(r.faf95, r.dataset) for r in updated] == [(0.2, "gnomad_v4.2")]
     # And `update_targets` sees one target for the group, not one per spelling.
     assert update_targets("frequencies.csv", rows, complementary) == [(("rs1", "AFR"), True)]
+
+
+# RM543 (D5): the overlay matches a key cell through the keying layer, so a spelling the model would store
+# as written (a gene's case on a sidecar that keeps the source's spelling) still meets the stored row.
+@pytest.mark.parametrize(("stored", "authored"), [("APOE", "apoe"), ("apoe", "APOE"), ("APOE", " Apoe ")])
+def test_a_gene_subject_matches_the_stored_gene_in_any_case(stored: str, authored: str) -> None:
+    rows = [GeneMetricsRow(gene=stored, dataset="gnomad_v4.1")]
+    suppressed, errors, warnings = apply_overrides(
+        "gene_metrics.csv",
+        rows,
+        [_row(table="gene_metrics.csv", subject=authored, member="gnomad_v4.1", operation="suppress")],
+    )
+    assert errors == []
+    assert suppressed == [], "a suppress that silently removes nothing is the worst of the three"
+    assert not any("is not carried" in w for w in warnings)
+    lap = rows
+    insert = [
+        _row(
+            table="gene_metrics.csv",
+            subject=authored,
+            member="gnomad_v4.1",
+            field="pli",
+            operation="insert",
+            value="0.5",
+        )
+    ]
+    for _ in range(3):
+        lap, errors, _ = apply_overrides("gene_metrics.csv", lap, insert)
+        assert errors == []
+        assert len(lap) == 1, "an insert of a row already present is a no-op whatever its spelling"
