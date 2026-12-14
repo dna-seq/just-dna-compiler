@@ -211,3 +211,16 @@ are set, the weight-based floor applies and the warning names the old column. It
 mechanical migration in that major's upgrade notes, and goes on the 1.0-cleanup tracker. Why: one concept, one name,
 one basis across every score; Principle 3's two-step retirement, with the replacement present so the warning can be
 acted on. Rejected: two floors on two bases kept side by side indefinitely.
+
+## D16 — a bound Catalog score is pinned by the format's own logical fingerprint, `jdf1:<hex>`, checked from 0.12 (2026-12-15)
+
+The person, on desk [#788](https://github.com/fogbank-isles/desk/issues/788), answered "A: 1": the format defines its
+own logical fingerprint over a bound score's terms as the enricher materializes them, written `jdf1:<hex>` (the
+prefix names the algorithm), and the enricher recomputes it on every re-download and reports verified, mismatch or
+could-not-check. **Amends D14**, which had named just-prs's `scoring_fingerprint` as the function. Why: the lead found
+that function has no production caller in just-prs, which records a hash of the file's name and bytes in a column of
+that name, so an author copying just-prs's value would pass our check and mismatch forever; using the function
+itself meant importing just-prs into the network tier (conflicting pins, five heavy packages) or copying private code
+that drifts. Rejected: keeping D14 literally and waiting for just-prs to publish its logical fingerprint, which ships
+0.12's pin unchecked. The prefix leaves room to accept just-prs's fingerprint later as a second, named algorithm, an
+addition; aligning the two goes to just-prs as an upstream note.
