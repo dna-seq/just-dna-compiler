@@ -63,3 +63,8 @@ each value as spelled, so `variants[genotype=G/A]` and `variants[genotype=A/G]`,
 are two `members_key`s today. The fix, and a sweep of every other key for the same defect, is the lead's, on `0.12`
 under D4. Why: a key that two spellings of one value can split lets a duplicate through, and a digest over it is a
 digest of the spelling. Rejected: keeping a key as authored and canonicalizing only at a later join.
+
+**Not a charter matter** (the person, the same hour: "Do i relly need to add fucking tRIVIA to fucking constitutuion?
+It's programmers abc on keying"). The class had fired per site at least seven times before (RM214, RM215, RM270,
+RM273, RM363, RM375, RM454), each fixed where it fired. So the rule stays out of `CONSTITUTION.md`, and RM543 also
+ships a CI test that walks every key field and asserts that two spellings of one value give one key.
