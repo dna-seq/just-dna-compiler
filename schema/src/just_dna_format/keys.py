@@ -87,8 +87,31 @@ def key_of(*parts: KeyPart) -> RowKey:
 
 
 def key_text(raw: str) -> KeyText:
-    """Free text: surrounding whitespace removed, nothing else."""
-    return KeyText(raw.strip())
+    """Free text as a key compares it: whitespace runs collapsed to one space, case folded.
+
+    Every free-text key column measured (a source's name, a species, a tissue, a haplotype or star-allele name, a
+    study or assertion id, an Ensembl transcript) names one thing whatever its case, so `gnomAD` and `gnomad`,
+    `Mus musculus` and `mus  musculus` are one key. The cell itself is never rewritten."""
+    return KeyText(" ".join(raw.split()).casefold())
+
+
+#: An ontology CURIE: a prefix, `:` or `_`, an accession (`EFO_0004340`, `EFO:0004340`, `MONDO:0005010`).
+_CURIE: re.Pattern[str] = re.compile(r"^([A-Za-z][A-Za-z0-9]*)[:_](\S+)$")
+#: The columns holding ontology CURIEs, one or several (`[,;|]`-separated).
+CURIE_COLUMNS: frozenset[str] = frozenset({"trait_efo_id", "disease_id"})
+
+
+def key_curie(raw: str) -> KeyText:
+    """A CURIE cell as a key compares it: each token `PREFIX:accession` with the prefix upper-cased and `_` read
+    as `:`, the tokens sorted and comma-joined, so `EFO_0004340;MONDO:1` and `mondo:1, EFO:0004340` are one key."""
+    tokens = []
+    for token in re.split(r"[,;|]", raw):
+        text = token.strip()
+        if not text:
+            continue
+        match = _CURIE.match(text)
+        tokens.append(f"{match.group(1).upper()}:{match.group(2)}" if match else text.casefold())
+    return KeyText(",".join(sorted(tokens)))
 
 
 def key_compared(column: str, raw: str) -> KeyCompared:
@@ -194,7 +217,10 @@ def cell_key(model: type[BaseModel], column: str, value: Any) -> KeyPart:
         return key_variant(text)
     if column.endswith("rsid"):
         return key_rsid(text)
-    if column in case_insensitive_allele_fields(model):
+    if column in CURIE_COLUMNS:
+        return key_curie(text)
+    if column == "genotype" or column in case_insensitive_allele_fields(model):
+        # `genotype` on every table, marked or not: a concordance record's genotype is the same grammar.
         return key_allele(column, text)
     field = model.model_fields.get(column)
     scalar = _scalar_type(field.annotation) if field is not None else None

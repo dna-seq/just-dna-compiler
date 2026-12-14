@@ -4,7 +4,8 @@ import ast
 from pathlib import Path
 
 import pytest
-from just_dna_format.keys import KEY_TYPES, cell_key, key_of, render, row_key
+from just_dna_format.base import case_insensitive_allele_fields
+from just_dna_format.keys import CURIE_COLUMNS, KEY_TYPES, cell_key, key_of, render, row_key
 from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow
 from just_dna_format.spec import VariantRow
 
@@ -81,3 +82,64 @@ def test_row_key_reads_the_named_fields_through_cell_key() -> None:
         cell_key(VariantRow, "genotype", "t/c"),
         cell_key(VariantRow, "weight", "0.5"),
     )
+
+
+# ── The walked guard (RM543, the person: "it's programmers abc on keying") ─────────────────────────────────
+# Every model's `_KEY_FIELDS` (and `_KEY_FALLBACK_FIELDS`) column, fed two spellings of one value by its own
+# rule, must land on one key. A new keyed column whose type or vocabulary gives it a second spelling and no
+# rule in `keys.cell_key` fails here. Free text has no second spelling this layer can know, and is listed.
+
+from just_dna_format.base import field_vocabularies as _vocabularies  # noqa: E402
+from just_dna_format.reference import _ALL_MODELS  # noqa: E402
+from just_dna_format.spelling import COMPARISON_KEYS as _COMPARED  # noqa: E402
+
+
+def _keyed_columns() -> list[tuple[type, str]]:
+    found = set()
+    for model in _ALL_MODELS.values():
+        for attr in ("_KEY_FIELDS", "_KEY_FALLBACK_FIELDS"):
+            for column in getattr(model, attr, ()) or ():
+                if column in model.model_fields:
+                    found.add((model, column))
+    return sorted(found, key=lambda pair: (pair[0].__name__, pair[1]))
+
+
+def _two_spellings(model: type, column: str) -> tuple[str, str] | None:
+    vocab = _vocabularies(model).get(column)
+    if vocab and vocab.get("closed"):
+        member = next((m for m in sorted(vocab["options"]) if "_" in m), None)
+        return (member.replace("_", "-"), member) if member else None
+    if column in _COMPARED:
+        return ("chr12", "12") if column == "chrom" else ("abc1", "ABC1")
+    if column in CURIE_COLUMNS:
+        return ("efo_0004340;MONDO:1", "MONDO:1, EFO:0004340")
+    if column == "genotype":
+        return ("g/a", "A/G")
+    if column == "variant_key" or column.endswith("rsid"):
+        return ("RS1", "rs1")
+    if column in case_insensitive_allele_fields(model):
+        return ("g/a", "A/G") if column == "genotype" else ("a", "A")
+    annotation = str(model.model_fields[column].annotation)
+    if "float" in annotation:
+        return ("1", "1.00")
+    if "bool" in annotation:
+        return ("TRUE", "true")
+    if "int" in annotation:
+        return ("07", "7")
+    # Free text: case and whitespace runs are not a second value.
+    return (" Ab  cD ", "ab Cd")
+
+
+def test_the_walk_reaches_the_keyed_tables() -> None:
+    models = {model for model, _column in _keyed_columns()}
+    assert {VariantRow, DiplotypeRow, AlleleFunctionRow} <= models
+    assert len(models) >= 20
+
+
+@pytest.mark.parametrize(("model", "column"), _keyed_columns(), ids=lambda v: getattr(v, "__name__", v))
+def test_every_key_column_keys_two_spellings_of_one_value_once(model: type, column: str) -> None:
+    pair = _two_spellings(model, column)
+    if pair is None:
+        return
+    one, other = pair
+    assert cell_key(model, column, one) == cell_key(model, column, other), (model.__name__, column, pair)

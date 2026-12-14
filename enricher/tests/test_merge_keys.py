@@ -98,13 +98,13 @@ def test_gene_validity_falls_back_to_the_grain_and_the_two_levels_cannot_collide
     assert key.columns == ("assertion_id",)
     assert key.fallback == ("gene", "disease_id", "moi", "submitter", "dataset")
 
-    assert merge_key(with_id) == ("id", "CGGV:assertion_1")
+    assert merge_key(with_id) == ("id", "cggv:assertion_1")
     assert merge_key(without_id) == (
         "grain",
         "hfe",
         "MONDO:0000001",
         "autosomal_recessive",
-        "ClinGen",
+        "clingen",
         "clingen_2026",
     )
     assert merge_key(with_id) != merge_key(without_id)
