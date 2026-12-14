@@ -3725,6 +3725,30 @@ with operands, plus a new row type or table only where needed. Rejected: a stand
 facts block, the bolt-on to `meta.csv` the pm offered (number, sum combiner, intercept row, link, model id), and
 enumerating genotype combinations. A design read from a second model (Fable) was asked for.
 
+**The just-prs consumer survey, placed (the pm, 2026-12-14, unattended; Opus and GPT-6.3 Astra, reads on
+`pm/surveys`, `prs/`).** Nothing breaks at runtime: just-prs reads no module yet. D14 and D15 took three of its
+blockers. The rest, each the pm's call on its default, the person able to veto:
+1. **What "matched" means, in the consumer contract.** A term is matched when its genotype was observed, or when the
+   site is proven callable and the reference is known. Never by frequency fill, LD proxy or an assumed hom-ref.
+   `weight_coverage_floor` sums only such terms. A multinomial model needs every term, whatever the rounding.
+2. **Ploidy.** A term's dosage is the copies of its effect allele at the locus, by the sample's ploidy there (X, Y,
+   MT and PAR included), not a fixed 2. `score_references.csv` rows are refused in 0.12 for a model with any X, Y or
+   MT term, since sex and X coding have no column yet; additive later.
+3. **Indel identity.** An indel term states `ref` and `alts`, so a consumer can tell two indels at one position apart;
+   the drafter fills `alts` from a forward-strand `other_allele` where resolution agrees.
+4. **Materializing a Catalog score is lossless or refused.** The materializer keeps zero-weight rows and rows with no
+   harmonized position as terms (the coverage denominator counts them), and refuses by name a file with a model flag
+   (dominant, recessive, interaction, haplotype, diplotype), a ratio `weight_type`, dosage weights or a repeated
+   locus. It materializes the harmonized file for the module's build and records the source build.
+5. **`scoring_digest`** is just-prs's `scoring_fingerprint` (the logical digest), never its `scoring_file_fingerprint`
+   (a filename-and-bytes hash); the cell reads `v<N>:<hex>` (the lead's grammar).
+6. **Out of scope, said so in the docs:** absolute risk (prevalence, OR per SD, AUROC) is never inferred from a
+   reference distribution; training vs evaluation vs discovery ancestry stays `pgs.csv`'s existing single column.
+**just-prs's own changes** go to it as an upstream note, never patched here: a strict module scoring path (present-only
+unless callability is supplied; no MAF fill, LD proxy or implicit REF), the hom-ref fill gated on restoration scope,
+coverage and ancestry gates before enrichment (no EUR default, no `sorted(avail)[0]` fallback), a multinomial
+evaluator with intercepts, empirical quantile brackets, and the weight-coverage doc/metric mismatch in `quality.py`.
+
 **Adversarial round 1 on the RC, placed (the pm, 2026-12-14).** Fable, GPT-6.3 Astra and Gemini 4 Carbon attacked it
 (reads kept privately on `pm/surveys`, `rc/`). The two-table split survives in all three. Each repair below is the pm's
 call unless marked **fork**; "3/3" means all three found it.
