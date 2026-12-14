@@ -7,6 +7,10 @@ The liaison's working state, rewritten to the present before each reset.
 Re-read on PyPI 2026-12-14 03:54Z (unattended since 03:52Z, desk in line: only #348 open): nothing moved (polars-bio 0.38.0 `<2.2`, polars 2.2.0, ga4gh.vrs 2.3.3 / 2.4.0a6,
 duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 open, no answer. Daily line for 12-12 posted (649646705).
 
+0. **just-prs is an upstream since RM542** (ledger `docs/UPSTREAM_JUST_PRS.md`, 7b45999c; no seats there, so notes go
+   into its tree uncommitted, `docs/UPSTREAM_FROM_JUST_DNA_FORMAT.md`, item 11 is ours). **Owed, on the pm's answer to
+   649845783:** the lead's (2), asking just-prs to publish the logical `scoring_fingerprint` per (pgs_id, build) in
+   `just-dna-seq/pgs-catalog` `data/metadata/scores.parquet`; send nothing upstream before it.
 1. **The data disk (`/data`, Magnesium) is failing; it did not move on Friday 2026-12-11**: on 12-12 `/data` is still
    ntfs3, and the incident's Next waits on the replacement drive (desk #656, the person buys). Our `.venv` checked
    clean on 12-12 against every RECORD sha256 (20,474 files; the uv cache's 7 damaged packages are not ours). (october-mx
