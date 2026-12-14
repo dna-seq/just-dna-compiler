@@ -4084,6 +4084,22 @@ Ensembl-places cells of the verdict tests move.
 - The warning code: reuse `rsid_currency_disagrees` if its remediation is the same, else one new code with a
   `features/` scenario and a pinned fragment (`@warning-code-names-the-finding`).
 
+**Decided by the pm under D13 (2026-12-14, fork (a)).** The record is `resolution.csv` itself: the Ensembl-placed row
+keeps `rsid_status=withdrawn`, its `fetched_at` the date and `dbsnp_history_release` the release, all outside
+`resolution_signature`, and `enrich --rederive` already rescans every id recorded withdrawn. No new file. A
+withdrawn row that also carries a placement (chrom+start) warns in both modes under a new code,
+`rsid_retracted_but_placed`, naming the date and the release, and the compile proceeds on Ensembl's coordinate; a
+withdrawn row with no placement still refuses. Rejected: (b), a new `rsid_status` member for the case (a closed
+member is an old-reader break, and two names for one dbSNP fact). Cells: online with the lane listing the id and
+the live record unplaced, the row is withdrawn+placed and warns; online with the live record placed, `live` and
+`rsid_currency_disagrees` as today; offline with the lane and no row, the lane's answer and the same warning;
+offline with a recorded row, the row replayed with the same warning (one finding, deduped on the message); offline
+with neither, nothing known and no warning; the author removing or re-keying the id, or a live answer placing it
+again, ends the warning. The lookup answers a withdrawn-but-placed id with the same text. In the same commit:
+`ResolutionRow.rsid_status`'s description and COMPILER.md's warning catalogue (the refusal promise narrows to a
+withdrawn row with no placement, `@warning-text-is-api`), and INTEGRATION_0_12 names the loosening for a
+hand-recorded withdrawal on a placed row.
+
 **Estimate:** 10 to 14 h on a worktree off `cut/0.12` (switch and verdict tests 1 h; the record, its writer, replay
 and rescan 6 to 8 h; lookup parity 1 to 2 h; ENRICHER.md, INTEGRATION_0_12 and the CHANGELOG 2 h).
 
