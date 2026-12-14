@@ -154,6 +154,10 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   [#1207] first; RM530 rows fixed on cut/0.12 and main. RM538 rides the 0.12 cut. 0.11.1 will not be published.
   **2026-12-13:** RM541 sized a minor, 0.13 (3dea09cd; `cache verify` its own command, pull unchanged); 0.13 = 16
   items. Triage and the lead told (649719566). RM540 built and merged into cut/0.12. Desk #709 still true as written.
+  **2026-12-14 (unattended, after a /clear):** desk in line (#698, #709, #605 unchanged; nothing waited in chat).
+  D3 read: the lead publishes patches and odd minors, so 0.13 is the lead's to publish; 0.12 stays the person's.
+  PM_STATE.md brought to the present (16 items, D3). Nothing of the pm's is unblocked: the 0.12 cut waits on desk
+  #698; at its publish, open 0.13 at once.
   **Commits:** the `Seat:` line goes last, after Co-Authored-By (base B42, 2026-12-12).
   **Commit habit when a peer has uncommitted lines in the same file:** apply the edit to `git show HEAD:` copies too,
   commit those blobs through a temporary `GIT_INDEX_FILE`, then `git reset -q -- PATHS` (only when the shared index had
