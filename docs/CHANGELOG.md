@@ -86,6 +86,15 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 - **Residuals:** <!-- cut-release: fill -->
 - **Gates at the cut:** <!-- cut-release: fill -->
 
+## 2026-12-14 — RM547: a reverse-only copy replays a dated dbSNP withdrawal offline (a minor, for 0.12)
+
+The parquets' resolution loci now carry `rsid_status` and `fetched_at`, and `reverse_module` writes them back
+into `resolution.csv`, so a module held only as an artifact replays RM546's `rsid_retracted_but_placed` offline
+with the same date and release. A non-`live` status (`merged`, `absent`, a withdrawal) keeps its locus in the
+parquet; a `live` status or a fetch date alone does not, so a routine enrichment does not move a placement the
+row's own cells rebuild. Both columns stay outside `content_signature` and `resolution_signature`. The
+`resolution_loci` and `proxy_loci` structs gain the two fields, so a recompile moves `artifact.digest`.
+
 ## 2026-12-14 — RM548: a placed withdrawal is no longer told to record a merge target (a minor, for 0.12)
 
 `ResolutionRow.placed_at_merge_target` is true for a placed merge and for a withdrawn rsID Ensembl still

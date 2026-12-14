@@ -178,6 +178,14 @@ One compile warning changes outside that corpus: `panel_unmatched_has_rows` coun
 significance and names the filter (RM517), so a module stating a `panel_provenance:` block may see it fire for fewer
 genes, or not at all. A recompile of a placed withdrawal now writes `rsid_retracted_but_placed`.
 
+**RM547: the resolution-loci structs gain `rsid_status` and `fetched_at`.** `resolution_loci` (on `weights.parquet`
+and the positional parquets) and `studies.parquet`'s `proxy_loci` carry the two columns, so every recompiled module
+that has either column gets a new `artifact.digest` through the parquet schema alone. Measured on the reference
+corpus at the build: 16 modules moved `artifact.digest`, every one kept its `content_signature`, and the schema
+differences were confined to those two structs. A reverse-only copy now replays a dated withdrawal offline; the two
+edges it does not cover are RM549. The release record is re-measured at the cut and will declare the parquet-schema
+axis.
+
 For derived tables, `needs_rederive("0.11.0", "0.12.0", table)` answers `True` for:
 
 - `resolution.csv`: RM515 judges an rsID dbSNP serves without a placement, or one the history lane lists unsupported,

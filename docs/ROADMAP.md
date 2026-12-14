@@ -4265,7 +4265,13 @@ drift was not carried.
 parquet column is free (Principle 9), and the warning alternative leaves D13's parity broken on the reverse path, which
 is the thing D13 forbids. They stay outside `content_signature` and `resolution_signature`, as in the CSV.
 
-**Residuals** none yet.
+**Built (the lead, 2026-12-14, on `cut/0.12`), option B, the pm's pick:** only a non-`live` `rsid_status` keeps a
+locus; both columns ride any locus kept. The struct schema moves every recompiled `artifact.digest` regardless of the
+values (16 reference modules, no `content_signature` moved), so B's gain over carrying the columns on every locus is
+that a routine re-enrichment's new `fetched_at` does not move the bytes.
+
+**Residuals** RM549 (a withheld `live` answer is re-judged offline from the history snapshot; a withdrawal recorded
+only on an unpositioned sibling row is lost through reverse).
 
 ## RM548 — `placed_at_merge_target` also matches a placed withdrawal, so it cannot tell a merge from a withdrawal by itself
 
