@@ -101,13 +101,15 @@ def test_gene_validity_falls_back_to_the_grain_and_the_two_levels_cannot_collide
     assert merge_key(with_id) == ("id", "CGGV:assertion_1")
     assert merge_key(without_id) == (
         "grain",
-        "HFE",
+        "hfe",
         "MONDO:0000001",
         "autosomal_recessive",
         "ClinGen",
         "clingen_2026",
     )
     assert merge_key(with_id) != merge_key(without_id)
+    # One gene in two cases is one grain (RM543, D5): the merge agrees with the gene_key fetch skip.
+    assert merge_key(without_id) == merge_key(GeneValidityRow(**{**base, "gene": "Hfe"}))
 
     # S51's measured defect: the consumer's derived key dropped `disease_id`, so a gene's second
     # disease read as the same row. It does not here.

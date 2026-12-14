@@ -576,7 +576,7 @@ published one, the gene's grain where it did not — so `TableKey` gains `fallba
 so a grain tuple can never collide with an id that happens to equal it.
 
 **Shipped.** Seven models declare `_KEY_FIELDS` (`ResolutionRow` also `_KEY_RULE`, `GeneValidityRow`
-also `_KEY_FALLBACK_FIELDS`); `keys.merge_key(row)` is the row-level answer; `TableKey` carries
+also `_KEY_FALLBACK_FIELDS`); `base.merge_key(row)` is the row-level answer; `TableKey` carries
 `fallback` and `KEY_RULES` carries `subject`; `describe_table`'s `key` block carries `fallback` too.
 **Every pass now keys its `existing` map through `merge_key`** — `enrich`, `enrich_frequencies`,
 `enrich_gene_metrics`, the ClinGen dosage pass, `enrich_literature`, `enrich_gwas`,

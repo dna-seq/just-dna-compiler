@@ -10196,7 +10196,7 @@ reads one or the other depending on row order.
 **Two constraints on the build.**
 
 - **Derive each key from the merge key the enricher already writes the table by**
-  (`keys.merge_key`, `@suppression-from-merge-key`), never a second hand-kept tuple. `gene_validity`
+  (`base.merge_key`, `@suppression-from-merge-key`), never a second hand-kept tuple. `gene_validity`
   keeps two rows on purpose when the source's classification drifts (the comment at
   `gene_validity.py:288-311`). So "duplicate" means **both stated and different** under the merge key
   (`@absent-is-not-different`), not merely a repeated key.
@@ -10214,7 +10214,7 @@ is invisible to every consumer reading findings. Build it on the `0.8` branch, w
 note that says a reader must be at 0.8 to read such a manifest.
 
 **What shipped.** A new check, `fact_checks._check_fact_rows_contradict`, beside `_TABLE_DUPE_KEYS`
-and not in it. It groups each of the seven tables' rows by `keys.merge_key` and reports a key under
+and not in it. It groups each of the seven tables' rows by `base.merge_key` and reports a key under
 which two rows state **different, stated** values in one of the table's fact fields (the set its
 signature already hashes, so a differing `fetched_at` is not a contradiction). New code
 `fact_rows_contradict`, actionable, a warning in both modes, aggregated per table with a count and

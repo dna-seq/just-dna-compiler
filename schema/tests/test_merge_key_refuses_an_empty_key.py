@@ -53,7 +53,9 @@ def test_every_subclass_still_has_its_own_identity() -> None:
     """The default exists so subclasses override it, and they do — this is the control."""
     row = ActivityPhenotypeRow(measure_min=1, gene="CYP2D6", **_COMMON)
 
-    assert merge_key(row) == ("CYP2D6",)
+    # The key is the canonical cell (RM543, D5): a gene through its comparison.
+    assert merge_key(row) == ("cyp2d6",)
+    assert merge_key(row) == merge_key(ActivityPhenotypeRow(measure_min=1, gene="Cyp2d6", **_COMMON))
 
 
 def test_a_normally_keyed_model_is_untouched() -> None:

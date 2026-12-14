@@ -1687,7 +1687,7 @@ def _run_enrichment(
                 *(lo for _, answer in rejected_answers.get(v.rsid, ()) for lo in answer),
             ]
             loci = []
-            subject = "allele" if v.origin == "haplotypes.csv" else "genotype"
+            unit = "allele" if v.origin == "haplotypes.csv" else "genotype"
             # RM381: the genotype read in its site's frame, so a padded `G/GTTT` and the per-ALT pieces the
             # readers hand on meet (`site_verdicts`, inside `_hostings`); a piece of the site it does not
             # name is not hosted.
@@ -1708,7 +1708,7 @@ def _run_enrichment(
                         lo.get("start"),
                         lo.get("ref"),
                         lo.get("alts"),
-                        subject,
+                        unit,
                         v.constraint,
                     )
                     continue
@@ -1724,7 +1724,7 @@ def _run_enrichment(
                         lo.get("ref"),
                         lo.get("alts"),
                         "hosts" if settled else "cannot host",
-                        subject,
+                        unit,
                         v.constraint,
                         "is" if settled else "is never",
                     )
@@ -1754,7 +1754,7 @@ def _run_enrichment(
                         lo.get("start"),
                         lo.get("ref"),
                         lo.get("alts"),
-                        subject,
+                        unit,
                         v.constraint,
                         undecided_reason(v.constraint, lo.get("ref"), lo.get("alts")),
                     )
@@ -1776,7 +1776,7 @@ def _run_enrichment(
                         lo.get("start"),
                         lo.get("ref"),
                         lo.get("alts"),
-                        subject,
+                        unit,
                         v.constraint,
                         contradiction_reason(v.constraint, lo.get("ref"), lo.get("alts")),
                     )

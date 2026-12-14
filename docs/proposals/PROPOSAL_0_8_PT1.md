@@ -166,7 +166,7 @@ entries there refuse, and their predicate is "the key repeats". This one warns, 
 every module published on `main`, which is exactly the P3 break the entry warns against. It covers
 `frequencies`, `gene_metrics`, `literature`, `gene_validity`,
 `clinical_assertions`, `gwas_effects` and `expression_effects`. Each key is
-**derived from `keys.merge_key`** (`@suppression-from-merge-key`), never a second tuple. "Duplicate"
+**derived from `base.merge_key`** (`@suppression-from-merge-key`), never a second tuple. "Duplicate"
 means **both stated and different** under that key (`@absent-is-not-different`). A repeated identical
 row is not a finding, and neither is `gene_validity`'s deliberate second row when the source's
 classification drifts (the comment at `gene_validity.py`'s merge). Measure that last case before

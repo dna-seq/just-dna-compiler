@@ -1906,7 +1906,7 @@ validates nothing.
 ### The eleven derived-fact tables
 
 Every one is a plain `BaseModel` with `extra="forbid"` — **not** an `AuthoredModel`, because a
-machine writes it. Each declares `_KEY_FIELDS` for `keys.merge_key`, carries the provenance trio
+machine writes it. Each declares `_KEY_FIELDS` for `base.merge_key`, carries the provenance trio
 `source` / `status` / `fetched_at` outside its fact set, and has a `*_FACT_FIELDS` tuple and a
 manifest block.
 
@@ -2671,7 +2671,7 @@ documented and I am only flagging it as surprising*.
 
 ### D1 — `merge_key` on `MeasureBinRow` returns `()` instead of raising, so every bin row is one row
 
-`keys.merge_key` (`base.py:124`) documents the failure mode it is designed to avoid:
+`base.merge_key` (`base.py:124`) documents the failure mode it is designed to avoid:
 
 > Raises `AttributeError` for a model declaring no key, which is the honest failure: a caller
 > reaching here for an unkeyed kind has a bug, and a silent `()` would merge every row into one.

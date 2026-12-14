@@ -288,7 +288,7 @@ class LdPairsResult:
     unusable: list[tuple[PairKey, str]] = field(default_factory=list)
     #: Rows already in the file whose pair no study row names any more (its ancestry or proxy changed):
     #: dropped, since a derived row with no study behind it is an orphan, and counted here.
-    dropped: list[PairKey] = field(default_factory=list)
+    dropped: list[RowKey] = field(default_factory=list)
     #: Pairwise requests made (each answered); the release probe is not counted.
     requests: int = 0
     dataset: str | None = None
@@ -547,7 +547,7 @@ def enrich_ld_pairs(
     # A recorded pair no study row names any more (its ancestry or proxy was edited) is an orphan: its
     # study is gone, so it is dropped and counted rather than left to be counted in the manifest.
     result.dropped = sorted(
-        (k for k in existing if k not in named_keys), key=lambda k: (k[0], k[1], k[2] or "")
+        (k for k in existing if k not in named_keys), key=lambda k: tuple(str(part or "") for part in k)
     )
     if result.dropped:
         logger.warning(
