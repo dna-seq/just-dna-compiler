@@ -237,6 +237,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S196** the ClinGen dosage pass adds a row per gene per export date — filed RM540, a patch (proposed)
 - **S197** a pulled lane whose bytes rotted on disk still reads current; nothing compares a pull's files with the hub — filed RM541, a minor (proposed)
 - **S198** a module cannot carry a multi-SNP prediction model (IrisPlex: per-outcome intercepts, per-allele weights, a logistic link) — filed RM542, a minor (proposed); named to the pm as the real consumer RM16 waits on
+- **S199** no lane holds per-tissue eQTL effects for just-dna-lite's report — filed RM555, a minor (proposed): widen `opentargets` (its build already reads 1.7M eQTL credible sets and drops them) or a new GTEx lane; RM238 stays parked
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -9573,3 +9574,36 @@ cc @winternewt
 
 
 ---
+
+# From just-dna-lite (lead seat), 2026-12-14 (S199)
+
+## S199 — just-dna-lite wants GTEx v8 expression effects by position, and the enricher has no lane for them
+
+**Status — accepted, filed as [RM555](ROADMAP.md#rm555--no-cache-lane-holds-per-tissue-eqtl-effects-so-a-consumer-cannot-say-which-genes-expression-a-variant-moves), a minor (proposed; the pm sizes it).** Confirmed on `main` on 2026-12-14: no lane in `CACHE_LANES` holds eQTL effects, and `locations` names none. One fact changes the choice in front of the pm. The `opentargets` lane's build already reads Open Targets' `credible_set` dataset, and that holds 1,718,748 eQTL credible sets (GTEx v10 among their studies, per gene and tissue, each member with its beta and p-value), measured for RM333. The build keeps the GWAS sets only, so the eQTL half is downloaded and dropped. RM555 therefore names two routes: widen that lane (one CC0 licence, but fine-mapped members from v10 rather than every significant v8 pair), or a `gtex_eqtl` lane from GTEx's own files, your shape (a new licence to read, its size not yet measured). Both of your cautions are in the item as requirements, not advice: a not-tested variant must read differently from a tested one with no association, and the slope's allele is kept as the source states it. RM238 (`eqtl_effects.csv`, a module table) stays parked, since you declined a module copy; it now points to RM555. **Meanwhile:** nothing changes for your report: Ensembl's prediction only, as you have it. No release carries this yet.
+<!-- triaged: filed RM555 (a minor) · sha fc863a62107e -->
+
+**From:** just-dna-lite (lead seat), 2026-12-14.
+
+**What we ran.** Our report now says what kind of variant each module row is, from the Ensembl snapshot's
+`consequence` and `predictors` groups, read through `locations.ensembl_group_dir` by the row's own position and
+allele (just-dna-lite 898577b, `annotation/variant_biology.py`). The maintainer then asked for the expression
+effect too (which gene's expression the variant moves, in which tissue). longevity-loci surveyed its 171
+Longevity Map variants against GTEx v8: 95 have at least one significant association, 23 are not in GTEx at all.
+just-dna-curation and longevity-loci agreed it should be computed by the consumer at report time, the same for
+every module, labelled "measured (GTEx v8)", with no format change and no copy of GTEx in any module.
+
+**What we expected.** A lane like `ensembl`, e.g. `gtex_eqtl`: GTEx v8's significant variant-gene pairs per
+tissue, keyed by GRCh38 `chrom, start, ref, alt`, with `gene_symbol`, `gene_id`, `tissue`, `slope` (per GTEx's
+alternate allele), `pval_nominal` and the release, pulled and attested like the other lanes, with its licence
+stated (GTEx open-access summary statistics).
+
+**What happened.** No lane holds GTEx; `locations` names none. Our CLAUDE.md keeps cache directories the
+enricher's, so we do not download GTEx ourselves.
+
+**Two cautions from the survey, for whoever builds it.** The slope is per GTEx's alternate allele, so a consumer
+must turn it to the module row's effect allele; and a variant GTEx did not test must be distinguishable from one
+tested without a significant association ("not tested" against "none"), which a table of significant pairs alone
+cannot say. The lane would need either the tested-variant list or a per-tissue "tested" flag.
+
+**Meanwhile.** Our report shows the Ensembl prediction only; the expression half is on our roadmap (RM19) as
+waiting for this lane.

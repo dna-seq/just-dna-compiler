@@ -1598,6 +1598,10 @@ eQTL Catalogue bulk artifacts weigh, and what their terms say (`@probe-the-real-
 
 **Related** RM188, RM194/RM200 (the AlphaGenome table this must not be folded into), USE_CASES § 7.2.
 
+**A consumer who needs the answer, and declines this table (2026-12-14, S199 → [RM555](#rm555--no-cache-lane-holds-per-tissue-eqtl-effects-so-a-consumer-cannot-say-which-genes-expression-a-variant-moves)).**
+just-dna-lite wants per-tissue eQTL effects read at report time from a lane, with no module table. The need this
+entry waits on exists now; the shape it would build does not, so the entry stays parked and RM555 carries the lane.
+
 ## RM378 — errors carry no code, so a consumer grading a spec tells one refusal from another by its wording
 
 **Parked, the pm (2026-11-05)**, out of `ROADMAP_0_9.md`, under the maintainer's rule that a minor takes the zones they name and nothing by default ("'Auto-next minor' was a policy when we didn't have a dedicated decision maker for this"). It reached 0.9 by the pm's placement of 2026-11-05 (below). **Unparks when** a consumer needs to tell apart refusals that RM377's two phrases do not cover, when a scope the maintainer highlights touches it, or when the roadmap is empty.
@@ -4235,6 +4239,57 @@ what the warning needs (a derived-CSV column, half cost) or the line moves to th
 the item decides, and a test enriches twice and asserts the two laps' lines are equal.
 
 **Residuals** none yet.
+
+## RM555 — no cache lane holds per-tissue eQTL effects, so a consumer cannot say which gene's expression a variant moves
+
+**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-14, from S199; the pm sizes it)
+· **Owner** enricher (a lane in `CACHE_LANES`, its builder, `locations`) · **Motivating case** S199 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-lite's lead, 2026-12-14: its report's expression half, waiting on its own
+RM19; longevity-loci's survey found 95 of 171 Longevity Map variants with a significant GTEx v8 association and 23 not
+in GTEx) · *related* RM238, RM333, RM408, RM239
+
+**What was asked.** A lane like `ensembl` that a consumer reads at report time, by GRCh38 `chrom, start, ref, alt`:
+per tissue, the significant variant–gene pairs with `gene_symbol`, `gene_id`, `tissue`, `slope` (on GTEx's alternate
+allele), `pval_nominal` and the release, pulled and attested like the other lanes, its licence stated. No module table
+and no change to the format: just-dna-curation and longevity-loci agreed the consumer computes it, the same way for
+every module, labelled as measured.
+
+**Not RM238.** RM238 is a module table, `eqtl_effects.csv`, parked until "someone who needs a per-tissue eQTL answer"
+appears. S199 needs the answer and declines the table, so RM238's gate is met by the need and not by the shape, and
+it stays parked; a dated note there points here. What carries over is RM238's first step: before a lane is designed,
+measure the bulk artifact and read its terms (`@probe-the-real-file`).
+
+**What is already on disk (measured for RM333, `probes/LANES_0_8.md` §1.4, §1.7).** The `opentargets` lane's build
+reads Open Targets' `credible_set` dataset, and that dataset holds **1,718,748 eQTL credible sets** beside 1,519,507
+GWAS ones (plus sQTL, tuQTL, sc-eQTL and pQTL). Their studies are split per gene and biosample, and `GTEx-v10` alone
+has 1,933,030 study rows. Each member variant carries `beta`, `standardError`, a p-value and a posterior. The builder
+keeps GWAS sets only (`opentargets_build.py`: "Credible sets and members are kept for GWAS studies only"), so the
+eQTL half is downloaded and dropped. Two routes follow, for the pm:
+- **(1) Widen `opentargets`**, keeping molQTL credible sets with the study's gene and biosample. One lane and one
+  licence (CC0, `terms=None` today), the reduction rule that re-parked RM238 on 2026-11-04. It costs size (the lane
+  is ~5.5 GB now) and gives a different object: fine-mapped credible-set members, not every significant pair, from
+  GTEx v10 and the eQTL Catalogue's studies rather than GTEx v8.
+- **(2) A new `gtex_eqtl` lane** from GTEx's own files, the reporter's shape. It gives the significant pairs as GTEx
+  publishes them. It costs a new source, a new licence to read (GTEx's open-access summary statistics, terms not yet
+  read here), its weight unmeasured, and a choice of release: the reporter names v8, and Open Targets already carries
+  v10.
+
+**What either route must settle.**
+- **Not tested is not none.** A table of significant pairs, or of credible sets, cannot tell a variant nobody tested
+  from one tested with no association. The lane needs the tested set (per tissue, or GTEx's variant list with its
+  per-tissue rule), or it reports only positives and says so as a field, never as an absence (`@unreachable-not-absent`,
+  `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`).
+- **The allele a slope is on.** GTEx's slope is on its ALT; a consumer turns it to the module row's effect allele.
+  The lane keeps the source's allele and says which one, and nothing fills an allele it did not state
+  (`@unknown-effect-allele`).
+- **Placement by the alleles, not the id.** GTEx's `variant_id` (`chr1_13550_G_A_b38`) and Open Targets' are joined by
+  their allele columns, as `opentargets_build` already does, and indels by the reader's trim
+  (`@snapshot-pipe-alt`).
+- **Tissue names.** Kept as the source spells them, and as an ontology term (UBERON) where the source gives one.
+- **The lane's checklist**, `docs/CACHE_SURFACE.md`, every line with its test.
+
+**Meanwhile.** just-dna-lite's report shows Ensembl's prediction only, as S199 says; nothing here changes that until
+a lane ships.
 
 # Not format scope
 
