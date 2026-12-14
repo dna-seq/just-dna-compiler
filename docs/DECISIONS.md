@@ -199,3 +199,15 @@ declarative, it checks nothing, declaring is exactly the goal". On (c): "ok". So
 Why: the just-prs consumer survey (pm/surveys, prs/) found D12 stricter than any consumer needs, and a bound model
 that a consumer holding only the `pgs_id` would score as the unaltered Catalog file. Rejected: D12 as written, and
 a `scoring_digest` over the downloaded file's bytes, which just-prs deletes after conversion.
+
+## D15 — one coverage floor by matched weight; `pgs.csv.match_rate_floor` is deprecated in 0.12 and removed at 1.0 (2026-12-14)
+
+The person, in the pm's chat, on blocker (a) of the just-prs consumer survey (a floor counting terms, where just-prs
+deliberately measures weight-mass coverage), asked whether `match_rate_floor` goes away in 1.0; on the pm's answer:
+"Yes, all set". So in 0.12, `weight_coverage_floor`, the share of a score's total absolute weight that the sample
+matched, is added to `meta.csv` (custom models) and to `pgs.csv` (Catalog scores). `pgs.csv`'s count-based
+`match_rate_floor` (since 0.4) is deprecated in the same release: a warning only, its behaviour unchanged. Where both
+are set, the weight-based floor applies and the warning names the old column. It is removed at 1.0, with the
+mechanical migration in that major's upgrade notes, and goes on the 1.0-cleanup tracker. Why: one concept, one name,
+one basis across every score; Principle 3's two-step retirement, with the replacement present so the warning can be
+acted on. Rejected: two floors on two bases kept side by side indefinitely.
