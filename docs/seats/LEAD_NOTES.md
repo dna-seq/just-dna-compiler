@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 ~04:30 UTC (RM542 piece A building; RM546 filed; cut waits on RM542, RM546, desk #698). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 ~06:30 UTC (RM542 piece A on its branch, B next; RM546 on cut/0.12; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -69,15 +69,15 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   entry's known issues. **At the upload:** `close --shipped` includes RM538; the AFTER sweep **must** re-run (schema
   source moved: `alleles.event_profile`, which no compile calls), and RM538 joins `RELEASE_RECORDS["0.12.0"]`'s
   evidence beside RM537.
-- **2026-12-14 ~04:30 UTC (session e7bef3fc, unattended since 03:52Z): RM542 piece A building on Codex.**
-  Worktree `.worktrees/rm542` (locked), branch `build/rm542` off `cut/0.12` with main merged in (894fd518). Brief:
-  `.worktrees/rm542/data/interim/brief.md`, also on the private overlay `fogbank-isles/just-dna-compiler` branch
-  `lead/briefs` (fdeb3861). Codex OUT: session scratchpad `rm542a-build/` (log `codex-build.log`, final
-  `codex-build.txt`). **QC plan:** compiler tests first (new MetaRow/PgsRow columns may trip walked compiler guards:
-  sort which reds are piece B's), then `.claude/codex-build.sh accept .worktrees/rm542 --known-red <cut skeleton
-  test>` (never beside a live build: `-n 4`), then compile the four meta examples on the branch and diff manifests and
-  warnings against the cut's sweep AFTER tree, `compiled_at` aside (D11 is about a *shown* key, which the brief's
-  signature test cannot see). A stays on the branch until B lands.
+- **2026-12-14 ~06:30 UTC (session e7bef3fc, unattended): RM542 piece A done on `build/rm542` (bc7acac0, pushed),
+  RM546 landed on `cut/0.12` (f12d62a2, pushed).** Piece A: Codex build + lead QC (`model_terms.alts` authored, ref+alts
+  together, effect allele one of them; meta round-trip pins widened). Schema suite green but the cut skeleton; compiler
+  green but `test_authored_non_kind_tables` (the two new models are piece B's table kinds); D11 checked on the four
+  meta examples: `content_signature` and findings equal to the cut's, only `meta.parquet` bytes move (six new empty
+  columns: the cut's AFTER sweep and RELEASE_RECORDS meta.parquet axis owe it). **A lands with B** (worktree
+  `.worktrees/rm542`, locked). **Next: piece B's brief** (compiler: load the two tables, parquets, reverse, the
+  cross-row/cross-table rules of round 1 items 2-7 and 9, the just-prs survey's repair 2 (score_references refused
+  for a model with X/Y/MT terms), the `match_rate_floor` deprecation warning, `test_authored_non_kind_tables`).
 - **RM542's shape, as built (supersedes the ROADMAP entry where they differ):** D10 (pgs.csv `model` +
   `scoring_digest`, enricher materializes, authored rows override), D11 (`phenotype` a key part where stated, never
   shown empty), D12 amended by **D14** (below full coverage a matched-terms reference, analytic or empirical, labelled
@@ -90,16 +90,14 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   defaults (0e177a35): digest one token; score_references.ancestry the five superpopulations, no `multi`; a scored row
   states no direction/conclusion/negatives; `phenotype` keyed through cell_key. Pieces: **A** format ~6 h (building),
   **B** compiler 10-12 h, **C** enricher 8-10 h, **D** PRS drafter 4 h, **E** docs + IrisPlex example 4 h.
-- **RM546 filed 2026-12-14 (7a283f64, D13, desk #709 answered option 2): a minor, 0.12, 10 to 14 h; the cut waits
-  on it.** Replace option 1 on `cut/0.12` (`dbsnp_history._PREFER_HISTORY_OVER_PLACEMENT`): Ensembl's placement wins,
-  an online retraction warns and is recorded with its date, offline replays it, the lookup agrees. **Before its
-  brief:** write the cells (online/offline x lane present/absent x record present/absent, the warning in each) and
-  send them to the pm, since an offline run with the lane installed already knows the archived withdrawal (it may
-  need no new file); decide `withdrawal_undecided`/`resupport_undecided` under placement-wins; list every doc stating
-  option 1 (INTEGRATION_0_12, the cut entry, ENRICHER.md, COMPILER.md's catalogue, `release_records.py` ~2042). Its
-  ROADMAP_0_12 row is the pm's (asked).
-- **#705 `accept` (this session):** `.claude/codex-build.sh accept WT [--known-red NODEID]...` written, syntax-checked,
-  **uncommitted in the main checkout**; first real run on piece A, then commit. Desk #705, #706 Taken posted.
+- **RM546 (D13) landed on `cut/0.12` (f12d62a2).** Full suite 9797 passed; one red, `test_eutils`' 429 retry
+  count (order-dependent retry-floor leak, not RM546's; told triage 649840900). **To file next session (its
+  Residuals line says so):** reverse drops `rsid_status`/`fetched_at` (replay needs the sidecar); `placed_at_merge_target`
+  also matches a placed withdrawal. **At the cut:** RM546 in `--shipped`, DERIVATION/RELEASE_RECORDS, CLAUDE.md's
+  INTEGRATION_0_12 row names `rsid_retracted_but_placed`; the AFTER sweep re-runs. Worktree `rm546` unlocked:
+  `git -C /data/sources/just-dna-compiler worktree remove .worktrees/rm546 && git -C /data/sources/just-dna-compiler branch -d build/rm546`.
+- **#705 done (91c58eeb):** `.claude/codex-build.sh accept WT [--known-red NODEID]...`; use it on every build, never
+  beside a live build (`-n 4`). Codex-builds wrote probe logs under shared `/tmp` (rm546-*.log): a kit #1138-class habit.
 - **RM543 (D5/D6/D9) built and merged into `cut/0.12` (590149c8, 2026-12-14).** The cut branch's three suites:
   9799 passed, the only red the cut's unfilled skeleton; ruff, format and the key type gate green. **At the cut:**
   `--shipped` includes RM543; the AFTER sweep re-runs (schema, compiler and enricher keying moved); RM543 joins the
