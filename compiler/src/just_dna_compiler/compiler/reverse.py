@@ -911,7 +911,7 @@ def _write_resolution_csv(
         )
 
     unstated_status: set[tuple[object, object]] = set()
-    for csv_name, table_df in positional:
+    for _csv_name, table_df in positional:
         # RM364: where a row carries `resolution_loci`, that answer is what comes back, never the row's own
         # cells. A row the fill left alone (its authored coordinate contradicted, its key naming several
         # loci, or a build the fill skips) holds the AUTHORED coordinate there, and writing that back as
@@ -924,15 +924,14 @@ def _write_resolution_csv(
                 continue
             if row.get("resolution_loci"):
                 key = row.get("variant_key")
-                if csv_name == "model_terms.csv":
-                    # Another table can already have emitted this key from cells, defaulting an
-                    # unstated status to resolved. Preserve the absence carried by the term in
-                    # either case so the next compile reproduces its resolution_loci.
-                    unstated_status.update(
-                        (key, locus["locus_index"])
-                        for locus in row["resolution_loci"]
-                        if locus["status"] is None
-                    )
+                # Another table can already have emitted this key from its cells, defaulting an
+                # unstated status to resolved. One compile read one resolution.csv, so an absence any
+                # table carried is the absence the author wrote: keep it, or the next compile's
+                # resolution_loci differ. Reached first by a scoring term, whose `alts` the fill never
+                # writes, so its cells cannot reproduce the table while a haplotype's can.
+                unstated_status.update(
+                    (key, locus["locus_index"]) for locus in row["resolution_loci"] if locus["status"] is None
+                )
                 if key and key not in locus_counter:
                     _emit_loci(key, row["resolution_loci"], locus_counter, emitted, genome_build)
                 continue

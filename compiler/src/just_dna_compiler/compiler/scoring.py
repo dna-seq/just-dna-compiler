@@ -200,8 +200,11 @@ def _check_scoring(
             errors.extend(_local_term_errors(label, rows, by_model.get(model, [])))
     for model in dict.fromkeys(key_text(row.model) for row in references):
         label = f"score_references.csv model {model!r}"
+        # A model bound by a pgs.csv row may carry a reference with no meta.csv row (D10): the
+        # Catalog entry is the score, and the reference describes its scale.
         if model not in outcomes:
-            errors.append(f"{label} has no outcome row in meta.csv.")
+            if model not in bound:
+                errors.append(f"{label} has no outcome row in meta.csv and no pgs.csv row binds it.")
         elif outcomes[model][0].link != "identity":
             errors.append(f"{label} requires link identity; found {outcomes[model][0].link!r}.")
         for term in by_model.get(model, []):

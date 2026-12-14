@@ -15,7 +15,7 @@ from just_dna_format.base import (
 )
 from just_dna_format.keys import merge_key, row_key
 from just_dna_format.meta import MetaRow
-from just_dna_format.pgs import PgsRow
+from just_dna_format.pgs import VALID_SCORING_DIGEST_ALGORITHMS, PgsRow
 from just_dna_format.pgx import HaplotypeRow
 from just_dna_format.reference import _ALL_MODELS
 from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
@@ -212,9 +212,9 @@ def test_closed_unit_interval(model: str, field: str, cells: dict[str, object]) 
             _ALL_MODELS[model].model_validate({**cells, field: outside})
 
 
-@pytest.mark.parametrize("version", ["v1", "v12"])
-def test_catalog_binding(version: str) -> None:
-    digest = version + ":" + "ab" * 32
+@pytest.mark.parametrize("algorithm", sorted(VALID_SCORING_DIGEST_ALGORITHMS))
+def test_catalog_binding(algorithm: str) -> None:
+    digest = algorithm + ":" + "ab" * 32
     row = PgsRow.model_validate(
         {
             "pgs_id": "PGS000135",
@@ -232,11 +232,20 @@ def test_catalog_binding(version: str) -> None:
 @pytest.mark.parametrize(
     ("digest", "phrase"),
     [
-        ("a" * 64, "prefix.*SCORING_FINGERPRINT_VERSION.*v1:"),
-        ("aB" * 32, "prefix.*SCORING_FINGERPRINT_VERSION.*v1:"),
+        ("a" * 64, "prefix the 64 hex digits.*jdf1"),
+        ("aB" * 32, "prefix the 64 hex digits.*jdf1"),
+        # just-prs's version prefix, and a well-formed algorithm the format does not define.
+        ("v1:" + "a" * 64, "names algorithm 'v1'.*jdf1"),
+        ("prs1:" + "a" * 64, "names algorithm 'prs1'.*jdf1"),
         *[
-            (bad, "v<N>:<64 lowercase hex>")
-            for bad in ("v0:" + "a" * 64, "v01:" + "a" * 64, "v1:" + "A" * 64, "v1:abc")
+            (bad, "<algorithm>:<64 lowercase hex>")
+            for bad in (
+                "jdf0:" + "a" * 64,
+                "jdf01:" + "a" * 64,
+                "jdf1:" + "A" * 64,
+                "jdf1:abc",
+                "JDF1:" + "a" * 64,
+            )
         ],
     ],
 )
@@ -247,7 +256,7 @@ def test_catalog_pin_refusals(digest: str, phrase: str) -> None:
 
 def test_catalog_pin_needs_its_local_handle() -> None:
     with pytest.raises(ValidationError, match="model is empty"):
-        PgsRow(pgs_id="PGS000135", scoring_digest="v1:" + "ab" * 32)
+        PgsRow(pgs_id="PGS000135", scoring_digest="jdf1:" + "ab" * 32)
 
 
 def test_shown_meta_key_omits_only_the_absent_phenotype() -> None:

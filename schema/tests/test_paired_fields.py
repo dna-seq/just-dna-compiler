@@ -130,7 +130,7 @@ _SAMPLE: dict[str, object] = {
     "stratum": "sex",
     "stratum_level": "male",
     "model": "local",
-    "scoring_digest": "v1:" + "ab" * 32,
+    "scoring_digest": "jdf1:" + "ab" * 32,
     "phenotype": "blue",
     "phenotype_id": "HP:0000635",
     "trait_role": "mediator",

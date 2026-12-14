@@ -12,10 +12,12 @@ from pathlib import Path
 
 from just_dna_compiler.compiler import META_CSV, load_csv_rows, load_spec_variants
 from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS
+from just_dna_compiler.resolution import names_locus
 from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import HeteroplasmyRow
 from just_dna_format.meta import MetaRow, parse_members
 from just_dna_format.pgx import HaplotypeRow, PharmVariantRow
+from just_dna_format.scoring import ModelTermRow
 from just_dna_format.spec import StudyRow, VariantRow
 from just_dna_format.vrs import normalize_chrom, par_partner
 
@@ -121,6 +123,20 @@ def collect_subjects(
     refuses those rows anyway, and `validate` names each.
     """
     subjects: list[Subject] = [_subject_of_variant(v, genome_build) for v in variants]
+
+    # A scoring term (RM542, 0.12) asks like a haplotype: its key carries no allele, so the subject
+    # carries none, and its counted `effect_allele` is the constraint, the allele the compile's
+    # membership check judges (`resolution._stated_allele`). A constant names no locus and asks nothing.
+    terms_path = spec_dir / "model_terms.csv"
+    if terms_path.exists():
+        rows, errors, _ = load_csv_rows(terms_path, ModelTermRow, "model_terms.csv")
+        if errors:
+            raise EnrichmentError(f"model_terms.csv is invalid: {errors[0]}")
+        subjects.extend(
+            Subject(r.variant_key, r.rsid, r.chrom, r.start, r.ref, None, r.effect_allele, "model_terms.csv")
+            for r in rows
+            if names_locus(r) and r.variant_key
+        )
 
     pharm_path = spec_dir / "pharm_variants.csv"
     if pharm_path.exists():

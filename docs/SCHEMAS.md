@@ -996,8 +996,10 @@ full duplicate key is `(variant_key, drug, genotype, phenotype_category, annotat
 **`PgsRow` → `pgs.csv`.** Required `pgs_id` (`^PGS\d+$`). Optional `trait_efo_id`, `note`, `group`,
 `training_ancestry?` (list, `VALID_TRAINING_ANCESTRY`), `training_cohort`, `match_rate_floor?` ([0,1]),
 `research_tier?` (`VALID_RESEARCH_TIERS`), `model`, `scoring_digest` and `weight_coverage_floor`.
-The local `model` handle binds a Catalog score. Its optional `scoring_digest` prefixes just-prs's
-logical scoring fingerprint with its version (for example, `v1:` followed by 64 lowercase hex digits).
+The local `model` handle binds a Catalog score. Its optional `scoring_digest` pins that score: a
+fingerprint of its terms, written `<algorithm>:<64 lowercase hex>`, the algorithm one of the closed
+`VALID_SCORING_DIGEST_ALGORITHMS`. 0.12 defines one, `jdf1`, the format's own logical fingerprint of the
+terms as the enricher materializes them; another algorithm joins as a member, never as a rename.
 The weight-based floor takes precedence when both floors are set. The count-based `match_rate_floor`
 is deprecated in 0.12 and scheduled for removal at 1.0.
 

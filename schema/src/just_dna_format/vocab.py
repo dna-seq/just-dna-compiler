@@ -1813,8 +1813,8 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "overlay_targets_missing_table",  # an overlay correcting a table this module does not carry
         "overlay_rows_suppressed",  # rows removed by a `suppress`, invisible in the build product
         # ── the meta-table (meta.csv, 0.8) ──
-        "model_term_strand_ambiguous",
-        "match_rate_floor_deprecated",
+        "model_term_strand_ambiguous",  # an A/T or C/G scoring term with no effect_allele_frequency to orient it
+        "match_rate_floor_deprecated",  # pgs.csv states match_rate_floor; weight_coverage_floor replaces it (D15)
         "meta_selector_matches_nothing",  # a meta member that matches no row of its table — a typo
         "meta_member_allele_ambiguous",  # a bare-locus member on a direction row whose rows disagree on effect_allele
         "meta_member_drug_disagrees",  # a drug-scoped meta row whose member reaches rows about another drug

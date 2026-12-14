@@ -38,6 +38,14 @@ PGS_ID_PATTERN: re.Pattern[str] = re.compile(r"^PGS\d+$")
 # from `vocab.VALID_SUPERPOPULATIONS` since 0.8 (RM328), which `StudyRow.ancestry` binds: one list of five
 # codes, so a sixth superpopulation reaches both tables at once.
 VALID_TRAINING_ANCESTRY: frozenset[str] = VALID_SUPERPOPULATIONS | {"multi"}
+
+#: The fingerprint algorithms a `scoring_digest` may name, closed (P6). `jdf1` is the format's own
+#: logical fingerprint of a bound Catalog score's terms as the enricher materializes them (amends D14:
+#: just-prs's `scoring_fingerprint` is never called in its production path). Another algorithm, just-prs's
+#: once it publishes one, joins as a member: an addition, never a rename.
+VALID_SCORING_DIGEST_ALGORITHMS: frozenset[str] = frozenset({"jdf1"})
+
+_SCORING_DIGEST = re.compile(r"([a-z]+[1-9][0-9]*):([0-9a-f]{64})")
 # Whether the score is usable only as a research-frame Z/percentile or is ancestry-calibrated.
 VALID_RESEARCH_TIERS: frozenset[str] = frozenset({"research_only", "calibrated"})
 
@@ -113,9 +121,9 @@ class PgsRow(AuthoredModel):
     scoring_digest: str | None = Field(
         default=None,
         json_schema_extra=since("0.12.0"),
-        description="Versioned just-prs scoring_fingerprint, written v<N>:<64 lowercase hex>. "
-        "SHA-256 covers the version line followed by the sorted chromosome, position, "
-        "effect allele, weight(s) and other allele of the Catalog scoring rows.",
+        description="Fingerprint of the bound Catalog score's terms, written <algorithm>:<64 lowercase hex>. "
+        "The algorithm is named in the prefix; jdf1, the format's own logical fingerprint of the terms "
+        "as the enricher materializes them, is the one 0.12 defines.",
     )
     weight_coverage_floor: float | None = Field(
         default=None,
@@ -128,14 +136,23 @@ class PgsRow(AuthoredModel):
     @field_validator("scoring_digest")
     @classmethod
     def _validate_scoring_digest(cls, value: str | None) -> str | None:
-        if value is None or re.fullmatch(r"v[1-9][0-9]*:[0-9a-f]{64}", value):
+        if value is None:
             return value
+        known = ", ".join(sorted(VALID_SCORING_DIGEST_ALGORITHMS))
+        match = _SCORING_DIGEST.fullmatch(value)
+        if match is not None:
+            if match.group(1) in VALID_SCORING_DIGEST_ALGORITHMS:
+                return value
+            # `v1:` was just-prs's fingerprint version, which this field once named; it is not ours.
+            raise ValueError(
+                f"scoring_digest names algorithm {match.group(1)!r}; the known algorithms are {known}"
+            )
         if re.fullmatch(r"[0-9A-Fa-f]{64}", value):
             raise ValueError(
-                "prefix just-prs's lowercase scoring_fingerprint with its SCORING_FINGERPRINT_VERSION (v1:)"
+                f"prefix the 64 hex digits with the algorithm that made them ({known}), e.g. jdf1:"
             )
         raise ValueError(
-            "scoring_digest must have the form v<N>:<64 lowercase hex> with a positive version and no leading zero"
+            f"scoring_digest must have the form <algorithm>:<64 lowercase hex>, the algorithm one of {known}"
         )
 
     @field_validator("pgs_id")

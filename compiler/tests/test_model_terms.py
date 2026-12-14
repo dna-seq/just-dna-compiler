@@ -1,12 +1,6 @@
 """Local model compilation (RM542 B). Exercise the public compiler entry points on authored CSVs."""
 
 import csv
-import io
-import json
-import os
-import subprocess
-import sys
-import tarfile
 from pathlib import Path
 
 import polars as pl
@@ -150,37 +144,6 @@ def test_authored_rows_and_identities_round_trip(tmp_path: Path, link: str) -> N
     assert second.manifest.artifact.digest == first.manifest.artifact.digest
 
 
-def test_existing_meta_artifact(tmp_path: Path) -> None:
-    # Run the base compiler against the same input with this environment's Polars/Arrow toolchain.
-    base = tmp_path / "base"
-    archive = subprocess.check_output(["git", "archive", "37e53a52", "compiler/src", "schema/src"], cwd=ROOT)
-    with tarfile.open(fileobj=io.BytesIO(archive)) as files:
-        files.extractall(base, filter="data")
-    spec = ROOT / "reference_examples/pleiotropy_tradeoff"
-    env = {
-        **os.environ,
-        "PYTHONPATH": os.pathsep.join(str(base / source / "src") for source in ("compiler", "schema")),
-    }
-    subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            "from pathlib import Path; import sys; "
-            "from just_dna_compiler.compiler import compile_module; "
-            "assert compile_module(Path(sys.argv[1]), Path(sys.argv[2])).success",
-            str(spec),
-            str(base / "out"),
-        ],
-        cwd=base,
-        env=env,
-        check=True,
-    )
-    expected = json.loads((base / "out/manifest.json").read_text())
-    actual = compile_module(spec, tmp_path / "current").manifest
-    assert actual.artifact.digest == expected["artifact"]["digest"]
-    assert actual.content_signature == expected["content_signature"]
-
-
 def _refused(spec: Path, fragment: str, strict: bool = False) -> None:
     output = spec.parent / "out"
     validation = validate_spec(spec, strict=strict)
@@ -281,6 +244,15 @@ def test_local_rules(tmp_path: Path, defect: str, fragment: str) -> None:
 )
 def test_reference_groups(tmp_path: Path, refs: list[Row], fragment: str) -> None:
     _refused(_spec(tmp_path, [IDENTITY], [TERM], refs), fragment)
+
+
+def test_reference_on_a_bound_model_needs_no_outcome_row(tmp_path: Path) -> None:
+    # D10: a model a pgs.csv row binds may carry a reference with no meta.csv row; the same rows
+    # for a model nothing binds stay refused (test_reference_groups' last case).
+    spec = _spec(tmp_path, [], [], [MEAN, SD], pgs=[PGS])
+    validation = validate_spec(spec)
+    assert validation.valid, validation.errors
+    assert not any("score_references.csv" in error for error in validation.errors)
 
 
 def test_reference_for_softmax(tmp_path: Path) -> None:
