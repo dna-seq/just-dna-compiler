@@ -559,6 +559,22 @@ def _canonical_key_cell(sample: BaseModel | None, field_name: str | None, value:
         return render(cell_key(type(sample), field_name, value))
 
 
+def overlay_key(table: str, part: str, value: str | None) -> str:
+    """An overlay's raw `subject` or `member` (`part`) for `table` in its column's canonical key form (RM543).
+
+    For a caller comparing an overlay's answer against rows of the target table, which must key both sides alike:
+    `RS123` and `chr12:5:A` name the rows stored `rs123` and `12:5:A`, `G/A` the genotype stored `A/G`. A table
+    the overlay does not cover, or a part with no column (a subject-only table's member), is returned as given.
+    """
+    if value is None or value == "":
+        return value or ""
+    target = OVERRIDABLE_TABLES.get(table)
+    column = None if target is None else (target.subject_field if part == "subject" else target.member_field)
+    if target is None or column is None:
+        return value
+    return render(cell_key(target.model, column, value))
+
+
 def overlay_coherence_errors(overrides: Sequence[OverrideRow]) -> list[str]:
     """The file-level rules, which no single row can answer: one operation per key group.
 

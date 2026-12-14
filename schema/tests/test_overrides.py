@@ -25,6 +25,7 @@ from just_dna_format.overrides import (
     OverrideRow,
     apply_overrides,
     overlay_coherence_errors,
+    overlay_key,
     update_targets,
 )
 from just_dna_format.reference import _ALL_MODELS
@@ -849,3 +850,19 @@ def test_a_gene_subject_matches_the_stored_gene_in_any_case(stored: str, authore
         lap, errors, _ = apply_overrides("gene_metrics.csv", lap, insert)
         assert errors == []
         assert len(lap) == 1, "an insert of a row already present is a no-op whatever its spelling"
+
+
+@pytest.mark.parametrize(
+    ("table", "part", "spelling", "stored"),
+    [
+        ("resolution.csv", "subject", "RS7412", "rs7412"),
+        ("resolution.csv", "subject", "chr19:44908822:C", "19:44908822:C"),
+        ("clin_sig_concordance.csv", "member", "T/C", "C/T"),
+        ("gene_metrics.csv", "subject", "apoe", "APOE"),
+    ],
+)
+def test_an_overlay_key_meets_the_stored_cell_in_key_form(
+    table: str, part: str, spelling: str, stored: str
+) -> None:
+    # RM543: the enricher's answered sets compare an overlay's raw subject or member against stored rows.
+    assert overlay_key(table, part, spelling) == overlay_key(table, part, stored)

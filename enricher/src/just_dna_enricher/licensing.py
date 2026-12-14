@@ -42,7 +42,7 @@ from just_dna_format.layout import (
     sidecar_write_path,
 )
 from just_dna_format.normalize import now_utc_iso
-from just_dna_format.overrides import VALID_OVERRIDE_TABLES, apply_overrides
+from just_dna_format.overrides import VALID_OVERRIDE_TABLES, apply_overrides, overlay_key
 from just_dna_format.sources import SourceRow
 from just_dna_format.vocab import VALID_DECLARED_USE, check_vocab
 
@@ -1593,8 +1593,9 @@ def overlay_answers(spec_dir: Path, table: str) -> set[tuple[str, str]]:
     overrides, overlay_errors, _ = load_overlay(Path(spec_dir))
     if overlay_errors:
         return set()
+    # The subject in its key form (RM543): an overlay's `RS123` answers the row stored `rs123`.
     return {
-        (row.subject, row.field or "")
+        (overlay_key(table, "subject", row.subject), row.field or "")
         for row in overrides
         if row.table == table and row.operation == "update" and row.field
     }
@@ -1631,7 +1632,8 @@ def overlay_answered_subjects(spec_dir: Path, table: str) -> list[tuple[str, str
     for row in overrides:
         if row.table != table:
             continue
-        pair = (row.subject, row.member or "")
+        # In the target's key form (RM543), so a caller compares like with like.
+        pair = (overlay_key(table, "subject", row.subject), overlay_key(table, "member", row.member))
         if pair not in seen:
             seen.append(pair)
     return seen

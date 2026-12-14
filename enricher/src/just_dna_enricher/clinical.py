@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
+from just_dna_format.overrides import overlay_key
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import VariantRow
@@ -919,7 +920,8 @@ def answered_call_shift(
     """
     pairs = overlay_answered_subjects(spec_dir, CONCORDANCE_CSV)
     if checked_keys is not None:
-        pairs = [pair for pair in pairs if pair[0] in checked_keys]
+        checked = {overlay_key(CONCORDANCE_CSV, "subject", key) for key in checked_keys}
+        pairs = [pair for pair in pairs if pair[0] in checked]
     if calls is None or not pairs:
         return shifted_authority_calls(None, None, pairs)
     on_record: list[tuple[str, str]] = []
@@ -927,11 +929,13 @@ def answered_call_shift(
         subject = (row.variant_key, row.genotype)
         if subject not in on_record:
             on_record.append(subject)
+    # Both sides in the record's key form (RM543): the overlay's pairs arrive canonical, the calls as stored.
     answered = [
         subject
         for subject in on_record
         if any(
-            variant_key == subject[0] and (not member or member == subject[1])
+            variant_key == overlay_key(CONCORDANCE_CSV, "subject", subject[0])
+            and (not member or member == overlay_key(CONCORDANCE_CSV, "member", subject[1]))
             for variant_key, member in pairs
         )
     ]
