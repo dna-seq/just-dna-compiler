@@ -10,6 +10,7 @@ member matching nothing, an ambiguous locus) are pinned against the real compile
 """
 
 import pytest
+from just_dna_format.base import case_insensitive_allele_fields, field_vocabularies
 from just_dna_format.meta import (
     META_MEMBER_TABLES,
     MetaMember,
@@ -19,9 +20,8 @@ from just_dna_format.meta import (
     member_rank,
     normalize_members,
     parse_members,
+    selectable_columns,
 )
-from just_dna_format.base import case_insensitive_allele_fields, field_vocabularies
-from just_dna_format.meta import selectable_columns
 from just_dna_format.pgx import DiplotypeRow
 from just_dna_format.spec import VariantRow
 from just_dna_format.spelling import COMPARISON_KEYS
