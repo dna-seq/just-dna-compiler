@@ -4181,7 +4181,7 @@ removed between, for every table kind, and asserts reverse returns only what the
 
 ## RM551 — a bound Catalog score is fetched live on every materializing run; no PGS cache lane holds it
 
-**Severity** low · **Status** open — **a minor, proposed** (RM542 piece C2's residual, filed by the lead 2026-12-14)
+**Severity** low · **Status** open — **a minor, the even minor after 0.12** (RM542 piece C2's residual, filed by the lead 2026-12-14; sized by the pm 2026-12-15)
 · **Owner** enricher · *related* RM542, RM163
 
 RM542 C2 materializes `catalog_score_terms.csv` from the Catalog's harmonized file over live HTTPS, per score, with
@@ -4193,9 +4193,11 @@ published mirror is a licence question per score, not a build step. The item dec
 
 **Residuals** none yet.
 
+
+**Sized (the pm, 2026-12-15):** the even minor after 0.12, with RM552 as one seam (offline input for a bound Catalog score). The materialized table is a derived sidecar, so an offline compile already works on it; only re-materialization needs the network. A new cache lane is a feature, so tic/tac sends it to an even minor.
 ## RM552 — an air-gapped author cannot bind a Catalog score from a file they already hold
 
-**Severity** low · **Status** open — **a minor, proposed** (RM542 piece C2's residual, filed by the lead 2026-12-14)
+**Severity** low · **Status** open — **a minor, the even minor after 0.12** (RM542 piece C2's residual, filed by the lead 2026-12-14; sized by the pm 2026-12-15)
 · **Owner** enricher · *related* RM542, RM551
 
 C2 reads a bound score only through the REST record's harmonized URL. An author with the harmonized
@@ -4205,10 +4207,11 @@ The item adds a local-file input to the materializer, read by the same parser an
 
 **Residuals** none yet.
 
+
+**Sized (the pm, 2026-12-15):** the even minor after 0.12, beside RM551: a local harmonized file is the air-gapped half of the same seam.
 ## RM553 — a Catalog score with two alleles at one site is refused, since the term key carries no allele
 
-**Severity** medium · **Status** open — **a minor, proposed** (RM542 pieces C1 and C2, filed by the lead
-2026-12-14) · **Owner** format (schema) + enricher · *related* RM542, D5
+**Severity** medium · **Status** open — **a minor, 0.12** (RM542 pieces C1 and C2, filed by the lead 2026-12-14; sized by the pm 2026-12-15 under D4) · **Owner** format (schema) + enricher · *related* RM542, D5
 
 C1 keys a Catalog term on its placed locus, so C2 refuses a score that weights two alleles at one position as a
 `multi-allelic site` (PGS000007 to PGS000009 in the lead's probe of PGS000001–150). The materializer is lossless or
@@ -4218,10 +4221,11 @@ by the pm; a test binds a real multi-allelic score and round-trips it.
 
 **Residuals** none yet.
 
+
+**Sized (the pm, 2026-12-15): 0.12, before the table ships.** A derived Catalog term is keyed on (placed locus, effect allele), so PGS000007–009 materialize instead of refusing. An authored override still matches on the placed locus (round 1 item 5), except at a site where the base weights two alleles: there the override must state its `effect_allele` and is refused without one, naming the two. Decided now because a new table's key is read by every consumer from its first release.
 ## RM554 — the NR and per-score count lines of a Catalog materialization fire only on a lap that fetches
 
-**Severity** medium · **Status** open — **proposed, before the 0.12 cut or a known issue of it** (found in RM542 piece
-C2's QC, filed by the lead 2026-12-14) · **Owner** enricher · *related* RM542, `@lap-stable-means-a-property-of-the-module`
+**Severity** medium · **Status** open — **a minor, 0.12, before the cut** (found in RM542 piece C2's QC, filed by the lead 2026-12-14; sized by the pm 2026-12-15) · **Owner** enricher · *related* RM542, `@lap-stable-means-a-property-of-the-module`
 
 `prepare_catalog_terms` sets a score's `weight_type`, its `hm_match_pos=False` count and its missing-`other_allele`
 count only while it reads a fetched file. A second `enrich` over the same module takes the stored table and is
@@ -4236,6 +4240,8 @@ the item decides, and a test enriches twice and asserts the two laps' lines are 
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
 
+
+**Sized (the pm, 2026-12-15): fixed before the 0.12 cut, never a known issue.** A finding a second lap drops is a lap-stability defect in the release's own new code (`@lap-stable-means-a-property-of-the-module`): the counts are stored with the materialized table and re-emitted from it on every lap.
 ## RM7 — Evaluation-output / report-card schema
 
 **Severity** — · **Status** **not format scope** — a consumer contract · **Owner** consumer
