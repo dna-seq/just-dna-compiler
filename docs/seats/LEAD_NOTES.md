@@ -61,6 +61,14 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-14 08:28 UTC (session 2cbc3527, after a /clear, unattended): piece D's Codex build still running**
+  (watcher armed on the same log; handoff `~/lead-handoff-2026-12-14g.md` steps 1–4 on exit). `ftp.ebi.ac.uk:443`
+  still refuses at 08:25. **Piece E:** `docs/TABLES.md` already carries `model_terms.csv`, `catalog_score_terms.csv`
+  and `score_references.csv` sections on `build/rm542`. The IrisPlex example's parameter probe is the maintainer's to
+  allow (RM542: the pm's trial was stopped by the provider's safeguard, "the maintainer decides whether it runs
+  another way"), so it went to the desk as #790 (filed 08:31, default: the example uses the metaPRS supplement (piece D) and one
+  Catalog score, and IrisPlex is listed as a 0.12 known gap). No IrisPlex coefficients read; piece E builds on that default.
+
 - **2026-12-14 08:23 UTC (session b2a16cfb, unattended): C2 accepted green on 37e3977a; piece D's Codex build
   running** (log `/tmp/claude-1000/s/798931052074/scratchpad/pieceD/codex-build.log`). Next steps in
   `~/lead-handoff-2026-12-14g.md`. The entry below still holds the cut lists and the EBI probe.
