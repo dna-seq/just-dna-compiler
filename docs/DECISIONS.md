@@ -141,3 +141,15 @@ And overrides can be authored lines". So:
 Why: the binding is a fact about the Catalog item, which `pgs.csv` already describes, and it costs two columns fewer
 with one meaning. Rejected: the three-column link on `meta.csv` with a copy/override role. Amends RM542's RC shape
 (D4, written under RM542 in ROADMAP.md).
+
+## D11 — `phenotype` is a key part of a meta-conclusion where it is stated, and absent from the key where it is not (2026-12-14)
+
+The person, in the pm's chat, on fork (a) of RM542's adversarial round 1: "That makes perfect sense semantically,
+isn't it? Metaconclusion is unique to fenotype if all other items match. Different phenotypes are not duplicate.
+extra key part - also makes sense, key when it is defined only, don't mandate it everywhere". So `phenotype` joins
+`MetaRow`'s key. Two rows that agree on everything else and state different phenotypes are not duplicates. A row
+that states none keys exactly as before, and wherever a key is shown or published the absent part is omitted, not
+written as an empty fifth component. An empty phenotype is its own value, never a wildcard that collides with every
+stated one (`@absent-is-not-different` does not apply). Why: a scored outcome is one class of a model, so the class
+is part of what makes the row unique. Rejected: a separate uniqueness check on scored rows only, which kept meta's
+key at four parts (Astra's repair for the published key gaining a fifth part).

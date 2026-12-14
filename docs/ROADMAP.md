@@ -3775,9 +3775,8 @@ call unless marked **fork**; "3/3" means all three found it.
    ones (HP:0000635), not all; the drop stands on `phenotype_id` being ontology-neutral. Per-SNP frequencies for a
    second cohort do exist in the literature; the deferral stands on cost (P9), not on absence. `pgs.csv.model` is
    back under D10.
-12. **Forks for the person, each with a default the build takes:** (a) `phenotype` in meta's `_KEY_FIELDS` (Fable,
-   Carbon: moves no shipped module) or a separate uniqueness check on scored rows (Astra: the public key gains a
-   fifth component); default the key field. (b) Partial identity sums below a full match: allowed as labelled partial
+12. **Forks for the person:** (a) decided, D11: `phenotype` is a key part where stated and absent from the key, and
+   from any shown key, where not; never a wildcard. (b) Partial identity sums below a full match: allowed as labelled partial
    (default) or refused outright.
 Consumer-side, filed for just-dna-lite, not this repository: discovering a model-only module (Astra M12).
 
