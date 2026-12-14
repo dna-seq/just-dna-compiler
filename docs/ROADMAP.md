@@ -3856,6 +3856,134 @@ with operands, plus a new row type or table only where needed. Rejected: a stand
 facts block, the bolt-on to `meta.csv` the pm offered (number, sum combiner, intercept row, link, model id), and
 enumerating genotype combinations. A design read from a second model (Fable) was asked for.
 
+**The just-prs consumer survey, placed (the pm, 2026-12-14, unattended; Opus and GPT-6.3 Astra, reads on
+`pm/surveys`, `prs/`).** Nothing breaks at runtime: just-prs reads no module yet. D14 and D15 took three of its
+blockers. The rest, each the pm's call on its default, the person able to veto:
+1. **What "matched" means, in the consumer contract.** A term is matched when its genotype was observed, or when the
+   site is proven callable and the reference is known. Never by frequency fill, LD proxy or an assumed hom-ref.
+   `weight_coverage_floor` sums only such terms. A multinomial model needs every term, whatever the rounding.
+2. **Ploidy.** A term's dosage is the copies of its effect allele at the locus, by the sample's ploidy there (X, Y,
+   MT and PAR included), not a fixed 2. `score_references.csv` rows are refused in 0.12 for a model with any X, Y or
+   MT term, since sex and X coding have no column yet; additive later.
+3. **Indel identity.** An indel term states `ref` and `alts`, so a consumer can tell two indels at one position apart;
+   the drafter fills `alts` from a forward-strand `other_allele` where resolution agrees.
+4. **Materializing a Catalog score is lossless or refused.** The materializer keeps zero-weight rows and rows with no
+   harmonized position as terms (the coverage denominator counts them), and refuses by name a file with a model flag
+   (dominant, recessive, interaction, haplotype, diplotype), a ratio `weight_type`, dosage weights or a repeated
+   locus. It materializes the harmonized file for the module's build and records the source build.
+5. **`scoring_digest`** is just-prs's `scoring_fingerprint` (the logical digest), never its `scoring_file_fingerprint`
+   (a filename-and-bytes hash); the cell reads `v<N>:<hex>` (the lead's grammar).
+6. **Out of scope, said so in the docs:** absolute risk (prevalence, OR per SD, AUROC) is never inferred from a
+   reference distribution; training vs evaluation vs discovery ancestry stays `pgs.csv`'s existing single column.
+**just-prs's own changes** go to it as an upstream note, never patched here: a strict module scoring path (present-only
+unless callability is supplied; no MAF fill, LD proxy or implicit REF), the hom-ref fill gated on restoration scope,
+coverage and ancestry gates before enrichment (no EUR default, no `sorted(avail)[0]` fallback), a multinomial
+evaluator with intercepts, empirical quantile brackets, and the weight-coverage doc/metric mismatch in `quality.py`.
+
+**Adversarial round 1 on the RC, placed (the pm, 2026-12-14).** Fable, GPT-6.3 Astra and Gemini 4 Carbon attacked it
+(reads kept privately on `pm/surveys`, `rc/`). The two-table split survives in all three. Each repair below is the pm's
+call unless marked **fork**; "3/3" means all three found it.
+1. **Missing input (3/3, blocker).** A `multinomial_logit` model needs every term: a floor other than empty or 1.0 is
+   refused. An `identity` score below a full match yields the observed partial sum, labelled partial, and withholds
+   every published reference (mean, sd, quantile); only an analytic reference recomputed over the matched terms may
+   be shown, labelled. The floor's denominator is the term rows, the constant excluded. `requires_callable` is not
+   copied from `haplotypes.csv`'s permissive `false`: an absent call counts as `ref/ref` (dosage 2 when the effect
+   allele is REF, else 0) only where the consumer knows the site was callable and `ref` is known; otherwise the term
+   is missing. The column is dropped from `model_terms` (the consumer's callability is the rule, not a per-term flag).
+2. **Constant rows vs the positional machinery (2/3, blocker).** Rows with a `covariate` are excluded from
+   joinability, placement counts and the locus roster.
+3. **Scored rows vs meta's machinery (3/3, blocker).** A stated `link` satisfies `MetaRow`'s statement rule; a
+   `model_terms` member requires `link` and a single member, and `link` requires that member. The class every
+   `versus` names keeps its row (it carries the label and `phenotype_id`) with no terms and no constant, exempt from
+   the zero-match warning. Scored rows are skipped in `_resolve` and `_outranks`; their selector count is the
+   `(model, phenotype)` join, never existential expansion. `link`, `versus`, `trait_efo_id`, `sex`, `drug`,
+   `training_ancestry` and the floor agree across a model's rows; hair colour, hair shade and skin are separate models.
+4. **Derived analytic rows break P7 (3/3, blocker).** They go to their own parquet, never `score_references.csv`, and
+   `reverse` never emits them. Only for an `identity` model with a single, non-`multi` ancestry and one cohort's
+   frequencies, no repeated locus, labelled as assuming independent loci.
+5. **One locus, two keys (3/3, blocker).** After placement the compiler checks `(model, phenotype, placed locus)` and
+   refuses two terms at one placed locus per outcome. A D10 override matches the base on the placed locus without
+   `effect_allele`, so an allele correction is a replace, reported as an alteration.
+6. **Counted allele unchecked (3/3, blocker).** `model_terms` loci enter `collect_subjects` with `effect_allele` as the
+   hosting constraint, and `_check_allele_membership` runs on them; an A/T or C/G term with no
+   `effect_allele_frequency` warns in both modes, and the enricher compares a stated frequency with gnomAD.
+7. **D10's overrides (Fable, Astra).** A bound model whose derived terms are absent refuses in both modes
+   (could-not-run, never an empty base). The base and the authored rows stay two parquets, both reversed verbatim; the
+   effective set is derived; each authored row is classified against the pristine base. Coefficient 0 is a deletion
+   only on a bound model and is refused on a local one. The derived terms table is outside `OVERRIDABLE_TABLES`, so
+   `overrides.csv` is not a second mechanism. A fact signature over the canonical materialized terms is stamped and
+   refused on mismatch. `model`, `scoring_digest`, `training_ancestry` and `match_rate_floor` agree across a
+   `pgs_id`'s rows; a bound model's meta rows may not state the last two. One handle per `pgs_id`, never shared with
+   a local model. Binding and materializing are separate states: a bound, unmaterialized model may carry references.
+   An altered bound model inherits no published calibration.
+8. **Keys and doubles (3/3).** `-0.0` folds to `0.0` at parse; the new free-text key columns (`model`, `phenotype`,
+   `cohort`, `versus`) are normalized in the new models' own validators through RM543's typed keys; `level` is a D8
+   double; `training_ancestry` is sorted and unique.
+9. **References (3/3).** `ancestry` is bound to the closed superpopulations (a sub-cohort goes in `cohort`); a `mean`
+   needs its `sd` in the same group; quantile levels are unique; a score at or between cut points reports the
+   bracket by the empirical-CDF convention, ties give the tied interval, and beyond the outermost cut point the open
+   tail, never an extrapolation.
+10. **Scope (Carbon, Astra).** 0.12 carries single-stage additive per-allele models only. HIrisPlex-S's composite
+   MC1R counts and two-stage hair, non-additive Catalog scores (GenoBoost) and warfarin's genotype indicators and
+   measured covariates are refused by name, each additive later.
+11. **Dropped-list reasons corrected (3/3).** `phenotype_hpo_id`: HPO holds abnormal-trait classes and some normal
+   ones (HP:0000635), not all; the drop stands on `phenotype_id` being ontology-neutral. Per-SNP frequencies for a
+   second cohort do exist in the literature; the deferral stands on cost (P9), not on absence. `pgs.csv.model` is
+   back under D10.
+12. **Forks for the person:** (a) decided, D11: `phenotype` is a key part where stated and absent from the key, and
+   from any shown key, where not; never a wildcard. (b) decided, D12: a partial identity sum below a full match is allowed,
+   labelled partial.
+Consumer-side, filed for just-dna-lite, not this repository: discovering a model-only module (Astra M12).
+
+**Amended by D10 (the same day):** a Catalog score is bound on its `pgs.csv` row (`model`, `scoring_digest`); the
+enricher materializes it as a derived terms table in `model_terms`'s shape; authored `model_terms.csv` rows for a bound
+model are overrides (replace, add, coefficient 0 removes), each reported as redundant or an alteration;
+`score_references.csv` names its subject by `model` only. Item 3's `pgs_id` column and "`pgs.csv` is untouched" below
+are superseded.
+
+**RC shape, RM542 + RM16 together (the pm with the person, 2026-12-14; three adversarial reads running, nothing built
+until they are placed).** Supersedes the defaults above where they differ. All reads are kept privately on
+`pm/surveys`.
+
+1. **`meta.csv`, one row per outcome class.** New optional columns `phenotype`, `phenotype_id` (any ontology:
+   `HP:`, `EFO:`, `OBA:`), `link` (closed: `multinomial_logit`, `identity`), `versus` (the reference class),
+   `training_ancestry`, `match_rate_floor`. New member `model_terms[model=X]`: exactly one model binding, no other
+   filter; its rows join their terms on `(model, phenotype)`. `phenotype` joins `_KEY_FIELDS`. Model-level facts
+   (`training_ancestry`, `match_rate_floor`) repeat on a model's outcome rows and must agree; an empty floor is 1.0.
+   Scored rows stay in `meta.parquet` (diverting them breaks `MetaSelectorCount.row`, `meta_resolved`'s
+   `meta_rows` and `reverse`).
+2. **`model_terms.csv`, new, one row per coefficient**, a lead table: `model, phenotype, rsid, chrom, start, ref,
+   alts, gene, effect_allele, covariate, coefficient, effect_allele_frequency, requires_callable`. The locus is
+   authored as a human writes it (rsid, or chrom+start); `variant_key` is stamped, never authored. Key `(model,
+   phenotype, locus, effect_allele, covariate)`, normalized (D5, D6). `coefficient` a canonical double (D8).
+   `constant` covariate = intercept, exclusive with a locus. `effect_allele_frequency` = the training cohort's, named
+   by the outcome row's `training_ancestry` and citation. `requires_callable` as `haplotypes.csv`'s: an absent call
+   reads as reference only where the site is known callable. Every model's terms have outcome rows and vice versa.
+3. **`score_references.csv`, new, model-level distributions only, one row type:** `model, pgs_id, ancestry, cohort,
+   statistic, level, value, pmid, doi`. Exactly one of `model` (a local model) or `pgs_id` (a `pgs.csv` row): the
+   reference names its subject, and a model may name a PGS score as its source, never the other way. `pgs.csv` is
+   untouched. `statistic` closed: `mean`, `sd`, `quantile`; `level` only on a quantile. Key `(model | pgs_id,
+   ancestry, cohort, statistic, level)`. Checks: `sd > 0`, quantiles non-decreasing in level, levels in [0, 1].
+4. **Derived (free):** the coefficient digest stamped on a local model's rows; analytic mean and SD rows with
+   `basis=analytic_hwe`, only when every term has a frequency; gnomAD frequencies for `model_terms` loci through the
+   enricher's roster.
+5. **Drafter:** an eighth provider for a PRS supplement. `other_allele` is a witness only (may rewrite
+   `effect_allele` to the forward strand on an unambiguous flip; fills nothing else; a palindromic term it cannot
+   decide is a stub that cannot compile). Zero-weight terms dropped with a warning. A `maf` copied into
+   `effect_allele_frequency` only when its orientation is established. `traits` dropped, reported.
+6. **Consumer contract:** below the floor, no prediction, missing loci named; never an imputed genotype; a percentile
+   or Z against one reference group; ancestry match, mismatch or unknown (the last two withhold the percentile);
+   between two quantiles the bracket; an analytic or normal approximation labelled as one.
+
+**Dropped, with why:** per-locus frequency rows for further cohorts (no real case publishes per-SNP frequencies for
+more than one cohort; additive later); `reference` + `reference_version` (one `cohort` label, cited); an authored
+digest (derived); an authored `variant_key` (a machine value on the authored surface); a digested YAML cohort block
+(the person: it erodes the module design); `pgs.csv.model` (retracted by the person: a model references a PGS score
+as its source); `other_allele`, `maf`, `source_traits` columns (witness, renamed frequency, `studies.csv` or
+nothing); filling the locus at draft (`@hint-redundancy-bearing`); separate scored parquets; `phenotype` keyed only
+when stated; an exact-decimal coefficient (D8); five fixed superpopulation columns (papers report their own
+cohorts); `phenotype_hpo_id` (HPO holds no normal-trait classes). RM16 closes in 0.12 with this.
+
 **The shape, the pm's defaults (2026-12-14), after a Fable read and a GPT-6.3 Astra advisor pass; the person accepted
 the split, outcomes in `meta.csv` and coefficients in a new table, as the trade-off.** Not built until the person
 says go or vetoes a line.
@@ -3981,7 +4109,7 @@ as the second guard, and the AGENT_NOTES entry names the class (RM214, RM215, RM
 `just_dna_format.keys` and CI's key type gate; `members_key` and the meta matcher; the 0.8+ duplicate key; the
 overlay's match and the enricher's answered sets (`overrides.overlay_key`); `merge_key` moved into the layer (every
 sidecar merge and its probes); D9's `duplicate_row_by_spelling` on pre-0.8 tables and `variants.csv`;
-`content_signature`'s gene and drug identity spellings (22 reference signatures unchanged); free-text, CURIE and
+`content_signature`'s drug identity spelling (22 reference signatures unchanged; the gene fold reverted, RM545); free-text, CURIE and
 genotype key rules; `sources.csv`'s merge; a re-draft's sameness; two raw-dict coordinate keys; the walked guard over
 every key column (red on the old rules for 43 columns); `@anything-keyed-is-normalized`. Each part's test was red on
 the code before it, save the expression contig, which the model already folded.
@@ -4008,7 +4136,9 @@ the code before it, save the expression contig, which the model already folded.
 9. Haplotype and allele names (`*2` and `CYP2C19*2`) in the haplotype and allele-function keys.
 10. String-typed numbers in fact fields (concordance `confidence`, overlay `_cell`).
 
-**Residuals** RM545 (a DOI's case and a CURIE's form in `content_signature`; a draft's pmid key).
+**Residuals** RM545 (a gene's case, a DOI's case and a CURIE's form in `content_signature`; a draft's pmid key).
+`meta.parquet` moves on the three reference modules carrying `meta.csv` (its canonical `members_key`), declared in
+INTEGRATION_0_12; the release record is re-measured at the cut.
 
 ## RM544 — the three packages are not type-checked, so `Any`, unhinted signatures and warnings ship unseen (D7)
 
@@ -4040,7 +4170,10 @@ plugin is on. A pass may split it into three items at the 0.13 start.
 **Severity** low · **Status** open — **a minor, proposed** (filed by the lead 2026-12-14 as RM543's residual; the pm
 sizes) · **Owner** format, compiler · *related* RM543, D5
 
-1. **`content_signature` hashes a `doi` and a `trait_efo_id`/`disease_id` as spelled.** The keys fold both (a DOI
+1. **`content_signature` hashes a `gene`, a `doi` and a `trait_efo_id`/`disease_id` as spelled.** A gene: the keys
+   fold its case, but HGNC symbols are mixed case (`C9orf72`), so upper-casing it, as RM543 first did, moved a
+   correctly spelled module's identity, and was reverted before the cut (2842eb91); folding needs an HGNC-canonical
+   spelling (a symbol table), not a case rule. The keys fold both (a DOI
    through `doi_key`, a CURIE through `keys.key_curie`), but the signature cannot fold them without moving published
    signatures: two reference modules write a DOI with capitals, and the reference corpus writes `MONDO:` with a colon
    and `EFO_` with an underscore. Folding needs an identity spelling per kind that keeps today's signatures, or a
@@ -4048,6 +4181,58 @@ sizes) · **Owner** format, compiler · *related* RM543, D5
 2. **A draft decides a `studies.csv` row's sameness on its raw `pmid`** (`draft._CORE_DUPE_KEYS`), while the compile
    groups the same rows by `spec.citation_key`, so `[PMID: 1]` beside `1` is two rows to a draft and one to the
    compile. Key the draft through `citation_key`.
+
+**Residuals** none yet.
+
+## RM546 — an rsID dbSNP retracted but Ensembl still places refuses offline (option 1 of desk #709), where D13 wants placement to win and the retraction recorded as drift
+
+**Severity** high · **Status** open — **a minor, 0.12** (filed by the lead 2026-12-14 on the pm's request, from D13;
+the 0.12 cut waits on it) · **Owner** enricher · *related* RM515, RM542, D13, [desk #709](https://github.com/fogbank-isles/desk/issues/709)
+
+**What is on `cut/0.12`.** O1 built desk #709's option 1 behind one switch,
+`dbsnp_history._PREFER_HISTORY_OVER_PLACEMENT = True`: `_lane_verdict` answers `withdrawn` for an id the history
+lane lists unsupported even when Ensembl places it, so the archived withdrawal outranks the placement in both modes
+and an offline compile of such a module refuses. Flipping the switch alone was measured on O1's build: only the
+Ensembl-places cells of the verdict tests move.
+
+**What D13 asks (the person, desk #709: "A: 2 … record such drift detection into machined files").**
+1. Ensembl's placement wins in both modes; the module compiles.
+2. An online run that finds dbSNP's retraction warns and records the finding with its date in a machine-written file.
+3. An offline run replays that record with the same warning (the warning never depends on the mode once seen).
+4. The warning keeps reminding until the author acts; the next online run rescans the recorded ids.
+5. The single-variant lookup answers the same way (one id, one answer across both entry points).
+
+**Build questions, the lead's (decided at build, by the house rules):**
+- Where the record lives: an existing derived record that already carries dated currency findings before a new
+  sidecar (P9: a new derived CSV is half cost, and `@currency-cannot-be-a-column` asks which run writes it). If a
+  new file, it goes through `layout`, writes atomically, merges and never clobbers, and `--rederive` never shortens
+  it (`@rederive-never-shortens`).
+- "Online" when the history lane is installed: the archive is itself an offline snapshot, so an offline run with the
+  lane already knows the archived withdrawal. The record must not make the lane's answer and the record's answer two
+  findings for one id (`@one-finding-one-channel`, dedupe on the message).
+- "Until the author acts": what clears it (the author drops or replaces the rsID, or a later live answer shows
+  dbSNP re-supported it) is a fact of the module or the source, never a flag a person flips.
+- The warning code: reuse `rsid_currency_disagrees` if its remediation is the same, else one new code with a
+  `features/` scenario and a pinned fragment (`@warning-code-names-the-finding`).
+
+**Decided by the pm under D13 (2026-12-14, fork (a)).** The record is `resolution.csv` itself: the Ensembl-placed row
+keeps `rsid_status=withdrawn`, its `fetched_at` the date and `dbsnp_history_release` the release, all outside
+`resolution_signature`, and `enrich --rederive` already rescans every id recorded withdrawn. No new file. A
+withdrawn row that also carries a placement (chrom+start) warns in both modes under a new code,
+`rsid_retracted_but_placed`, naming the date and the release, and the compile proceeds on Ensembl's coordinate; a
+withdrawn row with no placement still refuses. Rejected: (b), a new `rsid_status` member for the case (a closed
+member is an old-reader break, and two names for one dbSNP fact). Cells: online with the lane listing the id and
+the live record unplaced, the row is withdrawn+placed and warns; online with the live record placed, `live` and
+`rsid_currency_disagrees` as today; offline with the lane and no row, the lane's answer and the same warning;
+offline with a recorded row, the row replayed with the same warning (one finding, deduped on the message); offline
+with neither, nothing known and no warning; the author removing or re-keying the id, or a live answer placing it
+again, ends the warning. The lookup answers a withdrawn-but-placed id with the same text. In the same commit:
+`ResolutionRow.rsid_status`'s description and COMPILER.md's warning catalogue (the refusal promise narrows to a
+withdrawn row with no placement, `@warning-text-is-api`), and INTEGRATION_0_12 names the loosening for a
+hand-recorded withdrawal on a placed row.
+
+**Estimate:** 10 to 14 h on a worktree off `cut/0.12` (switch and verdict tests 1 h; the record, its writer, replay
+and rescan 6 to 8 h; lookup parity 1 to 2 h; ENRICHER.md, INTEGRATION_0_12 and the CHANGELOG 2 h).
 
 **Residuals** none yet.
 

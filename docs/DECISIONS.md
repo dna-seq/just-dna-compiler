@@ -120,3 +120,94 @@ that from 1.0 it is a compile refusal under `strict`. Hashing and lookups are ca
 Principle 3, existing modules keep validating within a major, deprecated in a minor and refused at the major.
 Rejected: (B), refusing everywhere in 0.12, which needs a Principle 3 amendment and breaks published modules on
 upgrade. The 1.0 refusal goes on the 1.0-cleanup tracker.
+
+## D10 — a Catalog score is bound on its pgs.csv row; the enricher materializes it, authored rows override (2026-12-14)
+
+The person, in the pm's chat, on RM542 and RM16's shape. The pm had offered the link from a local model to the PGS
+Catalog score it comes from either on the model's outcome rows in `meta.csv` (`source_pgs_id`, `source_role`,
+`source_digest`) or on `pgs.csv` (`model`, `scoring_digest`). The person: "Then, this decides, not taste preference",
+since the second costs two columns fewer and needs no role. Against the pm's claim that an override-only model leaves
+the module not self-contained: "I do not agree, enricher can convert pgs catalog item into model-like machined table.
+And overrides can be authored lines". So:
+- `pgs.csv` gains optional `model` (the local handle of this Catalog score) and `scoring_digest` (the pin of the
+  Catalog scoring file, copied by the drafter). Rows sharing a `pgs_id` must agree on both.
+- The enricher materializes the bound Catalog score as a derived, machine-written terms table, in `model_terms`'s
+  shape. The module is self-contained after enrichment, as with `resolution.csv`.
+- Authored `model_terms.csv` rows for a bound model are overrides on the derived table: a row replaces the
+  coefficient at its key, a new key adds a term, coefficient 0 removes one. The enricher reports which authored rows
+  equal the base (redundant) and which differ (alterations), so altered weights are spelled as derived facts.
+- `score_references.csv` names its subject by `model` only (its `pgs_id` column dropped). A bound model takes
+  `training_ancestry` and `match_rate_floor` from its `pgs.csv` row.
+Why: the binding is a fact about the Catalog item, which `pgs.csv` already describes, and it costs two columns fewer
+with one meaning. Rejected: the three-column link on `meta.csv` with a copy/override role. Amends RM542's RC shape
+(D4, written under RM542 in ROADMAP.md).
+
+## D11 — `phenotype` is a key part of a meta-conclusion where it is stated, and absent from the key where it is not (2026-12-14)
+
+The person, in the pm's chat, on fork (a) of RM542's adversarial round 1: "That makes perfect sense semantically,
+isn't it? Metaconclusion is unique to fenotype if all other items match. Different phenotypes are not duplicate.
+extra key part - also makes sense, key when it is defined only, don't mandate it everywhere". So `phenotype` joins
+`MetaRow`'s key. Two rows that agree on everything else and state different phenotypes are not duplicates. A row
+that states none keys exactly as before, and wherever a key is shown or published the absent part is omitted, not
+written as an empty fifth component. An empty phenotype is its own value, never a wildcard that collides with every
+stated one (`@absent-is-not-different` does not apply). Why: a scored outcome is one class of a model, so the class
+is part of what makes the row unique. Rejected: a separate uniqueness check on scored rows only, which kept meta's
+key at four parts (Astra's repair for the published key gaining a fifth part).
+
+## D12 — a score below full coverage is a labelled partial sum, never refused outright (2026-12-14)
+
+The person, in the pm's chat, on fork (b) of RM542's adversarial round 1: "b - default". So an `identity` model whose
+sample matches fewer than all of its terms, but at least the floor, yields the observed partial sum, labelled
+partial. Every published reference (mean, sd, quantile) is withheld for it. Only an analytic reference recomputed over
+the matched terms may be shown, labelled as one. A `multinomial_logit` model still needs every term (round 1,
+item 1). Why: an array genotype almost never covers every term of a large score. Rejected: refusing any score below
+full coverage.
+
+## D13 — an rsID dbSNP retracted but Ensembl still places keeps its placement; the retraction is recorded drift that warns in both modes (2026-12-14)
+
+The person, on [desk #709](https://github.com/fogbank-isles/desk/issues/709) (which wins when dbSNP calls an rsID
+unsupported and Ensembl still places it): "A: 2 … We're offline first and 1 breaks reproducibility. Retraction is
+data-drift, and online should warn about the fact, not only that, record such drift detection into machined files
+(cache online findings with date), so that offline replays gain parity on warnings if previously were done online
+(keep the reminders to nag authors about the problem, rescan them when online)". So:
+- Ensembl's placement wins in both modes, and the module compiles.
+- An online run that finds dbSNP's retraction warns, and records the finding with its date in a machine-written
+  file.
+- An offline run replays that record and gives the same warning, so a warning never depends on the mode once it has
+  been seen online.
+- The warning keeps reminding the author until they act, and the next online run rescans the recorded ids.
+- The single-variant lookup answers the same way, so a project using both never gets two answers for one id (the
+  cost option 2 named).
+Why: offline-first reproducibility; a retraction is drift in a source, never a property that may split the modes.
+Rejected: option 1 (dbSNP wins in both modes), the pm's default, which the lead had built on `0.12`; it made offline
+compiles refuse. The pm's question said it blocked nothing; it gated the 0.12 release, which is how it should have
+read.
+
+## D14 — below full coverage a matched-terms reference is allowed; a bound model states whether it equals its Catalog base (2026-12-14)
+
+The person, in the pm's chat, on the pm's fixes for the just-prs survey's blockers (b) and (c). On (b): "module is
+declarative, it checks nothing, declaring is exactly the goal". On (c): "ok". So:
+- (b), amends D12. Below full coverage, published references stay withheld. A reference the consumer recomputes
+  over exactly the matched terms is allowed, whether analytic (HWE over those terms' frequencies) or empirical (the
+  consumer's own panel scored over those terms). It is labelled with its basis and the coverage it was computed at.
+  The module declares that rule in its consumer contract and checks nothing.
+- (c) A bound model's manifest carries `catalog_identical` (true or false), derived from the enricher's
+  classification of its overrides, and a fact signature of its effective terms. Where it is false, a consumer scores
+  the module's effective terms and never its own Catalog download, and inherits no Catalog calibration.
+  `scoring_digest` is defined as just-prs's `scoring_fingerprint`: a versioned SHA-256 over the sorted (chrom, pos,
+  effect_allele, weight, other_allele) rows, which survives recompression. Its version is pinned in the value.
+Why: the just-prs consumer survey (pm/surveys, prs/) found D12 stricter than any consumer needs, and a bound model
+that a consumer holding only the `pgs_id` would score as the unaltered Catalog file. Rejected: D12 as written, and
+a `scoring_digest` over the downloaded file's bytes, which just-prs deletes after conversion.
+
+## D15 — one coverage floor by matched weight; `pgs.csv.match_rate_floor` is deprecated in 0.12 and removed at 1.0 (2026-12-14)
+
+The person, in the pm's chat, on blocker (a) of the just-prs consumer survey (a floor counting terms, where just-prs
+deliberately measures weight-mass coverage), asked whether `match_rate_floor` goes away in 1.0; on the pm's answer:
+"Yes, all set". So in 0.12, `weight_coverage_floor`, the share of a score's total absolute weight that the sample
+matched, is added to `meta.csv` (custom models) and to `pgs.csv` (Catalog scores). `pgs.csv`'s count-based
+`match_rate_floor` (since 0.4) is deprecated in the same release: a warning only, its behaviour unchanged. Where both
+are set, the weight-based floor applies and the warning names the old column. It is removed at 1.0, with the
+mechanical migration in that major's upgrade notes, and goes on the 1.0-cleanup tracker. Why: one concept, one name,
+one basis across every score; Principle 3's two-step retirement, with the replacement present so the warning can be
+acted on. Rejected: two floors on two bases kept side by side indefinitely.
