@@ -4029,6 +4029,42 @@ sizes) · **Owner** format, compiler · *related* RM543, D5
 
 **Residuals** none yet.
 
+## RM546 — an rsID dbSNP retracted but Ensembl still places refuses offline (option 1 of desk #709), where D13 wants placement to win and the retraction recorded as drift
+
+**Severity** high · **Status** open — **a minor, 0.12** (filed by the lead 2026-12-14 on the pm's request, from D13;
+the 0.12 cut waits on it) · **Owner** enricher · *related* RM515, RM542, D13, [desk #709](https://github.com/fogbank-isles/desk/issues/709)
+
+**What is on `cut/0.12`.** O1 built desk #709's option 1 behind one switch,
+`dbsnp_history._PREFER_HISTORY_OVER_PLACEMENT = True`: `_lane_verdict` answers `withdrawn` for an id the history
+lane lists unsupported even when Ensembl places it, so the archived withdrawal outranks the placement in both modes
+and an offline compile of such a module refuses. Flipping the switch alone was measured on O1's build: only the
+Ensembl-places cells of the verdict tests move.
+
+**What D13 asks (the person, desk #709: "A: 2 … record such drift detection into machined files").**
+1. Ensembl's placement wins in both modes; the module compiles.
+2. An online run that finds dbSNP's retraction warns and records the finding with its date in a machine-written file.
+3. An offline run replays that record with the same warning (the warning never depends on the mode once seen).
+4. The warning keeps reminding until the author acts; the next online run rescans the recorded ids.
+5. The single-variant lookup answers the same way (one id, one answer across both entry points).
+
+**Build questions, the lead's (decided at build, by the house rules):**
+- Where the record lives: an existing derived record that already carries dated currency findings before a new
+  sidecar (P9: a new derived CSV is half cost, and `@currency-cannot-be-a-column` asks which run writes it). If a
+  new file, it goes through `layout`, writes atomically, merges and never clobbers, and `--rederive` never shortens
+  it (`@rederive-never-shortens`).
+- "Online" when the history lane is installed: the archive is itself an offline snapshot, so an offline run with the
+  lane already knows the archived withdrawal. The record must not make the lane's answer and the record's answer two
+  findings for one id (`@one-finding-one-channel`, dedupe on the message).
+- "Until the author acts": what clears it (the author drops or replaces the rsID, or a later live answer shows
+  dbSNP re-supported it) is a fact of the module or the source, never a flag a person flips.
+- The warning code: reuse `rsid_currency_disagrees` if its remediation is the same, else one new code with a
+  `features/` scenario and a pinned fragment (`@warning-code-names-the-finding`).
+
+**Estimate:** 10 to 14 h on a worktree off `cut/0.12` (switch and verdict tests 1 h; the record, its writer, replay
+and rescan 6 to 8 h; lookup parity 1 to 2 h; ENRICHER.md, INTEGRATION_0_12 and the CHANGELOG 2 h).
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
