@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 ~07:45 UTC (RM542 piece B building on build/rm542; RM547/RM548 filed; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 ~05:00 UTC (RM542 piece B building on build/rm542; RM547/RM548 filed; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -57,7 +57,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **2026-12-14 ~07:45 UTC (session 10466146, unattended since 03:52Z): RM542 piece B's Codex build running.**
+- **2026-12-14 ~05:00 UTC (session 10466146, unattended since 03:52Z): RM542 piece B's Codex build running.**
   `build/rm542` merged with `cut/0.12` and `main` (37e53a52, pushed); schema+compiler on it: 4327 passed, the two
   expected reds (cut skeleton; `test_authored_non_kind_tables`). Brief `.worktrees/rm542/data/interim/brief.md`
   (item file `pieceB-item.md`; piece A's kept as `brief-pieceA.md`); build log
