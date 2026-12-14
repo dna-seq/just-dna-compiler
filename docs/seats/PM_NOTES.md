@@ -177,7 +177,7 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   **Later, unattended:** RM546 fork (a) (warn+compile on placed withdrawal); RM547, RM548 sized into 0.12 (5fcecfe3);
   desk #788 filed (scoring_digest: own `jdf1:` checked digest vs D14's just-prs function, which has no production
   caller), default 1, lead builds on it (649846273). Next: #788's answer; review rounds as RM542's pieces land.
-  **2026-12-15 evening:** machine back from a planned power-down + hw maintenance (not quota). 0.12 status: cut/0.12
+  **2026-12-14 evening:** machine back from a planned power-down + hw maintenance (not quota). 0.12 status: cut/0.12
   has RM489/495/514–517/519/543/546/547/548; RM542+RM16 on build/rm542: A, B, C1, C2 QC'd, D raw unreviewed, E not
   started; then merge + one review round. RM551–RM554 sized (1bedf653): RM553, RM554 in 0.12 before the cut. Desk:
   #698 (the person's upload, cut gate), #788 (jdf1 default), #790 (IrisPlex example; default: metaPRS + a Catalog
@@ -463,3 +463,4 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 - 2026-12-08: RM508 placed in 0.11 with RM505 (lead's option a): same could-not-ask class, wrong-state row, ~1 h; holds the cut only if desk #647's upload lands first.
 - 2026-12-08: desk #645 answered on the desk ("1+warning from compiler"): RM502 part 4 placed in 0.11 (minor scope, built on the 0.11 branch); D1's ambiguous half stays in the next minor, its rule now given.
 - 2026-12-14 22:05 RM555 sized (6977d7e2): even minor after 0.12, the pm's probe picks the route, default widen opentargets. Probe pending, unattended. Fixed 1bedf653's misplaced RM554 line and 12-15 dates.
+- 2026-12-15 00:1x desk #788 answered 1 → D16 (4089bcbf, amends D14), lead told (650142580), just-prs upstream note item 12 (uncommitted there). Lead and liaison panes frozen since 09:44 on the account-mismatch dialog; asked the person which option. Daily line posted.
