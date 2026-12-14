@@ -1323,8 +1323,10 @@ def test_ensembl_placement_and_currency_reach_both_compile_modes(
     classified = classify_rsid(_UNSUPPORTED, _ESUMMARY[_UNSUPPORTED[2:]], placed=True)
     assert classified.warning == warning and str(classified) == warning
     reversed_spec = reverse_module(tmp_path / "True", tmp_path / "reversed")
-    second = compile_module(reversed_spec, tmp_path / "second", strict=True)
+    second = compile_module(reversed_spec, tmp_path / "second", strict=True, resolve_with_ensembl=True)
     assert second.success, second.errors
+    assert second.warnings.count(warning) == 1
+    assert second.warnings_summary[warning.code] == compiled.warnings_summary[warning.code]
     assert content_signature(spec) == content_signature(reversed_spec)
     assert (
         second.manifest.compilation.resolution_signature == compiled.manifest.compilation.resolution_signature

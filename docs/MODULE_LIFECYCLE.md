@@ -695,8 +695,10 @@ not do is restore a module:
   closure. A reversed spec is open and warns until a human closes it again, which is deliberate:
   reverse holds no key and no standing to declare someone else's authoring finished.
 - **Lost, because they were deliberately never materialized:** `resolution.csv`'s time-varying
-  provenance — `rsid_alternates`, `rsid_current`, `rsid_status`; `source` resets to `reversed` and
-  `fetched_at` to empty. Recovering them means re-running the enricher.
+  provenance — `rsid_alternates`, `rsid_current`; `source` resets to `reversed`. Recovering them means
+  re-running the enricher. `rsid_status` and `fetched_at` come back since RM547 where a locus was kept
+  (always for a non-`live` status, so a dated withdrawal replays offline); a locus the cells rebuild
+  writes them empty.
 - **Kept since RM380:** every other `resolution.csv` column — `authority`, the placement witness and its
   verdict, `left_aligned`, `source_release`, `caid`, and `status`, so an `ambiguous` pick stays one — on
   the parquets' resolution loci, under a test that
