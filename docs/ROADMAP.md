@@ -4161,6 +4161,24 @@ Either both edges are accepted and documented as the reverse path's limits, or e
 
 **Residuals** none yet.
 
+## RM550 — reverse reads any parquet a reused output directory still holds
+
+**Severity** medium · **Status** open — **a patch, proposed** (found in RM542 piece C1's QC, filed by the lead
+2026-12-14) · **Owner** compiler · *related* RM542, P7
+
+`compile_module` writes into `output_dir` with `mkdir(exist_ok=True)` and writes only the parquets the module has;
+`reverse` re-emits every table whose parquet `is_file()` in that directory. So compiling a module into a directory
+that holds an earlier compile's artifact, after a table was removed from the spec, leaves the old parquet beside the
+new manifest, and reverse brings the removed table back: the round trip (P7) reproduces a module the author no
+longer has. RM542 piece C1's build met it on its own tables and unlinks a stale parquet for six names only
+(`pgs`, `model_terms`, the Catalog terms, the analytic and authored score references, `score_references`); every
+other table keeps the hazard. The repair is one rule for all of `ARTIFACT_PARQUETS`, not a name list: either the
+compile removes each artifact parquet it does not write, or reverse reads only the files the manifest lists. Which
+one, and whether C1's six unlinks then go, is the item's; a test compiles twice into one directory with a table
+removed between, for every table kind, and asserts reverse returns only what the second spec holds.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
