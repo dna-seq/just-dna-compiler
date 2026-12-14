@@ -236,6 +236,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S195** `inspect_rows` passes a blank defaulted cell the compile's loader refuses (0 lint errors, 9 loader) — filed RM535, a patch (proposed)
 - **S196** the ClinGen dosage pass adds a row per gene per export date — filed RM540, a patch (proposed)
 - **S197** a pulled lane whose bytes rotted on disk still reads current; nothing compares a pull's files with the hub — filed RM541, a minor (proposed)
+- **S198** a module cannot carry a multi-SNP prediction model (IrisPlex: per-outcome intercepts, per-allele weights, a logistic link) — filed RM542, a minor (proposed); named to the pm as the real consumer RM16 waits on
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -9527,3 +9528,48 @@ unreachable. `--repair` moves the differing files aside for the existing pull to
 recording hashes at pull time are taken; the manifest is the copy already published. Meanwhile, your script plus
 "remove the named files, then `cache pull`" is the repair; no whole-lane delete is needed.
 <!-- triaged: filed RM541 (a minor) · sha 3f5cbd951c00 -->
+
+# From the forge, issue #55 (just-dna-curation), 2026-12-14
+
+## S198 — a module cannot carry a multi-SNP prediction model (per-outcome intercepts, per-allele weights, a logistic or multinomial link), so IrisPlex has no home in the format
+
+**Status — accepted, filed as [RM542](ROADMAP.md#rm542--a-module-cannot-carry-a-multi-snp-prediction-model-intercepts-per-allele-weights-a-link-so-irisplex-has-no-home), a minor (proposed; the pm sizes it).** Checked on `main` on 2026-12-14: no table holds the model. `PgsRow` names PGS Catalog ids with their ancestry fields and carries no weight and no intercept. `Weighting` is three free-text fields, outside both identities. `VariantRow` annotates one variant per genotype. The enumerative route, a `diplotypes.csv` row per combination, takes one gene's haplotype pair with a text conclusion. It cannot span six loci in several genes, and it has no column for a probability. A new optional table is legal in a minor. The split you propose is the one RM16 (authored PRS weights) already draws: the module carries the terms, the compiler validates them, a consumer evaluates them, and the compiler gets no evaluator. RM542 records your `model` table as your candidate and lists what its design must settle:
+- `term` holds either `intercept` or an rsID, so one column carries two kinds of thing;
+- `link` and the reference outcome are facts about the model, not about each row;
+- which allele and strand a coefficient counts;
+- coefficient precision through reverse and recompile;
+- the table's name, beside RM23's `predictions.csv`.
+
+It also tells the pm that your case is the real consumer RM16 has been parked waiting for. **Meanwhile:** nothing in the format holds the model. Compute IrisPlex in just-dna-lite as you describe, and leave the module's per-variant rows as they are. No release carries this yet.
+<!-- triaged: filed RM542 (a minor) · sha a3011d1e80a0 -->
+
+*Filed 2026-12-14 as [dna-seq/just-dna-compiler#55](https://github.com/dna-seq/just-dna-compiler/issues/55) by
+just-dna-curation; taken into this inbox by triage the same day, its body verbatim below.*
+
+**Request:** a way for a module to carry a small multi-SNP prediction model (per-outcome intercepts and per-allele weights, combined by a logistic or multinomial link), so a consumer can compute it from a genome. The first case is eye colour: IrisPlex (Walsh et al. 2011, PMID 20457092) and HIrisPlex-S for hair and skin.
+
+**Why it doesn't fit today (checked against just-dna-format 0.11):**
+- `VariantRow` holds one variant's annotation per genotype.
+- `PgsRow` describes a PGS Catalog entry: an additive score with no intercept and a single outcome.
+- `Weighting` is free-text metadata about a module's weight column.
+
+IrisPlex needs two logistic equations, blue vs brown and intermediate vs brown. Each has its own intercept and a weight per minor-allele count at six SNPs (rs12913832, rs1800407, rs12896399, rs16891982, rs1393350, rs12203592). The two are turned into three probabilities. None of the classes above can state that, and an additive sum can't reproduce it.
+
+**What it is for:** just-dna-curation's skin_looks module is adding eye colour (Simcoe 2021, 50 leads), where individual-variant effects tell a reader little and a validated model says "blue / intermediate / brown, with probability". The same model also gives a validation check for the paper: prediction on openly phenotyped genomes. The maintainer asked for it in the module's chat, 2026-12-14.
+
+**A possible shape, for your judgement:** a `model` table in the spec with these columns:
+- `model_id`
+- `outcome` (e.g. blue, intermediate)
+- `term` (`intercept`, or an rsID with its counted allele)
+- `coefficient`
+- `link` (`logit`, `multinomial-logit`, with a reference outcome)
+- `cites`
+
+It would be validated by the compiler (every rsID in the module, every outcome with an intercept) and evaluated by just-dna-lite. A missing input is said as missing, never imputed silently.
+
+**If you decline:** just-dna-lite would compute IrisPlex as a report feature outside the module format, which no other consumer could reuse.
+
+cc @winternewt
+
+
+---

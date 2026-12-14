@@ -1234,6 +1234,12 @@ gives `conclusion` optional lay and concise wordings, two columns by default. If
 separate meta-conclusion table, the maintainer's steer is that the registers may live there instead,
 so the two are decided together.
 
+**A real consumer with a model in hand (2026-12-14, S198 → [RM542](#rm542--a-module-cannot-carry-a-multi-snp-prediction-model-intercepts-per-allele-weights-a-link-so-irisplex-has-no-home)).** just-dna-curation asks to carry IrisPlex, a published model with per-outcome intercepts and per-allele
+weights combined through a logistic link, and just-dna-lite would evaluate it. That is a consumer combining authored
+weights, this entry's unpark condition, but its shape is not this entry's: the output is a probability per class,
+with no reference distribution and no percentile. It is filed as its own item, and whether this one unparks,
+merges into it or stays apart is the pm's call. Status and parking text above are unchanged.
+
 ## RM68 — a drafting provider on a non-GRCh38 module: refuse, or strip to the rsID
 
 **Parked, the pm (2026-11-05)**, out of `ROADMAP_0_9.md`, under the maintainer's rule that a minor takes the zones they name and nothing by default ("'Auto-next minor' was a policy when we didn't have a dedicated decision maker for this"). It reached 0.9 by the 2026-11-03 sweep that moved everything outside 0.8's scope to 0.9. **Unparks when** its own gate below is met: an author with a non-GRCh38 module says which outcome they wanted, when a scope the maintainer highlights touches it, or when the roadmap is empty.
@@ -1930,6 +1936,11 @@ remaining class gets the same treatment — a plain column, on demand, one at a 
   life; it stays that way, here.
 
 Neither is built until a real module needs it.
+
+**Read beside RM542 (2026-12-14, S198).** A multi-SNP model combining per-allele weights through a link is
+filed as [RM542](#rm542--a-module-cannot-carry-a-multi-snp-prediction-model-intercepts-per-allele-weights-a-link-so-irisplex-has-no-home):
+a weighted combiner with a categorical output, beside this entry's boolean one. Nothing here changes. Whoever opens
+either reads both, as this entry already asks of RM16.
 
 ## RM402 — a snapshot answer rejected under RM382 is asked again of live Ensembl, the same authority, which answers the same locus
 
@@ -3628,6 +3639,63 @@ moves the cost onto every operator who meant only to fetch. Pinned with it:
   `cannot_say` alone never fails it (`@vrs-coverage`, `@tautology-zero`).
 - A test flips a byte mid-file in a manifest lane and in a listing lane on the fake hub, footer kept, and asserts
   `differs`, then `--repair` and a pull restore `equal`; a hub at another release gives `cannot_say`, never `equal`.
+
+## RM542 — a module cannot carry a multi-SNP prediction model (intercepts, per-allele weights, a link), so IrisPlex has no home
+
+**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-14, from S198; the pm sizes it)
+· **Owner** format (schema + compiler) · **Motivating case** S198 in CONSUMER_SUGGESTIONS_HISTORY.md
+([#55](https://github.com/dna-seq/just-dna-compiler/issues/55), just-dna-curation, 2026-12-14: eye colour by IrisPlex,
+hair and skin by HIrisPlex-S, for the skin_looks module, evaluated by just-dna-lite) · *related* RM16, RM28, RM23, RM92
+
+**What was asked.** A module that carries a small published prediction model: per outcome, an intercept and a
+coefficient per counted allele at a handful of SNPs, combined through a logistic or multinomial link into a probability
+per class. IrisPlex is two logistic equations over six SNPs (blue vs brown, intermediate vs brown), turned into three
+probabilities. The consumer computes it from a genome. A missing input is said as missing, never imputed.
+
+**What was checked (`main`, 2026-12-14).** No table states it:
+- `PgsRow` (`schema/src/just_dna_format/pgs.py`) names PGS Catalog ids with their ancestry fields, one trait per row,
+  and carries no weight and no intercept;
+- `Weighting` (`manifest.py`, RM92) is three free-text fields, advisory, outside `artifact.digest` and
+  `content_signature`;
+- `VariantRow` annotates one variant per genotype;
+- the enumerative combiner, `DiplotypeRow`, is one gene's haplotype pair with a text conclusion. IrisPlex's SNPs are
+  not one gene's haplotype, and the row has no column for a probability. Tabulating every genotype combination would
+  write out the model's output, not the model.
+
+**Beside RM16 and RM28.** RM16's table of combiners has three rows: enumerative (shipped), boolean (RM28, parked on a
+corpus), weighted sum (RM16, parked on shape). This is a weighted sum through a link, with an intercept per outcome,
+and its output is a probability per class. So it is not RM16's deferred `effect_allele` + `effect_weight` table, whose
+score means nothing without a reference distribution. Here the intercepts and the link calibrate the output, and no
+reference distribution or percentile travels with it. RM16's unpark condition is a real consumer combining authored
+weights, and #55 names one. Whether RM16 unparks, merges into this item, or stays apart is the pm's call. The boundary
+RM16 draws holds here too: the module carries the terms and the compiler validates them. The consumer does the
+arithmetic, and the compiler gets no evaluator. The issue's split (the compiler validates, just-dna-lite evaluates) is
+that boundary.
+
+**Charter.**
+- P1: coefficients and a closed vocabulary of links are data, and evaluating a fixed formula is the consumer's. No code
+  goes in a cell.
+- P3: a new optional table is additive, legal in a minor.
+- P9: it is an authored table, full cost, carried only by a module that uses it.
+
+**The reporter's candidate, theirs and not decided.** A `model` table: `model_id`, `outcome`, `term` (`intercept`, or
+an rsID with its counted allele), `coefficient`, `link` (`logit`, `multinomial-logit`, with a reference outcome),
+`cites`. What its design must settle, for the pm or the interview:
+- **One meaning per column (P5).** `term` holds an intercept or a variant, and a variant term packs an rsID and an
+  allele into one cell.
+- **Where model-level facts live.** `link` and the reference outcome describe the model, so on every row they repeat
+  and can disagree.
+- **Which allele a coefficient counts**, on which strand and in which frame. It must be checked against the paper per
+  model, never assumed to be the GRCh38 forward ALT (`@one-normalizer-two-spellings`).
+- **Coefficient precision** through compile → reverse → compile (P7), and how the digest sees it.
+- **The name.** `model` is generic: audit it against likely future additions (P5) and keep it apart from RM23's
+  `predictions.csv`, which holds per-variant predictor scores, a different object.
+- **What the compiler can validate.** Every variant term names a variant the module carries, every outcome has an
+  intercept, and a multinomial model has exactly one reference outcome. A missing input is the unknown arm: no
+  prediction, never one computed with a term dropped (the house algebra).
+
+**Meanwhile.** Nothing in the format holds the model. The reporter's own fallback stands: just-dna-lite computes
+IrisPlex outside the module, and no other consumer can reuse it until this ships.
 
 # Not format scope
 
