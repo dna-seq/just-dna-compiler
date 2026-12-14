@@ -3987,6 +3987,19 @@ Version-axis note: `schema_version` is `"1.0"` while the packages are `0.x` (now
 either align them or document explicitly that they track different things (wire format vs. package
 release).
 
+### RM543's 1.0 switch — a duplicate that differs only in spelling becomes a `strict` refusal (D9)
+
+**Severity** medium · **Status** queued for 1.0 — **filed 2026-12-14 by the lead** under the person's D9 ·
+**Owner** compiler · *related* RM543, D5, D6, D9
+
+From 0.12, two rows of a table older than 0.8 (`allele_function.csv`, `diplotypes.csv`, `pharm_variants.csv`,
+`haplotypes.csv`, `pgs.csv`, `sources.csv`, the concordance records, `overrides.csv`) that are one key spelled two
+ways compile with the warning `duplicate_row_by_spelling`, whose text promises that from 1.0 it is a compile refusal
+under `strict`. At 1.0 the duplicate check keys every table canonically (`compiler.tables.key_is_canonical` true for
+all), the warning becomes that refusal under `strict` (D9: "warn that in 1.0 it will be compile denial in strict";
+under `best_effort` it stays a warning unless 1.0 decides otherwise), and the code moves to `RETIRED_WARNING_CODES`
+if nothing emits it any more. Upgrade line (RM52): keep one of the two rows, or make them differ in a key column.
+
 ### RM135 — `ProvenanceItem.outranks` is superseded by the overlay, and one of them has to go
 
 **Severity** low-medium · **Status** queued for 1.0 — **filed 2026-08-28 by
