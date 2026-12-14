@@ -205,6 +205,32 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   dedup-then-read can now find two modules with one signature and differing overlay prose (the README
   shape), and a byte digest moving beside intact signatures says *something* changed, not what — RM181.
 
+- `@anything-keyed-is-normalized` — **Every key and stamped identity is built through `just_dna_format.keys`, from
+  normalized types only, never from a cell as spelled (RM543, D5, D6, D9).** The class fired at least eight times and
+  was fixed one site at a time: RM214, RM215 (allele case in `content_signature`), RM270, RM273, RM363 (a gene's case
+  in a cross-table check), RM375, RM454, and RM543 itself, where `meta.csv`'s `members_key` kept `genotype=G/A` and
+  `A/G`, `rsid=RS123` and `rs123`, `weight=0.50` and `0.5` as different keys, so the duplicate refusal let both rows
+  through and a member spelled other than the stored cell matched nothing. The overlay had the same defect against a
+  sidecar that keeps the source's spelling (`subject=apoe` never met a stored `APOE`, so a `suppress` removed nothing
+  and an `insert` appended a row per lap), and `merge_key` merged on the raw gene while the same pass's fetch skip
+  used `gene_key`, so the merge and the skip disagreed about one column.
+  **The mechanism.** `keys.cell_key(model, column, value)` picks the column's rule from the model's own declarations
+  (a closed vocabulary's member, a compared kind, an rsID or `variant_key`, an allele cell and `genotype` on every
+  table, an ontology CURIE, the field's scalar type, else free text with case and whitespace folded). Its results
+  are `NewType`s (`KeyText`, `KeyAllele`, …) that only `keys.py` constructs (an AST walk holds it), and `key_of`,
+  `row_key` and `merge_key` accept only those, so a raw `str` reaching a key is a static type error. CI's lint job
+  runs `.github/scripts/key_type_gate.py` (mypy over the three packages) and fails on any error naming a key type,
+  before the tests. The second guard, `schema/tests/test_keys.py`, walks every model's `_KEY_FIELDS` and
+  `_KEY_FALLBACK_FIELDS` and feeds each column two spellings of one value: a new keyed column with no rule fails it.
+  **What is not folded, and why.** The authored cell is never rewritten (P7: `reverse` writes back what the author
+  wrote; the key is a stamped or computed form beside it). `content_signature` cannot use the key fold for a gene
+  (lower case) without moving every published signature, so it hashes a gene upper-case and a drug lower-case
+  (`keys.IDENTITY_SPELLINGS`), the spellings every reference module already uses, measured unchanged on all 22. A
+  table older than 0.8 keeps its duplicate refusal on stored cells (P3), and a spelling-only duplicate there warns,
+  `duplicate_row_by_spelling`, until 1.0 refuses it under `strict` (D9). **The rejected repair** is the one every
+  earlier fix took: normalize at the site that was caught. Eight sites later the class was still open, because the
+  next site was written with a raw cell. A type is the only rule nobody has to remember.
+
 ## Coordinates and the genome build
 
 - `@start-1based` — **Every `start` in this codebase is the 1-based VCF position — do NOT convert.** The pipeline stores

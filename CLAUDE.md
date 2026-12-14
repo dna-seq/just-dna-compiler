@@ -184,6 +184,7 @@ attached, and the rejected repair is usually the one that looks obvious from the
 - `ga4gh.vrs` is a core enricher dep; never in format or compiler. `@ga4gh-vrs-core-dep`
 - `refget_accession` raises off GRCh38 and `refget_supports_build` answers the same predicate. `@refget-raises`
 - Provenance beside a claim (why/who/when) is outside `content_signature`; the WHAT stays in. Mark it; never `exclude=True` an authored field. `@provenance-beside-a-claim-is-outside-content-identity`
+- Build every key through `just_dna_format.keys` (normalized types only; a raw cell is a CI type error), never from a cell as spelled. `@anything-keyed-is-normalized`
 
 ### Coordinates and the genome build
 
