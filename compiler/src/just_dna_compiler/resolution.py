@@ -16,7 +16,7 @@ Since 0.8 the parity holds when the table records no `vrs_id`: the ids it does r
 """
 
 import logging
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
 from just_dna_format.alleles import (
@@ -32,6 +32,7 @@ from just_dna_format.base import derive_variant_key
 from just_dna_format.findings import CodedWarning
 from just_dna_format.resolution import ResolutionRow, authored_coordinate_key, split_source_loci
 from just_dna_format.spec import VariantRow
+from just_dna_format.vocab import RSID_PATTERN
 from just_dna_format.vrs import normalize_chrom, par_partner, split_vrs_ids
 
 from just_dna_compiler.ladder import LadderFinding, route
@@ -359,7 +360,7 @@ def resolve_from_table(
     # calls fatal in both modes was silently skipped on exactly the rows that expanded (RM207). Both
     # arms are also asked by the pre-flight through the shared helpers, which is what keeps a green
     # `validate` from being followed by a refusal (`@validate-refuses-all`).
-    errors.extend(withdrawn_refusals(variants, resolution, genome_build))
+    errors.extend(withdrawn_refusals(variants, resolution, genome_build, warnings=warnings))
     ambiguous, duplicate_warnings = _ambiguous_findings(variants, resolution, genome_build)
     ladders.extend(ambiguous)
     warnings.extend(duplicate_warnings)
@@ -628,35 +629,17 @@ def usable_loci(rows: Sequence[ResolutionRow] | None, genome_build: str) -> list
     ]
 
 
-def _first_locus(
-    key: str | None,
-    resolution: dict[str, list[ResolutionRow]],
-    predicate: Callable[[ResolutionRow], bool],
-) -> ResolutionRow | None:
-    """The first locus recorded for this **authored** key matching `predicate`.
-
-    One walk behind three reports, so the three cannot disagree about which locus they are describing.
-    First-match-only is the original behaviour and is kept: a second withdrawn locus under one key
-    says nothing the first did not, and repeating the sentence per locus is the per-row noise
-    `no_rsid` was collapsed for.
-
-    **One behaviour did change, and it is a widening.** The single loop this replaced `break`'d out of
-    the whole locus list on either condition, so a variant whose first locus was withdrawn never had
-    its `ambiguous` locus reported, and whichever condition a locus happened to satisfy first silenced
-    the other. The two are separate questions about the same table and are asked separately now.
-    Nothing downstream moves: `withdrawn` refuses in both modes either way, so the extra `ambiguous`
-    line beside it changes what a reader is told and not what the compile does.
-    """
-    return next((lo for lo in resolution.get(key or "", ()) if predicate(lo)), None)
-
-
 def withdrawn_refusals(
-    variants: list[VariantRow], resolution: dict[str, list[ResolutionRow]], genome_build: str
+    variants: list[VariantRow],
+    resolution: dict[str, list[ResolutionRow]],
+    genome_build: str,
+    *,
+    warnings: list[str] | None = None,
 ) -> list[str]:
     """The one resolution refusal that is fatal in **both** modes, as finished sentences (RM207).
 
     A merged or absent rsID leaves the annotation intact — the module is dated, or the label is
-    unserved. A *withdrawn* one is dbSNP repudiating the variant, so the annotation may be describing
+    unserved. An unplaced *withdrawn* one is dbSNP repudiating the variant, so the annotation may be describing
     something that does not exist; carrying it under `best_effort` would be publishing a claim its own
     source has retracted. A curator or an offline lookup of a dbSNP unsupported record can supply it.
 
@@ -669,22 +652,79 @@ def withdrawn_refusals(
     Empty for a non-GRCh38 module, where `resolve_from_table` skips resolving wholesale.
     """
     return withdrawn_key_refusals(
-        (v.variant_key for v in variants if v.variant_key), resolution, genome_build
+        (v.variant_key for v in variants if v.variant_key), resolution, genome_build, warnings=warnings
     )
 
 
+def _retracted_but_placed(
+    rsid: str, fetched_at: str | None, release: str | None, authority: str | None
+) -> CodedWarning:
+    placement = {
+        "ensembl": "Ensembl's placement",
+        "dbsnp": "the archived dbSNP placement",
+    }.get(authority or "", "the recorded placement")
+    date = fetched_at[:10] if fetched_at else "unknown"
+    return CodedWarning(
+        "rsid_retracted_but_placed",
+        f"dbSNP retracted {rsid} (fetched_at {date}, dbsnp_history_release {release or 'unknown'}). "
+        f"The compile used {placement}.",
+    )
+
+
+def _placed_withdrawals(rows: Iterable[ResolutionRow]) -> dict[str, tuple[ResolutionRow, CodedWarning]]:
+    """One evidence row and warning per id. A sibling locus can provide the placement."""
+    withdrawals: dict[str, list[ResolutionRow]] = {}
+    placements: dict[str, ResolutionRow] = {}
+    for row in rows:
+        rsid = row.rsid or row.variant_key
+        if row.rsid is None and not RSID_PATTERN.fullmatch(rsid):
+            continue
+        if row.rsid_status == "withdrawn":
+            withdrawals.setdefault(rsid, []).append(row)
+        if row.chrom is not None and row.start is not None:
+            placements.setdefault(rsid, row)
+
+    findings: dict[str, tuple[ResolutionRow, CodedWarning]] = {}
+    for rsid, evidence in withdrawals.items():
+        if rsid not in placements:
+            continue
+        # Prefer a row carrying both facts. Among equivalent loci use the authored key and
+        # locus index so enrichment and pre-flight read the same provenance in either table order.
+        row = min(evidence, key=lambda r: (r.chrom is None or r.start is None, r.variant_key, r.locus_index))
+        place = row if row.chrom is not None and row.start is not None else placements[rsid]
+        warning = _retracted_but_placed(rsid, row.fetched_at, row.dbsnp_history_release, place.authority)
+        findings[rsid] = row, warning
+    return findings
+
+
 def withdrawn_key_refusals(
-    keys: Iterable[str], resolution: dict[str, list[ResolutionRow]], genome_build: str
+    keys: Iterable[str],
+    resolution: dict[str, list[ResolutionRow]],
+    genome_build: str,
+    *,
+    warnings: list[str] | None = None,
 ) -> list[str]:
     """Read a withdrawal under the authored key, before the fill can change any identity."""
     if genome_build != "GRCh38":
         return []
     out: list[str] = []
+    placed = _placed_withdrawals(row for rows in resolution.values() for row in rows)
+    # Report a withdrawal once even if another locus or authored key records it too.
+    # Keep ambiguity independent: the old first-match loop let a withdrawal on the first
+    # locus hide an ambiguity on a later one, even though they answer different questions.
+    seen: set[str] = set()
     for key in dict.fromkeys(keys):
-        locus = _first_locus(key, resolution, lambda row: row.rsid_status == "withdrawn")
-        if locus is not None:
+        for locus in resolution.get(key, ()):
+            if locus.rsid_status != "withdrawn" or (locus.rsid or key) in seen:
+                continue
+            seen.add(locus.rsid or key)
+            if finding := placed.get(locus.rsid or key):
+                _, warning = finding
+                if warnings is not None and warning not in warnings:
+                    warnings.append(warning)
+                continue
             out.append(
-                f"{key}: dbSNP has WITHDRAWN {locus.rsid} — the variant itself was "
+                f"{key}: dbSNP has WITHDRAWN {locus.rsid or key} — the variant itself was "
                 f"retracted, so the annotation resting on it may be describing nothing. Remove the "
                 f"row or re-key it onto a coordinate; this refuses in best_effort too, unlike a "
                 f"merged or absent rsid."

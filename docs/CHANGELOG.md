@@ -86,6 +86,13 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 - **Residuals:** <!-- cut-release: fill -->
 - **Gates at the cut:** <!-- cut-release: fill -->
 
+## 2026-12-14 — RM546: a retracted rsID keeps its Ensembl placement and warns offline (a minor, for 0.12)
+
+Enrichment records the withdrawal, its date and its dbSNP history release beside Ensembl's coordinate in
+`resolution.csv`. Lookup, enrichment, validate and compile report `rsid_retracted_but_placed` once per id.
+Both compile modes accept a placed withdrawal, including one recorded by hand. An unplaced withdrawal still
+refuses. Offline runs replay the row. An online re-derivation that finds dbSNP placing the id again records it live.
+
 ## 2026-12-12 — 0.12 review round 2, K1: a recorded live dbSNP answer survives an unanswered check (a minor, for 0.12)
 
 If dbSNP previously placed an rsID its archive lists as unsupported, a merge or re-derivation
