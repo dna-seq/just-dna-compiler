@@ -29,3 +29,25 @@ new optional `StudyRow` column marking the row as the source's method citation (
 to weight proposals toward fewer entities, and the row would still read as a citation to any reader ignoring the
 column). The drafter half is RM495 step 3, built on 0.12 on this default; the compiler warning is placed in 0.13 by the
 pm, its item filed by the lead.
+
+## D3 — the lead publishes the fix releases of the three packages itself (2026-12-13)
+
+The person, in the lead's session: "You now get a grant to auto-publish 'tac' bugfix versions to pypi, use
+UV_PUBLISH_TOKEN from pypirc", then "For three packages (compiler, format, enricher)". The lead publishes, without
+handing the step to the person, every patch release and every tac (odd, fix) minor of `just-dna-format`,
+`just-dna-compiler` and `just-dna-enricher`, once the cut's gates are green; the token comes from `~/.pypirc` and
+never enters a log or a transcript. Why: a fix release waited on the person's terminal for a step with no judgement
+left in it (0.11.1 was never published while its patches waited). Rejected: the standing rule of 2026-11-03,
+"pypi stays human gated", which this amends for fix releases only; a tic (even, feature) minor and a major stay the
+person's. Amends the lead's grant in `docs/seats/LEAD.md`.
+
+## D4 — an item that drops before a cut rides the release still uncut, the last train (2026-12-14)
+
+The person, in the pm's chat, of RM542 (a module carrying a multi-SNP prediction model, IrisPlex, S198), which the
+pm had placed in the even minor after 0.12: "The rule is that if something like this drops it gets into uncut one.
+The last train thing". So a new item of this kind, a consumer's ask the pm sizes as a minor, goes into the release
+that is not yet cut, here 0.12, not into the next minor of its class. RM542 moves into 0.12. Why: a consumer is
+building on it now, and the next train is a release cycle away. Rejected: the pm's placement in the next even minor
+with its shape decided at that minor's interview, and the desk question it raised
+([desk #777](https://github.com/fogbank-isles/desk/issues/777)), whose options were that or parking. Amends, for
+such items, the pm's 2026-11-15 reading of the smaller-minors rule ("no new table kind").

@@ -66,9 +66,16 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   entry's known issues. **At the upload:** `close --shipped` includes RM538; the AFTER sweep **must** re-run (schema
   source moved: `alleles.event_profile`, which no compile calls), and RM538 joins `RELEASE_RECORDS["0.12.0"]`'s
   evidence beside RM537.
-- **RM540 (ClinGen dosage rows per export date)** sized a patch on main (pm 4913d146), triage's to build. If it
-  lands before the upload, the step-3 merge of main carries it: add it to `--shipped`, the cut entry and the evidence
-  as for RM538; if not, it ships in the first 0.12 patch.
+- **D3 (2026-12-13, 097d92f9): this seat publishes patches and tac (odd) minors of the three packages itself**,
+  token from `~/.pypirc` (checked: one `pypi-` token, 179 chars, never printed). 0.12.0 is a tic minor: still the
+  person's to publish; the first under D3 is a 0.12.x patch or 0.13.0.
+- **RM540 (ClinGen dosage rows per export date)** landed on main (triage 9f26ca38) and is merged into `cut/0.12`
+  (34ccd637; its CHANGELOG entry sits under the cut entry). **At the upload:** `--shipped` includes RM540, and it joins
+  the `RELEASE_RECORDS["0.12.0"]` evidence beside RM537/RM538. It changes no derivation record (it stops duplicate
+  rows; a re-run never shortens a table). That merge commit's trailers sit above a stray `# Conflicts:` block.
+- **Kit pin v0.1.372** (2026-12-13 ~06:00 UTC, settings.local only; vendored triage_conf unchanged since 0.1.369). Kit #1207: gap 1
+  fixed in v0.1.370, gap 2 (Owner names tiers, so the lead's count is 0) is the kit's L472: wire
+  `plan-watch.py --watch-lead-queue` once L472 lands.
 - **2026-12-12 ~12:45 UTC (session 81720a4a, unattended): desk #694 answered (D2, pm fed2cd4c).** RM539 filed on
   main (fbd709ce: the compiler warns on a variant no study row names; a minor, 0.13). Its known-issue line is on
   `cut/0.12` (17834042: INTEGRATION § 4 + the cut entry's list). RM539 stays open: **not** in `close --shipped`. pm
