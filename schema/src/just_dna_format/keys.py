@@ -26,7 +26,7 @@ owns the value still reports it.
 import json
 import re
 import types
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from functools import cache
 from typing import Any, NewType, Union, get_args, get_origin
 
@@ -258,3 +258,23 @@ def merge_key(row: BaseModel) -> RowKey:
     if not fallback or any(v is not None and v != "" for v in primary):
         return key_of(KeyText("id"), *primary) if fallback else key_of(*primary)
     return key_of(KeyText("grain"), *(cell_key(model, name, getattr(row, name)) for name in fallback))
+
+
+#: How `integrity.content_signature` spells a compared kind before hashing (RM543, D5). A key compares a gene
+#: case-blind (`gene_key` folds to lower case); the signature cannot use that fold, because it would move every
+#: published signature, so it writes each kind in the spelling its registry publishes: an HGNC symbol upper-case,
+#: a drug name lower-case, as CPIC and PharmGKB write it. Every reference module already spells them so, so a
+#: module that did keeps its signature byte for byte, and only one spelled otherwise moves (the RM215 argument).
+#: `doi` and `chrom` are not here: `chrom` is folded on input, and two reference modules write a DOI with
+#: upper-case letters, so folding it would move their signatures; a DOI's case is filed as a residual.
+IDENTITY_SPELLINGS: dict[str, Callable[[str], str]] = {
+    "gene": lambda value: value.strip().upper(),
+    "modifier_gene": lambda value: value.strip().upper(),
+    "drug": lambda value: value.strip().lower(),
+}
+
+
+def identity_spelling(column: str, value: str) -> str:
+    """`value` of `column` as `content_signature` hashes it: `IDENTITY_SPELLINGS`, else as stored."""
+    spell = IDENTITY_SPELLINGS.get(column)
+    return spell(value) if spell is not None else value

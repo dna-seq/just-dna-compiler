@@ -35,6 +35,7 @@ from just_dna_format.frequency import FREQUENCY_FACT_FIELDS
 from just_dna_format.gene_metrics import GENE_METRICS_FACT_FIELDS
 from just_dna_format.gene_validity import GENE_VALIDITY_FACT_FIELDS
 from just_dna_format.gwas import GWAS_FACT_FIELDS
+from just_dna_format.keys import identity_spelling
 from just_dna_format.ld_pairs import LD_PAIR_FACT_FIELDS
 from just_dna_format.literature import LITERATURE_FACT_FIELDS
 from just_dna_format.locus_genes import COLOCALISATION_FACT_FIELDS, LOCUS_TO_GENE_FACT_FIELDS
@@ -265,6 +266,11 @@ def content_signature(
             value = dump.get(field)
             if isinstance(value, str):
                 dump[field] = value.upper()
+        # RM543 (D5): a compared kind (a gene, a drug) is hashed in its one identity spelling, so `APOE` and
+        # `Apoe` are one content identity as they are one key (`keys.IDENTITY_SPELLINGS`).
+        for field, value in list(dump.items()):
+            if isinstance(value, str):
+                dump[field] = identity_spelling(field, value)
         return json.dumps(dump, sort_keys=True, separators=(",", ":"))
 
     listing: list[dict[str, object]] = [

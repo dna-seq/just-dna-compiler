@@ -157,6 +157,12 @@ No behaviour moves; the registry now says what the code did.
 
 ### What a recompile and a re-derive move
 
+**RM543 (D5): `content_signature` hashes a gene upper-case and a drug lower-case.** A module whose `gene`,
+`modifier_gene` or `drug` cells are spelled otherwise gets a new `content_signature` on recompile, the corrected
+derivation of the identity two spellings of one gene used to split. All 22 reference modules keep theirs byte for byte
+(measured before and after). A module carrying one key spelled two ways on a table older than 0.8 now compiles with the
+warning `duplicate_row_by_spelling` (D9).
+
 `release_records.RELEASE_RECORDS["0.12.0"]`, measured against the published compiler 0.11.0 wheels on the 22 reference
 modules, polars 2.2.0 and Python 3.14.8 on both sides, records **no axis moving**: no `content_signature`, manifest
 field, parquet schema, parquet byte or warning moved on any of the 22. `needs_recompile(stamp, "0.12.0")` answers
