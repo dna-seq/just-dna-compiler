@@ -4179,6 +4179,59 @@ removed between, for every table kind, and asserts reverse returns only what the
 
 **Residuals** none yet.
 
+## RM551 — a bound Catalog score is fetched live on every materializing run; no PGS cache lane holds it
+
+**Severity** low · **Status** open — **a minor, proposed** (RM542 piece C2's residual, filed by the lead 2026-12-14)
+· **Owner** enricher · *related* RM542, RM163
+
+RM542 C2 materializes `catalog_score_terms.csv` from the Catalog's harmonized file over live HTTPS, per score, with
+no cache lane (`@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`). An outage of
+`ftp.ebi.ac.uk` therefore withholds every bound score (it did, 2026-12-14 07:16 UTC onward, for HTTPS while HTTP
+answered). The lane was left out of 0.12 on purpose: a score's own terms are often `academic_research_only`, so a
+published mirror is a licence question per score, not a build step. The item decides whether a local-only lane
+(never published) is enough, and if a published one is wanted, which scores' terms permit it.
+
+**Residuals** none yet.
+
+## RM552 — an air-gapped author cannot bind a Catalog score from a file they already hold
+
+**Severity** low · **Status** open — **a minor, proposed** (RM542 piece C2's residual, filed by the lead 2026-12-14)
+· **Owner** enricher · *related* RM542, RM551
+
+C2 reads a bound score only through the REST record's harmonized URL. An author with the harmonized
+`<id>_hmPOS_<build>.txt.gz` on disk (downloaded elsewhere, or the only copy an air-gapped machine has) has no way in.
+The item adds a local-file input to the materializer, read by the same parser and the same refusals, the file's
+`.md5` checked where it is beside it and its absence stated in the verification record otherwise.
+
+**Residuals** none yet.
+
+## RM553 — a Catalog score with two alleles at one site is refused, since the term key carries no allele
+
+**Severity** medium · **Status** open — **a minor, proposed** (RM542 pieces C1 and C2, filed by the lead
+2026-12-14) · **Owner** format (schema) + enricher · *related* RM542, D5
+
+C1 keys a Catalog term on its placed locus, so C2 refuses a score that weights two alleles at one position as a
+`multi-allelic site` (PGS000007 to PGS000009 in the lead's probe of PGS000001–150). The materializer is lossless or
+refused, so those scores cannot be bound at all. Widening the key by `effect_allele` (and the compiler's
+one-placed-locus-per-outcome check with it) is a key change on a derived table and on `model_terms`, so it is sized
+by the pm; a test binds a real multi-allelic score and round-trips it.
+
+**Residuals** none yet.
+
+## RM554 — the NR and per-score count lines of a Catalog materialization fire only on a lap that fetches
+
+**Severity** medium · **Status** open — **proposed, before the 0.12 cut or a known issue of it** (found in RM542 piece
+C2's QC, filed by the lead 2026-12-14) · **Owner** enricher · *related* RM542, `@lap-stable-means-a-property-of-the-module`
+
+`prepare_catalog_terms` sets a score's `weight_type`, its `hm_match_pos=False` count and its missing-`other_allele`
+count only while it reads a fetched file. A second `enrich` over the same module takes the stored table and is
+silent: reproduced on C2's own fixture (lap 1 warns `1 score(s) report weight_type NR`, lap 2 says nothing). The
+facts belong to the module's bound score, so they are lap-stable by the house rule. Either the stored table carries
+what the warning needs (a derived-CSV column, half cost) or the line moves to the compile, reading the stored terms;
+the item decides, and a test enriches twice and asserts the two laps' lines are equal.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
