@@ -182,3 +182,20 @@ Why: offline-first reproducibility; a retraction is drift in a source, never a p
 Rejected: option 1 (dbSNP wins in both modes), the pm's default, which the lead had built on `0.12`; it made offline
 compiles refuse. The pm's question said it blocked nothing; it gated the 0.12 release, which is how it should have
 read.
+
+## D14 — below full coverage a matched-terms reference is allowed; a bound model states whether it equals its Catalog base (2026-12-14)
+
+The person, in the pm's chat, on the pm's fixes for the just-prs survey's blockers (b) and (c). On (b): "module is
+declarative, it checks nothing, declaring is exactly the goal". On (c): "ok". So:
+- (b), amends D12. Below full coverage, published references stay withheld. A reference the consumer recomputes
+  over exactly the matched terms is allowed, whether analytic (HWE over those terms' frequencies) or empirical (the
+  consumer's own panel scored over those terms). It is labelled with its basis and the coverage it was computed at.
+  The module declares that rule in its consumer contract and checks nothing.
+- (c) A bound model's manifest carries `catalog_identical` (true or false), derived from the enricher's
+  classification of its overrides, and a fact signature of its effective terms. Where it is false, a consumer scores
+  the module's effective terms and never its own Catalog download, and inherits no Catalog calibration.
+  `scoring_digest` is defined as just-prs's `scoring_fingerprint`: a versioned SHA-256 over the sorted (chrom, pos,
+  effect_allele, weight, other_allele) rows, which survives recompression. Its version is pinned in the value.
+Why: the just-prs consumer survey (pm/surveys, prs/) found D12 stricter than any consumer needs, and a bound model
+that a consumer holding only the `pgs_id` would score as the unaltered Catalog file. Rejected: D12 as written, and
+a `scoring_digest` over the downloaded file's bytes, which just-prs deletes after conversion.
