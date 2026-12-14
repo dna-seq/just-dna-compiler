@@ -77,6 +77,12 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   `codex-build.sh accept .worktrees/rm542 --known-red schema/tests/test_cut_release.py::test_no_tracked_file_carries_an_unfilled_skeleton`,
   read the diff against the brief, `.claude/grok-read.sh` on it (#649), fix or send back, commit on `build/rm542`; then
   piece C's brief.
+- **2026-12-14 05:35 UTC (session ed12c68f, unattended): piece C's digest fork is with the pm, `wait:` (649845783).**
+  just-prs never calls its logical `scoring_fingerprint()`; what it records under that name is the file-bytes digest.
+  The four options I gave: import just-prs (not resolvable: it pins `huggingface-hub<2.0`, our lock has 2.6.0),
+  reimplement with test vectors, ask upstream to publish the logical digest (**my default**, with the check as one
+  three-outcome seam and `unverifiable` until upstream publishes), or an opaque pin. Liaison told the upstream symptom
+  (649845845), the ask held for the pm. Two background watchers: the build log's `codex exit` line, and pid 1191968.
 - **RM547, RM548 filed on main (71057bfd)**, RM546's Residuals point at them on `cut/0.12` (b9b5bbc6); pm sizes them.
 - **Retro of 2026-12-13 done:** epic desk #786, question #787 (a D3 publish script, goes ahead after its term,
   2026-12-17; then `unattended` under Retro items), #489 moved under it.
