@@ -81,3 +81,20 @@ in CI before the tests refuses it. CI runs `ruff` only today, so the type-check 
 as a rule is still remembered rather than enforced, and the class fired seven times. Rejected: the runtime CI test
 D5 named as the guard, which is kept but is no longer the primary gate, since it catches a missing normalizer only
 for the spellings it tries. Amends D5. Built by the lead as part of RM543 on `0.12`.
+
+## D7 — the code base is strictly typed and warning-free, and green by 0.13 (2026-12-14)
+
+The person, in the pm's chat: "Add a type-check and make that type check strict and green by 0.13, so that there's no
+'Any' imports, no Typehints missing in signatures and tbh this should've been in my core rules, I feel some erosion
+took place while I was not looking into the code sternly. Might've been lost when I switched from Cursor, no
+yelows/warnings was my shipment rule for code quality." So a strict static type check runs in CI before the tests,
+over the three packages' `src` trees. `typing.Any` is banned (an explicit `Any`, an `Any` import, an `Any` return). Every
+function signature is fully hinted. No lint warning and no runtime warning ships. It is green at the 0.13 cut, and
+written into `CLAUDE.md` as the shipment rule. Measured by the pm the same hour (mypy `--strict`, no plugins, on
+`main`): **1,724 errors in 161 of 211 files**, led by `arg-type` 579, `type-arg` 475, `dict-item` 137,
+`attr-defined` 107, `call-arg` 104, `no-untyped-def` 70. Some of the `call-arg` and `arg-type` errors may be pydantic
+constructors that the pydantic mypy plugin would clear, so that count is an upper bound. About 170 lines name `Any`.
+The checker and its plugins are the lead's choice. D6's keying layer gets its strict gate in 0.12 on its own modules;
+this widens the gate to everything for 0.13. Why: the person's standing rule for code quality had eroded unenforced.
+Rejected: a warning-level or advisory check, and a baseline file that freezes today's errors. Both leave the yellows
+in place.
