@@ -461,9 +461,9 @@ class ResolutionRow(PairedFields):
 
         True for two readings that D13 lets the placement win in both: a merge whose target Ensembl
         places, and an id dbSNP lists as withdrawn that Ensembl still places (RM546). The name is the
-        older of the two. It does not tell them apart, so a caller that must (a remedy naming a merge
-        target, say) reads `rsid_status` beside it (RM548). A caller that only needs to know dbSNP
-        answered for the row, which is every licence and release caller, reads this alone.
+        older of the two. It does not tell them apart: a caller that must (a remedy naming a merge
+        target, say) asks `placed_withdrawal` (RM548). A caller that only needs to know dbSNP answered
+        for the row, which is every licence and release caller, reads this alone.
         """
         return (
             self.dbsnp_history_release is not None
@@ -471,6 +471,15 @@ class ResolutionRow(PairedFields):
             and self.chrom is not None
             and self.start is not None
         )
+
+    @property
+    def placed_withdrawal(self) -> bool:
+        """Whether this is the withdrawal reading of `placed_at_merge_target` (RM546, RM548).
+
+        dbSNP lists the id as withdrawn and Ensembl still places it, so the placement wins (D13) and
+        there is no merge target to record. The merge reading is `placed_at_merge_target` and not this.
+        """
+        return self.placed_at_merge_target and self.rsid_status == "withdrawn"
 
     @field_validator("rsid")
     @classmethod

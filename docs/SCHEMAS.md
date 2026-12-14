@@ -2543,8 +2543,8 @@ row's own cells alone.
   `rsid_alternates` lists the candidates and `rsid_current` records the selected target.
   `ResolutionRow.placed_at_merge_target` identifies the rows for which a dbSNP history read is
   recorded beside coordinates Ensembl supplied: a placed merge **and** a placed withdrawal (RM546).
-  It is the placement half only and cannot tell the two apart; a reader that must reads
-  `rsid_status` beside it (RM548). Since 0.11 the optional derived `dbsnp_history_release`
+  It is the placement half only and cannot tell the two apart; a reader that must asks
+  `ResolutionRow.placed_withdrawal`, true for the withdrawal reading alone (RM548). Since 0.11 the optional derived `dbsnp_history_release`
   records the history snapshot read for the subject, including a lookup that yielded no placement.
   A placed merge carries `authority=ensembl`, its coordinate release in `source_release`, and the
   history release for the dbSNP licence row. Reverse preserves all three. An empty history release

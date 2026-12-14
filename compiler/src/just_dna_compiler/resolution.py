@@ -823,8 +823,8 @@ def _ambiguous_refusal(v: VariantRow, lo: ResolutionRow) -> str:
     )
     subject = f"table=resolution.csv, subject={v.variant_key}, member={lo.locus_index}"
     # The one caller that must tell a merge from a withdrawal (RM548): only a merge has a target
-    # to record, so the placement half is read beside the recorded status.
-    if lo.placed_at_merge_target and lo.rsid_status == "withdrawn":
+    # to record, so it asks the withdrawal reading by name before the placement half.
+    if lo.placed_withdrawal:
         remedy = (
             f"In overrides.csv, add an update row for {subject} setting field=status to resolved, to "
             "accept the placement Ensembl records; dbSNP lists this rsID as withdrawn, so there is no "

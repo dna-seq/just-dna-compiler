@@ -2298,8 +2298,8 @@ ambiguous” and “a deterministic pick among equals, not a fact”. Its remedy
 add two update rows” and gives the table, subject and member, followed by “field=rsid to the chosen
 rsID and field=status to resolved”. A historical merge instead says “In overrides.csv, keep the authored
 rsID” and asks for “the verified target in rsid_current, its chrom, start, ref and alts, and
-status=resolved”. A placed withdrawal (RM546) reads the same predicate, so the refusal reads
-`rsid_status` beside it (RM548): it says “setting field=status to resolved, to accept the placement
+status=resolved”. A placed withdrawal (RM546) answers the same predicate, so the refusal asks
+`placed_withdrawal` first (RM548): it says “setting field=status to resolved, to accept the placement
 Ensembl records” and “there is no merge target to record”, and never asks for `rsid_current`. Its
 warning and refusal use the placement provenance carried through reverse.
 The candidate list is available in the original enrichment's `rsid_alternates`.

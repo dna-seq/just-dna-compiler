@@ -4281,7 +4281,18 @@ docstring and every caller say that it is the placement half only; the call site
 a caller must tell a merge from a withdrawal, in which case it is split by name. The lead reads the call sites and
 picks; both are decided.
 
-**Residuals** none yet.
+**Built (2026-12-14, on the `cut/0.12` branch).** The lead read the five call sites. Four need only the
+placement half: `sources_in_use` and `releases.table_releases` credit dbSNP for the identity transition or
+the retraction alike, and the two ambiguous-label paths withhold the history lane's candidate list
+whichever reading the row is. Each now says so in a comment, and the predicate's docstring and SCHEMAS.md
+name both readings. The fifth, the strict refusal's remedy for an ambiguous row, must tell them apart, so
+it is split by name: a new property `ResolutionRow.placed_withdrawal` (additive) answers the withdrawal
+reading, and the remedy no longer asks a withdrawn id for a target in `rsid_current`. A test over the
+`hfe_hemochromatosis` example marks its rsID row ambiguous with each reading and checks both predicates
+and both remedies at validate and compile; it failed on the old remedy first.
+
+**Residuals** none. The ambiguous-and-withdrawn shape is reachable only by hand or through the overlay
+today: the enricher marks a row ambiguous only for a merge with several targets.
 
 # Not format scope
 

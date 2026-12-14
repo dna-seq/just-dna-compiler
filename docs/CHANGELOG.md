@@ -86,6 +86,15 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 - **Residuals:** <!-- cut-release: fill -->
 - **Gates at the cut:** <!-- cut-release: fill -->
 
+## 2026-12-14 — RM548: a placed withdrawal is no longer told to record a merge target (a minor, for 0.12)
+
+`ResolutionRow.placed_at_merge_target` is true for a placed merge and for a withdrawn rsID Ensembl still
+places (RM546), and its docstring now says it is the placement half only. The new `placed_withdrawal`
+names the withdrawal reading. The licence and release callers need only the placement half and keep it.
+The strict refusal for an ambiguous row is the one caller that must tell the two apart: a placed
+withdrawal is now told to set `status=resolved` to accept the placement, where it used to be asked for a
+verified target in `rsid_current` that a withdrawn id does not have.
+
 ## 2026-12-14 — RM546: a retracted rsID keeps its Ensembl placement and warns offline (a minor, for 0.12)
 
 Enrichment records the withdrawal, its date and its dbSNP history release beside Ensembl's coordinate in
