@@ -32,9 +32,12 @@ from just_dna_compiler.compiler.reverse import (
     VARIANTS_CSV_FIELDS,
     _resolution_record,
 )
+from just_dna_compiler.compiler.vrs_columns import resolution_key
 from just_dna_format.base import authored_field_names
-from just_dna_format.resolution import ResolutionRow
+from just_dna_format.manifest import ModuleManifest
+from just_dna_format.resolution import RESOLUTION_FACT_FIELDS, ResolutionRow
 from just_dna_format.spec import StudyRow, VariantRow
+from just_dna_format.vocab import VALID_RSID_STATUS
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
 
@@ -43,6 +46,7 @@ def test_every_resolution_column_is_carried_or_excluded() -> None:
     model = set(ResolutionRow.model_fields)
     carried = set(RESOLUTION_LOCUS_FIELDS)
     excluded = set(RESOLUTION_LOCUS_EXCLUDED)
+    assert excluded == {"variant_key", "genome_build", "source"} | RESOLUTION_LOCUS_NOT_WRITTEN
     assert model == carried | excluded, (
         f"carried by no locus and excluded by no reason: {sorted(model - carried - excluded)}; "
         f"named but not a ResolutionRow column: {sorted((carried | excluded) - model)}"
@@ -60,16 +64,17 @@ def test_the_struct_is_the_carried_list() -> None:
 
 
 def test_the_reversed_header_is_the_model_minus_what_reverse_does_not_write() -> None:
-    """Reverse writes every column but the three left to the enricher, in the model's order, and the
+    """Reverse writes every column but those left to the enricher, in the model's order, and the
     record it builds names exactly those columns (a key the header lacks would make DictWriter raise, a
     header name the record lacks would be written empty on every row)."""
-    assert RESOLUTION_LOCUS_NOT_WRITTEN <= set(RESOLUTION_LOCUS_EXCLUDED)
+    assert RESOLUTION_LOCUS_NOT_WRITTEN == {"rsid_alternates", "rsid_current"}
     assert list(REVERSED_RESOLUTION_FIELDS) == [
         name for name in ResolutionRow.model_fields if name not in RESOLUTION_LOCUS_NOT_WRITTEN
     ]
     assert set(REVERSED_RESOLUTION_FIELDS) >= set(RESOLUTION_LOCUS_FIELDS)
     record = _resolution_record({}, "rs1", "1", 100, "G", 0, "GRCh38")
     assert list(record) and set(record) == set(REVERSED_RESOLUTION_FIELDS)
+    assert (record["rsid_status"], record["fetched_at"]) == ("", "")
 
 
 def _table(path: Path) -> list[ResolutionRow]:
@@ -98,6 +103,25 @@ def _examples_with_a_table() -> list[Path]:
     return found
 
 
+def _keys_with_carried_loci(out: Path, manifest: ModuleManifest) -> set[str]:
+    """Read the keys whose observations have a parquet home, including shared keys and study proxies."""
+    kept: set[str] = set()
+    for entry in manifest.artifact.files:
+        path = out / entry.name
+        column = "proxy_loci" if path.name == "studies.parquet" else "resolution_loci"
+        if path.suffix != ".parquet" or column not in pl.read_parquet_schema(path):
+            continue
+        for row in pl.read_parquet(path).iter_rows(named=True):
+            if not row[column]:
+                continue
+            if path.name == "weights.parquet":
+                alts = ",".join(row["alts"] or [])
+                kept.add(resolution_key(row, row["chrom"], row["start"], alts, manifest.genome_build))
+            else:
+                kept.add(row["proxy_rsid"] if column == "proxy_loci" else row["variant_key"])
+    return kept
+
+
 @pytest.mark.parametrize("spec", _examples_with_a_table(), ids=lambda p: p.name)
 def test_a_reversed_table_equals_the_original_on_every_carried_column(spec: Path, tmp_path: Path) -> None:
     """Every key the reversed table names comes back with the original's rows, column for column.
@@ -110,8 +134,14 @@ def test_a_reversed_table_equals_the_original_on_every_carried_column(spec: Path
     assert result.success, result.errors
     genome_build = result.manifest.genome_build
     reverse_module(out, back)
-    original = _carried(_table(spec / "resolution.csv"), genome_build)
+    rows = _table(spec / "resolution.csv")
     returned = _carried(_table(back / "resolution.csv"), genome_build)
+    rebuilt = returned.keys() - _keys_with_carried_loci(out, result.manifest)
+    for row in rows:
+        if row.genome_build == genome_build and row.start is not None and row.variant_key in rebuilt:
+            assert row.rsid_status in (None, "live")
+            row.rsid_status = row.fetched_at = None
+    original = _carried(rows, genome_build)
     assert returned, f"{spec.name}: the reversed table names no positioned row"
     assert set(returned) <= set(original), sorted(set(returned) - set(original))
     differing = {key: (original[key], loci) for key, loci in returned.items() if original[key] != loci}
@@ -137,6 +167,8 @@ def test_every_carried_column_survives_on_a_stamped_table(tmp_path: Path) -> Non
         "placement_verdict": "unplaced",
         "left_aligned": "false",
         "source_release": "clinvar_2026-07-01",
+        "rsid_status": "live",
+        "fetched_at": "2026-07-01T13:42:00Z",
     }
     fieldnames = [*rows[0], *(name for name in stamps if name not in rows[0])]
     with (spec / "resolution.csv").open("w", newline="", encoding="utf-8") as handle:
@@ -157,6 +189,75 @@ def test_every_carried_column_survives_on_a_stamped_table(tmp_path: Path) -> Non
     assert lap2.manifest.artifact.digest == lap1.manifest.artifact.digest
     assert lap2.manifest.content_signature == lap1.manifest.content_signature
     assert lap2.manifest.compilation.resolution_signature == lap1.manifest.compilation.resolution_signature
+
+
+def _write_rows(path: Path, rows: list[dict[str, str]]) -> None:
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(dict.fromkeys(key for row in rows for key in row)))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+@pytest.mark.parametrize(
+    ("status", "shared"),
+    [(status, None) for status in (None, *sorted(VALID_RSID_STATUS))]
+    + [("live", "proxy"), ("live", "haplotype")],
+)
+def test_currency_on_a_locus_the_cells_reproduce(
+    tmp_path: Path, status: str | None, shared: str | None
+) -> None:
+    """Only a recorded non-live status needs its own locus when the placement fits in the cells."""
+    spec = tmp_path / "spec"
+    shutil.copytree(_EXAMPLES / "hfe_hemochromatosis", spec)
+    table = spec / "resolution.csv"
+    with table.open(newline="", encoding="utf-8") as handle:
+        rows = [{name: row[name] for name in RESOLUTION_FACT_FIELDS} for row in csv.DictReader(handle)]
+    target = next(row for row in rows if row["variant_key"] == row["rsid"] and "," not in row["alts"])
+    if shared == "proxy":
+        studies = spec / "studies.csv"
+        with studies.open(newline="", encoding="utf-8") as handle:
+            study = next(row for row in csv.DictReader(handle) if row["rsid"] != target["rsid"])
+        study["proxy_rsid"] = target["rsid"]
+        _write_rows(studies, [study])
+    elif shared == "haplotype":
+        keys = {row["variant_key"] for row in rows}
+        with (_EXAMPLES / "hfe_compound_het" / "haplotypes.csv").open(newline="", encoding="utf-8") as handle:
+            haplotype = next(row for row in csv.DictReader(handle) if row["rsid"] in keys)
+        target = next(row for row in rows if row["variant_key"] == haplotype["rsid"])
+        # Its authored coordinate disagrees with the placement, so only the haplotype keeps the locus.
+        haplotype["start"] = str(int(target["start"]) + 1)
+        _write_rows(spec / "haplotypes.csv", [haplotype])
+    stamp = "2026-07-14T09:21:37Z"
+    _write_rows(table, rows)
+    baseline = compile_module(spec, tmp_path / "baseline")
+    assert baseline.success, baseline.errors
+    target.update(rsid_status=status or "", fetched_at=stamp)
+    _write_rows(table, rows)
+
+    out = tmp_path / "out"
+    first = compile_module(spec, out)
+    assert first.success, first.errors
+    assert first.manifest.content_signature == baseline.manifest.content_signature
+    assert (
+        first.manifest.compilation.resolution_signature == baseline.manifest.compilation.resolution_signature
+    )
+    back = reverse_module(out, tmp_path / "back")
+    key = target["variant_key"]
+    [returned] = [row for row in _table(back / "resolution.csv") if row.variant_key == key]
+    weights = pl.read_parquet(out / "weights.parquet").filter(pl.col("variant_key") == key)
+    assert weights.height
+    if status in (None, "live"):
+        assert weights["resolution_loci"].is_null().all()
+    else:
+        assert weights["resolution_loci"].is_not_null().all()
+    if status in (None, "live") and shared is None:
+        assert (returned.rsid_status, returned.fetched_at) == (None, None)
+    else:
+        assert (returned.rsid_status, returned.fetched_at) == (status, stamp)
+    second = compile_module(back, tmp_path / "second", resolve_with_ensembl=True)
+    assert second.success, second.errors
+    assert second.manifest.artifact.digest == first.manifest.artifact.digest
+    assert second.manifest.content_signature == first.manifest.content_signature
 
 
 @pytest.mark.parametrize(

@@ -393,6 +393,8 @@ def _build_annotations(variants: list[VariantRow], module_name: str) -> pl.DataF
 #: The `ResolutionRow` columns a carried locus leaves out, each with the reason (RM380). Every other
 #: column is carried: `reverse_module` rebuilds `resolution.csv` from the loci, so a column missing here
 #: is a column the round trip drops (P7), and outside a signature is not the same as dropped.
+#: D13 replays what dbSNP said when checked. A kept locus carries that observation in `rsid_status`
+#: and its date in `fetched_at`. Reading the recorded timestamp keeps reverse deterministic without a clock.
 #: `test_resolution_locus_carries_the_row` asserts the model's fields equal the carried ones plus these.
 RESOLUTION_LOCUS_EXCLUDED: dict[str, str] = {
     "variant_key": "the key a parquet files the loci under, the row's authored key or `proxy_rsid`",
@@ -401,7 +403,6 @@ RESOLUTION_LOCUS_EXCLUDED: dict[str, str] = {
         "the link that wrote the row; a reversed row was written by reverse, so it says `reversed` "
         "(`compilation.resolution_sources` is excluded from the round trip for that reason)"
     ),
-    "fetched_at": "when a pass wrote the row; reverse reads no clock, so its emit stays deterministic",
     "rsid_alternates": (
         "a candidate list from a reverse back-fill against a reference at a moment, recovered by "
         "re-running the enricher (`@rsid-alternates-closed`)"
@@ -410,15 +411,11 @@ RESOLUTION_LOCUS_EXCLUDED: dict[str, str] = {
         "what dbSNP serves today for a merged rsID, time-varying external state recovered by re-running "
         "the enricher (`@rsid-alternates-closed`)"
     ),
-    "rsid_status": (
-        "what dbSNP says about the rsID today, time-varying external state recovered by re-running the "
-        "enricher (`@rsid-alternates-closed`)"
-    ),
 }
 
 #: The excluded columns reverse does not write at all; every other excluded column it stamps itself
 #: (`reverse.REVERSED_RESOLUTION_FIELDS` is the model minus these). A subset of the map above.
-RESOLUTION_LOCUS_NOT_WRITTEN: frozenset[str] = frozenset({"rsid_alternates", "rsid_current", "rsid_status"})
+RESOLUTION_LOCUS_NOT_WRITTEN: frozenset[str] = frozenset({"rsid_alternates", "rsid_current"})
 
 #: A carried column whose parquet type is not the one its annotation maps to.
 _LOCUS_DTYPE_OVERRIDES: dict[str, pl.DataType] = {"start": pl.UInt32}
@@ -441,9 +438,8 @@ RESOLUTION_LOCUS_DTYPE = pl.Struct(
 )
 
 #: The carried columns a parquet row's own cells rebuild, the locus facts plus the row's `vrs_id`/`vrs_spec`
-#: columns (RM270). A locus holding a value in any OTHER carried column, other than the value the cell
-#: rebuild writes for it (`_CELL_REBUILD_WRITES`), is never withheld as reproduced: no cell holds it, so
-#: withholding it is dropping it.
+#: columns (RM270). Withholding a locus drops any other value the cells cannot rebuild, so
+#: `_locus_holds_more_than_cells` also checks the locus-only columns before allowing the cell rebuild.
 _CELL_REBUILT: frozenset[str] = frozenset(
     {"rsid", "chrom", "start", "ref", "alts", "locus_index", "vrs_id", "vrs_spec"}
 )
@@ -452,16 +448,22 @@ _LOCUS_ONLY: tuple[str, ...] = tuple(name for name in RESOLUTION_LOCUS_FIELDS if
 #: nothing else. Derived, so the comparison cannot leave out a column the registry says the cells rebuild:
 #: a hand-kept six-column tuple once left out `vrs_id`/`vrs_spec`, and a locus with a `vrs_spec` and no id
 #: was withheld while the cell rebuild wrote it back empty (RM389). With `_LOCUS_ONLY` it partitions every
-#: carried column, so each one is either compared or kept whenever it holds a value.
+#: carried column, so each one is compared or considered by the locus retention predicate.
 CELL_FACT_FIELDS: tuple[str, ...] = tuple(name for name in RESOLUTION_LOCUS_FIELDS if name in _CELL_REBUILT)
-#: What the cell rebuild writes for a carried column no cell holds, where that is not empty: every
-#: positioned locus it rebuilds is `resolved`, so only an `ambiguous` one has to ride the struct.
-_CELL_REBUILD_WRITES: dict[str, object] = {"status": "resolved"}
+#: Every positioned locus the cell rebuild writes is `resolved`, so only an `ambiguous` one needs the
+#: struct for its placement status. A routine dbSNP `live` observation can also be withheld (RM547).
+_WITHHOLDABLE_VALUES: dict[str, str] = {"status": "resolved", "rsid_status": "live"}
 
 
 def _locus_holds_more_than_cells(locus: dict[str, Any]) -> bool:
-    """Whether `locus` holds a carried value the row's own cells would not write back (RM380)."""
-    return any(locus.get(name) not in (None, _CELL_REBUILD_WRITES.get(name)) for name in _LOCUS_ONLY)
+    """Whether a value beyond the row's own cells requires keeping the locus (RM380, RM547)."""
+    # A non-live dbSNP observation needs offline replay. Enrich can date every row, so a timestamp
+    # or a live observation alone would keep routine placements too. Both ride any locus we keep.
+    return any(
+        locus.get(name) not in (None, _WITHHOLDABLE_VALUES.get(name))
+        for name in _LOCUS_ONLY
+        if name != "fetched_at"
+    )
 
 
 def resolution_loci(
@@ -548,11 +550,12 @@ def withhold_reproduced_loci(
     carries nothing new, and its `artifact.digest` matches the deprecated `ensembl_cache` path's, which
     reads no table. Everywhere else, which is every row the fill left alone, the loci are kept.
 
-    **Since RM380 a locus holding provenance is kept too** — `authority`, a placement witness,
+    **Since RM380 a locus holding provenance needed on reverse is kept too** — `authority`, a placement witness,
     `left_aligned`, `source_release`, an `ambiguous` status, RM375's verdict — because no cell holds those
-    and withholding the locus would drop them on the round trip. So the "carries nothing new" case is
-    now a table with no provenance (a hand-filled or reversed-from-old table, or the deprecated path's),
-    and an enriched module carries its loci on every keyed row: a parquet column, priced near zero (P9).
+    and withholding the locus would drop them on the round trip. A hand-filled or reversed-from-old
+    table can still reproduce the deprecated path's cells. An enriched module pays only the parquet
+    cost (P9) for loci it keeps. A non-live rsID status keeps its locus for replay (RM547). A live
+    status and a fetch date ride only when some other value keeps the locus.
     """
     by_key: dict[str, set[tuple[Any, ...]]] = {}
     for key, fact in zip(keys, facts, strict=True):
@@ -566,8 +569,8 @@ def withhold_reproduced_loci(
         if key is not None
         and cell
         # A row's cells hold no provenance (RM375's verdict, RM267's witness, RM373's release, RM387's
-        # `source_loci`, ...), so a locus holding any is never rebuilt from the cells (RM380). `False` is
-        # a value: `is not None`.
+        # `source_loci`, ...), so a locus holding any of those is never rebuilt from the cells (RM380).
+        # `False` is a value. The predicate also accounts for RM547's routine currency observations.
         and not any(_locus_holds_more_than_cells(locus) for locus in cell)
         and by_key[key] == {cell_fact(locus) for locus in cell}
     }

@@ -2557,9 +2557,11 @@ row's own cells alone.
   test asserts the model's fields equal the carried ones plus the excluded ones. So `authority`,
   `placement_witness`/`placement_verdict`, `left_aligned`, `source_release`, `caid`, `vrs_id`/`vrs_spec`
   `authored_event`/`judged_coordinate` and `status` survive the round trip (an `ambiguous` pick stays one;
-  a row rebuilt from a parquet row's own cells reads `resolved`). Reverse stamps `source=reversed` and an
-  empty `fetched_at` itself, and leaves out `rsid_alternates`/`rsid_current`/
-  `rsid_status`, statements about a reference at a moment that re-running the enricher recovers. Before
+  a row rebuilt from a parquet row's own cells reads `resolved`). Reverse stamps `source=reversed`.
+  A stated non-`live` `rsid_status` keeps a positioned locus for offline replay (RM547). Any kept locus
+  returns its recorded `rsid_status` and `fetched_at`, including a `live` observation. A cell rebuild
+  leaves both blank. A fetch date alone never keeps a locus. Re-running the enricher recovers the
+  omitted `rsid_alternates` and `rsid_current`, which describe the reference at the time of the lookup. Before
   RM380 the struct was a hand-kept list and every 0.8 provenance column the enricher began to write was
   dropped by the first round trip, so the second lap's compile read a table that said less than the first.
 - It is a **standalone `BaseModel`** (not `AuthoredModel`) with `extra="forbid"` — a resolution fact is
