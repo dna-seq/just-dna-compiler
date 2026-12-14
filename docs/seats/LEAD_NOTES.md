@@ -4,10 +4,13 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## Retro items
 
-- Retro of 2026-12-10, desk #704 (filed 2026-12-11; term 3 days, to 2026-12-14): #705 (an `accept` step in
-  `.claude/codex-build.sh`: suite, ruff format, strict docs, schema tests, files outside the brief) and #706 (a desk
-  question of the lead's closed on its default gets its notes line in the same turn) go ahead unless refused; #489
-  (habit) carried under it. Kit wish filed: #1130 (move-to-tag syncs vendored copies).
+- **Standing rule (#706, default applied 2026-12-14):** when the desk watcher says a question of the lead's closed on
+  its default, the same turn writes that item's line here: built now if it takes under ten minutes, else its state
+  (`unattended`, built while the person is away).
+- **#705 (default applied 2026-12-14): `unattended`, about an hour.** Add `.claude/codex-build.sh accept WORKTREE`:
+  the full suite at nice 18, `ruff format --check`, the strict docs build, the schema tests, in that order, stopping at
+  the first red with its output whole, then the files the build touched that its brief did not name. Use it on the
+  next Codex build. #489 (habit) carried under the retro of 2026-12-10 (desk #704). Kit wish filed: #1130.
 - **#652 (default applied):** the review brief's fourth blocker test, "does a pass fail, or write a wrong answer, when
   an input service or file is unavailable?", goes into 0.12 round 1's brief (after the preview box, 2026-12-12 00:49 UTC).
 - **#649 (default applied):** `.claude/grok-read.sh WT ITEM S [BASE]` + `run S` committed 2026-12-11, syntax-checked only: **not yet run on a real build**; run it on the next Codex build, fix, then post Taken on #649.
