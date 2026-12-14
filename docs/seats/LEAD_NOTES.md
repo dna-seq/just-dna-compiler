@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 07:23 UTC (C1 accepted, C2 brief next; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 07:23 UTC (C1 accepted, C2 building; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -72,9 +72,8 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   reasons; `.md5` checked. **Residuals to file at C2's landing:** a PGS cache lane, a local-file input, a C1 key
   widened by allele (multi-allelic sites, PGS000007). **HTTPS to ftp.ebi.ac.uk refused connects 07:16–07:20 UTC**
   while HTTP answered: check 443 before running C2's network test by hand (accept runs no network test).
-  **Next:** on a green docs step, `codex-build.sh brief .worktrees/rm542 .worktrees/rm542/data/interim/pieceC2-item.md
-  RELEASE=0.12 BRANCH=cut/0.12 CLASS=minor ROADMAP=docs/ROADMAP.md DATE=2026-12-14 PARALLEL=2`, then `run` with OUT in
-  the scratchpad, a watcher on `codex exit`.
+  **Update:** docs green, accept exit 0. **C2's Codex build running**, log
+  `/tmp/claude-1000/s/326275670783/scratchpad/pieceC2/codex-build.log`; next steps in `~/lead-handoff-2026-12-14f.md`.
 
 - **2026-12-14 07:35 UTC (session c5ff74fb, unattended): piece C1 built (5abe5111) and QC'd (548465da) on `build/rm542`,
   pushed; RM550 filed on main (e2762326).** **Supersedes every line below.** C1's accept on 5abe5111: suite green
