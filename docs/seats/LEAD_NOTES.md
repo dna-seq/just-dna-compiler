@@ -69,10 +69,6 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   entry's known issues. **At the upload:** `close --shipped` includes RM538; the AFTER sweep **must** re-run (schema
   source moved: `alleles.event_profile`, which no compile calls), and RM538 joins `RELEASE_RECORDS["0.12.0"]`'s
   evidence beside RM537.
-- **RM543 (D5/D6, urgent, 0.12) is in build on `build/rm543`** (worktree `.worktrees/rm543`, locked), parts 1, 2, 3a
-  pushed; its ROADMAP entry holds the shape, what is built, the open P3 fork (asked through the pm, default A) and the
-  ranked sweep list, which is the remaining work, in order. Estimate given to the pm: 8 to 12 hours. RM544 (D7, the
-  strict type check, 0.13) filed, estimate 25 to 35 hours.
 - **RM543 (D5/D6/D9) built and merged into `cut/0.12` (590149c8, 2026-12-14).** The cut branch's three suites:
   9799 passed, the only red the cut's unfilled skeleton; ruff, format and the key type gate green. **At the cut:**
   `--shipped` includes RM543; the AFTER sweep re-runs (schema, compiler and enricher keying moved); RM543 joins the
