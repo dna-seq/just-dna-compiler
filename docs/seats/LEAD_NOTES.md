@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 05:45 UTC (piece B QC'd, RM547 briefed; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 07:35 UTC (C1 QC'd, C2 next; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -60,6 +60,26 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   Sent to the seat-builder for LEAD.md and LIAISON.md.
 
 ## In flight
+
+- **2026-12-14 07:35 UTC (session c5ff74fb, unattended): piece C1 built (5abe5111) and QC'd (548465da) on `build/rm542`,
+  pushed; RM550 filed on main (e2762326).** **Supersedes every line below.** C1's accept on 5abe5111: suite green
+  (10083 passed), format red on two tests (fixed). Known reds passed to accept: the cut's skeleton test and the two
+  enricher rosters C2 owns (`test_producers.py::test_every_derived_table_has_a_producer_or_is_named_as_having_none`,
+  `test_sidecar_resolution_is_uniform.py::test_the_roster_covers_every_writable_sidecar`). QC fixes in 548465da:
+  redundancy judged on the score fields only (a restated term without `effect_allele_frequency` no longer withholds
+  calibration, D14 c; test failed first); `scoring._agreement`'s key typed (key type gate 0 errors). Read and kept:
+  `CatalogScoreTermRow`/`catalog_score_terms.csv` (BaseModel, as every fact row), `jdf1` over six canonical slots
+  with a pinned vector, the refusal above mkdir, the X/Y/MT reference refusal carried over the effective set (piece
+  B's rule), the separate `authored_score_references.parquet` for reverse when rows are withheld and
+  `analytic_score_references.parquet`, `scoring` on `ModuleManifest`. **Four new warning codes** (old-reader breaks):
+  `scoring_digest_unpinned`, `scoring_digest_mismatch`, `catalog_term_overrides`, `altered_score_reference_withheld`;
+  source layer `annotation` reused. Report and log: `.worktrees/rm542/data/interim/codex-build-pieceC1.*`.
+  **At the cut:** the 0.12.0 release record declares `manifest_fields` moved (`scoring`, null on unscored modules)
+  while its evidence still says 0/22: re-measure; Codex's release audit lists RELEASE_RECORDS and INTEGRATION gaps
+  (report § Residuals and release audit). C1's six-name stale-parquet unlinks are RM550's to keep or replace.
+  `codex-build.sh accept` lacks the CI key type gate (`.github/scripts/key_type_gate.py`): add it as a step.
+  **Next:** accept on 548465da (same three known reds), then C2's brief from `pieceC2-item.md` (`codex-build.sh brief`
+  with the same keys; keep C1's brief as `brief-pieceC1.md` first), `run`, watcher on `codex exit`.
 
 - **2026-12-14 06:38 UTC (session c5ff74fb, unattended): accept on ea6e2fbf green (10026 passed); piece C1's Codex build running.**
   **Supersedes every line below.** Brief written by `codex-build.sh brief` (RELEASE=0.12 BRANCH=cut/0.12 CLASS=minor
