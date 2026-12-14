@@ -70,6 +70,11 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   pushed; its ROADMAP entry holds the shape, what is built, the open P3 fork (asked through the pm, default A) and the
   ranked sweep list, which is the remaining work, in order. Estimate given to the pm: 8 to 12 hours. RM544 (D7, the
   strict type check, 0.13) filed, estimate 25 to 35 hours.
+- **RM543 resume point (2026-12-14):** `build/rm543` head d4fa7ea8 is a pushed WIP, not green: merge_key moved into
+  `keys`; two key-gate errors left (ld_pairs.py:550, enrich/orchestration.py:1690), suites not run, literal-key tests to
+  update. **Its sed also rewrote `base.merge_key` in closed records** (docs/history/, docs/audit/, docs/proposals/,
+  ROADMAP_HISTORY, RM_TOC rows, CHANGELOG_0_6): revert those files to d1f63670 in the next commit. Then the rest of the
+  ROADMAP sweep list (items 3 to 10).
 - **RM542 joined 0.12 (D4, pm fac76017, 2026-12-14): the cut now also waits on RM542** (a multi-SNP prediction model
   table, IrisPlex, S198): its shape (the pm decides it with the person, written under the ROADMAP entry), then the
   lead's build on a worktree off `cut/0.12`, then a review round over it, then the ClinVar upload steps below. Done:
