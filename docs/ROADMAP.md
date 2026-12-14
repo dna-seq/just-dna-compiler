@@ -3954,7 +3954,7 @@ as the second guard, and the AGENT_NOTES entry names the class (RM214, RM215, RM
 `just_dna_format.keys` and CI's key type gate; `members_key` and the meta matcher; the 0.8+ duplicate key; the
 overlay's match and the enricher's answered sets (`overrides.overlay_key`); `merge_key` moved into the layer (every
 sidecar merge and its probes); D9's `duplicate_row_by_spelling` on pre-0.8 tables and `variants.csv`;
-`content_signature`'s gene and drug identity spellings (22 reference signatures unchanged); free-text, CURIE and
+`content_signature`'s drug identity spelling (22 reference signatures unchanged; the gene fold reverted, RM545); free-text, CURIE and
 genotype key rules; `sources.csv`'s merge; a re-draft's sameness; two raw-dict coordinate keys; the walked guard over
 every key column (red on the old rules for 43 columns); `@anything-keyed-is-normalized`. Each part's test was red on
 the code before it, save the expression contig, which the model already folded.
@@ -3981,7 +3981,9 @@ the code before it, save the expression contig, which the model already folded.
 9. Haplotype and allele names (`*2` and `CYP2C19*2`) in the haplotype and allele-function keys.
 10. String-typed numbers in fact fields (concordance `confidence`, overlay `_cell`).
 
-**Residuals** RM545 (a DOI's case and a CURIE's form in `content_signature`; a draft's pmid key).
+**Residuals** RM545 (a gene's case, a DOI's case and a CURIE's form in `content_signature`; a draft's pmid key).
+`meta.parquet` moves on the three reference modules carrying `meta.csv` (its canonical `members_key`), declared in
+INTEGRATION_0_12; the release record is re-measured at the cut.
 
 ## RM544 — the three packages are not type-checked, so `Any`, unhinted signatures and warnings ship unseen (D7)
 
@@ -4013,7 +4015,10 @@ plugin is on. A pass may split it into three items at the 0.13 start.
 **Severity** low · **Status** open — **a minor, proposed** (filed by the lead 2026-12-14 as RM543's residual; the pm
 sizes) · **Owner** format, compiler · *related* RM543, D5
 
-1. **`content_signature` hashes a `doi` and a `trait_efo_id`/`disease_id` as spelled.** The keys fold both (a DOI
+1. **`content_signature` hashes a `gene`, a `doi` and a `trait_efo_id`/`disease_id` as spelled.** A gene: the keys
+   fold its case, but HGNC symbols are mixed case (`C9orf72`), so upper-casing it, as RM543 first did, moved a
+   correctly spelled module's identity, and was reverted before the cut (2842eb91); folding needs an HGNC-canonical
+   spelling (a symbol table), not a case rule. The keys fold both (a DOI
    through `doi_key`, a CURIE through `keys.key_curie`), but the signature cannot fold them without moving published
    signatures: two reference modules write a DOI with capitals, and the reference corpus writes `MONDO:` with a colon
    and `EFO_` with an underscore. Folding needs an identity spelling per kind that keeps today's signatures, or a
