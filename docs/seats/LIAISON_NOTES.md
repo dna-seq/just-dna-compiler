@@ -185,7 +185,7 @@ both `<2` in its own lock, because the module-creator plugin's server (v0.48.1, 
 shares that machine's enricher cache: the mixed cache RM344 is about. Its cap lifts when the plugin moves; their call. **just-module-creator/liaison** (seated 2026-11-07) keeps
 the plugin in step with us: ledgers `UPSTREAM_COMPILER.md`, `UPSTREAM_REGISTRY.md`, `UPSTREAM_HOSTS.md`; it locks format
 0.7.1 / compiler 0.7.2 / enricher 0.7.3, capped `<0.8`, and polars and duckdb `<2`, until both registry instances serve
-0.8. It is on our triage's `wake_from` (8de1fa80). **just-vcf/upstream-liaison** (seated 2026-11-16, its 6f06b56) watches polars-bio and polars
+0.8. It is on our triage's `wake_from` (8de1fa80). **just-vcf/correspondence** (seated 2026-11-16 as just-vcf/upstream-liaison, its 6f06b56; renamed 2026-12-15, the same account, which our `*/upstream-liaison` wake_from still reaches) watches polars-bio and polars
 from the index too: a polars-bio cap that holds both of us is raised with it first.
 
 **S34 with the registry (2026-11-16): answered** (their d76adff), a minor for their pm: `release` /
