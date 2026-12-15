@@ -224,3 +224,16 @@ itself meant importing just-prs into the network tier (conflicting pins, five he
 that drifts. Rejected: keeping D14 literally and waiting for just-prs to publish its logical fingerprint, which ships
 0.12's pin unchecked. The prefix leaves room to accept just-prs's fingerprint later as a second, named algorithm, an
 addition; aligning the two goes to just-prs as an upstream note.
+
+## D17 — 0.12 ships an eye-colour reference example built with 0.12's own tooling (2026-12-15)
+
+The person, in the pm's chat, answering desk [#790](https://github.com/fogbank-isles/desk/issues/790): "we would need
+eye-color module reference example implemented using tooling of 0.12. It is half-planned in the model_terms design
+round already. Compilation of it would be a good test". So RM542's examples gain an eye-colour module (IrisPlex's
+six-SNP, three-class multinomial model, Walsh et al. 2011) authored through the 0.12 surfaces (`model_terms.csv`,
+`meta.csv`'s model members) and compiled as the cut's test, beside the PGS002262 pair the default had chosen. Why: the
+multinomial link is the shape no other real example exercises, and a real compile of it tests the release before it
+ships. The pm reads this as before the cut (a test of the release) and as desk #790's option 1: the lead takes the
+published coefficients from open-access reprints that agree to the digit and checks each counted allele against the
+forward strand; if a safety filter stops that run, the numbers come from just-dna-curation with their source table
+(option 3). Rejected: the default, IrisPlex left unbuilt in 0.12 with only made-up multinomial fixtures.

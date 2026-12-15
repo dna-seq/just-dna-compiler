@@ -4195,6 +4195,8 @@ answered). The lane was left out of 0.12 on purpose: a score's own terms are oft
 published mirror is a licence question per score, not a build step. The item decides whether a local-only lane
 (never published) is enough, and if a published one is wanted, which scores' terms permit it.
 
+**A source already exists (the pm, 2026-12-15, the person: "See how just_prs solves it").** just-prs reads the same EBI HTTPS path (`ftp.py`, `PGS_FTP_BASE`) and, first, its own HuggingFace mirror `just-dna-seq/pgs-catalog`: one spec-parsed parquet per score at `data/scores/<id>_hmPOS_<build>.parquet`, the Catalog header kept as parquet metadata (`pgs_catalog_header`), CC BY 4.0 on the card, 5,371 files, last modified 2026-10-27 (HF API, read 2026-12-15; PGS002262 and PGS000007 both answer 200). This lane may read that mirror rather than build its own, the enricher already holding `huggingface-hub`. What it must settle first: the mirror is just-prs's parse, not the Catalog's bytes, so `jdf1` over its terms must equal `jdf1` over the EBI file for the same score (a test on a handful of scores, the multi-allelic PGS000007 among them); the mirror's release lags the Catalog's, so the lane names the mirror's date beside the score; and the card's CC BY 4.0 is just-prs's statement over the Catalog's own terms, which the licence row still states per score.
+
 **Residuals** none yet.
 
 
@@ -4459,6 +4461,108 @@ and asks only that the two be told apart. RM361's ruling stands.
 
 **Done when** `recover_rsid` on `chrM:3243` and `2:999999999` no longer says dbSNP records nothing there, and
 `1:122000000` still does. A test runs both through a fake transport with the service's real 400 bodies.
+
+## RM560 — after one edited cell on a drafted table, a cross-check counts every row still as drafted as an independent comparison
+
+**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S205; the pm sizes it)
+· **Owner** enricher (`drafting.drafted_unchanged` and its three callers: `clinical.tautology_reason`,
+`clinpgx.enrich_clinpgx`, `pgx`'s CPIC leg) · **Motivating case** S205 in CONSUMER_SUGGESTIONS_HISTORY.md
+(just-module-creator, 2026-12-15, its finding F228) · *related* RM73 (the digest), RM123 (a record that cannot say what
+it compared)
+
+**The defect, reproduced.** Offline on `main`, 2026-12-15: `draft_pharm_variants` for CFTR (261 rows, ClinPGx
+snapshot at `/data/just-dna-cache/clinpgx`), then `enrich_clinpgx`: `compared 0`, skipped as a tautology. One cell moved
+(rs121908755 + ivacaftor, `evidence_level` 1A → 3): `compared 261`, one conflict. The skip is one conjunction over the
+whole table (this release **and** `drafted_unchanged`), and `draft_digest` is one hash over the sorted projection. One
+moved cell makes it `False`, the leg runs over every row, and the 260 rows still as the drafter wrote them are counted as
+compared against the release they were copied from. The record's `subjects` then states 261 comparisons where one is
+independent, and it loses the `self_consistent` label. The CPIC and ClinVar legs have the same shape.
+
+**Both asks need the same new record.** The reporter offers a per-row skip (ask 1) or a count only, `drafted_copies`
+(ask 2). Ask 2 is not cheaper: a single table digest cannot say which rows moved, so neither can be computed without
+a per-row record of what the drafter wrote. Once that exists, ask 1 gives ask 2's count for free.
+
+**RM73's "column, never row" does not refuse this.** `@draft-digest` refused a *whole-row* hash because `genotype` is
+a stub the author must fill, so a row hash never matches. A per-row digest of the *projection* (the provider's identity
+plus checked columns, what `draft_digest` already hashes, one entry per row instead of one over all of them) leaves the
+stub out and keeps that reason intact.
+
+**Repairs, for the pm.**
+1. **Per-row record** (a minor): the drafter records one digest per projected row (where it lives, a `SourceRow` cell or
+   a sidecar, is the design question; the authored layer is the dear one). A leg skips the rows whose projection is
+   still recorded and compares the rest; `subjects` counts independent comparisons, and the result carries the number of
+   rows skipped as copies. A new field on the record or result is an old-reader break under `extra="forbid"`.
+2. **Text in the record's `detail`** (a patch half, if the pm wants one now): where the licence row names this release
+   and the digest moved, `detail` says the count includes rows still as drafted, number unknown. It moves
+   `verification.json`'s bytes for the affected modules only.
+
+**Meanwhile.** just-module-creator 0.48.34 says in `next_step` that a post-edit count includes the drafter's copies.
+
+**Done when** the S205 reproduction's record, after one moved cell, states one independent comparison and 260 rows
+skipped as copies, and an untouched module still skips as a tautology. A test drafts, moves one cell, and reads both
+counts off the record, offline.
+
+## RM561 — the MITOMAP-miss drafter tells an author to rebuild a lane "if yours predates 2026-09-27", and no surface states when theirs was built
+
+**Severity** low · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S206; the pm sizes it)
+· **Owner** enricher (`mitomap_draft`'s indel note, the `mitomap_miss` lane, `caches.LaneStatus`) · **Motivating
+case** S206 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15) · *related* RM273 (the fix the note
+dates), RM182 and RM303 (a lane printing a blank release)
+
+**The defect.** `draft_panel_from_mitomap_miss`'s note on indel rows says to rebuild the lane "if yours predates
+2026-09-27". `cache status` prints a blank release for `mitomap_miss`, `LaneStatus` has no `built_at`, and the date is
+only in the lane's `release.json`.
+
+**The date is also the wrong test.** This machine keeps an old copy, `/data/just-dna-cache/mitomap_miss.pre-0.7.3`:
+`built_at 2026-09-27T00:27:01Z`, `builder_version 0.7.2`. It does not predate the date, and it was built before
+RM273 shipped (0.7.3, 2026-09-27). `builder_version` answers the question the note asks; the date does not.
+
+**Repairs, for the pm.**
+1. **The note answers itself** (a patch, text only). The drafter already reads the lane's release
+   (`read_miss_release`), so the note can state the `built_at` and `builder_version` it drafted from, in three arms:
+   built by 0.7.3 or later (nothing to do), built earlier (rebuild), no builder version recorded (unknown, said so).
+2. **The blank release** (a patch, proposed). `miss_dataset_label` already computes the lane's label
+   (`mitomap_…+clinvar_…`), and the lane leaves the default `release_label`, which reads a `dataset` the builder never
+   writes. Setting the lane's `release_label` to that function names the label for every miss lane on disk, the RM182
+   class. It does not by itself answer the date question.
+3. **`built_at` on `LaneStatus`**, and so in `cache status` (a minor, the reporter's ask): a new public field.
+
+**Meanwhile.** `release.json` in the lane's directory carries `built_at` and `builder_version`.
+
+**Done when** the note, drafted from `mitomap_miss.pre-0.7.3`, says that lane was built before the fix by 0.7.2, and
+from the current lane says nothing to rebuild. A test reads both from recorded `release.json` payloads.
+
+## RM562 — `append_partial_rows` reports a batch's own repeated key as `already_present` and drops its cells unread
+
+**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S207; the pm sizes it)
+· **Owner** compiler (`draft.append_partial_rows`) and enricher (`civic_draft`) · **Motivating case** S207 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F252) · *related* `@match-on-is-per-batch`,
+`@multiplicity-is-a-finding`, S41 (ClinVar's own collapse, repaired provider-side)
+
+**The defect, reproduced.** Offline on `main`, 2026-12-15, CIViC `civic_01-Nov-2026`, VHL into a header-only spec:
+`variants.csv` 120 added, 218 `already_present`; `studies.csv` 309 added, 11 `already_present`. The reporter's numbers
+exactly. `append_partial_rows` puts each accepted signature in `covered`, so a later partial of the same batch with that
+signature is reported `already_present` and its cells are never compared. The module docstring promises `differs` when
+cells disagree; this function never yields it, for a prior row or a repeat.
+
+**The answer to the reporter's question: yes, every time.** All 218 variant repeats and all 11 study repeats differ from
+the kept row, in `conclusion`: each is another CIViC evidence item (its id, level, significance) on the same variant,
+and only the first in `ORDER BY ALL` order is written. Online, with the allele registry asked, 272 of 476 collapse, and
+one also drops a second disease (`phenotype`, `trait_efo_id`). The ClinVar drafter has no in-batch repeats (SHOX 13,
+BRCA1 2,852, HFE 13 candidates, none repeated), because S41 repaired its identity at the source.
+
+**Repairs, for the pm (two sites).**
+1. **The text** (a patch): the module docstring and `append_partial_rows` say what it does, that a key already covered,
+   by the file or earlier in the batch, is `already_present` with its cells unread.
+2. **The appender** (a minor): count a batch's own repeats apart (the reporter's `repeated_in_batch`), so
+   `already_present` means a row the spec carried. A plain cell compare against a *prior* row is not proposed: the
+   author fills `genotype` and `conclusion` names the release, so every re-draft would read `differs`.
+3. **The provider** (the pm's call): CIViC folds a variant's evidence items into the one row it writes (every evidence
+   id in `conclusion`), or writes them apart under a key that tells them apart. `@multiplicity-is-a-finding` says keep
+   every record; dropping all but the first is the shape it refuses.
+
+**Done when** a CIViC VHL draft into an empty spec reports no `already_present`, and none of the 218 evidence items is
+dropped unseen. A test drafts it offline and reads the counts.
 
 # Not format scope
 
