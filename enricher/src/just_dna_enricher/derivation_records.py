@@ -185,9 +185,7 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     # from main, stops a second gnomAD constraint pass writing ClinGen's licence row at layer `gene_metrics`.
     "0.12.0": (
         _correction("resolution.csv", "RM504", "RM515", "RM525", "RM546"),
-        _correction(SOURCES_CSV, "RM515", "RM534", "RM542"),
-        _correction("catalog_score_terms.csv", "RM542"),
-        _correction("frequencies.csv", "RM542"),
+        _correction(SOURCES_CSV, "RM515", "RM534"),
         _correction("clinical_assertions.csv", "RM518"),
         _correction("clin_sig_concordance.csv", "RM518"),
         _correction("clin_sig_authority_calls.csv", "RM518"),

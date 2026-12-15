@@ -46,20 +46,23 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 **Cut on 2026-12-12.** <!-- cut-release: fill -->
 
 - **Versions and floors (one number per cut):** format 0.12.0, compiler 0.12.0, enricher 0.12.0; floors compiler `just-dna-format>=0.12.0`, enricher `just-dna-format>=0.12.0`, enricher `just-dna-compiler>=0.12.0`, enricher `just-dna-compiler[compat]>=0.12.0`. No third-party floor moved. PyPI's latest at the cut is 0.11.0 for all three.
-- **Old-reader breaks: raise the format floor first.** Three new closed-vocabulary members, the warning codes
-  `rsid_served_without_placement` (RM515), `rsid_currency_disagrees` (review round 1's O1) and
-  `duplicate_row_by_spelling` (RM543, D9), listed by a test against `v0.11.0`. A 0.11 manifest reader refuses a
-  `compilation.warnings_summary` naming any of them; a 0.12 compile writes only the last, and only for a module
-  carrying one key spelled two ways on a table older than 0.8. No format model gains a field.
-  [INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#old-reader-breaks) has them.
-- **The release record** (`RELEASE_RECORDS["0.12.0"]`, measured from the published 0.11.0 wheels with polars
-  2.2.0 and Python 3.14.8 on both sides): measured before RM543, no axis moved on any of the 22 reference modules;
-  RM543 moves `meta.parquet` (its canonical `members_key`) on the three carrying `meta.csv`, re-measured at the cut.
-  RM517's `panel_unmatched_has_rows` now counts only rows under the
-  block's significance; no reference module states a `panel_provenance:` block. The sweep was re-run after main's
-  patches (RM535 touches `compiler.load`) at <!-- cut-release: fill -->
+- **A module can carry a published prediction model (RM542; the person's D4, D17, D18).** A local model is authored in
+  `model_terms.csv` with its classes in `meta.csv`; a bound one is a `pgs.csv` row whose PGS Catalog terms `enrich`
+  materializes. Two reference examples: `metaprs_cad` (one additive score by both routes) and `hirisplex` (eye colour,
+  hair colour and hair shade, three multinomial models with intercepts).
+- **Old-reader breaks: raise the format floor first.** New closed-vocabulary members, eleven of them warning codes, each
+  listed by a test against `v0.11.0`; [INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#old-reader-breaks) has the table. A
+  0.11 manifest reader refuses a `compilation.warnings_summary` naming one of the new codes and ignores the new
+  `scoring` block: checked with the published 0.11.0 format, which reads `hirisplex` and refuses `metaprs_cad`, the
+  one reference module that writes a new code.
+- **The release record** (`RELEASE_RECORDS["0.12.0"]`, measured at the cut against the published 0.11.0 wheels, polars
+  2.2.0 and Python 3.14.8 on both sides): on the 22 reference modules both releases compile, no `content_signature`
+  and no warning moved. `artifact.digest` moved on 21 through the parquet schema: two fields in the placement structs
+  (RM547) and six columns in `meta.parquet` (RM542). One value is corrected, `meta.parquet`'s `members_key`, on three
+  modules (RM543). The manifest gains `scoring`. `metaprs_cad` and `hirisplex` are unmeasured, since 0.11.0 compiles
+  neither.
 - **The derivation record** (`DERIVATION_RECORDS["0.12.0"]`): `needs_rederive("0.11.0", "0.12.0", table)` is
-  `True` for `resolution.csv` (RM504, RM515, RM525), `sources.csv` (RM515, RM534), and `clinical_assertions.csv`,
+  `True` for `resolution.csv` (RM504, RM515, RM525, RM546), `sources.csv` (RM515, RM534), and `clinical_assertions.csv`,
   `clin_sig_concordance.csv` and `clin_sig_authority_calls.csv` (RM518, as round 1's C1 corrected it); `False`
   elsewhere ([INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move)). RM495 and RM517
   change drafts, which are authored: a re-draft appends and never removes a study row an earlier draft wrote.
@@ -70,8 +73,7 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
   `members_key` and member matcher, the duplicate checks, every sidecar's `merge_key`, the overlay's match and the
   enricher's answered sets, `sources.csv`'s merge and a re-draft's sameness all key that way. `content_signature`
   hashes a drug lower-case: all 22 reference signatures unchanged, a module spelled otherwise moves (a corrected
-  derivation). `meta.parquet`'s stamped `members_key` is now canonical, so the three reference modules carrying
-  `meta.csv` get a new `artifact.digest`. A table new in 0.8 or later refuses a spelling-only duplicate; an older one warns,
+  derivation). `meta.parquet`'s stamped `members_key` is now canonical. A table new in 0.8 or later refuses a spelling-only duplicate; an older one warns,
   `duplicate_row_by_spelling`, and `strict` refuses it from 1.0 (D9). A walked test feeds every model's key columns
   two spellings of one value. [INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move).
 - **Reviews:** the consumers' preview (just-module-creator and the registry, 24 h box) found nothing. Review round 1
@@ -82,7 +84,7 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 - **Known issues** ([INTEGRATION_0_12 § 4](INTEGRATION_0_12.md#4-known-issues)), each carried by an `RMn`: from round 1,
   RM521, RM522, RM523 and RM527 (0.13) and RM524 (parked); from round 2, RM528 and RM529 (0.13) and RM530 (parked); carried
   from 0.11, RM506, RM507, RM509, RM511, RM512 and RM513 (0.13), and RM510, RM388 and RM390 (parked); filed since,
-  RM531, RM533's rows half, RM536 and RM539 (0.13).
+  RM531, RM533's rows half, RM536 and RM539 (0.13), and RM545 and RM549 to RM552.
 - **Residuals:** <!-- cut-release: fill -->
 - **Gates at the cut:** <!-- cut-release: fill -->
 
@@ -98,7 +100,7 @@ is refused with its reason, and a failed re-derivation keeps the previous rows. 
 published distribution, withheld from a score an edit altered; an eligible additive score also gets an analytic mean
 and SD. The manifest gains the optional block `scoring`. Two counted alleles at one site are two terms (RM553), and
 the weight-label and count lines repeat on every lap (RM554). `reference_examples/metaprs_cad/` carries one published
-score by both routes.
+score by both routes, and `reference_examples/hirisplex/` three multinomial models with intercepts.
 
 ## 2026-12-14 — RM547: a reverse-only copy replays a dated dbSNP withdrawal offline (a minor, for 0.12)
 

@@ -195,26 +195,28 @@ three carrying `meta.csv`, move `meta.parquet` and nothing else; the other 19 ar
 and a member matches the rows its key names in any spelling (`gene=apoe` the row stored `APOE`, `genotype=G/A` the
 one stored `A/G`). On a table older than 0.8 such a pair compiles with the warning `duplicate_row_by_spelling` (D9).
 
-`release_records.RELEASE_RECORDS["0.12.0"]`, measured against the published compiler 0.11.0 wheels on the 22 reference
-modules, polars 2.2.0 and Python 3.14.8 on both sides, recorded **no axis moving** when it was measured, before RM543:
-no `content_signature`, manifest field, parquet schema, parquet byte or warning moved on any of the 22. RM543 moves
-`meta.parquet`'s bytes on the three reference modules carrying `meta.csv` (above), so the record is re-measured at the
-cut and will declare that axis.
-One compile warning changes outside that corpus: `panel_unmatched_has_rows` counts only rows under the block's
+`release_records.RELEASE_RECORDS["0.12.0"]`, measured at the cut against the published compiler 0.11.0 wheels, polars
+2.2.0 and Python 3.14.8 on both sides, over the 22 reference modules both releases compile:
+
+- **No `content_signature` and no warning moved** on any of them.
+- **The parquet schema, and so `artifact.digest`, moved on 21.** `resolution_loci` (on `weights.parquet` and the
+  positional parquets) and `studies.parquet`'s `proxy_loci` gain `rsid_status` and `fetched_at` (RM547), and
+  `meta.parquet` gains `link`, `phenotype`, `phenotype_id`, `training_ancestry`, `versus` and `weight_coverage_floor`
+  (RM542). `htt_repeat_expansion` carries neither table and did not move.
+- **The only value that moved is `meta.parquet`'s `members_key`** (RM543, above), on three modules.
+- **The manifest gains `scoring`** (RM542), null on a module with no prediction model.
+
+`metaprs_cad` and `hirisplex`, the two prediction-model examples, are listed as unmeasured: 0.11.0 compiles neither.
+
+With RM547 a reverse-only copy replays a dated withdrawal offline; the two edges it does not cover are RM549.
+Two compile warnings change outside that corpus. `panel_unmatched_has_rows` counts only rows under the block's
 significance and names the filter (RM517), so a module stating a `panel_provenance:` block may see it fire for fewer
 genes, or not at all. A recompile of a placed withdrawal now writes `rsid_retracted_but_placed`.
 
-**RM547: the resolution-loci structs gain `rsid_status` and `fetched_at`.** `resolution_loci` (on `weights.parquet`
-and the positional parquets) and `studies.parquet`'s `proxy_loci` carry the two columns, so every recompiled module
-that has either column gets a new `artifact.digest` through the parquet schema alone. Measured on the reference
-corpus at the build: 16 modules moved `artifact.digest`, every one kept its `content_signature`, and the schema
-differences were confined to those two structs. A reverse-only copy now replays a dated withdrawal offline; the two
-edges it does not cover are RM549. The release record is re-measured at the cut and will declare the parquet-schema
-axis.
-
 For derived tables, `needs_rederive("0.11.0", "0.12.0", table)` answers `True` for:
 
-- `resolution.csv`: RM515 judges an rsID dbSNP serves without a placement, or one the history lane lists unsupported,
+- `resolution.csv`: RM546 keeps Ensembl's placement for an rsID dbSNP retracted and records the retraction beside it.
+  RM515 judges an rsID dbSNP serves without a placement, or one the history lane lists unsupported,
   against the lane online as offline (D13 and K1 settle which answer wins), so a re-derive may write `withdrawn` alongside
   Ensembl's placement, or a live dbSNP placement with `authority` `dbsnp`. RM504 reads an online contig a
   partial local FASTA does not bind from seqrepo, and RM525 keeps an offline run's reads local, so the
@@ -228,12 +230,13 @@ For derived tables, `needs_rederive("0.11.0", "0.12.0", table)` answers `True` f
 
 It answers `False` for the rest. RM495 and RM517 change what `draft-panel` writes, which is authored: a re-draft
 appends and never removes, so a study row an earlier draft wrote on a method-only citation stays until an author
-removes it. RM514, RM489, RM516, RM519 and RM526 move no derived row.
+removes it. RM514, RM489, RM516, RM519 and RM526 move no derived row. RM542 adds rows to `frequencies.csv` and
+`sources.csv`, and the new `catalog_score_terms.csv`, only for a module that carries a prediction model, which no module
+from 0.11 does.
 
 ### Still to write at the cut
 
 - The hub label of the rebuilt ClinVar lane in § 2 and § 3, once desk #698's upload is on the hub.
-- RM542 (D4): finish § 2’s changes by surface and the lines for just-dna-lite and just-module-creator in § 3 at the cut.
 
 ---
 
@@ -251,8 +254,10 @@ removes it. RM514, RM489, RM516, RM519 and RM526 move no derived row.
    wrote warns `panel_unmatched_has_rows` for genes whose rows sit off the block's significance (RM517).
 3. **`uv lock`**, regenerated, committed with the floors.
 4. **Ask both release questions for what you hold**: `needs_recompile(stamp, "0.12.0")` and
-   `needs_rederive(from, "0.12.0", table)`. From 0.11.0 nothing needs a recompile, and the re-derive answers are in § 1
-   (What a recompile and a re-derive move).
+   `needs_rederive(from, "0.12.0", table)`. From 0.11.0 a recompile
+   moves `artifact.digest` on nearly every module and corrects one value, `members_key`, on a module carrying
+   `meta.csv`; a module that wrote a drug with a capital also gets a new `content_signature`. The re-derive answers are
+   in § 1 (What a recompile and a re-derive move).
 5. **Per box that drafts panels from the hub's ClinVar snapshot:** `cache pull --only clinvar` once the rebuilt lane
    is published (RM495 step 3). Until then a draft writes 0.11's rows and says the roles are missing.
 
@@ -270,6 +275,14 @@ removes it. RM514, RM489, RM516, RM519 and RM526 move no derived row.
 5. **If you draft panels:** a ClinVar link whose every PMID occurrence is a submitter's assertion method drafts no
    `studies.csv` row, and `genes_unmatched` counts only rows under the block's significance (RM495, RM517).
 6. **If you imported `just_dna_enricher._refseq`:** import `just_dna_format.vrs.REFSEQ_GRCh38` instead (RM516).
+7. **If you annotate a genome and want prediction models:** a module may now carry one (RM542). A local model's terms
+   are in `model_terms.parquet` and its classes in `meta.parquet`; a bound PGS Catalog score is in `pgs.parquet` with
+   its terms in `catalog_score_terms.parquet`. The module gives the terms, and you evaluate them: how to count the
+   alleles, what to report at partial coverage and when a reference distribution applies is in
+   [SCHEMAS.md](SCHEMAS.md#published-prediction-models-012), worked through in
+   [CONSUMING.md](CONSUMING.md#read-a-compiled-prediction-model). `multinomial_logit` gives one equation per
+   non-reference class.
+8. **If you write `pgs.csv`'s `match_rate_floor`:** it still compiles and now warns `match_rate_floor_deprecated` (D15).
 
 ---
 
@@ -307,7 +320,9 @@ preview closed.
 
 **Check**
 
-2. Ask both release questions for the modules it serves (§ 2, upgrade order); their answers are written at the cut.
+2. Ask both release questions for the modules it serves (§ 2, upgrade order).
+3. Prediction models are new to read (§ 2, item 7): `hirisplex` (three multinomial models with intercepts) is the
+   shape its IrisPlex request needs (S198), and `metaprs_cad` the additive one.
 
 ### just-dna-pipelines (inside just-dna-lite)
 
@@ -326,13 +341,15 @@ The consumer RM489 (S168), RM495 (S174), RM515 (S186) and RM517 (S188) were buil
 1. **Its region and gene search of the Ensembl lane can read `variants_in_region`** (RM489), the public reader it
    asked for.
 2. **Pass `rsid_status=None` through as withheld**, never as live, and match the new offline info line (RM515).
+3. **Offer the new authoring surfaces** where it lists tables and commands: `model_terms.csv`, `score_references.csv`,
+   the model columns on `meta.csv`, `pgs.csv`'s `model` and `scoring_digest`, and `draft-model-terms` (RM542).
 
 **Check**
 
-3. `draft-panel` leaves method-only citations out and says so in new warning lines; a hand-kept list of its warnings
+4. `draft-panel` leaves method-only citations out and says so in new warning lines; a hand-kept list of its warnings
    does not see them (RM495 step 3). With the hub's snapshot before the rebuilt lane is pulled, the "kept unjudged"
    line appears.
-4. `genes_unmatched` keeps a gene whose only rows are off the block's significance (RM517), and a 0.11 compiler warns
+5. `genes_unmatched` keeps a gene whose only rows are off the block's significance (RM517), and a 0.11 compiler warns
    on such a block.
 
 ---
@@ -375,6 +392,14 @@ Filed since round 2, open at the cut:
 - **A ClinVar draft can leave a variant with no study row**: RM495 step 3 leaves out a submitter's
   assertion-method citation, and when that was a variant's only citation no `studies.csv` row names it. Only the
   draft report says so; the compiler warns on such a variant from 0.13 (desk #694's answer, D2; RM539, 0.13).
+
+From RM542 to RM548, the late additions:
+
+- **A DOI's case and a CURIE's form still count in `content_signature`**, and so does a draft's pmid key (RM545).
+- **Two reverse-path edges replay a dated withdrawal differently** from the online run (RM549).
+- **`reverse` reads any parquet a reused output directory still holds** (RM550): reverse from a clean directory.
+- **A bound Catalog score is fetched live on every run that materializes it**; no cache lane holds it (RM551), and it
+  cannot be bound from a file already on disk (RM552).
 
 Carried from 0.11, each re-read against 0.12's code at the cut (2026-12-12) and still present; O1 widened RM509:
 
