@@ -4294,7 +4294,13 @@ eQTL half is downloaded and dropped. Two routes follow, for the pm:
 
 **Sized (the pm, 2026-12-14): the even minor after 0.12, a probe first, the route chosen by what it measures.** A new or widened cache lane is a feature, so tic/tac sends it to an even minor; it changes no format surface, so 0.12 owes it nothing. Neither route is picked on paper, because the two give different objects and the deciding fact on each side is unmeasured. The probe (the pm's, unattended, before the even minor opens) answers four things and is filed under `docs/probes/`: (a) the size of the molQTL half of Open Targets' `credible_set` kept with gene and biosample, and whether any Open Targets dataset says which variants a study tested; (b) GTEx's open-access terms, read whole, and the size of its significant-pairs files and of the per-tissue tested-variant set, for v10 beside the reporter's v8; (c) the reporter's 171 Longevity Map variants placed against both, so the coverage difference is a number; (d) which route can tell not-tested from none (the first must above). **Default after the probe: route 1**, widening `opentargets`, unless the probe shows it cannot say tested-and-null for the reporter's variants and GTEx can, at a size and under terms the lane can hold; then route 2, on v10, with v8 only if its terms or the reporter's comparison need it. A result where each side loses something the consumer named goes to the desk with both numbers.
 
-**Probe (the pm, 2026-12-15, `docs/probes/RM555_EQTL_LANES.md`): each route loses something the consumer named, so the route is on desk [#816](https://github.com/fogbank-isles/desk/issues/816), default route 2 on GTEx v8.** No Open Targets dataset records what a study tested, so route 1 cannot say tested-and-null for any variant; widening it costs ≈0.74 GB (eQTL) to ≈1.34 GB (all molQTL), inferred from three parts. GTEx v8's tested set rebuilds offline from open files (the MAF ≥ 0.01 variant list and the eGenes files, ±1 Mb of the TSS; `num_var` reproduced for all 1,207,976 gene×tissue rows), at 1.43 GB of significant pairs plus 186 MB; v10's does not, so the sizing's fallback to v10 fails the first must. Of the 171 Longevity Map variants: route 1 answers 73, route 2 on v8 answers 97 significant, 36 tested-and-null, 38 untested. GTEx publishes no named licence (commercial use unknown: warns, never gates) and asks a redistributor to say the data is not the most current (v11 exists). Placed by alleles, 3 of S199's "not in GTEx" variants are present, so the reporter's rsID keying undercounts. Status: `blocked: desk #816`.
+**Probe (the pm, 2026-12-15, `docs/probes/RM555_EQTL_LANES.md`): each route loses something the consumer named, so the route is on desk [#816](https://github.com/fogbank-isles/desk/issues/816), default route 2 on GTEx v8.** No Open Targets dataset records what a study tested, so route 1 cannot say tested-and-null for any variant; widening it costs ≈0.74 GB (eQTL) to ≈1.34 GB (all molQTL), inferred from three parts. GTEx v8's tested set rebuilds offline from open files (the MAF ≥ 0.01 variant list and the eGenes files, ±1 Mb of the TSS; `num_var` reproduced for all 1,207,976 gene×tissue rows), at 1.43 GB of significant pairs plus 186 MB; v10's does not, so the sizing's fallback to v10 fails the first must. Of the 171 Longevity Map variants: route 1 answers 73, route 2 on v8 answers 97 significant, 36 tested-and-null, 38 untested. GTEx publishes no named licence (commercial use unknown: warns, never gates) and asks a redistributor to say the data is not the most current (v11 exists). Placed by alleles, 3 of S199's "not in GTEx" variants are present, so the reporter's rsID keying undercounts.
+
+**Decided (D19, 2026-12-15, desk #816 answered "2"): route 2, a new `gtex_eqtl` lane on GTEx v8**, in the even minor
+after 0.12. It holds the significant pairs per tissue and the tested set rebuilt from the v8 MAF ≥ 0.01 variant list
+and the eGenes files, so a reader answers significant, tested-and-null or untested. Its licence row carries GTEx's
+acknowledgement sentence and the "not the most current data" notice, with commercial use unknown. The "must settle"
+list above and `docs/CACHE_SURFACE.md` bind the build; nothing waits on the person.
 
 **Meanwhile.** just-dna-lite's report shows Ensembl's prediction only, as S199 says; nothing here changes that until
 a lane ships.
@@ -4636,8 +4642,8 @@ fixed, and nothing compiles before that.
 
 ## RM565 — other `validate` checks read a partly loaded table as whole, and some give an instruction that is wrong while a row is refused
 
-**Severity** low · **Status** open — **a patch, proposed** (proposed by triage 2026-12-15, RM564's residual; the pm sizes
-it) · **Owner** compiler (`validate_spec`) · **Motivating case** RM564's sweep (S209) · *related* RM564
+**Severity** low · **Status** open — **a patch, decided** (proposed by triage 2026-12-15, RM564's residual; sized by the
+pm 2026-12-15) · **Owner** compiler (`validate_spec`) · **Motivating case** RM564's sweep (S209) · *related* RM564
 
 **Measured.** 97 cases, 2026-12-15: each table of each reference example with its first data row refused, against the
 unbroken example. Besides the load error and the two lines any edit brings (a stale attestation, no closure), these
@@ -4663,9 +4669,16 @@ naming for each the tables it reads, and a test that walks the sweep rather than
 **Done when** the sweep over every reference example and every authored or derived table shows no finding of absence that
 the unbroken example lacks.
 
+**Sized (the pm, 2026-12-15): a patch on `main`, as proposed.** It removes false findings from a module `validate`
+already refuses and adds nothing a reader has to know: no field, no column, no artifact byte moves. Two bounds keep it
+a patch. It adds no warning code for the withheld check, since a new closed member is a minor and the load error
+already says the row was not read; and it withholds only the absence claim, so what a check found in the rows that did
+load is still reported. The overlay's reachability split is in scope, with a built fixture, since no example reaches
+it. It rides the 0.12 cut only if it lands on `main` first, and never holds it.
+
 ## RM567 — the HIrisPlex-S skin model cannot be authored: its paper publishes betas and no intercepts
 
-**Severity** low · **Status** open — **parked**, on the authors (filed by the pm 2026-12-15, from D18) · **Owner**
+**Severity** low · **Status** open — **a minor, parked on the authors** (filed by the pm 2026-12-15, from D18) · **Owner**
 pm (an outside ask), then whoever authors the module · **Motivating case** the person, 2026-12-15: "make the module
 from HirisplexS (skin, eyes, hair)". The eye, hair and shade models shipped in 0.12's `hirisplex` reference example;
 the skin one could not · *related* RM542 (the table), D17, D18
@@ -4680,14 +4693,21 @@ carrying parameters. Chaitanya 2018 (PMID 29753263) cites the model as "Walsh et
 supplements carry predicted probabilities only. The Erasmus MC webtool computes skin server-side and publishes
 nothing; its manual reserves all rights and names European patent EP2195448 (Google Patents: active to 2027-08-20).
 
-**Why nothing here can close it.** A multinomial model without its intercepts cannot be evaluated: the class
-probabilities are undetermined up to five free numbers, and no term in `model_terms.csv` may be invented. Fitting
-them to the webtool's answers would publish numbers no paper states, from a tool whose manual forbids reproduction,
+**Corrected 2026-12-15: the printed betas are not the model's own either.** Table 2's footnote says each class "is
+measured as Very Pale versus the rest, Pale versus the rest", and so on, and its caption says "binomial prediction
+categories": five separate one-against-the-rest fits, each with its own p-value. The prediction model is one
+multinomial logistic regression over five classes, which has four sets of coefficients against a reference class. So
+intercepts alone would not complete Table 2 (the reading D18 and this entry first gave); the whole parameter table is
+missing.
+
+**Why nothing here can close it.** The multinomial model cannot be evaluated without its own intercepts and
+coefficients, and no term in `model_terms.csv` may be invented. Fitting them to the webtool's answers would publish numbers no paper states, from a tool whose manual forbids reproduction,
 and against a database larger than any publication describes — so that route is refused, not merely unused.
 
 **The ask, and its gate.** The pm writes to the corresponding authors (walshsus@iupui.edu, m.kayser@erasmusmc.nl,
-the addresses the 2017 supplement prints) for the five intercepts, or the model's parameter table, with permission
-to carry them in an open module. It unparks when they answer, or when any publication prints the intercepts. Nothing
+the addresses the paper prints) for the final multinomial model's parameter table (the reference class, and for each
+other class its intercept and 36 coefficients, with the allele counted), with permission to carry it in an open module.
+The letter is the person's to approve and send. It unparks when they answer, or when any publication prints that table. Nothing
 in this repository can satisfy the gate on its own, which is why it is parked on an outside party rather than
 scheduled.
 

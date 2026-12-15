@@ -252,3 +252,16 @@ server-side and publishes nothing. Without the five intercepts the equations can
 not invent them. So the skin half is not carried in 0.12, and the gap is filed for the pm to pursue with the
 authors. Rejected: fitting the missing intercepts to the webtool's answers, which would publish numbers no paper
 states and which the tool's manual reserves. This fulfils D17: the example is compiled before the cut.
+
+## D19 — the gene-expression lookup is a new lane from GTEx release 8, not a wider Open Targets lane (2026-12-15)
+
+The person, on desk [#816](https://github.com/fogbank-isles/desk/issues/816): "A: 2", with a link to
+[GTEx's data licence page](https://gtexportal.org/home/license). So RM555 builds a lane from GTEx v8's own files: the
+significant variant–gene pairs per tissue, and the files that rebuild which variants GTEx tested in each tissue. Why:
+the consumer has to tell "tested, moves no gene" from "nobody tested it", and only GTEx v8's open files can say it (of
+the 171 Longevity Map variants: 97 with an effect, 36 tested with none, 38 untested). Rejected: widening the
+`opentargets` lane, which finds 73 of them and can never say "tested, no effect"; and GTEx v10, whose open files do not
+rebuild the tested set. What comes with it, read off that licence page by the probe (`docs/probes/RM555_EQTL_LANES.md`,
+b.1): the lane carries GTEx's acknowledgement sentence and a plain notice that release 8 is not the most current data,
+which GTEx asks of anyone who redistributes an older release; the page names no standard licence and says nothing of
+commercial use, so that stays unknown, which warns and never gates.
