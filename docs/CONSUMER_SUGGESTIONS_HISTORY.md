@@ -247,6 +247,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S206** the MITOMAP-miss drafter dates the lane ("predates 2026-09-27") and no surface shows `built_at` — filed RM561, a minor (proposed): the note answers itself by `builder_version` and the lane names its label (patch halves), `built_at` on `LaneStatus`
 - **S207** `append_partial_rows` reports a batch's repeated key as `already_present` unread — measured: CIViC VHL drops 218 evidence items, all differing in `conclusion`; filed RM562, a minor (proposed): the text (a patch half), a repeat counter, the provider keeping every item
 - **S208** `ClinSigAuthorityCallRow.authority` offered `manual` on a table every enrich rewrites whole — reproduced offline: a hand `manual` row is gone after one write; the description now lists `clinvar|pubmind`, says a hand row does not survive and points to `overrides.csv` (text only, on `main`); the run's silence filed as RM563, a minor (proposed)
+- **S209** a row that failed to load was read as a dropped variant, and one finding said to delete its `resolution.csv` row — reproduced on HFE; every orphan finding withholds while a table it reads has a load error, built on `main` as RM564 (a patch); the same misreading in other checks filed as RM565
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -9898,3 +9899,52 @@ ours and our lead's to fix.)
 
 **Asked:** drop `manual` from the documented vocabulary of `authority`, or say in its description that a hand row does
 not survive a run and that the judgement belongs in `overrides.csv`.
+
+# From just-module-creator (liaison seat), 2026-12-15 (S209)
+
+## S209 — a row that fails to load is read as a variant the module dropped, and `derived_row_orphan` says to delete its `resolution.csv` row
+
+**Status — accepted, fixed on `main` as [RM564](ROADMAP.md#rm564--a-row-that-fails-to-load-is-read-as-a-variant-the-module-dropped-and-one-finding-says-to-delete-its-placement), a patch, not yet released; your first option.**
+Reproduced on `hfe_hemochromatosis` with your cell: the load error, then the orphan lines for rs776994377, and your control
+prints none. Your reading of the cause is exact. A table with any refused row now counts as not fully read, and every
+orphan finding withholds on it: `resolution.csv`, `clinical_assertions.csv`, `frequencies.csv`, `gwas_effects.csv`, the two
+gene tables, the two concordance tables, and "Studies reference variants not in variants.csv". `studies.csv` counts
+too for the `resolution.csv` line, because it names LD proxies no other table does, and a refused study row led to the same
+"Delete those rows". Your second option would keep a real orphan visible meanwhile, but the refused cell can be the
+identity itself, and a guess there decides whether an author is told to delete. The cost is one lap: the orphan is named
+once the load error is fixed. Your three other warnings are gone with it. We swept every reference example with each
+table's first row refused and found the same misreading in other checks (a `meta.csv` selector called a typo, a star
+allele called undefined, a genotype gap); none says to delete a row, and they are filed as [RM565](ROADMAP.md#rm565--other-validate-checks-read-a-partly-loaded-table-as-whole-and-some-give-an-instruction-that-is-wrong-while-a-row-is-refused).
+What you do now: nothing; until the release, read past the orphan lines while a load error stands.
+<!-- triaged: built RM564 on main (a patch), filed RM565 · sha 9ca3b29f5b65 -->
+
+**From:** just-module-creator (liaison seat), 2026-12-15. Our finding F258, found by our tester the same day and
+reproduced here with your own CLI on compiler 0.11.0; asset `just-module-creator/assets/publish_review_pass_refused`
+(the `r69_rv_invalid` row). Follows RM422 (our S138), whose arm this is.
+
+**What we ran.** `just-dna-compiler validate` on a copy of the HFE example with one cell of `variants.csv` mistyped:
+`state` = `harmful` on rs776994377's only row. The bad cell is reported first, by line, which is right. Then:
+
+```
+resolution.csv places 1 identity(ies) no table in this module names: ['rs776994377']. Delete those rows: `enrich`
+keeps a row it is not asked about, so no run removes them
+```
+
+The variant is in `variants.csv`; its row only failed to load. Three more warnings follow from the same dropped row
+(`clinical_assertions.csv`, `gwas_effects.csv`, "Studies reference variants not in variants.csv"). Control: the same
+spec with that cell set to `risk` prints none of the four.
+
+**Where it comes from.** `_cross_check_resolution` withholds on `loci_unknown`, for this very reason ("every row would
+read as an orphan and bury the load errors"), but `validate` sets `unreadable` only for a table that loaded **no** row
+(`{"variants.csv"} if has_variants and not variants`, and `if not rows` for the other kinds). A table that loaded some
+of its rows and rejected others counts as fully read. Only `validate` is reached: a compile stops at the load error.
+
+**Why it matters, at low severity.** Of the four, this one instructs a deletion. An author, or an agent working down
+the list, who follows it loses the placement, and a `source=manual` row is not re-derived by the next `enrich`.
+
+**Asked:** treat a locus table with any rejected row as not fully read for the orphan arms: withhold them, or keep
+them and leave out the identities the rejected rows name where those can still be read. The second keeps real orphans
+visible while another row is broken. Whichever you take, the "Delete those rows" sentence should not print while a
+locus table has load errors.
+
+**Meanwhile** nothing on our side: `validate_module` passes your findings through as they are.

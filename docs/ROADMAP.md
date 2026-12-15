@@ -4599,6 +4599,63 @@ problem; it is not in this item.
 naming the authority and the count, and a run over a calls file the pass wrote itself says nothing new. A test runs
 both offline.
 
+## RM564 — a row that fails to load is read as a variant the module dropped, and one finding says to delete its placement
+
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-15, uncut** (triage) · **Owner** compiler
+(`validate_spec`, `subjects.module_subjects`) · **Motivating case** S209 in CONSUMER_SUGGESTIONS_HISTORY.md
+(just-module-creator, 2026-12-15, its finding F258) · *related* RM422 (the resolution arm), RM362 (the subjects),
+`@answered-is-not-absent`
+
+**The defect, reproduced.** `hfe_hemochromatosis` with `state` = `harmful` on rs776994377's only row: beside the load
+error, `validate` reported the variant's rows in `resolution.csv`, the fact sidecars and `studies.csv` as orphans, and the
+`resolution.csv` line says "Delete those rows". `loci_unknown` withheld only for a table that loaded **no** row.
+Severity is raised from the reporter's low because the finding instructs a deletion the next `enrich` does not undo for a
+`source=manual` row.
+
+**What landed.** A present table with any load error is not fully read, and every orphan arm withholds on it: the five
+that read `module_subjects`, and the concordance arm, which reads `variants.csv` itself. Beyond the report, the
+resolution arm also withholds on a load error in `studies.csv`, whose LD proxies no locus table names: the same
+deletion by another route. Tests refuse the first three rows of every roster table of every reference example; 13 cases were
+red on the old code.
+
+**The reporter's second option, not taken:** keep the arms and leave out the identities a rejected row still states. It
+needs identities read from rows the model refused, where the broken cell may be the identity itself, so a guess would
+decide whether the author is told to delete. Withholding costs one lap: a real orphan is named once the load error is
+fixed, and nothing compiles before that.
+
+**Residuals**: RM565, the checks outside the orphan arms that read a partly loaded table as whole.
+
+**Done when** no orphan finding appears or grows because a row was refused. Met by the test above.
+
+## RM565 — other `validate` checks read a partly loaded table as whole, and some give an instruction that is wrong while a row is refused
+
+**Severity** low · **Status** open — **a patch, proposed** (proposed by triage 2026-12-15, RM564's residual; the pm sizes
+it) · **Owner** compiler (`validate_spec`) · **Motivating case** RM564's sweep (S209) · *related* RM564
+
+**Measured.** 97 cases, 2026-12-15: each table of each reference example with its first data row refused, against the
+unbroken example. Besides the load error and the two lines any edit brings (a stale attestation, no closure), these
+findings appeared, each false of the module as authored:
+
+| refused row in | finding | what it tells the author |
+|---|---|---|
+| `diplotypes.csv`, `allele_function.csv` | a `meta.csv` member matches no row (12 examples) | "almost always a typo": compare each value |
+| `haplotypes.csv` | a star allele used but not defined (1) | a caller cannot emit it |
+| `variants.csv` | genotypes at a site have no row (2) | the author left a gap |
+| `repeat_alleles.csv`, `studies.csv`-less module | bins state a threshold with no grounding (1) | cite the boundary |
+| `gwas_effects.csv`, `gene_validity.csv`, `resolution.csv` | `sources.csv` declares a source no table uses (15) | the licence row is unused |
+| `resolution.csv` | rows have no `chrom`+`start`, or variants are unresolved (11) | run `enrich` |
+
+The overlay's reachability split (`_classify_deferred_overlay_updates`) reads the same subjects and was not exercised by
+the sweep: no example has both an unmatched update and a refused row. By reading, it can call an update unreachable.
+Findings that only changed a count were not separated from new ones and are not in the table.
+
+**The repair.** `validate_spec` already holds the set of tables not fully read (`not_fully_read`, RM564). Each check above
+withholds its *absence* claim while a table it looks in is in that set. It is one condition per check, so the work is
+naming for each the tables it reads, and a test that walks the sweep rather than one case each.
+
+**Done when** the sweep over every reference example and every authored or derived table shows no finding of absence that
+the unbroken example lacks.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
