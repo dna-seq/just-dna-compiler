@@ -729,6 +729,8 @@ agreement with an authority that never saw it. `REDUNDANCY_BEARING_TABLES` narro
 for the columns whose checker reads fewer tables than carry them; an absent key means unscoped, which
 is the honest answer for `rsid`/`chrom`/`start`/`ref`/`alts` (resolution reaches the positional kinds,
 RM43) and for `pmid` (a bin and a pharm row are citation sites in their own right, RM47/RM132).
+`describe_table`'s `redundancy_bearing` gives the same sentence as the lint on a table the checker does not
+read, never `null` there: the cell is still the author's (S211).
 **It scopes nothing else**: the refusal a
 drafting provider obeys stays keyed on the bare column, because whether a provider should start filling
 `clin_sig` on a binning row is a decision nobody has taken.

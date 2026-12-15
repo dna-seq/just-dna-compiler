@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-15 — S211: `describe_table` no longer names a checker on a table that checker does not read (text only, on `main`)
+
+`redundancy_bearing` on a column of `hints.describe_table` (and `just-dna-compiler describe`) named the column's checker on every
+table, so `heteroplasmy.csv`'s `clin_sig` read as compared with ClinVar while `inspect_rows` said nothing compares it.
+Both now take the sentence from one helper: where the checker does not read the table, the entry says so, and that a run
+with no finding is not agreement; for `doi` both add the one question still asked, whether a DOI cited with `pmid=NONE`
+exists. It stays a non-empty string, so a caller that tests it for truth is unaffected; one that
+matches the checker's name as the whole value is not. What a provider may fill does not change.
+
 ## 2026-12-15 — RM559, repair 1: a `none` from `recover_rsid` says when GRCh37 has no such place (a patch, for 0.12)
 
 Ensembl's GRCh37 service answers 400 for a contig it lacks and for a position past a contig's end, and

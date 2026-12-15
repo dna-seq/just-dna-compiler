@@ -213,6 +213,31 @@ REDUNDANCY_BEARING_TABLES: dict[str, frozenset[str]] = {
 }
 
 
+#: What another check does still ask of a cell its named checker does not read. `doi` off `studies.csv` is
+#: compared with no record, but the literature pass looks up the DOI of a row citing by DOI alone (RM349).
+_UNREAD_STILL_ASKED: dict[str, str] = {
+    "doi": "; only where the row cites by DOI alone (pmid=NONE) does the literature pass ask Crossref whether "
+    "the DOI exists",
+}
+
+
+def _unread_reason(column: str, tables: frozenset[str]) -> str | None:
+    """The sentence for a checker that does not read `tables`, or `None` where it does, or is unscoped.
+
+    One sentence for both surfaces that name a checker, `describe_table` and `inspect_rows`: they said
+    opposite things of one cell while only the second consulted the scope (S211). No `tables` means no
+    authored table was established, so no out-of-scope is claimed.
+    """
+    scope = REDUNDANCY_BEARING_TABLES.get(column)
+    if scope is None or not tables or tables & scope:
+        return None
+    return (
+        f"{REDUNDANCY_BEARING[column]} does not read {' or '.join(sorted(tables))}, so nothing here "
+        f"compares the cell against a source. It is yours to judge, and a run that reports nothing about "
+        f"it is not agreement with any authority{_UNREAD_STILL_ASKED.get(column, '')}"
+    )
+
+
 @dataclass(frozen=True)
 class Alteration:
     """One cell that differs between an input row and the emitted one, or that a source disagrees with.
@@ -488,7 +513,10 @@ def describe_table(csv_name: str) -> dict[str, Any]:
                     if name in vocabularies
                     else {}
                 ),
-                "redundancy_bearing": REDUNDANCY_BEARING.get(name),
+                # Never `None` on a table the checker does not read: the cell is still the author's, and
+                # the scope narrows the explanation only.
+                "redundancy_bearing": _unread_reason(name, frozenset({csv_name}))
+                or REDUNDANCY_BEARING.get(name),
             }
             for name in authored_field_names(model)
         ],
@@ -782,10 +810,8 @@ def _flag_advisory_columns(rows: list[dict[str, str]], model: type[BaseModel], r
             continue
         if any(row.get(column, "").strip() for row in rows):
             continue  # the author filled it somewhere; nothing is being withheld
-        scope = REDUNDANCY_BEARING_TABLES.get(column)
-        # `not tables` — a model reached through some path other than `DRAFTABLE` — keeps the
-        # unscoped wording rather than claiming an out-of-scope it has not established.
-        if scope is None or not tables or tables & scope:
+        unread = _unread_reason(column, tables)
+        if unread is None:
             note = (
                 f"{column} is left to the author on purpose: {checker} compares it against a "
                 f"source, and filling it from that same source would make the check vacuous"
@@ -793,10 +819,7 @@ def _flag_advisory_columns(rows: list[dict[str, str]], model: type[BaseModel], r
         else:
             note = (
                 f"{column} is left to the author on purpose, and on this table for a different "
-                f"reason than on {', '.join(sorted(scope))}: {checker} does not read "
-                f"{' or '.join(sorted(tables))}, so nothing here compares the cell against a "
-                f"source. It is yours to judge, and a run that reports nothing about it is not "
-                f"agreement with any authority"
+                f"reason than on {', '.join(sorted(REDUNDANCY_BEARING_TABLES[column]))}: {unread}"
             )
         report.findings.append(Finding(None, column, "info", note))
 

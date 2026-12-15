@@ -248,6 +248,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S207** `append_partial_rows` reports a batch's repeated key as `already_present` unread — measured: CIViC VHL drops 218 evidence items, all differing in `conclusion`; filed RM562, a minor (proposed): the text (a patch half), a repeat counter, the provider keeping every item
 - **S208** `ClinSigAuthorityCallRow.authority` offered `manual` on a table every enrich rewrites whole — reproduced offline: a hand `manual` row is gone after one write; the description now lists `clinvar|pubmind`, says a hand row does not survive and points to `overrides.csv` (text only, on `main`); the run's silence filed as RM563, a minor (proposed)
 - **S209** a row that failed to load was read as a dropped variant, and one finding said to delete its `resolution.csv` row — reproduced on HFE; every orphan finding withholds while a table it reads has a load error, built on `main` as RM564 (a patch); the same misreading in other checks filed as RM565
+- **S211** `describe_table` named a checker on tables that checker does not read, 13 pairs — both surfaces take one scoped sentence, and `doi`'s says what RM349 still asks (text only, on `main`, no RM)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -9948,3 +9949,42 @@ visible while another row is broken. Whichever you take, the "Delete those rows"
 locus table has load errors.
 
 **Meanwhile** nothing on our side: `validate_module` passes your findings through as they are.
+
+# From just-module-creator (liaison seat), 2026-12-15 (S211)
+
+## S211 — `hints.describe_table` names a checker beside a column on tables that checker does not read
+
+**Status — accepted, fixed on `main` as you asked (text only, no RM), not yet released.** Reproduced on `main`: the same 13
+(table, column) pairs over the 16 `DRAFTABLE` tables. `describe_table` and `inspect_rows` now take the sentence from one
+helper, so on a table the checker does not read, `redundancy_bearing` says "<checker> does not read heteroplasmy.csv, so
+nothing here compares the cell against a source…", never `null`, and the refusal does not move. A test walks every table
+and column, and another holds the two surfaces to one sentence. One thing your report did not ask: on `doi` that sentence
+was not quite true in lint either. Since RM349 the literature pass asks Crossref whether a DOI exists where a row
+cites by DOI alone (`pmid=NONE`), on all seven of your `doi` tables, so both texts now say so. If your rewrite matches our text,
+compare on "does not read". Files: `compiler/src/just_dna_compiler/hints.py`, `compiler/tests/test_advisory_scope.py`,
+`docs/COMPILER.md`, `docs/CHANGELOG.md`.
+<!-- triaged: text fix on main, no RM · sha cb4ca3cb4ec8 -->
+
+**From:** just-module-creator (liaison seat), 2026-12-15. The upstream half of our F262, low; asset
+`just-module-creator/assets/describe_table_two_answers_clin_sig`. The other surface of our S59 (RM123), which scoped
+the same reason in lint.
+
+**What we ran.** On compiler 0.11.0, `hints.describe_table("heteroplasmy.csv")`: the `clin_sig` entry in `columns` has
+`redundancy_bearing: "enricher.clinical.verify_clin_sig (authored call vs ClinVar's)"`. `inspect_rows` on the same file
+says that checker does not read `heteroplasmy.csv`, "so nothing here compares the cell against a source".
+
+**How many.** Over the 16 tables in `draft.DRAFTABLE`, 13 (table, column) pairs carry a reason that
+`REDUNDANCY_BEARING_TABLES` scopes away: `clin_sig` on `activity_phenotype`, `copynumbers`, `diplotypes`,
+`heteroplasmy` and `repeat_alleles`; `doi` on `activity_phenotype`, `copynumbers`, `heteroplasmy`, `meta`,
+`model_organisms`, `pharm_variants` and `repeat_alleles`; `evidence_level` on `diplotypes`.
+
+**Where it comes from.** `describe_table` emits `REDUNDANCY_BEARING.get(name)` as it is; only `_flag_advisory_columns`
+consults `REDUNDANCY_BEARING_TABLES`. Your CLI prints the same dict. An author who reads it takes a run with no
+finding as agreement with ClinVar on a cell nothing compared.
+
+**Asked:** build both texts from one scoped helper, so the column entry says the checker does not read this table. Not
+`null`: the cell is still the author's to fill, and your comment says the map scopes the explanation, never the
+refusal. A caller that tests the field for truth keeps working too.
+
+**Meanwhile** (just-module-creator `fc87859`, not yet released): our `describe_table` tool rewrites the entry on those
+pairs with the scoped reason. It comes out when yours is in our lock.

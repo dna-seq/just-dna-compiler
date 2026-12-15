@@ -84,31 +84,3 @@ already-recorded check, as today, or it would refuse runs that now pass.
 we use?
 
 **Meanwhile** on our side: the interval form's dry run no longer queries (`4242203`, not yet released).
-
-# From just-module-creator (liaison seat), 2026-12-15 (S211)
-
-## S211 — `hints.describe_table` names a checker beside a column on tables that checker does not read
-
-**From:** just-module-creator (liaison seat), 2026-12-15. The upstream half of our F262, low; asset
-`just-module-creator/assets/describe_table_two_answers_clin_sig`. The other surface of our S59 (RM123), which scoped
-the same reason in lint.
-
-**What we ran.** On compiler 0.11.0, `hints.describe_table("heteroplasmy.csv")`: the `clin_sig` entry in `columns` has
-`redundancy_bearing: "enricher.clinical.verify_clin_sig (authored call vs ClinVar's)"`. `inspect_rows` on the same file
-says that checker does not read `heteroplasmy.csv`, "so nothing here compares the cell against a source".
-
-**How many.** Over the 16 tables in `draft.DRAFTABLE`, 13 (table, column) pairs carry a reason that
-`REDUNDANCY_BEARING_TABLES` scopes away: `clin_sig` on `activity_phenotype`, `copynumbers`, `diplotypes`,
-`heteroplasmy` and `repeat_alleles`; `doi` on `activity_phenotype`, `copynumbers`, `heteroplasmy`, `meta`,
-`model_organisms`, `pharm_variants` and `repeat_alleles`; `evidence_level` on `diplotypes`.
-
-**Where it comes from.** `describe_table` emits `REDUNDANCY_BEARING.get(name)` as it is; only `_flag_advisory_columns`
-consults `REDUNDANCY_BEARING_TABLES`. Your CLI prints the same dict. An author who reads it takes a run with no
-finding as agreement with ClinVar on a cell nothing compared.
-
-**Asked:** build both texts from one scoped helper, so the column entry says the checker does not read this table. Not
-`null`: the cell is still the author's to fill, and your comment says the map scopes the explanation, never the
-refusal. A caller that tests the field for truth keeps working too.
-
-**Meanwhile** (just-module-creator `fc87859`, not yet released): our `describe_table` tool rewrites the entry on those
-pairs with the scoped reason. It comes out when yours is in our lock.
