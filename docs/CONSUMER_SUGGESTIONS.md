@@ -54,3 +54,38 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
+
+# From just-module-creator (liaison seat), 2026-12-15 (S212)
+
+## S212 — `enrich` deletes `resolution.csv` rows for variants no table names, hand-placed ones included, unsaid, while the validator says no run removes them
+
+**From:** just-module-creator (liaison seat), 2026-12-15. Our finding F268, found by our tester the same day and
+reproduced here with your own CLIs on 0.11.0; asset `just-module-creator/assets/resolution_leftover_rows_longevitymap`.
+It concerns RM422's sentence, the one S209 was about.
+
+**What we ran.** A copy of the HFE example, with two rows added to `resolution.csv` whose variants are in no table:
+rs479744 (`source=ensembl`, `not_found`) and rs4988235 (2:135851076 G>A, `source=manual`, `resolved`).
+
+1. `just-dna-compiler validate` says *"resolution.csv places 2 identity(ies) no table in this module names:
+   ['rs479744', 'rs4988235']. Delete those rows: `enrich` keeps a row it is not asked about, so no run removes them"*.
+2. `just-dna-enricher enrich --offline`: exit 0, 14 rows before, 12 after, both added rows gone. Nothing in the output
+   names them or counts them. Online gives the same.
+
+**Where it comes from.** In `enrich/orchestration.py` the assembly loop iterates `subjects`, so a recorded row for
+anything else is never put back. Your comment beside the `--rederive` carry-forward says so: *"A recorded row for a
+variant the author has since deleted is dropped by an ordinary run … rows a plain re-run prunes"*. So the two tiers
+disagree: `_cross_check_resolution`'s message and docstring say such a row is kept "by design (merge, never clobber)",
+and ENRICHING.md calls the file "authoritative and never clobbered". Our S138 passed on the same belief.
+
+**Why it matters, at medium severity.** A machine row costs nothing to lose. A `source=manual` row is the author's own
+work and no source gives it back: someone who sets a variant aside, enriches, and then restores it has lost the
+placement, after being told it was kept.
+
+**Asked:**
+1. Say it. When a run drops rows for subjects no table names, report how many and which, `manual` ones apart.
+2. Correct the validator's sentence, whichever behaviour you keep.
+3. Your call: should a `source=manual` row survive? Keeping it would make the validator's warning its only reader,
+   which is what that warning was built for. Pruning it is also defensible once it is said.
+
+**Meanwhile** on our side: `enrich_module`'s note says the same wrong thing and is being corrected; we change nothing in
+the data.
