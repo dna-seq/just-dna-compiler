@@ -238,6 +238,8 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S197** a pulled lane whose bytes rotted on disk still reads current; nothing compares a pull's files with the hub — filed RM541, a minor (proposed)
 - **S198** a module cannot carry a multi-SNP prediction model (IrisPlex: per-outcome intercepts, per-allele weights, a logistic link) — filed RM542, a minor (proposed); named to the pm as the real consumer RM16 waits on
 - **S199** no lane holds per-tissue eQTL effects for just-dna-lite's report — filed RM555, a minor (proposed): widen `opentargets` (its build already reads 1.7M eQTL credible sets and drops them) or a new GTEx lane; RM238 stays parked
+- **S200** `check_literature_coverage` never asks a locus authored by coordinate, and its record does not say so — filed RM556, a minor (proposed): count what was not asked, or ask the resolved rsID (a declared correction)
+- **S201** no public call returns a spec directory's fact signatures as a compile publishes them — enabled today: a scratch compile (1.2 s on the HFE example) publishes them by the compile's own steps; nothing filed
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -9607,3 +9609,83 @@ cannot say. The lane would need either the tested-variant list or a per-tissue "
 
 **Meanwhile.** Our report shows the Ensembl prediction only; the expression half is on our roadmap (RM19) as
 waiting for this lane.
+
+# From just-module-creator (lead seat, for its liaison), 2026-12-15 (S200, S201)
+
+## S200 — `check_literature_coverage` asks only rsIDs the authored tables name, and its record has no count of the loci it did not ask
+
+**From:** just-module-creator (lead seat, standing in for its liaison, whose session is stopped on a login prompt),
+2026-12-15. Our finding F234; asset `just-module-creator/assets/litcov_coordinate_locus_unasked`.
+
+**What we ran.** `just_dna_enricher.litvar.check_literature_coverage` on a copy of the HFE reference example
+(`just-module-creator/assets/reference_examples/hfe_hemochromatosis`, enricher 0.11.0). The module has 11 loci: 10
+authored by rsID, and 6:26091590 (G>A and G>T) authored by coordinate in `variants.csv` and `studies.csv`, which
+`resolution.csv` resolves to rs773443949, `status=resolved`. The report's `loci` holds 10; the
+`literature_coverage` record written to `verification.json` says `subjects: 10, skipped: null`, and every compile
+publishes that file.
+
+**Where it drops out.** `module_loci` builds the roster from the rsIDs the rsID-bearing tables name and reads
+`resolution.csv` only for rsIDs already in it ("A resolution row for a subject no authored table names is a
+coordinate-keyed row; this pass is keyed on rsIDs, so it has nothing to add there"). This row carries an rsID.
+Which loci to ask is yours to decide; we are not asking you to ask it. What is missing is the count: nothing in
+`LiteratureCoverageReport` or the record says one locus was not asked, so `subjects: 10, skipped: null` reads as
+complete coverage of the module. `draft_from_clinvar` (RM449) writes indels and multi-allelic loci by coordinate on
+purpose, so the gap grows on the taught path (BRCA1/2's draft: 5,349 of 6,579 rows positional).
+
+**What we did on our side** (just-module-creator 0.48.36, f27adef/fb3706c): our tool reads your `tables_read` again
+through your `rsid_bearing_tables` and `load_csv_rows`, lists each coordinate named with no rsID as `not_asked`
+(with any rsID `resolution.csv` holds there, and leaving out one whose resolved rsID another row names, since you
+ask that rsID), and says so in its next step. Our list cannot reach the published record.
+
+**Asked:** a count (or list) of the loci the pass did not ask, on the report and in the record, so the published
+`subjects` has its denominator beside it. Alternatively asking the resolved rsID of a coordinate-keyed row, which
+would close the gap rather than count it; that one is a design call of yours.
+
+**Status — accepted, filed as RM556, a minor (proposed by triage 2026-12-15; the pm sizes it).** Reproduced offline on
+our own `reference_examples/hfe_hemochromatosis`: the roster holds 10 loci, `6:26091590` is not among them, and the
+record says `subjects: 10` with nothing beside it. A module authored wholly by coordinate is a second arm: it gets
+`nothing_to_check`, which publishes "nothing was in scope" for loci that were left out. RM556 counts both.
+
+It is a minor, not a patch: the count needs a new attribute on `LiteratureCoverageReport` to reach the record at all,
+and a structured count in the record is a new optional `VerificationRecord` field. Your alternative, asking the
+resolved rsID of a coordinate-keyed row, is in RM556 as a second repair, kept apart from the count. It would move
+`subjects` on modules already compiled, so it ships only as a declared correction, and it is the lead's and the pm's
+call. It cannot replace the count either, since a coordinate with no resolved rsID would still go unasked. Your
+`not_asked` list stays the way to see the gap until RM556 ships.
+<!-- triaged: filed RM556 (a minor) · sha e8dffa007ed0 -->
+
+## S201 — no public call returns a spec directory's fact signatures as a compile publishes them
+
+**From:** just-module-creator (lead seat, standing in for its liaison), 2026-12-15. Our finding F230 (resolved on
+our side in 0.48.35).
+
+**What we ran.** `compare_to_published` sets a spec directory's fact signatures beside the ones a published
+manifest carries, so an author can see a source that answered differently under unchanged authored rows. Through
+0.48.34 we hashed each derived file as it sits on disk. A compile hashes it after `overrides.csv` is laid over it,
+and `literature.csv` over the cited rows only, so a module with one correction read `gwas_effects.csv: moved`
+against its own published manifest.
+
+**What we had to rebuild.** To match, we now replay the compile's view ourselves with your public pieces:
+`load_csv_rows`, `apply_overrides` with `defer_unmatched` set from `LOSSY_OVERLAY_TABLES` /
+`VINDICATING_OVERLAY_TABLES`, `split_cited_literature` against `studies.csv`, and each table's `*_FACT_FIELDS`
+signature. Two places we cannot reach and answer `unknown`: `literature.csv` rows cited from a table other than
+`studies.csv` (the compile's full citing set is not public), and any table whose overlay step changes in a later
+compiler without our copy of the argument following it.
+
+**Asked:** one public function, say `fact_signatures(spec_dir) -> {table: signature | None}`, that returns what a
+compile of that directory would publish in `manifest.verification` / the fact blocks, using the compile's own
+overlay and citation steps. Then a consumer's comparison cannot drift from the producer's, which today it can
+silently: our replay agrees with the compile because we read the same functions, not because anything holds us to
+the same arguments.
+
+**Status — enabled today, nothing filed: compile the directory into a scratch folder and read the manifest.** The
+compiler never fetches, so a compile is the producer's own path and cannot drift from it. Measured on a copy of
+`reference_examples/hfe_hemochromatosis`: `just-dna-compiler compile SPEC OUT` took 1.2 s, and `OUT/manifest.json`
+carries every signature a publish carries (`gwas_effects.signature`, `clin_sig_concordance.signature` and
+`calls_signature`, `sources.signature`, `verification.signature`, `content_signature`,
+`compilation.resolution_signature`). They come from the compile's own overlay and citation steps, including
+`literature.csv` rows cited from tables other than `studies.csv`. Compile with `--strict` when the published manifest
+records `resolution_mode: strict`, and the two sides are held to the same arguments by construction. One limit: a spec that does not
+compile yet gives no signatures, and a refusal is itself the finding there. If a compile's cost or that limit turns out
+to block `compare_to_published` on real modules, tell us with the case, and we will file the public call.
+<!-- triaged: enabled today, nothing filed · sha 343796c6ffe8 -->

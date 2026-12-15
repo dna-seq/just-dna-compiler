@@ -4297,6 +4297,57 @@ eQTL half is downloaded and dropped. Two routes follow, for the pm:
 **Meanwhile.** just-dna-lite's report shows Ensembl's prediction only, as S199 says; nothing here changes that until
 a lane ships.
 
+## RM556 — the literature-coverage pass never asks a locus authored by coordinate, and its record does not say so
+
+**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S200; the pm sizes
+it) · **Owner** enricher (`litvar.module_loci`, `LiteratureCoverageReport`, `litvar.verification_records`)
+· **Motivating case** S200 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F234)
+· *related* RM167 (built the pass), RM284, RM449
+
+**The defect, reproduced.** `check_literature_coverage` builds its roster in `module_loci` from the rsIDs the
+rsID-bearing tables name, and reads `resolution.csv` only for an rsID already on that roster. A locus authored by
+coordinate is never asked, even when `resolution.csv` resolves it to an rsID. On `reference_examples/hfe_hemochromatosis`
+(offline, enricher at `7026e466`) the roster holds 10 loci. The 11th, `6:26091590` (G>A and G>T), is authored by
+coordinate in `variants.csv`. The record reads `subjects: 10` with no skip and no word about the 11th, so it reads as
+complete coverage of the module, and every compile publishes it. This is `@roster-is-as-wide-as-the-tables-it-reads`
+(a narrow roster reports its blindness as a clean count) and `@vrs-coverage` (a pass over what is present also counts
+what is absent).
+
+**A second arm.** A module authored wholly by coordinate gets the `nothing_to_check` skip, whose detail says no
+authored table names an rsID. That is true of the authored tables, but `resolution.csv` may hold an rsID for every
+row. `nothing_to_check` then publishes "nothing was in scope" for a module whose loci were all left out. The reporter
+says `draft_from_clinvar` writes indels and multi-allelic loci by coordinate on purpose, so the share grows on the
+taught path: 5,349 of 6,579 rows in its BRCA1/2 draft are positional.
+
+**Two repairs, kept apart.** They answer different questions and size differently.
+
+1. **Count what was not asked** (the reporter's ask). Put the coordinate-keyed loci the pass did not ask on the report
+   and in the record, so `subjects` has its denominator beside it. A new attribute on `LiteratureCoverageReport` (or
+   `LocusRoster`) is what carries it to `verification_records`, so even the `detail` sentence needs one. By the loop's
+   2026-08-24 precedent an added field sizes a minor. A structured count in the record is a new optional
+   `VerificationRecord` field, also a minor, and a new field on an `extra="forbid"` model is an old-reader break the
+   upgrade note names. `undecided` is not the place: its description limits it to a tolerance class. Count by
+   canonical locus (D5), and leave out a coordinate whose resolved rsID another row already names, since that rsID is
+   asked. The `nothing_to_check` arm reads the same count, so a module with loci left out never publishes "nothing in
+   scope".
+2. **Ask the resolved rsID of a coordinate-keyed row** (the reporter's alternative, "a design call of yours"). This
+   closes the gap for every coordinate `resolution.csv` resolves, carrying the row's alleles into that rsID's bag so
+   the asked tier stays allele-level. It moves `subjects` on modules already compiled. That is a corrected derivation
+   under P3: it may ship in any release, but only declared. It does not replace repair 1, because a coordinate with no
+   resolved rsID is still not asked. Whether to take it, and when, is the lead's and the pm's call.
+
+**Where it is one site.** `litvar.module_loci` is the only roster built from `rsid_bearing_tables()` in the three
+packages (grep, 2026-12-15), so the class is one instance today.
+
+**What the consumer does meanwhile.** just-module-creator 0.48.36 lists each coordinate with no rsID as `not_asked` in
+its own tool, reading the same `tables_read` through `rsid_bearing_tables` and `load_csv_rows`. That list cannot reach
+the published record, which is what this item is for.
+
+**Done when** the published `literature_coverage` record, on the HFE example, says one locus was not asked (repair 1).
+If repair 2 is taken, it instead says 11 were asked, with the correction declared. A positional module's record names
+its count and never reads `nothing_to_check`. A test reads the count off a fixture with a coordinate-keyed row, with
+and without a resolved rsID.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
