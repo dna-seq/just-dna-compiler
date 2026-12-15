@@ -4343,6 +4343,8 @@ packages (grep, 2026-12-15), so the class is one instance today.
 its own tool, reading the same `tables_read` through `rsid_bearing_tables` and `load_csv_rows`. That list cannot reach
 the published record, which is what this item is for.
 
+**Sized (the pm, 2026-12-15): 0.13, both repairs.** A defect, so the odd minor; repair 1's new field makes it a minor, never a patch. Repair 2 is taken too, the more complete behaviour: a coordinate `resolution.csv` resolves is asked through its rsID, with its alleles, and the moved `subjects` ships as a declared corrected derivation (P3) in INTEGRATION_0_13. Repair 1 still counts what stays unasked (a coordinate with no resolved rsID), so the `nothing_to_check` arm never says "nothing in scope" while loci were left out.
+
 **Done when** the published `literature_coverage` record, on the HFE example, says one locus was not asked (repair 1).
 If repair 2 is taken, it instead says 11 were asked, with the correction declared. A positional module's record names
 its count and never reads `nothing_to_check`. A test reads the count off a fixture with a coordinate-keyed row, with
@@ -4394,6 +4396,8 @@ default here.
 study carries a code (`report_logic._evidence_summary`, f3e45ee, 2026-12-14). Authors fill `ancestry` where the
 paper states it. The warning tells a module's author which lines remain uncoded.
 
+**Sized (the pm, 2026-12-15): 0.13; the uncodable cohort is answered by the field's own shape, no new member.** `ancestry` is multi-valued and `population` is documented as the text for what a code cannot say, so "European and North African" carries `EUR` and its text names the rest: the warning clears truthfully. Only a cohort wholly outside the five superpopulations cannot clear it; the warning's text says such a line stays uncoded by design and asks nothing, and the count includes it. A "none applies" member is not spent until a real module shows such cohorts in number. The warning code is a new closed member, so 0.13 (decided work), with its scenario, INTEGRATION line and release-gate entry.
+
 **Done when** a compile of a module with text-only study lines publishes one coded warning naming the count and the
 lines, in both modes, and a module whose lines all carry a code, or carry neither cell, publishes none. A test reads
 the count off a fixture with all three kinds of line. The uncodable-cohort question is answered in the entry before
@@ -4420,6 +4424,8 @@ ten obsolete hits for one query.
    successor. An added public field sizes a minor by the loop's precedent.
 
 **Meanwhile.** just-module-creator's own text already sends an author to the record when `replaced_by` is empty.
+
+**Sized (the pm, 2026-12-15): repair 1 a patch on `main` now (riding the 0.12 cut if it lands first), repair 2 in 0.13.** The text stops reading as a dead end at once; the public `consider: list[str]` field, kept apart from `replaced_by`, is the additive minor half, decided.
 
 **Done when** the obsolete `MONDO_0034028` status names `MONDO_0021001` as a term to consider, never as its
 replacement. A test reads a recorded OLS4 payload with `consider` and none with it, offline.
@@ -4448,6 +4454,8 @@ and asks only that the two be told apart. RM361's ruling stands.
    pm weighs it against a flag.
 
 **Meanwhile.** just-module-creator's own `none` text already warns that an unknown contig answers the same way.
+
+**Sized (the pm, 2026-12-15): repair 1 a patch on `main` now, repair 2 in 0.13 as a distinct outcome, not a flag.** A flag beside `none` leaves every consumer that branches on the outcome reading a missing place as a confident absence, the defect itself; a new outcome (`place_unknown`, carrying the service's error text) makes the two states two answers, and its old-reader break (a new member of a set consumers branch on) is named in INTEGRATION_0_13, as 0.11 named its one new closed member.
 
 **Done when** `recover_rsid` on `chrM:3243` and `2:999999999` no longer says dbSNP records nothing there, and
 `1:122000000` still does. A test runs both through a fake transport with the service's real 400 bodies.
