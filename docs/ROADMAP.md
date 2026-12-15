@@ -3043,6 +3043,8 @@ longer withholds the whole predicate: a call matching a readable entry is under 
 only a call matching none is unknown, so the compiler withholds the warning for that row alone. The brief had asked
 for the coarser rule.
 
+**Residuals** none
+
 ## RM519 — `enrich` reads the `dbsnp_history` lane and writes no `dbsnp` licence row
 
 **Severity** low · **Status** open — **a minor, 0.12**, decided (filed by the lead 2026-12-10 while landing RM515; sized by the pm 2026-12-10) ·
@@ -3553,7 +3555,9 @@ after the dosage pass), the fix narrows one pass's label to its own rows and add
 already carries the stray `(clingen, gene_metrics)` row keeps it: a merge never retires a licence row, so the patch's
 CHANGELOG line says to delete `sources.csv`'s row (or the sidecar) and re-run. Not a cut blocker for 0.12.
 
-**Built (triage, 2026-12-12).** The hook labels `row.source == GNOMAD_TERMS.source` rows only, all of them. `test_clingen.py` runs both passes twice on BRCA1 (the constraint slice, ClinGen's 2026-08-01 list): on the old hook lap 2 adds `(clingen, gene_metrics)`, now both laps read `{(gnomad, gene_metrics), (clingen, annotation)}`. Residuals: none.
+**Built (triage, 2026-12-12).** The hook labels `row.source == GNOMAD_TERMS.source` rows only, all of them. `test_clingen.py` runs both passes twice on BRCA1 (the constraint slice, ClinGen's 2026-08-01 list): on the old hook lap 2 adds `(clingen, gene_metrics)`, now both laps read `{(gnomad, gene_metrics), (clingen, annotation)}`.
+
+**Residuals** none
 
 ## RM535 — `hints.inspect_rows` passes a blank cell in a defaulted column that the compile's loader refuses
 
@@ -3580,7 +3584,9 @@ pre-flight moves to meet it and only refuses more (`@validate-refuses-all`); mov
 compiles that refuse today succeed on model defaults, a behaviour change no patch carries. The stub path's omission
 (`@partial-row-omission`) is separate and stays. Not a cut blocker for 0.12.
 
-**Built (triage, 2026-12-12).** `compiler.load._cells_as_loaded` is the loader's cell reading, and `hints._validate_row` validates through it. `test_hints.py` feeds FMR1's `repeat_alleles.csv` as authored, with the defaulted cells blank, and whitespace-only, to both, and asserts equal `(line, column)` error sets; red on the old filter for the blank case (none against nine). `draft.PartialRow`'s omission untouched. Residuals: none.
+**Built (triage, 2026-12-12).** `compiler.load._cells_as_loaded` is the loader's cell reading, and `hints._validate_row` validates through it. `test_hints.py` feeds FMR1's `repeat_alleles.csv` as authored, with the defaulted cells blank, and whitespace-only, to both, and asserts equal `(line, column)` error sets; red on the old filter for the blank case (none against nine). `draft.PartialRow`'s omission untouched.
+
+**Residuals** none
 
 ## RM536 — a `pharm_variants` row whose rsID has a mirrored insertion and deletion at one position stays unplaced
 
@@ -3623,7 +3629,8 @@ variant.
 a malformed `<…` withhold too; the input is read once, so a generator still reduces. The docstring, SCHEMAS.md's
 tri-state row and CONSUMING.md now say that a `None` on either side of a comparison is *cannot say*, since
 `None != frozenset(...)` is `True` in Python. Tests in `schema/tests/test_alleles.py`, three red on the old code.
-Residual: RM538 (`*` and `.` still counted as one-base members).
+
+**Residuals** RM538
 
 ## RM538 — `alleles.event_profile` counts VCF's `*` and `.` as one-base alleles, so a joint-called site reads as a different event
 
@@ -3656,7 +3663,9 @@ Tests: `["AGAG", "AG", "*"]` equals `["AGAG", "AG"]`; `["*", "CTT"]` and `["C", 
 
 **Built (triage, 2026-12-12).** `*` dropped by `is_unobservable_allele` before the RM537 guard, `.` (`MISSING_ALLELE`,
 stripped) withholds; the four listed cases plus a consumer comparison of ClinVar's `C/CAG` against `AGAG>AG,*` (now one
-event) in `schema/tests/test_alleles.py`, red on the old code. Residuals: none.
+event) in `schema/tests/test_alleles.py`, red on the old code.
+
+**Residuals** none
 
 ## RM539 — a `variants.csv` variant no `studies.csv` row names compiles with no finding, so an ungrounded variant ships silently
 
@@ -3730,7 +3739,9 @@ Tests in `enricher/tests/test_clingen.py`: laps 1, 1, 1, 2; A, B,
 A gives 3; `11 Dec,2026` against `01 Jan,2027`; a dateless row (three laps; a mutant that ignores it goes red); an all-unchanged run writes no licence row; the date
 parser. Red on the old code: three failed (the laps, the date order, the licence row). The CHANGELOG's cleanup was
 measured on a hand-built duplicate module: deleting only the older duplicates leaves the licence row's `dataset`
-blank (RM373) until a run adds a row; deleting every ClinGen dosage row and re-running relabels it. Residuals: none.
+blank (RM373) until a run adds a row; deleting every ClinGen dosage row and re-running relabels it.
+
+**Residuals** none
 
 ## RM541 — nothing tells an operator that a pulled lane's bytes rotted on disk until a read trips on them
 
