@@ -4811,11 +4811,6 @@ nothing else. A machine row can be fetched again; a `manual` row is the author's
 **Done when** the run above names both rows, and rs4988235 is still in the file if repair 2 is taken. A test runs it
 offline, and once more with `--rederive`.
 
-# Not format scope
-
-Listed so they are not mistaken for format scope, and so nobody re-proposes them.
-
-
 ## RM570 — the CIViC and PubMind legs ask about a right-shifted indel at its recorded spelling, so a record filed at the leftmost one reads as absent
 
 **Severity** low · **Status** open — **a minor, 0.13** (RM518's residual, filed by the lead 2026-12-15; placed by the pm
@@ -4829,6 +4824,11 @@ then answers "no record", which is what a variant it has never seen also answers
 (leftmost or not), and how many a right-shifted row would miss. It decides each leg separately:
 - where the source files indels at the leftmost spelling, ask there;
 - where a source's own spelling is mixed, count the miss and name it, and do not respell.
+
+# Not format scope
+
+Listed so they are not mistaken for format scope, and so nobody re-proposes them.
+
 
 ## RM7 — Evaluation-output / report-card schema
 
