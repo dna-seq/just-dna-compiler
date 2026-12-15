@@ -4787,8 +4787,8 @@ meet it today, since such scores already bind.
 
 ## RM569 — a plain `enrich` drops `resolution.csv` rows for variants no table names, hand placements included, and says nothing
 
-**Severity** medium · **Status** open — **a patch, proposed** (proposed by triage 2026-12-15, from S212; the pm sizes it;
-repair 2 changes what a run keeps) · **Owner** enricher (`enrich/orchestration.py`, the assembly loop) · **Motivating
+**Severity** medium · **Status** open — **a patch, decided, the first after 0.12** (proposed by triage 2026-12-15, from S212;
+sized by the pm 2026-12-16: both repairs) · **Owner** enricher (`enrich/orchestration.py`, the assembly loop) · **Motivating
 case** S212 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F268) · *related* RM422
 (the warning whose sentence said the opposite), `@sidecar-authoritative`
 
@@ -4808,13 +4808,19 @@ nothing else. A machine row can be fetched again; a `manual` row is the author's
    author decides. The cost: a placement for a variant the author really deleted stays in `resolution.csv` and in
    `manifest.derived` until they delete it by hand.
 
-**Done when** the run above names both rows, and rs4988235 is still in the file if repair 2 is taken. A test runs it
-offline, and once more with `--rederive`.
+**Sized (the pm, 2026-12-16): both repairs, one patch, the first after 0.12.** Repair 2 is not a new policy:
+`@sidecar-authoritative` already says a human's row is merged and never clobbered, so dropping it is the defect. No
+field, column or member changes. The stated cost is accepted, because the two mistakes are not equal: a stale hand row is
+named by the validator on every run and takes one deletion, while a dropped one is lost work. The run's line says the
+`manual` row was kept and that deleting it is the author's, and it says the same on the next lap.
+
+**Done when** the run above names both rows and rs4988235 is still in the file. A test runs it offline, and once more
+with `--rederive`.
 
 ## RM570 — the CIViC and PubMind legs ask about a right-shifted indel at its recorded spelling, so a record filed at the leftmost one reads as absent
 
-**Severity** low · **Status** open — **a minor, 0.13** (RM518's residual, filed by the lead 2026-12-15; placed by the pm
-the same day) · **Owner** pm (the probe), then enricher · *related* RM518, RM523, `@absence-is-weighted-by-the-base-rate`
+**Severity** medium · **Status** open — **a patch, decided, the first after 0.12** (RM518's residual, filed by the lead
+2026-12-15 as a minor; resized by the pm 2026-12-16 on the probe) · **Owner** enricher · *related* RM518, RM523, `@absence-is-weighted-by-the-base-rate`
 
 RM518 asks ClinVar about a right-shifted indel at its leftmost spelling. The CIViC refutation and citation legs and the
 PubMind concordance leg still ask at the spelling the module records. A source that files the variant at another spelling
@@ -4824,6 +4830,27 @@ then answers "no record", which is what a variant it has never seen also answers
 (leftmost or not), and how many a right-shifted row would miss. It decides each leg separately:
 - where the source files indels at the leftmost spelling, ask there;
 - where a source's own spelling is mixed, count the miss and name it, and do not respell.
+
+**Probed (the pm, 2026-12-16, [probes/RM570_INDEL_SPELLINGS.md](probes/RM570_INDEL_SPELLINGS.md)): wider than filed, and
+one repair serves both sources.** The ordinary left-aligned row misses too. Of the indels that can slide, CIViC's
+snapshot files 13 of 13 at the rightmost spelling, so a left-aligned row finds none; PubMind's files are mixed, and a
+left-aligned row finds 5,859 of 9,386. Asking at every spelling of the event finds 13 of 13 and 9,382 of 9,386. This
+replaces the Direction above: no per-source rule is needed, and PubMind's mixed spelling is no reason to only count.
+
+**Sized: a patch, as RM518 was** (P3: a corrected derivation, no field, no vocabulary member, no public name). Two parts,
+in this order:
+1. **The legs ask at every spelling.** The CIViC refutation and citation legs and the PubMind concordance leg take the
+   row's leftmost spelling and each one it can slide to, with the run's sequence source, and pool what they find as
+   records of one event. The written row keeps the module's own coordinate. With no sequence readable, they ask at the
+   recorded spelling only, and a miss is counted and named with that reason, never as plain "no record".
+2. **The 13 hand-placed CIViC identities become leftmost** (`civic_identities.py`), which RM273 did for the registry route
+   only: today `draft` writes them right-shifted into `variants.csv`. After part 1, so that a module drafted earlier
+   still meets the rebuilt snapshot. The `civic` snapshot is rebuilt and published with that patch.
+
+**Done when** a left-aligned and a right-shifted row of one event get the same answer from each leg, on a real PubMind
+pair (`1:1014263 AC>A`, `1:1014264 CC>C`, PVID497279) and a real CIViC one (`3:10142008 TG>T`, `3:10142009 GG>G`); the
+offline miss is named; and drafting again over a module that holds a right-shifted row does not add its event a second
+time. The tables that move are declared as a corrected derivation.
 
 # Not format scope
 
