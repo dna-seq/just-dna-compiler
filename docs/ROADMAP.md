@@ -4399,6 +4399,59 @@ lines, in both modes, and a module whose lines all carry a code, or carry neithe
 the count off a fixture with all three kinds of line. The uncodable-cohort question is answered in the entry before
 the build.
 
+## RM558 — an obsolete trait term's `consider` list is dropped, so a record that points the way out reads like one that names nothing
+
+**Severity** low · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S203; the pm sizes it)
+· **Owner** enricher (`identifiers.TraitStatus`, the OLS4 trait lookup) · **Motivating case** S203 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F249) · *related* RM444 (the same
+text-over-claims shape, fixed in a patch)
+
+**The defect, reproduced.** The OLS4 trait lookup builds `TraitStatus.replaced_by` from `term_replaced_by` alone, and
+`TraitStatus` has no other field for a successor. OLS4's record for `MONDO_0034028` (read 2026-12-15) is obsolete
+with `term_replaced_by` null and `annotation.consider` = `[MONDO_0021001]`. The status then says "is obsolete with
+no replacement recorded". That is literally true and reads as a dead end. The reporter found four such records among
+ten obsolete hits for one query.
+
+**Two repairs, kept apart.**
+1. **The text, a patch.** Read `annotation.consider` into a private field and name the candidates in `__str__`
+   ("no replacement recorded; the record suggests considering X"). It changes no public surface, the RM444 route.
+2. **The field, a minor (the reporter's ask).** `consider: list[str]` on `TraitStatus`, kept apart from
+   `replaced_by`: OBO's `consider` is a candidate, several are allowed, and a consumer must not read one as a
+   successor. An added public field sizes a minor by the loop's precedent.
+
+**Meanwhile.** just-module-creator's own text already sends an author to the record when `replaced_by` is empty.
+
+**Done when** the obsolete `MONDO_0034028` status names `MONDO_0021001` as a term to consider, never as its
+replacement. A test reads a recorded OLS4 payload with `consider` and none with it, offline.
+
+## RM559 — `Grch37Client.variants_at` reads a 400 for a place the service lacks as "nothing there", so a wrong contig reads as a confident absence
+
+**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S204; the pm sizes
+it) · **Owner** enricher (`grch37.variants_at`, `RsidRecovery`) · **Motivating case** S204 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F248) · *related* RM361 (made the 400 an
+answer), RM444 (the `none` text)
+
+**The defect.** `variants_at` returns `[]` on a 400 by design (RM361): the service 400s on a contig it lacks and on a
+position past a contig's end. `_missing_region` already reads that error ("no slice found", "cannot request a slice
+whose start…"), but only to decide what is cached. `RsidRecovery` keeps nothing of it, so `none` says "GRCh37
+dbSNP records nothing here" for `chrM:3243`, `chr99:3243` and `2:999999999`, the same words as a real empty position.
+For `chrM` the reading is wrong, not only unmarked. hg19's `chrM` is NC_001807, not GRCh37's `MT` (the rCRS,
+NC_012920), so the sentence answers a question about another sequence. The reporter accepts the 400 as an answer
+and asks only that the two be told apart. RM361's ruling stands.
+
+**Two repairs, kept apart.**
+1. **The text, a patch.** Carry `_missing_region`'s verdict and the service's error text into a private field, and
+   have `none` say "the service has no such place: <its error>" with no claim about dbSNP. A `chrM`/`M` contig gets
+   the hg19-versus-rCRS sentence. The RM444 route again: no public surface moves.
+2. **The mark, a minor (the reporter's ask).** A distinct outcome (`place_unknown`) or a public flag with the error
+   text, so a program can tell the two apart. A new outcome is a new member of a set consumers branch on, so the
+   pm weighs it against a flag.
+
+**Meanwhile.** just-module-creator's own `none` text already warns that an unknown contig answers the same way.
+
+**Done when** `recover_rsid` on `chrM:3243` and `2:999999999` no longer says dbSNP records nothing there, and
+`1:122000000` still does. A test runs both through a fake transport with the service's real 400 bodies.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
