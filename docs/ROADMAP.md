@@ -4167,8 +4167,8 @@ Either both edges are accepted and documented as the reverse path's limits, or e
 
 ## RM550 — reverse reads any parquet a reused output directory still holds
 
-**Severity** medium · **Status** open — **a patch, proposed** (found in RM542 piece C1's QC, filed by the lead
-2026-12-14) · **Owner** compiler · *related* RM542, P7
+**Severity** medium · **Status** open — **a patch, decided, before the 0.12 cut** (found in RM542 piece C1's QC, filed by the
+lead 2026-12-14; sized by the pm 2026-12-15) · **Owner** compiler · *related* RM542, P7
 
 `compile_module` writes into `output_dir` with `mkdir(exist_ok=True)` and writes only the parquets the module has;
 `reverse` re-emits every table whose parquet `is_file()` in that directory. So compiling a module into a directory
@@ -4180,6 +4180,17 @@ other table keeps the hazard. The repair is one rule for all of `ARTIFACT_PARQUE
 compile removes each artifact parquet it does not write, or reverse reads only the files the manifest lists. Which
 one, and whether C1's six unlinks then go, is the item's; a test compiles twice into one directory with a table
 removed between, for every table kind, and asserts reverse returns only what the second spec holds.
+
+**Sized (the pm, 2026-12-15): a patch, built before 0.12 ships, because the leftover is attested too.** `build_artifact`
+hashes every roster parquet that exists in the output directory, so the old table is in `artifact.files` and in
+`artifact.digest`. Run on `cut/0.12` (09761405) with `hboc_palb2`: compile, remove `gene_validity.csv`, compile
+into the same directory. The manifest still lists `gene_validity.parquet`, the digest is the first compile's
+(`744f7ca9…`), and reverse returns the table; a clean directory gives `89b2ef40…`. One spec has two digests depending on
+what the directory held, which breaks P7's idempotency, and a publish would ship a table the author removed.
+**The repair is the compile's:** after `output_dir.mkdir()`, below every refusal, it removes each `ARTIFACT_PARQUETS`
+name from the directory and nothing else, and C1's six unlinks go. Reverse reading only the manifest's files is refused:
+the manifest lists the leftover. The test also asserts that the digest and file list equal a clean directory's, and that
+a clean directory's digest does not move.
 
 **Residuals** none yet.
 
@@ -4674,12 +4685,13 @@ already refuses and adds nothing a reader has to know: no field, no column, no a
 a patch. It adds no warning code for the withheld check, since a new closed member is a minor and the load error
 already says the row was not read; and it withholds only the absence claim, so what a check found in the rows that did
 load is still reported. The overlay's reachability split is in scope, with a built fixture, since no example reaches
-it. It rides the 0.12 cut only if it lands on `main` first, and never holds it.
+it. A decided patch, so it holds the open 0.12 cut
+(RELEASE_CYCLE step 9).
 
 ## RM566 — `enrich_expression` fetches and holds a whole interval before it tests the row cap, so a run it will refuse costs the full query
 
 **Severity** medium · **Status** open — **a patch, repair 1 built on `main` 2026-12-15, uncut** (triage); repair 2 a minor,
-proposed, the pm sizes it · **Owner** enricher (`atlas_client.AtlasClient`, `expression.enrich_expression`) · **Motivating
+the even minor after 0.12 (the pm, 2026-12-15: a new public reader is a feature, and nothing waits on it) · **Owner** enricher (`atlas_client.AtlasClient`, `expression.enrich_expression`) · **Motivating
 case** S210 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F259) · *related* RM192,
 RM194
 
