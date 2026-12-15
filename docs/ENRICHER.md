@@ -3815,8 +3815,12 @@ rs-number, and four dbSNP records genuinely start there, which is why a position
 Ensembl's, which may be neither VCF's left-aligned position nor HGVS's first changed base. CFTR F508del
 (rs113993960) is `TCTT/T/TCTTCTT` at GRCh37 `7:117199645`, one base right of VCF's `ATCT>A` and one left
 of HGVS's position, and asked at either of those it comes back `none` rather than wrong. So the text keeps
-"records nothing here" for an empty answer only: a `none` beside overlapping records says no record
-starts here and counts the overlaps, a reason to retry at a neighbouring anchor. A `recovered` with no
+"records nothing here" for an empty answer at a place the service has: a `none` beside overlapping records says no
+record starts here and counts the overlaps, a reason to retry at a neighbouring anchor. An empty answer costs one more
+request, for the base there, because the service answers the same emptiness for a place it lacks (`chrM`, a position past
+a contig's end): such a `none` says the service has no such place and claims nothing about dbSNP, and one whose place
+could not be checked claims neither (RM559). hg19's `chrM` is NC_001807, not GRCh37's `MT` (the rCRS, NC_012920), so
+its positions are not asked as the same positions on `MT`. A `recovered` with no
 `ref` says it matched on position alone and makes its advice conditional, because at a padded indel's
 VCF position the record starting there is the anchor base's (rs1801178 under F508del). The text names
 the arguments `ref`/`alts`; `--ref`/`--alts` are only `hint recover`'s spelling of them (RM444).

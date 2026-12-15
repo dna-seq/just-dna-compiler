@@ -4461,6 +4461,13 @@ and asks only that the two be told apart. RM361's ruling stands.
 
 **Sized (the pm, 2026-12-15): repair 1 a patch on `main` now, repair 2 in 0.13 as a distinct outcome, not a flag.** A flag beside `none` leaves every consumer that branches on the outcome reading a missing place as a confident absence, the defect itself; a new outcome (`place_unknown`, carrying the service's error text) makes the two states two answers, and its old-reader break (a new member of a set consumers branch on) is named in INTEGRATION_0_13, as 0.11 named its one new closed member.
 
+**Repair 1 built on `main` 2026-12-15, uncut** (triage), with two departures from its wording above. The verdict is read
+off `reference_bases`, not carried from `variants_at`: the answer store keeps `[]` for a missing place and for a real
+empty one alike, so a verdict carried on the first answer would be lost on the second lap. And the text does not quote
+the service's error, for the same reason: a kept answer has none, so the two laps would read differently. Repair 2 wants
+the error text in `place_unknown`, so it has to keep that text in the store. Tests replay the recorded bodies
+(`TestANoneSaysWhetherTheServiceHasThePlace`), red on the old code. Repair 2 stays open for 0.13.
+
 **Done when** `recover_rsid` on `chrM:3243` and `2:999999999` no longer says dbSNP records nothing there, and
 `1:122000000` still does. A test runs both through a fake transport with the service's real 400 bodies.
 

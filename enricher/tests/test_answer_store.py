@@ -256,7 +256,9 @@ def test_cli_off_reaches_live_client(store: Path, monkeypatch: pytest.MonkeyPatc
             app, ["--no-answer-store", "hint", "recover", "--chrom", "7", "--start", "140453136"]
         )
         assert result.exit_code == 0, result.output
-    assert calls == ["/overlap/region/human/7:140453136-140453136"] * 2
+    # An empty overlap is followed by the place question (RM559); neither is kept with the store off.
+    place = "/sequence/region/human/7:140453136..140453136"
+    assert calls == ["/overlap/region/human/7:140453136-140453136", place] * 2
     assert not store.exists()
 
 

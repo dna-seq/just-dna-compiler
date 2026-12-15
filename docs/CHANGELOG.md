@@ -41,6 +41,17 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-15 — RM559, repair 1: a `none` from `recover_rsid` says when GRCh37 has no such place (a patch, for 0.12)
+
+Ensembl's GRCh37 service answers 400 for a contig it lacks and for a position past a contig's end, and
+`variants_at` reads that as `[]`, so `recover_rsid` said "GRCh37 dbSNP records nothing here" for `chrM:3243` and
+`2:999999999`, the same words as for a real empty position (S204). Where no record overlaps the position it now asks the
+service for the base there, and the text has three readings: no such place, with no claim about dbSNP; a real place where
+dbSNP records nothing (`1:122000000`, unchanged); and a place that could not be checked, which claims neither. For
+`chrM` and `M` it adds that hg19's `chrM` is NC_001807, not GRCh37's `MT` (NC_012920). **Behaviour change:** an empty
+answer costs one more paced request, kept in the answer store like the first. The outcome stays `none`; the distinct
+`place_unknown` is RM559's minor half, in 0.13.
+
 ## 2026-12-15 — RM564: a row that fails to load is no longer reported as a variant the module dropped (a patch, for 0.12)
 
 One mistyped cell in `variants.csv` rejects its row, and `validate` then read the table as whole: the variant's rows in
