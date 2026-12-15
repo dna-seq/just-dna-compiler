@@ -4500,6 +4500,8 @@ stub out and keeps that reason intact.
 
 **Meanwhile.** just-module-creator 0.48.34 says in `next_step` that a post-edit count includes the drafter's copies.
 
+**Sized (the pm, 2026-12-15): repair 2 a patch on `main` now, repair 1 in 0.13.** The per-row record lives in a derived place (a sidecar the drafter writes, half cost), never as an authored cell (P9: the authored layer is the dear one); where exactly is the lead's. Its new record or result field is an old-reader break named in INTEGRATION_0_13.
+
 **Done when** the S205 reproduction's record, after one moved cell, states one independent comparison and 260 rows
 skipped as copies, and an untouched module still skips as a tautology. A test drafts, moves one cell, and reads both
 counts off the record, offline.
@@ -4530,6 +4532,8 @@ RM273 shipped (0.7.3, 2026-09-27). `builder_version` answers the question the no
 3. **`built_at` on `LaneStatus`**, and so in `cache status` (a minor, the reporter's ask): a new public field.
 
 **Meanwhile.** `release.json` in the lane's directory carries `built_at` and `builder_version`.
+
+**Sized (the pm, 2026-12-15): repairs 1 and 2 patches on `main` now, repair 3 (`built_at` on `LaneStatus`) in 0.13.** The note's three arms key on `builder_version`, never on the date.
 
 **Done when** the note, drafted from `mitomap_miss.pre-0.7.3`, says that lane was built before the fix by 0.7.2, and
 from the current lane says nothing to rebuild. A test reads both from recorded `release.json` payloads.
@@ -4562,6 +4566,8 @@ BRCA1 2,852, HFE 13 candidates, none repeated), because S41 repaired its identit
 3. **The provider** (the pm's call): CIViC folds a variant's evidence items into the one row it writes (every evidence
    id in `conclusion`), or writes them apart under a key that tells them apart. `@multiplicity-is-a-finding` says keep
    every record; dropping all but the first is the shape it refuses.
+
+**Sized (the pm, 2026-12-15): repair 1 a patch on `main` now; repairs 2 and 3 in 0.13.** Repair 3's rule: no evidence item is dropped (`@multiplicity-is-a-finding`). Where a table's grain is the variant (`variants.csv`), the provider folds every evidence item into the one row it writes, each id in `conclusion`; where a table's key can tell the items apart (`studies.csv` by its citation), they are written apart. Repair 2's `repeated_in_batch` count then stays as the appender's guard for any provider that still repeats.
 
 **Done when** a CIViC VHL draft into an empty spec reports no `already_present`, and none of the 218 evidence items is
 dropped unseen. A test drafts it offline and reads the counts.
