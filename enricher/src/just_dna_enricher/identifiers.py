@@ -209,12 +209,22 @@ class TraitStatus:
     state: str  # current | obsolete | absent | unchecked
     label: str | None = None
     replaced_by: str | None = None
+    #: The obsolete record's OBO `consider` terms (RM558): candidates, never a successor, so never
+    #: folded into `replaced_by`. Private until the public field lands in a minor; read only by
+    #: `__str__`, so a record that points the way out stops reading like one that names nothing.
+    _consider: tuple[str, ...] = field(default=(), repr=False)
 
     def __str__(self) -> str:
         if self.state == "obsolete":
-            replacement = (
-                f", replaced by {self.replaced_by}" if self.replaced_by else " with no replacement recorded"
-            )
+            if self.replaced_by:
+                replacement = f", replaced by {self.replaced_by}"
+            elif self._consider:
+                replacement = (
+                    f" with no replacement recorded; the record suggests considering "
+                    f"{', '.join(self._consider)} (a candidate to review, not a successor)"
+                )
+            else:
+                replacement = " with no replacement recorded"
             return f"{self.curie} ({self.label!r}) is obsolete{replacement}"
         if self.state == "absent":
             return (
@@ -704,6 +714,7 @@ class OntologyClient:
                 state="obsolete",
                 label=term.get("label"),
                 replaced_by=_curie_from_iri(term.get("term_replaced_by")),
+                _consider=_consider_curies(term),
             )
         return TraitStatus(curie=curie, state="current", label=term.get("label"))
 
@@ -764,6 +775,19 @@ def _json(response: httpx.Response) -> dict:
     if not isinstance(payload, dict):
         raise IdentifierUnavailable(f"{response.url} answered {type(payload).__name__}, not an object")
     return payload
+
+
+def _consider_curies(term: dict[str, object]) -> tuple[str, ...]:
+    """An OLS4 term's `annotation.consider` IRIs as CURIEs, in the record's order; `()` when absent.
+
+    OLS4 lists them as IRIs; a value that is not a string, or reduces to nothing, is skipped rather
+    than guessed at, since the field only feeds a sentence."""
+    annotation = term.get("annotation")
+    values = annotation.get("consider") if isinstance(annotation, dict) else None
+    if not isinstance(values, list):
+        return ()
+    curies = (_curie_from_iri(value) for value in values if isinstance(value, str))
+    return tuple(curie for curie in curies if curie)
 
 
 def _curie_from_iri(iri: str | None) -> str | None:

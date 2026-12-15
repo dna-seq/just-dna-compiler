@@ -4429,6 +4429,8 @@ ten obsolete hits for one query.
 
 **Sized (the pm, 2026-12-15): repair 1 a patch on `main` now (riding the 0.12 cut if it lands first), repair 2 in 0.13.** The text stops reading as a dead end at once; the public `consider: list[str]` field, kept apart from `replaced_by`, is the additive minor half, decided.
 
+**Repair 1 built on `main` 2026-12-15, uncut** (triage): the OLS4 lookup reads `annotation.consider` into a private `_consider`, and `__str__` names the candidates; `test_an_obsolete_trait_names_the_terms_its_record_suggests_never_as_a_replacement` reads recorded payloads for `MONDO_0034028` and `MONDO_0010582`, red on the old code. Repair 2 stays open for 0.13.
+
 **Done when** the obsolete `MONDO_0034028` status names `MONDO_0021001` as a term to consider, never as its
 replacement. A test reads a recorded OLS4 payload with `consider` and none with it, offline.
 

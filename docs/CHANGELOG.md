@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-15 — RM558, repair 1: an obsolete trait term names the terms its record suggests (a patch, for 0.12)
+
+`TraitStatus` built `replaced_by` from OLS4's `term_replaced_by` alone, so an obsolete term whose record names terms
+to consider instead (OBO `consider`) said "is obsolete with no replacement recorded", the same words as a record that
+names nothing (S203). The OLS4 lookup now reads `annotation.consider` into a private field, and the status text adds
+"the record suggests considering MONDO_0021001 (a candidate to review, not a successor)". `replaced_by` is unchanged
+and never takes a `consider` term: a candidate is not a successor. The public `consider` field is RM558's minor half,
+in 0.13. Measured on OLS4's records for `MONDO_0034028` (consider, no replacement) and `MONDO_0010582` (neither).
+
 ## 2026-12-13 — RM540: the ClinGen dosage pass adds no row when only the export's date moved (a patch, for 0.12)
 
 `enrich_dosage_sensitivity` labels each row with the curation list's date line (`clingen_dosage_12 Dec,2026`) and

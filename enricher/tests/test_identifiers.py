@@ -289,6 +289,27 @@ def test_the_obsolete_trait_that_paid_for_this_check_before_it_was_built() -> No
     assert "obsolete" in str(status) and "MONDO_0005010" in str(status)
 
 
+def test_an_obsolete_trait_names_the_terms_its_record_suggests_never_as_a_replacement() -> None:
+    """RM558 (S203): OLS4's `MONDO_0034028` is obsolete with `term_replaced_by` null and
+    `annotation.consider` naming `MONDO_0021001` (recorded 2026-12-15). The text names the candidate,
+    `replaced_by` stays empty, and a record with neither still reads as no replacement recorded."""
+    client = _ontology()
+    status = client.trait("MONDO_0034028")
+    assert status.state == "obsolete"
+    assert status.replaced_by is None
+    text = str(status)
+    assert "no replacement recorded" in text
+    assert "considering MONDO_0021001" in text
+    assert "replaced by" not in text
+
+    bare = client.trait("MONDO_0010582")
+    assert bare.state == "obsolete" and bare.replaced_by is None
+    assert str(bare).endswith("is obsolete with no replacement recorded")
+
+    successor = client.trait("EFO_0001645")
+    assert "considering" not in str(successor)
+
+
 def test_a_current_trait_is_silent() -> None:
     status = _ontology().trait("EFO_0004340")
     assert status.state == "current"

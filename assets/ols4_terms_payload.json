@@ -54,5 +54,38 @@
         }
       ]
     }
+  },
+  "MONDO_0034028": {
+    "_embedded": {
+      "terms": [
+        {
+          "iri": "http://purl.obolibrary.org/obo/MONDO_0034028",
+          "label": "obsolete symptomatic form of hemochromatosis type 1",
+          "short_form": "MONDO_0034028",
+          "obo_id": "MONDO:0034028",
+          "is_obsolete": true,
+          "term_replaced_by": null,
+          "annotation": {
+            "consider": [
+              "http://purl.obolibrary.org/obo/MONDO_0021001"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "MONDO_0010582": {
+    "_embedded": {
+      "terms": [
+        {
+          "iri": "http://purl.obolibrary.org/obo/MONDO_0010582",
+          "label": "obsolete diabetes insipidus, neurohypophyseal type, X-linked inheritance",
+          "short_form": "MONDO_0010582",
+          "obo_id": "MONDO:0010582",
+          "is_obsolete": true,
+          "term_replaced_by": null
+        }
+      ]
+    }
   }
 }
