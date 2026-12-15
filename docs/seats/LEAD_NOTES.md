@@ -61,6 +61,18 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-15 17:09 UTC (session 26bdb2c7, back after the machine's maintenance shutdown; the person away): supersedes every
+  line below for what is next.** D's raw build 6270d0e0, QC f595d5c2 (an indel term counting the ALT gets `ref`/`alts`;
+  the stale ClinVar docstring), both on `build/rm542`, pushed; **accept running** (`data/interim/accept-pieceD.out`).
+  The pm answered (zulip 650449071) with the order: D accepted → **RM553 + RM554 in one Codex build** (item written,
+  overlay 2ee6900, `lead/rm542/rm553-554-item.md`; the pm sized both into 0.12, never a known issue) → piece E (E1 the
+  example by hand, E2 the docs by Codex) → RM542 onto `cut/0.12`, release record re-measured, network gates → dists to
+  the maintainer (0.12 is a tic minor: theirs to publish). **ClinVar on the hub checked: 27 of 27 files match** the
+  local build (desk #698 done by the person; its three raw source inputs are not published by design). Kit pin moved to
+  v0.1.383 (vendored triage tools unchanged). `ftp.ebi.ac.uk:443` still refused at 17:05 UTC. The private overlay's
+  clone now lives in `.worktrees/rm542/data/interim/overlay` (the `/tmp` one went with the reboot). Desk #787 still
+  holds as written; #790 updated with PGS002262.
+
 - **2026-12-14 08:35 UTC (session 26bdb2c7, after a /clear, unattended): piece D's Codex build still running** (watcher re-armed
   on the same log; handoff `~/lead-handoff-2026-12-14g.md` steps 1–4 on exit). **Piece E's item written** (overlay
   290fc7d, `lead/rm542/pieceE-item.md`): the metaPRS paper (PMID 35195259) is in the Catalog as **PGS002262**, the
