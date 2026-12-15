@@ -1,12 +1,11 @@
 # Integrating 0.12 — what changed against the 0.11 surfaces
 
-**Draft.** Opened on the `0.12` branch when RM515 landed the minor's first old-reader break (2026-12-10); § 2 to § 4
-were drafted on 2026-12-12 before review round 2's placement, and the cut finishes the note in the shape of
-[INTEGRATION_0_11.md](history/INTEGRATION_0_11.md), for the same four consumers: **just-dna-registry**, **just-dna-lite**, **just-dna-pipelines** (inside just-dna-lite) and
+Finished at the 0.12.0 cut (2026-12-16), in the shape of [INTEGRATION_0_11.md](history/INTEGRATION_0_11.md) and for the
+same four consumers: **just-dna-registry**, **just-dna-lite**, **just-dna-pipelines** (inside just-dna-lite) and
 **just-module-creator**.
 
 **What 0.12 is.** An even minor (features and the maintainer's decisions, RELEASE_CYCLE.md § Tic/tac), scoped in
-ROADMAP_0_12.md: RM489, RM495, RM514 to RM517, and RM519, which joined it, and RM542, a new optional authored table
+[ROADMAP_0_12.md](history/ROADMAP_0_12.md): RM489, RM495, RM514 to RM517, and RM519, which joined it, and RM542, a new optional authored table
 for a multi-SNP prediction model (IrisPlex, S198), which joined it on 2026-12-14 as the last train (D4).
 
 ## 1. The surface delta
@@ -105,9 +104,8 @@ was still open when it landed. No schema moves and no authored column is added.
 - New draft warnings: the method citations left out (links and distinct PMIDs); every panel variant with no
   `studies.csv` row after the run, by reason (every link a method citation; ClinVar links no PMID; links kept that
   wrote no row); and, where roles are missing, the citations kept unjudged, with the rebuild command when the table
-  carries no roles at all. **The hub's ClinVar snapshot carries no roles until the lane is rebuilt with the VCV XML
-  and published**, so until then a draft from it writes the same rows as 0.11, with the "kept unjudged" line
-  and the no-study finding beside them.
+  carries no roles at all. **A ClinVar snapshot pulled before 2026-12-11 carries no roles**: a draft from it writes the
+  same rows as 0.11, with the "kept unjudged" line and the no-study finding beside them. Pull the lane again (§ 2).
 - **The rebuilt hub snapshot, `clinvar_2026-12-08`**, carries the roles (NCBI's weekly 20261208 VCF, `var_citations.txt`
   and VCV XML). Its `release.json` names `builder_version` 0.11.0 because it was built from the `0.12` branch at
   187b021d, before the cut bumped the versions; 0.11.0 cannot build the `assertion_method` column. No reader gates on
@@ -240,15 +238,9 @@ removes it. RM514, RM489, RM516, RM519 and RM526 move no derived row. RM542 adds
 `sources.csv`, and the new `catalog_score_terms.csv`, only for a module that carries a prediction model, which no module
 from 0.11 does.
 
-### Still to write at the cut
-
-- The hub label of the rebuilt ClinVar lane in § 2 and § 3, once desk #698's upload is on the hub.
-
 ---
 
 ## 2. What to change
-
-**Drafted 2026-12-12 on `0.12` before review round 2's placement; the cut re-reads it.**
 
 ### Upgrade order
 
@@ -264,8 +256,9 @@ from 0.11 does.
    moves `artifact.digest` on nearly every module and corrects one value, `members_key`, on a module carrying
    `meta.csv`; a module that wrote a drug with a capital also gets a new `content_signature`. The re-derive answers are
    in § 1 (What a recompile and a re-derive move).
-5. **Per box that drafts panels from the hub's ClinVar snapshot:** `cache pull --only clinvar` once the rebuilt lane
-   is published (RM495 step 3). Until then a draft writes 0.11's rows and says the roles are missing.
+5. **Per box that drafts panels from the hub's ClinVar snapshot:** `cache pull --only clinvar`, which brings
+   `clinvar_2026-12-08` with the citation roles (RM495 step 3). Until a box pulls it, a draft there writes 0.11's rows
+   and says the roles are missing.
 
 ### Changes, by surface
 
@@ -362,8 +355,7 @@ The consumer RM489 (S168), RM495 (S174), RM515 (S186) and RM517 (S188) were buil
 
 ## 4. Known issues
 
-**Drafted 2026-12-12 from both review rounds' sortings.** Each line names the
-`RMn` that carries it. 0.13, the next odd minor, holds the decided fixes (RELEASE_CYCLE § Tic/tac).
+Each line names the `RMn` that carries it. 0.13, the next odd minor, holds the decided fixes (RELEASE_CYCLE § Tic/tac).
 
 From 0.12's review round 1:
 

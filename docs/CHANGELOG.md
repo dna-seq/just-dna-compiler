@@ -41,9 +41,9 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
-## 2026-12-12 — `v0.12.0`: format, compiler, enricher 0.12.0 (a minor, the `0.12` branch)
+## 2026-12-16 — `v0.12.0`: format, compiler, enricher 0.12.0 (a minor, the `0.12` branch)
 
-**Cut on 2026-12-12.** <!-- cut-release: fill -->
+**Cut on 2026-12-16** from `cut/0.12`, after main's patches through RM565 were merged in.
 
 - **Versions and floors (one number per cut):** format 0.12.0, compiler 0.12.0, enricher 0.12.0; floors compiler `just-dna-format>=0.12.0`, enricher `just-dna-format>=0.12.0`, enricher `just-dna-compiler>=0.12.0`, enricher `just-dna-compiler[compat]>=0.12.0`. No third-party floor moved. PyPI's latest at the cut is 0.11.0 for all three.
 - **A module can carry a published prediction model (RM542; the person's D4, D17, D18).** A local model is authored in
@@ -85,7 +85,9 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
   RM521, RM522, RM523 and RM527 (0.13) and RM524 (parked); from round 2, RM528 and RM529 (0.13) and RM530 (parked); carried
   from 0.11, RM506, RM507, RM509, RM511, RM512 and RM513 (0.13), and RM510, RM388 and RM390 (parked); filed since,
   RM531, RM533's rows half, RM536 and RM539 (0.13), and RM545, RM549, RM551 and RM552.
-- **Residuals:** <!-- cut-release: fill -->
+- **Residuals:** each shipped item's are in [ROADMAP_HISTORY § The 0.12 minor](ROADMAP_HISTORY.md#the-012-minor), every
+  one a filed `RMn`. Left half-built and still open: RM533's drafted rows, RM558's and RM559's second repairs, and
+  RM566's public per-page iterator.
 - **Gates at the cut:** <!-- cut-release: fill -->
 
 ## 2026-12-15 — RM550: a reused output directory no longer ships a table the spec dropped (a patch, for 0.12)
@@ -486,7 +488,7 @@ maintainer's, and the tag `v0.11.0` follows it; `0.11` merges into `main` at thi
   RM507, RM509, RM510, and RM511 to RM513, which carry RM502's and RM481's residuals. None returns a wrong answer.
 - **Residuals:** `ROADMAP_0_11.md` closed into [history/](history/ROADMAP_0_11.md); the items' records are in
   [ROADMAP_HISTORY § The 0.11 minor](ROADMAP_HISTORY.md#the-011-minor), each with its `**Residuals**`.
-  [ROADMAP_0_12.md](ROADMAP_0_12.md) holds RM496's supplement search, lists 0.12's items for the pm to size, and keeps
+  [ROADMAP_0_12.md](history/ROADMAP_0_12.md) holds RM496's supplement search, lists 0.12's items for the pm to size, and keeps
   the methylation minor.
 - **Gates at this cut:** CI green at the cut commit (16c0734f: docs, ruff, pytest 3.13 and 3.14; the first run, at
   65c7dd08, failed `ruff format --check` on one conditional from RM502 part 4, fixed in 522abb53, formatting only);
@@ -5063,7 +5065,7 @@ corpus was written — so they were authored that way and nothing could say so.
 
 The corpus is now **13 files and 228 scenarios**, 118 registry-tagged and 110 structural, with 182
 quoted phrases checked against real string literals. **RM149 stays open**: still a draft nobody has
-read, and the second addendum in [ROADMAP_0_8.md](ROADMAP_0_12.md#rm149--expected-behaviour-lives-in-prose-and-the-prose-is-where-two-readers-split)
+read, and the second addendum in [ROADMAP_0_8.md](ROADMAP_0_13.md#rm149--expected-behaviour-lives-in-prose-and-the-prose-is-where-two-readers-split)
 carries the two scoping questions it answered with a measurement — why refusals without a code have no
 registry to walk, and why the phrase check's file scope is right.
 
