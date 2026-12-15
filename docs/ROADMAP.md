@@ -3066,11 +3066,7 @@ the S189 pair through `enrich()` (red on the old code: no conflict, `detail` `No
 row asked as written, the assertion pass's row, a prior `not_found` withdrawn, and an offline lap 2 leaving lap 1's
 bytes. The cut adds `_correction("clinical_assertions.csv", "RM518")` to `DERIVATION_RECORDS`.
 
-**Residuals.** The CIViC refutation and citation legs and the PubMind concordance leg still ask at the recorded
-spelling (PubMind's indel alignment is not established, `pubmind_build`); the public `compare_clin_sig` and
-`verify_clin_sig` take no sequence source. Unfiled: the pm decides whether either is an item. `enrich_clinical_assertions` builds
-its own `SequenceProxy` and takes no sequence source, so offline it asks no right-shifted indel while `enrich --offline
---sequence-uri fasta+file://` does: RM523.
+**Residuals** RM523 · RM570
 
 ## RM521 — the optional ClinVar citation readers let a `duckdb` error escape the drafter after `variants.csv` is committed
 
@@ -3110,6 +3106,9 @@ URI, nor does its command. Offline it therefore asks no right-shifted indel at i
 `enrich --offline --sequence-uri fasta+file://` does. ENRICHER.md states the limit.
 
 **Direction.** One sequence-source parameter shared with `enrich()`, meaning the same thing in both passes.
+
+**Widened (the pm, 2026-12-15).** The public `compare_clin_sig` and `verify_clin_sig` take no sequence source either
+(RM518's residual), so they take the same parameter.
 
 ## RM524 — two hand-kept rosters: the clin_sig miss reasons and the carried warning codes
 
@@ -3315,8 +3314,9 @@ this patch unless the pm takes it.
 named with them, "none starting at it" is said only where none does, and a strand flip is said where
 `strand_flip_explains` establishes it (H63D's `G>C` fits `C/G/T` raw, so no flip is claimed). The anchor advice stays
 for an indel given or no record starting here. Tests on the real GRCh37 overlap payloads at HFE C282Y and H63D
-(recorded 2026-12-12), red on the old note. Residuals: the `RsidRecovery` field, (c), left to the pm as a minor,
-unfiled.
+(recorded 2026-12-12), red on the old note.
+
+**Residuals** RM559
 
 ## RM533 — `clinpgx_draft` skips a three-base deletion ClinPGx spells `del` beside its own reference allele as a lengthless structural allele, and the skip names no rsID
 
@@ -4474,6 +4474,10 @@ and asks only that the two be told apart. RM361's ruling stands.
    text, so a program can tell the two apart. A new outcome is a new member of a set consumers branch on, so the
    pm weighs it against a flag.
 
+**Widened (the pm, 2026-12-15): RM532's leftover field joins repair 2.** `RsidRecovery` gains the dbSNP records that start at
+the position with other alleles, each with its rsID and its alleles, as RM532's note already names them. Records that
+only overlap the position stay in the text. One release then carries every change to that class.
+
 **Meanwhile.** just-module-creator's own `none` text already warns that an unknown contig answers the same way.
 
 **Sized (the pm, 2026-12-15): repair 1 a patch on `main` now, repair 2 in 0.13 as a distinct outcome, not a flag.** A flag beside `none` leaves every consumer that branches on the outcome reading a missing place as a confident absence, the defect itself; a new outcome (`place_unknown`, carrying the service's error text) makes the two states two answers, and its old-reader break (a new member of a set consumers branch on) is named in INTEGRATION_0_13, as 0.11 named its one new closed member.
@@ -4797,6 +4801,20 @@ offline, and once more with `--rederive`.
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
 
+
+## RM570 — the CIViC and PubMind legs ask about a right-shifted indel at its recorded spelling, so a record filed at the leftmost one reads as absent
+
+**Severity** low · **Status** open — **a minor, 0.13** (RM518's residual, filed by the lead 2026-12-15; placed by the pm
+the same day) · **Owner** pm (the probe), then enricher · *related* RM518, RM523, `@absence-is-weighted-by-the-base-rate`
+
+RM518 asks ClinVar about a right-shifted indel at its leftmost spelling. The CIViC refutation and citation legs and the
+PubMind concordance leg still ask at the spelling the module records. A source that files the variant at another spelling
+then answers "no record", which is what a variant it has never seen also answers, so nobody would report it.
+
+**Direction (the pm).** A probe first, the pm's, run unattended: how CIViC's and PubMind's snapshots spell their indels
+(leftmost or not), and how many a right-shifted row would miss. It decides each leg separately:
+- where the source files indels at the leftmost spelling, ask there;
+- where a source's own spelling is mixed, count the miss and name it, and do not respell.
 
 ## RM7 — Evaluation-output / report-card schema
 
