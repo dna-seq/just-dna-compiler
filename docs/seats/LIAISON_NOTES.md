@@ -2,7 +2,7 @@
 
 The liaison's working state, rewritten to the present before each reset.
 
-## Now (2026-12-14, machine october): open items, in order
+## Now (2026-12-15 22:55 CET, machine october): open items, in order
 
 Re-read 2026-12-15 at the bump: the lock moved thirteen packages, none of the ledgered upstreams (polars 2.2.0, ga4gh.vrs 2.3.3, duckdb held 1.5.6); ours 0.11.0 (polars-bio 0.38.0 `<2.2`, polars 2.2.0, ga4gh.vrs 2.3.3 / 2.4.0a6,
 duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 open, no answer. Daily line for 12-12 posted (649646705).
@@ -54,7 +54,10 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 open, no answer. Dai
    `docs/UPSTREAM_RELEASE_0_10_from_just-dna-compiler.md` (its lock on 0.9.0 at 85a04e5); longevity-loci through
    desk-winternewt/secretary and the embassy (647534812). 0.10.0 floors polars `>=1.42`, so polars-bio's cap blocks no
    one's upgrade. Forward any answer to lead and pm.
-8. **polars-bio** caps `polars<2.2` (0.38.0, re-read 2026-12-10 on PyPI, polars still 2.2.0; our lock is on 2.2.0 since that day): just-dna-lite and just-vcf hold on polars 2.1 until it
+8. **polars-bio's x86_64 wheels need AVX2** (`-Ctarget-cpu=skylake`, polars ledger, 58bf884c, 69ffa2ed): filed as
+   biodatageeks/polars-bio#533 by just-vcf's upstream liaison on the person's word, 2026-12-15, open; just-vcf builds no
+   workaround. Not ours (we import none); re-read #533 and the flag at each polars-bio release.
+   **polars-bio** caps `polars<2.2` (0.38.0, re-read 2026-12-10 on PyPI, polars still 2.2.0; our lock is on 2.2.0 since that day): just-dna-lite and just-vcf hold on polars 2.1 until it
    widens; re-read at each polars-bio release. just-vcf's upstream liaison waits for polars-bio too.
 9. **No-AVX2 check recipe** (whale, an Ivy Bridge Xeon, needs `[compat]`): `apt-get download qemu-user`, `dpkg-deb -x`
    into the scratchpad, `qemu-x86_64 -cpu IvyBridge` (control: AVX2/BMI2/FMA SIGILL). Run QEMU inside
