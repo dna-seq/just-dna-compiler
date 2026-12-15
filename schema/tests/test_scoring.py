@@ -271,7 +271,10 @@ def test_shown_meta_key_omits_only_the_absent_phenotype() -> None:
 
 
 @pytest.mark.parametrize(
-    "example", sorted(p.parent for p in EXAMPLES.glob("*/meta.csv")), ids=lambda p: p.name
+    "example",
+    # A module that carries a model authors 0.12 tables, so its identity moves with them by design.
+    sorted(p.parent for p in EXAMPLES.glob("*/meta.csv") if not (p.parent / "model_terms.csv").is_file()),
+    ids=lambda p: p.name,
 )
 def test_unscored_reference_keeps_its_published_content_signature(
     example: Path,

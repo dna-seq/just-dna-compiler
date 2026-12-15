@@ -33,6 +33,7 @@ from just_dna_compiler.compiler.parquets import (
     cell_fact,
     withhold_reproduced_loci,
 )
+from just_dna_compiler.compiler.positional import _POSITIONAL_TABLE_CSVS
 from just_dna_format.resolution import ResolutionRow
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
@@ -112,10 +113,19 @@ def _rows(path: Path) -> list[dict[str, str]]:
 
 
 def _examples_with_a_table() -> list[Path]:
+    """Examples whose `resolution.csv` the withhold can reach.
+
+    A `model_terms.csv` row states `ref` only on an indel, so an SNV term's cells never rebuild its
+    locus and its `resolution_loci` is always carried. An example positioned by that table alone
+    would make the round-trip half vacuous, which its own control asserts against.
+    """
+    reachable = (_POSITIONAL_TABLE_CSVS - {"model_terms.csv"}) | {"variants.csv", "studies.csv"}
     found = sorted(
         d
         for d in _EXAMPLES.iterdir()
-        if (d / "module_spec.yaml").is_file() and (d / "resolution.csv").is_file()
+        if (d / "module_spec.yaml").is_file()
+        and (d / "resolution.csv").is_file()
+        and any((d / name).is_file() for name in reachable)
     )
     assert found, f"no reference example under {_EXAMPLES} carries a resolution.csv"
     return found

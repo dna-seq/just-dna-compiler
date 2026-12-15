@@ -3793,16 +3793,16 @@ Analytic HWE references for eligible local and bound scores are regenerated on c
 Catalog terms during `enrich`, verifies the build, transport checksum and optional author pin,
 and commits the Catalog and per-score licence rows with the table. It reports unsupported scores
 individually. The frequency pass compares identifiable authored and Catalog scoring alleles
-with gnomAD. The live two-score acceptance probe is written and has not run: `ftp.ebi.ac.uk` refused
-HTTPS from the lead's machine from 07:16 UTC while its HTTP answered, and HTTPS-only is not relaxed for it.
+with gnomAD. The live acceptance tests (PGS000001, PGS000010 and the two-allele PGS000007) passed on 2026-12-15,
+once `ftp.ebi.ac.uk` answered HTTPS again after refusing it intermittently since 2026-12-14; the client's retry
+carried the reference example's fetch through one refusal.
 
 **Residuals** — A wider Catalog term key is needed to represent distinct alleles at one position.
 There is no PGS cache lane or local-file input for an air-gapped author. Piece D owns the PRS
 drafter. Piece E owns the guides and IrisPlex reference example. A frequency comparison with no
 identifiable allele, placement or usable global counts is withheld, including the counted REF at
 a multiallelic site. Training-cohort matching and strand inference are outside this comparison.
-The live PGS acceptance probe, reference-corpus remeasurement and release-record reconciliation
-remain for the cut. The NR `weight_type` warning and the per-score counts (`hm_match_pos=False`,
+Reference-corpus remeasurement and release-record reconciliation remain for the cut. The NR `weight_type` warning and the per-score counts (`hm_match_pos=False`,
 missing `other_allele`) fire only on a lap that fetches: the stored table keeps no `weight_type`, so a
 second `enrich` over the same module is silent (lap-stability; a residual to file). The format’s introductory PGS module docstring still describes the older
 declaration-only path. C1 withholds analytic summaries outside the finite double range.
@@ -4361,8 +4361,9 @@ many sites still count dependent dosages and withholds the analytic reference. T
 counted-allele correction and the local model’s one-term-per-placed-locus rule still apply. Tests round-trip
 both the pristine two-allele score and an override, and pin the six-slot `jdf1` vector.
 
-**Residuals** The live PGS000007 acceptance test awaits a network-enabled run. An analytic reference
-with multinomial covariance is deferred until a consumer requests it.
+The live test materialized PGS000007 on 2026-12-15.
+
+**Residuals** An analytic reference with multinomial covariance is deferred until a consumer requests it.
 
 ## RM554 — the NR and per-score count lines of a Catalog materialization fire only on a lap that fetches
 
