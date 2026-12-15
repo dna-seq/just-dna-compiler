@@ -42,6 +42,14 @@ Rules for this build:
   that release and name any gap in your report.
 - A new warning code needs a scenario in `features/` (`schema/tests/test_feature_corpus.py` fails without one) and a
   pinned fragment of its text (`@warning-text-is-api`, `@warning-code-names-the-finding`).
+- **A new member of a closed vocabulary is an old-reader break** (a warning code, a check, an outcome), even where the
+  table that uses it is itself new: add its row to the release's `docs/INTEGRATION_*.md` old-reader breaks and correct
+  the member count in `docs/SCHEMAS.md` (`schema/tests/test_old_reader_breaks.py` and
+  `test_schemas_vocabulary_roster.py`, which need no socket: run both). This holds even if the item says otherwise.
+- **Every new public name is documented** in its tier reference, a property or method included
+  (`schema/tests/test_new_public_names.py`: run it).
+- Where the worktree has `.github/scripts/key_type_gate.py`, run `uv run python .github/scripts/key_type_gate.py`
+  before you report: CI runs it, it needs no socket, and it must say 0 errors.
 - A new authored field declares its first release (`@a-generic-refusal-cannot-name-its-own-cause`).
 - Every warning or refusal text the enricher emits is registered in `enricher/tests/emitted_texts.py` (RM469; the walk
   `enricher/tests/test_every_new_text_is_pinned.py` holds the two equal): a text you add, reword or remove changes its

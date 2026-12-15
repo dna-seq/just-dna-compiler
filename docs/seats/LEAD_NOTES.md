@@ -4,6 +4,15 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## Retro items
 
+- **From the retro of 2026-12-14 (desk #831, findings only; the lead's own work, no question):**
+  - the brief preamble's closed-member, public-name and key-type-gate lines: **done** 2026-12-15;
+  - `unattended`, 30 min: `codex-build.sh accept` writes a last line `accept exit N`, takes an OUT, starts detached by
+    itself and has a `wait`. Never edit the script while an accept runs (sh reads it as it goes);
+  - `unattended`, 1 h: before merging a change to the format's keys or parquets, compare every reference example's
+    whole manifest before and after, not `content_signature` alone (RM543's note was wrong for three modules);
+  - `unattended`, 2 h: a filing script for an `RMn`: the entry before `## Not format scope`, its RM_TOC row;
+  - habits: one full report at a stretch's end, three lines before it; a failed network probe repeated (five tries)
+    before it is called down.
 - **Habits from the retro of 2026-12-13 (desk #786), the lead's own, no question:** read the script a command runs
   (its credential handling above all) before handing the command to the person; read a conflicted merge's message
   (`git log -1 --format=%B`) before pushing it; stamp a notes entry from `date -u`, never from memory; a wake that

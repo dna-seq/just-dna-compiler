@@ -14,3 +14,4 @@
 - 2026-12-10: 0.11.0 published and tagged; all 0.12 items built and merged (RM489, RM495, RM514-RM517, RM519, RM520); ClinVar rebuilt with the VCV roles for the hub.
 - 2026-12-11: 0.12 review round 1 ran; its blockers O1 and C1 and the patches RM525 and RM526 landed; round 2 began.
 - 2026-12-13: 0.12 cut held for the ClinVar upload; kit pin moved to v0.1.372; D3 recorded (the lead publishes patch and tac minors); helped the person through the registry's 0.38.0 publish.
+- 2026-12-14: 0.12 took its last item, published polygenic scores (RM542): tables, checks, the Catalog fetch and the supplement drafter built; gene-symbol keys (RM543-RM547) landed on the cut branch; the person left at 03:52 UTC.
