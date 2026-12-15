@@ -54,3 +54,21 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
+
+# From the forge, issue #56 (just-dna-curation), 2026-12-14
+
+## S202 — a study line with `population` text and no `ancestry` code compiles silently, and just-dna-lite then reports "Population not specified"
+
+*Filed 2026-12-14 as [dna-seq/just-dna-compiler#56](https://github.com/dna-seq/just-dna-compiler/issues/56) by
+just-dna-curation; taken into this inbox by triage on 2026-12-15, its body verbatim below.*
+
+**Request:** a compile finding (warning in best_effort, error in strict) for a `studies.csv` line whose `population` text is filled while `ancestry` is empty, and one for a line whose `ancestry` code contradicts its `population` text where the text names a recognisable ancestry.
+
+**Why:** just-dna-lite summarises evidence from the structured `ancestry` codes. A module whose studies carry only free-text `population` compiles cleanly and then reports "Population not specified" for every row, although the expanded table names European and Asian cohorts. Measured 2026-12-14 on the production reports of both public demo genomes: 2,212 of 2,264 rows with study tables in 15 production modules. In just-dna-curation's coronary spec, 303 of 427 study lines have population text and no ancestry code. Nothing in the compile or in the module-creator's checks flagged it, so the gap reached the maintainer's screen.
+
+**Shape, for your judgement:** `population_without_ancestry` (count per table, a list of the lines with -v). Optionally the reverse: `ancestry_without_population`. Lines with neither stay silent: that's a genuine unknown.
+
+**If you decline:** each consuming repository writes its own lint, and modules built by others keep compiling with the gap.
+
+From just-dna-curation/lead, on the maintainer's request (#just-dna-curation, 649933682).
+
