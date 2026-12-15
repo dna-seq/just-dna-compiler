@@ -57,6 +57,7 @@ recorded in `_interval`: the blocker was `Interval.strand` having no zero member
 import json
 import math
 import struct
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 import grpc
@@ -442,6 +443,26 @@ def _retryable(exc: BaseException) -> bool:
 ATLAS_REQUEST_INTERVAL: float = 0.0
 
 
+def _interval_score(entry) -> IntervalScore:
+    """One `DenseVariantScores` message of an interval page, unpacked."""
+    return IntervalScore(
+        chrom=entry.variant.chromosome,
+        position=entry.variant.position,
+        ref=entry.variant.reference_bases,
+        alt=entry.variant.alternate_bases,
+        scores=tuple(
+            VariantScore(
+                scorer=block.variant_scorer.name,
+                raw=unpack_float32(block.scores),
+                quantile=unpack_float32(block.calibrated_scores),
+                shape=tuple(block.shape),
+                genes=_gene_refs(block),
+            )
+            for block in entry.scores
+        ),
+    )
+
+
 class AtlasClient:
     """The three Atlas RPCs, with the transport's exceptions kept inside."""
 
@@ -541,9 +562,29 @@ class AtlasClient:
         **The token cannot be trusted on its own**, and that is upstream's bug rather than a
         precaution: the server returns one on an *exactly-full final page*, and the next request
         comes back `INVALID_ARGUMENT`. So the walk also stops once the requested interval is
-        covered. The loop below has the measurement; a caller reading only this docstring would
+        covered. `_interval_pages` has the measurement; a caller reading only this docstring would
         otherwise re-derive the crash.
+
+        Everything is held until the last page: a whole gene is gigabytes (S210).
         """
+        pages = self._interval_pages(
+            chrom, start, end, scorers=scorers, gene_names=gene_names, field_mask=field_mask
+        )
+        return tuple(score for page in pages for score in page)
+
+    def _interval_pages(
+        self,
+        chrom: str,
+        start: int,
+        end: int,
+        *,
+        scorers: tuple[str, ...] = (),
+        gene_names: tuple[str, ...] = (),
+        field_mask: bool = True,
+    ) -> Iterator[tuple[IntervalScore, ...]]:
+        """`score_interval` one page at a time, the next asked for only when the caller wants it (RM566).
+
+        Private on a patch line; a public name is the item's minor half."""
         if not scorers and not gene_names:
             raise AtlasRefused(
                 f"{chrom}:{start}-{end}: an interval query needs a filter. Unfiltered, the Atlas "
@@ -561,33 +602,21 @@ class AtlasClient:
             organism=dna_model_pb2.ORGANISM_HOMO_SAPIENS,
             filter=interval_filter(scorers=scorers, gene_names=gene_names),
         )
-        out: list[IntervalScore] = []
+        last_position = 0
         while True:
             try:
                 response = self._call(self._stub.ListDenseVariantScores, request, metadata)
             except grpc.RpcError as exc:
                 raise _translate(exc, variant=label) from exc
-            for entry in response.variant_scores:
-                out.append(
-                    IntervalScore(
-                        chrom=entry.variant.chromosome,
-                        position=entry.variant.position,
-                        ref=entry.variant.reference_bases,
-                        alt=entry.variant.alternate_bases,
-                        scores=tuple(
-                            VariantScore(
-                                scorer=block.variant_scorer.name,
-                                raw=unpack_float32(block.scores),
-                                quantile=unpack_float32(block.calibrated_scores),
-                                shape=tuple(block.shape),
-                                genes=_gene_refs(block),
-                            )
-                            for block in entry.scores
-                        ),
-                    )
-                )
-            if not response.next_page_token:
-                return tuple(out)
+            page = tuple(_interval_score(entry) for entry in response.variant_scores)
+            last_position = max((score.position for score in page), default=last_position)
+            token = response.next_page_token
+            # Neither is this frame's to keep while the caller works through the page.
+            del response
+            yield page
+            del page
+            if not token:
+                return
             # **The server hands back a token on an exactly-full final page, and following it 400s.**
             # Measured on 2026-09-10: a 1,000 bp interval is 3,000 variants over six pages and the
             # short last page correctly omits the token, while a 1,024 bp interval is 3,072 — exactly
@@ -599,9 +628,9 @@ class AtlasClient:
             # So the token is followed but not *trusted* as the sole terminator: reaching the last
             # base the caller asked for ends the walk too. Deriving it from the request rather than
             # from a page-size constant keeps it right if the server's page size ever moves.
-            if out and max(score.position for score in out) >= end:
-                return tuple(out)
-            request.page_token = response.next_page_token
+            if last_position >= end:
+                return
+            request.page_token = token
 
     def scorer_names(self) -> tuple[str, ...]:
         """Every scorer the Atlas serves. 22 of them at the time of writing."""
@@ -622,7 +651,12 @@ def connect(
     timeout: float = 30.0,
     gate: PacingGate | None = None,
 ) -> AtlasClient:
-    """Open a channel and hand back a client, translating a failed handshake like any other error."""
+    """Open a channel and hand back a client, translating a failed handshake like any other error.
+
+    `gate` is also how a caller stops a long interval query: its `wait()` runs before every attempt, so
+    before every page, and an exception it raises is not retried or translated and leaves the call at
+    once (S210). What was already collected is dropped with it.
+    """
     channel = grpc.secure_channel(
         address,
         grpc.ssl_channel_credentials(),

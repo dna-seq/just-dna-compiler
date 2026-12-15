@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 07:23 UTC (C1 accepted, C2 building; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-15 19:35 UTC (RM542 landed on cut/0.12; the cut's records and the pm's example next). Diary: LEAD_DIARY.md
 
 ## Retro items
 
@@ -69,6 +69,38 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   Sent to the seat-builder for LEAD.md and LIAISON.md.
 
 ## In flight
+
+- **2026-12-15 19:52 UTC (session 040e55ab, the person present): supersedes every line below for what is next; their "At the cut" lists still stand.**
+  The chained accept of the entry below never ran (exit 2: `codex-build.sh` takes its root from where it starts, so start it from
+  the main checkout). **Restarted 20:40 CET** on dc998b9a, `.worktrees/rm542-e1/data/interim/accept-cut.out`, last line `accept exit N`;
+  accept on 4cb65f55 finished green. **Release sweep running** at dc998b9a, BEFORE = the published 0.11.0 wheels under the cut lock's
+  third-party versions: `.worktrees/012-cut/data/interim/sweep-0.12.0-dc998b9a/` (`run.out`, `gate.txt`, `measurement.json`).
+  `metaprs_cad` does not compile under 0.11.0 (new tables), so the 0.12.0 record lists it as unmeasured; hirisplex will need the same.
+  **The pm's example arrived** (overlay `pm/surveys` 20c7be6). My corrected copy is `.worktrees/012-cut/data/interim/hirisplex-draft/`
+  (licence row, description, README's sources; coefficients checked against the workbook). Copy it into `reference_examples/hirisplex/`
+  only after the sweep ends, then re-run `enrich` and `close` (the description moved the hash), `compile --strict`, reverse and
+  recompile, and REFERENCE_EXAMPLES. Asked the pm (650496512) what supports `EAS` in the hair models' training ancestry; no source: `EUR`.
+  Then withdraw the ask on issue #55. **polars-bio without AVX2:** just-vcf implements it (the person, 2026-12-15: "I suggest just-vcf
+  implements the solution, we reuse their import"); facts sent to just-dna-lite's lead (650494683). Whether an upstream issue is posted
+  waits on the person's word.
+
+- **2026-12-15 19:35 UTC (session 74020e31): supersedes every line below for what is next; their "At the cut" lists still stand.**
+  **RM542 is landed on `cut/0.12`** (02696bcb, after main was merged in at fe6650c1), with RM553, RM554, the metaprs_cad
+  example and the guides; `cut/0.12` head dc998b9a, pushed. `build/rm542` (0e321b92) passed its full suite (10291 passed,
+  4cb65f55), format and key types; E2 was Codex's, reviewed. **My review error, fixed in dc998b9a:** I cut Codex's
+  "withhold published references below full coverage" as a rule no reference states; it is D12/D14, and SCHEMAS lacked it.
+  Look in `docs/DECISIONS.md` before calling a guide's sentence an invented rule.
+  **Running:** the docs step of accept on 4cb65f55, then a chained full accept on dc998b9a in `.worktrees/rm542-e1`
+  (`data/interim/chain-cut2.sh` → `data/interim/accept-cut.out`, last line `accept exit N`).
+  **The eye-colour example is the pm's now** (650484968, D18): HIrisPlex's eye, hair and shade models from Walsh 2014's
+  supplement, drafted outside the repository, handed to me to land; skin has no published intercepts. I asked (650491449)
+  for the eye half first, compiled with `cut/0.12`. The request for numbers on issue #55 is moot: say so there when it lands.
+  **Next, in order:** (1) the cut's records on `cut/0.12`: fill the CHANGELOG v0.12.0 entry (RM542's bullet, the old-reader
+  breaks, residuals, gates), INTEGRATION_0_12's gaps and "Still to write at the cut", CLAUDE.md's INTEGRATION_0_12 row,
+  `RELEASE_RECORDS["0.12.0"]` re-measured by the sweep against the published 0.11.0 wheels, DERIVATION_RECORDS, RM553's
+  deferred residual given a home; (2) land the pm's example; (3) main merged in again (RM559 and later patches), a last
+  full accept; (4) the network gates; (5) dists, then the maintainer publishes.
+  `.worktrees/rm542` can be unlocked once accept is green; `rm542-e1` after the chained run.
 
 - **2026-12-15 18:42 UTC (session 26bdb2c7): supersedes every line below for what is next; their "At the cut" lists still stand.**
   `build/rm542` head 4cb65f55, pushed: D accepted; **RM553 + RM554** built (6c85110c), QC'd (e3a528c1, a9b75724);

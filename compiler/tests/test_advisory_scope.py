@@ -15,14 +15,19 @@ a *true* advisory, which is the same defect facing the other way.
 
 from pathlib import Path
 
+from just_dna_compiler.compiler.load import _CITING_TABLE_KINDS
 from just_dna_compiler.draft import DRAFTABLE, authored_field_names
 from just_dna_compiler.hints import (
     REDUNDANCY_BEARING,
     REDUNDANCY_BEARING_TABLES,
+    describe_table,
     inspect_rows,
 )
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
+
+#: Every table beside `studies.csv` whose citations the literature pass reads.
+_CITING_CSVS = tuple(name for name, _model in _CITING_TABLE_KINDS)
 
 _UNSCOPED_REASON = "would make the check vacuous"
 _SCOPED_REASON = "does not read"
@@ -110,6 +115,50 @@ def test_clin_sig_on_variants_keeps_the_original_reason() -> None:
     assert message is not None
     assert _UNSCOPED_REASON in message
     assert _SCOPED_REASON not in message
+
+
+# ── the same cell on the other surface: `describe_table` (S211) ──────────────────────────────────
+
+
+def test_describe_table_names_a_checker_only_where_it_reads_the_table() -> None:
+    """Every (table, column) pair: the checker as it is where it reads the table, else the scoped sentence.
+
+    `describe_table` printed the bare checker on every table, so it said ClinVar was compared with a
+    `heteroplasmy.csv` cell while `inspect_rows` said nothing compares it.
+    """
+    scoped = set()
+    for csv_name in DRAFTABLE:
+        for entry in describe_table(csv_name)["columns"]:
+            column, reason = entry["name"], entry["redundancy_bearing"]
+            checker = REDUNDANCY_BEARING.get(column)
+            scope = REDUNDANCY_BEARING_TABLES.get(column)
+            if checker is None:
+                assert reason is None, (csv_name, column)
+            elif scope is None or csv_name in scope:
+                assert reason == checker, (csv_name, column)
+            else:
+                assert reason.startswith(f"{checker} does not read {csv_name}"), (csv_name, column)
+                scoped.add((csv_name, column))
+    assert {("heteroplasmy.csv", "clin_sig"), ("diplotypes.csv", "evidence_level")} <= scoped
+
+
+def test_both_surfaces_give_one_sentence_for_one_cell() -> None:
+    message = _advisory("heteroplasmy.csv", _head("mt_heteroplasmy", "heteroplasmy.csv"), "clin_sig")
+    (entry,) = (e for e in describe_table("heteroplasmy.csv")["columns"] if e["name"] == "clin_sig")
+    assert message is not None and message.endswith(entry["redundancy_bearing"])
+
+
+def test_a_doi_off_studies_says_the_one_question_still_asked_of_it() -> None:
+    """RM349 looks up a DOI-only row's DOI on every citing table, so a bare "nothing" would be false."""
+    for csv_name in _CITING_CSVS:
+        (entry,) = (e for e in describe_table(csv_name)["columns"] if e["name"] == "doi")
+        assert "Crossref" in entry["redundancy_bearing"] and "pmid=NONE" in entry["redundancy_bearing"], (
+            csv_name
+        )
+    carriers = {name for name, model in DRAFTABLE.items() if "doi" in authored_field_names(model)}
+    assert carriers == {"studies.csv", *_CITING_CSVS}, (
+        "a doi column on a table the literature pass does not read"
+    )
 
 
 # ── the advisories that must NOT be scoped ───────────────────────────────────────────────────────

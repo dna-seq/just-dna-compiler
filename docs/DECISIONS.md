@@ -237,3 +237,31 @@ ships. The pm reads this as before the cut (a test of the release) and as desk #
 published coefficients from open-access reprints that agree to the digit and checks each counted allele against the
 forward strand; if a safety filter stops that run, the numbers come from just-dna-curation with their source table
 (option 3). Rejected: the default, IrisPlex left unbuilt in 0.12 with only made-up multinomial fixtures.
+
+## D18 — 0.12's eye-colour example is HIrisPlex's three models from Walsh 2014's supplement; the skin model cannot be carried (2026-12-15)
+
+The person gave the pm the HIrisPlex-S papers (`~/Documents/HirisPlexS/`) and said: "make the module from
+HirisplexS (skin, eyes, hair)". Two findings decided its shape, so this records what 0.12 ships and why the third
+model is absent. **Eye, hair and hair shade:** the parameters are published in full in Walsh 2014's Supplementary
+Table 3 (PMID 24528593, the authors' own Excel tool, served openly by Elsevier's CDN), an intercept and a
+coefficient per variant per class for all three models. They are authored as three `model_terms.csv` models with
+`link=multinomial_logit` and checked by reproducing the authors' own published predictions. **Skin:** Walsh 2017
+(PMID 28500464, CC BY) publishes the 36 variants' beta coefficients per class but no intercepts, saying only that
+"the α and β for each SNP were derived from the full set of 1423 individuals"; the webtool computes skin
+server-side and publishes nothing. Without the five intercepts the equations cannot be evaluated, and a module may
+not invent them. So the skin half is not carried in 0.12, and the gap is filed for the pm to pursue with the
+authors. Rejected: fitting the missing intercepts to the webtool's answers, which would publish numbers no paper
+states and which the tool's manual reserves. This fulfils D17: the example is compiled before the cut.
+
+## D19 — the gene-expression lookup is a new lane from GTEx release 8, not a wider Open Targets lane (2026-12-15)
+
+The person, on desk [#816](https://github.com/fogbank-isles/desk/issues/816): "A: 2", with a link to
+[GTEx's data licence page](https://gtexportal.org/home/license). So RM555 builds a lane from GTEx v8's own files: the
+significant variant–gene pairs per tissue, and the files that rebuild which variants GTEx tested in each tissue. Why:
+the consumer has to tell "tested, moves no gene" from "nobody tested it", and only GTEx v8's open files can say it (of
+the 171 Longevity Map variants: 97 with an effect, 36 tested with none, 38 untested). Rejected: widening the
+`opentargets` lane, which finds 73 of them and can never say "tested, no effect"; and GTEx v10, whose open files do not
+rebuild the tested set. What comes with it, read off that licence page by the probe (`docs/probes/RM555_EQTL_LANES.md`,
+b.1): the lane carries GTEx's acknowledgement sentence and a plain notice that release 8 is not the most current data,
+which GTEx asks of anyone who redistributes an older release; the page names no standard licence and says nothing of
+commercial use, so that stays unknown, which warns and never gates.

@@ -4418,7 +4418,8 @@ both the pristine two-allele score and an override, and pin the six-slot `jdf1` 
 
 The live test materialized PGS000007 on 2026-12-15.
 
-**Residuals** An analytic reference with multinomial covariance is deferred until a consumer requests it.
+**Residuals** RM568: an analytic reference for such a score needs the covariance of its two counts; parked until a
+consumer requests it.
 
 ## RM554 — the NR and per-score count lines of a Catalog materialization fire only on a lap that fetches
 
@@ -4490,7 +4491,13 @@ eQTL half is downloaded and dropped. Two routes follow, for the pm:
 
 **Sized (the pm, 2026-12-14): the even minor after 0.12, a probe first, the route chosen by what it measures.** A new or widened cache lane is a feature, so tic/tac sends it to an even minor; it changes no format surface, so 0.12 owes it nothing. Neither route is picked on paper, because the two give different objects and the deciding fact on each side is unmeasured. The probe (the pm's, unattended, before the even minor opens) answers four things and is filed under `docs/probes/`: (a) the size of the molQTL half of Open Targets' `credible_set` kept with gene and biosample, and whether any Open Targets dataset says which variants a study tested; (b) GTEx's open-access terms, read whole, and the size of its significant-pairs files and of the per-tissue tested-variant set, for v10 beside the reporter's v8; (c) the reporter's 171 Longevity Map variants placed against both, so the coverage difference is a number; (d) which route can tell not-tested from none (the first must above). **Default after the probe: route 1**, widening `opentargets`, unless the probe shows it cannot say tested-and-null for the reporter's variants and GTEx can, at a size and under terms the lane can hold; then route 2, on v10, with v8 only if its terms or the reporter's comparison need it. A result where each side loses something the consumer named goes to the desk with both numbers.
 
-**Probe (the pm, 2026-12-15, `docs/probes/RM555_EQTL_LANES.md`): each route loses something the consumer named, so the route is on desk [#816](https://github.com/fogbank-isles/desk/issues/816), default route 2 on GTEx v8.** No Open Targets dataset records what a study tested, so route 1 cannot say tested-and-null for any variant; widening it costs ≈0.74 GB (eQTL) to ≈1.34 GB (all molQTL), inferred from three parts. GTEx v8's tested set rebuilds offline from open files (the MAF ≥ 0.01 variant list and the eGenes files, ±1 Mb of the TSS; `num_var` reproduced for all 1,207,976 gene×tissue rows), at 1.43 GB of significant pairs plus 186 MB; v10's does not, so the sizing's fallback to v10 fails the first must. Of the 171 Longevity Map variants: route 1 answers 73, route 2 on v8 answers 97 significant, 36 tested-and-null, 38 untested. GTEx publishes no named licence (commercial use unknown: warns, never gates) and asks a redistributor to say the data is not the most current (v11 exists). Placed by alleles, 3 of S199's "not in GTEx" variants are present, so the reporter's rsID keying undercounts. Status: `blocked: desk #816`.
+**Probe (the pm, 2026-12-15, `docs/probes/RM555_EQTL_LANES.md`): each route loses something the consumer named, so the route is on desk [#816](https://github.com/fogbank-isles/desk/issues/816), default route 2 on GTEx v8.** No Open Targets dataset records what a study tested, so route 1 cannot say tested-and-null for any variant; widening it costs ≈0.74 GB (eQTL) to ≈1.34 GB (all molQTL), inferred from three parts. GTEx v8's tested set rebuilds offline from open files (the MAF ≥ 0.01 variant list and the eGenes files, ±1 Mb of the TSS; `num_var` reproduced for all 1,207,976 gene×tissue rows), at 1.43 GB of significant pairs plus 186 MB; v10's does not, so the sizing's fallback to v10 fails the first must. Of the 171 Longevity Map variants: route 1 answers 73, route 2 on v8 answers 97 significant, 36 tested-and-null, 38 untested. GTEx publishes no named licence (commercial use unknown: warns, never gates) and asks a redistributor to say the data is not the most current (v11 exists). Placed by alleles, 3 of S199's "not in GTEx" variants are present, so the reporter's rsID keying undercounts.
+
+**Decided (D19, 2026-12-15, desk #816 answered "2"): route 2, a new `gtex_eqtl` lane on GTEx v8**, in the even minor
+after 0.12. It holds the significant pairs per tissue and the tested set rebuilt from the v8 MAF ≥ 0.01 variant list
+and the eGenes files, so a reader answers significant, tested-and-null or untested. Its licence row carries GTEx's
+acknowledgement sentence and the "not the most current data" notice, with commercial use unknown. The "must settle"
+list above and `docs/CACHE_SURFACE.md` bind the build; nothing waits on the person.
 
 **Meanwhile.** just-dna-lite's report shows Ensembl's prediction only, as S199 says; nothing here changes that until
 a lane ships.
@@ -4832,8 +4839,8 @@ fixed, and nothing compiles before that.
 
 ## RM565 — other `validate` checks read a partly loaded table as whole, and some give an instruction that is wrong while a row is refused
 
-**Severity** low · **Status** open — **a patch, proposed** (proposed by triage 2026-12-15, RM564's residual; the pm sizes
-it) · **Owner** compiler (`validate_spec`) · **Motivating case** RM564's sweep (S209) · *related* RM564
+**Severity** low · **Status** open — **a patch, decided** (proposed by triage 2026-12-15, RM564's residual; sized by the
+pm 2026-12-15) · **Owner** compiler (`validate_spec`) · **Motivating case** RM564's sweep (S209) · *related* RM564
 
 **Measured.** 97 cases, 2026-12-15: each table of each reference example with its first data row refused, against the
 unbroken example. Besides the load error and the two lines any edit brings (a stale attestation, no closure), these
@@ -4858,6 +4865,92 @@ naming for each the tables it reads, and a test that walks the sweep rather than
 
 **Done when** the sweep over every reference example and every authored or derived table shows no finding of absence that
 the unbroken example lacks.
+
+**Sized (the pm, 2026-12-15): a patch on `main`, as proposed.** It removes false findings from a module `validate`
+already refuses and adds nothing a reader has to know: no field, no column, no artifact byte moves. Two bounds keep it
+a patch. It adds no warning code for the withheld check, since a new closed member is a minor and the load error
+already says the row was not read; and it withholds only the absence claim, so what a check found in the rows that did
+load is still reported. The overlay's reachability split is in scope, with a built fixture, since no example reaches
+it. It rides the 0.12 cut only if it lands on `main` first, and never holds it.
+
+## RM566 — `enrich_expression` fetches and holds a whole interval before it tests the row cap, so a run it will refuse costs the full query
+
+**Severity** medium · **Status** open — **a patch, repair 1 built on `main` 2026-12-15, uncut** (triage); repair 2 a minor,
+proposed, the pm sizes it · **Owner** enricher (`atlas_client.AtlasClient`, `expression.enrich_expression`) · **Motivating
+case** S210 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F259) · *related* RM192,
+RM194
+
+**The defect.** `score_interval` follows `next_page_token` to the end and returns one tuple, and `enrich_expression` compared
+`len(out)` with `max_rows` only after it. The reporter's two HFE queries reached 8.9 GB of resident memory about two
+minutes in and were killed. Read from the code and shown with a stub of the RPC: 50 pages fetched for a run whose second
+page passes the cap. The reporter's memory figures were not re-measured against the live service.
+
+**Two repairs, kept apart.**
+1. **The pass, a patch, built.** A private `_interval_pages` yields one page at a time, `score_interval` is its collected form,
+   and the pass filters and tests the cap per page. `out` only grows and holds only rows that would be kept, so the
+   same runs are refused. The message says "at least N rows". A client with only `score_interval` is read as one page.
+   `connect` documents the gate as the way to stop a query between pages, pinned by a test.
+2. **The name, a minor (the reporter's ask).** A public `iter_interval`. The reporter's own dry run no longer queries, so nothing
+   waits on it today.
+
+**Not changed:** a run **under** the cap still holds its kept rows, up to `max_rows`, because the table is sorted and committed
+whole.
+
+**Done when** repair 1's tests hold (they do: `test_a_run_over_the_cap_stops_at_the_page_that_passes_it` and the five beside
+it), and repair 2 is sized.
+
+## RM567 — the HIrisPlex-S skin model cannot be authored: its paper publishes betas and no intercepts
+
+**Severity** low · **Status** open — **a minor, parked on the authors** (filed by the pm 2026-12-15, from D18) · **Owner**
+pm (an outside ask), then whoever authors the module · **Motivating case** the person, 2026-12-15: "make the module
+from HirisplexS (skin, eyes, hair)". The eye, hair and shade models shipped in 0.12's `hirisplex` reference example;
+the skin one could not · *related* RM542 (the table), D17, D18
+
+**The gap, measured.** Walsh S et al., *Global skin colour prediction from DNA*, Hum Genet 2017;136:847-863
+(PMID 28500464, doi:10.1007/s00439-017-1808-5, CC BY) publishes in Table 2 one beta per variant per class for 36
+variants over five classes (very pale, pale, intermediate, dark, dark-black), and in Table 1 each variant's
+coefficient in the fitted glm. It publishes **no intercepts**: §"To describe the final model chosen, the α and β for
+each SNP were derived from the full set of 1423 individuals" states that they exist and prints only the β. Its two
+supplementary files (read 2026-12-15, openly served) are the sample breakdown and the Fitzpatrick scale, neither
+carrying parameters. Chaitanya 2018 (PMID 29753263) cites the model as "Walsh et al., in preparation" and its own
+supplements carry predicted probabilities only. The Erasmus MC webtool computes skin server-side and publishes
+nothing; its manual reserves all rights and names European patent EP2195448 (Google Patents: active to 2027-08-20).
+
+**Corrected 2026-12-15: the printed betas are not the model's own either.** Table 2's footnote says each class "is
+measured as Very Pale versus the rest, Pale versus the rest", and so on, and its caption says "binomial prediction
+categories": five separate one-against-the-rest fits, each with its own p-value. The prediction model is one
+multinomial logistic regression over five classes, which has four sets of coefficients against a reference class. So
+intercepts alone would not complete Table 2 (the reading D18 and this entry first gave); the whole parameter table is
+missing.
+
+**Why nothing here can close it.** The multinomial model cannot be evaluated without its own intercepts and
+coefficients, and no term in `model_terms.csv` may be invented. Fitting them to the webtool's answers would publish numbers no paper states, from a tool whose manual forbids reproduction,
+and against a database larger than any publication describes — so that route is refused, not merely unused.
+
+**The ask, and its gate.** The pm writes to the corresponding authors (walshsus@iupui.edu, m.kayser@erasmusmc.nl,
+the addresses the paper prints) for the final multinomial model's parameter table (the reference class, and for each
+other class its intercept and 36 coefficients, with the allele counted), with permission to carry it in an open module.
+The letter is the person's to approve and send. It unparks when they answer, or when any publication prints that table. Nothing
+in this repository can satisfy the gate on its own, which is why it is parked on an outside party rather than
+scheduled.
+
+## RM568 — a score that weights two alleles at one site gets no analytic mean and SD, since their counts depend on each other
+
+**Severity** low · **Status** open — **a minor, parked until a consumer asks** (RM553's residual, filed by the lead
+2026-12-15) · **Owner** compiler (`analytic_score_references.parquet`) · *related* RM542, RM553, D12, D14
+
+An eligible additive score gets an analytic mean and SD worked out from its terms' allele frequencies, taking each
+term's allele count as independent. Two counted alleles at one site break that: a genome holding two copies of one
+holds none of the other. RM553 lets such a score be bound (PGS000007 to PGS000009 are real ones) and withholds its
+analytic reference, saying how many sites caused it. Its terms are complete and its weighted sum can be computed; only
+the reference distribution is missing.
+
+**The repair.** The mean needs no change, being a sum of expectations. The variance gains a covariance term for each
+pair of counted alleles at one site, `-2 * p1 * p2 * b1 * b2` added twice under Hardy-Weinberg, so the SD needs only the
+frequencies and coefficients already stored. Where either frequency is missing the reference stays withheld.
+
+**Parking condition:** a consumer that shows a multi-allelic Catalog score against a reference distribution. Anyone can
+meet it today, since such scores already bind.
 
 # Not format scope
 

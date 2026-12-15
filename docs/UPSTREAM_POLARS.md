@@ -187,6 +187,23 @@ passed, 124 skipped, 2 failed, no illegal instruction anywhere. Of the two, one 
 emulator and passes natively; the other is the `v0.9.0` tag meeting a main that does not list 0.9.0 yet, and fails
 natively too. Without compat, `import polars` dies there with SIGILL. So nothing else we ship needs AVX2.
 
+### polars-bio's x86_64 wheels are built for AVX2 (2026-12-15)
+
+Found by just-dna-lite on that same server (its S8 to just-vcf): `import polars_bio` dies there with an illegal
+instruction, whichever polars runtime is installed. Not reproduced by this seat. Read live 2026-12-15 19:52Z:
+
+- **Cause, one build flag.** `.github/workflows/publish_to_pypi.yml:206` at tag 0.38.0 (the newest) sets
+  `-Ctarget-cpu=skylake` for the linux x86_64 wheel; `:248` and `:279` do the same for Windows and Intel macOS.
+  `master` says the same, so the next release carries it too.
+- **A baseline build is something they already support:** the Bioconda recipe (0.38.0) unsets `RUSTFLAGS` "for the
+  baseline architecture" (`recipes/polars-bio/build.sh:8-12`).
+- **Upstream has no issue or pull request about it**, by a search for avx2, skylake, illegal instruction, SIGILL,
+  target-cpu and baseline. So there is nothing to upvote or watch.
+
+**Sorted: nothing for us.** No package here imports polars-bio. It stops just-vcf, and just-dna-lite through it, on a CPU
+without AVX2. just-vcf took the workaround (its RM315) and its upstream liaison the request for a baseline wheel, so
+this seat drafts none. Re-read the flag at each polars-bio release.
+
 ## Our pieces that duplicate an upstream feature
 
 None found.

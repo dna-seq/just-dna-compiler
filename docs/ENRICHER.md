@@ -8463,6 +8463,12 @@ the same as a lane being built. A fourth is upstream's: the server returns a `ne
 the one interval width that divides evenly — `score_interval` follows the token but also stops once the
 requested interval is covered.
 
+**`score_interval` holds the whole answer; `enrich_expression` does not** (RM566). The pass reads the interval a page at
+a time, keeps only the rows that pass `--min-score` and are not already recorded, and refuses at the page that takes
+the table over `--max-rows`, so a run over the cap no longer pays for the rest of the gene. A caller stops a query
+between pages through the gate: `connect(api_key, gate=...)` waits on it before every attempt, and an exception raised
+from its `wait()` is neither retried nor translated.
+
 And one that cost a day: `Interval.strand` has **no zero member**. `STRAND_UNSPECIFIED = 0` is the
 proto3 default, so an omitted `strand` goes on the wire as a value the server rejects, reported as a
 bare `INVALID_ARGUMENT` naming no field. Neither the `x-goog-fieldmask` header nor 32 bp chunking was
