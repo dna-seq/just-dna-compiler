@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-15 — S212: the `resolution.csv` orphan warning no longer says that no run removes such rows (text only, on `main`)
+
+The warning told an author to delete rows for variants no table names, because "`enrich` keeps a row it is not asked
+about, so no run removes them". That was false: a plain `enrich` leaves them out of the table it writes, hand-placed
+`source=manual` rows included, and says nothing. The warning now says so, and says to copy out a `manual` row worth keeping,
+since no source gives it back; ENRICHING.md says the same. **A caller matching "Delete those rows" or "no run removes
+them" must move to the pinned phrase, "no table in this module names".** Whether `enrich` should report what it drops, and
+keep a `manual` row, is RM569.
+
 ## 2026-12-15 — S211: `describe_table` no longer names a checker on a table that checker does not read (text only, on `main`)
 
 `redundancy_bearing` on a column of `hints.describe_table` (and `just-dna-compiler describe`) named the column's checker on every

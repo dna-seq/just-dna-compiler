@@ -20,7 +20,9 @@ with no rsID), and writes `resolution.csv` beside the spec.
 The chain is **first-hit-wins**, in this order:
 
 1. **What is already there.** A `resolution.csv` beside the spec is authoritative and never clobbered.
-   A `variant_key` it already covers is skipped entirely.
+   A `variant_key` it already covers is skipped entirely. That holds for variants the module still names:
+   a run that writes the table leaves out the rows of any other, a `source=manual` one included, and does
+   not say so today (RM569). Keep a copy of a hand placement before you take its variant out.
    **So an enricher upgrade that corrects a resolution does not reach a table you already have.** After
    one (RM251 and RM268 are two), run `just-dna-enricher enrich --rederive ./my_module`: it re-asks every
    subject, replaces what was answered, keeps rows it could not re-ask, and reports what changed.

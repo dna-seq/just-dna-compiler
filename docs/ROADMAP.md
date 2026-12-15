@@ -4767,6 +4767,32 @@ frequencies and coefficients already stored. Where either frequency is missing t
 **Parking condition:** a consumer that shows a multi-allelic Catalog score against a reference distribution. Anyone can
 meet it today, since such scores already bind.
 
+## RM569 — a plain `enrich` drops `resolution.csv` rows for variants no table names, hand placements included, and says nothing
+
+**Severity** medium · **Status** open — **a patch, proposed** (proposed by triage 2026-12-15, from S212; the pm sizes it;
+repair 2 changes what a run keeps) · **Owner** enricher (`enrich/orchestration.py`, the assembly loop) · **Motivating
+case** S212 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F268) · *related* RM422
+(the warning whose sentence said the opposite), `@sidecar-authoritative`
+
+**The defect, reproduced.** Offline on `main`, 2026-12-15: `hfe_hemochromatosis` with two rows added to `resolution.csv` for
+variants in no table, rs479744 (`source=ensembl`, `not_found`) and rs4988235 (`source=manual`, `resolved`). One
+`enrich --offline`, exit 0: both gone, and the output names neither. The assembly loop walks the module's subjects and
+nothing else. A machine row can be fetched again; a `manual` row is the author's work and cannot. It also contradicts
+`@sidecar-authoritative`, which says a human row is never clobbered.
+
+**Done already, with S212's answer:** the validator's sentence and ENRICHING.md state what happens.
+
+**Two repairs, kept apart.**
+1. **Say it.** A run that leaves rows out reports how many and which, `manual` ones apart, before the write and under
+   `--rederive` alike. No row moves.
+2. **Keep the `manual` row** (the reporter asks, and leaves it to us). Triage's recommendation is to keep it and drop only the
+   machine rows: the table's own rule is that a human's row stands, and the validator then names it on every run until the
+   author decides. The cost: a placement for a variant the author really deleted stays in `resolution.csv` and in
+   `manifest.derived` until they delete it by hand.
+
+**Done when** the run above names both rows, and rs4988235 is still in the file if repair 2 is taken. A test runs it
+offline, and once more with `--rederive`.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

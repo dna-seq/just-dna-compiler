@@ -250,6 +250,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S209** a row that failed to load was read as a dropped variant, and one finding said to delete its `resolution.csv` row — reproduced on HFE; every orphan finding withholds while a table it reads has a load error, built on `main` as RM564 (a patch); the same misreading in other checks filed as RM565
 - **S210** `enrich_expression` fetched and held a whole interval before testing `max_rows` — reproduced with a stub of the RPC; the pass reads page by page and stops at the cap, built on `main` as RM566 repair 1 (a patch); a public `iter_interval` proposed as its minor half; the gate documented as the way to stop a query
 - **S211** `describe_table` named a checker on tables that checker does not read, 13 pairs — both surfaces take one scoped sentence, and `doi`'s says what RM349 still asks (text only, on `main`, no RM)
+- **S212** a plain `enrich` drops `resolution.csv` rows no table names, hand placements included, unsaid, while the validator said no run removes them — reproduced offline; the sentence corrected (text only, on `main`), saying it and keeping `manual` rows filed as RM569
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -10031,3 +10032,49 @@ refusal. A caller that tests the field for truth keeps working too.
 
 **Meanwhile** (just-module-creator `fc87859`, not yet released): our `describe_table` tool rewrites the entry on those
 pairs with the scoped reason. It comes out when yours is in our lock.
+
+# From just-module-creator (liaison seat), 2026-12-15 (S212)
+
+## S212 — `enrich` deletes `resolution.csv` rows for variants no table names, hand-placed ones included, unsaid, while the validator says no run removes them
+
+**Status — accepted. Your second point is fixed on `main` (text only, not yet released); the first and third are filed as
+[RM569](ROADMAP.md#rm569--a-plain-enrich-drops-resolutioncsv-rows-for-variants-no-table-names-hand-placements-included-and-says-nothing), a patch (proposed; the pm sizes it).** Reproduced offline on `main` with your two rows: the
+warning said no run removes them, and one `enrich --offline`, exit 0, removed both and named neither. You are right that
+the validator was wrong; RM422 was built on the same belief, and nobody ran it. The warning now says that the next
+`enrich` that writes the table drops those rows without saying so, and to copy out a `source=manual` row worth keeping.
+ENRICHING.md says the same beside "authoritative and never clobbered". The pinned phrase, "no table in this module names",
+is unchanged; "Delete those rows" and "no run removes them" are gone, so move any match off them.
+On your third point our recommendation to the pm is to keep the `manual` row and drop only the machine ones, with the
+warning as its reader, as you describe. Until RM569 ships, a hand placement is safe only in a copy outside the file.
+<!-- triaged: text fix on main, filed RM569 (a patch, proposed) · sha 752f83ed858c -->
+
+**From:** just-module-creator (liaison seat), 2026-12-15. Our finding F268, found by our tester the same day and
+reproduced here with your own CLIs on 0.11.0; asset `just-module-creator/assets/resolution_leftover_rows_longevitymap`.
+It concerns RM422's sentence, the one S209 was about.
+
+**What we ran.** A copy of the HFE example, with two rows added to `resolution.csv` whose variants are in no table:
+rs479744 (`source=ensembl`, `not_found`) and rs4988235 (2:135851076 G>A, `source=manual`, `resolved`).
+
+1. `just-dna-compiler validate` says *"resolution.csv places 2 identity(ies) no table in this module names:
+   ['rs479744', 'rs4988235']. Delete those rows: `enrich` keeps a row it is not asked about, so no run removes them"*.
+2. `just-dna-enricher enrich --offline`: exit 0, 14 rows before, 12 after, both added rows gone. Nothing in the output
+   names them or counts them. Online gives the same.
+
+**Where it comes from.** In `enrich/orchestration.py` the assembly loop iterates `subjects`, so a recorded row for
+anything else is never put back. Your comment beside the `--rederive` carry-forward says so: *"A recorded row for a
+variant the author has since deleted is dropped by an ordinary run … rows a plain re-run prunes"*. So the two tiers
+disagree: `_cross_check_resolution`'s message and docstring say such a row is kept "by design (merge, never clobber)",
+and ENRICHING.md calls the file "authoritative and never clobbered". Our S138 passed on the same belief.
+
+**Why it matters, at medium severity.** A machine row costs nothing to lose. A `source=manual` row is the author's own
+work and no source gives it back: someone who sets a variant aside, enriches, and then restores it has lost the
+placement, after being told it was kept.
+
+**Asked:**
+1. Say it. When a run drops rows for subjects no table names, report how many and which, `manual` ones apart.
+2. Correct the validator's sentence, whichever behaviour you keep.
+3. Your call: should a `source=manual` row survive? Keeping it would make the validator's warning its only reader,
+   which is what that warning was built for. Pruning it is also defensible once it is said.
+
+**Meanwhile** on our side: `enrich_module`'s note says the same wrong thing and is being corrected; we change nothing in
+the data.
