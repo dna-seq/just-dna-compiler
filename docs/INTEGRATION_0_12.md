@@ -29,6 +29,7 @@ else.
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `rsid_retracted_but_placed` |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `duplicate_row_by_spelling` |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `match_rate_floor_deprecated` |
+| `VALID_WARNING_CODES` (field binding `warning_code`) | `multiple_counted_alleles_at_site` |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `model_term_strand_ambiguous` |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `scoring_digest_unpinned` |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `scoring_digest_mismatch` |

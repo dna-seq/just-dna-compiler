@@ -3,6 +3,7 @@
 import csv
 import gzip
 import logging
+import re
 import zlib
 from collections import defaultdict
 from collections.abc import Callable
@@ -69,6 +70,21 @@ class CatalogTerms:
     changed: bool = False
 
 
+def _names_a_ratio(weight: str) -> bool:
+    """Whether a free-text `weight_type` names an odds or hazard ratio, which a dosage cannot multiply.
+
+    The Catalog's label is the author's own text (`metaPRS`, `posterior beta`, `weights.HC132`), so
+    an unknown label is not a refusal: the scoring-file format defines `effect_weight` as the additive
+    weight, and the label is reported by name instead (`_report`). Only a ratio, named as one and not
+    under a log, refuses, since an additive sum of ratios is a confident wrong number.
+    """
+    label = weight.casefold()
+    if label in _RATIOS:
+        return True
+    logged = re.search(r"\b(log2?|ln)\b", label) is not None
+    return not logged and re.search(r"\b(odds|hazard) ratio\b", label) is not None
+
+
 def _check_additive_row(cells: dict[str, str]) -> None:
     for flag in _FLAGS:
         value = cells.get(flag)
@@ -127,10 +143,8 @@ def _read_file(stream: TextIO, score: str, build: str) -> tuple[list[CatalogScor
             f"expected {score} on {build}, file names {header.get('pgs_id')!r} on {header.get('HmPOS_build')!r}"
         )
     weight = header.get("weight_type")
-    if weight is not None and weight.casefold() in _RATIOS:
+    if weight is not None and _names_a_ratio(weight):
         raise ValueError(f"ratio weight_type {weight!r}")
-    if weight is not None and weight.casefold() not in _ADDITIVE:
-        raise ValueError(f"unsupported weight_type {weight!r}")
     rows: list[CatalogScoreTermRow] = []
     first_rows: dict[RowKey, int] = {}
     invalid: list[str] = []
@@ -267,6 +281,18 @@ def _report(plan: CatalogTerms, offline: bool, strict: bool, error: type[Excepti
             "%d score(s) report weight_type NR: %s. Using the Catalog effect_weight.",
             len(unknown_weights),
             examples(unknown_weights),
+        )
+    unrecognized = [
+        f"{score} ({r.weight_type})"
+        for score, r in reports.items()
+        if r.weight_type is not None and r.weight_type.casefold() not in _ADDITIVE
+    ]
+    if unrecognized:
+        logger.warning(
+            "%d score(s) report a weight_type this pass does not recognize: %s. "
+            "Using the Catalog effect_weight as the additive weight its scoring-file format defines.",
+            len(unrecognized),
+            examples(unrecognized),
         )
     groups: dict[str, list[str]] = defaultdict(list)
     for score, report in reports.items():

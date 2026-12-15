@@ -4,6 +4,7 @@ import csv
 import gzip
 import hashlib
 import io
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -229,8 +230,10 @@ def test_bad_row_refuses_only_its_score(tmp_path: Path, host: Host, row: dict[st
 
 @pytest.mark.parametrize(
     ("weight", "reason"),
-    [(w, f"ratio weight_type {w!r}") for w in ("OR", "HR", "OR/HR", "odds ratio", "hazard ratio")]
-    + [("Dosage", "weight_type 'Dosage'")],
+    [
+        (w, f"ratio weight_type {w!r}")
+        for w in ("OR", "HR", "OR/HR", "odds ratio", "hazard ratio", "Odds Ratio over expected risk")
+    ],
 )
 def test_refused_weight(tmp_path: Path, host: Host, weight: str, reason: str) -> None:
     host.files[SCORE] = scoring_file(SCORE, [BASE], weight)
@@ -245,6 +248,25 @@ def test_additive_weights(tmp_path: Path, host: Host, weight: str) -> None:
     spec = module(tmp_path)
     run(spec, host)
     assert {r["rsid"] for r in records(spec / TABLE)} == {BASE["hm_rsID"]}
+
+
+# Free-text labels the Catalog serves for scores whose effect_weight is still the additive weight
+# its scoring-file format defines (measured over all 7,037 scores on 2026-12-15; PGS002262 is "metaPRS").
+@pytest.mark.parametrize(
+    "weight",
+    ["metaPRS", "metaGRS", "Inverse-variance weighting", "posterior beta", "weights.HC132", "Dosage"],
+)
+def test_unrecognized_weight_is_additive_and_named(
+    tmp_path: Path, host: Host, weight: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    host.files[SCORE] = scoring_file(SCORE, [BASE], weight)
+    spec = module(tmp_path)
+    with caplog.at_level(logging.WARNING):
+        run(spec, host)
+    assert {r["rsid"] for r in records(spec / TABLE)} == {BASE["hm_rsID"]}
+    assert "score(s) report a weight_type this pass does not recognize" in caplog.text
+    assert f"{SCORE} ({weight})" in caplog.text
+    assert "score(s) report weight_type NR" not in caplog.text
 
 
 @pytest.mark.parametrize("other", ["A", "G"])

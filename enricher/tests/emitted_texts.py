@@ -78,6 +78,11 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("catalog_terms", " hm_match_pos=False, ", "test_catalog_materialization.py"),
     Carried("catalog_terms", "repeated term", "test_catalog_materialization.py"),
     Text("catalog_terms", "score(s) report weight_type NR", "test_catalog_materialization.py"),
+    Text(
+        "catalog_terms",
+        "score(s) report a weight_type this pass does not recognize",
+        "test_catalog_materialization.py",
+    ),
     Text("catalog_terms", "score(s) unverifiable", "test_catalog_materialization.py"),
     Text("catalog_terms", "scoring digest mismatch", "test_catalog_materialization.py"),
     Text("civic_api", "CIViC says variant"),

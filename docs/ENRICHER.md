@@ -5700,10 +5700,15 @@ the PGS Catalog floor and each materialized score’s licence at C1’s `annotat
 reading this verification member needs the 0.12 format vocabulary.
 
 Where it lives: `catalog_terms.py`. `prepare_catalog_terms` plans the table (a `CatalogTerms`, with
-one `ScoreReport` per bound score) and fetches nothing it does not need; `commit_catalog_terms`
+one `ScoreReport` per bound score, whose `ScoreReport.count_line` states the retained rows' counts on every
+lap, RM554) and fetches nothing it does not need; `commit_catalog_terms`
 writes it, licence rows inside the commit. The download is `PgsCatalogClient.download_scoring_file`
-(staged through `.part`, transport failures as `PgsCatalogUnavailable`), and the NR line and the
-per-outcome lines go to the module's `catalog_terms.logger`. A score the Catalog cannot serve is the
+(staged through `.part`, transport failures as `PgsCatalogUnavailable`), and the NR line, the line naming each
+`weight_type` it does not recognize, and the per-outcome lines go to the module's `catalog_terms.logger`.
+The Catalog's `weight_type` is the author's free text (over all 7,037 scores on 2026-12-15, 31 distinct labels,
+among them `metaPRS`, `posterior beta` and `weights.HC132`), so only a label that names an odds or hazard ratio
+outside a log refuses the score; any other unknown label is read as the additive `effect_weight` the
+scoring-file format defines, and named. A score the Catalog cannot serve is the
 withhold, never a raise: `prepare_catalog_terms` catches the client's errors per score.
 
 The frequency compare lives in `model_frequencies.py`. `model_frequencies` collects the placed
