@@ -3,6 +3,79 @@
 State the seat's last holder left. The inbox is the seat's real state (`triage-state.py` fingerprints it);
 this file holds only what the inbox cannot say.
 
+## Handover to just-dna-compiler/correspondence
+
+Started 2026-12-16, on the person's words to the kit's seat-builder ("same corr moves on triage+liaison for -registry and
+-compiler (make sure to keep repo-specific seat instructions and notes during these merges)"; the kit's D318), by the
+kit's `rules/RETIRING.md`. `just-dna-compiler/liaison` becomes `just-dna-compiler/correspondence` and takes these. Each item
+ends `taken: <how> — checked: <what>` or `dropped: <why>`; until it does, this seat keeps the duty.
+
+**1. Roles and duties**
+- [ ] 1a. The role `triage`: the consumer inbox answered, by `docs/seats/TRIAGE.md`, the role's `LOOP.md` and
+  `docs/CONSUMER_TRIAGE_LOOP.md`. `TRIAGE.md` moves whole into the merged priming (the seat-builder's draft).
+- [ ] 1b. The `.claude/` copies of `triage-state.py`, `triage-archive.py`, `triage_conf.py`, `ledger_markdown.py`: byte-identical to the
+  pinned kit's, re-copied when the pin moves (the lead moves the pin), held by `test_triage_tools.py`.
+
+**2. Watchers** (all four run here, under this seat, until each is confirmed)
+- [ ] 2a. `inbox`: `docs/CONSUMER_SUGGESTIONS.md` left uncommitted. Check: its line on the next consumer item, or its command run once.
+- [ ] 2b. `inbox-commits`: an inbox commit pushed from elsewhere. It drops commits carrying **the seat's own** `Seat:` line, so it
+  must look for `correspondence`, or that seat's own commits wake it.
+- [ ] 2c. `issues`: this repository's forge issues. Check against `gh issue list --state open`: #53–#56 today.
+- [ ] 2d. `desk`: answers to desk questions labelled `seat:triage`; `watch-answers.py just-dna-compiler correspondence` after 7b.
+
+**3. Scheduled**
+- [ ] 3a. None: no night job, cron line, timer or service is this seat's (looked 2026-12-16).
+
+**4. Grants** (from `TRIAGE.md`, the person, 2026-11-03)
+- [ ] 4a. Push `main` as a fast-forward: the inbox, the history, the answers, patch-scope fixes. RM fixes in a worktree cut from
+  `origin/main`. No merge, no branch pushed, no release tag, no publish, no minor-scope change. The successor gains it only
+  through its merged priming.
+- [ ] 4b. Append to a sibling repository's consumer inbox, uncommitted; nothing else there.
+
+**5. What it owns**
+- [ ] 5a. `docs/CONSUMER_SUGGESTIONS.md`, `_HISTORY.md` and the runbook `docs/CONSUMER_TRIAGE_LOOP.md`: stay in place.
+- [ ] 5b. This file: stays in place, with a pointer from the successor's notes. "Routes with other repos' triage seats" and every
+  row opening `lesson` are live rules, not history.
+- [ ] 5c. The `Seat:` trailer on every commit, inbox commits above all (2b).
+
+**6. Who relies on it**
+- [ ] 6a. Here: `wake_from` of `lead`, `pm` and `liaison` names `just-dna-compiler/triage`; so do `CLAUDE.md`, `docs/seats/README.md`,
+  `LEAD.md`, `PM.md`, `RELEASE_CYCLE.md` and the `on_publish.sweep` comment (`triage/*` branches). `[triage]` in `.blueprints.toml` is the tools' and stays.
+- [ ] 6b. just-dna-registry: its table's `wake_from` and `docs/seats/TRIAGE.md`; it merges its own pair the same day.
+- [ ] 6c. just-module-creator: `docs/seats/LIAISON.md` line 15. It wrote S203–S212, most of this month's items.
+- [ ] 6d. longevity-loci: `docs/seats/LIAISON.md` line 18. just-dna-lite's lead (S199) and just-dna-curation (the forge) write here too.
+- [ ] 6e. The successor's own `wake_from` needs this seat's: `just-dna-compiler/lead`, `just-dna-compiler/pm`, just-dna-registry's and
+  just-module-creator's correspondence seats under their current names, `longevity-loci/liaison`, `*/secretary`.
+
+**7. Open work**
+- [ ] 7a. **Branch `patches-after-0.12`** (`.worktrees/build-rm562`, head `1a5d9534`, five commits, not pushed): RM560 repair 2, RM561
+  repairs 1 and 2, RM562 repair 1. Suite: 8142 passed, the one failure fixed in the last commit. It lands only when the 0.12
+  cut is closed: rerun the suite, replay if `main` moved, push, check the remote, then tell lead and pm, and
+  just-module-creator's seat for S205, S206 and S207 (no reply about these patches has gone out).
+- [ ] 7b. Desk #571 (may this seat comment on the forge issues #53–#56 under the person's account?) and desk #835 (the
+  person's move: clear this pane's input line; moot once this session ends): relabelled `correspondence` by
+  `post.py --relabel`, or withdrawn.
+- [ ] 7c. With the pm to size: RM569. Waiting on 0.12's cut to read as shipped: RM504, RM518, RM532–RM535, RM537, RM538, RM540, RM564,
+  RM565, RM566 repair 1, and the first repairs of RM558 and RM559. Their reporters are told when the release is out, if they asked.
+- [ ] 7d. Placed by the pm, nothing owed here but the reporter's news: RM495, RM514–RM517, RM542 (0.12); RM531, RM541, RM563 and the minor
+  halves of RM558–RM562 (0.13); RM496's supplement search and RM566 repair 2 (the even minor after 0.12); RM555–RM557 (see ROADMAP).
+- [ ] 7e. Parked, each unparking on the condition in its entry: RM378, RM396, RM402, RM405, RM429, RM450, RM497.
+- [ ] 7f. The inbox: empty at 2026-12-16 00:40 CET.
+- [ ] 7g. Worktrees, all landed, none locked, the person's to remove: `build-rm504`, `-rm518`, `-rm532`, `-rm534`, `-rm537`, `-rm538`, `-rm540`,
+  `-rm559`, `-rm564`, `-rm565`, `-rm566`; `build-rm560` and `build-rm561` once 7a lands. Their pre-replay branches refuse `-d`.
+
+**8. Keys and logins**
+- [ ] 8a. None of its own: no OpenPGP key, no ssh key, no token. Its Zulip account is the pool's and goes back by `retire`, renamed
+  "(free)", its key unchanged. Forge and desk go through the person's `gh` login, which stays as it is.
+
+**9. What only it knows** (its wakes since 2026-11-16: 174, read against this list)
+- [ ] 9a. By kind: the inbox 31 (2a), issues 3 (2c), desk 3 (2d), inbox-commits 1 (2b), people and seats naming it 62, most from the lead, the pm,
+  just-module-creator and the registry (6), announcements 47 and notices 23 (the kit's, nothing to take).
+- [ ] 9b. The lead and the pm hand it work that is no consumer item: a patch built for a cut, a red test on `main`, an entry to file.
+- [ ] 9c. At every seating and before every handoff: each open forge issue is cited by an `Sn` (a missed watcher line hid #56).
+- [ ] 9d. A push and the message about it are two steps, the remote checked between; `set -e` does nothing in the harness's shell.
+- [ ] 9e. Asked of the successor: what does this list not name?
+
 ## First seating, 2026-11-03
 
 **Tools, against the kit's** (first-seating handout, step 1):
