@@ -51,6 +51,8 @@ grepping.
 The allocator writes here. A row below is a number some session has claimed; it moves to its page when
 the entry is written.
 
+- 🔷 **reserved** **RM565** — S209 residual: the other checks that join onto a partly loaded table (meta selectors, star alleles, genotype gaps, sources). Claimed by an allocator run so a concurrent session cannot take the same id; replace this line with the item's real entry, or run `item-next.py --release RM565`, which drops it once the entry is written (on a page of a paged index too) and leaves a tombstone if it never was.
+- 🔷 **reserved** **RM564** — S209: an orphan check reads a table with rejected rows as fully read, and says to delete a resolution row. Claimed by an allocator run so a concurrent session cannot take the same id; replace this line with the item's real entry, or run `item-next.py --release RM564`, which drops it once the entry is written (on a page of a paged index too) and leaves a tombstone if it never was.
 - 🔷 **reserved** **RM527** — lead: clinical_significance writes ran(subjects=0) for a module with no authored clin_sig (@tautology-zero); kept by C1 to avoid rewriting every verification.json. Claimed by an allocator run so a concurrent session cannot take the same id; replace this line with the item's real entry, or run `item-next.py --release RM527`, which drops it once the entry is written (on a page of a paged index too) and leaves a tombstone if it never was.
 - ✖ **RM485** — reserved and released without an item being written. The id is spent rather than free: ids are never reused, so a later reference to RM485 can only mean this.
 
