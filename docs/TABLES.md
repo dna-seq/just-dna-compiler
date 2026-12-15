@@ -186,7 +186,7 @@ base can be fingerprinted before the edits and recovered on reverse. A binding n
 ## score_references.csv
 
 **One row is one published statistic of an additive score in a reference population.** Copy the paper’s
-statistics for its ancestry and cohort together so the consumer can place a complete score on the same
+statistics for its ancestry and cohort together so the consumer can place a computed score on the same
 scale. Keep a mean with its SD and check that quantiles rise or stay level as their probabilities increase.
 The table can accompany a local or bound identity model. A distribution alone cannot lead a module.
 For a model with a placed X, Y or mitochondrial term, 0.12 lacks the sex and dosage coding needed to

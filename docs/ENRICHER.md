@@ -5686,8 +5686,9 @@ added also reports an unknown weight type. The harmonized position wins when the
 differs. The terms come from every harmonized row. PGS000028, for example, has more rows than its author-reported `variants_number`.
 
 Beta, logarithmic OR/HR weights, unweighted scores and NR use the published additive weight.
-A stated NR warns in both modes, including on a stored lap. Ratio weights, unrecognized weight types,
-a set model flag, a dosage weight, an invalid cell or an unkeyable row refuse the whole score.
+A stated NR warns in both modes, including on a stored lap. A label outside those is read as the additive
+weight too, and named in a line of its own. Ratio weights (an odds or hazard ratio outside a log), a set
+model flag, a dosage weight, an invalid cell or an unkeyable row refuse the whole score.
 A site with distinct counted alleles contributes each term, even when two rows swap the counted and
 other allele. Repeating a counted allele refuses the score and names both data rows. The comparison
 folds allele case and ignores the other allele. A sibling score with usable rows can still contribute.

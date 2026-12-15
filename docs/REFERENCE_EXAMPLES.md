@@ -639,10 +639,11 @@ no citation column.
 
 ## 15. A published prediction model
 
-The [`reference_examples/metaprs_cad/` README](https://github.com/dna-seq/just-dna-compiler/blob/4cb65f557a0b8b822ec1f9aa6de8f434e0f8dd26/reference_examples/metaprs_cad/README.md)
-records how the same published coronary artery disease score was built from two sources. The local model takes its signed coefficients and counted alleles from a transcription
-of Lu et al.’s Table S3. The bound model takes them from PGS002262. Read the two as separate models with
-`link=identity`. The module supplies the terms for a weighted sum and the consumer supplies the genotype.
+Built for real as [`reference_examples/metaprs_cad/`](../reference_examples/metaprs_cad). Its README records how
+the same published coronary artery disease score was built from two sources. The local model takes its signed
+coefficients and counted alleles from a transcription of Lu et al.’s Table S3. The bound model takes them from
+PGS002262. Read the two as separate models with `link=identity`. The module supplies the terms for a weighted
+sum and the consumer supplies the genotype.
 
 Comparing the two routes exposed differences that matter when reproducing the score. The supplement route
 dropped 30 zero coefficients that the Catalog base retains. The counted alleles agree on shared terms, but
