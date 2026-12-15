@@ -87,3 +87,18 @@ def test_the_all_withheld_case_was_already_right_and_stays_right() -> None:
     assert record.skipped is not None
     assert record.detail is not None
     assert _TAUTOLOGY in record.detail and _OFFLINE in record.detail
+
+
+def test_an_answered_leg_over_edited_copies_says_so_in_the_record() -> None:
+    """RM560 repair 2: CPIC answered over rows drafted from its own release and edited since."""
+    result = PgxResult()
+    result.compared = 3
+    note = "cpic: some function_status cells have moved since; how many is not recorded"
+    legs = {"pharmvar": (_ANSWERED, "snapshot"), "cpic": (_ANSWERED, "snapshot")}
+    releases = {"pharmvar": "pharmvar_2026-08-02", "cpic": "cpic_2026-08-02"}
+    record = _function_check_record(
+        result, claims=_CLAIMS, legs=legs, releases=releases, copies={"cpic": note}
+    )
+    assert record.detail is not None and record.detail.endswith(note)
+    plain = _function_check_record(result, claims=_CLAIMS, legs=legs, releases=releases)
+    assert "how many is not recorded" not in (plain.detail or "")

@@ -4530,6 +4530,12 @@ stub out and keeps that reason intact.
 
 **Sized (the pm, 2026-12-15): repair 2 a patch on `main` now, repair 1 in 0.13.** The per-row record lives in a derived place (a sidecar the drafter writes, half cost), never as an authored cell (P9: the authored layer is the dear one); where exactly is the lead's. Its new record or result field is an old-reader break named in INTEGRATION_0_13.
 
+**Repair 2 built 2026-12-15, uncut** (triage): `drafting.drafted_copies_note` writes the sentence where every
+`annotation` licence row names the release the check read and the digest has moved, and the ClinVar, ClinPGx and CPIC
+records append it to `detail`. Tests: the ClinVar drafted-panel test, `test_an_edit_after_a_draft_says_the_count_includes_copies`
+(ClinPGx, red on the old code) and its other-release control, the CPIC record, and the helper's arms. Repair 1 stays open
+for 0.13.
+
 **Done when** the S205 reproduction's record, after one moved cell, states one independent comparison and 260 rows
 skipped as copies, and an untouched module still skips as a tautology. A test drafts, moves one cell, and reads both
 counts off the record, offline.

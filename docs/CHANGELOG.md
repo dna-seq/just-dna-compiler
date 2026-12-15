@@ -69,6 +69,15 @@ with no finding is not agreement; for `doi` both add the one question still aske
 exists. It stays a non-empty string, so a caller that tests it for truth is unaffected; one that
 matches the checker's name as the whole value is not. What a provider may fill does not change.
 
+## 2026-12-15 — RM560, repair 2: a check over an edited draft says its count includes the drafter's copies (a patch)
+
+A module drafted from a source skips that source's check while every checked cell is still as drafted. One edited cell
+runs the check over every row, and the rows nobody touched were then counted as compared, against the release they
+were copied from (S205: ClinPGx, 261 compared for one moved cell). The ClinVar, ClinPGx and CPIC checks now add a sentence
+to their `verification.json` record's `detail` in exactly that case (the licence row names the release the check read,
+and the drafter's digest has moved): the count includes rows still as drafted, and how many is not recorded. Only
+`detail` moves, and only for such modules. Counting the copies, and skipping them, is RM560's repair 1, in 0.13.
+
 ## 2026-12-15 — RM566, repair 1: `enrich_expression` reads an interval page by page and stops at the cap (a patch, for 0.12)
 
 The expression pass collected every page of a gene's interval before it filtered by `min_score` and compared the rows with

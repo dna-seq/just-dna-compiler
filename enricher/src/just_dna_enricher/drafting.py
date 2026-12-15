@@ -542,3 +542,31 @@ def drafted_unchanged(spec_dir: Path, source: str, sources: list[SourceRow]) -> 
         # a check should be run over rather than waved through.
         return False
     return all(value == current for value in recorded)
+
+
+def drafted_copies_note(
+    spec_dir: Path, source: str, sources: Sequence[SourceRow], dataset: str | None
+) -> str | None:
+    """The sentence for a check that ran over rows drafted from the release it read, edited since.
+
+    `None` unless both hold: every `annotation` licence row of `source` names `dataset`, the release the
+    check read, and `drafted_unchanged` is `False`. That is the tautology skip's conjunction with its
+    second half failing, so the check ran over every row, and the rows nobody touched are still copies
+    of the values they were compared with. How many is unknown: one table digest cannot say which rows
+    moved, so the sentence says it and gives no number (RM560 repair 2; the per-row record is its minor).
+    """
+    if not dataset:
+        return None
+    recorded = [row for row in sources if row.source == source and row.layer == "annotation"]
+    stated = [(row.dataset or "").strip() for row in recorded]
+    if not recorded or any(value != dataset for value in stated):
+        return None
+    if drafted_unchanged(spec_dir, source, recorded) is not False:
+        return None
+    projection = DRAFT_PROJECTIONS.get(source)
+    column = projection.checked[0] if projection else "the checked column"
+    return (
+        f"{source}: this module's rows were drafted from {dataset}, the release this check read, and some "
+        f"{column} cells have moved since, so every row was compared. The count includes the rows still as "
+        f"the drafter wrote them, each a copy of the value it was compared with; how many is not recorded"
+    )

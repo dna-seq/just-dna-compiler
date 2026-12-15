@@ -14,6 +14,7 @@ import pytest
 from just_dna_enricher.drafting import (
     DRAFT_PROJECTIONS,
     draft_digest,
+    drafted_copies_note,
     drafted_unchanged,
     stamp_draft_digest,
 )
@@ -252,3 +253,24 @@ def test_the_digest_survives_a_round_trip_because_it_rides_the_licence_parquet(
     assert carried == [stamped], "the digest rode sources.parquet through the round trip"
     # And it still answers the question it exists for, against the table reverse re-emitted.
     assert draft_digest(reversed_dir, "clinvar") == stamped
+
+
+def test_a_copies_note_needs_this_release_and_a_moved_digest(tmp_path: Path) -> None:
+    """RM560 repair 2: the note is the tautology skip with its second half failing, and nothing else.
+
+    Each arm the skip's conjunction can take: the release differs or is unknown, the digest holds or was
+    never recorded. Only "this release, and the digest moved" writes the sentence.
+    """
+    spec = _variants(tmp_path / "spec", _drafted_rows())
+    digest = draft_digest(spec, "clinvar")
+    release = "clinvar_2026-06-27"
+    moved = [_licence_row(release, digest="other")]
+
+    note = drafted_copies_note(spec, "clinvar", moved, release)
+    assert note is not None and "clin_sig" in note and release in note
+    assert "how many is not recorded" in note
+    assert drafted_copies_note(spec, "clinvar", moved, "clinvar_2026-09-01") is None, "another release"
+    assert drafted_copies_note(spec, "clinvar", moved, None) is None, "no release stated"
+    assert drafted_copies_note(spec, "clinvar", [_licence_row(release, digest=digest)], release) is None
+    assert drafted_copies_note(spec, "clinvar", [_licence_row(release)], release) is None, "never drafted"
+    assert drafted_copies_note(spec, "clinvar", [], release) is None

@@ -40,7 +40,7 @@ from just_dna_format.spelling import drug_key
 from just_dna_format.vocab import MULTI_SEP, validate_phenotype_categories
 
 from just_dna_enricher.download import ensure_clinpgx_snapshot
-from just_dna_enricher.drafting import drafted_unchanged
+from just_dna_enricher.drafting import drafted_copies_note, drafted_unchanged
 from just_dna_enricher.key_compare import lane_compare
 from just_dna_enricher.lane_io import readable_file
 from just_dna_enricher.licensing import (
@@ -668,7 +668,17 @@ def _attest(result: ClinPgxResult, spec_dir: Path, *, write: bool) -> ClinPgxRes
             findings=len(result.conflicts) + len(result.withheld),
             source="clinpgx",
             release=result.dataset,
-            detail=_withheld_detail(result.withheld),
+            detail="; ".join(
+                part
+                for part in (
+                    _withheld_detail(result.withheld),
+                    drafted_copies_note(
+                        spec_dir, CLINPGX_TERMS.source, read_sources_file(spec_dir), result.dataset
+                    ),
+                )
+                if part
+            )
+            or None,
         )
     )
     if write:

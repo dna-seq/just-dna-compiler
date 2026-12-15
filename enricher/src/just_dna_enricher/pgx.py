@@ -50,7 +50,7 @@ from just_dna_format.sources import SourceRow
 from just_dna_format.spelling import gene_key
 
 from just_dna_enricher.cpic import CpicClient, CpicError, CpicSnapshotClient
-from just_dna_enricher.drafting import DRAFT_PROJECTIONS, drafted_unchanged
+from just_dna_enricher.drafting import DRAFT_PROJECTIONS, drafted_copies_note, drafted_unchanged
 from just_dna_enricher.licensing import (
     CPIC_TERMS,
     PHARMVAR_TERMS,
@@ -305,6 +305,9 @@ def enrich_pgx(
     # next, and the ordering below is what picks between them.
     legs: dict[str, tuple[str, str]] = {}
     releases: dict[str, str | None] = {}
+    #: An answered leg over rows drafted from its own release and edited since (RM560): its count
+    #: includes copies, and the record says so.
+    copies: dict[str, str] = {}
 
     # Existing rows are authoritative and are never clobbered, matching `enrich()`. The path comes from
     # the shared resolver like every other pass's (RM51): this is the one whose *primary* output is
@@ -409,6 +412,9 @@ def enrich_pgx(
         compared.update(checked)
         legs[terms.source] = (_ANSWERED, route)
         releases[terms.source] = dataset
+        copied = drafted_copies_note(spec_dir, terms.source, list(existing.values()), dataset)
+        if copied is not None:
+            copies[terms.source] = copied
         emitted.append(terms.row("annotation", declared_use=use, dataset=dataset))
 
     def _injected(client) -> tuple[object, bool, str] | None:
@@ -501,7 +507,7 @@ def enrich_pgx(
         result,
         spec_dir,
         write=write,
-        record=_function_check_record(result, claims=claims, legs=legs, releases=releases),
+        record=_function_check_record(result, claims=claims, legs=legs, releases=releases, copies=copies),
     )
 
 
@@ -511,6 +517,7 @@ def _function_check_record(
     claims: set[tuple[str, str]],
     legs: dict[str, tuple[str, str]],
     releases: dict[str, str | None],
+    copies: dict[str, str] | None = None,
 ) -> VerificationRecord:
     """The `allele_function` record for this run: what was compared, or why nothing was.
 
@@ -595,6 +602,9 @@ def _function_check_record(
     withheld = " ".join(note for _source, (outcome, note) in sorted(legs.items()) if outcome != _ANSWERED)
     if withheld:
         detail += f". {withheld}"
+    copied = "; ".join(note for _source, note in sorted((copies or {}).items()))
+    if copied:
+        detail += f"; {copied}"
     return ran(
         "allele_function",
         # One allele, not one conflict per authority — see the docstring.
