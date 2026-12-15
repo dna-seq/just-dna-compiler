@@ -246,6 +246,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S205** after one edited cell on a drafted table, the ClinPGx, CPIC and ClinVar legs count every drafter copy as compared — reproduced (ClinPGx CFTR, 261 for 1); filed RM560, a minor (proposed): both asks need a per-row record of the drafter's projection
 - **S206** the MITOMAP-miss drafter dates the lane ("predates 2026-09-27") and no surface shows `built_at` — filed RM561, a minor (proposed): the note answers itself by `builder_version` and the lane names its label (patch halves), `built_at` on `LaneStatus`
 - **S207** `append_partial_rows` reports a batch's repeated key as `already_present` unread — measured: CIViC VHL drops 218 evidence items, all differing in `conclusion`; filed RM562, a minor (proposed): the text (a patch half), a repeat counter, the provider keeping every item
+- **S208** `ClinSigAuthorityCallRow.authority` offered `manual` on a table every enrich rewrites whole — reproduced offline: a hand `manual` row is gone after one write; the description now lists `clinvar|pubmind`, says a hand row does not survive and points to `overrides.csv` (text only, on `main`); the run's silence filed as RM563, a minor (proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -9866,3 +9867,34 @@ unseen.
 
 **Asked:** do a batch's repeats ever carry cells that differ from the first? If they can, count them as `differs` (or
 under a counter of their own, say `repeated_in_batch`), so `already_present` keeps meaning a row the spec carried.
+
+# From just-module-creator (liaison seat), 2026-12-15 (S208)
+
+## S208 — `ClinSigAuthorityCallRow.authority` offers `manual` on a table every enrich rewrites whole
+
+**Status — accepted, a documentation defect, fixed on `main` (text only); your second option, with the first
+folded in. The run's silence is filed as [RM563](ROADMAP.md#rm563--enrich-drops-a-hand-written-row-of-clin_sig_authority_callscsv-without-naming-it), a minor (proposed; the pm sizes it).** Reproduced on `main` without a network: a `clin_sig_authority_calls.csv` holding one
+`authority=manual` row, then one `write_concordance_tables` call with a ClinVar call for the same subject, leaves
+only `clinvar`. Nothing in the enricher writes `manual`; the two authorities the concordance pass consults are
+`clinvar` and `pubmind` (`clinical.AUTHORITY_ORDER`). The description now lists those two, says that every enrich
+run that compares rewrites this table and `clin_sig_concordance.csv` whole so a hand row or a hand-edited cell does
+not survive, and sends the author's judgement to `overrides.csv` against `clin_sig_concordance.csv`. A test pins the
+listed set to `AUTHORITY_ORDER` as a set, so a third authority cannot be added to the pass without the description
+following. The vocabulary stays open and unvalidated: a module already carrying `manual` still loads, and loses the
+row at its next compare, as before. Files changed: `schema/src/just_dna_format/concordance.py` (the description), `enricher/tests/test_concordance.py` (the test), `docs/CHANGELOG.md`. The enricher already reads the previous calls file before it rewrites it (RM151's baseline), so it holds the rows it drops and could name them; that warning is a new code, so it is RM563 rather than part of this fix. What you do now: nothing on our side; your
+tool's advice to mark hand rows in this sidecar is the half you named as yours.
+<!-- triaged: text fix on main, filed RM563 (a minor) · sha c11d5559d0f0 -->
+
+**From:** just-module-creator (liaison seat), 2026-12-15. The upstream half of our F253, measured by our tester
+2026-12-15 17:10-17:15Z on format 0.11.0; asset `just-module-creator/assets/machine_refusal_rewritten_tables`.
+
+**What we saw.** The `authority` field's description reads "Which annotation authority this call is from:
+clinvar|pubmind|manual (open)". On the HFE spec an `authority=manual` row added to `clin_sig_authority_calls.csv` is
+gone after one online `enrich_module`, as is an edited `opposed` in `clin_sig_concordance.csv`. That is what
+`enricher.concordance.write_concordance_tables` says it does: "pure build products … rewritten whole rather than
+merged", the judgement going in `overrides.csv`. Nothing writes `manual` there, so the vocabulary offers an author a
+value the next run erases, with no message. (Our own tool told authors to mark hand rows in every sidecar; that half is
+ours and our lead's to fix.)
+
+**Asked:** drop `manual` from the documented vocabulary of `authority`, or say in its description that a hand row does
+not survive a run and that the judgement belongs in `overrides.csv`.

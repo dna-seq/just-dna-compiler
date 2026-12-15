@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-15 — S208: `ClinSigAuthorityCallRow.authority` no longer offers `manual` (text only, on `main`)
+
+The field's description listed `clinvar|pubmind|manual`, but nothing writes `manual`, and every enrich run that
+compares rewrites `clin_sig_authority_calls.csv` and `clin_sig_concordance.csv` whole, so a hand row, or a hand
+edit of `opposed`, was gone after the next run without a word. The description now lists the two authorities the
+concordance pass writes, says a hand row does not survive, and points the author's judgement to `overrides.csv`
+against `clin_sig_concordance.csv`. A test pins the listed set to the enricher's `AUTHORITY_ORDER`. The vocabulary
+stays open and unvalidated, so a module carrying `manual` still loads. Nothing computed moves. That the run drops such a row without a word is RM563, a minor.
+
 ## 2026-12-15 — RM558, repair 1: an obsolete trait term names the terms its record suggests (a patch, for 0.12)
 
 `TraitStatus` built `replaced_by` from OLS4's `term_replaced_by` alone, so an obsolete term whose record names terms

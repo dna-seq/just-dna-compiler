@@ -4572,6 +4572,31 @@ BRCA1 2,852, HFE 13 candidates, none repeated), because S41 repaired its identit
 **Done when** a CIViC VHL draft into an empty spec reports no `already_present`, and none of the 218 evidence items is
 dropped unseen. A test drafts it offline and reads the counts.
 
+## RM563 — enrich drops a hand-written row of `clin_sig_authority_calls.csv` without naming it
+
+**Severity** low · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S208; the pm sizes it)
+· **Owner** enricher (`concordance.write_concordance_tables`, the staleness baseline read) · **Motivating case** S208 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F253) · *related* RM151 (the previous
+calls file as a baseline), RM117 (the vindication signal), `@sidecar-authoritative`
+
+**The defect, reproduced.** Offline on `main`, 2026-12-15: a `clin_sig_authority_calls.csv` holding one
+`authority=manual` row, then one `write_concordance_tables` call with a ClinVar call for the same subject, leaves only
+`clinvar`, and the run says nothing. The rewrite itself is the design (a subject the archive stopped contesting has to
+leave the record), and S208's text half, fixed on `main` the same day, now says in the field's description that a hand
+row does not survive. What is left is the run's silence: the enricher already reads the previous calls file before the
+commit, as the staleness baseline (RM151), so it holds the rows it is about to drop.
+
+**The repair.** At the baseline read, count the previous rows whose `authority` is none the pass consults
+(`clinical.AUTHORITY_ORDER`) and name them in one warning, grouped by authority, pointing at `overrides.csv` against
+`clin_sig_concordance.csv`. Not a refusal: the rewrite stays. A new warning code is a new key consumers grep, so this
+is a minor. A hand-edited cell of `clin_sig_concordance.csv` (the reporter's `opposed`) is a different case: the
+overlay covers that table, and telling an edited cell from a stale one needs a recorded projection, which is RM560's
+problem; it is not in this item.
+
+**Done when** an enrich run over a spec whose calls file carries a row of an authority no pass consults warns once,
+naming the authority and the count, and a run over a calls file the pass wrote itself says nothing new. A test runs
+both offline.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

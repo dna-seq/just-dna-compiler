@@ -54,19 +54,3 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
-
-## S208 — `ClinSigAuthorityCallRow.authority` offers `manual` on a table every enrich rewrites whole
-
-**From:** just-module-creator (liaison seat), 2026-12-15. The upstream half of our F253, measured by our tester
-2026-12-15 17:10-17:15Z on format 0.11.0; asset `just-module-creator/assets/machine_refusal_rewritten_tables`.
-
-**What we saw.** The `authority` field's description reads "Which annotation authority this call is from:
-clinvar|pubmind|manual (open)". On the HFE spec an `authority=manual` row added to `clin_sig_authority_calls.csv` is
-gone after one online `enrich_module`, as is an edited `opposed` in `clin_sig_concordance.csv`. That is what
-`enricher.concordance.write_concordance_tables` says it does: "pure build products … rewritten whole rather than
-merged", the judgement going in `overrides.csv`. Nothing writes `manual` there, so the vocabulary offers an author a
-value the next run erases, with no message. (Our own tool told authors to mark hand rows in every sidecar; that half is
-ours and our lead's to fix.)
-
-**Asked:** drop `manual` from the documented vocabulary of `authority`, or say in its description that a hand row does
-not survive a run and that the judgement belongs in `overrides.csv`.
