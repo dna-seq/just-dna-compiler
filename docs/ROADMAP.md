@@ -4657,7 +4657,7 @@ fixed, and nothing compiles before that.
 
 ## RM565 — other `validate` checks read a partly loaded table as whole, and some give an instruction that is wrong while a row is refused
 
-**Severity** low · **Status** open — **a patch, decided** (proposed by triage 2026-12-15, RM564's residual; sized by the
+**Severity** low · **Status** open — **a patch, built on `main` 2026-12-15, uncut** (proposed by triage 2026-12-15, RM564's residual; sized by the
 pm 2026-12-15) · **Owner** compiler (`validate_spec`) · **Motivating case** RM564's sweep (S209) · *related* RM564
 
 **Measured.** 97 cases, 2026-12-15: each table of each reference example with its first data row refused, against the
@@ -4691,6 +4691,20 @@ already says the row was not read; and it withholds only the absence claim, so w
 load is still reported. The overlay's reachability split is in scope, with a built fixture, since no example reaches
 it. A decided patch, so it holds the open 0.12 cut
 (RELEASE_CYCLE step 9).
+
+**Built 2026-12-15 (triage).** `validate_spec`'s `not_fully_read` now takes the derived tables and the citing non-kind tables
+too, and each check asks it about the tables it looks in. The walk is `test_partly_loaded_tables.py`: the first, middle and
+last row of every CSV of every example, in both modes, compared by warning code, so no check is named in it. 39 of its 48
+cases were red before. It found four the table above lacks, by running or by reading for a fixture:
+- two haplotype definitions read as identical or phase-ambiguous, where the row that separates them was refused;
+- a literature row called uncited, where the one study row citing it was refused (a built fixture, no example reaches it);
+- `strict`'s refusal of unplaced variants, an error rather than a warning, beside a `resolution.csv` with a bad row;
+- frequency and clinical-assertion rows called orphans by position, where the refused table would have placed the variant
+  (by reading; no example showed it).
+
+The overlay split keeps its reachable half, which a loaded row establishes, and leaves out the unreachable one.
+
+**Residuals**: none.
 
 ## RM566 — `enrich_expression` fetches and holds a whole interval before it tests the row cap, so a run it will refuse costs the full query
 

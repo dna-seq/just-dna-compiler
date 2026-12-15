@@ -373,7 +373,9 @@ def _validate_spec(
     has_variants = variants_path.exists()
     variants: list[VariantRow] = []
     # The present tables some row of which did not load (or which hold none). Which subjects such a table
-    # names is unknown, so nothing may be called absent from it (RM564).
+    # names is unknown, so nothing may be called absent from it (RM564). Every check below that says
+    # *nothing here matches* asks this set about the tables it looked in, and withholds that claim alone:
+    # what it found in the rows that did load is still reported (RM565). Derived tables join it as read.
     not_fully_read: set[str] = set()
     if has_variants:
         variants, var_errors, var_warnings = _load_csv_rows(
@@ -416,19 +418,21 @@ def _validate_spec(
 
     # Cross-table PGx coherence: an allele used by the function/diplotype tables that the definition
     # table never defines can never be called. Runs after the loop so every kind is in hand.
-    all_warnings.extend(
-        _cross_validate_haplotype_definitions(
-            loaded_kinds.get("haplotypes.csv", []),
-            loaded_kinds.get("allele_function.csv", []),
-            loaded_kinds.get("diplotypes.csv", []),
+    if "haplotypes.csv" not in not_fully_read:
+        all_warnings.extend(
+            _cross_validate_haplotype_definitions(
+                loaded_kinds.get("haplotypes.csv", []),
+                loaded_kinds.get("allele_function.csv", []),
+                loaded_kinds.get("diplotypes.csv", []),
+            )
         )
-    )
-    all_warnings.extend(
-        _cross_validate_phase_ambiguity(
-            loaded_kinds.get("haplotypes.csv", []),
-            loaded_kinds.get("diplotypes.csv", []),
+        # Two definitions read as one where the row that separates them did not load.
+        all_warnings.extend(
+            _cross_validate_phase_ambiguity(
+                loaded_kinds.get("haplotypes.csv", []),
+                loaded_kinds.get("diplotypes.csv", []),
+            )
         )
-    )
 
     # Filled from `resolution.csv` below when it is present, and deliberately usable empty: allele
     # membership needs it only for a row that did not author its own `ref`/`alts`.
@@ -485,6 +489,8 @@ def _validate_spec(
     all_warnings.extend(injected.warnings)
     if injected.present:
         overlaid.add("resolution.csv")
+    if injected.unread:
+        not_fully_read.add("resolution.csv")
     if injected.deferred is not None:
         deferred_unmatched["resolution.csv"] = injected.deferred
     membership_table = injected.table
@@ -501,6 +507,8 @@ def _validate_spec(
         )
         all_errors.extend(injected_errors)
         all_warnings.extend(injected_warnings)
+        if injected_errors:
+            not_fully_read.add(csv_name)
         if csv_name in OVERRIDABLE_TABLES:
             # `overlaid` answers "does the module carry this table", which is what
             # `_overlay_targets_missing` reports on — so it is the file's PRESENCE that puts a name in
@@ -632,7 +640,14 @@ def _validate_spec(
     # two functions; this pass did not, so `source_row_unused` reached an author only at compile (RM367).
     # On a present, parsed `sources.csv`, header-only included, as the compile's closure asks it.
     if SourceRow in fact_rows:
-        all_warnings.extend(_source_checks(source_rows, sources_in_use(injected.asserted, fact_rows)))
+        derived = {"resolution.csv", *(name for name, _parquet, _model in _FACT_TABLES)}
+        all_warnings.extend(
+            _source_checks(
+                source_rows,
+                sources_in_use(injected.asserted, fact_rows),
+                all_tables_read=not_fully_read.isdisjoint(derived),
+            )
+        )
 
     if config is not None and config.panel_provenance is not None:
         all_warnings.extend(_panel_provenance_warnings(config.panel_provenance, variants))
@@ -726,11 +741,13 @@ def _validate_spec(
         survivors, membership_table, declared_build, resolve=resolve_with_ensembl
     )
     all_warnings.extend(fill_warnings)
-    all_warnings.extend(
-        _check_positional_joinability(
-            survivors, injected.named_table, declared_build, fill_applied=fill_applied
+    # Which rows the table would have placed is unknown where it did not load whole.
+    if "resolution.csv" not in not_fully_read:
+        all_warnings.extend(
+            _check_positional_joinability(
+                survivors, injected.named_table, declared_build, fill_applied=fill_applied
+            )
         )
-    )
     # What the module carries, asked once (RM362): its genes, loci and identities over `variants.csv` and
     # every table kind on `subjects`' rosters, the set `stats.genes` publishes and the enricher's scopes
     # ask about. After the positional fill, which is in place, so a placed haplotype row carries its
@@ -811,7 +828,9 @@ def _validate_spec(
         meta_tables = member_tables(
             _apply_symbolic_drops(variants, would_drop.get("variants.csv", set())), survivors
         )
-        meta_build = build_meta(meta_rows, meta_tables, config.tier_scale if config else None)
+        meta_build = build_meta(
+            meta_rows, meta_tables, config.tier_scale if config else None, not_fully_read=not_fully_read
+        )
         all_errors.extend(meta_build.errors)
         all_warnings.extend(meta_build.warnings)
     # The model-organism table (0.8, RM335): parse, the present-but-empty refusal and the duplicate key,
@@ -822,6 +841,9 @@ def _validate_spec(
     all_warnings.extend(model_organism_warnings)
     # The citing view: the table kinds plus every authored non-kind table that cites, read off the
     # registry (RM357), refused or not (`load_authored_table` keeps a refused table's rows for this).
+    not_fully_read |= {
+        table.csv for table in AUTHORED_NON_KIND_TABLES if table.cites and non_kind[table.csv][1]
+    }
     citing_non_kind = {table.csv: non_kind[table.csv][0] for table in AUTHORED_NON_KIND_TABLES if table.cites}
     citing_kinds: dict[str, list[Any]] = {**loaded_kinds, **citing_non_kind}
     citing_survivors: dict[str, list[Any]] = {**survivors, **citing_non_kind}
@@ -838,13 +860,15 @@ def _validate_spec(
             citing_kinds,
             kept,
             [row for rows in membership_table.values() for row in rows],
+            not_fully_read=not_fully_read,
         )
     )
 
     # The other half of the same rule: a binning table states clinical thresholds and is exempt from
     # the requirement above, so nothing used to report a module that grounds none of them. Pure
     # computation over authored bytes with no `output_dir`, so it belongs to the pre-flight.
-    all_warnings.extend(_check_binning_grounding(loaded_kinds, studies))
+    if "studies.csv" not in not_fully_read:
+        all_warnings.extend(_check_binning_grounding(loaded_kinds, studies))
     # And the other defect those same tables carry: an integer tiling for a measurement VCF 4.4 makes
     # fractional and interval-valued (RM55/RM56). Same rule for why it is here — pure computation over
     # authored bytes, no `output_dir`.
@@ -925,7 +949,12 @@ def _validate_spec(
     #: resolved rows is the compile's on that path: asked here over the unresolved rows, a count-bearing
     #: sentence would differ from the compile's and both would publish (`@no-rerun-with-counts`).
     legacy_resolves = resolve_with_ensembl and legacy_places_rows
-    resolution_ran = bool(variants) and resolve_with_ensembl and not legacy_places_rows
+    #: A table that did not load whole is there, so neither "no resolution.csv" nor "left unplaced" is
+    #: established: the step is not run over an empty stand-in, and nothing is refused for it (RM565).
+    resolution_unread = "resolution.csv" in not_fully_read
+    resolution_ran = (
+        bool(variants) and resolve_with_ensembl and not legacy_places_rows and not resolution_unread
+    )
     if resolution_ran:
         resolved = resolve_variants(authored_survivors, membership_table, declared_build, strict=strict)
         all_errors.extend(resolved.refusals)
@@ -933,7 +962,7 @@ def _validate_spec(
         resolved_variants = resolved.variants
     # `strict`'s aggregate over the rows resolution left unplaced — under `--no-resolve` and on a
     # non-GRCh38 build too, where the compile refuses them and this pass used to say valid.
-    if strict and variants and not legacy_resolves:
+    if strict and variants and not legacy_resolves and not resolution_unread:
         all_errors.extend(
             unplaced_refusal(
                 resolved_variants, membership_table if resolution_ran and declared_build == "GRCh38" else None
@@ -953,7 +982,10 @@ def _validate_spec(
             genome_build=declared_build,
         )
         frequency_rows = fact_rows.get(FrequencyRow, [])
-        all_warnings.extend(_cross_check_frequencies(frequency_rows, resolved_subjects))
+        # Position-keyed, so a table that would have placed a variant and did not load leaves these two
+        # unanswered; the identity-keyed GWAS check is not touched by it.
+        if not resolution_unread:
+            all_warnings.extend(_cross_check_frequencies(frequency_rows, resolved_subjects))
         all_warnings.extend(
             _check_ba1_lint(
                 frequency_rows,
@@ -963,9 +995,10 @@ def _validate_spec(
                 genome_build=declared_build,
             )
         )
-        all_warnings.extend(
-            _cross_check_clinical_assertions(fact_rows.get(ClinicalAssertionRow, []), resolved_subjects)
-        )
+        if not resolution_unread:
+            all_warnings.extend(
+                _cross_check_clinical_assertions(fact_rows.get(ClinicalAssertionRow, []), resolved_subjects)
+            )
         all_warnings.extend(_cross_check_gwas_effects(fact_rows.get(GwasEffectRow, []), resolved_subjects))
 
     # Same rule about where a check belongs: the VCF pointer columns are authored cells read against
@@ -984,7 +1017,14 @@ def _validate_spec(
     # stop re-running, because a citing table that is also symbolic-droppable (`pharm_variants.csv` is
     # both) is the only thing that separated them. `survivors` is the same post-drop view the
     # positional fill above already uses, computed once for exactly this reason.
-    all_warnings.extend(_cross_check_literature(literature_rows, studies, citing_survivors))
+    all_warnings.extend(
+        _cross_check_literature(
+            literature_rows,
+            studies,
+            citing_survivors,
+            all_citations_read=not_fully_read.isdisjoint({"studies.csv", *citing_survivors}),
+        )
+    )
 
     # The study-side half of allele membership (RM91), here for the same parity reason as the check
     # below: it is a mode ladder, so leaving it compile-only would let `validate --strict` report valid
@@ -1059,7 +1099,10 @@ def _validate_spec(
         # numbered copy of the same finding into `manifest.compilation.warnings`. It reads authored
         # genotypes plus, for the reference allele alone, the injected table, so this side sees
         # everything it needs. `compile_module` inherits the warning through `validation.warnings`.
-        all_warnings.extend(_check_genotype_coverage(variants, membership_table))
+        # A gap in a site's genotypes is a claim about every row of it, and the reference allele is read
+        # off `resolution.csv` (RM565).
+        if not_fully_read.isdisjoint({"variants.csv", "resolution.csv"}):
+            all_warnings.extend(_check_genotype_coverage(variants, membership_table))
         # RM279's conclusion rule, here for the same reason as the coverage check above: authored cells
         # only, so the compile inherits it rather than re-running it (RM308, `@parity-by-check`).
         all_warnings.extend(_check_conclusion_genotypes(variants))
