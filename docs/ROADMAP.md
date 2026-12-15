@@ -4737,6 +4737,24 @@ The letter is the person's to approve and send. It unparks when they answer, or 
 in this repository can satisfy the gate on its own, which is why it is parked on an outside party rather than
 scheduled.
 
+## RM568 — a score that weights two alleles at one site gets no analytic mean and SD, since their counts depend on each other
+
+**Severity** low · **Status** open — **a minor, parked until a consumer asks** (RM553's residual, filed by the lead
+2026-12-15) · **Owner** compiler (`analytic_score_references.parquet`) · *related* RM542, RM553, D12, D14
+
+An eligible additive score gets an analytic mean and SD worked out from its terms' allele frequencies, taking each
+term's allele count as independent. Two counted alleles at one site break that: a genome holding two copies of one
+holds none of the other. RM553 lets such a score be bound (PGS000007 to PGS000009 are real ones) and withholds its
+analytic reference, saying how many sites caused it. Its terms are complete and its weighted sum can be computed; only
+the reference distribution is missing.
+
+**The repair.** The mean needs no change, being a sum of expectations. The variance gains a covariance term for each
+pair of counted alleles at one site, `-2 * p1 * p2 * b1 * b2` added twice under Hardy-Weinberg, so the SD needs only the
+frequencies and coefficients already stored. Where either frequency is missing the reference stays withheld.
+
+**Parking condition:** a consumer that shows a multi-allelic Catalog score against a reference distribution. Anyone can
+meet it today, since such scores already bind.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
@@ -4759,24 +4777,6 @@ per-site evidence list (`called` / `restored_hom_ref` / `no_call`); and a `phase
 predicate. The one artifact question it raised — a per-gene defining-site set — resolved (b): it is
 the union of the gene's `haplotypes` rows, derivable by any reader, so it stays out of the format
 (`@derived-not-stored`).
-
-## RM568 — a score that weights two alleles at one site gets no analytic mean and SD, since their counts depend on each other
-
-**Severity** low · **Status** open — **a minor, parked until a consumer asks** (RM553's residual, filed by the lead
-2026-12-15) · **Owner** compiler (`analytic_score_references.parquet`) · *related* RM542, RM553, D12, D14
-
-An eligible additive score gets an analytic mean and SD worked out from its terms' allele frequencies, taking each
-term's allele count as independent. Two counted alleles at one site break that: a genome holding two copies of one
-holds none of the other. RM553 lets such a score be bound (PGS000007 to PGS000009 are real ones) and withholds its
-analytic reference, saying how many sites caused it. Its terms are complete and its weighted sum can be computed; only
-the reference distribution is missing.
-
-**The repair.** The mean needs no change, being a sum of expectations. The variance gains a covariance term for each
-pair of counted alleles at one site, `-2 * p1 * p2 * b1 * b2` added twice under Hardy-Weinberg, so the SD needs only the
-frequencies and coefficients already stored. Where either frequency is missing the reference stays withheld.
-
-**Parking condition:** a consumer that shows a multi-allelic Catalog score against a reference distribution. Anyone can
-meet it today, since such scores already bind.
 
 ## Annotating core, not format scope (the 0.5 source assessment)
 
