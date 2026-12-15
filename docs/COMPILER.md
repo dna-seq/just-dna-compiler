@@ -2553,8 +2553,10 @@ row that did not load, each of these withholds that claim and keeps what it foun
 member that matches no row, a star allele used but not defined, two haplotype definitions read as identical or
 phase-ambiguous, a gap in a site's genotypes, bins with no grounding, an uncited literature row, a declared source no
 table uses, an overlay target no artifact can carry, rows with no `chrom`+`start`, and the resolution step's "no
-`resolution.csv`" with the `strict` refusal of unplaced variants. The load error is the report. A compile never reaches
-this: it stops there.
+`resolution.csv`" with the `strict` refusal of unplaced variants. A prediction model is judged across `meta.csv`,
+`model_terms.csv`, `pgs.csv`, `score_references.csv` and `catalog_score_terms.csv`, and nearly every finding about it is
+that something is missing, so all of its checks wait until all five load whole. The load error is the report. A compile
+never reaches this: it stops there.
 
 **The overlay's three warnings (0.7, RM124; the third split out on 2026-08-31), and there are only three on purpose.** `overrides.csv`
 applies before any check reads a derived row, so what a check reports is what the module asserts. No

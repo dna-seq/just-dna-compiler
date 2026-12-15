@@ -104,6 +104,7 @@ from just_dna_compiler.compiler.tables import (
     _TABLE_KINDS,
     AUTHORED_NON_KIND_TABLES,
     BA1_ALLELE_FREQUENCY_THRESHOLD,
+    CATALOG_SCORE_TERMS_CSV,
     META_CSV,
     MODEL_ORGANISMS_CSV,
     OVERRIDES_CSV,
@@ -834,25 +835,37 @@ def _validate_spec(
     all_errors.extend(reference_errors)
     all_warnings.extend(reference_warnings)
     terms = survivors.get("model_terms.csv", [])
-    scoring_errors, scoring_warnings = _check_scoring(
-        meta_rows,
-        terms,
-        survivors.get("pgs.csv", []),
-        reference_rows,
-    )
-    scores = _check_scores(
-        meta_rows,
-        terms,
-        survivors.get("pgs.csv", []),
-        reference_rows,
-        fact_rows.get(CatalogScoreTermRow, []),
-        declared_build,
-        strict=strict,
-    )
-    all_errors.extend(scores.errors)
-    all_warnings.extend(scores.warnings)
-    all_errors.extend(scoring_errors)
-    all_warnings.extend(scoring_warnings)
+    # A prediction model is judged across five tables, and nearly every finding about it is that something
+    # is missing: a reference class, an outcome row, its terms, its Catalog rows. While any of the five has a
+    # row that did not load, that row may be what is missing, so the model checks wait for a clean read
+    # (RM565's rule, met by RM542's checks). The refused row's own error is already reported.
+    scoring_tables = {META_CSV, SCORE_REFERENCES_CSV, "model_terms.csv", "pgs.csv", CATALOG_SCORE_TERMS_CSV}
+    if meta_errors or reference_errors:
+        not_fully_read |= {
+            name
+            for name, errors in ((META_CSV, meta_errors), (SCORE_REFERENCES_CSV, reference_errors))
+            if errors
+        }
+    if not_fully_read.isdisjoint(scoring_tables):
+        scoring_errors, scoring_warnings = _check_scoring(
+            meta_rows,
+            terms,
+            survivors.get("pgs.csv", []),
+            reference_rows,
+        )
+        scores = _check_scores(
+            meta_rows,
+            terms,
+            survivors.get("pgs.csv", []),
+            reference_rows,
+            fact_rows.get(CatalogScoreTermRow, []),
+            declared_build,
+            strict=strict,
+        )
+        all_errors.extend(scores.errors)
+        all_warnings.extend(scores.warnings)
+        all_errors.extend(scoring_errors)
+        all_warnings.extend(scoring_warnings)
     all_errors.extend(meta_errors)
     all_warnings.extend(meta_warnings)
     # A refused meta.csv keeps its rows for the citing view below (RM357), but is not expanded: its own

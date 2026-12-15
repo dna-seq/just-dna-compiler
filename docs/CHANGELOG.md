@@ -163,7 +163,9 @@ haplotype definitions identical, a genotype gap, bins with no grounding, a paper
 uses, an overlay correction no artifact can carry, "no resolution.csv" beside a `resolution.csv` with a bad row, and
 under `strict` a refusal of the variants that table places. Each now withholds while a table it looks in has a row that
 did not load, as RM564 did for the orphan findings. What was found in the loaded rows is still reported, and the load
-error stands. No new code and no new text; a module that loads whole is untouched, and so is a compile.
+error stands. No new code and no new text; a module that loads whole is untouched, and so is a compile. On 0.12, RM542's
+prediction-model checks wait in the same way while any of the model's five tables has a refused row; before, one bad row
+made them report a missing reference class or missing Catalog terms.
 
 ## 2026-12-15 — S211: `describe_table` no longer names a checker on a table that checker does not read (text only, on `main`)
 
