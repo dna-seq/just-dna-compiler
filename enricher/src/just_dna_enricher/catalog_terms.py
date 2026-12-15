@@ -161,13 +161,13 @@ def _read_file(stream: TextIO, score: str, build: str) -> tuple[list[CatalogScor
             invalid.append(str(exc))
             continue
         place = ("chrom", "start") if term.start is not None else ("rsid",)
-        key = row_key(term, (*place, "effect_allele"))
-        if key in first_rows:
-            site = ":".join(render(part) for part in key[:-1])
+        counted = row_key(term, (*place, "effect_allele"))
+        if counted in first_rows:
+            site = ":".join(render(part) for part in counted[:-1])
             raise ValueError(
-                f"repeated term at {site} for {term.effect_allele}: rows {first_rows[key]} and {number}"
+                f"repeated term at {site} for {term.effect_allele}: rows {first_rows[counted]} and {number}"
             )
-        first_rows[key] = number
+        first_rows[counted] = number
         rows.append(term)
     if invalid:
         raise ValueError(f"{len(invalid)} invalid term(s): {examples(invalid)}")
