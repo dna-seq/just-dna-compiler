@@ -33,7 +33,7 @@ no-flag run writes nothing and explains why; every documented invocation carries
 import csv
 import logging
 import math
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -360,6 +360,27 @@ def _sort_key(row: ExpressionEffectRow) -> tuple:
     return (row.gene, row.chrom or "", row.start or 0, row.ref or "", row.alt or "", row.variant_key)
 
 
+def _scored_pages(client, gene: str, interval: tuple[str, int, int]) -> Iterator[tuple]:
+    """The Atlas's answer for one gene's interval a page at a time, its errors translated to this pass's own.
+
+    An injected client may offer only `score_interval`, the collected form: that is one page (RM566).
+    """
+    chrom, start, end = interval
+    where = f"{gene} at {chrom}:{start}-{end}"
+    try:
+        client = client or _connect()
+        query = {"scorers": (SCORER,), "gene_names": (gene,)}
+        walk = getattr(client, "_interval_pages", None)
+        if walk is None:
+            yield client.score_interval(chrom, start, end, **query)
+        else:
+            yield from walk(chrom, start, end, **query)
+    except AtlasUnavailable as exc:
+        raise ExpressionUnavailable(f"the Atlas did not answer for {where}: {exc}") from exc
+    except AtlasError as exc:
+        raise ExpressionError(f"the Atlas refused the query for {where}: {exc}") from exc
+
+
 def enrich_expression(
     spec_dir: Path,
     gene: str,
@@ -456,20 +477,65 @@ def enrich_expression(
         # `atlas generate` and into "grpcio-tools is not installed" — a third error about a fourth
         # thing, when their fix was one `pip install`.
         raise ExpressionError(f"no Atlas client, so nothing was queried: {client_absence()}")
-    try:
-        scores = (client or _connect()).score_interval(
-            interval[0], interval[1], interval[2], scorers=(SCORER,), gene_names=(gene,)
-        )
-    except AtlasUnavailable as exc:
-        raise ExpressionUnavailable(
-            f"the Atlas did not answer for {gene} at {interval[0]}:{interval[1]}-{interval[2]}: {exc}"
-        ) from exc
-    except AtlasError as exc:
-        raise ExpressionError(
-            f"the Atlas refused the query for {gene} at {interval[0]}:{interval[1]}-{interval[2]}: {exc}"
-        ) from exc
+    seen = {merge_key(row) for row in existing}
+    out = list(existing)
 
-    if not scores:
+    for page in _scored_pages(client, gene, interval):
+        for score in page:
+            result.candidates += 1
+            values, refused, gene_id = _gene_block(score)
+            if refused is not None:
+                result.withhold(refused)
+                continue
+            effect_size, direction, agreeing, total = _summarise(values)
+            if min_score is not None and (effect_size is None or abs(effect_size) < min_score):
+                result.withhold("below_min_score")
+                continue
+
+            # The artifact ships `chr22`; a `VariantRow` stores `22`. RM193 found this exact join
+            # matching nothing while looking like an uncovered region, so the strip happens here.
+            contig = str(score.chrom).removeprefix("chr")
+            row = ExpressionEffectRow(
+                variant_key=derive_variant_key(
+                    None, contig, score.position, score.ref, score.alt, build=SOURCE_BUILD
+                ),
+                chrom=contig,
+                start=score.position,
+                ref=score.ref,
+                alt=score.alt,
+                gene=gene,
+                gene_id=gene_id,
+                effect_size=effect_size,
+                effect_measure=SCORER,
+                effect_direction=direction,
+                tracks_agreeing=agreeing,
+                tracks_total=total,
+                distance_to_gene=_distance(result.span, score.position),
+                dataset=release,
+                source=SOURCE_NAME,
+                status="resolved",
+                fetched_at=fetched_at,
+            )
+            key = merge_key(row)
+            if key in seen:
+                result.withhold("already_recorded")
+                continue
+            seen.add(key)
+            out.append(row)
+            result.written += 1
+        # Per page, so a run over the cap stops paying for an interval it will refuse (S210). `out` only
+        # grows and holds only rows that would be kept, so this refuses exactly what the last page would.
+        if result.candidates and len(out) > max_rows:
+            raise ExpressionError(
+                f"at least {len(out):,} rows would be written to {SIDECAR_NAME}, over the {max_rows:,} cap, so "
+                f"the query was stopped after {result.candidates:,} scored variant(s). "
+                f"A CSV sidecar of that size is not a sidecar, and truncating silently would be worse "
+                f"than refusing. Raise the bar with --min-score (distal scores run ~10x lower than "
+                f"scores at the gene, so a distance-aware bar keeps more of what matters), narrow the "
+                f"interval, or raise --max-rows deliberately."
+            )
+
+    if not result.candidates:
         # `@unreachable-not-absent`: write no row, name it separately. An interval beyond the model's
         # ±512 kb horizon and a symbol the service does not attribute to anything both look like this
         # from here, so the warning names both rather than picking one.
@@ -481,61 +547,6 @@ def enrich_expression(
         )
         result.warnings.append(note)
         return result
-
-    seen = {merge_key(row) for row in existing}
-    out = list(existing)
-
-    for score in scores:
-        result.candidates += 1
-        values, refused, gene_id = _gene_block(score)
-        if refused is not None:
-            result.withhold(refused)
-            continue
-        effect_size, direction, agreeing, total = _summarise(values)
-        if min_score is not None and (effect_size is None or abs(effect_size) < min_score):
-            result.withhold("below_min_score")
-            continue
-
-        # The artifact ships `chr22`; a `VariantRow` stores `22`. RM193 found this exact join
-        # matching nothing while looking like an uncovered region, so the strip happens here.
-        contig = str(score.chrom).removeprefix("chr")
-        row = ExpressionEffectRow(
-            variant_key=derive_variant_key(
-                None, contig, score.position, score.ref, score.alt, build=SOURCE_BUILD
-            ),
-            chrom=contig,
-            start=score.position,
-            ref=score.ref,
-            alt=score.alt,
-            gene=gene,
-            gene_id=gene_id,
-            effect_size=effect_size,
-            effect_measure=SCORER,
-            effect_direction=direction,
-            tracks_agreeing=agreeing,
-            tracks_total=total,
-            distance_to_gene=_distance(result.span, score.position),
-            dataset=release,
-            source=SOURCE_NAME,
-            status="resolved",
-            fetched_at=fetched_at,
-        )
-        key = merge_key(row)
-        if key in seen:
-            result.withhold("already_recorded")
-            continue
-        seen.add(key)
-        out.append(row)
-        result.written += 1
-
-    if len(out) > max_rows:
-        raise ExpressionError(
-            f"{len(out):,} rows would be written to {SIDECAR_NAME}, over the {max_rows:,} cap. "
-            f"A CSV sidecar of that size is not a sidecar, and truncating silently would be worse "
-            f"than refusing. Raise the bar with --min-score (distal scores run ~10x lower than "
-            f"scores at the gene, so a distance-aware bar keeps more of what matters), narrow the "
-            f"interval, or raise --max-rows deliberately."
-        )
 
     out.sort(key=_sort_key)
     if write and result.written:

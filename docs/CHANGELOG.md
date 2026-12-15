@@ -50,6 +50,17 @@ with no finding is not agreement; for `doi` both add the one question still aske
 exists. It stays a non-empty string, so a caller that tests it for truth is unaffected; one that
 matches the checker's name as the whole value is not. What a provider may fill does not change.
 
+## 2026-12-15 — RM566, repair 1: `enrich_expression` reads an interval page by page and stops at the cap (a patch, for 0.12)
+
+The expression pass collected every page of a gene's interval before it filtered by `min_score` and compared the rows with
+`max_rows`, so a gene over the cap cost the whole query and gigabytes of memory before it was refused (S210: 8.9 GB and
+climbing two minutes in). It now handles each page as it arrives, holds only the rows it keeps, and refuses at the page that
+passes the cap. What is refused is unchanged: the cap counts rows after `min_score` and after what the file already
+records. **The message changed:** a refusal says "at least N rows would be written", since the rest was not counted.
+An injected client that has only `score_interval` still works, as one page. `connect` now documents that its `gate` is how a
+caller stops a query between pages. `score_interval` is unchanged and still holds everything; a public per-page form is
+RM566's minor half.
+
 ## 2026-12-15 — RM559, repair 1: a `none` from `recover_rsid` says when GRCh37 has no such place (a patch, for 0.12)
 
 Ensembl's GRCh37 service answers 400 for a contig it lacks and for a position past a contig's end, and

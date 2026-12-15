@@ -4676,6 +4676,32 @@ already says the row was not read; and it withholds only the absence claim, so w
 load is still reported. The overlay's reachability split is in scope, with a built fixture, since no example reaches
 it. It rides the 0.12 cut only if it lands on `main` first, and never holds it.
 
+## RM566 — `enrich_expression` fetches and holds a whole interval before it tests the row cap, so a run it will refuse costs the full query
+
+**Severity** medium · **Status** open — **a patch, repair 1 built on `main` 2026-12-15, uncut** (triage); repair 2 a minor,
+proposed, the pm sizes it · **Owner** enricher (`atlas_client.AtlasClient`, `expression.enrich_expression`) · **Motivating
+case** S210 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F259) · *related* RM192,
+RM194
+
+**The defect.** `score_interval` follows `next_page_token` to the end and returns one tuple, and `enrich_expression` compared
+`len(out)` with `max_rows` only after it. The reporter's two HFE queries reached 8.9 GB of resident memory about two
+minutes in and were killed. Read from the code and shown with a stub of the RPC: 50 pages fetched for a run whose second
+page passes the cap. The reporter's memory figures were not re-measured against the live service.
+
+**Two repairs, kept apart.**
+1. **The pass, a patch, built.** A private `_interval_pages` yields one page at a time, `score_interval` is its collected form,
+   and the pass filters and tests the cap per page. `out` only grows and holds only rows that would be kept, so the
+   same runs are refused. The message says "at least N rows". A client with only `score_interval` is read as one page.
+   `connect` documents the gate as the way to stop a query between pages, pinned by a test.
+2. **The name, a minor (the reporter's ask).** A public `iter_interval`. The reporter's own dry run no longer queries, so nothing
+   waits on it today.
+
+**Not changed:** a run **under** the cap still holds its kept rows, up to `max_rows`, because the table is sorted and committed
+whole.
+
+**Done when** repair 1's tests hold (they do: `test_a_run_over_the_cap_stops_at_the_page_that_passes_it` and the five beside
+it), and repair 2 is sized.
+
 ## RM567 — the HIrisPlex-S skin model cannot be authored: its paper publishes betas and no intercepts
 
 **Severity** low · **Status** open — **a minor, parked on the authors** (filed by the pm 2026-12-15, from D18) · **Owner**
@@ -4710,7 +4736,6 @@ other class its intercept and 36 coefficients, with the allele counted), with pe
 The letter is the person's to approve and send. It unparks when they answer, or when any publication prints that table. Nothing
 in this repository can satisfy the gate on its own, which is why it is parked on an outside party rather than
 scheduled.
-
 
 # Not format scope
 

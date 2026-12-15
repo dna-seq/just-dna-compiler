@@ -26,6 +26,7 @@ from pathlib import Path
 import just_dna_enricher
 import pytest
 from just_dna_enricher import atlas_protos
+from just_dna_enricher.expression import ExpressionError, enrich_expression
 from just_dna_enricher.net import PacingGate
 
 #: The tests read the client's own source for the AST walk, so they need where it lives — asked of
@@ -895,3 +896,130 @@ def test_the_default_interval_is_the_measured_zero():
     """Stated, not defaulted: ALPHAGENOME_ATLAS.md § 6.7 found no throttle up to 21 calls/s."""
     assert ac.ATLAS_REQUEST_INTERVAL == 0.0
     assert ac.AtlasClient(_FlakyStub(failures=0), api_key="x").gate.interval == ac.ATLAS_REQUEST_INTERVAL
+
+
+# ── RM566 (S210): the interval is read page by page, and a run over the cap stops where it passes it ──
+
+
+class _PagedRpc:
+    """The list RPC, `pages` pages of `per_page` scored positions from 6:1, so the real walk runs.
+
+    Every third position scores 0.001, for `min_score` to drop; the rest score 0.5. `fail_at` is the page
+    whose request the service refuses outright."""
+
+    def __init__(self, pages: int, per_page: int, *, fail_at: int | None = None) -> None:
+        self.pages, self.per_page, self.fail_at = pages, per_page, fail_at
+        self.served = 0
+
+    def ListDenseVariantScores(self, request, metadata=None):  # camelCase: the proto's own method name
+        page = int(request.page_token or 0)
+        if page == self.fail_at:
+            raise _Refusal()
+        self.served += 1
+        response = atlas_service_pb2.ListDenseVariantScoresResponse()
+        for number in range(page * self.per_page, (page + 1) * self.per_page):
+            entry = response.variant_scores.add()
+            entry.variant.chromosome, entry.variant.position = "chr6", number + 1
+            entry.variant.reference_bases, entry.variant.alternate_bases = "G", "A"
+            block = entry.scores.add()
+            block.variant_scorer.name = "RNA_SEQ"
+            block.shape.extend([1, 2])
+            block.scores = struct.pack("<2f", *([0.001 if number % 3 == 0 else 0.5] * 2))
+            gene = block.metadata.add().gene_scorers.metadata.add()
+            gene.gene_id, gene.name = "ENSG00000010704.19", "HFE"
+        if page + 1 < self.pages:
+            response.next_page_token = str(page + 1)
+        return response
+
+
+class _Refusal(grpc.RpcError):
+    def code(self):
+        return grpc.StatusCode.INVALID_ARGUMENT
+
+    def details(self):
+        return "refused"
+
+
+def _expression_spec(tmp_path: Path) -> Path:
+    spec = tmp_path / "spec"
+    spec.mkdir()
+    (spec / "module_spec.yaml").write_text(
+        'schema_version: "1.0"\nmodule:\n  name: paged\n  title: Paged\n  description: fixture\n'
+        "  report_title: Paged\ngenome_build: GRCh38\n"
+    )
+    return spec
+
+
+def _expression_run(spec: Path, rpc, **kw):
+    return enrich_expression(
+        spec,
+        "HFE",
+        chrom="6",
+        start=1,
+        end=10_000,
+        client=ac.AtlasClient(rpc, api_key="x"),
+        declared_use="non_commercial",
+        mane_cache=spec / "no-mane-lane",
+        **kw,
+    )
+
+
+def test_a_run_over_the_cap_stops_at_the_page_that_passes_it(tmp_path: Path) -> None:
+    """50 pages were all fetched and held before the refusal; the caller killed it at 8.9 GB."""
+    rpc = _PagedRpc(50, 6)
+    spec = _expression_spec(tmp_path)
+    with pytest.raises(ExpressionError, match="over the 10 cap"):
+        _expression_run(spec, rpc, max_rows=10)
+    assert rpc.served == 2, "six rows a page: the second page passes ten"
+    assert not (spec / "expression_effects.csv").exists()
+
+
+def test_the_cap_counts_only_rows_that_would_be_kept(tmp_path: Path) -> None:
+    """After `min_score`, and after what the file already records: a run that fits must not be refused."""
+    spec = _expression_spec(tmp_path)
+    rpc = _PagedRpc(5, 6)
+    first = _expression_run(spec, rpc, min_score=0.1, max_rows=20)
+    assert rpc.served == 5
+    assert (first.candidates, first.written, first.withheld) == (30, 20, {"below_min_score": 10})
+    again = _expression_run(spec, _PagedRpc(5, 6), min_score=0.1, max_rows=20)
+    assert (again.written, again.withheld) == (0, {"below_min_score": 10, "already_recorded": 20})
+
+
+def test_no_page_is_held_once_its_rows_are_read() -> None:
+    """The memory half: when the walk asks for a page, the one before it has been handed over."""
+    rpc = _PagedRpc(4, 6)
+    pages = ac.AtlasClient(rpc, api_key="x")._interval_pages("6", 1, 10_000, scorers=("RNA_SEQ",))
+    for number, page in enumerate(pages, start=1):
+        assert (rpc.served, len(page)) == (number, 6)
+
+
+def test_the_collected_form_is_the_pages_in_order() -> None:
+    client = ac.AtlasClient(_PagedRpc(4, 6), api_key="x")
+    scores = client.score_interval("6", 1, 10_000, scorers=("RNA_SEQ",))
+    assert [score.position for score in scores] == list(range(1, 25))
+
+
+def test_a_refusal_on_a_later_page_is_the_passs_own_error_and_writes_nothing(tmp_path: Path) -> None:
+    spec = _expression_spec(tmp_path)
+    with pytest.raises(ExpressionError, match="refused the query for HFE"):
+        _expression_run(spec, _PagedRpc(4, 6, fail_at=2))
+    assert not (spec / "expression_effects.csv").exists()
+
+
+def test_a_gate_that_raises_stops_the_walk_between_pages() -> None:
+    """The way a caller cancels: `wait()` runs before every attempt, and what it raises is not retried."""
+
+    class _Cancelled(Exception):
+        pass
+
+    class _Gate(PacingGate):
+        def wait(self) -> None:
+            if rpc.served == 3:
+                raise _Cancelled
+            super().wait()
+
+    rpc = _PagedRpc(50, 6)
+    client = ac.AtlasClient(rpc, api_key="x", gate=_Gate(0.0))
+    with pytest.raises(_Cancelled):
+        client.score_interval("6", 1, 10_000, scorers=("RNA_SEQ",))
+    assert rpc.served == 3
