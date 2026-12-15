@@ -171,13 +171,12 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
     )
     if result.catalog_scores:
         summaries = [
-            f"{score} {r.outcome} ({r.position_disagreements} hm_match_pos=False, "
-            f"{r.missing_other_alleles} without other_allele)"
+            f"{score} {r.outcome} {r.count_line}"
             for score, r in result.catalog_scores.items()
-            if r.position_disagreements is not None
+            if r.missing_other_alleles is not None
         ]
         if summaries:
-            typer.echo(f"Read {len(summaries)} Catalog scoring file(s): {examples(summaries)}")
+            typer.echo(f"Term counts for {len(summaries)} Catalog score(s): {examples(summaries)}")
     if result.hla_assignment and result.hla_assignment.assigned_summary:
         typer.echo(result.hla_assignment.assigned_summary)
     for line in answer_usage_lines(result.answer_usage):

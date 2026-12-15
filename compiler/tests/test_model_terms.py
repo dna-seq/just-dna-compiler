@@ -861,3 +861,89 @@ def test_restating_a_catalog_term_without_its_frequency_is_redundant(tmp_path: P
     assert (entry.catalog_identical, entry.redundant, entry.alteration) == (True, 1, 0)
     assert not any("published reference(s) withheld" in w for w in result.warnings)
     assert not pl.read_parquet(out / "score_references.parquet").is_empty()
+
+
+@pytest.mark.parametrize("edited", [False, True])
+def test_two_catalog_alleles_round_trip(tmp_path: Path, edited: bool) -> None:
+    g = {**CATALOG_TERM, "effect_allele": "G", "other_allele": "a"}
+    terms = [{**TERM, "effect_allele": "g", "coefficient": "-0.25"}] if edited else []
+    spec = _spec(tmp_path, [], terms, pgs=[{**PGS, "training_ancestry": "EUR"}])
+    _write(spec, CATALOG_CSV, [CATALOG_TERM, g])
+    out = tmp_path / "out"
+    result = compile_module(spec, out)
+    assert result.success, result.errors
+    assert result.warnings_summary["multiple_counted_alleles_at_site"] == 1
+    sites = {(row["chrom"], row["start"]) for row in [CATALOG_TERM, g]}
+    assert any(
+        PGS["pgs_id"] in w and f"{len(sites)} site(s) with multiple counted alleles" in w
+        for w in result.warnings
+    )
+    assert not (out / "analytic_score_references.parquet").exists()
+    again = compile_module(reverse_module(out, tmp_path / "back"), tmp_path / "again")
+    assert again.success, again.errors
+    assert result.manifest.artifact.digest == again.manifest.artifact.digest
+    assert result.manifest.content_signature == again.manifest.content_signature
+    if edited:
+        (spec / "model_terms.csv").unlink()
+        _write(
+            spec,
+            CATALOG_CSV,
+            [CATALOG_TERM, {**g, "coefficient": terms[0]["coefficient"], "effect_allele_frequency": ""}],
+        )
+        equivalent = compile_module(spec, tmp_path / "independent")
+        assert equivalent.success, equivalent.errors
+        assert (
+            equivalent.manifest.scoring.bound_models[PGS["model"]].effective_signature
+            == result.manifest.scoring.bound_models[PGS["model"]].effective_signature
+        )
+
+
+def test_override_must_choose_a_base_allele_at_a_shared_site(tmp_path: Path) -> None:
+    g = {**CATALOG_TERM, "effect_allele": "G", "other_allele": "A"}
+    spec = _spec(tmp_path, [], [{**TERM, "effect_allele": "c"}], pgs=[PGS])
+    _write(spec, CATALOG_CSV, [CATALOG_TERM, g])
+    _refused(spec, f"{g['chrom']}:{g['start']} has 2 base effect alleles: e.g. A; G")
+
+
+def test_catalog_reporting_facts_in_parquet_and_outside_score_signatures(tmp_path: Path) -> None:
+    spec = _spec(tmp_path, [], [], pgs=[PGS])
+    _write(spec, CATALOG_CSV, [CATALOG_TERM])
+    plain = compile_module(spec, tmp_path / "plain").manifest.scoring
+    _write(spec, CATALOG_CSV, [{**CATALOG_TERM, "weight_type": "NR", "hm_match_pos": "False"}])
+    out = tmp_path / "out"
+    result = compile_module(spec, out)
+    assert result.success, result.errors
+    assert result.manifest.scoring.bound_models == plain.bound_models
+    assert result.manifest.scoring.catalog_terms_signature != plain.catalog_terms_signature
+    assert pl.read_parquet(out / "catalog_score_terms.parquet").select("weight_type", "hm_match_pos").row(
+        0
+    ) == ("NR", False)
+    again = compile_module(reverse_module(out, tmp_path / "back"), tmp_path / "again")
+    assert again.success and again.manifest.artifact.digest == result.manifest.artifact.digest
+
+
+def test_deleting_one_counted_allele_restores_the_analytic_reference(tmp_path: Path) -> None:
+    g = {**CATALOG_TERM, "effect_allele": "G", "other_allele": "A"}
+    edit = {**TERM, "chrom": g["chrom"], "start": g["start"], "effect_allele": "g", "coefficient": "0"}
+    spec = _spec(tmp_path, [], [edit], pgs=[{**PGS, "training_ancestry": "EUR"}])
+    _write(spec, CATALOG_CSV, [CATALOG_TERM, g])
+    out = tmp_path / "out"
+    result = compile_module(spec, out)
+    assert result.success, result.errors
+    assert "multiple_counted_alleles_at_site" not in result.warnings_summary
+    p = float(CATALOG_TERM["effect_allele_frequency"])
+    w = float(CATALOG_TERM["coefficient"])
+    assert pl.read_parquet(out / "analytic_score_references.parquet").select("mean", "sd").row(
+        0
+    ) == pytest.approx((2 * p * w, abs(w) * (2 * p * (1 - p)) ** 0.5))
+
+
+def test_bound_score_can_add_two_counted_alleles_at_a_new_site(tmp_path: Path) -> None:
+    new = {**TERM, "rsid": LOCI[1], "chrom": "15", "start": "28356859"}
+    terms = [new, {**new, "effect_allele": "G", "coefficient": "-0.25"}]
+    spec = _spec(tmp_path, [], terms, pgs=[PGS])
+    _write(spec, CATALOG_CSV, [CATALOG_TERM])
+    result = compile_module(spec, tmp_path / "out")
+    assert result.success, result.errors
+    assert result.manifest.scoring.bound_models[PGS["model"]].alteration == len(terms)
+    assert "multiple_counted_alleles_at_site" in result.warnings_summary

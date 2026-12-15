@@ -107,3 +107,11 @@ Feature: The meta-table's members and what they match
     Given a published reference for a bound model whose authored override changes a coefficient
     When the module is compiled
     Then the finding contains "published reference(s) withheld"
+
+  # source: compiler/src/just_dna_compiler/compiler/catalog_scores.py
+  # anchor: _check_scores
+  @code:multiple_counted_alleles_at_site @actionable @both_modes @parity
+  Scenario: A bound score counts two alleles at the same site
+    Given a bound model whose effective terms count two alleles at one position
+    When the module is validated or compiled
+    Then the finding counts "site(s) with multiple counted alleles" and the analytic reference is withheld

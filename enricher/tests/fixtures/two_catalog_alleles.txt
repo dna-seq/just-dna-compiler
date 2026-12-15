@@ -1,0 +1,22 @@
+###PGS CATALOG SCORING FILE - see https://www.pgscatalog.org/downloads/#dl_ftp_scoring for additional information
+#format_version=2.0
+##POLYGENIC SCORE (PGS) INFORMATION
+#pgs_id=PGS000010
+#pgs_name=GRS27
+#trait_reported=Coronary heart disease
+#trait_mapped=coronary artery disorder
+#trait_efo=MONDO_0005010
+#genome_build=NR
+#variants_number=2
+#weight_type=NR
+##SOURCE INFORMATION
+#pgp_id=PGP000003
+#citation=Mega JL et al. Lancet (2015). doi:10.1016/S0140-6736(14)61730-X
+##HARMONIZATION DETAILS
+#HmPOS_build=GRCh38
+#HmPOS_date=2022-07-29
+#HmPOS_match_chr={"True": null, "False": null}
+#HmPOS_match_pos={"True": null, "False": null}
+rsID	effect_allele	effect_weight	allelefrequency_effect	locus_name	OR	hm_source	hm_rsID	hm_chr	hm_pos	hm_inferOtherAllele
+rs646776	T	0.17395330712343798	0.77	1p13.3 (SORT1)	1.19	ENSEMBL	rs646776	1	109275908	C
+rs646776	C	-0.25	0.23	1p13.3 (SORT1)		ENSEMBL	rs646776	1	109275908	T

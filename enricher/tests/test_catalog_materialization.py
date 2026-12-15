@@ -10,6 +10,7 @@ from pathlib import Path
 import httpx
 import pytest
 from just_dna_compiler.compiler import compile_module, reverse_module
+from just_dna_enricher.cli import app
 from just_dna_enricher.enrich import EnrichmentError, EnrichmentResult, enrich
 from just_dna_enricher.net import PacingGate
 from just_dna_enricher.pgs import PgsCatalogClient, PgsCatalogUnavailable
@@ -17,6 +18,7 @@ from just_dna_format import verification
 from just_dna_format.layout import LICENSING_CSV
 from just_dna_format.pgs import CatalogScoreTermRow, scoring_digest
 from just_dna_format.verification import read_verification
+from typer.testing import CliRunner
 
 ROOT = Path(__file__).resolve().parents[2]
 SCORE = "PGS000001"
@@ -210,6 +212,7 @@ def test_bound_round_trip_and_licence_gate(
         ],
         *[({f"dosage_{i}_weight": "0"}, f"dosage_{i}_weight") for i in range(3)],
         *[({"effect_allele": cell}, f"effect_allele={cell!r}") for cell in ("D", "I", "D9", "D10", "P", "")],
+        ({"hm_match_pos": "perhaps"}, "hm_match_pos='perhaps'"),
         ({"other_allele": "-"}, "other_allele='-'"),
         ({"rsID": "HLA_DQB1_0303", "hm_rsID": ""}, "rsID='HLA_DQB1_0303'"),
         ({"rsID": "", "hm_rsID": "", "hm_chr": "", "hm_pos": ""}, "unkeyable"),
@@ -244,10 +247,35 @@ def test_additive_weights(tmp_path: Path, host: Host, weight: str) -> None:
     assert {r["rsid"] for r in records(spec / TABLE)} == {BASE["hm_rsID"]}
 
 
-@pytest.mark.parametrize(("allele", "reason"), [("t", "repeated term"), ("TA", "multi-allelic site")])
-def test_repeat(tmp_path: Path, host: Host, allele: str, reason: str) -> None:
-    host.files[SCORE] = scoring_file(SCORE, [BASE, {**BASE, "effect_allele": allele}])
-    assert reason in run(module(tmp_path), host).catalog_scores[SCORE].reason
+@pytest.mark.parametrize("other", ["A", "G"])
+def test_repeat(tmp_path: Path, host: Host, other: str) -> None:
+    rows = [{**BASE, "other_allele": "A"}, {**BASE, "effect_allele": "t", "other_allele": other}]
+    host.files[SCORE] = scoring_file(SCORE, rows)
+    reason = run(module(tmp_path), host).catalog_scores[SCORE].reason
+    assert "repeated term" in reason and "rows 1 and 2" in reason
+
+
+def test_swapped_alleles_count_separately(tmp_path: Path, host: Host) -> None:
+    rows = [{**BASE, "other_allele": "C"}, {**BASE, "effect_allele": "C", "other_allele": "T"}]
+    host.files[SCORE] = scoring_file(SCORE, rows)
+    spec = module(tmp_path)
+    run(spec, host)
+    assert [(r["effect_allele"], r["other_allele"]) for r in records(spec / TABLE)] == sorted(
+        (r["effect_allele"], r["other_allele"]) for r in rows
+    )
+
+
+def test_handwritten_harmonized_file_orders_counted_alleles(tmp_path: Path, host: Host) -> None:
+    fixture = Path(__file__).with_name("fixtures") / "two_catalog_alleles.txt"
+    host.files[OTHER] = gzip.compress(fixture.read_bytes())
+    raw = csv.DictReader(
+        (s for s in fixture.read_text().splitlines() if not s.startswith("#")), delimiter="\t"
+    )
+    spec = module(tmp_path, (OTHER,))
+    run(spec, host)
+    assert [(r["effect_allele"], float(r["coefficient"])) for r in records(spec / TABLE)] == sorted(
+        (r["effect_allele"], float(r["effect_weight"])) for r in raw
+    )
 
 
 @pytest.mark.parametrize(
@@ -301,7 +329,7 @@ def test_https_retries_preserve_destination(tmp_path: Path, host: Host, fault: s
 
 
 @pytest.mark.network
-@pytest.mark.parametrize("score", [SCORE, OTHER])
+@pytest.mark.parametrize("score", [SCORE, OTHER, "PGS000007"])
 def test_live_harmonized_terms(tmp_path: Path, score: str) -> None:
     host = Host()
     with PgsCatalogClient() as host.client:
@@ -448,3 +476,87 @@ def test_an_undecodable_body_withholds_its_score_and_never_leaks_httpx(tmp_path:
     result = run(module(tmp_path), host)
     assert result.catalog_scores[SCORE].outcome == "unverifiable"
     assert "incorrect header check" in result.catalog_scores[SCORE].reason
+
+
+def test_score_report_lines_equal_on_stored_lap(
+    tmp_path: Path, host: Host, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    rows = [BASE, {**UNPLACED, "other_allele": "C", "hm_match_pos": "True"}]
+    host.files[SCORE] = scoring_file(SCORE, rows)
+    spec = module(tmp_path)
+
+    def lines() -> list[str]:
+        return [r.getMessage() for r in caplog.records if r.name == "just_dna_enricher.catalog_terms"]
+
+    first = run(spec, host).catalog_scores[SCORE]
+    first_lines = lines()
+    assert any("score(s) report weight_type NR" in line for line in first_lines)
+    counts = (sum(r["hm_match_pos"] == "False" for r in rows), sum(not r.get("other_allele") for r in rows))
+    assert any(
+        f"{counts[0]} hm_match_pos=False, {counts[1]} without other_allele" in line for line in first_lines
+    )
+    monkeypatch.setattr(host.client, "download_scoring_file", lambda *args: pytest.fail("unexpected fetch"))
+    caplog.clear()
+    second = run(spec, host).catalog_scores[SCORE]
+    assert lines() == first_lines
+    assert second == first
+
+
+@pytest.mark.parametrize("stored", [True, False])
+def test_absent_report_inputs_are_unknown(tmp_path: Path, host: Host, stored: bool) -> None:
+    rows = [{k: v for k, v in BASE.items() if k != "hm_match_pos"}]
+    body = gzip.decompress(scoring_file(SCORE, rows)).replace(b"#weight_type=NR\n", b"")
+    if not stored:
+        host.files[SCORE] = gzip.compress(body)
+    else:
+        rows = [BASE, UNPLACED]
+    spec = module(tmp_path)
+    result = run(spec, host)
+    if stored:
+        table = spec / TABLE
+        terms = records(table)
+        with table.open("w", newline="") as stream:
+            writer = csv.DictWriter(
+                stream,
+                [k for k in terms[0] if k not in {"weight_type", "hm_match_pos"}],
+                extrasaction="ignore",
+            )
+            writer.writeheader()
+            writer.writerows(terms)
+        result = run(spec, host)
+    report = result.catalog_scores[SCORE]
+    assert report.weight_type is None and report.position_disagreements is None
+    detail = next(
+        r.detail for r in read_verification(spec / "verification.json").records if r.check == "scoring_digest"
+    )
+    assert "weight_type unknown" in detail and "unknown hm_match_pos=False" in detail
+    assert f"{sum(not r.get('other_allele') for r in rows)} without other_allele" in detail
+
+
+def test_failed_refresh_reports_the_retained_terms(
+    tmp_path: Path, host: Host, caplog: pytest.LogCaptureFixture
+) -> None:
+    spec = module(tmp_path)
+    stored = run(spec, host).catalog_scores[SCORE]
+    caplog.clear()
+    host.files[SCORE] = scoring_file(SCORE, [{**BASE, "hm_match_pos": "unreadable"}], weight="beta")
+    report = run(spec, host, rederive=True).catalog_scores[SCORE]
+    assert "hm_match_pos='unreadable'" in report.reason
+    assert report.weight_type == stored.weight_type
+    assert report.missing_other_alleles == stored.missing_other_alleles
+    assert report.position_disagreements == stored.position_disagreements
+    assert "score(s) report weight_type NR" in caplog.text
+
+
+def test_offline_cli_reports_unknown_position_count(tmp_path: Path, host: Host) -> None:
+    rows = [{k: v for k, v in BASE.items() if k != "hm_match_pos"}]
+    spec = module(tmp_path)
+    host.files[SCORE] = scoring_file(SCORE, rows)
+    run(spec, host)
+    result = CliRunner().invoke(app, ["enrich", str(spec), "--offline", "--no-answer-store"])
+    assert result.exit_code == 0, result.output
+    assert "Term counts for" in result.stdout
+    missing = sum(not row.get("other_allele") for row in rows)
+    assert (
+        f"{SCORE} unverifiable (unknown hm_match_pos=False, {missing} without other_allele)" in result.stdout
+    )

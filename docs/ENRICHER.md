@@ -5679,14 +5679,18 @@ refreshes complete scores and carries the prior terms of a score it could not re
 `catalog_score_terms.csv` retains zero weights and unplaced rsIDs. Placement comes from
 `hm_chr` and `hm_pos` on `HmPOS_build`. An empty `hm_rsID` falls back to `rsID`. The training
 frequency comes from `allelefrequency_effect`, and only the author’s `other_allele` cell enters
-the fingerprint. Each fresh score’s report counts missing other alleles and `hm_match_pos=False`
-rows. The harmonized position wins when the author’s position differs. The terms come from every
-harmonized row. PGS000028, for example, has more rows than its author-reported `variants_number`.
+the fingerprint. Every lap counts missing other alleles and `hm_match_pos=False` rows in the terms
+it retains. An absent position flag makes that score’s disagreement count unknown. The missing
+other-allele count still comes from the rows. A table written before the reporting columns were
+added also reports an unknown weight type. The harmonized position wins when the author’s position
+differs. The terms come from every harmonized row. PGS000028, for example, has more rows than its author-reported `variants_number`.
 
 Beta, logarithmic OR/HR weights, unweighted scores and NR use the published additive weight.
-NR warns in both modes. Ratio weights, unrecognized weight types, a set model flag, a dosage
-weight, an invalid cell or an unkeyable row refuse the whole score. Repeated terms and
-multiallelic sites have distinct reasons. A sibling score with usable rows can still contribute.
+A stated NR warns in both modes, including on a stored lap. Ratio weights, unrecognized weight types,
+a set model flag, a dosage weight, an invalid cell or an unkeyable row refuse the whole score.
+A site with distinct counted alleles contributes each term, even when two rows swap the counted and
+other allele. Repeating a counted allele refuses the score and names both data rows. The comparison
+folds allele case and ignores the other allele. A sibling score with usable rows can still contribute.
 
 The `scoring_digest` verification record counts verified, mismatching and unverifiable scores.
 An absent pin is unverifiable and the report gives the computed `jdf1` value to pin in `pgs.csv`.

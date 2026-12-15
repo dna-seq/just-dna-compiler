@@ -4343,6 +4343,47 @@ Either both edges are accepted and documented as the reverse path's limits, or e
 
 **Residuals** none yet.
 
+## RM553 — a Catalog score with two alleles at one site is refused, since the term key carries no allele
+
+**Severity** medium · **Status** open — **a minor, 0.12** (RM542 pieces C1 and C2, filed by the lead 2026-12-14; sized by the pm 2026-12-15 under D4) · **Owner** format (schema) + enricher · *related* RM542, D5
+
+C1 keys a Catalog term on its placed locus, so C2 refuses a score that weights two alleles at one position as a
+`multi-allelic site` (PGS000007 to PGS000009 in the lead's probe of PGS000001–150). The materializer is lossless or
+refused, so those scores cannot be bound at all. Widening the key by `effect_allele` (and the compiler's
+one-placed-locus-per-outcome check with it) is a key change on a derived table and on `model_terms`, so it is sized
+by the pm; a test binds a real multi-allelic score and round-trips it.
+
+**Sized (the pm, 2026-12-14): 0.12, before the table ships.** A derived Catalog term is keyed on (placed locus, effect allele), so PGS000007–009 materialize instead of refusing. An authored override still matches on the placed locus (round 1 item 5), except at a site where the base weights two alleles: there the override must state its `effect_allele` and is refused without one, naming the two. Decided now because a new table's key is read by every consumer from its first release.
+
+**Built (2026-12-15, on the build/rm542 branch).** Catalog terms sort and compare by counted allele
+within a locus. A bound override selects its base allele at a shared site. The compiler reports how
+many sites still count dependent dosages and withholds the analytic reference. The single-allele site’s
+counted-allele correction and the local model’s one-term-per-placed-locus rule still apply. Tests round-trip
+both the pristine two-allele score and an override, and pin the six-slot `jdf1` vector.
+
+**Residuals** The live PGS000007 acceptance test awaits a network-enabled run. An analytic reference
+with multinomial covariance is deferred until a consumer requests it.
+
+## RM554 — the NR and per-score count lines of a Catalog materialization fire only on a lap that fetches
+
+**Severity** medium · **Status** open — **a minor, 0.12, before the cut** (found in RM542 piece C2's QC, filed by the lead 2026-12-14; sized by the pm 2026-12-15) · **Owner** enricher · *related* RM542, `@lap-stable-means-a-property-of-the-module`
+
+`prepare_catalog_terms` sets a score's `weight_type`, its `hm_match_pos=False` count and its missing-`other_allele`
+count only while it reads a fetched file. A second `enrich` over the same module takes the stored table and is
+silent: reproduced on C2's own fixture (lap 1 warns `1 score(s) report weight_type NR`, lap 2 says nothing). The
+facts belong to the module's bound score, so they are lap-stable by the house rule. Either the stored table carries
+what the warning needs (a derived-CSV column, half cost) or the line moves to the compile, reading the stored terms;
+the item decides, and a test enriches twice and asserts the two laps' lines are equal.
+
+**Sized (the pm, 2026-12-14): fixed before the 0.12 cut, never a known issue.** A finding a second lap drops is a lap-stability defect in the release's own new code (`@lap-stable-means-a-property-of-the-module`): the counts are stored with the materialized table and re-emitted from it on every lap.
+
+**Built (2026-12-15, on the build/rm542 branch).** The materializer stores the header weight type and
+each row’s position-match flag. Every report counts the retained rows, including on a stored lap.
+Both fields survive parquet and reverse. A pre-column table reports its missing inputs as unknown.
+Neither field enters the scoring digest or the effective signature.
+
+**Residuals** none.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

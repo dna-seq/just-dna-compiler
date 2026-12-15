@@ -155,45 +155,62 @@ def _scored(term: _EffectiveTerm) -> tuple[object, ...]:
 
 def _effective_terms(
     base: Sequence[CatalogScoreTermRow], edits: Sequence[ModelTermRow]
-) -> tuple[list[_EffectiveTerm], int]:
-    by_place = {
-        _locus(t): _EffectiveTerm.model_validate(
-            dict(zip(_EFFECTIVE_FIELDS, row_key(t, _EFFECTIVE_FIELDS), strict=True))
+) -> tuple[dict[RowKey, dict[str, _EffectiveTerm]], int]:
+    by_place: dict[RowKey, dict[str, _EffectiveTerm]] = defaultdict(dict)
+    by_id: dict[str, set[RowKey]] = defaultdict(set)
+    needs_ids = any(len(_locus(edit)) == 1 for edit in edits)
+    for row in base:
+        place = _locus(row)
+        term = _EffectiveTerm.model_validate(
+            dict(zip(_EFFECTIVE_FIELDS, row_key(row, _EFFECTIVE_FIELDS), strict=True))
         )
-        for t in base
-    }
-    if len(by_place) != len(base):
-        raise ValueError("repeated locus in catalog_score_terms.csv")
-    by_id: dict[str, list[RowKey]] = defaultdict(list)
-    if any(len(_locus(edit)) == 1 for edit in edits):
-        for place, term in by_place.items():
-            if term.rsid is not None:
-                by_id[term.rsid].append(place)
-    effective = by_place.copy()
-    touched: set[RowKey] = set()
+        if term.effect_allele in by_place[place]:
+            raise ValueError(
+                f"repeated locus {place} with effect allele {term.effect_allele} in catalog_score_terms.csv"
+            )
+        by_place[place][term.effect_allele] = term
+        if needs_ids and term.rsid is not None:
+            by_id[term.rsid].add(place)
+    # Match every edit to the pristine base before applying any: deleting one allele
+    # must not change which term a later override can address at the same site.
+    replacements: dict[tuple[RowKey, str], _EffectiveTerm | None] = {}
     redundant = 0
     for edit in edits:
         if edit.covariate is not None or edit.phenotype is not None:
             raise ValueError("an identity score takes only locus terms with no phenotype")
         place = _locus(edit)
         if len(place) == 1 and edit.rsid is not None:
-            matches = by_id.get(key_rsid(edit.rsid), [])
+            matches = by_id.get(key_rsid(edit.rsid), set())
             if len(matches) > 1:
                 raise ValueError(f"unplaced rsID {edit.rsid} matches {len(matches)} Catalog loci")
             if matches:
-                place = matches[0]
-        if place in touched:
-            raise ValueError(f"repeated locus {place} in authored overrides")
-        touched.add(place)
-        original = by_place.get(place)
+                place = next(iter(matches))
+        assert edit.effect_allele is not None
+        counted = key_allele("effect_allele", edit.effect_allele)
+        alleles = by_place[place]
+        if len(alleles) > 1 and counted not in alleles:
+            site = ":".join(map(str, place))
+            raise ValueError(
+                f"override effect allele {counted} cannot match: "
+                f"{site} has {len(alleles)} base effect alleles: {_examples(sorted(alleles))}"
+            )
+        allele = next(iter(alleles)) if len(alleles) == 1 else counted
+        target = (place, allele)
+        if target in replacements:
+            raise ValueError(f"repeated locus {place} for effect allele {target[1]} in authored overrides")
+        original = alleles.get(allele)
         if edit.coefficient == 0:
-            effective.pop(place, None)
+            replacements[target] = None
             redundant += int(original is None)
         else:
             term = _replacement(edit, original)
             redundant += int(original is not None and _scored(original) == _scored(term))
-            effective[place] = term
-    return list(effective.values()), redundant
+            replacements[target] = term
+    for (place, allele), replacement in replacements.items():
+        by_place[place].pop(allele, None)
+        if replacement is not None:
+            by_place[place][replacement.effect_allele] = replacement
+    return by_place, redundant
 
 
 def _digest_findings(binding: PgsRow, digest: str, strict: bool) -> tuple[list[str], list[str]]:
@@ -272,13 +289,14 @@ def _check_scores(
                 continue
             try:
                 digest = scoring_digest(rows)
-                effective, redundant = _effective_terms(rows, edits)
+                by_site, redundant = _effective_terms(rows, edits)
             except ValueError as exc:
                 result.errors.append(f"{label}: {exc}")
                 continue
             errors, warnings = _digest_findings(binding, digest, strict)
             result.errors.extend(errors)
             result.warnings.extend(warnings)
+            effective = [term for alleles in by_site.values() for term in alleles.values()]
             alteration = len(edits) - redundant
             summaries[model] = BoundScore(
                 pgs_id=binding.pgs_id,
@@ -305,6 +323,16 @@ def _check_scores(
                 )
             elif ref_counts[model] and any(t.chrom in {"X", "Y", "MT"} for t in effective):
                 result.errors.append(f"{label}: sex and X dosage coding have no reference columns yet.")
+            shared_sites = sum(len(alleles) > 1 for alleles in by_site.values())
+            if shared_sites:
+                result.warnings.append(
+                    CodedWarning(
+                        "multiple_counted_alleles_at_site",
+                        f"{label}: {shared_sites} site(s) with multiple counted alleles. "
+                        "Analytic reference withheld because their dosages are dependent.",
+                    )
+                )
+                continue
             ancestry = binding.training_ancestry
         analytic = _analytic(model, ancestry, effective)
         if analytic:

@@ -781,9 +781,12 @@ reverses with its citations. A distribution alone cannot lead a module.
 For each binding in `pgs.csv`, both modes require matching terms in `catalog_score_terms.csv`
 for the module’s build. Compile and reverse preserve this base and the authored overrides in
 separate parquets. The compiler matches an override to the pristine base by placed chromosome
-and start, or by canonical rsID when the override is unplaced. At a matching locus the row replaces
-the term, including an allele correction. At a new locus it adds a term. Zero removes the term.
-A second edit targeting the same locus refuses. An absent frequency on a replacement stays unknown.
+and start, or by canonical rsID when the override is unplaced. At a site with one base term, an
+override can change the counted allele. At a site with several base alleles, the override must
+match one of them by canonical effect allele. Zero removes just that term. A second edit to the
+same base term refuses. At a new site, each counted allele can contribute one term. A local model
+keeps one term per placed locus per outcome. An absent frequency on a replacement stays unknown.
+The Catalog parquet also carries the header weight type and each row’s position-match flag through reverse.
 The compiler compares the recomputed `jdf1` against the authored pin before applying any edits. The binding rules (one
 `model` handle per `pgs_id`, agreeing model-level cells across a `pgs_id`'s rows) are
 `scoring.binding_errors`, which the enricher's materializer runs before it fetches.
@@ -799,8 +802,10 @@ frequency at every locus can carry `analytic_score_references.parquet`. Its row 
 Σ 2pw and SD √(Σ 2p(1−p)w²), assuming Hardy–Weinberg equilibrium and independent loci. Here
 p is the counted allele’s frequency and w is its effective coefficient. Read the ancestry and
 `basis=analytic_hwe` with the numbers. An unplaced rsID repeated at another term makes the
-loci ambiguous. The compiler withholds a summary whose mean or SD exceeds the finite double
-range. Recompiling a reversed module regenerates the parquet.
+loci ambiguous. A bound score that still counts several alleles at one site after overrides
+gets no analytic reference. The `multiple_counted_alleles_at_site` warning names the score and counts
+the affected sites because their allele dosages are dependent. The compiler withholds a summary
+whose mean or SD exceeds the finite double range. Recompiling a reversed module regenerates the parquet.
 
 **A file the compiler has no meaning for is ignored, and that is a contract** (S16). A spec directory
 may carry a README (every `reference_examples/` module does), curation notes, or a publisher's receipt
@@ -2178,6 +2183,7 @@ the concrete form of the standing rule: never derive an emitted row or a manifes
 |---|---|---|
 | `scoring_digest_unpinned` | “pin this value” | A bound model has no pin for its Catalog base. |
 | `scoring_digest_mismatch` | “differs from computed” | Strict refuses the mismatch. |
+| `multiple_counted_alleles_at_site` | “site(s) with multiple counted alleles” | The effective score counts dependent dosages at the same site. |
 | `catalog_term_overrides` | “authored override(s)” | One line counts redundant edits and alterations per model. |
 | `altered_score_reference_withheld` | “published reference(s) withheld” | The effective model differs from the calibrated Catalog score. |
 | `model_term_strand_ambiguous` | “strand-ambiguous term(s) lack effect_allele_frequency” | One warning counts the terms whose strand cannot be distinguished by their two bases. |

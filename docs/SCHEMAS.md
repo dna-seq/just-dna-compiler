@@ -411,6 +411,7 @@ is what makes it checkable. **When adding a field that answers a question, find 
 | `LiteratureRow.quotes_found` | `None` = nothing retrievable to check against; `0` = something *was* read and the quote was not in it |
 | `LiteratureRow.quote_source`, `.supplementary_files` | A hit settles in either text. A miss settles only against `fulltext` with `supplementary_files=false`. A blank flag means the source has given no answer. |
 | `VALID_FREQUENCY_STATUS` | `not_found` (locus covered, allele absent) vs `not_covered` (the source's scope excludes the locus) |
+| `CatalogScoreTermRow.hm_match_pos` | `False` records a disagreement. An empty flag leaves the score’s disagreement count unknown. |
 | `FrequencyRow.allele_frequency` | `None` when `AN` is 0 — "no information", not "frequency zero" |
 | `vrs.in_pseudoautosomal_region` / `.par_partner` / `.contig_length` / `.sole_build_naming_contig` | `None` = cannot say; a caller must not read it as `False` |
 | `vocab.vcf_field_number` | `None` for a key the reserved tables do not carry, **and** for a bare colliding key whose two namespaces disagree |
@@ -2348,8 +2349,13 @@ deviation must be positive. Ancestry, cohort and citation identify the reference
 checks that proportions fall in [0, 1].
 
 A `pgs.csv` row with a `model` binds an identity score. Each `CatalogScoreTermRow` in
-`catalog_score_terms.csv` carries one harmonized term for that score and build. Zero weights
-and unplaced rsIDs survive. The licensed source name is `pgs_catalog:<pgs_id>` at the existing
+`catalog_score_terms.csv` carries one counted allele for that score, build and locus. Its key is
+`(pgs_id, source_build, chrom, start, rsid, effect_allele)`, with the effect allele in canonical
+uppercase. Two different counted alleles at one site are separate terms. Zero weights
+and unplaced rsIDs survive. Optional `weight_type` repeats the score file’s header value and
+`hm_match_pos` carries the row’s position-match flag. An absent input leaves its cell empty.
+Both are reporting facts in the table signature, outside the scoring digest and effective signature.
+The licensed source name is `pgs_catalog:<pgs_id>` at the existing
 annotation layer. The optional manifest block `scoring` (type `Scoring`) records the table’s
 fact signature, a `BoundScore` comparison for each bound model, and the number of models with
 analytic references.

@@ -176,7 +176,8 @@ rsID-only term's coordinate, through `resolution.csv`, and writes back the shape
 
 ## catalog_score_terms.csv
 
-One row is one additive term in a published Catalog score on the module’s genome assembly.
+One row is one counted allele at one placed locus of one score on the module’s genome assembly.
+An unplaced term uses its rsID. A site that weights two alleles therefore contributes two rows.
 The enricher’s PGS terms pass is the designated producer. Authors make corrections in
 `model_terms.csv` so the original score can still be compared with the edited one.
 A missing base prevents compilation. A different base can be detected by its pinned fingerprint.

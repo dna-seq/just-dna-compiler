@@ -47,6 +47,15 @@ class ScoreReport:
     missing_other_alleles: int | None = None
     weight_type: str | None = None
 
+    @property
+    def count_line(self) -> str:
+        """Report the facts of the retained rows, including a count whose input was absent."""
+        if self.missing_other_alleles is None:
+            return ""
+        positions = self.position_disagreements if self.position_disagreements is not None else "unknown"
+        weight = ", weight_type unknown" if self.weight_type is None else ""
+        return f"({positions} hm_match_pos=False, {self.missing_other_alleles} without other_allele{weight})"
+
 
 @dataclass
 class CatalogTerms:
@@ -70,9 +79,10 @@ def _check_additive_row(cells: dict[str, str]) -> None:
             raise ValueError(f"{dosage}={cells[dosage]!r}")
 
 
-def _read_term(score: str, build: str, cells: dict[str, str]) -> CatalogScoreTermRow:
+def _read_term(score: str, build: str, weight: str | None, cells: dict[str, str]) -> CatalogScoreTermRow:
     rs_column = "hm_rsID" if cells.get("hm_rsID") else "rsID"
     columns = {
+        "hm_match_pos": "hm_match_pos",
         "start": "hm_pos",
         "chrom": "hm_chr",
         "rsid": rs_column,
@@ -86,7 +96,13 @@ def _read_term(score: str, build: str, cells: dict[str, str]) -> CatalogScoreTer
         fields["chrom"] = None
     try:
         return CatalogScoreTermRow.model_validate(
-            {**fields, "pgs_id": score, "source_build": build, "source": f"{PGS_TERMS.source}:{score}"}
+            {
+                **fields,
+                "weight_type": weight,
+                "pgs_id": score,
+                "source_build": build,
+                "source": f"{PGS_TERMS.source}:{score}",
+            }
         )
     except ValidationError as exc:
         invalid = [columns[str(err["loc"][0])] for err in exc.errors() if err["loc"]]
@@ -96,9 +112,7 @@ def _read_term(score: str, build: str, cells: dict[str, str]) -> CatalogScoreTer
         raise ValueError(f"unkeyable term: {exc.errors()[0]['msg']}") from exc
 
 
-def _read_file(
-    stream: TextIO, score: str, build: str, report: ScoreReport
-) -> tuple[list[CatalogScoreTermRow], str | None]:
+def _read_file(stream: TextIO, score: str, build: str) -> tuple[list[CatalogScoreTermRow], str | None]:
     header: dict[str, str] = {}
     for line in stream:
         if not line.startswith("#"):
@@ -112,55 +126,50 @@ def _read_file(
         raise ValueError(
             f"expected {score} on {build}, file names {header.get('pgs_id')!r} on {header.get('HmPOS_build')!r}"
         )
-    weight = header.get("weight_type", "NR")
-    report.weight_type = weight
-    if weight.casefold() in _RATIOS:
+    weight = header.get("weight_type")
+    if weight is not None and weight.casefold() in _RATIOS:
         raise ValueError(f"ratio weight_type {weight!r}")
-    if weight.casefold() not in _ADDITIVE:
+    if weight is not None and weight.casefold() not in _ADDITIVE:
         raise ValueError(f"unsupported weight_type {weight!r}")
     rows: list[CatalogScoreTermRow] = []
-    loci: dict[RowKey, RowKey] = {}
-    disagreements = 0
+    first_rows: dict[RowKey, int] = {}
     invalid: list[str] = []
     reader = csv.DictReader(chain([line], stream), delimiter="\t", strict=True)
     if not reader.fieldnames or len(reader.fieldnames) != len(set(reader.fieldnames)):
         raise ValueError("missing or repeated column name")
-    for cells in reader:
+    for number, cells in enumerate(reader, start=1):
         if None in cells or None in cells.values():
             raise ValueError("scoring row width differs from its header")
-        disagreements += cells.get("hm_match_pos", "").casefold() == "false"
         _check_additive_row(cells)
         try:
-            term = _read_term(score, build, cells)
+            term = _read_term(score, build, weight, cells)
         except ValueError as exc:
             invalid.append(str(exc))
             continue
-        locus = row_key(term, ("chrom", "start") if term.start is not None else ("rsid",))
-        alleles = row_key(term, ("effect_allele", "other_allele"))
-        if locus in loci:
-            kind = "repeated term" if loci[locus] == alleles else "multi-allelic site"
-            raise ValueError(f"{kind} at {term.chrom}:{term.start} ({term.rsid})")
-        loci[locus] = alleles
+        place = ("chrom", "start") if term.start is not None else ("rsid",)
+        key = row_key(term, (*place, "effect_allele"))
+        if key in first_rows:
+            site = ":".join(render(part) for part in key[:-1])
+            raise ValueError(
+                f"repeated term at {site} for {term.effect_allele}: rows {first_rows[key]} and {number}"
+            )
+        first_rows[key] = number
         rows.append(term)
     if invalid:
         raise ValueError(f"{len(invalid)} invalid term(s): {examples(invalid)}")
     # PGS000028 has more harmonized terms than its author-reported variants_number.
     if not rows:
         raise ValueError("scoring file contains no terms")
-    report.position_disagreements = disagreements
-    report.missing_other_alleles = sum(r.other_allele is None for r in rows)
     rows.sort(key=lambda row: tuple(render(part) for part in merge_key(row)))
     return rows, header.get("license")
 
 
-def _fetch(
-    client: PgsCatalogClient, score: str, build: str, report: ScoreReport
-) -> tuple[list[CatalogScoreTermRow], str | None]:
+def _fetch(client: PgsCatalogClient, score: str, build: str) -> tuple[list[CatalogScoreTermRow], str | None]:
     with TemporaryDirectory() as folder:
         path = Path(folder) / "terms.gz"
         client.download_scoring_file(score, build, path)
         with gzip.open(path, "rt", encoding="utf-8-sig", newline="") as stream:
-            rows, license_text = _read_file(stream, score, build, report)
+            rows, license_text = _read_file(stream, score, build)
     published = client.score(score).get("license")
     if published is not None and not isinstance(published, str):
         raise ValueError("score record license is not text")
@@ -216,7 +225,7 @@ def prepare_catalog_terms(
             fresh = rederive or not prior or any(r.source_build != build for r in prior)
             try:
                 if fresh:
-                    terms, license_text = _fetch(catalog, score, build, report)
+                    terms, license_text = _fetch(catalog, score, build)
                 else:
                     terms = prior
                 report.digest = scoring_digest(terms)
@@ -236,13 +245,22 @@ def prepare_catalog_terms(
                 plan.licenses[terms[0].source] = license_text
     plan.changed |= bool(existing.keys() - bound.keys()) and not offline
     if plan.reports:
-        plan.records.append(_report(plan.reports, offline, strict, error))
+        plan.records.append(_report(plan, offline, strict, error))
     return plan
 
 
-def _report(
-    reports: dict[str, ScoreReport], offline: bool, strict: bool, error: type[Exception]
-) -> VerificationRecord:
+def _report(plan: CatalogTerms, offline: bool, strict: bool, error: type[Exception]) -> VerificationRecord:
+    reports = plan.reports
+    by_score: dict[str, list[CatalogScoreTermRow]] = defaultdict(list)
+    for row in plan.rows:
+        by_score[row.pgs_id].append(row)
+    for score, rows in by_score.items():
+        report = reports[score]
+        weights = {row.weight_type for row in rows}
+        report.weight_type = weights.pop() if len(weights) == 1 else None
+        if all(row.hm_match_pos is not None for row in rows):
+            report.position_disagreements = sum(row.hm_match_pos is False for row in rows)
+        report.missing_other_alleles = sum(row.other_allele is None for row in rows)
     unknown_weights = [score for score, r in reports.items() if (r.weight_type or "").casefold() == "nr"]
     if unknown_weights:
         logger.warning(
@@ -252,13 +270,9 @@ def _report(
         )
     groups: dict[str, list[str]] = defaultdict(list)
     for score, report in reports.items():
-        counts = ""
-        if report.position_disagreements is not None:
-            counts = (
-                f"({report.position_disagreements} hm_match_pos=False, "
-                f"{report.missing_other_alleles} without other_allele)"
-            )
-        groups[report.outcome].append(" ".join(filter(None, (score, report.reason, report.digest, counts))))
+        groups[report.outcome].append(
+            " ".join(filter(None, (score, report.reason, report.digest, report.count_line)))
+        )
     details = [f"{len(names)} {state}: {examples(names)}" for state, names in groups.items()]
     detail = ". ".join(details)
     if unknown := groups.get("unverifiable"):

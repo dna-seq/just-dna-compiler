@@ -3,6 +3,7 @@
 import pytest
 from just_dna_format import pgs
 from just_dna_format.base import field_vocabularies
+from just_dna_format.keys import merge_key
 
 BASE = {
     "pgs_id": "PGS000135",
@@ -89,3 +90,14 @@ def test_scoring_digest_vocabulary_published() -> None:
 def test_catalog_row_refuses_malformed_fact(change: dict[str, object]) -> None:
     with pytest.raises(ValueError):
         pgs.CatalogScoreTermRow.model_validate({**BASE, **change})
+
+
+def test_two_alleles_have_distinct_keys_and_a_pinned_digest() -> None:
+    row = pgs.CatalogScoreTermRow.model_validate
+    a = row(BASE)
+    g = row({**BASE, "effect_allele": "G", "other_allele": "A", "coefficient": "-0.25"})
+    assert merge_key(a) == merge_key(row({**BASE, "effect_allele": "A"}))
+    assert merge_key(a) != merge_key(g)
+    assert (
+        pgs.scoring_digest([g, a]) == "jdf1:3de272cc727616d9ffd661d0fca4c8061ba23a2fc441518f5a5d0182c54fe1bb"
+    )

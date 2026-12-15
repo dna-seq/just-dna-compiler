@@ -221,7 +221,14 @@ class CatalogScoreTermRow(BaseModel):
     """One term read from a harmonized PGS Catalog file for the module's build."""
 
     model_config = ConfigDict(extra="forbid")
-    _KEY_FIELDS: ClassVar[tuple[str, ...]] = ("pgs_id", "source_build", "chrom", "start", "rsid")
+    _KEY_FIELDS: ClassVar[tuple[str, ...]] = (
+        "pgs_id",
+        "source_build",
+        "chrom",
+        "start",
+        "rsid",
+        "effect_allele",
+    )
 
     pgs_id: str = Field(
         pattern=PGS_ID_PATTERN,
@@ -269,6 +276,15 @@ class CatalogScoreTermRow(BaseModel):
         description="Licensed source name, pgs_catalog: followed by the score identifier.",
     )
 
+    weight_type: str | None = Field(
+        default=None, json_schema_extra=_CATALOG_RELEASE, description="Weight type in the score file header."
+    )
+    hm_match_pos: bool | None = Field(
+        default=None,
+        json_schema_extra=_CATALOG_RELEASE,
+        description="Whether the reported and harmonized positions match, when stated.",
+    )
+
     _frequency = field_validator("effect_allele_frequency")(validate_unit_double)
 
     @field_validator("effect_allele", "other_allele")
@@ -301,6 +317,8 @@ CATALOG_SCORE_TERM_FACT_FIELDS: tuple[str, ...] = (
     "other_allele",
     "coefficient",
     "effect_allele_frequency",
+    "weight_type",
+    "hm_match_pos",
 )
 
 # Frozen wire order for the author's pin. A future fact column cannot change a jdf1 fingerprint.

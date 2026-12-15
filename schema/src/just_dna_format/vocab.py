@@ -1817,6 +1817,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "scoring_digest_unpinned",  # the author can pin the materialized Catalog terms
         "scoring_digest_mismatch",  # the Catalog terms differ from the pinned fingerprint
         "catalog_term_overrides",  # authored terms replace, add to or remove Catalog terms
+        "multiple_counted_alleles_at_site",  # dosages at one site are dependent
         "altered_score_reference_withheld",  # the effective model has no published calibration
         "model_term_strand_ambiguous",  # an A/T or C/G scoring term with no effect_allele_frequency to orient it
         "match_rate_floor_deprecated",  # pgs.csv states match_rate_floor; weight_coverage_floor replaces it (D15)
