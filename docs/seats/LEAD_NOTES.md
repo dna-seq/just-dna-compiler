@@ -80,8 +80,10 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   **Running:** accept on 4cb65f55 in the second worktree `.worktrees/rm542-e1` (detached, locked by me;
   `data/interim/accept.out`), and **piece E2, the guides, by Codex** in `.worktrees/rm542`
   (log `/tmp/claude-1000/s/284808177828/scratchpad/pieceE2/codex-build.log`, item overlay 2f2ca56).
-  **Waits: the IrisPlex example (D17, before the cut)** on just-dna-curation's numbers and source table, asked on
-  issue #55 (2026-12-15 17:27 UTC): none of the 149 PMC open-access texts naming IrisPlex prints the coefficients.
+  **Waits: the IrisPlex example (D17, before the cut).** just-dna-curation has no coefficients either, and none of
+  the 149 PMC open-access texts naming IrisPlex prints them; the pm is asking the person to fetch Walsh 2011 to
+  `~/moves/walsh2011.pdf` (outside the repository). Liu 2009 is free at cell.com, unread, and is an earlier fit. Only
+  this example and the dists wait on it.
   **Landing RM542 on `cut/0.12`:** `docs/ROADMAP.md` on the build branch carries Codex's copies of main's RM553 and
   RM554 entries with their Built paragraphs: keep one of each. Fold Codex's C2 CHANGELOG entry into RM542's one.
   Re-measure the release record (four and one new warning codes, the new example moves the corpus count).
