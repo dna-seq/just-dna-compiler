@@ -268,9 +268,13 @@ class ClinSigAuthorityCallRow(PairedFields):
     authority: str = Field(
         json_schema_extra=since("0.7.0"),
         description=(
-            "Which annotation authority this call is from: clinvar|pubmind|manual (open). An "
-            "authoritative ANNOTATION source in the sense ClinVar is one — never resolution.csv's "
-            "`authority`, which names whoever supplied a coordinate."
+            "Which annotation authority this call is from: clinvar|pubmind (open), the authorities "
+            "the enricher's concordance pass consults. An authoritative ANNOTATION source in the "
+            "sense ClinVar is one — never resolution.csv's `authority`, which names whoever supplied "
+            "a coordinate. Every enrich run that compares rewrites this table whole, and "
+            "clin_sig_concordance.csv with it, so a row or a cell written by hand does not survive "
+            "the next run: an author's judgement on a contested subject goes in overrides.csv, "
+            "against clin_sig_concordance.csv."
         ),
     )
 

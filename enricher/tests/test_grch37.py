@@ -109,8 +109,13 @@ def _client(handler, *, interval: float = 0.0) -> Grch37Client:
 
 
 def _overlap_handler(payload=None, status: int = 200):
+    """The overlap answer asked for. A real place's base answers the follow-up an empty one asks (RM559)."""
+
     def handler(request: httpx.Request) -> httpx.Response:
-        assert "/overlap/region/human/" in request.url.path
+        is_sequence = "/sequence/region/human/" in request.url.path
+        assert is_sequence or "/overlap/region/human/" in request.url.path
+        if is_sequence and status == 200:
+            return httpx.Response(200, text="A")
         if status != 200:
             return httpx.Response(status, json={"error": "boom"})
         return httpx.Response(200, json=_BRAF_OVERLAP if payload is None else payload)
@@ -425,6 +430,111 @@ class TestANoneNamesTheRecordThatStartsHere:
         assert "neighbouring anchor" in text
 
 
+#: What `grch37.rest.ensembl.org` answers, recorded 2026-12-15: `{place: (overlap, sequence)}`, each a
+#: `(status, body)`. The service has no `chrM` or `M` and 400s past a contig's end, while
+#: `1:122000000` is a real place in a gap, where dbSNP really records nothing.
+_PLACES = {
+    "chrM:3243": (
+        (400, '{"error":"No slice found for location chrM:3243-3243"}'),
+        (400, '{"error":"No slice found for location chrM:3243..3243"}'),
+    ),
+    "M:3243": (
+        (400, '{"error":"No slice found for location M:3243-3243"}'),
+        (400, '{"error":"No slice found for location M:3243..3243"}'),
+    ),
+    "2:999999999": (
+        (
+            400,
+            '{"error":"Cannot request a slice whose start (999999999) is greater than 243199373 for 2."}',
+        ),
+        (
+            400,
+            '{"error":"Cannot request a slice whose start (999999999) is greater than 243199373 for 2."}',
+        ),
+    ),
+    "1:122000000": ((200, "[]"), (200, "N")),
+}
+
+
+def _place_handler(sequence_status: int | None = None, asked: list[str] | None = None):
+    """Replays `_PLACES`; `sequence_status` fails the sequence leg alone, `asked` records the paths."""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        path = request.url.path
+        if asked is not None:
+            asked.append(path)
+        if path == "/info/data":
+            return httpx.Response(200, json={"releases": [115]})
+        is_sequence = path.startswith("/sequence/")
+        span = path.rsplit("/", 1)[1]
+        overlap, sequence = _PLACES[span.split(".." if is_sequence else "-")[0]]
+        if is_sequence and sequence_status is not None:
+            return httpx.Response(sequence_status)
+        status, body = sequence if is_sequence else overlap
+        return httpx.Response(status, text=body)
+
+    return handler
+
+
+class TestANoneSaysWhetherTheServiceHasThePlace:
+    """RM559 (S204): a place GRCh37's service lacks read as "dbSNP records nothing here"."""
+
+    @pytest.mark.parametrize(("chrom", "start"), [("chrM", 3243), ("M", 3243), ("2", 999999999)])
+    def test_a_place_the_service_lacks_makes_no_claim_about_dbsnp(self, chrom: str, start: int) -> None:
+        recovery = recover_rsid(chrom, start, client=_client(_place_handler()))
+        text = str(recovery)
+        assert recovery.outcome == "none", "the distinct outcome is RM559's minor half"
+        assert "records nothing here" not in text
+        assert "has no such place" in text
+        assert "anchor" not in text, "no neighbouring position helps where the contig or place is missing"
+
+    @pytest.mark.parametrize("chrom", ["chrM", "M"])
+    def test_hg19s_chrm_is_said_to_be_another_sequence(self, chrom: str) -> None:
+        text = str(recover_rsid(chrom, 3243, client=_client(_place_handler())))
+        assert "NC_001807" in text and "NC_012920" in text
+
+    def test_a_position_past_a_contigs_end_gets_no_mitochondrial_sentence(self) -> None:
+        assert "NC_001807" not in str(recover_rsid("2", 999999999, client=_client(_place_handler())))
+
+    def test_a_real_empty_place_still_says_dbsnp_records_nothing(self) -> None:
+        recovery = recover_rsid("1", 122000000, client=_client(_place_handler()))
+        assert recovery.outcome == "none"
+        assert "dbSNP records nothing here" in str(recovery)
+        assert "no such place" not in str(recovery)
+
+    @pytest.mark.parametrize(("chrom", "start"), [("chrM", 3243), ("1", 122000000)])
+    def test_a_place_that_could_not_be_checked_claims_neither(self, chrom: str, start: int) -> None:
+        text = str(recover_rsid(chrom, start, client=_client(_place_handler(sequence_status=404))))
+        assert "records nothing here" not in text
+        assert "has no such place" not in text
+        assert "could not be checked" in text
+
+    def test_a_record_found_asks_no_second_question(self) -> None:
+        asked: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            asked.append(request.url.path)
+            return httpx.Response(200, json=_BRAF_OVERLAP)
+
+        recover_rsid("7", 140453136, client=_client(handler))
+        assert [path.split("/")[1] for path in asked] == ["overlap"]
+
+    @pytest.mark.parametrize(("chrom", "start"), [("chrM", 3243), ("2", 999999999), ("1", 122000000)])
+    def test_the_text_is_the_same_when_both_answers_are_kept(
+        self, tmp_path: Path, chrom: str, start: int
+    ) -> None:
+        """The overlap answer is kept as `[]` for both readings, so only the sequence leg can tell them."""
+        store = AnswerStore(tmp_path / "answers")
+        laps: list[str] = []
+        asked: list[str] = []
+        for _ in range(2):
+            asked.clear()
+            with answer_run(store):
+                laps.append(str(recover_rsid(chrom, start, client=_client(_place_handler(asked=asked)))))
+        assert laps[0] == laps[1]
+        assert [p for p in asked if p != "/info/data"] == [], "the second lap reads both answers back"
+
+
 class TestTheWrongBuildDiagnosis:
     """Only rows the reference check already rejected, and three tiers of evidence.
 
@@ -595,6 +705,22 @@ class TestWhyItDidNotRun:
         assert result.sampled
         assert len(requested) == 5, "it must stop asking, not merely stop reporting"
 
+    def test_a_row_costs_two_requests_even_where_dbsnp_records_nothing(self) -> None:
+        """The bases already read prove the place exists, so RM559's place question is not asked again."""
+        requested: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            requested.append(request.url.path.split("/")[1])
+            return (
+                httpx.Response(200, text="G")
+                if "/sequence/" in request.url.path
+                else (httpx.Response(200, json=[]))
+            )
+
+        result = diagnose_wrong_build([RefMismatch("k", "6", 26093141, "G", "A")], client=_client(handler))
+        assert [d.reason for d in result.diagnoses] == ["single_base_match"]
+        assert requested == ["sequence", "overlap"]
+
     def test_an_unbounded_pass_reports_no_sample(self) -> None:
         def handler(request: httpx.Request) -> httpx.Response:
             return (
@@ -690,11 +816,15 @@ class _Releases:
         self.release = 116
         self.requests: list[str] = []
         self.overlap = "/overlap/region/human/7:140453136-140453136"
+        #: Asked only where the overlap is empty: does the service have the place at all (RM559)?
+        self.sequence = "/sequence/region/human/7:140453136..140453136"
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         self.requests.append(request.url.path)
         if request.url.path == "/info/data":
             return httpx.Response(200, json={"releases": [self.release]})
+        if request.url.path == self.sequence:
+            return httpx.Response(200, text="A")
         assert request.url.path == self.overlap
         return httpx.Response(200, json=[] if self.release == 116 else _BRAF_OVERLAP)
 
@@ -712,7 +842,7 @@ def test_reused_lookup_clients_follow_the_serving_release(
     result = lookup_old_assembly(chrom="7", start=140453136, clients=clients)
     records = [row for row in _BRAF_OVERLAP if row["source"] == "dbSNP"]
     assert set(result.recovery.rsids) == {row["id"] for row in records if row["start"] == 140453136}
-    assert server.requests == ["/info/data", server.overlap] * 2
+    assert server.requests == ["/info/data", server.overlap, server.sequence, "/info/data", server.overlap]
     store = AnswerStore(path)
     key = server.overlap + "?feature=variation"
     for release, expected in [(116, []), (117, records)]:
@@ -734,10 +864,10 @@ def test_lookup_store_setting_overrides_the_default(
     for _ in range(2):
         assert lookup_old_assembly(chrom="7", start=140453136, clients=clients).recovery.outcome == "none"
     if setting == "off":
-        assert server.requests == [server.overlap] * 2
+        assert server.requests == [server.overlap, server.sequence] * 2
         assert set(tmp_path.iterdir()) == set()
     else:
-        assert server.requests == ["/info/data", server.overlap, "/info/data"]
+        assert server.requests == ["/info/data", server.overlap, server.sequence, "/info/data"]
         assert set(tmp_path.iterdir()) == {path}
 
 
@@ -747,7 +877,7 @@ def test_host_run_owns_three_lookup_calls(tmp_path: Path) -> None:
     with answer_run(tmp_path / "batch.sqlite3") as batch:
         for _ in range(3):
             assert lookup_old_assembly(chrom="7", start=140453136, clients=clients).recovery.outcome == "none"
-        assert server.requests == ["/info/data", server.overlap]
-        assert [(u.release, u.live, u.stored) for u in batch.report()] == [("ensembl_116", 1, 2)]
+        assert server.requests == ["/info/data", server.overlap, server.sequence]
+        assert [(u.release, u.live, u.stored) for u in batch.report()] == [("ensembl_116", 2, 4)]
     lookup_old_assembly(chrom="7", start=140453136, clients=clients)
-    assert server.requests == ["/info/data", server.overlap, server.overlap]
+    assert server.requests == ["/info/data", *[server.overlap, server.sequence] * 2]

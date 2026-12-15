@@ -122,6 +122,45 @@ places an id the archive says was merged, lookup returns the live status and rep
 `rsid_currency_disagrees` warning says it too: an offline run that has no recorded live answer has only the
 historical one.
 
+## 2026-12-15 — RM559, repair 1: a `none` from `recover_rsid` says when GRCh37 has no such place (a patch, for 0.12)
+
+Ensembl's GRCh37 service answers 400 for a contig it lacks and for a position past a contig's end, and
+`variants_at` reads that as `[]`, so `recover_rsid` said "GRCh37 dbSNP records nothing here" for `chrM:3243` and
+`2:999999999`, the same words as for a real empty position (S204). Where no record overlaps the position it now asks the
+service for the base there, and the text has three readings: no such place, with no claim about dbSNP; a real place where
+dbSNP records nothing (`1:122000000`, unchanged); and a place that could not be checked, which claims neither. For
+`chrM` and `M` it adds that hg19's `chrM` is NC_001807, not GRCh37's `MT` (NC_012920). **Behaviour change:** an empty
+answer costs one more paced request, kept in the answer store like the first. The outcome stays `none`; the distinct
+`place_unknown` is RM559's minor half, in 0.13.
+
+## 2026-12-15 — RM564: a row that fails to load is no longer reported as a variant the module dropped (a patch, for 0.12)
+
+One mistyped cell in `variants.csv` rejects its row, and `validate` then read the table as whole: the variant's rows in
+`resolution.csv`, the fact sidecars and `studies.csv` were reported as orphans, and the `resolution.csv` line said
+"Delete those rows" (S209). An author who followed it lost the placement, and a `source=manual` one is not re-derived.
+The orphan findings (`derived_row_orphan` in every arm, `study_variant_orphan`) now withhold while any row of a table
+they read the module's subjects from did not load; before, only a table that loaded no row at all withheld. The
+resolution arm also reads `studies.csv`, whose LD proxies it knows. The load error is still reported, and a real
+orphan is named again once it is fixed. `validate` only: a compile stops at the load error. No new code, no new text.
+
+## 2026-12-15 — S208: `ClinSigAuthorityCallRow.authority` no longer offers `manual` (text only, on `main`)
+
+The field's description listed `clinvar|pubmind|manual`, but nothing writes `manual`, and every enrich run that
+compares rewrites `clin_sig_authority_calls.csv` and `clin_sig_concordance.csv` whole, so a hand row, or a hand
+edit of `opposed`, was gone after the next run without a word. The description now lists the two authorities the
+concordance pass writes, says a hand row does not survive, and points the author's judgement to `overrides.csv`
+against `clin_sig_concordance.csv`. A test pins the listed set to the enricher's `AUTHORITY_ORDER`. The vocabulary
+stays open and unvalidated, so a module carrying `manual` still loads. Nothing computed moves. That the run drops such a row without a word is RM563, a minor.
+
+## 2026-12-15 — RM558, repair 1: an obsolete trait term names the terms its record suggests (a patch, for 0.12)
+
+`TraitStatus` built `replaced_by` from OLS4's `term_replaced_by` alone, so an obsolete term whose record names terms
+to consider instead (OBO `consider`) said "is obsolete with no replacement recorded", the same words as a record that
+names nothing (S203). The OLS4 lookup now reads `annotation.consider` into a private field, and the status text adds
+"the record suggests considering MONDO_0021001 (a candidate to review, not a successor)". `replaced_by` is unchanged
+and never takes a `consider` term: a candidate is not a successor. The public `consider` field is RM558's minor half,
+in 0.13. Measured on OLS4's records for `MONDO_0034028` (consider, no replacement) and `MONDO_0010582` (neither).
+
 ## 2026-12-13 — RM540: the ClinGen dosage pass adds no row when only the export's date moved (a patch, for 0.12)
 
 `enrich_dosage_sensitivity` labels each row with the curation list's date line (`clingen_dosage_12 Dec,2026`) and

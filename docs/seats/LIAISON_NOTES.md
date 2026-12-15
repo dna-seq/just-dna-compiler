@@ -4,13 +4,12 @@ The liaison's working state, rewritten to the present before each reset.
 
 ## Now (2026-12-14, machine october): open items, in order
 
-Re-read on PyPI 2026-12-14 03:54Z (unattended since 03:52Z, desk in line: only #348 open): nothing moved (polars-bio 0.38.0 `<2.2`, polars 2.2.0, ga4gh.vrs 2.3.3 / 2.4.0a6,
+Re-read 2026-12-15 at the bump: the lock moved thirteen packages, none of the ledgered upstreams (polars 2.2.0, ga4gh.vrs 2.3.3, duckdb held 1.5.6); ours 0.11.0 (polars-bio 0.38.0 `<2.2`, polars 2.2.0, ga4gh.vrs 2.3.3 / 2.4.0a6,
 duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 open, no answer. Daily line for 12-12 posted (649646705).
 
 0. **just-prs is an upstream since RM542** (ledger `docs/UPSTREAM_JUST_PRS.md`, 7b45999c; no seats there, so notes go
-   into its tree uncommitted, `docs/UPSTREAM_FROM_JUST_DNA_FORMAT.md`, item 11 is ours). **Owed, on the pm's answer to
-   649845783:** the lead's (2), asking just-prs to publish the logical `scoring_fingerprint` per (pgs_id, build) in
-   `just-dna-seq/pgs-catalog` `data/metadata/scores.parquet`; send nothing upstream before it.
+   into its tree uncommitted, `docs/UPSTREAM_FROM_JUST_DNA_FORMAT.md`; item 11 is ours, 12 the pm's). The ask to publish
+   a logical fingerprint is moot: D16 (4089bcbf) pins the format's own `jdf1:<hex>`. Nothing owed.
 1. **The data disk (`/data`, Magnesium) is failing; it did not move on Friday 2026-12-11**: on 12-12 `/data` is still
    ntfs3, and the incident's Next waits on the replacement drive (desk #656, the person buys). Our `.venv` checked
    clean on 12-12 against every RECORD sha256 (20,474 files; the uv cache's 7 damaged packages are not ours). (october-mx
@@ -27,15 +26,15 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 open, no answer. Dai
    re-pulled the lane and the GRCh38 FASTA on 12-08 (648096345, 25/25 equal), but the same disk. `opentargets` repaired in place 2026-12-12
    (649615689): 6 colocalisations files re-fetched, cp over (no rename), O_DIRECT read-back, 428/428 equal the hub. The lead checked dbsnp_history
    intact before its upload (647995947).
-2. **Fifth bump done 2026-12-08** (18d5df2e lock, 8862f297 ledgers; worktree `.worktrees/liaison-deps-2026-12-08`
-   unlocked, branch merged): six moves, duckdb held on 1.5.6 with `uv lock --upgrade-package 'duckdb==1.5.6'` after
-   `--upgrade` (RM344 open). Suite 8716 passed, 4 failed on the old lock too (RM502's status line; two resolver tests on
-   the corrupt Ensembl cache). Rebuilds sent to the lead (647947112): mitomap (dump 2026-12-06), Open Targets 26.12
-   (staged on the FTP, API still 26.09). **Next bump Tuesday 2026-12-15**; if the drive has not moved by then, run it anyway and read the cache
-   lanes' test failures against the 12-08 baseline (the re-pull waits on the move). october powers off Mon 12-14 09:50 CET and
-   Tue 12-15 08:20 CET until the person restarts it (649493992): start the bump after the restart, never in the
-   hour before the cut. Commit the ledgers after the lock on the bump branch, so it fast-forwards. Ensembl monthly
-   next 2027-01-04.
+2. **Sixth bump done 2026-12-15** (fb09a2ab lock, 32d0fffe ledgers, both landed as copies of the branch
+   `liaison/deps-2026-12-15`, since main had moved; its worktree `.worktrees/liaison-deps-2026-12-15` unlocked, the
+   branch unmerged by ancestry, so it is the person's to `-D`): thirteen moves, duckdb held on 1.5.6 (RM344 open).
+   Suite 9350 passed, 0 failed, with `-W default`; ruff and strict docs clean; venv RECORDs clean. Sent to the lead
+   (650453386): rebuilds of strchive v2.30.0, CIViC 01-Dec-2026, ClinVar-GKM 2026-12-08, mitomap; and 7
+   ResourceWarnings in `compiler/tests/test_module_subjects.py`. ClinVar is current on the hub (2026-12-08). GWAS data
+   release 2026-12-08, probe unchanged. **Next bump Tuesday 2026-12-22.** Ensembl monthly next 2027-01-04.
+   The clones leave the failing Intenso in the sysadmin's final pass after 2026-12-15 20:00 CET (october-mx RM5):
+   then fix the liaison state file's clone paths, and the cache re-pull and hash check in item 1 follows.
 3. **0.12 consumer preview closed early 2026-12-11, both askers: nothing found** (asked 649079585 at 00:49Z on
    b733e100). just-module-creator 649081362 (fwd 649081490); the registry 649098256 (fwd to lead and pm). The
    registry's contact for the compiler is **just-dna-registry/liaison** (its lead, 649094709); their main is still on

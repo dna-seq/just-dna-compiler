@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 from just_dna_compiler.compiler import compile_module, validate_spec
+from just_dna_compiler.compiler.subjects import MODULE_GENE_TABLES, MODULE_LOCUS_TABLES
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
 _PHRASE = "no table in this module names"
@@ -100,3 +101,77 @@ def test_no_reference_example_carries_a_resolution_orphan(example: str) -> None:
     the same set `enrich` asks about, and a narrower one would name the example's own rows.
     """
     assert _orphan_lines(validate_spec(_EXAMPLES / example).warnings) == []
+
+
+#: The sentence every check that joins onto the module's subjects opens its orphan finding with.
+_ORPHAN_PHRASES = (
+    _PHRASE,
+    "no variant in this module",
+    "this module never mentions",
+    "Studies reference variants not in variants.csv",
+)
+
+
+def _subject_orphans(spec: Path) -> set[str]:
+    return {w for w in validate_spec(spec).warnings if any(p in w for p in _ORPHAN_PHRASES)}
+
+
+def _reject_row(path: Path, index: int) -> None:
+    """Add a field past the header to one data row: every model refuses it, and that row alone."""
+    with path.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.reader(handle))
+    rows[index + 1] = [*rows[index + 1], "one field too many"]
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        csv.writer(handle).writerows(rows)
+
+
+_ROSTER = tuple(dict.fromkeys((*MODULE_LOCUS_TABLES, *MODULE_GENE_TABLES)))
+
+
+@pytest.mark.parametrize(
+    ("example", "table"),
+    [(p.name, t) for p in sorted(_EXAMPLES.iterdir()) for t in _ROSTER if (p / t).exists()],
+)
+def test_a_rejected_row_is_not_read_as_a_subject_the_module_dropped(
+    tmp_path: Path, example: str, table: str
+) -> None:
+    """RM564 (S209): the row is in the table and only failed to load, so its sidecar rows are not orphans.
+
+    HFE's rs776994377 with one mistyped cell was told to lose its `resolution.csv` row. Each data row of
+    each subject table is refused in turn, bounded to the first three.
+    """
+    spec = _copy(example, tmp_path)
+    before = _subject_orphans(spec)
+    original = (spec / table).read_bytes()
+    with (spec / table).open(newline="", encoding="utf-8") as handle:
+        count = sum(1 for _ in csv.reader(handle)) - 1
+    for index in range(min(count, 3)):
+        (spec / table).write_bytes(original)
+        _reject_row(spec / table, index)
+        assert any(e.startswith(table) for e in validate_spec(spec).errors), "the row must be refused"
+        assert _subject_orphans(spec) - before == set(), (table, index)
+
+
+def test_a_rejected_study_row_does_not_orphan_its_proxys_placement(tmp_path: Path) -> None:
+    """The same deletion by the other route: `studies.csv` names the LD proxy, so an unread row hides it."""
+    spec = _copy("longevity_studies", tmp_path)
+    path = spec / "studies.csv"
+    with path.open(newline="", encoding="utf-8") as handle:
+        rows = list(csv.DictReader(handle))
+    index = next(i for i, r in enumerate(rows) if r.get("proxy_rsid"))
+    _reject_row(path, index)
+    result = validate_spec(spec)
+    assert any(e.startswith("studies.csv") for e in result.errors)
+    assert _orphan_lines(result.warnings) == []
+
+
+def test_a_real_orphan_returns_once_the_rejected_row_is_repaired(tmp_path: Path) -> None:
+    """Withheld, never dismissed: with the table whole again the removed variant is named."""
+    spec = _copy("hfe_hemochromatosis", tmp_path)
+    _append_resolution_row(spec, _REMOVED)
+    original = (spec / "variants.csv").read_bytes()
+    _reject_row(spec / "variants.csv", 0)
+    assert _orphan_lines(validate_spec(spec).warnings) == []
+    (spec / "variants.csv").write_bytes(original)
+    (line,) = _orphan_lines(validate_spec(spec).warnings)
+    assert "['rs1801394']" in line

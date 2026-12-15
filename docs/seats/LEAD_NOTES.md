@@ -1,9 +1,18 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 05:45 UTC (piece B QC'd, RM547 briefed; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-11-16; In flight updated 2026-12-14 07:23 UTC (C1 accepted, C2 building; cut waits on RM542 and desk #698). Diary: LEAD_DIARY.md
 
 ## Retro items
 
+- **From the retro of 2026-12-14 (desk #831, findings only; the lead's own work, no question):**
+  - the brief preamble's closed-member, public-name and key-type-gate lines: **done** 2026-12-15;
+  - `unattended`, 30 min: `codex-build.sh accept` writes a last line `accept exit N`, takes an OUT, starts detached by
+    itself and has a `wait`. Never edit the script while an accept runs (sh reads it as it goes);
+  - `unattended`, 1 h: before merging a change to the format's keys or parquets, compare every reference example's
+    whole manifest before and after, not `content_signature` alone (RM543's note was wrong for three modules);
+  - `unattended`, 2 h: a filing script for an `RMn`: the entry before `## Not format scope`, its RM_TOC row;
+  - habits: one full report at a stretch's end, three lines before it; a failed network probe repeated (five tries)
+    before it is called down.
 - **Habits from the retro of 2026-12-13 (desk #786), the lead's own, no question:** read the script a command runs
   (its credential handling above all) before handing the command to the person; read a conflicted merge's message
   (`git log -1 --format=%B`) before pushing it; stamp a notes entry from `date -u`, never from memory; a wake that
@@ -60,6 +69,144 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   Sent to the seat-builder for LEAD.md and LIAISON.md.
 
 ## In flight
+
+- **2026-12-15 18:42 UTC (session 26bdb2c7): supersedes every line below for what is next; their "At the cut" lists still stand.**
+  `build/rm542` head 4cb65f55, pushed: D accepted; **RM553 + RM554** built (6c85110c), QC'd (e3a528c1, a9b75724);
+  **E1 done**, `reference_examples/metaprs_cad/` (PGS002262 bound, and the same score drafted from the supplement;
+  strict, fixed point; its README names the findings). The live Catalog tests passed (PGS000001, 10, 7).
+  My calls, told to the pm (650477880): a free-text Catalog `weight_type` is read as additive and named, only a
+  ratio refuses (about 80 of 7,037 scores carried such a label); the example's 175 strand stubs filled with the
+  table's own allele (335 of 335 decidable terms were forward).
+  **Running:** accept on 4cb65f55 in the second worktree `.worktrees/rm542-e1` (detached, locked by me;
+  `data/interim/accept.out`), and **piece E2, the guides, by Codex** in `.worktrees/rm542`
+  (log `/tmp/claude-1000/s/284808177828/scratchpad/pieceE2/codex-build.log`, item overlay 2f2ca56).
+  **Waits: the IrisPlex example (D17, before the cut).** just-dna-curation has no coefficients either, and none of
+  the 149 PMC open-access texts naming IrisPlex prints them; the pm is asking the person to fetch Walsh 2011 to
+  `~/moves/walsh2011.pdf` (outside the repository). Liu 2009 is free at cell.com, unread, and is an earlier fit. Only
+  this example and the dists wait on it.
+  **Landing RM542 on `cut/0.12`:** `docs/ROADMAP.md` on the build branch carries Codex's copies of main's RM553 and
+  RM554 entries with their Built paragraphs: keep one of each. Fold Codex's C2 CHANGELOG entry into RM542's one.
+  Re-measure the release record (four and one new warning codes, the new example moves the corpus count).
+  **For 0.13 or a lane batch, from the liaison (650453386):** strchive v2.30.0, CIViC 01-Dec-2026, ClinVar-GKM
+  2026-12-08 and mitomap are behind their sources; seven unclosed-file ResourceWarnings in
+  `compiler/tests/test_module_subjects.py`.
+
+- **2026-12-15 17:09 UTC (session 26bdb2c7, back after the machine's maintenance shutdown; the person away): supersedes every
+  line below for what is next.** D's raw build 6270d0e0, QC f595d5c2 (an indel term counting the ALT gets `ref`/`alts`;
+  the stale ClinVar docstring), both on `build/rm542`, pushed; **accept running** (`data/interim/accept-pieceD.out`).
+  The pm answered (zulip 650449071) with the order: D accepted → **RM553 + RM554 in one Codex build** (item written,
+  overlay 2ee6900, `lead/rm542/rm553-554-item.md`; the pm sized both into 0.12, never a known issue) → piece E (E1 the
+  example by hand, E2 the docs by Codex) → RM542 onto `cut/0.12`, release record re-measured, network gates → dists to
+  the maintainer (0.12 is a tic minor: theirs to publish). **ClinVar on the hub checked: 27 of 27 files match** the
+  local build (desk #698 done by the person; its three raw source inputs are not published by design). Kit pin moved to
+  v0.1.383 (vendored triage tools unchanged). `ftp.ebi.ac.uk:443` still refused at 17:05 UTC. The private overlay's
+  clone now lives in `.worktrees/rm542/data/interim/overlay` (the `/tmp` one went with the reboot). Desk #787 still
+  holds as written; #790 updated with PGS002262.
+
+- **2026-12-14 08:35 UTC (session 26bdb2c7, after a /clear, unattended): piece D's Codex build still running** (watcher re-armed
+  on the same log; handoff `~/lead-handoff-2026-12-14g.md` steps 1–4 on exit). **Piece E's item written** (overlay
+  290fc7d, `lead/rm542/pieceE-item.md`): the metaPRS paper (PMID 35195259) is in the Catalog as **PGS002262**, the
+  same 540 terms, so the example carries the whole score by both doors (bound via `pgs.csv`, drafted from the
+  supplement) and compares them term by term; no slice. E1 is the lead's by hand (needs network), E2 (the docs) goes
+  to Codex after D's accept. `ftp.ebi.ac.uk:443` still refuses TCP at 08:31 (IPv4 only, under 50 ms, HTTP answers):
+  maybe this machine's path, not EBI; the Catalog half waits on it. Desk #790 open, building under its default.
+
+- **2026-12-14 08:28 UTC (session 2cbc3527, after a /clear, unattended): piece D's Codex build still running**
+  (watcher armed on the same log; handoff `~/lead-handoff-2026-12-14g.md` steps 1–4 on exit). `ftp.ebi.ac.uk:443`
+  still refuses at 08:25. **Piece E:** `docs/TABLES.md` already carries `model_terms.csv`, `catalog_score_terms.csv`
+  and `score_references.csv` sections on `build/rm542`. The IrisPlex example's parameter probe is the maintainer's to
+  allow (RM542: the pm's trial was stopped by the provider's safeguard, "the maintainer decides whether it runs
+  another way"), so it went to the desk as #790 (filed 08:31, default: the example uses the metaPRS supplement (piece D) and one
+  Catalog score, and IrisPlex is listed as a 0.12 known gap). No IrisPlex coefficients read; piece E builds on that default.
+
+- **2026-12-14 08:23 UTC (session b2a16cfb, unattended): C2 accepted green on 37e3977a; piece D's Codex build
+  running** (log `/tmp/claude-1000/s/798931052074/scratchpad/pieceD/codex-build.log`). Next steps in
+  `~/lead-handoff-2026-12-14g.md`. The entry below still holds the cut lists and the EBI probe.
+
+- **2026-12-14 08:14 UTC (session b2a16cfb, unattended): C2 QC'd in two rounds, final accept running on 37e3977a
+  (`.worktrees/rm542/data/interim/accept-pieceC2-qc.out`); residuals RM551–RM554 filed on main (5255446c); pm told
+  (649879522).** **Supersedes every line below** for what is next. (The entry first written here was stamped 08:20
+  from memory; the clock said 08:0x.) QC: f9a65e2c the five registry reds; 37e3977a a mid-stream `DecodingError`
+  no longer leaks httpx (test failed first), `_close`/`_binding_errors` made public as `relatively_close`/
+  `binding_errors`, ROADMAP's C2 paragraph corrected. Read and kept: per-score withhold in `prepare_catalog_terms`
+  (exempt from the pass walk with its reason), an unkeyable row (no rsid, no position) refuses its score.
+  **Live probes not run:** `ftp.ebi.ac.uk:443` refuses connects since 07:16 UTC; HTTP and REST answer; never relax
+  HTTPS-only; re-try then `JUST_DNA_NETWORK_TESTS=1 nice -n 18 uv run pytest -m network enricher/tests/test_catalog_materialization.py -q`.
+  **At the cut:** Codex wrote its own CHANGELOG entry for C2 (fold into RM542's one entry); its release audit lists
+  RM520, RM532, RM535, RM537, RM538, RM540, RM548, S191, K2 missing from the 0.12 derivation record and INTEGRATION
+  note, and RM533, RM543, RM546, RM547, S188 from the derivation record (codex-build-pieceC2.txt); RM554 fixed or a
+  known issue. **Next:** accept green → `codex-build.sh brief WT data/interim/pieceD-item.md RELEASE=0.12
+  BRANCH=cut/0.12 CLASS=minor ROADMAP=docs/ROADMAP.md DATE=2026-12-14 PARALLEL=2` (brief.md is C2's; kept as
+  brief-pieceC2.md), `run`, watcher on `codex exit`; then piece E.
+
+- **2026-12-14 07:32 UTC (session b2a16cfb, unattended): C2's Codex build still running; piece D's item written.**
+  **Supersedes every line below** for what is next; their "At the cut" lists still stand. C2 steps on exit are
+  `~/lead-handoff-2026-12-14f.md` steps 1–5 (watchers: exit line, and a 20-minute stale-log check). Piece D item:
+  `.worktrees/rm542/data/interim/pieceD-item.md`, overlay 7e5e246 with the probed real supplement
+  (`metaprs_weights.tsv`, 540 rows: `maf` ≤ 0.5 so it is minor-allele frequency, 61 palindromic, 30 zero weights).
+  **Defaults taken (an a/b on how; tell the pm with D's landing):** a local file only, with a `--column` map; strand
+  judged against the resolver chain, read-only, each undecidable case a placeholder stub with its own reason;
+  `maf` never copied (only a column stated as the effect allele's); `alts` written only on a forward indel term;
+  `gene`/`traits` dropped and reported; one outcome row appended with placeholders. **Next:** C2 accept + QC, then
+  `codex-build.sh brief` + `run` for D (keep C2's brief as `brief-pieceC2.md` first), then piece E.
+
+- **2026-12-14 07:23 UTC (session e0b8aa32, unattended): accept on 548465da green through suite, format and keytypes (docs
+  running at writing); C2's item probed and rewritten.** **Supersedes every line below.** `codex-build.sh accept` now
+  runs CI's key type gate where the worktree carries it (586f284d, pushed). The C1 brief is kept as
+  `brief-pieceC1.md` (worktree and overlay 76e6bce). **C2 item § 0** (overlay f825b44): the lead probed the harmonized
+  files of PGS000001–150 because Codex has no network; each line marked [seen]/[spec]/[default]. Defaults taken (an
+  a/b on how; tell the pm with C2's landing): `NR` weight_type accepted and warned in both modes; `other_allele` never
+  from `hm_inferOtherAllele` (it would move a pinned `jdf1` on re-harmonization); unflagged non-ACGT cells (`D`, `I`,
+  `-`, `P`, empty) refuse the score with the cell quoted; multi-allelic site and repeated term two distinct refusal
+  reasons; `.md5` checked. **Residuals to file at C2's landing:** a PGS cache lane, a local-file input, a C1 key
+  widened by allele (multi-allelic sites, PGS000007). **HTTPS to ftp.ebi.ac.uk refused connects 07:16–07:20 UTC**
+  while HTTP answered: check 443 before running C2's network test by hand (accept runs no network test).
+  **Update:** docs green, accept exit 0. **C2's Codex build running**, log
+  `/tmp/claude-1000/s/326275670783/scratchpad/pieceC2/codex-build.log`; next steps in `~/lead-handoff-2026-12-14f.md`.
+
+- **2026-12-14 07:35 UTC (session c5ff74fb, unattended): piece C1 built (5abe5111) and QC'd (548465da) on `build/rm542`,
+  pushed; RM550 filed on main (e2762326).** **Supersedes every line below.** C1's accept on 5abe5111: suite green
+  (10083 passed), format red on two tests (fixed). Known reds passed to accept: the cut's skeleton test and the two
+  enricher rosters C2 owns (`test_producers.py::test_every_derived_table_has_a_producer_or_is_named_as_having_none`,
+  `test_sidecar_resolution_is_uniform.py::test_the_roster_covers_every_writable_sidecar`). QC fixes in 548465da:
+  redundancy judged on the score fields only (a restated term without `effect_allele_frequency` no longer withholds
+  calibration, D14 c; test failed first); `scoring._agreement`'s key typed (key type gate 0 errors). Read and kept:
+  `CatalogScoreTermRow`/`catalog_score_terms.csv` (BaseModel, as every fact row), `jdf1` over six canonical slots
+  with a pinned vector, the refusal above mkdir, the X/Y/MT reference refusal carried over the effective set (piece
+  B's rule), the separate `authored_score_references.parquet` for reverse when rows are withheld and
+  `analytic_score_references.parquet`, `scoring` on `ModuleManifest`. **Four new warning codes** (old-reader breaks):
+  `scoring_digest_unpinned`, `scoring_digest_mismatch`, `catalog_term_overrides`, `altered_score_reference_withheld`;
+  source layer `annotation` reused. Report and log: `.worktrees/rm542/data/interim/codex-build-pieceC1.*`.
+  **At the cut:** the 0.12.0 release record declares `manifest_fields` moved (`scoring`, null on unscored modules)
+  while its evidence still says 0/22: re-measure; Codex's release audit lists RELEASE_RECORDS and INTEGRATION gaps
+  (report § Residuals and release audit). C1's six-name stale-parquet unlinks are RM550's to keep or replace.
+  `codex-build.sh accept` lacks the CI key type gate (`.github/scripts/key_type_gate.py`): add it as a step.
+  **Next:** accept on 548465da (same three known reds), then C2's brief from `pieceC2-item.md` (`codex-build.sh brief`
+  with the same keys; keep C1's brief as `brief-pieceC1.md` first), `run`, watcher on `codex exit`.
+
+- **2026-12-14 06:38 UTC (session c5ff74fb, unattended): accept on ea6e2fbf green (10026 passed); piece C1's Codex build running.**
+  **Supersedes every line below.** Brief written by `codex-build.sh brief` (RELEASE=0.12 BRANCH=cut/0.12 CLASS=minor
+  ROADMAP=docs/ROADMAP.md DATE=2026-12-14 PARALLEL=2) into `.worktrees/rm542/data/interim/brief.md`; piece B's brief
+  kept as `brief-pieceB.md` beside it. Log `/tmp/claude-1000/s/193106283578/scratchpad/pieceC1/codex-build.log` (last
+  line `codex exit N`; final message `codex-build.txt` beside it); watcher task brry9filg. **Next:** on exit copy the
+  report and log into `.worktrees/rm542/data/interim/codex-build-pieceC1.*`, commit the raw diff on `build/rm542`,
+  push, then `codex-build.sh accept` (C1's enricher registry reds are expected and named in its report: C2 owns the
+  producer, so pass them as `--known-red` only after reading each), QC against `pieceC1-item.md`, then C2's brief.
+
+- **2026-12-14 06:28 UTC (session b41a0aad, unattended): RM547 landed on `cut/0.12` (dea28d69); RM549 filed on main (055428c7);
+  `cut/0.12` merged into `build/rm542` (ea6e2fbf, pushed); accept on that merge running.** **Supersedes every line below.**
+  RM547: accept green; lead QC fixed four stale references (AGENT_NOTES, FAQ, MODULE_LIFECYCLE, SCHEMAS reproducibility
+  formula); CHANGELOG entry, INTEGRATION recompile paragraph (16 reference modules move `artifact.digest` through the
+  struct schema, no `content_signature`), Residuals RM549 (K1 edge + unpositioned-sibling withdrawal). pm told
+  (649857256). Worktree `rm547` unlocked: `git -C /data/sources/just-dna-compiler worktree remove .worktrees/rm547 &&
+  git -C /data/sources/just-dna-compiler branch -d build/rm547`. **At the cut:** RM547 in `--shipped`; the release
+  record's parquet-schema axis now moves on 16 modules (re-measure); CLAUDE.md's INTEGRATION_0_12 row "a recompile
+  (nothing, on the reference corpus)" is false now (RM543 meta.parquet, RM547 structs, RM542 piece A meta columns).
+  The ea6e2fbf merge message carries a stray `# Conflicts:` block (harmless; strip it next time before pushing).
+  **Accept:** `.worktrees/rm542/data/interim/accept-merged-ea6e2fbf.out`, pid 3100537 (setsid). **Next:** when green,
+  `sh .claude/codex-build.sh brief /data/sources/just-dna-compiler/.worktrees/rm542 .worktrees/rm542/data/interim/pieceC1-item.md KEY=VALUE...`
+  (keys as the preamble names: RELEASE/BRANCH/CLASS/ROADMAP/DATE/PARALLEL; see `brief-pieceA.md`'s filled header for
+  the values used), then `codex-build.sh run`, watcher on its log's `codex exit` line. Never beside an accept.
 
 - **2026-12-14 05:58 UTC (session b41a0aad, unattended): piece C split, both item files written and on the overlay; RM547 building.**
   **Supersedes the piece-C lines below.** C1 = format + compiler (the derived terms fact model, a class distinct from

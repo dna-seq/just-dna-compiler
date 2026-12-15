@@ -1598,6 +1598,10 @@ eQTL Catalogue bulk artifacts weigh, and what their terms say (`@probe-the-real-
 
 **Related** RM188, RM194/RM200 (the AlphaGenome table this must not be folded into), USE_CASES § 7.2.
 
+**A consumer who needs the answer, and declines this table (2026-12-14, S199 → [RM555](#rm555--no-cache-lane-holds-per-tissue-eqtl-effects-so-a-consumer-cannot-say-which-genes-expression-a-variant-moves)).**
+just-dna-lite wants per-tissue eQTL effects read at report time from a lane, with no module table. The need this
+entry waits on exists now; the shape it would build does not, so the entry stays parked and RM555 carries the lane.
+
 ## RM378 — errors carry no code, so a consumer grading a spec tells one refusal from another by its wording
 
 **Parked, the pm (2026-11-05)**, out of `ROADMAP_0_9.md`, under the maintainer's rule that a minor takes the zones they name and nothing by default ("'Auto-next minor' was a policy when we didn't have a dedicated decision maker for this"). It reached 0.9 by the pm's placement of 2026-11-05 (below). **Unparks when** a consumer needs to tell apart refusals that RM377's two phrases do not cover, when a scope the maintainer highlights touches it, or when the roadmap is empty.
@@ -4320,9 +4324,508 @@ Either both edges are accepted and documented as the reverse path's limits, or e
 
 **Residuals** none yet.
 
+## RM550 — reverse reads any parquet a reused output directory still holds
+
+**Severity** medium · **Status** open — **a patch, proposed** (found in RM542 piece C1's QC, filed by the lead
+2026-12-14) · **Owner** compiler · *related* RM542, P7
+
+`compile_module` writes into `output_dir` with `mkdir(exist_ok=True)` and writes only the parquets the module has;
+`reverse` re-emits every table whose parquet `is_file()` in that directory. So compiling a module into a directory
+that holds an earlier compile's artifact, after a table was removed from the spec, leaves the old parquet beside the
+new manifest, and reverse brings the removed table back: the round trip (P7) reproduces a module the author no
+longer has. RM542 piece C1's build met it on its own tables and unlinks a stale parquet for six names only
+(`pgs`, `model_terms`, the Catalog terms, the analytic and authored score references, `score_references`); every
+other table keeps the hazard. The repair is one rule for all of `ARTIFACT_PARQUETS`, not a name list: either the
+compile removes each artifact parquet it does not write, or reverse reads only the files the manifest lists. Which
+one, and whether C1's six unlinks then go, is the item's; a test compiles twice into one directory with a table
+removed between, for every table kind, and asserts reverse returns only what the second spec holds.
+
+**Residuals** none yet.
+
+## RM551 — a bound Catalog score is fetched live on every materializing run; no PGS cache lane holds it
+
+**Severity** low · **Status** open — **a minor, the even minor after 0.12** (RM542 piece C2's residual, filed by the lead 2026-12-14; sized by the pm 2026-12-15)
+· **Owner** enricher · *related* RM542, RM163
+
+RM542 C2 materializes `catalog_score_terms.csv` from the Catalog's harmonized file over live HTTPS, per score, with
+no cache lane (`@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`). An outage of
+`ftp.ebi.ac.uk` therefore withholds every bound score (it did, 2026-12-14 07:16 UTC onward, for HTTPS while HTTP
+answered). The lane was left out of 0.12 on purpose: a score's own terms are often `academic_research_only`, so a
+published mirror is a licence question per score, not a build step. The item decides whether a local-only lane
+(never published) is enough, and if a published one is wanted, which scores' terms permit it.
+
+**A source already exists (the pm, 2026-12-15, the person: "See how just_prs solves it").** just-prs reads the same EBI HTTPS path (`ftp.py`, `PGS_FTP_BASE`) and, first, its own HuggingFace mirror `just-dna-seq/pgs-catalog`: one spec-parsed parquet per score at `data/scores/<id>_hmPOS_<build>.parquet`, the Catalog header kept as parquet metadata (`pgs_catalog_header`), CC BY 4.0 on the card, 5,371 files, last modified 2026-10-27 (HF API, read 2026-12-15; PGS002262 and PGS000007 both answer 200). This lane may read that mirror rather than build its own, the enricher already holding `huggingface-hub`. What it must settle first: the mirror is just-prs's parse, not the Catalog's bytes, so `jdf1` over its terms must equal `jdf1` over the EBI file for the same score (a test on a handful of scores, the multi-allelic PGS000007 among them); the mirror's release lags the Catalog's, so the lane names the mirror's date beside the score; and the card's CC BY 4.0 is just-prs's statement over the Catalog's own terms, which the licence row still states per score.
+
+**Residuals** none yet.
+
+
+**Sized (the pm, 2026-12-14):** the even minor after 0.12, with RM552 as one seam (offline input for a bound Catalog score). The materialized table is a derived sidecar, so an offline compile already works on it; only re-materialization needs the network. A new cache lane is a feature, so tic/tac sends it to an even minor.
+## RM552 — an air-gapped author cannot bind a Catalog score from a file they already hold
+
+**Severity** low · **Status** open — **a minor, the even minor after 0.12** (RM542 piece C2's residual, filed by the lead 2026-12-14; sized by the pm 2026-12-15)
+· **Owner** enricher · *related* RM542, RM551
+
+C2 reads a bound score only through the REST record's harmonized URL. An author with the harmonized
+`<id>_hmPOS_<build>.txt.gz` on disk (downloaded elsewhere, or the only copy an air-gapped machine has) has no way in.
+The item adds a local-file input to the materializer, read by the same parser and the same refusals, the file's
+`.md5` checked where it is beside it and its absence stated in the verification record otherwise.
+
+**Residuals** none yet.
+
+
+**Sized (the pm, 2026-12-14):** the even minor after 0.12, beside RM551: a local harmonized file is the air-gapped half of the same seam.
+## RM553 — a Catalog score with two alleles at one site is refused, since the term key carries no allele
+
+**Severity** medium · **Status** open — **a minor, 0.12** (RM542 pieces C1 and C2, filed by the lead 2026-12-14; sized by the pm 2026-12-15 under D4) · **Owner** format (schema) + enricher · *related* RM542, D5
+
+C1 keys a Catalog term on its placed locus, so C2 refuses a score that weights two alleles at one position as a
+`multi-allelic site` (PGS000007 to PGS000009 in the lead's probe of PGS000001–150). The materializer is lossless or
+refused, so those scores cannot be bound at all. Widening the key by `effect_allele` (and the compiler's
+one-placed-locus-per-outcome check with it) is a key change on a derived table and on `model_terms`, so it is sized
+by the pm; a test binds a real multi-allelic score and round-trips it.
+
+**Residuals** none yet.
+
+
+**Sized (the pm, 2026-12-14): 0.12, before the table ships.** A derived Catalog term is keyed on (placed locus, effect allele), so PGS000007–009 materialize instead of refusing. An authored override still matches on the placed locus (round 1 item 5), except at a site where the base weights two alleles: there the override must state its `effect_allele` and is refused without one, naming the two. Decided now because a new table's key is read by every consumer from its first release.
+## RM554 — the NR and per-score count lines of a Catalog materialization fire only on a lap that fetches
+
+**Severity** medium · **Status** open — **a minor, 0.12, before the cut** (found in RM542 piece C2's QC, filed by the lead 2026-12-14; sized by the pm 2026-12-15) · **Owner** enricher · *related* RM542, `@lap-stable-means-a-property-of-the-module`
+
+`prepare_catalog_terms` sets a score's `weight_type`, its `hm_match_pos=False` count and its missing-`other_allele`
+count only while it reads a fetched file. A second `enrich` over the same module takes the stored table and is
+silent: reproduced on C2's own fixture (lap 1 warns `1 score(s) report weight_type NR`, lap 2 says nothing). The
+facts belong to the module's bound score, so they are lap-stable by the house rule. Either the stored table carries
+what the warning needs (a derived-CSV column, half cost) or the line moves to the compile, reading the stored terms;
+the item decides, and a test enriches twice and asserts the two laps' lines are equal.
+
+**Sized (the pm, 2026-12-14): fixed before the 0.12 cut, never a known issue.** A finding a second lap drops is a lap-stability defect in the release's own new code (`@lap-stable-means-a-property-of-the-module`): the counts are stored with the materialized table and re-emitted from it on every lap.
+
+**Residuals** none yet.
+
+## RM555 — no cache lane holds per-tissue eQTL effects, so a consumer cannot say which gene's expression a variant moves
+
+**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-14, from S199; the pm sizes it)
+· **Owner** enricher (a lane in `CACHE_LANES`, its builder, `locations`) · **Motivating case** S199 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-lite's lead, 2026-12-14: its report's expression half, waiting on its own
+RM19; longevity-loci's survey found 95 of 171 Longevity Map variants with a significant GTEx v8 association and 23 not
+in GTEx) · *related* RM238, RM333, RM408, RM239
+
+**What was asked.** A lane like `ensembl` that a consumer reads at report time, by GRCh38 `chrom, start, ref, alt`:
+per tissue, the significant variant–gene pairs with `gene_symbol`, `gene_id`, `tissue`, `slope` (on GTEx's alternate
+allele), `pval_nominal` and the release, pulled and attested like the other lanes, its licence stated. No module table
+and no change to the format: just-dna-curation and longevity-loci agreed the consumer computes it, the same way for
+every module, labelled as measured.
+
+**Not RM238.** RM238 is a module table, `eqtl_effects.csv`, parked until "someone who needs a per-tissue eQTL answer"
+appears. S199 needs the answer and declines the table, so RM238's gate is met by the need and not by the shape, and
+it stays parked; a dated note there points here. What carries over is RM238's first step: before a lane is designed,
+measure the bulk artifact and read its terms (`@probe-the-real-file`).
+
+**What is already on disk (measured for RM333, `probes/LANES_0_8.md` §1.4, §1.7).** The `opentargets` lane's build
+reads Open Targets' `credible_set` dataset, and that dataset holds **1,718,748 eQTL credible sets** beside 1,519,507
+GWAS ones (plus sQTL, tuQTL, sc-eQTL and pQTL). Their studies are split per gene and biosample, and `GTEx-v10` alone
+has 1,933,030 study rows. Each member variant carries `beta`, `standardError`, a p-value and a posterior. The builder
+keeps GWAS sets only (`opentargets_build.py`: "Credible sets and members are kept for GWAS studies only"), so the
+eQTL half is downloaded and dropped. Two routes follow, for the pm:
+- **(1) Widen `opentargets`**, keeping molQTL credible sets with the study's gene and biosample. One lane and one
+  licence (CC0, `terms=None` today), the reduction rule that re-parked RM238 on 2026-11-04. It costs size (the lane
+  is ~5.5 GB now) and gives a different object: fine-mapped credible-set members, not every significant pair, from
+  GTEx v10 and the eQTL Catalogue's studies rather than GTEx v8.
+- **(2) A new `gtex_eqtl` lane** from GTEx's own files, the reporter's shape. It gives the significant pairs as GTEx
+  publishes them. It costs a new source, a new licence to read (GTEx's open-access summary statistics, terms not yet
+  read here), its weight unmeasured, and a choice of release: the reporter names v8, and Open Targets already carries
+  v10.
+
+**What either route must settle.**
+- **Not tested is not none.** A table of significant pairs, or of credible sets, cannot tell a variant nobody tested
+  from one tested with no association. The lane needs the tested set (per tissue, or GTEx's variant list with its
+  per-tissue rule), or it reports only positives and says so as a field, never as an absence (`@unreachable-not-absent`,
+  `@a-cache-lane-has-three-stages-and-a-list-cannot-say-which-are-missing`).
+- **The allele a slope is on.** GTEx's slope is on its ALT; a consumer turns it to the module row's effect allele.
+  The lane keeps the source's allele and says which one, and nothing fills an allele it did not state
+  (`@unknown-effect-allele`).
+- **Placement by the alleles, not the id.** GTEx's `variant_id` (`chr1_13550_G_A_b38`) and Open Targets' are joined by
+  their allele columns, as `opentargets_build` already does, and indels by the reader's trim
+  (`@snapshot-pipe-alt`).
+- **Tissue names.** Kept as the source spells them, and as an ontology term (UBERON) where the source gives one.
+- **The lane's checklist**, `docs/CACHE_SURFACE.md`, every line with its test.
+
+**Sized (the pm, 2026-12-14): the even minor after 0.12, a probe first, the route chosen by what it measures.** A new or widened cache lane is a feature, so tic/tac sends it to an even minor; it changes no format surface, so 0.12 owes it nothing. Neither route is picked on paper, because the two give different objects and the deciding fact on each side is unmeasured. The probe (the pm's, unattended, before the even minor opens) answers four things and is filed under `docs/probes/`: (a) the size of the molQTL half of Open Targets' `credible_set` kept with gene and biosample, and whether any Open Targets dataset says which variants a study tested; (b) GTEx's open-access terms, read whole, and the size of its significant-pairs files and of the per-tissue tested-variant set, for v10 beside the reporter's v8; (c) the reporter's 171 Longevity Map variants placed against both, so the coverage difference is a number; (d) which route can tell not-tested from none (the first must above). **Default after the probe: route 1**, widening `opentargets`, unless the probe shows it cannot say tested-and-null for the reporter's variants and GTEx can, at a size and under terms the lane can hold; then route 2, on v10, with v8 only if its terms or the reporter's comparison need it. A result where each side loses something the consumer named goes to the desk with both numbers.
+
+**Probe (the pm, 2026-12-15, `docs/probes/RM555_EQTL_LANES.md`): each route loses something the consumer named, so the route is on desk [#816](https://github.com/fogbank-isles/desk/issues/816), default route 2 on GTEx v8.** No Open Targets dataset records what a study tested, so route 1 cannot say tested-and-null for any variant; widening it costs ≈0.74 GB (eQTL) to ≈1.34 GB (all molQTL), inferred from three parts. GTEx v8's tested set rebuilds offline from open files (the MAF ≥ 0.01 variant list and the eGenes files, ±1 Mb of the TSS; `num_var` reproduced for all 1,207,976 gene×tissue rows), at 1.43 GB of significant pairs plus 186 MB; v10's does not, so the sizing's fallback to v10 fails the first must. Of the 171 Longevity Map variants: route 1 answers 73, route 2 on v8 answers 97 significant, 36 tested-and-null, 38 untested. GTEx publishes no named licence (commercial use unknown: warns, never gates) and asks a redistributor to say the data is not the most current (v11 exists). Placed by alleles, 3 of S199's "not in GTEx" variants are present, so the reporter's rsID keying undercounts. Status: `blocked: desk #816`.
+
+**Meanwhile.** just-dna-lite's report shows Ensembl's prediction only, as S199 says; nothing here changes that until
+a lane ships.
+
+## RM556 — the literature-coverage pass never asks a locus authored by coordinate, and its record does not say so
+
+**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S200; the pm sizes
+it) · **Owner** enricher (`litvar.module_loci`, `LiteratureCoverageReport`, `litvar.verification_records`)
+· **Motivating case** S200 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F234)
+· *related* RM167 (built the pass), RM284, RM449
+
+**The defect, reproduced.** `check_literature_coverage` builds its roster in `module_loci` from the rsIDs the
+rsID-bearing tables name, and reads `resolution.csv` only for an rsID already on that roster. A locus authored by
+coordinate is never asked, even when `resolution.csv` resolves it to an rsID. On `reference_examples/hfe_hemochromatosis`
+(offline, enricher at `7026e466`) the roster holds 10 loci. The 11th, `6:26091590` (G>A and G>T), is authored by
+coordinate in `variants.csv`. The record reads `subjects: 10` with no skip and no word about the 11th, so it reads as
+complete coverage of the module, and every compile publishes it. This is `@roster-is-as-wide-as-the-tables-it-reads`
+(a narrow roster reports its blindness as a clean count) and `@vrs-coverage` (a pass over what is present also counts
+what is absent).
+
+**A second arm.** A module authored wholly by coordinate gets the `nothing_to_check` skip, whose detail says no
+authored table names an rsID. That is true of the authored tables, but `resolution.csv` may hold an rsID for every
+row. `nothing_to_check` then publishes "nothing was in scope" for a module whose loci were all left out. The reporter
+says `draft_from_clinvar` writes indels and multi-allelic loci by coordinate on purpose, so the share grows on the
+taught path: 5,349 of 6,579 rows in its BRCA1/2 draft are positional.
+
+**Two repairs, kept apart.** They answer different questions and size differently.
+
+1. **Count what was not asked** (the reporter's ask). Put the coordinate-keyed loci the pass did not ask on the report
+   and in the record, so `subjects` has its denominator beside it. A new attribute on `LiteratureCoverageReport` (or
+   `LocusRoster`) is what carries it to `verification_records`, so even the `detail` sentence needs one. By the loop's
+   2026-08-24 precedent an added field sizes a minor. A structured count in the record is a new optional
+   `VerificationRecord` field, also a minor, and a new field on an `extra="forbid"` model is an old-reader break the
+   upgrade note names. `undecided` is not the place: its description limits it to a tolerance class. Count by
+   canonical locus (D5), and leave out a coordinate whose resolved rsID another row already names, since that rsID is
+   asked. The `nothing_to_check` arm reads the same count, so a module with loci left out never publishes "nothing in
+   scope".
+2. **Ask the resolved rsID of a coordinate-keyed row** (the reporter's alternative, "a design call of yours"). This
+   closes the gap for every coordinate `resolution.csv` resolves, carrying the row's alleles into that rsID's bag so
+   the asked tier stays allele-level. It moves `subjects` on modules already compiled. That is a corrected derivation
+   under P3: it may ship in any release, but only declared. It does not replace repair 1, because a coordinate with no
+   resolved rsID is still not asked. Whether to take it, and when, is the lead's and the pm's call.
+
+**Where it is one site.** `litvar.module_loci` is the only roster built from `rsid_bearing_tables()` in the three
+packages (grep, 2026-12-15), so the class is one instance today.
+
+**What the consumer does meanwhile.** just-module-creator 0.48.36 lists each coordinate with no rsID as `not_asked` in
+its own tool, reading the same `tables_read` through `rsid_bearing_tables` and `load_csv_rows`. That list cannot reach
+the published record, which is what this item is for.
+
+**Sized (the pm, 2026-12-15): 0.13, both repairs.** A defect, so the odd minor; repair 1's new field makes it a minor, never a patch. Repair 2 is taken too, the more complete behaviour: a coordinate `resolution.csv` resolves is asked through its rsID, with its alleles, and the moved `subjects` ships as a declared corrected derivation (P3) in INTEGRATION_0_13. Repair 1 still counts what stays unasked (a coordinate with no resolved rsID), so the `nothing_to_check` arm never says "nothing in scope" while loci were left out.
+
+**Done when** the published `literature_coverage` record, on the HFE example, says one locus was not asked (repair 1).
+If repair 2 is taken, it instead says 11 were asked, with the correction declared. A positional module's record names
+its count and never reads `nothing_to_check`. A test reads the count off a fixture with a coordinate-keyed row, with
+and without a resolved rsID.
+
+## RM557 — a study line with `population` text and no `ancestry` code compiles silently, so a consumer reading the codes shows the evidence as unplaced
+
+**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S202; the pm sizes
+it) · **Owner** compiler (`table_checks`, beside `phenotype_class_unrecognized`) + format (`VALID_WARNING_CODES`)
+· **Motivating case** S202 in CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-curation, issue #56, 2026-12-14, on the
+maintainer's request) · *related* RM328 (built `ancestry`), RM326 (the warning shape)
+
+**The defect, reproduced.** `StudyRow.ancestry` (RM328, 0.8) is optional, closed over the five 1000G
+superpopulations, and "absent means unstated". `population` beside it is free text. No check reads the two
+together. On `reference_examples/longevity_studies` (`main` at `f8d92e4d`) with every `ancestry` cell blanked and
+every row given `population` text, `compile` and `compile --strict` both succeed, and neither manifest carries a
+warning about ancestry. `eur_only_evidence` goes null on `weights.parquet`, which is correct but silent. Across our own
+four reference examples that carry `population`, 10 of 22 study lines state text and no code. The reporter measured
+303 of 427 in just-dna-curation's coronary spec, and 2,212 of 2,264 report rows across 15 production modules.
+
+**The ask, and the part triage proposes.** One warning code (the reporter's name, `population_without_ancestry`),
+once per module, a count and the lines, **in both modes**. It is the `phenotype_class_unrecognized` shape. It is a
+minor because it adds a member to `VALID_WARNING_CODES`, which is published and closed: a features scenario, an
+INTEGRATION line and a release-gate entry come with it. A line with neither cell stays silent, as the reporter asks:
+that is a genuine unknown, and nothing in the module says otherwise.
+
+**Declined in the reply, with the reasons, so nobody re-proposes them as this item:**
+- **An error under `strict`.** `ancestry` exists only from 0.8.0, so every earlier module with `population` text
+  would stop compiling under `strict` inside the 0.x line. That breaks P3 ("existing modules keep validating") and
+  makes an optional field conditionally required (P8). `strict` also means a reproducible artifact, and an unstated
+  ancestry is reproducible; COMPILER.md refuses the same escalation for rsid-only identity and unqualified VCF
+  pointers, "a field it deliberately left open".
+- **The reverse, `ancestry_without_population`.** A code with no text is a complete statement; the text is for what a
+  code cannot say. It would fire on 9 correct lines of our own reference examples.
+- **A contradiction between the code and the text.** It needs the compiler to read free text into codes, a second
+  vocabulary with no edge: "UK Biobank", "Hispanic/Latino", an admixed cohort, "European and North African". Where
+  a mapping is partial the difference is withheld (`@two-vocabularies-that-do-not-meet-withhold`), and here the
+  unmappable half is unbounded. Suggesting a code from the text while a module is authored is the authoring plugin's
+  to offer, where a person confirms it.
+
+**Open question for the sizing: a cohort with no code.** Our own `apoe_klvs_meta` example has "European and North
+African". North Africa is in none of the five superpopulations, so the author cannot clear the warning truthfully.
+A warning nobody can clear is noise (P3's own words). Options to weigh: the message tells an uncodable cohort apart
+and says so, never asking for a code; or a way to state "no superpopulation applies", which widens a closed
+vocabulary (P6, a minor) and spends a name; or leave it, with the count saying how many lines remain. Triage has no
+default here.
+
+**What the consumer does meanwhile.** just-dna-lite already shows the text, marked "population not coded", when no
+study carries a code (`report_logic._evidence_summary`, f3e45ee, 2026-12-14). Authors fill `ancestry` where the
+paper states it. The warning tells a module's author which lines remain uncoded.
+
+**Sized (the pm, 2026-12-15): 0.13; the uncodable cohort is answered by the field's own shape, no new member.** `ancestry` is multi-valued and `population` is documented as the text for what a code cannot say, so "European and North African" carries `EUR` and its text names the rest: the warning clears truthfully. Only a cohort wholly outside the five superpopulations cannot clear it; the warning's text says such a line stays uncoded by design and asks nothing, and the count includes it. A "none applies" member is not spent until a real module shows such cohorts in number. The warning code is a new closed member, so 0.13 (decided work), with its scenario, INTEGRATION line and release-gate entry.
+
+**Done when** a compile of a module with text-only study lines publishes one coded warning naming the count and the
+lines, in both modes, and a module whose lines all carry a code, or carry neither cell, publishes none. A test reads
+the count off a fixture with all three kinds of line. The uncodable-cohort question is answered in the entry before
+the build.
+
+## RM558 — an obsolete trait term's `consider` list is dropped, so a record that points the way out reads like one that names nothing
+
+**Severity** low · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S203; the pm sizes it)
+· **Owner** enricher (`identifiers.TraitStatus`, the OLS4 trait lookup) · **Motivating case** S203 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F249) · *related* RM444 (the same
+text-over-claims shape, fixed in a patch)
+
+**The defect, reproduced.** The OLS4 trait lookup builds `TraitStatus.replaced_by` from `term_replaced_by` alone, and
+`TraitStatus` has no other field for a successor. OLS4's record for `MONDO_0034028` (read 2026-12-15) is obsolete
+with `term_replaced_by` null and `annotation.consider` = `[MONDO_0021001]`. The status then says "is obsolete with
+no replacement recorded". That is literally true and reads as a dead end. The reporter found four such records among
+ten obsolete hits for one query.
+
+**Two repairs, kept apart.**
+1. **The text, a patch.** Read `annotation.consider` into a private field and name the candidates in `__str__`
+   ("no replacement recorded; the record suggests considering X"). It changes no public surface, the RM444 route.
+2. **The field, a minor (the reporter's ask).** `consider: list[str]` on `TraitStatus`, kept apart from
+   `replaced_by`: OBO's `consider` is a candidate, several are allowed, and a consumer must not read one as a
+   successor. An added public field sizes a minor by the loop's precedent.
+
+**Meanwhile.** just-module-creator's own text already sends an author to the record when `replaced_by` is empty.
+
+**Sized (the pm, 2026-12-15): repair 1 a patch on `main` now (riding the 0.12 cut if it lands first), repair 2 in 0.13.** The text stops reading as a dead end at once; the public `consider: list[str]` field, kept apart from `replaced_by`, is the additive minor half, decided.
+
+**Repair 1 built on `main` 2026-12-15, uncut** (triage): the OLS4 lookup reads `annotation.consider` into a private `_consider`, and `__str__` names the candidates; `test_an_obsolete_trait_names_the_terms_its_record_suggests_never_as_a_replacement` reads recorded payloads for `MONDO_0034028` and `MONDO_0010582`, red on the old code. Repair 2 stays open for 0.13.
+
+**Done when** the obsolete `MONDO_0034028` status names `MONDO_0021001` as a term to consider, never as its
+replacement. A test reads a recorded OLS4 payload with `consider` and none with it, offline.
+
+## RM559 — `Grch37Client.variants_at` reads a 400 for a place the service lacks as "nothing there", so a wrong contig reads as a confident absence
+
+**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S204; the pm sizes
+it) · **Owner** enricher (`grch37.variants_at`, `RsidRecovery`) · **Motivating case** S204 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F248) · *related* RM361 (made the 400 an
+answer), RM444 (the `none` text)
+
+**The defect.** `variants_at` returns `[]` on a 400 by design (RM361): the service 400s on a contig it lacks and on a
+position past a contig's end. `_missing_region` already reads that error ("no slice found", "cannot request a slice
+whose start…"), but only to decide what is cached. `RsidRecovery` keeps nothing of it, so `none` says "GRCh37
+dbSNP records nothing here" for `chrM:3243`, `chr99:3243` and `2:999999999`, the same words as a real empty position.
+For `chrM` the reading is wrong, not only unmarked. hg19's `chrM` is NC_001807, not GRCh37's `MT` (the rCRS,
+NC_012920), so the sentence answers a question about another sequence. The reporter accepts the 400 as an answer
+and asks only that the two be told apart. RM361's ruling stands.
+
+**Two repairs, kept apart.**
+1. **The text, a patch.** Carry `_missing_region`'s verdict and the service's error text into a private field, and
+   have `none` say "the service has no such place: <its error>" with no claim about dbSNP. A `chrM`/`M` contig gets
+   the hg19-versus-rCRS sentence. The RM444 route again: no public surface moves.
+2. **The mark, a minor (the reporter's ask).** A distinct outcome (`place_unknown`) or a public flag with the error
+   text, so a program can tell the two apart. A new outcome is a new member of a set consumers branch on, so the
+   pm weighs it against a flag.
+
+**Meanwhile.** just-module-creator's own `none` text already warns that an unknown contig answers the same way.
+
+**Sized (the pm, 2026-12-15): repair 1 a patch on `main` now, repair 2 in 0.13 as a distinct outcome, not a flag.** A flag beside `none` leaves every consumer that branches on the outcome reading a missing place as a confident absence, the defect itself; a new outcome (`place_unknown`, carrying the service's error text) makes the two states two answers, and its old-reader break (a new member of a set consumers branch on) is named in INTEGRATION_0_13, as 0.11 named its one new closed member.
+
+**Repair 1 built on `main` 2026-12-15, uncut** (triage), with two departures from its wording above. The verdict is read
+off `reference_bases`, not carried from `variants_at`: the answer store keeps `[]` for a missing place and for a real
+empty one alike, so a verdict carried on the first answer would be lost on the second lap. And the text does not quote
+the service's error, for the same reason: a kept answer has none, so the two laps would read differently. Repair 2 wants
+the error text in `place_unknown`, so it has to keep that text in the store. Tests replay the recorded bodies
+(`TestANoneSaysWhetherTheServiceHasThePlace`), red on the old code. Repair 2 stays open for 0.13.
+
+**Done when** `recover_rsid` on `chrM:3243` and `2:999999999` no longer says dbSNP records nothing there, and
+`1:122000000` still does. A test runs both through a fake transport with the service's real 400 bodies.
+
+## RM560 — after one edited cell on a drafted table, a cross-check counts every row still as drafted as an independent comparison
+
+**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S205; the pm sizes it)
+· **Owner** enricher (`drafting.drafted_unchanged` and its three callers: `clinical.tautology_reason`,
+`clinpgx.enrich_clinpgx`, `pgx`'s CPIC leg) · **Motivating case** S205 in CONSUMER_SUGGESTIONS_HISTORY.md
+(just-module-creator, 2026-12-15, its finding F228) · *related* RM73 (the digest), RM123 (a record that cannot say what
+it compared)
+
+**The defect, reproduced.** Offline on `main`, 2026-12-15: `draft_pharm_variants` for CFTR (261 rows, ClinPGx
+snapshot at `/data/just-dna-cache/clinpgx`), then `enrich_clinpgx`: `compared 0`, skipped as a tautology. One cell moved
+(rs121908755 + ivacaftor, `evidence_level` 1A → 3): `compared 261`, one conflict. The skip is one conjunction over the
+whole table (this release **and** `drafted_unchanged`), and `draft_digest` is one hash over the sorted projection. One
+moved cell makes it `False`, the leg runs over every row, and the 260 rows still as the drafter wrote them are counted as
+compared against the release they were copied from. The record's `subjects` then states 261 comparisons where one is
+independent, and it loses the `self_consistent` label. The CPIC and ClinVar legs have the same shape.
+
+**Both asks need the same new record.** The reporter offers a per-row skip (ask 1) or a count only, `drafted_copies`
+(ask 2). Ask 2 is not cheaper: a single table digest cannot say which rows moved, so neither can be computed without
+a per-row record of what the drafter wrote. Once that exists, ask 1 gives ask 2's count for free.
+
+**RM73's "column, never row" does not refuse this.** `@draft-digest` refused a *whole-row* hash because `genotype` is
+a stub the author must fill, so a row hash never matches. A per-row digest of the *projection* (the provider's identity
+plus checked columns, what `draft_digest` already hashes, one entry per row instead of one over all of them) leaves the
+stub out and keeps that reason intact.
+
+**Repairs, for the pm.**
+1. **Per-row record** (a minor): the drafter records one digest per projected row (where it lives, a `SourceRow` cell or
+   a sidecar, is the design question; the authored layer is the dear one). A leg skips the rows whose projection is
+   still recorded and compares the rest; `subjects` counts independent comparisons, and the result carries the number of
+   rows skipped as copies. A new field on the record or result is an old-reader break under `extra="forbid"`.
+2. **Text in the record's `detail`** (a patch half, if the pm wants one now): where the licence row names this release
+   and the digest moved, `detail` says the count includes rows still as drafted, number unknown. It moves
+   `verification.json`'s bytes for the affected modules only.
+
+**Meanwhile.** just-module-creator 0.48.34 says in `next_step` that a post-edit count includes the drafter's copies.
+
+**Sized (the pm, 2026-12-15): repair 2 a patch on `main` now, repair 1 in 0.13.** The per-row record lives in a derived place (a sidecar the drafter writes, half cost), never as an authored cell (P9: the authored layer is the dear one); where exactly is the lead's. Its new record or result field is an old-reader break named in INTEGRATION_0_13.
+
+**Done when** the S205 reproduction's record, after one moved cell, states one independent comparison and 260 rows
+skipped as copies, and an untouched module still skips as a tautology. A test drafts, moves one cell, and reads both
+counts off the record, offline.
+
+## RM561 — the MITOMAP-miss drafter tells an author to rebuild a lane "if yours predates 2026-09-27", and no surface states when theirs was built
+
+**Severity** low · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S206; the pm sizes it)
+· **Owner** enricher (`mitomap_draft`'s indel note, the `mitomap_miss` lane, `caches.LaneStatus`) · **Motivating
+case** S206 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15) · *related* RM273 (the fix the note
+dates), RM182 and RM303 (a lane printing a blank release)
+
+**The defect.** `draft_panel_from_mitomap_miss`'s note on indel rows says to rebuild the lane "if yours predates
+2026-09-27". `cache status` prints a blank release for `mitomap_miss`, `LaneStatus` has no `built_at`, and the date is
+only in the lane's `release.json`.
+
+**The date is also the wrong test.** This machine keeps an old copy, `/data/just-dna-cache/mitomap_miss.pre-0.7.3`:
+`built_at 2026-09-27T00:27:01Z`, `builder_version 0.7.2`. It does not predate the date, and it was built before
+RM273 shipped (0.7.3, 2026-09-27). `builder_version` answers the question the note asks; the date does not.
+
+**Repairs, for the pm.**
+1. **The note answers itself** (a patch, text only). The drafter already reads the lane's release
+   (`read_miss_release`), so the note can state the `built_at` and `builder_version` it drafted from, in three arms:
+   built by 0.7.3 or later (nothing to do), built earlier (rebuild), no builder version recorded (unknown, said so).
+2. **The blank release** (a patch, proposed). `miss_dataset_label` already computes the lane's label
+   (`mitomap_…+clinvar_…`), and the lane leaves the default `release_label`, which reads a `dataset` the builder never
+   writes. Setting the lane's `release_label` to that function names the label for every miss lane on disk, the RM182
+   class. It does not by itself answer the date question.
+3. **`built_at` on `LaneStatus`**, and so in `cache status` (a minor, the reporter's ask): a new public field.
+
+**Meanwhile.** `release.json` in the lane's directory carries `built_at` and `builder_version`.
+
+**Sized (the pm, 2026-12-15): repairs 1 and 2 patches on `main` now, repair 3 (`built_at` on `LaneStatus`) in 0.13.** The note's three arms key on `builder_version`, never on the date.
+
+**Done when** the note, drafted from `mitomap_miss.pre-0.7.3`, says that lane was built before the fix by 0.7.2, and
+from the current lane says nothing to rebuild. A test reads both from recorded `release.json` payloads.
+
+## RM562 — `append_partial_rows` reports a batch's own repeated key as `already_present` and drops its cells unread
+
+**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S207; the pm sizes it)
+· **Owner** compiler (`draft.append_partial_rows`) and enricher (`civic_draft`) · **Motivating case** S207 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F252) · *related* `@match-on-is-per-batch`,
+`@multiplicity-is-a-finding`, S41 (ClinVar's own collapse, repaired provider-side)
+
+**The defect, reproduced.** Offline on `main`, 2026-12-15, CIViC `civic_01-Nov-2026`, VHL into a header-only spec:
+`variants.csv` 120 added, 218 `already_present`; `studies.csv` 309 added, 11 `already_present`. The reporter's numbers
+exactly. `append_partial_rows` puts each accepted signature in `covered`, so a later partial of the same batch with that
+signature is reported `already_present` and its cells are never compared. The module docstring promises `differs` when
+cells disagree; this function never yields it, for a prior row or a repeat.
+
+**The answer to the reporter's question: yes, every time.** All 218 variant repeats and all 11 study repeats differ from
+the kept row, in `conclusion`: each is another CIViC evidence item (its id, level, significance) on the same variant,
+and only the first in `ORDER BY ALL` order is written. Online, with the allele registry asked, 272 of 476 collapse, and
+one also drops a second disease (`phenotype`, `trait_efo_id`). The ClinVar drafter has no in-batch repeats (SHOX 13,
+BRCA1 2,852, HFE 13 candidates, none repeated), because S41 repaired its identity at the source.
+
+**Repairs, for the pm (two sites).**
+1. **The text** (a patch): the module docstring and `append_partial_rows` say what it does, that a key already covered,
+   by the file or earlier in the batch, is `already_present` with its cells unread.
+2. **The appender** (a minor): count a batch's own repeats apart (the reporter's `repeated_in_batch`), so
+   `already_present` means a row the spec carried. A plain cell compare against a *prior* row is not proposed: the
+   author fills `genotype` and `conclusion` names the release, so every re-draft would read `differs`.
+3. **The provider** (the pm's call): CIViC folds a variant's evidence items into the one row it writes (every evidence
+   id in `conclusion`), or writes them apart under a key that tells them apart. `@multiplicity-is-a-finding` says keep
+   every record; dropping all but the first is the shape it refuses.
+
+**Sized (the pm, 2026-12-15): repair 1 a patch on `main` now; repairs 2 and 3 in 0.13.** Repair 3's rule: no evidence item is dropped (`@multiplicity-is-a-finding`). Where a table's grain is the variant (`variants.csv`), the provider folds every evidence item into the one row it writes, each id in `conclusion`; where a table's key can tell the items apart (`studies.csv` by its citation), they are written apart. Repair 2's `repeated_in_batch` count then stays as the appender's guard for any provider that still repeats.
+
+**Done when** a CIViC VHL draft into an empty spec reports no `already_present`, and none of the 218 evidence items is
+dropped unseen. A test drafts it offline and reads the counts.
+
+## RM563 — enrich drops a hand-written row of `clin_sig_authority_calls.csv` without naming it
+
+**Severity** low · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S208; the pm sizes it)
+· **Owner** enricher (`concordance.write_concordance_tables`, the staleness baseline read) · **Motivating case** S208 in
+CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F253) · *related* RM151 (the previous
+calls file as a baseline), RM117 (the vindication signal), `@sidecar-authoritative`
+
+**The defect, reproduced.** Offline on `main`, 2026-12-15: a `clin_sig_authority_calls.csv` holding one
+`authority=manual` row, then one `write_concordance_tables` call with a ClinVar call for the same subject, leaves only
+`clinvar`, and the run says nothing. The rewrite itself is the design (a subject the archive stopped contesting has to
+leave the record), and S208's text half, fixed on `main` the same day, now says in the field's description that a hand
+row does not survive. What is left is the run's silence: the enricher already reads the previous calls file before the
+commit, as the staleness baseline (RM151), so it holds the rows it is about to drop.
+
+**The repair.** At the baseline read, count the previous rows whose `authority` is none the pass consults
+(`clinical.AUTHORITY_ORDER`) and name them in one warning, grouped by authority, pointing at `overrides.csv` against
+`clin_sig_concordance.csv`. Not a refusal: the rewrite stays. A new warning code is a new key consumers grep, so this
+is a minor. A hand-edited cell of `clin_sig_concordance.csv` (the reporter's `opposed`) is a different case: the
+overlay covers that table, and telling an edited cell from a stale one needs a recorded projection, which is RM560's
+problem; it is not in this item.
+
+**Sized (the pm, 2026-12-15): 0.13, as repaired above.** A silent drop of authored work is a defect, and the new warning code makes it a minor; it ships beside RM560, whose per-row record is what the edited-cell case would need.
+
+**Done when** an enrich run over a spec whose calls file carries a row of an authority no pass consults warns once,
+naming the authority and the count, and a run over a calls file the pass wrote itself says nothing new. A test runs
+both offline.
+
+## RM564 — a row that fails to load is read as a variant the module dropped, and one finding says to delete its placement
+
+**Severity** medium · **Status** open — **a patch, built on `main` 2026-12-15, uncut** (triage) · **Owner** compiler
+(`validate_spec`, `subjects.module_subjects`) · **Motivating case** S209 in CONSUMER_SUGGESTIONS_HISTORY.md
+(just-module-creator, 2026-12-15, its finding F258) · *related* RM422 (the resolution arm), RM362 (the subjects),
+`@answered-is-not-absent`
+
+**The defect, reproduced.** `hfe_hemochromatosis` with `state` = `harmful` on rs776994377's only row: beside the load
+error, `validate` reported the variant's rows in `resolution.csv`, the fact sidecars and `studies.csv` as orphans, and the
+`resolution.csv` line says "Delete those rows". `loci_unknown` withheld only for a table that loaded **no** row.
+Severity is raised from the reporter's low because the finding instructs a deletion the next `enrich` does not undo for a
+`source=manual` row.
+
+**What landed.** A present table with any load error is not fully read, and every orphan arm withholds on it: the five
+that read `module_subjects`, and the concordance arm, which reads `variants.csv` itself. Beyond the report, the
+resolution arm also withholds on a load error in `studies.csv`, whose LD proxies no locus table names: the same
+deletion by another route. Tests refuse the first three rows of every roster table of every reference example; 13 cases were
+red on the old code.
+
+**The reporter's second option, not taken:** keep the arms and leave out the identities a rejected row still states. It
+needs identities read from rows the model refused, where the broken cell may be the identity itself, so a guess would
+decide whether the author is told to delete. Withholding costs one lap: a real orphan is named once the load error is
+fixed, and nothing compiles before that.
+
+**Residuals**: RM565, the checks outside the orphan arms that read a partly loaded table as whole.
+
+**Done when** no orphan finding appears or grows because a row was refused. Met by the test above.
+
+## RM565 — other `validate` checks read a partly loaded table as whole, and some give an instruction that is wrong while a row is refused
+
+**Severity** low · **Status** open — **a patch, proposed** (proposed by triage 2026-12-15, RM564's residual; the pm sizes
+it) · **Owner** compiler (`validate_spec`) · **Motivating case** RM564's sweep (S209) · *related* RM564
+
+**Measured.** 97 cases, 2026-12-15: each table of each reference example with its first data row refused, against the
+unbroken example. Besides the load error and the two lines any edit brings (a stale attestation, no closure), these
+findings appeared, each false of the module as authored:
+
+| refused row in | finding | what it tells the author |
+|---|---|---|
+| `diplotypes.csv`, `allele_function.csv` | a `meta.csv` member matches no row (12 examples) | "almost always a typo": compare each value |
+| `haplotypes.csv` | a star allele used but not defined (1) | a caller cannot emit it |
+| `variants.csv` | genotypes at a site have no row (2) | the author left a gap |
+| `repeat_alleles.csv`, `studies.csv`-less module | bins state a threshold with no grounding (1) | cite the boundary |
+| `gwas_effects.csv`, `gene_validity.csv`, `resolution.csv` | `sources.csv` declares a source no table uses (15) | the licence row is unused |
+| `resolution.csv` | rows have no `chrom`+`start`, or variants are unresolved (11) | run `enrich` |
+
+The overlay's reachability split (`_classify_deferred_overlay_updates`) reads the same subjects and was not exercised by
+the sweep: no example has both an unmatched update and a refused row. By reading, it can call an update unreachable.
+Findings that only changed a count were not separated from new ones and are not in the table.
+
+**The repair.** `validate_spec` already holds the set of tables not fully read (`not_fully_read`, RM564). Each check above
+withholds its *absence* claim while a table it looks in is in that set. It is one condition per check, so the work is
+naming for each the tables it reads, and a test that walks the sweep rather than one case each.
+
+**Done when** the sweep over every reference example and every authored or derived table shows no finding of absence that
+the unbroken example lacks.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
+
 
 ## RM7 — Evaluation-output / report-card schema
 

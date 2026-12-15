@@ -337,9 +337,9 @@ def _cross_validate_studies(studies: list[StudyRow], subjects: ModuleSubjects) -
     wider set; a module with no `variants.csv` is checked against the other tables. The message keeps its
     pinned prefix (`@warning-text-is-api`) and names the wider search, read off the roster, after the keys.
 
-    **`subjects.loci_unknown` withholds the orphan half** when a roster table is present and no row of it
-    could be read: what the module carries is then unknown, and naming every study as an orphan would
-    bury the load errors that are the real report. The duplicate half reads only `studies` and still runs."""
+    **`subjects.loci_unknown` withholds the orphan half** while any row of a roster table did not load: what
+    the module carries is then unknown, and naming a rejected row's studies as orphans would be false and
+    bury the load errors that are the real report (RM564). The duplicate half reads only `studies` and still runs."""
     warnings: list[str] = []
     orphans: list[str] = []
     for row in studies:

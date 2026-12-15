@@ -568,9 +568,9 @@ nothing the others miss). A module scoring APOE only as diplotypes therefore dra
 `study_variant_orphan` for its studies on rs429358 and rs7412, and those studies feed no
 `weights.parquet` row, since there is none. The check runs whenever the module has a `studies.csv`, with
 or without a `variants.csv`: a diplotype-only or PGx-only module is checked against the arms it has, and
-`duplicate_study_citation`, computed in the same pass, now runs there too. When an arm's file is present
-but no row of it could be read, the orphan half withholds: what the module carries is unknown, and the
-load errors are the report. The message keeps its pinned prefix, `Studies reference variants not in
+`duplicate_study_citation`, computed in the same pass, now runs there too. While any
+row of an arm's file did not load, the orphan half withholds: what the module carries is unknown, and the
+load errors are the report (RM564; before it, only a file that loaded no row withheld). The message keeps its pinned prefix, `Studies reference variants not in
 variants.csv`, and names the wider search after the keys.
 
 - **`effect_unit`** (RM332) — the unit of the variant's effect, when every supporting study row that
@@ -2452,6 +2452,11 @@ derived_row_orphan (the resolution arm, RM422, 0.8.3): resolution.csv places {n}
 in this module names: {orphans}. Delete those rows: `enrich` keeps a row it is not asked about, so no
 run removes them.
 ```
+
+Every `derived_row_orphan` arm, and `study_variant_orphan`, withholds while a table it reads the module's
+subjects from has a row that did not load (RM564): that row's variant is still the module's, so its sidecar
+rows are not orphans. The resolution arm reads `studies.csv` too, for its LD proxies. The finding comes back
+once the load error is fixed.
 
 **The overlay's three warnings (0.7, RM124; the third split out on 2026-08-31), and there are only three on purpose.** `overrides.csv`
 applies before any check reads a derived row, so what a check reports is what the module asserts. No

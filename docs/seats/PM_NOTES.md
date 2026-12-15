@@ -177,6 +177,11 @@ patches right after real use started, so the pm reads an audit sceptically: the 
   **Later, unattended:** RM546 fork (a) (warn+compile on placed withdrawal); RM547, RM548 sized into 0.12 (5fcecfe3);
   desk #788 filed (scoring_digest: own `jdf1:` checked digest vs D14's just-prs function, which has no production
   caller), default 1, lead builds on it (649846273). Next: #788's answer; review rounds as RM542's pieces land.
+  **2026-12-14 evening:** machine back from a planned power-down + hw maintenance (not quota). 0.12 status: cut/0.12
+  has RM489/495/514–517/519/543/546/547/548; RM542+RM16 on build/rm542: A, B, C1, C2 QC'd, D raw unreviewed, E not
+  started; then merge + one review round. RM551–RM554 sized (1bedf653): RM553, RM554 in 0.12 before the cut. Desk:
+  #698 (the person's upload, cut gate), #788 (jdf1 default), #790 (IrisPlex example; default: metaPRS + a Catalog
+  score, IrisPlex a known gap). Lead pinged for its order and estimate (650103485).
   **Lesson (2026-12-14, desk #709):** its Blocks line said "nothing" while it gated the 0.12 release; the person
   noticed. A question that gates a release says so in Blocks (CORRECTIONS). Answered: D13, lead told (649830110).
   **Expensive outputs go to the private overlay** `fogbank-isles/just-dna-compiler`, branch `pm/surveys` (pushed
@@ -457,3 +462,14 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 - 2026-12-08: RM505 placed: a patch read as could-not-ask (same class as round 1 (c)), riding the 0.11 cut. Round 2 item 4 (the lap-2 strict clause loses its history cause after reverse): a known issue in INTEGRATION_0_11, and the next minor, because keeping it needs reverse to write a row for a miss, which is a design question. The lead files its RMn at the cut. Trial subset counts corrected from the build (19,885 / 5,723).
 - 2026-12-08: RM508 placed in 0.11 with RM505 (lead's option a): same could-not-ask class, wrong-state row, ~1 h; holds the cut only if desk #647's upload lands first.
 - 2026-12-08: desk #645 answered on the desk ("1+warning from compiler"): RM502 part 4 placed in 0.11 (minor scope, built on the 0.11 branch); D1's ambiguous half stays in the next minor, its rule now given.
+- 2026-12-14 22:05 RM555 sized (6977d7e2): even minor after 0.12, the pm's probe picks the route, default widen opentargets. Probe pending, unattended. Fixed 1bedf653's misplaced RM554 line and 12-15 dates.
+- 2026-12-15 00:1x desk #788 answered 1 → D16 (4089bcbf, amends D14), lead told (650142580), just-prs upstream note item 12 (uncommitted there). Lead and liaison panes frozen since 09:44 on the account-mismatch dialog; asked the person which option. Daily line posted.
+- 2026-12-15 ~02:00 unattended: my key press to unfreeze the lead's pane was refused by auto mode; filed as the person's move, desk #805 (Your move posted). Desk #698 done by the person (sysadmin 650144434: run-698 published), so the cut's gate is clear; 0.12 now waits only on the frozen lead. Next: RM555's probe (unattended).
+- 2026-12-15 ~03:00 RM555 probe done (3eb763b3, overlay 6e87b8b): OT can't say tested-null; GTEx v8 can (97/36/38 of 171 vs OT 73). Route to desk #816, default GTEx v8. Desk #805 (frozen lead/liaison panes) waits on the person.
+- 2026-12-15 19:1x lead back 18:00 CET (650449071): D reviewed (f595d5c2), then RM553+554, piece E, merge, dists; ~6 h; EBI FTP HTTPS refusal blocks the live Catalog probe and the example's Catalog half. #805 Done. To size: RM556, RM557, RM558, RM559 (triage).
+- 2026-12-15 ~19:40 RM556–RM559 sized (6327e12b): all 0.13; RM558/559 text halves patches on main now; told triage+lead.
+- 2026-12-15 ~18:25 the person: eye-colour example in 0.12 (D17, desk #790 answered, 97ac38d9); just-prs's HF mirror noted on RM551; EBI answered 200 at 18:18 CET. Lead asked for a new estimate (wait:).
+- 2026-12-15 18:3x lead's estimate: dists tomorrow morning CET (~8 h: RM553/554, metaPRS drafted half, IrisPlex, docs, merge+gates). EBI flaps (1 of 3 refused); told lead a retry should pass. RM560–RM562 sized (cc67af0b): patch halves on main, minor halves 0.13. Quota 7-day 96%.
+- 2026-12-15 ~20:20 RM563 sized 0.13. Lead: RM553/554 built and QC'd on build/rm542 (e3a528c1). 0.13 now holds well over 10 decided items.
+- 2026-12-15 ~20:40 lead: PGS002262 example built (4cb65f55), EBI live tests pass; weight_type call accepted. IrisPlex coefficients: just-dna-curation has none (its scout/queue.md 133-134), Walsh 2011 paywalled; asked the person for the PDF at ~/moves/walsh2011.pdf; dists wait on it (D17).
+- 2026-12-15 ~20:55 the person asked whether hirisplex.erasmusmc.nl can be reversed. Read only, nothing submitted. Arithmetic: yes (baseline plus one query per SNP; output digits untested). Not for the example: the site's eye model is refitted on 9,466 people (manual v2.0, p. 17), so not Walsh 2011's and nothing published to cite; the manual says all rights reserved, no reproduction without consent (p. 20). It also names patent EP2195448 (claim 1: assay HERC2 SNPs, predict eye colour); Google Patents lists it active to 2027-08-20, per-country status unread: this touches a consumer that computes the prediction, whatever the coefficients' source. The paper's table stays the route; asking the authors is the alternative.

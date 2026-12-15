@@ -256,6 +256,10 @@ class Grch37Client(Withholding):
         return bases
 
 
+#: Spellings of the mitochondrial contig the service does not have; its own name is `MT`.
+_HG19_MITOCHONDRIAL_NAMES: frozenset[str] = frozenset({"chrm", "m"})
+
+
 def _missing_region(response: httpx.Response) -> bool:
     """Only carry an explicit missing/out-of-range region across runs, never a generic 400."""
     try:
@@ -265,6 +269,35 @@ def _missing_region(response: httpx.Response) -> bool:
     error = payload.get("error") if isinstance(payload, dict) else None
     return isinstance(error, str) and error.lower().startswith(
         ("no such region", "no slice found", "cannot request a slice whose start")
+    )
+
+
+def _has_place(client: Grch37Client, chrom: str, start: int) -> bool | None:
+    """Whether the GRCh37 service has `chrom:start` at all; `None` is could-not-ask (RM559).
+
+    Asked of the sequence, because `variants_at` answers `[]` both for a real place with no record and
+    for one the service lacks, and the answer store keeps both as the same `[]`. A base, a gap's `N`
+    included, is a place; `""` is the service saying it has none.
+    """
+    bases = client.reference_bases(chrom, start, start)
+    if bases == "":
+        return False
+    if bases is None or len(bases) != 1 or not bases.isalpha():
+        return None
+    return True
+
+
+def _missing_place_note(chrom: str) -> str:
+    """What to check when the service has no such place. No neighbouring anchor helps here."""
+    if chrom.strip().lower() in _HG19_MITOCHONDRIAL_NAMES:
+        return (
+            f"hg19's chrM is NC_001807, a different sequence from {GRCH37_BUILD}'s MT (the rCRS, "
+            f"NC_012920), so an hg19 chrM position cannot be asked as the same position on MT. Check which "
+            f"sequence your source numbers."
+        )
+    return (
+        "Either it does not know the contig by this name or the position is past the contig's end: check the "
+        "contig's name and the build your source used."
     )
 
 
@@ -285,6 +318,9 @@ class RsidRecovery:
     #: How many dbSNP records the service listed as overlapping the position, whether or not one starts
     #: there. Private on a patch line (RM444): it decides whether a `none` may say "records nothing".
     _overlapping: int = 0
+    #: Whether the service has this place at all, asked only when no record overlaps it; `None` is
+    #: could-not-ask. Private on a patch line (RM559): only a place it has may say "records nothing".
+    _place: bool | None = None
 
     def __str__(self) -> str:
         where = f"{GRCH37_BUILD} {self.chrom}:{self.start}"
@@ -316,6 +352,16 @@ class RsidRecovery:
             if self._overlapping:
                 given = " with the alleles given" if self.ref or self.alts else ""
                 return f"{where}: no {GRCH37_BUILD} dbSNP record starts here{given}. {self.note}".strip()
+            if self._place is None:
+                return (
+                    f"{where}: the {GRCH37_BUILD} service listed no dbSNP record here, and whether it has "
+                    f"this place at all could not be checked. {self.note}"
+                ).strip()
+            if not self._place:
+                return (
+                    f"{where}: the {GRCH37_BUILD} service has no such place, so this says nothing about "
+                    f"dbSNP. {self.note}"
+                ).strip()
             return f"{where}: {GRCH37_BUILD} dbSNP records nothing here. {self.note}".strip()
         if self.outcome == "skipped_offline":
             return f"{where}: not looked up — this run is offline, and there is no local GRCh37 data"
@@ -353,8 +399,26 @@ def recover_rsid(
     whatever record starts there, which is the anchor base's (rs1801178 under F508del): the text says
     so. That is RM31's one-indel-several-spellings problem, and this reports the shorter search rather
     than reconciling frames it was not given (RM444).
+
+    Where no record overlaps the position, the service is asked once more, for the base there: it answers
+    the same emptiness for a place it does not have (`chrM`, a position past a contig's end), and a `none`
+    there says so and claims nothing about dbSNP (RM559).
     """
-    query = RsidRecovery(chrom=str(chrom), start=int(start), outcome="none", ref=ref, alts=alts)
+    return _recover(chrom, start, ref=ref, alts=alts, client=client, offline=offline)
+
+
+def _recover(
+    chrom: str,
+    start: int,
+    *,
+    ref: str | None,
+    alts: str | None,
+    client: Grch37Client | None,
+    offline: bool = False,
+    place: bool | None = None,
+) -> RsidRecovery:
+    """`recover_rsid`, for a caller that may already know the service has the place and spares the request."""
+    query = RsidRecovery(chrom=str(chrom), start=int(start), outcome="none", ref=ref, alts=alts, _place=place)
     if offline:
         query.outcome = "skipped_offline"
         return query
@@ -362,6 +426,8 @@ def recover_rsid(
     client = client or Grch37Client()
     try:
         features = client.variants_at(query.chrom, query.start)
+        if features == [] and query._place is None:
+            query._place = _has_place(client, query.chrom, query.start)
     finally:
         if owned:
             client.close()
@@ -400,7 +466,9 @@ def recover_rsid(
         query.outcome = "none"
         query._overlapping = len(features)
         query.note = (
-            "The search is anchored on the exact position, and an indel is recorded at Ensembl's anchor "
+            _missing_place_note(query.chrom)
+            if not features and query._place is False
+            else "The search is anchored on the exact position, and an indel is recorded at Ensembl's anchor "
             "only, which may be neither VCF's padded spelling nor HGVS's: a record that is really "
             "there can start a base or more away."
             if not features
@@ -606,7 +674,10 @@ def diagnose_wrong_build(
                 # Withhold: the mismatch stands on its own, and inventing a build hypothesis with no
                 # evidence would be a false accusation.
                 continue
-            recovery = recover_rsid(mismatch.chrom, mismatch.start, ref=mismatch.claimed, client=client)
+            # `place`: the bases just read are the proof the service has it, so no third request a row.
+            recovery = _recover(
+                mismatch.chrom, mismatch.start, ref=mismatch.claimed, alts=None, client=client, place=True
+            )
             reason = (
                 "dbsnp_corroborated"
                 if recovery.rsids

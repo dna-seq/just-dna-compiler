@@ -7,9 +7,11 @@ hold.
 """
 
 import csv
+import re
 from pathlib import Path
 
 import pytest
+from just_dna_enricher.clinical import AUTHORITY_ORDER
 from just_dna_enricher.concordance import (
     AUTHORITY_CALLS_CSV,
     CLIN_SIG_CAMP,
@@ -429,3 +431,18 @@ def test_the_written_rows_reload_through_their_own_models(tmp_path: Path) -> Non
 def _rows(path: Path) -> list[dict[str, str]]:
     with path.open(newline="") as handle:
         return [{k: (v or None) for k, v in row.items()} for row in csv.DictReader(handle)]
+
+
+def test_authority_description_lists_exactly_the_authorities_the_pass_writes() -> None:
+    """S208: the `authority` description offered `manual`, which no pass writes and every run erases.
+
+    The list in the description is what an authoring surface shows an author, so it is pinned to the
+    enricher's own roster as a set: a member no pass writes is a value the next run drops without a
+    word, and an authority added to the pass without the description is one an author never learns of.
+    """
+    description = ClinSigAuthorityCallRow.model_fields["authority"].description or ""
+    listed = re.search(r"from: ([a-z_|]+) \(open\)", description)
+    assert listed is not None, description
+    assert set(listed.group(1).split("|")) == set(AUTHORITY_ORDER)
+    assert "does not survive the next run" in description
+    assert "overrides.csv" in description
