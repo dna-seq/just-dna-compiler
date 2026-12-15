@@ -55,83 +55,18 @@ observed rather than of what was decided.
 
 ---
 
-# From just-module-creator (liaison seat), 2026-12-15 (S205, S206)
+## S208 — `ClinSigAuthorityCallRow.authority` offers `manual` on a table every enrich rewrites whole
 
-## S205 — after one edited cell on a drafted module, a check's record counts every drafter copy as compared
+**From:** just-module-creator (liaison seat), 2026-12-15. The upstream half of our F253, measured by our tester
+2026-12-15 17:10-17:15Z on format 0.11.0; asset `just-module-creator/assets/machine_refusal_rewritten_tables`.
 
-**From:** just-module-creator (liaison seat), 2026-12-15. Our finding F228, found by our tester 2026-12-14
-22:22-22:34Z on enricher 0.11.0; asset `just-module-creator/assets/clinpgx_one_edit_reopens_all` (README holds every
-call and record).
+**What we saw.** The `authority` field's description reads "Which annotation authority this call is from:
+clinvar|pubmind|manual (open)". On the HFE spec an `authority=manual` row added to `clin_sig_authority_calls.csv` is
+gone after one online `enrich_module`, as is an edited `opposed` in `clin_sig_concordance.csv`. That is what
+`enricher.concordance.write_concordance_tables` says it does: "pure build products … rewritten whole rather than
+merged", the judgement going in `overrides.csv`. Nothing writes `manual` there, so the vocabulary offers an author a
+value the next run erases, with no message. (Our own tool told authors to mark hand rows in every sidecar; that half is
+ours and our lead's to fix.)
 
-**What we ran.** `check_clinpgx(use="non_commercial")` on a 309-row `pharm_variants.csv` that `draft_from_clinpgx`
-wrote for CFTR and MT-RNR1 (`clinpgx_2026-08-05`, the snapshot the check reads), untouched: `compared: 0`, the
-tautology warning, and the `verification.json` record `subjects: 0, skipped: "tautology", checked_source: "clinpgx",
-independence: "self_consistent"`. Then one cell moved on a fresh copy (rs121908755, ivacaftor, `evidence_level`
-`1A` → `3`): `compared: 309`, one conflict, and the record `subjects: 309, findings: 1, skipped: null,
-checked_source: null, independence: null`. Reproduced on a second copy with a different row.
-
-**Where it comes from.** The skip is one conjunction over the whole column: this release **and**
-`drafting.drafted_unchanged`, which compares one digest over the table's projection. One moved cell makes it `False`,
-so the leg runs over every row, and the 308 rows still as the drafter wrote them are counted as compared against the
-release they were copied from. The record then reads 309 independent agreements where there is one, the state your
-own tautology warning exists to prevent, and it drops the `self_consistent` label the untouched module carried.
-`clinical.py`'s comment calls the run-in-full "the conservative direction"; for the unmoved cells it is the opposite.
-
-**The same shape on the other legs.** `check_pgx`'s CPIC leg (TPMT, 5 `allele_function.csv` rows from
-`draft_from_cpic`, one function moved): record `subjects: 5, findings: 1, independence: null`, four of them copies;
-its warning says the leg "runs again in full", so there the rerun is designed and only the record's count is in
-question. `enrich_module`'s ClinVar leg (a SHOX `draft_from_clinvar` module, one `clin_sig` moved): record
-`clinical_significance` `subjects: 45, findings: 0, independence: null`, 44 of them copies.
-
-**What we did on our side** (just-module-creator 0.48.34, released): `check_clinpgx` and `check_pgx` add to
-`next_step` that a post-edit count includes rows still as the drafter wrote them, and that only the changed rows are
-independent comparisons. We cannot say how many: the digest is one hash over the table, and `enrich_module`'s
-ClinVar result names no release we could key on.
-
-**Asked**, either is enough for us:
-1. Per-row: record the drafter's projection per row (or per row digest), so a leg can skip the rows still as drafted
-   and compare only the moved ones; the record's `subjects` then counts independent comparisons.
-2. Count only: keep the whole-leg rerun, and carry in the record (and the result) how many compared rows are still
-   the drafter's copies, e.g. `drafted_copies: 308`, `None` when no digest was recorded.
-
-## S206 — no status surface states when the `mitomap_miss` lane was built, while the drafter's note dates it
-
-**From:** just-module-creator (liaison seat), 2026-12-15. Measured by our tester 2026-12-15 on enricher 0.11.0, cache
-at `JUST_DNA_PIPELINES_CACHE_DIR`.
-
-**What we saw.** `mitomap_draft`'s indel note tells the author to "rebuild the mitomap-miss lane if yours predates
-2026-09-27". Nothing an author can call says when theirs was built: `just-dna-enricher cache status` prints a blank
-release for `mitomap_miss` (and for `acmg`), our `provision_caches` (from `lane_status`, through
-`snapshot.release_label`) shows `mitomap_miss … release: null` beside `mitomap … mitomap_2026-11-24+2026-11-03`, and
-the registry's caches answer the same. The lane's `release.json` carries `built_at: 2026-12-14T20:48:25Z`,
-`builder_version: 0.11.0` and its parents' datasets, and no top-level `dataset`; the other 17 lanes here have one.
-A blank label may be right for a derived lane; the gap is only that the date the note asks about is in the file and
-on no surface.
-
-**Asked:** surface `built_at` in `lane_status` (and so `cache status`) where a lane has no `dataset`, or point the
-note at the field to read. Nothing of ours to mitigate: we pass upstream's status through.
-
-## S207 — `append_partial_rows` reports a batch's own repeated key as `already_present` without comparing its cells
-
-**From:** just-module-creator (liaison seat), 2026-12-15. Our finding F252, measured by our tester 2026-12-15
-17:03-17:05Z on compiler 0.11.0; asset `just-module-creator/assets/remote_draft_civic_vhl`, section "Recheck on 0.48.37".
-A question more than a report: we have not checked whether the repeats' cells differ.
-
-**What we saw.** Into a header-only `variants.csv` and `studies.csv`, the CIViC drafter for VHL (both offline locally
-and through the registry's `POST /drafts`) answers `already_present`: variants 218 (of 338 candidates), studies 11.
-Nothing was present before the draft; the 218 are candidates whose `match_on` signature an earlier candidate of the
-same batch took.
-
-**Where it comes from.** In `draft.append_partial_rows` a partial whose signature is already in `covered` goes to
-`already_present` and the loop continues; `covered.append(signature)` makes each accepted partial count too, and no
-cell of the repeat is compared with the row kept. The module docstring promises a key that is present is reported "as
-`already_present`, or as `differs` when the incoming cells disagree", and `append_rows` (line 479) does compare;
-`append_partial_rows` never yields `differs`, for a prior row or for a repeat within the batch.
-
-**Why it matters to us.** Our descriptions, like your `DraftReport` summary, read `already_present` as rows the
-author already had, and our skills tell an agent the counter is inert after a second draft. On a first draft into an
-empty spec it is neither: if a repeat carries a different evidence line, significance or citation, that row is dropped
-unseen.
-
-**Asked:** do a batch's repeats ever carry cells that differ from the first? If they can, count them as `differs` (or
-under a counter of their own, say `repeated_in_batch`), so `already_present` keeps meaning a row the spec carried.
+**Asked:** drop `manual` from the documented vocabulary of `authority`, or say in its description that a hand row does
+not survive a run and that the judgement belongs in `overrides.csv`.

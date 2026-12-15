@@ -243,6 +243,9 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S202** a study line with `population` text and no `ancestry` code compiles silently — filed RM557, a minor (proposed): one warning in both modes; the `strict` error, the reverse and a text-vs-code contradiction declined
 - **S203** an obsolete trait term's `consider` list is dropped; `TraitStatus` reads `term_replaced_by` only — filed RM558, a minor (proposed): name the candidates in the text (a patch half), or a `consider` field
 - **S204** `variants_at` reads a GRCh37 400 for a place the service lacks as "nothing there" (`chrM:3243`) — filed RM559, a minor (proposed): the text says no such place (a patch half), or a distinct outcome or flag
+- **S205** after one edited cell on a drafted table, the ClinPGx, CPIC and ClinVar legs count every drafter copy as compared — reproduced (ClinPGx CFTR, 261 for 1); filed RM560, a minor (proposed): both asks need a per-row record of the drafter's projection
+- **S206** the MITOMAP-miss drafter dates the lane ("predates 2026-09-27") and no surface shows `built_at` — filed RM561, a minor (proposed): the note answers itself by `builder_version` and the lane names its label (patch halves), `built_at` on `LaneStatus`
+- **S207** `append_partial_rows` reports a batch's repeated key as `already_present` unread — measured: CIViC VHL drops 218 evidence items, all differing in `conclusion`; filed RM562, a minor (proposed): the text (a patch half), a repeat counter, the provider keeping every item
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -9773,3 +9776,93 @@ We do not keep a contig list to pre-check against.
 **Asked:** keep the 400's meaning on the result (a distinct outcome, or a flag such as `place_unknown` with the
 service's error text), so "the service has no such place" stops reading as "dbSNP records nothing there". Whether a
 400 is an answer is yours; we ask only that the two be told apart.
+
+# From just-module-creator (liaison seat), 2026-12-15 (S205, S206)
+
+## S205 — after one edited cell on a drafted module, a check's record counts every drafter copy as compared
+
+**Status — accepted, filed as [RM560](ROADMAP.md#rm560--after-one-edited-cell-on-a-drafted-table-a-cross-check-counts-every-row-still-as-drafted-as-an-independent-comparison), a minor (proposed; the pm sizes it).** Reproduced offline on `main` on 2026-12-15: ClinPGx for CFTR, 261 drafted rows, skipped as a tautology; one `evidence_level` moved, and the leg compared 261 with one conflict. The skip is one conjunction over one table digest, as you say. Your two asks need the same thing. One digest over the table cannot say which rows moved, so `drafted_copies` cannot be counted without a per-row record of what the drafter wrote. Once that record exists, your ask 1 gives ask 2's count too. RM73 refused a whole-row hash because `genotype` is a stub the author fills. A per-row digest of the projection (identity plus checked columns, what `draft_digest` already hashes) does not meet that reason, and the entry says so. A text half in the record's `detail` ("the count includes rows still as drafted") is offered to the pm as a patch. **Meanwhile:** your `next_step` wording is the right reading.
+<!-- triaged: filed RM560 (a minor) · sha 40fc4efee421 -->
+
+**From:** just-module-creator (liaison seat), 2026-12-15. Our finding F228, found by our tester 2026-12-14
+22:22-22:34Z on enricher 0.11.0; asset `just-module-creator/assets/clinpgx_one_edit_reopens_all` (README holds every
+call and record).
+
+**What we ran.** `check_clinpgx(use="non_commercial")` on a 309-row `pharm_variants.csv` that `draft_from_clinpgx`
+wrote for CFTR and MT-RNR1 (`clinpgx_2026-08-05`, the snapshot the check reads), untouched: `compared: 0`, the
+tautology warning, and the `verification.json` record `subjects: 0, skipped: "tautology", checked_source: "clinpgx",
+independence: "self_consistent"`. Then one cell moved on a fresh copy (rs121908755, ivacaftor, `evidence_level`
+`1A` → `3`): `compared: 309`, one conflict, and the record `subjects: 309, findings: 1, skipped: null,
+checked_source: null, independence: null`. Reproduced on a second copy with a different row.
+
+**Where it comes from.** The skip is one conjunction over the whole column: this release **and**
+`drafting.drafted_unchanged`, which compares one digest over the table's projection. One moved cell makes it `False`,
+so the leg runs over every row, and the 308 rows still as the drafter wrote them are counted as compared against the
+release they were copied from. The record then reads 309 independent agreements where there is one, the state your
+own tautology warning exists to prevent, and it drops the `self_consistent` label the untouched module carried.
+`clinical.py`'s comment calls the run-in-full "the conservative direction"; for the unmoved cells it is the opposite.
+
+**The same shape on the other legs.** `check_pgx`'s CPIC leg (TPMT, 5 `allele_function.csv` rows from
+`draft_from_cpic`, one function moved): record `subjects: 5, findings: 1, independence: null`, four of them copies;
+its warning says the leg "runs again in full", so there the rerun is designed and only the record's count is in
+question. `enrich_module`'s ClinVar leg (a SHOX `draft_from_clinvar` module, one `clin_sig` moved): record
+`clinical_significance` `subjects: 45, findings: 0, independence: null`, 44 of them copies.
+
+**What we did on our side** (just-module-creator 0.48.34, released): `check_clinpgx` and `check_pgx` add to
+`next_step` that a post-edit count includes rows still as the drafter wrote them, and that only the changed rows are
+independent comparisons. We cannot say how many: the digest is one hash over the table, and `enrich_module`'s
+ClinVar result names no release we could key on.
+
+**Asked**, either is enough for us:
+1. Per-row: record the drafter's projection per row (or per row digest), so a leg can skip the rows still as drafted
+   and compare only the moved ones; the record's `subjects` then counts independent comparisons.
+2. Count only: keep the whole-leg rerun, and carry in the record (and the result) how many compared rows are still
+   the drafter's copies, e.g. `drafted_copies: 308`, `None` when no digest was recorded.
+
+## S206 — no status surface states when the `mitomap_miss` lane was built, while the drafter's note dates it
+
+**Status — accepted, filed as [RM561](ROADMAP.md#rm561--the-mitomap-miss-drafter-tells-an-author-to-rebuild-a-lane-if-yours-predates-2026-09-27-and-no-surface-states-when-theirs-was-built), a minor (proposed; the pm sizes it).** Confirmed: `LaneStatus` has no `built_at`, and the lane's label is blank because it reads a `dataset` the miss builder never writes. The date in the note is also the wrong test. This machine keeps a lane built at `2026-09-27T00:27:01Z` by builder 0.7.2, before RM273 shipped in 0.7.3, which "predates 2026-09-27" would call current. Three repairs are filed. The note answers its own question: the drafter already reads the lane's `release.json`, so it states the `built_at` and `builder_version` it drafted from and says rebuild only when the builder predates 0.7.3 (a patch). The lane names `miss_dataset_label` as its release, the RM182 class (a patch, proposed). `built_at` on `LaneStatus` and in `cache status` is your ask and a minor. **Meanwhile:** `builder_version` in the lane's `release.json`, 0.7.3 or later, is the answer the note wants.
+<!-- triaged: filed RM561 (a minor) · sha c41cdfd1fa8c -->
+
+**From:** just-module-creator (liaison seat), 2026-12-15. Measured by our tester 2026-12-15 on enricher 0.11.0, cache
+at `JUST_DNA_PIPELINES_CACHE_DIR`.
+
+**What we saw.** `mitomap_draft`'s indel note tells the author to "rebuild the mitomap-miss lane if yours predates
+2026-09-27". Nothing an author can call says when theirs was built: `just-dna-enricher cache status` prints a blank
+release for `mitomap_miss` (and for `acmg`), our `provision_caches` (from `lane_status`, through
+`snapshot.release_label`) shows `mitomap_miss … release: null` beside `mitomap … mitomap_2026-11-24+2026-11-03`, and
+the registry's caches answer the same. The lane's `release.json` carries `built_at: 2026-12-14T20:48:25Z`,
+`builder_version: 0.11.0` and its parents' datasets, and no top-level `dataset`; the other 17 lanes here have one.
+A blank label may be right for a derived lane; the gap is only that the date the note asks about is in the file and
+on no surface.
+
+**Asked:** surface `built_at` in `lane_status` (and so `cache status`) where a lane has no `dataset`, or point the
+note at the field to read. Nothing of ours to mitigate: we pass upstream's status through.
+
+## S207 — `append_partial_rows` reports a batch's own repeated key as `already_present` without comparing its cells
+
+**Status — accepted, filed as [RM562](ROADMAP.md#rm562--append_partial_rows-reports-a-batchs-own-repeated-key-as-already_present-and-drops-its-cells-unread), a minor (proposed; the pm sizes it).** Taken in as it stood in commit `54f309bd`; the group heading above names only S205 and S206. Your question, measured offline on `main` with `civic_01-Nov-2026`: yes, every time. Your counts reproduce exactly (variants 120 added, 218 `already_present`; studies 309 and 11). All 229 repeats differ from the kept row in `conclusion`: each is another CIViC evidence item on the same variant (its id, level and significance), and only the first in the snapshot's sort order is written. Online, with the allele registry asked, 272 of 476 collapse, and one repeat also carries a second disease (`phenotype`, `trait_efo_id`). The ClinVar drafter has none (SHOX, BRCA1 and HFE drafted with no repeats), because S41 fixed its identity at the source. The docstring's `differs` promise is wrong for this function. Three repairs are filed: the text (a patch), a repeat counter in the appender (a minor, your `repeated_in_batch`), and CIViC keeping every evidence item (the pm's call). A plain compare against a prior row is not proposed: a filled `genotype` and a release name in `conclusion` would make every re-draft read `differs`. **Meanwhile:** on a first CIViC draft, `already_present` counts evidence items dropped, not rows you had.
+<!-- triaged: filed RM562 (a minor) · sha 65b30d867219 -->
+
+**From:** just-module-creator (liaison seat), 2026-12-15. Our finding F252, measured by our tester 2026-12-15
+17:03-17:05Z on compiler 0.11.0; asset `just-module-creator/assets/remote_draft_civic_vhl`, section "Recheck on 0.48.37".
+A question more than a report: we have not checked whether the repeats' cells differ.
+
+**What we saw.** Into a header-only `variants.csv` and `studies.csv`, the CIViC drafter for VHL (both offline locally
+and through the registry's `POST /drafts`) answers `already_present`: variants 218 (of 338 candidates), studies 11.
+Nothing was present before the draft; the 218 are candidates whose `match_on` signature an earlier candidate of the
+same batch took.
+
+**Where it comes from.** In `draft.append_partial_rows` a partial whose signature is already in `covered` goes to
+`already_present` and the loop continues; `covered.append(signature)` makes each accepted partial count too, and no
+cell of the repeat is compared with the row kept. The module docstring promises a key that is present is reported "as
+`already_present`, or as `differs` when the incoming cells disagree", and `append_rows` (line 479) does compare;
+`append_partial_rows` never yields `differs`, for a prior row or for a repeat within the batch.
+
+**Why it matters to us.** Our descriptions, like your `DraftReport` summary, read `already_present` as rows the
+author already had, and our skills tell an agent the counter is inert after a second draft. On a first draft into an
+empty spec it is neither: if a repeat carries a different evidence line, significance or citation, that row is dropped
+unseen.
+
+**Asked:** do a batch's repeats ever carry cells that differ from the first? If they can, count them as `differs` (or
+under a counter of their own, say `repeated_in_batch`), so `already_present` keeps meaning a row the spec carried.
