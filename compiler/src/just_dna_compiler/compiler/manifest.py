@@ -945,7 +945,9 @@ def sources_in_use(resolution_rows: list[ResolutionRow], fact_rows: dict[type, l
     return {s for s in used if s}
 
 
-def _source_checks(rows: list[SourceRow], used_sources: set[str]) -> list[str]:
+def _source_checks(
+    rows: list[SourceRow], used_sources: set[str], *, all_tables_read: bool = True
+) -> list[str]:
     """Warning-only coherence for `sources.csv`. Never escalates under `strict`.
 
     Two findings, both mirroring the existing orphan-sidecar precedent (don't punish the author for
@@ -995,12 +997,15 @@ def _source_checks(rows: list[SourceRow], used_sources: set[str]) -> list[str]:
     their terms is not. `frequency` still warns, because `frequencies.csv` *is* machine-written with a
     `source` column naming a licensed source, so a frequency declaration in a module with no
     frequencies really is stale.
+
+    `all_tables_read` is `False` where a derived table had a row that did not load: the sources it names
+    are then unknown, so no declared one is called unused (RM565).
     """
     warnings: list[str] = []
     declared = {r.source for r in rows}
     corroborable = {r.source for r in rows if r.layer not in _UNCORROBORABLE_LAYERS}
     orphans = sorted(corroborable - used_sources)
-    if orphans:
+    if orphans and all_tables_read:
         warnings.append(
             CodedWarning(
                 "source_row_unused",

@@ -50,6 +50,16 @@ since no source gives it back; ENRICHING.md says the same. **A caller matching "
 them" must move to the pinned phrase, "no table in this module names".** Whether `enrich` should report what it drops, and
 keep a `manual` row, is RM569.
 
+## 2026-12-15 — RM565: one refused row no longer makes `validate` call other things missing (a patch)
+
+`validate` runs its checks over the rows that loaded, so with one row of a table refused it also reported findings that
+were false of the module as written: a `meta.csv` selector "almost always a typo", a star allele never defined, two
+haplotype definitions identical, a genotype gap, bins with no grounding, a paper nothing cites, a licence row no table
+uses, an overlay correction no artifact can carry, "no resolution.csv" beside a `resolution.csv` with a bad row, and
+under `strict` a refusal of the variants that table places. Each now withholds while a table it looks in has a row that
+did not load, as RM564 did for the orphan findings. What was found in the loaded rows is still reported, and the load
+error stands. No new code and no new text; a module that loads whole is untouched, and so is a compile.
+
 ## 2026-12-15 — S211: `describe_table` no longer names a checker on a table that checker does not read (text only, on `main`)
 
 `redundancy_bearing` on a column of `hints.describe_table` (and `just-dna-compiler describe`) named the column's checker on every

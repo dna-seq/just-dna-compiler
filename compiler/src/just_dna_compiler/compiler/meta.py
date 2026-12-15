@@ -34,7 +34,7 @@ members, so ε2 protective on one trait and ε4 risk on another is not a trade-o
 """
 
 import itertools
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Any, NamedTuple
 
@@ -443,11 +443,21 @@ def meta_scale_errors(rows: list[MetaRow], tier_scale: str | None) -> list[str]:
     ]
 
 
-def build_meta(rows: list[MetaRow], tables: dict[str, list[Any]], tier_scale: str | None) -> MetaBuild:
+def build_meta(
+    rows: list[MetaRow],
+    tables: dict[str, list[Any]],
+    tier_scale: str | None,
+    *,
+    not_fully_read: Collection[str] = (),
+) -> MetaBuild:
     """Expand every member against `tables`, judge the rows that need the module, and resolve precedence.
 
     Pure computation over rows already loaded, so both `validate_spec` and `compile_module` run it, on
     the same view, and reach the same sentences. Nothing here reads or writes a file.
+
+    `not_fully_read` names the CSVs some row of which did not load: a member that matches nothing in one
+    may name the refused row, so it is not called a typo (RM565). Only the pre-flight has any, since a
+    compile stops at the load error.
     """
     errors: list[str] = meta_scale_errors(rows, tier_scale)
     warnings: list[str] = []
@@ -477,7 +487,7 @@ def build_meta(rows: list[MetaRow], tables: dict[str, list[Any]], tier_scale: st
                 for k in positions
                 if all(_condition_holds(table_rows[k], column, value) for column, value in member.conditions)
             ]
-            if not hits:
+            if not hits and f"{member.table}.csv" not in not_fully_read:
                 warnings.append(
                     CodedWarning("meta_selector_matches_nothing", _matches_nothing(index, text, member.table))
                 )

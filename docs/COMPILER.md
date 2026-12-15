@@ -2437,6 +2437,14 @@ subjects from has a row that did not load (RM564): that row's variant is still t
 rows are not orphans. The resolution arm reads `studies.csv` too, for its LD proxies. The finding comes back
 once the load error is fixed.
 
+**The same rule holds for every `validate` finding that says nothing matches** (RM565). While a table it looks in has a
+row that did not load, each of these withholds that claim and keeps what it found in the rows that did load: a `meta.csv`
+member that matches no row, a star allele used but not defined, two haplotype definitions read as identical or
+phase-ambiguous, a gap in a site's genotypes, bins with no grounding, an uncited literature row, a declared source no
+table uses, an overlay target no artifact can carry, rows with no `chrom`+`start`, and the resolution step's "no
+`resolution.csv`" with the `strict` refusal of unplaced variants. The load error is the report. A compile never reaches
+this: it stops there.
+
 **The overlay's three warnings (0.7, RM124; the third split out on 2026-08-31), and there are only three on purpose.** `overrides.csv`
 applies before any check reads a derived row, so what a check reports is what the module asserts. No
 operation reports its own no-op — `reverse_module` emits the post-overlay table plus the overlay, so
