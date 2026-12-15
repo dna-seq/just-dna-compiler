@@ -2340,6 +2340,16 @@ describes an additive score. Either can state sorted, unique `training_ancestry`
 `weight_coverage_floor`, the matched share of total absolute weight excluding the constant.
 An empty floor means full coverage. A multinomial model requires every term.
 
+A term is matched when its genotype was observed, or when the site is proven callable and the reference is known.
+It is never matched by frequency fill, an LD proxy or an assumed homozygous reference. Its dosage is the number of
+copies of the effect allele at the sample's ploidy there. No absolute risk follows from a reference distribution.
+
+A consumer may report an identity score between its floor and full coverage as the observed partial sum,
+labelled partial. It withholds every published reference (mean, SD, quantile) from that sum. A reference it
+recomputes over exactly the matched terms is allowed, from their training frequencies or from its own panel
+scored over the same terms, labelled with its basis and the coverage it was computed at (D12, D14). The module
+declares this rule and checks nothing.
+
 `ModelTermRow` in `model_terms.csv` holds a coefficient per counted allele or an intercept
 (`covariate`, from `VALID_COVARIATES`). A locus term states its `effect_allele` and can carry its
 training frequency. `ScoreReferenceRow` in `score_references.csv` names the model and a published

@@ -464,10 +464,13 @@ linear predictor of zero and apply one softmax across the classes.
 Report a missing genotype as missing. An absent call in a variant-only file gives no dosage without evidence
 of callability and a known reference. Never impute from a training frequency. A multinomial prediction needs
 every term. For an identity score, check the matched share of total absolute weight against the outcome’s or
-binding’s `weight_coverage_floor` (full coverage when empty), and report the share beside the sum. See the [model contract](SCHEMAS.md#published-prediction-models-012).
+binding’s `weight_coverage_floor` (full coverage when empty). Label a permitted incomplete sum as partial and
+withhold the paper’s published statistics from it. You may compare it with a reference recomputed over exactly
+the matched terms, labelled with its basis and coverage. See the
+[model contract](SCHEMAS.md#published-prediction-models-012).
 
 **Interpret the scale.** Read usable published statistics for the matching model, ancestry and cohort from
-`score_references.parquet`. A mean and SD, or a published quantile, place a score on the paper’s scale.
+`score_references.parquet`. A mean and SD, or a published quantile, place a full score on the paper’s scale.
 They do not give the person’s disease risk. An altered Catalog score loses its published reference.
 `analytic_score_references.parquet`, when present, estimates a mean and SD from training frequencies under
 Hardy–Weinberg equilibrium and independent loci. The example has no analytic reference (`analytic_models` is
