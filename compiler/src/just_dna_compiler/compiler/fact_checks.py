@@ -2,7 +2,7 @@
 validity currency, and the cross-checks against `variants.csv`.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from typing import Any
 
 from just_dna_format.assertions import CLINICAL_ASSERTION_FACT_FIELDS, ClinicalAssertionRow
@@ -250,6 +250,8 @@ def _cross_check_literature(
     rows: list[LiteratureRow],
     studies: list[StudyRow],
     kind_rows: dict[str, list[Any]] | None = None,
+    *,
+    all_citations_read: bool = True,
 ) -> list[str]:
     """Two orphan directions, one finding that is not an orphan at all, and one licensing notice.
 
@@ -278,6 +280,9 @@ def _cross_check_literature(
     the module's own *annotation* layer — precisely where the licence gate bites — while the article's
     terms are recorded per article here and never as a `sources.csv` row. Grouped by licence rather
     than one line per citation, since a panel cites in the hundreds.
+
+    `all_citations_read` is `False` where a citing table had a row that did not load: that row may be the
+    one that cites the paper, so no literature row is called uncited (RM565).
     """
     if not rows:
         return []
@@ -294,7 +299,7 @@ def _cross_check_literature(
                 f"the annotation resting on it should be re-examined either way",
             )
         )
-    if dropped:
+    if dropped and all_citations_read:
         findings.append(
             CodedWarning(
                 "literature_row_uncited",
@@ -635,11 +640,17 @@ def _classify_deferred_overlay_updates(
     kind_rows: dict[str, list[Any]],
     subjects: ModuleSubjects,
     resolution_rows: list[ResolutionRow],
+    *,
+    not_fully_read: Collection[str] = (),
 ) -> list[str]:
     """Split each deferred unmatched set by whether the artifact could carry the row (RM137).
 
     One function so `validate_spec` and `compile_module` cannot classify differently — the predicates
     are the same objects, built from the same inputs, and the message text is the schema tier's.
+
+    While any table of the module had a row that did not load, *no artifact could carry it* is unknown:
+    the refused row may be the one that cites or places the subject. Those targets are left out and the
+    reachable ones, which a loaded row establishes, are still reported (RM565).
     """
     findings: list[str] = []
     for table, targets in deferred.items():
@@ -658,6 +669,8 @@ def _classify_deferred_overlay_updates(
             survives = resolution_target_survives(subjects, resolution_rows)
         else:  # pragma: no cover - only the deferred tables reach here
             survives = None
+        if not_fully_read and survives is not None:
+            targets = [target for target in targets if survives(target[0][0])]
         findings.extend(classify_update_targets(table, targets, survives))
     return findings
 
@@ -854,8 +867,8 @@ def _cross_check_resolution(
 
     Every other check over this table asks about the rows an authored table names, so a row whose
     subject the author removed was read by nothing, and the compile hashed it into `manifest.derived`.
-    `enrich` keeps such a row by design (merge, never clobber), and its own note covers only the re-run;
-    an author who removes a variant and never re-runs anything hears from no one but this.
+    An `enrich` run that writes the table leaves such a row out and does not say so, `source=manual` ones
+    included (S212, RM569), so this is also the one warning an author gets before a hand placement is lost.
 
     **`authored` must be the module's subjects over the AUTHORED rows, with no resolution consulted**,
     or a table row vouches for itself (`@tautology-zero`): `module_subjects` widens positions through
@@ -887,6 +900,7 @@ def _cross_check_resolution(
         CodedWarning(
             "derived_row_orphan",
             f"resolution.csv places {len(orphans)} identity(ies) no table in this module names: {orphans}. "
-            f"Delete those rows: `enrich` keeps a row it is not asked about, so no run removes them",
+            f"The next `enrich` that writes the table drops them without saying so, so copy out a `source=manual` "
+            f"row you want to keep: no source gives it back. Otherwise delete them",
         )
     ]

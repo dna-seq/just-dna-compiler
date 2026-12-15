@@ -3182,11 +3182,7 @@ the S189 pair through `enrich()` (red on the old code: no conflict, `detail` `No
 row asked as written, the assertion pass's row, a prior `not_found` withdrawn, and an offline lap 2 leaving lap 1's
 bytes. The cut adds `_correction("clinical_assertions.csv", "RM518")` to `DERIVATION_RECORDS`.
 
-**Residuals.** The CIViC refutation and citation legs and the PubMind concordance leg still ask at the recorded
-spelling (PubMind's indel alignment is not established, `pubmind_build`); the public `compare_clin_sig` and
-`verify_clin_sig` take no sequence source. Unfiled: the pm decides whether either is an item. `enrich_clinical_assertions` builds
-its own `SequenceProxy` and takes no sequence source, so offline it asks no right-shifted indel while `enrich --offline
---sequence-uri fasta+file://` does: RM523.
+**Residuals** RM523 · RM570
 
 ## RM521 — the optional ClinVar citation readers let a `duckdb` error escape the drafter after `variants.csv` is committed
 
@@ -3226,6 +3222,9 @@ URI, nor does its command. Offline it therefore asks no right-shifted indel at i
 `enrich --offline --sequence-uri fasta+file://` does. ENRICHER.md states the limit.
 
 **Direction.** One sequence-source parameter shared with `enrich()`, meaning the same thing in both passes.
+
+**Widened (the pm, 2026-12-15).** The public `compare_clin_sig` and `verify_clin_sig` take no sequence source either
+(RM518's residual), so they take the same parameter.
 
 ## RM524 — two hand-kept rosters: the clin_sig miss reasons and the carried warning codes
 
@@ -3448,8 +3447,9 @@ this patch unless the pm takes it.
 named with them, "none starting at it" is said only where none does, and a strand flip is said where
 `strand_flip_explains` establishes it (H63D's `G>C` fits `C/G/T` raw, so no flip is claimed). The anchor advice stays
 for an indel given or no record starting here. Tests on the real GRCh37 overlap payloads at HFE C282Y and H63D
-(recorded 2026-12-12), red on the old note. Residuals: the `RsidRecovery` field, (c), left to the pm as a minor,
-unfiled.
+(recorded 2026-12-12), red on the old note.
+
+**Residuals** RM559
 
 ## RM533 — `clinpgx_draft` skips a three-base deletion ClinPGx spells `del` beside its own reference allele as a lengthless structural allele, and the skip names no rsID
 
@@ -4683,6 +4683,10 @@ and asks only that the two be told apart. RM361's ruling stands.
    text, so a program can tell the two apart. A new outcome is a new member of a set consumers branch on, so the
    pm weighs it against a flag.
 
+**Widened (the pm, 2026-12-15): RM532's leftover field joins repair 2.** `RsidRecovery` gains the dbSNP records that start at
+the position with other alleles, each with its rsID and its alleles, as RM532's note already names them. Records that
+only overlap the position stay in the text. One release then carries every change to that class.
+
 **Meanwhile.** just-module-creator's own `none` text already warns that an unknown contig answers the same way.
 
 **Sized (the pm, 2026-12-15): repair 1 a patch on `main` now, repair 2 in 0.13 as a distinct outcome, not a flag.** A flag beside `none` leaves every consumer that branches on the outcome reading a missing place as a confident absence, the defect itself; a new outcome (`place_unknown`, carrying the service's error text) makes the two states two answers, and its old-reader break (a new member of a set consumers branch on) is named in INTEGRATION_0_13, as 0.11 named its one new closed member.
@@ -4862,7 +4866,7 @@ fixed, and nothing compiles before that.
 
 ## RM565 — other `validate` checks read a partly loaded table as whole, and some give an instruction that is wrong while a row is refused
 
-**Severity** low · **Status** open — **a patch, decided** (proposed by triage 2026-12-15, RM564's residual; sized by the
+**Severity** low · **Status** open — **a patch, built on `main` 2026-12-15, uncut** (proposed by triage 2026-12-15, RM564's residual; sized by the
 pm 2026-12-15) · **Owner** compiler (`validate_spec`) · **Motivating case** RM564's sweep (S209) · *related* RM564
 
 **Measured.** 97 cases, 2026-12-15: each table of each reference example with its first data row refused, against the
@@ -4894,12 +4898,27 @@ already refuses and adds nothing a reader has to know: no field, no column, no a
 a patch. It adds no warning code for the withheld check, since a new closed member is a minor and the load error
 already says the row was not read; and it withholds only the absence claim, so what a check found in the rows that did
 load is still reported. The overlay's reachability split is in scope, with a built fixture, since no example reaches
-it. It rides the 0.12 cut only if it lands on `main` first, and never holds it.
+it. A decided patch, so it holds the open 0.12 cut
+(RELEASE_CYCLE step 9).
+
+**Built 2026-12-15 (triage).** `validate_spec`'s `not_fully_read` now takes the derived tables and the citing non-kind tables
+too, and each check asks it about the tables it looks in. The walk is `test_partly_loaded_tables.py`: the first, middle and
+last row of every CSV of every example, in both modes, compared by warning code, so no check is named in it. 39 of its 48
+cases were red before. It found four the table above lacks, by running or by reading for a fixture:
+- two haplotype definitions read as identical or phase-ambiguous, where the row that separates them was refused;
+- a literature row called uncited, where the one study row citing it was refused (a built fixture, no example reaches it);
+- `strict`'s refusal of unplaced variants, an error rather than a warning, beside a `resolution.csv` with a bad row;
+- frequency and clinical-assertion rows called orphans by position, where the refused table would have placed the variant
+  (by reading; no example showed it).
+
+The overlay split keeps its reachable half, which a loaded row establishes, and leaves out the unreachable one.
+
+**Residuals**: none.
 
 ## RM566 — `enrich_expression` fetches and holds a whole interval before it tests the row cap, so a run it will refuse costs the full query
 
 **Severity** medium · **Status** open — **a patch, repair 1 built on `main` 2026-12-15, uncut** (triage); repair 2 a minor,
-proposed, the pm sizes it · **Owner** enricher (`atlas_client.AtlasClient`, `expression.enrich_expression`) · **Motivating
+the even minor after 0.12 (the pm, 2026-12-15: a new public reader is a feature, and nothing waits on it) · **Owner** enricher (`atlas_client.AtlasClient`, `expression.enrich_expression`) · **Motivating
 case** S210 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F259) · *related* RM192,
 RM194
 
@@ -4974,6 +4993,46 @@ frequencies and coefficients already stored. Where either frequency is missing t
 
 **Parking condition:** a consumer that shows a multi-allelic Catalog score against a reference distribution. Anyone can
 meet it today, since such scores already bind.
+
+## RM569 — a plain `enrich` drops `resolution.csv` rows for variants no table names, hand placements included, and says nothing
+
+**Severity** medium · **Status** open — **a patch, proposed** (proposed by triage 2026-12-15, from S212; the pm sizes it;
+repair 2 changes what a run keeps) · **Owner** enricher (`enrich/orchestration.py`, the assembly loop) · **Motivating
+case** S212 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F268) · *related* RM422
+(the warning whose sentence said the opposite), `@sidecar-authoritative`
+
+**The defect, reproduced.** Offline on `main`, 2026-12-15: `hfe_hemochromatosis` with two rows added to `resolution.csv` for
+variants in no table, rs479744 (`source=ensembl`, `not_found`) and rs4988235 (`source=manual`, `resolved`). One
+`enrich --offline`, exit 0: both gone, and the output names neither. The assembly loop walks the module's subjects and
+nothing else. A machine row can be fetched again; a `manual` row is the author's work and cannot. It also contradicts
+`@sidecar-authoritative`, which says a human row is never clobbered.
+
+**Done already, with S212's answer:** the validator's sentence and ENRICHING.md state what happens.
+
+**Two repairs, kept apart.**
+1. **Say it.** A run that leaves rows out reports how many and which, `manual` ones apart, before the write and under
+   `--rederive` alike. No row moves.
+2. **Keep the `manual` row** (the reporter asks, and leaves it to us). Triage's recommendation is to keep it and drop only the
+   machine rows: the table's own rule is that a human's row stands, and the validator then names it on every run until the
+   author decides. The cost: a placement for a variant the author really deleted stays in `resolution.csv` and in
+   `manifest.derived` until they delete it by hand.
+
+**Done when** the run above names both rows, and rs4988235 is still in the file if repair 2 is taken. A test runs it
+offline, and once more with `--rederive`.
+
+## RM570 — the CIViC and PubMind legs ask about a right-shifted indel at its recorded spelling, so a record filed at the leftmost one reads as absent
+
+**Severity** low · **Status** open — **a minor, 0.13** (RM518's residual, filed by the lead 2026-12-15; placed by the pm
+the same day) · **Owner** pm (the probe), then enricher · *related* RM518, RM523, `@absence-is-weighted-by-the-base-rate`
+
+RM518 asks ClinVar about a right-shifted indel at its leftmost spelling. The CIViC refutation and citation legs and the
+PubMind concordance leg still ask at the spelling the module records. A source that files the variant at another spelling
+then answers "no record", which is what a variant it has never seen also answers, so nobody would report it.
+
+**Direction (the pm).** A probe first, the pm's, run unattended: how CIViC's and PubMind's snapshots spell their indels
+(leftmost or not), and how many a right-shifted row would miss. It decides each leg separately:
+- where the source files indels at the leftmost spelling, ask there;
+- where a source's own spelling is mixed, count the miss and name it, and do not respell.
 
 # Not format scope
 

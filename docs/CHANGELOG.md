@@ -146,6 +146,25 @@ places an id the archive says was merged, lookup returns the live status and rep
 `rsid_currency_disagrees` warning says it too: an offline run that has no recorded live answer has only the
 historical one.
 
+## 2026-12-15 — S212: the `resolution.csv` orphan warning no longer says that no run removes such rows (text only, on `main`)
+
+The warning told an author to delete rows for variants no table names, because "`enrich` keeps a row it is not asked
+about, so no run removes them". That was false: a plain `enrich` leaves them out of the table it writes, hand-placed
+`source=manual` rows included, and says nothing. The warning now says so, and says to copy out a `manual` row worth keeping,
+since no source gives it back; ENRICHING.md says the same. **A caller matching "Delete those rows" or "no run removes
+them" must move to the pinned phrase, "no table in this module names".** Whether `enrich` should report what it drops, and
+keep a `manual` row, is RM569.
+
+## 2026-12-15 — RM565: one refused row no longer makes `validate` call other things missing (a patch)
+
+`validate` runs its checks over the rows that loaded, so with one row of a table refused it also reported findings that
+were false of the module as written: a `meta.csv` selector "almost always a typo", a star allele never defined, two
+haplotype definitions identical, a genotype gap, bins with no grounding, a paper nothing cites, a licence row no table
+uses, an overlay correction no artifact can carry, "no resolution.csv" beside a `resolution.csv` with a bad row, and
+under `strict` a refusal of the variants that table places. Each now withholds while a table it looks in has a row that
+did not load, as RM564 did for the orphan findings. What was found in the loaded rows is still reported, and the load
+error stands. No new code and no new text; a module that loads whole is untouched, and so is a compile.
+
 ## 2026-12-15 — S211: `describe_table` no longer names a checker on a table that checker does not read (text only, on `main`)
 
 `redundancy_bearing` on a column of `hints.describe_table` (and `just-dna-compiler describe`) named the column's checker on every

@@ -2539,14 +2539,22 @@ published, which is the honest answer rather than a winner picked from an identi
 deliberately, not skipped.
 
 derived_row_orphan (the resolution arm, RM422, 0.8.3): resolution.csv places {n} identity(ies) no table
-in this module names: {orphans}. Delete those rows: `enrich` keeps a row it is not asked about, so no
-run removes them.
+in this module names: {orphans}. The next `enrich` that writes the table drops them without saying so,
+so copy out a `source=manual` row you want to keep: no source gives it back. Otherwise delete them.
 ```
 
 Every `derived_row_orphan` arm, and `study_variant_orphan`, withholds while a table it reads the module's
 subjects from has a row that did not load (RM564): that row's variant is still the module's, so its sidecar
 rows are not orphans. The resolution arm reads `studies.csv` too, for its LD proxies. The finding comes back
 once the load error is fixed.
+
+**The same rule holds for every `validate` finding that says nothing matches** (RM565). While a table it looks in has a
+row that did not load, each of these withholds that claim and keeps what it found in the rows that did load: a `meta.csv`
+member that matches no row, a star allele used but not defined, two haplotype definitions read as identical or
+phase-ambiguous, a gap in a site's genotypes, bins with no grounding, an uncited literature row, a declared source no
+table uses, an overlay target no artifact can carry, rows with no `chrom`+`start`, and the resolution step's "no
+`resolution.csv`" with the `strict` refusal of unplaced variants. The load error is the report. A compile never reaches
+this: it stops there.
 
 **The overlay's three warnings (0.7, RM124; the third split out on 2026-08-31), and there are only three on purpose.** `overrides.csv`
 applies before any check reads a derived row, so what a check reports is what the module asserts. No

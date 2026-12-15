@@ -66,6 +66,9 @@ class InjectedResolution:
     deferred: list[tuple[tuple[str, str], bool]] | None = None
     #: The file parsed and the switch is on: `rows` is what the module asserts.
     consulted: bool = False
+    #: The file is there and some row of it did not load, so no row of it is held: what it places is
+    #: unknown, never nothing (RM565).
+    unread: bool = False
 
     @property
     def table(self) -> dict[str, list[ResolutionRow]]:
@@ -138,6 +141,7 @@ def read_resolution(
     out.errors.extend(load_errors)
     out.warnings.extend(load_warnings)
     if load_errors:
+        out.unread = True
         return out
     out.loaded = loaded
     if not resolve:

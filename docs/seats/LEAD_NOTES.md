@@ -70,19 +70,19 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
-- **2026-12-15 19:52 UTC (session 040e55ab, the person present): supersedes every line below for what is next; their "At the cut" lists still stand.**
-  The chained accept of the entry below never ran (exit 2: `codex-build.sh` takes its root from where it starts, so start it from
-  the main checkout). **Restarted 20:40 CET** on dc998b9a, `.worktrees/rm542-e1/data/interim/accept-cut.out`, last line `accept exit N`;
-  accept on 4cb65f55 finished green. **Release sweep running** at dc998b9a, BEFORE = the published 0.11.0 wheels under the cut lock's
-  third-party versions: `.worktrees/012-cut/data/interim/sweep-0.12.0-dc998b9a/` (`run.out`, `gate.txt`, `measurement.json`).
-  `metaprs_cad` does not compile under 0.11.0 (new tables), so the 0.12.0 record lists it as unmeasured; hirisplex will need the same.
-  **The pm's example arrived** (overlay `pm/surveys` 20c7be6). My corrected copy is `.worktrees/012-cut/data/interim/hirisplex-draft/`
-  (licence row, description, README's sources; coefficients checked against the workbook). Copy it into `reference_examples/hirisplex/`
-  only after the sweep ends, then re-run `enrich` and `close` (the description moved the hash), `compile --strict`, reverse and
-  recompile, and REFERENCE_EXAMPLES. Asked the pm (650496512) what supports `EAS` in the hair models' training ancestry; no source: `EUR`.
-  Then withdraw the ask on issue #55. **polars-bio without AVX2:** just-vcf implements it (the person, 2026-12-15: "I suggest just-vcf
-  implements the solution, we reuse their import"); facts sent to just-dna-lite's lead (650494683). Whether an upstream issue is posted
-  waits on the person's word.
+- **2026-12-15 20:34 UTC (session 040e55ab, the person present): supersedes every line below for what is next; their "At the cut" lists still stand.**
+  `cut/0.12` head **d9777ab1**, pushed: main merged in (RM566 repair 1, S211, D19, RM568), the hirisplex example landed (dc2545df),
+  the release record re-measured and its gate green, INTEGRATION_0_12, the CHANGELOG cut entry and CLAUDE.md's row rewritten to the
+  measurement (da3d8621), RM542 taken off the derivation record (it sent 0.11 holders to gnomAD for nothing). Full accept on
+  dc998b9a: **exit 0**. **Running:** full accept on d9777ab1 (`.worktrees/rm542-e1/data/interim/accept-cut.out`) and the network gates
+  (`.worktrees/012-cut/data/interim/gates-d9777ab1.out`, last line `gates exit N`). Sweep tree and drivers:
+  `.worktrees/012-cut/data/interim/sweep-0.12.0-dc998b9a/`; re-run AFTER only if compiler or schema source moves.
+  **Next, in order:** (1) both green; (2) `cut-release.py close 0.12.0 --shipped` with the list the entries below collect, plus RM553,
+  RM554, RM564, RM566's and RM558's and RM559's shipped halves read one by one; fill the three markers (`Cut on`, Residuals, Gates);
+  INTEGRATION_0_12's "Draft" line and "Still to write at the cut" (desk #698's hub label); (3) merge `cut/0.12` into `main`, CI at that
+  commit; (4) dists built and checked, then the maintainer publishes (a tic minor is theirs). An item that lands on main meanwhile is
+  absorbed (RELEASE_CYCLE step 9); triage has RM565 next. The ask on issue #55 is withdrawn. polars-bio: filed upstream by just-vcf's
+  liaison as biodatageeks/polars-bio#533; nothing for us. `.worktrees/rm542` holds the overlay clone; unlock it after the cut.
 
 - **2026-12-15 19:35 UTC (session 74020e31): supersedes every line below for what is next; their "At the cut" lists still stand.**
   **RM542 is landed on `cut/0.12`** (02696bcb, after main was merged in at fe6650c1), with RM553, RM554, the metaprs_cad
