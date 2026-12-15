@@ -10,6 +10,7 @@ from just_dna_format.resolution import RESOLUTION_FACT_FIELDS, ResolutionRow
 from just_dna_format.vrs import PRIMARY_CONTIG_LENGTHS, contig_length, split_vrs_ids
 
 from just_dna_enricher.answer_store import AnswerUsage
+from just_dna_enricher.catalog_terms import ScoreReport
 from just_dna_enricher.civic_citations import EvidenceStatusCheck
 from just_dna_enricher.civic_refutation import RefutationFinding
 from just_dna_enricher.clinical import ClinSigComparison, ClinSigConflict, ConcordanceRecord
@@ -374,6 +375,8 @@ class EnrichmentResult:
 
     rsid_warnings: list[RsidStatus] = field(default_factory=list)
     """Served rsIDs with unresolved currency warnings. Their state stays live."""
+
+    catalog_scores: dict[str, ScoreReport] = field(default_factory=dict)
 
     @property
     def fully_resolved(self) -> bool:

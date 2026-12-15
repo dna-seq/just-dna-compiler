@@ -40,6 +40,7 @@ from just_dna_enricher.licensing import (
     GNOMAD_TERMS,
     GWAS_CATALOG_TERMS,
     OPENTARGETS_TERMS,
+    PGS_TERMS,
     PUBMIND_TERMS,
     STRCHIVE_TERMS,
 )
@@ -216,6 +217,15 @@ DERIVED_PRODUCERS: dict[str, tuple[DerivedProducer, ...]] = {
             # existence for what PubMed does not index (`@citation-existence`) and writes no row.
             sources=("pubmed", "europepmc"),
             checks=("citation_existence", "citation_identifier", "provenance_quote"),
+        ),
+    ),
+    "catalog_score_terms.csv": (
+        DerivedProducer(
+            table="catalog_score_terms.csv",
+            command="enrich",
+            module="catalog_terms",
+            sources=(PGS_TERMS.source,),
+            checks=("scoring_digest",),
         ),
     ),
     "clin_sig_concordance.csv": (

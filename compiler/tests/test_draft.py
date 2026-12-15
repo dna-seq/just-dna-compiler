@@ -523,6 +523,7 @@ _FILL = {
 }
 _FILL_BY_KIND = {
     # `allele` is a star-allele here and a nucleotide on HaplotypeRow — same name, different grammar.
+    "model_terms.csv": {"effect_allele": "A"},
     "allele_function.csv": {"allele": "*4"},
     "haplotypes.csv": {"allele": "A"},
     # A member is grammar, not a free string: one locus member is the smallest legal cell.

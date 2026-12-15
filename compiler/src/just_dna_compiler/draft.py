@@ -56,6 +56,7 @@ from just_dna_format.layout import (
     sidecar_key,
     sidecar_spellings,
 )
+from just_dna_format.scoring import ModelTermRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import StudyRow, VariantRow
 from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
@@ -288,10 +289,14 @@ def authoring_requirements(csv_name: str) -> dict[str, Any]:
     """
     model = model_for(csv_name)
     categories = {name: field_category(model, name) for name in authored_field_names(model)}
+    groups = getattr(model, "REQUIRED_ANY_OF", ())
+    if model is ModelTermRow:
+        # The alternatives describe the identity. A locus also needs the allele whose copies are counted.
+        groups = tuple(group if "covariate" in group else group | {"effect_allele"} for group in groups)
     return {
         "csv": csv_name,
         "always": [n for n, c in categories.items() if c == "required"],
-        "any_of": [sorted(group) for group in getattr(model, "REQUIRED_ANY_OF", ())],
+        "any_of": [sorted(group) for group in groups],
         "defaulted": {
             n: _scalar_cell(model.model_fields[n].get_default(call_default_factory=True))
             for n, c in categories.items()

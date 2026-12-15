@@ -163,6 +163,8 @@ def _identity_rows(csv_name: str, model: type) -> list[tuple[str, str]]:
     derived = any(sp in DERIVED_TABLE_MODELS for sp in sidecar_spellings(csv_name))
     if authored and derived:
         kind = "**both** — authored, and also written by an enricher pass"
+    elif csv_name == "catalog_score_terms.csv":
+        kind = "**derived** — the PGS Catalog base. An author overrides terms in `model_terms.csv`."
     elif authored:
         kind = "**authored** — a person writes it (a drafter may append rows)"
     else:
@@ -319,6 +321,9 @@ def _check(cards: dict[str, list[tuple[str, str]]]) -> None:
     # model comparison actually buys is a failure message that names a model instead of a spelling, and
     # independence as a property rather than as a repair. Kept for that, and the reasoning corrected here
     # rather than left standing as a fix for a defect this file never had.
+    assert "`model_terms.csv`" in dict(cards["catalog_score_terms.csv"])["Authored or derived"], (
+        "Catalog score terms must name their authored override table"
+    )
     models = _models_by_csv()
     fact_models = {model for _, _, model in compiler._FACT_TABLES}
     claimed_models = {

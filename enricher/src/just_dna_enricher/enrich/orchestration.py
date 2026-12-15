@@ -38,6 +38,7 @@ from just_dna_format.vrs import normalize_chrom, par_partner, refget_accession
 
 from just_dna_enricher import clinvar, ipd_imgt_hla
 from just_dna_enricher.answer_store import StoreSetting, answer_usage_lines, enrichment_answer_run
+from just_dna_enricher.catalog_terms import commit_catalog_terms, prepare_catalog_terms
 from just_dna_enricher.civic_citations import check_evidence_status_currency, read_studies
 from just_dna_enricher.civic_refutation import RefutationFinding, compare_refutations
 from just_dna_enricher.clients import LookupClients
@@ -127,6 +128,7 @@ from just_dna_enricher.identifiers import (
 from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     DRAFTED_LAYERS,
+    PGS_TERMS,
     overlay_answers,
     read_sources_file,
     record_table_sources,
@@ -144,6 +146,7 @@ from just_dna_enricher.locations import (
     resolve_pubmind_reference,
 )
 from just_dna_enricher.net import RETIRED, could_not_ask_reason, retired_mark, withheld_reason
+from just_dna_enricher.pgs import PgsCatalogClient
 from just_dna_enricher.placement import (
     _DBSNP_WITNESS,
     CLINVAR_GKM_WITNESS,
@@ -162,8 +165,10 @@ from just_dna_enricher.resolver import (
     AlleleMismatch,
     EnsemblReferenceUnavailable,
     _hosting_rsids,
-    _lookup_loci,
     _lowest_rsid,
+)
+from just_dna_enricher.resolver import (
+    lookup_loci_with_candidates as _lookup_loci,
 )
 from just_dna_enricher.sequences import (
     RefCheck,
@@ -289,6 +294,8 @@ def enrich(
     *,
     mode: str = "best_effort",
     offline: bool = False,
+    pgs_client: PgsCatalogClient | None = None,
+    declared_use: str = "unstated",
     ensembl_cache: Path | None = None,
     rsid_index: Path | None = None,
     clinvar_cache: Path | None = None,
@@ -477,6 +484,8 @@ def enrich(
             spec_dir,
             mode=mode,
             offline=offline,
+            pgs_client=pgs_client,
+            declared_use=declared_use,
             ensembl_cache=ensembl_cache,
             rsid_index=rsid_index,
             clinvar_cache=clinvar_cache,
@@ -704,6 +713,8 @@ def _filled_pieces(
 def _run_enrichment(
     spec_dir: Path,
     *,
+    pgs_client: PgsCatalogClient | None,
+    declared_use: str,
     mode: str,
     offline: bool,
     ensembl_cache: Path | None,
@@ -3060,11 +3071,34 @@ def _run_enrichment(
             "check off."
         )
 
+    catalog = prepare_catalog_terms(
+        spec_dir,
+        genome_build,
+        offline=offline,
+        rederive=rederive and rederive_subjects is None,
+        strict=mode == "strict",
+        client=pgs_client,
+        error=EnrichmentError,
+    )
+    result.catalog_scores = catalog.reports
+
     # ── the commit ─────────────────────────────────────────────────────────────────────────────
     # Everything above this line is staging. Every refusal above raises before it, which is what makes
     # *a refused strict run changes nothing* a promise rather than an accident of statement order —
     # and it is asserted on the bytes on disk by test, not on a return value.
     if write:
+        commit_catalog_terms(
+            catalog,
+            before_commit=lambda: record_table_sources(
+                dict.fromkeys((PGS_TERMS.source, *catalog.licenses), ()) if catalog.licenses else {},
+                "annotation",
+                spec_dir,
+                error=EnrichmentError,
+                answered_every_row=False,
+                declared_use=declared_use,
+                score_licenses=catalog.licenses,
+            ),
+        )
         if clin_sig_record is not None:
             parents, calls = clin_sig_record.parents, clin_sig_record.calls
             if checked_keys is not None:
@@ -3158,7 +3192,8 @@ def _run_enrichment(
                 pair_release=run_label(cache_release, check_rows, "cache"),
                 placement=placement,
                 currency=dataset_currency,
-            ),
+            )
+            + catalog.records,
             spec_dir,
             error=EnrichmentError,
         )

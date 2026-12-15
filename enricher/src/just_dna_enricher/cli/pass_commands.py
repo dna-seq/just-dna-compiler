@@ -28,6 +28,7 @@ from just_dna_enricher.literature import DoiCitation, LiteratureEnrichmentError,
 from just_dna_enricher.pgx import PgxEnrichmentError, enrich_pgx
 from just_dna_enricher.sequences import summarize_ref_mismatches
 from just_dna_enricher.strchive_validity import enrich_strchive_validity
+from just_dna_enricher.verification import examples
 
 
 @app.command("enrich")
@@ -125,6 +126,7 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
         "removed by default; a killed run leaves them either way, and the next run resumes "
         "from them.",
     ),
+    use: str = typer.Option("unstated", "--use", help="Declared use of bound Catalog scores."),
     no_answer_store: NoAnswerStore = False,
 ) -> None:
     """Resolve a spec's variants into resolution.csv beside the spec. Exit 1 in strict mode if unresolved."""
@@ -149,6 +151,7 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
             verify_datasets=verify_datasets,
             keep_par_twin=keep_par_twin,
             rederive=rederive,
+            declared_use=_use(use),
             rederive_subjects=rederive_subject or None,
             verify_written_only=verify_written_only,
             keep_staging=keep_staging,
@@ -166,6 +169,14 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
     typer.echo(
         f"rows: {len(result.rows)}  fully_resolved: {result.fully_resolved}  sources: {result.sources}"
     )
+    if result.catalog_scores:
+        summaries = [
+            f"{score} {r.outcome} {r.count_line}"
+            for score, r in result.catalog_scores.items()
+            if r.missing_other_alleles is not None
+        ]
+        if summaries:
+            typer.echo(f"Term counts for {len(summaries)} Catalog score(s): {examples(summaries)}")
     if result.hla_assignment and result.hla_assignment.assigned_summary:
         typer.echo(result.hla_assignment.assigned_summary)
     for line in answer_usage_lines(result.answer_usage):

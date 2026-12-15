@@ -32,11 +32,14 @@ from just_dna_compiler.compiler.tables import (
     _PROVENANCE_FILE,
     _TABLE_KINDS,
     AUTHORED_NON_KIND_TABLES,
+    AUTHORED_REFERENCES_PARQUET,
+    SCORE_REFERENCES_CSV,
     _list_cell,
     _scalar_cell,
     _write_table_csv,
 )
 from just_dna_compiler.compiler.vrs_columns import resolution_key as _resolution_key
+from just_dna_compiler.resolution import names_locus
 
 # `validate_spec`/`compile_module` return their findings on a result object, which is the right shape
 # for anything a caller must act on. `reverse_module` returns a bare `Path` and has none, so the one
@@ -151,6 +154,7 @@ REVERSE_MANIFEST_RECONSTRUCTED: frozenset[str] = frozenset(
         "colocalisations",
         "consequences",
         "ld_pairs",
+        "scoring",  # Recomputed from the restored Catalog base, authored terms and model declarations.
         "literature",
         "clin_sig_concordance",
         "sources",
@@ -756,6 +760,8 @@ def reverse_module(
     # checked by test, never assumed — Principle 7 requires that of every derivation.
     for table in AUTHORED_NON_KIND_TABLES:
         authored_parquet = parquet_dir / table.parquets[0]
+        if table.csv == SCORE_REFERENCES_CSV and (parquet_dir / AUTHORED_REFERENCES_PARQUET).is_file():
+            authored_parquet = parquet_dir / AUTHORED_REFERENCES_PARQUET
         if authored_parquet.is_file():
             _write_table_csv(pl.read_parquet(authored_parquet), table.model, output_dir / table.csv)
 
@@ -930,19 +936,29 @@ def _write_resolution_csv(
             )
         )
 
-    for _csv_name, table_df in positional:
+    unstated_status: set[tuple[object, object]] = set()
+    for csv_name, table_df in positional:
         # RM364: where a row carries `resolution_loci`, that answer is what comes back, never the row's own
         # cells. A row the fill left alone (its authored coordinate contradicted, its key naming several
         # loci, or a build the fill skips) holds the AUTHORED coordinate there, and writing that back as
         # a resolution fact both lost the table's answer and silenced the contradiction on the second
         # lap. The cell rebuild below serves a row whose cells reproduce the table (the column is null
         # there) and every row of a parquet compiled before the column existed.
-        for row in table_df.iter_rows(named=True):
+        for row in filter(names_locus, table_df.iter_rows(named=True)):
             chrom, start = row.get("chrom"), row.get("start")
             if _filed_nothing(row):
                 continue
             key = row.get("variant_key")
             if loci := row.get("resolution_loci") or recorded.get(key):
+                if csv_name == "model_terms.csv" and row.get("resolution_loci"):
+                    # Another table can already have emitted this key from cells, defaulting an
+                    # unstated status to resolved. Preserve the absence carried by the term in
+                    # either case so the next compile reproduces its resolution_loci.
+                    unstated_status.update(
+                        (key, locus["locus_index"])
+                        for locus in row["resolution_loci"]
+                        if locus["status"] is None
+                    )
                 if key and key not in locus_counter:
                     _emit_loci(key, loci, locus_counter, emitted, genome_build)
                 continue
@@ -990,6 +1006,8 @@ def _write_resolution_csv(
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         for record in emitted:
+            if (record["variant_key"], record["locus_index"]) in unstated_status:
+                record["status"] = ""
             writer.writerow(record)
 
 

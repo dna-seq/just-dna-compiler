@@ -16,7 +16,9 @@ for a multi-SNP prediction model (IrisPlex, S198), which joined it on 2026-12-14
 A 0.11 manifest reader refuses a `compilation.warnings_summary` naming any new key below. A placed withdrawal writes
 `rsid_retracted_but_placed` into the manifest. The other two rsID currency codes are emitted by the enricher.
 The warning `duplicate_row_by_spelling` (RM543, D9) is written by a compile of a module carrying one
-key spelled two ways on a table older than 0.8, so raise the format floor first (§ 2, upgrade order). The table is checked against the
+key spelled two ways on a table older than 0.8, so raise the format floor first (§ 2, upgrade order). So is
+`match_rate_floor_deprecated` (RM542, D15), by a compile of any module whose `pgs.csv` states `match_rate_floor`, a
+column 0.11 modules carry; `model_term_strand_ambiguous` only by one carrying the new `model_terms.csv`. The table is checked against the
 vocabularies at `v0.11.0` by `schema/tests/test_old_reader_breaks.py`, so it lists every new closed member and nothing
 else.
 
@@ -26,6 +28,30 @@ else.
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `rsid_currency_disagrees` |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `rsid_retracted_but_placed` |
 | `VALID_WARNING_CODES` (field binding `warning_code`) | `duplicate_row_by_spelling` |
+| `VALID_WARNING_CODES` (field binding `warning_code`) | `match_rate_floor_deprecated` |
+| `VALID_WARNING_CODES` (field binding `warning_code`) | `multiple_counted_alleles_at_site` |
+| `VALID_WARNING_CODES` (field binding `warning_code`) | `model_term_strand_ambiguous` |
+| `VALID_WARNING_CODES` (field binding `warning_code`) | `scoring_digest_unpinned` |
+| `VALID_WARNING_CODES` (field binding `warning_code`) | `scoring_digest_mismatch` |
+| `VALID_WARNING_CODES` (field binding `warning_code`) | `catalog_term_overrides` |
+| `VALID_WARNING_CODES` (field binding `warning_code`) | `altered_score_reference_withheld` |
+| `VALID_VERIFICATION_CHECKS` (field binding `verification_check`) | `scoring_digest` |
+| `VALID_LINKS` (field binding `link`) | `identity` |
+| `VALID_LINKS` (field binding `link`) | `multinomial_logit` |
+| `VALID_COVARIATES` (field binding `covariate`) | `constant` |
+| `VALID_STATISTICS` (field binding `statistic`) | `mean` |
+| `VALID_STATISTICS` (field binding `statistic`) | `sd` |
+| `VALID_STATISTICS` (field binding `statistic`) | `quantile` |
+| `VALID_SCORING_DIGEST_ALGORITHMS` (field binding `scoring_digest_algorithm`, the prefix of a pgs.csv scoring digest) | `jdf1` |
+
+### RM542 piece C1 — consuming a bound score
+
+Read the optional `scoring` block for Catalog identity, effective signatures and analytic
+reference counts. Older manifest readers ignore this field. The four new score warnings above
+require a reader that recognizes their codes. Score licences use the existing annotation layer.
+Read usable calibration from `score_references.parquet` and the independently derived HWE
+summaries from `analytic_score_references.parquet`. A consumer applying an altered model
+must combine the Catalog base with the authored overrides described in COMPILER.md.
 
 ### RM515: an rsID dbSNP serves without a placement is judged against the history snapshot
 
@@ -207,9 +233,7 @@ removes it. RM514, RM489, RM516, RM519 and RM526 move no derived row.
 ### Still to write at the cut
 
 - The hub label of the rebuilt ClinVar lane in § 2 and § 3, once desk #698's upload is on the hub.
-- RM542 (D4): its table in § 1 (a new optional authored table, additive, no old-reader break unless it adds a closed
-  member), its row in § 2's changes by surface, and a line for just-dna-lite (the evaluator) and just-module-creator
-  in § 3, once its shape is decided and built.
+- RM542 (D4): finish § 2’s changes by surface and the lines for just-dna-lite and just-module-creator in § 3 at the cut.
 
 ---
 

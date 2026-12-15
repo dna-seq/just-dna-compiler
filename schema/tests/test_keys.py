@@ -133,6 +133,7 @@ def _two_spellings(model: type, column: str) -> tuple[str, str] | None:
 def test_the_walk_reaches_the_keyed_tables() -> None:
     models = {model for model, _column in _keyed_columns()}
     assert {VariantRow, DiplotypeRow, AlleleFunctionRow} <= models
+    assert {"ModelTermRow", "ScoreReferenceRow"} <= {model.__name__ for model in models}
     assert len(models) >= 20
 
 
@@ -143,3 +144,24 @@ def test_every_key_column_keys_two_spellings_of_one_value_once(model: type, colu
         return
     one, other = pair
     assert cell_key(model, column, one) == cell_key(model, column, other), (model.__name__, column, pair)
+
+
+def test_rendered_zero_has_one_spelling() -> None:
+    assert render(cell_key(VariantRow, "weight", "-0.0")) == render(cell_key(VariantRow, "weight", 0.0))
+
+
+@pytest.mark.parametrize(
+    ("model", "column"),
+    [
+        ("ModelTermRow", "model"),
+        ("MetaRow", "phenotype"),
+        ("ScoreReferenceRow", "cohort"),
+        ("MetaRow", "versus"),
+    ],
+)
+def test_score_text_keys_fold_case_and_spaces(model: str, column: str) -> None:
+    assert render(cell_key(_ALL_MODELS[model], column, " Mixed  Case ")) == "mixed case"
+
+
+def test_phenotype_id_keys_as_a_curie() -> None:
+    assert render(cell_key(_ALL_MODELS["MetaRow"], "phenotype_id", "hp_0000635")) == "HP:0000635"

@@ -3788,6 +3788,29 @@ moves the cost onto every operator who meant only to fetch. Pinned with it:
 ([#55](https://github.com/dna-seq/just-dna-compiler/issues/55), just-dna-curation, 2026-12-14: eye colour by IrisPlex,
 hair and skin by HIrisPlex-S, for the skin_looks module, evaluated by just-dna-lite) · *related* RM16, RM28, RM23, RM92
 
+**Built (2026-12-14, on the `cut/0.12` branch).** Piece C1 reads injected Catalog terms, checks
+the build and optional `jdf1` pin, applies authored term overrides, and records the effective
+signature and calibration eligibility. The Catalog base and authored inputs round-trip.
+Analytic HWE references for eligible local and bound scores are regenerated on compile.
+
+**Built (2026-12-14, on the `build/rm542` branch; QC'd by the lead).** Piece C2 materializes harmonized additive
+Catalog terms during `enrich`, verifies the build, transport checksum and optional author pin,
+and commits the Catalog and per-score licence rows with the table. It reports unsupported scores
+individually. The frequency pass compares identifiable authored and Catalog scoring alleles
+with gnomAD. The live acceptance tests (PGS000001, PGS000010 and the two-allele PGS000007) passed on 2026-12-15,
+once `ftp.ebi.ac.uk` answered HTTPS again after refusing it intermittently since 2026-12-14; the client's retry
+carried the reference example's fetch through one refusal.
+
+**Residuals** — A wider Catalog term key is needed to represent distinct alleles at one position.
+There is no PGS cache lane or local-file input for an air-gapped author. Piece D owns the PRS
+drafter. Piece E owns the guides and IrisPlex reference example. A frequency comparison with no
+identifiable allele, placement or usable global counts is withheld, including the counted REF at
+a multiallelic site. Training-cohort matching and strand inference are outside this comparison.
+Reference-corpus remeasurement and release-record reconciliation remain for the cut. The NR `weight_type` warning and the per-score counts (`hm_match_pos=False`,
+missing `other_allele`) fire only on a lap that fetches: the stored table keeps no `weight_type`, so a
+second `enrich` over the same module is silent (lap-stability; a residual to file). The format’s introductory PGS module docstring still describes the older
+declaration-only path. C1 withholds analytic summaries outside the finite double range.
+
 **What was asked.** A module that carries a small published prediction model: per outcome, an intercept and a
 coefficient per counted allele at a handful of SNPs, combined through a logistic or multinomial link into a probability
 per class. IrisPlex is two logistic equations over six SNPs (blue vs brown, intermediate vs brown), turned into three
@@ -4374,6 +4397,7 @@ The item adds a local-file input to the materializer, read by the same parser an
 
 
 **Sized (the pm, 2026-12-14):** the even minor after 0.12, beside RM551: a local harmonized file is the air-gapped half of the same seam.
+
 ## RM553 — a Catalog score with two alleles at one site is refused, since the term key carries no allele
 
 **Severity** medium · **Status** open — **a minor, 0.12** (RM542 pieces C1 and C2, filed by the lead 2026-12-14; sized by the pm 2026-12-15 under D4) · **Owner** format (schema) + enricher · *related* RM542, D5
@@ -4384,10 +4408,18 @@ refused, so those scores cannot be bound at all. Widening the key by `effect_all
 one-placed-locus-per-outcome check with it) is a key change on a derived table and on `model_terms`, so it is sized
 by the pm; a test binds a real multi-allelic score and round-trips it.
 
-**Residuals** none yet.
-
-
 **Sized (the pm, 2026-12-14): 0.12, before the table ships.** A derived Catalog term is keyed on (placed locus, effect allele), so PGS000007–009 materialize instead of refusing. An authored override still matches on the placed locus (round 1 item 5), except at a site where the base weights two alleles: there the override must state its `effect_allele` and is refused without one, naming the two. Decided now because a new table's key is read by every consumer from its first release.
+
+**Built (2026-12-15, on the build/rm542 branch).** Catalog terms sort and compare by counted allele
+within a locus. A bound override selects its base allele at a shared site. The compiler reports how
+many sites still count dependent dosages and withholds the analytic reference. The single-allele site’s
+counted-allele correction and the local model’s one-term-per-placed-locus rule still apply. Tests round-trip
+both the pristine two-allele score and an override, and pin the six-slot `jdf1` vector.
+
+The live test materialized PGS000007 on 2026-12-15.
+
+**Residuals** An analytic reference with multinomial covariance is deferred until a consumer requests it.
+
 ## RM554 — the NR and per-score count lines of a Catalog materialization fire only on a lap that fetches
 
 **Severity** medium · **Status** open — **a minor, 0.12, before the cut** (found in RM542 piece C2's QC, filed by the lead 2026-12-14; sized by the pm 2026-12-15) · **Owner** enricher · *related* RM542, `@lap-stable-means-a-property-of-the-module`
@@ -4401,7 +4433,12 @@ the item decides, and a test enriches twice and asserts the two laps' lines are 
 
 **Sized (the pm, 2026-12-14): fixed before the 0.12 cut, never a known issue.** A finding a second lap drops is a lap-stability defect in the release's own new code (`@lap-stable-means-a-property-of-the-module`): the counts are stored with the materialized table and re-emitted from it on every lap.
 
-**Residuals** none yet.
+**Built (2026-12-15, on the build/rm542 branch).** The materializer stores the header weight type and
+each row’s position-match flag. Every report counts the retained rows, including on a stored lap.
+Both fields survive parquet and reverse. A pre-column table reports its missing inputs as unknown.
+Neither field enters the scoring digest or the effective signature.
+
+**Residuals** none.
 
 ## RM555 — no cache lane holds per-tissue eQTL effects, so a consumer cannot say which gene's expression a variant moves
 

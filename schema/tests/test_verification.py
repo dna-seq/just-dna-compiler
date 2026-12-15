@@ -481,6 +481,9 @@ def test_every_check_name_is_a_verification_question() -> None:
         # `reference_allele`, which the Atlas also answers — two registries answering an overlapping
         # question get two checks, or one source's outage writes a skip against the other's.
         "variant_impact_agreement",
+        # RM542 piece C2. Does the Catalog's harmonized file for a bound score still digest to the
+        # `scoring_digest` the module pinned? verified / mismatch / unverifiable, per score.
+        "scoring_digest",
     } == VALID_VERIFICATION_CHECKS
 
 

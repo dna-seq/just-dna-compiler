@@ -78,6 +78,24 @@ class Case:
 
 CASES = [
     Case(
+        "scoring_digest_mismatch",
+        "differs from computed",
+        {
+            "pgs.csv": "pgs_id,model,scoring_digest\nPGS000135,hfe,jdf1:" + "ab" * 32 + "\n",
+            "catalog_score_terms.csv": "pgs_id,source_build,source,rsid,effect_allele,coefficient\n"
+            "PGS000135,GRCh38,pgs_catalog:PGS000135,rs1800562,A,0.5\n",
+        },
+    ),
+    Case(
+        "positional_identity_contradicted",
+        "alts 'T' is absent from the",
+        {
+            "meta.csv": "members,link\nmodel_terms[model=hfe],identity\n",
+            "model_terms.csv": "model,rsid,ref,alts,effect_allele,coefficient\nhfe,rs1800562,G,T,G,0.5\n",
+            "resolution.csv": _HFE_RES,
+        },
+    ),
+    Case(
         "genotype_allele_not_at_locus",
         "are not among the",
         {

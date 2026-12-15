@@ -2028,9 +2028,17 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
     "0.12.0": ReleaseRecord(
         version="0.12.0",
         previous="0.11.0",
-        axes=dict.fromkeys(VALID_RELEASE_OUTPUT_AXES, False),
-        manifest_fields=[],
-        declared=[],
+        axes={**dict.fromkeys(VALID_RELEASE_OUTPUT_AXES, False), "manifest_fields": True},
+        manifest_fields=["scoring"],
+        declared=[
+            DeclaredChange(
+                axis="manifest_fields",
+                target="scoring",
+                kind="addition",
+                item="RM542",
+                detail="Bound models carry their Catalog comparison and effective signature. Scored modules count analytic references.",
+            ),
+        ],
         evidence=(
             "22 reference module(s) compiled under 0.11.0 and 0.12.0 from one spec root, so the compiler is the "
             "only variable; modules moved per axis: content_signature 0/22, manifest_fields 0/22, parquet_bytes "
@@ -2044,7 +2052,7 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "public accession table to the format package; S191 changes field descriptions only. RM532-RM535 and "
             "RM537, patches from main, were in the re-measured AFTER side (RM535 touches `compiler.load`, RM537 the "
             "format's `alleles.event_profile`, which no compile calls). None changes these fixed-input "
-            "compilations."
+            "compilations. The later RM542 addition publishes scoring, null on an unscored module."
         ),
     ),
 }

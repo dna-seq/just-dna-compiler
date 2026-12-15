@@ -46,6 +46,7 @@ from just_dna_format.manifest import (
     ModuleManifest,
     Signature,
 )
+from just_dna_format.pgs import CATALOG_SCORE_TERM_FACT_FIELDS
 from just_dna_format.resolution import RESOLUTION_FACT_FIELDS
 from just_dna_format.sources import SOURCE_FACT_FIELDS
 
@@ -318,6 +319,11 @@ def fact_signature(rows: Sequence[BaseModel], fact_fields: Sequence[str]) -> str
     )
     canonical = json.dumps(normalized, sort_keys=True, separators=(",", ":"))
     return sha256_bytes(canonical.encode("utf-8"))
+
+
+def catalog_score_term_signature(rows: Sequence[BaseModel]) -> str:
+    """Fact identity of the materialized Catalog terms, including build and stated frequencies."""
+    return fact_signature(rows, CATALOG_SCORE_TERM_FACT_FIELDS)
 
 
 def frequency_signature(rows: Sequence[BaseModel]) -> str:

@@ -49,6 +49,7 @@ _FILL = {
     "reference_sequence": "NC_012920.1",
 }
 _FILL_BY_KIND = {
+    "model_terms.csv": {"effect_allele": "A"},
     "allele_function.csv": {"allele": "*4"},
     "haplotypes.csv": {"allele": "A"},
     # A member is grammar, not a free string: one locus member is the smallest legal cell.
@@ -74,6 +75,10 @@ def _fill_csv(path: Path) -> None:
                 row[column] = values.get(column, "1")
         if row.get("unresolved") == "false" and not row.get("measure_min"):
             row["measure_min"] = "1"
+        if path.name == "meta.csv" and path.with_name("model_terms.csv").exists():
+            row.update(members="model_terms[model=1]", link="identity", conclusion="")
+        if path.name == "score_references.csv":
+            row.update(statistic="quantile", level="0.5")
         if path.name == OVERRIDES_CSV:
             # An overlay row is valid only as a WHOLE: `field` must be a column of whatever table
             # `table` names, and whether `member` is required depends on that same table's key.
@@ -177,6 +182,8 @@ def test_every_kind_can_be_scaffolded_and_filled(kind: str, tmp_path: Path) -> N
     # licence spelling when RM51 added the second one, and would have missed the overlay outright.
     stands_alone = kind in _RECOGNIZED_TABLES or kind == "studies.csv"
     kinds = [kind] if stands_alone else ["variants.csv", kind]
+    if kind in {"model_terms.csv", "score_references.csv"}:
+        kinds = list(dict.fromkeys(["model_terms.csv", "meta.csv", kind]))
     plan = scaffold_module(spec_dir, kinds=kinds, name="demo")
     assert (spec_dir / kind) in plan.created
     _fill_module(spec_dir)

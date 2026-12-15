@@ -141,12 +141,15 @@ def _module_with_every_registry_table(spec: Path) -> Path:
         encoding="utf-8",
     )
     (spec / "meta.csv").write_text(
-        'members,conclusion\n"variants[gene=HFE]",Every HFE row in this module.\n', encoding="utf-8"
+        'members,conclusion,link\n"variants[gene=HFE]",Every HFE row in this module.,\nmodel_terms[model=hfe],,identity\n',
+        encoding="utf-8",
     )
     (spec / "model_organisms.csv").write_text(
         "gene,orthologue,species,model_type,lifespan_effect\nHFE,Hfe,Mus musculus,knockout,not reported\n",
         encoding="utf-8",
     )
+    (spec / "model_terms.csv").write_text("model,rsid,effect_allele,coefficient\nhfe,rs1800562,A,0.5\n")
+    (spec / "score_references.csv").write_text("model,statistic,level,value\nhfe,quantile,0.5,1\n")
     return spec
 
 

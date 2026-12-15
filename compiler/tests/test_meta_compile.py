@@ -18,6 +18,8 @@ from pathlib import Path
 import polars as pl
 import pytest
 from just_dna_compiler.compiler import compile_module, content_signature, reverse_module, validate_spec
+from just_dna_format.base import field_first_seen
+from just_dna_format.meta import MetaRow
 
 _YAML = (
     "schema_version: '1.0'\n"
@@ -289,7 +291,11 @@ def test_drug_rows_round_trip_to_a_fixed_point(tmp_path: Path) -> None:
     spec = _module(tmp_path / "spec", meta)
     first = _compile(spec, tmp_path / "out1")
     reverse_module(tmp_path / "out1", tmp_path / "reversed")
-    assert _csv_rows(tmp_path / "reversed" / "meta.csv") == _csv_rows(spec / "meta.csv")
+    reversed_rows = _csv_rows(tmp_path / "reversed" / "meta.csv")
+    # Reverse writes every authored column; the 0.12 scored-row columns (RM542) are empty on these rows.
+    assert reversed_rows == [
+        {**dict.fromkeys(reversed_rows[0], ""), **r} for r in _csv_rows(spec / "meta.csv")
+    ]
     second = _compile(tmp_path / "reversed", tmp_path / "out2")
     assert second.manifest.artifact.digest == first.manifest.artifact.digest
     assert second.manifest.content_signature == first.manifest.content_signature
@@ -539,8 +545,12 @@ def test_compile_reverse_compile_is_a_fixed_point(tmp_path: Path) -> None:
     first = _compile(spec, tmp_path / "out1")
     reverse_module(tmp_path / "out1", tmp_path / "reversed")
     reversed_rows = _csv_rows(tmp_path / "reversed" / "meta.csv")
-    # Reverse writes every authored column; the fixture omits `drug`, an optional column read as empty.
-    assert set(reversed_rows[0]) - set(_csv_rows(spec / "meta.csv")[0]) == {"drug"}
+    # Reverse writes every authored column; the fixture omits `drug` and the 0.12 scored-row columns (RM542),
+    # optional columns read as empty.
+    assert set(reversed_rows[0]) - set(_csv_rows(spec / "meta.csv")[0]) == {
+        "drug",
+        *(name for name, release in field_first_seen(MetaRow).items() if release == "0.12.0"),
+    }
     assert reversed_rows == [
         {**dict.fromkeys(reversed_rows[0], ""), **r} for r in _csv_rows(spec / "meta.csv")
     ]

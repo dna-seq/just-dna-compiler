@@ -86,6 +86,20 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 - **Residuals:** <!-- cut-release: fill -->
 - **Gates at the cut:** <!-- cut-release: fill -->
 
+## 2026-12-15 — RM542: a module carries a published prediction model (a minor, for 0.12)
+
+Two routes, both data the consumer evaluates. A **local** model is authored in `model_terms.csv`, one row per term
+(a counted allele's coefficient, or a class's constant), with its outcome in `meta.csv` (`link` `identity` or
+`multinomial_logit`); `draft-model-terms` drafts one from a paper's supplement and leaves a stub wherever the strand
+cannot be decided. A **bound** model is a `pgs.csv` row with a `model` handle: `enrich` materializes the PGS Catalog's
+harmonized terms into `catalog_score_terms.csv` with the score's licence, the author pins their `jdf1` fingerprint in
+`scoring_digest`, and authored terms edit the base without replacing it. A score whose rows cannot all be represented
+is refused with its reason, and a failed re-derivation keeps the previous rows. `score_references.csv` holds a paper's
+published distribution, withheld from a score an edit altered; an eligible additive score also gets an analytic mean
+and SD. The manifest gains the optional block `scoring`. Two counted alleles at one site are two terms (RM553), and
+the weight-label and count lines repeat on every lap (RM554). `reference_examples/metaprs_cad/` carries one published
+score by both routes.
+
 ## 2026-12-14 — RM547: a reverse-only copy replays a dated dbSNP withdrawal offline (a minor, for 0.12)
 
 The parquets' resolution loci now carry `rsid_status` and `fetched_at`, and `reverse_module` writes them back

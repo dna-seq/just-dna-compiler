@@ -1956,6 +1956,25 @@ class MetaSelectorCount(BaseModel):
     matches: int = Field(ge=0, description="How many rows of the member's table it matched.")
 
 
+class BoundScore(BaseModel):
+    """A bound model compared against its pristine Catalog terms."""
+
+    pgs_id: str
+    catalog_identical: bool
+    redundant: int = Field(ge=0)
+    alteration: int = Field(ge=0)
+    scoring_digest: str
+    effective_signature: str
+
+
+class Scoring(BaseModel):
+    """Compiled models, with the identity of the injected table and the analytic reference count."""
+
+    bound_models: dict[str, BoundScore]
+    analytic_models: int = Field(ge=0)
+    catalog_terms_signature: str | None = None
+
+
 class ModuleManifest(BaseModel):
     """Full module manifest (SPEC §4). Written next to the parquets as `manifest.json`."""
 
@@ -2006,6 +2025,9 @@ class ModuleManifest(BaseModel):
             "`module_spec.yaml`'s `tier_scale:` and copied through. Absent on a module stating no "
             "tier. Out of `artifact.digest` and `content_signature`."
         ),
+    )
+    scoring: Scoring | None = Field(
+        default=None, description="Catalog bindings and derived analytic references."
     )
     meta_selectors: list[MetaSelectorCount] | None = Field(
         default=None,

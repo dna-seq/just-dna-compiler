@@ -96,9 +96,10 @@ def key_text(raw: str) -> KeyText:
 
 
 #: An ontology CURIE: a prefix, `:` or `_`, an accession (`EFO_0004340`, `EFO:0004340`, `MONDO:0005010`).
-_CURIE: re.Pattern[str] = re.compile(r"^([A-Za-z][A-Za-z0-9]*)[:_](\S+)$")
+#: Grammar of a single ontology token before normalization.
+CURIE_PATTERN: re.Pattern[str] = re.compile(r"^([A-Za-z][A-Za-z0-9]*)[:_](\S+)$")
 #: The columns holding ontology CURIEs, one or several (`[,;|]`-separated).
-CURIE_COLUMNS: frozenset[str] = frozenset({"trait_efo_id", "disease_id"})
+CURIE_COLUMNS: frozenset[str] = frozenset({"trait_efo_id", "disease_id", "phenotype_id"})
 
 
 def key_curie(raw: str) -> KeyText:
@@ -109,7 +110,7 @@ def key_curie(raw: str) -> KeyText:
         text = token.strip()
         if not text:
             continue
-        match = _CURIE.match(text)
+        match = CURIE_PATTERN.match(text)
         tokens.append(f"{match.group(1).upper()}:{match.group(2)}" if match else text.casefold())
     return KeyText(",".join(sorted(tokens)))
 
@@ -148,7 +149,7 @@ def key_allele(column: str, raw: str) -> KeyAllele:
 
 def key_number(value: float) -> KeyNumber:
     """A float by value: `0.50` and `0.5` are one number."""
-    return KeyNumber(float(value))
+    return KeyNumber(0.0 if value == 0.0 else float(value))
 
 
 def key_int(value: int) -> KeyInt:
@@ -229,10 +230,16 @@ def cell_key(model: type[BaseModel], column: str, value: Any) -> KeyPart:
     return key_text(text)
 
 
+def _key_fields(row: BaseModel, fields: Iterable[str]) -> Iterable[str]:
+    """Keep legacy key positions, omitting a new optional dimension only on a model declaring it."""
+    omit_when_absent = getattr(type(row), "_KEY_OMIT_WHEN_ABSENT", ())
+    return (name for name in fields if name not in omit_when_absent or getattr(row, name) is not None)
+
+
 def row_key(row: BaseModel, fields: Iterable[str]) -> RowKey:
     """A row's key over `fields`, each cell through `cell_key`."""
     model = type(row)
-    return key_of(*(cell_key(model, name, getattr(row, name, None)) for name in fields))
+    return key_of(*(cell_key(model, name, getattr(row, name, None)) for name in _key_fields(row, fields)))
 
 
 def render(part: KeyPart) -> str:
@@ -279,7 +286,7 @@ def merge_key(row: BaseModel) -> RowKey:
             f"A subclass pins the real key; merging on `()` would collapse every row into one."
         )
     model = type(row)
-    primary = tuple(cell_key(model, name, getattr(row, name)) for name in declared)
+    primary = tuple(cell_key(model, name, getattr(row, name)) for name in _key_fields(row, declared))
     fallback: tuple[str, ...] = getattr(row, "_KEY_FALLBACK_FIELDS", ())
     if not fallback or any(v is not None and v != "" for v in primary):
         return key_of(KeyText("id"), *primary) if fallback else key_of(*primary)

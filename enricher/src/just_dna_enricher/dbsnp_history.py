@@ -20,7 +20,7 @@ from just_dna_enricher.locations import (
     dbsnp_history_place,
     resolve_dbsnp_history_reference,
 )
-from just_dna_enricher.resolver import _lookup_loci, _lowest_rsid
+from just_dna_enricher.resolver import _lowest_rsid, lookup_loci_with_candidates
 from just_dna_enricher.sequences import per_alt_loci
 from just_dna_enricher.verification import examples
 
@@ -156,7 +156,7 @@ def _place(
     merged = {rs: records.merged[rs] for rs in prior if rs in records.merged}
     targets = sorted({t for candidates in merged.values() for t in candidates})
     places = (
-        _lookup_loci(reference, targets, [], rsid_index=rsid_index)[0]
+        lookup_loci_with_candidates(reference, targets, [], rsid_index=rsid_index)[0]
         if targets and reference is not None
         else {}
     )

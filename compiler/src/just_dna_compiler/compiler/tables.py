@@ -6,6 +6,7 @@ into CSV cells.
 import csv
 import functools
 import types
+from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,7 +33,7 @@ from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
 from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.integrity import newline_normalized_file_entries
-from just_dna_format.keys import row_key
+from just_dna_format.keys import RowKey, row_key
 from just_dna_format.layout import VERIFICATION_JSON, SidecarCollision, deprecation_notice, resolve_sidecar
 from just_dna_format.ld_pairs import LdPairRow
 from just_dna_format.literature import LiteratureRow
@@ -41,8 +42,9 @@ from just_dna_format.manifest import FileEntry
 from just_dna_format.meta import MetaRow
 from just_dna_format.model_organisms import ModelOrganismRow
 from just_dna_format.overrides import OverrideRow, overlay_coherence_errors
-from just_dna_format.pgs import PgsRow
+from just_dna_format.pgs import CatalogScoreTermRow, PgsRow
 from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, HaplotypeRow, PharmVariantRow
+from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spelling import comparison_key
 from pydantic import BaseModel
@@ -80,6 +82,7 @@ _TABLE_KINDS: tuple[tuple[str, str, type[BaseModel]], ...] = (
     ("diplotypes.csv", "diplotypes.parquet", DiplotypeRow),
     ("pgs.csv", "pgs.parquet", PgsRow),
     ("pharm_variants.csv", "pharm_variants.parquet", PharmVariantRow),
+    ("model_terms.csv", "model_terms.parquet", ModelTermRow),
 )
 
 
@@ -154,6 +157,44 @@ MODEL_ORGANISMS_CSV: str = "model_organisms.csv"
 MODEL_ORGANISMS_PARQUET: str = "model_organisms.parquet"
 
 
+#: The pristine Catalog input and its reversible fact parquet.
+CATALOG_SCORE_TERMS_CSV = "catalog_score_terms.csv"
+#: Compiled base coefficients from the injected Catalog file.
+CATALOG_SCORE_TERMS_PARQUET = "catalog_score_terms.parquet"
+
+#: A published distribution describes the scale of a score. It carries no statement matched
+#: against a genome, so it contributes authored input and a reversible parquet but cannot lead a module.
+SCORE_REFERENCES_CSV = "score_references.csv"
+#: Usable published statistics in authored order. Reverse reads these when all rows are usable.
+SCORE_REFERENCES_PARQUET = "score_references.parquet"
+#: Complete sequence for reverse when some published calibrations are withheld.
+AUTHORED_REFERENCES_PARQUET = "authored_score_references.parquet"
+#: Independent-loci HWE summaries, computed from the effective terms.
+ANALYTIC_REFERENCES_PARQUET = "analytic_score_references.parquet"
+
+
+def _reference_group_errors(rows: Sequence[ScoreReferenceRow]) -> list[str]:
+    groups: dict[RowKey, list[ScoreReferenceRow]] = defaultdict(list)
+    for row in rows:
+        groups[row_key(row, ("model", "ancestry", "cohort"))].append(row)
+    errors = []
+    for group, members in groups.items():
+        label = f"{SCORE_REFERENCES_CSV} (model, ancestry, cohort) {group}"
+        statistics = {r.statistic for r in members}
+        if ("mean" in statistics) != ("sd" in statistics):
+            present = "mean" if "mean" in statistics else "sd"
+            errors.append(f"{label}: mean and sd must occur together; only {present} is present.")
+        quantiles = sorted((r.level, r.value) for r in members if r.level is not None)
+        for (lo, a), (hi, b) in zip(quantiles, quantiles[1:], strict=False):
+            if a > b:
+                errors.append(
+                    f"{label}: quantile value must be non-decreasing; level {lo} gives {a}, "
+                    f"level {hi} gives {b}."
+                )
+                break
+    return errors
+
+
 @dataclass(frozen=True)
 class NonKindTable:
     """One authored table that is deliberately **not** a `_TABLE_KINDS` entry (RM357).
@@ -205,6 +246,12 @@ AUTHORED_NON_KIND_TABLES: tuple[NonKindTable, ...] = (
     NonKindTable(META_CSV, (META_PARQUET, META_RESOLVED_PARQUET), MetaRow),
     # Its `gene` names the gene a mouse experiment altered, not a gene the module's findings are about.
     NonKindTable(MODEL_ORGANISMS_CSV, (MODEL_ORGANISMS_PARQUET,), ModelOrganismRow),
+    NonKindTable(
+        SCORE_REFERENCES_CSV,
+        (SCORE_REFERENCES_PARQUET, AUTHORED_REFERENCES_PARQUET),
+        ScoreReferenceRow,
+        row_checks=_reference_group_errors,
+    ),
 )
 
 
@@ -325,6 +372,8 @@ _TABLE_DUPE_KEYS: dict[type[BaseModel], Callable[[Any], tuple]] = dict.fromkeys(
         DiplotypeRow,
         PgsRow,
         PharmVariantRow,
+        ModelTermRow,
+        CatalogScoreTermRow,
         SourceRow,
         # The concordance record and its paired detail table (RM130). The parent keys on
         # `(variant_key, genotype)` and the detail on `(variant_key, genotype, authority)`, and both
@@ -407,6 +456,7 @@ _FACT_TABLES: tuple[tuple[str, str, type[BaseModel]], ...] = (
     ("colocalisations.csv", "colocalisations.parquet", ColocalisationRow),
     ("consequences.csv", "consequences.parquet", ConsequenceRow),
     ("ld_pairs.csv", "ld_pairs.parquet", LdPairRow),
+    (CATALOG_SCORE_TERMS_CSV, CATALOG_SCORE_TERMS_PARQUET, CatalogScoreTermRow),
     ("sources.csv", "sources.parquet", SourceRow),
 )
 
@@ -415,6 +465,7 @@ ARTIFACT_PARQUETS: tuple[str, ...] = (
     *(pq for parquets in SNP_CORE_PARQUETS.values() for pq in parquets),
     *(parquet for _, parquet, _ in _TABLE_KINDS),
     *(parquet for _, parquet, _ in _FACT_TABLES),
+    ANALYTIC_REFERENCES_PARQUET,
     # Authored non-kind tables come last in the manifest listing (RM357).
     *(parquet for table in AUTHORED_NON_KIND_TABLES for parquet in table.parquets),
 )
@@ -483,6 +534,8 @@ def table_bindings() -> dict[str, tuple[str, ...]]:
         bound[csv_name] = (parquet,)
     for table in AUTHORED_NON_KIND_TABLES:
         bound[table.csv] = table.parquets
+    for terms_csv in ("model_terms.csv", CATALOG_SCORE_TERMS_CSV):
+        bound[terms_csv] += (ANALYTIC_REFERENCES_PARQUET,)
     return bound
 
 

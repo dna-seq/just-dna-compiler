@@ -12,12 +12,13 @@ from pydantic import BaseModel
 from just_dna_compiler.compiler.subjects import MODULE_GENE_TABLES, MODULE_LOCUS_TABLES
 from just_dna_compiler.compiler.table_checks import _examples
 from just_dna_compiler.compiler.tables import _TABLE_KINDS
-from just_dna_compiler.resolution import resolve_positional_rows
+from just_dna_compiler.resolution import names_locus, resolve_positional_rows
 from just_dna_compiler.resolution_findings import skipped_cross_build
 
 #: The 0.4 table kinds that can name a locus, derived from the models rather than listed: a table is
-#: positional exactly when it declares both `chrom` and `start`. Today that is `heteroplasmy.csv`,
-#: `haplotypes.csv` and `pharm_variants.csv`. Hand-keeping this would be the `SOURCES_FIELDNAMES`
+#: positional exactly when it declares both `chrom` and `start`. The original three were
+#: `heteroplasmy.csv`, `haplotypes.csv` and `pharm_variants.csv`. A scoring term can now name a
+#: position too, while a constant in the same table contributes no locus. Hand-keeping this would be the `SOURCES_FIELDNAMES`
 #: mistake again — a list that silently loses a member.
 #:
 #: **What the rest of the kinds are is two different things, and this comment used to call them one
@@ -99,8 +100,13 @@ def _apply_positional_resolution(
     identity minting behind these keys is GRCh38-only (RM15), so joining a table the compiler cannot
     re-derive a key for would place rows against loci it has no way to check.
     """
-    positional = [(csv_name, rows_by_csv.get(csv_name) or []) for csv_name, _model in _POSITIONAL_TABLE_KINDS]
-    if not resolve or not resolution_table or not any(rows for _csv, rows in positional):
+    if not resolve or not resolution_table:
+        return [], False
+    positional = [
+        (csv_name, list(filter(names_locus, rows_by_csv.get(csv_name) or [])))
+        for csv_name, _model in _POSITIONAL_TABLE_KINDS
+    ]
+    if not any(rows for _csv, rows in positional):
         return [], False
     if genome_build != DEFAULT_GENOME_BUILD:
         return [
@@ -245,7 +251,7 @@ def _check_positional_joinability(
     """
     warnings: list[str] = []
     for csv_name, _model in _POSITIONAL_TABLE_KINDS:
-        rows = rows_by_csv.get(csv_name) or []
+        rows = list(filter(names_locus, (rows_by_csv.get(csv_name) or [])))
         unplaced = [row for row in rows if row.chrom is None or row.start is None]
         if not unplaced:
             continue
@@ -321,7 +327,7 @@ def _check_positional_joinability(
 
 
 def positional_placement(rows_by_csv: dict[str, list[Any]]) -> tuple[int, int]:
-    """`(rows, placed)` across the three positional table kinds — the counts the manifest publishes.
+    """`(rows, placed)` across locus rows of the positional table kinds — the counts the manifest publishes.
 
     The structured half of `_check_positional_joinability`, which reports the same facts as prose per
     table (S31). Public because the number is what a catalog wants: until 0.6 the only record of how
@@ -336,6 +342,11 @@ def positional_placement(rows_by_csv: dict[str, list[Any]]) -> tuple[int, int]:
     A module carrying no positional table returns `(0, 0)`, which is a real answer and distinct from
     the `None` the manifest holds for a compile that never counted; see `Compilation.positional_rows`.
     """
-    rows = [row for csv_name, _model in _POSITIONAL_TABLE_KINDS for row in rows_by_csv.get(csv_name) or []]
+    rows = [
+        row
+        for csv_name, _model in _POSITIONAL_TABLE_KINDS
+        for row in (rows_by_csv.get(csv_name) or [])
+        if names_locus(row)
+    ]
     placed = [row for row in rows if row.chrom is not None and row.start is not None]
     return len(rows), len(placed)

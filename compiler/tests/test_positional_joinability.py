@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 from just_dna_compiler.compiler import (
     _POSITIONAL_TABLE_KINDS,
+    _TABLE_KINDS,
     UNJOINABLE_PHRASE,
     _table_row_key,
     compile_module,
@@ -55,7 +56,9 @@ def _finding(warnings: list[str], csv_name: str) -> str | None:
 def test_the_positional_set_is_derived_from_the_models(tmp_path: Path) -> None:
     """A table is positional exactly when it declares both `chrom` and `start` — never a kept list."""
     names = {csv_name for csv_name, _model in _POSITIONAL_TABLE_KINDS}
-    assert names == {"heteroplasmy.csv", "haplotypes.csv", "pharm_variants.csv"}
+    assert names == {
+        name for name, _, model in _TABLE_KINDS if {"chrom", "start"} <= model.model_fields.keys()
+    }
     for _csv_name, model in _POSITIONAL_TABLE_KINDS:
         assert {"chrom", "start"} <= set(model.model_fields)
 

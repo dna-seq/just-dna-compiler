@@ -174,6 +174,7 @@ _MERGED = (
 #: The author answers the question; they do not get to rewrite what an archive published. An overlay
 #: over the detail table would let a module ship ClinVar's name above a classification ClinVar never
 #: made, and the parent's overlay records the disagreement without needing that.
+#: catalog_score_terms.csv is outside too: authored model_terms.csv rows are its single override mechanism.
 #: Both field descriptions below enumerate which column an overlay's `subject` and `member` land in,
 #: and both are **derived from the registry rather than restated beside it** (`@registry-completeness`,
 #: and the same rule `SOURCES_FIELDNAMES` follows one package over). They were hand-written prose and

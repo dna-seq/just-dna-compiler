@@ -380,6 +380,16 @@ def test_every_pass_taking_an_injected_client_is_covered() -> None:
         # could-not-ask rather than old. The probe gates nothing, so it may not cost a build its
         # snapshot, and there is no failure for a caller to catch.
         "clinpgx_build.probe_archive_dates",
+        # RM542 piece C2, the withhold again: `prepare_catalog_terms` catches `PgsCatalogError` (and
+        # its `PgsCatalogUnavailable`) per score and records that score `unverifiable` with its
+        # reason, keeping the prior rows, so a run with the Catalog down still returns a complete
+        # `scoring_digest` record naming each score never fetched. `PgsCatalogClient`'s own
+        # translation (transport → `PgsCatalogUnavailable`) is in `pgs.py`'s `download_scoring_file`.
+        "catalog_terms.prepare_catalog_terms",
+        # RM542 piece C2. A helper of `enrich_frequencies`, never called as a pass: its one caller
+        # wraps it in `except GnomadError` and raises `FrequencyUnavailable`, and that pass is
+        # covered above, so the translation is asserted where a caller meets it.
+        "model_frequencies.model_frequencies",
     }
     uncovered = discovered - covered
     assert uncovered == exempt, sorted(uncovered.symmetric_difference(exempt))

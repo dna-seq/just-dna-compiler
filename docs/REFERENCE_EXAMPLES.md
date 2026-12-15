@@ -19,7 +19,8 @@ path — no `variants.csv`, and a `licensing.csv` recording that the module is n
 and `mt_common_deletion/` (§4 — a `<DEL:4977>` symbolic allele through every tier, RM5),
 `cyp2d6_structural/` (§6 — `copynumbers.csv` and `activity_phenotype.csv` on the gene that motivates
 them), `hboc_palb2/` (the whole enricher pipeline on one module), `shox_par1/` + `par_boundary/`
-(pseudoautosomal selection, RM32) and `grch37_build/` (§11 — the non-GRCh38 case). Do not maintain a count here; the
+(pseudoautosomal selection, RM32), `grch37_build/` (§11 — the non-GRCh38 case),
+and `metaprs_cad/` (§15, a published prediction model by two routes). Do not maintain a count here; the
 directory is the list, and `compiler/tests/test_reference_examples_roundtrip.py` sweeps all of them for
 the Principle 7 fixed point by discovery rather than by a second inventory.
 
@@ -311,9 +312,9 @@ PGS000765,MONDO_0005010,"Coronary artery disease",cardiometabolic,EUR,"UK Bioban
 `research_tier=research_only` pins as *data* that a PRS is a Z/percentile *within a matched reference
 distribution*, never an ancestry-calibrated absolute risk; `training_ancestry` (superpop floor) +
 optional `training_cohort` (sub-superpop precision) let a consumer withhold or caveat the score
-off-population; **`match_rate_floor`** is the author-set variant-match floor below which the score is
-invalid. The *observed* per-sample match rate is a measurement — it lives consumer-side, never in the
-module (the data-agnostic north star).
+off-population; **`match_rate_floor`** is the legacy variant-count floor. Since 0.12 the author can set
+`weight_coverage_floor` for the matched share of absolute weight. It takes precedence when both are present.
+The *observed* per-sample match rate is a measurement — it lives consumer-side, never in the module (the data-agnostic north star).
 
 **The Catalog is asked about the row since 0.7 (RM163).** `just-dna-enricher check-identifiers spec/`
 now carries a PGS leg (`--pgs/--no-pgs`): `pgs_accession_currency` asks whether each `pgs_id` still
@@ -323,6 +324,10 @@ are two questions. The leg writes the `sources.csv` row for the Catalog with `PG
 per-score licence floor, and `enrich --verify-datasets` can probe the Catalog's release the way it
 probes ClinVar's. A drift finding here cannot be silenced through `overrides.csv`, because the
 overlay reaches derived tables and `pgs.csv` is authored: the author edits the row.
+
+Since 0.12 a `pgs.csv` row can also **bind a model** (RM542). Give the accession a local model name,
+materialize its terms with the enricher and pin the resulting fingerprint. A declaration without a
+model still serves the original use above. [§15](#15-a-published-prediction-model) works through a binding.
 
 ---
 
@@ -631,6 +636,21 @@ One experiment in two sexes is two keys. `concordance` stays empty where no huma
 agree with. The README records that the audit's PPARG row read a metabolic result as a lifespan one, that the
 v2 "uncited" rows checked here have a primary reference GenAge loads by script, and that a database entry has
 no citation column.
+
+## 15. A published prediction model
+
+Built for real as [`reference_examples/metaprs_cad/`](../reference_examples/metaprs_cad). Its README records how
+the same published coronary artery disease score was built from two sources. The local model takes its signed
+coefficients and counted alleles from a transcription of Lu et al.’s Table S3. The bound model takes them from
+PGS002262. Read the two as separate models with `link=identity`. The module supplies the terms for a weighted
+sum and the consumer supplies the genotype.
+
+Comparing the two routes exposed differences that matter when reproducing the score. The supplement route
+dropped 30 zero coefficients that the Catalog base retains. The counted alleles agree on shared terms, but
+17 coefficients differ in precision and one rsID appears under its merged name in the Catalog. The README
+records which strand decisions the curator made and what the original sources leave unsettled.
+[Bring in a published score](ENRICHING.md#bring-in-a-published-score) reproduces the authoring commands.
+[Read a compiled prediction model](CONSUMING.md#read-a-compiled-prediction-model) follows the terms into the artifact.
 
 ## The meta-table (0.8): APOE alleles, KL-VS × ε4 and the legacy tier
 

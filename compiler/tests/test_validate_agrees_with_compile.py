@@ -230,6 +230,11 @@ _INJECTED_ROW_CASES: tuple[tuple[str, str, str], ...] = (
         "authority_concordance",
     ),
     (
+        "catalog_score_terms.csv",
+        "pgs_id,rsid,effect_allele,coefficient,source_build,source\nPGS1,rs1,A,unknown,GRCh38,pgs_catalog:PGS1\n",
+        "coefficient",
+    ),
+    (
         "clin_sig_authority_calls.csv",
         ("variant_key,genotype,authority,status,clin_sig\nrs1800562,A/G,clinvar,consulted,benign\n"),
         "status",
