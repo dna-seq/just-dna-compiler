@@ -5738,9 +5738,9 @@ strand judgement. The authored row keeps the supplied locus. Run `enrich` separa
 
 The report counts forward terms, including those accepted without a witness (`no_witness`), and
 lists examples of flips. A unique reverse-complement match needs both published alleles.
-For an indel, a confirmed forward pair can supply REF from the counted allele and ALT from the witness.
-If the witness is REF, the pair is flipped, or the event otherwise needs completing, review the event
-before compiling. A single-base term leaves the allele hints empty. The local report uses
+For an indel, a confirmed forward pair fills `ref` and `alts` when one of its two alleles is the site's
+REF, whichever of them the score counts. If neither is, or the pair is flipped, review the event before
+compiling. A single-base term leaves the allele hints empty. The local report uses
 `PRS_SUPPLEMENT_STUB_REASONS` for decisions requiring an effect-allele placeholder.
 
 | Reason | What the author needs to check |

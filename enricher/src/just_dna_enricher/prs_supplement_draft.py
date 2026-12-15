@@ -369,8 +369,9 @@ def _draft_rows(
         cells["effect_allele"] = effect
         stubbed = ("effect_allele",) if effect is None else ()
         indel = len(term.effect) > 1 or len(term.other) > 1
-        if indel and reason == "forward" and term.effect == ref and term.other != ref:
-            cells.update(ref=term.effect, alts=term.other)
+        if indel and reason == "forward" and term.effect != term.other and ref in (term.effect, term.other):
+            # One published allele is the site's REF, so the other is the ALT, whichever one is counted.
+            cells.update(ref=ref, alts=term.other if term.effect == ref else term.effect)
         elif indel and effect:
             result.groups["indel event needs review"].append(term.label)
         if stubbed or (effect and len(effect) > 1 and "alts" not in cells):

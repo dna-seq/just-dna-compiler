@@ -118,6 +118,9 @@ def contents(path: Path) -> dict[str, bytes]:
         ("A", "", ("A", "T"), "prs_supplement_palindromic", TEMPLATE_PLACEHOLDER, ""),
         ("A", "", ("T", "C"), "prs_supplement_no_witness", TEMPLATE_PLACEHOLDER, ""),
         ("AC", "A", ("AC", "A"), "forward", "AC", "A"),
+        # The counted allele is the ALT, which is how a score usually counts an insertion.
+        ("AC", "A", ("A", "AC"), "forward", "AC", "AC"),
+        ("A", "AC", ("AC", "A"), "forward", "A", "A"),
         ("GT", "T", ("AC", "A"), "flipped", "AC", ""),
     ],
 )
@@ -146,6 +149,7 @@ def test_strand(
         "0.12",
         "0.87",
     )
+    assert row["ref"] == (site[0] if alts and site else "")
     assert row["chrom"] == row["start"] == row["covariate"] == ""
     assert "other_allele" not in row
     assert not (spec / "resolution.csv").exists()
@@ -440,9 +444,10 @@ def test_failure_after_a_partial_batch_is_unknown(
 
 
 def test_keeps_curated_event_and_source_on_later_laps(spec: Path, sites: Sites) -> None:
-    sites["rs1"] = ("A", "AC")
+    # Neither published allele is the REF, so the pair names no REF/ALT event by itself.
+    sites["rs1"] = ("A", "AC,ACC")
     path = spec.parent / "terms.csv"
-    path.write_text(HEADER + "rs1,AC,A,1,\n")
+    path.write_text(HEADER + "rs1,AC,ACC,1,\n")
     assert "indel event needs review" in invoke(spec, path)
     (row,) = read(spec / "model_terms.csv")
     assert row["effect_allele"] == "AC" and row["alts"] == row["ref"] == ""

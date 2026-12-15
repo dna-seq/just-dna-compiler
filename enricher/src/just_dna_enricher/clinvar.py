@@ -122,7 +122,7 @@ def _lookup_loci(
     positions: list[tuple[str | None, int | None, str | None, str | None]],
     candidate_loci: dict[tuple, dict[str, list[LocusSpelling]]] | None = None,
 ) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]]:
-    """`lookup_loci`, plus each reverse candidate's alleles into `candidate_loci`: `resolver._lookup_loci`'s twin (RM438)."""
+    """`lookup_loci`, plus each reverse candidate's alleles into `candidate_loci`: `resolver.lookup_loci_with_candidates`'s twin (RM438)."""
     with reading_snapshot("clinvar", ClinVarReferenceUnavailable), _connect(reference) as con:
         return _loci_over(con, rsids, positions, candidate_loci)
 
