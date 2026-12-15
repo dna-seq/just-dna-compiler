@@ -4593,6 +4593,8 @@ is a minor. A hand-edited cell of `clin_sig_concordance.csv` (the reporter's `op
 overlay covers that table, and telling an edited cell from a stale one needs a recorded projection, which is RM560's
 problem; it is not in this item.
 
+**Sized (the pm, 2026-12-15): 0.13, as repaired above.** A silent drop of authored work is a defect, and the new warning code makes it a minor; it ships beside RM560, whose per-row record is what the edited-cell case would need.
+
 **Done when** an enrich run over a spec whose calls file carries a row of an authority no pass consults warns once,
 naming the authority and the count, and a run over a calls file the pass wrote itself says nothing new. A test runs
 both offline.

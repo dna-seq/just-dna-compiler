@@ -470,3 +470,4 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 - 2026-12-15 ~19:40 RM556–RM559 sized (6327e12b): all 0.13; RM558/559 text halves patches on main now; told triage+lead.
 - 2026-12-15 ~18:25 the person: eye-colour example in 0.12 (D17, desk #790 answered, 97ac38d9); just-prs's HF mirror noted on RM551; EBI answered 200 at 18:18 CET. Lead asked for a new estimate (wait:).
 - 2026-12-15 18:3x lead's estimate: dists tomorrow morning CET (~8 h: RM553/554, metaPRS drafted half, IrisPlex, docs, merge+gates). EBI flaps (1 of 3 refused); told lead a retry should pass. RM560–RM562 sized (cc67af0b): patch halves on main, minor halves 0.13. Quota 7-day 96%.
+- 2026-12-15 ~20:20 RM563 sized 0.13. Lead: RM553/554 built and QC'd on build/rm542 (e3a528c1). 0.13 now holds well over 10 decided items.
