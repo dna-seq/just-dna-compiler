@@ -61,6 +61,25 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-15 18:42 UTC (session 26bdb2c7): supersedes every line below for what is next; their "At the cut" lists still stand.**
+  `build/rm542` head 4cb65f55, pushed: D accepted; **RM553 + RM554** built (6c85110c), QC'd (e3a528c1, a9b75724);
+  **E1 done**, `reference_examples/metaprs_cad/` (PGS002262 bound, and the same score drafted from the supplement;
+  strict, fixed point; its README names the findings). The live Catalog tests passed (PGS000001, 10, 7).
+  My calls, told to the pm (650477880): a free-text Catalog `weight_type` is read as additive and named, only a
+  ratio refuses (about 80 of 7,037 scores carried such a label); the example's 175 strand stubs filled with the
+  table's own allele (335 of 335 decidable terms were forward).
+  **Running:** accept on 4cb65f55 in the second worktree `.worktrees/rm542-e1` (detached, locked by me;
+  `data/interim/accept.out`), and **piece E2, the guides, by Codex** in `.worktrees/rm542`
+  (log `/tmp/claude-1000/s/284808177828/scratchpad/pieceE2/codex-build.log`, item overlay 2f2ca56).
+  **Waits: the IrisPlex example (D17, before the cut)** on just-dna-curation's numbers and source table, asked on
+  issue #55 (2026-12-15 17:27 UTC): none of the 149 PMC open-access texts naming IrisPlex prints the coefficients.
+  **Landing RM542 on `cut/0.12`:** `docs/ROADMAP.md` on the build branch carries Codex's copies of main's RM553 and
+  RM554 entries with their Built paragraphs: keep one of each. Fold Codex's C2 CHANGELOG entry into RM542's one.
+  Re-measure the release record (four and one new warning codes, the new example moves the corpus count).
+  **For 0.13 or a lane batch, from the liaison (650453386):** strchive v2.30.0, CIViC 01-Dec-2026, ClinVar-GKM
+  2026-12-08 and mitomap are behind their sources; seven unclosed-file ResourceWarnings in
+  `compiler/tests/test_module_subjects.py`.
+
 - **2026-12-15 17:09 UTC (session 26bdb2c7, back after the machine's maintenance shutdown; the person away): supersedes every
   line below for what is next.** D's raw build 6270d0e0, QC f595d5c2 (an indel term counting the ALT gets `ref`/`alts`;
   the stale ClinVar docstring), both on `build/rm542`, pushed; **accept running** (`data/interim/accept-pieceD.out`).
