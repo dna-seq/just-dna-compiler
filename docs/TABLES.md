@@ -162,37 +162,40 @@ nothing else.
 
 ## model_terms.csv
 
-**One row is one term of one published prediction model**: a constant, or the coefficient a model gives
-each copy of one allele at one locus. A model is a set of rows sharing its `model` handle, and the
-outcome it predicts lives in `meta.csv`, on rows whose only member is `model_terms[model=X]`. The module
-carries the model as data. Nothing here evaluates it: the consumer counts the alleles and does the
-arithmetic.
+**One row is one term of a model equation.** For a local additive score, copy the coefficient per copy
+of the allele the paper counted. For a multinomial model, keep each term with its class equation,
+including that class’s constant. The outcome rows live in `meta.csv`. The consumer counts the alleles
+and evaluates the equations. For a Catalog binding, rows here are edits to the published base.
 
-**A person decides every cell.** The coefficients, the constant and the counted allele are copied from
-the paper, which is why the counted allele is always stated and never inferred: a model whose counted
-allele is wrong produces a confident wrong number, and an A/T or C/G term with no stated frequency
-cannot be oriented against a genotype at all (`model_term_strand_ambiguous`). The compiler fills only a
-rsID-only term's coordinate, through `resolution.csv`, and writes back the shape the author wrote.
+A supplement drafter can transcribe the numbers. A person still decides a counted allele when the paper’s
+strand is ambiguous. In the CAD example the curator filled the stubs from evidence about the table as a
+whole. The compiler can fill an rsID-only term’s coordinate and reference base from the injected placement.
+It keeps the authored identity for reverse and warns about biallelic strand ambiguity without a stated
+effect-allele frequency.
 
 ## catalog_score_terms.csv
 
-One row is one counted allele at one placed locus of one score on the module’s genome assembly.
-An unplaced term uses its rsID. A site that weights two alleles therefore contributes two rows.
-The enricher’s PGS terms pass is the designated producer. Authors make corrections in
-`model_terms.csv` so the original score can still be compared with the edited one.
-A missing base prevents compilation. A different base can be detected by its pinned fingerprint.
+One row is one counted allele at one placed locus of one Catalog score on the module’s assembly.
+An unplaced term uses its rsID. Two distinct counted alleles at one locus are two contributions to the
+sum. Collapsing by position loses one. Repeating the same counted allele there refuses the score.
+
+The enricher materializes the harmonized file, including its zero weights. In the CAD example this
+preserves terms the supplement drafter dropped. Keep corrections in `model_terms.csv` so the Catalog
+base can be fingerprinted before the edits and recovered on reverse. A binding needs its base to compile.
 
 ## score_references.csv
 
-**One row is one published statistic of a score's distribution in one cohort**: a mean, a standard
-deviation or a quantile, for one model, ancestry and cohort. It lets a consumer place a computed score
-on the scale the paper reported, and it asserts nothing a genome is matched against, so a directory
-holding only this table is not a module.
+**One row is one published statistic of an additive score in a reference population.** Copy the paper’s
+statistics for its ancestry and cohort together so the consumer can place a complete score on the same
+scale. Keep a mean with its SD and check that quantiles rise or stay level as their probabilities increase.
+The table can accompany a local or bound identity model. A distribution alone cannot lead a module.
+For a model with a placed X, Y or mitochondrial term, 0.12 lacks the sex and dosage coding needed to
+interpret its published distribution.
 
-**A person copies every cell from the source.** A mean comes with its standard deviation, quantiles do
-not decrease, and only an additive score (`link` identity, or a score a `pgs.csv` row binds) may carry
-one: a reference distribution of a class probability, or of a score with a locus on X, Y or the
-mitochondrion, has no columns yet for what it would need.
+A published distribution describes the score the paper evaluated. When an edit alters a bound score,
+the compiler withholds that distribution from the consumer’s usable references and preserves the authored
+rows for reverse. An analytic reference computed from allele frequencies goes in a separate parquet.
+Neither kind supplies an absolute risk. See the [compiler reference](COMPILER.md#the-compile-pipeline).
 
 ## activity_phenotype.csv
 

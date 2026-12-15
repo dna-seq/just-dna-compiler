@@ -74,8 +74,8 @@ spelling, so `sources.csv`'s page is `tables/licensing/`.
 just-dna-compiler validate ./my_module
 ```
 
-`validate` refuses everything `compile` refuses, except the checks that need resolved coordinates, and
-it writes nothing. Use it as the fast loop while authoring.
+`validate` runs the same checks over the spec and its injected resolution table as `compile`. It writes
+nothing. Use it as the fast loop while authoring.
 
 Since 0.8 it takes the compile's switches, `--strict`, `--resolve/--no-resolve` and
 `--ba1-threshold`, so pass it what the compile will get. A green `validate --strict` then means
@@ -132,8 +132,9 @@ warning rather than going to look.
 
 ### What `--strict` actually decides
 
-`--strict` is about *unresolved rows*, not about warnings in general. Most checks report in both
-modes, because a report and a refusal answer different questions — and a few are documented as
+`--strict` gates unresolved rows and specified contradictions, including a bound score whose computed
+fingerprint differs from its pin. Most checks report in both modes, because a report and a refusal answer
+different questions — and a few are documented as
 **never** escalating under strict, the ClinVar `clin_sig` cross-check among them: a source re-curating
 its own call is not grounds to refuse someone else's build.
 
@@ -304,6 +305,58 @@ contradicts the size's sign warns, here `increase` on a row whose odds ratio is 
 ```text
   warning: studies.csv: effect_direction disagrees with effect_size in 1 row(s): rs429358 (PMID 31413261): increase with OR 0.52
 ```
+
+## Author a prediction model by hand
+
+Give the model a local name. In `model_terms.csv`, copy one term per counted allele from the paper. Identify
+its locus by rsID or by chromosome and position, state the allele in the module build’s forward orientation,
+and keep the sign of its coefficient. These terms can lead a module on their own with their outcome in
+`meta.csv`. There is no need to manufacture a `variants.csv` row for each term.
+
+For Lu et al.’s additive CAD score, the terms share the name `metaprs_cad_supplement` and leave the
+class and covariate empty. Write one outcome row in `meta.csv` with
+`members=model_terms[model=metaprs_cad_supplement]`, `link=identity` and `phenotype=coronary artery disease`.
+The row cites PMID 35195259. Leave its conclusion empty because the consumer still has to compute the score.
+
+For `link=multinomial_logit`, give each class its own outcome row with the same `model_terms[model=X]`
+selector. Leave `versus` empty on the reference class and name it in `versus` on each other class. Copy each
+non-reference class’s coefficients under its phenotype, including its intercept as a `covariate=constant`
+term without a locus. The reference class has no terms. See the [authored model shapes](SCHEMAS.md#published-prediction-models-012).
+
+Review stubs before compiling. Leaving a counted allele undecided in a scratch copy produced this refusal:
+
+```text
+  error: model_terms.csv line 2 []: Value error, unreplaced template placeholder '<<REPLACE>>' in ModelTermRow row: effect_allele. Replace the value, or delete the row if you do not need it.
+```
+
+On the finished [CAD example](REFERENCE_EXAMPLES.md#15-a-published-prediction-model), the README’s strict
+compile ran on a copy with its stored resolution and pinned Catalog terms:
+
+```bash
+just-dna-compiler compile reference_examples/metaprs_cad out/ --strict
+```
+
+```text
+  warning: model_terms.csv: 23 strand-ambiguous term(s) lack effect_allele_frequency: e.g. model 'metaprs_cad_supplement' phenotype None rs12027135; model 'metaprs_cad_supplement' phenotype None rs9309245; model 'metaprs_cad_supplement' phenotype None rs2861568 (+20 more).
+compiled: out
+digest: sha256:2f0e9f3c7a9331c205ca788295803f7568c88050146f6dc1b3dc7e37d2e20041
+content_signature: sha256:9bce354392f784b51e56e91055a1c058751cbd2c12d42f842bde50a20b02153c
+resolution_mode: None  fully_resolved: True (over 0 variant row(s))
+resolution_signature: sha256:e454e571877a14ea4aa1bce247c53809ee8d64486cef226c33174d04f36d7eaf
+```
+
+The drafter saw the paper’s allele pairs. The compiler sees the authored or resolved site alleles and counts
+biallelic A/T or C/G sites for `model_term_strand_ambiguous`. That is why its 23 here differ from the
+drafter’s 57 palindromic terms. For a refused equation, duplicate placed locus or allele disagreement, use
+the [model checks](COMPILER.md#the-meta-table-08--expansion-precedence-and-the-two-parquets). For a missing
+Catalog base or an ambiguous edit, see the [bound-score compile pipeline](COMPILER.md#the-compile-pipeline).
+
+An allele disagreement appears as `effect_allele_not_at_locus` or `positional_identity_contradicted`
+in the [warning catalogue](COMPILER.md#warning-texts-a-consumer-keys-on) and can refuse a strict compile.
+Look up a pin warning by `scoring_digest_unpinned` or a strict pin refusal by `scoring_digest_mismatch`.
+For edits and their consequences, look up `catalog_term_overrides`, `altered_score_reference_withheld`
+and `multiple_counted_alleles_at_site`. For a legacy coverage floor, see `match_rate_floor_deprecated`.
+The [scored-model warning catalogue](COMPILER.md#scored-models-012-rm542) gives the text and severity.
 
 ## Read the manifest
 

@@ -13,14 +13,10 @@ Everything here reports. Nothing here repairs your authored values.
 just-dna-enricher enrich ./my_module
 ```
 
-It reads every table that can ask for a coordinate — `variants.csv`, `pharm_variants.csv`,
-`haplotypes.csv` — works out which rows still need something (an rsID with no coordinate, a coordinate
-with no rsID), and writes `resolution.csv` beside the spec.
+It collects loci from the tables that ask for coordinates, including locus terms in `model_terms.csv`.
+It works out which rows still need an rsID or a coordinate and writes `resolution.csv` beside the spec.
 
-If `pgs.csv` binds a model, the same command fills `catalog_score_terms.csv` for the module’s
-build. Pin the reported `jdf1` value in that row’s `scoring_digest` cell. For an academic-use
-score, pass `--use non-commercial` when that describes your use. `--offline` keeps the stored
-terms and reports the skipped Catalog lookup. A full `--rederive` asks the Catalog again.
+For a score bound in `pgs.csv`, see [Bring in a published score](#bring-in-a-published-score).
 
 The chain is **first-hit-wins**, in this order:
 
@@ -298,22 +294,6 @@ added 1 row(s) from 1 strchive locus/loci (strchive_v2.29.1)
   every drafted row needs its bands and its conclusion written; the placeholder is what stops the module compiling until they are
 ```
 
-For a score published in a supplementary table, save the file locally and give the model a local handle.
-The European Heart Journal Table S3 transcription names its coefficient `metaprs_weight` and its minor
-allele frequency `maf`. To inspect the proposed rows with local Ensembl placements, run
-
-```bash
-just-dna-enricher draft-model-terms ./my_module --file metaprs_weights.tsv \
-  --model metaPRS --source "European Heart Journal Table S3" --use unstated \
-  --column coefficient=metaprs_weight --offline --dry-run
-```
-
-Remove `--dry-run` to append the terms and their `identity` outcome. Add `--citation pmid:N` or
-`--citation doi:X` for the paper, and `--phenotype LABEL` if it names the outcome. Omitting `--offline`
-allows Ensembl lookups for missing rsIDs. Review the reported stubs in `model_terms.csv`, clear the
-conclusion placeholder in the scored `meta.csv` row, and check the article’s licence row before compiling.
-The table’s `maf` stays out of the model unless you explicitly establish that it describes the counted allele.
-
 Since 0.12 `draft-panel` leaves out of `studies.csv` a paper ClinVar's VCV XML marks only as a submitter's
 assertion method (a classification framework such as the ACMG criteria) for that variant, and spends
 `--max-citations` on the papers that remain (RM495). It reads the role from the ClinVar lane's citations table,
@@ -362,6 +342,93 @@ spelling of the same file — still read, deprecated, removed at 1.0; a module c
     ClinPGx, CPIC and PharmVar are CC BY-SA with no-sale terms. PharmVar needs your own key and its
     cache is unpublishable. A source may also publish no licence at all — unknown commercial terms
     **warn**, they do not gate. Read `licensing.csv` before shipping anything commercial.
+
+## Bring in a published score
+
+The [CAD metaPRS example](REFERENCE_EXAMPLES.md#15-a-published-prediction-model) carries Lu et al.’s score twice.
+Use the supplement route when you want to author the published coefficients locally. Use the Catalog route when
+you want to bind a particular PGS accession and retain the base against which to compare future edits.
+
+### From a paper’s supplement
+
+Start with a local copy of the paper’s table. The example used a transcription of Table S3 with a coefficient
+header named `metaprs_weight`. This command appends the terms, their identity outcome and the paper’s licence row.
+Add `--dry-run` to preview or `--offline` to use only local placements.
+
+```bash
+just-dna-enricher draft-model-terms reference_examples/metaprs_cad --file metaprs_weights.tsv \
+    --model metaprs_cad_supplement --phenotype "coronary artery disease" \
+    --source "Lu 2022 Eur Heart J metaPRS, Table S3" --citation pmid:35195259 \
+    --use unstated --column coefficient=metaprs_weight
+```
+
+```text
+540 rows read; 510 terms added
+forward 335 (including 0 no_witness), flipped 0, stubbed 175, refused 0, zero dropped 30
+zero coefficients dropped: 30 (rs6537746, rs1689800, rs312949, rs9854454, rs12493885 and 25 more)
+prs_supplement_palindromic: 57 (rs12027135, rs10890238, rs984222, rs11810571, rs9309245 and 52 more) (stub)
+prs_supplement_strand_ambiguous: 118 (rs11206510, rs2815752, rs1514175, rs1555543, rs10745332 and 113 more) (stub)
+columns dropped: 1 (gene)
+frequency withheld: 510 (maf does not establish effect-allele frequency under this declaration)
+```
+
+Read **forward** as a term you can keep in the published orientation. A forward term counted under
+`no_witness` had only the reported effect allele to check. For a **flipped** term, review the complemented
+allele the drafter wrote from a unique reverse match of both published alleles. For an indel, check the
+event’s REF and ALTs before compiling. A **stubbed** term keeps its coefficient but leaves the counted allele
+for you. If no lookup answered, obtain a placement on the right build. For an absent or multiply placed rsID,
+check the paper’s identifier and coordinate. Reconcile a coordinate mismatch before orienting either allele.
+At a palindromic site, or any site where both readings fit, seek evidence for the paper’s strand. If neither
+reading fits, check the allele pair against the source. If a single allele would require a flip, find the
+other published allele to witness it. A **refused** row needs correction in
+the input before you draft it again. The [drafter reference](ENRICHER.md#drafting-a-papers-supplementary-model-terms-012)
+gives the reasons individually.
+
+Here all 335 decidable terms were forward. The curator took that as evidence for the orientation of this
+particular table and filled the 175 stubs with its published effect alleles. The Catalog copy agreed on the
+counted alleles. The drafter itself withheld judgement on each ambiguous row. The curator also cleared the
+scored outcome’s conclusion placeholder and checked the licence row. The transcription’s MIT licence covers
+the transcription work. The paper gives no terms for its table.
+
+Leave `maf` out here. It describes the less frequent allele, which may differ from the allele the paper
+counted. Copying it as an effect-allele frequency would give the wrong expected dosage wherever the counted
+allele is the more common one.
+
+### From a PGS Catalog accession
+
+In `pgs.csv`, give PGS002262 the local model handle `metaprs_cad_catalog`. The example records `training_ancestry=EAS`
+and `research_tier=research_only`. The enricher reads the Catalog’s harmonized file for the module’s build and
+writes `catalog_score_terms.csv`, preserving its counted alleles, coefficients and zero-weight terms.
+Put any edits in authored model terms so the published base remains available for comparison.
+
+```bash
+just-dna-enricher enrich reference_examples/metaprs_cad \
+    --ensembl-cache /data/just-dna-cache/ensembl_variations --no-gnomad --no-clinvar --use unstated
+```
+
+On the first compile, look for the `scoring_digest_unpinned` warning. With the example’s pin left blank it reads
+
+```text
+  warning: PGS002262: computed jdf1:97faf936a851a1e0fe86b92f526cba3fd53db1d8648f9e5cb9c65a75949a30e5; pin this value in pgs.csv.scoring_digest.
+```
+
+Copy that build-specific fingerprint into the binding’s `scoring_digest` cell. Re-attest the edited module.
+The example’s offline run reads back the weight label and counts from the stored terms:
+
+```bash
+just-dna-enricher enrich reference_examples/metaprs_cad --offline \
+    --ensembl-cache /data/just-dna-cache/ensembl_variations --use unstated
+```
+
+```text
+1 score(s) report a weight_type this pass does not recognize: PGS002262 (metaPRS). Using the Catalog effect_weight as the additive weight its scoring-file format defines.
+Term counts for 1 Catalog score(s): PGS002262 unverifiable (unknown hm_match_pos=False, 0 without other_allele)
+```
+
+The file calls its weight `metaPRS`. The pass uses the additive `effect_weight` and reports the label so
+you can review it. The position-match flag was absent, hence the unknown count. The offline run cannot
+verify the upstream file. A full `--rederive` asks the Catalog again. For an academic-use score, pass
+`--use non-commercial` when that describes your use. See the [Catalog materializer](ENRICHER.md#materialize-a-bound-pgs-model-with-enrich-rm542-012).
 
 ## 3. Caches and snapshots
 

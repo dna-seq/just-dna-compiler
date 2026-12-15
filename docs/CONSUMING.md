@@ -65,14 +65,14 @@ import polars as pl
 module = Path("apoe_epsilon")
 manifest = json.loads((module / "manifest.json").read_text())
 
-build = manifest["genome_build"]          # 'GRCh38' — it lives HERE, in no parquet column
+build = manifest["genome_build"]          # 'GRCh38' — use the manifest to interpret module coordinates
 haplotypes = pl.read_parquet(module / "haplotypes.parquet")
 ```
 
-!!! warning "`genome_build` is a manifest field and not a parquet column"
+!!! warning "`genome_build` names the module’s coordinate system"
 
-    Every coordinate in every table is in the build the manifest names, and nothing in the parquet
-    repeats it. A pipeline that joins two modules must read both manifests — mixing a GRCh37 module
+    Read coordinates in the build the manifest names. Catalog terms also carry the scoring file’s
+    `source_build`. A pipeline that joins two modules must read both manifests — mixing a GRCh37 module
     into a GRCh38 join produces coordinates that look fine and are wrong by thousands of bases.
 
 `start` is the **1-based VCF position**, not a 0-based offset. Do not subtract one.
@@ -369,13 +369,11 @@ gene_validity.csv False
 
 ## 8. What 0.12 adds, and what to re-derive
 
-A recompile under 0.12 moves nothing: on all 22 reference modules the `artifact.digest` and `content_signature`
-are the ones 0.11.0 wrote, and `needs_recompile(stamp, "0.12.0")` answers `False` on every axis for a 0.11.0 stamp
-([INTEGRATION_0_12.md](INTEGRATION_0_12.md) § 1). Three things reach a consumer:
+For the measured effects of recompiling an older module, see [the 0.12 integration note](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move).
+For modules carrying prediction models, see [Read a compiled prediction model](#read-a-compiled-prediction-model).
 
-- **Two new warning codes in the shared vocabulary**, `rsid_served_without_placement` and `rsid_currency_disagrees`.
-  Both are the enricher's findings, and no 0.12 compile writes either into `compilation.warnings_summary`, but a
-  0.11 `just-dna-format` refuses either name there. Raise the format tier first, as before.
+- **Enricher warning codes** include `rsid_served_without_placement` and `rsid_currency_disagrees`.
+  A 0.11 `just-dna-format` refuses either name in `compilation.warnings_summary`. Raise the format tier first.
 - **`panel_provenance.genes_unmatched`** keeps a gene until a row under the block's `significance` names it, where
   0.11 took one off for any row (RM517). The list is written when the panel is drafted, so a recompile moves no
   block.
@@ -418,6 +416,65 @@ literature.csv False
 
 `clin_sig_concordance.csv` and `clin_sig_authority_calls.csv` answer `True` too, for the same ClinVar change as
 `clinical_assertions.csv` (RM518); the integration note says what each correction moves.
+
+## Read a compiled prediction model
+
+Choose the model by name. The [CAD metaPRS example](REFERENCE_EXAMPLES.md#15-a-published-prediction-model)
+contains two versions of Lu et al.’s score. Compute them separately.
+
+- For `metaprs_cad_supplement`, read the outcome and its `link` in `meta.parquet` and select that
+  model’s rows from `model_terms.parquet`. A scored outcome contributes no finding to `meta_resolved.parquet`.
+- For `metaprs_cad_catalog`, read the binding in `pgs.parquet` and the terms for PGS002262 and its build
+  in `catalog_score_terms.parquet`. Apply only authored edits for the bound model from `model_terms.parquet`.
+  The [compiler reference](COMPILER.md#the-compile-pipeline) describes how to match, replace, add or delete
+  a term. The local supplement rows belong to a different model.
+
+Here is the `scoring` block from the example’s compiled `manifest.json`:
+
+```json
+{
+  "scoring": {
+    "bound_models": {
+      "metaprs_cad_catalog": {
+        "pgs_id": "PGS002262",
+        "catalog_identical": true,
+        "redundant": 0,
+        "alteration": 0,
+        "scoring_digest": "jdf1:97faf936a851a1e0fe86b92f526cba3fd53db1d8648f9e5cb9c65a75949a30e5",
+        "effective_signature": "sha256:a8c99026944819226f41ee2d3159bb6ccc020880fff0c834644bffe354ac6617"
+      }
+    },
+    "analytic_models": 0,
+    "catalog_terms_signature": "sha256:ca519dc88cda453613111d79195602074621fcf656126ccf4f5ec734ed8cf407"
+  }
+}
+```
+
+`catalog_identical` compares the effective bound model with its Catalog base. Here there are no edits.
+The `jdf1` value identifies that base on this build. The effective signature also accounts for the
+counted allele’s frequency. Neither comparison measures agreement with the supplement.
+
+**Match the genotype, then count the effect allele.** For a local term authored by rsID alone, use
+`resolution_loci` for the placement and site alleles in the manifest’s build. Establish which allele in
+the call corresponds to the counted allele. Multiply its copy count at the sample’s ploidy by the signed
+coefficient. For these diploid CAD loci the count is 0, 1 or 2. With `identity`, sum those contributions.
+For `multinomial_logit`, form each non-reference class’s sum with its intercept, give the reference class a
+linear predictor of zero and apply one softmax across the classes.
+
+Report a missing genotype as missing. An absent call in a variant-only file gives no dosage without evidence
+of callability and a known reference. Never impute from a training frequency. A multinomial prediction needs
+every term. For an identity score, check the matched share of total absolute weight against the outcome’s or
+binding’s `weight_coverage_floor` (full coverage when empty). Label any permitted incomplete sum as partial
+and withhold comparisons with the paper’s full-score distribution. See the [model contract](SCHEMAS.md#published-prediction-models-012).
+
+**Interpret the scale.** Read usable published statistics for the matching model, ancestry and cohort from
+`score_references.parquet`. A mean and SD, or a published quantile, place a full score on the paper’s scale.
+They do not give the person’s disease risk. An altered Catalog score loses its published reference.
+`analytic_score_references.parquet`, when present, estimates a mean and SD from training frequencies under
+Hardy–Weinberg equilibrium and independent loci. The example has no analytic reference (`analytic_models` is
+zero). In 0.12 there is no composite model or calibration procedure beyond that analytic reference. Two
+counted alleles at one site have dependent dosages. The format has no covariance for them, so the compiler
+withholds the analytic reference for a score that retains both.
 
 ## Where to go next
 
