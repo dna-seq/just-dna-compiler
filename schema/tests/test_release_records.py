@@ -28,6 +28,7 @@ from just_dna_format.manifest import (
     GeneMetrics,
     GeneValidity,
     Identity,
+    MetaSelectorCount,
     ModuleManifest,
     Stats,
 )
@@ -632,10 +633,11 @@ def test_absent_and_uncovered_are_both_unknown_but_not_the_same_answer() -> None
 
 
 def _manifest(tmp_path: Path, *, blocks: bool) -> ModuleManifest:
-    """A real manifest through the real constructor — with or without the two optional blocks.
+    """A real manifest through the real constructor — with or without its optional blocks.
 
     `blocks` also decides the expansion counts, null where no resolution table was applied: 0.8.9's
-    RM449 corrections are scoped on `compilation.expanded_keys`.
+    RM449 corrections are scoped on `compilation.expanded_keys`, and 0.12.0's `members_key` one (RM543) on
+    `meta_selectors`, null where the module has no `meta.csv`.
     """
     tmp_path.mkdir(parents=True, exist_ok=True)
     (tmp_path / "weights.parquet").write_bytes(b"w")
@@ -657,6 +659,7 @@ def _manifest(tmp_path: Path, *, blocks: bool) -> ModuleManifest:
         artifact=build_artifact(tmp_path, ["weights.parquet"]),
         gene_metrics=GeneMetrics(row_count=1, genes=["PALB2"]) if blocks else None,
         gene_validity=GeneValidity(row_count=1, genes=["PALB2"]) if blocks else None,
+        meta_selectors=[MetaSelectorCount(row=0, selector="gene=PALB2", matches=1)] if blocks else None,
     )
 
 

@@ -20,7 +20,8 @@ and `mt_common_deletion/` (§4 — a `<DEL:4977>` symbolic allele through every 
 `cyp2d6_structural/` (§6 — `copynumbers.csv` and `activity_phenotype.csv` on the gene that motivates
 them), `hboc_palb2/` (the whole enricher pipeline on one module), `shox_par1/` + `par_boundary/`
 (pseudoautosomal selection, RM32), `grch37_build/` (§11 — the non-GRCh38 case),
-and `metaprs_cad/` (§15, a published prediction model by two routes). Do not maintain a count here; the
+`metaprs_cad/` (§15, a published prediction model by two routes) and `hirisplex/` (§15, three
+multinomial models with intercepts, RM542). Do not maintain a count here; the
 directory is the list, and `compiler/tests/test_reference_examples_roundtrip.py` sweeps all of them for
 the Principle 7 fixed point by discovery rather than by a second inventory.
 
@@ -651,6 +652,23 @@ dropped 30 zero coefficients that the Catalog base retains. The counted alleles 
 records which strand decisions the curator made and what the original sources leave unsettled.
 [Bring in a published score](ENRICHING.md#bring-in-a-published-score) reproduces the authoring commands.
 [Read a compiled prediction model](CONSUMING.md#read-a-compiled-prediction-model) follows the terms into the artifact.
+
+**Several classes, with intercepts.** [`reference_examples/hirisplex/`](../reference_examples/hirisplex) carries
+Walsh 2014's eye colour, hair colour and hair shade models, each with `link=multinomial_logit`. Every class except
+the reference one is an equation of its own, with its intercept in a `covariate=constant` row:
+
+```csv
+model,phenotype,rsid,chrom,start,ref,alts,gene,effect_allele,covariate,coefficient,effect_allele_frequency
+hirisplex_eye,intermediate,,,,,,,,constant,-2.3640093,
+hirisplex_eye,intermediate,rs12913832,,,,,HERC2,A,,3.1627512,
+hirisplex_eye,brown,,,,,,,,constant,-2.6415884,
+hirisplex_eye,brown,rs12913832,,,,,HERC2,A,,5.412669,
+```
+
+`meta.csv` names the classes, one row each, and `versus` names the class they are measured against; the
+reference class (`blue`) leaves it empty. The insertion rs312262906 states `ref`, `alts` and an `effect_allele`
+that is one of them. The README records how each counted allele was put on the forward strand, which published
+predictions the numbers reproduce, and why the skin model is absent: its parameters are not published.
 
 ## The meta-table (0.8): APOE alleles, KL-VS × ε4 and the legacy tier
 

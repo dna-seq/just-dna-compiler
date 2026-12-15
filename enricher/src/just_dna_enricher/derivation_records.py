@@ -184,7 +184,7 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     # drafts, which are authored tables; RM514, RM489, RM516, RM519 and RM526 move no derived row. RM534, a patch
     # from main, stops a second gnomAD constraint pass writing ClinGen's licence row at layer `gene_metrics`.
     "0.12.0": (
-        _correction("resolution.csv", "RM504", "RM515", "RM525"),
+        _correction("resolution.csv", "RM504", "RM515", "RM525", "RM546"),
         _correction(SOURCES_CSV, "RM515", "RM534", "RM542"),
         _correction("catalog_score_terms.csv", "RM542"),
         _correction("frequencies.csv", "RM542"),
