@@ -4569,6 +4569,13 @@ RM273 shipped (0.7.3, 2026-09-27). `builder_version` answers the question the no
 
 **Sized (the pm, 2026-12-15): repairs 1 and 2 patches on `main` now, repair 3 (`built_at` on `LaneStatus`) in 0.13.** The note's three arms key on `builder_version`, never on the date.
 
+**Repairs 1 and 2 built 2026-12-15, uncut** (triage). The note's sentence is `mitomap_draft._event_join_sentence`,
+keyed on `builder_version` (0.7.3 or later, earlier, none or unreadable). The lane's `release_label` reads a stated
+`dataset` first and otherwise `miss_dataset_label`, and `test_cache_lanes`' enumerated overrides now name it. Measured on
+this machine's two lanes: the live one reads `mitomap_2026-11-24+2026-11-03+clinvar_2026-11-29` and "0.10.0 … compares
+events"; `mitomap_miss.pre-0.7.3` reads "0.7.2, before 0.7.3 … Rebuild". Tests read both recorded payloads. Repair 3 stays
+open for 0.13.
+
 **Done when** the note, drafted from `mitomap_miss.pre-0.7.3`, says that lane was built before the fix by 0.7.2, and
 from the current lane says nothing to rebuild. A test reads both from recorded `release.json` payloads.
 

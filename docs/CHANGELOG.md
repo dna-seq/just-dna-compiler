@@ -69,6 +69,16 @@ with no finding is not agreement; for `doi` both add the one question still aske
 exists. It stays a non-empty string, so a caller that tests it for truth is unaffected; one that
 matches the checker's name as the whole value is not. What a provider may fill does not change.
 
+## 2026-12-15 — RM561, repairs 1 and 2: the MITOMAP-miss note names the builder of the lane, and `cache status` its label (a patch)
+
+The MITOMAP-miss drafter's note on indel rows said to rebuild the lane "if yours predates 2026-09-27", and the date was the
+wrong test: a lane kept from before the event join was built that very day, by 0.7.2 (S206). The note now reads the
+lane's `release.json` and says which builder made it and when: 0.7.3 or later compares events and needs nothing; earlier
+compared spellings and is told to rebuild; a lane naming no builder is said to be unknown. `cache status` printed a blank
+release for `mitomap_miss`, whose builder records its two parents and no `dataset`; it now prints the pair,
+`mitomap_<date>+clinvar_<date>`, the label the drafter already writes on the licence row. A `built_at` field on
+`LaneStatus` is RM561's minor half, in 0.13.
+
 ## 2026-12-15 — RM560, repair 2: a check over an edited draft says its count includes the drafter's copies (a patch)
 
 A module drafted from a source skips that source's check while every checked cell is still as drafted. One edited cell

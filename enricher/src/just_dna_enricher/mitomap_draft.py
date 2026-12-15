@@ -31,6 +31,7 @@ no rsID column at all, so there is no second identity for a row to arrive under.
 """
 
 import logging
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,6 +42,7 @@ from just_dna_compiler.draft import (
     append_partial_rows,
     append_rows,
 )
+from just_dna_format.snapshot import SnapshotRelease
 from just_dna_format.spec import StudyRow, VariantRow
 from just_dna_format.spelling import gene_key
 from pydantic import ValidationError
@@ -327,7 +329,7 @@ def draft_panel_from_mitomap_miss(
                 f"not written."
             )
 
-    result.warnings.extend(_notes(result, drafted, incomplete))
+    result.warnings.extend(_notes(result, drafted, incomplete, release))
 
     covered = bool(result.reports) and any(
         outcome.status in {"added", "already_present"} for outcome in result.reports[0].outcomes
@@ -352,7 +354,46 @@ def draft_panel_from_mitomap_miss(
     return result
 
 
-def _notes(result: MitomapDraftResult, drafted: Sequence[dict], incomplete: Sequence[str]) -> list[str]:
+#: The first release whose miss builder compares events rather than spellings (RM273).
+_EVENT_JOIN_SINCE: tuple[int, int, int] = (0, 7, 3)
+
+
+def _builder_release(version: str | None) -> tuple[int, int, int] | None:
+    """`major.minor.patch` off a recorded `builder_version`, or `None` where it states none we can order."""
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)(?:\S*)", (version or "").strip())
+    return (int(match[1]), int(match[2]), int(match[3])) if match else None
+
+
+def _event_join_sentence(release: SnapshotRelease) -> str:
+    """Whether the lane drafted from joined indels as events, read off the builder that built it (RM561).
+
+    Keyed on `builder_version`, never on `built_at`: a lane built on the day the fix shipped can predate
+    it (the pre-0.7.3 copy was built 2026-09-27 by 0.7.2). Three arms, the unknown one said as unknown.
+    """
+    built = f"This lane was built{f' on {release.built_at}' if release.built_at else ''}"
+    version = _builder_release(release.builder_version)
+    if version is None:
+        return (
+            f"{built} by a builder it does not name, so whether it compared events or spellings is unknown. "
+            f"A lane built by 0.7.3 or later compares events (both sides left-aligned against rCRS); one "
+            f"built before compared spellings, and five of the real lane's six rated misses were then "
+            f"ClinVar's own calls at another anchor. Rebuild it with `just-dna-enricher mitomap miss` to know."
+        )
+    if version >= _EVENT_JOIN_SINCE:
+        return (
+            f"{built} by {release.builder_version}, which compares events (both sides left-aligned "
+            f"against rCRS), so these are absent from ClinVar under any spelling."
+        )
+    return (
+        f"{built} by {release.builder_version}, before 0.7.3, so it compared spellings: five of the real "
+        f"lane's six rated misses were then ClinVar's own calls at another anchor. Rebuild it with "
+        f"`just-dna-enricher mitomap miss` before trusting these rows."
+    )
+
+
+def _notes(
+    result: MitomapDraftResult, drafted: Sequence[dict], incomplete: Sequence[str], release: SnapshotRelease
+) -> list[str]:
     """Aggregated notes — one sentence per reason, never one per row, plus the per-row worklist.
 
     The worklist is the exception and is uncapped on purpose: each line is a decision the author has
@@ -402,12 +443,8 @@ def _notes(result: MitomapDraftResult, drafted: Sequence[dict], incomplete: Sequ
         )
     if result.indel_keys:
         notes.append(
-            f"{result.indel_keys} of the drafted row(s) key on an indel. An increment built since "
-            f"RM273 compares events (both sides left-aligned against rCRS), so these are absent from "
-            f"ClinVar under any spelling; one built before it compared spellings, and five of the "
-            f"real lane's six rated misses were ClinVar's own calls at another anchor — rebuild the "
-            f"mitomap-miss lane if yours predates 2026-09-27. The drafted row states MITOMAP's "
-            f"spelling, which need not be the left-aligned one."
+            f"{result.indel_keys} of the drafted row(s) key on an indel. {_event_join_sentence(release)} "
+            f"The drafted row states MITOMAP's spelling, which need not be the left-aligned one."
         )
     if result.indefinite_alleles:
         notes.append(
