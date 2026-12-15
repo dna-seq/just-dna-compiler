@@ -4348,6 +4348,57 @@ If repair 2 is taken, it instead says 11 were asked, with the correction declare
 its count and never reads `nothing_to_check`. A test reads the count off a fixture with a coordinate-keyed row, with
 and without a resolved rsID.
 
+## RM557 — a study line with `population` text and no `ancestry` code compiles silently, so a consumer reading the codes shows the evidence as unplaced
+
+**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S202; the pm sizes
+it) · **Owner** compiler (`table_checks`, beside `phenotype_class_unrecognized`) + format (`VALID_WARNING_CODES`)
+· **Motivating case** S202 in CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-curation, issue #56, 2026-12-14, on the
+maintainer's request) · *related* RM328 (built `ancestry`), RM326 (the warning shape)
+
+**The defect, reproduced.** `StudyRow.ancestry` (RM328, 0.8) is optional, closed over the five 1000G
+superpopulations, and "absent means unstated". `population` beside it is free text. No check reads the two
+together. On `reference_examples/longevity_studies` (`main` at `f8d92e4d`) with every `ancestry` cell blanked and
+every row given `population` text, `compile` and `compile --strict` both succeed, and neither manifest carries a
+warning about ancestry. `eur_only_evidence` goes null on `weights.parquet`, which is correct but silent. Across our own
+four reference examples that carry `population`, 10 of 22 study lines state text and no code. The reporter measured
+303 of 427 in just-dna-curation's coronary spec, and 2,212 of 2,264 report rows across 15 production modules.
+
+**The ask, and the part triage proposes.** One warning code (the reporter's name, `population_without_ancestry`),
+once per module, a count and the lines, **in both modes**. It is the `phenotype_class_unrecognized` shape. It is a
+minor because it adds a member to `VALID_WARNING_CODES`, which is published and closed: a features scenario, an
+INTEGRATION line and a release-gate entry come with it. A line with neither cell stays silent, as the reporter asks:
+that is a genuine unknown, and nothing in the module says otherwise.
+
+**Declined in the reply, with the reasons, so nobody re-proposes them as this item:**
+- **An error under `strict`.** `ancestry` exists only from 0.8.0, so every earlier module with `population` text
+  would stop compiling under `strict` inside the 0.x line. That breaks P3 ("existing modules keep validating") and
+  makes an optional field conditionally required (P8). `strict` also means a reproducible artifact, and an unstated
+  ancestry is reproducible; COMPILER.md refuses the same escalation for rsid-only identity and unqualified VCF
+  pointers, "a field it deliberately left open".
+- **The reverse, `ancestry_without_population`.** A code with no text is a complete statement; the text is for what a
+  code cannot say. It would fire on 9 correct lines of our own reference examples.
+- **A contradiction between the code and the text.** It needs the compiler to read free text into codes, a second
+  vocabulary with no edge: "UK Biobank", "Hispanic/Latino", an admixed cohort, "European and North African". Where
+  a mapping is partial the difference is withheld (`@two-vocabularies-that-do-not-meet-withhold`), and here the
+  unmappable half is unbounded. Suggesting a code from the text while a module is authored is the authoring plugin's
+  to offer, where a person confirms it.
+
+**Open question for the sizing: a cohort with no code.** Our own `apoe_klvs_meta` example has "European and North
+African". North Africa is in none of the five superpopulations, so the author cannot clear the warning truthfully.
+A warning nobody can clear is noise (P3's own words). Options to weigh: the message tells an uncodable cohort apart
+and says so, never asking for a code; or a way to state "no superpopulation applies", which widens a closed
+vocabulary (P6, a minor) and spends a name; or leave it, with the count saying how many lines remain. Triage has no
+default here.
+
+**What the consumer does meanwhile.** just-dna-lite already shows the text, marked "population not coded", when no
+study carries a code (`report_logic._evidence_summary`, f3e45ee, 2026-12-14). Authors fill `ancestry` where the
+paper states it. The warning tells a module's author which lines remain uncoded.
+
+**Done when** a compile of a module with text-only study lines publishes one coded warning naming the count and the
+lines, in both modes, and a module whose lines all carry a code, or carry neither cell, publishes none. A test reads
+the count off a fixture with all three kinds of line. The uncodable-cohort question is answered in the entry before
+the build.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

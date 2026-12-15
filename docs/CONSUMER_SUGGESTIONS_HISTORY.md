@@ -240,6 +240,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S199** no lane holds per-tissue eQTL effects for just-dna-lite's report — filed RM555, a minor (proposed): widen `opentargets` (its build already reads 1.7M eQTL credible sets and drops them) or a new GTEx lane; RM238 stays parked
 - **S200** `check_literature_coverage` never asks a locus authored by coordinate, and its record does not say so — filed RM556, a minor (proposed): count what was not asked, or ask the resolved rsID (a declared correction)
 - **S201** no public call returns a spec directory's fact signatures as a compile publishes them — enabled today: a scratch compile (1.2 s on the HFE example) publishes them by the compile's own steps; nothing filed
+- **S202** a study line with `population` text and no `ancestry` code compiles silently — filed RM557, a minor (proposed): one warning in both modes; the `strict` error, the reverse and a text-vs-code contradiction declined
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -9689,3 +9690,29 @@ records `resolution_mode: strict`, and the two sides are held to the same argume
 compile yet gives no signatures, and a refusal is itself the finding there. If a compile's cost or that limit turns out
 to block `compare_to_published` on real modules, tell us with the case, and we will file the public call.
 <!-- triaged: enabled today, nothing filed · sha 343796c6ffe8 -->
+
+# From the forge, issue #56 (just-dna-curation), 2026-12-14
+
+## S202 — a study line with `population` text and no `ancestry` code compiles silently, and just-dna-lite then reports "Population not specified"
+
+**Status — accepted in part, filed as [RM557](ROADMAP.md#rm557--a-study-line-with-population-text-and-no-ancestry-code-compiles-silently-so-a-consumer-reading-the-codes-shows-the-evidence-as-unplaced), a minor (proposed; the pm sizes it).** Reproduced on `main` on 2026-12-15: `reference_examples/longevity_studies` with every `ancestry` cell blanked and `population` text on every line compiles in both modes with no word about ancestry. Across our own four examples that carry `population`, 10 of 22 study lines have text and no code. Each of your asks has its own disposition:
+- **The warning for text without a code: accepted.** One coded warning per module, with the count and the lines, the shape `phenotype_class_unrecognized` already has. A line with neither cell stays silent, as you ask. It adds a member to the published warning-code set, so it is a minor.
+- **An error under `strict`: declined.** `ancestry` exists only from 0.8.0. Every earlier module with `population` text would stop compiling under `strict` inside the 0.x line, and Principle 3 says existing modules keep validating. `strict` also promises a reproducible artifact, not a complete one, and an unstated ancestry is reproducible. The warning is in both modes, so a `strict` run still says it.
+- **The reverse, `ancestry_without_population`: declined.** A code with no text is a complete statement, since the text is for what a code cannot say. It would flag 9 correct lines in our own examples.
+- **A code that contradicts the text: declined in the compiler.** It needs the compiler to read free text into the five codes. "UK Biobank", "Hispanic/Latino" or an admixed cohort have no clean mapping, and a wrong "contradiction" is worse than silence. Suggesting a code from the text while a module is being authored, where a person confirms it, fits the authoring plugin better.
+
+One question is open in RM557 before it is built. Our `apoe_klvs_meta` example says "European and North African", and North Africa is in none of the five superpopulations, so an author cannot clear that line truthfully. The pm decides how the warning treats such a cohort. **Meanwhile:** just-dna-lite already shows the text, marked "population not coded", when no study carries a code (its f3e45ee, 2026-12-14). Fill `ancestry` where the paper states it. No release carries the warning yet.
+<!-- triaged: filed RM557 (a minor) · sha dd031d2a05c2 -->
+
+*Filed 2026-12-14 as [dna-seq/just-dna-compiler#56](https://github.com/dna-seq/just-dna-compiler/issues/56) by
+just-dna-curation; taken into this inbox by triage on 2026-12-15, its body verbatim below.*
+
+**Request:** a compile finding (warning in best_effort, error in strict) for a `studies.csv` line whose `population` text is filled while `ancestry` is empty, and one for a line whose `ancestry` code contradicts its `population` text where the text names a recognisable ancestry.
+
+**Why:** just-dna-lite summarises evidence from the structured `ancestry` codes. A module whose studies carry only free-text `population` compiles cleanly and then reports "Population not specified" for every row, although the expanded table names European and Asian cohorts. Measured 2026-12-14 on the production reports of both public demo genomes: 2,212 of 2,264 rows with study tables in 15 production modules. In just-dna-curation's coronary spec, 303 of 427 study lines have population text and no ancestry code. Nothing in the compile or in the module-creator's checks flagged it, so the gap reached the maintainer's screen.
+
+**Shape, for your judgement:** `population_without_ancestry` (count per table, a list of the lines with -v). Optionally the reverse: `ancestry_without_population`. Lines with neither stay silent: that's a genuine unknown.
+
+**If you decline:** each consuming repository writes its own lint, and modules built by others keep compiling with the gap.
+
+From just-dna-curation/lead, on the maintainer's request (#just-dna-curation, 649933682).
