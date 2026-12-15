@@ -484,8 +484,9 @@ class Compilation(BaseModel):
     positional_rows: int | None = Field(
         default=None,
         description=(
-            "Rows across pharm_variants/haplotypes/heteroplasmy (None = compiled before 0.6, which "
-            "did not fill or count them; 0 = the module carries no such table)"
+            "Rows naming a locus across pharm_variants/haplotypes/heteroplasmy and, since 0.12, model_terms, "
+            "whose intercepts name none (None = compiled before 0.6, which did not fill or count them; 0 = the "
+            "module carries no such row)"
         ),
     )
     positional_rows_placed: int | None = Field(

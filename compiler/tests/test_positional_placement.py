@@ -30,12 +30,16 @@ def _example_dirs() -> list[Path]:
 
 
 def _authored_positional_rows(spec_dir: Path) -> int:
-    """Rows across the three positional tables, counted off the files the author wrote."""
+    """Rows naming a locus across the positional tables, counted off the files the author wrote.
+
+    A model's intercept (`covariate` filled, RM542) has no place in a genome, so it is not a positional row.
+    """
     total = 0
     for csv_name, _model in _POSITIONAL_TABLE_KINDS:
         for candidate in (spec_dir / csv_name, spec_dir / "derived" / csv_name):
             if candidate.is_file():
-                total += len(list(csv.DictReader(io.StringIO(candidate.read_text()))))
+                rows = csv.DictReader(io.StringIO(candidate.read_text()))
+                total += sum(not row.get("covariate") for row in rows)
     return total
 
 

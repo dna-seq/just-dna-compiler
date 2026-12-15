@@ -213,6 +213,12 @@ Two compile warnings change outside that corpus. `panel_unmatched_has_rows` coun
 significance and names the filter (RM517), so a module stating a `panel_provenance:` block may see it fire for fewer
 genes, or not at all. A recompile of a placed withdrawal now writes `rsid_retracted_but_placed`.
 
+**RM550: compiling into a directory that already holds an artifact now gives the same artifact as a clean one.** Until
+0.12 the parquet of a table removed from the spec stayed in the directory, in `manifest.artifact.files` and in
+`artifact.digest`. If you reuse output directories, compare each stored artifact's file list with its spec's tables: a
+parquet with no table behind it is a leftover, and a recompile removes it. The compiler deletes only the artifact's own
+parquet names from the directory, and only once nothing can refuse the compile.
+
 For derived tables, `needs_rederive("0.11.0", "0.12.0", table)` answers `True` for:
 
 - `resolution.csv`: RM546 keeps Ensembl's placement for an rsID dbSNP retracted and records the retraction beside it.
@@ -397,7 +403,6 @@ From RM542 to RM548, the late additions:
 
 - **A DOI's case and a CURIE's form still count in `content_signature`**, and so does a draft's pmid key (RM545).
 - **Two reverse-path edges replay a dated withdrawal differently** from the online run (RM549).
-- **`reverse` reads any parquet a reused output directory still holds** (RM550): reverse from a clean directory.
 - **A bound Catalog score is fetched live on every run that materializes it**; no cache lane holds it (RM551), and it
   cannot be bound from a file already on disk (RM552).
 

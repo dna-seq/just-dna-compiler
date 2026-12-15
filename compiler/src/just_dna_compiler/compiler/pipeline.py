@@ -138,10 +138,10 @@ from just_dna_compiler.compiler.tables import (
     _FACT_TABLES,
     _TABLE_KINDS,
     ANALYTIC_REFERENCES_PARQUET,
+    ARTIFACT_PARQUETS,
     AUTHORED_NON_KIND_TABLES,
     AUTHORED_REFERENCES_PARQUET,
     BA1_ALLELE_FREQUENCY_THRESHOLD,
-    CATALOG_SCORE_TERMS_PARQUET,
     META_CSV,
     META_PARQUET,
     META_RESOLVED_PARQUET,
@@ -822,6 +822,11 @@ def compile_module(
         return CompilationResult(success=False, errors=ancillary, warnings=all_warnings)
 
     output_dir.mkdir(parents=True, exist_ok=True)
+    # RM550: a directory compiled into before may hold the parquet of a table this spec no longer has, and
+    # `build_artifact` hashes every roster name it finds there. Only roster names go, and only here, below
+    # every refusal, so a refused compile leaves the previous artifact whole.
+    for parquet_name in ARTIFACT_PARQUETS:
+        (output_dir / parquet_name).unlink(missing_ok=True)
 
     # The ids `resolution.csv` records, by allele, for every variant parquet (RM270). Gated like every
     # resolution read: under `--no-resolve` the table was not read, so no id reaches the artifact.
@@ -870,10 +875,6 @@ def compile_module(
     for csv_name, parquet_name, model in _TABLE_KINDS:
         rows = kind_rows.get(csv_name)
         if rows is None:
-            if csv_name in {"pgs.csv", "model_terms.csv"}:
-                # Recompiling after unbinding a model or removing its last override must also
-                # remove that input from the artifact reverse will read.
-                (output_dir / parquet_name).unlink(missing_ok=True)
             continue
         table_df = _build_table(rows, model, module_name)
         if csv_name in _VRS_BEARING_TABLES:
@@ -975,29 +976,21 @@ def compile_module(
         model_organism_df.write_parquet(output_dir / MODEL_ORGANISMS_PARQUET, compression=compression)
         table_rows[MODEL_ORGANISMS_PARQUET] = model_organism_df.height
 
-    if CatalogScoreTermRow not in fact_rows:
-        (output_dir / CATALOG_SCORE_TERMS_PARQUET).unlink(missing_ok=True)
     if scores.analytic:
         analytic_df = _build_table(scores.analytic, _AnalyticReference, module_name)
         analytic_df.write_parquet(output_dir / ANALYTIC_REFERENCES_PARQUET, compression=compression)
         table_rows[ANALYTIC_REFERENCES_PARQUET] = analytic_df.height
-    else:
-        (output_dir / ANALYTIC_REFERENCES_PARQUET).unlink(missing_ok=True)
 
     if scores.withheld:
         # Reverse needs every original row in its original order, including interleaved models.
         authored_df = _build_table(reference_rows, ScoreReferenceRow, module_name)
         authored_df.write_parquet(output_dir / AUTHORED_REFERENCES_PARQUET, compression=compression)
         table_rows[AUTHORED_REFERENCES_PARQUET] = authored_df.height
-    else:
-        (output_dir / AUTHORED_REFERENCES_PARQUET).unlink(missing_ok=True)
     if reference_rows:
         reference_rows = [r for r in reference_rows if key_text(r.model) not in scores.withheld]
         reference_df = _build_table(reference_rows, ScoreReferenceRow, module_name)
         reference_df.write_parquet(output_dir / SCORE_REFERENCES_PARQUET, compression=compression)
         table_rows[SCORE_REFERENCES_PARQUET] = reference_df.height
-    else:
-        (output_dir / SCORE_REFERENCES_PARQUET).unlink(missing_ok=True)
 
     frequency_rows: list[FrequencyRow] = fact_rows.get(FrequencyRow, [])
     gene_metrics_rows: list[GeneMetricsRow] = fact_rows.get(GeneMetricsRow, [])

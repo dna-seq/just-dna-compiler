@@ -84,9 +84,17 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 - **Known issues** ([INTEGRATION_0_12 § 4](INTEGRATION_0_12.md#4-known-issues)), each carried by an `RMn`: from round 1,
   RM521, RM522, RM523 and RM527 (0.13) and RM524 (parked); from round 2, RM528 and RM529 (0.13) and RM530 (parked); carried
   from 0.11, RM506, RM507, RM509, RM511, RM512 and RM513 (0.13), and RM510, RM388 and RM390 (parked); filed since,
-  RM531, RM533's rows half, RM536 and RM539 (0.13), and RM545 and RM549 to RM552.
+  RM531, RM533's rows half, RM536 and RM539 (0.13), and RM545, RM549, RM551 and RM552.
 - **Residuals:** <!-- cut-release: fill -->
 - **Gates at the cut:** <!-- cut-release: fill -->
+
+## 2026-12-15 — RM550: a reused output directory no longer ships a table the spec dropped (a patch, for 0.12)
+
+`compile_module` wrote into an existing directory without clearing it, and `build_artifact` hashes every artifact parquet
+it finds there. A table removed from the spec therefore stayed in the manifest, in `artifact.digest` and in what
+`reverse_module` gave back, so one spec had two digests depending on what the folder held. The compile now removes its own
+parquet names from the directory first, below every refusal, and touches no other file. An artifact compiled into a clean
+directory does not change. Any release before this one can have written such a leftover.
 
 ## 2026-12-15 — RM542: a module carries a published prediction model (a minor, for 0.12)
 

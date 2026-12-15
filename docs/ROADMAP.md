@@ -4360,8 +4360,8 @@ Either both edges are accepted and documented as the reverse path's limits, or e
 
 ## RM550 — reverse reads any parquet a reused output directory still holds
 
-**Severity** medium · **Status** open — **a patch, proposed** (found in RM542 piece C1's QC, filed by the lead
-2026-12-14) · **Owner** compiler · *related* RM542, P7
+**Severity** high · **Status** open — **a patch, built on `cut/0.12` 2026-12-15** (found in RM542 piece C1's QC, filed by the
+lead 2026-12-14; the pm, 2026-12-15: before the cut) · **Owner** compiler · *related* RM542, P7
 
 `compile_module` writes into `output_dir` with `mkdir(exist_ok=True)` and writes only the parquets the module has;
 `reverse` re-emits every table whose parquet `is_file()` in that directory. So compiling a module into a directory
@@ -4374,7 +4374,19 @@ compile removes each artifact parquet it does not write, or reverse reads only t
 one, and whether C1's six unlinks then go, is the item's; a test compiles twice into one directory with a table
 removed between, for every table kind, and asserts reverse returns only what the second spec holds.
 
-**Residuals** none yet.
+**Worse than filed (the pm, 2026-12-15).** `build_artifact` hashes every roster parquet that exists in the directory, so
+the leftover is in `manifest.artifact.files` and in `artifact.digest`, not only in what reverse reads. `hboc_palb2`
+compiled, stripped of `gene_validity.csv` and compiled again into the same folder kept its old digest, and a publish
+would have shipped the removed table as attested. Reverse reading only what the manifest lists repairs nothing, since the
+manifest lists it too.
+
+**Built (the lead, 2026-12-15).** `compile_module` removes every `ARTIFACT_PARQUETS` name from the directory right after
+`mkdir`, below every refusal, and nothing else in it; C1's six unlinks are gone. `test_reused_output_directory.py` plants a
+leftover under every roster name and compares the artifact with a clean folder's (three examples), removes a table and
+reverses, keeps a person's own files, and checks that a refused compile leaves the previous artifact whole; four of its six
+cases were red on the old code. A clean folder's digest does not move.
+
+**Residuals** none
 
 ## RM551 — a bound Catalog score is fetched live on every materializing run; no PGS cache lane holds it
 
