@@ -4610,6 +4610,8 @@ BRCA1 2,852, HFE 13 candidates, none repeated), because S41 repaired its identit
 
 **Sized (the pm, 2026-12-15): repair 1 a patch on `main` now; repairs 2 and 3 in 0.13.** Repair 3's rule: no evidence item is dropped (`@multiplicity-is-a-finding`). Where a table's grain is the variant (`variants.csv`), the provider folds every evidence item into the one row it writes, each id in `conclusion`; where a table's key can tell the items apart (`studies.csv` by its citation), they are written apart. Repair 2's `repeated_in_batch` count then stays as the appender's guard for any provider that still repeats.
 
+**Repair 1 built 2026-12-15, uncut** (triage): the module docstring and `append_partial_rows`' own say it compares no cells and never reports `differs`, a batch's own repeat included. Repairs 2 and 3 stay open for 0.13.
+
 **Done when** a CIViC VHL draft into an empty spec reports no `already_present`, and none of the 218 evidence items is
 dropped unseen. A test drafts it offline and reads the counts.
 

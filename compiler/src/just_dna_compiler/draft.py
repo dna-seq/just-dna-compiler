@@ -14,7 +14,10 @@ first gene and makes a multi-gene module unbuildable, so the granularity is the 
 
 * a row whose natural key is not present is **appended**;
 * a row whose key IS present is **never rewritten** — it is reported as `already_present`, or as
-  `differs` when the incoming cells disagree with the authored ones, and the run continues.
+  `differs` when the incoming cells disagree with the authored ones, and the run continues. That holds
+  for `append_rows`. `append_partial_rows` compares no cells: a partial whose `match_on` signature is
+  already covered, by a row in the file or by an earlier partial of the same batch, is `already_present`
+  with its cells unread, and it never reports `differs` (RM562).
 
 That is the line between this and the enricher-co-authoring idea the roadmap parks: appending rows a
 source publishes leaves `content_signature` a function of the authored bytes exactly as before, while
@@ -609,8 +612,14 @@ def append_partial_rows(
     """Append rows a source could only partly fill, leaving the rest as stubs a human must replace.
 
     Same promises as `append_rows`: never rewrites a cell, never removes a row, and a row already
-    covered is reported rather than duplicated. The difference is only how sameness is decided — see
+    covered is reported rather than duplicated. Sameness is decided differently — see
     `PartialRow.match_on` — because a row whose key column is a placeholder has no usable key yet.
+
+    **And no cells are compared.** A partial whose signature is already covered, by a row in the file or
+    by an earlier partial of this same batch, is `already_present`, and its cells are not read: two
+    partials of one batch with the same signature and different cells keep the first and drop the second
+    without a word about how they differ. This never reports `differs` (RM562; a separate count for a
+    batch's own repeats, and providers that never send one, are its 0.13 half).
 
     `before_commit` behaves exactly as it does in `append_rows`, and for the same reason (RM232).
     """

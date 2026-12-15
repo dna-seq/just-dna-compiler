@@ -69,6 +69,14 @@ with no finding is not agreement; for `doi` both add the one question still aske
 exists. It stays a non-empty string, so a caller that tests it for truth is unaffected; one that
 matches the checker's name as the whole value is not. What a provider may fill does not change.
 
+## 2026-12-15 — RM562, repair 1: `append_partial_rows` says it compares no cells (text only, on `main`)
+
+The draft module's docstring promised `differs` when incoming cells disagree, and `append_partial_rows` said it kept
+`append_rows`' promises. It never reports `differs`: a partial whose `match_on` signature is already covered, by the file or
+by an earlier partial of the same batch, is `already_present` with its cells unread (S207: CIViC VHL, 218 evidence items).
+Both docstrings now say so. Nothing computed moves; counting a batch's repeats apart, and the CIViC provider keeping every
+evidence item, are RM562's 0.13 half.
+
 ## 2026-12-15 — RM561, repairs 1 and 2: the MITOMAP-miss note names the builder of the lane, and `cache status` its label (a patch)
 
 The MITOMAP-miss drafter's note on indel rows said to rebuild the lane "if yours predates 2026-09-27", and the date was the
