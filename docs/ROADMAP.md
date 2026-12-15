@@ -4663,6 +4663,35 @@ naming for each the tables it reads, and a test that walks the sweep rather than
 **Done when** the sweep over every reference example and every authored or derived table shows no finding of absence that
 the unbroken example lacks.
 
+## RM567 — the HIrisPlex-S skin model cannot be authored: its paper publishes betas and no intercepts
+
+**Severity** low · **Status** open — **parked**, on the authors (filed by the pm 2026-12-15, from D18) · **Owner**
+pm (an outside ask), then whoever authors the module · **Motivating case** the person, 2026-12-15: "make the module
+from HirisplexS (skin, eyes, hair)". The eye, hair and shade models shipped in 0.12's `hirisplex` reference example;
+the skin one could not · *related* RM542 (the table), D17, D18
+
+**The gap, measured.** Walsh S et al., *Global skin colour prediction from DNA*, Hum Genet 2017;136:847-863
+(PMID 28500464, doi:10.1007/s00439-017-1808-5, CC BY) publishes in Table 2 one beta per variant per class for 36
+variants over five classes (very pale, pale, intermediate, dark, dark-black), and in Table 1 each variant's
+coefficient in the fitted glm. It publishes **no intercepts**: §"To describe the final model chosen, the α and β for
+each SNP were derived from the full set of 1423 individuals" states that they exist and prints only the β. Its two
+supplementary files (read 2026-12-15, openly served) are the sample breakdown and the Fitzpatrick scale, neither
+carrying parameters. Chaitanya 2018 (PMID 29753263) cites the model as "Walsh et al., in preparation" and its own
+supplements carry predicted probabilities only. The Erasmus MC webtool computes skin server-side and publishes
+nothing; its manual reserves all rights and names European patent EP2195448 (Google Patents: active to 2027-08-20).
+
+**Why nothing here can close it.** A multinomial model without its intercepts cannot be evaluated: the class
+probabilities are undetermined up to five free numbers, and no term in `model_terms.csv` may be invented. Fitting
+them to the webtool's answers would publish numbers no paper states, from a tool whose manual forbids reproduction,
+and against a database larger than any publication describes — so that route is refused, not merely unused.
+
+**The ask, and its gate.** The pm writes to the corresponding authors (walshsus@iupui.edu, m.kayser@erasmusmc.nl,
+the addresses the 2017 supplement prints) for the five intercepts, or the model's parameter table, with permission
+to carry them in an open module. It unparks when they answer, or when any publication prints the intercepts. Nothing
+in this repository can satisfy the gate on its own, which is why it is parked on an outside party rather than
+scheduled.
+
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
