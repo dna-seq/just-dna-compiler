@@ -81,9 +81,10 @@ class ModuleSubjects:
     name the locus and splitting it would guess (S72, `composite_gene_cell`). `gene_symbols` is each cell
     split on `MULTI_SEP`, the symbols a registry is asked about. A gene row matches on either.
 
-    `genes_unknown` / `loci_unknown` withhold: a roster table that is present and loaded no row makes the
-    module's subjects unknown, and naming every fact row an orphan would bury the load errors that are
-    the real report (the study check's `carried_unknown`, generalized).
+    `genes_unknown` / `loci_unknown` withhold: a roster table some row of which did not load (or that
+    loaded none) makes the module's subjects unknown. A rejected row's subject is in the table, so calling
+    its fact rows orphans would be false, and would bury the load errors that are the real report (RM564;
+    the study check's `carried_unknown`, generalized).
     """
 
     genes: tuple[str, ...] = ()
@@ -213,7 +214,8 @@ def module_subjects(
     in, so a positional row the resolution fill has placed contributes its filled position: the compile
     hands in post-fill rows and resolved variants, the pre-flight its post-fill view.
 
-    `unreadable` names tables that are present and loaded no row; one on a roster withholds that facet.
+    `unreadable` names present tables that did not load whole, one rejected row included (RM564); one on a
+    roster withholds that facet.
 
     `resolution` is the module's injected table, or `None` where no resolution may be consulted
     (`--no-resolve`): each locus row's `identity_placements` joins `positions` (the union, as

@@ -372,12 +372,17 @@ def _validate_spec(
     variants_path = spec_dir / "variants.csv"
     has_variants = variants_path.exists()
     variants: list[VariantRow] = []
+    # The present tables some row of which did not load (or which hold none). Which subjects such a table
+    # names is unknown, so nothing may be called absent from it (RM564).
+    not_fully_read: set[str] = set()
     if has_variants:
         variants, var_errors, var_warnings = _load_csv_rows(
             variants_path, VariantRow, "variants.csv", genome_build=declared_build
         )
         all_errors.extend(var_errors)
         all_warnings.extend(var_warnings)
+        if var_errors or not variants:
+            not_fully_read.add("variants.csv")
         # Before anything reads `variant_key`: a row is stamped at construction, where the module's
         # declared build is not knowable, so a non-GRCh38 module arrives carrying GRCh38-flavoured
         # ids. Fix the identity here, where both the row and the spec are in hand.
@@ -397,6 +402,8 @@ def _validate_spec(
         all_warnings.extend(kind_warnings)
         kind_row_counts[csv_name] = len(rows)
         loaded_kinds[csv_name] = rows
+        if kind_errors or not rows:
+            not_fully_read.add(csv_name)
         if not rows:
             if not kind_errors:
                 all_errors.append(f"{csv_name} is present but has no rows.")
@@ -590,8 +597,12 @@ def _validate_spec(
             # most wants *before* a compile — the answer to it is an `overrides.csv` row, and writing
             # one is cheap while the module is still open.
             all_warnings.extend(_concordance_warnings(injected_rows))
-            all_warnings.extend(_cross_check_clin_sig_concordance(injected_rows, variants, table=csv_name))
-        if model is ClinSigAuthorityCallRow and not injected_errors:
+        # Only where `variants.csv` loaded whole: a rejected row's subject is still the module's (RM564).
+        if (
+            model in (ClinSigConcordanceRow, ClinSigAuthorityCallRow)
+            and not injected_errors
+            and "variants.csv" not in not_fully_read
+        ):
             all_warnings.extend(_cross_check_clin_sig_concordance(injected_rows, variants, table=csv_name))
         if model is LiteratureRow and not injected_errors:
             # Stashed rather than checked here: the citation sites (`studies.csv`, and since 0.6 the
@@ -723,25 +734,24 @@ def _validate_spec(
     # What the module carries, asked once (RM362): its genes, loci and identities over `variants.csv` and
     # every table kind on `subjects`' rosters, the set `stats.genes` publishes and the enricher's scopes
     # ask about. After the positional fill, which is in place, so a placed haplotype row carries its
-    # position. A roster table present and loaded no row withholds (its load errors are the report).
+    # position. A roster table some row of which did not load withholds (its load errors are the report):
+    # the rejected row's variant is in the module, and one finding says to delete its placement (RM564).
     # Two views of one function, never two rosters: `kept` is the rows a compile keeps (the symbolic
     # drops applied), the view `compile_module` asks with, so the gene orphans and the overlay's
     # reachability say the same sentence on both sides; `subjects` keeps every authored row, because the
     # study check counts a dropped row as carried (the lead, 2026-11-04) and runs in this pass only.
     # The injected table's placements of a carried identity are positions too (RM362, 2026-11-04): the
     # same table under the same switch `compile_module` asks with, or the two disagree about an orphan.
-    unreadable = {"variants.csv"} if has_variants and not variants else set()
-    unreadable |= {csv_name for csv_name, rows in loaded_kinds.items() if not rows}
     placements = membership_table if resolve_with_ensembl else None
     subjects = module_subjects(
         {"variants.csv": variants, **loaded_kinds},
-        unreadable=unreadable,
+        unreadable=not_fully_read,
         resolution=placements,
         genome_build=declared_build,
     )
     kept = module_subjects(
         {"variants.csv": _apply_symbolic_drops(variants, would_drop.get("variants.csv", set())), **survivors},
-        unreadable=unreadable,
+        unreadable=not_fully_read,
         resolution=placements,
         genome_build=declared_build,
     )
@@ -769,6 +779,8 @@ def _validate_spec(
         )
         all_errors.extend(study_errors)
         all_warnings.extend(study_warnings)
+        if study_errors:
+            not_fully_read.add("studies.csv")
         if not studies and not study_errors:
             all_errors.append(
                 "studies.csv is present but has no study rows. Grounding evidence is mandatory."
@@ -936,6 +948,7 @@ def _validate_spec(
         # `compile_module` makes over its resolved variants and kept table kinds.
         resolved_subjects = module_subjects(
             {"variants.csv": resolved_variants, **survivors},
+            unreadable=not_fully_read,
             resolution=placements,
             genome_build=declared_build,
         )
@@ -1013,7 +1026,9 @@ def _validate_spec(
     # a second emission there would publish the count twice (`@no-rerun-with-counts`). `subjects` takes
     # identities from authored rows only (the table widens positions, never identities), so a table row
     # never vouches for itself.
-    all_warnings.extend(_cross_check_resolution(injected.rows, subjects, studies))
+    # A study names an LD proxy no locus table does, so an unread study row withholds here too (RM564).
+    if "studies.csv" not in not_fully_read:
+        all_warnings.extend(_cross_check_resolution(injected.rows, subjects, studies))
 
     if variants:
         cross_errors, cross_warnings = _cross_validate_variants(variants)

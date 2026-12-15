@@ -866,8 +866,8 @@ def _cross_check_resolution(
     **Warning-only, in both modes**, the other `derived_row_orphan` arms' reason: a stale sidecar row is
     the ordinary result of narrowing a module, and a hand-kept `manual` row is plausible mid-edit, so
     refusing would push an author toward deleting the file and losing the rows they meant to keep.
-    Withheld when a locus table is present and loaded no row (`loci_unknown`), where every row would
-    read as an orphan and bury the load errors. Counted per identity, not per row: a multi-locus
+    Withheld while any row of a locus table did not load (`loci_unknown`): the rejected row's variant is
+    still the module's, and this finding tells the author to delete its placement (RM564). Counted per identity, not per row: a multi-locus
     subject has several rows, and the remedy (delete or re-derive) is per identity.
     """
     if authored.loci_unknown or not rows:

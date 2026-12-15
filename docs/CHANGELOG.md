@@ -41,6 +41,16 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-15 — RM564: a row that fails to load is no longer reported as a variant the module dropped (a patch, for 0.12)
+
+One mistyped cell in `variants.csv` rejects its row, and `validate` then read the table as whole: the variant's rows in
+`resolution.csv`, the fact sidecars and `studies.csv` were reported as orphans, and the `resolution.csv` line said
+"Delete those rows" (S209). An author who followed it lost the placement, and a `source=manual` one is not re-derived.
+The orphan findings (`derived_row_orphan` in every arm, `study_variant_orphan`) now withhold while any row of a table
+they read the module's subjects from did not load; before, only a table that loaded no row at all withheld. The
+resolution arm also reads `studies.csv`, whose LD proxies it knows. The load error is still reported, and a real
+orphan is named again once it is fixed. `validate` only: a compile stops at the load error. No new code, no new text.
+
 ## 2026-12-15 — S208: `ClinSigAuthorityCallRow.authority` no longer offers `manual` (text only, on `main`)
 
 The field's description listed `clinvar|pubmind|manual`, but nothing writes `manual`, and every enrich run that
