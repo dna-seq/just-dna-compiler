@@ -468,3 +468,4 @@ patches right after real use started, so the pm reads an audit sceptically: the 
 - 2026-12-15 ~03:00 RM555 probe done (3eb763b3, overlay 6e87b8b): OT can't say tested-null; GTEx v8 can (97/36/38 of 171 vs OT 73). Route to desk #816, default GTEx v8. Desk #805 (frozen lead/liaison panes) waits on the person.
 - 2026-12-15 19:1x lead back 18:00 CET (650449071): D reviewed (f595d5c2), then RM553+554, piece E, merge, dists; ~6 h; EBI FTP HTTPS refusal blocks the live Catalog probe and the example's Catalog half. #805 Done. To size: RM556, RM557, RM558, RM559 (triage).
 - 2026-12-15 ~19:40 RM556–RM559 sized (6327e12b): all 0.13; RM558/559 text halves patches on main now; told triage+lead.
+- 2026-12-15 ~18:25 the person: eye-colour example in 0.12 (D17, desk #790 answered, 97ac38d9); just-prs's HF mirror noted on RM551; EBI answered 200 at 18:18 CET. Lead asked for a new estimate (wait:).
