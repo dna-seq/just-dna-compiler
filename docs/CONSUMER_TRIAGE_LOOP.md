@@ -6,8 +6,8 @@ gets a **maintainer reply written back into the document itself**. The document 
 it is also the state — there is no queue, no database and no external ledger.
 
 **Since 2026-11-03 the loop runs on the seats kit, and this file holds what is local.** The procedure is
-the kit's triage runbook, `classes/triage/LOOP.md` at the tag this clone pins, read beside the triage
-seat's priming, [seats/TRIAGE.md](seats/TRIAGE.md). The kit's scripts are the logic. Read with their
+the kit's triage runbook, `classes/triage/LOOP.md` at the tag this clone pins, read beside the
+correspondence seat's priming, [seats/CORRESPONDENCE.md](seats/CORRESPONDENCE.md) (its triage part; the triage seat merged into it on 2026-12-16). The kit's scripts are the logic. Read with their
 comments stripped, they are a strict superset of this repository's old copies and of the gist's: the same
 ledger and boundary scan, parameterized, plus an archiver that writes both files beside themselves and
 checks the fingerprints before either replaces its original. What stays here is what only this
@@ -50,7 +50,7 @@ anywhere else either, so the only way to find out whether an item had been consi
 
 ## 1. Setup
 
-The triage seat's watchers, declared in `.blueprints.toml`, notice that a consumer has written (below).
+The correspondence seat's watchers, declared in `.blueprints.toml`, notice that a consumer has written (below).
 Three scripts do the rest, all the kit's. The first two are the `Sn` loop; the third allocates the `RMn`
 that the loop's route **(a)** files:
 
@@ -119,9 +119,9 @@ The lock is pinned by `schema/tests/test_rm_allocator.py`, which runs eight allo
 runs the same eight with `flock` neutered** to show they collide. A guard nobody has watched fail is a
 guess.
 
-**Since 2026-11-03 the triage seat's watchers wake it, and nothing is armed by hand.** `.blueprints.toml`
-declares two of them under `[seat.triage]`, and the seat's watchdog starts them when the seat is taken
-(`/seats:seat triage`):
+**Since 2026-11-03 the seat's watchers wake it, and nothing is armed by hand.** `.blueprints.toml`
+declares two of them, under `[seat.correspondence]` since 2026-12-16 (`[seat.triage]` before), and the seat's watchdog
+starts them when the seat is taken (`/seats:seat correspondence`):
 
 - `watch.inbox`, the kit's `drivers/git/watch-file.sh` on `docs/CONSUMER_SUGGESTIONS.md`, says one line
   when the file differs from `HEAD` and has settled. That covers the usual case: a consumer writes the
@@ -131,7 +131,7 @@ declares two of them under `[seat.triage]`, and the seat's watchdog starts them 
 
 The watchdog delivers each line to the seat, and wakes it when idle. It keeps a watcher alive across
 `/clear` and a restart, and says each state once. A change of watcher reaches it only through
-`watchdog.py stop triage` and the seat taken again. The watchers that came before were a `UserPromptSubmit`
+`watchdog.py stop correspondence` and the seat taken again. The watchers that came before were a `UserPromptSubmit`
 hook arming `.claude/wake-on-suggestions.sh` around `.claude/watch-suggestions.sh`, and before that a
 one-shot background task. Both were retired at the seating; git holds them before the commit that removed them.
 
@@ -509,7 +509,7 @@ legibility fixes is not the thing that needs a planning decision.
 
 ## 5. What the loop agent may do unattended
 
-**Superseded on 2026-11-03 by the triage seat's grant**, in [seats/TRIAGE.md § Grant](seats/TRIAGE.md#grant):
+**Superseded on 2026-11-03 by the triage seat's grant**, now the correspondence seat's, in [seats/CORRESPONDENCE.md § Grant, the triage part](seats/CORRESPONDENCE.md#grant-the-triage-part):
 patches on `main` only, an `RMn` fix built in a worktree of its own cut from `origin/main`, and a
 fast-forward push of `main`. Where this section and the priming disagree, the priming wins. The text
 below is the 2026-08-11 grant it replaced, kept for its reasoning (the relock order, wiping `dist/`,

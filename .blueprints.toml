@@ -12,7 +12,7 @@ send = true
 # The person's own coding sessions here (docs/seats/LEAD.md): the plan, the design, the build, the
 # releases. Triage hands it a fix past a patch; the liaison, a change an upstream release asks; the pm, a
 # proposal.
-wake_from = "just-dna-compiler/triage just-dna-compiler/correspondence just-dna-compiler/pm just-dna-registry/correspondence */secretary"
+wake_from = "just-dna-compiler/correspondence just-dna-compiler/pm just-dna-registry/correspondence */secretary"
 # The kit pin and the auto-mode rules are this seat's (docs/seats/LEAD.md, "No tooling seat here"); so only this
 # seat wakes on a kit release, the others get the reloader (D148, D181; the kit's seat-builder, 2026-11-22).
 duties = "pin-mover automode-rules"
@@ -32,7 +32,7 @@ pool = "~/.config/agent-seat-blueprints/zulip/pool"
 [seat.pm]
 # The steer above the code (docs/seats/PM.md): strategy, licensing, the name, the research list. The lead
 # asks it for a direction call; it proposes to the lead and writes no code.
-wake_from = "just-dna-compiler/lead just-dna-compiler/triage just-dna-compiler/correspondence */secretary"
+wake_from = "just-dna-compiler/lead just-dna-compiler/correspondence */secretary"
 
 [seat.pm.watch.desk]
 cmd = "sh kit:bin/py.sh kit:classes/desk/watch-answers.py just-dna-compiler pm"
@@ -56,32 +56,6 @@ scan_dir = "docs"
 item_prefix = "RM"
 anchor = "## 🔷 Reservations"
 
-[seat.triage]
-# Answers the consumers (docs/seats/TRIAGE.md): their notes in docs/CONSUMER_SUGGESTIONS.md, a reply in
-# the document, a patch on main, an RM item for the rest. The other seats relay a consumer report to it.
-wake_from = "just-dna-compiler/lead just-dna-compiler/correspondence just-dna-compiler/pm just-dna-registry/correspondence longevity-loci/liaison just-module-creator/liaison */secretary"
-
-# One line when docs/CONSUMER_SUGGESTIONS.md differs from HEAD and has settled, said once per state; paused
-# off the remote's default branch. A consumer writes its item there uncommitted, from its own session.
-[seat.triage.watch.inbox]
-cmd = "sh kit:drivers/git/watch-file.sh docs/CONSUMER_SUGGESTIONS.md"
-
-# One line when a commit to the inbox lands on origin's main that this clone's main does not hold: an item
-# pushed from elsewhere, which the file watcher cannot see.
-[seat.triage.watch.inbox-commits]
-cmd = "sh kit:drivers/git/watch-remote.sh --path docs/CONSUMER_SUGGESTIONS.md"
-
-[seat.triage.watch.desk]
-cmd = "sh kit:bin/py.sh kit:classes/desk/watch-answers.py just-dna-compiler triage"
-
-# This repository's GitHub issues, where a consumer may file instead of writing the inbox: each event a line.
-# Missing until 2026-12-04, so #53 and #54 (2026-11-29) sat unheard for five days.
-[seat.triage.watch.issues]
-cmd = "sh kit:bin/py.sh kit:drivers/github/watch-issues.py --origin"
-
-[seat.triage.zulip]
-pool = "~/.config/agent-seat-blueprints/zulip/pool"
-
 [seat.correspondence]
 # its role, kept when the seat was renamed from liaison (D165, D181)
 role = "liaison"
@@ -94,8 +68,8 @@ duties = "upstream-read"
 # Up: what the packages stand on and do not own, each upstream release read against what the code uses, an upstream's
 # defect drafted for the person; any seat sends it an upstream symptom. Down: the consumers' notes in
 # docs/CONSUMER_SUGGESTIONS.md, a reply in the document, a patch on main, an RM item for the rest; the other seats
-# relay a consumer report to it. just-dna-compiler/triage stays until it has retired.
-wake_from = "just-dna-compiler/lead just-dna-compiler/pm just-dna-compiler/triage longevity-loci/liaison just-module-creator/liaison */liaison */upstream-liaison */correspondence */secretary"
+# relay a consumer report to it. stays until it has retired.
+wake_from = "just-dna-compiler/lead just-dna-compiler/pm longevity-loci/liaison just-module-creator/liaison */liaison */upstream-liaison */correspondence */secretary"
 
 [seat.correspondence.watch.desk]
 cmd = "sh kit:bin/py.sh kit:classes/desk/watch-answers.py just-dna-compiler correspondence"
@@ -135,7 +109,7 @@ cmd = "python3 kit:drivers/pypi/watch-pypi.py --upstream --final ga4gh.vrs polar
 [seat.correspondence.watch.nightly]
 cmd = "sh kit:bin/py.sh kit:classes/base/nightly.py deps"
 
-# The triage part's three watchers, taken from [seat.triage] at the merge of 2026-12-16; both run until triage retires.
+# The triage part's three watchers, taken from [seat.triage] at the merge of 2026-12-16.
 # One line when docs/CONSUMER_SUGGESTIONS.md differs from HEAD and has settled, said once per state; paused
 # off the remote's default branch. A consumer writes its item there uncommitted, from its own session.
 [seat.correspondence.watch.inbox]
@@ -156,6 +130,7 @@ pool = "~/.config/agent-seat-blueprints/zulip/pool"
 
 # On a version published, the merged temporary branches deleted (the kit's L137; desk #271): `git branch -d` only,
 # so an unmerged or cherry-picked branch (a `cut/*` landed by cherry-pick) is left and listed for the person's
-# /seats:branch-sweep. `liaison/*` and `triage/*` belong to those seats and are left out on purpose.
+# /seats:branch-sweep. `liaison/*` and `triage/*` belong to the correspondence seat (the two merged, 2026-12-16) and are left
+# out on purpose.
 [on_publish.sweep]
 cmd = "python3 kit:bin/branch-sweep.py --apply --pattern 'build/*' --pattern 'cut/*' --pattern 'worktree-agent-*'"

@@ -129,7 +129,7 @@ reported, never asked about, and they never freeze scope.
 4. **Second pass**: items that emerge during implementation join the same release automatically,
    unless they need a major.
 5. **Review wave and dogfooding wave.** What they find becomes new items, interviewed on their
-   decisions and implemented. Repeat until the pm finds no new blocker (below), **at most twice**. The triage seat
+   decisions and implemented. Repeat until the pm finds no new blocker (below), **at most twice**. The correspondence seat
    monitors the branch meanwhile and processes whatever arrived during the build.
    - **At most two review rounds per minor** (the maintainer, 2026-11-26, after 0.9's trial of the rule: "iterative
      release audits aren't really productive. Stalling is real, and the result is 10 patches after that anyway. I
