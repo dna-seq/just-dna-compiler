@@ -126,6 +126,9 @@ reported, never asked about, and they never freeze scope.
 2. **Proposal**: a plan with detailed implementation notes per item and every decision already made,
    so the build can run without asking.
 3. **Branch**, then **batch implementation**, mostly unattended.
+   Before merging a change to the format's keys, models or parquets, `uv run python .claude/compare-builds.py
+   BEFORE_WT AFTER_WT OUT` names what moved in every reference example's manifest and parquets (about 20 s); the item's
+   note states that, never `content_signature` alone (desk #831: RM543's note missed three modules).
 4. **Second pass**: items that emerge during implementation join the same release automatically,
    unless they need a major.
 5. **Review wave and dogfooding wave.** What they find becomes new items, interviewed on their
