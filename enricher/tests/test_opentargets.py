@@ -33,6 +33,7 @@ from just_dna_enricher.opentargets_build import (
     list_parts,
     subset_snapshot,
 )
+from just_dna_format.base import derive_variant_key
 from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
 from just_dna_format.snapshot import SnapshotRelease, read_release, write_release
@@ -69,18 +70,31 @@ def _append(path: Path, rows: list[dict]) -> None:
             writer.writerow({name: row.get(name, "") for name in fieldnames})
 
 
+def _place(spec: Path, row: dict) -> None:
+    """Add a row to `resolution.csv`, its variant named in `variants.csv`: the pass asks about no other (RM572)."""
+    _append(spec / "resolution.csv", [row])
+    with (spec / "variants.csv").open(newline="") as handle:
+        if row["variant_key"] in {named["rsid"] for named in csv.DictReader(handle)}:
+            return
+    identity = (
+        {"rsid": row["rsid"]} if row["rsid"] else {k: row[k] for k in ("chrom", "start", "ref", "alts")}
+    )
+    genotype = "/".join(sorted((row["ref"], row["alts"] or row["ref"])))
+    claim = {"genotype": genotype, "state": "neutral", "conclusion": "Named for the Open Targets pass."}
+    _append(spec / "variants.csv", [identity | claim])
+
+
 @pytest.fixture
 def module(tmp_path: Path) -> Path:
     """The HFE example plus one lead variant: its resolution row and the Catalog's associations for it.
 
     The associations were read from the Catalog's v2 API on 2026-11-04 (the legacy API the `gwas` pass
-    reads answers 410) and are kept in the slice as `gwas_effects_rs2075650.csv`. The variant has no
-    `variants.csv` row, so a compile warns that the module's GWAS rows name a variant it does not
-    annotate; that is the price of not authoring a conclusion for a test.
+    reads answers 410) and are kept in the slice as `gwas_effects_rs2075650.csv`. Its
+    `variants.csv` row states no finding; it is there because the pass asks about named variants only.
     """
     spec = tmp_path / "hfe"
     shutil.copytree(MODULE, spec)
-    _append(spec / "resolution.csv", [LEAD_ROW])
+    _place(spec, LEAD_ROW)
     with (SLICE / "gwas_effects_rs2075650.csv").open(newline="") as handle:
         _append(spec / "gwas_effects.csv", list(csv.DictReader(handle)))
     return spec
@@ -462,21 +476,25 @@ def test_two_sets_of_one_study_that_disagree_withhold_the_posterior(module: Path
 
 def test_two_module_keys_on_one_release_allele_withhold_its_study_loci_and_say_so(module: Path) -> None:
     """A module naming one release allele under two keys has that allele's study-locus rows withheld, both keys named."""
-    _append(module / "resolution.csv", [{**LEAD_ROW, "variant_key": "19:44892362:A:G", "rsid": ""}])
+    _place(module, {**LEAD_ROW, "variant_key": LEAD_BY_PLACE, "rsid": ""})
     result = enrich_opentargets(module, snapshot=SLICE, write=False)
-    assert result.shared_allele_keys == ["19:44892362:A:G", "rs2075650"]
+    assert result.shared_allele_keys == sorted([LEAD_BY_PLACE, "rs2075650"])
     withheld = set(result.shared_allele_keys)
     assert not any(r.variant_key in withheld for r in result.locus_to_gene + result.colocalisations)
     # Every other module variant keeps its rows: the withholding is per key, not per run.
     assert any(r.variant_key == "rs1800562" for r in result.locus_to_gene)
 
 
+#: The `variant_key` of a module row authored by coordinate, as `VariantRow` stamps it.
+LEAD_BY_PLACE = derive_variant_key(None, "19", 44892362, "A", "G")
+CO_MEMBER_KEY = derive_variant_key(None, "6", 26072764, "C", "T")
+
 #: GRCh38 6:26072764 C>T, the release's `6_26072764_C_T`: a member of all 82 of C282Y's GWAS sets (and 22
 #: more), leading none. In the slice so two module variants share study loci, which the old
 #: `(study_locus_id, gene_id)` key could not hold.
 CO_MEMBER_ROW = {
     **LEAD_ROW,
-    "variant_key": "6:26072764:C:T",
+    "variant_key": CO_MEMBER_KEY,
     "rsid": "",
     "chrom": "6",
     "start": "26072764",
@@ -489,18 +507,18 @@ def test_two_module_variants_in_one_set_each_get_its_rows_and_survive_the_round_
     module: Path, tmp_path: Path
 ) -> None:
     """`variant_key` is in the key: one (study locus, gene) row per member variant, through compile and reverse."""
-    _append(module / "resolution.csv", [CO_MEMBER_ROW])
+    _place(module, CO_MEMBER_ROW)
     result = enrich_opentargets(module, snapshot=SLICE)
     member_loci = _member_loci(module, SLICE / "data")
     by_key: dict[str, set[str]] = {}
     for locus, key in member_loci:
         by_key.setdefault(key, set()).add(locus)
-    shared = by_key["rs1800562"] & by_key["6:26072764:C:T"]
+    shared = by_key["rs1800562"] & by_key[CO_MEMBER_KEY]
     assert shared, "the two variants must share credible sets in the slice"
     keys_per_pair: dict[tuple[str, str], set[str]] = {}
     for row in result.locus_to_gene:
         keys_per_pair.setdefault((row.study_locus_id, row.gene_id), set()).add(row.variant_key)
-    both = {pair for pair, keys in keys_per_pair.items() if {"rs1800562", "6:26072764:C:T"} <= keys}
+    both = {pair for pair, keys in keys_per_pair.items() if {"rs1800562", CO_MEMBER_KEY} <= keys}
     assert {locus for locus, _gene in both} == shared & {r.study_locus_id for r in result.locus_to_gene}
     # The fact columns are the set's, whichever member asked: the two rows differ in `variant_key` only.
     for locus, gene in both:
@@ -531,7 +549,7 @@ def test_two_module_variants_in_one_set_each_get_its_rows_and_survive_the_round_
 
 def test_an_overlay_correction_of_a_pair_reaches_every_members_row(module: Path, tmp_path: Path) -> None:
     """The overlay keys on `(study_locus_id, gene_id)`, not on `variant_key`: a score is the set's fact."""
-    _append(module / "resolution.csv", [CO_MEMBER_ROW])
+    _place(module, CO_MEMBER_ROW)
     result = enrich_opentargets(module, snapshot=SLICE)
     keys_per_pair: dict[tuple[str, str], set[str]] = {}
     for row in result.locus_to_gene:
@@ -637,7 +655,7 @@ def test_rs646776_gets_rows_for_every_set_it_is_a_member_of(tmp_path: Path) -> N
         pytest.skip("the whole Open Targets snapshot is not provisioned on this machine")
     spec = tmp_path / "hfe"
     shutil.copytree(MODULE, spec)
-    _append(spec / "resolution.csv", [RS646776_ROW])
+    _place(spec, RS646776_ROW)
     cut = tmp_path / "cut"
     subset_snapshot(full, cut, [("1", 109275908, "C", "T")])
     data = cut / "data"
@@ -793,19 +811,17 @@ def test_a_row_with_no_alt_at_a_locus_of_two_alleles_carrying_its_rsid_is_withhe
     alleles = _locus_alleles(SLICE / "data", "8", 78193100, "C")
     assert alleles.height == 2 and all("rs35589214" in ids for ids in alleles["rs_ids"].to_list())
     # First lap with the allele stated, so the key has rows a withheld lap must not shorten.
-    _append(
-        module / "resolution.csv",
-        [
-            {
-                **LEAD_ROW,
-                "variant_key": "rs35589214",
-                "rsid": "rs35589214",
-                "chrom": "8",
-                "start": "78193100",
-                "ref": "C",
-                "alts": "T",
-            }
-        ],
+    _place(
+        module,
+        {
+            **LEAD_ROW,
+            "variant_key": "rs35589214",
+            "rsid": "rs35589214",
+            "chrom": "8",
+            "start": "78193100",
+            "ref": "C",
+            "alts": "T",
+        },
     )
     first = enrich_opentargets(module, snapshot=SLICE)
     kept = {
@@ -830,19 +846,17 @@ def test_a_sibling_stating_no_rsid_is_a_candidate_not_a_refusal(module: Path) ->
     alleles = dict(_locus_alleles(SLICE / "data", "6", 26091590, "G").select("alt", "rs_ids").iter_rows())
     assert sorted(alleles) == ["A", "T"]
     assert alleles["T"] == ["rs773443949"] and alleles["A"] == []
-    _append(
-        module / "resolution.csv",
-        [
-            {
-                **LEAD_ROW,
-                "variant_key": "rs773443949",
-                "rsid": "rs773443949",
-                "chrom": "6",
-                "start": "26091590",
-                "ref": "G",
-                "alts": "",
-            }
-        ],
+    _place(
+        module,
+        {
+            **LEAD_ROW,
+            "variant_key": "rs773443949",
+            "rsid": "rs773443949",
+            "chrom": "6",
+            "start": "26091590",
+            "ref": "G",
+            "alts": "",
+        },
     )
     result = enrich_opentargets(module, snapshot=SLICE, write=False)
     assert result.allele_unstated_withheld == ["rs773443949"]
@@ -857,19 +871,17 @@ def test_a_row_with_no_alt_and_an_rsid_no_allele_carries_is_not_in_the_release(m
     """Every allele at the locus carries another rsID: a definite no, the ordinary not-in-release answer."""
     alleles = _locus_alleles(SLICE / "data", "6", 26092913, "G")
     assert alleles.height >= 1 and all(ids and "rs7412" not in ids for ids in alleles["rs_ids"].to_list())
-    _append(
-        module / "resolution.csv",
-        [
-            {
-                **LEAD_ROW,
-                "variant_key": "6:26092913:G",
-                "rsid": "rs7412",
-                "chrom": "6",
-                "start": "26092913",
-                "ref": "G",
-                "alts": "",
-            }
-        ],
+    _place(
+        module,
+        {
+            **LEAD_ROW,
+            "variant_key": "6:26092913:G",
+            "rsid": "rs7412",
+            "chrom": "6",
+            "start": "26092913",
+            "ref": "G",
+            "alts": "",
+        },
     )
     result = enrich_opentargets(module, snapshot=SLICE, write=False)
     assert "6:26092913:G" in result.asked and "6:26092913:G" in result.not_in_release
@@ -879,19 +891,17 @@ def test_a_row_with_no_alt_and_an_rsid_no_allele_carries_is_not_in_the_release(m
 def test_a_row_with_neither_alt_nor_rsid_is_withheld_and_counted(module: Path) -> None:
     """A position alone is not an identity (`@rsid-not-per-allele`), even where the release holds one allele."""
     assert _locus_alleles(SLICE / "data", "6", 26092913, "G").height == 1
-    _append(
-        module / "resolution.csv",
-        [
-            {
-                **LEAD_ROW,
-                "variant_key": "6:26092913:G",
-                "rsid": "",
-                "chrom": "6",
-                "start": "26092913",
-                "ref": "G",
-                "alts": "",
-            }
-        ],
+    _place(
+        module,
+        {
+            **LEAD_ROW,
+            "variant_key": "6:26092913:G",
+            "rsid": "",
+            "chrom": "6",
+            "start": "26092913",
+            "ref": "G",
+            "alts": "",
+        },
     )
     result = enrich_opentargets(module, snapshot=SLICE, write=False)
     assert result.allele_unstated_no_rsid == ["6:26092913:G"]
@@ -980,20 +990,18 @@ def test_one_allele_listed_under_two_ids_is_one_candidate(module: Path, tmp_path
 
 def test_the_merged_rsids_current_number_matches(module: Path) -> None:
     """A row whose rsID dbSNP merged away is matched by `rsid_current`, the number the release states."""
-    _append(
-        module / "resolution.csv",
-        [
-            {
-                **LEAD_ROW,
-                "variant_key": "rs000merged",
-                "rsid": "rs1",
-                "rsid_current": "rs1800562",
-                "chrom": "6",
-                "start": "26092913",
-                "ref": "G",
-                "alts": "",
-            }
-        ],
+    _place(
+        module,
+        {
+            **LEAD_ROW,
+            "variant_key": "rs000merged",
+            "rsid": "rs1",
+            "rsid_current": "rs1800562",
+            "chrom": "6",
+            "start": "26092913",
+            "ref": "G",
+            "alts": "",
+        },
     )
     result = enrich_opentargets(module, snapshot=SLICE, write=False)
     assert "rs000merged" in result.allele_supplied
@@ -1020,20 +1028,18 @@ def test_a_row_whose_rsid_is_itself_a_pick_is_withheld(module: Path) -> None:
 def test_a_key_with_a_stated_allele_is_still_answered_beside_a_no_alt_row(module: Path) -> None:
     """A second, unanswerable row of a key does not take the key's stated allele down with it."""
     authored = enrich_opentargets(module, snapshot=SLICE, write=False)
-    _append(
-        module / "resolution.csv",
-        [
-            {
-                **LEAD_ROW,
-                "variant_key": "rs1800562",
-                "rsid": "",
-                "chrom": "6",
-                "start": "26092913",
-                "ref": "G",
-                "alts": "",
-                "locus_index": "1",
-            }
-        ],
+    _place(
+        module,
+        {
+            **LEAD_ROW,
+            "variant_key": "rs1800562",
+            "rsid": "",
+            "chrom": "6",
+            "start": "26092913",
+            "ref": "G",
+            "alts": "",
+            "locus_index": "1",
+        },
     )
     result = enrich_opentargets(module, snapshot=SLICE, write=False)
     assert result.allele_unstated_no_rsid == ["rs1800562"]
@@ -1120,19 +1126,17 @@ def test_an_author_corrects_the_supplied_allele_and_fills_a_withheld_site_throug
     the slice.
     """
     _blank_alts(module, "rs1800562")
-    _append(
-        module / "resolution.csv",
-        [
-            {
-                **LEAD_ROW,
-                "variant_key": "rs35589214",
-                "rsid": "rs35589214",
-                "chrom": "8",
-                "start": "78193100",
-                "ref": "C",
-                "alts": "",
-            }
-        ],
+    _place(
+        module,
+        {
+            **LEAD_ROW,
+            "variant_key": "rs35589214",
+            "rsid": "rs35589214",
+            "chrom": "8",
+            "start": "78193100",
+            "ref": "C",
+            "alts": "",
+        },
     )
     result = enrich_opentargets(module, snapshot=SLICE)
     assert result.allele_supplied == ["rs1800562"] and result.allele_unstated_withheld == ["rs35589214"]

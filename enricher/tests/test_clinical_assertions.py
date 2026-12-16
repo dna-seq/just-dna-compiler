@@ -22,6 +22,7 @@ from just_dna_enricher.cli import app
 from just_dna_enricher.clinvar import clinvar_dataset_label
 from just_dna_enricher.clinvar_build import review_stars
 from just_dna_format.assertions import ClinicalAssertionRow
+from just_dna_format.base import derive_variant_key
 from just_dna_format.layout import SOURCES_CSV, preferred_spelling
 from just_dna_format.sources import SourceRow
 from just_dna_format.vrs import derive_vrs_allele_id
@@ -31,6 +32,8 @@ _LICENCE_CSV = preferred_spelling(SOURCES_CSV)
 
 _RYR1_KEY = derive_vrs_allele_id("19", 38449938, "C", "T")
 _SICKLE_KEY = derive_vrs_allele_id("11", 5227002, "T", "A")
+#: An allele the archive fixture holds no record of, named by the module like the other two.
+_ABSENT_KEY = derive_vrs_allele_id("1", 999999, "A", "G")
 
 _YAML = """\
 schema_version: "1.0"
@@ -128,13 +131,17 @@ def _snapshot(
 
 
 def _spec(tmp_path: Path, *, build: str = "GRCh38", resolution: str | None = None) -> Path:
+    """The module, and a `resolution.csv` filed under the keys its rows carry on the build it declares."""
+    ryr1 = derive_variant_key(None, "19", 38449938, "C", "T", build=build)
+    sickle = derive_variant_key(None, "11", 5227002, "T", "A", build=build)
     spec = tmp_path / "spec"
     spec.mkdir(parents=True, exist_ok=True)
     (spec / "module_spec.yaml").write_text(_YAML.format(build=build), encoding="utf-8")
     (spec / "variants.csv").write_text(
         "chrom,start,ref,alts,genotype,state,conclusion,gene\n"
         "19,38449938,C,T,C/T,risk,Malignant hyperthermia susceptibility,RYR1\n"
-        "11,5227002,T,A,A/T,risk,Sickle-cell carrier,HBB\n",
+        "11,5227002,T,A,A/T,risk,Sickle-cell carrier,HBB\n"
+        "1,999999,A,G,A/G,risk,An allele ClinVar holds no record of,\n",
         encoding="utf-8",
     )
     (spec / "studies.csv").write_text(
@@ -145,8 +152,8 @@ def _spec(tmp_path: Path, *, build: str = "GRCh38", resolution: str | None = Non
         resolution
         or (
             "variant_key,rsid,chrom,start,ref,alts,genome_build,locus_index,source,status,fetched_at\n"
-            f"{_RYR1_KEY},rs118192172,19,38449938,C,T,{build},0,ensembl,resolved,\n"
-            f"{_SICKLE_KEY},rs334,11,5227002,T,A,{build},0,ensembl,resolved,\n"
+            f"{ryr1},rs118192172,19,38449938,C,T,{build},0,ensembl,resolved,\n"
+            f"{sickle},rs334,11,5227002,T,A,{build},0,ensembl,resolved,\n"
         ),
         encoding="utf-8",
     )
@@ -236,7 +243,7 @@ def test_an_allele_clinvar_has_no_record_for_gets_a_not_found_row(tmp_path: Path
         tmp_path,
         resolution=(
             "variant_key,rsid,chrom,start,ref,alts,genome_build,locus_index,source,status,fetched_at\n"
-            "1:999999:A,rs1,1,999999,A,G,GRCh38,0,ensembl,resolved,\n"
+            f"{_ABSENT_KEY},rs1,1,999999,A,G,GRCh38,0,ensembl,resolved,\n"
         ),
     )
     result = enrich_clinical_assertions(spec, clinvar_cache=_snapshot(tmp_path))
@@ -255,7 +262,7 @@ def test_a_coordinate_on_another_build_is_never_queried(tmp_path: Path) -> None:
     """
     spec = _spec(tmp_path, build="GRCh37")
     result = enrich_clinical_assertions(spec, clinvar_cache=_snapshot(tmp_path))
-    assert result.off_build == sorted({_RYR1_KEY, _SICKLE_KEY})
+    assert result.off_build == ["11:5227002:T:A", "19:38449938:C:T"], "no GRCh38 allele id off GRCh38"
     assert result.missing == [] and result.rows == []
     assert ASSERTION_GENOME_BUILD == "GRCh38"
 
@@ -474,7 +481,7 @@ def test_strict_reports_the_alleles_clinvar_does_not_have(tmp_path: Path) -> Non
         tmp_path,
         resolution=(
             "variant_key,rsid,chrom,start,ref,alts,genome_build,locus_index,source,status,fetched_at\n"
-            "1:999999:A,rs1,1,999999,A,G,GRCh38,0,ensembl,resolved,\n"
+            f"{_ABSENT_KEY},rs1,1,999999,A,G,GRCh38,0,ensembl,resolved,\n"
         ),
     )
     with pytest.raises(ClinicalAssertionError, match="no ClinVar record"):

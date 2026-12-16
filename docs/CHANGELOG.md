@@ -41,6 +41,30 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-16 — RM572: the frequency, ClinVar and Open Targets passes ask about the module's own variants only (a patch, for the first patch after 0.12.0)
+
+`frequencies`, `assertions` and `opentargets enrich` took their alleles from every row of `resolution.csv`. A hand-placed row
+whose variant no table names any more, which `enrich` now keeps (RM569), was therefore asked about on every run and got fact
+rows nothing in the module uses. The three passes now leave such a row out, by the rule the validator uses: a row is the
+module's when a table names its `variant_key` or its `rsid`.
+
+- **`opentargets enrich` no longer asks about a study's LD proxy** (`studies.csv` `proxy_rsid`). The other two never did. A
+  first run on a module with a proxy writes no Open Targets rows about it.
+- **`opentargets enrich` now refuses an invalid `pharm_variants.csv`, `haplotypes.csv`, `heteroplasmy.csv` or
+  `model_terms.csv`**, with `OpenTargetsError`, as the other two passes do with their own.
+- **No row already written is removed.** The validator names leftovers in `frequencies.csv` and `clinical_assertions.csv`; it
+  has no such check for the Open Targets tables yet (RM573).
+- **Re-running `opentargets enrich` on a module that already has rows about its LD proxy, or about a hand-placed variant no
+  table names, blanks that table's `dataset` in the licence table.** No later run answers those rows, so their release is
+  unknown, and one such row withholds the table's label (RM373). Delete the rows from `locus_to_gene.csv`,
+  `colocalisations.csv` and `consequences.csv`, and the next run states the release again.
+- A Catalog score term named by the rsID of an LD proxy is now placed through the proxy's row in the frequency pass. Before,
+  that row was out of its reach.
+- While a `variants.csv` row does not load, or no table names any variant, the passes ask about every row but a proxy's, as
+  before.
+
+No field, vocabulary member or warning code was added, and a compile reads nothing new.
+
 ## 2026-12-16 — RM569: `enrich` keeps a hand-placed row of a variant no table names, and names every row it drops (a patch, for the first patch after 0.12.0)
 
 A recorded `resolution.csv` row for a variant no table in the module names was left out of the next table `enrich` wrote,

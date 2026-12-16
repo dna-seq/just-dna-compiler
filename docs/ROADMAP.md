@@ -3551,7 +3551,7 @@ included, named with its locus and the present key, since the run asks about tha
 `test_leftover_resolution_rows.py`, where all but the two tests that assert silence fail on the code before.
 
 **Residuals** not built here: (1) `frequencies`, `assertions` and `opentargets enrich` ask about every row of
-`resolution.csv`, so a kept row's variant gets facts fetched that the compile then reports as orphans; (2) a full
+`resolution.csv`, so a kept row's variant gets facts fetched that the compile then reports as orphans: filed as RM572; (2) a full
 `--rederive` retires a licence row only a kept row's `authority` names, because no licence row is read off a kept row;
 (3) an unread `studies.csv` row hides its LD proxy from the run, so the proxy's machine placement is dropped and named as
 a variant no table names, where the validator withholds (RM564).
@@ -3645,6 +3645,38 @@ The `enrich` run and the validator both name the row, so the passes need say not
 on every run, so the two ship together, RM572 landing last. Two conditions. Every reader of `resolution.csv` is walked, `vrs`
 included, and one left as it is gets its reason in the residuals. A fact row an earlier run already wrote about such a variant is
 left in place: these passes merge, and the validator's `derived_row_orphan` already names it.
+
+**Built (2026-12-16, on `build/rm572`, over RM569).** `enrich.subjects.module_resolution_rows`, read by the three passes. Over
+the 18 reference examples it leaves out one row, the LD proxy of `longevity_studies`. What the build found:
+
+- **The Open Targets pass asked about LD proxies as well.** The entry above says all three passes left them out; that one never
+  had the filter RM331 gave the other two. It has now.
+- **The model-term lookup reads every row.** A Catalog score term is no subject of the module, and a hand placement may be
+  what places it, so the filter is on what is asked about and not on where a term is looked up. An LD proxy's row is in its
+  reach too now, which it was not before.
+- **Withheld when the variants are not known**: a `variants.csv` row that did not load, or no table naming any variant.
+- **The second condition holds for two of the three passes.** The rows stay everywhere; the validator names them in
+  `frequencies.csv` and `clinical_assertions.csv` and has no check over the Open Targets tables. Filed as RM573.
+- **A kept Open Targets row blanks its table's release label on the next run** (RM373's rule: no run answers it again), so a
+  module enriched before this patch loses the label until those rows are deleted. Tested both ways.
+
+The cut owes a `DERIVATION_RECORDS` entry for the three Open Targets tables: derived from nothing, a module with an LD proxy no
+longer gets rows about it.
+
+**Every other reader, walked, and why it is as it was.** The files that load the table are read off the code by a test
+(`test_every_reader_of_the_table_is_accounted_for`), which holds each one's reason; a new reader turns it red.
+- `vrs mint` stamps an id onto the file's own rows and writes no fact about a variant, so a kept row gets its id like any
+  other. An indel's takes a sequence read, once: a stamped row is not minted again.
+- `enrich` keeps or drops the row by name (RM569). Its reference check, mint, ClinVar cross-check and CIViC refutation are
+  handed the rows without it.
+- `civic_citations` starts from `variants.csv` and looks each variant up; `identifiers` looks a chromosome up by a module
+  variant's key; `litvar` skips a row whose rsID no table names.
+- `ld_pairs` looks a study lead's rsID up by its place. A kept row at that place with another rsID makes it ambiguous, and it
+  withholds, which is right while two rows of the file disagree.
+- The `gwas`, `literature`, `pubmind`, `gene_metrics` and `concordance` modules and the other CLI files name the table in text
+  or a message and load no row of it.
+
+**Residuals** RM573
 
 ## RM573 — the three Open Targets tables have no orphan check, so their rows about a variant the module dropped ship unnamed
 

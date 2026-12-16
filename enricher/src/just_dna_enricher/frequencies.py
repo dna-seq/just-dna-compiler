@@ -33,7 +33,7 @@ from just_dna_format.resolution import ResolutionRow
 from just_dna_format.vocab import population_sort_key
 
 from just_dna_enricher.enrich.outcome import EnrichmentError
-from just_dna_enricher.enrich.subjects import study_proxy_rsids
+from just_dna_enricher.enrich.subjects import module_resolution_rows
 from just_dna_enricher.gnomad import (
     FREQUENCY_DATASET_LABEL,
     FREQUENCY_GENOME_BUILD,
@@ -235,13 +235,12 @@ def _enrich_frequencies(
     resolution_rows = overlaid_input_rows(
         spec_dir, "resolution.csv", resolution_rows, error=FrequencyEnrichmentError
     )
-    # A study's LD proxy has a row only for the compiler's allele check (RM331); it is not one of the
-    # module's loci, so this pass does not ask about it or write a fact row the compile calls an orphan.
+    # Only the module's own loci are asked about: not a study's LD proxy (RM331), nor a kept hand placement
+    # of a variant no table names (RM572). The model terms below still look their places up in every row.
     try:
-        proxies = study_proxy_rsids(spec_dir)
+        module_rows = module_resolution_rows(spec_dir, resolution_rows)
     except EnrichmentError as exc:
         raise FrequencyEnrichmentError(str(exc)) from exc
-    resolution_rows = [row for row in resolution_rows if row.variant_key not in proxies]
 
     existing: dict[tuple, FrequencyRow] = {}
     if frequencies_path.exists():
@@ -251,7 +250,7 @@ def _enrich_frequencies(
         for row in rows:
             existing[merge_key(row)] = row
 
-    alleles, off_build = _alleles_from_resolution(resolution_rows)
+    alleles, off_build = _alleles_from_resolution(module_rows)
     try:
         models = model_frequencies(
             spec_dir, resolution_rows, None if offline else client, FrequencyEnrichmentError

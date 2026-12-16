@@ -17,6 +17,7 @@ from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import HeteroplasmyRow
 from just_dna_format.meta import MetaRow, parse_members
 from just_dna_format.pgx import HaplotypeRow, PharmVariantRow
+from just_dna_format.resolution import ResolutionRow
 from just_dna_format.scoring import ModelTermRow
 from just_dna_format.spec import StudyRow, VariantRow
 from just_dna_format.vrs import normalize_chrom, par_partner
@@ -228,15 +229,48 @@ def study_proxy_rsids(spec_dir: Path) -> frozenset[str]:
 
     `collect_subjects` admits a proxy last and dedupes, so a subject still carrying the `studies.csv`
     origin is one no table naming a module variant asked for. Its `resolution.csv` row exists for the
-    compiler's allele check alone, and a pass that reads `resolution.csv` as the module's own loci (the
-    frequency and clinical-assertion passes) leaves these rsIDs out, or it would spend requests on loci
-    the module does not annotate and write fact rows the compile reports as orphans. A proxy's rows are
-    keyed by the rsID itself (an rsID subject's `variant_key`), so a pass filters on `variant_key`, which
-    never drops a coordinate-authored module variant whose back-filled `rsid` happens to be the same.
+    compiler's allele check alone, so `module_resolution_rows` leaves it out of what a pass asks about. A
+    proxy's rows are keyed by the rsID itself (an rsID subject's `variant_key`), so a filter on
+    `variant_key` never drops a coordinate-authored module variant whose back-filled `rsid` is the same.
     """
     variants, _errors, _warnings = load_spec_variants(spec_dir)
     subjects = collect_subjects(spec_dir, variants, spec_genome_build(spec_dir))
-    return frozenset(s.rsid for s in subjects if s.origin == "studies.csv" and s.rsid)
+    return _proxy_rsids(subjects)
+
+
+def _proxy_rsids(subjects: Sequence[Subject]) -> frozenset[str]:
+    return frozenset(s.rsid for s in subjects if s.origin == _proxy_table and s.rsid)
+
+
+def module_resolution_rows(spec_dir: Path, rows: Sequence[ResolutionRow]) -> list[ResolutionRow]:
+    """The `resolution.csv` rows that place one of the module's own variants, in the order given.
+
+    **For a pass that asks a source about each row** (`frequencies`, `assertions`, `opentargets`). Two
+    kinds of row are in the table and are no locus of the module: a study's LD proxy (`study_proxy_rsids`,
+    RM331), and a row of a variant no table names any more, which `enrich` keeps when a person placed it
+    (RM569). Asking about either spends a request and writes a fact row the compile reports as
+    `derived_row_orphan`. `enrich` and the validator both name the second kind, so a pass says nothing.
+
+    A row is the module's when its `variant_key` or its `rsid` is one a subject carries: the validator's
+    rule (`ModuleSubjects.carries`) and `enrich`'s (`_leftovers`), and a test holds this one to the first.
+
+    **Withheld when the module's variants are not known**: a `variants.csv` row that did not load names a
+    variant nobody can read, and a module naming none leaves nothing to compare with. Every row but a
+    proxy's is then asked about, as the compiler's own orphan checks withhold (`loci_unknown`). The other
+    tables need no such arm, because `collect_subjects` raises on an invalid row of theirs.
+
+    Not for a lookup: a reader that only finds a coordinate in the table reads all of it, since a hand
+    placement is there to be found (a Catalog score term is no subject, `model_frequencies`).
+    """
+    variants, errors, _warnings = load_spec_variants(spec_dir)
+    subjects = collect_subjects(spec_dir, variants, spec_genome_build(spec_dir))
+    named = {name for s in subjects if s.origin != _proxy_table for name in (s.variant_key, s.rsid) if name}
+    # An absent variants.csv is an error to the loader and an ordinary PGx module here.
+    unreadable = bool(errors) and (Path(spec_dir) / _variant_table).exists()
+    if unreadable or not named:
+        proxies = _proxy_rsids(subjects)
+        return [row for row in rows if row.variant_key not in proxies]
+    return [row for row in rows if row.variant_key in named or row.rsid in named]
 
 
 #: An rsID as a member condition writes it: the stamped `variant_key` of an rsID-authored row is the rsID.

@@ -83,6 +83,8 @@ from just_dna_format.resolution import ResolutionRow
 from just_dna_format.snapshot import SnapshotRelease, is_whole_build, read_release
 from pydantic import BaseModel
 
+from just_dna_enricher.enrich.outcome import EnrichmentError
+from just_dna_enricher.enrich.subjects import module_resolution_rows
 from just_dna_enricher.key_compare import lane_compare
 from just_dna_enricher.licensing import (
     OPENTARGETS_TERMS,
@@ -467,6 +469,12 @@ def enrich_opentargets(
     resolution_rows = overlaid_input_rows(
         spec_dir, "resolution.csv", _existing(resolution_path, ResolutionRow), error=OpenTargetsError
     )
+    # Only the module's own loci are asked about: not a study's LD proxy (RM331), nor a kept hand placement
+    # of a variant no table names (RM572).
+    try:
+        resolution_rows = module_resolution_rows(spec_dir, resolution_rows)
+    except EnrichmentError as exc:
+        raise OpenTargetsError(str(exc)) from exc
     alleles, unstated, unsettled, off_build = _alleles(resolution_rows)
     # A row with neither an ALT nor an rsID names a position, not an allele: nothing is asked for it.
     no_rsid = sorted({entry[0] for entry in unstated if not entry[1]})
