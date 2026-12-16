@@ -41,6 +41,25 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-16 — RM569: `enrich` keeps a hand-placed row of a variant no table names, and names every row it drops (a patch, for the first patch after 0.12.0)
+
+A recorded `resolution.csv` row for a variant no table in the module names was left out of the next table `enrich` wrote,
+a `source=manual` one included, and nothing said so (S212, just-module-creator). Now, on a plain run, `--rederive` and
+`--rederive-subject` alike:
+
+- **A `source=manual` row stays**, every cell as recorded. The run says so each time it writes ("Kept in
+  resolution.csv: ..."), and no run removes one: delete it yourself if its variant is gone for good.
+- **Every other such row is dropped, as before, and the run names it** ("Left out of resolution.csv: ...").
+- A row filed under a key its variant no longer has in the module (a coordinate key, where a table now authors the rsID)
+  is dropped, a `manual` one included, and named with its locus and the present key, since two placements of one variant
+  could disagree.
+
+The kept row enters no check, count, minted id or licence row of the run, so a `strict` run never refuses over it. The
+validator's orphan warning keeps its code and its pinned phrase, "no table in this module names"; **its second sentence
+changed**, because it told an author to copy a `manual` row out first. **A re-enrich can now leave a module with a
+`resolution.csv` row, and a `manifest.derived` hash, that it would have lost before.** No field, vocabulary member or
+warning code was added, and a module with no such row is written byte for byte as before.
+
 ## 2026-12-16 — RM549: the compiler reference states both limits of a reverse-only copy's rsID record (docs only)
 
 COMPILER.md § reverse now says that a `live` dbSNP answer which reverse left out is judged again offline from the

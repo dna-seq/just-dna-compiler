@@ -867,8 +867,8 @@ def _cross_check_resolution(
 
     Every other check over this table asks about the rows an authored table names, so a row whose
     subject the author removed was read by nothing, and the compile hashed it into `manifest.derived`.
-    An `enrich` run that writes the table leaves such a row out and does not say so, `source=manual` ones
-    included (S212, RM569), so this is also the one warning an author gets before a hand placement is lost.
+    An `enrich` run that writes the table keeps such a row when it is `source=manual` and drops it
+    otherwise, naming both (S212, RM569), so a hand placement warns here until its author deletes it.
 
     **`authored` must be the module's subjects over the AUTHORED rows, with no resolution consulted**,
     or a table row vouches for itself (`@tautology-zero`): `module_subjects` widens positions through
@@ -900,7 +900,7 @@ def _cross_check_resolution(
         CodedWarning(
             "derived_row_orphan",
             f"resolution.csv places {len(orphans)} identity(ies) no table in this module names: {orphans}. "
-            f"The next `enrich` that writes the table drops them without saying so, so copy out a `source=manual` "
-            f"row you want to keep: no source gives it back. Otherwise delete them",
+            f"The next `enrich` that writes the table keeps a `source=manual` row and drops the others, naming "
+            f"both. Delete a `manual` one yourself if its variant is gone for good",
         )
     ]

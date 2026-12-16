@@ -3543,6 +3543,19 @@ named by the validator on every run and takes one deletion, while a dropped one 
 **Done when** the run above names both rows and rs4988235 is still in the file. A test runs it offline, and once more
 with `--rederive`.
 
+**Built (2026-12-16, on the `main` branch).** Both repairs, on a plain run, `--rederive` and a scoped one. A leftover
+`manual` row joins the table at the write (`_leftovers`, `enrich/orchestration.py`) and is in none of the run's checks,
+counts, ids or licence rows. Decided in the build: rows are judged one by one, so a `manual` locus beside a machine one
+stays and the machine one goes; and a row whose rsID the module now carries under another key is dropped, a `manual` one
+included, named with its locus and the present key, since the run asks about that subject. The done-when case is in
+`test_leftover_resolution_rows.py`, where all but the two tests that assert silence fail on the code before.
+
+**Residuals** not built here: (1) `frequencies`, `assertions` and `opentargets enrich` ask about every row of
+`resolution.csv`, so a kept row's variant gets facts fetched that the compile then reports as orphans; (2) a full
+`--rederive` retires a licence row only a kept row's `authority` names, because no licence row is read off a kept row;
+(3) an unread `studies.csv` row hides its LD proxy from the run, so the proxy's machine placement is dropped and named as
+a variant no table names, where the validator withholds (RM564).
+
 ## RM570 — the CIViC and PubMind legs ask about a right-shifted indel at its recorded spelling, so a record filed at the leftmost one reads as absent
 
 **Severity** medium · **Status** open — **a patch, decided, the first after 0.12** (RM518's residual, filed by the lead

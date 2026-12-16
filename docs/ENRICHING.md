@@ -21,9 +21,10 @@ For a score bound in `pgs.csv`, see [Bring in a published score](#bring-in-a-pub
 The chain is **first-hit-wins**, in this order:
 
 1. **What is already there.** A `resolution.csv` beside the spec is authoritative and never clobbered.
-   A `variant_key` it already covers is skipped entirely. That holds for variants the module still names:
-   a run that writes the table leaves out the rows of any other, a `source=manual` one included, and does
-   not say so today (RM569). Keep a copy of a hand placement before you take its variant out.
+   A `variant_key` it already covers is skipped entirely. That holds for variants the module still names.
+   For any other, a run that writes the table keeps a `source=manual` row, because no source can give a hand
+   placement back, and drops the rest; it names both (RM569). Delete the `manual` row yourself if its variant
+   is gone for good: no run removes it.
    **So an enricher upgrade that corrects a resolution does not reach a table you already have.** After
    one (RM251 and RM268 are two), run `just-dna-enricher enrich --rederive ./my_module`: it re-asks every
    subject, replaces what was answered, keeps rows it could not re-ask, and reports what changed.

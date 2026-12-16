@@ -944,7 +944,15 @@ coord but no rsid), runs a **first-hit-wins chain**, and writes/merges `resoluti
 `(variant_key, locus_index)`), stamping each row's `source`/`status`. The chain:
 
 1. **Existing / human rows** — a `resolution.csv` already beside the spec is authoritative and never
-   clobbered; a `variant_key` it already covers is skipped by the chain.
+   clobbered; a `variant_key` it already covers is skipped by the chain. **A row whose variant no table in
+   the module names any more** (by `variant_key` or `rsid`, an LD proxy counted as named) is kept when it is
+   `source=manual` and left out otherwise, by a plain run and by `--rederive` alike (RM569). The run names the
+   two apart before it commits, and the kept ones again on every later run, as the validator does
+   (`derived_row_orphan`). A row whose rsID the module now carries under another key is left out too, a `manual`
+   one included, and named with its locus and the present key, which is the one the run asks about. A kept row
+   reaches the file and nothing else in this run: no check, count, minted id or licence row reads it, and
+   `EnrichmentResult.rows` is the module's own rows without it. **The later passes do read it**: `frequencies`,
+   `assertions` and `opentargets enrich` ask about every row of the file.
 2. **Local cache** (offline) — `locations.resolve_ensembl_reference` locates a cache; `resolver.lookup_loci`
    runs the DuckDB lookups (`rsid → [loci]`, `pos → rsid`). Source `cache`. A failed core read raises
    `resolver.EnsemblReferenceUnavailable`. In `enrich`, the warning names the subjects, DuckDB's reason
@@ -7702,7 +7710,8 @@ asked to run continuously.
 
 What changed is what leaving a recorded row alone risks, and the answer is now **nothing**. A
 curator's correction to a covered derived table lives in `overrides.csv`
-beside the spec, not inside the sidecar; the compiler applies it on every build. So every derived file
+beside the spec, not inside the sidecar; the compiler applies it on every build. (A `source=manual` row of
+`resolution.csv` is the exception: it is a person's, a re-run keeps it, and deleting the file loses it.) So every derived file
 this tier writes is a pure build product, hand-editing one is not expected, and `rm` plus a re-run —
 the crude form of a full re-derivation — costs nothing. Each writer's docstring says so at the point a
 reader outside this repo actually meets it.

@@ -2541,8 +2541,8 @@ published, which is the honest answer rather than a winner picked from an identi
 deliberately, not skipped.
 
 derived_row_orphan (the resolution arm, RM422, 0.8.3): resolution.csv places {n} identity(ies) no table
-in this module names: {orphans}. The next `enrich` that writes the table drops them without saying so,
-so copy out a `source=manual` row you want to keep: no source gives it back. Otherwise delete them.
+in this module names: {orphans}. The next `enrich` that writes the table keeps a `source=manual` row and
+drops the others, naming both. Delete a `manual` one yourself if its variant is gone for good.
 ```
 
 Every `derived_row_orphan` arm, and `study_variant_orphan`, withholds while a table it reads the module's
