@@ -25,7 +25,13 @@ Open, in order:
      branch, as is `patches-after-0.12`). RM570 edits `orchestration.py` and `emitted_texts.py` too: replay after it lands,
      then rerun the suite. At the replay, name RM572 in RM569's residual (1) in ROADMAP. S212's reporter
      (just-module-creator) is told when the release is out. The cut owes a `DERIVATION_RECORDS` entry for it.
-   - **RM572** filed (b0199c3f), RM569's residual, a patch proposed, waits on the pm's sizing.
+   - **RM572, built 2026-12-16** (66cd3573 on `build/rm572`, over RM569, `.worktrees/rm572`, not pushed), a patch sized by the
+     pm, lands last, after RM569. Full suite: 10506 passed, 1 failed, a fixture fixed in the commit; that file rerun green, the
+     whole suite not rerun since. **Owed: tell lead and pm** (topic `RM572`): the validator names leftovers in two of the three passes'
+     tables only (RM573, to size), and a kept Open Targets row blanks its table's release label on a re-run.
+   - **S213 to S215 answered 2026-12-16** (just-dna-registry), RM574 and RM575 filed, RM378's unpark condition noted. The document tests
+     had not finished when this was committed: run `schema/tests`, then push. **Owed: tell** the registry's correspondence seat
+     (650688473), and the pm (sizing RM573 to RM575, placing RM378).
    - Once RM344 is in: duckdb 2 may enter the lock. At the publish: tell every consumer (the liaison part's item 4).
 2. **The merge is done** (2026-12-16): 84a486fc, 43cdc9ff, 6928f4c9 (phase 3, D20), triage retired in 782e4924. Owed only:
    the lead's and the pm's primings still name the old seats (LEAD.md 23, 34, 47 to 55; PM.md 34), theirs to edit, told

@@ -1606,6 +1606,11 @@ entry waits on exists now; the shape it would build does not, so the entry stays
 
 **Parked, the pm (2026-11-05)**, out of `ROADMAP_0_9.md`, under the maintainer's rule that a minor takes the zones they name and nothing by default ("'Auto-next minor' was a policy when we didn't have a dedicated decision maker for this"). It reached 0.9 by the pm's placement of 2026-11-05 (below). **Unparks when** a consumer needs to tell apart refusals that RM377's two phrases do not cover, when a scope the maintainer highlights touches it, or when the roadmap is empty.
 
+**The first condition was met on 2026-12-16 (S213, just-dna-registry), for the pm to place.** A host that validates before it
+enriches cannot tell a bound PGS score whose terms are not fetched yet from any other error, and that refusal is in both
+modes, outside RM377's two phrases. Its phrase is published since (COMPILER.md, *The refusal the PGS terms pass clears*), which
+is what the reporter asked for until codes ship, so nothing waits on the placing.
+
 **0.9, placed 2026-11-05 by the pm.** 0.8 is the work already built, the fixes already chosen and longevitymap v2, and "the rest goes to 0.9" (the maintainer, 2026-11-03). RM378 is new, its code vocabulary is permanent within the major once shipped, and it has two open design questions, so it is not added to a release at its cut. RM377 already gives the reporter the two phrases it needs today. The maintainer can still take it into 0.8.
 
 **Severity** low · **Status** open — **a minor, parked** (placed by the pm on 2026-11-05; triage proposed 0.8) ·
@@ -3651,6 +3656,56 @@ variant is the resolution arm's, about its row in `resolution.csv`.
 **Proposed:** one arm for the three tables, warning-only in both modes as the others are, matched on `variant_key` against
 `ModuleSubjects.carries` as the GWAS arm is (with the `rsid` too where the table has that column), withheld on
 `loci_unknown` (RM564) and reported once per table with a count. The code exists, so no vocabulary member is added.
+
+## RM574 — materializing a bound Catalog score has no size limit, and the frequency pass then asks gnomAD about every term
+
+**Severity** low · **Status** open — **a minor, proposed** (S214, just-dna-registry, filed by correspondence 2026-12-16) · **Owner** enricher (`catalog_terms.py`, `model_frequencies.py`, `enrich`'s and `enrich_frequencies`' signatures) · **Motivating case** S214 in CONSUMER_SUGGESTIONS_HISTORY.md · *related* RM542, RM551, RM552, RM566
+
+`catalog_terms._read_file` keeps one `CatalogScoreTermRow` per line of the scoring file in a list, and nothing on the path reads
+the record's `variants_number` or takes a limit. Genome-wide scores are ordinary in the Catalog: the reporter counted 93 of the
+first 750 scores its API lists with over a million variants, PGS000333 with 6,606,785.
+
+**Reproduced**, 2026-12-16, on made-up rows. Reading: 25,000 rows peak at 50 MB and 50,000 at 100 MB, so the cost is linear, about
+2 KB a row (the reporter measured the same on 200,000), and 6.6 million rows come to about 13 GB. The frequency pass, with a
+recording client: 1,000 Catalog terms, none placed, cost 150 requests and 3,000 lookups, because an unplaced term is asked by
+its rsID and then with its two alleles in either order. At gnomAD's 10 requests a minute that is three times the reporter's
+estimate: about 69 days for PGS000333.
+
+**What a host can do today** (the reporter's, read and not run here): pass a `pgs_client` whose `download_scoring_file` raises
+`PgsCatalogError` over a cap. The score is then `unverifiable` with that reason and no row is written. It bounds neither the
+frequency pass nor a table that arrives already filled.
+
+**Proposed:** a limit the host passes, in two places, because they are two costs.
+1. **The terms pass:** a maximum number of terms per score, refused by name and never truncated (a part of a score is another
+   score). Checked against the record before the download, and again while reading, since PGS000028 has more rows than its
+   `variants_number` says. `expression.py`'s `max_rows` (RM566) is the precedent for the words.
+2. **The frequency pass:** the same kind of limit on the term alleles it adds, or the terms left out of it unless asked for. A
+   run over the limit says how many it did not ask about: nobody asked is not absent (`@unreachable-not-absent`).
+
+**Open for the sizing:** whether there is a default limit (a run that works today would start to refuse) or only the parameter,
+and whether RM551's cache lane changes the first number, since a local parquet costs the read and not the fetch.
+
+**Residuals** none yet.
+
+## RM575 — `ClinVarDraftResult` carries no withheld counts, so a caller reads how many citations were left out from a sentence
+
+**Severity** low · **Status** open — **a minor, proposed** (S215, just-dna-registry, filed by correspondence 2026-12-16) · **Owner** enricher (`clinvar_draft.py`) · **Motivating case** S215 in CONSUMER_SUGGESTIONS_HISTORY.md · *related* RM495, RM494
+
+The ClinVar drafter counts four kinds of citation it does not write or cannot judge: assertion-method links, links whose role the
+snapshot does not give, links over `--max-citations`, and ids that are no PMID. The counts live on the private `_StudyDraft` and
+reach a caller only inside `warnings`. The CIViC, PubMind, MITOMAP and STRchive results each carry `withheld: dict[str, int]`;
+`ClinVarDraftResult` has `reports`, `warnings`, `skipped` and `panel_provenance` (read off the class, 2026-12-16).
+
+**Proposed:** the same `withheld` field, keyed by a declared set of reasons with every member present, so a zero is a measured zero
+(`CIVIC_WITHHELD_REASONS` and `PUBMIND_WITHHELD_REASONS` are the shape).
+
+**What the build has to keep apart:**
+- **A link of unknown role is written, not withheld.** It belongs in a count of its own beside `withheld`, as the reporter asks, or
+  the field would say rows were left out that are in the file.
+- **A snapshot without roles cannot say that zero links were assertion methods.** That member is then unknown and not 0.
+- **A snapshot with no citations table** asked about none: no counts at all, rather than four zeros.
+
+**Residuals** none yet.
 
 # Not format scope
 
