@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 21:52 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 21:59 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -31,13 +31,17 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **Acceptance queue, running detached since 21:46** (it survives a `/clear`): `data/interim/lead/accept-queue.sh 013-rm563 013-rm536 013-rm539`, log beside it, each result in the
     worktree's `data/interim/accept.out`. It ends with `compare-builds.py` for RM536 (`data/interim/compare.out`). Green → merge into `0.13`, push, CI by hand.
   - **RM563** ae8c38a8 and **RM536** 382fcf38: reviewed, committed, pushed on `build/013-*`, read against the Constitution. RM536 corrects a derivation, so the cut owes it a `DERIVATION_RECORDS` entry (P3).
-  - **RM539** (`build/013-rm539`), built, uncommitted. Source diff and report read, sound; its tests and documents are still to read. Four of our 24 examples warn. Its Residuals name follow-ups with no item: file them
-    (`.claude/file-item.py`), the two reverse cases held by strict expected failures first.
+  - **RM539** e0921cb2 on `build/013-rm539`: reviewed whole, committed, pushed; its touched suites pass, the full acceptance is the queue's. Residuals reproduced on the real path, **not yet filed** (`.claude/file-item.py`, then
+    write each number into RM539's Residuals and the two strict expected failures' reason): (a) reverse drops a placement filed only under a study's lead rsID, or under a key spelled `RS…`; (b) with such a placement `study_variant_orphan`
+    calls a matching study an orphan, and the weights row loses the study's `effect_unit` (a wrong derived value, not wording); (c) `RS…` as a resolution key: the variant stays unplaced ("not in the resolution table"), against D5;
+    (d) two copies of `resolution.csv` also print "No resolution.csv … injected" beside the collision error. Look for an existing item first.
   - **RM541** (`build/013-rm541`), on Codex, in its last checks at 21:46: `/tmp/claude-1000/-data-sources-just-dna-compiler/e939c16b-5884-48de-943b-5c4334d16293/scratchpad/rm541-out/`. Unreviewed.
-  - **Two briefs written and held for the pm** (asked 2026-12-16, 650884236; briefs in `data/interim/lead/briefs/`):
-    - `rm511-512-item.md`: RM512's `strict` refusal would stop modules 0.12 accepts (P3). Default: warn in both modes, the refusal queued for 1.0. Item 4 and item 8 of the brief then change.
-    - `rm507-531-item.md`: **its item 2 is wrong as written.** CONSUMING.md documents `resolution_loci` as located answers and unpacks every entry, so a miss may not go in it. Default: a new nullable
-      parquet column, which moves every module's digest. Rewrite items 2 and 3, and take out the builder's leave to choose the place. RM511 and RM531 need no answer and can be built alone.
+  - **Two briefs to rewrite, then start** (`data/interim/lead/briefs/`). The pm answered both, 2026-12-16, in ROADMAP's RM507 and RM512 entries; asked to commit them (650888525). Once they are on `main`, merge `main`'s docs into
+    `0.13` before `prepare`, or the builders read the old entries.
+    - `rm511-512-item.md`: outside `variants.csv` it warns (`rsid_ambiguous`) in both modes and `strict` still compiles; the sentence names the table and the 1.0 refusal. Items 4 and 8, the tests and the INTEGRATION "starts to refuse" bullet change.
+    - `rm507-531-item.md`: a field on the manifest's `compilation`, no parquet column, no digest moves (checked: `Compilation` ignores unknown keys). It maps each `not_found` rsID to its history release, null for a snapshot miss, so
+      item 4 is in scope; add the manifest model and `REVERSE_MANIFEST_RECONSTRUCTED` to its files; sorted keys; tests compare the field and the sentences, never digests.
+    - RM402 closes as superseded by RM401 (the pm): this seat moves the records, after the pm's commit.
     - Start at most two Codex builds at once: `codex-build.sh prepare NAME 0.13`, `brief WT ITEM RELEASE=0.13.0 BRANCH=0.13 CLASS=minor ROADMAP=docs/ROADMAP.md DATE=… PARALLEL=2`, `run`.
   - **Then, grouped by the files they share:** RM513 (after RM536, same function); RM521 + RM522 + RM575 (ClinVar; RM575's entry is on `main` only, so merge `main`'s docs into `0.13`
     first); RM523 + RM527; RM528 + RM529; RM506; RM558's field; RM557; **RM509 last**: about 35 call sites of `LaneResolver.__call__`, in the files the others edit.
