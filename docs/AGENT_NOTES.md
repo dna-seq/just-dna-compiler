@@ -3346,7 +3346,8 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   sample** — a `LIMIT 5000` sample is clustered on one contig where row-group statistics prune the
   OR-chain, and the first measurement therefore read ~1×. **Guard the plan, not the clock**:
   `test_query_shapes.py` asserts `EXPLAIN` contains a hash join, and separately times both shapes in
-  one process so a slow runner moves both numbers together.
+  one process so a slow runner moves both numbers together (the joined one at its best of three: a single stall
+  on a CI runner took a 20-fold margin to 4.9 and turned `main` red on a docs-only commit, 2026-12-16).
 
 - `@default-arg-before-setup` — **`_cache_dir` loads the `.env` itself, and that one ordering fixed three reports (0.5.2).**
   `_resolve_parquet_cache` calls `load_env()` inside itself, but each `resolve_*_reference` passed

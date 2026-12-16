@@ -7,7 +7,8 @@ of the reference and the cost grows with `alleles × rows`. On the real 4.4M-rec
 88 s for 5,000 alleles against 0.21 s joined, and a 297-gene panel simply never finished.
 
 Every timing assertion here is **relative** — the OR-chain shape is measured in the same test, on the
-same machine, against the same data — so a slow or loaded runner moves both numbers together. The
+same machine, against the same data — so a slow or loaded runner moves both numbers together. A stall
+moves only one, so the joined shape is timed at its best of three: a regression is slow every time. The
 structural assertion (the plan contains a hash join) carries the invariant on its own and does not
 depend on the clock at all.
 """
@@ -135,13 +136,16 @@ def test_clin_sig_lookup_beats_the_or_chain_by_an_order_of_magnitude(tmp_path: P
     chained = _or_chained_clin_sig(reference, alleles)
     chained_seconds = time.perf_counter() - start
 
-    start = time.perf_counter()
-    joined = clinvar.lookup_clin_sig(reference, alleles)
-    joined_seconds = time.perf_counter() - start
+    attempts: list[float] = []
+    for _ in range(3):
+        start = time.perf_counter()
+        joined = clinvar.lookup_clin_sig(reference, alleles)
+        attempts.append(time.perf_counter() - start)
+    joined_seconds = min(attempts)
 
     assert len(joined) == len(alleles) == len(chained)
     assert joined_seconds * 5 < chained_seconds, (
-        f"the joined lookup took {joined_seconds:.3f}s against the OR-chain's {chained_seconds:.3f}s "
+        f"the joined lookup took {joined_seconds:.3f}s at best against the OR-chain's {chained_seconds:.3f}s "
         f"— the quadratic shape is back"
     )
 
