@@ -2853,6 +2853,14 @@ alone leaves two loci non-False, as RM449 lets the witnessed spelling decide a m
 the deletion locus; without it nothing is placed; the duplication's rows are never placed on the deletion. RM533's
 carrier rows (spelling C, `A/ATCT` and `A/A`, decided by the pm) wait on this item and on RM537.
 
+**Built (2026-12-16, on the `0.13` branch).** Positional rows that state an allele now use RM449's
+witness when hosting leaves several candidates. A unique remaining locus fills the row after the
+authored-coordinate checks. Validation and compilation count the fills per table and name both
+spellings. Heteroplasmy bands and ambiguous placements keep their existing joinability diagnosis.
+Positional rows keep their authored keys, so there is no expansion for another coordinate row to claim.
+
+**Residuals** none.
+
 ## RM539 — a `variants.csv` variant no `studies.csv` row names compiles with no finding, so an ungrounded variant ships silently
 
 **Severity** medium · **Status** open — **a minor, 0.13**, decided (desk #694's answer, D2, 2026-12-12; placed by the
