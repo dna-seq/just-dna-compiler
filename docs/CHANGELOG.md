@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-16 — RM321: the flags description explains what reserving a tag means (a patch, for the first patch after 0.12.0)
+
+`describe_table` and the `variants.csv` reference now describe the reserved flags as labels whose names
+are held for future use. Authors can use other labels too. The compiler lists those in its INFO note.
+The `phased` column in `weights.parquet` records the separator in the authored genotype.
+
 ## 2026-12-16 — RM312: the CLI test reproduces a wrapped diagnostic at any terminal width (a patch, for the first patch after 0.12.0)
 
 The test supplies a 76-character relative filename and checks the rendered error box is 80 columns

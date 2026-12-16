@@ -481,7 +481,13 @@ reader added later forces someone to edit the description.
 a corpus. The longevitymap KL-VS×APOE4 case is a candidate corpus entry there, not a reason to build
 it here.
 
-**Residuals** none yet.
+**Built (2026-12-16, on the `main` branch).** The field description, registry comment and schema
+reference now explain that the names are reserved for future use. A three-tier source walk accounts
+for the registry references and exact tag literals, including the parquet column that preserves
+genotype phase. Tags still travel with the row and a `meta.csv` member condition can select one by
+tag. Assigning a built-in meaning to a tag stays outside this patch.
+
+**Residuals** none.
 
 ## RM344 — a `.duckdb` Ensembl cache written by duckdb 2.0 crashes a 1.x enricher instead of falling back to the parquet beside it
 
