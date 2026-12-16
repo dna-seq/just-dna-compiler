@@ -89,6 +89,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("civic_build", "CIViC disease label(s) map to more than one DOID"),
     Text("civic_citations", "studies.csv could not be read"),
     Text("civic_citations", "CIViC snapshot at"),
+    Text("civic_citations", "CIViC citation mapping was incomplete", "test_rm570_every_spelling.py"),
     Text(
         "civic_citations",
         "No authored row maps onto a CIViC variant and no --variant-id was given, so CIViC's API was "
@@ -110,6 +111,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "civic build --release <date>`, or point at one with $JUST_DNA_CIVIC_CACHE. Nobody-asked is "
         "not the same as the source having nothing.",
     ),
+    Text("civic_draft", "possible second spelling", "test_rm570_every_spelling.py"),
     Forwarded("civic_draft", "_withheld_warnings(result.withheld, contested_names, unread)"),
     Forwarded("civic_draft", "_refuted_warning(result.refuted_beside_claim, result.refutation_basis)"),
     Forwarded(

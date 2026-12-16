@@ -34,6 +34,7 @@ objection to a drafter and it is correct: a filter whose scope is narrower than 
 removed. The snapshot already counted the somatic majority; this counts what it withholds on top.
 """
 
+import csv
 import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -41,12 +42,15 @@ from pathlib import Path
 
 import duckdb
 from just_dna_compiler.draft import DraftReport, PartialRow, append_partial_rows
+from just_dna_format.alleles import trim_allele
+from just_dna_format.keys import cell_key
 from just_dna_format.snapshot import SnapshotRelease, read_release
 from just_dna_format.spec import StudyRow, VariantRow
-from just_dna_format.spelling import gene_key
+from just_dna_format.spelling import fold_chrom, gene_key
 from just_dna_format.vrs import UnsupportedBuildError, refget_accession
 
 from just_dna_enricher.civic_build import CIVIC_PARQUET
+from just_dna_enricher.civic_identities import CIVIC_NAME_IDENTITIES
 from just_dna_enricher.civic_refutation import CIVIC_REFUTES
 from just_dna_enricher.clingen_allele import ClingenAlleleClient, anchor_indel
 from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
@@ -56,7 +60,15 @@ from just_dna_enricher.lane_io import is_directory, readable_file
 from just_dna_enricher.licensing import CIVIC_TERMS, CLINGEN_ALLELE_REGISTRY_TERMS
 from just_dna_enricher.locations import resolve_civic_reference
 from just_dna_enricher.resolver import _typed_rows_connection
-from just_dna_enricher.sequences import SequenceProxy, _left_align, held_by_one_run
+from just_dna_enricher.sequences import (
+    SequenceProxy,
+    _Allele,
+    _event_spellings,
+    _indel_payload,
+    _left_align,
+    _WindowReader,
+    held_by_one_run,
+)
 from just_dna_enricher.verification import examples
 
 #: This provider's registry entry — `match_on`, table and kind, held once (RM228).
@@ -381,6 +393,10 @@ def identity_refused_by_model(cells: dict) -> str | None:
 #: The same five columns `clinvar_draft` uses, with empty cells comparing as empty.
 _MATCH_ON: tuple[str, ...] = _PROVIDER.match_on
 
+#: The cells of that key that spell the allele, which an indel may state several ways (RM570). Derived from
+#: the registry's key, never listed beside it.
+_SPELLING_COLUMNS: tuple[str, ...] = tuple(col for col in _MATCH_ON if col != "rsid")
+
 
 def trait_curie(doid: str | None) -> str | None:
     """CIViC's bare Disease Ontology number as an ontology CURIE, or `None`.
@@ -588,6 +604,103 @@ def _needs_the_registry(row: dict) -> bool:
     return not (row.get("rsid") or "").strip() and row.get("chrom") is None
 
 
+def _draft_locus(cells: Mapping[str, object]) -> _Allele | None:
+    chrom = fold_chrom(str(cells.get("chrom") or "").strip())
+    start = str(cells.get("start") or "").strip()
+    if not chrom or not start.isdecimal():
+        return None
+    return (
+        chrom,
+        *trim_allele(
+            int(start),
+            str(cells.get("ref") or "").strip().upper(),
+            str(cells.get("alts") or "").strip().upper(),
+        ),
+    )
+
+
+def _could_share_repeat(
+    first: _Allele, second: _Allele, recorded: Mapping[_Allele, tuple[_Allele, ...]]
+) -> bool:
+    """Without the intervening bases only the edit length, position and payload rotation can be tested."""
+    # For a moved identity the table already establishes both ends of the repeat.
+    for known, candidate in ((first, second), (second, first)):
+        bounds = recorded.get(known)
+        if bounds and not bounds[0][1] <= candidate[1] <= bounds[-1][1]:
+            return False
+    ordered = sorted((first, second), key=lambda locus: locus[1])
+    edits: list[tuple[int, str]] = []
+    for locus in ordered:
+        _, pos, ref, alt = locus
+        payload = _indel_payload(locus)
+        if not payload:
+            return False
+        edits.append((pos + int(ref[0] == alt[0]), payload))
+    (left, a), (right, b) = edits
+    if a[0] != b[0] or len(a) != len(b):
+        return False
+    bases = a[1:]
+    offset = (right - left) % len(bases)
+    if bases[offset:] + bases[:offset] != b[1:]:
+        return False
+    # A right-hand prefix anchor is itself one of the traversed repeat bases.
+    _, _, ref, alt = ordered[1]
+    return right <= left or ref[0] != alt[0] or ref[0] == bases[offset - 1]
+
+
+def _match_existing_indels(
+    path: Path, partials: Sequence[PartialRow], read_window: _WindowReader
+) -> list[str]:
+    """Borrow an existing row's spelling for the append key, leaving the authored row untouched."""
+    if not path.is_file():
+        return []
+    existing: dict[tuple[object, ...], dict[_Allele, dict[str, str]]] = {}
+
+    def group(cells: Mapping[str, object], locus: _Allele) -> tuple[object, ...]:
+        # The other match_on cells must still agree under the compiler's comparison.
+        return (
+            locus[0],
+            len(locus[2]) - len(locus[3]),
+            *(
+                cell_key(VariantRow, col, str(cells.get(col) or "").strip() or None)
+                for col in _MATCH_ON
+                if col not in _SPELLING_COLUMNS
+            ),
+        )
+
+    with path.open(encoding="utf-8", newline="") as handle:
+        for row in csv.DictReader(handle):
+            locus = _draft_locus(row)
+            if locus is not None and _indel_payload(locus):
+                existing.setdefault(group(row, locus), {}).setdefault(locus, row)
+
+    recorded = {
+        key: identity._recorded_spellings()
+        for identity in CIVIC_NAME_IDENTITIES
+        if identity.former_spelling
+        for key in identity._recorded_spellings()
+    }
+    possible: list[str] = []
+    for partial in partials:
+        locus = _draft_locus(partial.cells)
+        if locus is None or not (candidates := existing.get(group(partial.cells, locus))):
+            continue
+        keys = [locus]
+        reason = None
+        if locus not in candidates:
+            keys, reason = _event_spellings(locus, read_window)
+            if reason:
+                keys = list(recorded.get(locus, (locus,)))
+        match = next((candidates[key] for key in keys if key in candidates), None)
+        if match is not None:
+            for column in _SPELLING_COLUMNS:
+                partial.cells[column] = match[column]
+        elif reason and any(_could_share_repeat(locus, other, recorded) for other in candidates):
+            chrom, pos, ref, alt = locus
+            possible.append(f"{chrom}:{pos} {ref}>{alt}")
+    return list(dict.fromkeys(possible))
+
+
 def draft_panel_from_civic(
     spec_dir: Path,
     genes: Sequence[str] = (),
@@ -765,6 +878,12 @@ def draft_panel_from_civic(
         error=CivicDraftError,
     )
     if variant_partials:
+        possible = _match_existing_indels(spec_dir / "variants.csv", variant_partials, read_window)
+        if possible:
+            result.warnings.append(
+                f"{len(possible)} indel(s) each have a possible second spelling in an existing row. "
+                f"The reference window could not establish sameness: {examples(possible)}"
+            )
         result.reports.append(
             append_partial_rows(
                 spec_dir, "variants.csv", variant_partials, dry_run=dry_run, before_commit=commit_licence

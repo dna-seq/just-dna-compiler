@@ -41,6 +41,19 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-16 — RM570: CIViC and PubMind find an indel at every anchored spelling (a patch, for the first patch after 0.12.0)
+
+This is a corrected derivation. A re-run can change `clin_sig_concordance.csv` and
+`clin_sig_authority_calls.csv`, their compiled parquets, and the associated source attribution in
+`sources.csv`. The CIViC refutation and citation currency checks can change their findings and
+detail in `verification.json`. A record at the module's spelling still answers offline. A miss
+there is reported as incompletely checked when the run could not read through the repeat.
+
+A rebuilt CIViC snapshot writes the leftmost GRCh38 alleles to `data/civic.parquet` for fourteen
+curated names covering thirteen events. New panel drafts can therefore write different coordinates
+in `variants.csv`, and `civic citations` can append previously missed papers to `studies.csv` at
+the module's own coordinate. Drafting over an older module recognizes its existing spelling.
+
 ## 2026-12-16 — `v0.12.0`: format, compiler, enricher 0.12.0 (a minor, the `0.12` branch)
 
 **Cut on 2026-12-16** from `cut/0.12`, after main's patches through RM565 were merged in.

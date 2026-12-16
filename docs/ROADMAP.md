@@ -3575,6 +3575,19 @@ pair (`1:1014263 AC>A`, `1:1014264 CC>C`, PVID497279) and a real CIViC one (`3:1
 offline miss is named; and drafting again over a module that holds a right-shifted row does not add its event a second
 time. The tables that move are declared as a corrected derivation.
 
+**Built (2026-12-16, on the `main` branch).** Both CIViC legs and the PubMind concordance leg pool
+answers across the spellings of each target indel and keep the module's subject key. A miss at the
+only spelling a run could ask is counted separately with its reason. Fourteen curated entries now
+record the leftmost spelling and retain the former one. A second panel draft recognizes an existing
+row in either direction, with a reference or with the recorded pair.
+
+**Residuals** The lead owes the CIViC snapshot rebuild and publication after merge. The cut owes the
+versioned `DERIVATION_RECORDS` entry. Without a readable window or a recorded pair, a possible
+duplicate is reported and the new partial is appended. The probe's 1,591 PubMind records with a
+reference mismatch and four records anchored after the event remain outside the spelling lookup.
+ClinVar retains RM518's lookup rules. Injecting the run's reader into the clinical-assertion pass
+remains RM523.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

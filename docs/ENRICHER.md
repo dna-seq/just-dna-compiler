@@ -3293,6 +3293,14 @@ procedure is written down in `docs/probes/CIVIC_IDENTITY_PROTOCOL.md`, and the b
 The one identity **not** adopted is `TP53 R72P`: it resolves to the *reference* allele
 (`g.7676154G=`), and `ref == alt` is not a variant row.
 
+For the first patch after 0.12.0 (RM570), hand-placed indels use their leftmost GRCh38
+spelling. `CivicNameIdentity.former_spelling` holds the former `(chrom, start, ref, alt)` on
+each moved entry and defaults to `None`. When drafting again, `draft_panel_from_civic`
+uses the run's sequence to recognize an existing row at another spelling. With no readable
+window the two spellings on a moved identity still establish a match in either direction.
+The partial takes the existing row's spelling for the append check. If neither route settles
+a possible match, the report names the indel and the partial goes through the usual append.
+
 **Each curated identity is keyed to the exact name it was read from**, and lands in one of four
 counted states in `release.json` — `applied`, `superseded` (CIViC now publishes one of its own; the
 source always wins, and this is also the cheapest currency signal there is), `renamed`, `absent`. The
@@ -3357,6 +3365,15 @@ CIViC rests on a *submitted* rebuttal: both accepted refutations in the whole da
 nothing at all (`probes/CONTRADICTION_CORPORA.md`). So on the `accepted` basis this class is empty by
 construction, and `findings: 0` without the basis beside it would read as clear water.
 
+In `compare_refutations(..., read_window=None)`, a GRCh38 reader taking 1-based inclusive
+`(chrom, start, end)` lets each target ALT reach every spelling of its indel. The findings
+quote the evidence ids once and carry the module's subject key. With an unreadable window or a
+repeat that exceeds it, the recorded spelling still answers if it has a record.
+`RefutationComparison.not_fully_asked` counts the rows with an inconclusive miss and
+`RefutationComparison.not_fully_asked_keys` names them.
+`RefutationComparison.not_fully_asked_reasons` pairs each key with its reason. The `published_refutation` detail in
+`verification.json` gives the reason and example keys. Only complete misses enter `unmatched`.
+
 **A row names the profile its evidence item actually belongs to (RM174).** CIViC publishes molecular
 profiles as boolean expressions over variants — `VHL S183L (c.548C>T) AND VHL D126N (c.376G>A)` — and
 an evidence item on one of those is a claim about a *combination genotype*. Reaching the builder
@@ -3414,6 +3431,16 @@ is how a variant whose identity CIViC publishes only inside its `name` is reacha
 reaches 1955 — it is one of the two records that round could **not** resolve — so `--variant-id N`
 asks about an id directly and writes a **module-level** citation row, which `StudyRow` has permitted
 since RM47.
+
+The optional `read_window` keyword on `plan_subjects`, `draft_civic_citations` and
+`check_evidence_status_currency` takes the same 1-based inclusive GRCh38 reader. The default
+is `None`. The CLI constructs its reader using the command's `--offline` setting. For each
+target ALT, snapshot variant ids across all spellings take precedence over the curated mapping.
+Both recorded coordinates of a moved curated identity can recover its id offline.
+`plan_subjects` returns its usual pair of subjects and the count of fully searched, unmapped
+rows. A citation draft names incompletely searched rows in `warnings`, and the currency check
+names them in its detail when a recorded citation was affected. A missing paper can be reported
+as withdrawn only after its mapped variants and target ALTs have all been checked.
 
 **A recovered citation carries the same identity its variant row got — rsID where there is one, the
 coordinate otherwise, never both.** That is `clinvar_draft`'s rule, learned from the compiler's orphan
@@ -4420,8 +4447,8 @@ at its leftmost spelling, so a row `resolution.csv` records with `left_aligned` 
 spelling `sequences.left_normalize` gives with the run's sequence source; its authored cells stay as
 written. The effect allele is chosen in the authored frame first. With no readable sequence the row is
 **not asked**, warned in both modes, and never counted as compared. This is `enrich()`'s ClinVar leg
-only: the public `compare_clin_sig`/`verify_clin_sig`, the CIViC legs and the PubMind leg still ask at
-the recorded spelling.
+only: the public `compare_clin_sig`/`verify_clin_sig` still ask at the recorded spelling. The CIViC and
+PubMind rules for sliding indels are described in their sections.
 
 **The record names what was asked.** The CLI reports three counts. `compared` counts values compared
 with a ClinVar call, `no_record` counts questions ClinVar answered without a record to compare, and
@@ -4757,6 +4784,14 @@ a check that cannot see the reasoning.
 install, mirroring `clinvar.py`'s split against `clinvar_build.py` (`@duckdb-vs-polars`).
 `lookup_pubmind_calls(reference, alleles)` answers *what does PubMind say about this allele*, and
 `pubmind_dataset_label(reference)` reads the release label back out of `release.json`.
+
+For concordance, `clin_sig_concordance(..., read_window=None)` expands every target indel using the
+run's 1-based inclusive GRCh38 reader. This includes a row already judged left-aligned. It pools
+records by PVID and retains differing calls under the same PVID. Multiple records withhold confidence,
+as do copies of one PVID that give different evidence depths. A split across the pathogenic and
+benign camps yields `conflicting`. The concordance rows use the
+module's key and genotype. When the window cannot establish all spellings, a miss at the recorded
+one yields `unchecked`. The concordance notes count the affected subjects and name the reason.
 
 **There is deliberately no `lookup_loci` beside it.** PubMind's coordinates are PyEnsembl
 back-mappings of text an LLM extracted, so they are annotation and never resolution: nothing it
