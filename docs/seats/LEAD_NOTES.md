@@ -82,7 +82,7 @@ The lead's working state, rewritten to the present before each reset. Last rewri
   **0.12.0 is merged into `main` at f98c7a87** (tree equal to the cut), accept exit 0 on cc262784, CI run 49717708806 in progress.
   The six dists are in `.worktrees/012-cut/data/interim/dist-0.12.0/` (`SHA256SUMS` beside them): `twine check` passed, and a clean install
   compiled hirisplex, metaprs_cad and hboc_palb2 to the sweep's digests. The publish script is
-  `/tmp/claude-1000/-data-sources-just-dna-compiler/040e55ab-2546-4933-b3ca-047d79526bea/scratchpad/run-publish.sh` (rehearsed, nothing
+  `.worktrees/012-cut/data/interim/run-publish.sh` (rehearsed, nothing
   uploaded). **Next:** CI green → file the desk question as the maintainer's move (S2, 0.12 waits on it), write the script to
   `~/moves/run-N.sh` with N filled in, post `**Your move:**`; after the publish, RELEASE_CYCLE step 10: the tag `v0.12.0` at **f98c7a87**, never
   at a later head, the GitHub release, the docs refresh, the announcement, worktrees `012-cut`, `rm542`, `rm542-e1` unlocked (`rm542` holds the
