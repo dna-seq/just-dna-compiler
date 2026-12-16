@@ -55,6 +55,10 @@ UCSC's hg38 API with its `ref` asserted, overlapping windows merged, and the pro
 `chr13:48040876-48041003` (0-based), with `GA` asserted at 48040977, prepended to the old window's sequence.
 The provisioned `clinvar_2026-06-27` VCF adds two records in those bases (48040948, 48040966), INFO reduced
 to `CLNSIG`/`RS`, merged in sort order. No other line moves.
+
+**Extended 2026-12-15 for `hirisplex`'s MC1R insertion `rs312262906`** (`16:89919342 C>CA`, the module's one indel
+term), the same way: the window `16:89919242-89919443` from UCSC's hg38 API with its `ref` asserted, and the 137 records
+the `clinvar_2026-06-27` VCF holds there, INFO reduced to `CLNSIG`/`RS`. No other line moves.
 """
 
 import gzip

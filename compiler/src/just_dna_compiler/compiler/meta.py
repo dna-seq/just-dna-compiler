@@ -40,15 +40,18 @@ from typing import Any, NamedTuple
 
 import polars as pl
 from just_dna_format.findings import CodedWarning
+from just_dna_format.keys import cell_key
 from just_dna_format.manifest import MetaSelectorCount
 from just_dna_format.meta import (
     LOCUS_TABLES,
     META_FACT_COLUMNS,
     META_FINDING_COLUMNS,
     META_MEMBER_TABLES,
+    MODEL_TERMS_MEMBER_TABLE,
     MetaMember,
     MetaRow,
     allele_bearing,
+    canonical_value,
     member_rank,
     parse_members,
     split_members,
@@ -151,48 +154,31 @@ def member_tables(variants: list[Any], kind_rows: Mapping[str, list[Any]]) -> di
     """The rows each member table holds, keyed by the name a member uses (`variants`, not the file)."""
     return {
         name: (variants if name == "variants" else list(kind_rows.get(f"{name}.csv") or []))
-        for name in _TABLE_ORDER
+        for name in (*_TABLE_ORDER, MODEL_TERMS_MEMBER_TABLE)
     }
 
 
-def _as_stored(member: MetaMember) -> MetaMember:
-    """The member's conditions as the model would store them, so matching compares like with like.
+def _condition_holds(row: Any, table: str, column: str, value: str) -> bool:
+    """`column=value` against what the model **stores**: on a list column `=` means contains.
 
-    A diplotype pair is canonicalized `haplotype_a <= haplotype_b` on load (`DiplotypeRow`), so a member
-    naming both halves in the other order is swapped here rather than matching nothing. The authored
-    cell is untouched; only the comparison sees the swap (`@overlay-not-inside`'s third line).
+    `value` is already in its column's canonical shape (`MetaMember.as_stored`, RM543), and the stored
+    cell goes through the same `canonical_value`, so the two sides are compared like with like: a
+    gene through its comparison (RM363), a number by value, a boolean as `true`/`false`, an unphased
+    genotype in sorted order. A column of no compared kind is verbatim.
     """
-    if member.table != "diplotypes":
-        return member
-    conditions = dict(member.conditions)
-    a, b = conditions.get("haplotype_a"), conditions.get("haplotype_b")
-    if a is None or b is None or a <= b:
-        return member
-    swapped = {**conditions, "haplotype_a": b, "haplotype_b": a}
-    return MetaMember(member.table, tuple((column, swapped[column]) for column, _value in member.conditions))
-
-
-def _condition_holds(row: Any, column: str, value: str) -> bool:
-    """`column=value` against what the model **stores**: on a list column `=` means contains."""
     stored = getattr(row, column, None)
     if stored is None:
         return False
-    if isinstance(stored, list):
-        return value in stored
-    if isinstance(stored, bool):
-        return value == ("true" if stored else "false")
-    if isinstance(stored, float) and stored.is_integer():
-        return value in (str(int(stored)), str(stored))
-    # Through the column's comparison (RM363): `gene=apoe` selects the rows that store `APOE`, as every
-    # other gene comparison in the module does. A column of no compared kind is verbatim.
-    return comparison_key(column, str(stored)) == comparison_key(column, value)
+    cells = stored if isinstance(stored, list) else [stored]
+    return any(canonical_value(table, column, str(cell)) == value for cell in cells)
 
 
-def _variant_key_index(rows: list[Any]) -> dict[str | None, list[int]]:
-    """Row positions by `variant_key`, in authored order — a locus member's matches without a scan."""
+def _variant_key_index(table: str, rows: list[Any]) -> dict[str | None, list[int]]:
+    """Row positions by canonical `variant_key`, in authored order — a locus member's matches without a scan."""
     index: dict[str | None, list[int]] = {}
     for position, row in enumerate(rows):
-        index.setdefault(row.variant_key, []).append(position)
+        key = None if row.variant_key is None else canonical_value(table, "variant_key", row.variant_key)
+        index.setdefault(key, []).append(position)
     return index
 
 
@@ -284,6 +270,8 @@ def _outranks(a: _Candidate, b: _Candidate, rows: list[MetaRow]) -> bool:
     maintainer, 2026-11-04). Otherwise the rank decides, between candidates reaching the same way.
     """
     ra, rb = rows[a.meta], rows[b.meta]
+    if ra.link is not None or rb.link is not None:
+        return False
     if (ra.members_key, ra.trait_efo_id) == (rb.members_key, rb.trait_efo_id) and _refines(
         _scope(ra), _scope(rb)
     ):
@@ -364,7 +352,7 @@ def _resolve(
     diplotypes = tables.get("diplotypes") or []
     by_gene = _diplotypes_by_gene(diplotypes)
     for index, row_members in enumerate(members):
-        if len(row_members) != 1:
+        if rows[index].link is not None or len(row_members) != 1:
             continue
         (member,) = row_members
         table = _TABLE_ORDER.index(member.table)
@@ -474,18 +462,47 @@ def build_meta(
         row_matches: list[MetaMatch] = []
         withheld: list[str] = []
         for position, (authored, text) in enumerate(zip(row_members, texts, strict=True)):
-            member = _as_stored(authored)
+            member = authored.as_stored()
             table_rows = tables.get(member.table) or []
+            if row.link is not None:
+                handle = dict(member.conditions)["model"]
+                phenotype = cell_key(MetaRow, "phenotype", row.phenotype)
+                row_matches.extend(
+                    MetaMatch(position, member.table, k, _key(term))
+                    for k, term in enumerate(table_rows)
+                    if cell_key(type(term), "model", term.model) == handle
+                    and (
+                        row.link == "identity"
+                        or cell_key(type(term), "phenotype", term.phenotype) == phenotype
+                    )
+                )
+                reference = row.link == "multinomial_logit" and row.versus is None
+                if not row_matches and not reference:
+                    warnings.append(
+                        CodedWarning(
+                            "meta_selector_matches_nothing", _matches_nothing(index, text, member.table)
+                        )
+                    )
+                continue
             locus = dict(member.conditions).get("variant_key")
             positions = (
-                by_key.setdefault(member.table, _variant_key_index(table_rows)).get(locus, [])
+                by_key.setdefault(member.table, _variant_key_index(member.table, table_rows)).get(locus, [])
                 if locus is not None and member.table in LOCUS_TABLES
                 else range(len(table_rows))
             )
+            # A diplotype pair is tried both ways: the row orders it on raw names, the member is in key form.
+            shapes = [member, *([member.swapped()] if member.swapped() is not None else [])]
             hits = [
                 MetaMatch(position, member.table, k, _key(table_rows[k]))
                 for k in positions
-                if all(_condition_holds(table_rows[k], column, value) for column, value in member.conditions)
+                if any(
+                    all(
+                        _condition_holds(table_rows[k], shape.table, column, value)
+                        for column, value in shape.conditions
+                    )
+                    for shape in shapes
+                    if shape is not None
+                )
             ]
             if not hits and f"{member.table}.csv" not in not_fully_read:
                 warnings.append(

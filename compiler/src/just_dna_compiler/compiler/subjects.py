@@ -34,7 +34,7 @@ from just_dna_format.spelling import gene_key
 from just_dna_format.vocab import MULTI_SEP
 
 from just_dna_compiler.compiler.tables import _TABLE_KINDS, study_coordinate_key
-from just_dna_compiler.resolution import usable_loci
+from just_dna_compiler.resolution import names_locus, usable_loci
 
 #: The injected `resolution.csv`, keyed by `variant_key` as every compile path holds it.
 ResolutionTable = Mapping[str, Sequence[ResolutionRow]]
@@ -235,7 +235,7 @@ def module_subjects(
                 if gene:
                     genes.setdefault(gene_key(gene), gene)
         if table in MODULE_LOCUS_TABLES:
-            for row in rows:
+            for row in filter(names_locus, rows):
                 key = getattr(row, "variant_key", None)
                 own = _own_position(row)
                 if own is not None:

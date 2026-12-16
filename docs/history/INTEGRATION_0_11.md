@@ -35,7 +35,7 @@ is enriched by 0.11. A manifest reader also needs format 0.11 before reading a m
 **No consumers' preview ran.** It is optional for an odd minor (RELEASE_CYCLE § Minors step 6). Two review rounds
 ran on the branch; round 2's blockers are built (d1a10155, 277e1f83), and its known issues are § 4.
 
-[RM_TOC.md](RM_TOC.md) is the per-item record, and the [CHANGELOG](CHANGELOG.md)'s 0.11 headings carry every change
+[RM_TOC.md](../RM_TOC.md) is the per-item record, and the [CHANGELOG](../CHANGELOG.md)'s 0.11 headings carry every change
 in detail; this file says what a consumer does about them.
 
 ---
@@ -199,7 +199,7 @@ not search. `manifest.literature.quotes_checked` now counts hits from either tex
 ### 1.7 Names added, documented
 
 The tier references name every public definition added since `v0.10.0`, constants and type aliases included (RM482's
-walk). The new lane's are in [ENRICHER.md](ENRICHER.md).
+walk). The new lane's are in [ENRICHER.md](../ENRICHER.md).
 
 ### 1.8 What a recompile moves
 
@@ -251,7 +251,7 @@ and run `enrich --offline --rederive` so the recorded answer and its source cred
 ## 3. Per-consumer check / change lists
 
 Written from this repository's own record of each consumer (the liaison's notes, the consumers' suggestions in
-[CONSUMER_SUGGESTIONS_HISTORY.md](CONSUMER_SUGGESTIONS_HISTORY.md)); no consumer checkout was re-read for this file.
+[CONSUMER_SUGGESTIONS_HISTORY.md](../CONSUMER_SUGGESTIONS_HISTORY.md)); no consumer checkout was re-read for this file.
 
 ### just-dna-registry (spec storage, catalog, serving)
 

@@ -247,3 +247,10 @@ def test_the_overlay_is_read_through_the_compilers_own_apply(tmp_path: Path) -> 
     through_helper = overlaid_input_rows(spec, "resolution.csv", [_row()], error=RuntimeError)
 
     assert [r.model_dump() for r in through_helper] == [r.model_dump() for r in direct]
+
+
+def test_an_answer_written_in_another_case_answers_the_stored_subject(tmp_path: Path) -> None:
+    # RM543 (D5): an overlay `RS…` names the row stored `rs…`, so it answers that row's finding.
+    shouted = _correction("start", "11856377")
+    shouted[1] = _KEY.upper()
+    assert overlay_answers(_spec(tmp_path, [shouted]), "resolution.csv") == {(_KEY, "start")}

@@ -39,7 +39,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `spelling` | One comparison per compared kind (RM363): `gene_key`, `drug_key`, `doi_key`/`doi_token`, `COMPARISON_KEYS` + `comparison_key`, and the `chrom` input fold `ChromCell` every model with a `chrom` declares; also `VALID_CHROMOSOMES` and `DOI_PATTERN` (0.8) | `vrs` |
 | `alleles` | Reference-free allele algebra: `parsimony_reduce`, `event_profile` — what two spellings of one indel have in common (0.5, RM31) — plus `split_genotype`, the genotype cell → allele list rule every tier and every consumer reads (0.6, S30) | — (stdlib leaf) |
 | `layout` | Where a module's machine-written sidecars live, what they may be called, and the atomic write that puts one there (S66) | — (stdlib leaf) |
-| `snapshot` | The reference-snapshot layout (`data/`, sidecars, `LICENSE.txt`, `release.json`), the `SnapshotRelease` record, `read_release`/`write_release` and the content parser `parse_release` (0.9), the write order (`begin_snapshot_write`/`begin_block_write`, RM369) and the payload predicate (0.8, RM303) | `layout` |
+| `snapshot` | The reference-snapshot layout (`data/`, sidecars, `LICENSE.txt`, `release.json`), the `SnapshotRelease` record, `read_release`/`write_release` and the content parser `parse_release` (0.9), the write order (`begin_snapshot_write`/`begin_block_write`, RM369), the block reader `release_block` (0.12) and the payload predicate (0.8, RM303) | `layout` |
 | `base` | `AuthoredModel` + `derive_variant_key` | `vocab`, `vrs` |
 | `manifest` | The `manifest.json` contract | `identity`, `vocab` |
 | `findings` | `CodedWarning` — a `str` subclass carrying the code its emission site named, and the carried/actionable split (0.7, RM131) | `vocab` |
@@ -60,9 +60,11 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `spec` | Authored DSL — `ModuleSpecConfig`, `VariantRow`, `StudyRow` | `base`, `derive`, `identity`, `manifest`, `spelling`, `vocab` |
 | `binning` | Measure→phenotype binning rows (the binning table kinds) | `base`, `spec`, `spelling`, `vocab` |
 | `pgx` | PGx star-allele rows (the PGx table kinds) | `base`, `spec`, `spelling`, `vocab` |
-| `pgs` | `PgsRow` (PGS-Catalog-ID manifest) | `base`, `vocab` |
-| `overrides` | `OverrideRow` + `OVERRIDABLE_TABLES` + `apply_overrides` — the 0.7 authored overlay over the covered derived tables (RM124) | `base`, `normalize`, `vocab`, and the covered derived row models |
-| `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `pgx`, `spec`, `vocab` |
+| `scoring` | `ModelTermRow` and `ScoreReferenceRow` for published model coefficients and distributions | `base`, `spec`, `spelling`, `vocab` |
+| `pgs` | `PgsRow` (Catalog declaration), `CatalogScoreTermRow` and the `jdf1` fingerprint | `base`, `keys`, `scoring`, `spelling`, `vocab` |
+| `overrides` | `OverrideRow` + `OVERRIDABLE_TABLES` + `apply_overrides` — the 0.7 authored overlay over the covered derived tables (RM124); `overlay_key` puts an overlay's raw subject or member in its target column's key form (RM543) | `base`, `normalize`, `vocab`, and the covered derived row models |
+| `keys` | The keying layer (RM543, D5, D6): the normalized key types (`KeyText`, `KeyCompared`, `KeyVocab`, `KeyRsid`, `KeyVariant`, `KeyAllele`, `KeyNumber`, `KeyInt`, `KeyBool`, `RowKey`), their normalizers (`key_text`, `key_compared`, `key_rsid`, `key_variant`, `key_allele`, `key_number`, `key_int`, `key_bool`), `cell_key` (a column's rule, read off the model; free text case- and whitespace-folded, an ontology CURIE through `key_curie`), `key_of`, `row_key`, `merge_key` (a derived table's merge identity, every cell canonical, moved here from `base`), `render`, and `identity_spelling` with `IDENTITY_SPELLINGS` (how `content_signature` hashes a drug, lower-case). A raw value reaching `key_of` is a static type error that CI's key type gate refuses | `base`, `spelling`, `vocab` |
+| `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `canonical_value`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `keys`, `pgs`, `pgx`, `scoring`, `spec`, `vocab` |
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
 | `signing` | Ed25519 private-key signing (over `artifact.digest`) | `integrity`, `manifest`, `cryptography` |
@@ -117,10 +119,10 @@ existence and identifiers exactly like a study-grounded one. `sources.csv` does 
 either: it records a *dataset's* terms and attribution, which answers where a table came from, never
 why a bound is where it is. `resolution.csv` is compiler *input*, produced by the enricher, not authored
 annotation (see [§ resolution table](#the-resolution-table-05-provisional)) — and the same is true of
-the **fourteen** derived-fact sidecars `frequencies.csv` / `gene_metrics.csv` / `literature.csv` /
+the **fifteen** derived-fact sidecars `frequencies.csv` / `gene_metrics.csv` / `literature.csv` /
 `gene_validity.csv` / `clinical_assertions.csv` / `gwas_effects.csv` / `clin_sig_concordance.csv` /
 `clin_sig_authority_calls.csv` / `expression_effects.csv` / `locus_to_gene.csv` /
-`colocalisations.csv` / `consequences.csv` / `ld_pairs.csv` / `sources.csv`, which are therefore absent
+`colocalisations.csv` / `consequences.csv` / `ld_pairs.csv` / `catalog_score_terms.csv` / `sources.csv`, which are therefore absent
 from the table below. **The number is `len(_FACT_TABLES)`** — stated here so a release that lands a
 sidecar moves it by one, rather than left to be recounted off a list that has gone stale twice.
 Since 0.7 an author corrects them through `overrides.csv`, which *is* authored and therefore *is* in
@@ -129,10 +131,10 @@ merge path and is the one derived table a human is told to write. `clin_sig_auth
 excluded for the opposite reason: it records what each archive published, and an author answers the
 question a conflict asks rather than rewriting the answer an archive gave. `ld_pairs.csv` (0.8, RM331)
 is out because there is nothing of the author's to correct: it is a reference panel's r², and a wrong
-`ancestry` is fixed on the study row, after which the pass asks again. `resolution.csv` *is*
+`ancestry` is fixed on the study row, after which the pass asks again. A Catalog score takes its overrides from `model_terms.csv`. `resolution.csv` *is*
 covered — see [§ the authored overlay](#the-authored-overlay-07-rm124--overridescsv).
 
-**`sources.csv` is the one of those fourteen a human is expected to write, and 0.5.4 stopped pretending
+**`sources.csv` is the one of those fifteen a human is expected to write, and 0.5.4 stopped pretending
 otherwise (S21).** The others are produced by an enricher pass, so an author never starts one by
 hand; this one the schema tells them to write — a source read **by hand** leaves no `source` cell
 anywhere for the compiler's coverage check to find, so declaring it as a row here is the only route
@@ -159,6 +161,8 @@ reason its `source` column is inside its fact set while everywhere else `source`
 | `pgs.csv` | `pgs.PgsRow` | PGS-Catalog-ID manifest + ancestry-validity fields |
 | `overrides.csv` | `overrides.OverrideRow` | the authored overlay over the covered derived tables (0.7, RM124) — the set is `OVERRIDABLE_TABLES`, and it has grown once already |
 | `meta.csv` | `meta.MetaRow` | the meta-table: combinations, per-locus and per-trait facts, a row's `sex` condition and `drug` (0.8) — see [§ the meta-table](#the-meta-table-08--metacsv) |
+| `model_terms.csv` | `scoring.ModelTermRow` | per-allele coefficients and class constants for a scored outcome |
+| `score_references.csv` | `scoring.ScoreReferenceRow` | published reference statistics for an identity score |
 | `model_organisms.csv` | `model_organisms.ModelOrganismRow` | model-organism lifespan evidence about a human gene (0.8, RM335) — annotation only, never a lead table |
 
 ## Conventions (the idioms every model obeys)
@@ -268,9 +272,9 @@ reason its `source` column is inside its fact set while everywhere else `source`
   they are `authoring_reference()` and the constants themselves (`@fieldnames-from-model`); what a
   hand-kept table can carry without rotting is the count, the openness and what the set is *for*.
   Walked by `test_schemas_vocabulary_roster.py`, so a new vocabulary joins by existing.
-  For the members added since v0.10.0 and the records an older reader rejects, see the
-  [0.11 upgrade note](INTEGRATION_0_11.md); for 0.10's, the archived
-  [0.10 upgrade note](history/INTEGRATION_0_10.md).
+  For the members added since v0.11.0 and the records an older reader rejects, see the
+  [0.12 upgrade note](INTEGRATION_0_12.md); for 0.11's and 0.10's, the archived
+  [0.11 upgrade note](history/INTEGRATION_0_11.md) and [0.10 upgrade note](history/INTEGRATION_0_10.md).
 
   | constant | members | what it constrains |
   |---|---|---|
@@ -311,10 +315,10 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_SIGNIFICANCE` | 4 (closed) |  |
   | `VALID_SUPERPOPULATIONS` | 5 (closed) | the 1000 Genomes superpopulation codes: what `StudyRow.ancestry` binds, and — plus `multi` — `pgs.VALID_TRAINING_ANCESTRY`, derived from it so the codes are one list (RM328) |
   | `VALID_SOURCE_LAYERS` | 14 (closed) | |
-  | `VALID_VERIFICATION_CHECKS` | 28 (closed) |  |
+  | `VALID_VERIFICATION_CHECKS` | 29 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_WARNING_CODES` | 91 (closed) | every code a compile may stamp on a finding (members in `RETIRED_WARNING_CODES` are no longer emitted); the catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_WARNING_CODES` | 102 (closed) | every code a compile may stamp on a finding (members in `RETIRED_WARNING_CODES` are no longer emitted); the catalogue with texts is in [COMPILER.md](COMPILER.md) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -407,6 +411,7 @@ is what makes it checkable. **When adding a field that answers a question, find 
 | `LiteratureRow.quotes_found` | `None` = nothing retrievable to check against; `0` = something *was* read and the quote was not in it |
 | `LiteratureRow.quote_source`, `.supplementary_files` | A hit settles in either text. A miss settles only against `fulltext` with `supplementary_files=false`. A blank flag means the source has given no answer. |
 | `VALID_FREQUENCY_STATUS` | `not_found` (locus covered, allele absent) vs `not_covered` (the source's scope excludes the locus) |
+| `CatalogScoreTermRow.hm_match_pos` | `False` records a disagreement. An empty flag leaves the score’s disagreement count unknown. |
 | `FrequencyRow.allele_frequency` | `None` when `AN` is 0 — "no information", not "frequency zero" |
 | `vrs.in_pseudoautosomal_region` / `.par_partner` / `.contig_length` / `.sole_build_naming_contig` | `None` = cannot say; a caller must not read it as `False` |
 | `vocab.vcf_field_number` | `None` for a key the reserved tables do not carry, **and** for a bare colliding key whose two namespaces disagree |
@@ -991,8 +996,13 @@ full duplicate key is `(variant_key, drug, genotype, phenotype_category, annotat
 
 **`PgsRow` → `pgs.csv`.** Required `pgs_id` (`^PGS\d+$`). Optional `trait_efo_id`, `note`, `group`,
 `training_ancestry?` (list, `VALID_TRAINING_ANCESTRY`), `training_cohort`, `match_rate_floor?` ([0,1]),
-`research_tier?` (`VALID_RESEARCH_TIERS`). A manifest of Catalog IDs — not authored per-variant weights
-(that is roadmap RM16).
+`research_tier?` (`VALID_RESEARCH_TIERS`), `model`, `scoring_digest` and `weight_coverage_floor`.
+The local `model` handle binds a Catalog score. Its optional `scoring_digest` pins that score: a
+fingerprint of its terms, written `<algorithm>:<64 lowercase hex>`, the algorithm one of the closed
+`VALID_SCORING_DIGEST_ALGORITHMS`. 0.12 defines one, `jdf1`, the format's own logical fingerprint of the
+terms as the enricher materializes them; another algorithm joins as a member, never as a rename.
+The weight-based floor takes precedence when both floors are set. The count-based `match_rate_floor`
+is deprecated in 0.12 and scheduled for removal at 1.0.
 
 ## The consumer join contract — three states, and the one that gets collapsed
 
@@ -1418,6 +1428,11 @@ genuinely ages. An `@integration` test re-derives them from
 the public seqrepo REST, because a mistyped accession would mint well-formed ids for the *wrong sequence*
 and nothing downstream could detect it. Asking for a build with no table raises `UnsupportedBuildError`
 rather than quietly answering in GRCh38.
+
+`just_dna_format.vrs.REFSEQ_GRCh38` maps versioned RefSeq accessions to the chromosome names used
+as keys in `REFGET_GRCh38`. For example, `NC_000001.11` maps to `1` and `NC_012920.1` maps to
+`MT`. A host that accepts RefSeq contig names can use the same table as the enricher's FASTA reader
+with only the format package installed.
 
 ### The rest of the module's public surface
 
@@ -2043,6 +2058,7 @@ grammar was rejected. The meaning of both is the named table's own:
 | `consequences.csv` | `variant_key` | `transcript` |
 
 Each derived sidecar outside `OVERRIDABLE_TABLES` is out for its own reason.
+`catalog_score_terms.csv` preserves the published score. Only authored `model_terms.csv` rows override it.
 `sources.csv` /
 `licensing.csv` has its own merge path and is the one derived table the schema tells a human to
 hand-write, so an overlay over it would put a second spelling of the licence position beside the first.
@@ -2263,7 +2279,7 @@ RM324's `tier`, RM327's per-trait judgements and RM330's `sex` condition (the ma
 A row's `members` cell is one or more members joined by `&` at bracket depth 0, each
 `table[column=value, column=value]`:
 
-- the member tables are `variants`, `diplotypes`, `pharm_variants` and `allele_function`
+- the existential member tables are `variants`, `diplotypes`, `pharm_variants` and `allele_function`
   (`META_MEMBER_TABLES`); `haplotypes.csv` defines alleles and is not one, and `studies.csv` is out of
   bounds;
 - a column is any authored column of that table, plus `variant_key`;
@@ -2285,16 +2301,24 @@ one-condition selector (the legacy tag) it is incomparable and a disagreeing fac
 
 ### The key, and what a row must say
 
-The key is `(members_key, trait_efo_id, sex, drug)`. `members_key` is stamped from `members`: members
+The key is `(members_key, trait_efo_id, sex, drug)` with `phenotype` appended where stated. `members_key` is stamped from `members`: members
 sorted, conditions sorted within each, so `A & B` and `B & A` are one key and are refused as a duplicate.
-The cell itself stays verbatim. `sex` and `drug` are in the key because each scopes the whole row: a
+Since 0.12 (RM543, D5) each value is in its column's canonical shape too (`canonical_value`, through
+`MetaMember.key`, `MetaMember.as_stored` and `MetaMember.swapped`): a closed vocabulary's declared member, a gene, drug or contig
+through its comparison, an rsID lower-cased, an allele cell upper-cased with an unphased genotype's alleles
+sorted (a phased one keeps its order), and a number or boolean parsed by the field's type, so
+`genotype=G/A` and `A/G`, `rsid=RS123` and `rs123`, `weight=0.50` and `0.5` are one key, and a diplotype
+member naming both halves is one key in either order and matched both ways, since `DiplotypeRow` orders a pair on the
+raw names. The matcher compares the stored cell through the
+same function, so a member matches the rows its key says it does. A value the column would refuse stays as
+written and is named by the matches-nothing finding. The cell itself stays verbatim. `sex` and `drug` are in the key because each scopes the whole row: a
 `male` and a `female` row for one member set are two statements, and so are an `azathioprine` and a
 `mercaptopurine` row for one TPMT × NUDT15 phenotype pair, which CPIC answers once per thiopurine.
 `drug` is free text, as `DiplotypeRow.drug` and `PharmVariantRow.drug` are, and means what it means
 there: the drug the statement is about. It is not a member condition: `diplotypes[drug=…]` selects the
 diplotype rows that carry that drug, while the row's `drug` scopes what the row itself says.
 
-A row must state at least one of `conclusion`, `direction`, `negatives`, `tier`, `age_of_action`,
+A row must state at least one of `conclusion`, `link`, `direction`, `negatives`, `tier`, `age_of_action`,
 `age_of_action_confidence` or `flags` (`REQUIRED_ANY_OF`). `trait_role` (closed: `mediator`; empty means
 the trait is an effect) needs `trait_efo_id`. `sex` is closed: `male`, `female`. `direction` is the shared
 vocabulary, and every member of a row stating one must fix an allele (`allele_bearing`, three-valued): a
@@ -2305,6 +2329,57 @@ withheld); anything else is `false` and refused. `tier` is open text graded on t
 `module_spec.yaml` names once as `tier_scale`; a `tier` with no scale is refused. `pmid` and `doi` follow
 the citing tables' rules: `MetaRow` inherits `spec.CitationPair`, so `pmid=NONE` makes `doi` mandatory
 (RM336).
+
+### Published prediction models (0.12)
+
+A scored outcome binds a single `model_terms[model=X]` member. Its `link` chooses the prediction
+scale (`VALID_LINKS`, checked by `validate_link`). For `multinomial_logit`, each row names its
+`phenotype`, optionally identified by one ontology CURIE in `phenotype_id`. Each equation names the
+reference class in `versus`, and the reference class leaves that cell empty. An `identity` link
+describes an additive score. Either can state sorted, unique `training_ancestry` and a
+`weight_coverage_floor`, the matched share of total absolute weight excluding the constant.
+An empty floor means full coverage. A multinomial model requires every term.
+
+A term is matched when its genotype was observed, or when the site is proven callable and the reference is known.
+It is never matched by frequency fill, an LD proxy or an assumed homozygous reference. Its dosage is the number of
+copies of the effect allele at the sample's ploidy there. No absolute risk follows from a reference distribution.
+
+A consumer may report an identity score between its floor and full coverage as the observed partial sum,
+labelled partial. It withholds every published reference (mean, SD, quantile) from that sum. A reference it
+recomputes over exactly the matched terms is allowed, from their training frequencies or from its own panel
+scored over the same terms, labelled with its basis and the coverage it was computed at (D12, D14). The module
+declares this rule and checks nothing.
+
+`ModelTermRow` in `model_terms.csv` holds a coefficient per counted allele or an intercept
+(`covariate`, from `VALID_COVARIATES`). A locus term states its `effect_allele` and can carry its
+training frequency. `ScoreReferenceRow` in `score_references.csv` names the model and a published
+`statistic` from `VALID_STATISTICS`. A quantile states its probability level, and a standard
+deviation must be positive. Ancestry, cohort and citation identify the reference population and source.
+`canonical_double` rejects non-finite numbers and folds signed zero. `validate_unit_double` also
+checks that proportions fall in [0, 1].
+
+A `pgs.csv` row with a `model` binds an identity score. Each `CatalogScoreTermRow` in
+`catalog_score_terms.csv` carries one counted allele for that score, build and locus. Its key is
+`(pgs_id, source_build, chrom, start, rsid, effect_allele)`, with the effect allele in canonical
+uppercase. Two different counted alleles at one site are separate terms. Zero weights
+and unplaced rsIDs survive. Optional `weight_type` repeats the score file’s header value and
+`hm_match_pos` carries the row’s position-match flag. An absent input leaves its cell empty.
+Both are reporting facts in the table signature, outside the scoring digest and effective signature.
+The licensed source name is `pgs_catalog:<pgs_id>` at the existing
+annotation layer. The optional manifest block `scoring` (type `Scoring`) records the table’s
+fact signature, a `BoundScore` comparison for each bound model, and the number of models with
+analytic references.
+
+`pgs.scoring_digest(rows)` takes terms for one score and build. For `jdf1` each row is a fixed
+array of strings in the order rsID, chromosome, start, effect allele, other allele, coefficient.
+The key layer folds the chromosome, lowercases the rsID, uppercases the alleles, and renders
+numbers in canonical decimal form. An absent cell is the empty string. Sort the arrays
+lexicographically and encode them as a compact JSON array in UTF-8 without whitespace or ASCII
+escaping. Prefix the lowercase SHA-256 hex of those bytes with `jdf1:`. A duplicate canonical
+term refuses. Positions make the fingerprint build-specific. Frequency and provenance do not
+enter it. The effective signature in `scoring.bound_models` uses `fact_signature` over the same
+six canonical fields plus the counted allele’s frequency, with native numeric types. An authored
+event with several non-counted alleles represents them in sorted, comma-separated order.
 
 ### Precedence, from the conditions
 
@@ -2525,10 +2600,12 @@ row's own cells alone.
   The live check reports an unserved id as `absent` because its response cannot distinguish a
   never-assigned id from a retraction. A curator can record an established retraction as `withdrawn`.
   Offline enrichment also writes `withdrawn` when dbSNP's unsupported record supplies a last GRCh38
-  placement. Both compile modes refuse that row. For a merge with several placed targets,
+  placement. Both compile modes warn on a placed withdrawal and refuse an unplaced one. For a merge with several placed targets,
   `rsid_alternates` lists the candidates and `rsid_current` records the selected target.
-  `ResolutionRow.placed_at_merge_target` identifies the rows for which dbSNP supplied the merge
-  and Ensembl supplied the coordinates. Since 0.11 the optional derived `dbsnp_history_release`
+  `ResolutionRow.placed_at_merge_target` identifies the rows for which a dbSNP history read is
+  recorded beside coordinates Ensembl supplied: a placed merge **and** a placed withdrawal (RM546).
+  It is the placement half only and cannot tell the two apart; a reader that must asks
+  `ResolutionRow.placed_withdrawal`, true for the withdrawal reading alone (RM548). Since 0.11 the optional derived `dbsnp_history_release`
   records the history snapshot read for the subject, including a lookup that yielded no placement.
   A placed merge carries `authority=ensembl`, its coordinate release in `source_release`, and the
   history release for the dbSNP licence row. Reverse preserves all three. An empty history release
@@ -2541,9 +2618,11 @@ row's own cells alone.
   test asserts the model's fields equal the carried ones plus the excluded ones. So `authority`,
   `placement_witness`/`placement_verdict`, `left_aligned`, `source_release`, `caid`, `vrs_id`/`vrs_spec`
   `authored_event`/`judged_coordinate` and `status` survive the round trip (an `ambiguous` pick stays one;
-  a row rebuilt from a parquet row's own cells reads `resolved`). Reverse stamps `source=reversed` and an
-  empty `fetched_at` itself, and leaves out `rsid_alternates`/`rsid_current`/
-  `rsid_status`, statements about a reference at a moment that re-running the enricher recovers. Before
+  a row rebuilt from a parquet row's own cells reads `resolved`). Reverse stamps `source=reversed`.
+  A stated non-`live` `rsid_status` keeps a positioned locus for offline replay (RM547). Any kept locus
+  returns its recorded `rsid_status` and `fetched_at`, including a `live` observation. A cell rebuild
+  leaves both blank. A fetch date alone never keeps a locus. Re-running the enricher recovers the
+  omitted `rsid_alternates` and `rsid_current`, which describe the reference at the time of the lookup. Before
   RM380 the struct was a hand-kept list and every 0.8 provenance column the enricher began to write was
   dropped by the first round trip, so the second lap's compile read a table that said less than the first.
 - It is a **standalone `BaseModel`** (not `AuthoredModel`) with `extra="forbid"` — a resolution fact is
@@ -2657,7 +2736,7 @@ row's own cells alone.
 
 ## The hash family — the complete roster
 
-Twenty-one functions, in three groups. The fact-signature family is now **sixteen**, with
+Twenty-two functions, in three groups. The fact-signature family is now **seventeen**, with
 one function per derived sidecar, including resolution, plus the shared `fact_signature`.
 The remaining five cover content and byte identity and verification.
 
@@ -2672,7 +2751,7 @@ built on it: `frequency_signature`, `gene_metrics_signature`, `literature_signat
 `gene_validity_signature`, `clinical_assertion_signature`, `gwas_effect_signature`,
 `clin_sig_concordance_signature`, `clin_sig_authority_call_signature`, `expression_effect_signature`,
 `locus_to_gene_signature`, `colocalisation_signature`, `consequence_signature`, `ld_pair_signature`,
-`source_signature`, `resolution_signature`. Each hashes a **normalized fact tuple** rather than raw bytes, which is the
+`catalog_score_term_signature`, `source_signature`, `resolution_signature`. Each hashes a **normalized fact tuple** rather than raw bytes, which is the
 whole point — these tables are multi-producer (enricher, human, `reverse`), so a raw-bytes hash would be
 unstable across producers writing the same facts. It is also why none of them appears in
 `manifest.inputs`, which *is* raw-bytes hashed.
@@ -2719,7 +2798,10 @@ an embargo lifted would no longer be reproducible from the module alone.
 
 Reproducibility identity is **`(content_signature, resolution_signature, compiler_version,
 compilation.toolchain) ⟹ artifact.digest`** — a holder of the two small CSVs reproduces the artifact
-byte-for-byte, offline, under the same compiler and toolchain.
+byte-for-byte, offline, under the same compiler and toolchain. The CSVs mean the whole files, not only the
+columns the signatures hash: a carried locus also holds provenance outside `resolution_signature`
+(`authority`, the witness, `rsid_status`, `fetched_at`, ...), so two tables with equal signatures can still
+compile to different bytes.
 
 **The toolchain is the fourth term since 0.8 (RM342).** From polars 2 the parquet footer names the
 polars release that wrote it, so one `compiler_version` beside two polars releases mints two digests
@@ -2951,7 +3033,7 @@ carries the source and release label in `source` and `dataset`.
 | Key | Meaning | Default |
 |---|---|---|
 | `genes` | Requested gene symbols, including genes that yielded no row | `[]` |
-| `genes_unmatched` | Requested genes that no `variants.csv` row names, of any source or significance: a hand-authored row of the gene, or one drafted under another predicate, takes it off the list (S188) | `[]` |
+| `genes_unmatched` | Requested genes with no `variants.csv` row under the block’s `significance`. `under_panel_significance` compares the effective call (the cell, else the legacy flags) with the predicate. A row without an effective call decides nothing under a nonempty filter. An empty filter admits every row naming the gene. | `[]` |
 | `significance` | The significance calls used to select rows | `[]` |
 | `reference_sha256` | Digest of the exact reference resource used for drafting | `null` (unknown) |
 

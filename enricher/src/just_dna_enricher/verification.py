@@ -284,6 +284,13 @@ CHECK_WITNESSES: dict[str, CheckWitness] = {
         "an authored `pgs_id` against the PGS Catalog's own record for it (`check-identifiers`)",
         columns=("pgs_id",),
     ),
+    "scoring_digest": CheckWitness(
+        AUTHORED_SOURCE,
+        ("pgs_catalog",),
+        "the author's pin against the harmonized term fingerprint",
+        columns=("scoring_digest",),
+        tolerance="no stated digest or no readable, representable scoring file",
+    ),
     "pgs_metadata_agreement": CheckWitness(
         AUTHORED_SOURCE,
         ("pgs_catalog",),

@@ -484,8 +484,9 @@ class Compilation(BaseModel):
     positional_rows: int | None = Field(
         default=None,
         description=(
-            "Rows across pharm_variants/haplotypes/heteroplasmy (None = compiled before 0.6, which "
-            "did not fill or count them; 0 = the module carries no such table)"
+            "Rows naming a locus across pharm_variants/haplotypes/heteroplasmy and, since 0.12, model_terms, "
+            "whose intercepts name none (None = compiled before 0.6, which did not fill or count them; 0 = the "
+            "module carries no such row)"
         ),
     )
     positional_rows_placed: int | None = Field(
@@ -1297,8 +1298,8 @@ class PanelProvenance(BaseModel):
         default_factory=list,
         json_schema_extra=since("0.10.0"),
         description=(
-            "Requested genes that no variants.csv row names, of any source or significance: a hand-authored "
-            "row of a gene, or a row drafted under another predicate, takes it off the list"
+            "Requested genes with no variants.csv row under this block's significance. A row with no effective "
+            "significance decides nothing unless the filter is empty, when every named row matches."
         ),
     )
     significance: list[str] = Field(
@@ -1956,6 +1957,25 @@ class MetaSelectorCount(BaseModel):
     matches: int = Field(ge=0, description="How many rows of the member's table it matched.")
 
 
+class BoundScore(BaseModel):
+    """A bound model compared against its pristine Catalog terms."""
+
+    pgs_id: str
+    catalog_identical: bool
+    redundant: int = Field(ge=0)
+    alteration: int = Field(ge=0)
+    scoring_digest: str
+    effective_signature: str
+
+
+class Scoring(BaseModel):
+    """Compiled models, with the identity of the injected table and the analytic reference count."""
+
+    bound_models: dict[str, BoundScore]
+    analytic_models: int = Field(ge=0)
+    catalog_terms_signature: str | None = None
+
+
 class ModuleManifest(BaseModel):
     """Full module manifest (SPEC §4). Written next to the parquets as `manifest.json`."""
 
@@ -2006,6 +2026,9 @@ class ModuleManifest(BaseModel):
             "`module_spec.yaml`'s `tier_scale:` and copied through. Absent on a module stating no "
             "tier. Out of `artifact.digest` and `content_signature`."
         ),
+    )
+    scoring: Scoring | None = Field(
+        default=None, description="Catalog bindings and derived analytic references."
     )
     meta_selectors: list[MetaSelectorCount] | None = Field(
         default=None,

@@ -1,17 +1,18 @@
-"""A locus is withheld as "reproduced by the row's cells" only when it is, on every carried column (RM389).
+"""The cell rebuild compares every placement field before it withholds a locus (RM389).
 
 `withhold_reproduced_loci` nulls a key's `resolution_loci` wherever the row's own cells would rebuild the
 table's rows exactly, and `reverse` then writes the table back from those cells. `_CELL_REBUILT` names the
 carried columns the cell rebuild writes, `vrs_id`/`vrs_spec` among them, and a locus holding a value in
-any other carried column is kept (RM380). But the comparison over the rebuilt columns was a hand-kept
-tuple of six, without `vrs_id`/`vrs_spec`: a locus whose `vrs_spec` was `2.0` with no id (legal,
+any other carried column is kept (RM380), except routine currency observations (RM547). The comparison
+over the rebuilt columns was a hand-kept tuple of six, without `vrs_id`/`vrs_spec`: a locus whose
+`vrs_spec` was `2.0` with no id (legal,
 `ResolutionRow` does not pair them) matched on its coordinate, was withheld, and reverse wrote an empty
 `vrs_spec`, because the cell lookup copies a version only beside an id. The same held for an id on a row
 with no `ref`, which the lookup skips. A P7 loss, from 0.8 (RM364, widened by RM380).
 
 The guard has two halves. The walk: perturb each carried column alone on a locus the cells reproduce,
-and the set of columns that keep the locus must be every carried column, so a column the comparison
-leaves out shows as a missing member. The round trip: every reference example with a `resolution.csv`,
+and the set of columns that can keep the locus must be every carried column except the fetch date.
+A column the comparison leaves out shows as a missing member. The round trip: every reference example with a `resolution.csv`,
 its provenance stripped so the withhold is reachable, and a `vrs_spec` with no id on every positioned row,
 must reverse to a table that still says `2.0`.
 """
@@ -32,6 +33,7 @@ from just_dna_compiler.compiler.parquets import (
     cell_fact,
     withhold_reproduced_loci,
 )
+from just_dna_compiler.compiler.positional import _POSITIONAL_TABLE_CSVS
 from just_dna_format.resolution import ResolutionRow
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
@@ -90,19 +92,19 @@ def test_a_locus_the_cells_rebuild_is_withheld() -> None:
     assert withhold_reproduced_loci([[_reproduced_locus()]], ["rs1"], [cell_fact(_CELLS)]) == [None]
 
 
-def test_every_carried_column_the_cells_would_not_write_back_keeps_the_locus() -> None:
-    """Walk every carried column: a locus differing from the cells in that column alone is kept."""
+def test_every_carried_column_except_the_fetch_date_can_keep_the_locus() -> None:
+    """Each carried column can keep a locus on its own except the date of the currency observation."""
     kept: set[str] = set()
     for field in RESOLUTION_LOCUS_DTYPE.fields:
         locus = _reproduced_locus()
-        locus[field.name] = _other(locus[field.name], field.dtype)
+        locus[field.name] = (
+            "merged" if field.name == "rsid_status" else _other(locus[field.name], field.dtype)
+        )
         [cell] = withhold_reproduced_loci([[locus]], ["rs1"], [cell_fact(_CELLS)])
         if cell is not None:
             assert cell == [locus]
             kept.add(field.name)
-    assert kept == set(RESOLUTION_LOCUS_FIELDS), (
-        f"withheld although the cells would not write it back: {sorted(set(RESOLUTION_LOCUS_FIELDS) - kept)}"
-    )
+    assert kept == set(RESOLUTION_LOCUS_FIELDS) - {"fetched_at"}
 
 
 def _rows(path: Path) -> list[dict[str, str]]:
@@ -111,10 +113,19 @@ def _rows(path: Path) -> list[dict[str, str]]:
 
 
 def _examples_with_a_table() -> list[Path]:
+    """Examples whose `resolution.csv` the withhold can reach.
+
+    A `model_terms.csv` row states `ref` only on an indel, so an SNV term's cells never rebuild its
+    locus and its `resolution_loci` is always carried. An example positioned by that table alone
+    would make the round-trip half vacuous, which its own control asserts against.
+    """
+    reachable = (_POSITIONAL_TABLE_CSVS - {"model_terms.csv"}) | {"variants.csv", "studies.csv"}
     found = sorted(
         d
         for d in _EXAMPLES.iterdir()
-        if (d / "module_spec.yaml").is_file() and (d / "resolution.csv").is_file()
+        if (d / "module_spec.yaml").is_file()
+        and (d / "resolution.csv").is_file()
+        and any((d / name).is_file() for name in reachable)
     )
     assert found, f"no reference example under {_EXAMPLES} carries a resolution.csv"
     return found

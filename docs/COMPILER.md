@@ -184,6 +184,10 @@ detectable without any reference. This is where most real authoring bugs are cau
 | star allele used but not defined | `allele_function`/`diplotypes` name it; `haplotypes` defines it — matched on `(gene, allele)`, a `haplotypes` row with no `gene` defining its name for every gene, genes compared case-blind, and an HLA gene that `haplotypes` defines nothing for exempt, since its alleles are typed (RM351) | warning |
 | **phase-ambiguous diplotypes** (0.5) | two *different* haplotype pairs of one gene whose unphased genotype is identical while their conclusions differ; each haplotype's defining variants are that gene's own (RM351) | warning |
 
+The `faf95 ≤` AF and `obs_lof / exp_lof == oe_lof` rows compare through `fact_checks.relatively_close` (a
+relative tolerance that behaves at zero); the enricher's model-term frequency compare (RM542) uses the same
+function at its default tolerance.
+
 **"warning / error in `strict`" names one channel per mode, never both (RM359).** Under `strict` such a
 finding is in `errors` and is not also in `warnings`: `compile_module` runs its pre-flight in its own
 mode, and a resolution finding whose refusal is a longer sentence publishes the refusal *instead of*
@@ -539,7 +543,15 @@ relation is not transitive (a gene-less `*2` collides with both genes' rows, whi
 each other), so no hashable key can carry it: the compile/validate refusal, `draft.append_rows` and the
 hints lint each bucket by the key and ask one predicate, `compiler.tables.same_row`, within the bucket.
 `hints.key_fields` publishes the column as `TableKey.distinct_when_stated`, beside `columns` rather than
-inside it. The change only narrows what is refused, and nothing it reads feeds the parquet row order or
+inside it.
+
+**A key compares each value in its canonical form (0.12, RM543, D5, D6, D9).** On a table new in 0.8 or later
+(`compiler.tables.key_is_canonical`: `meta.csv`, `model_organisms.csv`) the refusal keys every cell through
+`keys.row_key`, so two rows that differ only in a value's spelling (case, unphased allele order, number form, a
+vocabulary's separator) are refused as `duplicate row for key …`. A table a published module can hold keeps its
+refusal on the stored cells (Principle 3), and two such rows compile with the warning `duplicate_row_by_spelling`
+in both modes, whose text says that from 1.0 it is a compile refusal under `strict` (D9; the 1.0-cleanup tracker
+holds the switch). The change only narrows what is refused, and nothing it reads feeds the parquet row order or
 `content_signature`: the reference examples with this table compile to the same `artifact.digest` with
 and without the declaration (`compiler/tests/test_haplotype_key_gene.py`).
 
@@ -757,6 +769,45 @@ before/after diff trustworthy, and the mandatory `unresolved`/callability contra
 masquerading as a mismatch.
 
 ## The compile pipeline
+
+A local score compiles from `model_terms.csv` and its outcome rows in `meta.csv`. The terms are a
+lead table. Each coefficient has a row in `model_terms.parquet`, in authored order. Coefficients
+and effect-allele frequencies use Float64. The shared `names_locus` predicate admits locus terms
+to positional resolution, placement counts and VRS lookup. A term’s gene joins the module’s gene
+scope. The compiler can fill the term’s coordinate and reference base.
+It preserves the authored ALT and counted allele, and freezes the identity columns the author supplied
+so reverse can recover the original row. A constant participates only in its class equation.
+An optional `score_references.csv` compiles to `score_references.parquet` in authored order and
+reverses with its citations. A distribution alone cannot lead a module.
+
+For each binding in `pgs.csv`, both modes require matching terms in `catalog_score_terms.csv`
+for the module’s build. Compile and reverse preserve this base and the authored overrides in
+separate parquets. The compiler matches an override to the pristine base by placed chromosome
+and start, or by canonical rsID when the override is unplaced. At a site with one base term, an
+override can change the counted allele. At a site with several base alleles, the override must
+match one of them by canonical effect allele. Zero removes just that term. A second edit to the
+same base term refuses. At a new site, each counted allele can contribute one term. A local model
+keeps one term per placed locus per outcome. An absent frequency on a replacement stays unknown.
+The Catalog parquet also carries the header weight type and each row’s position-match flag through reverse.
+The compiler compares the recomputed `jdf1` against the authored pin before applying any edits. The binding rules (one
+`model` handle per `pgs_id`, agreeing model-level cells across a `pgs_id`'s rows) are
+`scoring.binding_errors`, which the enricher's materializer runs before it fetches.
+
+Read `manifest.scoring.bound_models[model]` for the Catalog ID, recomputed digest, effective
+signature, counts of redundant overrides and alterations, and `catalog_identical`. Consumers
+of an altered score use its effective terms. Its published calibration rows are withheld from
+`score_references.parquet`. When any rows are withheld, `authored_score_references.parquet`
+preserves the complete authored sequence for reverse.
+
+An identity score with one stated ancestry other than `multi`, distinct loci, and a training
+frequency at every locus can carry `analytic_score_references.parquet`. Its row gives the mean
+Σ 2pw and SD √(Σ 2p(1−p)w²), assuming Hardy–Weinberg equilibrium and independent loci. Here
+p is the counted allele’s frequency and w is its effective coefficient. Read the ancestry and
+`basis=analytic_hwe` with the numbers. An unplaced rsID repeated at another term makes the
+loci ambiguous. A bound score that still counts several alleles at one site after overrides
+gets no analytic reference. The `multiple_counted_alleles_at_site` warning names the score and counts
+the affected sites because their allele dosages are dependent. The compiler withholds a summary
+whose mean or SD exceeds the finite double range. Recompiling a reversed module regenerates the parquet.
 
 **A file the compiler has no meaning for is ignored, and that is a contract** (S16). A spec directory
 may carry a README (every `reference_examples/` module does), curation notes, or a publisher's receipt
@@ -1328,10 +1379,15 @@ reverse writes those back as stored, several under one key where the table had s
 compile reads the one-to-many the first read. **Since RM380 every column a locus carries comes back** —
 every `ResolutionRow` column but the ones `parquets.RESOLUTION_LOCUS_EXCLUDED` names, so `authority`,
 `status`, the placement witness and verdict, `left_aligned`, `source_release` and `caid` survive the
-round trip. Reverse stamps the key, the module's `genome_build`, `source="reversed"` and a blank
-`fetched_at` itself, and leaves out `rsid_alternates`/`rsid_current`/`rsid_status`. A row whose
-`resolution_loci` is null (its own cells rebuild the key's loci exactly, or a parquet compiled before
-the column) is rebuilt from its cells, and there a positional table still contributes one row per key,
+round trip. Reverse stamps the key, the module's `genome_build` and `source="reversed"`. It leaves out
+`rsid_alternates` and `rsid_current`. A recorded non-`live` `rsid_status` keeps a positioned locus
+even when its placement can be rebuilt from cells. Every kept locus carries its status and `fetched_at`
+as recorded, so a placed withdrawal replays the same dated warning after reverse (D13, RM547). A
+`live` observation or a fetch date alone lets the cells answer. If another positional row or study
+proxy carries a locus for the same key, reverse can read the observation there. A withdrawal recorded
+only on an unpositioned sibling has no locus of its own to carry that record. A row with null
+`resolution_loci` and no other carrier (or an older parquet without that column) is rebuilt from its
+cells with both fields blank. On that path a positional table still contributes one row per key,
 since a second row rebuilt from cells would invent a one-to-many the table never stated. A module that
 resolved nothing anywhere and has no `weights.parquet` gets no file, rather than a header-only sidecar
 invented out of an absence, unless the compiled spec carried a table: then a header-only table comes
@@ -1637,7 +1693,8 @@ fails in `strict` — enumerated and enforced in `compiler/tests/test_resolution
 | coordinate + alt, rsid resolved | ✅ | ✅ | stable |
 | coordinate only, rsid **and** alt resolved | ✅ | ✅ | stable |
 | pair (rsid + coordinate), table agrees | ✅ | ✅ | stable |
-| **withdrawn** — the table records the rsid as *retracted by dbSNP* | ❌ **refuses** | ❌ refuses | — |
+| **withdrawn**, no row places the rsID | ❌ **refuses** | ❌ refuses | — |
+| **withdrawn**, a row places the rsID | ⚠️ uses placement and warns | ⚠️ same warning | placement stable, currency is sidecar provenance |
 | **ambiguous** — a positional fill with multiple rsIDs for one recorded VRS allele | ⚠️ duplicate-label warning | ⚠️ same warning | reverse drops the candidate list |
 | **ambiguous** — authored rsID or candidates without a single known VRS allele | ⚠️ warning | ❌ refuses | stable |
 | expansion drops a locus that cannot host the genotype | ⚠️ warning | ❌ refuses | stable since RM364 |
@@ -1650,17 +1707,12 @@ fails in `strict` — enumerated and enforced in `compiler/tests/test_resolution
 
 Four things the table encodes that are worth saying out loud:
 
-**`withdrawn` is the only row that refuses in `best_effort`, and both sides ask it.** A merged or
-absent rsID leaves the annotation intact — the module is dated, or the label is unserved. A withdrawn
-one is dbSNP repudiating the variant, so the annotation may be describing something that does not
-exist, and carrying it under `best_effort` would publish a claim its own source has retracted. The offline dbSNP history lane can record a withdrawal from an unsupported record with a GRCh38
-placement. A curator can also record a withdrawal directly. The shared pre-flight uses
-`withdrawn_key_refusals` on the original subject keys, including each positional table's
-`variant_key` and a study's `proxy_rsid`. An unrelated row in the resolution table is outside
-this check. Ambiguity on these additional tables retains its existing treatment. **`validate` refuses
-it too, in both modes** — it reads the injected table's own column and no resolved row, so the
-compile-only exemption does not cover it (RM207); the same is true of the strict-refusing ambiguity cases below, and,
-since RM367, of every row of this table, because the pre-flight runs the compile's resolution step.
+**A withdrawal refuses in both modes only when no resolution row for the rsID carries `chrom` and `start`.**
+The shared pre-flight calls `withdrawn_key_refusals` on the original subject keys, including each positional table's `variant_key` and a
+study's `proxy_rsid`. A placed withdrawal gives one `rsid_retracted_but_placed` warning for the rsID, including
+when a curator recorded it by hand. The coordinate remains usable. The warning names its source and the withdrawal's
+`fetched_at` date and `dbsnp_history_release`, with `unknown` for either missing value. An unrelated withdrawal
+in the resolution table gives no finding. Ambiguity on the additional tables retains its existing treatment.
 
 **Instability always means the *table* cannot be reproduced, never the bytes.** `artifact.digest` is a
 fixed point in every row above, including the unstable one — a module that compiles at all compiles to
@@ -1684,7 +1736,8 @@ such a choice, author two `update` rows in
 Set `field=rsid` to the chosen candidate and `field=status` to `resolved`. A later re-derivation can
 still report the allele as ambiguous. The compiler reapplies both updates on each build. For an ambiguous dbSNP merge, keep the authored
 `rsid`. Record the verified target in `rsid_current`, update its placement columns, and set `status`
-to `resolved`.
+to `resolved`. For an ambiguous rsID dbSNP lists as withdrawn that Ensembl still places, there is no
+target to record: set `status` to `resolved` to accept the placement (RM548).
 
 **A contradiction is an instability, not a difference of opinion.** An authored coordinate that
 disagrees with the table used to be a warning and nothing more. It has to be stronger: the artifact
@@ -1694,6 +1747,36 @@ beside the authored value, so the next compile reaches the same finding, and `st
 contradiction alone (RM380 corrected the refusal sentence, which still gave the old reason).
 
 ## The meta-table (0.8) — expansion, precedence and the two parquets
+
+A scored row has one member, `model_terms[model=X]`, and declares its link. Its authored ordinal
+stays in `meta.parquet`. Its selector count measures joined terms, including the constant. The
+ordinary existential expansion and precedence rules apply only to unscored statements. A scored
+outcome contributes no row to `meta_resolved.parquet`. The consumer evaluates the model.
+
+* Model handles and class labels compare by their canonical keys. All outcomes of a model agree on
+  `link`, `trait_efo_id`, `sex`, `drug`, `training_ancestry` and `weight_coverage_floor`.
+* A multinomial model has one reference outcome with empty `versus`. Every other outcome names it
+  in `versus` and joins the terms for its own phenotype, exactly one constant and at least one locus.
+  The reference has no terms and its zero selector count is expected. Any other empty join warns.
+  An identity model has one outcome and joins every term of its model. Its terms leave phenotype and
+  covariate empty.
+* Each local model's terms and outcomes must name one another. A zero coefficient is reserved for a
+  deletion on a Catalog-bound model. Once placed, a local class equation may name each chromosome
+  and start only once, including when one term was authored by rsID and another by position.
+* Resolution uses the counted allele to select a hosting locus. The compiler checks the effect allele
+  and each authored REF and ALT against the union of the key's resolved alleles. A known mismatch
+  warns in best effort and refuses in strict. Missing placement withholds a position-based judgement.
+  At a biallelic A/T or C/G site the compiler warns if the term lacks an effect-allele frequency.
+  It reads the authored allele pair first, then the resolved pair where available.
+* Published reference groups name an identity outcome, or a model a `pgs.csv` row binds, which needs
+  no `meta.csv` row of its own (D10). Within each model, ancestry and cohort, mean
+  and standard deviation must occur together, and quantile values must be non-decreasing in level.
+  A placed X (including PAR), Y or MT term rules out a published distribution for that model. Sex
+  and X dosage coding need additional reference columns.
+* For a Catalog score using the 0.12 scoring columns, rows sharing its PGS id must agree on model,
+  scoring digest, training ancestry and both floors. One model handle binds at most one PGS id.
+  Its outcome rows take training ancestry and the weight floor from `pgs.csv`. A binding allows
+  an outcome to name a model with no local terms. Legacy rows retain their per-trait facts.
 
 `meta.csv` (RM28, RM323, RM324, RM327's rows, RM330's `sex`, and `drug`) maps a member set to a finding and/or the
 per-locus facts; the grammar and the model are in [SCHEMAS.md § The meta-table](SCHEMAS.md#the-meta-table-08--metacsv).
@@ -1916,10 +1999,11 @@ plus each authored table that is not a kind (`overrides.csv` since 0.7, RM124; `
   the value it replaced, which is a derived cell inside an authored table and rots the moment the source
   moves. `overrides.csv` is written at the spec **root** under its one legal name, not through
   `sidecar_write_path`: it is authored, like `variants.csv`.
-- **Provenance is deliberately dropped** on the way back: `source`/`status`/`fetched_at` are reset and
-  `rsid_alternates`/`rsid_current`/`rsid_status` are not written, because those columns are kept out of
-  the fact set precisely so they never enter the artifact — there is nothing for reverse to read. Recover
-  them by re-running the enricher.
+- **Resolution provenance follows the locus.** Reverse writes `source=reversed`. On a carried locus
+  it restores the placement `status`, dbSNP's recorded `rsid_status` and the original `fetched_at`.
+  On a row rebuilt from cells it writes `status=resolved` and leaves the dbSNP status and date blank.
+  Reading a recorded date needs no clock. Re-running the enricher recovers `rsid_alternates` and
+  `rsid_current`, which reverse omits. All of these columns stay outside the resolution fact signature.
 - **`vrs_id` and `vrs_spec` come back (RM270, 0.8).** Every variant parquet carries them — see *The VRS
   ids on the variant parquets* under § Resolution — so reverse writes each positioned row's ids into
   `resolution.csv`, holes kept, and the recompile carries the same ids. Before 0.8 no parquet held one,
@@ -1982,15 +2066,18 @@ plus each authored table that is not a kind (`overrides.csv` since 0.7, RM124; `
 ```
 weights  annotations  studies                                    ← the SNP core
 activity_phenotype  copynumbers  repeat_alleles  heteroplasmy
-haplotypes  allele_function  diplotypes  pgs  pharm_variants      ← the table kinds
+haplotypes  allele_function  diplotypes  pgs  pharm_variants  model_terms   ← the table kinds
 frequencies  gene_metrics  literature  gene_validity
 clinical_assertions  gwas_effects
 clin_sig_concordance  clin_sig_authority_calls  expression_effects
 locus_to_gene  colocalisations  consequences  ld_pairs             ← the derived-fact sidecars (the Open Targets three and ld_pairs: 0.8)
+catalog_score_terms                                               ← harmonized Catalog base
 sources                                                           ← the licence table
+analytic_score_references                                         ← full-score HWE summaries
 overrides                                                         ← the authored overlay (0.7)
 meta  meta_resolved                                               ← the meta-table (0.8); not lead tables
 model_organisms                                                   ← the model-organism table (0.8, RM335); not a lead table
+score_references  authored_score_references                       ← usable distributions and the authored copy when withholding
 ```
 
 **It is not digest order, and this section said it was.** `artifact_digest` sorts the listing by name
@@ -2001,7 +2088,7 @@ late it sits in the tuple. What the position does govern is the order a consumer
 listing, not the hash; what keeps an already-published digest still is that the module has no such
 file at all.
 
-Thirty names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
+Thirty-five names. `LEAD_PARQUETS` is the ones carrying a module's own annotation rows — `weights` plus one
 per table kind — which is the publisher's *is this a module* rule and what discovery probes.
 
 **The per-parquet column lists are deliberately not reproduced here.** They are derivable from the
@@ -2018,11 +2105,11 @@ including which columns the compiler stamps rather than reads, is in
   leaves the SNP core's bytes untouched (an explicit test). **It is public because the publisher tier
   has to agree with it**: `just_dna_enricher.upload` derives its allow-patterns from this tuple, after a
   hand-kept copy covering three of the sixteen names silently dropped the rest at upload (S35/RM89).
-  `LEAD_PARQUETS` beside it names the ten that carry a module's own annotation rows — `weights` plus the
-  nine 0.4 families — which is the publisher's "is this a module" rule and what discovery probes.
+  `LEAD_PARQUETS` beside it names the parquets that carry a module's own annotation rows, including
+  `model_terms.parquet` since 0.12. Discovery and the publisher use this roster to identify a module.
 - **`_INPUT_FILES`** (feed `manifest.inputs`, raw-bytes hashed): `module_spec.yaml` + `variants.csv` +
-  `studies.csv` + the 9 table-kind CSVs + `overrides.csv` (0.7 — every row of it is written by a
-  human, which is what puts it here) + `meta.csv` and `model_organisms.csv` (0.8) — the authored
+  `studies.csv` + the 10 table-kind CSVs + `overrides.csv` (0.7 — every row of it is written by a
+  human, which is what puts it here) + `meta.csv` and `model_organisms.csv` (0.8) + `score_references.csv` (0.12) — the authored
   surface, and the reason only the *other* files gained a second legal name and location in 0.6. **`resolution.csv` is deliberately NOT here** (nor in
   `ARTIFACT_PARQUETS`) — it is a multi-producer artifact hashed only by the normalized `resolution_signature`
   (a raw-bytes hash would be unstable across enricher/human/reverse producers). Every derived-fact
@@ -2092,6 +2179,18 @@ the concrete form of the standing rule: never derive an emitted row or a manifes
 
 ## Warning texts a consumer keys on
 
+### Scored models (0.12, RM542)
+
+| Code | Pinned fragment | Meaning in both modes |
+|---|---|---|
+| `scoring_digest_unpinned` | “pin this value” | A bound model has no pin for its Catalog base. |
+| `scoring_digest_mismatch` | “differs from computed” | Strict refuses the mismatch. |
+| `multiple_counted_alleles_at_site` | “site(s) with multiple counted alleles” | The effective score counts dependent dosages at the same site. |
+| `catalog_term_overrides` | “authored override(s)” | One line counts redundant edits and alterations per model. |
+| `altered_score_reference_withheld` | “published reference(s) withheld” | The effective model differs from the calibrated Catalog score. |
+| `model_term_strand_ambiguous` | “strand-ambiguous term(s) lack effect_allele_frequency” | One warning counts the terms whose strand cannot be distinguished by their two bases. |
+| `match_rate_floor_deprecated` | “match_rate_floor is removed at 1.0” | One warning counts PGS rows using the count floor. Use `weight_coverage_floor`. Where both are stated the weight floor applies. Strict accepts the deprecated column. |
+
 ### Panel provenance (0.10, RM265)
 
 Validate and compile report these findings in both modes. Each gene-list warning gives one line
@@ -2101,7 +2200,7 @@ a published manifest if either new code appears in `compilation.warnings_summary
 | Code | Pinned fragment | What clears it |
 |---|---|---|
 | `panel_unmatched_not_requested` | “absent from the requested genes” | Correct the discrepancy between `genes_unmatched` and `genes`. |
-| `panel_unmatched_has_rows` | “already appear in variants.csv” | Re-run `draft-panel` and paste the refreshed block. |
+| `panel_unmatched_has_rows` | “already appear in variants.csv” | A listed gene has a row under the significance filter printed in the warning. Re-run `draft-panel` and paste the refreshed block. |
 | `panel_block_deprecated` | “Move `genes`, `significance` and `reference_sha256` into `panel_provenance:`” | Move the three values, fill the ClinVar annotation licence row’s `dataset` if empty, then delete `panel:`. |
 | `panel_block_deprecated` with both blocks | “already have their home in `panel_provenance:`” | Once the licence row carries the release, delete `panel:`. |
 
@@ -2143,10 +2242,18 @@ each is on this side:
 | `verification_findings_recorded` | a disagreement with an archive, where the archive is the stale side often enough that nothing is owed |
 | `gene_validity_superseded` | a curating body re-curated its own claim; the only edit available is deleting a true record |
 | `gene_validity_currency_undecidable` | the source published several curations of one claim and not enough to order them |
+| `rsid_currency_disagrees` | live dbSNP places an id the history lane lists unsupported: the source re-supported it after the lane's build, a change at the source no authored edit answers |
+| `rsid_retracted_but_placed` | dbSNP retracted the rsID and a resolution row still places it. For an Ensembl coordinate the warning says `The compile used Ensembl's placement.` |
 
 **Every published code**, by the surface it comes from. Everything not in the table above is
 actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 
+- **rsID currency** (enricher) — `rsid_served_without_placement` means eutils serves the requested
+  id without a placement and the history lane has supplied no unsupported record for it; its text says
+  whether no lane was readable (install it) or the lane was read and does not list the id (its release
+  named). `rsid_currency_disagrees` (carried) means live dbSNP places an id the lane lists unsupported;
+  the live answer is written. With only the history lane, an offline run records the withdrawal.
+  Enrichment, lookup, validate and compile share the placed-withdrawal finding `rsid_retracted_but_placed`.
 - **HLA release witness** (enricher) — `hla_allele_deleted` quotes the deletion description.
   `hla_allele_not_assigned` names the release in which the authored name has no assignment.
 - **spec directory / `module_spec.yaml`** — `table_file_misplaced`, `table_file_near_miss`,
@@ -2184,6 +2291,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
   `overlay_answer_vindicated`, `overlay_targets_missing_table`, `overlay_rows_suppressed`
 - **the meta-table** (0.8) — `meta_selector_matches_nothing`, `meta_member_allele_ambiguous`,
   `meta_member_drug_disagrees`
+- **keys** (0.12) — `duplicate_row_by_spelling`
 - **verification and closure** — `verification_two_copies`, `verification_unreadable`,
   `verification_stale`, `verification_findings_recorded`, `module_not_closed`,
   `closure_discarded_unreadable_record`
@@ -2286,7 +2394,10 @@ ambiguous” and “a deterministic pick among equals, not a fact”. Its remedy
 add two update rows” and gives the table, subject and member, followed by “field=rsid to the chosen
 rsID and field=status to resolved”. A historical merge instead says “In overrides.csv, keep the authored
 rsID” and asks for “the verified target in rsid_current, its chrom, start, ref and alts, and
-status=resolved”. Its warning and refusal use the placement provenance carried through reverse.
+status=resolved”. A placed withdrawal (RM546) answers the same predicate, so the refusal asks
+`placed_withdrawal` first (RM548): it says “setting field=status to resolved, to accept the placement
+Ensembl records” and “there is no merge target to record”, and never asks for `rsid_current`. Its
+warning and refusal use the placement provenance carried through reverse.
 The candidate list is available in the original enrichment's `rsid_alternates`.
 
 **Retired phrases.** A consumer may still grep manifests compiled before the retirement, so the text
@@ -2442,8 +2553,10 @@ row that did not load, each of these withholds that claim and keeps what it foun
 member that matches no row, a star allele used but not defined, two haplotype definitions read as identical or
 phase-ambiguous, a gap in a site's genotypes, bins with no grounding, an uncited literature row, a declared source no
 table uses, an overlay target no artifact can carry, rows with no `chrom`+`start`, and the resolution step's "no
-`resolution.csv`" with the `strict` refusal of unplaced variants. The load error is the report. A compile never reaches
-this: it stops there.
+`resolution.csv`" with the `strict` refusal of unplaced variants. A prediction model is judged across `meta.csv`,
+`model_terms.csv`, `pgs.csv`, `score_references.csv` and `catalog_score_terms.csv`, and nearly every finding about it is
+that something is missing, so all of its checks wait until all five load whole. The load error is the report. A compile
+never reaches this: it stops there.
 
 **The overlay's three warnings (0.7, RM124; the third split out on 2026-08-31), and there are only three on purpose.** `overrides.csv`
 applies before any check reads a derived row, so what a check reports is what the module asserts. No
@@ -2932,6 +3045,8 @@ modules silently vanishing from a catalogue.
 
 | 0.3 / 0.4 feature | Validated | Materialized (→ parquet) | Computed / derived | Status |
 |---|---|---|---|---|
+| Local score terms and outcomes | Model facts, equations, alleles and placed-locus uniqueness | `model_terms.parquet` and `meta.parquet` | Positional fill, VRS columns and per-outcome term counts | Local models, 0.12 |
+| Published score distributions | Identity model, reference ploidy and grouped statistics | `score_references.parquet` | Authored statistics | 0.12 |
 | `direction` (`VariantRow`) | ✅ full vocab | ✅ `weights.parquet` — the **authored** value only, never a derivation | ✅ **Python read-time only**: `effective_direction` / `upgraded()` from `state`(+`weight`) | complete — but read the two cells apart: a `state`-only module ships an empty column |
 | `stat_significance` (`VariantRow`, `StudyRow`) | ✅ full vocab | ✅ authored value only | ✅ Python read-time, derived from `state` (not inferred from `p_value`) | complete, same split as `direction` |
 | `effect_size` (`VariantRow`, `StudyRow`) | ✅ float | ✅ | — | complete |

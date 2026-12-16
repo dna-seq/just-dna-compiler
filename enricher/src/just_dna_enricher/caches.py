@@ -465,8 +465,10 @@ def _rebuild_clinvar(request: RebuildRequest) -> RebuildOutcome:
 
     Both halves or neither, and a failure in the second is a failed lane rather than a quieter
     success: what would otherwise be on disk is exactly the mixed-vintage artifact this exists to stop
-    anyone publishing. `--source` stays the VCF's off-switch; the citations file is a separate ClinVar
-    download and is fetched even then, which is the one thing this costs a fully offline rebuild.
+    anyone publishing. `--source` stays the VCF's off-switch; the citations file and the VCV XML (RM495,
+    the third half) are separate ClinVar downloads and are fetched even then, which is what this costs a
+    fully offline rebuild: the XML alone is a 6.1 GB download and about an hour and a half to parse.
+    A failure of any half fails the lane, naming the half it stopped at.
     """
     request.out_dir.mkdir(parents=True, exist_ok=True)
     try:
@@ -474,20 +476,26 @@ def _rebuild_clinvar(request: RebuildRequest) -> RebuildOutcome:
         result = clinvar_build.build_snapshot(vcf, request.out_dir)
     except (clinvar_build.ClinVarBuildError, FileNotFoundError, ImportError, OSError) as exc:
         return RebuildOutcome("clinvar", False, str(exc))
+    step = "the citations half did not download"
     try:
         citations_txt, citations_sha = clinvar_build.download_var_citations(
             request.out_dir / "var_citations.txt"
         )
-        citations = clinvar_build.build_citations(citations_txt, request.out_dir, source_sha256=citations_sha)
+        step = "citations downloaded, but the VCV XML did not download"
+        xml, xml_sha = clinvar_build.download_vcv_xml(request.out_dir / clinvar_build.VCV_XML_FILENAME)
+        step = "citations and VCV XML downloaded, but the citations table did not build"
+        citations = clinvar_build.build_citations(
+            citations_txt, request.out_dir, source_sha256=citations_sha, vcv_xml=xml, vcv_xml_sha256=xml_sha
+        )
     except (clinvar_build.ClinVarBuildError, FileNotFoundError, ImportError, OSError) as exc:
         return RebuildOutcome(
             "clinvar",
             False,
-            f"the records built ({result.record_count} over {len(result.chromosomes)} "
-            f"chromosomes) but the citations half did not: {exc}. The snapshot in "
-            f"{request.out_dir} carries no citations table, so publishing it would describe one "
-            f"release over a repo whose citations are another — build the pair again, or add the "
-            f"sidecar with `clinvar citations`.",
+            f"the records built ({result.record_count} over {len(result.chromosomes)} chromosomes); "
+            f"{step}: {exc}. The snapshot in {request.out_dir} carries no citations table, so "
+            f"publishing it would describe one release over a repo whose citations are another — build "
+            f"the lane again, or add the sidecar with "
+            f"`clinvar citations --download --download-vcv-xml --out {request.out_dir}`.",
             None,
         )
     return RebuildOutcome(

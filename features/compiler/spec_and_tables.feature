@@ -284,3 +284,14 @@ Feature: The spec directory and the cells inside it
     # RM47 made the remedy sayable: `MeasureBinRow.pmid` is a pointer on the row that states the
     # threshold, and `StudyRow`'s subject requirement was relaxed in the same release so the citation row
     # describing that paper need not invent a variant to hang off (`@rm47-bin-cites`).
+
+  # source: compiler/src/just_dna_compiler/compiler/table_checks.py
+  # anchor: _validate_table_kind
+  @code:duplicate_row_by_spelling @actionable @both_modes
+  Scenario: two rows of a pre-0.8 table that are one key spelled two ways
+    Given an allele_function.csv carrying rows "APOE,ε4" and "apoe,ε4"
+    When the module is compiled
+    Then a warning fires whose text contains "one key spelled two ways"
+    And it states that "from 1.0 this is a compile refusal under strict"
+    # Never a refusal before 1.0 (D9, Principle 3): the table predates 0.8, so a published module may hold
+    # both rows. A table new in 0.8 or later keys canonically and refuses the pair as a duplicate.

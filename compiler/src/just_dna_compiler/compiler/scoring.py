@@ -1,0 +1,226 @@
+"""Relations between authored score outcomes, terms, Catalog bindings and reference groups."""
+
+from collections import Counter, defaultdict
+from collections.abc import Sequence
+
+from just_dna_format.findings import CodedWarning
+from just_dna_format.keys import cell_key, key_text
+from just_dna_format.meta import MetaRow, parse_members
+from just_dna_format.pgs import PgsRow
+from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
+from just_dna_format.vrs import normalize_chrom
+
+from just_dna_compiler.compiler.table_checks import _examples
+from just_dna_compiler.resolution import names_locus
+
+
+def _outcome_model(row: MetaRow) -> str:
+    """The canonical handle of the single model condition required on a scored member."""
+    return parse_members(row.members)[0].as_stored().conditions[0][1]
+
+
+def _agreement(label: str, rows: Sequence[MetaRow | PgsRow], columns: Sequence[str]) -> list[str]:
+    errors = []
+    for column in columns:
+        values: dict[object, str] = {}
+        for row in rows:
+            value = getattr(row, column)
+            key: object
+            if isinstance(value, list):
+                key = frozenset(cell_key(type(row), column, member) for member in value)
+            else:
+                key = cell_key(type(row), column, value)
+            values.setdefault(key, repr(value))
+        if len(values) > 1:
+            errors.append(
+                f"{label} disagrees on {column} ({len(values)} values): {_examples(list(values.values()))}."
+            )
+    return errors
+
+
+def binding_errors(rows: Sequence[PgsRow]) -> list[str]:
+    """Each conflict among `pgs.csv` bindings: a `pgs_id` whose rows disagree, or one handle on two ids."""
+    by_id: dict[str, list[PgsRow]] = defaultdict(list)
+    by_handle: dict[str, set[str]] = defaultdict(set)
+    for row in rows:
+        by_id[row.pgs_id].append(row)
+        if row.model is not None:
+            by_handle[key_text(row.model)].add(row.pgs_id)
+    errors = []
+    for pgs_id, group in by_id.items():
+        # Before 0.12 a pleiotropic Catalog entry could state different ancestry and count floors
+        # per trait. Enforce agreement once a row opts into the new scoring contract (P3).
+        if any(r.model is not None or r.weight_coverage_floor is not None for r in group):
+            handle = next((r.model for r in group if r.model is not None), None)
+            errors.extend(
+                _agreement(
+                    f"pgs.csv {pgs_id} model {handle!r}",
+                    group,
+                    (
+                        "model",
+                        "scoring_digest",
+                        "training_ancestry",
+                        "match_rate_floor",
+                        "weight_coverage_floor",
+                    ),
+                )
+            )
+    for handle, ids in by_handle.items():
+        if len(ids) > 1:
+            errors.append(
+                f"pgs.csv model {handle!r} binds multiple pgs_id values ({len(ids)}): {_examples(sorted(ids))}."
+            )
+    return errors
+
+
+def _deprecated_floors(rows: Sequence[PgsRow]) -> list[str]:
+    deprecated = [row for row in rows if row.match_rate_floor is not None]
+    if not deprecated:
+        return []
+    both = sum(row.weight_coverage_floor is not None for row in deprecated)
+    overlap = f" On the {both} row(s) stating both, weight_coverage_floor applies." if both else ""
+    return [
+        CodedWarning(
+            "match_rate_floor_deprecated",
+            f"pgs.csv: {len(deprecated)} row(s) state match_rate_floor. Use weight_coverage_floor; "
+            f"match_rate_floor is removed at 1.0.{overlap}",
+        )
+    ]
+
+
+def _class_errors(label: str, outcomes: Sequence[MetaRow]) -> list[str]:
+    if outcomes[0].link == "identity":
+        if len(outcomes) == 1:
+            return []
+        return [
+            f"{label} with link identity needs exactly one outcome row, found {len(outcomes)} "
+            f"phenotype values: {_examples([repr(row.phenotype) for row in outcomes])}."
+        ]
+    references = [r.phenotype for r in outcomes if r.versus is None]
+    if not references:
+        comparisons = [f"phenotype {row.phenotype!r} versus {row.versus!r}" for row in outcomes]
+        return [
+            f"{label} needs one reference class with empty versus; all {len(outcomes)} outcomes state versus: "
+            f"{_examples(comparisons)}."
+        ]
+    if len(references) != 1:
+        return [
+            f"{label} needs one reference class with empty versus, found {len(references)}: "
+            f"{_examples([repr(ref) for ref in references])}."
+        ]
+    reference = references[0]
+    for row in outcomes:
+        if row.versus is not None and cell_key(MetaRow, "versus", row.versus) != cell_key(
+            MetaRow, "phenotype", reference
+        ):
+            return [
+                f"{label} phenotype {row.phenotype!r} states versus {row.versus!r}; the reference class is {reference!r}."
+            ]
+    if len(outcomes) == 1:
+        return [f"{label} reference class {reference!r} has no outcome whose versus names it."]
+    return []
+
+
+def _local_term_errors(label: str, outcomes: Sequence[MetaRow], terms: Sequence[ModelTermRow]) -> list[str]:
+    if not terms:
+        return [f"{label} has no terms in model_terms.csv."]
+    identity = outcomes[0].link == "identity"
+    equations = {cell_key(MetaRow, "phenotype", r.phenotype): r for r in outcomes if r.versus is not None}
+    constants: Counter[object] = Counter()
+    loci: Counter[object] = Counter()
+    positions: dict[tuple[object, str, int], str] = {}
+    errors = []
+    for term in terms:
+        phenotype = cell_key(ModelTermRow, "phenotype", term.phenotype)
+        key = f"{term.variant_key or term.covariate} (phenotype {term.phenotype!r}, effect_allele {term.effect_allele!r})"
+        if term.coefficient == 0:
+            errors.append(f"{label} {key}: coefficient 0 means deletion only on a bound model.")
+        if identity and term.phenotype is not None:
+            errors.append(f"{label}: identity term cannot state phenotype {term.phenotype!r} at {key}.")
+        if not identity and phenotype not in equations:
+            errors.append(
+                f"{label}: term phenotype {term.phenotype!r} at {key} needs a non-reference outcome."
+            )
+        if not names_locus(term):
+            constants[phenotype] += 1
+            if identity:
+                errors.append(f"{label}: identity term cannot state covariate {term.covariate!r}.")
+            continue
+        loci[phenotype] += 1
+        chrom = normalize_chrom(term.chrom)
+        if chrom is not None and term.start is not None:
+            place = (phenotype, chrom, term.start)
+            if place in positions:
+                errors.append(
+                    f"{label} has two terms at placed locus {chrom}:{term.start}: {_examples([positions[place], key])}."
+                )
+            else:
+                positions[place] = key
+    for phenotype, outcome in equations.items():
+        if constants[phenotype] != 1 or not loci[phenotype]:
+            errors.append(
+                f"{label} phenotype {outcome.phenotype!r} needs exactly one constant and at least one locus term; "
+                f"found {constants[phenotype]} constant and {loci[phenotype]} locus term(s)."
+            )
+    return errors
+
+
+def _check_scoring(
+    meta: Sequence[MetaRow],
+    terms: Sequence[ModelTermRow],
+    pgs: Sequence[PgsRow],
+    references: Sequence[ScoreReferenceRow],
+) -> tuple[list[str], list[str]]:
+    outcomes: dict[str, list[MetaRow]] = defaultdict(list)
+    by_model: dict[str, list[ModelTermRow]] = defaultdict(list)
+    bound = {key_text(row.model) for row in pgs if row.model is not None}
+    for outcome in meta:
+        if outcome.link is not None:
+            outcomes[_outcome_model(outcome)].append(outcome)
+    for term in terms:
+        by_model[key_text(term.model)].append(term)
+    errors = binding_errors(pgs)
+    for model in sorted(by_model.keys() - outcomes.keys() - bound):
+        errors.append(f"model_terms.csv model {model!r} has no outcome row in meta.csv.")
+    for model, rows in outcomes.items():
+        label = f"model {model!r}"
+        errors.extend(
+            _agreement(
+                label,
+                rows,
+                ("link", "trait_efo_id", "sex", "drug", "training_ancestry", "weight_coverage_floor"),
+            )
+        )
+        errors.extend(_class_errors(label, rows))
+        if model in bound:
+            for row in rows:
+                for field in ("training_ancestry", "weight_coverage_floor"):
+                    value = getattr(row, field)
+                    if value is not None:
+                        errors.append(f"Bound {label} takes {field} from pgs.csv; meta.csv states {value!r}.")
+        else:
+            errors.extend(_local_term_errors(label, rows, by_model.get(model, [])))
+    for model in dict.fromkeys(key_text(row.model) for row in references):
+        label = f"score_references.csv model {model!r}"
+        # A model bound by a pgs.csv row may carry a reference with no meta.csv row (D10): the
+        # Catalog entry is the score, and the reference describes its scale.
+        if model not in outcomes:
+            if model not in bound:
+                errors.append(f"{label} has no outcome row in meta.csv and no pgs.csv row binds it.")
+        elif outcomes[model][0].link != "identity":
+            errors.append(f"{label} requires link identity; found {outcomes[model][0].link!r}.")
+        # Catalog models check ploidy over the effective terms after applying deletions.
+        if model in bound:
+            continue
+        for term in by_model.get(model, []):
+            if (
+                names_locus(term)
+                and term.start is not None
+                and normalize_chrom(term.chrom) in {"X", "Y", "MT"}
+            ):
+                errors.append(
+                    f"{label} has term {term.variant_key} on chrom {term.chrom} at {term.start}; "
+                    "sex and X dosage coding have no reference columns yet and can be added later."
+                )
+                break
+    return errors, _deprecated_floors(pgs)

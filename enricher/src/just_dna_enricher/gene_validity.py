@@ -45,12 +45,12 @@ from pathlib import Path
 
 import httpx
 from just_dna_compiler.compiler import load_csv_rows
-from just_dna_format.base import merge_key
 from just_dna_format.gene_validity import (
     GeneValidityRow,
     superseded_groups,
     undecidable_groups,
 )
+from just_dna_format.keys import merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.normalize import normalize_utc_timestamp, now_utc_iso
 from just_dna_format.spelling import gene_key

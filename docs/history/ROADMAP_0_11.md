@@ -5,11 +5,11 @@ the items that joined it while it was open, and the pm's placements. It is kept 
 in and why. Every item 0.11 scoped shipped but RM496's second half, and each record is in
 [ROADMAP_HISTORY.md § The 0.11 minor](../ROADMAP_HISTORY.md#the-011-minor) with its `**Residuals**`; RM500, RM502's
 parts 1–3 and RM503, patches from `main`, and RM505 and RM508, patches built for the cut, shipped inside it. The known
-issues 0.11 ships with are in [INTEGRATION_0_11.md § 4](../INTEGRATION_0_11.md#4-known-issues).
+issues 0.11 ships with are in [INTEGRATION_0_11.md § 4](INTEGRATION_0_11.md#4-known-issues).
 
 **Where its contents went.** RM496, whose honest half shipped and whose supplement search is 0.12's, the methylation
 minor and everything after it (the VCF 4.4 items, the vocabulary residue, RM149, RM84 and RM67) moved to
-[ROADMAP_0_12.md](../ROADMAP_0_12.md) unchanged but for the file they sit in and RM496's status line. The known issues
+[ROADMAP_0_12.md](ROADMAP_0_12.md) unchanged but for the file they sit in and RM496's status line. The known issues
 0.11 ships with (RM506, RM507, RM509, RM510) and the homes of three closures' residuals (RM511, RM512, RM513) stay in
 [ROADMAP.md](../ROADMAP.md), where they were filed, and ROADMAP_0_12.md lists them. [RM_TOC.md](../RM_TOC.md) indexes
 every item and is where to look one up. Nothing here is edited as routine work, the same rule as the rest of this folder.
@@ -42,4 +42,4 @@ Kept here as RM459's move was kept in [ROADMAP_0_10.md](ROADMAP_0_10.md): the re
 unfinished. **The pm, 2026-12-04:** RM496 has no patch half, so its honest half (a `fulltext` miss settles only on an
 article known to have no supplementary files) went into 0.11 and its supplement search into 0.12. The honest half was
 built and merged into `0.11` on 2026-12-07 (6b4a399c, merged 7968e3fb) and shipped in `v0.11.0`. The item is open in
-[ROADMAP_0_12.md](../ROADMAP_0_12.md#rm496--the-literature-pass-searches-an-articles-body-and-never-its-supplementary-files-then-settles-a-supplement-quote-as-missed).
+[ROADMAP_0_12.md](../ROADMAP_0_13.md#rm496--the-literature-pass-searches-an-articles-body-and-never-its-supplementary-files-then-settles-a-supplement-quote-as-missed).

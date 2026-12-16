@@ -45,7 +45,7 @@ from pathlib import Path
 
 import httpx
 from just_dna_compiler.compiler import load_csv_rows
-from just_dna_format.base import merge_key
+from just_dna_format.keys import RowKey, cell_key, key_of, merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.ld_pairs import LD_RESOLVED, LdPairRow
 from just_dna_format.normalize import now_utc_iso
@@ -288,7 +288,7 @@ class LdPairsResult:
     unusable: list[tuple[PairKey, str]] = field(default_factory=list)
     #: Rows already in the file whose pair no study row names any more (its ancestry or proxy changed):
     #: dropped, since a derived row with no study behind it is an orphan, and counted here.
-    dropped: list[PairKey] = field(default_factory=list)
+    dropped: list[RowKey] = field(default_factory=list)
     #: Pairwise requests made (each answered); the release probe is not counted.
     requests: int = 0
     dataset: str | None = None
@@ -312,6 +312,13 @@ def _lead_rsid(row: StudyRow, backfilled: dict[Place, str]) -> str | None:
     if row.chrom is None or row.start is None:
         return None
     return backfilled.get((str(row.chrom), row.start, row.ref))
+
+
+def _pair_key(key: PairKey) -> RowKey:
+    """A wanted pair as `merge_key` keys the row it would write (RM543): each cell through the keying layer."""
+    return key_of(
+        *(cell_key(LdPairRow, name, value) for name, value in zip(LdPairRow._KEY_FIELDS, key, strict=True))
+    )
 
 
 def _wanted(studies: list[StudyRow], backfilled: dict[Place, str]) -> list[_Wanted]:
@@ -496,7 +503,7 @@ def enrich_ld_pairs(
         # A placeholder or half-edited licence table fails now, before any request (RM231).
         require_sources_file(spec_dir, error=LdError)
 
-    existing: dict[tuple, LdPairRow] = {}
+    existing: dict[RowKey, LdPairRow] = {}
     if target.exists():
         rows, errors, _ = load_csv_rows(target, LdPairRow, LD_PAIRS_CSV)
         if errors:
@@ -504,8 +511,8 @@ def enrich_ld_pairs(
         existing = {merge_key(row): row for row in rows}
 
     named = _wanted(_read_studies(spec_dir), _backfilled_rsids(spec_dir))
-    named_keys = {w.key for w in named}
-    wanted = [w for w in named if w.key not in existing]
+    named_keys = {_pair_key(w.key) for w in named}
+    wanted = [w for w in named if _pair_key(w.key) not in existing]
     to_ask = [w for w in wanted if w.status is None]
     result = LdPairsResult()
 
@@ -540,7 +547,7 @@ def enrich_ld_pairs(
     # A recorded pair no study row names any more (its ancestry or proxy was edited) is an orphan: its
     # study is gone, so it is dropped and counted rather than left to be counted in the manifest.
     result.dropped = sorted(
-        (k for k in existing if k not in named_keys), key=lambda k: (k[0], k[1], k[2] or "")
+        (k for k in existing if k not in named_keys), key=lambda k: tuple(str(part or "") for part in k)
     )
     if result.dropped:
         logger.warning(

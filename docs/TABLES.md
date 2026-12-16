@@ -160,6 +160,43 @@ varies, so a score whose record restricts use needs its own row in
 [`licensing.csv`](#licensingcsv) — and that row is what the gate reads, keyed on that file and
 nothing else.
 
+## model_terms.csv
+
+**One row is one term of a model equation.** For a local additive score, copy the coefficient per copy
+of the allele the paper counted. For a multinomial model, keep each term with its class equation,
+including that class’s constant. The outcome rows live in `meta.csv`. The consumer counts the alleles
+and evaluates the equations. For a Catalog binding, rows here are edits to the published base.
+
+A supplement drafter can transcribe the numbers. A person still decides a counted allele when the paper’s
+strand is ambiguous. In the CAD example the curator filled the stubs from evidence about the table as a
+whole. The compiler can fill an rsID-only term’s coordinate and reference base from the injected placement.
+It keeps the authored identity for reverse and warns about biallelic strand ambiguity without a stated
+effect-allele frequency.
+
+## catalog_score_terms.csv
+
+One row is one counted allele at one placed locus of one Catalog score on the module’s assembly.
+An unplaced term uses its rsID. Two distinct counted alleles at one locus are two contributions to the
+sum. Collapsing by position loses one. Repeating the same counted allele there refuses the score.
+
+The enricher materializes the harmonized file, including its zero weights. In the CAD example this
+preserves terms the supplement drafter dropped. Keep corrections in `model_terms.csv` so the Catalog
+base can be fingerprinted before the edits and recovered on reverse. A binding needs its base to compile.
+
+## score_references.csv
+
+**One row is one published statistic of an additive score in a reference population.** Copy the paper’s
+statistics for its ancestry and cohort together so the consumer can place a complete score on the same
+scale. Keep a mean with its SD and check that quantiles rise or stay level as their probabilities increase.
+The table can accompany a local or bound identity model. A distribution alone cannot lead a module.
+For a model with a placed X, Y or mitochondrial term, 0.12 lacks the sex and dosage coding needed to
+interpret its published distribution.
+
+A published distribution describes the score the paper evaluated. When an edit alters a bound score,
+the compiler withholds that distribution from the consumer’s usable references and preserves the authored
+rows for reverse. An analytic reference computed from allele frequencies goes in a separate parquet.
+Neither kind supplies an absolute risk. See the [compiler reference](COMPILER.md#the-compile-pipeline).
+
 ## activity_phenotype.csv
 
 **One row is one activity-score band → one metabolizer phenotype, per gene** (CYP2D6 PM/IM/NM/UM).

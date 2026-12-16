@@ -30,6 +30,8 @@ from just_dna_format.base import derive_variant_key
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.vrs import join_vrs_ids, split_vrs_ids
 
+from just_dna_compiler.resolution import names_locus
+
 
 def resolution_key(
     row: Mapping[str, Any], chrom: str, start: int, alts_cell: str | None, genome_build: str
@@ -133,7 +135,14 @@ def with_vrs_columns(table: pl.DataFrame, ids: VrsIds, genome_build: str) -> pl.
     """
     cells: list[str | None] = []
     specs: list[str | None] = []
-    for row in table.select("variant_key", "chrom", "start", "ref", "alts").iter_rows(named=True):
+    columns = ["variant_key", "chrom", "start", "ref", "alts"]
+    if "covariate" in table.columns:
+        columns.append("covariate")
+    for row in table.select(columns).iter_rows(named=True):
+        if not names_locus(row):
+            cells.append(None)
+            specs.append(None)
+            continue
         alts = row["alts"].split(",") if row["alts"] else None
         key = row["variant_key"] or resolution_key(row, row["chrom"], row["start"], row["alts"], genome_build)
         found, spec = ids.lookup(key, row["chrom"], row["start"], row["ref"], alts)

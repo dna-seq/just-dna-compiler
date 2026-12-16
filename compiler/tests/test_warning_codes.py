@@ -572,6 +572,9 @@ def _exercise_carried_findings() -> None:
             for row in loci
         ]
         resolve_from_table(variants, {rsid: judged})
+    # A dbSNP withdrawal recorded on a row Ensembl places (RM546, D13): warned, never refused.
+    withdrawn = [row.model_copy(update={"rsid_status": "withdrawn"}) for row in loci]
+    resolve_from_table(variants, {rsid: withdrawn})
     unobservable = next(row for row in variants if row.rsid == rsid).model_copy(update={"genotype": "*/*"})
     resolve_from_table([unobservable], {rsid: loci})
     resolve_from_table(variants, {rsid: loci}, genome_build="GRCh37")
@@ -620,6 +623,11 @@ def test_no_carried_warning_proposes_an_authored_edit(monkeypatch: pytest.Monkey
         row = VariantRow(rsid="rs1569493663", genotype="C/CAG", state="risk", conclusion="SHOX")
         for build in ("GRCh38", "GRCh37"):
             resolver.resolve_variants([row], cache, genome_build=build)
+        # A live dbSNP placement for an id the history lane lists unsupported (0.12 review round 1, O1).
+        identifiers = pytest.importorskip("just_dna_enricher.identifiers")
+        dbsnp_history = pytest.importorskip("just_dna_enricher.dbsnp_history")
+        lane = dbsnp_history.HistoryRecords(Path("dbsnp_history"), "dbsnp_history_b157", {}, {"rs1": []})
+        identifiers._status_from_lane("rs1", lane, {"snp_id": 1, "chrpos": "6:1"}, placed=True)
     else:
         _exercise_carried_findings()
     # A restatement (table prefix) is also checked for edit language. Only constructors

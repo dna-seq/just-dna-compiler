@@ -1,15 +1,17 @@
-"""Batch the offline history lookup only over rsIDs absent from the Ensembl snapshot."""
+"""Read dbSNP history in batches for identifier currency and for Ensembl snapshot misses."""
 
 import logging
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import duckdb
 from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME
 
 from just_dna_enricher.clingen_allele import anchor_indel
+from just_dna_enricher.eutils import is_missing
 from just_dna_enricher.lane_io import LaneInspectionError, inspected_release, occupied
 from just_dna_enricher.locations import (
     DBSNP_HISTORY_BUILD,
@@ -18,12 +20,27 @@ from just_dna_enricher.locations import (
     dbsnp_history_place,
     resolve_dbsnp_history_reference,
 )
-from just_dna_enricher.resolver import _lookup_loci, _lowest_rsid
+from just_dna_enricher.resolver import _lowest_rsid, lookup_loci_with_candidates
 from just_dna_enricher.sequences import per_alt_loci
 from just_dna_enricher.verification import examples
 
 #: Offline lookup findings, grouped by their reason for the run.
 logger = logging.getLogger(__name__)
+
+
+@dataclass
+class HistoryRecords:
+    """The two history archives for the requested ids, read under one release label."""
+
+    path: Path
+    release: str
+    merged: dict[str, list[str]]
+    unsupported: dict[str, list[tuple[str | None, int | None, str | None, str | None]]]
+
+
+#: The reason a withdrawal read off the lane's `unsupported` archive carries, the one wording offline placement
+#: and the online rsID check (RM515) both write, so the two modes record one row.
+UNSUPPORTED_REASON = "dbSNP classifies as unsupported"
 
 
 @dataclass
@@ -36,6 +53,8 @@ class HistoryAnswers:
     alternates: dict[str, str] = field(default_factory=dict)
     consulted: set[str] = field(default_factory=set)
     unanswered: set[str] = field(default_factory=set)
+    withdrawn: set[str] = field(default_factory=set)
+    resupport_undecided: set[str] = field(default_factory=set)
 
 
 def _lookup(data: Path, ids: list[str], filename: str) -> list[tuple]:
@@ -50,14 +69,15 @@ def _lookup(data: Path, ids: list[str], filename: str) -> list[tuple]:
         ).fetchall()
 
 
-def _read(
-    history: Path,
-    reference: Path,
-    rsid_index: Path | None,
-    prior: dict[str, str | None],
-    read_base: Callable[[str, int], str | None],
-    rejected: Callable[[str, list[dict]], bool],
-) -> HistoryAnswers:
+def _read_history(ids: list[str], dbsnp_history_cache: Path | None) -> HistoryRecords | None:
+    """Read archive membership even for records whose last allele has no GRCh38 placement."""
+    history = resolve_dbsnp_history_reference.inspect(dbsnp_history_cache)
+    if history is None and occupied(place := dbsnp_history_place(dbsnp_history_cache)):
+        # Status says occupied and prepare pulls over it, but this run cannot read it: a miss is
+        # could-not-ask, so a re-derivation keeps a recorded placement (S181) rather than erasing it.
+        raise LaneInspectionError(place, FileNotFoundError("the dbSNP history snapshot here is incomplete"))
+    if history is None:
+        return None
     release = inspected_release(history)
     if release is None or not release.dataset:
         raise ValueError(f"{history} lacks a readable release label")
@@ -65,15 +85,81 @@ def _read(
         raise ValueError(
             f"history requires dbSNP build {DBSNP_HISTORY_BUILD}, {history} records {release.source_release}"
         )
-    result = HistoryAnswers(release=release.dataset, consulted=set(prior))
     data = history / SNAPSHOT_DATA_DIRNAME
     merged: dict[str, list[str]] = defaultdict(list)
-    for rs, target in _lookup(data, list(prior), HISTORY_MERGED):
+    for rs, target in _lookup(data, ids, HISTORY_MERGED):
         candidates = merged[rs]
         if target is not None:
             candidates.append(f"rs{target}")
+    unsupported: dict[str, list[tuple[str | None, int | None, str | None, str | None]]] = defaultdict(list)
+    for rs, chrom, start, ref, alts in _lookup(data, ids, HISTORY_UNSUPPORTED):
+        unsupported[rs].append((chrom, start, ref, alts))
+    if inspected_release(history) != release:
+        raise ValueError(f"{history} changed during the lookup")
+    return HistoryRecords(history, release.dataset, merged, unsupported)
+
+
+def currency_history(ids: list[str], dbsnp_history_cache: Path | None) -> HistoryRecords | None:
+    """The history lane's records for the rsID currency check (RM515), or `None` when it cannot answer.
+
+    `None` is the unknown arm: no lane installed, or a lane that could not be read (logged with the ids
+    asked, capped). It is never "the lane lists none of these", which is a `HistoryRecords` with empty maps.
+    """
+    try:
+        return _read_history(ids, dbsnp_history_cache)
+    except (OSError, ValueError, duckdb.Error) as exc:
+        logger.warning(
+            "Currency check could not read dbSNP history for %d rsID(s): %s. %s",
+            len(ids),
+            examples(sorted(ids)),
+            exc,
+        )
+        return None
+
+
+def _lane_verdict(
+    rsid: str,
+    history: HistoryRecords | None,
+    live: dict[str, Any] | Exception | None,
+) -> str | None:
+    """Decide what the archive establishes given a placement and an esummary, outage or unasked id."""
+    if history is None:
+        return None
+    if rsid in history.unsupported:
+        if isinstance(live, dict) and not is_missing(live):
+            if str(live.get("snp_id")) != rsid.removeprefix("rs"):
+                return None  # The live record names a different, surviving id.
+            if live.get("chrpos") or live.get("spdi"):
+                return "resupported"
+        # The archive establishes a withdrawal even when Ensembl places the id. D13 keeps
+        # both facts until a newer live record places the id again.
+        return "withdrawn"
+    if rsid in history.merged:
+        return "merged"
+    return None
+
+
+def _place(
+    records: HistoryRecords,
+    reference: Path | None,
+    rsid_index: Path | None,
+    prior: dict[str, str | None],
+    read_base: Callable[[str, int], str | None],
+    rejected: Callable[[str, list[dict]], bool],
+    placed: Collection[str],
+    recorded_live: Collection[str],
+) -> HistoryAnswers:
+    result = place_unsupported(
+        records, records.unsupported.keys(), read_base, placed=placed, recorded_live=recorded_live
+    )
+    result.consulted.update(prior)
+    merged = {rs: records.merged[rs] for rs in prior if rs in records.merged}
     targets = sorted({t for candidates in merged.values() for t in candidates})
-    places = _lookup_loci(reference, targets, [], rsid_index=rsid_index)[0] if targets else {}
+    places = (
+        lookup_loci_with_candidates(reference, targets, [], rsid_index=rsid_index)[0]
+        if targets and reference is not None
+        else {}
+    )
     reasons: dict[str, list[str]] = defaultdict(list)
     for rs, candidates in merged.items():
         found = [target for target in candidates if target in places]
@@ -95,67 +181,95 @@ def _read(
         if len(found) > 1:
             result.alternates[rs] = ",".join(found)
 
+    absent = prior.keys() - merged.keys() - records.unsupported.keys()
+    if absent:
+        reasons["absent from both dbSNP history archives"].extend(absent)
+    _report(reasons)
+    return result
+
+
+def _report(reasons: dict[str, list[str]]) -> None:
+    for reason, rsids in reasons.items():
+        logger.warning("dbSNP history: %s (%d rsID(s): %s)", reason, len(rsids), examples(sorted(rsids)))
+
+
+def place_unsupported(
+    records: HistoryRecords,
+    rsids: Collection[str],
+    read_base: Callable[[str, int], str | None],
+    *,
+    placed: Collection[str] = (),
+    recorded_live: Collection[str] = (),
+) -> HistoryAnswers:
+    """Use archived GRCh38 alleles for unsupported rsIDs without an Ensembl placement in either mode (RM515).
+
+    Each such withdrawal gets its archived alleles where `read_base` can anchor them, and a record that
+    cannot be placed is counted under its reason, never dropped. A recorded live answer that this run
+    could not verify is returned separately so the caller can carry its rows.
+    """
+    # An older unsupported record cannot supersede a live verdict on file. Callers supply
+    # recorded_live only when there was no live answer, even if Ensembl supplied the coordinate.
+    undecided = records.unsupported.keys() & recorded_live
+    rsids = [rs for rs in rsids if rs not in undecided]
+    result = HistoryAnswers(
+        release=records.release, consulted=set(rsids), withdrawn=set(rsids), resupport_undecided=undecided
+    )
+    reasons: dict[str, list[str]] = defaultdict(list)
     unsupported: dict[str, list[tuple[str, int, str, str]]] = defaultdict(list)
-    seen = set(merged)
-    for rs, chrom, start, ref, alts in _lookup(data, list(prior), HISTORY_UNSUPPORTED):
-        seen.add(rs)
-        if chrom is None:
-            reasons["unsupported record has no GRCh38 chromosome ALT"].append(rs)
-            continue
-        for alt in alts.split(","):
-            allele = (chrom, start, ref, alt)
-            if not ref or not alt:
-                anchored = anchor_indel((chrom, start - 1, ref, alt), read_base)
-                if anchored is None:
-                    result.unanswered.add(rs)
-                    continue
-                allele = anchored
-            unsupported[rs].append(allele)
+    # A usable Ensembl placement already supplies the coordinate. Only the remaining
+    # withdrawals need archived alleles (and, for indels, a reference anchor).
+    unplaced = [rs for rs in rsids if rs not in placed]
+    for rs in unplaced:
+        for chrom, start, ref, alts in records.unsupported[rs]:
+            if chrom is None:
+                reasons["unsupported record has no GRCh38 chromosome ALT"].append(rs)
+                continue
+            for alt in alts.split(","):
+                allele = (chrom, start, ref, alt)
+                if not ref or not alt:
+                    anchored = anchor_indel((chrom, start - 1, ref, alt), read_base)
+                    if anchored is None:
+                        result.unanswered.add(rs)
+                        continue
+                    allele = anchored
+                unsupported[rs].append(allele)
     for rs, alleles in unsupported.items():
         if rs not in result.unanswered:
             result.loci[rs] = per_alt_loci(alleles)
     if result.unanswered:
         reasons["unsupported indel needs a reference anchor"].extend(sorted(result.unanswered))
-    withdrawn = result.loci.keys() - result.current.keys()
-    if withdrawn:
-        reasons["dbSNP classifies as unsupported"].extend(sorted(withdrawn))
-    absent = prior.keys() - seen
-    if absent:
-        reasons["absent from both dbSNP history archives"].extend(absent)
-    if inspected_release(history) != release:
-        raise ValueError(f"{history} changed during the lookup")
-    for reason, rsids in reasons.items():
-        logger.warning("dbSNP history: %s (%d rsID(s): %s)", reason, len(rsids), examples(sorted(rsids)))
+    if unplaced:
+        reasons[UNSUPPORTED_REASON].extend(unplaced)
+    _report(reasons)
     return result
 
 
 def lookup_history(
-    reference: Path,
+    reference: Path | None,
     prior: dict[str, str | None],
     rsid_index: Path | None,
     read_base: Callable[[str, int], str | None],
     rejected: Callable[[str, list[dict]], bool],
+    *,
+    dbsnp_history_cache: Path | None = None,
+    currency_ids: Collection[str] = (),
+    placed: Collection[str] = (),
+    recorded_live: Collection[str] = (),
 ) -> HistoryAnswers:
-    """Place Ensembl misses from installed dbSNP history, preserving unknowns on read failures."""
+    """Check unsupported membership for all currency ids and resolve merge targets for snapshot misses."""
+    ids = sorted(set(prior).union(currency_ids))
     try:
-        history = resolve_dbsnp_history_reference.inspect()
-        if history is None and occupied(place := dbsnp_history_place()):
-            # Status says occupied and prepare pulls over it, but this run cannot read it: a miss is
-            # could-not-ask, so a re-derivation keeps a recorded placement (S181) rather than erasing it.
-            raise LaneInspectionError(
-                place, FileNotFoundError("the dbSNP history snapshot here is incomplete")
-            )
+        history = _read_history(ids, dbsnp_history_cache)
         if history is None:
-            logger.info(
-                "Offline resolution would have asked dbsnp_history about %d snapshot miss(es).", len(prior)
-            )
-            return HistoryAnswers()
-        return _read(history, reference, rsid_index, prior, read_base, rejected)
+            logger.info("Resolution would have asked dbsnp_history about %d snapshot miss(es).", len(prior))
+            # An explicitly requested snapshot owes an answer before a re-derivation can replace a row.
+            return HistoryAnswers(unanswered=set(prior) if dbsnp_history_cache is not None else set())
+        return _place(history, reference, rsid_index, prior, read_base, rejected, placed, recorded_live)
     except (OSError, ValueError, duckdb.Error) as exc:
         logger.warning(
-            "Offline resolution could not read dbSNP history for %d rsID(s): %s. %s",
-            len(prior),
-            examples(sorted(prior)),
+            "Resolution could not read dbSNP history for %d rsID(s): %s. %s",
+            len(ids),
+            examples(ids),
             exc,
         )
         return HistoryAnswers(unanswered=set(prior))

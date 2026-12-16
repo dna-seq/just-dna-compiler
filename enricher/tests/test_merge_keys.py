@@ -9,7 +9,7 @@ tables where one subject legitimately carries several rows, so the coarse key de
 assertion into an ambiguity a human had to adjudicate.
 
 The repair is one source of truth — each model declares `_KEY_FIELDS`, `hints.key_fields` reports it
-and every pass keys its `existing` dict off it through `base.merge_key`. The tests below are what
+and every pass keys its `existing` dict off it through `keys.merge_key`. The tests below are what
 makes that structural rather than asserted: they run the real passes and compare what the passes
 actually merged against the published answer, so a future edit that reintroduces a restated tuple
 fails here instead of shipping.
@@ -22,8 +22,8 @@ import pytest
 from just_dna_compiler.draft import DRAFTABLE, model_for
 from just_dna_compiler.hints import DERIVED_TABLE_MODELS, derived_model_for, key_fields
 from just_dna_format.assertions import ClinicalAssertionRow
-from just_dna_format.base import merge_key
 from just_dna_format.gene_validity import GeneValidityRow
+from just_dna_format.keys import merge_key
 from just_dna_format.resolution import ResolutionRow
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
@@ -98,16 +98,18 @@ def test_gene_validity_falls_back_to_the_grain_and_the_two_levels_cannot_collide
     assert key.columns == ("assertion_id",)
     assert key.fallback == ("gene", "disease_id", "moi", "submitter", "dataset")
 
-    assert merge_key(with_id) == ("id", "CGGV:assertion_1")
+    assert merge_key(with_id) == ("id", "cggv:assertion_1")
     assert merge_key(without_id) == (
         "grain",
-        "HFE",
+        "hfe",
         "MONDO:0000001",
         "autosomal_recessive",
-        "ClinGen",
+        "clingen",
         "clingen_2026",
     )
     assert merge_key(with_id) != merge_key(without_id)
+    # One gene in two cases is one grain (RM543, D5): the merge agrees with the gene_key fetch skip.
+    assert merge_key(without_id) == merge_key(GeneValidityRow(**{**base, "gene": "Hfe"}))
 
     # S51's measured defect: the consumer's derived key dropped `disease_id`, so a gene's second
     # disease read as the same row. It does not here.

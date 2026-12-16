@@ -29,6 +29,7 @@ from just_dna_compiler.resolution import resolve_from_table, resolve_positional_
 from just_dna_format.binning import HeteroplasmyRow
 from just_dna_format.pgx import HaplotypeRow, PharmVariantRow
 from just_dna_format.resolution import ResolutionRow, authored_coordinate_key
+from just_dna_format.scoring import ModelTermRow
 from just_dna_format.spec import VariantRow
 from just_dna_format.vocab import VALID_AUTHORED_EVENT_VERDICTS
 
@@ -70,6 +71,10 @@ def _locus(
 
 def _positional_row(csv_name: str, *, chrom: str | None) -> Any:
     """One row of each positional kind authoring the old anchor and no allele spelling."""
+    if csv_name == "model_terms.csv":
+        return ModelTermRow(
+            model="local", coefficient=0.5, rsid=RSID, chrom=chrom, start=AUTHORED_START, effect_allele="T"
+        )
     if csv_name == "haplotypes.csv":
         return HaplotypeRow(haplotype_name="*1", rsid=RSID, chrom=chrom, start=AUTHORED_START, allele="G")
     if csv_name == "pharm_variants.csv":

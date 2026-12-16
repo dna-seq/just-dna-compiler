@@ -5,11 +5,12 @@ report (RM260 split this out of the former single-file `enrich.py`).
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from just_dna_format.base import merge_key
+from just_dna_format.keys import RowKey, cell_key, key_of, merge_key
 from just_dna_format.resolution import RESOLUTION_FACT_FIELDS, ResolutionRow
 from just_dna_format.vrs import PRIMARY_CONTIG_LENGTHS, contig_length, split_vrs_ids
 
 from just_dna_enricher.answer_store import AnswerUsage
+from just_dna_enricher.catalog_terms import ScoreReport
 from just_dna_enricher.civic_citations import EvidenceStatusCheck
 from just_dna_enricher.civic_refutation import RefutationFinding
 from just_dna_enricher.clinical import ClinSigComparison, ClinSigConflict, ConcordanceRecord
@@ -256,10 +257,11 @@ class EnrichmentResult:
     # release a table came from rather than whether one judgement has moved. `None` when this run put
     # no such question, which its own `skip` names.
     evidence_status: EvidenceStatusCheck | None = None
-    # What the ClinVar `clin_sig` cross-check put, in both modes since RM73: `compared` (the
-    # denominator `verification.json` publishes), `no_record` (authored values with no ClinVar record
-    # at their resolved coordinate, or no ALT to ask about, never counted as compared) and the
-    # conflicts. `None`, never an audit of zeros, when the comparison did not run, for the reason
+    # What the ClinVar `clin_sig` cross-check put, in both modes since RM73: `compared` (answered with
+    # a record), `no_record` (asked, and ClinVar holds no record at the resolved coordinate; with
+    # `compared`, the denominator `verification.json` publishes), `not_asked` (withheld: no ALT, no
+    # resolved coordinate, or a right-shifted indel whose leftmost spelling could not be read; never
+    # an absence, 0.12 review round 1, C1) and the conflicts. `None`, never an audit of zeros, when the comparison did not run, for the reason
     # `clin_sig_not_checked` names. (Until S189 this comment described the 0.5 per-row copied/authored
     # split RM73 removed.)
     clin_sig_comparison: ClinSigComparison | None = None
@@ -371,17 +373,24 @@ class EnrichmentResult:
 
     hla_assignment: HlaAssignmentCheck | None = None
 
+    rsid_warnings: list[RsidStatus] = field(default_factory=list)
+    """Served rsIDs with unresolved currency warnings. Their state stays live."""
+
+    catalog_scores: dict[str, ScoreReport] = field(default_factory=dict)
+
     @property
     def fully_resolved(self) -> bool:
         return not self.unresolved
 
 
-def _subject_key(subject: object) -> tuple:
+def _subject_key(subject: object) -> RowKey:
     """The `existing` key for a subject awaiting resolution, over the columns `ResolutionRow` declares.
 
-    The dict is built with `base.merge_key` over real rows; a subject is a different type and cannot go
+    The dict is built with `keys.merge_key` over real rows; a subject is a different type and cannot go
     through it, so the columns are read off the same `_KEY_FIELDS` rather than restated as
     `(v.variant_key,)`. A test asserts the two sides agree on a row built from a subject, which is what
     keeps a future member added to the key from silently splitting the two halves of this lookup (S51).
     """
-    return tuple(getattr(subject, name) for name in ResolutionRow._KEY_FIELDS)
+    return key_of(
+        *(cell_key(ResolutionRow, name, getattr(subject, name)) for name in ResolutionRow._KEY_FIELDS)
+    )

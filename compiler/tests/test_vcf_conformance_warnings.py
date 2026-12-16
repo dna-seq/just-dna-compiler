@@ -373,4 +373,4 @@ def test_the_positional_comment_no_longer_claims_repeats_have_no_coordinates() -
     assert "§5.6" in source and "§5.7" in source
 
     positional = {csv for csv, _model in compiler_mod._POSITIONAL_TABLE_KINDS}
-    assert positional == {"heteroplasmy.csv", "haplotypes.csv", "pharm_variants.csv"}
+    assert not positional & {"repeat_alleles.csv", "copynumbers.csv"}

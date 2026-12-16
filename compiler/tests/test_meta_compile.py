@@ -18,6 +18,8 @@ from pathlib import Path
 import polars as pl
 import pytest
 from just_dna_compiler.compiler import compile_module, content_signature, reverse_module, validate_spec
+from just_dna_format.base import field_first_seen
+from just_dna_format.meta import MetaRow
 
 _YAML = (
     "schema_version: '1.0'\n"
@@ -133,6 +135,36 @@ def test_a_and_b_against_b_and_a_is_a_duplicate_key(tmp_path: Path) -> None:
     assert not result.valid
     assert any("meta.csv: duplicate row for key" in e for e in result.errors), result.errors
     assert not compile_module(tmp_path / "spec", tmp_path / "out").success
+
+
+def test_two_spellings_of_one_genotype_are_a_duplicate_key(tmp_path: Path) -> None:
+    # RM543 (D5): before it, `G/T` and `T/G` were two keys and both rows compiled.
+    meta = (
+        _META_HEADER
+        + '"variants[variant_key=rs9536314, genotype=G/T]",,,,One.,,,,,,,,\n'
+        + '"variants[variant_key=RS9536314, genotype=t/g]",,,,One again.,,,,,,,,\n'
+    )
+    result = validate_spec(_module(tmp_path / "spec", meta))
+    assert not result.valid
+    assert any("meta.csv: duplicate row for key" in e for e in result.errors), result.errors
+    assert not compile_module(tmp_path / "spec", tmp_path / "out").success
+
+
+@pytest.mark.parametrize(
+    "member",
+    [
+        "variants[variant_key=rs9536314, genotype=T/G]",
+        "variants[variant_key=RS9536314, genotype=g/t]",
+        "variants[gene=kl, genotype=T/G]",
+        "variants[chrom=chr13, start=33054000, genotype=G/T]",
+    ],
+)
+def test_a_member_spelled_another_way_matches_the_stored_row(tmp_path: Path, member: str) -> None:
+    # The stored row is `rs9536314,13,33054000,…,G/T`; each spelling names it and none warns.
+    result = _compile(_module(tmp_path / "spec", _META + f'"{member}",,,,,,B,,,,,,\n'), tmp_path / "out")
+    assert "meta_selector_matches_nothing" not in _codes(result)
+    counts = {s.selector: s.matches for s in result.manifest.meta_selectors}
+    assert counts[member] == 1
 
 
 def test_the_same_members_for_two_sexes_are_two_rows_not_a_duplicate(tmp_path: Path) -> None:
@@ -259,7 +291,11 @@ def test_drug_rows_round_trip_to_a_fixed_point(tmp_path: Path) -> None:
     spec = _module(tmp_path / "spec", meta)
     first = _compile(spec, tmp_path / "out1")
     reverse_module(tmp_path / "out1", tmp_path / "reversed")
-    assert _csv_rows(tmp_path / "reversed" / "meta.csv") == _csv_rows(spec / "meta.csv")
+    reversed_rows = _csv_rows(tmp_path / "reversed" / "meta.csv")
+    # Reverse writes every authored column; the 0.12 scored-row columns (RM542) are empty on these rows.
+    assert reversed_rows == [
+        {**dict.fromkeys(reversed_rows[0], ""), **r} for r in _csv_rows(spec / "meta.csv")
+    ]
     second = _compile(tmp_path / "reversed", tmp_path / "out2")
     assert second.manifest.artifact.digest == first.manifest.artifact.digest
     assert second.manifest.content_signature == first.manifest.content_signature
@@ -509,8 +545,12 @@ def test_compile_reverse_compile_is_a_fixed_point(tmp_path: Path) -> None:
     first = _compile(spec, tmp_path / "out1")
     reverse_module(tmp_path / "out1", tmp_path / "reversed")
     reversed_rows = _csv_rows(tmp_path / "reversed" / "meta.csv")
-    # Reverse writes every authored column; the fixture omits `drug`, an optional column read as empty.
-    assert set(reversed_rows[0]) - set(_csv_rows(spec / "meta.csv")[0]) == {"drug"}
+    # Reverse writes every authored column; the fixture omits `drug` and the 0.12 scored-row columns (RM542),
+    # optional columns read as empty.
+    assert set(reversed_rows[0]) - set(_csv_rows(spec / "meta.csv")[0]) == {
+        "drug",
+        *(name for name, release in field_first_seen(MetaRow).items() if release == "0.12.0"),
+    }
     assert reversed_rows == [
         {**dict.fromkeys(reversed_rows[0], ""), **r} for r in _csv_rows(spec / "meta.csv")
     ]
@@ -870,3 +910,51 @@ def test_tradeoff_is_not_authorable_on_meta_csv(tmp_path: Path) -> None:
     result = compile_module(_module(tmp_path / "spec", meta), tmp_path / "out")
     assert not result.success
     assert any("'tradeoff' is a verdict the compiler computes" in e for e in result.errors), result.errors
+
+
+# ── D9 (RM543): a spelling-only duplicate on a table a published module can hold ─────────────────────────
+
+
+def test_a_pre_0_8_table_with_one_key_spelled_two_ways_warns_and_still_compiles(tmp_path: Path) -> None:
+    # allele_function.csv is keyed (gene, allele) and predates 0.8, so P3 keeps it compiling; D9 warns.
+    spec = _module(tmp_path / "spec")
+    (spec / "allele_function.csv").write_text("gene,allele\nAPOE,ε2\nAPOE,ε4\napoe,ε4\n", encoding="utf-8")
+    result = _compile(spec, tmp_path / "out")
+    assert _codes(result).get("duplicate_row_by_spelling") == 1
+    text = next(w for w in result.warnings if "one key spelled two ways" in w)
+    assert "from 1.0 this is a compile refusal under strict" in text
+    strict = compile_module(spec, tmp_path / "out_strict", strict=True)
+    assert strict.success, strict.errors
+    assert _codes(strict).get("duplicate_row_by_spelling") == 1
+
+
+def test_a_0_8_table_with_one_key_spelled_two_ways_is_refused(tmp_path: Path) -> None:
+    meta = (
+        _META_HEADER
+        + '"variants[variant_key=rs9536314, genotype=G/T]",,,,One.,,,,,,,,\n'
+        + '"variants[variant_key=rs9536314, genotype=g/t]",,,,One again.,,,,,,,,\n'
+    )
+    assert not compile_module(_module(tmp_path / "spec", meta), tmp_path / "out").success
+
+
+def test_a_genotype_in_two_cases_on_variants_csv_warns_and_still_compiles(tmp_path: Path) -> None:
+    # Both spellings validate (the grammar is case-insensitive) and the refusal keys the stored cell (P3).
+    variants = _VARIANTS + "rs3184504,12,111446804,C,T,c/t,protective,One C allele again.,SH2B3,,T\n"
+    result = _compile(_module(tmp_path / "spec", variants=variants), tmp_path / "out")
+    assert _codes(result).get("duplicate_row_by_spelling") == 1
+    assert any("from 1.0 this is a compile refusal under strict" in w for w in result.warnings)
+
+
+def test_a_mixed_case_diplotype_pair_matches_its_own_row(tmp_path: Path) -> None:
+    # RM543: `DiplotypeRow` orders a pair on the raw names (`Z1` before `a2`); the member's canonical form
+    # folds case, so a swap decided on folded names must not turn the member away from the row it names.
+    spec = _module(
+        tmp_path / "spec",
+        _META_HEADER + '"diplotypes[gene=GX, haplotype_a=Z1, haplotype_b=a2]",,,,,,B,,,,,,\n',
+    )
+    (spec / "diplotypes.csv").write_text(
+        (spec / "diplotypes.csv").read_text(encoding="utf-8") + "GX,Z1,a2,,,GX Z1/a2,A pair.\n",
+        encoding="utf-8",
+    )
+    result = _compile(spec, tmp_path / "out")
+    assert "meta_selector_matches_nothing" not in _codes(result)

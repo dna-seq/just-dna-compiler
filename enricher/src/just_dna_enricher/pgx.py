@@ -44,6 +44,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from just_dna_compiler.compiler import load_csv_rows
+from just_dna_format.keys import RowKey, cell_key, key_of, merge_key
 from just_dna_format.manifest import VerificationRecord
 from just_dna_format.pgx import AlleleFunctionRow, HaplotypeRow
 from just_dna_format.sources import SourceRow
@@ -92,7 +93,7 @@ _SKIP_PRECEDENCE: tuple[str, ...] = (
 
 
 def _tautology_note(
-    spec_dir: Path, source: str, dataset: str | None, existing: dict[tuple[str, str], SourceRow]
+    spec_dir: Path, source: str, dataset: str | None, existing: dict[RowKey, SourceRow]
 ) -> str | None:
     """Why this leg cannot fail on this module, or `None` when it genuinely can.
 
@@ -102,7 +103,9 @@ def _tautology_note(
     since). Either half missing runs the leg, which is the conservative direction — and a live route,
     which states no release, therefore never skips.
     """
-    recorded = existing.get((source, "annotation"))
+    recorded = existing.get(
+        key_of(cell_key(SourceRow, "source", source), cell_key(SourceRow, "layer", "annotation"))
+    )
     if recorded is None or not dataset:
         return None
     if (recorded.dataset or "").strip() != dataset:
@@ -310,12 +313,12 @@ def enrich_pgx(
     # the shared resolver like every other pass's (RM51): this is the one whose *primary* output is
     # this table, so a private literal here would re-create the retired spelling beside the alias.
     existing_path = sources_path(spec_dir, error=PgxEnrichmentError)
-    existing: dict[tuple[str, str], SourceRow] = {}
+    existing: dict[RowKey, SourceRow] = {}
     if existing_path.exists():
         rows, errors, _ = load_csv_rows(existing_path, SourceRow, existing_path.name)
         if errors:
             raise PgxEnrichmentError(f"existing {existing_path.name} is invalid: {errors[0]}")
-        existing = {(r.source, r.layer): r for r in rows}
+        existing = {merge_key(r): r for r in rows}
 
     emitted: list[SourceRow] = []
 
@@ -490,10 +493,10 @@ def enrich_pgx(
     result.compared = len(compared)
 
     # Merge, never clobber: an existing row for the same (source, layer) wins.
-    merged: dict[tuple[str, str], SourceRow] = dict(existing)
+    merged: dict[RowKey, SourceRow] = dict(existing)
     for row in emitted:
-        merged.setdefault((row.source, row.layer), row)
-    result.rows = [merged[key] for key in sorted(merged)]
+        merged.setdefault(merge_key(row), row)
+    result.rows = sorted(merged.values(), key=lambda r: (r.source, r.layer))
 
     if write and result.rows:
         write_sources_csv(result.rows, existing_path)

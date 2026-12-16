@@ -27,7 +27,7 @@ from contextlib import contextmanager
 
 import httpx
 import pytest
-from just_dna_enricher import net
+from just_dna_enricher import clinvar_build, net
 from just_dna_enricher.net import RETRY_ATTEMPTS_ENV, EndpointRetired, StreamedFile, stream_to_file
 
 _SRC = pathlib.Path(net.__file__).parent
@@ -71,6 +71,7 @@ def test_the_walk_finds_the_downloads_it_is_supposed_to_guard() -> None:
     for expected in (
         "clinvar_build.py::download_clinvar_vcf",
         "clinvar_build.py::download_var_citations",
+        "clinvar_build.py::download_vcv_xml",
         "constraint_build.py::download_constraint_tsv",
         "clinpgx_build.py::download_clinpgx_zip",
         "drug_labels_build.py::download_drug_labels_zip",
@@ -288,6 +289,29 @@ def test_a_truncated_body_is_retried_and_the_second_attempt_wins(
     assert result.path.read_bytes() == b"payload"
     assert result.sha256 == hashlib.sha256(b"payload").hexdigest()
     assert not list(tmp_path.glob("*.part"))
+
+
+def test_vcv_download_retries_and_keeps_the_verified_copy_on_retirement(
+    tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fixture = (
+        pathlib.Path(__file__).resolve().parents[2]
+        / "assets/clinvar_vcv_xml_slice/ClinVarVCVRelease_slice.xml.gz"
+    )
+    content = fixture.read_bytes()
+    dest = tmp_path / fixture.name
+    stream = _fake_stream([httpx.RemoteProtocolError("interrupted"), content])
+    monkeypatch.setattr(net.httpx, "stream", stream)
+    assert clinvar_build.download_vcv_xml(dest) == (dest, hashlib.sha256(content).hexdigest())
+    assert stream.attempts["n"] == 2
+
+    request = httpx.Request("GET", clinvar_build.DEFAULT_VCV_XML_URL)
+    retired = httpx.HTTPStatusError("gone", request=request, response=httpx.Response(410, request=request))
+    monkeypatch.setattr(net.httpx, "stream", _fake_stream([retired]))
+    with pytest.raises(clinvar_build.ClinVarRetired, match="the ClinVar VCV XML"):
+        clinvar_build.download_vcv_xml(dest)
+    assert dest.read_bytes() == content
+    assert set(tmp_path.iterdir()) == {dest}
 
 
 def test_the_failure_that_motivated_this_is_the_one_the_predicate_retries() -> None:

@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Protocol
 
 from just_dna_compiler.compiler import load_csv_rows, load_overlay
+from just_dna_format.keys import RowKey, merge_key
 from just_dna_format.layout import (
     SOURCES_CSV,
     SidecarCollision,
@@ -41,7 +42,7 @@ from just_dna_format.layout import (
     sidecar_write_path,
 )
 from just_dna_format.normalize import now_utc_iso
-from just_dna_format.overrides import VALID_OVERRIDE_TABLES, apply_overrides
+from just_dna_format.overrides import VALID_OVERRIDE_TABLES, apply_overrides, overlay_key
 from just_dna_format.sources import SourceRow
 from just_dna_format.vocab import VALID_DECLARED_USE, check_vocab
 
@@ -371,6 +372,9 @@ RESOLUTION_AUTHORITY_BY_LINK: dict[str, str] = {
     "ensembl-graphql": "ensembl",
     "clinvar": "clinvar",
     "gnomad": "gnomad",
+    # A live dbSNP placement that supersedes the history lane's withdrawal (0.12 review round 1, O1):
+    # the row is written `source="dbsnp"`, and dbSNP is the source it speaks for.
+    "dbsnp": "dbsnp",
 }
 
 
@@ -762,8 +766,8 @@ def pgs_score_terms(pgs_id: str, license_text: str | None) -> SourceTerms:
     The row's `source` namespaces the accession under the service (`pgs_catalog:PGS000013`) because
     `SourceRow` is keyed `(source, layer)` and the terms genuinely differ per score — one row per
     service would have to pick one of them, and picking the majority is picking the permissive answer
-    for the minority. Nothing joins this value: `PgsRow` carries no `source` column, and the
-    `annotation` layer is structurally exempt from the compiler's orphan check
+    for the minority. Catalog term rows join this value. A declaration-only `PgsRow` carries no
+    `source` column, and the `annotation` layer is structurally exempt from the compiler's orphan check
     (`@orphan-check-exempt`), so the namespaced name costs nothing and says which score it is about.
 
     **The published string goes in `notice`; a short name goes in `license`.** `license_sha256` is
@@ -1080,6 +1084,7 @@ def record_source_terms(
     declared_use: str = "unstated",
     datasets: Mapping[str, str] | None = None,
     license_texts: Mapping[str, str] | None = None,
+    source_terms: Mapping[str, SourceTerms] | None = None,
 ) -> list[SourceRow]:
     """Record the terms of every licensed source a pass consulted, at `layer`.
 
@@ -1116,9 +1121,12 @@ def record_source_terms(
     A name with no terms constant is skipped rather than guessed at: `TERMS_BY_SOURCE` is what this tier
     can state, and inventing a row for the rest would be worse than the compiler's honest warning that
     the terms are unrecorded. Existing rows are never clobbered (`merge_sources_file`), so a human's
-    hand-written terms survive a re-run.
+    hand-written terms survive a re-run. A caller with article-specific terms can supply its own
+    name-to-terms mapping for this operation.
     """
-    terms = [TERMS_BY_SOURCE[name] for name in sorted(set(source_names)) if name in TERMS_BY_SOURCE]
+    # A local article has its own terms even when its author chose a registered service's name.
+    registry = TERMS_BY_SOURCE if source_terms is None else source_terms
+    terms = [registry[name] for name in sorted(set(source_names)) if name in registry]
     if not terms:
         return []
     labels = datasets or {}
@@ -1183,6 +1191,7 @@ def record_table_sources(
     answered_every_row: bool = False,
     owned_source: str | None = None,
     declared_use: str = "unstated",
+    score_licenses: Mapping[str, str | None] | None = None,
 ) -> list[SourceRow]:
     """Record the terms of every source a derived table's rows came from, `dataset` labelled by the table.
 
@@ -1213,6 +1222,33 @@ def record_table_sources(
     `test_a_rederive_retires_an_unused_licence_row.py` walks. Returns the licence table as written, or
     `[]` when nothing was written.
     """
+    if score_licenses is not None:
+        # check-identifiers owns the release on the shared annotation row. A scoring file
+        # supplies per-score terms, never a release label for that other surface.
+        if not releases:
+            return []
+        prior = require_sources_file(spec_dir, error=error)
+        by_key = {merge_key(r): r for r in prior}
+        floor = PGS_TERMS.row(layer, declared_use=declared_use)
+        by_key.setdefault(merge_key(floor), floor)
+        for source, text in sorted(score_licenses.items()):
+            score = source.removeprefix(PGS_TERMS.source + ":")
+            row = pgs_score_terms(score, text).row(layer, declared_use=declared_use, license_text=text)
+            key = merge_key(row)
+            if old := by_key.get(key):
+                # The score record and the file can share an annotation row. Keep a curator's
+                # declaration and unrelated metadata, including the release the other pass read.
+                changes = row.model_dump(
+                    exclude_unset=True, exclude={"source", "layer", "dataset", "fetched_at"}
+                )
+                if declared_use == "unstated":
+                    changes.pop("declared_use")
+                if all(getattr(old, name) == value for name, value in changes.items()):
+                    continue
+                row = old.model_copy(update={**changes, "fetched_at": row.fetched_at})
+            by_key[key] = row
+        return merge_sources_csv(list(by_key.values()), sources_path(spec_dir, error=error), [])
+
     labels = {source: table_release(rows) for source, rows in releases.items()}
     recorded = record_source_terms(
         labels,
@@ -1388,10 +1424,11 @@ def merge_sources_csv(rows: list[SourceRow], path: Path, existing: list[SourceRo
 
     Sorted by (source, layer) so the emitted order is deterministic (Principle 7).
     """
-    merged: dict[tuple[str, str], SourceRow] = {(r.source, r.layer): r for r in existing}
+    # Keyed through the keying layer (RM543): a hand-written `gnomAD` row and the pass's `gnomad` are one source.
+    merged: dict[RowKey, SourceRow] = {merge_key(r): r for r in existing}
     for row in rows:
-        merged.setdefault((row.source, row.layer), row)
-    out = [merged[key] for key in sorted(merged)]
+        merged.setdefault(merge_key(row), row)
+    out = sorted(merged.values(), key=lambda r: (r.source, r.layer))
     write_sources_csv(out, path)
     return out
 
@@ -1588,8 +1625,9 @@ def overlay_answers(spec_dir: Path, table: str) -> set[tuple[str, str]]:
     overrides, overlay_errors, _ = load_overlay(Path(spec_dir))
     if overlay_errors:
         return set()
+    # The subject in its key form (RM543): an overlay's `RS123` answers the row stored `rs123`.
     return {
-        (row.subject, row.field or "")
+        (overlay_key(table, "subject", row.subject), row.field or "")
         for row in overrides
         if row.table == table and row.operation == "update" and row.field
     }
@@ -1626,7 +1664,8 @@ def overlay_answered_subjects(spec_dir: Path, table: str) -> list[tuple[str, str
     for row in overrides:
         if row.table != table:
             continue
-        pair = (row.subject, row.member or "")
+        # In the target's key form (RM543), so a caller compares like with like.
+        pair = (overlay_key(table, "subject", row.subject), overlay_key(table, "member", row.member))
         if pair not in seen:
             seen.append(pair)
     return seen

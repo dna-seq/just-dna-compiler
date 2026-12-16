@@ -3,7 +3,8 @@
 `PgsRow` is keyed on `pgs_id`, and until now that was the one authored identifier in the format no
 pass ever put to its registry. This module is the client and the source-shape knowledge behind the
 fourth registry in `identifiers.py`; the statuses, the comparison and the two attestations live there,
-beside dbSNP's, OLS4's and HGNC's.
+beside dbSNP's, OLS4's and HGNC's. For bound scores the client also downloads the build-specific
+harmonized file named by that same record and verifies the accompanying EBI checksum.
 
 **Read the body, never the status.** Measured against the live REST surface on 2026-09-01:
 `GET /rest/score/PGS000001` returns the record, `GET /rest/score/PGS999999` — a never-assigned id —
@@ -35,10 +36,12 @@ item wanted needed no builder and no snapshot. `dataset_label` spells that relea
 probe result and a recorded label are the same string when they are the same release.
 """
 
+import hashlib
 import json
 import logging
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 import httpx
 from tenacity import retry, retry_if_exception_type
@@ -408,6 +411,64 @@ class PgsCatalogClient:
         if key not in self._scores:
             self._scores[key] = self._get(f"{self.base}/score/{key}")
         return self._scores[key]
+
+    def download_scoring_file(self, pgs_id: str, build: str, target: Path) -> None:
+        """Stage the REST record's harmonized file and publish it only after checking the EBI MD5."""
+        record = self.score(pgs_id)
+        files = record.get("ftp_harmonized_scoring_files")
+        entry = files.get(build) if isinstance(files, dict) else None
+        url = entry.get("positions") if isinstance(entry, dict) else None
+        if not isinstance(url, str) or not url:
+            raise PgsCatalogError(f"{pgs_id} has no harmonized positions file for {build}")
+        try:
+            location = httpx.URL(url)
+        except httpx.InvalidURL as exc:
+            raise PgsCatalogError(f"{pgs_id} has an invalid positions URL") from exc
+        if location.scheme != "https" or not location.host:
+            raise PgsCatalogError(f"{pgs_id} positions URL must use HTTPS")
+        part = target.with_suffix(target.suffix + ".part")
+        try:
+            self._download(url, part)
+            part.replace(target)
+        except httpx.HTTPError as exc:
+            # Wider than the retry's `TransportError` on purpose: a body httpx cannot decode
+            # (`DecodingError`) is not retried, but it is still this client's failure, never httpx's.
+            raise PgsCatalogUnavailable(f"{pgs_id} harmonized download failed: {exc}") from exc
+        finally:
+            part.unlink(missing_ok=True)
+
+    @retry(
+        before_sleep=_log_retry,
+        retry_error_callback=_log_give_up,
+        stop=attempt_floor(3),
+        wait=_jittered_backoff(base=1.0, cap=10.0),
+        retry=retry_if_exception_type(httpx.TransportError),
+        reraise=True,
+    )
+    def _download(self, url: str, part: Path) -> None:
+        self._gate.wait()
+        checksum = self._http().get(url + ".md5", follow_redirects=False)
+        self._file_status(checksum)
+        expected = re.fullmatch(r"([0-9a-fA-F]{32})  (.+)", checksum.text.rstrip("\r\n"))
+        if expected is None or expected[2] != httpx.URL(url).path.rsplit("/", 1)[-1]:
+            raise httpx.ReadError("invalid scoring file MD5 sidecar")
+        digest = hashlib.md5(usedforsecurity=False)
+        self._gate.wait()
+        with self._http().stream("GET", url, follow_redirects=False) as response:
+            self._file_status(response)
+            with part.open("wb") as stream:
+                for block in response.iter_bytes():
+                    digest.update(block)
+                    stream.write(block)
+        if digest.hexdigest() != expected[1].lower():
+            raise httpx.ReadError("scoring file MD5 mismatch")
+
+    @staticmethod
+    def _file_status(response: httpx.Response) -> None:
+        if response.status_code >= 500 or response.status_code == 429:
+            raise httpx.ReadError(f"{response.url} answered {response.status_code}")
+        if response.status_code != 200:
+            raise PgsCatalogError(f"{response.url} answered {response.status_code}")
 
     def info(self) -> dict:
         """`/rest/info` verbatim — the release record plus the REST API's own version."""

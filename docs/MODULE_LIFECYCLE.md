@@ -695,8 +695,10 @@ not do is restore a module:
   closure. A reversed spec is open and warns until a human closes it again, which is deliberate:
   reverse holds no key and no standing to declare someone else's authoring finished.
 - **Lost, because they were deliberately never materialized:** `resolution.csv`'s time-varying
-  provenance — `rsid_alternates`, `rsid_current`, `rsid_status`; `source` resets to `reversed` and
-  `fetched_at` to empty. Recovering them means re-running the enricher.
+  provenance — `rsid_alternates`, `rsid_current`; `source` resets to `reversed`. Recovering them means
+  re-running the enricher. `rsid_status` and `fetched_at` come back since RM547 where a locus was kept
+  (always for a non-`live` status, so a dated withdrawal replays offline); a locus the cells rebuild
+  writes them empty.
 - **Kept since RM380:** every other `resolution.csv` column — `authority`, the placement witness and its
   verdict, `left_aligned`, `source_release`, `caid`, and `status`, so an `ambiguous` pick stays one — on
   the parquets' resolution loci, under a test that
@@ -742,7 +744,7 @@ Stated plainly, because each of these is currently an absence a reader has to in
   linking it to the version before it — no parent digest, no previous `content_signature`. The
   registry knows the history; a module handed to you on a disk does not.
 - **Nothing notifies a consumer.** Both acquisition paths are pull. One of them had no version to pull
-  against at all (§6.8) — [RM84](ROADMAP_0_12.md#rm84--a-module-has-no-version-identity-on-the-discovery-path-and-the-publisher-is-the-half-we-own),
+  against at all (§6.8) — [RM84](ROADMAP_0_13.md#rm84--a-module-has-no-version-identity-on-the-discovery-path-and-the-publisher-is-the-half-we-own),
   whose publisher half shipped in 0.6: the path can now express a version. It is still pull, and the
   reader half is the consumer's.
 - **No results are traceable to the module version that produced them** (§6.8), which is the missing

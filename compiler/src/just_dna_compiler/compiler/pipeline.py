@@ -15,6 +15,7 @@ from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
 from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.integrity import resolution_signature as _resolution_signature
+from just_dna_format.keys import key_text
 from just_dna_format.layout import SOURCES_CSV, VERIFICATION_JSON, SidecarCollision, sidecar_write_path
 from just_dna_format.ld_pairs import LdPairRow
 from just_dna_format.literature import LiteratureRow
@@ -30,7 +31,9 @@ from just_dna_format.overrides import (
     apply_overrides,
     update_targets,
 )
+from just_dna_format.pgs import CatalogScoreTermRow
 from just_dna_format.resolution import ResolutionRow
+from just_dna_format.scoring import ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import StudyRow, VariantRow
 from just_dna_format.verification import (
@@ -54,6 +57,7 @@ from just_dna_compiler.compiler.binning_checks import (
     _check_binning_grounding,
     _check_measure_shape,
 )
+from just_dna_compiler.compiler.catalog_scores import _AnalyticReference, _check_scores
 from just_dna_compiler.compiler.fact_checks import (
     _check_ba1_lint,
     _check_frequency_arithmetic,
@@ -133,7 +137,10 @@ from just_dna_compiler.compiler.subjects import module_subjects
 from just_dna_compiler.compiler.tables import (
     _FACT_TABLES,
     _TABLE_KINDS,
+    ANALYTIC_REFERENCES_PARQUET,
+    ARTIFACT_PARQUETS,
     AUTHORED_NON_KIND_TABLES,
+    AUTHORED_REFERENCES_PARQUET,
     BA1_ALLELE_FREQUENCY_THRESHOLD,
     META_CSV,
     META_PARQUET,
@@ -142,6 +149,8 @@ from just_dna_compiler.compiler.tables import (
     MODEL_ORGANISMS_PARQUET,
     OVERRIDES_CSV,
     OVERRIDES_PARQUET,
+    SCORE_REFERENCES_CSV,
+    SCORE_REFERENCES_PARQUET,
     SNP_CORE_PARQUETS,
     _build_table,
     _locate_sidecar,
@@ -732,6 +741,7 @@ def compile_module(
             _authority_call_checks,
             lambda rows: _build_table(rows, ClinSigAuthorityCallRow, module_name),
         ),
+        CatalogScoreTermRow: (_no_checks, lambda rows: _build_table(rows, CatalogScoreTermRow, module_name)),
         SourceRow: (_sources_checks, lambda rows: _build_table(rows, SourceRow, module_name)),
     }
 
@@ -788,6 +798,20 @@ def compile_module(
         all_warnings.extend(w for w in check_warnings if w not in all_warnings)
         fact_tables.append((parquet_name, build, rows))
 
+    reference_rows = non_kind[SCORE_REFERENCES_CSV][0]
+    scores = _check_scores(
+        meta_rows,
+        kind_rows.get("model_terms.csv", []),
+        kind_rows.get("pgs.csv", []),
+        reference_rows,
+        fact_rows.get(CatalogScoreTermRow, []),
+        config.genome_build,
+        strict=strict,
+    )
+    all_warnings.extend(w for w in scores.warnings if w not in all_warnings)
+    if scores.errors:
+        return CompilationResult(success=False, errors=scores.errors, warnings=all_warnings)
+
     # The files that ship beside the parquets, judged read-only before anything is written (RM367). They
     # were judged while being copied, after the parquets, so a malformed `provenance.json` refused a
     # compile that had already filled its output directory.
@@ -798,6 +822,11 @@ def compile_module(
         return CompilationResult(success=False, errors=ancillary, warnings=all_warnings)
 
     output_dir.mkdir(parents=True, exist_ok=True)
+    # RM550: a directory compiled into before may hold the parquet of a table this spec no longer has, and
+    # `build_artifact` hashes every roster name it finds there. Only roster names go, and only here, below
+    # every refusal, so a refused compile leaves the previous artifact whole.
+    for parquet_name in ARTIFACT_PARQUETS:
+        (output_dir / parquet_name).unlink(missing_ok=True)
 
     # The ids `resolution.csv` records, by allele, for every variant parquet (RM270). Gated like every
     # resolution read: under `--no-resolve` the table was not read, so no id reaches the artifact.
@@ -947,6 +976,22 @@ def compile_module(
         model_organism_df.write_parquet(output_dir / MODEL_ORGANISMS_PARQUET, compression=compression)
         table_rows[MODEL_ORGANISMS_PARQUET] = model_organism_df.height
 
+    if scores.analytic:
+        analytic_df = _build_table(scores.analytic, _AnalyticReference, module_name)
+        analytic_df.write_parquet(output_dir / ANALYTIC_REFERENCES_PARQUET, compression=compression)
+        table_rows[ANALYTIC_REFERENCES_PARQUET] = analytic_df.height
+
+    if scores.withheld:
+        # Reverse needs every original row in its original order, including interleaved models.
+        authored_df = _build_table(reference_rows, ScoreReferenceRow, module_name)
+        authored_df.write_parquet(output_dir / AUTHORED_REFERENCES_PARQUET, compression=compression)
+        table_rows[AUTHORED_REFERENCES_PARQUET] = authored_df.height
+    if reference_rows:
+        reference_rows = [r for r in reference_rows if key_text(r.model) not in scores.withheld]
+        reference_df = _build_table(reference_rows, ScoreReferenceRow, module_name)
+        reference_df.write_parquet(output_dir / SCORE_REFERENCES_PARQUET, compression=compression)
+        table_rows[SCORE_REFERENCES_PARQUET] = reference_df.height
+
     frequency_rows: list[FrequencyRow] = fact_rows.get(FrequencyRow, [])
     gene_metrics_rows: list[GeneMetricsRow] = fact_rows.get(GeneMetricsRow, [])
     literature_rows: list[LiteratureRow] = fact_rows.get(LiteratureRow, [])
@@ -1020,6 +1065,7 @@ def compile_module(
         literature=_literature_block(literature_rows),
         sources=_sources_block(source_rows),
         verification=verification,
+        scoring=scores.block,
         meta_selectors=meta_build.selector_counts() if meta_build is not None else None,
     )
     write_manifest(manifest, output_dir / "manifest.json")
