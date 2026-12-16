@@ -118,6 +118,8 @@ class ModelTermRow(AuthoredModel):
     )
     _KEY_INCLUDES_ALTS: ClassVar[bool] = False
     HAPLOTYPE_NAME_COLUMNS: ClassVar[tuple[str, ...]] = ()
+    #: `alts` is here where `HaplotypeRow`'s is not: on this table the author writes it (above).
+    ALLELE_COLUMNS: ClassVar[tuple[str, ...]] = ("ref", "alts", "effect_allele")
 
     _frequency = field_validator("effect_allele_frequency")(validate_unit_double)
 

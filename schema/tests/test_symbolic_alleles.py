@@ -20,9 +20,14 @@ from just_dna_format.alleles import (
     parse_symbolic_allele,
     symbolic_allele_defect,
 )
-from just_dna_format.base import genotype_allele_ok
-from just_dna_format.binning import HeteroplasmyRow
-from just_dna_format.pgx import AlleleFunctionRow, HaplotypeRow, PharmVariantRow
+from just_dna_format.base import (
+    AuthoredModel,
+    authored_field_names,
+    case_insensitive_allele_fields,
+    genotype_allele_ok,
+)
+from just_dna_format.pgx import AlleleFunctionRow, HaplotypeRow
+from just_dna_format.reference import _ALL_MODELS
 from just_dna_format.spec import VariantRow
 from just_dna_format.vocab import validate_allele
 from pydantic import ValidationError
@@ -204,14 +209,38 @@ def test_ref_and_alts_still_have_no_grammar_at_all() -> None:
 # ── what the check may read, declared on the models themselves ──────────────────────────────────
 
 
-def test_every_declared_allele_column_is_a_real_field_of_its_model() -> None:
+#: An authored column that holds an allele and is deliberately not declared, with the reason it is not.
+_ALLELE_COLUMNS_NOT_DECLARED: dict[tuple[str, str], str] = {
+    ("StudyRow", "ref"): "points at the variant the study is about, and states no allele of its own",
+}
+
+
+def test_every_authored_allele_column_is_declared_on_its_model() -> None:
     """`ALLELE_COLUMNS` is a model-side declaration precisely so the compiler holds no second copy of
-    a model's column names — but a declaration naming a column that does not exist would go silently
-    blind, which is the same failure by another route."""
-    for model in (VariantRow, HaplotypeRow, PharmVariantRow, HeteroplasmyRow):
-        assert model.ALLELE_COLUMNS, model.__name__
-        missing = [c for c in model.ALLELE_COLUMNS if c not in model.model_fields]
-        assert missing == [], (model.__name__, missing)
+    a model's column names, and a model that leaves it empty is silent. This test used to list four
+    models by hand, so nothing noticed when the fifth, `ModelTermRow`, arrived without one (RM576).
+
+    An equality over every authored model: the columns are found by their marker
+    (`CASE_INSENSITIVE_ALLELE`) or by the four names an allele column goes by, and the compiler-filled
+    ones are left out because an injected fact is not the author's to repair.
+    """
+    holds: set[tuple[str, str]] = set()
+    declared: set[tuple[str, str]] = set()
+    for name, model in _ALL_MODELS.items():
+        if not issubclass(model, AuthoredModel):
+            continue
+        marked = case_insensitive_allele_fields(model)
+        holds |= {
+            (name, column)
+            for column in authored_field_names(model)
+            if column in marked or column in {"ref", "alts", "genotype", "effect_allele"}
+        }
+        declared |= {(name, column) for column in model.ALLELE_COLUMNS}
+    assert ("ModelTermRow", "effect_allele") in holds, (
+        "the walk no longer reaches the model it was written for"
+    )
+    assert declared == holds - _ALLELE_COLUMNS_NOT_DECLARED.keys()
+    assert _ALLELE_COLUMNS_NOT_DECLARED.keys() <= holds, "an exemption names a column that is gone"
 
 
 def test_a_star_allele_name_is_not_a_sequence_and_is_left_out() -> None:

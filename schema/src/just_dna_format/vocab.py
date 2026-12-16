@@ -1765,7 +1765,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "vcf_pointer_unselected_element",  # a pointer at a multi-valued field with no element rule
         "composite_gene_cell",  # a single-valued `gene` cell that looks like a list
         "symbolic_allele_unusable",  # a symbolic allele this format cannot apply; the
-        #   sentence says whether the row is dropped or fatal
+        #   sentence says whether the row is dropped, fatal, or kept until 1.0 refuses it
         # ── binning tables ──
         "bin_tiling_inferred",  # the tiling was read off the data rather than declared
         "bin_tiling_contradicted",  # a declared `quantised` grid the data does not sit on

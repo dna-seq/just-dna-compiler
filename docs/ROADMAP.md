@@ -3809,7 +3809,14 @@ named by the existing code with a sentence of its own: the term is kept, its all
 [the 1.0 cleanup](#the-10-cleanup-candidate-tracker), as D9 did for RM543. **This replaces the first clause of "Done when"**: the
 `hirisplex` copy compiles in both modes with that warning, and `haplotypes.csv` is refused as before.
 
-**Residuals** none yet.
+**Built (2026-12-16, on `build/rm576`, over RM573).** `ModelTermRow` declares its three columns, and `allele_checks` gains a third
+consequence beside dropped and fatal: kept until 1.0, outside the mode ladder, so `strict` accepts what 0.12.0's `strict` accepted.
+It covers all three reasons the check has, not only the missing length, because 0.12.0 accepts a `<FOO>` in `alts` and a symbolic
+`ref` as well. The walk is an equality over every authored model, red with the declaration removed. Its one named exemption is
+`StudyRow.ref`. On `main` the declaration also gives LitVar's `module_loci` a term's alleles, which it did not have.
+
+**Residuals** RM556's `litvar._authored_alleles`, on `0.13` only, special-cases a model with no allele columns. When this patch is
+merged into `0.13` the special case covers nothing and goes; that merge is the lead's.
 
 # Not format scope
 
@@ -3903,7 +3910,8 @@ release).
 **Severity** low · **Status** queued for 1.0 — **filed 2026-12-16 by the pm** · **Owner** compiler (`allele_checks`) · *related* RM576, RM542
 
 The first patch after 0.12 warns about the row in both modes, because 0.12.0 accepts it (Principle 3). At 1.0 it is refused in both, as
-the same token in `haplotypes.csv` is already. **Upgrade line:** write the length inside the token (`<DEL:1500>`), or spell the
+the same token in `haplotypes.csv` is already. The switch is emptying `_SYMBOLIC_KEPT_UNTIL_1_0`. It takes the other two reasons with it (a name
+outside the five types in `alts`, a symbolic `ref`), which 0.12.0 accepts as well. **Upgrade line:** write the length inside the token (`<DEL:1500>`), or spell the
 allele out.
 
 ### RM543's 1.0 switch — a duplicate that differs only in spelling becomes a `strict` refusal (D9)

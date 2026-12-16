@@ -130,6 +130,17 @@ Feature: Alleles, genotypes and contig ploidy
     # rulebook. Do not tighten it back into the models.
 
   # source: compiler/src/just_dna_compiler/compiler/allele_checks.py
+  # anchor: _symbolic_allele_messages
+  @code:symbolic_allele_unusable @actionable @both_modes
+  Scenario: a score's term with an unusable symbolic allele is kept and warned about until 1.0
+    Given a model_terms.csv row whose effect_allele is "<DEL>" with no length inside the token
+    When the module is compiled in either mode
+    Then the module compiles and the term is in the artifact
+    And a warning fires saying "from 1.0 it "
+    # A score without one of its terms is another score, so the row is never dropped. 0.12.0 accepts it,
+    # so it is not refused within the major either (P3, RM576).
+
+  # source: compiler/src/just_dna_compiler/compiler/allele_checks.py
   # anchor: _check_symbolic_alleles
   Scenario: the same defect arrives by two routes and is diagnosed identically
     Given a lengthless "<FOO>" in a genotype column, which has a grammar

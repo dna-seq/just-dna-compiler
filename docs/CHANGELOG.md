@@ -41,6 +41,17 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-16 — RM576: a structural allele a score cannot use is named (a patch, for the first patch after 0.12.0)
+
+A term of `model_terms.csv` may state a structural allele that nothing can match: `<DEL>` with no length, a name outside the five
+types, or one in the `ref` column. 0.12.0 compiles it without a word, in both modes. `validate` and `compile` now warn, with the
+existing code `symbolic_allele_unusable`, and name the term.
+
+- **Nothing is refused or dropped.** The term stays in the artifact, since a score without it is another score. From 1.0 the row is
+  a compile refusal, as it is in `haplotypes.csv`. Write the length inside the token (`<DEL:1500>`), or spell the bases out.
+- **The LitVar coverage pass reads a term's own effect allele** (and its `alts`), as it does for the other tables. Until now it knew
+  a term's locus and not its allele, so a locus could reach the allele tier only through `resolution.csv`.
+
 ## 2026-12-16 — RM573: a leftover Open Targets row is named (a patch, for the first patch after 0.12.0)
 
 Take a variant out of a module and its rows stay in `locus_to_gene.csv`, `colocalisations.csv` and `consequences.csv`, often

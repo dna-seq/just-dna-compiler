@@ -729,6 +729,18 @@ def test_the_locus_roster_is_every_rsid_bearing_authored_table(tmp_path: Path) -
     assert set(roster.read) >= {"variants.csv", "haplotypes.csv"}
 
 
+def test_a_score_term_names_the_allele_it_counts(tmp_path: Path) -> None:
+    """`model_terms.csv` was on the roster with no allele, so a term's locus could only be matched through
+    `resolution.csv` (RM576). The effect allele is the module's own statement and is read like any other."""
+    spec = _spec(
+        tmp_path,
+        model_terms__csv=("model,rsid,effect_allele,coefficient\nm,rs12913832,A,1.5\nm,rs1800407,T,0.5\n"),
+    )
+    roster = module_loci(spec)
+    assert "model_terms.csv" in roster.read
+    assert roster.alleles == {"rs12913832": ["A"], "rs1800407": ["T"]}
+
+
 def test_a_caid_recorded_in_resolution_csv_answers_without_a_registry_lookup(
     tmp_path: Path,
 ) -> None:
