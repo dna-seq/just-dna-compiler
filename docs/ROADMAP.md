@@ -3707,6 +3707,31 @@ reach a caller only inside `warnings`. The CIViC, PubMind, MITOMAP and STRchive 
 
 **Residuals** none yet.
 
+## RM576 — a lengthless structural allele in `model_terms.csv` passes both modes unreported, since the model declares no allele column
+
+**Severity** low · **Status** open — **a patch, proposed** (RM556's residual, filed by the lead 2026-12-16; the pm sizes it) · **Owner** schema
+(`scoring.ModelTermRow`) + compiler (`allele_checks`) · *related* RM556, RM542, RM5, `@symbolic-alleles`, `@registry-completeness`
+
+The compiler's symbolic-allele check reads a model's allele columns off `AuthoredModel.ALLELE_COLUMNS`, which is empty by default "so a
+model that carries no allele is silent". `ModelTermRow` (0.12) has `ref`, `alts` and `effect_allele` and declares none, so the check never
+looks at the table. The test of the declarations lists four models by hand, so nothing noticed the fifth.
+
+**Reproduced (the lead, 2026-12-16, on `main`).** `hirisplex` with one term's `effect_allele` and `alts` set to `<DEL>`: `validate_spec` says valid,
+with no error and no word on the row, in both modes.
+The same token in `haplotypes.csv` of `cyp2c19_star_alleles` is refused in both modes, because a row of a composite cannot be dropped. A score is
+a composite too: a term left out gives another score. `<FOO>` and `Y` are refused already, by the field's own grammar.
+
+**Direction.** Declare `ALLELE_COLUMNS = ("ref", "alts", "effect_allele")` on `ModelTermRow`; the table is outside
+`_SYMBOLIC_DROPPABLE_TABLES`, so the finding is fatal, as for a haplotype. The test's list becomes a walk: every authored model with a field marked
+`CASE_INSENSITIVE_ALLELE`, or one named `alts` or `genotype`, declares its allele columns or is named with a reason. `litvar._authored_alleles` (RM556) then
+drops its special case for this model. It refuses a spec that compiles on 0.12.0, so P3 is the pm's to weigh: no published module can hold the
+table before 0.12.0 is on the index.
+
+**Done when** the `hirisplex` copy above is refused with the sentence `haplotypes.csv` gets, the reference examples compile as before, and the walk is red with
+the declaration removed.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
