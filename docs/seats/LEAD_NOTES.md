@@ -4,6 +4,14 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## Retro items
 
+- **From the retro of 2026-12-15 (desk #845, findings only; the lead's own work, no question), in this order:**
+  - `unattended`, 30 min, **first**: a script that files an `RMn` (claims the number, puts the entry above the `# Not format scope`
+    heading, adds its RM_TOC row, runs `test_triage_tools.py` and `test_closure_residuals.py`). It takes over #831's item;
+  - `unattended`, 15 min: `codex-build.sh accept` takes its root from its own path, never the working folder, starts detached and writes
+    `accept exit N` itself (#831's item, met again); a `probe URL` line that tries five times and prints the ratio;
+  - habits: a push runs only behind `&&` after its test; a new reference example means the whole compiler suite before its commit; the sweep
+    runs when a large item lands, not only at the cut; a question another seat owns is answered with whose it is, never turned into options;
+    one report per milestone; **before a release step, read the open desk questions about the release** (#605 was missed).
 - **From the retro of 2026-12-14 (desk #831, findings only; the lead's own work, no question):**
   - the brief preamble's closed-member, public-name and key-type-gate lines: **done** 2026-12-15;
   - `unattended`, 30 min: `codex-build.sh accept` writes a last line `accept exit N`, takes an OUT, starts detached by
