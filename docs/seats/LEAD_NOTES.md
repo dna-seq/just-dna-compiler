@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 05:05 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 04:54 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -12,7 +12,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **After the publish** (RELEASE_CYCLE step 10, unasked): the tag `v0.12.0` on **f98c7a87**, never a later head; the GitHub release
   (`cut-release.py notes 0.12.0`); the docs refresh; the announcement; then unlock `012-cut`, `rm542`, `rm542-e1` (`rm542` holds the private
   overlay's clone).
-- **RM344, a patch, building** in `.worktrees/rm344` (`build/rm344` off `main`), Codex started 2026-12-16 04:56 UTC. Then: QC, `accept` (the
+- **RM344, a patch, building** in `.worktrees/rm344` (`build/rm344` off `main`), Codex started 2026-12-16 04:52 UTC. Then: QC, `accept` (the
   detached form's first real run), `grok-read.sh` (its first real run, then Taken on #649), and land **after** the publish. It frees
   `uv.lock` to take duckdb 2 (docs/UPSTREAM_DUCKDB.md): tell correspondence.
 - **0.13** (fixes, 20-odd decided items, ROADMAP_0_13.md's table): the pm opens it. Asked 2026-12-16 04:43 UTC whether it may start before
