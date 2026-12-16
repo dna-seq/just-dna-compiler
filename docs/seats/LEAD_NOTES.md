@@ -1,14 +1,17 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 21:36 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 21:52 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-- **`/data` is failing (bit-flipped pages, no read error; october-mx D22) and is reformatted on or after Fri 2026-12-18**, this clone and every worktree on it. It was at
-  100 % busy on 2026-12-16: one type gate took 45 min. Keep uncommitted builds copied to `~/.local/state/just-dna-compiler/lead-safety-2026-12-16/` (system disk:
-  the 0.12.0 dists, checked; patches of 013-rm563, 013-rm536, 013-rm539 as of 21:30 UTC; the briefs), and commit and push a build as soon as it is accepted.
-  `~/moves/run-846.sh` falls back to that copy of the dists (rehearsed both ways, 2026-12-16). Run acceptances one at a time.
+- **`/data` is failing (october-mx D22) and is reformatted on or after Fri 2026-12-18**, this clone and every worktree on it. It is also slow: one type gate took
+  about 45 min on 2026-12-16. Run one acceptance at a time. Copies on the system disk, `~/.local/state/just-dna-compiler/lead-safety-2026-12-16/`: the 0.12.0 dists
+  (checked), patches of 013-rm539 and 013-rm541, the briefs. Commit and push a build once it is reviewed.
+  `~/moves/run-846.sh` uses the copy only when the first set is not whole, and stops when two whole sets differ: **after a re-cut, replace the copy too.**
+- **An odd red in an acceptance: check the environment first.** On 2026-12-16, 22:38 to 22:42 CET, the uv cache's shared `typing_extensions.py` was cut to half by something
+  outside our builds, and RM563's and RM536's first acceptances failed on it. It is whole again (sysadmin told, 650885952). The checker is
+  `~/.local/state/agent-seat-blueprints/liaison/tools/venv_record_check.py VENV`.
 - **0.12.0 waits on the maintainer's publish: [desk #846](https://github.com/fogbank-isles/desk/issues/846)** (filed 2026-12-16, `**Your move:**`
   posted). Merged into `main` at **f98c7a87**, CI green there. The script is `~/moves/run-846.sh` (rehearsed), its log `~/moves/846.txt`;
   the dists and `SHA256SUMS` are in `.worktrees/012-cut/data/interim/dist-0.12.0/`, so `012-cut` stays locked. **Until the index shows
@@ -25,20 +28,24 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   halves (`patches-after-0.12`) to be merged in. Accepted patches go before all of it at the publish.
   - **Merged into `0.13`** (b598c713, pushed, 2026-12-16): RM556 and RM559 repair 2, each 10458 passed on its own branch. CI runs only on `main` by itself:
     after a merge, `gh workflow run ci.yml --ref 0.13` (first run 49891049635, green).
-  - **RM563** (`build/013-rm563`), built and reviewed, uncommitted; its acceptance starts by itself when RM571's ends. Green → commit, merge into `0.13`, push, CI by hand.
-  - **RM536** (`build/013-rm536`), built and reviewed 2026-12-16 (the diff is right, nothing to change), uncommitted; its acceptance is queued behind RM563's, then
-    `compare-builds.py` runs into its `data/interim/compare.out` (the build says nothing moves on the 24 examples). If a `/clear` killed that queue, start both by hand.
-  - **RM539** (`build/013-rm539`), building on Codex, in its last tests at 21:30: log `/tmp/claude-1000/-data-sources-just-dna-compiler/57ed25e9-7e67-49f3-b779-2d1d8a8b3e57/scratchpad/rm539-out/`. It makes many real modules warn: read its list of them.
-  - **RM541** (`build/013-rm541`), building on Codex since 21:30: log `/tmp/claude-1000/-data-sources-just-dna-compiler/e939c16b-5884-48de-943b-5c4334d16293/scratchpad/rm541-out/`.
-  - **Briefs written, not started** (`data/interim/lead/briefs/`, and the safety copy): `rm511-512-item.md`, then `rm507-531-item.md`. Start one when RM539's build ends (two Codex builds at
-    once), off `0.13` with RM536 merged: `codex-build.sh prepare NAME 0.13`, `brief WT ITEM RELEASE=0.13.0 BRANCH=0.13 CLASS=minor ROADMAP=docs/ROADMAP.md DATE=… PARALLEL=2`, `run`.
+  - **Acceptance queue, running detached since 21:46** (it survives a `/clear`): `data/interim/lead/accept-queue.sh 013-rm563 013-rm536 013-rm539`, log beside it, each result in the
+    worktree's `data/interim/accept.out`. It ends with `compare-builds.py` for RM536 (`data/interim/compare.out`). Green → merge into `0.13`, push, CI by hand.
+  - **RM563** ae8c38a8 and **RM536** 382fcf38: reviewed, committed, pushed on `build/013-*`, read against the Constitution. RM536 corrects a derivation, so the cut owes it a `DERIVATION_RECORDS` entry (P3).
+  - **RM539** (`build/013-rm539`), built, uncommitted. Source diff and report read, sound; its tests and documents are still to read. Four of our 24 examples warn. Its Residuals name follow-ups with no item: file them
+    (`.claude/file-item.py`), the two reverse cases held by strict expected failures first.
+  - **RM541** (`build/013-rm541`), on Codex, in its last checks at 21:46: `/tmp/claude-1000/-data-sources-just-dna-compiler/e939c16b-5884-48de-943b-5c4334d16293/scratchpad/rm541-out/`. Unreviewed.
+  - **Two briefs written and held for the pm** (asked 2026-12-16, 650884236; briefs in `data/interim/lead/briefs/`):
+    - `rm511-512-item.md`: RM512's `strict` refusal would stop modules 0.12 accepts (P3). Default: warn in both modes, the refusal queued for 1.0. Item 4 and item 8 of the brief then change.
+    - `rm507-531-item.md`: **its item 2 is wrong as written.** CONSUMING.md documents `resolution_loci` as located answers and unpacks every entry, so a miss may not go in it. Default: a new nullable
+      parquet column, which moves every module's digest. Rewrite items 2 and 3, and take out the builder's leave to choose the place. RM511 and RM531 need no answer and can be built alone.
+    - Start at most two Codex builds at once: `codex-build.sh prepare NAME 0.13`, `brief WT ITEM RELEASE=0.13.0 BRANCH=0.13 CLASS=minor ROADMAP=docs/ROADMAP.md DATE=… PARALLEL=2`, `run`.
   - **Then, grouped by the files they share:** RM513 (after RM536, same function); RM521 + RM522 + RM575 (ClinVar; RM575's entry is on `main` only, so merge `main`'s docs into `0.13`
     first); RM523 + RM527; RM528 + RM529; RM506; RM558's field; RM557; **RM509 last**: about 35 call sites of `LaneResolver.__call__`, in the files the others edit.
   - After `v0.12.0` is tagged: in `schema/tests/test_first_seen.py` set `_UNCUT` to 0.13.0 and list 0.12.0 as a release; in `test_old_reader_breaks.py`
     delete `_COMMIT`.
 - **CI on `main` was red at 77d3ceb8** for the same stalled timing test. Its fix, two files of `build/rm312-321`, is on `main` since c156abe7; no package source.
-- **RM571, a patch, built, reviewed, 10521 passed** (2026-12-16): 68618185 on `build/rm571`, over `build/rm545p2`, pushed, worktree locked; the type gate green, the docs build still
-  running at 21:32 (`accept.out`). Its ROADMAP entry is on `main` only: paste `data/interim/lead/rm571-built.md` (main clone, git-ignored) under it at the landing.
+- **RM571, a patch, built, reviewed, 10521 passed** (2026-12-16): 68618185 on `build/rm571`, over `build/rm545p2`, pushed, worktree locked; accepted, every gate green.
+  Its ROADMAP entry is on `main` only: paste `data/interim/lead/rm571-built.md` (main clone, git-ignored) under it at the landing.
 - **RM570, a patch, built, reviewed and accepted** (10485 passed, 2026-12-16): 99566db3 on `build/rm570`, pushed, worktree locked. Lands after
   the publish. On the real snapshots, a sliding indel asked at a spelling the source does not file went from 107 to 4102 of 5587 in PubMind
   and from 0 to 19 of 19 in CIViC. Owed after the landing: the `civic` snapshot rebuilt and published (the pm's sign-off), and the
