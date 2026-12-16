@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-16 — the query-shape timing test no longer fails on one stall of a shared runner (tests only)
+
+`test_clin_sig_lookup_beats_the_or_chain_by_an_order_of_magnitude` timed the joined lookup once, and a stall on a
+GitHub runner failed it on a commit that changed only documents. It now takes the best of three. A lookup that is
+quadratic again is slow on all three, so the guard still catches it.
+
 ## 2026-12-16 — RM321: the flags description explains what reserving a tag means (a patch, for the first patch after 0.12.0)
 
 `describe_table` and the `variants.csv` reference now describe the reserved flags as labels whose names
