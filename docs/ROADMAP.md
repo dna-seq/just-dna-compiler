@@ -1966,7 +1966,11 @@ either reads both, as this entry already asks of RM16.
 
 **Placed, the pm (2026-11-07): after RM401 ships, and only if a re-measure still shows it.** The 600 s here is 38 cold one-at-a-time GETs, which is RM401's cost; batched, the same 38 ids are one POST of tens of seconds. What RM402 would then save is that remainder, bought with a new release-equality rule over two spellings of one label, which is its own risk. So it waits: once RM401 ships, a re-run of the registry's module (or any online re-derivation with reverse-complement genotypes) says whether the repeat asks still cost enough to build it. If not, it closes as superseded by RM401.
 
-**Severity** medium · **Status** open — **a patch**, waits until RM401 ships and a re-measure (fewer requests; the written
+**Re-measured (just-dna-registry, 2026-12-16, enricher 0.11.0, the same module): 37 rsIDs asked again, none placed, 2 POSTs, 39.6 s**,
+against about 600 s on 0.8.0; one run, answer store off. That is the remainder the placing above expected, and it does not pay
+for a release-equality rule over two spellings of one label. The registry does not ask for it.
+
+**Severity** medium · **Status** open — **decided: closes as superseded by RM401** (the pm, 2026-12-16; the records move is the lead's) · *before:* a patch, waits until RM401 ships and a re-measure (fewer requests; the written
 table is unchanged wherever the two releases agree) · **Owner** enricher (`enrich/orchestration.py`, the live link's
 `missing` ~:948) · **Motivating case** S133 in CONSUMER_SUGGESTIONS_HISTORY.md · *related* RM382, RM373, RM292,
 RM401
@@ -2492,6 +2496,22 @@ column, and reverse re-emits the miss row from it. A module with a history miss 
 INTEGRATION_0_13 says so. Rejected: deriving on lap 2, which would need the history lane, and the compiler reads no lane
 (P2: it consumes the injected table only). The acceptance test is the one above, the two laps' refusals equal.
 
+**Where it goes (the pm, 2026-12-16, on the lead's question): one optional field on the manifest's `compilation` block, no parquet
+column.** The lead found that the sizing above held only for an entry with no position in `resolution_loci`, which CONSUMING.md
+documents as located answers (P3), and offered a new nullable column beside it. The manifest is cheaper and fits better:
+
+- `compilation` already holds the resolution provenance, outside `artifact.digest`, and reverse already takes `genome_build` and
+  `version` from the manifest. So **no module's digest moves**, not even one with a miss, and the sentence above saying so is withdrawn.
+- A reader on an older format package ignores an unknown key there (checked on `Compilation`: no `extra="forbid"`).
+- One field covers every subject; the column would be one on each parquet that carries `resolution_loci`.
+
+The field maps each unplaced rsID the table answered `not_found` to the history release that missed it, null where the snapshot
+was read and the history was not. Both sentences of `unplaced_refusal` need it, so both come back on lap 2, and reverse re-emits
+the miss rows with the `source` the sentence reads. It joins `REVERSE_MANIFEST_RECONSTRUCTED`, which makes the corpus sweep hold it
+lap against lap. A parquet directory with no manifest still loses the cause, as it loses the build. It stays in 0.13: a new
+manifest field is a minor. Rejected: the column in every table (every digest moves at the next recompile, for one sentence), and
+the column only where there is a miss (a parquet's schema would depend on its data).
+
 ## RM509 — five readers still call `LaneResolver.__call__`, so an unreadable lane reads as "no snapshot"
 
 **Severity** low · **Status** open — **a minor, 0.13** (a known issue carried from 0.10 into 0.11: review round
@@ -2580,6 +2600,13 @@ read `variants.csv` only, so an ambiguous rsID cited from another subject table 
 
 **Direction.** Derive the roster the withdrawn check reads and run the ambiguous check over it, with a test walking
 every subject table.
+
+**Decided (the pm, 2026-12-16, on the lead's question): outside `variants.csv` it warns in both modes, and the `strict` refusal is
+queued for 1.0.** 0.12 compiles such a module under `strict`, and Principle 3 keeps it compiling inside the major; RM576 and D9 went
+the same way. The code is `rsid_ambiguous`, since the finding is the same one, and the sentence names the table and says it is
+refused under `strict` from 1.0. `variants.csv` keeps the refusal it has. The cost is that until 1.0 `strict` treats one rsID two ways
+by table, which the sentence states. Rejected: refusing in 0.13 as RM501 did for withdrawn rsIDs, which is a precedent for a
+wrong placement and not for a pick among candidates.
 
 ## RM513 — at a mixed-fill mirrored site, the unclaimed genotype's sentence omits the placement verdict and the remedy
 
@@ -3843,6 +3870,13 @@ release is assembled.
 Version-axis note: `schema_version` is `"1.0"` while the packages are `0.x` (now `0.5.0`). At `1.0`,
 either align them or document explicitly that they track different things (wire format vs. package
 release).
+
+### RM512's 1.0 switch — an ambiguous rsID outside `variants.csv` becomes a `strict` refusal
+
+**Severity** low · **Status** queued for 1.0 — **filed 2026-12-16 by the pm** · **Owner** compiler (`resolution._ambiguous_findings`) · *related* RM512, RM502
+
+From 0.13 the other subject tables warn (`rsid_ambiguous`) in both modes, because 0.12 accepts them under `strict` (Principle 3). At 1.0
+`strict` refuses them as it refuses `variants.csv`. **Upgrade line:** the remedy `variants.csv`'s refusal already names.
 
 ### RM576's 1.0 switch — a lengthless structural allele in `model_terms.csv` becomes a refusal
 
