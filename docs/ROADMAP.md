@@ -3589,6 +3589,32 @@ pair (`1:1014263 AC>A`, `1:1014264 CC>C`, PVID497279) and a real CIViC one (`3:1
 offline miss is named; and drafting again over a module that holds a right-shifted row does not add its event a second
 time. The tables that move are declared as a corrected derivation.
 
+## RM571 — a draft drops the second of two study rows the compile accepts as different analyses of one paper
+
+**Severity** low · **Status** open — **a patch, proposed** (RM545 part 2's residual, filed by the lead 2026-12-16; the pm sizes it) · **Owner**
+compiler (`draft.append_rows`, `hints._check_duplicate_keys`) · *related* RM545, RM140, RM356, `@absent-is-not-different`
+
+One paper may report several analyses of one variant, and `studies.csv` holds one row for each. The compile's duplicate check
+(`table_checks._cross_validate_studies`, `_distinct_study_rows`) calls two rows under one citation distinct when both state a
+different `statistical_test`, `phenotype_class`, age band or stratum. A draft and the hints lint compare the citation and nothing
+else.
+
+**Reproduced (the lead, 2026-12-16, on `build/rm545p2`).** Two rows of rs10455872 under PMID 30642433, `statistical_test` `dominant`
+and `recessive`: `validate_spec` accepts the pair with no `duplicate_study_citation`; `append_rows` writes the first and reports the
+second as `differs`, so it is not written; `inspect_rows` calls the second an error, "duplicate of row 0". The build's probes gave
+the same for the other three. The row is named in the report, not lost in silence, and no drafter in this repository fills these columns
+through `append_rows` today, hence low: a host that drafts several analyses of one paper meets it.
+
+**Direction.** `same_row` is the one predicate the draft, the lint and the key refusals share, and it knows only a model's
+`_KEY_DISTINCT_WHEN_STATED`. Let the draft and the lint ask `_distinct_study_rows` for a study, the rule the compile already has, rather
+than write a second one. Declaring the columns in `StudyRow._KEY_DISTINCT_WHEN_STATED` instead would publish them through
+`hints.key_fields`, a surface change, and the stratum is compared as a pair and the band cell by cell, which that tuple cannot say.
+
+**Done when** the pair above is `added` twice, a second lap writes nothing, the lint is silent on it, and a pair where one row leaves the
+column blank still reads as one row.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
