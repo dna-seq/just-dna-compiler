@@ -3002,7 +3002,7 @@ stays parked under the conditions above. For two rows of one variant citing the 
 tested pairs where both rows gave different values for `statistical_test`, age band, stratum or
 `phenotype_class`. In each case validation accepted the authored pair without `duplicate_study_citation`.
 The full draft reported `differs` and kept only the first row, and the hints lint flagged the second
-authored row as a duplicate. Reporting a repeated partial key within one batch is tracked separately by RM562.
+authored row as a duplicate. Filed as RM571. Reporting a repeated partial key within one batch is tracked separately by RM562.
 
 ## RM549 — two reverse-path edges where a reverse-only copy's D13 replay differs from the online run
 
