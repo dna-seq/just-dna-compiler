@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 05:23 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 05:42 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -15,8 +15,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **RM344, a patch, built, reviewed and accepted** (10460 passed, 2026-12-16): 44fe39d0 on `build/rm344`, pushed, worktree locked. Land it
   on `main` **after** the publish with `.claude/land-build.sh` (a re-run: the commit exists, so the message file becomes the merge's). It
   frees `uv.lock` to take duckdb 2 (docs/UPSTREAM_DUCKDB.md): tell correspondence then.
-- **0.13** (fixes, 20-odd decided items, ROADMAP_0_13.md's table): the pm opens it. Asked 2026-12-16 04:43 UTC whether it may start before
-  the publish, on a branch `0.13` off f98c7a87 (650602245, `wait:`, reply by 05:30 UTC); without a yes, it starts at the publish.
+- **0.13** (fixes, 20-odd decided items, ROADMAP_0_13.md's table) starts at the 0.12.0 publish: branch `0.13` off f98c7a87 at once, nothing
+  to ask (the pm's own notes; the person, 2026-11-26). Starting before it is the pm's call, asked 2026-12-16 04:43 UTC (650602245) and
+  unanswered: the pm's session sleeps on a weekly-limit retry of an account since swapped out, next attempt up to 5 h from about 05:00 UTC.
+  Not a dialog, so rule 49 does not cover an Esc there; filed as kit #1310. A late yes still counts.
 - **First patch after 0.12** is correspondence's: `patches-after-0.12` (RM560, RM561, RM562 text halves), RM569, RM570, RM545 part 2. This
   seat publishes it (D3).
 
