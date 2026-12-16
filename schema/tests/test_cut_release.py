@@ -95,6 +95,8 @@ def test_check_refuses_a_notes_file_that_is_not_there(tmp_path: Path) -> None:
     """A mistyped path once read as finished notes: "no cut-release marker left", exit 0."""
     notes = tmp_path / "v0.0.0-notes.md"
     assert cut_release.main(["check", "--notes", str(notes)]) == 2
+    notes.write_text("\n")
+    assert cut_release.main(["check", "--notes", str(notes)]) == 2, "an empty file is not finished notes"
     notes.write_text("Filled.\n")
     assert cut_release.main(["check", "--notes", str(notes)]) == 0
     notes.write_text(f"{cut_release.MARK}\n")

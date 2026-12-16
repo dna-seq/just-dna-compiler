@@ -218,14 +218,22 @@ reported, never asked about, and they never freeze scope.
     without asking (`python3 .claude/cut-release.py notes X.Y.Z` writes the notes skeleton and prints the
     tag and release commands):
     - **The tag**: `vX.Y.Z` on the commit on `main` that brought the cut in, never a later head. Where the files were
-      built on the cut's branch, its package sources are theirs: `git diff --quiet BUILT TAGGED -- schema compiler
-      enricher` exits 0. Annotated, naming each package's version
+      built on the cut's branch, its package sources are theirs: `git diff --quiet BUILT TAGGED -- schema compiler enricher
+      ':(exclude)*/tests/*'` exits 0. Annotated, naming each package's version
       (`just-dna-format 0.8.0, just-dna-compiler 0.8.0, just-dna-enricher 0.8.0`), and pushed.
     - **The GitHub release** on that tag (`gh release create vX.Y.Z --title "X.Y.Z — <one line>"
       --notes-file …`). The lead writes the notes: what the release lets a module or a consumer do, in plain
       words; what a consumer must do at the boundary (pins, caches, re-derivation, which digests move); a
       pointer to the INTEGRATION file and the CHANGELOG; the known issues. Every claim is checked against
       the code, not copied from an entry's title. The 0.7.0 release is the model.
+    - **Around them** (2026-12-16; each was done by hand at 0.11.0 but the last CI read). Before the tag: the index serves
+      the version for every package that moved, and its files are the tested ones by SHA-256. After the docs refresh: the
+      schema tests with `JUST_DNA_REQUIRE_TAGS=1`, and a green CI run on `main` at a commit that holds the refresh (a
+      later run answers the same question, so nobody holds a push). Last: the pm told, the announcement posted, the
+      release's desk questions marked, the cut's worktrees unlocked, the lead's notes at the present.
+    - **The same steps, one row each**, are `.claude/molecules/after-publish.formula.toml`, readable top to bottom or poured
+      as a beads run that a fresh session can pick up ([README](../.claude/molecules/README.md)). A pilot: its first run is
+      the first patch after 0.12.0. This page is the authority.
     - **The docs refresh**, by a subagent on a branch off `main`, merged by the lead. The previous release's
       INTEGRATION file has already moved to `docs/history/` at step 8 (since the 0.10.0 cut); the refresh
       sets the live note's status line to published, with the tag, and refreshes every live sentence about the present (the current release, the current upgrade note, the
