@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 10:19 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 10:24 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -32,10 +32,13 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   Lands after RM570. Its residual is filed as **RM571**, a patch proposed, for the pm to size (a draft keeps one of two analyses of one paper).
   For the next brief on a `doi` or `gene` comparison: name `schema/tests/test_one_normalizer_per_kind.py`, which the build did not run.
 - **RM569 is correspondence's, built and green on `build/rm569`** (2b3f1df7, 2026-12-16). Order agreed: this seat's four landings, then
-  `patches-after-0.12`, then RM569, which correspondence replays. The cut owes a `DERIVATION_RECORDS` entry for it. RM572 is its residual, the pm's to size.
+  `patches-after-0.12`, then RM569, which correspondence replays. The cut owes a `DERIVATION_RECORDS` entry for it. RM572, its residual,
+  correspondence builds stacked on it (the pm may resize it); it lands last.
 - **A beads pilot for step 10** (the person's word, by agents-kit/builder, 2026-12-16): the template is in the kit clone's
   `seat-drafts/just-dna-compiler/molecules/`. Answered: first run on the first patch, not 0.12.0. Lands under `.claude/molecules/` after the pm's
-  objection window (2026-12-17 14:00 CET), with the page's step 10 gaining the steps it lacks.
+  objection window (2026-12-17 14:00 CET), with the page's step 10 gaining the steps it lacks. The template
+  has this seat's corrections already. At landing: drop its `test -s` line and the sentence under it (cf2ab5d7 covers it). Send agents-kit/builder
+  one line when `.claude/publish.sh` exists: the patch template waits for it.
 - **First patch after 0.12**: correspondence's `patches-after-0.12` (RM560, RM561, RM562 text halves); RM569 (theirs); this seat's RM545 part 2,
   RM344, RM549 (on `main`, docs), RM570, RM312, RM321. This seat publishes it (D3).
 
