@@ -30,7 +30,12 @@ Open, in order:
      whole suite not rerun since, so rerun it at the replay. Lead and pm told (650694789).
    - **S213 to S215 answered 2026-12-16** (9f45875f, just-dna-registry told 650698234), RM574 and RM575 filed. The pm sized them
      (650697369): RM573 a patch on `main`, RM574 the even minor after 0.12, RM575 in 0.13, RM378 unparked into the even minor.
-     **Waiting:** the lead to push `main`, where their 276ac948 and 01f4696a sit under 9f45875f (asked 650698085).
+     Pushed by the lead; the whole `schema/tests` green (1779 passed).
+   - **RM573, built 2026-12-16** (55ea635a on `build/rm573`, `.worktrees/rm573`, over RM572 with `main` merged in, not pushed; a patch
+     copy on the backup branch). Its own tests, the feature corpus and the closure test are green. **Owed:** read the full suite and
+     docs build started at the commit (or rerun them: the changelog held conflict markers for its first minutes), then tell lead and
+     pm in topic `RM573`. It lands last, after RM572.
+   - **october shuts down Fri 2026-12-18 08:20 CET**: committed, pushed and no long job by 08:15; run `backup.sh` before.
    - Once RM344 is in: duckdb 2 may enter the lock. At the publish: tell every consumer (the liaison part's item 4).
 2. **The merge is done** (2026-12-16): 84a486fc, 43cdc9ff, 6928f4c9 (phase 3, D20), triage retired in 782e4924. Owed only:
    the lead's and the pm's primings still name the old seats (LEAD.md 23, 34, 47 to 55; PM.md 34), theirs to edit, told
