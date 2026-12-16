@@ -33,7 +33,13 @@ Open, in order:
      Pushed by the lead; the whole `schema/tests` green (1779 passed).
    - **RM573, built 2026-12-16** (d42d0e1b on `build/rm573`, `.worktrees/rm573`, over RM572 with `main` merged in, not pushed; a
      patch copy on the backup branch). Full suite 10532 passed, 1 failed, fixed in d42d0e1b with `compiler/tests` green after; rerun
-     it whole at the replay. Lead and pm told (topic `RM573`). It lands last, after RM572.
+     it whole at the replay. Lead and pm told (topic `RM573`). It lands after RM572.
+   - **RM576, built 2026-12-16** (bec4ba4e on `build/rm576`, over RM573, not pushed; a patch copy on the backup branch). Claimed in
+     topic `RM576` (650845451), since the pm's sizing went to the lead and nobody had taken it; if the lead had started it, theirs
+     wins. Its worktree is `.worktrees/rm573`, which is now on `build/rm576` (`build/rm573` is still the branch d42d0e1b). Touched
+     tests green, 87 passed; the whole suite was started 20:27 CET, its result is the next line of this file or it was not read.
+     It lands last. When it is merged into `0.13`, RM556's special case in `litvar._authored_alleles` goes: the lead's.
+   - RM571 is the lead's to build (their notes), not ours.
    - **october shuts down Fri 2026-12-18 08:20 CET**: committed, pushed and no long job by 08:15; run `backup.sh` before.
    - Once RM344 is in: duckdb 2 may enter the lock. At the publish: tell every consumer (the liaison part's item 4).
 2. **The merge is done** (2026-12-16): 84a486fc, 43cdc9ff, 6928f4c9 (phase 3, D20), triage retired in 782e4924. Owed only:
@@ -124,7 +130,7 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 20
 **Local-only files have a remote** (the person, 2026-12-14: "Make sure all scratchpad/local shit have remote copies"):
 `~/.local/state/agent-seat-blueprints/liaison/backup.sh` pushes the state folder and the scratchpads listed in its
 `scratchpads.txt` (add each new session's) to the private overlay `fogbank-isles/agent-seat-blueprints`, branch
-`just-dna-compiler/liaison/local`; first push b8ee310 (34 files). Run it after any write worth keeping, and before a power cut.
+`liaison/local` (read from the remote 2026-12-16; the older `just-dna-compiler/liaison/local` stopped at b8ee310). Run it after any write worth keeping, and before a power cut.
 
 Hash tools (`lanehash.py LANE_DIR REPO_ID [--direct]`, `venv_record_check.py VENV`, `fetch6.py`) kept at
 `/home/mau/.local/state/agent-seat-blueprints/liaison/tools/` (root disk, survives the power cuts; run with `uv run --package just-dna-enricher python -I`).
