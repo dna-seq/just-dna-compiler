@@ -44,6 +44,8 @@ _ROOT = Path(__file__).resolve().parents[2]
 _SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 
 #: The open minor accepts authored fields before the cut bumps the package versions.
+#: On `0.13` it stays 0.12.0 until `v0.12.0` is tagged: a field is measured by the first tag that carries it, so moving
+#: it earlier would measure every 0.12 field as 0.13.0. The first 0.13 authored field needs it moved.
 _UNCUT = "0.12.0"
 
 #: Releases that exist, plus the uncut one this work lands in. A field may not claim a version that
