@@ -70,6 +70,26 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-15 23:50 UTC (session 040e55ab, unattended): supersedes every line below for what is next.**
+  `cut/0.12` head **6b46e9b5**, pushed: the close is done (28 items to the history, ROADMAP_0_13 opened, INTEGRATION_0_12 finished,
+  the hub's `clinvar_2026-12-08` read), after cc262784 (RM565's rule in RM542's model checks; the first accept was red on it).
+  The sweep is green on cc262784 and no digest moved since the record. **Running:** the full accept on cc262784
+  (`.worktrees/rm542-e1/data/interim/accept-cut.out`) and the strict docs build on 6b46e9b5 (`.worktrees/012-cut/data/interim/docs-6b46e9b5.out`).
+  **Next:** (1) both green; (2) fill the CHANGELOG's one marker, `Gates at the cut` (line 91), from those results and the 30 network
+  gates; `test_cut_release` then goes green; (3) merge `cut/0.12` into `main`, push, CI green at that commit; (4) `uv build` the three
+  dists and check them (`twine check`, a clean install of each), then hand the maintainer the publish command on the desk: 0.12 is a tic minor,
+  theirs to publish; (5) after the publish, RELEASE_CYCLE step 10. Triage's combined post-0.12 patches wait on (3).
+  LEAD.md and PM.md still name `docs/ROADMAP_0_12.md`; tell the pm to take ROADMAP_0_13 into PM.md.
+
+- **2026-12-15 21:05 UTC (session 040e55ab; stopped at the usage limit): supersedes every line below for what is next.**
+  `cut/0.12` head **648516c6**, pushed: RM550 built (8e83ea64), RM565, S212's text, RM569 and RM570 merged in. Nothing more holds the cut
+  (triage, 650514104; RM560 repair 2, RM561, RM562 repair 1 go in the first patch after). **Running, detached:** the last full accept on
+  648516c6, `.worktrees/rm542-e1/data/interim/accept-cut.out`, last line `accept exit N`; arm a watcher on it. Network gates green on
+  d9777ab1 (30 of 30). The sweep was last green on RM550's code (`.worktrees/012-cut/data/interim/sweep-0.12.0-rm550`); RM565 moved
+  compiler source after it, so **re-run it** (`sweep before after --spec-root reference_examples --release 0.12.0`, a fresh AFTER).
+  **Then:** step (2) onward of the entry below; RM550 and RM565 join `--shipped`. A new RM entry goes above the `# Not format scope` heading
+  (a single `#`: I misplaced two today), and a push waits on its test with `&&`, never `;` (I pushed main red once).
+
 - **2026-12-15 20:34 UTC (session 040e55ab, the person present): supersedes every line below for what is next; their "At the cut" lists still stand.**
   `cut/0.12` head **d9777ab1**, pushed: main merged in (RM566 repair 1, S211, D19, RM568), the hirisplex example landed (dc2545df),
   the release record re-measured and its gate green, INTEGRATION_0_12, the CHANGELOG cut entry and CLAUDE.md's row rewritten to the

@@ -1,7 +1,7 @@
 # Upstream ledger — the GWAS Catalog REST API
 
-Kept by the liaison seat (`docs/seats/LIAISON.md`); another seat that meets a symptom here sends it to the
-liaison rather than writing in this file. The source is the NHGRI-EBI GWAS Catalog's REST API v2,
+Kept by the correspondence seat (`docs/seats/CORRESPONDENCE.md`); another seat that meets a symptom here sends it to the
+correspondence seat rather than writing in this file. The source is the NHGRI-EBI GWAS Catalog's REST API v2,
 <https://www.ebi.ac.uk/gwas/rest/api/v2>, read by `enricher/src/just_dna_enricher/gwas.py`. It is a live service
 with no package, no tags and no clone: there is nothing to pin, and a change reaches every installed release at
 once. Added 2026-11-11 after RM428 (S143), where the service lowered its page ceiling and the GWAS pass filled
@@ -34,7 +34,7 @@ nothing for days before a consumer noticed.
 
 ## The weekly probe
 
-Run with the dependency bump (`docs/seats/LIAISON.md`); the script is three `curl` calls and changes nothing.
+Run with the dependency bump (`docs/seats/CORRESPONDENCE.md`); the script is three `curl` calls and changes nothing.
 
 | Question | 2026-11-11 | 2026-11-17 | 2026-11-24 | 2026-12-01 | 2026-12-08 | 2026-12-15 |
 | --- | --- | --- | --- | --- | --- | --- |

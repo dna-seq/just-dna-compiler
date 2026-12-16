@@ -2954,8 +2954,8 @@ plugin is on. A pass may split it into three items at the 0.13 start.
 
 ## RM545 — the key spellings RM543's sweep left: a DOI's case and a CURIE's form in `content_signature`, and a draft's pmid key
 
-**Severity** low · **Status** open — **a minor, proposed** (filed by the lead 2026-12-14 as RM543's residual; the pm
-sizes) · **Owner** format, compiler · *related* RM543, D5
+**Severity** low · **Status** open — **a minor, 0.13** for part 1, a patch on `main` for part 2 (filed by the lead 2026-12-14 as
+RM543's residual; sized by the pm 2026-12-16, below) · **Owner** format, compiler · *related* RM543, D5
 
 1. **`content_signature` hashes a `gene`, a `doi` and a `trait_efo_id`/`disease_id` as spelled.** A gene: the keys
    fold its case, but HGNC symbols are mixed case (`C9orf72`), so upper-casing it, as RM543 first did, moved a
@@ -2969,12 +2969,34 @@ sizes) · **Owner** format, compiler · *related* RM543, D5
    groups the same rows by `spec.citation_key`, so `[PMID: 1]` beside `1` is two rows to a draft and one to the
    compile. Key the draft through `citation_key`.
 
+**Sized (the pm, 2026-12-16, unattended): part 2 a patch on `main`, the first after 0.12; part 1 in 0.13, a declared
+corrected derivation; the gene fold not taken.** Measured on `cut/0.12` (scratch scripts, not kept):
+
+- **Part 2 loses rows today, not only spellings.** Through `draft.append_rows`, `[PMID: 30642433]` then `30642433`
+  on one rsID appends both (the compile then warns `duplicate_study_citation`). Two different preprints on one rsID
+  (`pmid=NONE`, two DOIs) key alike, so the second reads `differs` and is dropped; one preprint written as a bare DOI
+  and as a doi.org URL reads `differs` too. Keying the draft's `StudyRow` sameness through `spec.citation_key`, as
+  the compile's duplicate check does, fixes all three. No surface changes, so a patch; it rides with RM569.
+- **Part 1, no spelling keeps every signature.** The reference corpus writes both `EFO_` (168 cells) and `MONDO:`
+  (40), and both separators for MONDO, OBA and HP. Hashing each CURIE cell as `keys.key_curie` writes it
+  (`PREFIX:accession`, tokens sorted) and each DOI as `spelling.doi_key` moves **7 of 24** reference signatures
+  (`grch37_build`, `hirisplex`, `hla_alleles`, `htt_repeat_expansion`, `longevity_studies`, `metaprs_cad`,
+  `model_organisms`); the `_` form moves a different 7, and the DOI fold alone moves 1 (`hla_alleles`). So the
+  signature takes the keys layer's own spelling, which makes the key and the identity one canonical shape (D5), and
+  the move is a corrected derivation (Principle 3): 0.13 ships it with the moved set named in its upgrade note and
+  its release records, re-measured at the cut. Rejected: a per-prefix majority spelling, which keeps more of
+  today's signatures but is a statistic of this corpus, not a rule a second author can follow.
+- **The gene fold stays out.** HGNC symbols are mixed case (`C9orf72`), so no case rule is canonical, and the
+  canonical spelling needs a symbol table the format tier does not hold offline. Parked inside this entry: it
+  unparks when such a table is readable without a network in the compile path, or a consumer reports two modules
+  that differ only by a gene's case.
+
 **Residuals** none yet.
 
 ## RM549 — two reverse-path edges where a reverse-only copy's D13 replay differs from the online run
 
-**Severity** low · **Status** open — **a minor, proposed** (RM547's residual, filed by the lead 2026-12-14; the pm
-sizes) · **Owner** compiler, enricher · *related* RM547, RM546, D13
+**Severity** low · **Status** open — **a patch** (one docs sentence), decided (RM547's residual, filed by the lead
+2026-12-14; decided by the pm 2026-12-16, below) · **Owner** compiler, enricher · *related* RM547, RM546, D13
 
 RM547 gives `rsid_status` and `fetched_at` a parquet home, so a reverse-only copy of a module replays D13's dated
 reminder offline. Two edges remain where it does not match the online run:
@@ -2988,6 +3010,17 @@ reminder offline. Two edges remain where it does not match the online run:
   compiler reference states the boundary.
 
 Either both edges are accepted and documented as the reverse path's limits, or each gets a carrier; the pm decides.
+
+**Decided (the pm, 2026-12-16, unattended): both edges are accepted as the reverse path's limits; neither gets a
+carrier.** Measured on the reference corpus at `cut/0.12`: of 970 recorded `live` rows, none is an rsID the dbSNP
+history lane lists unsupported, so edge 1 has no case to re-judge; no key mixes a positioned row with an
+unpositioned one, and the enricher writes either the positioned loci or one `not_found` row per subject, so edge 2
+arises only from a hand edit or rows carried across runs. A carrier for edge 1 is the option RM547 rejected (every
+`live` locus kept, so each routine re-enrichment moves the bytes); one for edge 2 means an unpositioned locus in a
+struct whose contract is positioned loci only, which RM451's `[]` reading rests on. COMPILER.md already states edge 2
+(§ reverse, "a withdrawal recorded only on an unpositioned sibling"); **left: one sentence there for edge 1** (a
+withheld `live` answer is re-judged offline from the history snapshot and may warn where the online run did not), a
+patch on `main`, docs only. Closes `done` when that sentence lands. Unparks if a real module hits either edge.
 
 **Residuals** none yet.
 
@@ -3477,8 +3510,8 @@ meet it today, since such scores already bind.
 
 ## RM569 — a plain `enrich` drops `resolution.csv` rows for variants no table names, hand placements included, and says nothing
 
-**Severity** medium · **Status** open — **a patch, proposed** (proposed by triage 2026-12-15, from S212; the pm sizes it;
-repair 2 changes what a run keeps) · **Owner** enricher (`enrich/orchestration.py`, the assembly loop) · **Motivating
+**Severity** medium · **Status** open — **a patch, decided, the first after 0.12** (proposed by triage 2026-12-15, from S212;
+sized by the pm 2026-12-16: both repairs) · **Owner** enricher (`enrich/orchestration.py`, the assembly loop) · **Motivating
 case** S212 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F268) · *related* RM422
 (the warning whose sentence said the opposite), `@sidecar-authoritative`
 
@@ -3498,13 +3531,19 @@ nothing else. A machine row can be fetched again; a `manual` row is the author's
    author decides. The cost: a placement for a variant the author really deleted stays in `resolution.csv` and in
    `manifest.derived` until they delete it by hand.
 
-**Done when** the run above names both rows, and rs4988235 is still in the file if repair 2 is taken. A test runs it
-offline, and once more with `--rederive`.
+**Sized (the pm, 2026-12-16): both repairs, one patch, the first after 0.12.** Repair 2 is not a new policy:
+`@sidecar-authoritative` already says a human's row is merged and never clobbered, so dropping it is the defect. No
+field, column or member changes. The stated cost is accepted, because the two mistakes are not equal: a stale hand row is
+named by the validator on every run and takes one deletion, while a dropped one is lost work. The run's line says the
+`manual` row was kept and that deleting it is the author's, and it says the same on the next lap.
+
+**Done when** the run above names both rows and rs4988235 is still in the file. A test runs it offline, and once more
+with `--rederive`.
 
 ## RM570 — the CIViC and PubMind legs ask about a right-shifted indel at its recorded spelling, so a record filed at the leftmost one reads as absent
 
-**Severity** low · **Status** open — **a minor, 0.13** (RM518's residual, filed by the lead 2026-12-15; placed by the pm
-the same day) · **Owner** pm (the probe), then enricher · *related* RM518, RM523, `@absence-is-weighted-by-the-base-rate`
+**Severity** medium · **Status** open — **a patch, decided, the first after 0.12** (RM518's residual, filed by the lead
+2026-12-15 as a minor; resized by the pm 2026-12-16 on the probe) · **Owner** enricher · *related* RM518, RM523, `@absence-is-weighted-by-the-base-rate`
 
 RM518 asks ClinVar about a right-shifted indel at its leftmost spelling. The CIViC refutation and citation legs and the
 PubMind concordance leg still ask at the spelling the module records. A source that files the variant at another spelling
@@ -3514,6 +3553,27 @@ then answers "no record", which is what a variant it has never seen also answers
 (leftmost or not), and how many a right-shifted row would miss. It decides each leg separately:
 - where the source files indels at the leftmost spelling, ask there;
 - where a source's own spelling is mixed, count the miss and name it, and do not respell.
+
+**Probed (the pm, 2026-12-16, [probes/RM570_INDEL_SPELLINGS.md](probes/RM570_INDEL_SPELLINGS.md)): wider than filed, and
+one repair serves both sources.** The ordinary left-aligned row misses too. Of the indels that can slide, CIViC's
+snapshot files 13 of 13 at the rightmost spelling, so a left-aligned row finds none; PubMind's files are mixed, and a
+left-aligned row finds 5,859 of 9,386. Asking at every spelling of the event finds 13 of 13 and 9,382 of 9,386. This
+replaces the Direction above: no per-source rule is needed, and PubMind's mixed spelling is no reason to only count.
+
+**Sized: a patch, as RM518 was** (P3: a corrected derivation, no field, no vocabulary member, no public name). Two parts,
+in this order:
+1. **The legs ask at every spelling.** The CIViC refutation and citation legs and the PubMind concordance leg take the
+   row's leftmost spelling and each one it can slide to, with the run's sequence source, and pool what they find as
+   records of one event. The written row keeps the module's own coordinate. With no sequence readable, they ask at the
+   recorded spelling only, and a miss is counted and named with that reason, never as plain "no record".
+2. **The 13 hand-placed CIViC identities become leftmost** (`civic_identities.py`), which RM273 did for the registry route
+   only: today `draft` writes them right-shifted into `variants.csv`. After part 1, so that a module drafted earlier
+   still meets the rebuilt snapshot. The `civic` snapshot is rebuilt and published with that patch.
+
+**Done when** a left-aligned and a right-shifted row of one event get the same answer from each leg, on a real PubMind
+pair (`1:1014263 AC>A`, `1:1014264 CC>C`, PVID497279) and a real CIViC one (`3:10142008 TG>T`, `3:10142009 GG>G`); the
+offline miss is named; and drafting again over a module that holds a right-shifted row does not add its event a second
+time. The tables that move are declared as a corrected derivation.
 
 # Not format scope
 

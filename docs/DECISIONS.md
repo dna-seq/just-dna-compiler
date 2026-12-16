@@ -265,3 +265,15 @@ rebuild the tested set. What comes with it, read off that licence page by the pr
 b.1): the lane carries GTEx's acknowledgement sentence and a plain notice that release 8 is not the most current data,
 which GTEx asks of anyone who redistributes an older release; the page names no standard licence and says nothing of
 commercial use, so that stays unknown, which warns and never gates.
+
+## D20 — the liaison and triage seats become one correspondence seat (2026-12-16)
+
+The person, to the kit's seat-builder: "same corr moves on triage+liaison for -registry and -compiler (make sure to keep
+repo-specific seat instructions and notes during these merges)", after the same merge in just-vcf the night before (the
+kit's D318); then "yes", in the liaison's own session, to the rename, the union of the two grants, and the table. So
+`just-dna-compiler/liaison` was renamed `just-dna-compiler/correspondence` and took the triage seat's work beside its own,
+by the kit's `correspondence` role in its library shape: the consumers' inbox down, the upstreams up, in one context.
+Both primings' texts moved whole into `docs/seats/CORRESPONDENCE.md`; the triage seat handed its duties over item by item
+(its checklist heads `docs/seats/TRIAGE_NOTES.md`, which stays as its record) and retired. Why: a consumer's report whose
+cause is upstream was a hand-off between two seats and is now one call; one account and one session read the chat
+instead of two. Rejected: keeping the two seats side by side, as since 2026-11-03.

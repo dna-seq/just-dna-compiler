@@ -1,11 +1,46 @@
-# Liaison notes
+# Correspondence notes
 
-The liaison's working state, rewritten to the present before each reset.
+The seat's working state, a section per part, rewritten to the present before each reset. The seat was
+`just-dna-compiler/liaison` until 2026-12-16, when `just-dna-compiler/triage` merged into it (the kit's D318, the person's
+word in this session the same night).
 
-## Now (2026-12-14, machine october): open items, in order
+## Triage part
+
+Opened 2026-12-16. Triage's checklist is the section "Handover to just-dna-compiler/correspondence" of
+[TRIAGE_NOTES.md](TRIAGE_NOTES.md), which stays tracked as its record: its "Routes with other repos' triage seats" and
+every row opening `lesson` are live rules. Every item is taken (direct message 650558867). Its last answers
+(650559679): of its kit issues only agent-seat-blueprints#1279 is open, so item 5 below stays by hand until it ships; no
+`reflect after` line; on disk only, `.worktrees/rm502` (its superseded RM502 draft, uncommitted: never land it, removal is
+the person's) and `/data/just-dna-cache/mitomap_miss.pre-0.7.3`, a reading aid for RM561.
+
+Open, in order:
+
+1. **`patches-after-0.12`** (`.worktrees/build-rm562`, `1a5d9534`, five commits, not pushed): RM560 repair 2, RM561 repairs 1
+   and 2, RM562 repair 1. Lands right after `cut/0.12` (`6b46e9b5`) merges into `main`, which the lead says in
+   `#just-dna-compiler`. Then: replay if `main` moved, the suite at nice 18, push, check the remote, and tell lead, pm and
+   just-module-creator's seat (S205, S206, S207).
+2. **The merge is done** (2026-12-16): 84a486fc, 43cdc9ff, 6928f4c9 (phase 3, D20), triage retired in 782e4924. Owed only:
+   the lead's and the pm's primings still name the old seats (LEAD.md 23, 34, 47 to 55; PM.md 34), theirs to edit, told
+   in `#just-dna-compiler` (650558935).
+3. To build, patches for the first release after 0.12: RM569 (both repairs), RM570 (ask the lead who builds it).
+   Placed, parked and waiting items: the checklist's 7c, 7d and 7e.
+4. **Desk #571** (comments on the forge issues #53 to #56 under the person's account): carried here; default, nothing posted.
+5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
+   2026-12-16: #53 to #56, all cited).
+
+## Liaison part
+
+**Bug reports, from 2026-12-16** (the kit's D319, the person's words relayed by agents-kit/builder, 650559410; the
+procedure is the kit's `classes/liaison/REPORTS.md`, with the next pin): a bug question is never closed by "do nothing".
+Its default rechecks the bug on the current build, and one still active is asked again with the versions, the
+reproduction, the deadline and the priority updated. Priority: no workaround is blocking; then seen in real use, then from
+a code audit, then a synthetic edge case. Before a draft reaches the desk or an upstream, two fresh readers try to kill it,
+one from the upstream's docs, one from all its open and closed issues.
+
+### Now (2026-12-15 22:55 CET, machine october): open items, in order
 
 Re-read 2026-12-15 at the bump: the lock moved thirteen packages, none of the ledgered upstreams (polars 2.2.0, ga4gh.vrs 2.3.3, duckdb held 1.5.6); ours 0.11.0 (polars-bio 0.38.0 `<2.2`, polars 2.2.0, ga4gh.vrs 2.3.3 / 2.4.0a6,
-duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 open, no answer. Daily line for 12-12 posted (649646705).
+duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 2026-12-16 (this seat files RM items itself since the merge). Daily line for 12-12 posted (649646705).
 
 0. **just-prs is an upstream since RM542** (ledger `docs/UPSTREAM_JUST_PRS.md`, 7b45999c; no seats there, so notes go
    into its tree uncommitted, `docs/UPSTREAM_FROM_JUST_DNA_FORMAT.md`; item 11 is ours, 12 the pm's). The ask to publish
@@ -54,12 +89,15 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 open, no answer. Dai
    `docs/UPSTREAM_RELEASE_0_10_from_just-dna-compiler.md` (its lock on 0.9.0 at 85a04e5); longevity-loci through
    desk-winternewt/secretary and the embassy (647534812). 0.10.0 floors polars `>=1.42`, so polars-bio's cap blocks no
    one's upgrade. Forward any answer to lead and pm.
-8. **polars-bio** caps `polars<2.2` (0.38.0, re-read 2026-12-10 on PyPI, polars still 2.2.0; our lock is on 2.2.0 since that day): just-dna-lite and just-vcf hold on polars 2.1 until it
+8. **polars-bio's x86_64 wheels need AVX2** (`-Ctarget-cpu=skylake`, polars ledger, 58bf884c, 69ffa2ed): filed as
+   biodatageeks/polars-bio#533 by just-vcf's upstream liaison on the person's word, 2026-12-15, open; just-vcf builds no
+   workaround. Not ours (we import none); re-read #533 and the flag at each polars-bio release.
+   **polars-bio** caps `polars<2.2` (0.38.0, re-read 2026-12-10 on PyPI, polars still 2.2.0; our lock is on 2.2.0 since that day): just-dna-lite and just-vcf hold on polars 2.1 until it
    widens; re-read at each polars-bio release. just-vcf's upstream liaison waits for polars-bio too.
 9. **No-AVX2 check recipe** (whale, an Ivy Bridge Xeon, needs `[compat]`): `apt-get download qemu-user`, `dpkg-deb -x`
    into the scratchpad, `qemu-x86_64 -cpu IvyBridge` (control: AVX2/BMI2/FMA SIGILL). Run QEMU inside
    `uv run --isolated ... sh -c` so the env lives; xdist workers escape the emulator, so shard by hand.
-10. **The person's, waiting, on the desk (`fogbank-isles/desk`):** #348 (VCF filing) still open, default stands.
+10. **The person's, waiting, on the desk (`fogbank-isles/desk`):** #348 (VCF filing) withdrawn as moot 2026-12-16.
    #515 done by the person (one branch left, `liaison/deps-2026-12-01`, both commits on main; theirs to `-D`).
    #516 done 2026-12-06: page re-read, AVI still Permissive, vendored as its classification only (f513a1f3);
    the motif-table lever and the stale "three artifacts" prose sent to the lead (647537089). Told the person that
@@ -78,7 +116,7 @@ with `dd iflag=direct`.
 
 Lesson (twice, 2026-11-24 and 2026-11-26): never type an id into a message before it exists; send, then cite.
 
-## State on 2026-11-05 (machine october), kept as reference
+### State on 2026-11-05 (machine october), kept as reference
 
 **Kit pin: no longer this seat's step (2026-11-22).** The kit's seat-builder (D193, agent-chat 642569997 and
 642570028) gives the lead the duties `pin-mover automode-rules`; the lead's priming already names it ("No tooling
@@ -182,7 +220,7 @@ both `<2` in its own lock, because the module-creator plugin's server (v0.48.1, 
 shares that machine's enricher cache: the mixed cache RM344 is about. Its cap lifts when the plugin moves; their call. **just-module-creator/liaison** (seated 2026-11-07) keeps
 the plugin in step with us: ledgers `UPSTREAM_COMPILER.md`, `UPSTREAM_REGISTRY.md`, `UPSTREAM_HOSTS.md`; it locks format
 0.7.1 / compiler 0.7.2 / enricher 0.7.3, capped `<0.8`, and polars and duckdb `<2`, until both registry instances serve
-0.8. It is on our triage's `wake_from` (8de1fa80). **just-vcf/upstream-liaison** (seated 2026-11-16, its 6f06b56) watches polars-bio and polars
+0.8. It is on our triage's `wake_from` (8de1fa80). **just-vcf/correspondence** (seated 2026-11-16 as just-vcf/upstream-liaison, its 6f06b56; renamed 2026-12-15, the same account, which our `*/upstream-liaison` wake_from still reaches) watches polars-bio and polars
 from the index too: a polars-bio cap that holds both of us is raised with it first.
 
 **S34 with the registry (2026-11-16): answered** (their d76adff), a minor for their pm: `release` /

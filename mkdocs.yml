@@ -296,7 +296,7 @@ not_in_nav: |
   POSTMORTEM_2026_09_27.md
   PUBMIND_ASSESSMENT.md
   RELEASE_CYCLE.md
-  # The liaison seat's ledgers, one per upstream the packages stand on (docs/seats/LIAISON.md).
+  # The correspondence seat's ledgers, one per upstream the packages stand on (docs/seats/CORRESPONDENCE.md).
   UPSTREAM_*.md
   audit/
   history/

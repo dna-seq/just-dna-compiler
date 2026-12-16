@@ -88,7 +88,10 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 - **Residuals:** each shipped item's are in [ROADMAP_HISTORY § The 0.12 minor](ROADMAP_HISTORY.md#the-012-minor), every
   one a filed `RMn`. Left half-built and still open: RM533's drafted rows, RM558's and RM559's second repairs, and
   RM566's public per-page iterator.
-- **Gates at the cut:** <!-- cut-release: fill -->
+- **Gates at the cut:** the full suite, format, key types and the strict docs build green on cc262784 (10438 passed, 157
+  skipped; the commits after it change documents only); the 30 network gates green on d9777ab1 (`test_prerelease_gates.py`,
+  every lane with a repository published); the release sweep green on cc262784, with no digest moved since the record was
+  measured. CI runs on the merge into `main`.
 
 ## 2026-12-15 — RM550: a reused output directory no longer ships a table the spec dropped (a patch, for 0.12)
 

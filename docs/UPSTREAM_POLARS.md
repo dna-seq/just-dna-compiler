@@ -1,7 +1,7 @@
 # Upstream ledger — polars
 
-Kept by the liaison seat (`docs/seats/LIAISON.md`); another seat that meets a symptom here sends it to the
-liaison rather than writing in this file. Upstream: <https://github.com/pola-rs/polars>, Python releases tagged
+Kept by the correspondence seat (`docs/seats/CORRESPONDENCE.md`); another seat that meets a symptom here sends it to the
+correspondence seat rather than writing in this file. Upstream: <https://github.com/pola-rs/polars>, Python releases tagged
 `py-<version>`; clone and watcher as the liaison state file's `polars` line says.
 
 ## Marks
@@ -203,6 +203,10 @@ instruction, whichever polars runtime is installed. Not reproduced by this seat.
 **Sorted: nothing for us.** No package here imports polars-bio. It stops just-vcf, and just-dna-lite through it, on a CPU
 without AVX2. just-vcf took the workaround (its RM315) and its upstream liaison the request for a baseline wheel, so
 this seat drafts none. Re-read the flag at each polars-bio release.
+**Filed upstream the same evening** by just-vcf's upstream liaison, on the person's word to just-vcf (no workaround,
+wait for polars-bio): [biodatageeks/polars-bio#533](https://github.com/biodatageeks/polars-bio/issues/533),
+"x86_64 wheels that run on CPUs without AVX2", read 2026-12-15 21:52Z: open, no comments. Not upvoted here: it is
+the person's own filing, and it does not overlap a defect of ours. Re-read at each polars-bio release.
 
 ## Our pieces that duplicate an upstream feature
 
