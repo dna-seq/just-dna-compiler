@@ -66,22 +66,43 @@ import ast
 import json
 import logging
 import urllib.parse
+from collections import defaultdict
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import httpx
-from just_dna_compiler.compiler import load_csv_rows
+from just_dna_compiler.compiler import _restamp_for_build, load_csv_rows
 from just_dna_compiler.draft import DRAFTABLE
+from just_dna_compiler.resolution import usable_loci
 from just_dna_format.alleles import split_genotype
-from just_dna_format.base import AuthoredModel
+from just_dna_format.base import (
+    AuthoredModel,
+    authored_field_names,
+    case_insensitive_allele_fields,
+    coordinate_key,
+)
+from just_dna_format.keys import (
+    KeyAllele,
+    KeyCompared,
+    KeyInt,
+    KeyVariant,
+    key_allele,
+    key_compared,
+    key_int,
+    key_rsid,
+    key_variant,
+)
 from just_dna_format.layout import SidecarCollision, resolve_sidecar
 from just_dna_format.manifest import VerificationRecord
 from just_dna_format.resolution import ResolutionRow
+from just_dna_format.spec import VariantRow
 from just_dna_format.vocab import MULTI_SEP
 from tenacity import retry, retry_if_exception_type
 
 from just_dna_enricher.clingen_allele import ClingenAlleleClient, anchor_indel
+from just_dna_enricher.enrich.build_declaration import spec_genome_build
+from just_dna_enricher.enrich.outcome import EnrichmentError
 from just_dna_enricher.licensing import overlaid_input_rows
 from just_dna_enricher.net import (
     RETIRED,
@@ -525,10 +546,60 @@ class LocusRoster:
     caids: dict[str, str] = field(default_factory=dict)
     read: list[str] = field(default_factory=list)
     not_read: dict[str, str] = field(default_factory=dict)
+    #: Coordinate loci for which no authored row or matching placement supplied an rsID.
+    not_asked: list[str] = field(default_factory=list)
 
     @property
     def rsids(self) -> list[str]:
         return list(self.alleles)
+
+
+type _Place = tuple[KeyCompared, KeyInt, KeyAllele | None]
+
+#: Contig order for the not-asked list: autosomes by number, then X, Y, MT; any other contig after them by name.
+#: Its own copy, as each builder keeps one: importing a builder module into this pass would load a builder to sort.
+_CONTIG_RANK: dict[str, int] = {c: i for i, c in enumerate([str(n) for n in range(1, 23)] + ["X", "Y", "MT"])}
+
+
+def _place(row: AuthoredModel | ResolutionRow) -> _Place | None:
+    chrom = getattr(row, "chrom", None)
+    start = getattr(row, "start", None)
+    ref = getattr(row, "ref", None)
+    if chrom is None or start is None:
+        return None
+    return key_compared("chrom", chrom), key_int(start), key_allele("ref", ref) if ref else None
+
+
+def _place_order(place: _Place) -> tuple[int, str, int, str]:
+    chrom, start, ref = place
+    return _CONTIG_RANK.get(chrom, len(_CONTIG_RANK)), chrom, start, ref or ""
+
+
+def _authored_alleles(row: AuthoredModel) -> list[str]:
+    columns = row.ALLELE_COLUMNS
+    if not columns and not getattr(row, "rsid", None):
+        # A coordinate model term stamps a position key, but declares its counted allele on
+        # the field. Include its authored ALTs even when the coefficient counts the REF.
+        model = type(row)
+        marked = case_insensitive_allele_fields(model)
+        columns = tuple(name for name in authored_field_names(model) if name in marked or name == "alts")
+    return dedupe(
+        allele
+        for column in columns
+        if column != "ref"
+        for allele in _split_alleles(getattr(row, column, None))
+    )
+
+
+def _add_authored(roster: LocusRoster, rsid: str, row: AuthoredModel, alleles: list[str]) -> None:
+    bag = roster.alleles.setdefault(rsid, [])
+    bag.extend(allele for allele in alleles if allele not in bag)
+    ref = getattr(row, "ref", None)
+    if ref:
+        roster.refs.setdefault(rsid, key_allele("ref", ref))
+    start = getattr(row, "start", None)
+    if start is not None:
+        roster.starts.setdefault(rsid, start)
 
 
 def module_loci(spec_dir: Path) -> LocusRoster:
@@ -544,32 +615,38 @@ def module_loci(spec_dir: Path) -> LocusRoster:
     the row's is refused. Where no table at a locus states a `ref` there is nothing to refuse it with,
     which is a real if narrow way for a reference base to match an alternate.
 
-    `resolution.csv` is read too, for its `alts` and `caid` columns — the CAID is the allele identity
-    RM153 puts there, and it is the shortest route from a module row to an allele node.
+    `resolution.csv` supplies rsIDs for coordinate-keyed rows, as well as `alts` and `caid`.
+    RM153 records the CAID there as the shortest route from a module row to an allele node.
     """
+    try:
+        build = spec_genome_build(spec_dir)
+    except EnrichmentError as exc:
+        raise LitvarError(str(exc)) from exc
+
     roster = LocusRoster()
+    tied: set[_Place] = set()
+    coordinates: dict[_Place, list[AuthoredModel]] = defaultdict(list)
     for name, model in sorted(rsid_bearing_tables().items()):
-        rows, why = _read_table(spec_dir, name, model)
+        rows, why = _read_table(spec_dir, name, model, build)
         if why is not None:
             roster.not_read[name] = why
             continue
         roster.read.append(name)
+        if model is VariantRow:
+            _restamp_for_build(rows, build)
         for row in rows:
-            for rsid in _split_cell(getattr(row, "rsid", None)):
-                bag = roster.alleles.setdefault(rsid, [])
-                for column in getattr(type(row), "ALLELE_COLUMNS", ()):
-                    if column == "ref":
-                        continue
-                    for allele in _split_alleles(getattr(row, column, None)):
-                        if allele not in bag:
-                            bag.append(allele)
-                ref = getattr(row, "ref", None)
-                if ref:
-                    roster.refs.setdefault(rsid, str(ref).strip().upper())
-                start = getattr(row, "start", None)
-                if isinstance(start, int):
-                    roster.starts.setdefault(rsid, start)
-    rows, why = _read_table(spec_dir, RESOLUTION_CSV, ResolutionRow)
+            place = _place(row)
+            rsids = _split_cell(getattr(row, "rsid", None))
+            if place is not None:
+                if rsids:
+                    tied.add(place)
+                else:
+                    coordinates[place].append(row)
+            for rsid in rsids:
+                _add_authored(roster, key_rsid(rsid), row, _authored_alleles(row))
+
+    rows, why = _read_table(spec_dir, RESOLUTION_CSV, ResolutionRow, build)
+    placements: list[ResolutionRow] = []
     if why is not None:
         roster.not_read[RESOLUTION_CSV] = why
     else:
@@ -578,22 +655,76 @@ def module_loci(spec_dir: Path) -> LocusRoster:
         # baselines`): a corrected `alts` or `caid` in `overrides.csv` is the cell this pass should
         # be joining on, and reading the uncorrected one would have it ask about the wrong allele.
         rows = overlaid_input_rows(spec_dir, RESOLUTION_CSV, rows, error=ValueError)
-        for row in rows:
-            rsid = (getattr(row, "rsid", None) or "").strip()
-            if not rsid or rsid not in roster.alleles:
-                # A resolution row for a subject no authored table names is a coordinate-keyed row;
-                # this pass is keyed on rsIDs, so it has nothing to add there.
-                continue
-            for allele in _split_alleles(getattr(row, "alts", None)):
-                if allele not in roster.alleles[rsid]:
-                    roster.alleles[rsid].append(allele)
-            caid = (getattr(row, "caid", None) or "").strip()
-            if caid:
-                roster.caids.setdefault(rsid, caid.upper())
+        placements = usable_loci(rows, build)
+
+    by_key: dict[KeyVariant, list[ResolutionRow]] = defaultdict(list)
+    by_place: dict[_Place, list[ResolutionRow]] = defaultdict(list)
+    for fact in placements:
+        place = _place(fact)
+        if fact.rsid is None or place is None:
+            continue
+        by_place[place].append(fact)
+        by_key[key_variant(fact.variant_key)].append(fact)
+        rsid = key_rsid(fact.rsid)
+        # An rsID already named in an authored table also takes its resolution alleles and CAID.
+        # Other resolution subjects contribute only through an authored coordinate match below.
+        if rsid in roster.alleles:
+            _add_resolution(roster, rsid, fact)
+
+    for place, authored in coordinates.items():
+        for row in authored:
+            alleles = _authored_alleles(row)
+            matches = _coordinate_matches(row, place, alleles, by_key, by_place)
+            for fact in matches:
+                assert fact.rsid is not None  # both indexes contain only identified placements
+                rsid = key_rsid(fact.rsid)
+                _add_authored(roster, rsid, row, alleles)
+                if alleles:
+                    _add_resolution(roster, rsid, fact)
+                tied.add(place)
+    roster.not_asked = [
+        coordinate_key(*place) for place in sorted(coordinates.keys() - tied, key=_place_order)
+    ]
     return roster
 
 
-def _read_table(spec_dir: Path, name: str, model: type) -> tuple[list, str | None]:
+def _coordinate_matches(
+    row: AuthoredModel,
+    place: _Place,
+    alleles: list[str],
+    by_key: dict[KeyVariant, list[ResolutionRow]],
+    by_place: dict[_Place, list[ResolutionRow]],
+) -> list[ResolutionRow]:
+    if not alleles:
+        return by_place.get(place, [])
+    variant_key = getattr(row, "variant_key", None)
+    if not variant_key:
+        return []
+    key = key_variant(variant_key)
+    matches = by_key.get(key, [])
+    # Some allele-bearing tables (e.g. haplotypes) stamp a position-only key.
+    # Where both sides name an alternate, that key alone cannot select another ALT.
+    # The frozen key keeps the author's REF spelling, while the reporting locus folds it.
+    position_key = coordinate_key(place[0], place[1], getattr(row, "ref", None))
+    if key == key_variant(position_key):
+        alternates = set(alleles) - {place[2] or ""}
+        if alternates:
+            return [
+                fact
+                for fact in matches
+                if not fact.alts or not alternates.isdisjoint(_split_alleles(fact.alts))
+            ]
+    return matches
+
+
+def _add_resolution(roster: LocusRoster, rsid: str, row: ResolutionRow) -> None:
+    bag = roster.alleles[rsid]
+    bag.extend(allele for allele in _split_alleles(row.alts) if allele not in bag)
+    if row.caid:
+        roster.caids.setdefault(rsid, row.caid.strip().upper())
+
+
+def _read_table(spec_dir: Path, name: str, model: type, build: str) -> tuple[list, str | None]:
     """Rows, or the reason they were not read. A read-only pass never dies on an unparseable table."""
     try:
         path = resolve_sidecar(spec_dir, name) or spec_dir / name
@@ -601,7 +732,7 @@ def _read_table(spec_dir: Path, name: str, model: type) -> tuple[list, str | Non
         return [], str(exc)
     if not path.exists():
         return [], "not present"
-    rows, errors, _ = load_csv_rows(path, model, path.name)
+    rows, errors, _ = load_csv_rows(path, model, path.name, genome_build=build)
     if errors:
         return [], f"could not be read ({errors[0]})"
     return rows, None
@@ -729,6 +860,17 @@ class LiteratureCoverageReport:
     tables_read: list[str] = field(default_factory=list)
     tables_not_read: dict[str, str] = field(default_factory=dict)
     offline: bool = False
+    #: Coordinate loci for which no authored row or matching placement supplied an rsID.
+    not_asked: list[str] = field(default_factory=list)
+
+    @property
+    def not_asked_detail(self) -> str:
+        """The number of coordinate loci without an rsID and a bounded sample of their names."""
+        unit = "locus" if len(self.not_asked) == 1 else "loci"
+        return (
+            f"{len(self.not_asked)} coordinate {unit} not asked for lack of an rsID "
+            f"({examples(self.not_asked)})"
+        )
 
     def at(self, tier: str) -> list[LocusCoverage]:
         return [locus for locus in self.loci if locus.tier == tier]
@@ -769,7 +911,7 @@ def check_literature_coverage(
     spec_dir = Path(spec_dir)
     roster = module_loci(spec_dir)
     report = LiteratureCoverageReport(
-        tables_read=roster.read, tables_not_read=roster.not_read, offline=offline
+        tables_read=roster.read, tables_not_read=roster.not_read, offline=offline, not_asked=roster.not_asked
     )
     rsids = dedupe(roster.rsids)
     total = len(rsids)
@@ -953,7 +1095,20 @@ def verification_records(report: LiteratureCoverageReport) -> list[VerificationR
     allele-level question came back position-level, and `detail` carries the whole tier breakdown,
     because "12 checked, 3 flagged" says nothing about which of 328 and 3,945 a reader is holding.
     """
+    suffix = f". {report.not_asked_detail}" if report.not_asked else ""
     if not report.loci:
+        if report.not_asked:
+            return [
+                skipped(
+                    "literature_coverage",
+                    "unsupported",
+                    detail=(
+                        f"{report.not_asked_detail}. LitVar is queried by rsID. "
+                        "Run enrich so resolution.csv carries the rsIDs, or author the rsID."
+                    ),
+                    source=LITVAR_SOURCE,
+                )
+            ]
         return [
             skipped(
                 "literature_coverage",
@@ -967,7 +1122,7 @@ def verification_records(report: LiteratureCoverageReport) -> list[VerificationR
             skipped(
                 "literature_coverage",
                 "offline",
-                detail=f"--offline, so none of the {len(report.loci)} locus/loci was looked up",
+                detail=f"--offline, so none of the {len(report.loci)} locus/loci was looked up{suffix}",
                 source=LITVAR_SOURCE,
             )
         ]
@@ -979,7 +1134,7 @@ def verification_records(report: LiteratureCoverageReport) -> list[VerificationR
                 "retired" if any(locus.reason == "index_retired" for locus in report.loci) else "unreachable",
                 detail=(
                     f"none of the {len(report.loci)} locus/loci could be looked up: "
-                    f"{examples([locus.rsid for locus in report.loci])}"
+                    f"{examples([locus.rsid for locus in report.loci])}{suffix}"
                 ),
                 source=LITVAR_SOURCE,
             )
@@ -996,7 +1151,7 @@ def verification_records(report: LiteratureCoverageReport) -> list[VerificationR
         + f"; {report.position_only_residue} paper(s) sit on a position node that no allele node "
         f"claims"
         + (
-            f"; allele-level questions answered position-level: "
+            f"; {len(degraded)} allele-level questions answered position-level: "
             f"{examples([locus.rsid for locus in degraded])}"
             if degraded
             else ""
@@ -1008,6 +1163,6 @@ def verification_records(report: LiteratureCoverageReport) -> list[VerificationR
             subjects=len(answered),
             findings=len(degraded),
             source=LITVAR_SOURCE,
-            detail=detail,
+            detail=detail + suffix,
         )
     ]

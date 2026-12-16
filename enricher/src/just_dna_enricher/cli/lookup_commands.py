@@ -19,7 +19,7 @@ from just_dna_enricher.lookup import (
     lookup_trait,
     lookup_variant,
 )
-from just_dna_enricher.verification import record_verification
+from just_dna_enricher.verification import examples, record_verification
 
 # ── Authoring lookups (0.5): questions about a value, never an edit to one ───────────────────────
 hint_app = typer.Typer(help="Look up what is known about a variant or citation. Writes nothing.")
@@ -261,7 +261,9 @@ litvar_app = typer.Typer(
 def litvar_coverage_(
     spec_dir: Path = typer.Argument(..., exists=True, file_okay=False, help="Module spec directory"),
     offline: bool = typer.Option(
-        False, "--offline", help="No network; every locus is recorded as unchecked."
+        False,
+        "--offline",
+        help="Skip network lookups. Report identifiable rsIDs as unchecked and list unresolved coordinates.",
     ),
     quiet: bool = typer.Option(False, "--quiet", help="Only the tier summary, not a line per locus."),
 ) -> None:
@@ -276,22 +278,26 @@ def litvar_coverage_(
 
     Writes no row and no `sources.csv` entry: nothing here reaches a module's tables, so the module
     does not *use* this source. What it does write is `verification.json` — an attestation that the
-    question was put, over how many loci, and at which tier each was answered.
+    question was put, over how many loci, and at which tier each was answered. Coordinate-keyed
+    rows use the rsIDs in `resolution.csv`. Coordinates still lacking an rsID are counted and
+    named. If these are the only loci, the attestation records an unsupported skip. A module
+    with no loci writes no attestation.
     """
     try:
         report = check_literature_coverage(spec_dir, offline=offline)
     except (ValueError, LitvarError) as exc:
         typer.secho(f"LITERATURE COVERAGE FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
-    if not report.loci:
-        # No attestation, for `check-identifiers`' reason: with no rsID-bearing row there is no
-        # question to record having put, and minting a nonce would create a `verification.json` on a
-        # module that never asked for one.
+    if not report.loci and not report.not_asked:
+        # No attestation, for `check-identifiers`' reason: with neither an identifiable rsID nor
+        # an authored coordinate there is no question to record having put, and minting a nonce
+        # would create a `verification.json` on a module that never asked for one.
         typer.secho("no authored table names an rsID — nothing to ask LitVar about", fg=typer.colors.YELLOW)
         return
+    records = litvar_records(report)
     typer.echo(
-        f"loci: {len(report.loci)}"
-        f" (from {len(report.tables_read)} table(s): {', '.join(report.tables_read) or 'none'})"
+        f"loci: {len(report.loci)} with an rsID"
+        f" (from {len(report.tables_read)} table(s): {examples(report.tables_read) or 'none'})"
     )
     for name, why in sorted(report.tables_not_read.items()):
         if why != "not present":
@@ -319,14 +325,16 @@ def litvar_coverage_(
     for tier in ("allele", "position", "absent", "unchecked"):
         typer.echo(f"{tier}: {len(report.at(tier))}")
     typer.echo(f"papers on a position node that no allele node claims: {report.position_only_residue}")
+    if report.not_asked:
+        typer.secho(report.not_asked_detail if report.loci else records[0].detail, fg=typer.colors.YELLOW)
     if report.degraded:
         typer.secho(
-            f"allele-level questions answered position-level: "
-            f"{', '.join(locus.rsid for locus in report.degraded)}",
+            f"{len(report.degraded)} allele-level questions answered position-level: "
+            f"{examples([locus.rsid for locus in report.degraded])}",
             fg=typer.colors.YELLOW,
         )
     try:
-        record_verification(litvar_records(report), spec_dir, error=EnrichmentError)
+        record_verification(records, spec_dir, error=EnrichmentError)
     except EnrichmentError as exc:
         typer.secho(f"CHECKED, BUT NOT ATTESTED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc

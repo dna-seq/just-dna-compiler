@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-16 — RM556: LitVar coverage asks resolved coordinate loci and reports the rest (a minor, for 0.13.0)
+
+`litvar coverage` now asks for an rsID that `resolution.csv` supplies for an authored
+coordinate. On the HFE example, both alleles at `6:26091590:G` join to `rs773443949`, bringing
+the roster from 10 to 11 rsIDs. Without that placement the record names the one locus left out.
+When every locus lacks an rsID, the command records an `unsupported` skip and explains how
+to supply the identifiers. Re-running the check writes the corrected subject count.
+
 ## 2026-12-16 — RM559: rsID recovery distinguishes a missing GRCh37 place from an empty dbSNP result (a minor, for 0.13.0)
 
 `recover_rsid` returns `place_unknown` when the GRCh37 service has no such place. The hint warns the

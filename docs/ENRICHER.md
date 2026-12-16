@@ -43,7 +43,7 @@ the mode** (`best_effort` warns and carries on; `strict` refuses). What exists t
 | **Repeat bands** | an authored `repeat_alleles.csv` band table vs STRchive's `benign_*`/`intermediate_*`/`pathogenic_*` (0.7, RM165) | `strchive.check_repeat_bands` (**warns in both modes**; the catalogue's `pathogenic_max` is reported and never written) | `authored` | `strchive` | `repeat_band_agreement` |
 | **Regulator drug labels** | a `(gene[, allele], drug)` claim vs the `Testing Level` five drug regulators' labels carry, at two join tiers (0.7, RM166) | `drug_labels.check_drug_labels` (**warns in both modes**; a blank level is `unknown` and never `No Clinical PGx`) | `authored` | `clinpgx` | `regulator_label_agreement` |
 | **Published refutation** | an authored `direction` vs the refutations CIViC publishes for the same variant (0.7, RM170) | `civic_refutation.compare_refutations` → `enrich()` (**warns in both modes**; the record names its `status_basis`, because on the `accepted` basis the class is empty by construction) | `authored` | `civic` | `published_refutation` |
-| **Literature coverage** | which papers a variant-literature index holds for a module's alleles, and **at which tier** (0.7, RM167) | `litvar.check_literature_coverage` (reports only; allele-resolved, position-only and absent are three outcomes) | `authored` | `litvar` | `literature_coverage` |
+| **Literature coverage** | which papers a variant-literature index holds for a module's alleles, and **at which tier** (0.7, RM167) | `litvar.check_literature_coverage` (reports only, with allele-resolved, position-only and absent outcomes and a count of coordinate loci without an rsID) | `authored` | `litvar` | `literature_coverage` |
 | **Evidence-status currency** | a recorded `StudyRow.confidence` — a curation status a citing source published when the row was drafted — vs what that source says about the same item **now** (0.7, RM160) | `civic_citations.check_evidence_status_currency` → `enrich()` (**warns in both modes**; a status accepted or rejected since, or a citation added since. Not `dataset_currency`: that one asks which release, this one asks whether one judgement moved) | `civic` | `civic` | `evidence_status_currency` |
 | **Allele function** | authored `function_status` vs PharmVar and CPIC, querying each distinct gene in its first authored spelling | `pgx.enrich_pgx` (**warns in both modes**) | `authored` | `cpic`, `pharmvar` | `allele_function` |
 | **Declared use** | the caller's `--use` vs a source's terms | `licensing.check_declared_use` (**refuses in both modes**) | — | — | — *(an acquisition gate, not a comparison)* |
@@ -8054,6 +8054,24 @@ allele-level question; one that names an rsID and nothing else asks a position-l
 position node answers it exactly. Without that split a purely positional module would have every locus
 counted as a shortfall. The allele columns come off `AuthoredModel.ALLELE_COLUMNS`, and the rsID roster
 off `DRAFTABLE`, so a table kind added later joins by existing.
+
+For a coordinate-keyed row, `module_loci` reads the module build and joins the row's
+`variant_key` to placements in the overlaid `resolution.csv`. A row that states no allele can
+join by chromosome, start and reference allele. Each recorded rsID gets one lookup, including
+when another table already names it. An allele-bearing row contributes its alleles to the
+matching rsID. For a coordinate model term, the pass reads the counted allele from the model's
+field declaration and includes its authored ALTs. A study joined by position alone asks a
+position-level question.
+
+`LocusRoster.not_asked` and `LiteratureCoverageReport.not_asked` list each coordinate locus
+without an rsID once, in contig and position order. Each name is `chrom:start:ref`, or
+`chrom:start` when the reference allele is absent. `LiteratureCoverageReport.not_asked_detail`
+gives the total and a bounded sample for the CLI and the attestation. Every fresh record includes
+this detail when the list has entries, including offline and failed lookups. If these are the
+module's only loci, the CLI records an `unsupported` skip. Run `enrich` to supply the rsIDs
+in `resolution.csv`, or author the rsIDs. A module with no locus of either kind still has
+the `nothing_to_check` result and the CLI writes no attestation. The verification merge keeps an
+earlier answered record over the same authored bytes when a later run skips.
 
 **Four outcomes, and the fourth is the house algebra's.** `allele` / `position` / `absent` /
 `unchecked`, each with its own reason and its own sentence (`coverage_reason`, one arm per way of

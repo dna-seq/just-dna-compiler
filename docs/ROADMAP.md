@@ -3171,6 +3171,20 @@ If repair 2 is taken, it instead says 11 were asked, with the correction declare
 its count and never reads `nothing_to_check`. A test reads the count off a fixture with a coordinate-keyed row, with
 and without a resolved rsID.
 
+**Built (2026-12-16, on the `0.13` branch).** Both repairs landed. LitVar asks the rsIDs of
+coordinate-keyed rows through the module's own build and overlaid placements. The HFE example
+asks 11 rsIDs with resolution and names one unasked locus without it. The report carries the
+unasked coordinates, and every record that has any states the count and examples in `detail`.
+A wholly unresolved positional module records `unsupported`. The correction uses the existing
+verification record and skip vocabulary.
+
+**Residuals** Both repairs are complete. The format's `ModelTermRow` still lacks an
+`ALLELE_COLUMNS` declaration for consumers of that list. LitVar reads the coordinate term's
+marked allele field and authored ALTs. Adding the declaration belongs to the format tier, a patch filed on `main`.
+One attestation limit also applies here. If only the derived resolution is removed after an
+answered run, the next run reports its skip, and the shared verification merge keeps the
+earlier answered record over the same authored bytes.
+
 ## RM557 — a study line with `population` text and no `ancestry` code compiles silently, so a consumer reading the codes shows the evidence as unplaced
 
 **Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S202; the pm sizes

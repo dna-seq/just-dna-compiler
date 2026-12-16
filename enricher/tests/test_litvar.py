@@ -16,11 +16,16 @@ meant*.
 from __future__ import annotations
 
 import ast
+import csv
 import json
+import shutil
+from collections.abc import Callable
 from pathlib import Path
 
 import httpx
 import pytest
+import yaml
+from just_dna_enricher.cli import app
 from just_dna_enricher.clingen_allele import ClingenAlleleClient
 from just_dna_enricher.litvar import (
     COVERAGE_REASON_TIER,
@@ -38,6 +43,11 @@ from just_dna_enricher.litvar import (
     verification_records,
 )
 from just_dna_enricher.net import PacingGate
+from just_dna_enricher.verification import examples
+from just_dna_format.base import derive_variant_key
+from just_dna_format.keys import key_allele, key_compared, key_rsid
+from just_dna_format.vocab import MULTI_SEP
+from typer.testing import CliRunner, Result
 
 SLICE = Path(__file__).resolve().parents[2] / "assets" / "litvar_slice"
 INDEX: dict[str, dict] = json.loads((SLICE / "index.json").read_text(encoding="utf-8"))
@@ -793,6 +803,248 @@ def test_a_module_naming_no_rsid_records_nothing_to_check(tmp_path: Path) -> Non
     (record,) = verification_records(report)
     assert report.loci == []
     assert record.skipped == "nothing_to_check"
+
+
+_REFERENCE = SLICE.parents[1] / "reference_examples"
+_HFE = _REFERENCE / "hfe_hemochromatosis"
+_RESOLUTION_HEADER = (
+    "variant_key,rsid,chrom,start,ref,alts,genome_build,locus_index,source,status,rsid_alternates\n"
+)
+
+
+def _csv_rows(path: Path) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8", newline="") as stream:
+        return list(csv.DictReader(stream))
+
+
+def _authored_fixture_rows(spec: Path) -> list[dict[str, str]]:
+    return [row for name in rsid_bearing_tables() if (spec / name).exists() for row in _csv_rows(spec / name)]
+
+
+def _fixture_rsids(rows: list[dict[str, str]]) -> set[str]:
+    return {
+        key_rsid(token) for row in rows for token in MULTI_SEP.split(row.get("rsid", "")) if token.strip()
+    }
+
+
+@pytest.mark.parametrize("resolved", [True, False])
+def test_hfe_asks_each_identifiable_locus_once(tmp_path: Path, resolved: bool) -> None:
+    spec = shutil.copytree(_HFE, tmp_path / "hfe")
+    variants = _csv_rows(spec / "variants.csv")
+    expected = _fixture_rsids(_authored_fixture_rows(spec))
+    if resolved:
+        expected.add("rs773443949")
+    else:
+        (spec / "resolution.csv").unlink()
+    requests: list[str] = []
+
+    def absent(request: httpx.Request) -> httpx.Response:
+        requests.append(request.url.params["query"])
+        return httpx.Response(200, json=[])
+
+    report = _cover(spec, handler=absent)
+    assert set(requests) == expected and len(requests) == len(expected)
+    (record,) = verification_records(report)
+    assert record.subjects == len(expected)
+    if resolved:
+        roster = module_loci(spec)
+        assert set(roster.alleles["rs773443949"]) == {row["alts"] for row in variants if not row["rsid"]}
+        assert {locus.asked_tier for locus in report.loci if locus.rsid == "rs773443949"} == {"allele"}
+        assert report.not_asked == []
+    else:
+        assert report.not_asked == ["6:26091590:G"]
+        assert "1 coordinate locus not asked" in record.detail
+        assert record.detail.count("6:26091590:G") == 1
+
+
+@pytest.mark.parametrize("reason,status", [("offline", None), ("retired", 410), ("unreachable", 403)])
+def test_skips_name_the_unasked_coordinates(tmp_path: Path, reason: str, status: int | None) -> None:
+    spec = _spec(
+        tmp_path, studies__csv="rsid,chrom,start,ref,pmid\nrs429358,,,,16199547\n,6,26091590,G,16199547\n"
+    )
+    if status is None:
+        report = check_literature_coverage(spec, offline=True)
+        assert check_literature_coverage(spec, offline=True) == report
+    else:
+        report = _cover(spec, handler=lambda _: httpx.Response(status))
+    (record,) = verification_records(report)
+    assert record.skipped == reason
+    assert "1 coordinate locus not asked" in record.detail and "6:26091590:G" in record.detail
+
+
+def test_coordinate_only_studies_report_sorted_loci_and_cap_examples(tmp_path: Path) -> None:
+    ordered = ["2:10", "2:20:A", "2:20:G", "10:10:C", "X:10:C", "Y:10:C", "MT:10:C"]
+    rows = [name.split(":") for name in reversed(ordered)]
+    spec = _spec(
+        tmp_path,
+        studies__csv="chrom,start,ref,pmid\n"
+        + "".join(f"{row[0]},{row[1]},{row[2] if len(row) > 2 else ''},16199547\n" for row in rows)
+        + "chr2,20,g,25741868\n",
+    )
+    report = _cover(spec)
+    (record,) = verification_records(report)
+    assert record.skipped == "unsupported"
+    assert report.not_asked == ordered
+    assert f"{len(ordered)} coordinate loci not asked" in record.detail
+    assert examples(ordered) in record.detail and ordered[-1] not in record.detail
+    assert all(word in record.detail for word in ("enrich", "resolution.csv", "author the rsID"))
+
+
+@pytest.mark.parametrize("matched", [False, True])
+@pytest.mark.parametrize("build", ["GRCh37", "GRCh38"])
+def test_coordinate_join_uses_its_own_key_and_build(tmp_path: Path, build: str, matched: bool) -> None:
+    key = derive_variant_key(None, "6", 26091590, "G", "A", build=build)
+    other = derive_variant_key(None, "6", 26091590, "G", "T", build=build)
+    wrong_build = "GRCh37" if build == "GRCh38" else "GRCh38"
+    resolutions = (
+        _RESOLUTION_HEADER
+        + f"{other},rs1800562,6,26091590,G,T,{build},0,manual,resolved,\n"
+        + f"{key},rs7412,6,26091590,G,A,{wrong_build},0,manual,resolved,\n"
+        + f"{key},rs429358,6,26091590,G,A,{build},1,manual,not_found,\n"
+    )
+    spec = _spec(
+        tmp_path,
+        variants__csv="chrom,start,ref,alts,genotype,state,conclusion\n6,26091590,G,A,A/G,risk,c\n",
+        resolution__csv=resolutions,
+    )
+    (spec / "module_spec.yaml").write_text(_YAML + f"genome_build: {build}\n")
+    if not matched:
+        roster = module_loci(spec)
+        assert roster.rsids == []
+        assert roster.not_asked == ["6:26091590:G"]
+        return
+    # Even when one rsID is already asked, the coordinate's genotype adds its reference base to the bag.
+    (spec / "studies.csv").write_text("rsid,pmid\nrs773443949,16199547\n")
+    (spec / "resolution.csv").write_text(
+        resolutions
+        + f"{key},rs773443949,6,26091590,G,A,{build},2,manual,ambiguous,rs7412\n"
+        + f"{key},rs9366637,6,26091590,G,A,{build},3,manual,resolved,\n"
+    )
+    roster = module_loci(spec)
+    assert set(roster.rsids) == {"rs773443949", "rs9366637"}
+    assert all(set(bag) == {"A", "G"} for bag in roster.alleles.values())
+    assert roster.not_asked == []
+
+
+@pytest.mark.parametrize("ref", ["G", "g"])
+def test_allele_bearing_haplotype_with_a_position_key_rejects_another_alt(tmp_path: Path, ref: str) -> None:
+    spec = _spec(
+        tmp_path,
+        haplotypes__csv=f"haplotype_name,chrom,start,ref,allele,gene\n*2,6,26091590,{ref},A,HFE\n",
+        resolution__csv=_RESOLUTION_HEADER
+        + f"6:26091590:{ref},rs773443949,6,26091590,G,T,GRCh38,0,manual,resolved,\n",
+    )
+    roster = module_loci(spec)
+    assert roster.rsids == []
+    assert roster.not_asked == ["6:26091590:G"]
+
+
+def test_coordinate_model_term_asks_only_the_rsid_for_its_authored_alternate(tmp_path: Path) -> None:
+    # A counted reference allele and an authored ALT both belong to the term. Its stamped key
+    # is position-level even for an indel, and the model marks the counted allele on the field.
+    spec = _spec(
+        tmp_path,
+        model_terms__csv="model,chrom,start,ref,alts,effect_allele,coefficient\n"
+        "hirisplex_eye,6,26091590,G,A,G,1\n",
+        resolution__csv=_RESOLUTION_HEADER
+        + "6:26091590:G,rs773443949,6,26091590,G,A,GRCh38,0,manual,resolved,\n"
+        + "6:26091590:G,rs1800562,6,26091590,G,T,GRCh38,1,manual,resolved,\n",
+    )
+    roster = module_loci(spec)
+    assert {rsid: set(bag) for rsid, bag in roster.alleles.items()} == {"rs773443949": {"G", "A"}}
+    assert roster.not_asked == []
+
+
+def test_study_joins_current_build_placements_after_the_overlay(tmp_path: Path) -> None:
+    spec = _spec(
+        tmp_path,
+        studies__csv="chrom,start,ref,pmid\nchr6,26091590,G,16199547\n",
+        resolution__csv=_RESOLUTION_HEADER
+        + "rs1800562,rs1800562,6,26091590,G,T,GRCh38,0,manual,resolved,\n"
+        + "rs7412,rs7412,6,26091590,G,A,GRCh37,0,manual,resolved,\n",
+        overrides__csv="table,subject,member,field,operation,value,reason,decided_by,decided_at\n"
+        "resolution.csv,rs1800562,0,rsid,update,rs773443949,selected rsID,curator,2026-12-07\n",
+    )
+    report = _cover(spec, handler=lambda _: httpx.Response(200, json=[]))
+    assert [(locus.rsid, locus.asked_tier) for locus in report.loci] == [("rs773443949", "position")]
+    assert report.not_asked == []
+
+
+def test_an_authored_rsid_and_coordinate_account_for_the_position(tmp_path: Path) -> None:
+    spec = _spec(
+        tmp_path,
+        studies__csv="rsid,chrom,start,ref,pmid\n,6,26091590,G,16199547\n"
+        "rs773443949,chr6,26091590,G,25741868\n",
+    )
+    roster = module_loci(spec)
+    assert roster.rsids == ["rs773443949"] and roster.not_asked == []
+
+
+def test_every_reference_coordinate_is_accounted_for() -> None:
+    for spec_file in sorted(_REFERENCE.rglob("module_spec.yaml")):
+        spec = spec_file.parent
+        authored = _authored_fixture_rows(spec)
+        places = {
+            _place_in_fixture(row)
+            for row in authored
+            if row.get("chrom") and row.get("start") and not row.get("rsid")
+        }
+        named = {
+            _place_in_fixture(row)
+            for row in authored
+            if row.get("rsid") and row.get("chrom") and row.get("start")
+        }
+        build = yaml.safe_load(spec_file.read_text()).get("genome_build", "GRCh38")
+        resolution_path = spec / "resolution.csv"
+        facts = _csv_rows(resolution_path) if resolution_path.exists() else []
+        # These reference placements are at the authored position. The allele-mismatch and
+        # cross-build fixtures above separately exercise when position alone would over-ask.
+        ties = {
+            (_place_in_fixture(row), row["rsid"])
+            for row in facts
+            if row["genome_build"] == build
+            and row.get("chrom")
+            and row.get("start")
+            and row.get("rsid")
+            and row.get("status") != "not_found"
+        }
+        roster = module_loci(spec)
+        assert set(roster.rsids) == _fixture_rsids(authored) | {
+            rsid for place, rsid in ties if place in places
+        }, spec.name
+        assert set(roster.not_asked) == places - named - {place for place, _ in ties}, spec.name
+
+
+def _place_in_fixture(row: dict[str, str]) -> str:
+    place = f"{key_compared('chrom', row['chrom'])}:{int(row['start'])}"
+    return f"{place}:{key_allele('ref', row['ref'])}" if row.get("ref") else place
+
+
+@pytest.mark.parametrize("named", [False, True])
+def test_coverage_cli_attests_unasked_coordinates(
+    tmp_path: Path, cli_text: Callable[[Result], str], named: bool
+) -> None:
+    spec = _spec(
+        tmp_path,
+        studies__csv="rsid,chrom,start,ref,pmid\n,6,26091590,G,16199547\n"
+        + ("rs429358,,,,16199547\n" if named else ""),
+    )
+    result = CliRunner().invoke(app, ["litvar", "coverage", str(spec), "--offline", "--quiet"])
+    assert result.exit_code == 0, result.output
+    assert "1 coordinate locus not asked" in cli_text(result) and "6:26091590:G" in cli_text(result)
+    (record,) = json.loads((spec / "verification.json").read_text())["records"]
+    assert record["skipped"] == ("offline" if named else "unsupported")
+    assert "6:26091590:G" in record["detail"]
+
+
+def test_coverage_cli_empty_module_writes_no_attestation(
+    tmp_path: Path, cli_text: Callable[[Result], str]
+) -> None:
+    spec = _spec(tmp_path)
+    result = CliRunner().invoke(app, ["litvar", "coverage", str(spec), "--offline"])
+    assert result.exit_code == 0
+    assert "no authored table names an rsID" in cli_text(result)
+    assert not (spec / "verification.json").exists()
 
 
 # ── live ────────────────────────────────────────────────────────────────────────────────────────
