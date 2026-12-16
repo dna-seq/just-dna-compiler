@@ -70,6 +70,17 @@ The lead's working state, rewritten to the present before each reset. Last rewri
 
 ## In flight
 
+- **2026-12-16 04:24 UTC (session 040e55ab, unattended): supersedes every line below for what is next.**
+  **0.12.0 is merged into `main` at f98c7a87** (tree equal to the cut), accept exit 0 on cc262784, CI run 49717708806 in progress.
+  The six dists are in `.worktrees/012-cut/data/interim/dist-0.12.0/` (`SHA256SUMS` beside them): `twine check` passed, and a clean install
+  compiled hirisplex, metaprs_cad and hboc_palb2 to the sweep's digests. The publish script is
+  `/tmp/claude-1000/-data-sources-just-dna-compiler/040e55ab-2546-4933-b3ca-047d79526bea/scratchpad/run-publish.sh` (rehearsed, nothing
+  uploaded). **Next:** CI green → file the desk question as the maintainer's move (S2, 0.12 waits on it), write the script to
+  `~/moves/run-N.sh` with N filled in, post `**Your move:**`; after the publish, RELEASE_CYCLE step 10: the tag `v0.12.0` at **f98c7a87**, never
+  at a later head, the GitHub release, the docs refresh, the announcement, worktrees `012-cut`, `rm542`, `rm542-e1` unlocked (`rm542` holds the
+  private overlay's clone). **`unattended` after that:** LEAD.md lines 17, 23, 34, 47, 49, 52 to 55 name ROADMAP_0_12 and the retired
+  triage and liaison seats (skill `change-priming`); the retro's filing script for an `RMn` (I misplaced three entries by hand).
+
 - **2026-12-15 23:50 UTC (session 040e55ab, unattended): supersedes every line below for what is next.**
   `cut/0.12` head **6b46e9b5**, pushed: the close is done (28 items to the history, ROADMAP_0_13 opened, INTEGRATION_0_12 finished,
   the hub's `clinvar_2026-12-08` read), after cc262784 (RM565's rule in RM542's model checks; the first accept was red on it).
