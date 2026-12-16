@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-16 — RM549: the compiler reference states both limits of a reverse-only copy's rsID record (docs only)
+
+COMPILER.md § reverse now says that a `live` dbSNP answer which reverse left out is judged again offline from the
+dbSNP history snapshot, so that run may warn where the online run did not. The pm accepted it and the edge
+already documented there as limits of the reverse path. No code, artifact or digest moved.
+
 ## 2026-12-16 — `v0.12.0`: format, compiler, enricher 0.12.0 (a minor, the `0.12` branch)
 
 **Cut on 2026-12-16** from `cut/0.12`, after main's patches through RM565 were merged in.

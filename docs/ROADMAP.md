@@ -2995,8 +2995,8 @@ corrected derivation; the gene fold not taken.** Measured on `cut/0.12` (scratch
 
 ## RM549 — two reverse-path edges where a reverse-only copy's D13 replay differs from the online run
 
-**Severity** low · **Status** open — **a patch** (one docs sentence), decided (RM547's residual, filed by the lead
-2026-12-14; decided by the pm 2026-12-16, below) · **Owner** compiler, enricher · *related* RM547, RM546, D13
+**Severity** low · **Status** open — **a patch, built on `main` 2026-12-16, uncut** (one docs sentence; RM547's residual,
+filed by the lead 2026-12-14; decided by the pm 2026-12-16, below) · **Owner** compiler, enricher · *related* RM547, RM546, D13
 
 RM547 gives `rsid_status` and `fetched_at` a parquet home, so a reverse-only copy of a module replays D13's dated
 reminder offline. Two edges remain where it does not match the online run:
@@ -3022,7 +3022,10 @@ struct whose contract is positioned loci only, which RM451's `[]` reading rests 
 withheld `live` answer is re-judged offline from the history snapshot and may warn where the online run did not), a
 patch on `main`, docs only. Closes `done` when that sentence lands. Unparks if a real module hits either edge.
 
-**Residuals** none yet.
+**Built (2026-12-16, on the `main` branch).** The sentence for edge 1 is in COMPILER.md § reverse, beside edge 2's. No code
+moved.
+
+**Residuals** none
 
 ## RM551 — a bound Catalog score is fetched live on every materializing run; no PGS cache lane holds it
 

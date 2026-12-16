@@ -1383,7 +1383,9 @@ round trip. Reverse stamps the key, the module's `genome_build` and `source="rev
 `rsid_alternates` and `rsid_current`. A recorded non-`live` `rsid_status` keeps a positioned locus
 even when its placement can be rebuilt from cells. Every kept locus carries its status and `fetched_at`
 as recorded, so a placed withdrawal replays the same dated warning after reverse (D13, RM547). A
-`live` observation or a fetch date alone lets the cells answer. If another positional row or study
+`live` observation or a fetch date alone lets the cells answer. So where that withheld a `live` answer, an offline
+run over the reversed copy judges the rsID from the dbSNP history snapshot, and may warn where the online run did
+not (RM549, an accepted limit). If another positional row or study
 proxy carries a locus for the same key, reverse can read the observation there. A withdrawal recorded
 only on an unpositioned sibling has no locus of its own to carry that record. A row with null
 `resolution_loci` and no other carrier (or an older parquet without that column) is rebuilt from its
