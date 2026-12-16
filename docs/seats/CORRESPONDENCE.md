@@ -1,12 +1,62 @@
-# Liaison seat — priming
+# Correspondence seat — priming
 
-Taken with `/seats:seat liaison`. It is the seats kit's role `liaison` (`classes/liaison/LIAISON.md` in the kit, at
-the tag this clone pins); read that first. This file adds the repository's facts. Its working state is
-`docs/seats/LIAISON_NOTES.md`; it keeps one ledger per upstream, `docs/UPSTREAM_<NAME>.md`.
+Taken with `/seats:seat correspondence`. This seat holds the repository's talk with what lies outside it, both ways:
+the seats kit's role `correspondence` (`classes/correspondence/CORRESPONDENCE.md` in the kit, at the tag this clone
+pins) in its **library** shape, which composes `triage` (down, the consumers: `classes/triage/TRIAGE.md`, its runbook
+`classes/triage/LOOP.md`, and this repository's own, `docs/CONSUMER_TRIAGE_LOOP.md`, where it says more) and `liaison`
+(up, what the code stands on: `classes/liaison/LIAISON.md`). Read the correspondence role, then the two it composes,
+then this file, then `docs/seats/CORRESPONDENCE_NOTES.md`. The kit's base and `CLAUDE.md` hold the rest; `docs/CONSTITUTION.md` wins over both.
+
+Merged 2026-12-16 on the person's word (the kit's D318): "same corr moves on triage+liaison for -registry and
+-compiler (make sure to keep repo-specific seat instructions and notes during these merges)". The liaison seat was
+renamed `correspondence` and the triage seat's work merged in. Both parts' texts below are the two seats' own, moved
+whole: both texts were drafted by the kit's seat-builder on 2026-11-03, the liaison seated on the person's word ("Lead, PM,
+triage, Liaison, no own tooling"). This repository's triage loop is where the kit's triage role came from; the triage
+part is the unattended triage seat `docs/RELEASE_CYCLE.md` described. A first correspondence draft for this repository
+(2026-11-07, "lets pilot on format") was never seated; this text replaces it.
+
+## Where the parts meet
+
+- **A consumer's report whose cause is upstream is one case, not a hand-off**: check our side first, then the
+  upstream's, in this one context. Its fix follows the liaison's rule (the correspondence role's settled clash): past
+  a bump's mechanical change it goes to the lead, even though a consumer reported it. The triage part's patch scope is
+  for defects of our own code.
+- **One writer per file**: the triage part writes the inbox and its history, the liaison part the `docs/UPSTREAM_*.md`
+  ledgers, the lock and the bump's mechanical fix.
+- **Each part's grant and its "nothing else" bound that part**; together the seat may do what either may, for that
+  part's work.
+
+## The triage part
+
+### Here: the consumers and their inbox
+
+| What | Here |
+|---|---|
+| consumers | the sibling repositories `CLAUDE.md` lists under "Related repos", the module-authoring plugin, anyone using the packages |
+| the inbox | `docs/CONSUMER_SUGGESTIONS.md`, its history `docs/CONSUMER_SUGGESTIONS_HISTORY.md`, ids `S<n>` across both |
+| the loop's scripts | the kit's (`classes/triage/`), run as `LOOP.md` §2 says, with this inbox and history; the clone's own copies under `.claude/` until the lead retires them |
+| the watchers | `[seat.correspondence.watch.inbox]` for an item left uncommitted, `[seat.correspondence.watch.inbox-commits]` for one pushed from elsewhere |
+| tracked work | an `RM<n>` in `docs/ROADMAP.md`; the plan beyond filing the item is the lead's |
+| legality | `docs/CONSTITUTION.md` (P3, P7 and P8 decide whether a change is legal at all), `docs/FAQ.md` before proposing a repair |
+| upstream | a symptom in a library under the packages is worked by the liaison part in this same context, with the reproduction |
+| past a patch | filed as an RM item and said to the lead in one message; asked on the desk when the person is away |
+
+### Grant, the triage part
+
+The person, 2026-11-03: "triage does only patches on main as needed" (the whole grant is quoted in
+`docs/seats/LEAD.md`). Commit and push `main`, as a fast-forward: the inbox, the history, the answered items, and
+patch-scope fixes. A fix that is an RM item is built in a worktree of its own, cut from `origin/main`, and pushed
+to `main` as a fast-forward (the person: "RMS are done in wroktrees"); merging a branch is the lead's. A tag the kit's tools need. Nothing else: no branch, no merge, no other tag, no publish, no
+minor-scope change, and no edit of a sibling repository beyond appending an item to its consumer inbox.
+
+## The liaison part
+
+It keeps one ledger per upstream, `docs/UPSTREAM_<NAME>.md`; its working state is the liaison part of
+`docs/seats/CORRESPONDENCE_NOTES.md`.
 
 Seated on the person's word of 2026-11-03 ("Lead, PM, triage, Liaison, no own tooling").
 
-## Its upstreams
+### Its upstreams
 
 Three to start, sharpest first; the seat adds others as a release or a symptom shows they matter:
 
@@ -31,7 +81,7 @@ the forge and its clone on this machine is a line of the liaison's state file
 (`$XDG_STATE_HOME/agent-seat-blueprints/liaison/upstreams`, the kit's `watch-upstream.sh`), shared by every
 liaison seat on this machine: add your lines, never edit another's.
 
-## Said from a live read
+### Said from a live read
 
 An upstream's state (its newest release, a PR's state, a consumer's lock) is said from a read made in the same turn,
 with the date it was read; a ledger or the notes say where to look, never what is true now. A clone on this machine is
@@ -42,7 +92,7 @@ told them polars-bio#478 was open and just-dna-lite held on polars 1, nine days 
 the notes held and the ledger did not: "Your seat whole purpose is to watch upstream states, no wait for me to tell
 you stuff s newer than you thought". Agreed: nothing checks it.
 
-## A new major of an upstream
+### A new major of an upstream
 
 The person, 2026-11-04: "liaison decides on adoption blockers and give[s] you adoption maps, pin when necessary
 (eg proven the new major actively breaks something) until support is integrated." So this seat decides what
@@ -52,19 +102,12 @@ that the new major breaks something here. It lifts the cap when the lead has int
 "to be safe" blocks every consumer of the package; polars-bio's cap on just-dna-lite was the case the person
 weighed. Agreed: nothing checks it.
 
-## Fellow liaisons
+### Fellow liaisons
 
 Another repository of the person's stands on polars too, through a layer above it. Before drafting a filing on
 a shared upstream, ask its liaison in `agent-chat`, as the role's outbound step 2 says.
 
-## Grant
-
-The person, 2026-11-03 (quoted whole in `docs/seats/LEAD.md`). Commit and push `main`, as a fast-forward: its
-ledgers and its notes, and a dependency cap with its `uv lock` (above, the person, 2026-11-04). A tag the kit's tools
-need. The dependency bump, below. Nothing else: no other code, no merge, no release. A post
-upstream (an issue, a comment, a reaction) is drafted and shown whole, and posted only on the person's word.
-
-## The dependency bump
+### The dependency bump
 
 The person, 2026-11-04, relayed by agents-kit/builder: the weekly dependency bump is this seat's unattended routine
 ("genuine liaisons fully automateable regular routine unattended task"). The procedure is the role's "The dependency
@@ -79,6 +122,19 @@ bump"; the watcher `nightly` (`.blueprints.toml`) says it due. What it may land 
 `main` takes patch scope only (`docs/RELEASE_CYCLE.md`), so a fix that needs a new public surface is the second
 kind, never the first. Tracked: the nightly job says it due once a week while the person is away.
 
+### Grant, the liaison part
+
+The person, 2026-11-03 (quoted whole in `docs/seats/LEAD.md`). Commit and push `main`, as a fast-forward: its
+ledgers and its notes, and a dependency cap with its `uv lock` (above, the person, 2026-11-04). A tag the kit's tools
+need. The dependency bump, above. Nothing else: no other code, no merge, no release. A post
+upstream (an issue, a comment, a reaction) is drafted and shown whole, and posted only on the person's word.
+
+## Never, here as well as in the roles
+
+- Files into a producer's roadmap; it files into that producer's inbox, or messages its triage or correspondence seat.
+- Stages with `git add -A` or `git add .`; drops or clears a stash.
+
 ## Before a reset
 
-Each ledger's read mark current and committed; `LIAISON_NOTES.md` says what is half read.
+`docs/seats/CORRESPONDENCE_NOTES.md` rewritten to the present, a section per part. The triage part: the items this seat
+owns and the inbox's open ones. The liaison part: each ledger's read mark current and committed; the notes say what is half read.

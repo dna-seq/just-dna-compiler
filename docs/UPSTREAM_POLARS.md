@@ -1,7 +1,7 @@
 # Upstream ledger — polars
 
-Kept by the liaison seat (`docs/seats/LIAISON.md`); another seat that meets a symptom here sends it to the
-liaison rather than writing in this file. Upstream: <https://github.com/pola-rs/polars>, Python releases tagged
+Kept by the correspondence seat (`docs/seats/CORRESPONDENCE.md`); another seat that meets a symptom here sends it to the
+correspondence seat rather than writing in this file. Upstream: <https://github.com/pola-rs/polars>, Python releases tagged
 `py-<version>`; clone and watcher as the liaison state file's `polars` line says.
 
 ## Marks

@@ -85,15 +85,22 @@ pool = "~/.config/agent-seat-blueprints/zulip/pool"
 [seat.correspondence]
 # its role, kept when the seat was renamed from liaison (D165, D181)
 role = "liaison"
-roles = "liaison"
-# What the packages stand on and do not own (docs/seats/LIAISON.md): each upstream release read against
-# what the code uses, an upstream's defect drafted for the person. Any seat sends it an upstream symptom.
-wake_from = "just-dna-compiler/lead just-dna-compiler/triage just-dna-compiler/pm */liaison just-dna-compiler/correspondence */upstream-liaison */secretary"
+# The repository's outside talk both ways (docs/seats/CORRESPONDENCE.md): the consumers' inbox (the kit's triage role)
+# and what the code stands on (the kit's liaison role), composed by the kit's correspondence role in its library shape
+# (the kit's D157, D318; merged 2026-12-16).
+roles = "correspondence"
+# The kit's correspondence preset gains upstream-read after v0.1.384; named here until this clone's pin passes it.
+duties = "upstream-read"
+# Up: what the packages stand on and do not own, each upstream release read against what the code uses, an upstream's
+# defect drafted for the person; any seat sends it an upstream symptom. Down: the consumers' notes in
+# docs/CONSUMER_SUGGESTIONS.md, a reply in the document, a patch on main, an RM item for the rest; the other seats
+# relay a consumer report to it. just-dna-compiler/triage stays until it has retired.
+wake_from = "just-dna-compiler/lead just-dna-compiler/pm just-dna-compiler/triage longevity-loci/liaison just-module-creator/liaison */liaison */upstream-liaison */correspondence */secretary"
 
 [seat.correspondence.watch.desk]
 cmd = "sh kit:bin/py.sh kit:classes/desk/watch-answers.py just-dna-compiler correspondence"
 
-# The upstreams' clones, one line each in the liaison state file (docs/seats/LIAISON.md). vrs-python's trunk
+# The upstreams' clones, one line each in the liaison state file (docs/seats/CORRESPONDENCE.md). vrs-python's trunk
 # is quiet (17 commits in 30 days), so it is watched as is. polars (126 a week) and duckdb-python (211 in 30
 # days) were watched for tags only (kit v0.1.119, #246): one wake per release, a patch tagged on a version
 # branch included (duckdb-python's v1.5.6 is on v1.5-variegata); duckdb-python's went on 2026-11-17 (below). polars also tags its Rust crates (rs-*),
@@ -123,10 +130,26 @@ cmd = "sh kit:classes/liaison/watch-upstream.sh vcf-spec --every 86400"
 [seat.correspondence.watch.upstream-index]
 cmd = "python3 kit:drivers/pypi/watch-pypi.py --upstream --final ga4gh.vrs polars duckdb polars-bio"
 
-# The weekly dependency bump, this seat's unattended routine (docs/seats/LIAISON.md, "The dependency bump";
+# The weekly dependency bump, this seat's unattended routine (docs/seats/CORRESPONDENCE.md, "The dependency bump";
 # the person, 2026-11-04): says it due once a week while the person is away.
 [seat.correspondence.watch.nightly]
 cmd = "sh kit:bin/py.sh kit:classes/base/nightly.py deps"
+
+# The triage part's three watchers, taken from [seat.triage] at the merge of 2026-12-16; both run until triage retires.
+# One line when docs/CONSUMER_SUGGESTIONS.md differs from HEAD and has settled, said once per state; paused
+# off the remote's default branch. A consumer writes its item there uncommitted, from its own session.
+[seat.correspondence.watch.inbox]
+cmd = "sh kit:drivers/git/watch-file.sh docs/CONSUMER_SUGGESTIONS.md"
+
+# One line when a commit to the inbox lands on origin's main that this clone's main does not hold: an item
+# pushed from elsewhere, which the file watcher cannot see.
+[seat.correspondence.watch.inbox-commits]
+cmd = "sh kit:drivers/git/watch-remote.sh --path docs/CONSUMER_SUGGESTIONS.md"
+
+# This repository's GitHub issues, where a consumer may file instead of writing the inbox: each event a line.
+# Missing until 2026-12-04, so #53 and #54 (2026-11-29) sat unheard for five days.
+[seat.correspondence.watch.issues]
+cmd = "sh kit:bin/py.sh kit:drivers/github/watch-issues.py --origin"
 
 [seat.correspondence.zulip]
 pool = "~/.config/agent-seat-blueprints/zulip/pool"

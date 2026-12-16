@@ -1,7 +1,7 @@
 # Upstream ledger — the data sources behind the cache lanes
 
-Kept by the liaison seat (`docs/seats/LIAISON.md`); another seat that meets a symptom here sends it to the
-liaison rather than writing in this file. Asked for by the maintainer on 2026-11-07, relayed by the lead: "Is our
+Kept by the correspondence seat (`docs/seats/CORRESPONDENCE.md`); another seat that meets a symptom here sends it to the
+correspondence seat rather than writing in this file. Asked for by the maintainer on 2026-11-07, relayed by the lead: "Is our
 liaison watching al these releases? I would rather he to keep a table of built/published/available".
 
 One row per lane in `caches.CACHE_LANES`. The three columns:

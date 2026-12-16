@@ -1,8 +1,18 @@
-# Liaison notes
+# Correspondence notes
 
-The liaison's working state, rewritten to the present before each reset.
+The seat's working state, a section per part, rewritten to the present before each reset. The seat was
+`just-dna-compiler/liaison` until 2026-12-16, when `just-dna-compiler/triage` merged into it (the kit's D318, the person's
+word in this session the same night).
 
-## Now (2026-12-15 22:55 CET, machine october): open items, in order
+## Triage part
+
+Opened 2026-12-16. Triage's checklist is the section "Handover to just-dna-compiler/correspondence" of
+[TRIAGE_NOTES.md](TRIAGE_NOTES.md), which stays tracked as its record: its "Routes with other repos' triage seats" and
+every row opening `lesson` are live rules. Phase 2 (item by item, by direct message) is open.
+
+## Liaison part
+
+### Now (2026-12-15 22:55 CET, machine october): open items, in order
 
 Re-read 2026-12-15 at the bump: the lock moved thirteen packages, none of the ledgered upstreams (polars 2.2.0, ga4gh.vrs 2.3.3, duckdb held 1.5.6); ours 0.11.0 (polars-bio 0.38.0 `<2.2`, polars 2.2.0, ga4gh.vrs 2.3.3 / 2.4.0a6,
 duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 open, no answer. Daily line for 12-12 posted (649646705).
@@ -81,7 +91,7 @@ with `dd iflag=direct`.
 
 Lesson (twice, 2026-11-24 and 2026-11-26): never type an id into a message before it exists; send, then cite.
 
-## State on 2026-11-05 (machine october), kept as reference
+### State on 2026-11-05 (machine october), kept as reference
 
 **Kit pin: no longer this seat's step (2026-11-22).** The kit's seat-builder (D193, agent-chat 642569997 and
 642570028) gives the lead the duties `pin-mover automode-rules`; the lead's priming already names it ("No tooling

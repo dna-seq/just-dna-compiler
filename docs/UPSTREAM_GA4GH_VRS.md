@@ -1,7 +1,7 @@
 # Upstream ledger — `ga4gh.vrs` (vrs-python)
 
-Kept by the liaison seat (`docs/seats/LIAISON.md`); another seat that meets a symptom here sends it to the
-liaison rather than writing in this file. Upstream: <https://github.com/ga4gh/vrs-python>, releases on its
+Kept by the correspondence seat (`docs/seats/CORRESPONDENCE.md`); another seat that meets a symptom here sends it to the
+correspondence seat rather than writing in this file. Upstream: <https://github.com/ga4gh/vrs-python>, releases on its
 GitHub release page; clone and watcher as the liaison state file's `ga4gh-vrs` line says.
 
 ## Marks

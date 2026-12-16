@@ -1,7 +1,7 @@
 # Upstream ledger — the VCF specification
 
-Kept by the liaison seat (`docs/seats/LIAISON.md`); another seat that meets a symptom here sends it to the
-liaison rather than writing in this file. The source is `samtools/hts-specs`, branch `master`: `VCFv4.5.tex` is
+Kept by the correspondence seat (`docs/seats/CORRESPONDENCE.md`); another seat that meets a symptom here sends it to the
+correspondence seat rather than writing in this file. The source is `samtools/hts-specs`, branch `master`: `VCFv4.5.tex` is
 the live version, and a 4.6 would arrive there as a new file, first as a pull request. Clone as the liaison state
 file's `vcf-spec` line says: sparse, without `test/`, whose `aux.*` files the NTFS mount refuses. Watched daily
 on `master` (`.blueprints.toml`, `watch.vcf-spec`).
