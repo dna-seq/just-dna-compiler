@@ -36,9 +36,9 @@ Open, in order:
      it whole at the replay. Lead and pm told (topic `RM573`). It lands after RM572.
    - **RM576, built 2026-12-16** (bec4ba4e on `build/rm576`, over RM573, not pushed; a patch copy on the backup branch). Claimed in
      topic `RM576` (650845451), since the pm's sizing went to the lead and nobody had taken it; if the lead had started it, theirs
-     wins. Its worktree is `.worktrees/rm573`, which is now on `build/rm576` (`build/rm573` is still the branch d42d0e1b). Touched
-     tests green, 87 passed; the whole suite was started 20:27 CET, its result is the next line of this file or it was not read.
-     It lands last. When it is merged into `0.13`, RM556's special case in `litvar._authored_alleles` goes: the lead's.
+     wins. Its worktree is `.worktrees/rm573`, which is now on `build/rm576` (`build/rm573` is still the branch d42d0e1b). Whole
+     suite green at bec4ba4e (10543 passed, 157 skipped), which is also the first whole run of the stack RM569, RM572, RM573 after
+     their last fixes; still rerun it at the replay. Lead and pm told. It lands last. When it is merged into `0.13`, RM556's special case in `litvar._authored_alleles` goes: the lead's.
    - RM571 is the lead's to build (their notes), not ours.
    - **october shuts down Fri 2026-12-18 08:20 CET**: committed, pushed and no long job by 08:15; run `backup.sh` before.
    - Once RM344 is in: duckdb 2 may enter the lock. At the publish: tell every consumer (the liaison part's item 4).
