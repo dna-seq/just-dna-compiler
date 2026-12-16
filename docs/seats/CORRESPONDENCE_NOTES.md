@@ -68,6 +68,17 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 20
 0. **just-prs is an upstream since RM542** (ledger `docs/UPSTREAM_JUST_PRS.md`, 7b45999c; no seats there, so notes go
    into its tree uncommitted, `docs/UPSTREAM_FROM_JUST_DNA_FORMAT.md`; item 11 is ours, 12 the pm's). The ask to publish
    a logical fingerprint is moot: D16 (4089bcbf) pins the format's own `jdf1:<hex>`. Nothing owed.
+0a. **The reformat of `/data` comes at the person's next sitting, on or after Fri 2026-12-18** (october-mx/sysadmin, 650876124;
+   the date is named in `agent-chat`, topic `disk`, first). `sources` is copied and comes back at the same path; `just-dna-cache`,
+   `uv` and every `.venv` are not, and are fetched again. So the clone paths stay as they are, and item 1's re-pull and hash check
+   follows it. Copied off by this seat 2026-12-16, the only things of ours there with no other copy: the three old
+   `mitomap_miss.*` snapshots, in `~/.local/state/agent-seat-blueprints/liaison/kept-snapshots/` (RM561 is tested on
+   `pre-0.7.3`). Answers to the sysadmin are due Thu 2026-12-17 20:00 CET; nothing else of ours needs one.
+   All unpushed branches of this seat (`patches-after-0.12`, `build/rm569`, `rm572`, `rm573`, `rm576`, `build-rm558`, `rm560` to
+   `rm562`, `liaison/deps-2026-12-15`) are whole in `patches/unpushed-2026-12-16.bundle` on the backup branch `liaison/local`;
+   restore with `git fetch BUNDLE BRANCH:BRANCH` (it needs `origin/main`). Remake it after any new commit on one of them.
+0b. **When this clone pins the kit at v0.1.385 or later**, take `duties = "upstream-read"` and the comment above it out of
+   `[seat.correspondence]` (650878559). The pin is the lead's.
 1. **The data disk (`/data`, Magnesium) is failing; it did not move on Friday 2026-12-11**: on 12-12 `/data` is still
    ntfs3, and the incident's Next waits on the replacement drive (desk #656, the person buys). Our `.venv` checked
    clean on 12-12 against every RECORD sha256 (20,474 files; the uv cache's 7 damaged packages are not ours). (october-mx

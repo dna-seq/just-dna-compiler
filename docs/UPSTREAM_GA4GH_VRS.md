@@ -30,6 +30,15 @@ touches it (`@ga4gh-vrs-core-dep`).
 
 ## Verdicts
 
+### `main` 8dc71dd (#699, unreleased, `2.3.3-38`): nothing for us (read 2026-12-16)
+
+`ga4gh_enref` keeps list members that are already references instead of failing on them. We import neither `ga4gh_enref` nor
+`vrs_enref`, and nothing in the library outside `enderef.py` calls them.
+
+Two open PRs on `main` touch `ga4gh_identify`, which we do call; neither moves an id of ours as written. #704 serializes a location
+given as a plain CURIE string by its digest, and we pass inlined objects. #657 makes `in_place="never"` leave the caller's object
+alone and returns the same id. Read both again when one merges.
+
 ### `main` d6b0ee7 (#660, unreleased, `2.3.3-37`): `GA4GH_VRS_RLE_SEQ_LIMIT`, digest-neutral (read 2026-12-10)
 
 The RLE `sequence` cap (50 bases, repeated in normalize, translator and the VCF annotator) moves to one setting,
@@ -68,17 +77,20 @@ The question (first work, item 3): does a release past 2.3.3 change a digest the
 ### The pending digest move: VRS 2.1's smallest-factor RLE rule — tracked as RM304
 
 VRS 2.1 picks the **smallest** repeat-subunit factor for an ambiguous insertion, where 2.0 picked the largest;
-affected Allele ids change (`docs/probes/GKS_SURVEY.md` headline 2). State upstream on 2026-11-03:
+affected Allele ids change (`docs/probes/GKS_SURVEY.md` headline 2). State upstream:
 
-- Issue ga4gh/vrs-python#637 is open. PR ga4gh/vrs-python#665 (opened 2026-10-02, updated 2026-10-27, not
-  merged) adds `RleSubunitMode` with `LARGEST` as the default, "so existing digests are unchanged", and says
-  **"The vrs/2.1 branch will make SMALLEST the default, in line with vrs spec v2.1."**
-- So a 2.4.0 final built from `vrs/2.1` is expected to move the ids `enricher/src/just_dna_enricher/vrs.py:335`
-  mints for ambiguous insertions, unless we pass `rle_subunit_mode` explicitly once that keyword exists.
+- **Changed 2026-11-10, read 2026-12-16: the subunit-mode option is not coming.** PR ga4gh/vrs-python#665, which added it with the
+  2.0 rule as the default, was closed unmerged in favour of ga4gh/vrs-python#690 (open, base `v3`, updated 2026-12-02). Issue #637
+  stays open until it merges. This ledger said until today that #665 would let us pin the 2.0 rule in `normalize`.
+- #690 makes `normalize` use the smallest subunit only, marked breaking: an insertion's `repeatSubunitLength`, and so its id, moves
+  wherever a smaller unit is valid (`AA` into a poly-A tract: 1, not 2). Deletions and reference alleles do not move.
+- The 2.0 id stays available: `ga4gh_identify(allele, as_version=PrevVrsVersion.V2_0)`, computed from the stored state with no
+  sequence read. It targets `v3`, so it may ship as a 3.0 and not a 2.4; the `<2.4` cap keeps both out.
 
-**Sorted:** *breaks us* the day the `<2.4` cap is lifted, and RM304 already owns it (record the VRS version
-behind every `vrs_id`; keep the cap meanwhile). New fact for its owner: the keyword #665 adds would let us pin
-the 2.0 behaviour across the upgrade, or choose the 2.1 one, as a decision rather than a side effect.
+**Sorted:** *breaks us* the day the `<2.4` cap is lifted. RM304 (shipped in 0.8) records the VRS version behind every `vrs_id`, and
+the cap stays. By the PR's text, lifting it without moving an id would now go through that `as_version` argument at our one
+`ga4gh_identify` call in `vrs.py`, not a mode on `normalize`; not measured here, so compare ids under both before relying on it. RM304's addendum of 2026-11-04 describes #665 and is superseded by this. Nothing to build
+until #690 merges and a release carries it.
 
 ## Our pieces that duplicate an upstream feature
 
