@@ -41,6 +41,18 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-16 — RM573: a leftover Open Targets row is named (a patch, for the first patch after 0.12.0)
+
+Take a variant out of a module and its rows stay in `locus_to_gene.csv`, `colocalisations.csv` and `consequences.csv`, often
+hundreds of them: `opentargets enrich` keeps what it did not ask about. Nothing said so, and the rows shipped in the parquet.
+`validate` and `compile` now warn, once per table, with the number of rows and the variants they are about.
+
+- **It is one more arm of `derived_row_orphan`**, so there is no new code: `warnings_summary` counts up to three more on a module
+  that has such rows. It is a warning in both modes and refuses nothing. A module without such rows compiles as before.
+- **Rows about a study's LD proxy are named too**, since the pass no longer asks about proxies (RM572). A module with a proxy that
+  was enriched before this patch will see it. Deleting the rows is the remedy, and the next run then states the tables' release.
+- It withholds while a table that names variants has a row that did not load, like every other arm (RM564).
+
 ## 2026-12-16 — RM572: the frequency, ClinVar and Open Targets passes ask about the module's own variants only (a patch, for the first patch after 0.12.0)
 
 `frequencies`, `assertions` and `opentargets enrich` took their alleles from every row of `resolution.csv`. A hand-placed row
@@ -52,8 +64,7 @@ module's when a table names its `variant_key` or its `rsid`.
   first run on a module with a proxy writes no Open Targets rows about it.
 - **`opentargets enrich` now refuses an invalid `pharm_variants.csv`, `haplotypes.csv`, `heteroplasmy.csv` or
   `model_terms.csv`**, with `OpenTargetsError`, as the other two passes do with their own.
-- **No row already written is removed.** The validator names leftovers in `frequencies.csv` and `clinical_assertions.csv`; it
-  has no such check for the Open Targets tables yet (RM573).
+- **No row already written is removed.** The validator names leftovers, in the Open Targets tables too since RM573 (above).
 - **Re-running `opentargets enrich` on a module that already has rows about its LD proxy, or about a hand-placed variant no
   table names, blanks that table's `dataset` in the licence table.** No later run answers those rows, so their release is
   unknown, and one such row withholds the table's label (RM373). Delete the rows from `locus_to_gene.csv`,
@@ -83,6 +94,13 @@ validator's orphan warning keeps its code and its pinned phrase, "no table in th
 changed**, because it told an author to copy a `manual` row out first. **A re-enrich can now leave a module with a
 `resolution.csv` row, and a `manifest.derived` hash, that it would have lost before.** No field, vocabulary member or
 warning code was added, and a module with no such row is written byte for byte as before.
+## 2026-12-16 — S213 to S215: the refusal of a bound score with no terms has a published phrase (docs and a test only)
+
+A host that validates before it enriches can now tell a bound PGS score whose terms are not fetched yet from any other error: the
+phrase `needs catalog_score_terms.csv rows` is contract, in COMPILER.md under *The refusal the PGS terms pass clears*. It is what
+0.12.0 already says, in both modes. When every error carries it, nothing else that was checked is wrong (S213, just-dna-registry).
+Filed from the same round: RM574, a limit on materializing a large Catalog score and on asking gnomAD about its terms (S214), and
+RM575, the `withheld` counts on `ClinVarDraftResult` (S215).
 
 ## 2026-12-16 — RM549: the compiler reference states both limits of a reverse-only copy's rsID record (docs only)
 

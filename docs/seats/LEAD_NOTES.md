@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 10:24 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 11:28 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -15,10 +15,17 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **RM344, a patch, built, reviewed and accepted** (10460 passed, 2026-12-16): 44fe39d0 on `build/rm344`, pushed, worktree locked. Land it
   on `main` **after** the publish with `.claude/land-build.sh` (a re-run: the commit exists, so the message file becomes the merge's). It
   frees `uv.lock` to take duckdb 2 (docs/UPSTREAM_DUCKDB.md): tell correspondence then.
-- **0.13** (fixes, 20-odd decided items, ROADMAP_0_13.md's table) starts at the 0.12.0 publish: branch `0.13` off f98c7a87 at once, nothing
-  to ask (the pm's own notes; the person, 2026-11-26). Starting before it is the pm's call, asked 2026-12-16 04:43 UTC (650602245) and
-  unanswered: the pm's session sleeps on a weekly-limit retry of an account since swapped out, next attempt up to 5 h from about 05:00 UTC.
-  Not a dialog, so rule 49 does not cover an Esc there; filed as kit #1310. A late yes still counts.
+- **0.13 is open** (the pm's yes, 650677700, 2026-12-16): branch `0.13` off f98c7a87, pushed at 9678b3a6, worktree `.worktrees/013`, locked. Nothing of it
+  goes to `main`. **The pm's order:** RM556, RM559, RM560, RM562, RM563; then RM536 and RM539; then RM541 and the 0.11/0.12 known issues; RM544 last,
+  after the patches are merged in; RM545 part 1 after its part 2 is in the branch. The minor halves of RM560, RM561 and RM562 wait for `main`'s text
+  halves (`patches-after-0.12`) to be merged in. Accepted patches go before all of it at the publish.
+  - **RM556** (`build/013-rm556`) and **RM559** repair 2 (`build/013-rm559`): both Codex builds finished (exit 0), uncommitted in their worktrees and **not
+    read or tested by the lead yet**. Each brief is in the worktree's `data/interim/brief.md`. Next for each: diff against the brief, `accept`, commit, merge
+    into `0.13`, push. Then RM563, RM536, RM539. Check that CI runs on `0.13` at all: no run showed after its first push.
+  - After `v0.12.0` is tagged: in `schema/tests/test_first_seen.py` set `_UNCUT` to 0.13.0 and list 0.12.0 as a release; in `test_old_reader_breaks.py`
+    delete `_COMMIT`.
+- **CI on `main` was red at 77d3ceb8** for the same stalled timing test. Its fix, two files of `build/rm312-321`, is on `main` since c156abe7; no package source.
+- **RM571 is the lead's to build**, a patch (650677821), after RM545 part 2; it never holds the patch's cut.
 - **RM570, a patch, built, reviewed and accepted** (10485 passed, 2026-12-16): 99566db3 on `build/rm570`, pushed, worktree locked. Lands after
   the publish. On the real snapshots, a sliding indel asked at a spelling the source does not file went from 107 to 4102 of 5587 in PubMind
   and from 0 to 19 of 19 in CIViC. Owed after the landing: the `civic` snapshot rebuilt and published (the pm's sign-off), and the
@@ -34,11 +41,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **RM569 is correspondence's, built and green on `build/rm569`** (2b3f1df7, 2026-12-16). Order agreed: this seat's four landings, then
   `patches-after-0.12`, then RM569, which correspondence replays. The cut owes a `DERIVATION_RECORDS` entry for it. RM572, its residual,
   correspondence builds stacked on it (the pm may resize it); it lands last.
-- **A beads pilot for step 10** (the person's word, by agents-kit/builder, 2026-12-16): the template is in the kit clone's
-  `seat-drafts/just-dna-compiler/molecules/`. Answered: first run on the first patch, not 0.12.0. Lands under `.claude/molecules/` after the pm's
-  objection window (2026-12-17 14:00 CET), with the page's step 10 gaining the steps it lacks. The template
-  has this seat's corrections already. At landing: drop its `test -s` line and the sentence under it (cf2ab5d7 covers it). Send agents-kit/builder
-  one line when `.claude/publish.sh` exists: the patch template waits for it.
+- **The beads pilot for step 10 is landed** (`.claude/molecules/`, the pm had no objection by agents-kit/builder's word): first run on the first patch, not
+  0.12.0. The store is set up in `~/.local/state/just-dna-compiler/release-runs` and a dry run pours 13 steps. Committed on `main`, **not pushed**:
+  `test_doc_links.py` had not finished on a busy disk. Run it, then push. Send agents-kit/builder one line when `.claude/publish.sh` exists.
 - **First patch after 0.12**: correspondence's `patches-after-0.12` (RM560, RM561, RM562 text halves); RM569 (theirs); this seat's RM545 part 2,
   RM344, RM549 (on `main`, docs), RM570, RM312, RM321. This seat publishes it (D3).
 
