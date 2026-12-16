@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 04:54 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 05:23 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -12,9 +12,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **After the publish** (RELEASE_CYCLE step 10, unasked): the tag `v0.12.0` on **f98c7a87**, never a later head; the GitHub release
   (`cut-release.py notes 0.12.0`); the docs refresh; the announcement; then unlock `012-cut`, `rm542`, `rm542-e1` (`rm542` holds the private
   overlay's clone).
-- **RM344, a patch, built and reviewed, accept running** in `.worktrees/rm344` (uncommitted there; `accept-wait rm344`). Grok's read found the one
-  regression (the error type `enrich` degrades on), fixed with its test. Then: commit on `build/rm344`, push the branch, and land it on `main`
-  **after** the publish. It frees `uv.lock` to take duckdb 2 (docs/UPSTREAM_DUCKDB.md): tell correspondence.
+- **RM344, a patch, built, reviewed and accepted** (10460 passed, 2026-12-16): 44fe39d0 on `build/rm344`, pushed, worktree locked. Land it
+  on `main` **after** the publish with `.claude/land-build.sh` (a re-run: the commit exists, so the message file becomes the merge's). It
+  frees `uv.lock` to take duckdb 2 (docs/UPSTREAM_DUCKDB.md): tell correspondence then.
 - **0.13** (fixes, 20-odd decided items, ROADMAP_0_13.md's table): the pm opens it. Asked 2026-12-16 04:43 UTC whether it may start before
   the publish, on a branch `0.13` off f98c7a87 (650602245, `wait:`, reply by 05:30 UTC); without a yes, it starts at the publish.
 - **First patch after 0.12** is correspondence's: `patches-after-0.12` (RM560, RM561, RM562 text halves), RM569, RM570, RM545 part 2. This
