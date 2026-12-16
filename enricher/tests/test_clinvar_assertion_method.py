@@ -401,7 +401,7 @@ def test_missing_studies_partition_and_laps(panel_snapshot: Path, tmp_path: Path
     assert f"ClinVar links no PMID: 1 ({_label(uncited)})" in warning
     evidence = next(r for r in records if r["gene"] == "TGFBR2")
     assert f"kept links wrote no row: 1 ({_label(evidence)})" in warning
-    assert "compile time" in warning and "per table" in warning
+    assert "variant_without_study" in warning and "per table" not in warning
 
     deletion = next(r for r in records if r["gene"] == "MYBPC3")
     pmid = next(p for v, p in _pairs() if v == evidence["variation_id"])

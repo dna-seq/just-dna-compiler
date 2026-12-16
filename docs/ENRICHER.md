@@ -6655,8 +6655,10 @@ and variants whose remaining links produced no row (for example, an unusable PMI
 Adding a study for the variant by hand clears it from this report. A variant written by coordinate is named
 with its alleles (`11:108256251 CT>C`), since two alleles at one position are two variants. With no citations table
 on disk the report is not made: the missing-table warning says so, and naming every variant as uncited would be a
-claim about ClinVar read off no file. Compilation checks grounding per table, so it cannot tell an author which
-individual variant still needs a paper.
+claim about ClinVar read off no file. Since 0.13 the compile also counts the
+variants no study names (`variant_without_study`, RM539). The two counts can differ: the draft compares the
+cells as written and covers the panel it drafted, while the compile covers the whole module and also joins a
+variant and a study through `resolution.csv`.
 
 Since 0.12, the citations builder can
 also read ClinVar's VCV XML. For each (variation, PMID) in `citations/citations.parquet`, the nullable

@@ -744,8 +744,8 @@ def _report_missing_studies(
         )
         warnings.append(
             f"{len(missing)} panel variant(s) have no studies.csv row. For the citation links in this snapshot, {groups}. "
-            "Find a paper or drop the variant. Grounding is checked per table at compile time, "
-            "so a missing study for an individual variant is not reported there."
+            "Find a paper or drop the variant. The compile warns about every variant of the module that "
+            "still has no study (variant_without_study)."
         )
 
 

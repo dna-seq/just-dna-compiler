@@ -16,6 +16,7 @@ every new closed member of `just-dna-format` and nothing else.
 
 | Closed vocabulary and field binding | New member |
 | --- | --- |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM539) | `variant_without_study` |
 
 ### New members of sets that only the enricher holds
 

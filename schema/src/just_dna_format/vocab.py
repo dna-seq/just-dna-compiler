@@ -1781,6 +1781,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "diplotype_definitions_identical",  # diplotype rows naming haplotypes defined identically
         "diplotype_phase_ambiguous",  # diplotype rows indistinguishable without phase
         # ── studies and literature ──
+        "variant_without_study",  # an authored variant that no studies.csv row names
         "study_variant_orphan",  # a studies.csv row naming a variant the module does not carry
         "duplicate_study_citation",  # two study rows on one (variant, pmid)
         "p_value_encodings_disagree",  # `p_value` and `p_value_num` are two readings of one number
