@@ -19,10 +19,9 @@ Open, in order:
    and 2, RM562 repair 1. Lands right after `cut/0.12` (`6b46e9b5`) merges into `main`, which the lead says in
    `#just-dna-compiler`. Then: replay if `main` moved, the suite at nice 18, push, check the remote, and tell lead, pm and
    just-module-creator's seat (S205, S206, S207).
-2. **Phase 3 of the merge, once triage has retired**: the `[seat.triage]` blocks and `just-dna-compiler/triage` out of every
-   `wake_from`; `git rm docs/seats/TRIAGE.md`; `CLAUDE.md`'s "The triage seat's watchers" (say it to the lead),
-   `docs/seats/README.md` (three seats, the notes line), `docs/CONSUMER_TRIAGE_LOOP.md`, `docs/RELEASE_CYCLE.md`; the docs
-   build; a `docs/DECISIONS.md` entry; `done:` to agents-kit/builder with the commits and what the handoff missed.
+2. **The merge is done** (2026-12-16): 84a486fc, 43cdc9ff, 6928f4c9 (phase 3, D20), triage retired in 782e4924. Owed only:
+   the lead's and the pm's primings still name the old seats (LEAD.md 23, 34, 47 to 55; PM.md 34), theirs to edit, told
+   in `#just-dna-compiler` (650558935).
 3. To build, patches for the first release after 0.12: RM569 (both repairs), RM570 (ask the lead who builds it).
    Placed, parked and waiting items: the checklist's 7c, 7d and 7e.
 4. **Desk #571** (comments on the forge issues #53 to #56 under the person's account): carried here; default, nothing posted.
