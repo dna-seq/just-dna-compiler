@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 07:44 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 10:24 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -24,13 +24,23 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   and from 0 to 19 of 19 in CIViC. Owed after the landing: the `civic` snapshot rebuilt and published (the pm's sign-off), and the
   `DERIVATION_RECORDS` entry at the cut.
 - **The landing order after the publish** (each with `.claude/land-build.sh`, a re-run since the commits exist): RM344, then `rm312-321`,
-  then RM570; the touched suites after each merge, one full suite before the push.
+  then RM570, then `rm545p2`; the touched suites after each merge, one full suite before the push.
 - **RM312 and RM321, two small patches, built, reviewed and accepted** (10452 passed, 2026-12-16): `build/rm312-321`, pushed, worktree locked.
   With them, a tests-only commit: the query-shape timing test takes its best of three, after one stall turned CI red on `main` at 7b2e48f5
   (run 49741200221, docs only; not a regression). Lands after the publish like RM344.
-- **First patch after 0.12**: correspondence's `patches-after-0.12` (RM560, RM561, RM562 text halves), RM569 (theirs), RM545 part 2; this seat's
-  RM344, RM549 (on `main`, docs), RM570, RM312, RM321. This seat publishes it (D3). Correspondence and the pm both sleep on the limit retry
-  (2026-12-16 07:00 UTC, "retrying in 4h").
+- **RM545 part 2, a patch, built, reviewed and accepted** (10480 passed, 2026-12-16): b7c4094b on `build/rm545p2`, pushed, worktree locked.
+  Lands after RM570. Its residual is filed as **RM571**, a patch proposed, for the pm to size (a draft keeps one of two analyses of one paper).
+  For the next brief on a `doi` or `gene` comparison: name `schema/tests/test_one_normalizer_per_kind.py`, which the build did not run.
+- **RM569 is correspondence's, built and green on `build/rm569`** (2b3f1df7, 2026-12-16). Order agreed: this seat's four landings, then
+  `patches-after-0.12`, then RM569, which correspondence replays. The cut owes a `DERIVATION_RECORDS` entry for it. RM572, its residual,
+  correspondence builds stacked on it (the pm may resize it); it lands last.
+- **A beads pilot for step 10** (the person's word, by agents-kit/builder, 2026-12-16): the template is in the kit clone's
+  `seat-drafts/just-dna-compiler/molecules/`. Answered: first run on the first patch, not 0.12.0. Lands under `.claude/molecules/` after the pm's
+  objection window (2026-12-17 14:00 CET), with the page's step 10 gaining the steps it lacks. The template
+  has this seat's corrections already. At landing: drop its `test -s` line and the sentence under it (cf2ab5d7 covers it). Send agents-kit/builder
+  one line when `.claude/publish.sh` exists: the patch template waits for it.
+- **First patch after 0.12**: correspondence's `patches-after-0.12` (RM560, RM561, RM562 text halves); RM569 (theirs); this seat's RM545 part 2,
+  RM344, RM549 (on `main`, docs), RM570, RM312, RM321. This seat publishes it (D3).
 
 ## Retro items
 

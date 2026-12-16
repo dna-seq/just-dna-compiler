@@ -3591,6 +3591,80 @@ pair (`1:1014263 AC>A`, `1:1014264 CC>C`, PVID497279) and a real CIViC one (`3:1
 offline miss is named; and drafting again over a module that holds a right-shifted row does not add its event a second
 time. The tables that move are declared as a corrected derivation.
 
+## RM571 — a draft drops the second of two study rows the compile accepts as different analyses of one paper
+
+**Severity** low · **Status** open — **a patch, decided** (RM545 part 2's residual, filed by the lead 2026-12-16; sized by the pm the same day) · **Owner**
+compiler (`draft.append_rows`, `hints._check_duplicate_keys`) · *related* RM545, RM140, RM356, `@absent-is-not-different`
+
+One paper may report several analyses of one variant, and `studies.csv` holds one row for each. The compile's duplicate check
+(`table_checks._cross_validate_studies`, `_distinct_study_rows`) calls two rows under one citation distinct when both state a
+different `statistical_test`, `phenotype_class`, age band or stratum. A draft and the hints lint compare the citation and nothing
+else.
+
+**Reproduced (the lead, 2026-12-16, on `build/rm545p2`).** Two rows of rs10455872 under PMID 30642433, `statistical_test` `dominant`
+and `recessive`: `validate_spec` accepts the pair with no `duplicate_study_citation`; `append_rows` writes the first and reports the
+second as `differs`, so it is not written; `inspect_rows` calls the second an error, "duplicate of row 0". The build's probes gave
+the same for the other three. The row is named in the report, not lost in silence, and no drafter in this repository fills these columns
+through `append_rows` today, hence low: a host that drafts several analyses of one paper meets it.
+
+**Direction.** `same_row` is the one predicate the draft, the lint and the key refusals share, and it knows only a model's
+`_KEY_DISTINCT_WHEN_STATED`. Let the draft and the lint ask `_distinct_study_rows` for a study, the rule the compile already has, rather
+than write a second one. Declaring the columns in `StudyRow._KEY_DISTINCT_WHEN_STATED` instead would publish them through
+`hints.key_fields`, a surface change, and the stratum is compared as a pair and the band cell by cell, which that tuple cannot say.
+
+**Done when** the pair above is `added` twice, a second lap writes nothing, the lint is silent on it, and a pair where one row leaves the
+column blank still reads as one row.
+
+**Sized (the pm, 2026-12-16): a patch on `main`, as directed above.** The draft and the lint take the rule the compile already
+applies, so no column, key or published surface moves, and no module that compiles today changes. `_KEY_DISTINCT_WHEN_STATED` stays
+as it is, for the reason given. It lands after RM545 part 2, whose code it extends. It is low and no drafter here reaches it, so it
+rides the first patch after 0.12 only if it is green when that patch is cut, and never holds it.
+
+**Residuals** none yet.
+
+## RM572 — the passes that read `resolution.csv` ask their sources about a kept hand placement of a variant no table names
+
+**Severity** low · **Status** open — **a patch, decided** (RM569's residual, filed by correspondence 2026-12-16; sized by the pm the same day) · **Owner** enricher (`frequencies.py`, `assertions.py`, `opentargets.py`) · *related* RM569, RM331, RM422
+
+RM569 keeps a `source=manual` row of `resolution.csv` whose variant no table in the module names any more, and keeps it out
+of everything `enrich` itself does. The passes after it read the file row by row and leave out only the study proxies
+(`study_proxy_rsids`, RM331), so each run of them spends a request on that variant and may write a fact row about it, which
+the compile then reports as `derived_row_orphan`.
+
+**Reproduced** on RM569's branch, 2026-12-16: `hfe_hemochromatosis` with rs4988235 placed by hand, one offline `enrich`, then
+`enrich_frequencies` with a recording client. Its one request to gnomAD asks about `2-135851076-G-A`. `assertions.py` and
+`opentargets.py` build their allele lists from the same rows and were read, not run.
+
+Before RM569 such a row lasted until the next `enrich`, so the same request happened at most once; now it repeats on every run.
+
+**Proposed:** the three passes leave out a row whose `variant_key` and `rsid` no subject carries, through one shared helper
+beside `study_proxy_rsids`, by the rule `enrich` (`_leftovers`) and the validator (`ModuleSubjects.carries`) already use.
+The `enrich` run and the validator both name the row, so the passes need say nothing more.
+
+**Sized (the pm, 2026-12-16): a patch on `main`, as proposed, in the same release as RM569.** RM569 is what makes the request repeat
+on every run, so the two ship together, RM572 landing last. Two conditions. Every reader of `resolution.csv` is walked, `vrs`
+included, and one left as it is gets its reason in the residuals. A fact row an earlier run already wrote about such a variant is
+left in place: these passes merge, and the validator's `derived_row_orphan` already names it.
+
+## RM573 — the three Open Targets tables have no orphan check, so their rows about a variant the module dropped ship unnamed
+
+**Severity** low · **Status** open — **a patch, proposed** (found building RM572, filed by correspondence 2026-12-16) · **Owner** compiler (`compiler/fact_checks.py`) · *related* RM572, RM569, RM422, RM362
+
+`frequencies.csv`, `clinical_assertions.csv` and `gwas_effects.csv` each have a `derived_row_orphan` arm: a row about a
+variant no table in the module names is warned about, by `validate` and by `compile`. `locus_to_gene.csv`,
+`colocalisations.csv` and `consequences.csv` have none. The Open Targets pass keeps the rows of a variant it did not ask
+about (`@rederive-never-shortens`), so once a variant leaves the module its rows stay in the table and in the parquet, and
+no tool says so.
+
+**Reproduced**, 2026-12-16, over the committed Open Targets slice: `hfe_hemochromatosis` with rs2075650 named and placed, one
+`enrich_opentargets`, then rs2075650 taken out of `variants.csv` again. The three tables still hold 445, 2332 and 60 rows
+about it. `validate_spec` is valid and `compile_module` succeeds; neither names those rows, and the one line about the
+variant is the resolution arm's, about its row in `resolution.csv`.
+
+**Proposed:** one arm for the three tables, warning-only in both modes as the others are, matched on `variant_key` against
+`ModuleSubjects.carries` as the GWAS arm is (with the `rsid` too where the table has that column), withheld on
+`loci_unknown` (RM564) and reported once per table with a count. The code exists, so no vocabulary member is added.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
