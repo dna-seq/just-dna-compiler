@@ -3604,6 +3604,25 @@ column blank still reads as one row.
 
 **Residuals** none yet.
 
+## RM572 — the passes that read `resolution.csv` ask their sources about a kept hand placement of a variant no table names
+
+**Severity** low · **Status** open — **a patch, proposed** (RM569's residual, filed by correspondence 2026-12-16) · **Owner** enricher (`frequencies.py`, `assertions.py`, `opentargets.py`) · *related* RM569, RM331, RM422
+
+RM569 keeps a `source=manual` row of `resolution.csv` whose variant no table in the module names any more, and keeps it out
+of everything `enrich` itself does. The passes after it read the file row by row and leave out only the study proxies
+(`study_proxy_rsids`, RM331), so each run of them spends a request on that variant and may write a fact row about it, which
+the compile then reports as `derived_row_orphan`.
+
+**Reproduced** on RM569's branch, 2026-12-16: `hfe_hemochromatosis` with rs4988235 placed by hand, one offline `enrich`, then
+`enrich_frequencies` with a recording client. Its one request to gnomAD asks about `2-135851076-G-A`. `assertions.py` and
+`opentargets.py` build their allele lists from the same rows and were read, not run.
+
+Before RM569 such a row lasted until the next `enrich`, so the same request happened at most once; now it repeats on every run.
+
+**Proposed:** the three passes leave out a row whose `variant_key` and `rsid` no subject carries, through one shared helper
+beside `study_proxy_rsids`, by the rule `enrich` (`_leftovers`) and the validator (`ModuleSubjects.carries`) already use.
+The `enrich` run and the validator both name the row, so the passes need say nothing more.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
