@@ -639,12 +639,6 @@ def compile_module(
     def _gwas_effect_checks(rows: list) -> tuple[list[str], list[str]]:
         return [], list(_cross_check_gwas_effects(rows, subjects))
 
-    def _opentargets_checks(table: str) -> Callable[[list], tuple[list[str], list[str]]]:
-        def check(rows: list) -> tuple[list[str], list[str]]:
-            return [], _cross_check_opentargets(rows, subjects, table=table)
-
-        return check
-
     def _expression_effect_checks(rows: list) -> tuple[list[str], list[str]]:
         """No checks, and the absence is a decision rather than a gap (RM194/RM200).
 
@@ -735,15 +729,15 @@ def compile_module(
         # The Open Targets lane's three (RM333/RM236). Every row is the pass's answer about a variant the
         # module named when it ran, so one it has dropped since is an orphan (RM573).
         LocusToGeneRow: (
-            _opentargets_checks("locus_to_gene.csv"),
+            lambda rows: ([], _cross_check_opentargets(rows, subjects, table="locus_to_gene.csv")),
             lambda rows: _build_table(rows, LocusToGeneRow, module_name),
         ),
         ColocalisationRow: (
-            _opentargets_checks("colocalisations.csv"),
+            lambda rows: ([], _cross_check_opentargets(rows, subjects, table="colocalisations.csv")),
             lambda rows: _build_table(rows, ColocalisationRow, module_name),
         ),
         ConsequenceRow: (
-            _opentargets_checks("consequences.csv"),
+            lambda rows: ([], _cross_check_opentargets(rows, subjects, table="consequences.csv")),
             lambda rows: _build_table(rows, ConsequenceRow, module_name),
         ),
         # RM331: no check, because the `ld-pairs` pass itself drops a pair no study row names, and says so.
