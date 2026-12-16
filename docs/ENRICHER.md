@@ -1304,10 +1304,10 @@ follow:
 
 - **Unknown withholds.** While a row of `variants.csv` does not load, or when no table names a variant at
   all, every row but a proxy's is asked about, as it was before.
-- **Nothing written is removed.** Fact rows an earlier run wrote about such a variant stay. The validator
-  names them in `frequencies.csv` and `clinical_assertions.csv`; it has no such check over the three Open
-  Targets tables yet (RM573). There such a row also withholds the table's `dataset` in the licence table, since
-  no run answers it again (RM373), until it is deleted.
+- **Nothing written is removed.** Fact rows an earlier run wrote about such a variant stay, and the validator
+  names them in every one of these tables (`derived_row_orphan`; the three Open Targets ones since RM573). In an
+  Open Targets table such a row also withholds the table's `dataset` in the licence table, since no run answers
+  it again (RM373), until it is deleted.
 - **A lookup reads the whole file.** A Catalog score term named only by rsID finds its coordinate in any row,
   a hand placement included, and the frequency pass then asks about that term.
 

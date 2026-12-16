@@ -2543,6 +2543,11 @@ deliberately, not skipped.
 derived_row_orphan (the resolution arm, RM422, 0.8.3): resolution.csv places {n} identity(ies) no table
 in this module names: {orphans}. The next `enrich` that writes the table keeps a `source=manual` row and
 drops the others, naming both. Delete a `manual` one yourself if its variant is gone for good.
+
+derived_row_orphan (the Open Targets arm, RM573, the first patch after 0.12.0): {table} carries {n} row(s) about {m}
+variant(s) no table in this module names: {orphans}. `opentargets enrich` neither answers nor removes them, and a run
+leaves the table's release unknown while one is there. Delete them if the variant is gone for good. ({table} is
+locus_to_gene.csv, colocalisations.csv or consequences.csv.)
 ```
 
 Every `derived_row_orphan` arm, and `study_variant_orphan`, withholds while a table it reads the module's

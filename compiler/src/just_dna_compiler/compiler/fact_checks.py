@@ -2,7 +2,7 @@
 validity currency, and the cross-checks against `variants.csv`.
 """
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from typing import Any
 
 from just_dna_format.assertions import CLINICAL_ASSERTION_FACT_FIELDS, ClinicalAssertionRow
@@ -66,6 +66,10 @@ FACT_CONTRADICTION_FIELDS: dict[type, tuple[str, ...]] = {
     ConsequenceRow: CONSEQUENCE_FACT_FIELDS,
     LdPairRow: LD_PAIR_FACT_FIELDS,
 }
+
+
+#: The three tables `opentargets enrich` writes, each filed by the module variant it asked about.
+type OpenTargetsRow = LocusToGeneRow | ColocalisationRow | ConsequenceRow
 
 
 def _stated(value: object) -> bool:
@@ -856,6 +860,39 @@ def _cross_check_gwas_effects(rows: list[GwasEffectRow], subjects: ModuleSubject
             "derived_row_orphan",
             f"gwas_effects.csv carries associations for {len(orphans)} identity(ies) no variant in this "
             f"module carries: {orphans}",
+        )
+    ]
+
+
+def _cross_check_opentargets(
+    rows: Sequence[OpenTargetsRow], subjects: ModuleSubjects, *, table: str
+) -> list[str]:
+    """Warn when an Open Targets row is about a variant no table in the module names (RM573).
+
+    The pass answers about the module's variants and keeps the rows of one it did not ask about
+    (`@rederive-never-shortens`), so a variant taken out of the module leaves its rows in all three tables,
+    and no later run answers or removes them. A row about a study's LD proxy, which the pass asked about
+    until RM572, is the same case. While one is there the table's release is unknown too (RM373).
+
+    Matched on `variant_key`, which the pass copies from `resolution.csv`, and on the `rsid` where the model
+    has one: `_cross_check_gwas_effects`'s rule, for its reason. The row count stands beside the variants,
+    because one variant has hundreds of rows here and the author deletes rows.
+
+    **Warning-only, in both modes**, like every other arm. Serves the three tables, which go stale together,
+    so one function says it.
+    """
+    if subjects.loci_unknown or not subjects.identities:
+        return []
+    stale = [r for r in rows if not subjects.carries(r.variant_key, getattr(r, "rsid", None))]
+    if not stale:
+        return []
+    orphans = sorted({r.variant_key for r in stale})
+    return [
+        CodedWarning(
+            "derived_row_orphan",
+            f"{table} carries {len(stale)} row(s) about {len(orphans)} variant(s) no table in this module names: "
+            f"{orphans}. `opentargets enrich` neither answers nor removes them, and a run leaves the table's "
+            f"release unknown while one is there. Delete them if the variant is gone for good",
         )
     ]
 

@@ -7,6 +7,7 @@ from typing import Any
 from just_dna_format.assertions import ClinicalAssertionRow
 from just_dna_format.base import DEFAULT_GENOME_BUILD, Companion, half_stated
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
+from just_dna_format.consequences import ConsequenceRow
 from just_dna_format.derive import under_panel_significance
 from just_dna_format.findings import CodedWarning
 from just_dna_format.frequency import FrequencyRow
@@ -14,6 +15,7 @@ from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
 from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.literature import LiteratureRow
+from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
 from just_dna_format.manifest import PanelProvenance
 from just_dna_format.overrides import (
     LOSSY_OVERLAY_TABLES,
@@ -58,6 +60,7 @@ from just_dna_compiler.compiler.fact_checks import (
     _cross_check_gene_validity,
     _cross_check_gwas_effects,
     _cross_check_literature,
+    _cross_check_opentargets,
     _cross_check_resolution,
 )
 from just_dna_compiler.compiler.load import _load_csv_rows, _load_yaml, load_authored_table
@@ -1048,6 +1051,14 @@ def _validate_spec(
                 _cross_check_clinical_assertions(fact_rows.get(ClinicalAssertionRow, []), resolved_subjects)
             )
         all_warnings.extend(_cross_check_gwas_effects(fact_rows.get(GwasEffectRow, []), resolved_subjects))
+        for table, model in (
+            ("locus_to_gene.csv", LocusToGeneRow),
+            ("colocalisations.csv", ColocalisationRow),
+            ("consequences.csv", ConsequenceRow),
+        ):
+            all_warnings.extend(
+                _cross_check_opentargets(fact_rows.get(model, []), resolved_subjects, table=table)
+            )
 
     # Same rule about where a check belongs: the VCF pointer columns are authored cells read against
     # two spec-derived constants, with no resolution step and no `output_dir` in sight, so the

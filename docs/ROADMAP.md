@@ -3665,8 +3665,8 @@ the 18 reference examples it leaves out one row, the LD proxy of `longevity_stud
   what places it, so the filter is on what is asked about and not on where a term is looked up. An LD proxy's row is in its
   reach too now, which it was not before.
 - **Withheld when the variants are not known**: a `variants.csv` row that did not load, or no table naming any variant.
-- **The second condition holds for two of the three passes.** The rows stay everywhere; the validator names them in
-  `frequencies.csv` and `clinical_assertions.csv` and has no check over the Open Targets tables. Filed as RM573.
+- **The second condition held for two of the three passes.** The rows stay everywhere; the validator named them in
+  `frequencies.csv` and `clinical_assertions.csv` and had no check over the Open Targets tables. Filed as RM573, built on top.
 - **A kept Open Targets row blanks its table's release label on the next run** (RM373's rule: no run answers it again), so a
   module enriched before this patch loses the label until those rows are deleted. Tested both ways.
 
@@ -3709,6 +3709,15 @@ variant is the resolution arm's, about its row in `resolution.csv`.
 
 **Sized (the pm, 2026-12-16): a patch on `main`, as proposed.** The arm warns in both modes and never refuses, and the code it uses
 already exists. A module's manifest changes only when the module carries such stale rows, which is the defect being reported.
+
+**Built (2026-12-16, on `build/rm573`, over RM572).** `_cross_check_opentargets` in `fact_checks.py`, called by both paths. The
+code had a stated reason for having no check: every row answers a variant the module asked about, so an orphan could only be a
+hand edit. It asked when the pass ran, which the reproduction above shows is not the same thing. The message counts rows
+beside variants, because the author deletes rows. Over the 18 reference examples, and again after a reverse, no key the pass
+would file a row under is named. `ld_pairs.csv` gave the same reason and needs no check: its pass drops a pair no study row names,
+and says so. `expression_effects.csv` keeps its own reason (locus-wide on purpose).
+
+**Residuals** none
 
 ## RM574 — materializing a bound Catalog score has no size limit, and the frequency pass then asks gnomAD about every term
 

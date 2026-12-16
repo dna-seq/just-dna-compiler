@@ -183,8 +183,8 @@ def test_a_rejected_variant_row_withholds_the_filter(tmp_path: Path, asked_by: _
 def test_a_fact_row_written_before_the_variant_left_stays(
     tmp_path: Path, asked_by: _Asked, table: str
 ) -> None:
-    """Not asking is not an answer, so it removes nothing (`@rederive-never-shortens`). The validator names
-    the row where it has an orphan check; over the Open Targets tables it has none yet (RM573)."""
+    """Not asking is not an answer, so it removes nothing (`@rederive-never-shortens`); the validator names
+    the row in every one of these tables (RM573 for the Open Targets three)."""
 
     def about_it() -> list[str]:
         lines = (spec / table).read_text(encoding="utf-8").splitlines()
@@ -207,9 +207,8 @@ def test_a_fact_row_written_before_the_variant_left_stays(
     (spec / "variants.csv").write_bytes(without)
     asked_by(spec, tmp_path, write=True)
     assert about_it() == written
-    if table not in _OPENTARGETS_TABLES:
-        said = [w for w in validate_spec(spec).warnings if w.startswith(table)]
-        assert any(_LEFT["start"] in w or _LEFT["rsid"] in w for w in said), said
+    said = [w for w in validate_spec(spec).warnings if w.startswith(table)]
+    assert any(_LEFT["start"] in w or _LEFT["rsid"] in w for w in said), said
 
 
 def test_a_kept_open_targets_row_withholds_the_tables_release_until_it_is_deleted(tmp_path: Path) -> None:

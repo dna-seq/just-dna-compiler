@@ -71,6 +71,7 @@ from just_dna_compiler.compiler.fact_checks import (
     _cross_check_gene_validity,
     _cross_check_gwas_effects,
     _cross_check_literature,
+    _cross_check_opentargets,
     split_cited_literature,
 )
 from just_dna_compiler.compiler.load import _load_csv_rows, _load_yaml, content_signature, load_authored_table
@@ -638,6 +639,12 @@ def compile_module(
     def _gwas_effect_checks(rows: list) -> tuple[list[str], list[str]]:
         return [], list(_cross_check_gwas_effects(rows, subjects))
 
+    def _opentargets_checks(table: str) -> Callable[[list], tuple[list[str], list[str]]]:
+        def check(rows: list) -> tuple[list[str], list[str]]:
+            return [], _cross_check_opentargets(rows, subjects, table=table)
+
+        return check
+
     def _expression_effect_checks(rows: list) -> tuple[list[str], list[str]]:
         """No checks, and the absence is a decision rather than a gap (RM194/RM200).
 
@@ -725,13 +732,21 @@ def compile_module(
             _expression_effect_checks,
             lambda rows: _build_table(rows, ExpressionEffectRow, module_name),
         ),
-        # The Open Targets lane's three (RM333/RM236): no check, for `_expression_effect_checks`'
-        # reason turned around. Every row is the pass's answer about a variant the module asked for,
-        # so an orphan warning could fire only on a hand edit, and the overlay is where those go.
-        LocusToGeneRow: (_no_checks, lambda rows: _build_table(rows, LocusToGeneRow, module_name)),
-        ColocalisationRow: (_no_checks, lambda rows: _build_table(rows, ColocalisationRow, module_name)),
-        ConsequenceRow: (_no_checks, lambda rows: _build_table(rows, ConsequenceRow, module_name)),
-        # RM331, the same reason: every row is the `ld-pairs` pass's answer about a study row's pair.
+        # The Open Targets lane's three (RM333/RM236). Every row is the pass's answer about a variant the
+        # module named when it ran, so one it has dropped since is an orphan (RM573).
+        LocusToGeneRow: (
+            _opentargets_checks("locus_to_gene.csv"),
+            lambda rows: _build_table(rows, LocusToGeneRow, module_name),
+        ),
+        ColocalisationRow: (
+            _opentargets_checks("colocalisations.csv"),
+            lambda rows: _build_table(rows, ColocalisationRow, module_name),
+        ),
+        ConsequenceRow: (
+            _opentargets_checks("consequences.csv"),
+            lambda rows: _build_table(rows, ConsequenceRow, module_name),
+        ),
+        # RM331: no check, because the `ld-pairs` pass itself drops a pair no study row names, and says so.
         LdPairRow: (_no_checks, lambda rows: _build_table(rows, LdPairRow, module_name)),
         ClinSigConcordanceRow: (
             _concordance_checks,
