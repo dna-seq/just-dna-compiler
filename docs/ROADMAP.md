@@ -4040,7 +4040,7 @@ plugin is on. A pass may split it into three items at the 0.13 start.
 
 ## RM545 — the key spellings RM543's sweep left: a DOI's case and a CURIE's form in `content_signature`, and a draft's pmid key
 
-**Severity** low · **Status** open — **part 2 a patch on `main`, part 1 a minor, 0.13** (filed by the lead 2026-12-14 as
+**Severity** low · **Status** open — **a minor, 0.13** for part 1, a patch on `main` for part 2 (filed by the lead 2026-12-14 as
 RM543's residual; sized by the pm 2026-12-16, below) · **Owner** format, compiler · *related* RM543, D5
 
 1. **`content_signature` hashes a `gene`, a `doi` and a `trait_efo_id`/`disease_id` as spelled.** A gene: the keys
