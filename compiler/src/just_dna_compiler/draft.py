@@ -46,7 +46,7 @@ from typing import Any
 from just_dna_format.base import authored_field_names
 from just_dna_format.base import field_category as base_field_category
 from just_dna_format.binning import MeasureBinRow
-from just_dna_format.keys import RowKey, cell_key, key_of
+from just_dna_format.keys import KeyPart, cell_key
 from just_dna_format.layout import (
     SIDECAR_SPELLINGS,
     SOURCES_CSV,
@@ -58,7 +58,8 @@ from just_dna_format.layout import (
 )
 from just_dna_format.scoring import ModelTermRow
 from just_dna_format.sources import SourceRow
-from just_dna_format.spec import StudyRow, VariantRow
+from just_dna_format.spec import StudyRow, VariantRow, citation_key
+from just_dna_format.spelling import comparison_key
 from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
 from pydantic import BaseModel
 
@@ -231,7 +232,10 @@ def _draft_path(spec_dir: Path, csv_name: str) -> Path:
 
 
 def natural_key(row: BaseModel) -> tuple | None:
-    """The identity that decides whether two rows are the same row, or `None` when the kind has none.
+    """The declared key reported for this row, or `None` when the kind has none.
+
+    For a study, drafting and the hints lint compare the citation through `citation_key` in
+    `_comparison_bucket`. The reported key keeps the row's own PMID spelling.
 
     Reuses the compiler's own `_TABLE_DUPE_KEYS` so an append can never produce a row the compiler
     would then reject as a duplicate. The binning kinds return `None` on purpose: their duplicate rule
@@ -241,6 +245,17 @@ def natural_key(row: BaseModel) -> tuple | None:
         if isinstance(row, table):
             return keyfn(row)
     return None
+
+
+def _comparison_bucket(row: BaseModel) -> tuple | None:
+    """The key two rows must share before `same_row` compares them: what `append_rows` and the hints lint bucket by.
+
+    A study's is its variant and the work it cites (`spec.citation_key`), as `_cross_validate_studies` groups them
+    (RM545): on the raw `pmid`, `[PMID: 1]` beside `1` was two rows, and two preprints (`NONE`, two DOIs) were one, so
+    the second was dropped. `natural_key` stays the declared columns, which `hints.key_fields` publishes."""
+    if isinstance(row, StudyRow):
+        return row.variant_key, citation_key(row.pmid, row.doi)
+    return natural_key(row)
 
 
 def blank_template(csv_name: str) -> str:
@@ -383,11 +398,21 @@ def _compare(authored: BaseModel, incoming: BaseModel) -> dict[str, tuple[Any, A
     names a variant by fewer identity columns than the author did, which is not a disagreement about
     the row's content."""
     a, b = _authored_dump(authored), _authored_dump(incoming)
-    return {
+    differences = {
         name: (a.get(name), value)
         for name, value in b.items()
         if value is not None and value != [] and a.get(name) != value
     }
+    if isinstance(authored, StudyRow) and isinstance(incoming, StudyRow):
+        if "pmid" in differences and citation_key(authored.pmid, authored.doi) == citation_key(
+            incoming.pmid, incoming.doi
+        ):
+            del differences["pmid"]
+        if "doi" in differences and comparison_key("doi", authored.doi) == comparison_key(
+            "doi", incoming.doi
+        ):
+            del differences["doi"]
+    return differences
 
 
 def append_rows(
@@ -399,7 +424,7 @@ def append_rows(
     dry_run: bool = False,
     before_commit: Callable[[], None] | None = None,
 ) -> DraftReport:
-    """Append `rows` to `spec_dir/csv_name`, skipping any whose natural key is already there.
+    """Append `rows` to `spec_dir/csv_name`, skipping rows already there by their comparison key.
 
     Creates the file when absent. Returns a `DraftReport` describing every incoming row, so a caller
     can show what a run would do (`dry_run=True` writes nothing and reports the same thing).
@@ -459,19 +484,20 @@ def append_rows(
     # the bucket — the compiler's own predicate, so an append never writes a row it then refuses.
     by_key: dict[tuple, list[BaseModel]] = {}
     for row in existing_rows:
-        key = natural_key(row)
-        if key is not None:
-            by_key.setdefault(key, []).append(row)
+        bucket = _comparison_bucket(row)
+        if bucket is not None:
+            by_key.setdefault(bucket, []).append(row)
 
     outcomes: list[RowOutcome] = []
     to_write: list[BaseModel] = []
     for row in rows:
-        key = natural_key(row)
-        if key is None:
+        bucket = _comparison_bucket(row)
+        if bucket is None:
             outcomes.append(RowOutcome(key=None, status="appended_unkeyed"))
             to_write.append(row)
             continue
-        earlier = by_key.setdefault(key, [])
+        key = natural_key(row)
+        earlier = by_key.setdefault(bucket, [])
         authored = same_row(row, earlier)
         if authored is None:
             outcomes.append(RowOutcome(key=key, status="added"))
@@ -664,11 +690,19 @@ def append_partial_rows(
     # drafted row's cells are one row when their cells are one value, so a re-draft never appends it twice.
     model = partials[0].model if partials else None
 
-    def _signature(cells: Mapping[str, Any], match_on: tuple[str, ...]) -> RowKey:
+    def _signature(
+        cells: Mapping[str, Any], match_on: tuple[str, ...]
+    ) -> tuple[KeyPart | tuple[str, ...], ...]:
         assert model is not None
-        return key_of(
-            *(cell_key(model, column, str(cells.get(column) or "").strip() or None) for column in match_on)
-        )
+        parts: list[KeyPart | tuple[str, ...]] = []
+        for column in match_on:
+            value = str(cells.get(column) or "").strip() or None
+            if model is StudyRow and column == "pmid":
+                doi = str(cells.get("doi") or "").strip() or None
+                parts.append(citation_key(value, doi))
+            else:
+                parts.append(cell_key(model, column, value))
+        return tuple(parts)
 
     covered = [_signature(row, partials[0].match_on) for row in previous] if partials else []
 

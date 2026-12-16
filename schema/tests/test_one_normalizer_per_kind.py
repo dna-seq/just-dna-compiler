@@ -164,9 +164,10 @@ def test_fold_chrom_is_a_fixed_point_over_the_vocabulary() -> None:
 # ── the sites: AST walks over every tier ────────────────────────────────────────────────────────────
 
 #: The names a comparison key is applied through. A compared attribute inside a call to one of these is
-#: already normalized.
+#: already normalized. `citation_key` is one for a `doi`: it answers through `doi_key` where the DOI is the citation
+#: and leaves it out of the key where a PMID is (RM545).
 _KEY_CALLS = frozenset(
-    {"gene_key", "drug_key", "doi_key", "doi_token", "comparison_key", "distinct_spellings"}
+    {"gene_key", "drug_key", "doi_key", "doi_token", "comparison_key", "distinct_spellings", "citation_key"}
 )
 
 #: The attributes whose raw comparison is the defect. `chrom` is folded on input, so a stored `chrom`
