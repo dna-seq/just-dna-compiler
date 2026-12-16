@@ -25,7 +25,7 @@
 #                                           the one acceptance every build gets (desk #705, default applied
 #                                           2026-12-14), outside the sandbox, in order, stopping at the first red
 #                                           with its output whole: the full suite at nice 18 (`-n 4`; the schema
-#                                           tests are its first testpath, so they are not run twice), `ruff format
+#                                           tests are its first testpath, so they are not run twice), `ruff check` and `ruff format
 #                                           --check`, CI's key type gate where the worktree carries it
 #                                           (.github/scripts/key_type_gate.py, RM543), the strict docs build. Then, red or green, the files the build
 #                                           touched whose path its brief (WT/data/interim/brief.md) never names, by
@@ -234,6 +234,7 @@ accept-run)
     }
     # shellcheck disable=SC2086
     step suite nice -n 18 uv run pytest -n 4 -q $deselect -p no:cacheprovider -o addopts=--import-mode=importlib \
+        && step lint nice -n 18 uv run ruff check . \
         && step format nice -n 18 uv run ruff format --check . \
         && { [ ! -f "$wt/.github/scripts/key_type_gate.py" ] \
             || step keytypes nice -n 18 uv run python .github/scripts/key_type_gate.py; } \
