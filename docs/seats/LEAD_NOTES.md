@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 10:24 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 11:05 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -15,10 +15,16 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **RM344, a patch, built, reviewed and accepted** (10460 passed, 2026-12-16): 44fe39d0 on `build/rm344`, pushed, worktree locked. Land it
   on `main` **after** the publish with `.claude/land-build.sh` (a re-run: the commit exists, so the message file becomes the merge's). It
   frees `uv.lock` to take duckdb 2 (docs/UPSTREAM_DUCKDB.md): tell correspondence then.
-- **0.13** (fixes, 20-odd decided items, ROADMAP_0_13.md's table) starts at the 0.12.0 publish: branch `0.13` off f98c7a87 at once, nothing
-  to ask (the pm's own notes; the person, 2026-11-26). Starting before it is the pm's call, asked 2026-12-16 04:43 UTC (650602245) and
-  unanswered: the pm's session sleeps on a weekly-limit retry of an account since swapped out, next attempt up to 5 h from about 05:00 UTC.
-  Not a dialog, so rule 49 does not cover an Esc there; filed as kit #1310. A late yes still counts.
+- **0.13 is open** (the pm's yes, 650677700, 2026-12-16): branch `0.13` off f98c7a87, pushed at 9678b3a6, worktree `.worktrees/013`, locked. Nothing of it
+  goes to `main`. **The pm's order:** RM556, RM559, RM560, RM562, RM563; then RM536 and RM539; then RM541 and the 0.11/0.12 known issues; RM544 last,
+  after the patches are merged in; RM545 part 1 after its part 2 is in the branch. The minor halves of RM560, RM561 and RM562 wait for `main`'s text
+  halves (`patches-after-0.12`) to be merged in. Accepted patches go before all of it at the publish.
+  - Building on Codex since 2026-12-16 11:05 UTC: **RM556** (`build/013-rm556`) and **RM559** repair 2 (`build/013-rm559`), briefs in each worktree's `data/interim/brief.md`.
+    Next: diff against the brief, `accept`, merge into `0.13`. Then RM563, RM536, RM539.
+  - After `v0.12.0` is tagged: in `schema/tests/test_first_seen.py` set `_UNCUT` to 0.13.0 and list 0.12.0 as a release; in `test_old_reader_breaks.py`
+    delete `_COMMIT`.
+- **CI on `main` was red at 77d3ceb8** for the same stalled timing test. Its fix, two files of `build/rm312-321`, is on `main` since c156abe7; no package source.
+- **RM571 is the lead's to build**, a patch (650677821), after RM545 part 2; it never holds the patch's cut.
 - **RM570, a patch, built, reviewed and accepted** (10485 passed, 2026-12-16): 99566db3 on `build/rm570`, pushed, worktree locked. Lands after
   the publish. On the real snapshots, a sliding indel asked at a spelling the source does not file went from 107 to 4102 of 5587 in PubMind
   and from 0 to 19 of 19 in CIViC. Owed after the landing: the `civic` snapshot rebuilt and published (the pm's sign-off), and the
