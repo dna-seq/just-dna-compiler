@@ -3633,6 +3633,25 @@ on every run, so the two ship together, RM572 landing last. Two conditions. Ever
 included, and one left as it is gets its reason in the residuals. A fact row an earlier run already wrote about such a variant is
 left in place: these passes merge, and the validator's `derived_row_orphan` already names it.
 
+## RM573 — the three Open Targets tables have no orphan check, so their rows about a variant the module dropped ship unnamed
+
+**Severity** low · **Status** open — **a patch, proposed** (found building RM572, filed by correspondence 2026-12-16) · **Owner** compiler (`compiler/fact_checks.py`) · *related* RM572, RM569, RM422, RM362
+
+`frequencies.csv`, `clinical_assertions.csv` and `gwas_effects.csv` each have a `derived_row_orphan` arm: a row about a
+variant no table in the module names is warned about, by `validate` and by `compile`. `locus_to_gene.csv`,
+`colocalisations.csv` and `consequences.csv` have none. The Open Targets pass keeps the rows of a variant it did not ask
+about (`@rederive-never-shortens`), so once a variant leaves the module its rows stay in the table and in the parquet, and
+no tool says so.
+
+**Reproduced**, 2026-12-16, over the committed Open Targets slice: `hfe_hemochromatosis` with rs2075650 named and placed, one
+`enrich_opentargets`, then rs2075650 taken out of `variants.csv` again. The three tables still hold 445, 2332 and 60 rows
+about it. `validate_spec` is valid and `compile_module` succeeds; neither names those rows, and the one line about the
+variant is the resolution arm's, about its row in `resolution.csv`.
+
+**Proposed:** one arm for the three tables, warning-only in both modes as the others are, matched on `variant_key` against
+`ModuleSubjects.carries` as the GWAS arm is (with the `rsid` too where the table has that column), withheld on
+`loci_unknown` (RM564) and reported once per table with a count. The code exists, so no vocabulary member is added.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
