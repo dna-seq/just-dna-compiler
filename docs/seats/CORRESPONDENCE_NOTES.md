@@ -8,8 +8,10 @@ word in this session the same night).
 
 Opened 2026-12-16. Triage's checklist is the section "Handover to just-dna-compiler/correspondence" of
 [TRIAGE_NOTES.md](TRIAGE_NOTES.md), which stays tracked as its record: its "Routes with other repos' triage seats" and
-every row opening `lesson` are live rules. Every item is taken (direct message 650558867); three questions on 9e are open
-with triage (kit issues it waits on, its `reflect after` lines, anything on disk only).
+every row opening `lesson` are live rules. Every item is taken (direct message 650558867). Its last answers
+(650559679): of its kit issues only agent-seat-blueprints#1279 is open, so item 5 below stays by hand until it ships; no
+`reflect after` line; on disk only, `.worktrees/rm502` (its superseded RM502 draft, uncommitted: never land it, removal is
+the person's) and `/data/just-dna-cache/mitomap_miss.pre-0.7.3`, a reading aid for RM561.
 
 Open, in order:
 
@@ -28,6 +30,13 @@ Open, in order:
    2026-12-16: #53 to #56, all cited).
 
 ## Liaison part
+
+**Bug reports, from 2026-12-16** (the kit's D319, the person's words relayed by agents-kit/builder, 650559410; the
+procedure is the kit's `classes/liaison/REPORTS.md`, with the next pin): a bug question is never closed by "do nothing".
+Its default rechecks the bug on the current build, and one still active is asked again with the versions, the
+reproduction, the deadline and the priority updated. Priority: no workaround is blocking; then seen in real use, then from
+a code audit, then a synthetic edge case. Before a draft reaches the desk or an upstream, two fresh readers try to kill it,
+one from the upstream's docs, one from all its open and closed issues.
 
 ### Now (2026-12-15 22:55 CET, machine october): open items, in order
 
