@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 07:44 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 07:51 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -28,7 +28,11 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **RM312 and RM321, two small patches, built, reviewed and accepted** (10452 passed, 2026-12-16): `build/rm312-321`, pushed, worktree locked.
   With them, a tests-only commit: the query-shape timing test takes its best of three, after one stall turned CI red on `main` at 7b2e48f5
   (run 49741200221, docs only; not a regression). Lands after the publish like RM344.
-- **First patch after 0.12**: correspondence's `patches-after-0.12` (RM560, RM561, RM562 text halves), RM569 (theirs), RM545 part 2; this seat's
+- **RM545 part 2 and RM569, building since 2026-12-16 07:51 UTC** on Codex: `build/rm545p2` and `build/rm569` off fc0922d0, worktrees `rm545p2` and `rm569`
+  locked, each brief in its `data/interim/brief.md`. Taken over from correspondence, which sleeps on the weekly limit (told, 650632175). Next for each:
+  read the diff against its brief, `codex-build.sh accept`, commit, push the branch. They land after RM570, RM569 last (it and RM570 both edit
+  `orchestration.py` and `emitted_texts.py`: merge `main` into `build/rm569` first).
+- **First patch after 0.12**: correspondence's `patches-after-0.12` (RM560, RM561, RM562 text halves); this seat's RM545 part 2, RM569,
   RM344, RM549 (on `main`, docs), RM570, RM312, RM321. This seat publishes it (D3). Correspondence and the pm both sleep on the limit retry
   (2026-12-16 07:00 UTC, "retrying in 4h").
 
