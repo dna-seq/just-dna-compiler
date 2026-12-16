@@ -349,6 +349,9 @@ Feature: The verification checks and their three outcomes
     When `litvar coverage` runs
     Then the record says at which TIER the answer was found
     And a position-level answer to an allele-level question is recorded as such
+    And a coordinate-keyed allele with a matching resolution placement is asked through its rsID
+    And the detail counts coordinate loci with no rsID and gives examples
+    And a module with only such loci records the unsupported skip
     # Allele-resolved, position-only and absent are three outcomes, and a coverage answer names the tier
     # it was measured at (`@the-tier-that-answered-is-part-of-the-answer`). An empty id slot is not a
     # suffix, and a prefix search's first hit is a different variant.

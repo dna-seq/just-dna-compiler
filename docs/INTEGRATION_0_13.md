@@ -27,3 +27,8 @@ A program that branches on one of these meets a value it did not know. No manife
 ### Corrected derivations
 
 A re-derive or a re-run writes another value where 0.12 wrote one we no longer stand behind (Principle 3).
+
+- **RM556.** Re-run `litvar coverage` on a module with coordinate-keyed loci. Each newly
+  identified rsID that LitVar answers increases the `literature_coverage` record's `subjects`.
+  An rsID already asked counts once. The detail reports any coordinate loci still lacking an
+  rsID, and a module with only such loci now records the `unsupported` skip.
