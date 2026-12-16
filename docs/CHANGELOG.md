@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-16 — RM312: the CLI test reproduces a wrapped diagnostic at any terminal width (a patch, for the first patch after 0.12.0)
+
+The test supplies a 76-character relative filename and checks the rendered error box is 80 columns
+wide. That places a line break inside “nothing will fetch it” wherever pytest creates its temporary
+directory, so the assertion exercises the phrase that `cli_text()` must put back together.
+
 ## 2026-12-16 — RM549: the compiler reference states both limits of a reverse-only copy's rsID record (docs only)
 
 COMPILER.md § reverse now says that a `live` dbSNP answer which reverse left out is judged again offline from the

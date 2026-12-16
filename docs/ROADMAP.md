@@ -439,6 +439,16 @@ it is, through the path length. The `cli_text` half, which is the behaviour, hol
 length makes the box wrap inside the phrase by construction. Drop the negative assertion if it cannot
 be made deterministic, since the helper's reason is recorded in the docstring.
 
+**Built (2026-12-16, on the `main` branch).** The test runs from `tmp_path` with a 76-character
+relative missing name, pins Typer's rich box to 80 columns and checks its rendered width before
+asserting the raw and normalized forms of the phrase. This corrects RM233's closed entry: the
+environment can widen the rich box, and the path length also decides where the sentence breaks.
+The pin is a fixture of this file, and the help test beside it takes it too: at `COLUMNS=40` rich
+abbreviates `--strict` to `--stri…`. The root conftest leaves `COLUMNS` to the environment. RM233's
+closed entry and its CHANGELOG entry keep their wording, as records.
+
+**Residuals** none.
+
 ## RM321 — `VariantRow.flags` calls its reserved tags "the tags the tooling acts on", and no tier acts on any of them
 
 **Severity** low · **Status** open — **a patch** for the description; deciding what a reserved tag
