@@ -12,6 +12,16 @@
 #   codex-build.sh wait OUT [SECONDS]       wait up to SECONDS (default 540) for that line; exit 0 when it is
 #                                           there, 3 when still running
 #   codex-build.sh accept WT [--known-red NODEID]...
+#                                           start the acceptance below detached, as `run` does, from a copy of this
+#                                           script (sh reads a script as it goes, so an edit here mid-run once broke
+#                                           one); log WT/data/interim/accept.out, last line `accept exit N`. One at
+#                                           a time per worktree. WT is a path, or a name under .worktrees/
+#   codex-build.sh accept-wait WT [SECONDS]
+#                                           wait up to SECONDS (default 540) for that line and print the log; exit
+#                                           N, or 3 when still running
+#   codex-build.sh probe URL                ask a service five times, five seconds apart, and print how many answered
+#                                           below 400: one failed probe is not an outage (desk #831)
+#   codex-build.sh accept-run WT ...        what `accept` runs, in the foreground:
 #                                           the one acceptance every build gets (desk #705, default applied
 #                                           2026-12-14), outside the sandbox, in order, stopping at the first red
 #                                           with its output whole: the full suite at nice 18 (`-n 4`; the schema
@@ -36,7 +46,8 @@
 set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-CLONE=$(cd "$HERE/.." && pwd)
+# The main clone, whichever worktree's copy of this script runs and from whatever folder: its .worktrees/ is the only one.
+CLONE=${CODEX_BUILD_CLONE:-$(dirname "$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir)")}
 PREAMBLE="$HERE/codex-brief-preamble.md"
 MODEL=gpt-6.2-astra
 
@@ -46,8 +57,16 @@ in_worktrees() {
     case "$1" in "$CLONE"/.worktrees/?*) return 0 ;; *) return 1 ;; esac
 }
 
+worktree() {
+    case "$1" in
+        */*) cd "$1" 2> /dev/null && pwd ;;
+        *) cd "$CLONE/.worktrees/$1" 2> /dev/null && pwd ;;
+    esac
+}
+
+USAGE="prepare|brief|run|wait|accept|accept-wait|accept-run|probe"
 cmd=${1:-}
-[ -n "$cmd" ] || die "usage: codex-build.sh prepare|brief|run|wait|accept ..."
+[ -n "$cmd" ] || die "usage: codex-build.sh $USAGE ..."
 shift
 
 case "$cmd" in
@@ -129,11 +148,66 @@ wait)
     ;;
 accept)
     [ $# -ge 1 ] || die "usage: codex-build.sh accept WT [--known-red NODEID]..."
-    wt=$(cd "$1" && pwd)
+    wt=$(worktree "$1") || die "no worktree $1"
+    shift
+    in_worktrees "$wt" || die "$wt is not under $CLONE/.worktrees/"
+    logs="$wt/data/interim"
+    mkdir -p "$logs"
+    if [ -f "$logs/accept.pid" ] && kill -0 "$(cat "$logs/accept.pid")" 2> /dev/null; then
+        die "an acceptance of $wt is running (pid $(cat "$logs/accept.pid")): accept-wait it"
+    fi
+    cp "$HERE/codex-build.sh" "$logs/accept-run.sh"
+    : > "$logs/accept.out"
+    CODEX_BUILD_CLONE="$CLONE" LOGS="$logs" WT="$wt" setsid nohup sh -c '
+        echo $$ > "$LOGS/accept.pid"
+        sh "$LOGS/accept-run.sh" accept-run "$WT" "$@" > "$LOGS/accept.out" 2>&1
+        echo "accept exit $?" >> "$LOGS/accept.out"
+        rm -f "$LOGS/accept.pid"
+    ' sh "$@" > /dev/null 2>&1 < /dev/null &
+    printf 'started: log %s/accept.out\n' "$logs"
+    ;;
+accept-wait)
+    [ $# -ge 1 ] || die "usage: codex-build.sh accept-wait WT [SECONDS]"
+    wt=$(worktree "$1") || die "no worktree $1"
+    log="$wt/data/interim/accept.out" secs=${2:-540}
+    [ -f "$log" ] || die "no acceptance was started in $wt"
+    end=$(( $(date +%s) + secs ))
+    while :; do
+        code=$(sed -n '$s/^accept exit //p' "$log")
+        if [ -n "$code" ]; then
+            cat "$log"
+            exit "$code"
+        fi
+        pid=$(cat "$wt/data/interim/accept.pid" 2> /dev/null || true)
+        if [ -n "$pid" ] && ! kill -0 "$pid" 2> /dev/null; then
+            cat "$log"
+            die "the acceptance (pid $pid) died before its exit line: start it again"
+        fi
+        [ "$(date +%s)" -lt "$end" ] || break
+        sleep 5
+    done
+    printf 'still running: %s\n' "$log"
+    exit 3
+    ;;
+probe)
+    [ $# -eq 1 ] || die "usage: codex-build.sh probe URL"
+    answered=0
+    for try in 1 2 3 4 5; do
+        [ "$try" = 1 ] || sleep 5
+        status=$(curl -sL -o /dev/null -m 20 -w '%{http_code}' "$1" || true)
+        case "$status" in 2?? | 3??) answered=$((answered + 1)) ;; esac
+        printf 'try %s: %s\n' "$try" "$status"
+    done
+    printf 'answered %s of 5: %s\n' "$answered" "$1"
+    [ "$answered" -gt 0 ]
+    ;;
+accept-run)
+    [ $# -ge 1 ] || die "usage: codex-build.sh accept-run WT [--known-red NODEID]..."
+    wt=$(worktree "$1") || die "no worktree $1"
     shift
     deselect=""
     while [ $# -gt 0 ]; do
-        [ "$1" = --known-red ] && [ $# -ge 2 ] || die "usage: codex-build.sh accept WT [--known-red NODEID]..."
+        [ "$1" = --known-red ] && [ $# -ge 2 ] || die "usage: codex-build.sh accept-run WT [--known-red NODEID]..."
         printf 'accept: known red, deselected: %s\n' "$2"
         deselect="$deselect --deselect $2"
         shift 2
@@ -188,6 +262,6 @@ accept)
     exit $red
     ;;
 *)
-    die "unknown command $cmd: prepare|brief|run|wait|accept"
+    die "unknown command $cmd: $USAGE"
     ;;
 esac
