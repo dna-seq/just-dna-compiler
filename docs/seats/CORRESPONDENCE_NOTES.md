@@ -15,15 +15,20 @@ the person's) and `/data/just-dna-cache/mitomap_miss.pre-0.7.3`, a reading aid f
 
 Open, in order:
 
-1. **`patches-after-0.12`** (`.worktrees/build-rm562`, `1a5d9534`, five commits, not pushed): RM560 repair 2, RM561 repairs 1
-   and 2, RM562 repair 1. Lands right after `cut/0.12` (`6b46e9b5`) merges into `main`, which the lead says in
-   `#just-dna-compiler`. Then: replay if `main` moved, the suite at nice 18, push, check the remote, and tell lead, pm and
-   just-module-creator's seat (S205, S206, S207).
+1. **0.12.0 is merged (f98c7a87) and waits on the person's PyPI publish** (desk #846). Until the index shows it, no package
+   source (`schema/`, `compiler/`, `enricher/`) goes on `main` (the lead, 650600177). Then the lead lands RM344, `rm312-321`,
+   RM570, `rm545p2`; after them this seat lands, changelog entries above the `v0.12.0` heading:
+   - **`patches-after-0.12`** (`.worktrees/build-rm562`, `1a5d9534`, five commits, not pushed): RM560 repair 2, RM561 repairs
+     1 and 2, RM562 repair 1. Replay on `main`, the suite at nice 18, push, check the remote, tell lead, pm and
+     just-module-creator's seat (S205, S206, S207).
+   - **RM569, in build by this seat since 2026-12-16 10:55 CET** in `.worktrees/rm569` (`build/rm569`; the lead's brief is
+     `data/interim/brief.md` there). RM570 edits `orchestration.py` and `emitted_texts.py` too: replay after it lands.
+   - Once RM344 is in: duckdb 2 may enter the lock. At the publish: tell every consumer (the liaison part's item 4).
 2. **The merge is done** (2026-12-16): 84a486fc, 43cdc9ff, 6928f4c9 (phase 3, D20), triage retired in 782e4924. Owed only:
    the lead's and the pm's primings still name the old seats (LEAD.md 23, 34, 47 to 55; PM.md 34), theirs to edit, told
    in `#just-dna-compiler` (650558935).
-3. To build, patches for the first release after 0.12: RM569 (both repairs), RM570 (ask the lead who builds it).
-   Placed, parked and waiting items: the checklist's 7c, 7d and 7e.
+3. The lead builds RM570 and RM545 part 2; RM571 waits on the pm's sizing. Placed, parked and waiting items: the
+   checklist's 7c, 7d and 7e.
 4. **Desk #571** (comments on the forge issues #53 to #56 under the person's account): carried here; default, nothing posted.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
    2026-12-16: #53 to #56, all cited).
