@@ -1611,9 +1611,14 @@ enriches cannot tell a bound PGS score whose terms are not fetched yet from any 
 modes, outside RM377's two phrases. Its phrase is published since (COMPILER.md, *The refusal the PGS terms pass clears*), which
 is what the reporter asked for until codes ship, so nothing waits on the placing.
 
+**Unparked into the even minor after 0.12 (the pm, 2026-12-16).** The gate has now fired twice, for S129 and S213, both from one
+consumer, and each time the answer was a phrase published by hand. A third would be the same. The interview's default for open
+question 1 is one code for a row the model rejected, which keeps RM131's rule that a summary is never partial. Question 3 stays
+as written.
+
 **0.9, placed 2026-11-05 by the pm.** 0.8 is the work already built, the fixes already chosen and longevitymap v2, and "the rest goes to 0.9" (the maintainer, 2026-11-03). RM378 is new, its code vocabulary is permanent within the major once shipped, and it has two open design questions, so it is not added to a release at its cut. RM377 already gives the reporter the two phrases it needs today. The maintainer can still take it into 0.8.
 
-**Severity** low · **Status** open — **a minor, parked** (placed by the pm on 2026-11-05; triage proposed 0.8) ·
+**Severity** low · **Status** open — **a minor, the even minor after 0.12** (unparked by the pm 2026-12-16 on S213; placed by the pm on 2026-11-05; triage proposed 0.8) ·
 **Owner** compiler (the result types, every `errors` append site) + format (the vocabulary) · **Motivating
 case** S129 in CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry's liaison seat, 2026-11-04) · *related*
 RM377, RM131, RM218, RM359
@@ -3640,7 +3645,7 @@ left in place: these passes merge, and the validator's `derived_row_orphan` alre
 
 ## RM573 — the three Open Targets tables have no orphan check, so their rows about a variant the module dropped ship unnamed
 
-**Severity** low · **Status** open — **a patch, proposed** (found building RM572, filed by correspondence 2026-12-16) · **Owner** compiler (`compiler/fact_checks.py`) · *related* RM572, RM569, RM422, RM362
+**Severity** low · **Status** open — **a patch, decided** (found building RM572, filed by correspondence 2026-12-16; sized by the pm the same day) · **Owner** compiler (`compiler/fact_checks.py`) · *related* RM572, RM569, RM422, RM362
 
 `frequencies.csv`, `clinical_assertions.csv` and `gwas_effects.csv` each have a `derived_row_orphan` arm: a row about a
 variant no table in the module names is warned about, by `validate` and by `compile`. `locus_to_gene.csv`,
@@ -3657,9 +3662,12 @@ variant is the resolution arm's, about its row in `resolution.csv`.
 `ModuleSubjects.carries` as the GWAS arm is (with the `rsid` too where the table has that column), withheld on
 `loci_unknown` (RM564) and reported once per table with a count. The code exists, so no vocabulary member is added.
 
+**Sized (the pm, 2026-12-16): a patch on `main`, as proposed.** The arm warns in both modes and never refuses, and the code it uses
+already exists. A module's manifest changes only when the module carries such stale rows, which is the defect being reported.
+
 ## RM574 — materializing a bound Catalog score has no size limit, and the frequency pass then asks gnomAD about every term
 
-**Severity** low · **Status** open — **a minor, proposed** (S214, just-dna-registry, filed by correspondence 2026-12-16) · **Owner** enricher (`catalog_terms.py`, `model_frequencies.py`, `enrich`'s and `enrich_frequencies`' signatures) · **Motivating case** S214 in CONSUMER_SUGGESTIONS_HISTORY.md · *related* RM542, RM551, RM552, RM566
+**Severity** low · **Status** open — **a minor, the even minor after 0.12**, decided (S214, just-dna-registry, filed by correspondence 2026-12-16; sized by the pm the same day) · **Owner** enricher (`catalog_terms.py`, `model_frequencies.py`, `enrich`'s and `enrich_frequencies`' signatures) · **Motivating case** S214 in CONSUMER_SUGGESTIONS_HISTORY.md · *related* RM542, RM551, RM552, RM566
 
 `catalog_terms._read_file` keeps one `CatalogScoreTermRow` per line of the scoring file in a list, and nothing on the path reads
 the record's `variants_number` or takes a limit. Genome-wide scores are ordinary in the Catalog: the reporter counted 93 of the
@@ -3685,11 +3693,16 @@ frequency pass nor a table that arrives already filled.
 **Open for the sizing:** whether there is a default limit (a run that works today would start to refuse) or only the parameter,
 and whether RM551's cache lane changes the first number, since a local parquet costs the read and not the fetch.
 
+**Sized (the pm, 2026-12-16): the even minor after 0.12, one seam with RM551 and RM552** (a bound Catalog score's input). Both
+limits are parameters the host passes, with **no default limit**: a default would refuse runs that work today, and no published
+module binds a score yet. If RM551's lane lands first, the first limit still counts terms rather than bytes, since memory grows
+with the rows either way. Until then the reporter's client subclass is the workaround.
+
 **Residuals** none yet.
 
 ## RM575 — `ClinVarDraftResult` carries no withheld counts, so a caller reads how many citations were left out from a sentence
 
-**Severity** low · **Status** open — **a minor, proposed** (S215, just-dna-registry, filed by correspondence 2026-12-16) · **Owner** enricher (`clinvar_draft.py`) · **Motivating case** S215 in CONSUMER_SUGGESTIONS_HISTORY.md · *related* RM495, RM494
+**Severity** low · **Status** open — **a minor, 0.13**, decided (S215, just-dna-registry, filed by correspondence 2026-12-16; sized by the pm the same day) · **Owner** enricher (`clinvar_draft.py`) · **Motivating case** S215 in CONSUMER_SUGGESTIONS_HISTORY.md · *related* RM495, RM494
 
 The ClinVar drafter counts four kinds of citation it does not write or cannot judge: assertion-method links, links whose role the
 snapshot does not give, links over `--max-citations`, and ids that are no PMID. The counts live on the private `_StudyDraft` and
@@ -3705,11 +3718,14 @@ reach a caller only inside `warnings`. The CIViC, PubMind, MITOMAP and STRchive 
 - **A snapshot without roles cannot say that zero links were assertion methods.** That member is then unknown and not 0.
 - **A snapshot with no citations table** asked about none: no counts at all, rather than four zeros.
 
+**Sized (the pm, 2026-12-16): a minor, 0.13, as proposed, with the three distinctions above.** It is a fix, since the result
+lacks what its sibling drafters carry. The field is additive on a result model, which needs a minor.
+
 **Residuals** none yet.
 
 ## RM576 — a lengthless structural allele in `model_terms.csv` passes both modes unreported, since the model declares no allele column
 
-**Severity** low · **Status** open — **a patch, proposed** (RM556's residual, filed by the lead 2026-12-16; the pm sizes it) · **Owner** schema
+**Severity** low · **Status** open — **a patch, decided: a warning, not a refusal** (RM556's residual, filed by the lead 2026-12-16; sized by the pm the same day) · **Owner** schema
 (`scoring.ModelTermRow`) + compiler (`allele_checks`) · *related* RM556, RM542, RM5, `@symbolic-alleles`, `@registry-completeness`
 
 The compiler's symbolic-allele check reads a model's allele columns off `AuthoredModel.ALLELE_COLUMNS`, which is empty by default "so a
@@ -3729,6 +3745,15 @@ table before 0.12.0 is on the index.
 
 **Done when** the `hirisplex` copy above is refused with the sentence `haplotypes.csv` gets, the reference examples compile as before, and the walk is red with
 the declaration removed.
+
+**Sized (the pm, 2026-12-16): a patch on `main`, with the finding a warning in both modes until 1.0.** Principle 3 says existing
+modules keep validating inside a major. The refusal would be free only if it went into 0.12.0 itself, and that means rebuilding a
+release that is tested and waiting on its publish, for a token no real module has been seen to carry. Once 0.12.0 is out, a spec
+it accepts must stay accepted. So the declaration, the walk and `litvar`'s special case go as directed above, and the row is
+named by the existing code with a sentence of its own: the term is kept, its allele cannot be matched without a length, and from
+1.0 this is refused. It never drops the term, since a score without it is another score. The refusal is queued in
+[the 1.0 cleanup](#the-10-cleanup-candidate-tracker), as D9 did for RM543. **This replaces the first clause of "Done when"**: the
+`hirisplex` copy compiles in both modes with that warning, and `haplotypes.csv` is refused as before.
 
 **Residuals** none yet.
 
@@ -3818,6 +3843,14 @@ release is assembled.
 Version-axis note: `schema_version` is `"1.0"` while the packages are `0.x` (now `0.5.0`). At `1.0`,
 either align them or document explicitly that they track different things (wire format vs. package
 release).
+
+### RM576's 1.0 switch — a lengthless structural allele in `model_terms.csv` becomes a refusal
+
+**Severity** low · **Status** queued for 1.0 — **filed 2026-12-16 by the pm** · **Owner** compiler (`allele_checks`) · *related* RM576, RM542
+
+The first patch after 0.12 warns about the row in both modes, because 0.12.0 accepts it (Principle 3). At 1.0 it is refused in both, as
+the same token in `haplotypes.csv` is already. **Upgrade line:** write the length inside the token (`<DEL:1500>`), or spell the
+allele out.
 
 ### RM543's 1.0 switch — a duplicate that differs only in spelling becomes a `strict` refusal (D9)
 
@@ -4265,7 +4298,6 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM296** — a PRS has no condition → conclusion table (parked 2026-11-05) | an author writes a PRS module that needs a score → conclusion band | **Sound.** The author holds the problem; `pgs.csv` exists. |
 | **RM298** — no per-row ClinPGx provenance on `pharm_variants.csv` (parked 2026-11-05) | the currency check withholds on a real mixed module whose operator needed the answer | **Sound.** RM297's warning fires today. |
 | **RM306** — no exon structure in the tier (parked 2026-11-05) | a real module's AlphaGenome rows need an exon-level gene attribution | **Sound.** The AlphaGenome lane ships. |
-| **RM378** — errors carry no code (parked 2026-11-05) | a consumer needs to tell apart refusals RM377's two phrases do not cover | **Sound.** S129 already came in through `Sn`. |
 | **RM405** — the offline floor is four unindexed snapshot queries (parked 2026-11-07) | a consumer reports offline enrichment time as a problem, or the snapshot builder offers an rsID-sorted layout | **Sound.** The `Sn` inbox is open, and the layout is another repository's to offer. |
 | **RM406** — dbSNP witnesses only REST's subjects (parked 2026-11-07) | RM398's build counts dbSNP-versus-snapshot disagreements on the registry's replay, or a consumer reports a misplacement outside REST's subjects | **Sound.** RM398 is the next patch and its build step produces the count; the `Sn` inbox is S117's and S132's channel. |
 | **RM424** — a verification record carries no binding of its own (parked 2026-11-09) | a reader asks which checks are current without re-running them, or wants the history RM423 drops | **Sound.** Readers of `verification.json` exist today, and S139's reporter already proposes approximating the first from `checked_at`. |
