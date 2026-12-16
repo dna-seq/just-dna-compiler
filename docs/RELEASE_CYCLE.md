@@ -217,7 +217,9 @@ reported, never asked about, and they never freeze scope.
     all missing hours after the publish). Once the maintainer has published, the lead does all three
     without asking (`python3 .claude/cut-release.py notes X.Y.Z` writes the notes skeleton and prints the
     tag and release commands):
-    - **The tag**: `vX.Y.Z` on the cut commit on `main`, annotated, naming each package's version
+    - **The tag**: `vX.Y.Z` on the commit on `main` that brought the cut in, never a later head. Where the files were
+      built on the cut's branch, its package sources are theirs: `git diff --quiet BUILT TAGGED -- schema compiler
+      enricher` exits 0. Annotated, naming each package's version
       (`just-dna-format 0.8.0, just-dna-compiler 0.8.0, just-dna-enricher 0.8.0`), and pushed.
     - **The GitHub release** on that tag (`gh release create vX.Y.Z --title "X.Y.Z — <one line>"
       --notes-file …`). The lead writes the notes: what the release lets a module or a consumer do, in plain
