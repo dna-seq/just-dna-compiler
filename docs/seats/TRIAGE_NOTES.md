@@ -41,7 +41,8 @@ ends `taken: <how> — checked: <what>` or `dropped: <why>`; until it does, this
 **6. Who relies on it**
 - [ ] 6a. Here: `wake_from` of `lead`, `pm` and `liaison` names `just-dna-compiler/triage`; so do `CLAUDE.md`, `docs/seats/README.md`,
   `LEAD.md`, `PM.md`, `RELEASE_CYCLE.md` and the `on_publish.sweep` comment (`triage/*` branches). `[triage]` in `.blueprints.toml` is the tools' and stays.
-- [ ] 6b. just-dna-registry: its table's `wake_from` and `docs/seats/TRIAGE.md`; it merges its own pair the same day.
+- [ ] 6b. just-dna-registry: its pair is `just-dna-registry/correspondence` since 2026-12-16, and this table names it (`d79a268a`). Its own
+  table's `wake_from` and priming name this seat.
 - [ ] 6c. just-module-creator: `docs/seats/LIAISON.md` line 15. It wrote S203–S212, most of this month's items.
 - [ ] 6d. longevity-loci: `docs/seats/LIAISON.md` line 18. just-dna-lite's lead (S199) and just-dna-curation (the forge) write here too.
 - [ ] 6e. The successor's own `wake_from` needs this seat's: `just-dna-compiler/lead`, `just-dna-compiler/pm`, just-dna-registry's and
@@ -49,13 +50,14 @@ ends `taken: <how> — checked: <what>` or `dropped: <why>`; until it does, this
 
 **7. Open work**
 - [ ] 7a. **Branch `patches-after-0.12`** (`.worktrees/build-rm562`, head `1a5d9534`, five commits, not pushed): RM560 repair 2, RM561
-  repairs 1 and 2, RM562 repair 1. Suite: 8142 passed, the one failure fixed in the last commit. It lands only when the 0.12
-  cut is closed: rerun the suite, replay if `main` moved, push, check the remote, then tell lead and pm, and
+  repairs 1 and 2, RM562 repair 1. Suite: 8142 passed, the one failure fixed in the last commit. It lands right after
+  `cut/0.12` (closed at `6b46e9b5`) merges into `main`; the lead says when (650554334). Then rerun the suite, replay if `main` moved, push, check the remote, then tell lead and pm, and
   just-module-creator's seat for S205, S206 and S207 (no reply about these patches has gone out).
 - [ ] 7b. Desk #571 (may this seat comment on the forge issues #53–#56 under the person's account?) and desk #835 (the
   person's move: clear this pane's input line; moot once this session ends): relabelled `correspondence` by
   `post.py --relabel`, or withdrawn.
-- [ ] 7c. With the pm to size: RM569. Waiting on 0.12's cut to read as shipped: RM504, RM518, RM532–RM535, RM537, RM538, RM540, RM564,
+- [ ] 7c. To build, both patches for the first release after 0.12, sized by the pm 2026-12-16 (`88726d30`): RM569 (both repairs: a
+  run names the rows it drops and keeps a `manual` one), and RM570, whose builder the pm's entry leaves open (ask the lead). Waiting on 0.12's cut to read as shipped: RM504, RM518, RM532–RM535, RM537, RM538, RM540, RM564,
   RM565, RM566 repair 1, and the first repairs of RM558 and RM559. Their reporters are told when the release is out, if they asked.
 - [ ] 7d. Placed by the pm, nothing owed here but the reporter's news: RM495, RM514–RM517, RM542 (0.12); RM531, RM541, RM563 and the minor
   halves of RM558–RM562 (0.13); RM496's supplement search and RM566 repair 2 (the even minor after 0.12); RM555–RM557 (see ROADMAP).
