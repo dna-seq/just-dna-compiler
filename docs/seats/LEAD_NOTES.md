@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 20:07 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 21:08 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -20,32 +20,33 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   after the patches are merged in; RM545 part 1 after its part 2 is in the branch. The minor halves of RM560, RM561 and RM562 wait for `main`'s text
   halves (`patches-after-0.12`) to be merged in. Accepted patches go before all of it at the publish.
   - **Merged into `0.13`** (b598c713, pushed, 2026-12-16): RM556 and RM559 repair 2, each 10458 passed on its own branch. CI runs only on `main` by itself:
-    after a merge, `gh workflow run ci.yml --ref 0.13` (first run 49891049635, read it).
-  - Building on Codex since 2026-12-16 20:07 UTC: **RM563** (`build/013-rm563`). Then RM536 and RM539. RM575 joined 0.13 (the pm).
+    after a merge, `gh workflow run ci.yml --ref 0.13` (first run 49891049635, green).
+  - **RM563** (`build/013-rm563`), built and reviewed, uncommitted in its worktree, its acceptance started after RM571's: green → commit, merge into `0.13`, push, CI by hand.
+  - **RM536** (`build/013-rm536`) and **RM539** (`build/013-rm539`), building on Codex, detached: logs `/tmp/claude-1000/-data-sources-just-dna-compiler/57ed25e9-7e67-49f3-b779-2d1d8a8b3e57/scratchpad/rm536-out/` and `rm539-out/`, briefs in each
+    worktree's `data/interim/brief.md`. For RM536 run `.claude/compare-builds.py` yourself. RM539 makes many real modules warn: read its list of them.
+  - Next in the pm's order: RM541 and the 0.11/0.12 known issues (RM506, RM507, RM509, RM511, RM512, RM513, RM521, RM522, RM523, RM527, RM528, RM529, RM531), RM557, RM558, RM575.
   - After `v0.12.0` is tagged: in `schema/tests/test_first_seen.py` set `_UNCUT` to 0.13.0 and list 0.12.0 as a release; in `test_old_reader_breaks.py`
     delete `_COMMIT`.
 - **CI on `main` was red at 77d3ceb8** for the same stalled timing test. Its fix, two files of `build/rm312-321`, is on `main` since c156abe7; no package source.
-- **RM571, a patch, building on Codex since 2026-12-16 20:07 UTC** on `build/rm571`, over `build/rm545p2`; it never holds the patch's cut. Its ROADMAP entry is on `main`
-  only: paste the build's **Built** paragraph there at the landing.
+- **RM571, a patch, built, reviewed, 10521 passed** (2026-12-16): 68618185 on `build/rm571`, over `build/rm545p2`, pushed, worktree locked; the type gate and docs build were still
+  running (`accept.out`). Its ROADMAP entry is on `main` only: paste `data/interim/lead/rm571-built.md` (main clone, git-ignored) under it at the landing.
 - **RM570, a patch, built, reviewed and accepted** (10485 passed, 2026-12-16): 99566db3 on `build/rm570`, pushed, worktree locked. Lands after
   the publish. On the real snapshots, a sliding indel asked at a spelling the source does not file went from 107 to 4102 of 5587 in PubMind
   and from 0 to 19 of 19 in CIViC. Owed after the landing: the `civic` snapshot rebuilt and published (the pm's sign-off), and the
   `DERIVATION_RECORDS` entry at the cut.
-- **The landing order after the publish** (each with `.claude/land-build.sh`, a re-run since the commits exist): RM344, then `rm312-321`,
-  then RM570, then `rm545p2`; the touched suites after each merge, one full suite before the push.
 - **RM312 and RM321, two small patches, built, reviewed and accepted** (10452 passed, 2026-12-16): `build/rm312-321`, pushed, worktree locked.
   With them, a tests-only commit: the query-shape timing test takes its best of three, after one stall turned CI red on `main` at 7b2e48f5
   (run 49741200221, docs only; not a regression). Lands after the publish like RM344.
 - **RM545 part 2, a patch, built, reviewed and accepted** (10480 passed, 2026-12-16): b7c4094b on `build/rm545p2`, pushed, worktree locked.
-  Lands after RM570. Its residual is filed as **RM571**, a patch proposed, for the pm to size (a draft keeps one of two analyses of one paper).
+  Lands after RM570. Its residual was RM571, built.
   For the next brief on a `doi` or `gene` comparison: name `schema/tests/test_one_normalizer_per_kind.py`, which the build did not run.
 - **RM569 is correspondence's, built and green on `build/rm569`** (2b3f1df7, 2026-12-16). Order agreed: this seat's four landings, then
-  `patches-after-0.12`, then RM569, which correspondence replays. The cut owes a `DERIVATION_RECORDS` entry for it. RM572, its residual,
-  correspondence builds stacked on it (the pm may resize it); it lands last.
+  `patches-after-0.12`, then RM569, which correspondence replays. The cut owes a `DERIVATION_RECORDS` entry for it. RM573 makes a module enriched before RM572 with an LD proxy warn, so a warning sweep may move there.
 - **The beads pilot for step 10 is landed and pushed** (`.claude/molecules/`): first run on the first patch, not 0.12.0. The store is in
   `~/.local/state/just-dna-compiler/release-runs`; a dry run pours 13 steps. Send agents-kit/builder one line when `.claude/publish.sh` exists.
 - **The landing order after the publish, now nine branches:** `rm344`, `rm312-321`, `rm570`, `rm545p2`, `rm571` (this seat's), then correspondence's
-  `patches-after-0.12`, `rm569`, `rm572`, `rm573`, `rm576`, each stacked on the one before. RM573's whole suite is owed at its replay.
+  `patches-after-0.12`, `rm569`, `rm572`, `rm573`, `rm576`, each stacked on the one before; RM576's whole suite is green over all of
+  them (10543). Each of this seat's with `.claude/land-build.sh` (a re-run, the commits exist); the touched suites after each merge, one full suite before the push.
 - **october shuts down Fri 2026-12-18 at 08:20 CET** (power cuts), back after 15:00 at the earliest: everything committed and pushed, no long job, by 08:15.
 - **First patch after 0.12**: correspondence's `patches-after-0.12` (RM560, RM561, RM562 text halves); RM569 (theirs); this seat's RM545 part 2,
   RM344, RM549 (on `main`, docs), RM570, RM312, RM321. This seat publishes it (D3).
@@ -72,7 +73,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - `.leak_words` is local only (git-excluded): refill it when the clone is re-made. claim.sh and land.sh refuse on it.
 - Codex: brief, run, wait, accept, all by `.claude/codex-build.sh`; land by `.claude/land-build.sh`; the cut by `.claude/cut-release.py`.
   Merge the target into a build branch first when a sibling landed (#642). Codex leaves lists uncapped and narrows registries (#643), and
-  misses the public-name docs walk. The sandbox's suite result is noise. Look in DECISIONS before calling a guide's sentence an invented rule.
+  misses the public-name docs walk. It builds machinery to honour a brief's aside (RM563: a context variable to spare one small read): ask for the plain version. The sandbox's suite result is noise. Look in DECISIONS before calling a guide's sentence an invented rule.
 - Docs in a fresh worktree: `uv sync --all-packages --group dev --group docs`; the strict build alone, never beside a suite.
 - Worktrees and branches of 0.11 and 0.12 under `.worktrees/` are unlocked and the person's to remove (`/seats-cleanup` lists them).
 
