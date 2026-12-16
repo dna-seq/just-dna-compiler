@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 07:16 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 07:44 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -19,13 +19,15 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   to ask (the pm's own notes; the person, 2026-11-26). Starting before it is the pm's call, asked 2026-12-16 04:43 UTC (650602245) and
   unanswered: the pm's session sleeps on a weekly-limit retry of an account since swapped out, next attempt up to 5 h from about 05:00 UTC.
   Not a dialog, so rule 49 does not cover an Esc there; filed as kit #1310. A late yes still counts.
-- **RM570, a patch, building** (Codex, started 2026-12-16 07:07 UTC, detached) in `.worktrees/rm570`, branch `build/rm570` off d167b231, locked.
-  Brief `data/interim/brief.md` there; `assets/grch38_rm570_windows.json` is the lead's, new, part of the change. Check the ClinVar leg on
-  RM518's fixtures first (the plan is shared). Owed after the landing: the `civic` snapshot rebuilt and published (the pm's sign-off), and
-  the `DERIVATION_RECORDS` entry at the patch's cut.
-- **RM312 and RM321, two small patches, building** (Codex, started 2026-12-16, detached) in `.worktrees/rm312-321`, branch
-  `build/rm312-321` off `main`, locked; brief `data/interim/brief.md` there. RM321 touches `spec.py`, so it lands after the publish like
-  RM344. One acceptance at a time: RM570's first, whichever build ends first.
+- **RM570, a patch, built, reviewed and accepted** (10485 passed, 2026-12-16): 99566db3 on `build/rm570`, pushed, worktree locked. Lands after
+  the publish. On the real snapshots, a sliding indel asked at a spelling the source does not file went from 107 to 4102 of 5587 in PubMind
+  and from 0 to 19 of 19 in CIViC. Owed after the landing: the `civic` snapshot rebuilt and published (the pm's sign-off), and the
+  `DERIVATION_RECORDS` entry at the cut.
+- **The landing order after the publish** (each with `.claude/land-build.sh`, a re-run since the commits exist): RM344, then `rm312-321`,
+  then RM570; the touched suites after each merge, one full suite before the push.
+- **RM312 and RM321, two small patches, built, reviewed and accepted** (10452 passed, 2026-12-16): `build/rm312-321`, pushed, worktree locked.
+  With them, a tests-only commit: the query-shape timing test takes its best of three, after one stall turned CI red on `main` at 7b2e48f5
+  (run 49741200221, docs only; not a regression). Lands after the publish like RM344.
 - **First patch after 0.12**: correspondence's `patches-after-0.12` (RM560, RM561, RM562 text halves), RM569 (theirs), RM545 part 2; this seat's
   RM344, RM549 (on `main`, docs), RM570, RM312, RM321. This seat publishes it (D3). Correspondence and the pm both sleep on the limit retry
   (2026-12-16 07:00 UTC, "retrying in 4h").
