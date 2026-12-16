@@ -8,14 +8,31 @@ word in this session the same night).
 
 Opened 2026-12-16. Triage's checklist is the section "Handover to just-dna-compiler/correspondence" of
 [TRIAGE_NOTES.md](TRIAGE_NOTES.md), which stays tracked as its record: its "Routes with other repos' triage seats" and
-every row opening `lesson` are live rules. Phase 2 (item by item, by direct message) is open.
+every row opening `lesson` are live rules. Every item is taken (direct message 650558867); three questions on 9e are open
+with triage (kit issues it waits on, its `reflect after` lines, anything on disk only).
+
+Open, in order:
+
+1. **`patches-after-0.12`** (`.worktrees/build-rm562`, `1a5d9534`, five commits, not pushed): RM560 repair 2, RM561 repairs 1
+   and 2, RM562 repair 1. Lands right after `cut/0.12` (`6b46e9b5`) merges into `main`, which the lead says in
+   `#just-dna-compiler`. Then: replay if `main` moved, the suite at nice 18, push, check the remote, and tell lead, pm and
+   just-module-creator's seat (S205, S206, S207).
+2. **Phase 3 of the merge, once triage has retired**: the `[seat.triage]` blocks and `just-dna-compiler/triage` out of every
+   `wake_from`; `git rm docs/seats/TRIAGE.md`; `CLAUDE.md`'s "The triage seat's watchers" (say it to the lead),
+   `docs/seats/README.md` (three seats, the notes line), `docs/CONSUMER_TRIAGE_LOOP.md`, `docs/RELEASE_CYCLE.md`; the docs
+   build; a `docs/DECISIONS.md` entry; `done:` to agents-kit/builder with the commits and what the handoff missed.
+3. To build, patches for the first release after 0.12: RM569 (both repairs), RM570 (ask the lead who builds it).
+   Placed, parked and waiting items: the checklist's 7c, 7d and 7e.
+4. **Desk #571** (comments on the forge issues #53 to #56 under the person's account): carried here; default, nothing posted.
+5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
+   2026-12-16: #53 to #56, all cited).
 
 ## Liaison part
 
 ### Now (2026-12-15 22:55 CET, machine october): open items, in order
 
 Re-read 2026-12-15 at the bump: the lock moved thirteen packages, none of the ledgered upstreams (polars 2.2.0, ga4gh.vrs 2.3.3, duckdb held 1.5.6); ours 0.11.0 (polars-bio 0.38.0 `<2.2`, polars 2.2.0, ga4gh.vrs 2.3.3 / 2.4.0a6,
-duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 open, no answer. Daily line for 12-12 posted (649646705).
+duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 2026-12-16 (this seat files RM items itself since the merge). Daily line for 12-12 posted (649646705).
 
 0. **just-prs is an upstream since RM542** (ledger `docs/UPSTREAM_JUST_PRS.md`, 7b45999c; no seats there, so notes go
    into its tree uncommitted, `docs/UPSTREAM_FROM_JUST_DNA_FORMAT.md`; item 11 is ours, 12 the pm's). The ask to publish
@@ -72,7 +89,7 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 open, no answer. Dai
 9. **No-AVX2 check recipe** (whale, an Ivy Bridge Xeon, needs `[compat]`): `apt-get download qemu-user`, `dpkg-deb -x`
    into the scratchpad, `qemu-x86_64 -cpu IvyBridge` (control: AVX2/BMI2/FMA SIGILL). Run QEMU inside
    `uv run --isolated ... sh -c` so the env lives; xdist workers escape the emulator, so shard by hand.
-10. **The person's, waiting, on the desk (`fogbank-isles/desk`):** #348 (VCF filing) still open, default stands.
+10. **The person's, waiting, on the desk (`fogbank-isles/desk`):** #348 (VCF filing) withdrawn as moot 2026-12-16.
    #515 done by the person (one branch left, `liaison/deps-2026-12-01`, both commits on main; theirs to `-D`).
    #516 done 2026-12-06: page re-read, AVI still Permissive, vendored as its classification only (f513a1f3);
    the motif-table lever and the stale "three artifacts" prose sent to the lead (647537089). Told the person that
