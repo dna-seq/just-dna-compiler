@@ -499,7 +499,16 @@ handler catches the `IOException` that `connect` raises and never matches the ve
 version" above means as duckdb words it. The test asserts the fallback and that the message is carried, never a
 version number.
 
-**Residuals** none yet.
+**Built (2026-12-16, on the `main` branch).** The resolver catches `duckdb.IOException` at the
+read-only database open. A cache directory falls back to its parquet snapshot with a Python warning
+that names the database and carries DuckDB's full message. Without parquet, or when given the file
+directly, it raises `EnsemblReferenceUnavailable`, the `EnsemblReferenceError` subclass `enrich` degrades on, with the
+original cause (the first build raised the parent, which would have ended the run; found in review). Checked on a file
+written by duckdb 2.0.1 and read by 1.5.6. The direct-file error points to
+a cache directory holding the snapshot. Storage-version parsing is unnecessary because DuckDB
+identifies the open failure by type. Other DuckDB errors keep their existing handling.
+
+**Residuals** none
 
 ## RM388 — placement readers bypass `usable_loci`
 
