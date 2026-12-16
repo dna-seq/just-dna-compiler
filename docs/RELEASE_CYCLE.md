@@ -232,7 +232,7 @@ reported, never asked about, and they never freeze scope.
       later run answers the same question, so nobody holds a push). Last: the pm told, the announcement posted, the
       release's desk questions marked, the cut's worktrees unlocked, the lead's notes at the present.
     - **The same steps, one row each**, are `.claude/molecules/after-publish.formula.toml`, readable top to bottom or poured
-      as a beads run that a fresh session can pick up ([README](../.claude/molecules/README.md)). A pilot: its first run is
+      as a beads run that a fresh session can pick up (its README, beside it, says how). A pilot: its first run is
       the first patch after 0.12.0. This page is the authority.
     - **The docs refresh**, by a subagent on a branch off `main`, merged by the lead. The previous release's
       INTEGRATION file has already moved to `docs/history/` at step 8 (since the 0.10.0 cut); the refresh
