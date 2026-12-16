@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 07:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 08:13 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -24,12 +24,13 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   and from 0 to 19 of 19 in CIViC. Owed after the landing: the `civic` snapshot rebuilt and published (the pm's sign-off), and the
   `DERIVATION_RECORDS` entry at the cut.
 - **The landing order after the publish** (each with `.claude/land-build.sh`, a re-run since the commits exist): RM344, then `rm312-321`,
-  then RM570; the touched suites after each merge, one full suite before the push.
+  then RM570, then `rm545p2`; the touched suites after each merge, one full suite before the push.
 - **RM312 and RM321, two small patches, built, reviewed and accepted** (10452 passed, 2026-12-16): `build/rm312-321`, pushed, worktree locked.
   With them, a tests-only commit: the query-shape timing test takes its best of three, after one stall turned CI red on `main` at 7b2e48f5
   (run 49741200221, docs only; not a regression). Lands after the publish like RM344.
-- **RM545 part 2, building on Codex since 2026-12-16 07:50 UTC**: `build/rm545p2` off fc0922d0, worktree locked, its brief in its `data/interim/brief.md`.
-  Next: read the diff against the brief, `codex-build.sh accept`, commit, push the branch. It lands after RM570.
+- **RM545 part 2, a patch, built, reviewed and accepted** (10480 passed, 2026-12-16): b7c4094b on `build/rm545p2`, pushed, worktree locked.
+  Lands after RM570. Its residual is filed as **RM571**, a patch proposed, for the pm to size (a draft keeps one of two analyses of one paper).
+  For the next brief on a `doi` or `gene` comparison: name `schema/tests/test_one_normalizer_per_kind.py`, which the build did not run.
 - **RM569 is correspondence's, not started.** The lead started a build at 07:50 UTC, before the retry the last handoff told it to wait for, and stopped it
   at 07:53 UTC; nothing was written. The brief is ready in `.worktrees/rm569/data/interim/brief.md` (branch `build/rm569`, empty, worktree locked).
   Look at correspondence's pane after its retry, about 11:00 to 12:00 UTC: awake, the brief is theirs to use; still asleep, the lead builds it and says so.
