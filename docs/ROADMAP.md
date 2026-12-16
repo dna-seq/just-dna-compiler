@@ -4055,6 +4055,28 @@ RM543's residual; sized by the pm 2026-12-16, below) · **Owner** format, compil
    groups the same rows by `spec.citation_key`, so `[PMID: 1]` beside `1` is two rows to a draft and one to the
    compile. Key the draft through `citation_key`.
 
+**Sized (the pm, 2026-12-16, unattended): part 2 a patch on `main`, the first after 0.12; part 1 in 0.13, a declared
+corrected derivation; the gene fold not taken.** Measured on `cut/0.12` (scratch scripts, not kept):
+
+- **Part 2 loses rows today, not only spellings.** Through `draft.append_rows`, `[PMID: 30642433]` then `30642433`
+  on one rsID appends both (the compile then warns `duplicate_study_citation`). Two different preprints on one rsID
+  (`pmid=NONE`, two DOIs) key alike, so the second reads `differs` and is dropped; one preprint written as a bare DOI
+  and as a doi.org URL reads `differs` too. Keying the draft's `StudyRow` sameness through `spec.citation_key`, as
+  the compile's duplicate check does, fixes all three. No surface changes, so a patch; it rides with RM569.
+- **Part 1, no spelling keeps every signature.** The reference corpus writes both `EFO_` (168 cells) and `MONDO:`
+  (40), and both separators for MONDO, OBA and HP. Hashing each CURIE cell as `keys.key_curie` writes it
+  (`PREFIX:accession`, tokens sorted) and each DOI as `spelling.doi_key` moves **7 of 24** reference signatures
+  (`grch37_build`, `hirisplex`, `hla_alleles`, `htt_repeat_expansion`, `longevity_studies`, `metaprs_cad`,
+  `model_organisms`); the `_` form moves a different 7, and the DOI fold alone moves 1 (`hla_alleles`). So the
+  signature takes the keys layer's own spelling, which makes the key and the identity one canonical shape (D5), and
+  the move is a corrected derivation (Principle 3): 0.13 ships it with the moved set named in its upgrade note and
+  its release records, re-measured at the cut. Rejected: a per-prefix majority spelling, which keeps more of
+  today's signatures but is a statistic of this corpus, not a rule a second author can follow.
+- **The gene fold stays out.** HGNC symbols are mixed case (`C9orf72`), so no case rule is canonical, and the
+  canonical spelling needs a symbol table the format tier does not hold offline. Parked inside this entry: it
+  unparks when such a table is readable without a network in the compile path, or a consumer reports two modules
+  that differ only by a gene's case.
+
 **Residuals** none yet.
 
 ## RM546 — an rsID dbSNP retracted but Ensembl still places refuses offline (option 1 of desk #709), where D13 wants placement to win and the retraction recorded as drift
@@ -4142,28 +4164,6 @@ docstring and every caller say that it is the placement half only; the call site
 **Sized (the pm, 2026-12-14, unattended):** the docstring and every caller say it is the placement half only, unless
 a caller must tell a merge from a withdrawal, in which case it is split by name. The lead reads the call sites and
 picks; both are decided.
-
-**Sized (the pm, 2026-12-16, unattended): part 2 a patch on `main`, the first after 0.12; part 1 in 0.13, a declared
-corrected derivation; the gene fold not taken.** Measured on `cut/0.12` (scratch scripts, not kept):
-
-- **Part 2 loses rows today, not only spellings.** Through `draft.append_rows`, `[PMID: 30642433]` then `30642433`
-  on one rsID appends both (the compile then warns `duplicate_study_citation`). Two different preprints on one rsID
-  (`pmid=NONE`, two DOIs) key alike, so the second reads `differs` and is dropped; one preprint written as a bare DOI
-  and as a doi.org URL reads `differs` too. Keying the draft's `StudyRow` sameness through `spec.citation_key`, as
-  the compile's duplicate check does, fixes all three. No surface changes, so a patch; it rides with RM569.
-- **Part 1, no spelling keeps every signature.** The reference corpus writes both `EFO_` (168 cells) and `MONDO:`
-  (40), and both separators for MONDO, OBA and HP. Hashing each CURIE cell as `keys.key_curie` writes it
-  (`PREFIX:accession`, tokens sorted) and each DOI as `spelling.doi_key` moves **7 of 24** reference signatures
-  (`grch37_build`, `hirisplex`, `hla_alleles`, `htt_repeat_expansion`, `longevity_studies`, `metaprs_cad`,
-  `model_organisms`); the `_` form moves a different 7, and the DOI fold alone moves 1 (`hla_alleles`). So the
-  signature takes the keys layer's own spelling, which makes the key and the identity one canonical shape (D5), and
-  the move is a corrected derivation (Principle 3): 0.13 ships it with the moved set named in its upgrade note and
-  its release records, re-measured at the cut. Rejected: a per-prefix majority spelling, which keeps more of
-  today's signatures but is a statistic of this corpus, not a rule a second author can follow.
-- **The gene fold stays out.** HGNC symbols are mixed case (`C9orf72`), so no case rule is canonical, and the
-  canonical spelling needs a symbol table the format tier does not hold offline. Parked inside this entry: it
-  unparks when such a table is readable without a network in the compile path, or a consumer reports two modules
-  that differ only by a gene's case.
 
 **Residuals** none yet.
 
