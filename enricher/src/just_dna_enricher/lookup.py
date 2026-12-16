@@ -1059,6 +1059,16 @@ def _offer_coordinates(hint: VariantHint) -> None:
         )
 
 
+_RECOVERY_LEVEL: dict[str, str] = {
+    "recovered": "info",
+    "ambiguous": "warning",
+    "none": "info",
+    "place_unknown": "warning",
+    "unchecked": "warning",
+    "skipped_offline": "info",
+}
+
+
 @dataclass
 class OldAssemblyHint:
     """What GRCh37 dbSNP records at an old coordinate, and why it is not written for you (RM48)."""
@@ -1100,13 +1110,7 @@ def lookup_old_assembly(
         client = None if offline else clients.ensure("grch37", Grch37Client)
         recovery = recover_rsid(chrom, start, ref=ref, alts=alts, client=client, offline=offline)
     hint = OldAssemblyHint(recovery=recovery)
-    level = {
-        "recovered": "info",
-        "ambiguous": "warning",
-        "none": "info",
-        "unchecked": "warning",
-        "skipped_offline": "info",
-    }[recovery.outcome]
+    level = _RECOVERY_LEVEL[recovery.outcome]
     hint.findings.append(Finding(None, None, level, str(recovery)))
     for candidate in recovery.candidates:
         hint.alterations.append(

@@ -18,7 +18,7 @@ import pytest
 from just_dna_enricher.answer_store import AnswerRun, AnswerStore, answer_run
 from just_dna_enricher.cli import app
 from just_dna_enricher.eutils import EutilsClient, EutilsError, is_missing
-from just_dna_enricher.grch37 import Grch37Client
+from just_dna_enricher.grch37 import Grch37Client, recover_rsid
 from just_dna_enricher.locations import CACHE_BASE_VAR
 from just_dna_enricher.net import RETRY_ATTEMPTS_ENV, PacingGate
 from just_dna_enricher.sequences import DEFAULT_SEQREPO_URI, SequenceProxy
@@ -378,11 +378,72 @@ def test_grch37_persists_only_explicit_absence(store: Path, status: int, body: d
             return httpx.Response(200, json={"releases": [116]})
         return httpx.Response(status, json=body)
 
+    overlap = "/overlap/region/human/20:63500000-63500000"
+    sequence = "/sequence/region/human/20:63500000..63500000"
     for _ in range(2):
         client = Grch37Client(gate=PacingGate(0), _client=httpx.Client(transport=httpx.MockTransport(handle)))
-        assert client.reference_bases("20", 63500000, 63500000) == ""
+        with answer_run(store):
+            recovery = recover_rsid("20", 63500000, client=client)
+        assert recovery.outcome == "place_unknown"
+        assert "has no such place" in str(recovery)
+        assert recovery.service_error == body["error"]
     assert calls.count("/info/data") == 2
-    assert calls.count("/sequence/region/human/20:63500000..63500000") == (1 if storable else 2)
+    for path in (overlap, sequence):
+        assert calls.count(path) == (1 if storable else 2)
+    overlap_key = overlap + "?feature=variation"
+    with closing(sqlite3.connect(store)) as db:
+        rows = {
+            key: json.loads(value) for key, value in db.execute("SELECT request_key, answer FROM answers")
+        }
+    expected = {
+        overlap_key: [],
+        sequence: "",
+        overlap_key + "#error": body["error"],
+        sequence + "#error": body["error"],
+    }
+    assert rows == (expected if storable else {})
+
+
+@pytest.mark.parametrize("body", [b"bad JSON", b'{"error": 400}', b"[]"])
+def test_grch37_missing_place_without_a_readable_error(store: Path, body: bytes) -> None:
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/info/data":
+            return httpx.Response(200, json={"releases": [116]})
+        return httpx.Response(400, content=body)
+
+    client = Grch37Client(gate=PacingGate(0), _client=httpx.Client(transport=httpx.MockTransport(handle)))
+    with answer_run(store):
+        recovery = recover_rsid("chrM", 3243, client=client)
+    assert recovery.outcome == "place_unknown"
+    assert recovery.service_error is None
+    assert str(recovery).endswith(recovery.note)
+    with closing(sqlite3.connect(store)) as db:
+        assert db.execute("SELECT request_key FROM answers").fetchall() == []
+
+
+def test_grch37_reads_a_012_store_without_error_text(store: Path) -> None:
+    def release_only(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/info/data"
+        return httpx.Response(200, json={"releases": [116]})
+
+    client = Grch37Client(
+        gate=PacingGate(0), _client=httpx.Client(transport=httpx.MockTransport(release_only))
+    )
+    answers = AnswerStore(store)
+    answers.write(
+        client.settings.endpoint,
+        "ensembl_116",
+        {
+            "/overlap/region/human/chrM:3243-3243?feature=variation": ([], True),
+            "/sequence/region/human/chrM:3243..3243": ("", True),
+        },
+    )
+    with answer_run(answers) as run:
+        recovery = recover_rsid("chrM", 3243, client=client)
+    assert recovery.outcome == "place_unknown"
+    assert recovery.service_error is None
+    assert "has no such place" in str(recovery)
+    assert run.report()[0].stored == 2
 
 
 def test_mid_batch_write_failure_rolls_back_and_the_live_answer_survives(

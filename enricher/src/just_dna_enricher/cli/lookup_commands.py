@@ -146,6 +146,8 @@ def hint_recover_(
                     "outcome": hint.recovery.outcome,
                     "rsids": hint.recovery.rsids,
                     "candidates": hint.recovery.candidates,
+                    "service_error": hint.recovery.service_error,
+                    "starting_here": hint.recovery.starting_here,
                     "advisory": as_report_rows(hint),
                     "findings": [f"{f.level}: {f.message}" for f in hint.findings],
                 },

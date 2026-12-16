@@ -83,11 +83,12 @@ _REQUEST_INTERVAL = 0.1
 #: those three are all answers, and S20 established in this exact resolution path that an
 #: **unreachable** source is unchecked rather than absent: `([], None)` collapsed a failed request
 #: into a definite negative and put two published variants in a consumer's "fabricated" pile. So
-#: `unchecked` sits beside them on the other axis. A 4xx is an answer — the GRCh37 service 400s on an
-#: unknown contig and on a position past the end of one — so only a 5xx, a transport error or a
-#: timeout is `unchecked`. `skipped_offline` is the run that did not ask, under `--offline`.
+#: `unchecked` sits beside them on the other axis. A 400 is an answer — the GRCh37 service 400s on an
+#: unknown contig and on a position past the end of one. An empty sequence there yields `place_unknown`.
+#: Other HTTP failures, a transport error and a timeout leave the overlap `unchecked`.
+#: `skipped_offline` is the run that did not ask, under `--offline`.
 VALID_RECOVERY_OUTCOME: frozenset[str] = frozenset(
-    {"recovered", "ambiguous", "none", "unchecked", "skipped_offline"}
+    {"recovered", "ambiguous", "none", "place_unknown", "unchecked", "skipped_offline"}
 )
 
 
@@ -110,6 +111,7 @@ class Grch37Client(Withholding):
     settings: Grch37Settings = field(default_factory=Grch37Settings)
     gate: PacingGate | None = None
     _client: httpx.Client | None = None
+    _region_errors: dict[str, str | None] = field(default_factory=dict, init=False, repr=False)
 
     def _release(self) -> str | None:
         try:
@@ -187,8 +189,7 @@ class Grch37Client(Withholding):
                 logger.warning("GRCh37 overlap for %s:%d failed (%s)", chrom, start, exc)
                 return None
             logger.info("GRCh37 has no region %s:%d (%s)", chrom, start, exc)
-            if _missing_region(exc.response):
-                answers.write({key: ([], True)})
+            _keep_missing_region(answers, key, [], exc.response)
             return []
         except (httpx.TransportError, httpx.TimeoutException, httpx.HTTPError) as exc:
             logger.warning("GRCh37 overlap for %s:%d could not be reached: %s", chrom, start, exc)
@@ -234,6 +235,9 @@ class Grch37Client(Withholding):
         answers = self._source_answers()
         found = answers.read([key])
         if key in found:
+            if found[key] == "":
+                error_key = key + "#error"
+                self._region_errors[key] = answers.read([error_key], count_subjects=False).get(error_key)
             return found[key]
         answers.asked()
         try:
@@ -244,8 +248,7 @@ class Grch37Client(Withholding):
                 logger.warning("GRCh37 sequence for %s:%d-%d failed (%s)", chrom, start, end, exc)
                 return None
             logger.info("GRCh37 has no sequence at %s:%d-%d (%s)", chrom, start, end, exc)
-            if _missing_region(exc.response):
-                answers.write({key: ("", True)})
+            self._region_errors[key] = _keep_missing_region(answers, key, "", exc.response)
             return ""
         except (httpx.TransportError, httpx.TimeoutException, httpx.HTTPError) as exc:
             logger.warning("GRCh37 sequence for %s:%d-%d could not be reached: %s", chrom, start, end, exc)
@@ -255,24 +258,42 @@ class Grch37Client(Withholding):
             answers.write({key: (bases, False)})
         return bases
 
+    def region_error(self, chrom: str, start: int, end: int) -> str | None:
+        """The service's own words for the `""` `reference_bases` last returned for this span (RM559).
+
+        `None` when it gave none, when a kept answer predates them, or when nobody asked. Read beside
+        the bases rather than returned with them, so that method's three values keep their shape.
+        """
+        return self._region_errors.get(f"/sequence/region/human/{chrom}:{start}..{end}")
+
 
 #: Spellings of the mitochondrial contig the service does not have; its own name is `MT`.
 _HG19_MITOCHONDRIAL_NAMES: frozenset[str] = frozenset({"chrm", "m"})
 
 
-def _missing_region(response: httpx.Response) -> bool:
-    """Only carry an explicit missing/out-of-range region across runs, never a generic 400."""
+def _keep_missing_region(
+    answers: SourceAnswers, key: str, empty: list[dict] | str, response: httpx.Response
+) -> str | None:
+    """Return the service's words live, but persist only an explicit missing/out-of-range region."""
     try:
         payload = response.json()
     except ValueError:
-        return False
+        return None
     error = payload.get("error") if isinstance(payload, dict) else None
-    return isinstance(error, str) and error.lower().startswith(
+    if not isinstance(error, str):
+        return None
+    if _missing_region(error):
+        answers.write({key: (empty, True), key + "#error": (error, False)})
+    return error
+
+
+def _missing_region(error: str) -> bool:
+    return error.lower().startswith(
         ("no such region", "no slice found", "cannot request a slice whose start")
     )
 
 
-def _has_place(client: Grch37Client, chrom: str, start: int) -> bool | None:
+def _has_place(client: Grch37Client, chrom: str, start: int) -> tuple[bool | None, str | None]:
     """Whether the GRCh37 service has `chrom:start` at all; `None` is could-not-ask (RM559).
 
     Asked of the sequence, because `variants_at` answers `[]` both for a real place with no record and
@@ -281,10 +302,10 @@ def _has_place(client: Grch37Client, chrom: str, start: int) -> bool | None:
     """
     bases = client.reference_bases(chrom, start, start)
     if bases == "":
-        return False
+        return False, client.region_error(chrom, start, start)
     if bases is None or len(bases) != 1 or not bases.isalpha():
-        return None
-    return True
+        return None, None
+    return True, None
 
 
 def _missing_place_note(chrom: str) -> str:
@@ -321,6 +342,10 @@ class RsidRecovery:
     #: Whether the service has this place at all, asked only when no record overlaps it; `None` is
     #: could-not-ask. Private on a patch line (RM559): only a place it has may say "records nothing".
     _place: bool | None = None
+    #: The service's own error for a missing place, when its sequence answer supplied a string.
+    service_error: str | None = None
+    #: Records starting at this position with other alleles. They are reported for comparison, never candidates.
+    starting_here: list[dict] = field(default_factory=list)
 
     def __str__(self) -> str:
         where = f"{GRCH37_BUILD} {self.chrom}:{self.start}"
@@ -357,12 +382,17 @@ class RsidRecovery:
                     f"{where}: the {GRCH37_BUILD} service listed no dbSNP record here, and whether it has "
                     f"this place at all could not be checked. {self.note}"
                 ).strip()
-            if not self._place:
-                return (
-                    f"{where}: the {GRCH37_BUILD} service has no such place, so this says nothing about "
-                    f"dbSNP. {self.note}"
-                ).strip()
             return f"{where}: {GRCH37_BUILD} dbSNP records nothing here. {self.note}".strip()
+        if self.outcome == "place_unknown":
+            message = (
+                f"{where}: the {GRCH37_BUILD} service has no such place, so this says nothing about "
+                f"dbSNP. {self.note}"
+            ).strip()
+            return (
+                f'{message} The service said "{self.service_error}".'
+                if self.service_error is not None
+                else message
+            )
         if self.outcome == "skipped_offline":
             return f"{where}: not looked up — this run is offline, and there is no local GRCh37 data"
         return (
@@ -401,8 +431,8 @@ def recover_rsid(
     than reconciling frames it was not given (RM444).
 
     Where no record overlaps the position, the service is asked once more, for the base there: it answers
-    the same emptiness for a place it does not have (`chrM`, a position past a contig's end), and a `none`
-    there says so and claims nothing about dbSNP (RM559).
+    the same emptiness for a place it does not have (`chrM`, a position past a contig's end), and
+    `place_unknown` there says so and claims nothing about dbSNP (RM559).
     """
     return _recover(chrom, start, ref=ref, alts=alts, client=client, offline=offline)
 
@@ -427,7 +457,7 @@ def _recover(
     try:
         features = client.variants_at(query.chrom, query.start)
         if features == [] and query._place is None:
-            query._place = _has_place(client, query.chrom, query.start)
+            query._place, query.service_error = _has_place(client, query.chrom, query.start)
     finally:
         if owned:
             client.close()
@@ -435,28 +465,31 @@ def _recover(
         query.outcome = "unchecked"
         return query
 
+    if not features and query._place is False:
+        query.outcome = "place_unknown"
+        query.note = _missing_place_note(query.chrom)
+        return query
+
     wanted_ref = ref.strip().upper() if ref else None
     wanted_alts = {a.strip().upper() for a in (alts or "").split(",") if a.strip()}
-    matched: list[dict] = []
     for feature in features:
         alleles = [str(a).strip().upper() for a in feature.get("alleles") or []]
         if not alleles or feature.get("start") != query.start:
             continue
-        if wanted_ref is not None and alleles[0] != wanted_ref:
-            continue
-        if wanted_alts and not wanted_alts <= set(alleles[1:]):
-            continue
-        matched.append(
-            {
-                "rsid": str(feature["id"]),
-                "start": feature.get("start"),
-                "end": feature.get("end"),
-                "alleles": alleles,
-            }
-        )
+        record = {
+            "rsid": str(feature["id"]),
+            "start": feature.get("start"),
+            "end": feature.get("end"),
+            "alleles": alleles,
+        }
+        if (wanted_ref is None or alleles[0] == wanted_ref) and wanted_alts <= set(alleles[1:]):
+            query.candidates.append(record)
+        else:
+            query.starting_here.append(record)
     # Sorted, never first-met: the emitted order is what a caller reads back and what a test compares,
-    # and Ensembl does not promise one (Principle 7's ordering rule).
-    query.candidates = sorted(matched, key=lambda c: c["rsid"])
+    # and Ensembl does not promise one (Principle 7's ordering rule). Both lists use the same order.
+    for records in (query.candidates, query.starting_here):
+        records.sort(key=lambda record: record["rsid"])
     query.rsids = [c["rsid"] for c in query.candidates]
     if len(query.rsids) == 1:
         query.outcome = "recovered"
@@ -466,18 +499,18 @@ def _recover(
         query.outcome = "none"
         query._overlapping = len(features)
         query.note = (
-            _missing_place_note(query.chrom)
-            if not features and query._place is False
-            else "The search is anchored on the exact position, and an indel is recorded at Ensembl's anchor "
+            "The search is anchored on the exact position, and an indel is recorded at Ensembl's anchor "
             "only, which may be neither VCF's padded spelling nor HGVS's: a record that is really "
             "there can start a base or more away."
             if not features
-            else _overlap_note(features, query.start, wanted_ref, alts)
+            else _overlap_note(query._overlapping, query.starting_here, wanted_ref, alts)
         )
     return query
 
 
-def _overlap_note(features: list[dict], start: int, wanted_ref: str | None, alts: str | None) -> str:
+def _overlap_note(
+    overlapping: int, starting_here: list[dict], wanted_ref: str | None, alts: str | None
+) -> str:
     """The `none` note when records overlap the position: what overlapped, split by the miss it is (RM532).
 
     **Two misses had one sentence.** A record that starts at the position with other alleles, and records
@@ -492,22 +525,16 @@ def _overlap_note(features: list[dict], start: int, wanted_ref: str | None, alts
     given_alts = [a.strip().upper() for a in (alts or "").split(",") if a.strip()]
     given = ([wanted_ref] if wanted_ref is not None else []) + given_alts
     asked = bool(given)
-    starting_here = sorted(
-        (
-            (str(feature["id"]), [str(a).strip().upper() for a in feature.get("alleles") or []])
-            for feature in features
-            if feature.get("start") == start and feature.get("alleles")
-        ),
-        key=lambda pair: pair[0],
-    )
     # "None starting at it" is false of a record that starts here with other alleles (S192's first
     # point), so that sentence is kept for the case it describes, and the record is named otherwise.
-    head = f"{len(features)} dbSNP record(s) overlap the position" + (
+    head = f"{overlapping} dbSNP record(s) overlap the position" + (
         "." if starting_here else ", none starting at it" + (" with the alleles given." if asked else ".")
     )
     parts = [head]
     if starting_here:
-        named = "; ".join(f"{rsid} starts here as {'/'.join(alleles)}" for rsid, alleles in starting_here)
+        named = "; ".join(
+            f"{record['rsid']} starts here as {'/'.join(record['alleles'])}" for record in starting_here
+        )
         given_text = (
             f"the alleles given were {'/'.join(given)}"
             if wanted_ref is not None
@@ -515,9 +542,9 @@ def _overlap_note(features: list[dict], start: int, wanted_ref: str | None, alts
         )
         parts.append(f"{named}; {given_text}.")
         flipped = [
-            rsid
-            for rsid, alleles in starting_here
-            if strand_flip_explains("/".join(given), alleles[0], ",".join(alleles[1:]))
+            record["rsid"]
+            for record in starting_here
+            if strand_flip_explains("/".join(given), record["alleles"][0], ",".join(record["alleles"][1:]))
         ]
         if flipped:
             parts.append(

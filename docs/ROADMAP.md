@@ -3294,6 +3294,14 @@ the error text in `place_unknown`, so it has to keep that text in the store. Tes
 **Done when** `recover_rsid` on `chrM:3243` and `2:999999999` no longer says dbSNP records nothing there, and
 `1:122000000` still does. A test runs both through a fake transport with the service's real 400 bodies.
 
+**Built (2026-12-16, on the `0.13` branch).** Repair 2 adds `place_unknown` and the sequence service's
+error text. A companion store key preserves the words across runs. A 0.12 store still identifies a
+missing place from its sequence answer. `starting_here` reports exact-start allele misses beside any
+candidates, and the lookup warns on a missing place. The CLI exposes both fields in JSON. The build
+adds no authored data and makes no new request to interpret a kept answer.
+
+**Residuals** none.
+
 ## RM560 — after one edited cell on a drafted table, a cross-check counts every row still as drafted as an independent comparison
 
 **Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S205; the pm sizes it)

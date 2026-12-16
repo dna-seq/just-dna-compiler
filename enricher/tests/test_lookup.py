@@ -13,6 +13,7 @@ from just_dna_compiler.hints import REDUNDANCY_BEARING
 from just_dna_enricher import lookup as lookup_module
 from just_dna_enricher.clients import CLIENT_FIELDS, LookupClients
 from just_dna_enricher.eutils import NO_SUMMARY
+from just_dna_enricher.grch37 import VALID_RECOVERY_OUTCOME
 from just_dna_enricher.literature import CrossrefWork
 from just_dna_enricher.lookup import (
     as_report_rows,
@@ -944,3 +945,8 @@ def test_live_a_non_english_doi_reports_two_titles_and_warns_on_neither() -> Non
     hint = lookup_citation(doi="10.1055/s-0041-111184")
     titles = [f for f in hint.findings if " names: " in f.message]
     assert len(titles) == 2 and {f.level for f in titles} == {"info"}
+
+
+def test_recovery_levels_cover_the_outcome_vocabulary() -> None:
+    assert lookup_module._RECOVERY_LEVEL.keys() == VALID_RECOVERY_OUTCOME
+    assert lookup_module._RECOVERY_LEVEL["place_unknown"] == "warning"

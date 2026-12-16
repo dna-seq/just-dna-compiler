@@ -41,6 +41,17 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-16 — RM559: rsID recovery distinguishes a missing GRCh37 place from an empty dbSNP result (a minor, for 0.13.0)
+
+`recover_rsid` returns `place_unknown` when the GRCh37 service has no such place. The hint warns the
+author to check the coordinate and quotes the service's error when available, including on replay.
+A 0.12 answer store still identifies the missing place but has no error text. A failed sequence
+check after an empty overlap still returns `none` and says the place could not be checked.
+
+`RsidRecovery.starting_here` lists the dbSNP records at the exact position that did not match the
+given alleles, including when another record matched. `hint recover --json` exposes these records
+and `service_error` alongside the candidates.
+
 ## 2026-12-16 — `v0.12.0`: format, compiler, enricher 0.12.0 (a minor, the `0.12` branch)
 
 **Cut on 2026-12-16** from `cut/0.12`, after main's patches through RM565 were merged in.

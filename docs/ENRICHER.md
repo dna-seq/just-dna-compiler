@@ -3832,13 +3832,19 @@ row's **sole identity with nothing to check it against**, a generator of unverif
 identities. That is the hazard class behind this tree's 3,038-row off-by-one, where a content-addressed
 id was a correct digest of the wrong input and every offline gate passed, `--strict` included.
 
-`recover_rsid(chrom, start, *, ref, alts, client, offline)` answers with one of **four** outcomes.
-Three of them — `recovered` / `ambiguous` / `none` — are the ones `pyliftover` fuses, reporting "no
-result" both for a position that maps nowhere and for one that maps to several. The fourth is
-`unchecked`, on the other axis: S20 established in this same resolution path that an unreachable source
-is unchecked rather than absent. A **4xx is an answer** (the service 400s on an unknown contig and on a
-position past the end of one); only a 5xx, a transport error or a timeout is `unchecked`. `--offline`
-reports `skipped_offline`, never a pass.
+`recover_rsid(chrom, start, *, ref, alts, client, offline)` returns an `RsidRecovery`.
+Its `outcome` is `recovered` for one matching rsID, `ambiguous` for several, and `none` when the
+overlap lookup completed without a match. After an empty overlap, `place_unknown` means the GRCh37
+sequence service answered that it has no such place. A failed overlap lookup gives `unchecked`,
+and `--offline` gives `skipped_offline`.
+
+`RsidRecovery.service_error` carries the sequence response's JSON `error` string for `place_unknown`
+when available, read from `Grch37Client.region_error`. The advice quotes it verbatim. The field defaults to `None`, including for a missing
+place read from a 0.12 answer store, which kept only the empty values. `RsidRecovery.starting_here`
+lists dbSNP records starting at the requested position whose alleles did not match. Each entry has
+`rsid`, `start`, `end` and `alleles`, sorted by rsID as in `candidates`. These records are reported
+for comparison and are never candidates, even when another record matches. The list defaults to empty.
+`hint recover --json` includes both fields.
 
 The match is **anchored on the authored position**: a candidate must start exactly there, carry the
 authored `ref`, and contain every authored alt. Anchoring is what keeps it honest — at
@@ -3849,10 +3855,10 @@ Ensembl's, which may be neither VCF's left-aligned position nor HGVS's first cha
 (rs113993960) is `TCTT/T/TCTTCTT` at GRCh37 `7:117199645`, one base right of VCF's `ATCT>A` and one left
 of HGVS's position, and asked at either of those it comes back `none` rather than wrong. So the text keeps
 "records nothing here" for an empty answer at a place the service has: a `none` beside overlapping records says no
-record starts here and counts the overlaps, a reason to retry at a neighbouring anchor. An empty answer costs one more
+record matches here and counts the overlaps. It names records starting here with other alleles. An empty answer costs one more
 request, for the base there, because the service answers the same emptiness for a place it lacks (`chrM`, a position past
-a contig's end): such a `none` says the service has no such place and claims nothing about dbSNP, and one whose place
-could not be checked claims neither (RM559). hg19's `chrM` is NC_001807, not GRCh37's `MT` (the rCRS, NC_012920), so
+a contig's end). A missing place gives `place_unknown`. If the sequence lookup fails, `none` says the place
+could not be checked (RM559). hg19's `chrM` is NC_001807, not GRCh37's `MT` (the rCRS, NC_012920), so
 its positions are not asked as the same positions on `MT`. A `recovered` with no
 `ref` says it matched on position alone and makes its advice conditional, because at a padded indel's
 VCF position the record starting there is the anchor base's (rs1801178 under F508del). The text names

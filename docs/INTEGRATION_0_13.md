@@ -23,6 +23,9 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Set | New member | What it was before |
 | --- | --- | --- |
+| `VALID_RECOVERY_OUTCOME` (RM559) | `place_unknown` | `none` |
+
+A program that treats an unknown outcome as `none` reads a wrong contig as an absence.
 
 ### Corrected derivations
 
