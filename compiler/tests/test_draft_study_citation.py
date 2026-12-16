@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 from just_dna_compiler import draft
 from just_dna_compiler.compiler import load_csv_rows, validate_spec
+from just_dna_compiler.compiler.table_checks import _narrowing_cells
 from just_dna_compiler.draft import PartialRow, append_partial_rows, append_rows, natural_key
 from just_dna_compiler.hints import inspect_rows
 from just_dna_format.pgx import HaplotypeRow
@@ -190,3 +191,154 @@ def test_other_draftable_buckets_follow_the_declared_key() -> None:
                 if natural_key(row) is not None:
                     checked.add(model)
     assert {VariantRow, HaplotypeRow} <= checked
+
+
+# Isolate each narrowing cell on the longevity example's variant and paper. The coverage test
+# below walks the compiler's cells, so adding one there requires a pair that isolates it here.
+_NARROWING_PAIRS = {
+    "test": ({"statistical_test": "dominant"}, {"statistical_test": "recessive"}),
+    "phenotype": ({"phenotype_class": "HEALTHSPAN"}, {"phenotype_class": "PARENTAL_LIFESPAN"}),
+    "lower-bound": ({"age_min": "60"}, {"age_min": "70"}),
+    "upper-bound": ({"age_max": "70"}, {"age_max": "80"}),
+    "whose-age": ({"age_of": "parent"}, {"age_of": "participant"}),
+    "stratum": (
+        {"stratum": "parent_sex", "stratum_level": "father"},
+        {"stratum": "parent_sex", "stratum_level": "mother"},
+    ),
+}
+
+
+def _analysis(cells: dict[str, str]) -> StudyRow:
+    return StudyRow.model_validate({"rsid": _RSID, "pmid": _PMID, **cells})
+
+
+def test_pairs_isolate_every_narrowing_cell() -> None:
+    isolated = set()
+    for left, right in _NARROWING_PAIRS.values():
+        cells = zip(_narrowing_cells(_analysis(left)), _narrowing_cells(_analysis(right)), strict=True)
+        (index,) = [i for i, (a, b) in enumerate(cells) if a is not None and b is not None and a != b]
+        isolated.add(index)
+    assert isolated == set(range(len(_narrowing_cells(_analysis({})))))
+
+
+def _copy_spec(directory: Path) -> None:
+    for filename in ("module_spec.yaml", "variants.csv"):
+        shutil.copy(_LONGEVITY / filename, directory)
+
+
+def _write_analyses(directory: Path, cells: list[dict[str, str]]) -> Path:
+    path = directory / _TABLE
+    rows = [{"rsid": _RSID, "pmid": _PMID, **extra} for extra in cells]
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(dict.fromkeys(name for row in rows for name in row)))
+        writer.writeheader()
+        writer.writerows(rows)
+    return path
+
+
+def _compile_warns(directory: Path) -> bool:
+    report = validate_spec(directory, resolve_with_ensembl=False)
+    assert report.valid, report.errors
+    return "duplicate_study_citation" in dict(report.warnings_summary)
+
+
+def _lint_duplicates(path: Path) -> list[str]:
+    lint = inspect_rows(_TABLE, path.read_text(encoding="utf-8"))
+    return [f.message for f in lint.findings if f.level == "error"]
+
+
+@pytest.mark.parametrize("case", _NARROWING_PAIRS)
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("one_batch", [False, True])
+def test_distinct_analyses_survive_redraft(tmp_path: Path, case: str, reverse: bool, one_batch: bool) -> None:
+    _copy_spec(tmp_path)
+    rows = [_analysis(cells) for cells in _NARROWING_PAIRS[case]]
+    if reverse:
+        rows.reverse()
+    batches = [rows] if one_batch else [[row] for row in rows]
+    reports = [append_rows(tmp_path, _TABLE, batch) for batch in batches]
+    assert [o.status for report in reports for o in report.outcomes] == ["added", "added"]
+    path = tmp_path / _TABLE
+    stored, errors, _ = load_csv_rows(path, StudyRow, _TABLE)
+    assert not errors
+    assert stored == rows
+    assert not _compile_warns(tmp_path)
+    assert _lint_duplicates(path) == []
+
+    before = path.read_bytes()
+    lap = append_rows(tmp_path, _TABLE, rows)
+    assert [o.status for o in lap.outcomes] == ["already_present"] * len(rows)
+    assert not lap.written
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("case", _NARROWING_PAIRS)
+@pytest.mark.parametrize("incoming_blank", [False, True])
+def test_unstated_narrowing_cell_keeps_one_row(tmp_path: Path, case: str, incoming_blank: bool) -> None:
+    _copy_spec(tmp_path)
+    stated, _ = _NARROWING_PAIRS[case]
+    first, second = (stated, {}) if incoming_blank else ({}, stated)
+    path = _write_analyses(tmp_path, [first, second])
+    assert _compile_warns(tmp_path)
+    assert _lint_duplicates(path) == [f"duplicate of row 0 — same key {natural_key(_analysis(second))}"]
+    _write_analyses(tmp_path, [first])
+    before = path.read_bytes()
+    report = append_rows(tmp_path, _TABLE, [_analysis(second)])
+    assert [o.status for o in report.outcomes] == ["already_present" if incoming_blank else "differs"]
+    assert not report.written
+    assert path.read_bytes() == before
+
+
+def test_draft_and_lint_agree_with_compile_over_analysis_pairs(tmp_path: Path) -> None:
+    _copy_spec(tmp_path)
+    roster = [
+        {},
+        *_NARROWING_PAIRS["test"],
+        {"age_min": "60", "statistical_test": "dominant"},
+        {"age_min": "70"},
+    ]
+    accepted, kept, lint_clean = set(), set(), set()
+    for key in product(range(len(roster)), repeat=2):
+        left, right = (roster[i] for i in key)
+        path = _write_analyses(tmp_path, [left, right])
+        if not _compile_warns(tmp_path):
+            accepted.add(key)
+        if not _lint_duplicates(path):
+            lint_clean.add(key)
+        draft_dir = tmp_path / f"draft-{key[0]}-{key[1]}"
+        rows = [_analysis(left), _analysis(right)]
+        report = append_rows(draft_dir, _TABLE, rows)
+        stored, errors, _ = load_csv_rows(report.path, StudyRow, _TABLE)
+        assert not errors
+        if stored == rows:
+            kept.add(key)
+        else:
+            assert stored == rows[:1]
+    assert kept == lint_clean == accepted
+
+
+@pytest.mark.parametrize("extra", [{}, {"conclusion": "Source finding"}], ids=["agrees", "all-differ"])
+def test_study_prefers_agreement_then_first_candidate(tmp_path: Path, extra: dict[str, str]) -> None:
+    blank, stated = {}, {"statistical_test": "dominant"}
+    incoming = _analysis({**stated, **extra})
+    path = _write_analyses(tmp_path, [blank, stated])
+    before = path.read_bytes()
+    report = append_rows(tmp_path, _TABLE, [incoming])
+    (outcome,) = report.outcomes
+    if extra:
+        assert outcome.status == "differs"
+        assert outcome.differences == {k: (None, v) for k, v in {**stated, **extra}.items()}
+    else:
+        assert outcome.status == "already_present"
+        assert not outcome.differences
+    assert not report.written
+    assert path.read_bytes() == before
+    path = _write_analyses(tmp_path, [blank, stated, {**stated, **extra}])
+    matched = 0 if extra else 1
+    key = natural_key(incoming)
+    assert _lint_duplicates(path) == [f"duplicate of row {i} — same key {key}" for i in (0, matched)]
+
+
+def test_lint_accepts_the_longevity_examples_analyses() -> None:
+    assert not _compile_warns(_LONGEVITY)
+    assert _lint_duplicates(_LONGEVITY / _TABLE) == []

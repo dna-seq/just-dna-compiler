@@ -357,13 +357,13 @@ def _cross_validate_studies(studies: list[StudyRow], subjects: ModuleSubjects) -
             )
         )
     # `(variant_key, pmid)` is the dedup key, and since RM140 a *stated* `statistical_test` splits it
-    # for this check only. One paper routinely reports several analyses of one association — an
+    # here and, since RM571, for a draft and the hints lint, which ask the same predicate. One paper routinely reports several analyses of one association — an
     # allelic Fisher's exact and a univariate logistic regression of the same variant, with different
     # p-values — and those are two claims, not one claim written twice, which is what the docstring
     # above says a duplicate is. `StudyRow._KEY_FIELDS` is deliberately NOT widened: it drives
     # `hints.key_fields` and the `key.columns` an authoring surface publishes, and re-keying a shipped
     # authored table is a major-only change under P3. This check restates the pair rather than reading
-    # `_KEY_FIELDS`, so the divergence is contained here and is the whole of it.
+    # `_KEY_FIELDS`, so the divergence lives in `_distinct_study_rows` and its three callers.
     #
     # **Both stated and different is the only suppressing case, because `None` is not "different".**
     # An unstated analysis is *unknown*, and unknown against a stated one cannot establish that the two

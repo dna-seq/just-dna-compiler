@@ -525,11 +525,10 @@ unknown. `proxy_rsid` is deliberately not read: two proxies of one lead in one p
 association measured twice. Every case that still warns keeps the byte-identical message, and a module
 writing none of the new columns warns exactly as in 0.7.
 
-**`StudyRow._KEY_FIELDS` is not widened**, and the divergence is contained in this check. That tuple
+**`StudyRow._KEY_FIELDS` is not widened**: the split is asked by this check, a full draft and the hints lint (RM571), and by nothing else. That tuple
 drives `hints.key_fields` and the `key.columns` an authoring surface publishes; re-keying a shipped
 authored table changes what an identity key means, which is major-only under Principle 3. The check
-restates `(variant_key, pmid)` rather than reading `_KEY_FIELDS`, so splitting it here splits nothing
-else.
+restates `(variant_key, pmid)` rather than reading `_KEY_FIELDS`, so the published key stays the pair.
 
 **`haplotypes.csv`'s `gene` splits its duplicate rule the same way (0.8, RM356), and there the split is
 declared on the model** because three surfaces must agree on it. The key stays
@@ -3086,7 +3085,7 @@ modules silently vanishing from a catalogue.
 | **weighting declaration (0.6, RM92)** | ✅ three free-text strings, `extra="forbid"` | ✅ `manifest.weighting`; moves neither identity half | — | complete; reversed from the manifest since RM241, like `license`/`panel`/`authorship` |
 | **verification attestation (0.6, RM45)** | ✅ binding recomputed from the authored inputs, proof-of-work re-checked; stale ⇒ warn + drop, never fatal | ✅ `manifest.verification` (out of `artifact.digest`); nothing reaches a parquet | — (the enricher puts the checks) | complete (`verification.json`; nothing in the block is trusted) |
 | **authoring closure (0.6, RM73)** | ✅ published when the attestation holds and carries one; absent ⇒ warn in both modes; a *signed* closure that does not verify ⇒ drop the whole block | ✅ `manifest.verification.closure`; moves no digest and no signature (measured on all sixteen reference examples) | ✅ `close` writes it; `validate` never does | mechanism complete (`compiler.close_module`); the **refusal** is 1.0 and blocked — see ROADMAP_1_0 § RM73 |
-| **drafting (0.5)** | ✅ appended rows are validated rows; keys reuse `_TABLE_DUPE_KEYS`. On one variant, study drafts and the hints lint compare citations by the sorted PMIDs or, for `pmid=NONE`, the normalized DOI (`spec.citation_key`), including when a partial draft matches on `pmid`. | — (writes authored CSVs, not parquet) | ✅ append / already-present / differs report | complete (`draft.append_rows`, `blank_template`); `DRAFTABLE` covers the SNP core, the table kinds and `sources.csv` (0.5.4) |
+| **drafting (0.5)** | ✅ appended rows are validated rows; keys reuse `_TABLE_DUPE_KEYS`. On one variant, study drafts and the hints lint compare citations by the sorted PMIDs or, for `pmid=NONE`, the normalized DOI (`spec.citation_key`). Within one citation, full drafts and the lint distinguish analyses when both rows state different statistical tests, phenotype classes, age bounds, subjects of the age band (`age_of`), or strata. Among matching rows they prefer one that agrees on every incoming stated cell, falling back to the first match in file order. Partial drafts use only `match_on`, with the same citation comparison when it includes `pmid`. | — (writes authored CSVs, not parquet) | ✅ append / already-present / differs report | complete (`draft.append_rows`, `blank_template`); `DRAFTABLE` covers the SNP core, the table kinds and `sources.csv` (0.5.4) |
 | **templating (0.5)** | ✅ a stub carries `TEMPLATE_PLACEHOLDER`, which no mode compiles | — (writes authored CSVs, not parquet) | ✅ created / kept-untouched plan | complete (`draft.stub_template`, `scaffold.scaffold_module`) |
 | **hints (0.5)** | ✅ per-cell validation, bin coverage, duplicate keys, a conclusion naming another genotype (RM279) — all offline | — (writes nothing at all) | ✅ alterations + findings + options | complete (`hints.inspect_rows`, `hints.describe_table`) |
 | **delegated insertion (0.5)** | ✅ placed rows are validated rows; shifted rows keep their cells | — (writes authored CSVs, not parquet) | ✅ `DraftReport.shifted` names every moved row | complete (`draft.place_rows`, `append_rows(group_by=…)`) |

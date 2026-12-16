@@ -350,8 +350,10 @@ def same_row(row: Any, earlier: list[Any]) -> Any | None:
     """The first of `earlier` — rows already sharing `row`'s key — that `row` is the same row as, or
     `None`.
 
-    The one predicate every "same row" site asks: the compile/validate refusal, the drafting merge and
-    the hints lint. Bucketing by the key tuple first and comparing within the bucket is forced, not
+    The compile/validate key refusals, drafting merge and hints lint share this predicate for
+    non-study rows. For studies, `table_checks._cross_validate_studies` and `draft._matching_row`
+    (also used by the lint) ask `table_checks._distinct_study_rows` within a citation bucket.
+    Bucketing by the key tuple first and comparing within the bucket is forced, not
     chosen: since RM356 the relation is not transitive (a gene-less `*2` collides with UGT1A1's and with
     UGT1A6's, which do not collide with each other), so no hashable value can stand for it."""
     return next((candidate for candidate in earlier if not _distinct_when_stated(row, candidate)), None)

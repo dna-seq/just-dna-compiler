@@ -73,6 +73,7 @@ from just_dna_compiler.compiler import (
     _load_csv_rows,
     _scalar_cell,
 )
+from just_dna_compiler.compiler.table_checks import _distinct_study_rows
 from just_dna_compiler.compiler.tables import same_row
 
 #: Every authored CSV a draft can target: the SNP core, the optional table kinds, and the one fact
@@ -248,7 +249,7 @@ def natural_key(row: BaseModel) -> tuple | None:
 
 
 def _comparison_bucket(row: BaseModel) -> tuple | None:
-    """The key two rows must share before `same_row` compares them: what `append_rows` and the hints lint bucket by.
+    """The key two rows must share before `append_rows` and the hints lint compare them.
 
     A study's is its variant and the work it cites (`spec.citation_key`), as `_cross_validate_studies` groups them
     (RM545): on the raw `pmid`, `[PMID: 1]` beside `1` was two rows, and two preprints (`NONE`, two DOIs) were one, so
@@ -256,6 +257,21 @@ def _comparison_bucket(row: BaseModel) -> tuple | None:
     if isinstance(row, StudyRow):
         return row.variant_key, citation_key(row.pmid, row.doi)
     return natural_key(row)
+
+
+def _matching_row(row: BaseModel, earlier: list[BaseModel]) -> BaseModel | None:
+    """Match within a comparison bucket, preferring a study that agrees on all incoming stated cells."""
+    if not isinstance(row, StudyRow):
+        return same_row(row, earlier)
+
+    first = None
+    for candidate in earlier:
+        if isinstance(candidate, StudyRow) and not _distinct_study_rows(row, candidate):
+            if len(earlier) == 1 or not _compare(candidate, row):
+                return candidate
+            if first is None:
+                first = candidate
+    return first
 
 
 def blank_template(csv_name: str) -> str:
@@ -480,8 +496,9 @@ def append_rows(
             existing_header = next(csv.reader(handle), [])
 
     # Every row under a key, in file order, not just the first: since RM356 two rows may share a key
-    # and still be two rows (two genes' `*2` on one variant), so "already there" is `same_row` against
-    # the bucket — the compiler's own predicate, so an append never writes a row it then refuses.
+    # and still be two rows (two genes' `*2` on one variant), so "already there" uses the compiler's
+    # predicate within the bucket. An append therefore respects its key refusals and, for studies,
+    # keeps separate analyses of one paper wherever the compiler distinguishes them.
     by_key: dict[tuple, list[BaseModel]] = {}
     for row in existing_rows:
         bucket = _comparison_bucket(row)
@@ -498,7 +515,7 @@ def append_rows(
             continue
         key = natural_key(row)
         earlier = by_key.setdefault(bucket, [])
-        authored = same_row(row, earlier)
+        authored = _matching_row(row, earlier)
         if authored is None:
             outcomes.append(RowOutcome(key=key, status="added"))
             earlier.append(row)  # so a duplicate inside `rows` itself is caught too
