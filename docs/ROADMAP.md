@@ -3580,7 +3580,7 @@ time. The tables that move are declared as a corrected derivation.
 
 ## RM571 — a draft drops the second of two study rows the compile accepts as different analyses of one paper
 
-**Severity** low · **Status** open — **a patch, proposed** (RM545 part 2's residual, filed by the lead 2026-12-16; the pm sizes it) · **Owner**
+**Severity** low · **Status** open — **a patch, decided** (RM545 part 2's residual, filed by the lead 2026-12-16; sized by the pm the same day) · **Owner**
 compiler (`draft.append_rows`, `hints._check_duplicate_keys`) · *related* RM545, RM140, RM356, `@absent-is-not-different`
 
 One paper may report several analyses of one variant, and `studies.csv` holds one row for each. The compile's duplicate check
@@ -3602,11 +3602,16 @@ than write a second one. Declaring the columns in `StudyRow._KEY_DISTINCT_WHEN_S
 **Done when** the pair above is `added` twice, a second lap writes nothing, the lint is silent on it, and a pair where one row leaves the
 column blank still reads as one row.
 
+**Sized (the pm, 2026-12-16): a patch on `main`, as directed above.** The draft and the lint take the rule the compile already
+applies, so no column, key or published surface moves, and no module that compiles today changes. `_KEY_DISTINCT_WHEN_STATED` stays
+as it is, for the reason given. It lands after RM545 part 2, whose code it extends. It is low and no drafter here reaches it, so it
+rides the first patch after 0.12 only if it is green when that patch is cut, and never holds it.
+
 **Residuals** none yet.
 
 ## RM572 — the passes that read `resolution.csv` ask their sources about a kept hand placement of a variant no table names
 
-**Severity** low · **Status** open — **a patch, proposed** (RM569's residual, filed by correspondence 2026-12-16) · **Owner** enricher (`frequencies.py`, `assertions.py`, `opentargets.py`) · *related* RM569, RM331, RM422
+**Severity** low · **Status** open — **a patch, decided** (RM569's residual, filed by correspondence 2026-12-16; sized by the pm the same day) · **Owner** enricher (`frequencies.py`, `assertions.py`, `opentargets.py`) · *related* RM569, RM331, RM422
 
 RM569 keeps a `source=manual` row of `resolution.csv` whose variant no table in the module names any more, and keeps it out
 of everything `enrich` itself does. The passes after it read the file row by row and leave out only the study proxies
@@ -3622,6 +3627,11 @@ Before RM569 such a row lasted until the next `enrich`, so the same request happ
 **Proposed:** the three passes leave out a row whose `variant_key` and `rsid` no subject carries, through one shared helper
 beside `study_proxy_rsids`, by the rule `enrich` (`_leftovers`) and the validator (`ModuleSubjects.carries`) already use.
 The `enrich` run and the validator both name the row, so the passes need say nothing more.
+
+**Sized (the pm, 2026-12-16): a patch on `main`, as proposed, in the same release as RM569.** RM569 is what makes the request repeat
+on every run, so the two ship together, RM572 landing last. Two conditions. Every reader of `resolution.csv` is walked, `vrs`
+included, and one left as it is gets its reason in the residuals. A fact row an earlier run already wrote about such a variant is
+left in place: these passes merge, and the validator's `derived_row_orphan` already names it.
 
 # Not format scope
 
