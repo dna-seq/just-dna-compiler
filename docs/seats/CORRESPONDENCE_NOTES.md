@@ -21,8 +21,11 @@ Open, in order:
    - **`patches-after-0.12`** (`.worktrees/build-rm562`, `1a5d9534`, five commits, not pushed): RM560 repair 2, RM561 repairs
      1 and 2, RM562 repair 1. Replay on `main`, the suite at nice 18, push, check the remote, tell lead, pm and
      just-module-creator's seat (S205, S206, S207).
-   - **RM569, in build by this seat since 2026-12-16 10:55 CET** in `.worktrees/rm569` (`build/rm569`; the lead's brief is
-     `data/interim/brief.md` there). RM570 edits `orchestration.py` and `emitted_texts.py` too: replay after it lands.
+   - **RM569, built 2026-12-16**: 2b3f1df7 on `build/rm569` (`.worktrees/rm569`, not pushed; a patch copy is on the backup
+     branch, as is `patches-after-0.12`). RM570 edits `orchestration.py` and `emitted_texts.py` too: replay after it lands,
+     then rerun the suite. At the replay, name RM572 in RM569's residual (1) in ROADMAP. S212's reporter
+     (just-module-creator) is told when the release is out. The cut owes a `DERIVATION_RECORDS` entry for it.
+   - **RM572** filed (b0199c3f), RM569's residual, a patch proposed, waits on the pm's sizing.
    - Once RM344 is in: duckdb 2 may enter the lock. At the publish: tell every consumer (the liaison part's item 4).
 2. **The merge is done** (2026-12-16): 84a486fc, 43cdc9ff, 6928f4c9 (phase 3, D20), triage retired in 782e4924. Owed only:
    the lead's and the pm's primings still name the old seats (LEAD.md 23, 34, 47 to 55; PM.md 34), theirs to edit, told
