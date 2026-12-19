@@ -53,6 +53,13 @@ Both ambiguous-rsID warnings point to the enricher's `resolution.csv` for the ot
 keeps the same wording after reverse, which omits `rsid_alternates`. The strict refusal still gives the
 recorded candidates for an ordinary ambiguous pick.
 
+## 2026-12-16 — RM541: cache verify detects damage behind an intact parquet footer (a minor, for 0.13.0)
+
+`just-dna-enricher cache verify` checks an installed lane against its manifest offline, or against
+the Hub listing for the release its pull recorded. It reports every differing or missing file,
+including same-size damage in large shards. With `--repair` it moves differing files aside under
+dated names and prints the pull command that restores them.
+
 ## 2026-12-16 — RM539: validate and compile warn when a variant has no study (a minor, for 0.13.0)
 
 A module could supply a study for one variant and leave the rest uncited without hearing about
