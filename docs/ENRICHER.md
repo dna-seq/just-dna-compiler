@@ -4583,6 +4583,10 @@ recorded where it always was counted, the `clinical_significance` record's denom
 The one empty record still written is one the module's `overrides.csv` answers: its emptiness is what
 compiles to `overlay_answer_vindicated`, where a missing table would read `overlay_targets_missing_table`.
 
+When a rewrite drops calls from authorities outside `clinical.AUTHORITY_ORDER`, `enrich` logs one
+warning with the row count per authority, the total number of affected subjects, and examples. Record
+a hand judgement in an `overrides.csv` row against `clin_sig_concordance.csv`.
+
 **The three-way check subsumes the two-way rather than running beside it.** With no PubMind snapshot
 that authority's call reads `unchecked` on every subject, and the degenerate case is exactly the
 ClinVar-only finding: the same subjects are contested, the same conflicts are logged in the same

@@ -896,7 +896,11 @@ def concordance_notes(record: ConcordanceRecord | None) -> list[str]:
 
 
 def answered_call_shift(
-    spec_dir: Path, calls: Sequence[ClinSigAuthorityCallRow] | None, *, checked_keys: set[str] | None = None
+    spec_dir: Path,
+    calls: Sequence[ClinSigAuthorityCallRow] | None,
+    *,
+    checked_keys: set[str] | None = None,
+    read_recorded: Callable[[Path], list[ClinSigAuthorityCallRow] | None] = read_recorded_calls,
 ) -> AnsweredCallReport:
     """Read this module's answers and its previous record, and compare them to `calls` (RM151).
 
@@ -917,6 +921,9 @@ def answered_call_shift(
     With no record to compare against (`calls is None` — nobody could be consulted, or the check is
     off) the overlay's own pairs in `checked_keys` (all by default) are the count of answers that went
     unexamined. `enrich()` has already said why in that case.
+
+    `read_recorded` is the read of the previous record. `enrich()` hands in one it shares with the warning about
+    the rows its rewrite drops (RM563), so the file is read, and an unreadable one named, once.
     """
     pairs = overlay_answered_subjects(spec_dir, CONCORDANCE_CSV)
     if checked_keys is not None:
@@ -939,7 +946,7 @@ def answered_call_shift(
             for variant_key, member in pairs
         )
     ]
-    return shifted_authority_calls(read_recorded_calls(spec_dir), calls, answered)
+    return shifted_authority_calls(read_recorded(spec_dir), calls, answered)
 
 
 def fold_authority_records(records: Sequence[dict]) -> tuple[str | None, str | None, bool]:

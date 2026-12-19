@@ -125,6 +125,14 @@ def _apply_positional_resolution(
         if not rows:
             continue
         report = resolve_positional_rows(rows, resolution_table, genome_build)
+        if report.mirrored:
+            warnings.append(
+                CodedWarning(
+                    "rsid_genotype_reads_as_two_events",
+                    f"{csv_name}: {len(report.mirrored)} row(s) placed by the second source at a mirrored site "
+                    f"(`placement_verdict=same_event`) — {_examples(report.mirrored)}",
+                )
+            )
         if report.contradicted:
             warnings.append(
                 CodedWarning(

@@ -2853,6 +2853,14 @@ alone leaves two loci non-False, as RM449 lets the witnessed spelling decide a m
 the deletion locus; without it nothing is placed; the duplication's rows are never placed on the deletion. RM533's
 carrier rows (spelling C, `A/ATCT` and `A/A`, decided by the pm) wait on this item and on RM537.
 
+**Built (2026-12-16, on the `0.13` branch).** Positional rows that state an allele now use RM449's
+witness when hosting leaves several candidates. A unique remaining locus fills the row after the
+authored-coordinate checks. Validation and compilation count the fills per table and name both
+spellings. Heteroplasmy bands and ambiguous placements keep their existing joinability diagnosis.
+Positional rows keep their authored keys, so there is no expansion for another coordinate row to claim.
+
+**Residuals** none.
+
 ## RM539 — a `variants.csv` variant no `studies.csv` row names compiles with no finding, so an ungrounded variant ships silently
 
 **Severity** medium · **Status** open — **a minor, 0.13**, decided (desk #694's answer, D2, 2026-12-12; placed by the
@@ -3472,6 +3480,16 @@ problem; it is not in this item.
 **Done when** an enrich run over a spec whose calls file carries a row of an authority no pass consults warns once,
 naming the authority and the count, and a run over a calls file the pass wrote itself says nothing new. A test runs
 both offline.
+
+**Built (2026-12-16, on the `0.13` branch).** At commit, `enrich` compares the recorded call keys
+with the calls it writes, including the groups a scoped run keeps. One warning counts dropped rows
+by unconsulted authority, gives the total number of affected subjects with bounded examples, and
+directs the author to an `overrides.csv` row against `clin_sig_concordance.csv`. The pinned phrase
+`dropped calls from unconsulted authorities` identifies an enricher log line. The manifest carries
+no such finding, so the build adds no member to `VALID_WARNING_CODES`. Detecting hand edits to cells
+of the parent concordance table remains outside this item.
+
+**Residuals** none.
 
 ## RM566 — `enrich_expression` fetches and holds a whole interval before it tests the row cap, so a run it will refuse costs the full query
 

@@ -49,6 +49,20 @@ variants lacking a study and the total checked. A study can name a variant by rs
 including a placement from the injected resolution table. A citation for the whole module still
 grounds the module. The warning gives its author the count of those citations separately.
 
+## 2026-12-16 — RM536: a witnessed mirrored indel places positional rows (a minor, for 0.13.0)
+
+At CFTR rs113993960, both the deletion and the duplication can host `CTT/CTT`. Recompiling with
+a resolution table that witnesses the deletion now places the pharm row on `7:117559590 ATCT>A`.
+The same rule applies to haplotype alleles and score terms. Validation and compilation name the
+choice once per affected table, and newly positioned rows count toward `positional_rows_placed`.
+
+## 2026-12-16 — RM563: enrich names the hand-written authority calls it drops (a minor, for 0.13.0)
+
+When `enrich` rewrites `clin_sig_authority_calls.csv`, it now warns once if the rewrite drops
+rows from authorities outside the concordance pass’s roster. The warning counts rows by authority,
+names the affected subjects up to the display limit, and points to an `overrides.csv` row against
+`clin_sig_concordance.csv` for the author’s judgement. A scoped run reports only rows it removes.
+
 ## 2026-12-16 — RM556: LitVar coverage asks resolved coordinate loci and reports the rest (a minor, for 0.13.0)
 
 `litvar coverage` now asks for an rsID that `resolution.csv` supplies for an authored

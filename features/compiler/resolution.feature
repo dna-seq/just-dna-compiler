@@ -157,6 +157,16 @@ Feature: Resolution from the injected table
     And with every verdict there "undecided", both are filled and the sentence says the source "could not decide whether either is the same event"
     And when the fill emits multiple rows, the ordinary expansion has its own finding
 
+  # source: compiler/src/just_dna_compiler/compiler/positional.py
+  # anchor: _apply_positional_resolution
+  @code:rsid_genotype_reads_as_two_events @actionable @both_modes
+  Scenario: the second witness places a positional row at a mirrored indel
+    Given a positional row whose allele fits both the CFTR deletion and duplication at 7:117559590
+    When the injected table witnesses just the deletion and no other candidate remains
+    Then validation and compilation report the table's count "placed by the second source at a mirrored site"
+    And the compiled row takes the deletion's coordinate and spelling
+    And with neither spelling witnessed or both witnessed the row stays unplaced
+
   # source: compiler/src/just_dna_compiler/resolution.py
   # anchor: resolve_from_table
   @code:rsid_genotype_reads_as_two_events @actionable @both_modes
