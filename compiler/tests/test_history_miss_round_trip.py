@@ -173,3 +173,78 @@ def test_positioned_proxy_with_a_miss_sibling_is_placed(
     result = compile_module(spec, tmp_path / "artifact")
     assert result.manifest, result.errors
     assert result.manifest.compilation.resolution_misses == {}
+
+
+_OVERLAY_HEADER = "table,subject,member,field,operation,value,reason,decided_by,decided_at\n"
+_UNREACHABLE = "no artifact of this module can carry"
+
+
+def _overlay_findings(warnings: list[str]) -> list[str]:
+    return [w for w in warnings if w.startswith("overrides.csv:")]
+
+
+def test_an_update_to_a_carried_miss_is_reachable_on_both_laps(
+    misses: tuple[Path, dict[str, str | None], str], tmp_path: Path
+) -> None:
+    """RM588: reverse restores a carried miss's row, so an update aimed at it is not called unreachable."""
+    spec, expected, _ = misses
+    history = next(key for key, release in expected.items() if release)
+    (spec / "overrides.csv").write_text(
+        _OVERLAY_HEADER
+        + f"resolution.csv,{history},0,source_release,update,dbsnp-157,checked by hand,lead,2026-12-19\n"
+    )
+    first = compile_module(spec, tmp_path / "artifact")
+    assert first.manifest, first.errors
+    assert history in first.manifest.compilation.resolution_misses
+    restored = reverse_module(tmp_path / "artifact", tmp_path / "reversed")
+    with next(restored.rglob("resolution.csv")).open() as stream:
+        assert history in {row["variant_key"] for row in csv.DictReader(stream)}
+    second = compile_module(restored, tmp_path / "again")
+    assert second.manifest, second.errors
+    laps = [_overlay_findings(m.compilation.warnings) for m in (first.manifest, second.manifest)]
+    assert laps[0] == laps[1]
+    assert not any(_UNREACHABLE in w for w in laps[0]), laps[0]
+    assert not any(_UNREACHABLE in w for w in validate_spec(spec).warnings)
+
+
+def test_an_update_to_a_miss_on_another_build_stays_unreachable(
+    misses: tuple[Path, dict[str, str | None], str], tmp_path: Path
+) -> None:
+    """The carried set is the manifest's: a miss on another build is not restored, so nothing changes there."""
+    spec, expected, _ = misses
+    history = next(key for key, release in expected.items() if release)
+    path = spec / "resolution.csv"
+    path.write_text(path.read_text().replace(f"{history},GRCh38", f"{history},GRCh37"))
+    (spec / "overrides.csv").write_text(
+        _OVERLAY_HEADER
+        + f"resolution.csv,{history},0,source_release,update,dbsnp-157,checked by hand,lead,2026-12-19\n"
+    )
+    result = compile_module(spec, tmp_path / "artifact")
+    assert result.manifest, result.errors
+    assert history not in result.manifest.compilation.resolution_misses
+    assert any(
+        _UNREACHABLE in w and history in w for w in _overlay_findings(result.manifest.compilation.warnings)
+    )
+
+
+def test_an_update_to_a_carried_proxy_miss_is_reachable(
+    misses: tuple[Path, dict[str, str | None], str], tmp_path: Path
+) -> None:
+    """A study's proxy is a carried subject too (RM507 restores its miss), though no locus row names it."""
+    spec, _, _ = misses
+    with (_HFE.parent / "longevity_studies/studies.csv").open() as stream:
+        study = next(row for row in csv.DictReader(stream) if row["proxy_rsid"])
+    with (spec / "studies.csv").open("w", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(study))
+        writer.writeheader()
+        writer.writerow(study)
+    proxy = study["proxy_rsid"]
+    (spec / "resolution.csv").write_text(f"variant_key,rsid,status,source\n{proxy},{proxy},not_found,cache\n")
+    (spec / "overrides.csv").write_text(
+        _OVERLAY_HEADER
+        + f"resolution.csv,{proxy},0,source_release,update,dbsnp-157,checked by hand,lead,2026-12-19\n"
+    )
+    result = compile_module(spec, tmp_path / "artifact")
+    assert result.manifest, result.errors
+    assert proxy in result.manifest.compilation.resolution_misses
+    assert not any(_UNREACHABLE in w for w in _overlay_findings(result.manifest.compilation.warnings))

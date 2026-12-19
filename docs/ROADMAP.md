@@ -2494,8 +2494,8 @@ rows, taking the lexically first recorded release when labels differ. The origin
 optional cells and locus ordinals of such sentinels cannot be reconstructed from this map.
 An explicit reverse onto another build omits the miss. A miss without a history release from
 a source other than `cache` supplies neither diagnosis. The RM137 overlay reachability check
-still treats only positioned resolution targets as surviving, and can report an update to a
-restored miss as unreachable.
+treated only positioned resolution targets as surviving and reported an update to a restored
+miss as unreachable: RM588, built on the `0.13` branch.
 
 
 ## RM509 — five readers still call `LaneResolver.__call__`, so an unreadable lane reads as "no snapshot"
@@ -3619,41 +3619,6 @@ whole.
 **Done when** repair 1's tests hold (they do: `test_a_run_over_the_cap_stops_at_the_page_that_passes_it` and the five beside
 it), and repair 2 is sized.
 
-## RM567 — the HIrisPlex-S skin model cannot be authored: its paper publishes betas and no intercepts
-
-**Severity** low · **Status** open — **a minor, parked on the authors** (filed by the pm 2026-12-15, from D18) · **Owner**
-pm (an outside ask), then whoever authors the module · **Motivating case** the person, 2026-12-15: "make the module
-from HirisplexS (skin, eyes, hair)". The eye, hair and shade models shipped in 0.12's `hirisplex` reference example;
-the skin one could not · *related* RM542 (the table), D17, D18
-
-**The gap, measured.** Walsh S et al., *Global skin colour prediction from DNA*, Hum Genet 2017;136:847-863
-(PMID 28500464, doi:10.1007/s00439-017-1808-5, CC BY) publishes in Table 2 one beta per variant per class for 36
-variants over five classes (very pale, pale, intermediate, dark, dark-black), and in Table 1 each variant's
-coefficient in the fitted glm. It publishes **no intercepts**: §"To describe the final model chosen, the α and β for
-each SNP were derived from the full set of 1423 individuals" states that they exist and prints only the β. Its two
-supplementary files (read 2026-12-15, openly served) are the sample breakdown and the Fitzpatrick scale, neither
-carrying parameters. Chaitanya 2018 (PMID 29753263) cites the model as "Walsh et al., in preparation" and its own
-supplements carry predicted probabilities only. The Erasmus MC webtool computes skin server-side and publishes
-nothing; its manual reserves all rights and names European patent EP2195448 (Google Patents: active to 2027-08-20).
-
-**Corrected 2026-12-15: the printed betas are not the model's own either.** Table 2's footnote says each class "is
-measured as Very Pale versus the rest, Pale versus the rest", and so on, and its caption says "binomial prediction
-categories": five separate one-against-the-rest fits, each with its own p-value. The prediction model is one
-multinomial logistic regression over five classes, which has four sets of coefficients against a reference class. So
-intercepts alone would not complete Table 2 (the reading D18 and this entry first gave); the whole parameter table is
-missing.
-
-**Why nothing here can close it.** The multinomial model cannot be evaluated without its own intercepts and
-coefficients, and no term in `model_terms.csv` may be invented. Fitting them to the webtool's answers would publish numbers no paper states, from a tool whose manual forbids reproduction,
-and against a database larger than any publication describes — so that route is refused, not merely unused.
-
-**The ask, and its gate.** The pm writes to the corresponding authors (walshsus@iupui.edu, m.kayser@erasmusmc.nl,
-the addresses the paper prints) for the final multinomial model's parameter table (the reference class, and for each
-other class its intercept and 36 coefficients, with the allele counted), with permission to carry it in an open module.
-The letter is the person's to approve and send. It unparks when they answer, or when any publication prints that table. Nothing
-in this repository can satisfy the gate on its own, which is why it is parked on an outside party rather than
-scheduled.
-
 ## RM568 — a score that weights two alleles at one site gets no analytic mean and SD, since their counts depend on each other
 
 **Severity** low · **Status** open — **a minor, parked until a consumer asks** (RM553's residual, filed by the lead
@@ -3917,7 +3882,7 @@ named by the existing code with a sentence of its own: the term is kept, its all
 
 ## RM577 — a `resolution.csv` row whose key is spelled `RS…` places nothing, and reverse drops it
 
-**Severity** medium · **Status** open — **a patch, proposed** (RM539's residuals, the lead, 2026-12-19) · **Owner** compiler (`compiler/subjects.py`, the resolution reader, `compiler/reverse.py`) · *related* RM539, RM543, RM545
+**Severity** medium · **Status** open — **a patch, decided** (RM539's residuals, the lead, 2026-12-19; sized by the pm the same day) · **Owner** compiler (`compiler/subjects.py`, the resolution reader, `compiler/reverse.py`) · *related* RM539, RM543, RM545
 
 Reproduced on `build/013-rm539` (2026-12-16) from `reference_examples/apoe_klvs_meta`: with the resolution row's `variant_key` written
 `RS10455872` for the variant `rs10455872`, validate says "rs10455872: not in the resolution table, position remains unset" and the
@@ -3929,9 +3894,13 @@ not comparable on the second lap (its strict expected failure `test_reverse_keep
 checks, reverse) sees one spelling; the authored cell stays verbatim for reverse. Tests: an `RS…` key places the row, reverse writes it back,
 and RM539's expected failure passes (remove its `xfail`).
 
+**Sized (the pm, 2026-12-19): a patch on `main`, as directed.** A module carrying such a key gains a position it should have had, so
+its derived cells move: that is a corrected derivation (Principle 3), declared in the patch's derivation record, never silent. It
+rides the first patch after 0.12 if it is green when that patch is cut, and never holds it.
+
 ## RM578 — a placement filed only under a study's rsID reaches RM539's join but not the orphan check, the weights' `effect_unit` or reverse
 
-**Severity** medium · **Status** open — **a patch, proposed** (RM539's residuals, the lead, 2026-12-19) · **Owner** compiler (`table_checks._cross_validate_studies`, `parquets` weights study join, `reverse`) · *related* RM539, RM332
+**Severity** medium · **Status** open — **a patch, decided** (RM539's residuals, the lead, 2026-12-19; sized by the pm the same day) · **Owner** compiler (`table_checks._cross_validate_studies`, `parquets` weights study join, `reverse`) · *related* RM539, RM332
 
 Reproduced on `build/013-rm539` (2026-12-16) from `reference_examples/apoe_klvs_meta`: the variant authored by coordinate
 (`6:160589086 A>G`), the study by its rsID `rs10455872` with `effect_unit=SD`, and `resolution.csv` placing `rs10455872` at that coordinate.
@@ -3944,14 +3913,320 @@ row (RM539's strict expected failure `test_reverse_keeps_the_placement_used_to_n
 choice of rows to keep (`@roster-is-as-wide-as-the-tables-it-reads`). Tests: the case above in both directions, the `effect_unit` equal to
 the rsID-authored module's, the orphan warning gone, RM539's expected failure passing.
 
+**Sized (the pm, 2026-12-19): a patch on `main`, as directed.** The `effect_unit` that was null is a wrong derived value, so this is a
+corrected derivation (Principle 3): the patch's derivation record declares it, and names the cell that moves. Rides the first patch
+after 0.12 if green at its cut, never holding it.
+
 ## RM579 — beside the error for `resolution.csv` in two places, the compile also says no `resolution.csv` was injected
 
-**Severity** low · **Status** open — **a patch, proposed** (RM539's residuals, the lead, 2026-12-19) · **Owner** compiler (`compiler/resolution_step.py`) · *related* RM539
+**Severity** low · **Status** open — **a patch, decided** (RM539's residuals, the lead, 2026-12-19; sized by the pm the same day) · **Owner** compiler (`compiler/resolution_step.py`) · *related* RM539
 
 Reproduced on `build/013-rm539` (2026-12-16): with `resolution.csv` both at the root and under `derived/`, validate errors "… are the same
 table in two places, and both are present" and also warns "No resolution.csv and no ensembl_cache injected; variants lacking a genomic
 position are left unresolved. Produce a resolution.csv with just-dna-enricher." Two copies were found, so the warning is false and its
 remedy wrong. **Direction.** Withhold `resolution_not_injected` when the read refused on a collision; test both messages.
+
+**Sized (the pm, 2026-12-19): a patch on `main`, as directed.** The compile already refuses; only a false warning beside the refusal
+goes. Any patch after 0.12 may take it.
+
+## RM580 — `enrich-pgx` counts PharmVar as a second panel on allele function, and PharmVar displays CPIC's
+
+**Severity** medium · **Status** open — **a patch, proposed** (S217, just-module-creator's liaison, 2026-12-19; the text half. the leg's shape is the pm's, three candidates in the entry, none picked) · **Owner** enricher (`pgx.py`, `cli/pass_commands.py`, `docs/ENRICHER.md`) · *related* RM73 (the per-leg tautology skip), `@a-source-recuring-is-not-a-strict-matter`, `@clinsig-never-escalates`
+
+**The claim, and what it rests on.** Six places say PharmVar and CPIC are different expert panels that genuinely disagree
+about some alleles, CPIC assigning a clinical function and PharmVar a molecular one: `pgx.py`'s module docstring (line 20)
+and its RM73 comment (378), `cli/pass_commands.py` 802, `enricher/tests/test_pgx_record_scope.py` 5, and `ENRICHER.md` 330
+and 4535. PharmVar's own CYP2C19 GeneFocus (Botton et al., *Clin Pharmacol Ther* 2021, PMID 32602114, PMC7769975, section
+"CYP2C19 Allele function"; read 2026-12-19) says otherwise, verbatim: "PharmVar displays CPIC allele clinical function, using
+respective CPIC terms (increased, normal, decreased or no function or uncertain or unknown function. Alleles that have not
+been assigned function by CPIC are shown 'not available'."
+
+**Measured**, offline on this machine's snapshots (PharmVar built 2026-09-03, CPIC 2026-09-02), both sides read through
+`cpic.map_function_status`: by name, 528 alleles join across nine genes, 436 with a function stated on both sides, **all 436
+equal**; the other 92 are PharmVar's "function not assigned" where CPIC states nothing. PharmVar states a function for 83
+alleles no CPIC name matches, all DPYD, because PharmVar names DPYD's alleles by rsID and CPIC by HGVS: joined by their
+defining variants (position and alternate allele), 81 meet a CPIC allele and **all 81 are equal**, 2 meet none. So 517
+comparable alleles, none differs. The reporter measured the same over two snapshots three months apart. The scope is these
+releases: a release lag between the two can still differ, and that is the only way the PharmVar leg can.
+
+**What it costs.** On a module drafted from CPIC, RM73 skips the CPIC leg as a tautology and keeps PharmVar's as an
+independent check, which is the same copied value; an edited cell reports the same difference twice, once per leg (the
+reporter's CYP2C19 `*17`, reproduced 2026-12-19).
+
+**The text half (this patch).** The six places say what PharmVar publishes, with the GeneFocus citation, and that the
+PharmVar leg can differ from CPIC's only by release. A text change only; built with the leg's shape if the pm sizes both
+together, since the comments sit on the code the shape changes.
+
+**Open for the pm, a question the text half raises: the `strict` exception's ground.** The module docstring makes the
+function check warn in both modes **because** the two panels disagree. That reason is gone. Either the exception stands on
+another ground (CPIC re-grades between releases, and a re-curation is not a `strict` matter, `@a-source-recuring-is-not-a-strict-matter`),
+said in its place, or the check escalates under `strict` like other checks. This item changes no severity.
+
+**The leg's shape: three candidates, none picked.**
+
+1. **Skip PharmVar's leg whenever CPIC's is a tautology.** `_tautology_note` cannot say it as written: it keys on the licence
+   row naming the release this leg reads, and PharmVar's dataset label is never a CPIC release. And PharmVar may display a
+   later CPIC release than the one the module was drafted from, so its leg is the only one that can catch a CPIC re-grade since
+   drafting; skipping it throws that away.
+2. **Keep both legs; one finding where they state the same value**, naming CPIC as the source and PharmVar as where it was also
+   displayed. Nothing in either snapshot records that PharmVar's value is CPIC's (it is in PharmVar's prose only), so the merge
+   rests on a fact the code would assert rather than read; and a release lag gives two different values, two findings again.
+3. **Read PharmVar's function only as a currency check of CPIC's**: compared against CPIC's own value, never against the
+   authored cell, and reported as "PharmVar displays a different CPIC function" when they differ. The cleanest reading of the
+   GeneFocus, and the largest change: a PharmVar-only run (CPIC unreachable, a PharmVar key or snapshot present) loses its only
+   function source, and what the `pharmvar` licence row's presence means in `sources.csv` changes.
+
+PharmVar's DPYD leg matches no authored DPYD name in any candidate (rsID against HGVS names); whether it should read DPYD by
+variant is part of the same question.
+
+## RM581 — `enrich-pgx` reads PharmVar's "function not assigned" as a function, so an allele no panel grades is a certain conflict
+
+**Severity** medium · **Status** open — **a patch, proposed** (S218, just-module-creator's liaison, 2026-12-19) · **Owner** enricher (`pgx._read_pharmvar`) · *related* RM580 (the same reader, the same leg), `@two-vocabularies-that-do-not-meet-withhold`, `@a-withhold-cannot-be-delegated-to-a-default-that-is-a-definite-answer`
+
+**The defect, reproduced.** Offline on `main` (0.12.0's code), 2026-12-19, against this machine's PharmVar and CPIC
+snapshots (built 2026-09-03 and 2026-09-02): the reporter's one-row modules `CYP3A4 *22 decreased_function` and
+`CYP4F2 *3 decreased_function` each come back with `compared 1` and one conflict, `pharmvar says 'function_not_assigned'`.
+`_read_pharmvar` lowercases PharmVar's word and replaces spaces, and maps only an empty string to `None`, so PharmVar's
+spelling of an absence reaches `_compare` as a value. `function_not_assigned` is no `VALID_FUNCTION_STATUS` member, so no
+authored cell can equal it: every ungraded allele is a certain conflict and is counted as compared. The CPIC leg reads
+through `cpic.map_function_status`, a closed map whose unknown words give `None`, and is silent on the same allele, which is
+what `_compare`'s docstring promises for both ("Silence where either is unknown").
+
+Measured over the whole PharmVar snapshot (1,173 core alleles, 15 genes), its `function` words: `function not assigned` 654,
+`uncertain function` 152, `no function` 119, `decreased function` 108, `normal function` 85, `unknown function` 49,
+`increased function` 6. Six genes have no allele with a stated function (CYP1A2, CYP2A6, CYP2A13, CYP2C8, CYP3A4, CYP4F2),
+so for those six every authored claim is a conflict today. PharmVar's own CYP2C19 GeneFocus (PMID 32602114, section "CYP2C19
+Allele function") spells the same absence "not available" on its pages.
+
+**The repair.** Read PharmVar's `function` through a closed map, as the CPIC leg does: the six stated words map to their
+members, and PharmVar's absence (`function not assigned`, and `not available` in case the API ever returns the page's
+spelling) maps to `None` silently. Any other word is one the check cannot hold: it withholds that allele (`None`) and says
+so through `_read_pharmvar`'s `notes` return, which is always `[]` today, aggregated by word with a count, never one line per
+allele. A stated absence and an unreadable word are different outcomes and stay apart.
+
+**Tests.** The one-row CYP3A4 module reads `compared 0`, no conflict, and its record says nothing was compared (never a clean
+pass: `@tautology-zero`); a module naming one graded and one ungraded allele compares one; an unknown word gives the
+aggregated note and no conflict. Red on the old code.
+
+**A corrected derivation** (Principle 3): it changes what `verification.json` and `manifest.verification` say about a module
+that names an ungraded allele (one fewer finding, one fewer compared). The patch's derivation record declares it, as RM569's
+does. Nothing authored moves.
+
+## RM582 — `enrich-pgx` cannot match an HGVS-named allele `pgx_draft` wrote, because the CPIC reader keys on CPIC's spelling
+
+**Severity** medium · **Status** open — **a patch, proposed** (S216, just-module-creator's liaison, 2026-12-19) · **Owner** enricher (`pgx._compare`, `pgx._read_cpic`; the name translation in `pgx_draft._draft_name`) · *related* RM253 (the drafter's HGVS names)
+
+**The defect, reproduced.** Offline on `main` (0.12.0's code), 2026-12-19, against this machine's CPIC snapshot (built
+2026-09-02): the reporter's `dpyd_as_drafted.csv` (four DPYD rows as `pgx_draft` writes them) comes back `compared 2` with
+both snapshot legs answering. The two rows whose CPIC name carries a parenthetical label are never compared. `_draft_name`
+writes CPIC's `c.1905+1G>A (*2A)` as `c.1905+1G>A(*2A)` (spaces dropped, `&` for the comma between variants, RM253), and its
+docstring promises a fixed point so that "a name read back out of a module is found"; the drafter keeps that promise in its
+own filters (`pgx_draft.py` 401 and 638 key both sides through `_draft_name(x) or x`), but `pgx._read_cpic` keys on CPIC's
+spelling and `_compare` looks the authored name up as written. Measured over the whole snapshot: the drafter rewrites 14 CPIC
+names, all DPYD, all graded, and none of the 14 can be checked. The run's sentence then reads "none differs" while
+`verification.json`'s `detail` alone says some claims named no allele an authority states.
+
+**The repair: the reader, not the drafter.** Key both sides of `_compare` through the drafter's translation, `_draft_name(x)
+or x`, so a drafted name, CPIC's own spelling and an author's hand spelling of either meet. The translation moves to a home
+both modules import (`cpic_notation`, beside the HGVS helpers), since `pgx` would otherwise import a private name; `pgx_draft`
+does not import `pgx`, so there is no cycle either way. Changing the drafter to write CPIC's spelling instead is refused:
+CPIC's comma between variants would split any multi-valued cell, which is why RM253 writes `&` and drops the spaces (the
+maintainer's choice of the full name), and every module already drafted carries the written name, so a re-draft would stop
+matching it.
+
+**Tests.** Set equality: every name the drafter writes from the snapshot (computed at run time, not the count above) is found
+by the CPIC leg. The reporter's edited cell (`c.1905+1G>A(*2A)` set to `normal_function`, CPIC's `no_function`) becomes a
+conflict. An authored name spelled with CPIC's space matches as well. Red on the old code.
+
+**A corrected derivation** (Principle 3): a drafted DPYD module's `verification.json` and `manifest.verification` gain the
+14 names' comparisons. The patch's derivation record declares it, as RM569's does. Nothing authored moves.
+
+**Not this item**: PharmVar names DPYD's alleles by rsID (`rs…`), CPIC by HGVS, so the PharmVar leg matches no drafted DPYD
+name either way. RM580 records that measurement; whether the leg should read DPYD at all is its question.
+
+## RM583 — a cache lane names its declared-use gate (`terms`) but not its licence, so a host serving the lane cannot state one
+
+**Severity** medium · **Status** open — **a minor, proposed** (S219, just-dna-registry's correspondence seat, 2026-12-19; the shape is the pm's, two candidates in the entry, none picked) · **Owner** enricher (`caches.CacheLane`, `caches.LaneStatus`, the snapshot builders, `docs/CACHE_SURFACE.md`) · *related* RM178 (the four published snapshots with no `LICENSE.txt`), RM437 (`snapshot_group_terms`), RM163 (`@a-hosts-terms-are-not-its-contents-terms`)
+
+**The gap, reproduced.** On `main` (0.12.0's code), 2026-12-19: twelve lanes of `CACHE_LANES` have `terms=None`
+(`ensembl`, `ensembl_rsid_index`, `clinvar`, `constraint`, `civic`, `strchive`, `mitomap`, `mitomap_miss`, `mane`, `acmg`,
+`opentargets`, `clinvar_gkm`). That is correct for what the field is: the code reads `lane.terms` only to call
+`check_declared_use` (`caches.py` 1976 and 2081, `cli/cache_commands.py` 359 and 840), and the `mitomap` and `clinvar_gkm`
+lanes' comments say why a licence that refuses no declaration leaves it `None`. But a host serving a lane (the registry's
+`GET /lanes/{lane}` and `POST /lanes/{lane}/{table}`) has nothing else to read: no lane field names the licence, so a
+MITOMAP row served through it cannot say "CC BY 3.0, attribution required" (`MITOMAP_TERMS`) apart from "none stated".
+
+**The two joins that exist, measured from the registries, and why neither answers it.**
+
+- `DerivedProducer.release_lanes` pairs a source with six of the twelve (`clinvar`, `clinvar_gkm`, `constraint`, `ensembl`,
+  `opentargets`, `strchive`), computed over `DERIVED_PRODUCERS`. It says which licence row a **pass** writes, and is silent
+  on a lane no pass reads: `acmg`, `civic` (kept out on purpose, `LANES_READ_WITHOUT_A_LICENCE_ROW`), `ensembl_rsid_index`,
+  `mane`, `mitomap`, `mitomap_miss`.
+- `SnapshotRelease.license` is written by four builders of the twelve (`civic_build`, `clinvar_gkm_build`,
+  `opentargets_build`, `strchive_build`; `ipd_imgt_hla_build` too, a lane with `terms`). `LaneStatus` carries `release` and
+  `release_unreadable` and no licence, so even a filled `release.json` does not reach a host through the status a lane
+  reports.
+
+**Our own half.** `CacheLane.terms` is the one field of the class with no `#:` comment; "the gate, not the licence" lives in
+two lane comments only, which is where the registry read it. `docs/CACHE_SURFACE.md`'s field table now says `None` is no
+statement about terms (the triage pass of S219); the source comment is package code, so it lands with this item.
+
+**Candidates, each with where it falls short.**
+
+1. **A `CacheLane` field naming the licence** (the reporter's ask): the `TERMS_BY_SOURCE` key(s) or the `SourceTerms`, and
+   a reason stated iff there is none, with the biconditional guard `unpublished` and `unbuilt` use; checked against
+   `release_lanes` wherever both name one. Additive on a dataclass a consumer reads, so a minor. Short: it is a hand-kept
+   declaration beside the bytes, so a source that changes its licence changes it in a release nobody re-reads here; and it
+   needs three shapes the reporter lists: several licences (`mitomap_miss`'s two parents, `ensembl_rsid_index` inheriting
+   `ensembl`), per group (`ensembl`'s groups carry their own licensors, RM437), and a notice with no licence (`mane`,
+   `MANE_TERMS.license` is `None`; `acmg`, which has no constant at all and whose lane says nothing grants redistribution).
+2. **Every builder fills `SnapshotRelease.license`, and `LaneStatus` carries it** (the reporter's alternative). It adds no
+   lane field and reads the terms from the bytes. Short: it takes effect only after each lane is rebuilt and republished;
+   `LaneStatus` grows a field (a minor either way); and it answers nothing for a derived lane or a lane a host serves live,
+   which the field in (1) still has to.
+
+The two are not exclusive: (2) may be the evidence (1)'s guard checks against. The gate stays `terms`, unchanged, in both.
+
+**What the reporter does meanwhile.** The registry describes `terms` as the gate (its 0.38.6) and states a CC BY lane's
+attribution duty in prose; when a field ships it serves it as `licence` beside `terms` on both lane routes.
+
+## RM584 — strict's unplaced refusal prescribes a cache or no-strict for every unplaced row, one enrich rejected on its alleles included
+
+**Severity** medium · **Status** open — **a patch, proposed** (S220, just-module-creator's liaison, 2026-12-19; a message change under a pinned phrase, so patch or minor is the pm's) · **Owner** compiler (`compiler/resolution_step.unplaced_refusal`; its tests, `docs/COMPILER.md`'s catalogue row, `docs/COMPILING.md`, `features/compiler/mode_ladder.feature`) · *related* RM382 (enrich's own `strict` arm), RM267 (a disputed subject gets no row), RM507 (the history cause after reverse), the `ensembl_cache` shim's 1.0 removal, `@answered-is-not-absent`, `@warning-text-is-api`
+
+**The defect, reproduced.** On `main` (87409fb5, 0.12.0's code), 2026-12-19: `unplaced_refusal` over an rsID-only
+`rs429358 A/G` returns the same sentence with no table (`None`) and with an injected table that has no row for the key,
+"… inject a complete Ensembl reference (ensembl_cache=) or compile without strict." The remedy clause is unconditional.
+The enrich half is RM382's, pinned by `enricher/tests/test_allele_mismatch_is_not_absence.py` and
+`test_a_rejected_answer_is_not_the_chains_last_word.py`: an rsID-only subject whose every answer was rejected gets no row.
+So after `enrich` best-effort and `compile --strict`, the reporter's run, the compiler sees what it sees for an rsID
+nobody asked about, and prescribes for that.
+
+**Enrich's `strict` already says it right.** `enrich --strict` refuses with "were answered only at loci the authored
+genotype cannot host, by every link this run could ask (RM382)" (pinned; INTEGRATION_0_8 § 1.34) and asks for no cache.
+Best-effort writes the mismatch to its warnings only: `verification.json` has no such check and `resolution.csv` no row,
+so nothing recorded reaches the compiler (`@a-recorded-judgement-is-a-fact` has nothing to read here).
+
+**What reaches the aggregate, and what each case's cure is.** Corrected 2026-12-19 the same day (the first list had
+three cases and missed four readings; derived now from the docstring and the enricher's no-row sites):
+
+- **No table read** (`None` at both call sites, `pipeline.py` 517 and `validate.py` 1015): no `resolution.csv` (cure: run
+  `just-dna-enricher enrich`), `--no-resolve` (cure: drop the flag) and a non-GRCh38 build (the table path skips it
+  wholesale; enrich does not cure it). One `None` covers all three, so telling them apart means the call sites pass the
+  reason.
+- **A table read, with a `not_found` row**: the two cause suffixes that exist (absent from the snapshot; history read).
+- **A table read, with no row for the key**: enrich rejected every answer on its alleles (RM382; cure: the genotype),
+  placed it nowhere because its placements disagree (RM267; cure: the conflict), could not reach a link it needed
+  (`@unreachable-not-absent` writes no row; cure: the link or a cache, the opposite of the first), or the row was
+  authored after the enrich run (cure: a fresh run). The compiler cannot tell these four apart: `enrich --strict` names
+  each (the RM382 sentence for the first, "Provide a complete cache" for the third).
+- **A table row the compiler rejects** (`resolution.py`, every locus fails `_hostable_loci`): the variant stays unplaced,
+  and `strict` already refuses it in its own words ("cannot host the authored genotype … fix the genotype or the table");
+  the aggregate should point at that refusal, not restate a remedy.
+
+None is cured by `ensembl_cache=`, which is deprecated and goes at 1.0. Compiling without strict cures none of them: it
+publishes the rows unplaced, a choice an author may make, not a fix.
+
+**Candidates.**
+
+1. **A trace of the mismatch in `resolution.csv`** (the reporter's first): refused as a row or a status.
+   `@answered-is-not-absent` binds both halves: no new `VALID_RESOLUTION_STATUS` member (it is shared with
+   `literature.csv` and `clinical_assertions.csv`), and "do not restore the `not_found` row". A record elsewhere would be
+   a new field, a minor, and this item does not propose one; RM507's manifest field maps `not_found` rows, so it cannot
+   carry a case that has no row.
+2. **The remedy by case, from what the compiler is passed** (the reporter's second, sharpened). Each case above gets its
+   own words: the no-table reasons each name their own cure (the call sites pass which); a table with no row says the
+   enrich run's report states why, names the four readings, and points to `enrich --strict`, which refuses with the
+   reason; a row the compiler rejected points to the locus refusal beside it. Without strict, only to publish the rows
+   unplaced knowingly. One reason per arm, pairwise distinct (`@answered-is-not-absent`'s second lesson), and
+   lap-stable: after reverse the no-row case still has no row, so lap 2's words equal lap 1's; assert it
+   (`@lap-stable-means-a-property-of-the-module`).
+3. **Drop `ensembl_cache=`** (the reporter's third): part of (2).
+
+**Touch points** (`@warning-text-is-api`). The pinned phrase `have unresolved genomic positions after resolution` and the
+code `unresolved_positions` stay. The remedy clause is asserted verbatim at `compiler/tests/test_resolution_table.py`
+453, shown as a run's output in `docs/COMPILING.md` 194 (re-run it), and the catalogue row in `docs/COMPILER.md` describes
+only the cause suffixes, so it gains the case words. Two consumers carry the sentence verbatim: just-module-creator, with a
+blocking line under it, and the registry's `errors`. The release's INTEGRATION note quotes the new wording. Package
+source, so not on `main` before 0.12.0 is on PyPI.
+
+## RM585 — the ClinVar draft's "kept unjudged" warning says the links were drafted, counted before the cap and the PMID check drop some
+
+**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-19, a residual of RM575's build) · **Owner** enricher · *related* RM575, RM495
+
+`draft --gene` from ClinVar warns `N citation link(s) kept unjudged: the citations table gives them no assertion-method role,
+so they were ranked and drafted as before RM495.` N is counted in `_study_rows` at the role filter, before
+`--max-citations` and the nine-digit PMID check. A link the cap or the PMID check then drops is still in N, so the sentence
+says it was drafted when no `studies.csv` row came of it. RM575's `ClinVarDraftResult.unjudged_links` states the same
+count and documents it as "kept at the role filter, before ranking and PMID validation", so the field is honest and the
+sentence is not.
+
+The repair is the sentence's, not the count's: either say "kept at the role filter" (the count unchanged, matching the
+field), or count the links that wrote a row and say that. The warning's text is an API (`@warning-text-is-api`), so the
+phrase a consumer greps stays, and `emitted_texts.py` moves with it.
+
+## RM586 — a recorded `ran(subjects=0)` survives every re-enrich over unchanged bytes, so RM527's `nothing_to_check` reaches only new attestations
+
+**Severity** low · **Status** open — **a minor, proposed** (the lead, 2026-12-19, RM527's residual; the pm sizes it) · **Owner** enricher (`enrich/verification_records`, the record merge) · *related* RM527, C1 of 0.12 review round 1, `@tautology-zero`
+
+**What was seen.** RM527 (on `0.13`) records `clinical_significance` as a `nothing_to_check` skip for a module with no `clin_sig`
+claim, in place of `ran(subjects=0, findings=0)`. The record merge keeps a prior `ran` while the authored bytes still bind, which is
+right for C1's case (a skip must not erase an earlier finding). It also keeps a prior `ran(subjects=0)`, which holds no finding. So a
+re-enrich of an existing no-claim module leaves the tautology zero in place: RM527's build replayed the reference examples offline and
+eleven of the fifteen no-claim examples kept their old `ran(subjects=0)`; only the four whose previous record was absent or a different
+skip moved.
+
+**Direction to size.** Whether a `nothing_to_check` skip may replace a prior `ran` with zero subjects and zero findings, for every
+check or for `clinical_significance` only. Either way it moves those `verification.json` bytes once, so it wants an INTEGRATION line.
+The alternative is to leave it: the old zero goes when the attestation is rebuilt or the authored bytes move.
+
+## RM587 — formalize Hart et al. 2013's eight-SNP rule-based predictor as a module, in place of the HIrisPlex-S skin model
+
+**Severity** low · **Status** open — **a minor, proposed** (the person, 2026-12-19, D21; the pm sizes it) · **Owner** pm (scope), then
+whoever authors the module · **Motivating case** the person, 2026-12-19: "2013 Hart, Croat Med J 8-plex — last model update. This is
+the only open model, rules based. Formalize that instead." · *related* RM567 (superseded by this), RM542 (the `hirisplex` example), D17,
+D18, D21
+
+**The source.** Hart KL et al., *Improved eye- and skin-color prediction based on 8 SNPs*, Croat Med J 2013;54:248-256 (PMID 23771755,
+PMC3694299, doi:10.3325/cmj.2013.54.248), published under **CC BY**. It is a decision tree over eight rsIDs, not a regression: no
+coefficients exist to be missing, which is why it can be authored where the HIrisPlex-S skin model (RM567) could not.
+
+**The question to size first.** Whether today's tables express a rule-based predictor (a tree of genotype conditions ending in a
+class), or it needs a shape `model_terms.csv` does not have. If it does not fit, that is a schema gap to widen additively, and the
+first step is a probe that tries to author it with the tables as they are and records what they lack (`@dogfood-lacks-are-results`).
+
+## RM588 — an overlay update to a history or snapshot miss says no artifact can carry it, though RM507's reverse now restores the row
+
+**Severity** low · **Status** open — **a minor, 0.13** (a residual of RM507, which is on the `0.13` branch and uncut; reproduced
+by the lead 2026-12-19) · **Owner** compiler (`fact_checks.resolution_target_survives`, RM137's predicate) · *related* RM507, RM137, RM362
+
+**What was seen.** RM507 carries each unplaced rsID the table answered `not_found` on the module's build in
+`manifest.compilation.resolution_misses`, and `reverse_module` restores its `resolution.csv` row from it. RM137's predicate
+still reads "surviving" as "positioned": `resolution_target_survives` counts only rows with `chrom` and `start`, and the authored
+coordinates. So an `update` override on such a row gets `overlay_update_target_unreachable`, "no artifact of this module can carry",
+while the reversed `resolution.csv` carries that very row.
+
+**Reproduced** on the `0.13` branch at ddac230b, with RM507's own fixture (two `hfe_hemochromatosis` rsIDs, one history miss and one
+snapshot miss) and one override, `resolution.csv,rs776994377,0,source_release,update,dbsnp-157`: lap 1 and lap 2 both publish the
+unreachable warning for `rs776994377[0]`, and the reversed `resolution.csv` holds `rs776994377` with `source=reversed`,
+`status=not_found`. The two laps agree, so this is a false claim in the text, never a lap instability.
+
+**Direction.** The predicate counts as surviving every subject the artifact restores: the positioned ones as today, and those
+`resolution_misses` would carry (a `not_found` row on the module's build, by the same rule `resolution_misses` is built with, read
+from one function rather than restated). Lap-stable by construction: lap 1 reads the injected row, lap 2 the restored one. A miss on
+another build, or a subject outside the artifact, stays unreachable, as RM507's own residuals keep them. The test is RM507's fixture
+with the override above: no unreachable warning on either lap, and the laps' warnings equal.
+
+**Done when** an update override on a carried miss publishes no `overlay_update_target_unreachable` on either lap, a miss on another
+build still does, and both laps' warnings are equal.
+
+**Built (2026-12-19, on the `0.13` branch, by the lead).** `resolution_target_survives` takes the studies and the module's build and
+counts as surviving every rsID `_resolution_misses` carries, over the module's locus identities and its studies' proxies; both
+callers of `_classify_deferred_overlay_updates` pass the build. Tests in `compiler/tests/test_history_miss_round_trip.py`: a history miss
+reachable on both laps with equal warnings, and in `validate_spec`; a miss on another build still unreachable; a proxy miss reachable
+(red when the proxy half is removed). The first was red on the old code.
+
+**Residuals** none.
 
 # Not format scope
 
@@ -4520,6 +4795,7 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM497** — a scale label for `weight` where one module mixes two | a module authors `weight` on two scales, or its author asks to | **Sound.** A module can mix scales and say so in `weighting.note` with the label unbuilt; just-dna-curation's coronary module did (S176) before withdrawing it (S177). Parked 2026-12-06. |
 | **RM510** — a FASTA read discarded when its proxy was rebuilt mid-run | a run reports it, or the roadmap is empty | **Sound.** A run can meet it with the fix unbuilt; nothing has yet. Parked 2026-12-10. |
 | **RM530** — an empty SPDI writes a dbSNP row with no alleles | eutils serves a build newer than the lane and re-supported ids show the split, a real run writes such a row, or the roadmap is empty | **Sound.** NCBI publishing a new build and a run meeting the arm both happen with the fix unbuilt. Parked 2026-12-12. |
+| **RM568** — an analytic mean and SD for a score weighting two alleles at one site (parked 2026-12-15) | a consumer shows a multi-allelic Catalog score against a reference distribution | **Sound.** Such scores already bind (RM553), so a consumer can meet it with the fix unbuilt. |
 
 **What the sweep did not find, stated so it is not re-run for a while.** No gate anywhere is parked on
 a *consumer report that would have to describe the unbuilt thing* — the `Sn` inbox is a channel
