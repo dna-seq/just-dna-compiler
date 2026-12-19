@@ -41,6 +41,23 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-19 — RM575: ClinVar panel drafts report citation counts by reason (a minor, for 0.13.0)
+
+`ClinVarDraftResult.withheld` counts method-only links, links over the cap and unusable IDs.
+A snapshot without roles leaves the method count unknown. A missing or unreadable table yields
+no counts. `unjudged_links` counts the links that remain eligible despite an unknown role.
+
+## 2026-12-19 — RM522: ClinVar citations record a URL only for a download (a minor, for 0.13.0)
+
+The citations block in `release.json` records null for the URL of a local citations file or
+VCV XML release. Each input keeps its SHA-256 whether supplied locally or downloaded.
+
+## 2026-12-19 — RM521: a damaged ClinVar citations table leaves the panel draft usable (a minor, for 0.13.0)
+
+The optional citation readers raise `ClinVarReferenceUnavailable` when DuckDB or the filesystem
+cannot read the table. `draft-panel` keeps `variants.csv`, writes no studies from that table and
+warns once with the file and the reason. Rerun the draft after restoring the table to add studies.
+
 ## 2026-12-19 — RM531: callers can read the verification notice before reverse (a minor, for 0.13.0)
 
 `reverse_loss_notice` reports which attestation a reverse would drop and where to re-attest

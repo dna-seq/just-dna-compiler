@@ -275,10 +275,10 @@ def clinvar_citations_(
         result = build_citations(
             citations_txt,
             out,
-            source_url=url,
+            source_url=url if source_sha is not None else None,
             source_sha256=source_sha,
             vcv_xml=vcv_xml,
-            vcv_xml_url=vcv_xml_url,
+            vcv_xml_url=vcv_xml_url if download_vcv_xml_ else None,
             vcv_xml_sha256=xml_sha,
         )
     except (ImportError, RuntimeError, OSError) as exc:

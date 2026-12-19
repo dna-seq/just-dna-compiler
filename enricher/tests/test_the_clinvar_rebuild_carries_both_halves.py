@@ -21,7 +21,7 @@ import polars as pl
 import pytest
 from just_dna_enricher import caches
 from just_dna_enricher.caches import CACHE_LANES, RebuildOutcome, RebuildRequest
-from just_dna_enricher.clinvar_build import ClinVarBuildError
+from just_dna_enricher.clinvar_build import DEFAULT_CITATIONS_URL, DEFAULT_VCV_XML_URL, ClinVarBuildError
 from just_dna_enricher.locations import CITATIONS_DIRNAME, RELEASE_FILENAME
 
 FIXTURE = Path(__file__).resolve().parents[2] / "assets" / "clinvar_GRCh38_slice.vcf.gz"
@@ -95,6 +95,9 @@ def test_a_rebuild_produces_the_sidecar_and_a_release_that_describes_it(
     assert set(table.select("variation_id", "pmid").iter_rows()) == pairs
     assert set(table["assertion_method"]) == {"only", "partly", "never", None}
     assert release["citations"]["source_sha256"] == "sha-of-the-fixture"
+    # the rebuild fetched both from ClinVar's defaults, so it names them (RM522)
+    assert release["citations"]["source_url"] == DEFAULT_CITATIONS_URL
+    assert release["citations"]["vcv_xml_url"] == DEFAULT_VCV_XML_URL
     # the count reaches the operator too, since the detail line is all a rebuild run prints
     assert f"{len(pairs)} citation links" in outcome.detail
 

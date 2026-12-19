@@ -130,7 +130,7 @@ def test_build_preserves_sorted_links_bytes_breadth_and_records_the_xml(tmp_path
     counts = Counter(role or "unanswered" for _, _, role in _expected())
     block = json.loads((out / "release.json").read_text())["citations"]
     assert block["assertion_method_counts"] == result.assertion_method_counts == dict(counts)
-    assert block["vcv_xml_url"] == clinvar_build.DEFAULT_VCV_XML_URL
+    assert block["vcv_xml_url"] is None
     assert block["vcv_xml_sha256"] == hashlib.sha256(XML.read_bytes()).hexdigest()
     assert block["vcv_xml_release_date"] == _tree().attrib["ReleaseDate"]
     first = (out / TABLE).read_bytes()
@@ -460,7 +460,8 @@ def test_empty_or_unusable_citations_explain_the_study_gap(
     reason = "kept links wrote no row" if malformed else "ClinVar links no PMID"
     assert f"{reason}: {len(labels)} ({', '.join(labels)})" in warning
     assert any("the id ClinVar filed under PubMed is not a PMID" in w for w in run.warnings) == malformed
-    assert any("no citations table in the snapshot" in w for w in run.warnings) != malformed
+    # the table is on disk in both cases, so neither run may say it is missing
+    assert not any("no citations table in the snapshot" in w for w in run.warnings)
     assert any("kept unjudged" in w for w in run.warnings) == malformed
     assert not any("method-only citation link(s)" in w for w in run.warnings)
 
