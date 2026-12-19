@@ -1331,8 +1331,11 @@ Four rules, and the last two are what separate it from the naive repair:
   inject-only doctrine (report, never repair), and it also makes the fill idempotent.
 - **Fill from exactly one locus, or from none.** One usable locus fills. Several are filtered by
   `hosting_verdict` against whatever allele the row states — a `genotype` on a pharm row, the defining
-  `allele` on a haplotype junction, nothing at all on a heteroplasmy band. If that leaves one, it
-  fills; otherwise the row stays unplaced and the joinability line says so. There is deliberately **no
+  `allele` on a haplotype junction or the `effect_allele` on a score term. A heteroplasmy band
+  states no allele. If several candidates still host the stated allele at a mirrored insertion and
+  deletion, the fill uses RM449's second witness (RM536, 0.13). It fills only when a single locus
+  remains across all sites. With both mirror spellings witnessed, neither witnessed, or another
+  candidate at a paralog, the row stays unplaced and the joinability line counts it. There is deliberately **no
   expansion**: multiplying a pharm annotation's `(variant_key, drug, genotype, …)` key across loci the
   author never named is not the same operation as expanding a `variants.csv` row.
 - **A row whose own coordinate contradicts the table is left exactly as authored**, and the
@@ -1355,6 +1358,13 @@ Four rules, and the last two are what separate it from the naive repair:
 - **Rows are mutated in place and their identity is frozen first.** Each positional model stamps
   `variant_key` and `authored_ident` at load, from the authored columns only, so filling cannot re-key
   a row.
+
+`PositionalFill.mirrored` records the rows filled by the witness. Validation and compilation
+report one finding per affected table, with the total and examples naming the site and spellings.
+For a pharm or haplotype row the filled REF and ALTs also select the recorded `vrs_id` and
+`vrs_spec`. A score term keeps its authored ALTs, so an absent ALT leaves its VRS cells empty.
+The parquet retains both injected spellings for reverse in `resolution_loci` under the authored
+key. The reference's `rsid_alternates` and `rsid_current` remain outside that record.
 
 **Three columns made it possible, all parquet-only.** `variant_key` (materialized so a consumer can
 join a PGx row to `weights.parquet` without re-implementing the precedence rule), `authored_ident`
@@ -2381,6 +2391,7 @@ At a mirrored site the code for a sentence depends on what it reports (RM460, 0.
 | `rsid_genotype_reads_as_two_events` | “opposite events spelled with the same strings” when narrowed to the witnessed spelling. When both are kept, the sentence says “a second source places both under this rsID”, “placed neither as the same event”, “no second source was asked” or “could not decide whether either is the same event”. |
 | `rsid_genotype_reads_as_two_events` | “which picks that event” when an authored coordinate claims a spelling, whether the rsID row keeps a position or, every spelling claimed, stays unpositioned. |
 | `rsid_genotype_reads_as_two_events` | When genotypes at one site have different fills, the sentence lists each genotype’s outcome in order. For example, “rs1057516393: at 11:108256251, where an insertion and a deletion share allele spellings, C/CT fills C>CT and is not filled on 11:108256251:CT:C because the module authors that coordinate row with the same genotype, which picks that event, CT/CT fills C>CT, CT>C (RM449)”. A genotype with no remaining spelling reads “fills no spelling”. |
+| `rsid_genotype_reads_as_two_events` | “placed by the second source at a mirrored site” counts positional rows per table. Each example names the row’s allele, the position, the spelling used for the fill and the spelling omitted. |
 | `rsid_no_hosting_locus` | “position remains unset” when every candidate locus contradicts the row's genotype. |
 | `rsid_expanded_to_multiple_loci` | “expanded to” counts the separate finding about actual row expansion. A site narrowed to one locus has only the mirrored-site finding. |
 

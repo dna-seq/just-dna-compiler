@@ -1,0 +1,213 @@
+"""RM536. An allele-bearing positional row can use the second witness at the CFTR mirror."""
+
+import csv
+from pathlib import Path
+
+import polars as pl
+import pytest
+from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
+from just_dna_compiler.compiler.reverse import reconstructed_projection
+from just_dna_format.resolution import authored_coordinate_key
+from just_dna_format.vrs import VRS_SPEC_VERSION
+
+from compiler.tests.test_a_mirrored_indel_genotype_names_one_event import _RES_HEADER, _YAML, _locus
+
+_RSID = "rs113993960"
+_SITE = ("7", 117559590)
+_GENOTYPES = ("CTT/CTT", "A/ATCT", "A/A", "ATCT/ATCT")
+_CODE = "rsid_genotype_reads_as_two_events"
+_PHRASE = "placed by the second source at a mirrored site"
+# Minted against the recorded GRCh38 window in assets/grch38_rm518_cftr_window.json.
+_IDS = {"ATCT": "ga4gh:VA.1XMYiWeH-zAzuRLwPcJGQaQ1MHV5Sf0n", "A": "ga4gh:VA.aO4jof9SOHIHVkT3r8wsu1_BKpVBJCmp"}
+
+
+def _write(path: Path, rows: list[dict[str, str]]) -> None:
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.DictWriter(stream, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def _read(path: Path) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8") as stream:
+        return list(csv.DictReader(stream))
+
+
+def _spec(root: Path, deletion: str = "same_event", duplication: str = "unplaced") -> Path:
+    spec = root / "spec"
+    spec.mkdir()
+    (spec / "module_spec.yaml").write_text(_YAML, encoding="utf-8")
+    chrom, start = _SITE
+    loci = _locus(_RSID, 0, start, "ATCT", "A", deletion, chrom)
+    loci += _locus(_RSID, 1, start, "A", "ATCT", duplication, chrom)
+    rows = list(csv.DictReader((_RES_HEADER + loci).splitlines()))
+    for row in rows:
+        row.update(vrs_id=_IDS[row["ref"]], vrs_spec=VRS_SPEC_VERSION)
+    _write(spec / "resolution.csv", rows)
+    _write(
+        spec / "pharm_variants.csv",
+        [
+            {"rsid": _RSID, "gene": "CFTR", "genotype": gt, "drug": "ivacaftor", "conclusion": "response"}
+            for gt in _GENOTYPES
+        ],
+    )
+    return spec
+
+
+@pytest.mark.parametrize("deletion,duplication", [("same_event", "unplaced"), ("unplaced", "same_event")])
+def test_witness_fills_the_recorded_identity(tmp_path: Path, deletion: str, duplication: str) -> None:
+    spec = _spec(tmp_path, deletion, duplication)
+    (locus,) = [r for r in _read(spec / "resolution.csv") if r["placement_verdict"] == "same_event"]
+    out = tmp_path / "out"
+    result = compile_module(spec, out, strict=True)
+    assert result.success and result.manifest, result.errors
+    frame = pl.read_parquet(out / "pharm_variants.parquet")
+    columns = ["rsid", "variant_key", "chrom", "start", "ref", "alts", "vrs_id", "vrs_spec"]
+    expected = tuple(int(locus[c]) if c == "start" else locus[c] for c in columns)
+    assert set(frame.select("genotype", *columns).iter_rows()) == {(gt, *expected) for gt in _GENOTYPES}
+    assert frame["authored_ident"].to_list() == [["rsid"]] * len(_GENOTYPES)
+    assert result.manifest.compilation.positional_rows_placed == len(_GENOTYPES)
+
+
+def test_validation_and_manifest_report_the_same_choices_once_per_table(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    validation = validate_spec(spec, strict=True)
+    result = compile_module(spec, tmp_path / "out", strict=True)
+    assert validation.valid and result.success and result.manifest, (validation.errors, result.errors)
+    compilation = result.manifest.compilation
+    (warning,) = [w for w in validation.warnings if _PHRASE in w]
+    assert [w for w in compilation.warnings if _PHRASE in w] == [warning]
+    assert f"pharm_variants.csv: {len(_GENOTYPES)} row(s) {_PHRASE}" in warning
+    assert _RSID in warning and "7:117559590" in warning
+    assert "filled from ATCT>A" in warning and "omitted A>ATCT" in warning
+    assert all(gt in warning for gt in _GENOTYPES[:3]) and _GENOTYPES[-1] not in warning
+    assert "(+1 more)" in warning
+    assert validation.warnings_summary[_CODE] == compilation.warnings_summary[_CODE] == 1
+    assert compilation.positional_rows_placed == len(_GENOTYPES)
+    assert "positional_rows_unjoinable" not in validation.warnings_summary
+
+
+@pytest.mark.parametrize("verdict", ["unplaced", "same_event", "undecided", ""])
+def test_without_a_unique_witness_joinability_counts_every_row(tmp_path: Path, verdict: str) -> None:
+    spec = _spec(tmp_path, verdict, verdict)
+    _assert_unplaced(spec, tmp_path / "out")
+
+
+def _assert_unplaced(spec: Path, out: Path) -> None:
+    result = compile_module(spec, out, strict=True)
+    assert result.success and result.manifest, result.errors
+    rows = pl.read_parquet(out / "pharm_variants.parquet")
+    assert set(rows.select("genotype", "chrom", "start", "ref", "alts", "vrs_id").iter_rows()) == {
+        (gt, None, None, None, None, None) for gt in _GENOTYPES
+    }
+    assert result.manifest.compilation.positional_rows_placed == 0
+    assert _CODE not in result.warnings_summary
+    (warning,) = [w for w in result.warnings if "have no chrom+start" in w]
+    assert f"{len(_GENOTYPES)} of {len(_GENOTYPES)} row(s) have no chrom+start" in warning
+
+
+@pytest.mark.parametrize("keep_mirror", [False, True], ids=["no-mirror", "mirror-and-paralog"])
+def test_another_site_keeps_the_choice_open(tmp_path: Path, keep_mirror: bool) -> None:
+    spec = _spec(tmp_path)
+    loci = _read(spec / "resolution.csv")
+    other = dict(loci[1], chrom="8", locus_index="2", vrs_id="", vrs_spec="")
+    _write(spec / "resolution.csv", (loci if keep_mirror else loci[:1]) + [other])
+    _assert_unplaced(spec, tmp_path / "out")
+
+
+def test_an_authored_duplication_is_checked_before_the_fill(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    _, duplication = _read(spec / "resolution.csv")
+    row = _read(spec / "pharm_variants.csv")[0]
+    _write(spec / "pharm_variants.csv", [{**row, **{k: duplication[k] for k in ("chrom", "start", "ref")}}])
+    out = tmp_path / "out"
+    result = compile_module(spec, out, strict=True)
+    assert result.success, result.errors
+    frame = pl.read_parquet(out / "pharm_variants.parquet")
+    assert frame.select("chrom", "start", "ref", "alts", "vrs_id").row(0) == (*_SITE, "A", None, None)
+    assert result.warnings_summary.get("positional_identity_contradicted") == 1
+    assert _CODE not in result.warnings_summary
+
+
+def test_a_judged_respelling_fills_only_the_missing_contig(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    start = _SITE[1] + 1  # the right-shifted F508del, 7:117559591 TCTT>T
+    row = _read(spec / "pharm_variants.csv")[0]
+    _write(spec / "pharm_variants.csv", [dict(row, start=str(start), ref="TCTT")])
+    deletion, duplication = _read(spec / "resolution.csv")
+    deletion.update(
+        authored_event="same_event", judged_coordinate=authored_coordinate_key(None, start, "TCTT")
+    )
+    _write(spec / "resolution.csv", [deletion, duplication])
+    out = tmp_path / "out"
+    result = compile_module(spec, out, strict=True)
+    assert result.success and result.manifest, result.errors
+    frame = pl.read_parquet(out / "pharm_variants.parquet")
+    assert frame.select("chrom", "start", "ref", "alts", "vrs_id").row(0) == (
+        _SITE[0],
+        start,
+        "TCTT",
+        None,
+        None,
+    )
+    assert result.manifest.compilation.positional_rows_placed == 1
+    assert result.warnings_summary[_CODE] == 1
+
+
+def test_haplotype_and_score_state_an_allele_heteroplasmy_does_not(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    _write(spec / "haplotypes.csv", [{"haplotype_name": "F508del", "rsid": _RSID, "allele": "A"}])
+    _write(
+        spec / "model_terms.csv", [{"model": "cftr", "rsid": _RSID, "effect_allele": "A", "coefficient": "1"}]
+    )
+    _write(spec / "meta.csv", [{"members": "model_terms[model=cftr]", "link": "identity"}])
+    _write(
+        spec / "heteroplasmy.csv",
+        [
+            {
+                "gene": "CFTR",
+                "rsid": _RSID,
+                "reference_sequence": "NC_000007.14",
+                "measure_min": "0",
+                "measure_max": "1",
+                "conclusion": "fraction",
+            }
+        ],
+    )
+    out = tmp_path / "out"
+    result = compile_module(spec, out, strict=True)
+    assert result.success and result.manifest, result.errors
+    expected = {
+        "haplotypes": (*_SITE, "ATCT", "A", _IDS["ATCT"]),
+        "model_terms": (*_SITE, "ATCT", None, None),
+        "heteroplasmy": (None, None, None, None, None),
+    }
+    assert {
+        name: pl.read_parquet(out / f"{name}.parquet")
+        .select("chrom", "start", "ref", "alts", "vrs_id")
+        .row(0)
+        for name in expected
+    } == expected
+    placed_tables = {"haplotypes.csv", "pharm_variants.csv", "model_terms.csv"}
+    assert {w.split(":")[0] for w in result.warnings if _PHRASE in w} == placed_tables
+    assert result.warnings_summary[_CODE] == len(placed_tables)
+    assert result.manifest.compilation.positional_rows_placed == sum(
+        len(_read(spec / t)) for t in placed_tables
+    )
+
+
+def test_placed_rows_reverse_to_the_authored_cells_and_recompile_identically(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    out = tmp_path / "out"
+    first = compile_module(spec, out, strict=True)
+    assert first.success and first.manifest, first.errors
+    assert first.manifest.compilation.positional_rows_placed == len(_GENOTYPES)
+    back = reverse_module(out, tmp_path / "back")
+    original = _read(spec / "pharm_variants.csv")
+    assert [{k: v for k, v in r.items() if v} for r in _read(back / "pharm_variants.csv")] == original
+    for source, dest in ((spec, "again"), (back, "lap")):
+        result = compile_module(source, tmp_path / dest, strict=True)
+        assert result.success and result.manifest, result.errors
+        assert result.manifest.artifact.digest == first.manifest.artifact.digest
+        assert result.manifest.content_signature == first.manifest.content_signature
+        assert reconstructed_projection(result.manifest) == reconstructed_projection(first.manifest)
