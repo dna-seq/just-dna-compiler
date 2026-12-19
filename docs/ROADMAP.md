@@ -2619,6 +2619,15 @@ authored coordinate row is the remedy.
 **Direction.** Decide the wording (the frame is pinned in the compiler warning catalogue, `@warning-text-is-api`), then
 pin the whole sentence in validation and the manifest as RM481's test does.
 
+**Built (2026-12-19, on the `0.13` branch, by the lead).** The wording decided: after the per-genotype list, one
+clause names every genotype still filled on both events (`CT/CT is filled on both because …`), with the reason
+the one-genotype sentence gives for the site's placement verdicts and the same remedy, an authored coordinate row.
+The reasons live in one helper, `_placement_reason`, which the one-genotype sentences now read too, byte for byte
+as before. Pinned whole in validation and the manifest for the unasked case, and by phrase for `same_event`,
+`undecided` and `unplaced` (`test_a_mirrored_indel_genotype_names_one_event.py`; all four red on the old code).
+
+**Residuals** none.
+
 ## RM521 — the optional ClinVar citation readers let a `duckdb` error escape the drafter after `variants.csv` is committed
 
 **Severity** low · **Status** open — **a minor, 0.13** (0.12 review round 1, class S3; placed by the pm, 2026-12-11) ·
