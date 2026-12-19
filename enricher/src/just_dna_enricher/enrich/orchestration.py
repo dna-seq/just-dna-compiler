@@ -8,6 +8,7 @@ logic edit, not a move.
 import logging
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from functools import cache
 from pathlib import Path
 from typing import Any, Optional
 
@@ -43,6 +44,7 @@ from just_dna_enricher.civic_citations import check_evidence_status_currency, re
 from just_dna_enricher.civic_refutation import RefutationFinding, compare_refutations
 from just_dna_enricher.clients import LookupClients
 from just_dna_enricher.clinical import (
+    AUTHORITY_ORDER,
     ClinSigComparison,
     ClinSigConflict,
     ConcordanceRecord,
@@ -60,8 +62,10 @@ from just_dna_enricher.concordance import (
     CONCORDANCE_CSV,
     AnsweredCallReport,
     _replace_checked_subjects,
+    _warn_dropped_calls,
     answered_call_notes,
     answered_call_sentences,
+    read_recorded_calls,
     write_concordance_tables,
 )
 from just_dna_enricher.currency import (
@@ -2491,12 +2495,18 @@ def _run_enrichment(
     #
     # Silent on every module with no overlay answers, which is every module today.
     answered_calls: AnsweredCallReport | None = None
+    recorded_calls: list[ClinSigAuthorityCallRow] | None = None
     if verify_clinsig and not no_variant_checks:
+        # One read for both questions put to the previous record, so an unreadable file warns once.
+        read_recorded = cache(read_recorded_calls)
         answered_calls = answered_call_shift(
             spec_dir,
             clin_sig_record.calls if clin_sig_record is not None else None,
             checked_keys=checked_keys,
+            read_recorded=read_recorded,
         )
+        if write and clin_sig_record is not None:
+            recorded_calls = read_recorded(spec_dir)
         for line in answered_call_sentences(answered_calls):
             # Warned in both modes and escalated in neither, with more force than the concordance
             # record itself: nothing here is a disagreement, it is a note that the record an author
@@ -3149,6 +3159,8 @@ def _run_enrichment(
             # above and writes nothing, so a previous run's record survives a run that could not
             # replace it.
             write_concordance_tables(spec_dir, parents, calls, error=EnrichmentError)
+            if recorded_calls:
+                _warn_dropped_calls(recorded_calls, calls, AUTHORITY_ORDER)
         # The attestation (RM45), written once for the whole run — the proof-of-work binds the
         # document, so recording per check would pay it once per check for one guarantee. It goes after
         # `resolution.csv` and before the licence rows for no reason but reading order; the binding is

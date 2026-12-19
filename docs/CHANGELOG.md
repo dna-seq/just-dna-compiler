@@ -48,6 +48,28 @@ the Hub listing for the release its pull recorded. It reports every differing or
 including same-size damage in large shards. With `--repair` it moves differing files aside under
 dated names and prints the pull command that restores them.
 
+## 2026-12-16 — RM539: validate and compile warn when a variant has no study (a minor, for 0.13.0)
+
+A module could supply a study for one variant and leave the rest uncited without hearing about
+them. Both modes now report `variant_without_study` once, with the number of distinct authored
+variants lacking a study and the total checked. A study can name a variant by rsID or position,
+including a placement from the injected resolution table. A citation for the whole module still
+grounds the module. The warning gives its author the count of those citations separately.
+
+## 2026-12-16 — RM536: a witnessed mirrored indel places positional rows (a minor, for 0.13.0)
+
+At CFTR rs113993960, both the deletion and the duplication can host `CTT/CTT`. Recompiling with
+a resolution table that witnesses the deletion now places the pharm row on `7:117559590 ATCT>A`.
+The same rule applies to haplotype alleles and score terms. Validation and compilation name the
+choice once per affected table, and newly positioned rows count toward `positional_rows_placed`.
+
+## 2026-12-16 — RM563: enrich names the hand-written authority calls it drops (a minor, for 0.13.0)
+
+When `enrich` rewrites `clin_sig_authority_calls.csv`, it now warns once if the rewrite drops
+rows from authorities outside the concordance pass’s roster. The warning counts rows by authority,
+names the affected subjects up to the display limit, and points to an `overrides.csv` row against
+`clin_sig_concordance.csv` for the author’s judgement. A scoped run reports only rows it removes.
+
 ## 2026-12-16 — RM556: LitVar coverage asks resolved coordinate loci and reports the rest (a minor, for 0.13.0)
 
 `litvar coverage` now asks for an rsID that `resolution.csv` supplies for an authored
@@ -66,6 +88,20 @@ check after an empty overlap still returns `none` and says the place could not b
 `RsidRecovery.starting_here` lists the dbSNP records at the exact position that did not match the
 given alleles, including when another record matched. `hint recover --json` exposes these records
 and `service_error` alongside the candidates.
+
+## 2026-12-16 — S213 to S215: the refusal of a bound score with no terms has a published phrase (docs and a test only)
+
+A host that validates before it enriches can now tell a bound PGS score whose terms are not fetched yet from any other error: the
+phrase `needs catalog_score_terms.csv rows` is contract, in COMPILER.md under *The refusal the PGS terms pass clears*. It is what
+0.12.0 already says, in both modes. When every error carries it, nothing else that was checked is wrong (S213, just-dna-registry).
+Filed from the same round: RM574, a limit on materializing a large Catalog score and on asking gnomAD about its terms (S214), and
+RM575, the `withheld` counts on `ClinVarDraftResult` (S215).
+
+## 2026-12-16 — RM549: the compiler reference states both limits of a reverse-only copy's rsID record (docs only)
+
+COMPILER.md § reverse now says that a `live` dbSNP answer which reverse left out is judged again offline from the
+dbSNP history snapshot, so that run may warn where the online run did not. The pm accepted it and the edge
+already documented there as limits of the reverse path. No code, artifact or digest moved.
 
 ## 2026-12-16 — `v0.12.0`: format, compiler, enricher 0.12.0 (a minor, the `0.12` branch)
 

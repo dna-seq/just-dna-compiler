@@ -20,6 +20,7 @@ every new closed member of `just-dna-format` and nothing else.
 
 | Closed vocabulary and field binding | New member |
 | --- | --- |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM539) | `variant_without_study` |
 
 ### New members of sets that only the enricher holds
 
@@ -39,3 +40,8 @@ A re-derive or a re-run writes another value where 0.12 wrote one we no longer s
   identified rsID that LitVar answers increases the `literature_coverage` record's `subjects`.
   An rsID already asked counts once. The detail reports any coordinate loci still lacking an
   rsID, and a module with only such loci now records the `unsupported` skip.
+
+- **RM536.** Recompile with the existing `resolution.csv` to place pharm variants, haplotype
+  definitions and score terms whose allele fits a mirrored insertion and deletion when the
+  second source identifies a single remaining locus. Each row that gains a coordinate increases
+  `compilation.positional_rows_placed`. The warning names the filled and omitted spellings.

@@ -1331,8 +1331,11 @@ Four rules, and the last two are what separate it from the naive repair:
   inject-only doctrine (report, never repair), and it also makes the fill idempotent.
 - **Fill from exactly one locus, or from none.** One usable locus fills. Several are filtered by
   `hosting_verdict` against whatever allele the row states — a `genotype` on a pharm row, the defining
-  `allele` on a haplotype junction, nothing at all on a heteroplasmy band. If that leaves one, it
-  fills; otherwise the row stays unplaced and the joinability line says so. There is deliberately **no
+  `allele` on a haplotype junction or the `effect_allele` on a score term. A heteroplasmy band
+  states no allele. If several candidates still host the stated allele at a mirrored insertion and
+  deletion, the fill uses RM449's second witness (RM536, 0.13). It fills only when a single locus
+  remains across all sites. With both mirror spellings witnessed, neither witnessed, or another
+  candidate at a paralog, the row stays unplaced and the joinability line counts it. There is deliberately **no
   expansion**: multiplying a pharm annotation's `(variant_key, drug, genotype, …)` key across loci the
   author never named is not the same operation as expanding a `variants.csv` row.
 - **A row whose own coordinate contradicts the table is left exactly as authored**, and the
@@ -1355,6 +1358,13 @@ Four rules, and the last two are what separate it from the naive repair:
 - **Rows are mutated in place and their identity is frozen first.** Each positional model stamps
   `variant_key` and `authored_ident` at load, from the authored columns only, so filling cannot re-key
   a row.
+
+`PositionalFill.mirrored` records the rows filled by the witness. Validation and compilation
+report one finding per affected table, with the total and examples naming the site and spellings.
+For a pharm or haplotype row the filled REF and ALTs also select the recorded `vrs_id` and
+`vrs_spec`. A score term keeps its authored ALTs, so an absent ALT leaves its VRS cells empty.
+The parquet retains both injected spellings for reverse in `resolution_loci` under the authored
+key. The reference's `rsid_alternates` and `rsid_current` remain outside that record.
 
 **Three columns made it possible, all parquet-only.** `variant_key` (materialized so a consumer can
 join a PGx row to `weights.parquet` without re-implementing the precedence rule), `authored_ident`
@@ -1383,7 +1393,9 @@ round trip. Reverse stamps the key, the module's `genome_build` and `source="rev
 `rsid_alternates` and `rsid_current`. A recorded non-`live` `rsid_status` keeps a positioned locus
 even when its placement can be rebuilt from cells. Every kept locus carries its status and `fetched_at`
 as recorded, so a placed withdrawal replays the same dated warning after reverse (D13, RM547). A
-`live` observation or a fetch date alone lets the cells answer. If another positional row or study
+`live` observation or a fetch date alone lets the cells answer. So where that withheld a `live` answer, an offline
+run over the reversed copy judges the rsID from the dbSNP history snapshot, and may warn where the online run did
+not (RM549, an accepted limit). If another positional row or study
 proxy carries a locus for the same key, reverse can read the observation there. A withdrawal recorded
 only on an unpositioned sibling has no locus of its own to carry that record. A row with null
 `resolution_loci` and no other carrier (or an older parquet without that column) is rebuilt from its
@@ -2277,7 +2289,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
   `bins_ungrounded`, `measure_field_fractional`, `measurement_spans_bins`, `deprecated_bin_modifier`
 - **PGx tables** — `star_allele_undefined`, `diplotype_definitions_identical`,
   `diplotype_phase_ambiguous`
-- **studies and literature** — `study_variant_orphan`, `duplicate_study_citation`,
+- **studies and literature** — `variant_without_study`, `study_variant_orphan`, `duplicate_study_citation`,
   `p_value_encodings_disagree`, `study_effect_allele_not_at_locus`, `phenotype_class_unrecognized`,
   `study_effect_direction_disagrees_with_size`, `paired_field_half_stated`, `citation_not_in_pubmed`,
   `literature_row_uncited`, `quote_counter_stale`, `quoted_article_license_restrictive`
@@ -2381,8 +2393,20 @@ At a mirrored site the code for a sentence depends on what it reports (RM460, 0.
 | `rsid_genotype_reads_as_two_events` | “opposite events spelled with the same strings” when narrowed to the witnessed spelling. When both are kept, the sentence says “a second source places both under this rsID”, “placed neither as the same event”, “no second source was asked” or “could not decide whether either is the same event”. |
 | `rsid_genotype_reads_as_two_events` | “which picks that event” when an authored coordinate claims a spelling, whether the rsID row keeps a position or, every spelling claimed, stays unpositioned. |
 | `rsid_genotype_reads_as_two_events` | When genotypes at one site have different fills, the sentence lists each genotype’s outcome in order. For example, “rs1057516393: at 11:108256251, where an insertion and a deletion share allele spellings, C/CT fills C>CT and is not filled on 11:108256251:CT:C because the module authors that coordinate row with the same genotype, which picks that event, CT/CT fills C>CT, CT>C (RM449)”. A genotype with no remaining spelling reads “fills no spelling”. |
+| `rsid_genotype_reads_as_two_events` | “placed by the second source at a mirrored site” counts positional rows per table. Each example names the row’s allele, the position, the spelling used for the fill and the spelling omitted. |
 | `rsid_no_hosting_locus` | “position remains unset” when every candidate locus contradicts the row's genotype. |
 | `rsid_expanded_to_multiple_loci` | “expanded to” counts the separate finding about actual row expansion. A site narrowed to one locus has only the mirrored-site finding. |
+
+**Variants without a study (RM539, 0.13).** `variant_without_study` says “variants have no studies.csv row
+naming them” and gives the count out of the distinct authored `variants.csv` keys the compile keeps, with
+up to three rsIDs or authored coordinates. A genotype expansion counts once. A variant dropped entirely
+under best effort has its own symbolic-allele finding and is absent on reverse.
+A study names a variant by its lead rsID or by a shared `chrom:start:ref`, across the placements the injected
+table supplies on the active build. This includes other ALTs at the same position and reference allele.
+A proxy names a different subject. Both modes report the same finding, once in the manifest. When a
+finding fires, it also counts module-level citations and any variants whose identifiers could not be
+compared. Missing or empty studies and incomplete reads of the variants, studies or resolution table
+leave the diagnosis to the existing errors.
 
 **Duplicate labels for one variant (RM502).** `rsid_ambiguous_one_variant` says “dbSNP's unmerged
 duplicate rsID” and “not an identity fact”. It gives the total number of affected rows and up to three
@@ -2658,6 +2682,20 @@ Both phrases are contract, as the four constants above are, and the table is the
 `strict compile:` literal and refuses one that carries no published phrase, so a third strict-only
 refusal fails the suite until it has a row here. The counts in both sentences vary; the phrases do not.
 Coded errors, with an `errors_summary` beside `warnings_summary`, are RM378, a minor.
+
+### The refusal the PGS terms pass clears
+
+A `pgs.csv` row that binds a `model` needs that score's rows in `catalog_score_terms.csv`, in both modes. A host that
+validates before it enriches meets that as an error on a module whose only fault is that `enrich` has not run (S213).
+The phrase below is contract, like the two above, and `test_missing_terms_refusal_phrase.py` reads it from this table:
+
+| Finding | Phrase | What it says |
+|---|---|---|
+| `catalog_terms_missing` | `needs catalog_score_terms.csv rows` | the bound score has no term rows. `enrich` fetches them, online. One error per bound model |
+
+**When every error carries the phrase, nothing else that was checked is wrong**, so the host may go on to `enrich` and
+validate again. That second pass is needed: the checks over a score's own terms, its pin included, run only once the rows
+are there. Term rows on another build are a different refusal and do not carry the phrase.
 
 ## CLI, and what it maps onto
 

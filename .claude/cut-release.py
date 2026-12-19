@@ -749,7 +749,10 @@ def markers(notes: Path | None) -> list[str]:
 
 
 def cmd_check(args: argparse.Namespace) -> int:
-    hits = markers(Path(args.notes) if args.notes else None)
+    notes = Path(args.notes) if args.notes else None
+    if notes is not None and (not notes.is_file() or not notes.read_text().strip()):
+        raise Refused(f"no notes at {notes}, or an empty file: nothing was checked")
+    hits = markers(notes)
     if hits:
         say("left to fill", hits)
         return 1

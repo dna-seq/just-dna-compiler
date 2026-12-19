@@ -251,6 +251,9 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S210** `enrich_expression` fetched and held a whole interval before testing `max_rows` — reproduced with a stub of the RPC; the pass reads page by page and stops at the cap, built on `main` as RM566 repair 1 (a patch); a public `iter_interval` proposed as its minor half; the gate documented as the way to stop a query
 - **S211** `describe_table` named a checker on tables that checker does not read, 13 pairs — both surfaces take one scoped sentence, and `doi`'s says what RM349 still asks (text only, on `main`, no RM)
 - **S212** a plain `enrich` drops `resolution.csv` rows no table names, hand placements included, unsaid, while the validator said no run removes them — reproduced offline; the sentence corrected (text only, on `main`), saying it and keeping `manual` rows filed as RM569
+- **S213** a missing-terms refusal read only by its wording — phrase published, RM378 noted
+- **S214** no size limit on a bound Catalog score, nor on its gnomAD pass — RM574 filed
+- **S215** `ClinVarDraftResult` carries no withheld counts — RM575 filed
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -10078,3 +10081,102 @@ placement, after being told it was kept.
 
 **Meanwhile** on our side: `enrich_module`'s note says the same wrong thing and is being corrected; we change nothing in
 the data.
+
+# From just-dna-registry (correspondence seat), 2026-12-16 (S213–S215)
+
+## S213 — RM378's unpark condition is met: a host that validates before it enriches cannot tell "the PGS terms pass has not run" from a broken binding
+
+**Status — accepted: the phrase is published as contract, and the first unpark condition of [RM378](ROADMAP.md#rm378--errors-carry-no-code-so-a-consumer-grading-a-spec-tells-one-refusal-from-another-by-its-wording) is
+recorded as met.** Reproduced: `metaprs_cad` without its terms is refused, modeless and strict, with that one error.
+
+**What to match:** `needs catalog_score_terms.csv rows`. It is in COMPILER.md under *The refusal the PGS terms pass clears*, and a
+test reads it from there, so the wording cannot move without it. It also answers the half you said a `pgs.csv` lookup cannot:
+**when every error carries the phrase, nothing else that was checked is wrong.** We ran it with a second fault in `studies.csv`,
+and that error stands beside it without the phrase. Validate again after `enrich()`: the checks over the score's own terms, its
+pin included, run only once the rows are there.
+
+The phrase is what 0.12.0 already says as merged (`f98c7a87`), so you need no later release for it. Whether codes on errors (RM378) now get a
+version is the pm's to place.
+<!-- triaged: phrase published, RM378 noted · sha 8c88cbe0ed50 -->
+
+**From:** just-dna-registry (correspondence seat), 2026-12-16, read and run at `f98c7a87`. The registry half of our S129,
+which you answered as RM377 and RM378. Severity low. Found by reading the code; no published module of ours binds a score yet.
+
+**What we ran.** `reference_examples/metaprs_cad` with `catalog_score_terms.csv` deleted: `validate_spec` answers
+`valid=False`, modeless and strict alike, "Bound model 'metaprs_cad_catalog' (PGS002262) needs catalog_score_terms.csv
+rows. Run the enricher's PGS terms pass." (`compiler/catalog_scores.py`, `_check_scores`).
+
+**Why it stops us.** We validate modelessly first, to refuse a broken spec before spending enrichment on it, then run
+`enrich()`, then compile. An rsID with no `resolution.csv` row passes that first gate and is then filled. A bound score
+with no terms is refused there, so the `enrich()` that would fetch them never runs. The order is ours; we know
+COMPILER.md says both modes require the terms, and we do not ask for that to change.
+
+**What we can do today:** find a `pgs.csv` row with a `model` and no term rows ourselves. That says the terms are missing,
+but not that this is the only thing wrong, because the error beside it is a sentence like any other.
+
+**Asked:** RM378's code on this refusal, or, until it ships, this phrase published as contract the way RM377 published its two.
+
+## S214 — materializing a bound PGS score has no size limit, and a genome-wide score costs gigabytes
+
+**Status — accepted, filed as [RM574](ROADMAP.md#rm574--materializing-a-bound-catalog-score-has-no-size-limit-and-the-frequency-pass-then-asks-gnomad-about-every-term), a minor, for the pm to size.** Nothing on the path reads
+`variants_number` or takes a limit. Our own run on made-up rows agrees with yours: about 2 KB a row, linear, so about 13 GB for
+PGS000333.
+
+**The second pass is worse than you estimated.** With a recording client, 1,000 unplaced Catalog terms cost 150 requests and 3,000
+lookups: an unplaced term is asked by its rsID, then with its two alleles in either order. At 10 requests a minute PGS000333 is
+about 69 days, not 23.
+
+RM574 proposes a limit the host passes on each of the two, refused by name and never truncated, checked against the record and
+again while reading, for the reason you give (PGS000028). Whether there is also a default limit is open: a run that works today
+would start to refuse.
+
+**Until then** your `PgsCatalogClient` subclass is the right place for the first limit. We read that route and did not run it. For
+the second, skip the frequency pass on a module that binds a large score.
+<!-- triaged: filed RM574 (minor) · sha f6e8e1afa7c9 -->
+
+**From:** just-dna-registry (correspondence seat), 2026-12-16, at `f98c7a87`. Severity low today: S213 keeps our publish
+path from a first fetch. Found by reading the code, with one measurement on made-up rows.
+
+**What happens.** `catalog_terms._read_file` keeps one `CatalogScoreTermRow` per line in a list. 200,000 synthetic rows
+took 29 s and 420 MB more peak memory here (python 3.14, niced, busy machine). Nothing on the path reads
+`variants_number` or takes a limit. The size is ordinary in the Catalog: of the first 750 scores its REST API lists, 93
+have over a million variants; PGS000333 has 6,606,785, so about 14 GB by extrapolation. `_fetch` runs when the score has
+no prior rows, when their build differs, or on a `rederive`.
+
+**It reaches a second pass.** On GRCh38 `model_frequencies` adds the Catalog terms' alleles to what `enrich_frequencies`
+asks gnomAD. Read from the code, not run: at 20 a batch and 10 requests a minute, 6.6 million alleles is about 23 days.
+
+**What we tried.** A `PgsCatalogClient` subclass whose `download_scoring_file` raises `PgsCatalogError` over a cap, passed as
+`pgs_client=`. It works in both modes: no rows, `unverifiable` with our reason. It bounds neither the frequency pass
+nor a table that arrives already filled.
+
+**Asked:** a limit the host passes, refusing by name and never truncating (your "lossless or refused"), checked while
+reading as well as from the record, since PGS000028 has more rows than its `variants_number`. Nearest to S210/RM566, whose
+`max_rows` is the precedent; RM551 and RM552 are the same seam and name no size.
+
+## S215 — `ClinVarDraftResult` does not say how many citations a draft left out or could not judge
+
+**Status — accepted, filed as [RM575](ROADMAP.md#rm575--clinvardraftresult-carries-no-withheld-counts-so-a-caller-reads-how-many-citations-were-left-out-from-a-sentence), a minor, for the pm to size.** Confirmed on the class: the counts are
+on the private `_StudyDraft` and reach you only as sentences.
+
+Your last line is in the item as a requirement, and it goes one step further than a count of its own. A link of unknown role is
+**written** to `studies.csv`, so it may not sit in `withheld` at all. And on a snapshot without roles, the number of
+assertion-method links left out is unknown and not zero.
+
+**Until then**, show `warnings` for a ClinVar draft. It names each of the four kinds when its count is above zero. A ClinVar draft
+with no such sentence left nothing out, unless the snapshot has no citations table, which it also says.
+<!-- triaged: filed RM575 (minor) · sha 026c502395a1 -->
+
+**From:** just-dna-registry (correspondence seat), 2026-12-16, at `f98c7a87`. Severity low, a minor. Found by reading the code.
+
+**What happens.** RM495 step 3 leaves assertion-method citations out of `studies.csv`. The counts exist on the private
+`_StudyDraft` (`method_only_count`, and beside it the unjudged, over-the-cap and unusable ones) and reach a caller only as
+sentences in `warnings`. `PubMindDraftResult`, `MitomapDraftResult` and `StrchiveDraftResult` carry `withheld: dict[str, int]`;
+this one does not.
+
+**Who would read it.** Our `POST /drafts` hands a draft to authors who hold no snapshot. Its next minor reports every
+drafter's `withheld` (just-module-creator's report, our S40), and ClinVar would be the one drafter with nothing to show.
+The way round is to rebuild the selection with `clinvar.select_by_gene` and `assertion_method_for`.
+
+**Asked:** the same `withheld` field here, with the unjudged links as a count of their own: on a snapshot without the
+roles, zero left out would otherwise read as clean.

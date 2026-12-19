@@ -423,6 +423,8 @@ class PositionalFill:
     #: Rows whose authored coordinate differs from the table's and whose verdict the enricher recorded
     #: as `undecided` (RM375): left alone like a contradiction, and said without accusing.
     undecided: list[str] = field(default_factory=list)
+    #: Successful fills that needed the second witness, in authored row order for the table's warning.
+    mirrored: list[str] = field(default_factory=list)
 
 
 def names_locus(row: object) -> bool:
@@ -456,7 +458,9 @@ def resolve_positional_rows(
     * **Fill from exactly one locus, or from none.** One usable locus fills. Several are filtered by
       `hosting_verdict` against whatever allele the row states — a `genotype` on a pharm row, the
       defining `allele` on a haplotype junction, and nothing at all on a heteroplasmy band, which is a
-      measurement over a locus rather than a claim about a genotype. If that leaves one, it fills;
+      measurement over a locus rather than a claim about a genotype. A score term states its effect
+      allele. If hosting leaves several candidates for a stated allele, RM449's witness can narrow
+      a mirrored insertion and deletion at their site (RM536). If that leaves one, it fills;
       otherwise the row stays unplaced and is counted. There is deliberately **no expansion**: a
       one-to-many rsID expands `variants.csv` into N coord-keyed rows, and doing the same here would
       multiply a pharm annotation's `(variant_key, drug, genotype, …)` key across loci the author
@@ -495,6 +499,10 @@ def resolve_positional_rows(
             continue
         statement = _stated_allele(row)
         candidates = loci if len(loci) == 1 or statement is None else _hostable_loci(loci, statement)[0]
+        mirrors = {}
+        if statement is not None and len(candidates) > 1:
+            # Positional rows never expand or re-key, so there can be no coordinate claims.
+            candidates, mirrors = _settle_mirrored_spellings(statement, candidates, set(), genome_build)
         if len(candidates) != 1:
             if row.chrom is None or row.start is None:
                 report.unplaced_ambiguous += 1
@@ -516,6 +524,12 @@ def resolve_positional_rows(
             value = getattr(locus, name, None)
             if value is not None:
                 setattr(row, name, value)
+        if mirror := mirrors.get((locus.chrom, locus.start)):
+            omitted = _examples([f"{lo.ref}>{lo.alts}" for lo in mirror.loci if lo is not locus])
+            report.mirrored.append(
+                f"{locus.variant_key} {statement} at {locus.chrom}:{locus.start} "
+                f"(filled from {locus.ref}>{locus.alts}, omitted {omitted})"
+            )
         report.filled += 1
     return report
 
@@ -1339,7 +1353,7 @@ def _settle_mirrored_spellings(
     # collide with an authored (variant_key, genotype); a paralog outside a mirror still refuses.
     candidates = [lo for lo in usable if id(lo) not in dropped]
     claimed: dict[tuple[str | None, int | None], list[str]] = {}
-    if len(candidates) > 1:
+    if authored_rows and len(candidates) > 1:
         for lo in candidates:
             site = (lo.chrom, lo.start)
             if site in mirrors:

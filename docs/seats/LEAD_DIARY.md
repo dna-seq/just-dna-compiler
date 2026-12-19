@@ -15,3 +15,4 @@
 - 2026-12-11: 0.12 review round 1 ran; its blockers O1 and C1 and the patches RM525 and RM526 landed; round 2 began.
 - 2026-12-13: 0.12 cut held for the ClinVar upload; kit pin moved to v0.1.372; D3 recorded (the lead publishes patch and tac minors); helped the person through the registry's 0.38.0 publish.
 - 2026-12-14: 0.12 took its last item, published polygenic scores (RM542): tables, checks, the Catalog fetch and the supplement drafter built; gene-symbol keys (RM543-RM547) landed on the cut branch; the person left at 03:52 UTC.
+- 2026-12-15: 0.12.0's records measured and its roadmap closed; the prediction-model item landed with two real examples (heart-disease score; eye and hair colour); a reused output folder no longer ships a removed table.

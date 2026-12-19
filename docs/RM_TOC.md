@@ -31,8 +31,9 @@ index is not an allocator: reading a number claims nothing, so two sessions a mi
 same answer and both write it — which happened on 2026-09-01, when two sessions sharing one working
 tree filed different work as RM159 (git `741ec59` renumbered one to RM161). The allocator scans every
 document under `docs/` and *reserves* the next number in the same locked write, appending a
-`🔷 reserved` row under *Reservations* below. When you write the item, put its real row on the page for
-its hundred and delete the reservation, or `--release` it, which leaves a `✖` tombstone here, because
+`🔷 reserved` row under *Reservations* below. **`python3 .claude/file-item.py BODYFILE --summary "…"` does the whole
+filing**: it claims the number, puts the entry above `# Not format scope` in ROADMAP.md and its row on the page, and
+drops the reservation. By hand, put the item's real row on the page for its hundred and delete the reservation, or `--release` it, which leaves a `✖` tombstone here, because
 ids are never reused.
 
 **Shipped items now live in two files, which is exactly why this one is worth keeping.**
@@ -51,7 +52,6 @@ grepping.
 The allocator writes here. A row below is a number some session has claimed; it moves to its page when
 the entry is written.
 
-- 🔷 **reserved** **RM527** — lead: clinical_significance writes ran(subjects=0) for a module with no authored clin_sig (@tautology-zero); kept by C1 to avoid rewriting every verification.json. Claimed by an allocator run so a concurrent session cannot take the same id; replace this line with the item's real entry, or run `item-next.py --release RM527`, which drops it once the entry is written (on a page of a paged index too) and leaves a tombstone if it never was.
 - ✖ **RM485** — reserved and released without an item being written. The id is spent rather than free: ids are never reused, so a later reference to RM485 can only mean this.
 
 ## 🔒 The major bucket — unnumbered on purpose, and that is why it hides
