@@ -3982,16 +3982,25 @@ genotype cannot host, by every link this run could ask (RM382)" (pinned; INTEGRA
 Best-effort writes the mismatch to its warnings only: `verification.json` has no such check and `resolution.csv` no row,
 so nothing recorded reaches the compiler (`@a-recorded-judgement-is-a-fact` has nothing to read here).
 
-**What the compiler can tell apart today, from what it is passed.**
+**What reaches the aggregate, and what each case's cure is.** Corrected 2026-12-19 the same day (the first list had
+three cases and missed four readings; derived now from the docstring and the enricher's no-row sites):
 
-- **No table read**: `None` at both call sites (`pipeline.py` 517, `validate.py` 1015), for no `resolution.csv`, for
-  `--no-resolve` and for a non-GRCh38 build.
+- **No table read** (`None` at both call sites, `pipeline.py` 517 and `validate.py` 1015): no `resolution.csv` (cure: run
+  `just-dna-enricher enrich`), `--no-resolve` (cure: drop the flag) and a non-GRCh38 build (the table path skips it
+  wholesale; enrich does not cure it). One `None` covers all three, so telling them apart means the call sites pass the
+  reason.
 - **A table read, with a `not_found` row**: the two cause suffixes that exist (absent from the snapshot; history read).
-- **A table read, with no row for the key**: enrich rejected every answer on its alleles (RM382), placed it nowhere
-  because its placements disagree (RM267), or the row was authored after the enrich run.
+- **A table read, with no row for the key**: enrich rejected every answer on its alleles (RM382; cure: the genotype),
+  placed it nowhere because its placements disagree (RM267; cure: the conflict), could not reach a link it needed
+  (`@unreachable-not-absent` writes no row; cure: the link or a cache, the opposite of the first), or the row was
+  authored after the enrich run (cure: a fresh run). The compiler cannot tell these four apart: `enrich --strict` names
+  each (the RM382 sentence for the first, "Provide a complete cache" for the third).
+- **A table row the compiler rejects** (`resolution.py`, every locus fails `_hostable_loci`): the variant stays unplaced,
+  and `strict` already refuses it in its own words ("cannot host the authored genotype … fix the genotype or the table");
+  the aggregate should point at that refusal, not restate a remedy.
 
-Only the first is cured by producing a table, and none by `ensembl_cache=`, which is deprecated and goes at 1.0.
-Compiling without strict cures none of them: it publishes the rows unplaced, a choice an author may make, not a fix.
+None is cured by `ensembl_cache=`, which is deprecated and goes at 1.0. Compiling without strict cures none of them: it
+publishes the rows unplaced, a choice an author may make, not a fix.
 
 **Candidates.**
 
@@ -4000,12 +4009,13 @@ Compiling without strict cures none of them: it publishes the rows unplaced, a c
    `literature.csv` and `clinical_assertions.csv`), and "do not restore the `not_found` row". A record elsewhere would be
    a new field, a minor, and this item does not propose one; RM507's manifest field maps `not_found` rows, so it cannot
    carry a case that has no row.
-2. **The remedy by case, from what the compiler is passed** (the reporter's second, sharpened). No table: produce one
-   with `just-dna-enricher enrich`. A table with no row for the key: the enrich run's report states why (an allele
-   mismatch, a disputed placement), `enrich --strict` refuses with that reason, and a row newer than the table needs a
-   fresh run. Without strict, only to publish the rows unplaced knowingly. One reason per arm, pairwise distinct
-   (`@answered-is-not-absent`'s second lesson), and lap-stable: after reverse the third case still has no row, so lap 2's
-   words equal lap 1's; assert it (`@lap-stable-means-a-property-of-the-module`).
+2. **The remedy by case, from what the compiler is passed** (the reporter's second, sharpened). Each case above gets its
+   own words: the no-table reasons each name their own cure (the call sites pass which); a table with no row says the
+   enrich run's report states why, names the four readings, and points to `enrich --strict`, which refuses with the
+   reason; a row the compiler rejected points to the locus refusal beside it. Without strict, only to publish the rows
+   unplaced knowingly. One reason per arm, pairwise distinct (`@answered-is-not-absent`'s second lesson), and
+   lap-stable: after reverse the no-row case still has no row, so lap 2's words equal lap 1's; assert it
+   (`@lap-stable-means-a-property-of-the-module`).
 3. **Drop `ensembl_cache=`** (the reporter's third): part of (2).
 
 **Touch points** (`@warning-text-is-api`). The pinned phrase `have unresolved genomic positions after resolution` and the

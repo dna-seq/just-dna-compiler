@@ -23,7 +23,7 @@ Open, in order:
    filling `SnapshotRelease.license`, both in the entry as candidates, a minor proposed; `docs/CACHE_SURFACE.md`'s `terms`
    row fixed in the same commit. Reporter told (652024136, in its `wait:` thread 652014215), pm and lead told (652024213,
    topic `RM583`). **Owed: relay the pm's sizing and release for RM583 to just-dna-registry/correspondence** when it comes.
-   The inbox is empty. RM580 to RM584 not yet sized by the pm (read 2026-12-19 06:20Z for RM580 to RM583). Re-read the same minute on PyPI:
+   The inbox is empty. RM580 to RM584 not yet sized by the pm (read 2026-12-19 06:41Z). Re-read the same minute on PyPI:
    polars 2.2.0, polars-bio 0.38.0 (`<2.2`), ga4gh.vrs 2.3.3, duckdb 2.0.1, ours 0.11.0; `/data` still ntfs3 (no move yet).
    **S216 to S218 answered and archived 2026-12-19** (ff3b9211, pushed): RM582 (S216, the CPIC reader keys on CPIC's
    spelling), RM581 (S218, PharmVar's "function not assigned" read as a value), RM580 (S217, PharmVar displays CPIC's
