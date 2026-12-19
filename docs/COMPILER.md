@@ -1408,8 +1408,14 @@ back header-only (RM364).
 cells answer, and that read the same as a key the table never filed. A coordinate row authored after the last
 enrich was then rebuilt from its cells into a table row the injected table never had, and the second lap read
 it (`resolution_signature` moved). A module that read a table (`InjectedResolution.consulted`) now writes `[]`
-for a key with no positioned locus on its build, and reverse writes nothing for it. Lap 2 re-reads the header-only
+for a key with no positioned locus on its build, and reverse writes no placement for it. Lap 2 re-reads the header-only
 table it is handed and writes `[]` again. A module that read no table keeps null.
+
+An unplaced rsID can still have an answer. For a cache miss on the module's build, strict
+says the snapshot lacked the rsID and advises re-deriving with dbSNP history. If the row
+records a history release, strict says history was read and supplied no placement.
+Since 0.13 the manifest carries these answers through reverse (RM507), including for a
+positional subject or study proxy. A missing answer supplies neither diagnosis.
 
 **`resolution.csv` still gets no parquet**, and that is the repair this item deliberately did not
 make: it is a build-time derived artifact whose consumers are the compiler and the enricher, and
@@ -1947,6 +1953,16 @@ table kind, and one CSV per derived-fact sidecar whose parquet is present (`freq
 `gene_metrics.csv`, `literature.csv`, `gene_validity.csv`, `clinical_assertions.csv`, `sources.csv`),
 plus each authored table that is not a kind (`overrides.csv` since 0.7, RM124; `meta.csv` and
 `model_organisms.csv` since 0.8) when the first of its parquets is present (`AUTHORED_NON_KIND_TABLES`).
+
+`reverse_loss_notice(parquet_dir, output_dir=None)` returns the verification warning a reverse
+would log (RM531). The remedy names the output directory if supplied, or “the reversed spec”.
+A missing manifest or verification block returns `None`. A present manifest that cannot be read
+raises its read or validation error. `reverse_module` still returns the output path.
+
+With `write_resolution=True`, reverse restores the manifest's `compilation.resolution_misses`
+as sorted `not_found` rows on the recorded build (RM507). A null release restores `source=cache`.
+A history release restores `dbsnp_history_release` and reverse stamps `source=reversed`.
+A bare parquet directory, an older manifest or an explicit change of build supplies no miss rows.
 
 - **Preserved (round-trip-critical, Principle 7):** every authored `VariantRow`/`StudyRow`/table value;
   genotype phase (the `phased` bit re-emits `A|G` vs sorted `A/G`); tri-state bools; `priority` verbatim;

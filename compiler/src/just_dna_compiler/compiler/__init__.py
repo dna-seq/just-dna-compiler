@@ -343,6 +343,7 @@ from just_dna_compiler.compiler.reverse import _write_resolution_csv as _write_r
 from just_dna_compiler.compiler.reverse import _write_studies_csv as _write_studies_csv
 from just_dna_compiler.compiler.reverse import _write_variants_csv as _write_variants_csv
 from just_dna_compiler.compiler.reverse import logger as logger
+from just_dna_compiler.compiler.reverse import reverse_loss_notice as reverse_loss_notice
 from just_dna_compiler.compiler.reverse import reverse_module as reverse_module
 from just_dna_compiler.compiler.subjects import MODULE_GENE_TABLES as MODULE_GENE_TABLES
 from just_dna_compiler.compiler.subjects import MODULE_LOCUS_TABLES as MODULE_LOCUS_TABLES

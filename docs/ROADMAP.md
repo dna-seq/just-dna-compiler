@@ -2483,6 +2483,21 @@ lap against lap. A parquet directory with no manifest still loses the cause, as 
 manifest field is a minor. Rejected: the column in every table (every digest moves at the next recompile, for one sentence), and
 the column only where there is a miss (a parquet's schema would depend on its data).
 
+**Built (2026-12-19, on the `0.13` branch).** The compilation block records the history release, or null for a snapshot-only miss, for each
+carried unplaced rsID answered on the module's build. Reverse restores the rows and strict's
+two diagnoses. All parquets and the Merkle root retain their bytes.
+
+**Residuals** Misses on another build and misses for subjects outside the artifact are excluded.
+A bare directory and an older manifest cannot recover the cause. A history miss retains the release
+only, so the restored source is `reversed`. One entry per rsID collapses repeated miss
+rows, taking the lexically first recorded release when labels differ. The original spelling,
+optional cells and locus ordinals of such sentinels cannot be reconstructed from this map.
+An explicit reverse onto another build omits the miss. A miss without a history release from
+a source other than `cache` supplies neither diagnosis. The RM137 overlay reachability check
+still treats only positioned resolution targets as surviving, and can report an update to a
+restored miss as unreachable.
+
+
 ## RM509 — five readers still call `LaneResolver.__call__`, so an unreadable lane reads as "no snapshot"
 
 **Severity** low · **Status** open — **a minor, 0.13** (a known issue carried from 0.10 into 0.11: review round
@@ -2764,6 +2779,12 @@ artifact, what a reverse would drop and the remedy, as the notice's one text (`N
 `reverse_module` keeps its `Path` and its log line, which calls the same function. Rejected: a keyword that turns
 the return into a report, since one function then has two return types a caller must branch on. 0.13 by tic/tac (a
 decided consumer ask, low severity); a docstring, a COMPILER.md line and a test pinning the text with it.
+
+**Built (2026-12-19, on the `0.13` branch).** Library callers can obtain the finished verification loss notice before reverse, with the destination
+in the remedy. Reverse logs it and returns the path. The query propagates an unreadable manifest.
+
+**Residuals** none.
+
 
 ## RM533 — `clinpgx_draft` skips a three-base deletion ClinPGx spells `del` beside its own reference allele as a lengthless structural allele, and the skip names no rsID
 

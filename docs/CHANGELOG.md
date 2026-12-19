@@ -41,6 +41,17 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-19 — RM531: callers can read the verification notice before reverse (a minor, for 0.13.0)
+
+`reverse_loss_notice` reports which attestation a reverse would drop and where to re-attest
+or close the spec. The reverse logs the same text and returns the output path.
+
+## 2026-12-19 — RM507: strict remembers snapshot and history misses after reverse (a minor, for 0.13.0)
+
+The compilation manifest records answered misses for unplaced rsIDs the artifact carries.
+Reverse restores those resolution rows, so strict gives the same diagnosis on the next lap.
+The addition leaves every parquet and artifact digest unchanged.
+
 ## 2026-12-16 — RM539: validate and compile warn when a variant has no study (a minor, for 0.13.0)
 
 A module could supply a study for one variant and leave the rest uncited without hearing about

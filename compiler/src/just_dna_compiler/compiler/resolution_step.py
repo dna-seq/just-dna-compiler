@@ -21,13 +21,17 @@ Five functions, each called by both commands:
   filled, and the strict aggregate over rows still unplaced.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from just_dna_format.base import DEFAULT_GENOME_BUILD
 from just_dna_format.findings import CodedWarning
+from just_dna_format.keys import key_rsid
 from just_dna_format.overrides import OverrideRow, apply_overrides, update_targets
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spec import VariantRow
+from just_dna_format.vocab import RSID_PATTERN
 
 from just_dna_compiler.compiler.load import _load_csv_rows
 from just_dna_compiler.compiler.manifest import _snapshot_unplaced_rsids_recorded
@@ -249,6 +253,34 @@ def ploidy_after_resolution(variants: list[VariantRow], genome_build: str) -> li
     return _check_contig_ploidy(variants, genome_build)
 
 
+def _resolution_misses(
+    unplaced_keys: Iterable[str],
+    table: dict[str, list[ResolutionRow]],
+    genome_build: str,
+) -> dict[str, str | None]:
+    """The on-build snapshot/history misses for unplaced subjects, keyed once per rsID."""
+    if not table:
+        return {}
+    unplaced = {key_rsid(key) for key in unplaced_keys}
+    misses: dict[str, str | None] = {}
+    for key, rows in table.items():
+        rsid = key_rsid(key)
+        if rsid not in unplaced or not RSID_PATTERN.fullmatch(rsid):
+            continue
+        for row in rows:
+            if row.genome_build != genome_build or row.status != "not_found":
+                continue
+            if row.dbsnp_history_release is not None:
+                # The field carries one release. Prefer a recorded read, breaking a tie by
+                # label so reordering two miss rows cannot change the manifest.
+                prior = misses.get(rsid)
+                release = row.dbsnp_history_release
+                misses[rsid] = release if prior is None else min(prior, release)
+            elif row.source == "cache":
+                misses.setdefault(rsid, None)
+    return dict(sorted(misses.items()))
+
+
 def unplaced_refusal(
     variants: list[VariantRow], table: dict[str, list[ResolutionRow]] | None = None
 ) -> list[str]:
@@ -262,18 +294,18 @@ def unplaced_refusal(
     unresolved = sorted(v.rsid or v.variant_key for v in variants if v.chrom is None or v.start is None)
     if not unresolved:
         return []
-    unchecked: set[str] = set()
-    checked: set[str] = set()
-    for v in variants:
-        if not v.rsid or (v.chrom is not None and v.start is not None):
-            continue
-        for row in (table or {}).get(v.variant_key or "", ()):
-            if row.status == "not_found":
-                if row.dbsnp_history_release is not None:
-                    checked.add(v.rsid)
-                elif row.source == "cache":
-                    unchecked.add(v.rsid)
-    unchecked -= checked
+    # Both callers supply a table only on the build where the variant resolver runs.
+    misses = _resolution_misses(
+        (
+            v.variant_key
+            for v in variants
+            if v.rsid and v.variant_key and (v.chrom is None or v.start is None)
+        ),
+        table or {},
+        DEFAULT_GENOME_BUILD,
+    )
+    unchecked = [key for key, release in misses.items() if release is None]
+    checked = [key for key, release in misses.items() if release is not None]
     cause = ""
     if unchecked:
         cause += (

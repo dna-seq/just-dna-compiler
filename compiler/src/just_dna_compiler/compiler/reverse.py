@@ -5,7 +5,7 @@ import logging
 import shutil
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, cast
 
 import polars as pl
 import yaml
@@ -173,6 +173,7 @@ REVERSE_MANIFEST_RECONSTRUCTED: frozenset[str] = frozenset(
         "compilation.resolution_mode",
         "compilation.fully_resolved",
         "compilation.resolution_subjects",
+        "compilation.resolution_misses",
         "compilation.expanded_keys",
         "compilation.expanded_rows",
         # A fixed point for every row the table files under a subject the artifact carries: each variant
@@ -477,6 +478,24 @@ def _verification_loss_notice(block: Verification) -> str:
     )
 
 
+def reverse_loss_notice(parquet_dir: Path, output_dir: Path | None = None) -> str | None:
+    """Return the verification remedy for a reverse, naming its destination when known.
+
+    A missing manifest or verification block carries nothing to drop. A present manifest that
+    cannot be read raises its read or validation error, since its contents are unknown.
+    """
+    path = Path(parquet_dir) / "manifest.json"
+    try:
+        manifest = read_manifest(path)
+    except FileNotFoundError:
+        if path.is_symlink():
+            raise
+        return None
+    if manifest.verification is None:
+        return None
+    return _verification_loss_notice(manifest.verification) % (output_dir or "the reversed spec")
+
+
 def reverse_module(
     parquet_dir: Path,
     output_dir: Path,
@@ -569,9 +588,12 @@ def reverse_module(
     # `manifest.compilation.warnings` — a surface consumers parse (RM44) — differs between a module
     # and its own round trip with nothing edited. Losing a record of what was checked is acceptable;
     # losing it invisibly is the S16 silent-success shape.
-    dropped_verification = manifest.verification if manifest is not None else None
-    if dropped_verification is not None:
-        logger.warning(_verification_loss_notice(dropped_verification), output_dir)
+    if (
+        manifest is not None
+        and manifest.verification is not None
+        and (notice := reverse_loss_notice(parquet_dir, output_dir))
+    ):
+        logger.warning(notice)
 
     default_curator = "unknown"
     default_method = "unknown"
@@ -719,6 +741,11 @@ def reverse_module(
             sidecar_paths["resolution.csv"],
             genome_build=genome_build,
             studies_df=studies_df,
+            resolution_misses=(
+                manifest.compilation.resolution_misses
+                if manifest is not None and genome_build == manifest.genome_build
+                else None
+            ),
             spec_carried_one=manifest is not None and _spec_carried_a_table(manifest),
         )
 
@@ -817,6 +844,7 @@ def _write_resolution_csv(
     genome_build: str = "GRCh38",
     studies_df: pl.DataFrame | None = None,
     spec_carried_one: bool = False,
+    resolution_misses: dict[str, str | None] | None = None,
 ) -> None:
     """Emit `resolution.csv` from the compiled artifact — the resolved facts, so `reverse → compile`
     is fully offline (no Ensembl reference, no network).
@@ -830,7 +858,8 @@ def _write_resolution_csv(
     Each *positioned* weights row yields one `ResolutionRow` keyed by its frozen `variant_key`,
     carrying the resolved rsid (which `variants.csv` drops on a coord-keyed row). On recompile,
     `resolution.resolve_from_table` restores that rsid and reproduces the identical `artifact.digest`.
-    Rows without a resolved position (a best-effort partial) carry no fact and are skipped. Emitted in
+    Weights without a position supply no placement and are skipped. The manifest supplies answered
+    misses separately, after the placed rows (RM507). Weights are emitted in
     the weights' authored order; `resolution_signature` is order-independent regardless. `fetched_at`
     is left blank on a cell rebuild. A carried locus supplies its recorded timestamp. Neither path
     reads a wall clock, so the emit stays deterministic.
@@ -993,6 +1022,27 @@ def _write_resolution_csv(
         if not key or not loci or key in locus_counter:
             continue
         _emit_loci(key, loci, locus_counter, emitted, genome_build)
+
+    # A rejected positioned sibling may already have spent an ordinal, and its ordinals can
+    # be sparse. Count alone does not identify an unused one.
+    miss_indices: dict[str, set[int]] = {}
+    if resolution_misses:
+        for record in emitted:
+            key = cast(str, record["variant_key"])
+            if key in resolution_misses:
+                miss_indices.setdefault(key, set()).add(cast(int, record["locus_index"]))
+    for key, release in sorted((resolution_misses or {}).items()):
+        emitted.append(
+            {
+                "variant_key": key,
+                "rsid": key,
+                "genome_build": genome_build,
+                "locus_index": _smallest_free(miss_indices.get(key, set())),
+                "status": "not_found",
+                "source": "cache" if release is None else "reversed",
+                "dbsnp_history_release": release,
+            }
+        )
 
     # A module that resolved nothing anywhere gets no file — writing a header-only `resolution.csv`
     # into a reversed spec that never had one would invent a derived sidecar (and a `manifest.derived`
