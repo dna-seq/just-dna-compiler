@@ -79,8 +79,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## Retro items
 
-- **#787, the D3 publish script** (`.claude/publish.sh VERSION`): goes ahead 2026-12-17 05:01 UTC unless refused; then `unattended`, 1 h, before the
-  first D3 publish. `~/moves/run-846.sh` is the model.
+- **#787 done 2026-12-19** (54cf9790): `.claude/publish.sh gates WT DIST`, then `check`/`publish VERSION DIST COMMIT`. Its `gates` step and a real upload first run at the first D3 publish.
 - Done 2026-12-16 (#831, #845, #705): `.claude/file-item.py` (files an `RMn` whole), `codex-build.sh accept` detached with `accept-wait` and `probe`,
   `.claude/compare-builds.py` (what a change moves in every example's manifest and parquets).
 - Waiting on the person's yes, nothing to build: #489 (shorter merge reports), #629 (one line on a quiet wake). #711 is theirs.
