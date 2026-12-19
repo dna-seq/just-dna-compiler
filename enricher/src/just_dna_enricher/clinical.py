@@ -55,7 +55,7 @@ from just_dna_enricher.pubmind import (
     lookup_pubmind_calls,
     pubmind_dataset_label,
 )
-from just_dna_enricher.sequences import left_normalize
+from just_dna_enricher.sequences import SequenceProxy, _grch38_window, held_by_one_run, left_normalize
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -478,6 +478,7 @@ def verify_clin_sig(
     resolution_rows: list[ResolutionRow],
     *,
     reference: Path | None,
+    sequences: SequenceProxy | None = None,
 ) -> list[ClinSigConflict]:
     """Compare each authored `clin_sig` against the ClinVar snapshot. Returns the disagreements.
 
@@ -486,7 +487,7 @@ def verify_clin_sig(
     snapshot could not be read at all; a caller that needs to tell that apart from "nothing
     disagreed" calls `compare_clin_sig` and branches on its `None`.
     """
-    audit = compare_clin_sig(variants, resolution_rows, reference=reference)
+    audit = compare_clin_sig(variants, resolution_rows, reference=reference, sequences=sequences)
     return audit.conflicts if audit is not None else []
 
 
@@ -495,6 +496,7 @@ def compare_clin_sig(
     resolution_rows: list[ResolutionRow],
     *,
     reference: Path | None,
+    sequences: SequenceProxy | None = None,
 ) -> ClinSigComparison | None:
     """Compare each authored `clin_sig` against the ClinVar snapshot, and classify every comparison.
 
@@ -510,8 +512,17 @@ def compare_clin_sig(
     Variants with no `clin_sig` are skipped: the module makes no clinical claim, so there is nothing to
     disagree with. `effective_clin_sig` is used rather than the raw column so a legacy row that set
     only the `pathogenic`/`benign` booleans is covered too.
+
+    `sequences` overrides the standalone default, just as it overrides the run's source in
+    `enrich()`. Without a run there is no implicit sequence access, so omission preserves the
+    recorded-spelling lookup. With a proxy, withhold a shifted indel if its window is unreadable.
     """
-    return _compare_clin_sig(variants, resolution_rows, reference=reference, spelling=None)[0]
+    spelling = None
+    if sequences is not None:
+        # No run-level offline switch here: the proxy the caller built carries its own (`offline=False`
+        # leaves it as passed, where `True` would replace an online proxy with a file-only reader).
+        spelling = _leftmost_spelling(_grch38_window(held_by_one_run(sequences, offline=False).subsequence))
+    return _compare_clin_sig(variants, resolution_rows, reference=reference, spelling=spelling)[0]
 
 
 def _compare_clin_sig(

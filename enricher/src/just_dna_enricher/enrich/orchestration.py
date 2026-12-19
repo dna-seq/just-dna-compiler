@@ -3182,6 +3182,7 @@ def _run_enrichment(
                 ref_check=ref_check,
                 build=build,
                 verify_clinsig=verify_clinsig,
+                has_clin_sig=any(v.effective_clin_sig is not None for v in check_variants),
                 clin_sig_compared=clin_sig_compared,
                 clin_sig_conflicts=clin_sig_conflicts,
                 clin_sig_misses=clin_sig_misses,

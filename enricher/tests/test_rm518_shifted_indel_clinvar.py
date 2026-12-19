@@ -490,12 +490,12 @@ def test_a_partly_asked_run_counts_the_answered_absence_and_names_the_withheld_v
     assert "had no ClinVar record" in record["detail"] and "were not asked about" in record["detail"]
 
 
-def test_no_authored_claim_keeps_its_record_as_it_was(tmp_path: Path) -> None:
-    """C1 leaves a module with no claim on the record it always wrote; RM527 is whether it should skip."""
+def test_no_authored_claim_skips_the_check(tmp_path: Path) -> None:
+    """RM527 replaces the empty run C1 preserved because a check with no claim cannot fail."""
     spec = _spec(tmp_path, clin_sig="")
     enrich(spec, offline=True, clinvar_cache=_snapshot(tmp_path))
     record = _record(spec, "clinical_significance")
-    assert (record["skipped"], record["subjects"], record["findings"]) == (None, 0, 0)
+    assert (record["skipped"], record["subjects"], record["findings"]) == ("nothing_to_check", 0, 0)
 
 
 def test_concordance_does_not_retry_an_unusable_clinvar_at_the_recorded_spelling(

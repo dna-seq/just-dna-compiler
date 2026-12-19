@@ -92,6 +92,7 @@ def _verification_records(
     ref_check: RefCheck,
     build: BuildDiagnosisResult,
     verify_clinsig: bool,
+    has_clin_sig: bool,
     clin_sig_compared: int | None,
     clin_sig_conflicts: list[ClinSigConflict],
     clin_sig_skip: str | None,
@@ -266,9 +267,12 @@ def _verification_records(
     # Clinical significance. `release` is the snapshot's own `release.json` answer, which is what a
     # consumer needs to know *which* ClinVar the calls were weighed against — the same reason a
     # frequency row carries its `dataset`. `None` when the snapshot cannot state one, never a guess.
-    clinvar_release = _clinvar_release(clinvar_ref)
     asked_absences = sum(reason == _MISS_NONE_HELD for _, reason in clin_sig_misses)
-    if clin_sig_compared is None:
+    if verify_clinsig and not has_clin_sig:
+        # RM527: no claim in scope needs no snapshot. Even a real lookup can compare zero
+        # values when ClinVar answered every question with an absence, so use the claims in scope.
+        records.append(skipped("clinical_significance", "nothing_to_check", source="clinvar"))
+    elif clin_sig_compared is None:
         # The look-up did not run, and `clin_sig_skip` says which of the closed reasons applies. Keyed
         # on the *count being absent* rather than on re-testing the flags, so the record cannot claim a
         # comparison the pass did not make: there is no path where a look-up ran and left it `None`.
@@ -284,9 +288,8 @@ def _verification_records(
         )
     elif clin_sig_compared == 0 and not asked_absences and clin_sig_misses:
         # Claims existed and every one was withheld (0.12 review round 1, C1): a skip, so the merge keeps
-        # an earlier record's finding instead of replacing it with an empty `ran`. A module with no claim
-        # at all keeps writing the `ran(subjects=0)` it always wrote (RM527 asks whether that should be
-        # a skip too); changing it here would rewrite every such module's verification.json.
+        # an earlier record's finding instead of replacing it with an empty `ran`. The no-claim skip
+        # above likewise preserves an old zero-subject run while the authored bytes still bind.
         records.append(
             skipped(
                 "clinical_significance",
@@ -302,7 +305,7 @@ def _verification_records(
                 subjects=clin_sig_compared,
                 findings=len(clin_sig_conflicts),
                 source="clinvar",
-                release=clinvar_release,
+                release=_clinvar_release(clinvar_ref),
                 # The conflicts, then what was not compared and why (RM518): `subjects` counts the
                 # compared values only, as before C1, so this detail is what names the answered absences
                 # and the values the run could not ask about.

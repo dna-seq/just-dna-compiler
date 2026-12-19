@@ -313,6 +313,7 @@ def _records_for(ref_check, build, **over):
         "ref_check": ref_check,
         "build": build,
         "verify_clinsig": False,
+        "has_clin_sig": False,
         "clin_sig_compared": None,
         "clin_sig_conflicts": [],
         "clin_sig_skip": "not_requested",

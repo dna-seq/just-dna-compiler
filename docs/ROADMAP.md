@@ -2683,6 +2683,13 @@ URI, nor does its command. Offline it therefore asks no right-shifted indel at i
 **Widened (the pm, 2026-12-15).** The public `compare_clin_sig` and `verify_clin_sig` take no sequence source either
 (RM518's residual), so they take the same parameter.
 
+**Built (2026-12-19, on the `0.13` branch).** The assertion pass and both public comparisons take
+`sequences=`. The command shares `enrich`'s `--sequence-uri` and reads an indexed FASTA offline.
+Only the lookup moves to the leftmost spelling. The row keeps its coordinate. No implicit sequence
+read was added to standalone comparisons, which still use the recorded spelling by default.
+
+**Residuals** none.
+
 ## RM524 — two hand-kept rosters: the clin_sig miss reasons and the carried warning codes
 
 **Severity** low · **Status** open — **a minor, parked** (0.12 review round 1, class O5; parked by the pm,
@@ -2712,7 +2719,14 @@ case, every authored value withheld, where the empty `ran` replaced an earlier f
 **Direction.** A `nothing_to_check` skip, as the other checks with no subject write; it moves every such module's
 `verification.json` bytes once, so it belongs in a minor with an INTEGRATION line, never a round fix.
 
-**Residuals** none yet.
+**Built (2026-12-19, on the `0.13` branch).** The requested check reads `effective_clin_sig` on
+the variants in scope. No claim gives `nothing_to_check`, every claim withheld keeps C1's
+`unsupported`, and an answered absence still counts as a run. The merge did not change.
+A re-enrich over unchanged authored bytes keeps even a zero-subject `ran`, so the one-time
+change to the attested facts applies on regeneration or replacement of a different skip.
+
+**Residuals** RM586: an existing zero-subject `ran` over unchanged bytes remains until the attestation
+is rebuilt or the authored bytes move (eleven of the fifteen no-claim reference examples, replayed offline).
 
 ## RM528 — `lookup_variant` reports Ensembl's position for an id where `enrich` writes dbSNP's
 

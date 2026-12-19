@@ -41,6 +41,20 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-19 — RM527: a clinical check with no claim records why it skipped (a minor, for 0.13)
+
+With no `clin_sig` or legacy equivalent in scope, `enrich` now puts `nothing_to_check` in
+`verification.json`. Withheld claims still get `unsupported` when none could be asked.
+An answered absence still counts as a run. A previous run over unchanged authored bytes
+survives either skip, including an old zero-subject result.
+
+## 2026-12-19 — RM523: clinical assertions and comparisons can share a sequence source (a minor, for 0.13)
+
+`assertions --offline --sequence-uri` can use the same local FASTA as `enrich` to ask ClinVar
+about a shifted indel at its leftmost spelling. The assertion row keeps its original coordinate.
+`enrich_clinical_assertions`, `compare_clin_sig` and `verify_clin_sig` accept `sequences=`.
+Without a proxy the two standalone comparisons still ask at the recorded spelling.
+
 ## 2026-12-19 — RM513: at a mirrored site with mixed fills, the genotype still filled on both events gets its reason and remedy (a minor, for 0.13.0)
 
 `rsid_genotype_reads_as_two_events`, at a site where one genotype's fill was narrowed by an authored coordinate

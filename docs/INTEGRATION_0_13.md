@@ -23,6 +23,10 @@
 - **RM541.** Operators can run `just-dna-enricher cache verify [--only LANE]...` to check payload
   integrity. It exits 1 for a differing or missing file. Add `--repair` to move damaged files
   aside, then run the indicated pull to restore them.
+- **RM523.** Pass `sequences=` to `enrich_clinical_assertions`, `compare_clin_sig` and
+  `verify_clin_sig` to use the same reference as `enrich` for shifted indels. The CLI accepts
+  `assertions --offline --sequence-uri fasta+file:///abs/path.fa`. Omitting the source keeps
+  each entry point's previous lookup.
 
 ### Reverse
 
@@ -70,6 +74,12 @@ A program that treats an unknown outcome as `none` reads a wrong contig as an ab
 ### Corrected derivations
 
 A re-derive or a re-run writes another value where 0.12 wrote one we no longer stand behind (Principle 3).
+
+- **RM527.** Expect `clinical_significance.skipped` to read `nothing_to_check` when no
+  effective clinical claim is in scope. Regenerating the check or replacing a different
+  skip changes the `verification.json` bytes once and recomputes the signature and nonce. Re-enriching
+  unchanged authored bytes preserves a previous `ran`, even one with zero subjects.
+  A real lookup with only answered absences still records `ran` with zero subjects.
 
 - **RM556.** Re-run `litvar coverage` on a module with coordinate-keyed loci. Each newly
   identified rsID that LitVar answers increases the `literature_coverage` record's `subjects`.

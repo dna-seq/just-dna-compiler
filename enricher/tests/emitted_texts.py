@@ -52,6 +52,11 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("answer_store", "stated no usable release. Bypassing the answer store for this run"),
     Text(
         "assertions",
+        "offline ignores the supplied non-FASTA sequence proxy",
+        "test_assertions_sequence_source.py",
+    ),
+    Text(
+        "assertions",
         "Clinical-assertion pass did not ask ClinVar about",
         "test_rm518_shifted_indel_clinvar.py",
     ),
