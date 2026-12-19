@@ -26,6 +26,11 @@ cmd = "sh kit:bin/py.sh kit:classes/desk/watch-answers.py just-dna-compiler lead
 [seat.lead.watch.pypi]
 cmd = "sh kit:bin/py.sh kit:drivers/pypi/watch-pypi.py"
 
+# A Codex build or an acceptance under .worktrees/ that ended, said once (.claude/watch-builds.sh; the lead's retro of
+# 2026-12-16, item 2): an acceptance that ended while the lead sat idle waited for its next prompt.
+[seat.lead.watch.builds]
+cmd = "sh .claude/watch-builds.sh"
+
 [seat.lead.zulip]
 pool = "~/.config/agent-seat-blueprints/zulip/pool"
 
@@ -63,8 +68,6 @@ role = "liaison"
 # and what the code stands on (the kit's liaison role), composed by the kit's correspondence role in its library shape
 # (the kit's D157, D318; merged 2026-12-16).
 roles = "correspondence"
-# The kit's correspondence preset gains upstream-read after v0.1.384; named here until this clone's pin passes it.
-duties = "upstream-read"
 # Up: what the packages stand on and do not own, each upstream release read against what the code uses, an upstream's
 # defect drafted for the person; any seat sends it an upstream symptom. Down: the consumers' notes in
 # docs/CONSUMER_SUGGESTIONS.md, a reply in the document, a patch on main, an RM item for the rest; the other seats

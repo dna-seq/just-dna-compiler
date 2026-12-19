@@ -2612,7 +2612,8 @@ true of a healthy module, and reporting any of them would make a module and its 
 disagree on `manifest.compilation.warnings`. What is left is the pair an overlay operation cannot
 manufacture for itself. The unmatched-update case splits in two for the tables whose rows the compiler
 can drop before the parquet (`literature.csv` loses its uncited rows, `resolution.csv` has no parquet at
-all): an update whose subject is still cited or positioned names a table that is *short* and asks for
+all): an update whose subject is still cited or positioned, or is a resolution miss the manifest carries
+(`compilation.resolution_misses`, which `reverse_module` restores; RM588), names a table that is *short* and asks for
 the enrichment pass to be re-run, while one whose subject no artifact of this module can carry is
 **unreachable** — and unreachable fires matched-or-not, because reachability is a property of the
 module and answers the same on both laps, where "did it match" is exactly the quantity a reverse moves

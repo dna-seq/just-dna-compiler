@@ -9,6 +9,11 @@ name: CI
 on:
   push:
     branches: [main]
+    # A seat's notes, diary or priming changes no code (the link test reads them at the next push that runs CI),
+    # and a push that runs CI cancels the run on the commit before it (`cancel-in-progress` below): the lead held
+    # 9 notes pushes on 2026-12-16 so as not to cancel a run it had to judge.
+    paths-ignore:
+      - "docs/seats/**"
   pull_request:
   workflow_dispatch:
 
