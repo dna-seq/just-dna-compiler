@@ -45,7 +45,7 @@ from just_dna_enricher.download import (
 )
 from just_dna_enricher.lane_io import LaneInspectionError, parquet_directory, readable_file
 from just_dna_enricher.licensing import LicenseRefusal, check_declared_use
-from just_dna_enricher.locations import CACHE_BASE_VAR, CACHES_DIRNAME, RELEASE_FILENAME, load_env, repro_out
+from just_dna_enricher.locations import CACHE_BASE_VAR, CACHES_DIRNAME, RELEASE_FILENAME, repro_out
 from just_dna_enricher.upload import DEFAULT_DBSNP_HISTORY_REPO_ID
 
 #: Why `cache rebuild --rehearse-download` is refused without `--dry-run` and `--publish` (RM412). Pinned
@@ -320,7 +320,6 @@ def cache_verify_(
     """Check local payload bytes against their manifest or the recorded Hub release."""
     _, lanes = _selected(only)
     totals: Counter[str] = Counter()
-    load_env()
     for lane in lanes:
         try:
             # The same lookup location as status, including an incomplete lane its reader withholds.
