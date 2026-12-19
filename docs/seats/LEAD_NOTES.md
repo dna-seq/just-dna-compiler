@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 22:59 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 23:16 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -36,27 +36,22 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM521+RM522+RM575 merged into `0.13`** (eec27fb5, 2026-12-19, pushed; CI by hand, run 50540250853). The review swapped the build's
     URL-in-a-str-subclass for plain arguments and fixed the empty-table warning. Residual RM585 filed on `main` (dddc2a37). Worktree
     `013-rm541` unlocked. The cut owes nothing for it in DERIVATION_RECORDS (no derived table moves).
-  - RM507's builder says RM137's `resolution_target_survives` can call an overlay update to a restored miss unreachable: **reproduce before filing**.
   - **RM513 merged into `0.13`** (f50290ac, built by the lead; CI on it owed after run 50540250853 ends: `cancel-in-progress`).
   - **RM523+RM527 merged into `0.13`** (ddac230b; CI run 50548936782 by hand). Review fix: `offline=False` in `compare_clin_sig`.
     Residual RM586 (the merge keeps a prior `ran(subjects=0)`), filed on `main` for the pm.
-  - **RM528+RM529 building on Codex** (2026-12-19 ~22:3x UTC): worktree `013-rm541` (locked), branch `build/013-rm528-529` off ddac230b;
-    brief `data/interim/lead/briefs/rm528-529-item.md`; OUT `rm528-out` in the seat's scratchpad (it does not survive a reboot).
-  - **RM557 building on Codex beside it** (2026-12-19 23:2x UTC): worktree `013-rm511-512` (locked), branch `build/013-rm557` off ddac230b;
-    brief `data/interim/lead/briefs/rm557-item.md`; OUT `rm557-out` in this session's scratchpad (`/tmp/claude-1000/s/817661219608/`).
-    Taken out of order because it shares no file with RM528+529.
-  - **RM588 built by the lead** (filed a845477b on `main`: the RM507 residual, reproduced): `build/013-rm588` in worktree `013-rm507-531`
-    (locked), main merged in (9b56268d, a CHANGELOG conflict kept both), the fix **uncommitted** while its acceptance runs
-    (`codex-build.sh accept-wait 013-rm507-531`). Green: commit it as one block (code, test, COMPILER/INTEGRATION/CHANGELOG/ROADMAP),
-    merge into `0.13`, push. Red on the old code, mutation on the proxy half killed. A stash entry `rm588-red-check` is mine and stays
-    (the person's rule: never drop a stash).
-  - **RM506 brief not written yet; two findings for it:** (a) the fixture `assets/tests/dbsnp_history/` has no merge into an unsupported
-    target (16 merged, 13 unsupported, none chained); a real case needs real NCBI lines or the local `dbsnp_history` lane; (b) the compiler
-    refuses a withdrawn rsID only when unplaced: an archive-placed one gets the carried warning `rsid_retracted_but_placed`
-    (`resolution.py` ~line 750), so the entry's "both then refuse" holds for the 45,934 and not for the 12,889. Follow RM515's behaviour
-    and say the departure in Built.
-  - **Next after RM528+529 lands:** RM506 (it edits the same `orchestration.py` history block as RM528), RM558's field (`identifiers.py`,
-    small: build it myself); RM509 last. Worktree 013-rm507-531 is landed and unlocked: reuse it (a new branch off `origin/0.13`).
+  - **RM588 merged into `0.13`** (104cc2f9, pushed; acceptance green, 10660 passed; CI by hand, run 50552677253). Worktree `013-rm507-531`
+    unlocked; the stash `rm588-red-check` is mine and stays. Also on `0.13`: 1dadca51, RM563's line in INTEGRATION_0_13 (both builders
+    flagged it missing).
+  - **RM528+RM529 built** (Codex done 2026-12-19 ~23:00 UTC), reviewed: the refactor keeps `enrich`'s rows (offline, online and
+    no-batch paths traced); acceptance running in `013-rm541` (`codex-build.sh accept-wait 013-rm541`). Green: commit by
+    `land-build.sh` with its own files, then RM557.
+  - **RM557 built**, reviewed and fixed by the lead (worktree `013-rm511-512`, uncommitted): the build ran its check inside
+    `_check_phenotype_classes`; it is now its own call in `validate.py` and in `check_paths.PREFLIGHT_ONLY` (206 targeted passed).
+    Acceptance after RM528's; then land. Four example manifests gain the warning: the cut owes RELEASE_RECORDS for them.
+  - **RM506's brief is written**: `data/interim/lead/briefs/rm506-item.md`, with real NCBI records in `data/interim/lead/briefs/rm506-ncbi/`
+    (rs698551→rs80176 archive-placed, rs39616→rs32538 unplaced; both absent from Ensembl, checked). At `prepare`, copy that folder to
+    `WT/data/interim/rm506-ncbi/`. Build after RM528+529 lands (same orchestration block); base off `origin/0.13`.
+  - **Next:** RM506, RM558's field (`identifiers.py`, small: build it myself), RM509 last.
   - **The watcher `builds` (`.claude/watch-builds.sh`, 775aa850) says each Codex build's and acceptance's end**; it starts once the
     watchdog restarts on the changed seat table (it says so as a `seat table:` line).
 - **D21 written** (f636781a): skin model dropped, RM567 closed as superseded by RM587 (Hart 2013, the pm sizes it); pm told desk #841 is moot.
