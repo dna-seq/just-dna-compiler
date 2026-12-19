@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 23:25 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 22:59 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -45,6 +45,16 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM557 building on Codex beside it** (2026-12-19 23:2x UTC): worktree `013-rm511-512` (locked), branch `build/013-rm557` off ddac230b;
     brief `data/interim/lead/briefs/rm557-item.md`; OUT `rm557-out` in this session's scratchpad (`/tmp/claude-1000/s/817661219608/`).
     Taken out of order because it shares no file with RM528+529.
+  - **RM588 built by the lead** (filed a845477b on `main`: the RM507 residual, reproduced): `build/013-rm588` in worktree `013-rm507-531`
+    (locked), main merged in (9b56268d, a CHANGELOG conflict kept both), the fix **uncommitted** while its acceptance runs
+    (`codex-build.sh accept-wait 013-rm507-531`). Green: commit it as one block (code, test, COMPILER/INTEGRATION/CHANGELOG/ROADMAP),
+    merge into `0.13`, push. Red on the old code, mutation on the proxy half killed. A stash entry `rm588-red-check` is mine and stays
+    (the person's rule: never drop a stash).
+  - **RM506 brief not written yet; two findings for it:** (a) the fixture `assets/tests/dbsnp_history/` has no merge into an unsupported
+    target (16 merged, 13 unsupported, none chained); a real case needs real NCBI lines or the local `dbsnp_history` lane; (b) the compiler
+    refuses a withdrawn rsID only when unplaced: an archive-placed one gets the carried warning `rsid_retracted_but_placed`
+    (`resolution.py` ~line 750), so the entry's "both then refuse" holds for the 45,934 and not for the 12,889. Follow RM515's behaviour
+    and say the departure in Built.
   - **Next after RM528+529 lands:** RM506 (it edits the same `orchestration.py` history block as RM528), RM558's field (`identifiers.py`,
     small: build it myself); RM509 last. Worktree 013-rm507-531 is landed and unlocked: reuse it (a new branch off `origin/0.13`).
   - **The watcher `builds` (`.claude/watch-builds.sh`, 775aa850) says each Codex build's and acceptance's end**; it starts once the
