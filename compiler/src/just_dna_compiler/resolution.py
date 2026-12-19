@@ -1410,7 +1410,19 @@ def _mirrored_finding(rsid: str, site: str, fills: dict[str, _MirroredFill]) -> 
                     "authors that coordinate row with the same genotype, which picks that event"
                 )
             rows.append(outcome)
-        return f"{rsid}: at {site}, where an insertion and a deletion share allele spellings, {', '.join(rows)} (RM449)"
+        sentence = f"{rsid}: at {site}, where an insertion and a deletion share allele spellings, {', '.join(rows)} (RM449)"
+        # A genotype no claim narrowed still fills both events, and its reader needs what the one-genotype
+        # sentence gives: why both are kept and how to pick one (RM513).
+        both = [g for g, row in fills.items() if _fills_both_events(row.filled)]
+        if not both:
+            return sentence
+        why, _, tail = _placement_reason([lo for g in both for lo in fills[g].filled])
+        one = len(both) == 1
+        return (
+            f"{sentence}; {', '.join(both)} {'is' if one else 'are'} filled on both because {why}. "
+            f"If {'that row is' if one else 'those rows are'} about one of them, replace {'it' if one else 'them'} "
+            f"with a row authoring that event's coordinate and re-run the enricher so the table files it{tail}"
+        )
 
     genotypes = ", ".join(fills)
     subject = f"its row's genotype {genotypes}" if len(fills) == 1 else f"the genotypes {genotypes}"
@@ -1432,10 +1444,10 @@ def _mirrored_finding(rsid: str, site: str, fills: dict[str, _MirroredFill]) -> 
         )
 
     lead = f"{rsid}: its row's genotype reads as an insertion and as a deletion at {site} ({spelled}), "
-    verdicts = {lo.placement_verdict for lo in fill.loci}
-    if PLACED_SAME_EVENT in verdicts:
+    why, tag, tail = _placement_reason(fill.loci)
+    if tag == "same_event":
         return (
-            lead + "and a second source places both under this rsID, so the row's one claim is filled on two "
+            lead + f"and {why}, so the row's one claim is filled on two "
             "opposite events (RM449). If it is about one of them, replace the rsID row with a row "
             "authoring that event's coordinate, and re-run the enricher so the table files it"
         )
@@ -1443,22 +1455,41 @@ def _mirrored_finding(rsid: str, site: str, fills: dict[str, _MirroredFill]) -> 
         "If the row is about one of them, replace it with a row authoring that event's "
         "coordinate and re-run the enricher so the table files it"
     )
+    return lead + f"and {why}, so both are filled as before ({tag}). {remedy}{tail}"
+
+
+def _fills_both_events(filled: list[ResolutionRow]) -> bool:
+    return {"insertion", "deletion"} <= {_indel_direction(lo) for lo in filled}
+
+
+def _placement_reason(loci: list[ResolutionRow]) -> tuple[str, str, str]:
+    """Why both spellings of a mirrored site stay filled: the reason, its tag, and the hint after the remedy.
+
+    The tag is `same_event` when a second source placed both, else the item the reason was written for.
+    """
+    verdicts = {lo.placement_verdict for lo in loci}
+    online = "; an online run records the witness"
+    if PLACED_SAME_EVENT in verdicts:
+        return "a second source places both under this rsID", "same_event", ""
     if verdicts == {None}:
         return (
-            lead + "and no second source was asked where either is placed (`placement_verdict` is empty: an "
-            "offline run, a ClinVar fill, or a table written before 0.8), so both are filled as before "
-            f"(RM449). {remedy}; an online run records the witness"
+            "no second source was asked where either is placed (`placement_verdict` is empty: an "
+            "offline run, a ClinVar fill, or a table written before 0.8)",
+            "RM449",
+            online,
         )
     if verdicts <= {None, PLACED_UNDECIDED}:
         return (
-            lead
-            + f"and the second source asked {UNDECIDED_PHRASE} (`placement_verdict` is `undecided`: a run "
-            f"with no reference sequence, such as an offline one), so both are filled as before (RM449). "
-            f"{remedy}; an online run records the witness"
+            f"the second source asked {UNDECIDED_PHRASE} (`placement_verdict` is `undecided`: a run "
+            "with no reference sequence, such as an offline one)",
+            "RM449",
+            online,
         )
     return (
-        lead + "and the second source asked placed neither as the same event (`placement_verdict` is "
-        f"`unplaced`: it holds no counterpart under this rsID), so both are filled as before (RM453). {remedy}"
+        "the second source asked placed neither as the same event (`placement_verdict` is "
+        "`unplaced`: it holds no counterpart under this rsID)",
+        "RM453",
+        "",
     )
 
 

@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-19 — RM513: at a mirrored site with mixed fills, the genotype still filled on both events gets its reason and remedy (a minor, for 0.13.0)
+
+`rsid_genotype_reads_as_two_events`, at a site where one genotype's fill was narrowed by an authored coordinate
+and another's was not, listed the second genotype's spellings and stopped. The sentence now goes on, for each
+genotype still filled on both events, with the placement reason the one-genotype sentence gives (no second
+source asked, `undecided`, `unplaced`, or placed both) and the same remedy: an authored coordinate row picks
+the event. Every phrase the catalogue pinned is unchanged; the one-genotype sentences are byte-identical.
+
 ## 2026-12-19 — RM575: ClinVar panel drafts report citation counts by reason (a minor, for 0.13.0)
 
 `ClinVarDraftResult.withheld` counts method-only links, links over the cap and unusable IDs.

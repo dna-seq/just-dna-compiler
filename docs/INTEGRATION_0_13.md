@@ -63,6 +63,9 @@ A program that treats an unknown outcome as `none` reads a wrong contig as an ab
 - **RM512.** Validation and compilation also issue `rsid_ambiguous` for a pick cited only by positional
   tables or study proxies. Both modes warn, naming the tables and counting the rows. From 1.0, strict
   refuses the pick. A position-authored duplicate label for one known allele gets `rsid_ambiguous_one_variant`.
+- **RM513.** `rsid_genotype_reads_as_two_events` at a mixed-fill mirrored site is longer: after the per-genotype
+  list it names each genotype still filled on both events, why, and the remedy. The pinned phrases are unchanged,
+  so a consumer matching on them needs nothing; one comparing the whole sentence sees it move.
 
 ### Corrected derivations
 
