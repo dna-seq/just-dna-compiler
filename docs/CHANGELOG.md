@@ -151,6 +151,12 @@ check after an empty overlap still returns `none` and says the place could not b
 given alleles, including when another record matched. `hint recover --json` exposes these records
 and `service_error` alongside the candidates.
 
+## 2026-12-19 — S219: a cache lane's `terms` is documented as the gate, not the licence (docs only)
+
+`docs/CACHE_SURFACE.md`'s field table said `terms` drives the `declared_use` gate and did not say what `None` there means; a
+host serving a lane read it as "no licence". It now says the field gates and names no licence, and that `None` is no statement
+about terms (S219, just-dna-registry). The field naming a lane's licence is filed as RM583, a minor proposed.
+
 ## 2026-12-16 — S213 to S215: the refusal of a bound score with no terms has a published phrase (docs and a test only)
 
 A host that validates before it enriches can now tell a bound PGS score whose terms are not fetched yet from any other error: the

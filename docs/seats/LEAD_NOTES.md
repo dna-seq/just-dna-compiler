@@ -1,14 +1,15 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-16 21:59 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 23:25 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-- **`/data` is failing (october-mx D22) and is reformatted on or after Fri 2026-12-18**, this clone and every worktree on it. It is also slow: one type gate took
-  about 45 min on 2026-12-16. Run one acceptance at a time. Copies on the system disk, `~/.local/state/just-dna-compiler/lead-safety-2026-12-16/`: the 0.12.0 dists
-  (checked), patches of 013-rm539 and 013-rm541, the briefs. Commit and push a build once it is reviewed.
-  `~/moves/run-846.sh` uses the copy only when the first set is not whole, and stops when two whole sets differ: **after a re-cut, replace the copy too.**
+- **`/data` is failing (october-mx D22)**: chkdsk repaired it on 2026-12-19 and it is mounted read-write again, still failing, to be reformatted (RM5 of october-mx).
+  Keep writes small; one acceptance at a time. **october shuts down Mon 2026-12-21 08:50 CET** (power cut, back after 14:30): everything committed
+  and pushed, no long job, by 08:40. Copies on the system disk, `~/.local/state/just-dna-compiler/lead-safety-2026-12-16/`: the 0.12.0 dists
+  (checked), the briefs. `~/moves/run-846.sh` uses the copy only when the first set is not whole, and stops when two whole sets differ: **after a
+  re-cut, replace the copy too.**
 - **An odd red in an acceptance: check the environment first.** On 2026-12-16, 22:38 to 22:42 CET, the uv cache's shared `typing_extensions.py` was cut to half by something
   outside our builds, and RM563's and RM536's first acceptances failed on it. It is whole again (sysadmin told, 650885952). The checker is
   `~/.local/state/agent-seat-blueprints/liaison/tools/venv_record_check.py VENV`.
@@ -26,23 +27,30 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   goes to `main`. **The pm's order:** RM556, RM559, RM560, RM562, RM563; then RM536 and RM539; then RM541 and the 0.11/0.12 known issues; RM544 last,
   after the patches are merged in; RM545 part 1 after its part 2 is in the branch. The minor halves of RM560, RM561 and RM562 wait for `main`'s text
   halves (`patches-after-0.12`) to be merged in. Accepted patches go before all of it at the publish.
-  - **Merged into `0.13`** (b598c713, pushed, 2026-12-16): RM556 and RM559 repair 2, each 10458 passed on its own branch. CI runs only on `main` by itself:
-    after a merge, `gh workflow run ci.yml --ref 0.13` (first run 49891049635, green).
-  - **Acceptance queue, running detached since 21:46** (it survives a `/clear`): `data/interim/lead/accept-queue.sh 013-rm563 013-rm536 013-rm539`, log beside it, each result in the
-    worktree's `data/interim/accept.out`. It ends with `compare-builds.py` for RM536 (`data/interim/compare.out`). Green → merge into `0.13`, push, CI by hand.
-  - **RM563** ae8c38a8 and **RM536** 382fcf38: reviewed, committed, pushed on `build/013-*`, read against the Constitution. RM536 corrects a derivation, so the cut owes it a `DERIVATION_RECORDS` entry (P3).
-  - **RM539** e0921cb2 on `build/013-rm539`: reviewed whole, committed, pushed; its touched suites pass, the full acceptance is the queue's. Residuals reproduced on the real path, **not yet filed** (`.claude/file-item.py`, then
-    write each number into RM539's Residuals and the two strict expected failures' reason): (a) reverse drops a placement filed only under a study's lead rsID, or under a key spelled `RS…`; (b) with such a placement `study_variant_orphan`
-    calls a matching study an orphan, and the weights row loses the study's `effect_unit` (a wrong derived value, not wording); (c) `RS…` as a resolution key: the variant stays unplaced ("not in the resolution table"), against D5;
-    (d) two copies of `resolution.csv` also print "No resolution.csv … injected" beside the collision error. Look for an existing item first.
-  - **RM541** (`build/013-rm541`), on Codex, in its last checks at 21:46: `/tmp/claude-1000/-data-sources-just-dna-compiler/e939c16b-5884-48de-943b-5c4334d16293/scratchpad/rm541-out/`. Unreviewed.
-  - **Two briefs to rewrite, then start** (`data/interim/lead/briefs/`). The pm answered both, 2026-12-16, in ROADMAP's RM507 and RM512 entries; asked to commit them (650888525). Once they are on `main`, merge `main`'s docs into
-    `0.13` before `prepare`, or the builders read the old entries.
-    - `rm511-512-item.md`: outside `variants.csv` it warns (`rsid_ambiguous`) in both modes and `strict` still compiles; the sentence names the table and the 1.0 refusal. Items 4 and 8, the tests and the INTEGRATION "starts to refuse" bullet change.
-    - `rm507-531-item.md`: a field on the manifest's `compilation`, no parquet column, no digest moves (checked: `Compilation` ignores unknown keys). It maps each `not_found` rsID to its history release, null for a snapshot miss, so
-      item 4 is in scope; add the manifest model and `REVERSE_MANIFEST_RECONSTRUCTED` to its files; sorted keys; tests compare the field and the sentences, never digests.
-    - RM402 closes as superseded by RM401 (the pm): this seat moves the records, after the pm's commit.
-    - Start at most two Codex builds at once: `codex-build.sh prepare NAME 0.13`, `brief WT ITEM RELEASE=0.13.0 BRANCH=0.13 CLASS=minor ROADMAP=docs/ROADMAP.md DATE=… PARALLEL=2`, `run`.
+  - **Merged into `0.13`**: RM556, RM559 repair 2, RM563, RM536, RM539, RM541, RM511+RM512, RM507+RM531, and `main`'s documents. Head **a1dea61b**,
+    full suite 10612 passed, pushed; CI by hand (`gh workflow run ci.yml --ref 0.13`), run 50445412144. RM536 moved no example's bytes. The cut owes
+    `DERIVATION_RECORDS` entries for RM536; RELEASE_RECORDS for RM507's manifest field (RM531 is API only). **CI run 50445412144 on a1dea61b: success.**
+  - **Codex takes Astra again** (probed 2026-12-19 ~18:45 CET: `codex exec -m gpt-6.3-astra` answered). It had refused every Astra model from 05:01 CET
+    (`~/.codex/auth.json` rewritten then, desk #860's half-finished re-sign-in); the person restored the login. `codex-build.sh` runs gpt-6.3-astra, the
+    kit's Astra (df1c0920).
+  - **RM521+RM522+RM575 merged into `0.13`** (eec27fb5, 2026-12-19, pushed; CI by hand, run 50540250853). The review swapped the build's
+    URL-in-a-str-subclass for plain arguments and fixed the empty-table warning. Residual RM585 filed on `main` (dddc2a37). Worktree
+    `013-rm541` unlocked. The cut owes nothing for it in DERIVATION_RECORDS (no derived table moves).
+  - RM507's builder says RM137's `resolution_target_survives` can call an overlay update to a restored miss unreachable: **reproduce before filing**.
+  - **RM513 merged into `0.13`** (f50290ac, built by the lead; CI on it owed after run 50540250853 ends: `cancel-in-progress`).
+  - **RM523+RM527 merged into `0.13`** (ddac230b; CI run 50548936782 by hand). Review fix: `offline=False` in `compare_clin_sig`.
+    Residual RM586 (the merge keeps a prior `ran(subjects=0)`), filed on `main` for the pm.
+  - **RM528+RM529 building on Codex** (2026-12-19 ~22:3x UTC): worktree `013-rm541` (locked), branch `build/013-rm528-529` off ddac230b;
+    brief `data/interim/lead/briefs/rm528-529-item.md`; OUT `rm528-out` in the seat's scratchpad (it does not survive a reboot).
+  - **RM557 building on Codex beside it** (2026-12-19 23:2x UTC): worktree `013-rm511-512` (locked), branch `build/013-rm557` off ddac230b;
+    brief `data/interim/lead/briefs/rm557-item.md`; OUT `rm557-out` in this session's scratchpad (`/tmp/claude-1000/s/817661219608/`).
+    Taken out of order because it shares no file with RM528+529.
+  - **Next after RM528+529 lands:** RM506 (it edits the same `orchestration.py` history block as RM528), RM558's field (`identifiers.py`,
+    small: build it myself); RM509 last. Worktree 013-rm507-531 is landed and unlocked: reuse it (a new branch off `origin/0.13`).
+  - **The watcher `builds` (`.claude/watch-builds.sh`, 775aa850) says each Codex build's and acceptance's end**; it starts once the
+    watchdog restarts on the changed seat table (it says so as a `seat table:` line).
+- **D21 written** (f636781a): skin model dropped, RM567 closed as superseded by RM587 (Hart 2013, the pm sizes it); pm told desk #841 is moot.
+  - Filed from RM539: RM577, RM578, RM579 (patches, proposed; on `main` 9bcb6741). RM402 moved to the history.
   - **Then, grouped by the files they share:** RM513 (after RM536, same function); RM521 + RM522 + RM575 (ClinVar; RM575's entry is on `main` only, so merge `main`'s docs into `0.13`
     first); RM523 + RM527; RM528 + RM529; RM506; RM558's field; RM557; **RM509 last**: about 35 call sites of `LaneResolver.__call__`, in the files the others edit.
   - After `v0.12.0` is tagged: in `schema/tests/test_first_seen.py` set `_UNCUT` to 0.13.0 and list 0.12.0 as a release; in `test_old_reader_breaks.py`
@@ -73,12 +81,16 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## Retro items
 
-- **#787, the D3 publish script** (`.claude/publish.sh VERSION`): goes ahead 2026-12-17 05:01 UTC unless refused; then `unattended`, 1 h, before the
-  first D3 publish. `~/moves/run-846.sh` is the model.
+- **From the retro of 2026-12-16 ([desk #896](https://github.com/fogbank-isles/desk/issues/896), findings only), `unattended`, mine:**
+  (1) a notes updater that stamps "Last rewritten" plus a handoff skeleton from the notes, `.claude/`, about 45 min, open.
+  (2), (3), (4) done 2026-12-19: the `builds` watcher (775aa850), the acceptance's step time limits and partial paths (131a9374). Habit: before announcing a takeover of an item, read the notes for it marked as
+  another seat's. Done the same night: notes pushes skip CI on `main`, and the brief preamble asks for residuals as items, plain
+  arguments and the guard tests (5ced6eea).
+- **#787 done 2026-12-19** (54cf9790): `.claude/publish.sh gates WT DIST`, then `check`/`publish VERSION DIST COMMIT`. Its `gates` step and a real upload first run at the first D3 publish.
 - Done 2026-12-16 (#831, #845, #705): `.claude/file-item.py` (files an `RMn` whole), `codex-build.sh accept` detached with `accept-wait` and `probe`,
   `.claude/compare-builds.py` (what a change moves in every example's manifest and parquets).
-- Waiting on the person's yes, nothing to build: #489 (shorter merge reports), #629 (one line on a quiet wake). #711 is theirs.
-- **Habits:** a push only behind `&&` after its test, and never while CI runs on a commit that must be judged (a newer push cancels it); a new
+- #489 and #629 withdrawn 2026-12-19 as habits (D327 hand run), below. #711 is theirs.
+- **Habits:** a merge report leads with what now works, about eight lines, detail in the commit (#489); a wake that changes nothing gets one line naming what it waits on (#629); a push only behind `&&` after its test, and never while CI runs on a commit that must be judged (a newer push cancels it); a new
   reference example means the whole compiler suite before its commit; the sweep when a large item lands; a question another seat owns is
   answered with whose it is; one report per milestone; before a release step, read the open desk questions about the release (#605); a failed
   probe is repeated before a service is called down; read the script a command runs before handing it over; read a conflicted merge's
@@ -87,7 +99,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 ## Seats and tools
 
 - Seated 2026-11-03. The trust register (`docs/TRUST.md`) is the pm's to ask again after 1.0.
-- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.384 now (v0.1.385 is out: read its announcement, then move); after each move compare `.claude/`'s vendored triage tools with the
+- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.387 now (faa345ab); after each move compare `.claude/`'s vendored triage tools with the
   pinned kit's `classes/triage/` (`test_triage_tools.py` goes red on drift). Kit paths through `$BLUEPRINTS_KIT`, never a version.
 - A new script's mode: `git commit --only` drops a staged `--chmod=+x` (kit #1082), so commit it plainly after reading the staged list.
 - `.leak_words` is local only (git-excluded): refill it when the clone is re-made. claim.sh and land.sh refuse on it.
