@@ -29,7 +29,10 @@
 #                                           --check`, CI's key type gate where the worktree carries it
 #                                           (.github/scripts/key_type_gate.py, RM543), the strict docs build. Then, red or green, the files the build
 #                                           touched whose path its brief (WT/data/interim/brief.md) never names, by
-#                                           path, basename or a named directory. A --known-red test (a cut branch's
+#                                           path, basename, a partial path with a folder in it, or a named
+#                                           directory. Each step has a time limit (ACCEPT_SUITE_SECS, default
+#                                           7200, for the suite; ACCEPT_STEP_SECS, default 1200, for the others);
+#                                           one that runs past it is stopped and reads RED. A --known-red test (a cut branch's
 #                                           unfilled skeleton) is deselected and printed, never silently skipped.
 #                                           Logs in WT/data/interim/accept-*.log; exit 0 green, 1 red
 #
@@ -219,10 +222,23 @@ accept-run)
     step() {
         name=$1
         shift
+        secs=$1
+        shift
         printf 'accept: %s ... ' "$name"
-        if (cd "$wt" && "$@") > "$logs/accept-$name.log" 2>&1; then
+        # A time limit on each step (retro of 2026-12-16, item 3): on the failing /data a test call once sat in
+        # disk wait with no end. GNU timeout runs the step in its own process group and signals the whole group,
+        # so pytest-xdist's workers go with it; a minute after TERM it sends KILL.
+        (cd "$wt" && timeout --kill-after=60 "$secs" "$@") > "$logs/accept-$name.log" 2>&1
+        code=$?
+        if [ "$code" = 0 ]; then
             printf 'green\n'
             return 0
+        fi
+        if [ "$code" = 124 ] || [ "$code" = 137 ]; then
+            printf 'RED: no end after %s s, stopped (%s); look at the disk before running it again\n' \
+                "$secs" "$logs/accept-$name.log"
+            tail -n 20 "$logs/accept-$name.log"
+            return 1
         fi
         printf 'RED (%s)\n' "$logs/accept-$name.log"
         # The log stays whole on disk; the screen gets pytest's failure sections and summary, not its
@@ -232,13 +248,14 @@ accept-run)
         if [ -s "$logs/accept-$name.red" ]; then cat "$logs/accept-$name.red"; else cat "$logs/accept-$name.log"; fi
         return 1
     }
+    suite_secs=${ACCEPT_SUITE_SECS:-7200} step_secs=${ACCEPT_STEP_SECS:-1200}
     # shellcheck disable=SC2086
-    step suite nice -n 18 uv run pytest -n 4 -q $deselect -p no:cacheprovider -o addopts=--import-mode=importlib \
-        && step lint nice -n 18 uv run ruff check . \
-        && step format nice -n 18 uv run ruff format --check . \
+    step suite "$suite_secs" nice -n 18 uv run pytest -n 4 -q $deselect -p no:cacheprovider -o addopts=--import-mode=importlib \
+        && step lint "$step_secs" nice -n 18 uv run ruff check . \
+        && step format "$step_secs" nice -n 18 uv run ruff format --check . \
         && { [ ! -f "$wt/.github/scripts/key_type_gate.py" ] \
-            || step keytypes nice -n 18 uv run python .github/scripts/key_type_gate.py; } \
-        && step docs nice -n 18 uv run --group docs properdocs build --strict -f mkdocs.yml \
+            || step keytypes "$step_secs" nice -n 18 uv run python .github/scripts/key_type_gate.py; } \
+        && step docs "$step_secs" nice -n 18 uv run --group docs properdocs build --strict -f mkdocs.yml \
             -d "$logs/accept-site" \
         || red=1
     brief="$logs/brief.md"
@@ -250,6 +267,14 @@ accept-run)
                 grep -qF "\`$(basename "$path")\`" "$brief" && named=1
                 dir=$(dirname "$path")
                 [ "$dir" != . ] && grep -qF "\`$dir/\`" "$brief" && named=1
+                # A brief's partial path, from some folder down (retro of 2026-12-16, item 4: a brief naming
+                # `cli/pass_commands.py` for enricher/src/just_dna_enricher/cli/pass_commands.py). At least
+                # one folder stays in it, so a bare basename still needs its backticks.
+                tail=${path#*/}
+                while [ -z "$named" ] && [ "$tail" != "${tail#*/}" ]; do
+                    grep -qF "$tail" "$brief" && named=1
+                    tail=${tail#*/}
+                done
                 [ -n "$named" ] || printf '%s\n' "$path"
             done)
         if [ -n "$unnamed" ]; then
