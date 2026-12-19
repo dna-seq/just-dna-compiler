@@ -568,6 +568,7 @@ def assertions_(
         False, "--strict/--best-effort", help="Fail unless every resolved allele has a ClinVar record."
     ),
     offline: bool = typer.Option(False, "--offline", help="Snapshot only: never touch the network."),
+    sequence_uri: SequenceURI = None,
     clinvar_cache: Path | None = typer.Option(
         None, "--clinvar-cache", help="Explicit ClinVar snapshot directory."
     ),
@@ -576,8 +577,9 @@ def assertions_(
 
     Records what ClinVar says about each allele **and how much review sits behind it** — the star
     rating a compiled module previously discarded, so a one-star single submission and a practice
-    guideline stopped being the same claim. Offline-capable: with a snapshot provisioned this pass
-    never touches the network, and with none reachable it is a no-op rather than a failure.
+    guideline stopped being the same claim. Use --offline to avoid all network access. A local
+    ClinVar snapshot supplies the calls and --sequence-uri can supply a FASTA for shifted indels.
+    Without a reachable snapshot the pass is a no-op rather than a failure.
 
     It records; it does not adjudicate. Whether the module's own clin_sig agrees with ClinVar's is the
     `enrich` cross-check's question, and that one warns in both modes on purpose.
@@ -588,6 +590,7 @@ def assertions_(
             mode=_mode(strict),
             offline=offline,
             clinvar_cache=clinvar_cache,
+            sequences=sequence_source(sequence_uri, offline),
         )
     except ClinicalAssertionError as exc:
         typer.secho(f"ASSERTIONS FAILED: {exc}", fg=typer.colors.RED, err=True)

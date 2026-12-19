@@ -172,15 +172,22 @@ def _alleles_from_resolution(
     return out, off_build, not_asked
 
 
-def _assertion_spelling(rows: list[ResolutionRow], *, offline: bool) -> _Spelling | None:
+def _assertion_spelling(
+    rows: list[ResolutionRow], *, offline: bool, sequences: SequenceProxy | None
+) -> _Spelling | None:
     """The leftmost-spelling map for this run, or `None` when no row needs one (RM518).
 
-    The sequence source is the one `enrich()` builds when given none, read through the same window, and
-    built only when a row was judged not left-aligned, so a module with none reads no sequence.
+    Read the supplied source through the same window as `enrich()`, building its default only
+    when a row was judged not left-aligned, so a module with none reads no sequence.
     """
     if not any(row.left_aligned is False for row in rows):
         return None
-    sequences = held_by_one_run(SequenceProxy(offline=offline), offline=offline)
+    if offline and sequences is not None and not getattr(sequences, "local_fasta", False):
+        logger.warning("Clinical-assertion pass: offline ignores the supplied non-FASTA sequence proxy.")
+        sequences = None
+    if sequences is None:
+        sequences = SequenceProxy(offline=offline)
+    sequences = held_by_one_run(sequences, offline=offline)
     return _leftmost_spelling(_grch38_window(sequences.subsequence))
 
 
@@ -208,6 +215,7 @@ def enrich_clinical_assertions(
     clinvar_cache: Path | None = None,
     download: bool = True,
     write: bool = True,
+    sequences: SequenceProxy | None = None,
 ) -> ClinicalAssertionResult:
     """Fill `clinical_assertions.csv` from the coordinates already in `resolution.csv`.
 
@@ -221,6 +229,9 @@ def enrich_clinical_assertions(
     pass's silence. The two differ because the sources differ: ClinVar covers the genome, so "asked
     and absent" is a fact about the allele, while a gene-curation body's silence only means nobody has
     assessed the gene yet.
+
+    `sequences` supplies the reference for a right-shifted indel, as in `enrich()`. With no
+    override the run builds its default proxy. Only a local FASTA can supply bases offline.
 
     `download` provisions the published snapshot when no local one is found, exactly as `enrich()`
     does — `--offline` is the switch, and there is deliberately no second flag. With no snapshot
@@ -264,7 +275,7 @@ def enrich_clinical_assertions(
         existing_rows = parsed
 
     alleles, off_build, not_asked = _alleles_from_resolution(
-        resolution_rows, spelling=_assertion_spelling(resolution_rows, offline=offline)
+        resolution_rows, spelling=_assertion_spelling(resolution_rows, offline=offline, sequences=sequences)
     )
     if not_asked:
         # Warned in both modes and written as no row: nobody asked, which is not ClinVar having no

@@ -50,6 +50,7 @@ from just_dna_format.layout import VERIFICATION_JSON
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.snapshot import SnapshotRelease, write_release
 from just_dna_format.sources import SourceRow
+from just_dna_format.verification import attest, read_verification
 from just_dna_format.vrs import refget_accession
 
 SLICE = Path(__file__).resolve().parents[2] / "assets" / "clinvar_gkm_slice"
@@ -746,17 +747,33 @@ def test_enrich_without_new_arguments_writes_v0810_bytes(
     The goldens came from running this file's _rm466_run in the tagged workspace (65cfa25b),
     with all cache lanes pointed at an absent directory, and copying the three new files verbatim
     (re-recorded there by the lead, 2026-11-26: identical). Clock fields are fixed by the clock;
-    the `producer` version is the one field substituted.
+    the `producer` version and RM527 correction below are the only substitutions.
     """
     spec, expected = _rm466_run(tmp_path, monkeypatch)
     goldens = SLICE.parent / "enrich_v0_8_10"
     # The one field that must move between releases: `verification.json`'s `producer` names the
     # enricher that wrote it. The recorded release is swapped for the running one, so a version bump
-    # is not read as a byte difference and every other byte still has to be 0.8.10's.
+    # is not read as a byte difference. Apart from RM527 every other byte still has to be 0.8.10's.
     producer = (b"just-dna-enricher 0.8.10", f"just-dna-enricher {version('just-dna-enricher')}".encode())
     for path in goldens.rglob("*"):
         if path.is_file():
-            expected[path.relative_to(goldens)] = path.read_bytes().replace(*producer)
+            data = path.read_bytes()
+            if path.name == VERIFICATION_JSON:
+                # RM527: this fresh run has no clinical claim. Change only the old empty run's
+                # skip reason and recompute the signature and nonce it binds, keeping the golden intact.
+                doc = read_verification(path)
+                [clinical] = [r for r in doc.records if r.check == "clinical_significance"]
+                clinical.skipped = "nothing_to_check"
+                updated = attest(
+                    doc.records,
+                    doc.module_hash,
+                    producer=doc.producer,
+                    produced_at=doc.produced_at,
+                    difficulty=doc.difficulty,
+                    closure=doc.closure,
+                )
+                data = (updated.model_dump_json(indent=2) + "\n").encode()
+            expected[path.relative_to(goldens)] = data.replace(*producer)
     actual = {path.relative_to(spec): path for path in spec.rglob("*") if path.is_file()}
     assert actual.keys() == expected.keys()
     for name, path in actual.items():

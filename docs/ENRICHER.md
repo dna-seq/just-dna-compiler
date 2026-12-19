@@ -778,7 +778,7 @@ The host provisions the FASTA and its index. The CLI's `sequence_source` opens a
 local reference before starting the command. `SequenceProxy.local_fasta` identifies that URI
 scheme (`fasta.FASTA_SCHEME`, the prefix `fasta+file:`), and `SequenceProxy.source` gives the source label used in reports.
 
-On the CLI, `--sequence-uri` selects this reference for `enrich`, `vrs mint`, CPIC `draft` and
+On the CLI, `--sequence-uri` selects this reference for `enrich`, `assertions`, `vrs mint`, CPIC `draft` and
 `draft-panel --source civic`. Other panel sources do not read sequence. On `civic reproduce`, the
 option selects the reference for the coordinate cross-check. That command still downloads its
 dated release, and its `--offline` flag skips the cross-check.
@@ -4423,7 +4423,7 @@ nothing built to date moves.
 
 ### The clinical cross-check (`clinical.py`, offline)
 
-`verify_clin_sig(variants, resolution_rows, *, reference)` compares each authored `clin_sig` against
+`verify_clin_sig(variants, resolution_rows, *, reference, sequences=None)` compares each authored `clin_sig` against
 the ClinVar snapshot's own and returns the disagreements. It runs inside `enrich()` by default
 (`--verify-clinsig/--no-verify-clinsig`) and lands on `EnrichmentResult.clin_sig_conflicts`.
 
@@ -4444,9 +4444,15 @@ at its leftmost spelling, so a row `resolution.csv` records with `left_aligned` 
 `7:117559591 TCTT>T` for CFTR F508del, which ClinVar files as `7:117559590 ATCT>A`) is asked at the
 spelling `sequences.left_normalize` gives with the run's sequence source; its authored cells stay as
 written. The effect allele is chosen in the authored frame first. With no readable sequence the row is
-**not asked**, warned in both modes, and never counted as compared. This is `enrich()`'s ClinVar leg
-only: the public `compare_clin_sig`/`verify_clin_sig`, the CIViC legs and the PubMind leg still ask at
-the recorded spelling.
+**not asked**, warned in both modes, and never counted as compared. The CIViC and PubMind legs
+still ask at the recorded spelling.
+
+Since 0.13 (RM523), `compare_clin_sig` and `verify_clin_sig` accept the same optional
+`sequences: SequenceProxy | None` as `enrich()`. Pass a proxy to use that leftmost lookup.
+The proxy controls whether it may go online. `None` leaves the caller's default in place.
+Standalone comparisons have no run supplying a reference, so they still ask at the recorded
+spelling without opening a sequence source. An explicit proxy that cannot read the bases
+withholds the question.
 
 **The record names what was asked.** The CLI reports three counts. `compared` counts values compared
 with a ClinVar call, `no_record` counts questions ClinVar answered without a record to compare, and
@@ -4454,11 +4460,21 @@ with a ClinVar call, `no_record` counts questions ClinVar answered without a rec
 for each withheld value. The reasons are an indel with no readable sequence for its leftmost spelling
 (`not_asked`), a locus with no ALT (`no_alt`), and a claim without a resolved coordinate (`unresolved`).
 
-In `verification.json`, `clinical_significance.subjects` counts the compared values, as before 0.12.
-Its detail groups the answered absences and the withheld values by reason and shows example keys
-(`ClinSigComparison.not_asked` is the withheld count). When every claim was withheld, the run records
-an `unsupported` skip with that detail, which preserves an earlier finding while the authored bytes
-still match. A module with no claim still records `ran` with zero subjects (RM527).
+For a requested check, the `clinical_significance` record in `verification.json` distinguishes
+three cases (RM527).
+
+- With no `effective_clin_sig` in scope, the check skips with `nothing_to_check` even without a
+  snapshot. The legacy ClinVar booleans count wherever they supply an effective value.
+- If the comparison withheld every claim, the check skips with `unsupported`. The detail groups
+  the reasons and shows example keys.
+- If ClinVar answered, the check records `ran`. Only compared values count toward `subjects`.
+  Answered absences alone can therefore give zero subjects. The detail names those absences
+  and any withheld values (`ClinSigComparison.not_asked`).
+
+A skip preserves a prior `ran` over the same authored bytes, including a finding or an older
+zero-subject run. The new reason appears on a fresh record, over an earlier skip or after the
+authored bytes change. This changes the attestation only. The run's comparison and snapshot
+status remain available on `EnrichmentResult`.
 
 **What counts as a disagreement** is coarser than the vocabulary: `pathogenic` vs `likely_pathogenic`
 is a difference of confidence inside one conclusion, not a conflict, and anything paired with
@@ -5231,7 +5247,7 @@ crediting only the aggregator credits nobody who did the work.
 
 ## Clinical assertions (`assertions.py`, offline capable) — RM25
 
-`enrich_clinical_assertions(spec_dir, *, mode, offline, clinvar_cache, download, write)` reads
+`enrich_clinical_assertions(spec_dir, *, mode, offline, clinvar_cache, download, write, sequences=None)` reads
 `resolution.csv` and the ClinVar snapshot and writes `clinical_assertions.csv`: one row per **(allele,
 archive record)** carrying the clinical call, ClinVar's own review wording, the 0-to-4 star rating and
 the VariationID. `just-dna-enricher assertions spec/`.
@@ -5244,10 +5260,12 @@ to the same `clin_sig`, and every consumer that wanted the difference re-derived
 recomputed downstream is a place to drift (RM40/RM41, a fourth time).
 
 **A right-shifted indel is asked at its leftmost spelling (RM518).** A `resolution.csv` row whose
-`left_aligned` is `false` is asked at the spelling `sequences.left_normalize` gives, read through the
-sequence source `enrich()` builds when given none (built only when such a row is in scope). The written
-row keeps the resolved coordinate and the `variant_key` minted from it, so it joins the module as
-authored. With no readable sequence the allele is not asked and gets **no row**, never `not_found`, and
+`left_aligned` is `false` is asked at the spelling `sequences.left_normalize` gives. Pass the run's
+`SequenceProxy` as `sequences` or use `assertions --sequence-uri` (RM523). With `None`, the pass
+builds the same default as `enrich()` only when such a row is in scope. Offline, only an indexed
+local GRCh38 FASTA (`fasta+file:///abs/path.fa`) can supply bases. The pass warns when it sets
+aside another supplied source. The written row keeps the resolved coordinate and the
+`variant_key` minted from it, so it joins the module as authored. With no readable sequence the allele is not asked and gets **no row**, never `not_found`, and
 the pass warns in both modes; a `not_found` row an earlier release wrote at the shifted spelling is
 withdrawn once the record is found, as any answered absence is.
 
