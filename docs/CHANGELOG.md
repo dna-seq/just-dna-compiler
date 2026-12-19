@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-19 — RM588: an overlay update to a carried resolution miss is no longer called unreachable (a minor, for 0.13)
+
+Since RM507 the manifest carries each on-build `not_found` miss and reverse restores its `resolution.csv` row, but
+RM137's reachability check still counted only positioned rows, so an `update` override on such a row read "no
+artifact of this module can carry" on both laps. The check now counts the misses the manifest carries, by the same
+rule (`_resolution_misses`), over the module's locus rows and its studies' proxies. A miss on another build stays
+unreachable.
+
 ## 2026-12-19 — RM527: a clinical check with no claim records why it skipped (a minor, for 0.13)
 
 With no `clin_sig` or legacy equivalent in scope, `enrich` now puts `nothing_to_check` in

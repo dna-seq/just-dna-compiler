@@ -2494,8 +2494,8 @@ rows, taking the lexically first recorded release when labels differ. The origin
 optional cells and locus ordinals of such sentinels cannot be reconstructed from this map.
 An explicit reverse onto another build omits the miss. A miss without a history release from
 a source other than `cache` supplies neither diagnosis. The RM137 overlay reachability check
-still treats only positioned resolution targets as surviving, and can report an update to a
-restored miss as unreachable.
+treated only positioned resolution targets as surviving and reported an update to a restored
+miss as unreachable: RM588, built on the `0.13` branch.
 
 
 ## RM509 — five readers still call `LaneResolver.__call__`, so an unreadable lane reads as "no snapshot"
@@ -4199,6 +4199,14 @@ with the override above: no unreachable warning on either lap, and the laps' war
 
 **Done when** an update override on a carried miss publishes no `overlay_update_target_unreachable` on either lap, a miss on another
 build still does, and both laps' warnings are equal.
+
+**Built (2026-12-19, on the `0.13` branch, by the lead).** `resolution_target_survives` takes the studies and the module's build and
+counts as surviving every rsID `_resolution_misses` carries, over the module's locus identities and its studies' proxies; both
+callers of `_classify_deferred_overlay_updates` pass the build. Tests in `compiler/tests/test_history_miss_round_trip.py`: a history miss
+reachable on both laps with equal warnings, and in `validate_spec`; a miss on another build still unreachable; a proxy miss reachable
+(red when the proxy half is removed). The first was red on the old code.
+
+**Residuals** none.
 
 # Not format scope
 
