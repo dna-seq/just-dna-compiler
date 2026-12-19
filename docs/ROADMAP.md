@@ -2901,20 +2901,12 @@ no authored field and makes no study mandatory for an individual variant.
 
 RM495's draft warning, which said the compile checks grounding only per table, now points at this one.
 
-**Residuals** The compiler uses its own capped examples helper
-to keep the network tier out of the compile path. The denominator excludes a variant whose every row
-the symbolic-allele check drops, since reverse cannot recover it. The deprecated reference can supply
-placements unavailable to the pre-flight. The local just-dna-lite `multimorbidity_aging` fixture puts
-DOIs in the PMID column and needs those citation cells corrected before the compiler can report its count.
-Two reverse cases lose a placement used by this check. One is filed under a study's lead rsID when the
-variant is authored by coordinate. Another is filed under a noncanonical spelling of the resolution key.
-In each probe the next compile still reported one unnamed variant out of two, but also counted one
-incomparable variant. Preserving those injected rows through reverse is a follow-up. The existing
-`study_variant_orphan` check can still call a study an orphan when only a resolved rsID or the canonical
-spelling of a resolution key connects it to the variant. With a placement filed only under the study's
-rsID, the existing weights study join also leaves the study's stated `effect_unit` out of the weights rows.
-A collision between root and derived resolution files withholds RM539, but the existing resolution step
-can still emit `resolution_not_injected` alongside the collision error.
+**Residuals** RM577 (a resolution key spelled `RS…` places nothing and reverse drops it), RM578 (a placement filed only
+under a study's rsID reaches this check but not the orphan check, the weights' `effect_unit` or reverse), RM579 (a collision error
+comes with a false "no resolution.csv injected"); RM577 and RM578 are each held by a strict expected failure in
+`compiler/tests/test_variant_without_study.py`. Not items: the denominator leaves out a variant the symbolic-allele check drops whole,
+which reverse cannot recover either; the deprecated `ensembl_cache` reference can place what the pre-flight cannot; the just-dna-lite
+`multimorbidity_aging` fixture spells DOIs in its PMID column, which the test corrects in a copy (that repository's to fix).
 
 ## RM541 — nothing tells an operator that a pulled lane's bytes rotted on disk until a read trips on them
 

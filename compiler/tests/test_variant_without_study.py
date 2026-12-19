@@ -361,7 +361,9 @@ def test_a_dropped_rule_does_not_change_the_sentence_after_reverse(tmp_path: Pat
     assert second.success and _messages(first.warnings) == [message], second.errors
 
 
-@pytest.mark.xfail(strict=True, reason="RM539 residual: reverse omits a placement used by the study join")
+@pytest.mark.xfail(
+    strict=True, reason="RM578 (study_only) and RM577 (uppercase_key): reverse omits the placement"
+)
 @pytest.mark.parametrize("spelling", ["study_only", "uppercase_key"])
 def test_reverse_keeps_the_placement_used_to_name_a_variant(tmp_path: Path, spelling: str) -> None:
     variants, studies, loci = _panel()
