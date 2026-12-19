@@ -46,7 +46,7 @@ having said it.
 | `rebuild` | ✅ | the unattended adapter, or `None` with `unbuilt` stated |
 | `ensure` | ✅ | the pull, or `None` with `unpublished` stated |
 | `publish_repo` | ✅ | the HF dataset, or `None` |
-| `terms` | ✅ | the `SourceTerms`, or `None`. Drives the `declared_use` gate |
+| `terms` | ✅ | the `SourceTerms`, or `None`. Drives the `declared_use` gate, and nothing else: it is **not the lane's licence**, and `None` says no declaration is refused, never that no terms apply (MITOMAP is CC BY 3.0 and `None` here). No lane field names the licence yet (S219, RM583) |
 | `publish_command` | — | needed **only** when the lane has a `publish_repo` and no `rebuild` (RM202) |
 | `unpublished` / `unbuilt` | — | stated iff the stage is absent |
 | `release_label` | — | override only if `release.json`'s `dataset` is not the label. **No lane overrides it** since RM303: write `dataset` through `SnapshotRelease` instead |

@@ -3919,6 +3919,52 @@ conflict. An authored name spelled with CPIC's space matches as well. Red on the
 **Not this item**: PharmVar names DPYD's alleles by rsID (`rs…`), CPIC by HGVS, so the PharmVar leg matches no drafted DPYD
 name either way. RM580 records that measurement; whether the leg should read DPYD at all is its question.
 
+## RM583 — a cache lane names its declared-use gate (`terms`) but not its licence, so a host serving the lane cannot state one
+
+**Severity** medium · **Status** open — **a minor, proposed** (S219, just-dna-registry's correspondence seat, 2026-12-19; the shape is the pm's, two candidates in the entry, none picked) · **Owner** enricher (`caches.CacheLane`, `caches.LaneStatus`, the snapshot builders, `docs/CACHE_SURFACE.md`) · *related* RM178 (the four published snapshots with no `LICENSE.txt`), RM437 (`snapshot_group_terms`), RM163 (`@a-hosts-terms-are-not-its-contents-terms`)
+
+**The gap, reproduced.** On `main` (0.12.0's code), 2026-12-19: twelve lanes of `CACHE_LANES` have `terms=None`
+(`ensembl`, `ensembl_rsid_index`, `clinvar`, `constraint`, `civic`, `strchive`, `mitomap`, `mitomap_miss`, `mane`, `acmg`,
+`opentargets`, `clinvar_gkm`). That is correct for what the field is: the code reads `lane.terms` only to call
+`check_declared_use` (`caches.py` 1976 and 2081, `cli/cache_commands.py` 359 and 840), and the `mitomap` and `clinvar_gkm`
+lanes' comments say why a licence that refuses no declaration leaves it `None`. But a host serving a lane (the registry's
+`GET /lanes/{lane}` and `POST /lanes/{lane}/{table}`) has nothing else to read: no lane field names the licence, so a
+MITOMAP row served through it cannot say "CC BY 3.0, attribution required" (`MITOMAP_TERMS`) apart from "none stated".
+
+**The two joins that exist, measured from the registries, and why neither answers it.**
+
+- `DerivedProducer.release_lanes` pairs a source with six of the twelve (`clinvar`, `clinvar_gkm`, `constraint`, `ensembl`,
+  `opentargets`, `strchive`), computed over `DERIVED_PRODUCERS`. It says which licence row a **pass** writes, and is silent
+  on a lane no pass reads: `acmg`, `civic` (kept out on purpose, `LANES_READ_WITHOUT_A_LICENCE_ROW`), `ensembl_rsid_index`,
+  `mane`, `mitomap`, `mitomap_miss`.
+- `SnapshotRelease.license` is written by four builders of the twelve (`civic_build`, `clinvar_gkm_build`,
+  `opentargets_build`, `strchive_build`; `ipd_imgt_hla_build` too, a lane with `terms`). `LaneStatus` carries `release` and
+  `release_unreadable` and no licence, so even a filled `release.json` does not reach a host through the status a lane
+  reports.
+
+**Our own half.** `CacheLane.terms` is the one field of the class with no `#:` comment; "the gate, not the licence" lives in
+two lane comments only, which is where the registry read it. `docs/CACHE_SURFACE.md`'s field table now says `None` is no
+statement about terms (the triage pass of S219); the source comment is package code, so it lands with this item.
+
+**Candidates, each with where it falls short.**
+
+1. **A `CacheLane` field naming the licence** (the reporter's ask): the `TERMS_BY_SOURCE` key(s) or the `SourceTerms`, and
+   a reason stated iff there is none, with the biconditional guard `unpublished` and `unbuilt` use; checked against
+   `release_lanes` wherever both name one. Additive on a dataclass a consumer reads, so a minor. Short: it is a hand-kept
+   declaration beside the bytes, so a source that changes its licence changes it in a release nobody re-reads here; and it
+   needs three shapes the reporter lists: several licences (`mitomap_miss`'s two parents, `ensembl_rsid_index` inheriting
+   `ensembl`), per group (`ensembl`'s groups carry their own licensors, RM437), and a notice with no licence (`mane`,
+   `MANE_TERMS.license` is `None`; `acmg`, which has no constant at all and whose lane says nothing grants redistribution).
+2. **Every builder fills `SnapshotRelease.license`, and `LaneStatus` carries it** (the reporter's alternative). It adds no
+   lane field and reads the terms from the bytes. Short: it takes effect only after each lane is rebuilt and republished;
+   `LaneStatus` grows a field (a minor either way); and it answers nothing for a derived lane or a lane a host serves live,
+   which the field in (1) still has to.
+
+The two are not exclusive: (2) may be the evidence (1)'s guard checks against. The gate stays `terms`, unchanged, in both.
+
+**What the reporter does meanwhile.** The registry describes `terms` as the gate (its 0.38.6) and states a CC BY lane's
+attribution duty in prose; when a field ships it serves it as `licence` beside `terms` on both lane routes.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
