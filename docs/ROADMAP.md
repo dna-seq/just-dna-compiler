@@ -4040,6 +4040,21 @@ The repair is the sentence's, not the count's: either say "kept at the role filt
 field), or count the links that wrote a row and say that. The warning's text is an API (`@warning-text-is-api`), so the
 phrase a consumer greps stays, and `emitted_texts.py` moves with it.
 
+## RM586 — a recorded `ran(subjects=0)` survives every re-enrich over unchanged bytes, so RM527's `nothing_to_check` reaches only new attestations
+
+**Severity** low · **Status** open — **a minor, proposed** (the lead, 2026-12-19, RM527's residual; the pm sizes it) · **Owner** enricher (`enrich/verification_records`, the record merge) · *related* RM527, C1 of 0.12 review round 1, `@tautology-zero`
+
+**What was seen.** RM527 (on `0.13`) records `clinical_significance` as a `nothing_to_check` skip for a module with no `clin_sig`
+claim, in place of `ran(subjects=0, findings=0)`. The record merge keeps a prior `ran` while the authored bytes still bind, which is
+right for C1's case (a skip must not erase an earlier finding). It also keeps a prior `ran(subjects=0)`, which holds no finding. So a
+re-enrich of an existing no-claim module leaves the tautology zero in place: RM527's build replayed the reference examples offline and
+eleven of the fifteen no-claim examples kept their old `ran(subjects=0)`; only the four whose previous record was absent or a different
+skip moved.
+
+**Direction to size.** Whether a `nothing_to_check` skip may replace a prior `ran` with zero subjects and zero findings, for every
+check or for `clinical_significance` only. Either way it moves those `verification.json` bytes once, so it wants an INTEGRATION line.
+The alternative is to leave it: the old zero goes when the attestation is rebuilt or the authored bytes move.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
