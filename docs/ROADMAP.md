@@ -4025,6 +4025,21 @@ only the cause suffixes, so it gains the case words. Two consumers carry the sen
 blocking line under it, and the registry's `errors`. The release's INTEGRATION note quotes the new wording. Package
 source, so not on `main` before 0.12.0 is on PyPI.
 
+## RM585 — the ClinVar draft's "kept unjudged" warning says the links were drafted, counted before the cap and the PMID check drop some
+
+**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-19, a residual of RM575's build) · **Owner** enricher · *related* RM575, RM495
+
+`draft --gene` from ClinVar warns `N citation link(s) kept unjudged: the citations table gives them no assertion-method role,
+so they were ranked and drafted as before RM495.` N is counted in `_study_rows` at the role filter, before
+`--max-citations` and the nine-digit PMID check. A link the cap or the PMID check then drops is still in N, so the sentence
+says it was drafted when no `studies.csv` row came of it. RM575's `ClinVarDraftResult.unjudged_links` states the same
+count and documents it as "kept at the role filter, before ranking and PMID validation", so the field is honest and the
+sentence is not.
+
+The repair is the sentence's, not the count's: either say "kept at the role filter" (the count unchanged, matching the
+field), or count the links that wrote a row and say that. The warning's text is an API (`@warning-text-is-api`), so the
+phrase a consumer greps stays, and `emitted_texts.py` moves with it.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
