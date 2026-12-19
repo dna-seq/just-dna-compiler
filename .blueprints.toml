@@ -63,8 +63,6 @@ role = "liaison"
 # and what the code stands on (the kit's liaison role), composed by the kit's correspondence role in its library shape
 # (the kit's D157, D318; merged 2026-12-16).
 roles = "correspondence"
-# The kit's correspondence preset gains upstream-read after v0.1.384; named here until this clone's pin passes it.
-duties = "upstream-read"
 # Up: what the packages stand on and do not own, each upstream release read against what the code uses, an upstream's
 # defect drafted for the person; any seat sends it an upstream symptom. Down: the consumers' notes in
 # docs/CONSUMER_SUGGESTIONS.md, a reply in the document, a patch on main, an RM item for the rest; the other seats
