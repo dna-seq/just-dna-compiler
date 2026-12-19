@@ -49,7 +49,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 # The main clone, whichever worktree's copy of this script runs and from whatever folder: its .worktrees/ is the only one.
 CLONE=${CODEX_BUILD_CLONE:-$(dirname "$(git -C "$HERE" rev-parse --path-format=absolute --git-common-dir)")}
 PREAMBLE="$HERE/codex-brief-preamble.md"
-MODEL=gpt-6.2-astra
+MODEL=gpt-6.3-astra  # the kit's implementation tier, classes/base/seatmodels.py (6.2 refused on this account from 2026-12-19)
 
 die() { printf 'codex-build: %s\n' "$*" >&2; exit 2; }
 
