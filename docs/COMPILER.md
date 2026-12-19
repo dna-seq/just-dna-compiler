@@ -1730,7 +1730,10 @@ The shared pre-flight calls `withdrawn_key_refusals` on the original subject key
 study's `proxy_rsid`. A placed withdrawal gives one `rsid_retracted_but_placed` warning for the rsID, including
 when a curator recorded it by hand. The coordinate remains usable. The warning names its source and the withdrawal's
 `fetched_at` date and `dbsnp_history_release`, with `unknown` for either missing value. An unrelated withdrawal
-in the resolution table gives no finding. Ambiguity on the additional tables retains its existing treatment.
+in the resolution table gives no finding. The same walk checks ambiguity before the positional fill. A subject
+already checked in `variants.csv` gets no second finding. Otherwise the warning names the citing tables in sorted
+order and counts their rows. A study proxy is always rsID-authored. A position-authored row can carry an
+unmerged duplicate label on the same evidence as a variant: every usable locus identifies the same known allele.
 
 **Instability always means the *table* cannot be reproduced, never the bytes.** `artifact.digest` is a
 fixed point in every row above, including the unstable one — a module that compiles at all compiles to
@@ -1748,7 +1751,8 @@ table's rsID. The enricher records the full candidate list in `rsid_alternates` 
 It keeps a recorded candidate on re-derivation and otherwise picks the lowest rs-number.
 
 An authored rsID still makes the label part of the row's identity. Strict also refuses when a
-candidate lacks a VRS id, the ids differ, or the table lacks a second candidate label. To settle
+candidate lacks a VRS id or the ids differ. The count of candidate labels decides nothing, since
+reverse does not carry `rsid_alternates`. To settle
 such a choice, author two `update` rows in
 `overrides.csv` targeting `resolution.csv`, with the variant_key as `subject` and `0` as `member`.
 Set `field=rsid` to the chosen candidate and `field=status` to `resolved`. A later re-derivation can
@@ -2426,8 +2430,8 @@ leave the diagnosis to the existing errors.
 
 **Duplicate labels for one variant (RM502).** `rsid_ambiguous_one_variant` says “dbSNP's unmerged
 duplicate rsID” and “not an identity fact”. It gives the total number of affected rows and up to three
-examples. Each example names the row and its label and counts the other rsIDs, showing up to three.
-The complete candidate list stays in the injected table.
+examples. Each example names the row and its recorded label. On both laps the warning points to the
+enricher's `resolution.csv`, whose `rsid_alternates` column records the other rsIDs.
 
 **Ambiguous rsID under strict (RM502).** The refusal keeps “the resolution table marks this rsid
 ambiguous” and “a deterministic pick among equals, not a fact”. Its remedy begins “In overrides.csv,
@@ -2438,7 +2442,9 @@ status=resolved”. A placed withdrawal (RM546) answers the same predicate, so t
 `placed_withdrawal` first (RM548): it says “setting field=status to resolved, to accept the placement
 Ensembl records” and “there is no merge target to record”, and never asks for `rsid_current`. Its
 warning and refusal use the placement provenance carried through reverse.
-The candidate list is available in the original enrichment's `rsid_alternates`.
+The variants refusal retains its recorded candidates for an ordinary ambiguous pick. The published
+warning instead points to the original enrichment's `rsid_alternates` on every lap. Outside
+`variants.csv`, an ambiguous pick warns in both modes today. From 1.0, strict refuses it.
 
 **Retired phrases.** A consumer may still grep manifests compiled before the retirement, so the text
 stays listed here after nothing emits it.

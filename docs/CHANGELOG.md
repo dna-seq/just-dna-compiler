@@ -52,6 +52,25 @@ The compilation manifest records answered misses for unplaced rsIDs the artifact
 Reverse restores those resolution rows, so strict gives the same diagnosis on the next lap.
 The addition leaves every parquet and artifact digest unchanged.
 
+## 2026-12-19 — RM512: every resolution subject table reports ambiguous rsIDs (a minor, for 0.13.0)
+
+Validation and compilation now report an ambiguous subject cited by positional rows or study proxies.
+One warning names the tables and counts their rows. A positional duplicate label uses the same one-allele
+test as a variant. Other ambiguous picks outside `variants.csv` warn in both modes until the 1.0 strict refusal.
+
+## 2026-12-19 — RM511: published ambiguous-rsID warnings agree across a round trip (a minor, for 0.13.0)
+
+Both ambiguous-rsID warnings point to the enricher's `resolution.csv` for the other labels. The warning
+keeps the same wording after reverse, which omits `rsid_alternates`. The strict refusal still gives the
+recorded candidates for an ordinary ambiguous pick.
+
+## 2026-12-16 — RM541: cache verify detects damage behind an intact parquet footer (a minor, for 0.13.0)
+
+`just-dna-enricher cache verify` checks an installed lane against its manifest offline, or against
+the Hub listing for the release its pull recorded. It reports every differing or missing file,
+including same-size damage in large shards. With `--repair` it moves differing files aside under
+dated names and prints the pull command that restores them.
+
 ## 2026-12-16 — RM539: validate and compile warn when a variant has no study (a minor, for 0.13.0)
 
 A module could supply a study for one variant and leave the rest uncited without hearing about

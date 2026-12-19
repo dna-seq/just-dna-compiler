@@ -1,0 +1,370 @@
+"""RM541 checks payload bytes through the operator command and the pull that restores them."""
+
+import hashlib
+from collections import Counter
+from collections.abc import Callable
+from dataclasses import FrozenInstanceError
+from pathlib import Path
+from typing import Concatenate
+
+import huggingface_hub
+import pytest
+from just_dna_enricher import download as dl
+from just_dna_enricher.caches import CACHE_LANES, LANES_BY_NAME
+from just_dna_enricher.cli import app
+from just_dna_enricher.locations import (
+    CACHE_BASE_VAR,
+    PULL_RECORD_FILENAME,
+    RELEASE_FILENAME,
+    SNAPSHOT_MANIFEST_FILENAME,
+    SNAPSHOT_REPO_IDS,
+    manifest_coverage,
+)
+from just_dna_enricher.verification import DETAIL_LIMIT
+from typer.testing import CliRunner
+
+from enricher.tests.test_cache_pull_follows_the_hub import _Hub, _parquet, _release
+from enricher.tests.test_ensembl_groups import _manifest, _published
+from enricher.tests.test_ensembl_groups import _release as _release_files
+
+_CORE = "data/clinvar-chr1.parquet"
+_ANSWERS = {"equal", "differs", "missing", "cannot_say"}
+
+
+class _ListingHub(_Hub):
+    """The pull tests' filesystem with root entries and immutable revision listings."""
+
+    def __init__(self, lane: str, files: dict[str, bytes | str]) -> None:
+        super().__init__(f"datasets/{SNAPSHOT_REPO_IDS[lane]}", files)
+        self.git: set[str] = {RELEASE_FILENAME}
+        self.no_digest: set[str] = set()
+        self.head = "a" * 40
+
+    def info(self, path: str, *, expand_info: bool) -> dict[str, dict[str, str]]:
+        assert path == self.root and expand_info
+        return {"last_commit": {"oid": self.head}}
+
+    def ls(self, prefix: str, detail: bool = True) -> list[dict[str, object] | str]:
+        if "@" not in prefix:
+            return super().ls(prefix, detail)
+        pinned = f"{self.root}@{self.head}"
+        assert prefix == pinned or prefix.startswith(pinned + "/")
+        self.listed.append(prefix)
+        directory = prefix.removeprefix(pinned).strip("/")
+        listed = []
+        for path, data in self.files.items():
+            if path.rpartition("/")[0] != directory:
+                continue
+            entry: dict[str, object] = {"name": f"{pinned}/{path}", "type": "file", "size": len(data)}
+            if path not in self.no_digest:
+                if path in self.git:
+                    entry["blob_id"] = hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+                else:
+                    entry["lfs"] = {"sha256": hashlib.sha256(data).hexdigest()}
+            listed.append(entry)
+        return listed
+
+
+@pytest.fixture
+def caches(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv(CACHE_BASE_VAR, str(tmp_path))
+    for lane in CACHE_LANES:
+        monkeypatch.setenv(lane.env_var, str(tmp_path / lane.subdir))
+    return tmp_path
+
+
+def _install(monkeypatch: pytest.MonkeyPatch, name: str, files: dict[str, bytes | str]) -> _ListingHub:
+    hub = _ListingHub(name, files)
+    monkeypatch.setattr(huggingface_hub, "HfFileSystem", lambda token=None: hub)
+    return hub
+
+
+def _cli(*args: str, exit_code: int = 0) -> str:
+    result = CliRunner().invoke(app, ["cache", *args])
+    assert result.exit_code == exit_code, (result.output, result.exception)
+    return result.output
+
+
+def _flip(path: Path) -> bytes:
+    data = bytearray(path.read_bytes())
+    data[len(data) // 2] ^= 1
+    path.write_bytes(data)
+    return bytes(data)
+
+
+def _guard_open[**P, R](
+    original: Callable[Concatenate[Path, P], R], check: Callable[[Path], None]
+) -> Callable[Concatenate[Path, P], R]:
+    def guarded(path: Path, /, *args: P.args, **kwargs: P.kwargs) -> R:
+        check(path)
+        return original(path, *args, **kwargs)
+
+    return guarded
+
+
+def _rows(name: str, cache: Path) -> dict[str, dl.CacheFileVerification]:
+    return {row.path.as_posix(): row for row in dl.verify_lane(LANES_BY_NAME[name], cache)}
+
+
+def test_manifest_verifies_only_core_and_pulled_groups_and_repairs_offline(
+    caches: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lane = LANES_BY_NAME["ensembl"]
+    cache = caches / lane.subdir
+    chroms = tuple(str(chrom) for chrom in range(1, DETAIL_LIMIT + 2))
+    hub = _install(monkeypatch, lane.name, _published(1, "test-release", chroms=chroms))
+    dl.ensure_snapshot(cache, groups=["consequence"])
+    expected = {p for p in hub.files if p.startswith(("data/", "groups/consequence/"))}
+    damaged = expected - {min(expected)}
+    assert len(damaged) > DETAIL_LIMIT
+    corrupt = {p: _flip(cache / p) for p in damaged}
+    with monkeypatch.context() as offline:
+        offline.setattr(dl, "_hub_filesystem", lambda: pytest.fail("manifest verification touched the hub"))
+        assert dl.ensure_snapshot(cache) == cache
+        output = _cli("verify", "--only", lane.name, exit_code=1)
+        assert all(p in output for p in damaged)
+        rows = _rows(lane.name, cache)
+        assert set(rows) == expected
+        assert {p for p in rows if rows[p].answer == "differs"} == damaged
+        assert all(SNAPSHOT_MANIFEST_FILENAME in r.reference for r in rows.values())
+        assert f"cache pull --only {lane.name}" in _cli(
+            "verify", "--repair", "--only", lane.name, exit_code=1
+        )
+    _cli("pull", "--only", lane.name)
+    assert {r.answer for r in _rows(lane.name, cache).values()} == {"equal"}
+    assert manifest_coverage(cache).whole
+    for p, data in corrupt.items():
+        (aside,) = (cache / p).parent.glob(Path(p).name + ".*")
+        assert aside.suffix != ".parquet" and ":" not in aside.name and aside.read_bytes() == data
+
+
+@pytest.mark.parametrize("storage", ["lfs", "git", "strchive"])
+def test_listing_compares_every_byte_and_existing_pull_restores_it(
+    storage: str, caches: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lane = LANES_BY_NAME["strchive" if storage == "strchive" else "clinvar"]
+    cache = caches / lane.subdir
+    path = lane.payload_filename or _CORE
+    hub = _install(
+        monkeypatch,
+        lane.name,
+        {
+            path: b'["STRchive"]' if lane.payload_filename else _parquet(["HFE"]),
+            RELEASE_FILENAME: _release("v1"),
+        },
+    )
+    if storage != "lfs":
+        hub.git.add(path)
+    _cli("pull", "--only", lane.name)
+    monkeypatch.setattr(dl, "_LISTING_SHA256_MAX_BYTES", 1)
+    monkeypatch.setattr(dl, "now_utc_iso", lambda: "2026-12-16T12:00:00Z")
+    for lap in range(2):
+        assert _rows(lane.name, cache)[path].answer == "equal"
+        damaged = _flip(cache / path)
+        before = list(hub.fetched)
+        assert lane.ensure(cache) == cache and hub.fetched == before
+        row = _rows(lane.name, cache)[path]
+        assert row.answer == "differs"
+        assert ("blob" if storage != "lfs" else "sha256") in row.reference
+        assert path in _cli("verify", "--only", lane.name, exit_code=1)
+        assert f"cache pull --only {lane.name}" in _cli(
+            "verify", "--only", lane.name, "--repair", exit_code=1
+        )
+        assert hub.fetched == before and not (cache / path).exists()
+        backups = list((cache / path).parent.glob(Path(path).name + ".*"))
+        assert len(backups) == lap + 1 and all(f.read_bytes() == damaged for f in backups)
+        _cli("pull", "--only", lane.name)
+    assert _rows(lane.name, cache)[path].answer == "equal"
+
+
+def test_unknown_reasons_are_distinct_and_repair_leaves_the_file_alone(
+    caches: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lane = LANES_BY_NAME["clinvar"]
+    cache = caches / lane.subdir
+    data = _parquet(["HFE"])
+    hub = _install(monkeypatch, lane.name, {_CORE: data, RELEASE_FILENAME: _release("v1")})
+    _cli("pull", "--only", lane.name)
+    reasons = set()
+
+    def withheld(fragment: str) -> None:
+        row = _rows(lane.name, cache)[_CORE]
+        assert row.answer == "cannot_say" and fragment in row.reason
+        assert row.reason in _cli("verify", "--only", lane.name, "--repair")
+        reasons.add(row.reason)
+
+    with monkeypatch.context() as patch:
+        patch.setitem(hub.files, RELEASE_FILENAME, hub.files[RELEASE_FILENAME] + b"\n")
+        withheld("another release")
+    with monkeypatch.context() as patch:
+
+        def down() -> None:
+            raise ConnectionError("hub offline")
+
+        patch.setattr(dl, "_hub_filesystem", down)
+        withheld("hub offline")
+    hub.no_digest.add(_CORE)
+    withheld("no digest")
+    hub.no_digest.clear()
+    with monkeypatch.context() as patch:
+
+        def deny(path: Path) -> None:
+            if path == cache / _CORE:
+                raise PermissionError("media error")
+
+        patch.setattr(Path, "open", _guard_open(Path.open, deny))
+        withheld("media error")
+    (cache / PULL_RECORD_FILENAME).unlink()
+    withheld("no pull record")
+    assert len(reasons) == 5 and (cache / _CORE).read_bytes() == data
+
+
+def test_missing_files_registry_coverage_and_summary(caches: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lane = LANES_BY_NAME["clinvar"]
+    cache = caches / lane.subdir
+    files = {_CORE: _parquet(["HFE"]), "data/clinvar-chr2.parquet": _parquet(["APOE"])}
+    _install(monkeypatch, lane.name, {**files, RELEASE_FILENAME: _release("v1")})
+    _cli("pull", "--only", lane.name)
+    (cache / _CORE).unlink()
+    built = LANES_BY_NAME["constraint"]
+    (caches / built.subdir / "data").mkdir(parents=True)
+    (caches / built.subdir / "data/gnomad_constraint.parquet").write_bytes(files[_CORE])
+    output = _cli("verify", "--repair", exit_code=1)
+    assert _CORE in output and not list((cache / _CORE).parent.glob(Path(_CORE).name + "*"))
+
+    def counts(line: str) -> Counter[str]:
+        return Counter({k: int(v) for token in line.split() if "=" in token for k, v in [token.split("=")]})
+
+    lines = {line.split(":")[0]: line for line in output.splitlines() if line and not line.startswith(" ")}
+    total = counts(lines.pop("total"))
+    assert set(lines) == {member.name for member in CACHE_LANES}
+    assert set(total) == _ANSWERS
+    for name, line in lines.items():
+        assert set(counts(line)) == _ANSWERS
+        assert ("absent" in line) == (name not in {lane.name, built.name})
+    assert total == sum((counts(line) for line in lines.values()), Counter())
+    assert total == Counter(equal=len(files) - 1, missing=1, cannot_say=1)
+    assert _rows(lane.name, cache)[_CORE].answer == "missing"
+
+
+def test_answer_vocabulary_is_closed_and_results_are_frozen() -> None:
+    assert dl.VERIFY_ANSWERS == frozenset(_ANSWERS)
+    row = dl.CacheFileVerification(Path(_CORE), "equal", "Matched.", "manifest.json sha256")
+    with pytest.raises(FrozenInstanceError):
+        row.answer = "differs"
+    with pytest.raises(ValueError):
+        dl.CacheFileVerification(row.path, "present", row.reason, row.reference)
+
+
+def test_size_mismatch_needs_no_hash_and_one_failed_lane_allows_the_next(
+    caches: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    first = LANES_BY_NAME["ensembl"]
+    cache = caches / first.subdir
+    files = _published(1, "test-release")
+    _install(monkeypatch, first.name, files)
+    dl.ensure_snapshot(cache)
+    target = cache / next(path for path in files if path.startswith("data/"))
+    target.write_bytes(target.read_bytes() + b"PAR1")
+
+    def no_hash(path: Path) -> None:
+        if path == target:
+            pytest.fail("hashed a file of another size")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "open", _guard_open(Path.open, no_hash))
+        assert _rows(first.name, cache)[target.relative_to(cache).as_posix()].answer == "differs"
+
+    second = LANES_BY_NAME["clinvar"]
+    _install(monkeypatch, second.name, {_CORE: _parquet(["HFE"]), RELEASE_FILENAME: _release("v1")})
+    _cli("pull", "--only", second.name)
+    (cache / PULL_RECORD_FILENAME).write_text("{", encoding="utf-8")
+    output = _cli("verify", "--only", first.name, "--only", second.name, exit_code=1)
+    assert "could not be read" in output and f"{second.name}: " in output
+    assert "equal=1" in next(line for line in output.splitlines() if line.startswith(second.name + ":"))
+
+
+def test_repair_stays_inside_the_cache(caches: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lane = LANES_BY_NAME["clinvar"]
+    cache = caches / lane.subdir
+    source = _parquet(["HFE"])
+    _install(monkeypatch, lane.name, {_CORE: source, RELEASE_FILENAME: _release("v1")})
+    _cli("pull", "--only", lane.name)
+    outside = caches / "elsewhere.parquet"
+    outside.write_bytes(source + b"PAR1")
+    (cache / _CORE).unlink()
+    (cache / _CORE).symlink_to(outside)
+    assert "outside the cache" in _cli("verify", "--only", lane.name, "--repair")
+    assert (cache / _CORE).is_symlink() and outside.read_bytes() == source + b"PAR1"
+
+
+def test_release_and_payload_hashes_stream_and_repeated_reasons_are_counted(
+    caches: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lane = LANES_BY_NAME["clinvar"]
+    files = {_CORE: _parquet(["HFE"]), "data/clinvar-chr2.parquet": _parquet(["APOE"])}
+    hub = _install(monkeypatch, lane.name, {**files, RELEASE_FILENAME: _release("v1")})
+    _cli("pull", "--only", lane.name)
+    cache = caches / lane.subdir
+    for name in {*files, RELEASE_FILENAME}:
+        assert (cache / name).is_file()
+    original = Path.read_bytes
+
+    def refuse_whole_file(path: Path) -> bytes:
+        if path in {cache / name for name in {*files, RELEASE_FILENAME}}:
+            pytest.fail(f"verification read all of {path} into memory")
+        return original(path)
+
+    monkeypatch.setattr(Path, "read_bytes", refuse_whole_file)
+    assert {r.answer for r in _rows(lane.name, cache).values()} == {"equal"}
+    hub.no_digest.update(files)
+    rows = _rows(lane.name, cache)
+    assert set(rows) == set(files) and {r.answer for r in rows.values()} == {"cannot_say"}
+    (reason,) = {r.reason for r in rows.values()}
+    output = _cli("verify", "--only", lane.name)
+    assert output.count(reason) == 1 and f"cannot_say ({len(files)}): {reason}" in output
+
+
+def test_repair_names_a_pull_into_the_verified_override(
+    caches: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lane = LANES_BY_NAME["clinvar"]
+    cache = caches / "separate base" / lane.subdir
+    monkeypatch.setenv(lane.env_var, str(cache))
+    hub = _install(monkeypatch, lane.name, {_CORE: _parquet(["HFE"]), RELEASE_FILENAME: _release("v1")})
+    dl.ensure_clinvar_snapshot(cache)
+    _flip(cache / _CORE)
+    output = _cli("verify", "--only", lane.name, "--repair", exit_code=1)
+    assert str(cache.parent) in output and CACHE_BASE_VAR in output
+    monkeypatch.setenv(CACHE_BASE_VAR, str(cache.parent))
+    _cli("pull", "--only", lane.name)
+    assert (cache / _CORE).read_bytes() == hub.files[_CORE]
+
+
+def test_restore_command_carries_the_lanes_use_gate(caches: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lane = LANES_BY_NAME["clinpgx"]
+    cache = caches / lane.subdir
+    target = "data/summary.parquet"
+    _install(monkeypatch, lane.name, {target: _parquet(["HFE"]), RELEASE_FILENAME: _release("v1")})
+    command = ["pull", "--only", lane.name, "--use", "non-commercial"]
+    _cli(*command)
+    _flip(cache / target)
+    assert "cache " + " ".join(command) in _cli("verify", "--only", lane.name, "--repair", exit_code=1)
+    _cli(*command)
+    assert _rows(lane.name, cache)[target].answer == "equal"
+
+
+def test_a_manifest_with_only_unpulled_groups_is_present_but_has_no_core_to_check(
+    caches: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lane = LANES_BY_NAME["ensembl"]
+    cache = caches / lane.subdir
+    cache.mkdir()
+    files = {name: body for name, body in _release_files(1).items() if name.startswith("groups/")}
+    (cache / SNAPSHOT_MANIFEST_FILENAME).write_text(_manifest(files, "test-release"), encoding="utf-8")
+    monkeypatch.setattr(dl, "_hub_filesystem", lambda: pytest.fail("manifest verification touched the hub"))
+    rows = _rows(lane.name, cache)
+    assert set(rows) == {SNAPSHOT_MANIFEST_FILENAME}
+    assert rows[SNAPSHOT_MANIFEST_FILENAME].answer == "cannot_say"
+    output = _cli("verify", "--only", lane.name)
+    assert "absent" not in output and "no core files" in output

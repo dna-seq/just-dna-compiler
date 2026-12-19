@@ -2573,6 +2573,12 @@ The `strict` refusal keeps its `(candidates: …)`: it is never published, and t
 then says the same as lap 1, the other rsIDs being in `rsid_alternates` when the enricher wrote the table. COMPILER.md's
 catalogue sentence (“counts the other rsIDs, showing up to three”) changes with it, and INTEGRATION_0_13 says so.
 
+**Built (2026-12-19, on the `0.13` branch).** Both ambiguous-rsID warnings point to the enricher's `resolution.csv` for the other labels. The warning
+keeps the same wording after reverse, which omits `rsid_alternates`. The strict refusal still gives the
+recorded candidates for an ordinary ambiguous pick.
+
+**Residuals** none. COMPILER.md's “pick among equals” paragraph no longer says a missing second candidate label refuses.
+
 ## RM512 — the ambiguous-rsID check reads `variants.csv` only, while the other resolution subject tables carry rsIDs too
 
 **Severity** low · **Status** open — **a minor, 0.13** (RM502's Residuals, item 2; the pm placed it in the
@@ -2593,6 +2599,12 @@ the same way. The code is `rsid_ambiguous`, since the finding is the same one, a
 refused under `strict` from 1.0. `variants.csv` keeps the refusal it has. The cost is that until 1.0 `strict` treats one rsID two ways
 by table, which the sentence states. Rejected: refusing in 0.13 as RM501 did for withdrawn rsIDs, which is a precedent for a
 wrong placement and not for a pick among candidates.
+
+**Built (2026-12-19, on the `0.13` branch).** Validation and compilation now report an ambiguous subject cited by positional rows or study proxies.
+One warning names the tables and counts their rows. A positional duplicate label uses the same one-allele
+test as a variant. Other ambiguous picks outside `variants.csv` warn in both modes until the 1.0 strict refusal.
+
+**Residuals** the strict refusal outside `variants.csv` is queued in this file for 1.0 (Principle 3).
 
 ## RM513 — at a mixed-fill mirrored site, the unclaimed genotype's sentence omits the placement verdict and the remedy
 
@@ -2934,6 +2946,16 @@ which reverse cannot recover either; the deprecated `ensembl_cache` reference ca
 **Severity** medium · **Status** open — **a minor, 0.13**, decided (proposed by triage 2026-12-13, from S197; sized by the pm, 2026-12-13) · **Owner** enricher
 (`download`, the `cache` commands) · **Motivating case** S197 in CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry,
 2026-12-13; the 2026-12-08 disk fault behind RM505) · *related* RM505, RM445, RM420, RM339
+
+**Built (2026-12-16, on the `0.13` branch).** `cache verify` streams the files a manifest
+attests in the core and selected groups, or checks the recorded pull against the listing of one Hub
+commit after comparing the release digests. The report counts all four answers and names the files
+to restore. `--repair` moves differing files to dated siblings for the existing pull to restore.
+Verification runs only when requested by the operator.
+
+**Residuals** `cache pull` provisions the registered subdirectory of a cache base. If a lane
+override has a different directory name, the repair output identifies the pull destination and the
+override that needs the restored copy. A lane with no pull route needs its own build command.
 
 **What was seen.** A disk returned bit-flipped pages in five `ensembl_variations` core parquets. Their footers and
 sizes were intact, so the lane read as present and current. Measured on `main` 2026-12-13 against the download tests'
