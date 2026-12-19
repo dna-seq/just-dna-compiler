@@ -15,6 +15,11 @@ the person's) and `/data/just-dna-cache/mitomap_miss.pre-0.7.3`, a reading aid f
 
 Open, in order:
 
+0. **S216, S217, S218 are new and untriaged** (just-module-creator's liaison, one PGx probe on enricher 0.11.0; committed
+   cb689257, the reporter told 652009709). Triage them next, in the runbook's order, against `main` (which is still 0.12.0's code).
+   **october shuts down Mon 2026-12-21 08:50 CET** (power cut, back after 14:30): everything committed and pushed before. **Run
+   suites off `/data`** (the sysadmin, 651995288: it does about 4 MB/s); `/tmp` is a 65 GB ext4 on another disk now. Desk #571
+   updated 2026-12-19 (#55 already answered by the lead; the question covers #53, #54, #56).
 1. **0.12.0 is merged (f98c7a87) and waits on the person's PyPI publish** (desk #846). Until the index shows it, no package
    source (`schema/`, `compiler/`, `enricher/`) goes on `main` (the lead, 650600177). Then the lead lands RM344, `rm312-321`,
    RM570, `rm545p2`; after them this seat lands, changelog entries above the `v0.12.0` heading:
