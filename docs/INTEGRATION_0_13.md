@@ -28,6 +28,15 @@ A program that branches on one of these meets a value it did not know. No manife
 
 A program that treats an unknown outcome as `none` reads a wrong contig as an absence.
 
+### Compiler warnings
+
+- **RM511.** A consumer displaying the candidates for `rsid_ambiguous` or `rsid_ambiguous_one_variant`
+  can read them from the enricher's `resolution.csv` in `rsid_alternates`. Both warning texts now point
+  there on every lap.
+- **RM512.** Validation and compilation also issue `rsid_ambiguous` for a pick cited only by positional
+  tables or study proxies. Both modes warn, naming the tables and counting the rows. From 1.0, strict
+  refuses the pick. A position-authored duplicate label for one known allele gets `rsid_ambiguous_one_variant`.
+
 ### Corrected derivations
 
 A re-derive or a re-run writes another value where 0.12 wrote one we no longer stand behind (Principle 3).

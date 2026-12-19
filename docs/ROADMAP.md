@@ -2558,6 +2558,12 @@ The `strict` refusal keeps its `(candidates: …)`: it is never published, and t
 then says the same as lap 1, the other rsIDs being in `rsid_alternates` when the enricher wrote the table. COMPILER.md's
 catalogue sentence (“counts the other rsIDs, showing up to three”) changes with it, and INTEGRATION_0_13 says so.
 
+**Built (2026-12-19, on the `0.13` branch).** Both ambiguous-rsID warnings point to the enricher's `resolution.csv` for the other labels. The warning
+keeps the same wording after reverse, which omits `rsid_alternates`. The strict refusal still gives the
+recorded candidates for an ordinary ambiguous pick.
+
+**Residuals** none. COMPILER.md's “pick among equals” paragraph no longer says a missing second candidate label refuses.
+
 ## RM512 — the ambiguous-rsID check reads `variants.csv` only, while the other resolution subject tables carry rsIDs too
 
 **Severity** low · **Status** open — **a minor, 0.13** (RM502's Residuals, item 2; the pm placed it in the
@@ -2578,6 +2584,12 @@ the same way. The code is `rsid_ambiguous`, since the finding is the same one, a
 refused under `strict` from 1.0. `variants.csv` keeps the refusal it has. The cost is that until 1.0 `strict` treats one rsID two ways
 by table, which the sentence states. Rejected: refusing in 0.13 as RM501 did for withdrawn rsIDs, which is a precedent for a
 wrong placement and not for a pick among candidates.
+
+**Built (2026-12-19, on the `0.13` branch).** Validation and compilation now report an ambiguous subject cited by positional rows or study proxies.
+One warning names the tables and counts their rows. A positional duplicate label uses the same one-allele
+test as a variant. Other ambiguous picks outside `variants.csv` warn in both modes until the 1.0 strict refusal.
+
+**Residuals** the strict refusal outside `variants.csv` is queued in this file for 1.0 (Principle 3).
 
 ## RM513 — at a mixed-fill mirrored site, the unclaimed genotype's sentence omits the placement verdict and the remedy
 

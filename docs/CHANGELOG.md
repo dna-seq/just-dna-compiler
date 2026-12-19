@@ -41,6 +41,18 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-19 — RM512: every resolution subject table reports ambiguous rsIDs (a minor, for 0.13.0)
+
+Validation and compilation now report an ambiguous subject cited by positional rows or study proxies.
+One warning names the tables and counts their rows. A positional duplicate label uses the same one-allele
+test as a variant. Other ambiguous picks outside `variants.csv` warn in both modes until the 1.0 strict refusal.
+
+## 2026-12-19 — RM511: published ambiguous-rsID warnings agree across a round trip (a minor, for 0.13.0)
+
+Both ambiguous-rsID warnings point to the enricher's `resolution.csv` for the other labels. The warning
+keeps the same wording after reverse, which omits `rsid_alternates`. The strict refusal still gives the
+recorded candidates for an ordinary ambiguous pick.
+
 ## 2026-12-16 — RM539: validate and compile warn when a variant has no study (a minor, for 0.13.0)
 
 A module could supply a study for one variant and leave the rest uncited without hearing about
