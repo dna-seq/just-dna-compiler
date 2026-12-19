@@ -19,7 +19,8 @@ Open, in order:
    filling `SnapshotRelease.license`, both in the entry as candidates, a minor proposed; `docs/CACHE_SURFACE.md`'s `terms`
    row fixed in the same commit. Reporter told (652024136, in its `wait:` thread 652014215), pm and lead told (652024213,
    topic `RM583`). **Owed: relay the pm's sizing and release for RM583 to just-dna-registry/correspondence** when it comes.
-   The inbox is empty. RM580 to RM582 not yet sized by the pm (read 2026-12-19 05:25Z).
+   The inbox is empty. RM580 to RM583 not yet sized by the pm (read 2026-12-19 05:30Z). Re-read the same minute on PyPI:
+   polars 2.2.0, polars-bio 0.38.0 (`<2.2`), ga4gh.vrs 2.3.3, duckdb 2.0.1, ours 0.11.0; `/data` still ntfs3 (no move yet).
    **S216 to S218 answered and archived 2026-12-19** (ff3b9211, pushed): RM582 (S216, the CPIC reader keys on CPIC's
    spelling), RM581 (S218, PharmVar's "function not assigned" read as a value), RM580 (S217, PharmVar displays CPIC's
    function: the text half, plus a pm question on the `strict` exception and three candidate leg shapes), filed
@@ -94,8 +95,8 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 20
    All unpushed branches of this seat (`patches-after-0.12`, `build/rm569`, `rm572`, `rm573`, `rm576`, `build-rm558`, `rm560` to
    `rm562`, `liaison/deps-2026-12-15`) are whole in `patches/unpushed-2026-12-16.bundle` on the backup branch `liaison/local`;
    restore with `git fetch BUNDLE BRANCH:BRANCH` (it needs `origin/main`). Remake it after any new commit on one of them.
-0b. **When this clone pins the kit at v0.1.385 or later**, take `duties = "upstream-read"` and the comment above it out of
-   `[seat.correspondence]` (650878559). The pin is the lead's.
+0b. Done 2026-12-19: the pin is v0.1.387, the explicit `duties = "upstream-read"` line is gone from `[seat.correspondence]`;
+   `duties_of` still resolves `upstream-index upstream-read` from the preset.
 1. **The data disk (`/data`, Magnesium) is failing; it did not move on Friday 2026-12-11**: on 12-12 `/data` is still
    ntfs3, and the incident's Next waits on the replacement drive (desk #656, the person buys). Our `.venv` checked
    clean on 12-12 against every RECORD sha256 (20,474 files; the uv cache's 7 damaged packages are not ours). (october-mx
