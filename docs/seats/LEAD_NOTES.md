@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 03:38 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 04:50 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -27,15 +27,14 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   goes to `main`. **The pm's order:** RM556, RM559, RM560, RM562, RM563; then RM536 and RM539; then RM541 and the 0.11/0.12 known issues; RM544 last,
   after the patches are merged in; RM545 part 1 after its part 2 is in the branch. The minor halves of RM560, RM561 and RM562 wait for `main`'s text
   halves (`patches-after-0.12`) to be merged in. Accepted patches go before all of it at the publish.
-  - **Merged into `0.13`**: RM556, RM559 repair 2 (b598c713); RM563, RM536, RM539 (9017c104, full suite 10549 passed); `main`'s documents
-    (3f5300c7); RM539's residuals named (94b49691). Pushed. CI runs only on `main` by itself: after a merge, `gh workflow run ci.yml --ref 0.13`
-    (run 50433935320 on 9017c104). RM536 moved no example's bytes (`compare.out`: 0 of 24). The cut owes `DERIVATION_RECORDS` entries for RM536.
-  - **Three builds reviewed and pushed, accepting one at a time** (a background chain: RM541, then RM511+RM512, then RM507+RM531; each result is its
-    worktree's `data/interim/accept.out`). Green → `land-build.sh WT .worktrees/013 MSG docs/CHANGELOG.md`, the touched suites, one full suite, push, CI by hand.
-    - **RM541** ac80d9be (`build/013-rm541`): its first acceptance found a real fault, `load_env()` in the CLI (RM301's guard); fixed.
-    - **RM511+RM512** 9c82e910 (`build/013-rm511-512`): no reference example moved in either mode.
-    - **RM507+RM531** 1739911c (`build/013-rm507-531`): `compilation.resolution_misses`; no parquet or digest moved (24 of 24). The builder says RM137's
-      `resolution_target_survives` can call an overlay update to a restored miss unreachable: **reproduce it before filing**.
+  - **Merged into `0.13`**: RM556, RM559 repair 2, RM563, RM536, RM539, RM541, RM511+RM512, RM507+RM531, and `main`'s documents. Head **a1dea61b**,
+    full suite 10612 passed, pushed; CI by hand (`gh workflow run ci.yml --ref 0.13`), run 50445412144. RM536 moved no example's bytes. The cut owes
+    `DERIVATION_RECORDS` entries for RM536; RELEASE_RECORDS for RM507's manifest field (RM531 is API only).
+  - **RM521+RM522+RM575** (ClinVar): Codex building on `build/013-rm521-522-575` **in the worktree `.worktrees/013-rm541`** (reused to spare the failing
+    disk a new venv; locked), log `/tmp/claude-1000/s/492706018750/scratchpad/rm521-out/`. Brief `data/interim/lead/briefs/rm521-522-575-item.md` (copy on the system disk).
+  - RM507's builder says RM137's `resolution_target_survives` can call an overlay update to a restored miss unreachable: **reproduce before filing**.
+  - **Next by the pm's order:** RM513 (after RM536, now in); RM523 + RM527; RM528 + RM529; RM506; RM558's field; RM557; RM509 last. The worktrees
+    013-rm511-512 and 013-rm507-531 are landed and unlocked: reuse one for the next build (switch to a new branch off `origin/0.13`).
   - Filed from RM539: RM577, RM578, RM579 (patches, proposed; on `main` 9bcb6741). RM402 moved to the history.
   - **Then, grouped by the files they share:** RM513 (after RM536, same function); RM521 + RM522 + RM575 (ClinVar; RM575's entry is on `main` only, so merge `main`'s docs into `0.13`
     first); RM523 + RM527; RM528 + RM529; RM506; RM558's field; RM557; **RM509 last**: about 35 call sites of `LaneResolver.__call__`, in the files the others edit.
