@@ -3757,7 +3757,7 @@ named by the existing code with a sentence of its own: the term is kept, its all
 
 ## RM577 — a `resolution.csv` row whose key is spelled `RS…` places nothing, and reverse drops it
 
-**Severity** medium · **Status** open — **a patch, proposed** (RM539's residuals, the lead, 2026-12-19) · **Owner** compiler (`compiler/subjects.py`, the resolution reader, `compiler/reverse.py`) · *related* RM539, RM543, RM545
+**Severity** medium · **Status** open — **a patch, decided** (RM539's residuals, the lead, 2026-12-19; sized by the pm the same day) · **Owner** compiler (`compiler/subjects.py`, the resolution reader, `compiler/reverse.py`) · *related* RM539, RM543, RM545
 
 Reproduced on `build/013-rm539` (2026-12-16) from `reference_examples/apoe_klvs_meta`: with the resolution row's `variant_key` written
 `RS10455872` for the variant `rs10455872`, validate says "rs10455872: not in the resolution table, position remains unset" and the
@@ -3769,9 +3769,13 @@ not comparable on the second lap (its strict expected failure `test_reverse_keep
 checks, reverse) sees one spelling; the authored cell stays verbatim for reverse. Tests: an `RS…` key places the row, reverse writes it back,
 and RM539's expected failure passes (remove its `xfail`).
 
+**Sized (the pm, 2026-12-19): a patch on `main`, as directed.** A module carrying such a key gains a position it should have had, so
+its derived cells move: that is a corrected derivation (Principle 3), declared in the patch's derivation record, never silent. It
+rides the first patch after 0.12 if it is green when that patch is cut, and never holds it.
+
 ## RM578 — a placement filed only under a study's rsID reaches RM539's join but not the orphan check, the weights' `effect_unit` or reverse
 
-**Severity** medium · **Status** open — **a patch, proposed** (RM539's residuals, the lead, 2026-12-19) · **Owner** compiler (`table_checks._cross_validate_studies`, `parquets` weights study join, `reverse`) · *related* RM539, RM332
+**Severity** medium · **Status** open — **a patch, decided** (RM539's residuals, the lead, 2026-12-19; sized by the pm the same day) · **Owner** compiler (`table_checks._cross_validate_studies`, `parquets` weights study join, `reverse`) · *related* RM539, RM332
 
 Reproduced on `build/013-rm539` (2026-12-16) from `reference_examples/apoe_klvs_meta`: the variant authored by coordinate
 (`6:160589086 A>G`), the study by its rsID `rs10455872` with `effect_unit=SD`, and `resolution.csv` placing `rs10455872` at that coordinate.
@@ -3784,14 +3788,21 @@ row (RM539's strict expected failure `test_reverse_keeps_the_placement_used_to_n
 choice of rows to keep (`@roster-is-as-wide-as-the-tables-it-reads`). Tests: the case above in both directions, the `effect_unit` equal to
 the rsID-authored module's, the orphan warning gone, RM539's expected failure passing.
 
+**Sized (the pm, 2026-12-19): a patch on `main`, as directed.** The `effect_unit` that was null is a wrong derived value, so this is a
+corrected derivation (Principle 3): the patch's derivation record declares it, and names the cell that moves. Rides the first patch
+after 0.12 if green at its cut, never holding it.
+
 ## RM579 — beside the error for `resolution.csv` in two places, the compile also says no `resolution.csv` was injected
 
-**Severity** low · **Status** open — **a patch, proposed** (RM539's residuals, the lead, 2026-12-19) · **Owner** compiler (`compiler/resolution_step.py`) · *related* RM539
+**Severity** low · **Status** open — **a patch, decided** (RM539's residuals, the lead, 2026-12-19; sized by the pm the same day) · **Owner** compiler (`compiler/resolution_step.py`) · *related* RM539
 
 Reproduced on `build/013-rm539` (2026-12-16): with `resolution.csv` both at the root and under `derived/`, validate errors "… are the same
 table in two places, and both are present" and also warns "No resolution.csv and no ensembl_cache injected; variants lacking a genomic
 position are left unresolved. Produce a resolution.csv with just-dna-enricher." Two copies were found, so the warning is false and its
 remedy wrong. **Direction.** Withhold `resolution_not_injected` when the read refused on a collision; test both messages.
+
+**Sized (the pm, 2026-12-19): a patch on `main`, as directed.** The compile already refuses; only a false warning beside the refusal
+goes. Any patch after 0.12 may take it.
 
 # Not format scope
 
