@@ -41,6 +41,19 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-19 — RM529: an rsID answer shows when live dbSNP was unreachable (a minor, for 0.13)
+
+When eutils fails and dbSNP history answers every id, `check_rsids` returns those answers with
+`RsidStatus.live_asked=False`. A completed live batch sets it to `True`. Without a live batch the
+field defaults to `None`. An outage with gaps in the history answers still raises `IdentifierUnavailable`.
+
+## 2026-12-19 — RM528: variant hints use the placement enrichment selects (a minor, for 0.13)
+
+For an rsID the archive lists as unsupported, `lookup_variant` now uses the newer live dbSNP
+placement when available. Offline or during an outage it keeps a usable Ensembl placement
+and otherwise reads the archived alleles. `VariantHint.source` and the coordinate offers name
+the link that supplied the loci. The rows `enrich` writes are unchanged.
+
 ## 2026-12-19 — RM588: an overlay update to a carried resolution miss is no longer called unreachable (a minor, for 0.13)
 
 Since RM507 the manifest carries each on-build `not_found` miss and reverse restores its `resolution.csv` row, but

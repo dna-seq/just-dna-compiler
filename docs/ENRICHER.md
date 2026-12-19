@@ -5595,6 +5595,13 @@ module perfectly well-formed and quietly out of date.
   after that release. When the lane is absent or unreadable the warning gives
   `cache pull --only dbsnp_history`. The coded findings travel on the returned rsID status and
   in `EnrichmentResult.rsid_warnings`.
+  Since 0.13 (RM529), `identifiers.check_rsids` returns each verdict with
+  `RsidStatus.live_asked`. A completed live batch sets it to `True`, even when the history lane
+  establishes the withdrawal. If eutils could not be asked and history answers every requested
+  id, each answer carries `False`. If any id is still unanswered, the call raises
+  `IdentifierUnavailable` as before. The default `None` means there was no live batch, as in
+  `classify_rsid`, `history_status` or an offline lookup. Test for `False` explicitly to detect an
+  outage. The marker leaves `warning` available for the finding about the id itself.
 - **Traits and gene symbols** are module-level with no sidecar column to fill, so they get their own
   command, `just-dna-enricher check-identifiers`. HGNC uses the **exact** `fetch/symbol` and
   `fetch/prev_symbol` endpoints, never `search/` — `search/BRCA1` is fuzzy and returns 19 hits including
@@ -5628,6 +5635,21 @@ licence attribution, even when dbSNP placed the id off the primary assembly and 
 the coordinate. Lookup reports conflicting states or merge targets together and returns the status
 from the live check. A historical merge with several final targets
 offers no single replacement.
+
+**Placement in a hint (RM528, 0.13).** For an id listed as unsupported, `lookup_variant` now
+uses the same placement as a fresh `enrich` run with the same evidence. `VariantHint.source`
+names the link supplying `loci`, or is `None` without a placement. The coordinate offers carry
+that source too. `checked` still lists the links consulted. A live primary dbSNP placement
+sets `source=dbsnp` and replaces the earlier loci before the lookup asks about their alleles.
+A bare primary `chrpos` supplies only a coordinate. A record placed only off the primary
+assembly leaves the Ensembl placement in place and the live verdict stands.
+
+Offline or during an outage, a usable Ensembl placement stays with the withdrawal, with
+`source=cache` for its snapshot. Otherwise the history lane supplies the archived alleles
+when it can (`source=cache`, with the history release on `rsid_status.source_release`).
+An unreadable indel anchor leaves the placement unset and the hint says why. The hint has
+no module genotype, prior resolution rows or placement witnesses. It reports the source loci
+before the pass filters and spells them for individual subjects. The offers remain advisory.
 
 **Offline history (RM501).** Enrichment checks unsupported membership for fresh rsIDs, including
 ids the Ensembl snapshot places. When a snapshot miss is still unresolved, a merge places

@@ -37,8 +37,8 @@ Ensembl alone would misclassify a merged rsID as unresolvable.
 import logging
 import re
 from collections import defaultdict
-from collections.abc import Collection
-from dataclasses import dataclass, field
+from collections.abc import Callable, Collection, Mapping
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +57,7 @@ from just_dna_format.sources import SourceRow
 from just_dna_format.spec import VariantRow
 from just_dna_format.spelling import gene_key
 from just_dna_format.vocab import MULTI_SEP
+from just_dna_format.vrs import normalize_chrom, refget_accession
 from pydantic import BaseModel
 from tenacity import (
     retry,
@@ -65,9 +66,11 @@ from tenacity import (
 
 from just_dna_enricher.dbsnp_history import (
     UNSUPPORTED_REASON,
+    HistoryAnswers,
     HistoryRecords,
     _lane_verdict,
     currency_history,
+    place_unsupported,
 )
 from just_dna_enricher.eutils import EutilsClient, EutilsError, is_missing
 from just_dna_enricher.licensing import (
@@ -100,6 +103,7 @@ from just_dna_enricher.pgs import (
     score_ancestries,
     score_cohort_names,
 )
+from just_dna_enricher.placement import _dbsnp_placements
 from just_dna_enricher.verdict import Verdict
 from just_dna_enricher.verification import examples, ran, skipped
 
@@ -171,6 +175,8 @@ class RsidStatus:
     source_release: str | None = None
     warning: CodedWarning | None = None
     history_targets: tuple[str, ...] = ()
+    #: True for a completed live batch, False for an outage, None without a live batch.
+    live_asked: bool | None = None
 
     @property
     def is_current(self) -> bool:
@@ -670,6 +676,10 @@ def check_rsids(
 ) -> list[RsidStatus]:
     """Currency for each authored rsID, batched through `esummary db=snp` and the local history lane.
 
+    A failed live batch returns history answers with `live_asked=False` if they cover every id.
+    Otherwise it raises `IdentifierUnavailable`. A completed batch sets `live_asked=True` even
+    when history supplies the verdict.
+
     **Report, never repair — and here that is load-bearing rather than tidy.** `weights.parquet`
     carries both `variant_key` and `rsid`, and for an rsid-authored row they are the same label.
     Writing the merged-into id back would not be a one-time digest move but an *identity migration
@@ -683,15 +693,95 @@ def check_rsids(
     return list(batch.statuses.values())
 
 
+def _resupported_loci(
+    record: Mapping[str, object], read_base: Callable[[str, int], str | None]
+) -> list[dict] | None:
+    """The current record's GRCh38 alleles, or its bare chromosome position when SPDI is empty."""
+    if record.get("spdi"):
+        return _dbsnp_placements(record, read_base)
+    chrom, _, start = str(record.get("chrpos") or "").partition(":")
+    if refget_accession(chrom) and start.isdecimal() and int(start) > 0:
+        return [{"chrom": normalize_chrom(chrom), "start": int(start), "ref": None, "alts": None}]
+    return []
+
+
+@dataclass(frozen=True)
+class _CurrencyPlacement:
+    """A replacement for the resolver's answer. None means an unreadable anchor, [] no placement."""
+
+    source: str
+    loci: list[dict] | None
+
+
 @dataclass
 class _CurrencyBatch:
     """Answers and the source records used to place them, including partial answers during an outage."""
 
     history: HistoryRecords | None
     statuses: dict[str, RsidStatus] = field(default_factory=dict)
-    placements: dict[str, dict[str, Any]] = field(default_factory=dict)
+    live_records: dict[str, Mapping[str, object]] = field(default_factory=dict)
     failure: IdentifierUnavailable | None = None
     unconfirmed: set[str] = field(default_factory=set)
+    archive: HistoryAnswers = field(default_factory=HistoryAnswers)
+
+    def _placements(
+        self,
+        ids: Collection[str],
+        read_base: Callable[[str, int], str | None],
+        *,
+        placed: Collection[str],
+        live_ids: Collection[str],
+        covered: Collection[str] = (),
+        recorded_live: Collection[str] = (),
+    ) -> dict[str, _CurrencyPlacement]:
+        """Only the answers that displace the resolver's loci, keyed by authored rsID.
+
+        A status-only caller needs no reference reads. Offline enrichment already has the archive's
+        answers from its joint withdrawal and merge-target lookup, including prior target choices.
+        """
+        if self.history is not None:
+            withdrawn = [rs for rs in ids if rs in self.statuses and self.statuses[rs].state == "withdrawn"]
+            self.archive = place_unsupported(
+                self.history,
+                withdrawn,
+                read_base,
+                placed=set(placed).union(covered),
+                recorded_live=recorded_live if self.failure is not None else (),
+            )
+            for rs in self.archive.resupport_undecided:
+                self.statuses.pop(rs, None)
+
+        replacements: dict[str, _CurrencyPlacement] = {}
+        # Read the newer record's actual SPDI, so its row cannot inherit the snapshot's coordinates.
+        for rs in sorted(self.live_records.keys() & set(live_ids)):
+            loci = _resupported_loci(self.live_records[rs], read_base)
+            if loci == []:
+                # dbSNP answered `live` but places the id on no GRCh38 primary contig this tier reads
+                # (RM400's rule): its currency verdict stands, and its placement cannot replace another
+                # link's answer, so whatever Ensembl placed stays (`@answered-is-not-absent`).
+                continue
+            replacements[rs] = _CurrencyPlacement("dbsnp", loci)
+        for rs in sorted(self.archive.withdrawn - set(placed)):
+            loci = None if rs in self.archive.unanswered else self.archive.loci.get(rs, [])
+            replacements[rs] = _CurrencyPlacement("cache", loci)
+        return replacements
+
+    def _hint_status(self, rsid: str) -> tuple[RsidStatus | None, RsidStatus | None]:
+        """The decision and any conflicting historical verdict a hint must show alongside it."""
+        status = self.statuses.get(rsid)
+        if status is None:
+            return None, None
+        if rsid in self.archive.loci:
+            warning = _retracted_but_placed(rsid, None, self.archive.release, "dbsnp")
+            return replace(status, warning=warning), None
+        if status.live_asked is True and rsid not in self.live_records:
+            historical = history_status(rsid, self.history)
+            if historical is not None:
+                if (status.state, status.current) != (historical.state, historical.current):
+                    return status, historical
+                if status.state == "merged":
+                    return replace(historical, live_asked=True), None
+        return status, None
 
 
 def _check_rsids_with_history(
@@ -721,6 +811,7 @@ def _check_rsids_with_history(
                 eutils.close()
     findings: dict[CodedWarning, list[str]] = defaultdict(list)
     for rs in wanted:
+        status: RsidStatus | None
         uid = rs.removeprefix("rs")
         if ask_live and batch.failure is None:
             record = records.get(uid, {})
@@ -732,15 +823,16 @@ def _check_rsids_with_history(
                     continue
                 # The sidecar can be the only remaining evidence of the withdrawal. Keep the live
                 # placement that supersedes it even when the history lane is no longer installed.
-                batch.placements[uid] = record
+                batch.live_records[rs] = record
         else:
             status = _status_from_lane(rs, batch.history, batch.failure, placed=rs in placed)
         if status is not None:
+            status.live_asked = batch.failure is None if ask_live else None
             batch.statuses[rs] = status
             if status.warning is not None:
                 findings[status.warning].append(rs)
                 if status.warning.code == "rsid_currency_disagrees":
-                    batch.placements[uid] = records[uid]
+                    batch.live_records[rs] = records[uid]
     for warning, ids in findings.items():
         logger.warning(
             "%s: %s (%d rsID(s): %s)",

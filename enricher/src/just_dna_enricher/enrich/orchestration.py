@@ -35,7 +35,7 @@ from just_dna_format.resolution import ResolutionRow, source_loci_cell
 from just_dna_format.snapshot import release_label as snapshot_release_label
 from just_dna_format.spec import VariantRow
 from just_dna_format.vocab import ALLELE_PATTERN
-from just_dna_format.vrs import normalize_chrom, par_partner, refget_accession
+from just_dna_format.vrs import normalize_chrom, par_partner
 
 from just_dna_enricher import clinvar, ipd_imgt_hla
 from just_dna_enricher.answer_store import StoreSetting, answer_usage_lines, enrichment_answer_run
@@ -76,11 +76,7 @@ from just_dna_enricher.currency import (
     comparable_labels,
     unchecked_sentences,
 )
-from just_dna_enricher.dbsnp_history import (
-    HistoryAnswers,
-    lookup_history,
-    place_unsupported,
-)
+from just_dna_enricher.dbsnp_history import lookup_history
 from just_dna_enricher.download import ensure_clinvar_snapshot, ensure_snapshot
 from just_dna_enricher.enrich.build_declaration import spec_genome_build
 from just_dna_enricher.enrich.outcome import (
@@ -127,6 +123,7 @@ from just_dna_enricher.identifiers import (
     IdentifierUnavailable,
     RsidStatus,
     _check_rsids_with_history,
+    _CurrencyBatch,
     check_rsids,
 )
 from just_dna_enricher.lane_io import LaneInspectionError
@@ -157,7 +154,6 @@ from just_dna_enricher.placement import (
     CLINVAR_WITNESS,
     ENSEMBL_WITNESS,
     PlacementCheck,
-    _dbsnp_placements,
     _dbsnp_witness,
     answered_placements,
     compare_placements,
@@ -234,18 +230,6 @@ class _RecordedEutils(EutilsClient):
             fetched = (self.inner.esummary if self.inner is not None else super().esummary)(db, wanted)
             self._recorded.update({(db, uid): fetched.get(uid, {}) for uid in wanted})
         return {uid: self._recorded[(db, uid)] for uid in ids}
-
-
-def _resupported_loci(
-    record: dict[str, Any], read_base: Callable[[str, int], str | None]
-) -> list[dict] | None:
-    """The current record's GRCh38 alleles, or its bare chromosome position when SPDI is empty."""
-    if record.get("spdi"):
-        return _dbsnp_placements(record, read_base)
-    chrom, _, start = str(record.get("chrpos") or "").partition(":")
-    if refget_accession(chrom) and start.isdecimal() and int(start) > 0:
-        return [{"chrom": normalize_chrom(chrom), "start": int(start), "ref": None, "alts": None}]
-    return []
 
 
 def _dbsnp_client(inner: EutilsClient | None = None) -> _RecordedEutils:
@@ -1333,7 +1317,7 @@ def _run_enrichment(
     # The dbSNP witness and the merge check share one client, so each rsID's record is fetched once (RM398).
     # It wraps a caller's `clients.eutils` when there is one (RM404); the wrapper is closed below, never it.
     dbsnp = _dbsnp_client(eutils) if verify_rsids and not offline else None
-    history = HistoryAnswers()
+    batch = _CurrencyBatch(None)
     # Currency is checked on a merge too. A covered row can hold dbSNP's live verdict
     # even when its coordinate came from Ensembl (no GRCh38 primary placement in the esummary).
     recorded_live = {
@@ -1361,11 +1345,6 @@ def _run_enrichment(
         if genome_build == "GRCh38"
         else []
     )
-    early_currency: dict[str, RsidStatus] = {}
-    early_failure: IdentifierUnavailable | None = None
-    # With no confirming history record, neither a live esummary without a placement nor an
-    # unserved id decides a recorded withdrawal. Keep it (`@rederive-never-shortens`).
-    undecided: set[str] = set()
     read_base = _grch38_base_reader(sequences.subsequence)
     lane_installed = (
         resolve_dbsnp_history_reference(dbsnp_history_cache) is not None if currency_ids else False
@@ -1388,7 +1367,7 @@ def _run_enrichment(
             and "cache" in reverse_maps_read
         }
         if prior or lane_installed:
-            history = lookup_history(
+            batch.archive = lookup_history(
                 reference,
                 prior,
                 rsid_index,
@@ -1412,66 +1391,51 @@ def _run_enrichment(
             client=dbsnp,
             dbsnp_history_cache=dbsnp_history_cache,
         )
-        early_currency = batch.statuses
-        early_failure = batch.failure
-        undecided = batch.unconfirmed
-        withdrawn_ids = [
-            rs for rs in currency_ids if rs in early_currency and early_currency[rs].state == "withdrawn"
-        ]
-        if batch.history is not None:
-            history = place_unsupported(
-                batch.history,
-                withdrawn_ids,
-                read_base,
-                placed=ensembl_placed | covered_ensembl,
-                recorded_live=recorded_live if early_failure is not None else (),
+    replacements = batch._placements(
+        currency_ids,
+        read_base,
+        placed=ensembl_placed,
+        live_ids=judges.keys() | recorded_withdrawn,
+        covered=covered_ensembl,
+        recorded_live=recorded_live,
+    )
+    history = batch.archive
+    early_currency = batch.statuses
+    early_failure = batch.failure
+    # With no confirming history record, neither a live esummary without a placement nor an
+    # unserved id decides a recorded withdrawal. Keep it (`@rederive-never-shortens`).
+    undecided = batch.unconfirmed
+    # A confirmed withdrawal replaces a covered live dbSNP coordinate on a merge too.
+    # Restamping that coordinate would combine the two answers. A covered Ensembl row
+    # already carries the winning placement and only needs the dated currency verdict.
+    if batch.history is not None and not rederive and history.withdrawn & recorded_live:
+        covered = {
+            key: rows
+            for key, rows in covered.items()
+            if not any(
+                r.rsid in history.withdrawn and r.rsid_status == "live" and r.authority != "ensembl"
+                for r in rows
             )
-            for rs in history.resupport_undecided:
-                early_currency.pop(rs, None)
-            # A confirmed withdrawal replaces a covered live dbSNP coordinate on a merge too.
-            # Restamping that coordinate would combine the two answers. A covered Ensembl row
-            # already carries the winning placement and only needs the dated currency verdict.
-            if not rederive and history.withdrawn & recorded_live:
-                covered = {
-                    key: rows
-                    for key, rows in covered.items()
-                    if not any(
-                        r.rsid in history.withdrawn and r.rsid_status == "live" and r.authority != "ensembl"
-                        for r in rows
-                    )
-                }
-        # Read the newer record's actual SPDI, so its row cannot inherit the snapshot's coordinates.
-        for rs in sorted(judges.keys() | recorded_withdrawn):
-            if (record := batch.placements.get(rs.removeprefix("rs"))) is None:
-                continue
-            loci = _resupported_loci(record, read_base)
-            if loci == []:
-                # dbSNP answered `live` but places the id on no GRCh38 primary contig this tier reads
-                # (RM400's rule): its currency verdict stands, and its placement cannot replace another
-                # link's answer, so whatever Ensembl placed stays (`@answered-is-not-absent`).
-                continue
-            rsid_to_loci.pop(rs, None)
-            if loci is None:
-                unanchored_rsids.add(rs)
-            elif loci:
-                if rs in recorded_withdrawn:
-                    covered = {
-                        key: rows for key, rows in covered.items() if not any(r.rsid == rs for r in rows)
-                    }
-                rsid_to_loci[rs] = loci
-                unanchored_rsids.discard(rs)
-            unreachable_rsids.discard(rs)
-            source_of_rsid[rs] = "dbsnp"
+        }
     withdrawal_checked_at = now_utc_iso() if history.withdrawn else None
     archived_withdrawals = history.withdrawn.intersection(history.loci)
-    for rs in history.withdrawn - ensembl_placed:
+    for rs, replacement in replacements.items():
         rsid_to_loci.pop(rs, None)
-        # The historical record answered even when another link failed or offered unusable alleles.
-        rejected_answers.pop(rs, None)
-        restored_rsids.discard(rs)
         unreachable_rsids.discard(rs)
         unanchored_rsids.discard(rs)
-        snapshot_unreachable.discard(rs)
+        if replacement.source == "cache":
+            # The historical record answered even when another link failed or offered unusable alleles.
+            rejected_answers.pop(rs, None)
+            restored_rsids.discard(rs)
+            snapshot_unreachable.discard(rs)
+        elif replacement.loci is None:
+            unanchored_rsids.add(rs)
+        elif rs in recorded_withdrawn:
+            covered = {key: rows for key, rows in covered.items() if not any(r.rsid == rs for r in rows)}
+        if replacement.loci:
+            rsid_to_loci[rs] = replacement.loci
+        if replacement.loci or replacement.source == "dbsnp":
+            source_of_rsid[rs] = replacement.source
     unanswered_withdrawals = (
         recorded_withdrawn.intersection(currency_ids)
         - early_currency.keys()
@@ -1491,8 +1455,9 @@ def _run_enrichment(
         and r.rsid not in snapshot_absent
     }
     unanswered_withdrawals.update(unverified_placements)
-    rsid_to_loci.update(history.loci)
-    source_of_rsid.update(dict.fromkeys(history.loci, "cache"))
+    for rs in history.current:
+        rsid_to_loci[rs] = history.loci[rs]
+        source_of_rsid[rs] = "cache"
 
     # ── the placement's second witness (RM267) ─────────────────────────────────────────────────
     # Every link above keeps the first answer and none compares it with another. The ClinVar snapshot
