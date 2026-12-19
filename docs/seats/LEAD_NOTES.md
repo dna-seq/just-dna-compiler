@@ -38,7 +38,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     `013-rm541` unlocked. The cut owes nothing for it in DERIVATION_RECORDS (no derived table moves).
   - RM507's builder says RM137's `resolution_target_survives` can call an overlay update to a restored miss unreachable: **reproduce before filing**.
   - **RM513 merged into `0.13`** (f50290ac, built by the lead; CI on it owed after run 50540250853 ends: `cancel-in-progress`).
-  - **Next by the pm's order:** RM523 + RM527; RM528 + RM529; RM506; RM558's field; RM557; RM509 last. The worktrees
+  - **RM523+RM527 building on Codex** (2026-12-19): worktree `013-rm507-531`, branch `build/013-rm523-527` off f50290ac, locked; brief
+    `data/interim/lead/briefs/rm523-527-item.md`; OUT in the seat's scratchpad, `rm523-out`.
+  - **Next by the pm's order:** RM528 + RM529; RM506; RM558's field; RM557; RM509 last. The worktrees
     013-rm511-512 and 013-rm507-531 are landed and unlocked: reuse one for the next build (switch to a new branch off `origin/0.13`).
 - **The person dropped the HIrisPlex-S skin model (2026-12-19, in the lead's chat), nothing written down yet.** Their words: "Drop skin. No open
   Fitzpatrick model exists", and "2013 Hart, Croat Med J 8-plex — last model update. This is the only open model, rules based. Formalize that instead."
