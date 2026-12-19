@@ -30,7 +30,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **Merged into `0.13`**: RM556, RM559 repair 2, RM563, RM536, RM539, RM541, RM511+RM512, RM507+RM531, and `main`'s documents. Head **a1dea61b**,
     full suite 10612 passed, pushed; CI by hand (`gh workflow run ci.yml --ref 0.13`), run 50445412144. RM536 moved no example's bytes. The cut owes
     `DERIVATION_RECORDS` entries for RM536; RELEASE_RECORDS for RM507's manifest field (RM531 is API only).
-  - **RM521+RM522+RM575** (ClinVar): Codex building on `build/013-rm521-522-575` **in the worktree `.worktrees/013-rm541`** (reused to spare the failing
+  - **Codex refuses every Astra model since 2026-12-19 05:01 CET** (`~/.codex/auth.json` rewritten then; "not supported when using Codex with a
+    ChatGPT account", 6.2 and 6.3 alike). The login is the person's; bosun and sysadmin asked (652014145). `codex-build.sh` now runs gpt-6.3-astra, the
+    kit's Astra (df1c0920). Restart the build with `codex-build.sh run` once Codex takes Astra again.
+  - **RM521+RM522+RM575** (ClinVar): Codex build waiting on that on `build/013-rm521-522-575` **in the worktree `.worktrees/013-rm541`** (reused to spare the failing
     disk a new venv; locked), log `/tmp/claude-1000/s/492706018750/scratchpad/rm521-out/`. Brief `data/interim/lead/briefs/rm521-522-575-item.md` (copy on the system disk).
   - RM507's builder says RM137's `resolution_target_survives` can call an overlay update to a restored miss unreachable: **reproduce before filing**.
   - **Next by the pm's order:** RM513 (after RM536, now in); RM523 + RM527; RM528 + RM529; RM506; RM558's field; RM557; RM509 last. The worktrees
