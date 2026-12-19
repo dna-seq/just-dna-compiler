@@ -29,15 +29,25 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   halves (`patches-after-0.12`) to be merged in. Accepted patches go before all of it at the publish.
   - **Merged into `0.13`**: RM556, RM559 repair 2, RM563, RM536, RM539, RM541, RM511+RM512, RM507+RM531, and `main`'s documents. Head **a1dea61b**,
     full suite 10612 passed, pushed; CI by hand (`gh workflow run ci.yml --ref 0.13`), run 50445412144. RM536 moved no example's bytes. The cut owes
-    `DERIVATION_RECORDS` entries for RM536; RELEASE_RECORDS for RM507's manifest field (RM531 is API only).
-  - **Codex refuses every Astra model since 2026-12-19 05:01 CET** (`~/.codex/auth.json` rewritten then; "not supported when using Codex with a
-    ChatGPT account", 6.2 and 6.3 alike). The login is the person's; bosun and sysadmin asked (652014145). `codex-build.sh` now runs gpt-6.3-astra, the
-    kit's Astra (df1c0920). Restart the build with `codex-build.sh run` once Codex takes Astra again.
-  - **RM521+RM522+RM575** (ClinVar): Codex build waiting on that on `build/013-rm521-522-575` **in the worktree `.worktrees/013-rm541`** (reused to spare the failing
-    disk a new venv; locked), log `/tmp/claude-1000/s/492706018750/scratchpad/rm521-out/`. Brief `data/interim/lead/briefs/rm521-522-575-item.md` (copy on the system disk).
+    `DERIVATION_RECORDS` entries for RM536; RELEASE_RECORDS for RM507's manifest field (RM531 is API only). **CI run 50445412144 on a1dea61b: success.**
+  - **Codex takes Astra again** (probed 2026-12-19 ~18:45 CET: `codex exec -m gpt-6.3-astra` answered). It had refused every Astra model from 05:01 CET
+    (`~/.codex/auth.json` rewritten then, desk #860's half-finished re-sign-in); the person restored the login. `codex-build.sh` runs gpt-6.3-astra, the
+    kit's Astra (df1c0920).
+  - **RM521+RM522+RM575** (ClinVar): **ready to run, nothing blocks it.** Branch `build/013-rm521-522-575` **in the worktree `.worktrees/013-rm541`**
+    (reused to spare the failing disk a new venv; locked, clean, at a1dea61b, synced). Brief in the worktree at `data/interim/brief.md`
+    (`data/interim/lead/briefs/rm521-522-575-item.md`, copy on the system disk). **Use a fresh OUT folder**: `rm521-out/` holds the 05:5x run that died on
+    the Astra refusal, and `codex-build.sh run` refuses an OUT whose log exists.
   - RM507's builder says RM137's `resolution_target_survives` can call an overlay update to a restored miss unreachable: **reproduce before filing**.
   - **Next by the pm's order:** RM513 (after RM536, now in); RM523 + RM527; RM528 + RM529; RM506; RM558's field; RM557; RM509 last. The worktrees
     013-rm511-512 and 013-rm507-531 are landed and unlocked: reuse one for the next build (switch to a new branch off `origin/0.13`).
+- **The person dropped the HIrisPlex-S skin model (2026-12-19, in the lead's chat), nothing written down yet.** Their words: "Drop skin. No open
+  Fitzpatrick model exists", and "2013 Hart, Croat Med J 8-plex — last model update. This is the only open model, rules based. Formalize that instead."
+  They had read through BR-FDP-SKIN and VISAGE: none publishes intercepts openly. So **RM567 is to close** (it is parked on authors they no longer wait
+  for; it sits in ROADMAP, RM_TOC_500_599 and the gate audit), the decisions ledger owes an entry, `reference_examples/hirisplex/README.md` still says
+  "Tracked as RM567", and the Hart predictor is unfiled. Hart KL et al., Croat Med J 2013;54:248-256, PMID 23771755, PMC3694299, **CC BY**: a
+  decision tree over eight rsIDs with no coefficients, which is why it is authorable where HIrisPlex-S is not. **Ask the person before writing any of
+  it**: two turns moving toward the write-up were cut by Opus 5.5's `[bio]` safeguard (a false positive; the person, same day: none of their work is
+  original biological research, such a stop is reported to the kit's liaison and never worked around).
   - Filed from RM539: RM577, RM578, RM579 (patches, proposed; on `main` 9bcb6741). RM402 moved to the history.
   - **Then, grouped by the files they share:** RM513 (after RM536, same function); RM521 + RM522 + RM575 (ClinVar; RM575's entry is on `main` only, so merge `main`'s docs into `0.13`
     first); RM523 + RM527; RM528 + RM529; RM506; RM558's field; RM557; **RM509 last**: about 35 call sites of `LaneResolver.__call__`, in the files the others edit.
