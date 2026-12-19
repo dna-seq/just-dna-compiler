@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 22:39 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 22:43 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -76,6 +76,13 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## Retro items
 
+- **From the retro of 2026-12-16 ([desk #896](https://github.com/fogbank-isles/desk/issues/896), findings only), `unattended`, mine:**
+  (1) a notes updater that stamps "Last rewritten" plus a handoff skeleton from the notes, `.claude/`, about 45 min;
+  (2) `codex-build.sh accept` wakes the seat when it ends (`watchdog.sh send` to itself), about 20 min; (3) a time limit on the
+  acceptance's test calls (disk wait on the failing `/data`), about 10 min; (4) its touched-files check accepts a brief's partial
+  path (`cli/pass_commands.py`), about 10 min. Habit: before announcing a takeover of an item, read the notes for it marked as
+  another seat's. Done the same night: notes pushes skip CI on `main`, and the brief preamble asks for residuals as items, plain
+  arguments and the guard tests (5ced6eea).
 - **#787 done 2026-12-19** (54cf9790): `.claude/publish.sh gates WT DIST`, then `check`/`publish VERSION DIST COMMIT`. Its `gates` step and a real upload first run at the first D3 publish.
 - Done 2026-12-16 (#831, #845, #705): `.claude/file-item.py` (files an `RMn` whole), `codex-build.sh accept` detached with `accept-wait` and `probe`,
   `.claude/compare-builds.py` (what a change moves in every example's manifest and parquets).
