@@ -254,6 +254,9 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S213** a missing-terms refusal read only by its wording — phrase published, RM378 noted
 - **S214** no size limit on a bound Catalog score, nor on its gnomAD pass — RM574 filed
 - **S215** `ClinVarDraftResult` carries no withheld counts — RM575 filed
+- **S216** the CPIC reader cannot match an HGVS name the drafter wrote — RM582 filed
+- **S217** PharmVar's function is CPIC's, displayed, not a second panel — RM580 filed
+- **S218** PharmVar's "function not assigned" read as a conflict — RM581 filed
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -10180,3 +10183,88 @@ The way round is to rebuild the selection with `clinvar.select_by_gene` and `ass
 
 **Asked:** the same `withheld` field here, with the unjudged links as a count of their own: on a snapshot without the
 roles, zero left out would otherwise read as clean.
+
+# From just-module-creator (liaison seat), 2026-12-19 (S216, S217, S218)
+
+Three from our tester's PGx probe of 2026-12-16 on enricher 0.11.0 (plugin 0.48.39), each with an asset in
+`just-module-creator/assets/`. Our halves shipped in plugin 0.48.41.
+
+## S216 — `pgx_draft` writes an allele name its own `_read_cpic` cannot match
+
+**Status — accepted, filed as [RM582](ROADMAP.md#rm582--enrich-pgx-cannot-match-an-hgvs-named-allele-pgx_draft-wrote-because-the-cpic-reader-keys-on-cpics-spelling), a patch proposed, for the pm to size.** Reproduced offline
+on `main` (0.12.0's code) against this machine's CPIC snapshot: your `dpyd_as_drafted.csv` reads `compared 2` with both legs
+answering, and over the whole snapshot the drafter rewrites 14 CPIC names, all DPYD and all graded, none of which the check
+can match. The repair goes in the reader, not the drafter. Both sides of the comparison key through the drafter's own
+translation, which its filters already use, so a drafted name, CPIC's spelling and a hand spelling of either all match.
+Changing the drafter to keep CPIC's space would stop every module already drafted from matching later rows, and would move
+their `content_signature`. Your round trip is the test (set equality over every name the drafter writes, and your edited cell
+becoming a conflict). It changes what `verification.json` says about a drafted DPYD module, so the patch's derivation record
+will declare it. **Nothing is installable yet**: 0.12.0 is merged and not on PyPI, and no package code goes on `main` until
+it is. Meanwhile read `compared` against your own row count, or take `verification.json`'s `detail` over the run's sentence.
+<!-- triaged: filed RM582 (patch) · sha 72e8c04bcd45 -->
+
+**Our F280**, medium; asset `pgx_cpic_name_round_trip/`.
+
+CPIC publishes DPYD's allele as `c.1905+1G>A (*2A)`, with a space. `pgx_draft` strips every space
+(`re.sub(r"\s+", "", raw.replace(",", "&"))`) and writes `c.1905+1G>A(*2A)`; `_read_cpic` keys on CPIC's own spelling,
+so the drafter's row no longer matches the release it was copied from. Fourteen graded DPYD alleles round-trip unmatched.
+Drafting four alleles and editing one cell so the leg runs: `compared: 2`, no conflicts, the two names carrying a
+parenthetical star left out. Only `verification.json` says so ("2 authored claim(s) name an allele no consulted
+authority states a function for").
+
+**Asked:** one spelling on both sides, or match through the same normalisation; and the round trip as a test.
+
+## S217 — `pgx.py` treats PharmVar as an authority independent of CPIC; PharmVar publishes CPIC's function
+
+**Status — accepted, filed as [RM580](ROADMAP.md#rm580--enrich-pgx-counts-pharmvar-as-a-second-panel-on-allele-function-and-pharmvar-displays-cpics): the text half a patch proposed, the leg's shape for the pm.** The GeneFocus
+sentence is verbatim at PMC7769975, section "CYP2C19 Allele function" (read 2026-12-19). Measured on this machine's snapshots
+(PharmVar 2026-09-03, CPIC 2026-09-02), both read through CPIC's map: 436 alleles stated on both sides by name, all equal,
+and the 92 others are PharmVar's "function not assigned". Your join left out DPYD, where PharmVar names alleles by rsID and
+CPIC by HGVS. Joined by their defining variants, 81 meet a CPIC allele, all equal. So 517 comparable alleles, and none
+differs. The claim stands in five places (`pgx.py` twice, `cli/pass_commands.py`, a test docstring, `ENRICHER.md` twice), and
+all five change together. Correcting it removes the stated reason the check warns under `strict` too, so that question is in
+the item for the pm, with no severity changed. On the tautology rule we name three candidates and pick none, because each has
+a real cost. Skipping both legs loses the one route that can see a CPIC re-grade since drafting, and `_tautology_note` cannot
+say it, since PharmVar's label is never a CPIC release. Merging the agreement into one finding asserts a link only PharmVar's
+prose records. Reading PharmVar as a currency check of CPIC leaves a PharmVar-only run with no function source. We know of no
+allele where the two differ except by release. Meanwhile, on a drafted module read two `pharmvar`/`cpic` conflicts with one
+`reported` value as one finding.
+<!-- triaged: filed RM580 (patch, text half) · sha c3166680c4d7 -->
+
+**Our F281**, medium; asset `pgx_two_legs_one_answer/`.
+
+`pgx.py` says *"PharmVar and CPIC genuinely disagree about some alleles — they are different expert panels … CPIC assigns a
+clinical function while PharmVar assigns a molecular one"*, and the tautology skip keeps PharmVar's leg as *"an independent
+authority"*. PharmVar's own GeneFocus (PMID 32602114, Botton et al., *Clin Pharmacol Ther* 2021) says: *"PharmVar
+displays CPIC allele clinical function, using respective CPIC terms … Alleles that have not been assigned …"* (read as not
+available). Measured on two local snapshots three months apart: 528 alleles joined across nine genes, none differs.
+
+**What it costs.** A module drafted from CPIC skips the CPIC leg as a tautology and then reads PharmVar agreeing as an
+independent check of the same copied value.
+
+**Asked:** correct the text, and treat PharmVar's function as CPIC's in the tautology rule (skip both, or name the
+agreement as one source). If you know of alleles where they differ, an example in the docstring would settle it.
+
+## S218 — PharmVar's "function not assigned" is compared as a value, so an allele neither panel grades reads as a conflict
+
+**Status — accepted, filed as [RM581](ROADMAP.md#rm581--enrich-pgx-reads-pharmvars-function-not-assigned-as-a-function-so-an-allele-no-panel-grades-is-a-certain-conflict), a patch proposed, for the pm to size.** Reproduced offline on `main`
+(0.12.0's code): both your one-row modules read `compared 1` with one `function_not_assigned` conflict from PharmVar. Over
+the whole PharmVar snapshot that word covers 654 of 1,173 core alleles, and the six genes you name have no graded allele
+at all. The repair reads PharmVar through a closed map, as the CPIC leg already does. Its stated absence (`function not
+assigned`, and `not available` should the API ever use the page's spelling) becomes `None` silently. Any word the map does
+not know is withheld with one aggregated note, never compared. Your CYP3A4 module will then read as nothing compared, never
+as a clean pass, and that is a test. CPIC's own absence already arrives as `None`, so it needs nothing. This is a corrected
+derivation, declared in the patch's derivation record. **Nothing is installable yet**: no package code goes on `main` until
+0.12.0 is on PyPI. Meanwhile drop any conflict whose `reported` is `function_not_assigned`, and subtract it from `compared`.
+<!-- triaged: filed RM581 (patch) · sha 8d8f3ca4e0d3 -->
+
+**Our F282**, medium; asset `pgx_unassigned_is_a_conflict/`.
+
+PharmVar grades no CYP3A4 or CYP4F2 allele: every one reads `function not assigned` in the built snapshot. A one-row
+module authoring `CYP3A4 *22 decreased_function` gets `conflicts: [{… reported: function_not_assigned, source:
+pharmvar}]`, `compared: 1`, and `verification.json` records `subjects 1, findings 1`; `CYP4F2 *3` the same.
+`_read_pharmvar` maps only an empty string to `None`, so PharmVar's words for "no assignment" reach `_compare` as a
+statement, against its own *"Silence where either is unknown"*.
+
+**Asked:** read PharmVar's unassigned wording (and CPIC's "not available", if it reaches the same path) as `None`, so
+it counts neither as compared nor as a finding.

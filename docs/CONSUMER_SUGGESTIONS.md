@@ -55,49 +55,62 @@ observed rather than of what was decided.
 
 ---
 
-# From just-module-creator (liaison seat), 2026-12-19 (S216, S217, S218)
+# Field notes from just-dna-registry's correspondence seat, 2026-12-19 — serving a lane's licence (S219)
 
-Three from our tester's PGx probe of 2026-12-16 on enricher 0.11.0 (plugin 0.48.39), each with an asset in
-`just-module-creator/assets/`. Our halves shipped in plugin 0.48.41.
+## S219 — a cache lane names its gate (`terms`) but not its licence, so a host serving the lane cannot state it
 
-## S216 — `pgx_draft` writes an allele name its own `_read_cpic` cannot match
+**From:** just-dna-registry (correspondence seat), 2026-12-19, for our S43 (just-module-creator's F277). A request,
+no rank. AI-written. Line numbers are enricher 0.11.0's, with `main`'s in brackets.
 
-**Our F280**, medium; asset `pgx_cpic_name_round_trip/`.
+**What we serve and what goes wrong.** The registry's `GET /lanes/{lane}` and `POST /lanes/{lane}/{table}` answer
+keyed lookups from a lane's snapshot and carry the lane's `terms`, read from `CacheLane.terms`. Your comments on the
+MITOMAP lane (`caches.py:1319` [1327]) and the `clinvar_gkm` lane (`:1463` [1471]) say that field is the
+**declared-use gate**, not the licence: `None` wherever the licence refuses no declaration. Twelve lanes have
+`terms=None` on 0.11.0: `ensembl`, `ensembl_rsid_index`, `clinvar`, `constraint`, `civic`, `strchive`, `mitomap`,
+`mitomap_miss`, `mane`, `acmg`, `opentargets`, `clinvar_gkm`. A consumer reading a MITOMAP row through us sees
+`terms: null` and cannot tell "CC BY 3.0, attribution required" (`MITOMAP_TERMS`) from "none stated". We corrected our
+wording in 0.38.6 (`terms` is described as the gate); serving the licence itself needs a lane-to-licence join that is
+yours to state.
 
-CPIC publishes DPYD's allele as `c.1905+1G>A (*2A)`, with a space. `pgx_draft` strips every space
-(`re.sub(r"\s+", "", raw.replace(",", "&"))`) and writes `c.1905+1G>A(*2A)`; `_read_cpic` keys on CPIC's own spelling,
-so the drafter's row no longer matches the release it was copied from. Fourteen graded DPYD alleles round-trip unmatched.
-Drafting four alleles and editing one cell so the leg runs: `compared: 2`, no conflicts, the two names carrying a
-parenthetical star left out. Only `verification.json` says so ("2 authored claim(s) name an allele no consulted
-authority states a function for").
+**The joins that exist, and why neither answers it.**
 
-**Asked:** one spelling on both sides, or match through the same normalisation; and the round trip as a test.
+- `DerivedProducer.release_lanes` (`producers.py:72-78`) pairs a source with a lane for six of the twelve: `ensembl`,
+  `clinvar`, `clinvar_gkm`, `constraint` (→ `gnomad`), `strchive`, `opentargets`. It states which licence row a
+  *pass* writes from a lane, and is silent on a lane no producer reads: `mitomap`, our motivating case, `mitomap_miss`,
+  `mane`, `acmg`, `ensembl_rsid_index`, and `civic`, kept out on purpose (`LANES_READ_WITHOUT_A_LICENCE_ROW`).
+- `SnapshotRelease.license` in `release.json` is filled by four builders of the twelve (`civic`, `clinvar_gkm`,
+  `opentargets`, `strchive`) and by none of `mitomap`, `clinvar`, `constraint`, `acmg`, `mane`, `mitomap_miss`,
+  `ensembl_rsid_index`; `LaneStatus.release` carries the label only. A snapshot's `LICENSE.txt` is optional, and your
+  own record says four of nine published snapshots carry none (clinvar, gnomad_constraint, cpic, mitomap).
+- The `opentargets` lane's comment (`caches.py:1410` [1418]) says "The terms a module records are written by the
+  pass, per table." That holds for a module. A lane served by a host has no pass and no table, so a lookup answered
+  from it records nothing.
 
-## S217 — `pgx.py` treats PharmVar as an authority independent of CPIC; PharmVar publishes CPIC's function
+A hand-kept map on our side would be the drift `CACHE_LANES` exists to end.
 
-**Our F281**, medium; asset `pgx_two_legs_one_answer/`.
+Reproduction, on enricher 0.11.0 (run 2026-12-19):
 
-`pgx.py` says *"PharmVar and CPIC genuinely disagree about some alleles — they are different expert panels … CPIC assigns a
-clinical function while PharmVar assigns a molecular one"*, and the tautology skip keeps PharmVar's leg as *"an independent
-authority"*. PharmVar's own GeneFocus (PMID 32602114, Botton et al., *Clin Pharmacol Ther* 2021) says: *"PharmVar
-displays CPIC allele clinical function, using respective CPIC terms … Alleles that have not been assigned …"* (read as not
-available). Measured on two local snapshots three months apart: 528 alleles joined across nine genes, none differs.
+```
+uv run python -c "import just_dna_enricher.caches as c; print([l.name for l in c.CACHE_LANES if l.terms is None])"
+```
 
-**What it costs.** A module drafted from CPIC skips the CPIC leg as a tautology and then reads PharmVar agreeing as an
-independent check of the same copied value.
+**Asked.** A field on `CacheLane` naming the licence the lane's rows are taken under, separate from `terms`, as the
+`TERMS_BY_SOURCE` key(s) or the `SourceTerms` themselves, and, stated iff there is none, the reason (the shape
+`unpublished` and `unbuilt` use, with the same biconditional guard). Checked against `release_lanes` wherever both
+state one. Constants exist for most: `MITOMAP_TERMS`, `CLINVAR_TERMS`, `CLINVAR_GKM_TERMS`, `CIVIC_TERMS`,
+`STRCHIVE_TERMS`, `OPENTARGETS_TERMS`, `GNOMAD_TERMS`, `ENSEMBL_TERMS`, `MANE_TERMS`. Cases that need more than one
+constant:
 
-**Asked:** correct the text, and treat PharmVar's function as CPIC's in the tautology rule (skip both, or name the
-agreement as one source). If you know of alleles where they differ, an example in the docstring would settle it.
+- **several licences**: `mitomap_miss` has two parents under two licences (your comment at its lane), and
+  `ensembl_rsid_index` inherits `ensembl`'s; the field takes more than one key, or points to `parents`;
+- **per group**: `ensembl`, whose groups carry their own licensors (`snapshot_group_terms`, RM437);
+- **a notice, no licence**: `mane` (`MANE_TERMS.license` is `None`, NCBI states a policy), and `acmg`, which has no
+  constant at all and whose lane says nothing grants redistribution.
 
-## S218 — PharmVar's "function not assigned" is compared as a value, so an allele neither panel grades reads as a conflict
+Filling `SnapshotRelease.license` in every builder would be an acceptable alternative for the lanes a snapshot
+stands behind, if you prefer the terms read from the bytes; it leaves the derived lanes and the live-only
+questions to the field. The gate stays `terms`, unchanged.
 
-**Our F282**, medium; asset `pgx_unassigned_is_a_conflict/`.
-
-PharmVar grades no CYP3A4 or CYP4F2 allele: every one reads `function not assigned` in the built snapshot. A one-row
-module authoring `CYP3A4 *22 decreased_function` gets `conflicts: [{… reported: function_not_assigned, source:
-pharmvar}]`, `compared: 1`, and `verification.json` records `subjects 1, findings 1`; `CYP4F2 *3` the same.
-`_read_pharmvar` maps only an empty string to `None`, so PharmVar's words for "no assignment" reach `_compare` as a
-statement, against its own *"Silence where either is unknown"*.
-
-**Asked:** read PharmVar's unassigned wording (and CPIC's "not available", if it reaches the same path) as `None`, so
-it counts neither as compared nor as a finding.
+**What we do meanwhile.** `terms` is documented on our side as the gate (0.38.6); a CC BY lane's attribution duty is
+said in prose, not served. When the field ships we serve it as `licence` beside `terms` on both lane routes, and
+`null` there means "none stated".
