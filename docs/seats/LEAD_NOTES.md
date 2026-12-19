@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 23:18 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 23:49 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -92,6 +92,12 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   (2), (3), (4) done 2026-12-19: the `builds` watcher (775aa850), the acceptance's step time limits and partial paths (131a9374). Habit: before announcing a takeover of an item, read the notes for it marked as
   another seat's. Done the same night: notes pushes skip CI on `main`, and the brief preamble asks for residuals as items, plain
   arguments and the guard tests (5ced6eea).
+- **From the retro of 2026-12-19 ([desk #898](https://github.com/fogbank-isles/desk/issues/898), findings only), `unattended`, mine:**
+  (a) `codex-build.sh run` picks a fresh OUT itself on a retry, about 10 min; (b) the cut checks every CHANGELOG entry of
+  the release has an INTEGRATION line or a stated reason (`cut-release.py`), about 30 min; (c) a pin-move check that says
+  whether a kit release touches this repository, about 30 min; (d) file on the kit (`report-to-kit`): `agent-chat` lines
+  for other seats fill a lead's context (about 20 on 2026-12-19). Habits taken: a decision the person states is written
+  to DECISIONS in the same turn, only its open part asked; notes and handoff current before a step the classifier may stop.
 - **#787 done 2026-12-19** (54cf9790): `.claude/publish.sh gates WT DIST`, then `check`/`publish VERSION DIST COMMIT`. Its `gates` step and a real upload first run at the first D3 publish.
 - Done 2026-12-16 (#831, #845, #705): `.claude/file-item.py` (files an `RMn` whole), `codex-build.sh accept` detached with `accept-wait` and `probe`,
   `.claude/compare-builds.py` (what a change moves in every example's manifest and parquets).
