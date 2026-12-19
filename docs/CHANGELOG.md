@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-16 — RM541: cache verify detects damage behind an intact parquet footer (a minor, for 0.13.0)
+
+`just-dna-enricher cache verify` checks an installed lane against its manifest offline, or against
+the Hub listing for the release its pull recorded. It reports every differing or missing file,
+including same-size damage in large shards. With `--repair` it moves differing files aside under
+dated names and prints the pull command that restores them.
+
 ## 2026-12-16 — RM539: validate and compile warn when a variant has no study (a minor, for 0.13.0)
 
 A module could supply a study for one variant and leave the rest uncited without hearing about

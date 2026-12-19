@@ -526,7 +526,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `drug_labels` | RM166: five regulators' drug labels — the `(gene[, allele], drug)` cross-check at two join tiers (offline, reports only, writes no `SourceRow`). **0.9** (RM431): the keyed function `lookup_genes` | `duckdb`, format `pgx`, compiler `load_csv_rows` |
 | `drug_labels_build` | **`[dev]`** builder (0.7, RM166): ClinPGx's `drugLabels.zip` → one parquet + `LICENSE.txt` + its own `release.json`, dated from the archive's own `CREATED_*.txt` | `polars` (lazy), `httpx` |
 | `caches` | The cache registry (`CACHE_LANES`) and the rebuild adapters behind `cache rebuild` — one entry per lane carrying its three stages and, for each stage it lacks, the reason as a field. Walked by a test against the `*_build` modules on disk (RM176) | — |
-| `cli` | A package since RM260 — `__init__` assembles the app and re-exports every name `cli.py` carried, one `*_commands` submodule per command group. Typer app: the runtime commands (`enrich`, `frequencies`, `gene-metrics`, `gene-validity`, `assertions`, `enrich-and-compile`), the authoring ones (`hint`, `draft-*`, the `check-*` family), `upload`, `cache status`/`pull`/`rebuild`/`prune`, `vrs mint`, and **one builder group per `CACHE_LANES` lane carrying a `build_command`** — a `publish` exists exactly where the lane names a `publish_repo`, and `pubmind publish` is the one that exists in order to refuse with its reason. The per-command flag tables are `--help` and the dated listing in [audit/](audit/README.md); a hand-kept copy here would be the second thing to update | `typer` |
+| `cli` | A package since RM260 — `__init__` assembles the app and re-exports every name `cli.py` carried, one `*_commands` submodule per command group. Typer app: the runtime commands (`enrich`, `frequencies`, `gene-metrics`, `gene-validity`, `assertions`, `enrich-and-compile`), the authoring ones (`hint`, `draft-*`, the `check-*` family), `upload`, `cache status`/`pull`/`verify`/`rebuild`/`prune`, `vrs mint`, and **one builder group per `CACHE_LANES` lane carrying a `build_command`** — a `publish` exists exactly where the lane names a `publish_repo`, and `pubmind publish` is the one that exists in order to refuse with its reason. The per-command flag tables are `--help` and the dated listing in [audit/](audit/README.md); a hand-kept copy here would be the second thing to update | `typer` |
 
 ## Rate limits (public APIs)
 
@@ -2297,6 +2297,7 @@ rather than assuming one shape for every lane.
 ### Pre-caching the published snapshots from HuggingFace
 
 ```bash
+just-dna-enricher cache verify --only ensembl         # check core files and previously pulled groups
 just-dna-enricher cache status                       # what is present, where, which release
 just-dna-enricher cache pull                         # every published lane with no `--use` gate
 just-dna-enricher cache pull --use non-commercial    # …and the gated ones you may hold
@@ -3171,6 +3172,24 @@ the live VCF header, and ClinVar-GKM reads its own distribution. Neither goes th
 | `ensure_*` appears to hang | anonymous 429 backoff | set `HF_TOKEN` |
 | a pass says a source was "skipped: --offline and no built snapshot" | exactly what it says | `cache pull`, or `<source> build` |
 | `repository not found` for cpic/clinpgx | nobody has published that snapshot yet | build it locally and point `$JUST_DNA_*_CACHE` at it |
+
+Run `just-dna-enricher cache verify` to check installed lanes, or repeat `--only LANE` to select them.
+A full check reads every byte of the lane, and the operating system may serve a page from memory while
+the disk holds damaged bytes, so a check just after a write is weak evidence.
+
+The command checks core files and previously pulled groups against local manifest SHA-256 digests
+offline. For a recorded pull without manifest digests it reads Hub listing metadata at one commit,
+checks the identity of `release.json`, then compares each recorded file with its LFS SHA-256 or git
+blob ID. This includes STRchive's root catalogue. A lane without a usable reference reports why the
+comparison could not be made. Each lane and the total count all four answers. Exit 1 means at least
+one file differs or is missing. With `--repair`, a differing file moves to a dated sibling and still
+counts as differing. Follow the printed pull command to restore the payload. For an override with
+a custom directory name, the output identifies where the pull writes and which directory to restore.
+
+The callback `cache_verify_` uses `download.verify_lane(lane, cache, repair=False)`. It returns a tuple
+of frozen `download.CacheFileVerification` results, each with the cache-relative `path`, `answer`,
+`reason` and `reference`. An absent lane yields an empty tuple. The answers in
+`download.VERIFY_ANSWERS` are `equal`, `differs`, `missing` and `cannot_say`.
 
 
 ## The drafting scaffold — what every provider shares, and what it is allowed to differ on (RM228)

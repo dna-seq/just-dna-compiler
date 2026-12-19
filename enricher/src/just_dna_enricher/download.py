@@ -17,16 +17,19 @@ import hashlib
 import json
 import logging
 import os
+import re
 import shutil
 import stat
 import tempfile
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass, field, replace
 from fnmatch import fnmatch
 from functools import partial
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import httpx
+from just_dna_format.integrity import sha256_file
 from just_dna_format.layout import atomic_write_text
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.vocab import VALID_DECLARED_USE, check_vocab
@@ -84,6 +87,9 @@ from just_dna_enricher.locations import (
     snapshot_record_missing,
 )
 from just_dna_enricher.resolver import EnsemblReferenceError
+
+if TYPE_CHECKING:
+    from just_dna_enricher.caches import CacheLane
 
 logger = logging.getLogger(__name__)
 
@@ -329,7 +335,7 @@ _PULLING_RELEASE_KEY = "pulling_release_sha256"
 
 def _file_sha256(path: Path) -> str | None:
     with inspecting(path):
-        return hashlib.sha256(path.read_bytes()).hexdigest() if stat.S_ISREG(file_mode(path)) else None
+        return sha256_file(path).removeprefix("sha256:") if stat.S_ISREG(file_mode(path)) else None
 
 
 def _write_pull_record(cache_dir: Path, repo: str, files: list[str], *, placed_release: bool) -> None:
@@ -357,6 +363,27 @@ def _carried_groups(cache_dir: Path) -> dict[str, object]:
     return {PULL_RECORD_GROUPS_KEY: groups} if isinstance(groups, dict) and groups else {}
 
 
+def _move_aside(path: Path, reason: str) -> Path:
+    """Reserve a dated sibling name so even concurrent repairs cannot overwrite an earlier copy."""
+    stamp = now_utc_iso().replace(":", "").replace("-", "")
+    base = f"{path.name}.{reason}-{stamp}"
+    suffix = 1
+    while True:
+        aside = path.with_name(base if suffix == 1 else f"{base}-{suffix}")
+        try:
+            aside.touch(exist_ok=False)
+        except FileExistsError:
+            suffix += 1
+            continue
+        break
+    try:
+        path.replace(aside)
+    except OSError:
+        aside.unlink()
+        raise
+    return aside
+
+
 def _set_aside_unreadable_record(cache_dir: Path, repo: str, unreadable: Exception) -> Path:
     """Move a malformed pull record aside and write a fresh one naming `repo` (review round 1, item 3).
 
@@ -368,13 +395,7 @@ def _set_aside_unreadable_record(cache_dir: Path, repo: str, unreadable: Excepti
     assumed. Returns where the old record went.
     """
     record = cache_dir / PULL_RECORD_FILENAME
-    stamp = now_utc_iso().replace(":", "").replace("-", "")
-    aside = cache_dir / f"{PULL_RECORD_FILENAME}.unreadable-{stamp}"
-    n = 1
-    while file_mode(aside):
-        n += 1
-        aside = cache_dir / f"{PULL_RECORD_FILENAME}.unreadable-{stamp}-{n}"
-    record.rename(aside)
+    aside = _move_aside(record, "unreadable")
     # The file list is the core the cache's manifest attests, never `[]` (review round 2, class A): an empty
     # list reads as a pull that finished with nothing missing, so a short cache was returned whole. Listing
     # what the manifest attests makes an attested file that is absent or short an unfinished pull, which the
@@ -1218,6 +1239,222 @@ def _listing_sha256(entry: dict) -> str | None:
         digest = lfs.get("sha256")
         return digest if isinstance(digest, str) else None
     return None
+
+
+#: The per-file answers from an operator's explicit integrity check.
+VERIFY_ANSWERS: frozenset[str] = frozenset({"equal", "differs", "missing", "cannot_say"})
+
+
+@dataclass(frozen=True)
+class CacheFileVerification:
+    """One cache-relative path, its verdict, the reason and the reference used, if available."""
+
+    path: Path
+    answer: str
+    reason: str
+    reference: str | None
+
+    def __post_init__(self) -> None:
+        if self.answer not in VERIFY_ANSWERS:
+            raise ValueError(f"Unknown cache verification answer {self.answer!r}")
+
+
+@dataclass(frozen=True)
+class _FileReference:
+    """The independent witnesses one metadata entry supplies for a local payload."""
+
+    source: str
+    size: int | None
+    digest: str | None
+    git_blob: bool = False
+
+
+def _listing_reference(source: str, entry: dict[str, object]) -> _FileReference:
+    size = entry.get("size")
+    size = size if isinstance(size, int) else None
+    blob = entry.get("blob_id")
+    if entry.get("lfs") is None and isinstance(blob, str):
+        return _FileReference(source, size, blob, git_blob=True)
+    return _FileReference(source, size, _listing_sha256(entry))
+
+
+def _blob_id(path: Path) -> str:
+    with path.open("rb") as handle:
+        digest = hashlib.sha1(b"blob %d\0" % os.fstat(handle.fileno()).st_size)
+        return hashlib.file_digest(handle, lambda: digest).hexdigest()
+
+
+def _compare_file(cache: Path, path: Path, ref: _FileReference | None, unknown: str) -> CacheFileVerification:
+    local = cache / path
+    source = ref.source if ref else None
+    try:
+        if path.is_absolute() or ".." in path.parts or not local.resolve().is_relative_to(cache.resolve()):
+            return CacheFileVerification(
+                path, "cannot_say", "The payload path leads outside the cache.", source
+            )
+        info = local.stat()
+        if not stat.S_ISREG(info.st_mode):
+            return CacheFileVerification(path, "cannot_say", "The payload is not a regular file.", source)
+        if ref is None:
+            return CacheFileVerification(path, "cannot_say", unknown, source)
+        if ref.size is not None and info.st_size != ref.size:
+            return CacheFileVerification(
+                path, "differs", "The file size differs.", f"{source} size {ref.size}"
+            )
+        if not ref.digest:
+            return CacheFileVerification(
+                path, "cannot_say", f"The {source} states no digest for this file.", source
+            )
+        expected = ref.digest.removeprefix("sha256:").lower()
+        source = f"{source} {'git blob id' if ref.git_blob else 'sha256'} {expected}"
+        if len(expected) != (40 if ref.git_blob else 64) or not re.fullmatch("[0-9a-f]+", expected):
+            return CacheFileVerification(path, "cannot_say", "The reference digest is malformed.", source)
+        actual = _blob_id(local) if ref.git_blob else sha256_file(local).removeprefix("sha256:")
+    except FileNotFoundError:
+        return CacheFileVerification(path, "missing", "The recorded file is absent.", source)
+    except OSError as exc:
+        return CacheFileVerification(path, "cannot_say", f"The file could not be read ({exc}).", source)
+    if actual != expected:
+        return CacheFileVerification(path, "differs", "The file digest differs.", source)
+    return CacheFileVerification(path, "equal", "The file digest matches.", source)
+
+
+def _verify_listing(cache: Path, lane: "CacheLane", paths: list[Path]) -> Iterator[CacheFileVerification]:
+    repo_id = SNAPSHOT_REPO_IDS.get(lane.name)
+    refs: dict[Path, _FileReference] = {}
+    reason = "No pull record attests this repository's release on disk."
+    if repo_id is not None:
+        root = _hf_dataset_root(repo_id)
+        placed = _kept_release(cache, SNAPSHOT_REPO_PREFIXES.get(lane.name, root))
+        if placed is not None:
+            try:
+                refs, reason = _release_listing(root, cache, placed, paths)
+            except Exception as exc:  # the client's transport or authentication failure is this lane's alone
+                reason = f"The hub could not be asked ({type(exc).__name__}: {exc})."
+    for path in paths:
+        yield _compare_file(cache, path, refs.get(path), reason)
+
+
+def _release_listing(
+    root: str, cache: Path, placed: str, paths: list[Path]
+) -> tuple[dict[Path, _FileReference], str]:
+    fs = _hub_filesystem()
+    if fs is None:
+        raise OSError("huggingface_hub is not installed")
+    # A publish between two directory listings may change both release and payload. Read one immutable
+    # tree, including its release.json entry. Even --repair only reads metadata from the hub.
+    revision = fs.info(root, expand_info=True)["last_commit"]["oid"]
+    pinned = f"{root}@{revision}"
+    source = f"hub listing at {pinned}"
+    entries = {e["name"]: e for e in fs.ls(pinned, detail=True)}
+    release = entries.get(f"{pinned}/{RELEASE_FILENAME}")
+    if release is None:
+        return {}, f"The hub lists no {RELEASE_FILENAME} for comparison."
+    reference = _listing_reference(source, release)
+    # The record pins raw SHA-256. Git's blob id covers a header as well, so bridge the two digests
+    # through the local release only when those bytes match the record (also for interrupted pulls).
+    if reference.git_blob:
+        local = cache / RELEASE_FILENAME
+        if file_mode(local) == 0 or sha256_file(local).removeprefix("sha256:") != placed:
+            return {}, f"The local {RELEASE_FILENAME} cannot attest the recorded release."
+        placed = _blob_id(local)
+    if not reference.digest:
+        return {}, f"The hub listing states no digest for {RELEASE_FILENAME}."
+    if reference.digest != placed:
+        return {}, "The hub publishes another release than the one on disk."
+    for parent in sorted({path.parent for path in paths} - {Path(".")}):
+        if parent.is_absolute() or ".." in parent.parts:
+            continue
+        try:
+            entries.update((e["name"], e) for e in fs.ls(f"{pinned}/{parent.as_posix()}", detail=True))
+        except FileNotFoundError:
+            continue
+    refs = {p: _listing_reference(source, entries.get(f"{pinned}/{p.as_posix()}", {})) for p in paths}
+    return refs, ""
+
+
+def _verify_manifest(cache: Path, manifest: SnapshotManifest) -> Iterator[CacheFileVerification]:
+    entries = [e for e in manifest.files or () if e.path.startswith(f"{SNAPSHOT_DATA_DIRNAME}/")]
+    if not entries:
+        yield CacheFileVerification(
+            Path(SNAPSHOT_MANIFEST_FILENAME),
+            "cannot_say",
+            "The manifest names no core files to verify.",
+            None,
+        )
+    try:
+        groups = pulled_groups(cache)
+    except EnsemblGroupReleaseError as exc:
+        yield CacheFileVerification(Path(PULL_RECORD_FILENAME), "cannot_say", str(exc), None)
+        groups = {}
+    for group in groups:
+        try:
+            entries.extend(_group_entries(manifest, group))
+        except EnsemblReferenceError as exc:
+            yield CacheFileVerification(Path(PULL_RECORD_FILENAME), "cannot_say", str(exc), None)
+    for entry in sorted(entries, key=lambda e: e.path):
+        ref = _FileReference(SNAPSHOT_MANIFEST_FILENAME, entry.size, entry.sha256)
+        yield _compare_file(cache, Path(entry.path), ref, "")
+
+
+def _verify_cache(lane: "CacheLane", cache: Path) -> Iterator[CacheFileVerification]:
+    no_record = (
+        "There is no manifest sha256 and no pull record (built here or pulled before records existed)."
+    )
+    if stat.S_ISREG(file_mode(cache)):
+        yield CacheFileVerification(Path(cache.name), "cannot_say", no_record, None)
+        return
+    manifest = read_snapshot_manifest(cache / SNAPSHOT_MANIFEST_FILENAME)
+    if manifest and any(e.sha256 for e in manifest.files or ()):
+        yield from _verify_manifest(cache, manifest)
+        return
+    record = _pull_record(cache)
+    names = record.get("files") if record else None
+    if isinstance(names, list) and all(isinstance(name, str) for name in names):
+        paths = [Path(name) for name in names]
+        if not paths and lane.payload_filename:
+            paths = [Path(lane.payload_filename)]
+        if paths:
+            yield from _verify_listing(cache, lane, sorted(set(paths)))
+            return
+    if not directory_entries(cache):
+        return
+    if lane.payload_filename:
+        files = [Path(lane.payload_filename)]
+    else:
+        directories = [cache, *(cache / d for d in (SNAPSHOT_DATA_DIRNAME, *SNAPSHOT_SIDECAR_DIRNAMES))]
+        files = [p.relative_to(cache) for directory in directories for p in parquet_files(directory)]
+    reason = no_record if record is None else "The pull record does not identify the files to compare."
+    for path in sorted(files) or [Path(".")]:
+        yield CacheFileVerification(path, "cannot_say", reason, None)
+
+
+def verify_lane(lane: "CacheLane", cache: Path, *, repair: bool = False) -> tuple[CacheFileVerification, ...]:
+    """Verify a registered lane at its resolved path. An absent cache yields no answers.
+
+    Compare the local manifest or the metadata of the recorded Hub release. With repair, move each
+    confirmed mismatch beside its original path and retain its differs verdict for the caller.
+    """
+    rows: list[CacheFileVerification] = []
+    try:
+        for row in _verify_cache(lane, cache):
+            if row.answer == "differs" and repair:
+                row = _repair_file(cache, row)
+            rows.append(row)
+    except (OSError, ValueError) as exc:
+        rows.append(
+            CacheFileVerification(Path("."), "cannot_say", f"The cache could not be read ({exc}).", None)
+        )
+    return tuple(rows)
+
+
+def _repair_file(cache: Path, row: CacheFileVerification) -> CacheFileVerification:
+    try:
+        aside = _move_aside(cache / row.path, "damaged")
+        detail = f"Moved to {aside.relative_to(cache)}."
+    except OSError as exc:
+        detail = f"Could not move the file aside ({exc})."
+    return replace(row, reason=f"{row.reason} {detail}")
 
 
 def _differs_from_listing(cache_dir: Path, hf_repo_prefix: str, filename_glob: str) -> frozenset[str]:
