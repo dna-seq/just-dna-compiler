@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 04:50 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 21:11 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -33,12 +33,11 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **Codex takes Astra again** (probed 2026-12-19 ~18:45 CET: `codex exec -m gpt-6.3-astra` answered). It had refused every Astra model from 05:01 CET
     (`~/.codex/auth.json` rewritten then, desk #860's half-finished re-sign-in); the person restored the login. `codex-build.sh` runs gpt-6.3-astra, the
     kit's Astra (df1c0920).
-  - **RM521+RM522+RM575** (ClinVar): **ready to run, nothing blocks it.** Branch `build/013-rm521-522-575` **in the worktree `.worktrees/013-rm541`**
-    (reused to spare the failing disk a new venv; locked, clean, at a1dea61b, synced). Brief in the worktree at `data/interim/brief.md`
-    (`data/interim/lead/briefs/rm521-522-575-item.md`, copy on the system disk). **Use a fresh OUT folder**: `rm521-out/` holds the 05:5x run that died on
-    the Astra refusal, and `codex-build.sh run` refuses an OUT whose log exists.
+  - **RM521+RM522+RM575 merged into `0.13`** (eec27fb5, 2026-12-19, pushed; CI by hand, run 50540250853). The review swapped the build's
+    URL-in-a-str-subclass for plain arguments and fixed the empty-table warning. Residual RM585 filed on `main` (dddc2a37). Worktree
+    `013-rm541` unlocked. The cut owes nothing for it in DERIVATION_RECORDS (no derived table moves).
   - RM507's builder says RM137's `resolution_target_survives` can call an overlay update to a restored miss unreachable: **reproduce before filing**.
-  - **Next by the pm's order:** RM513 (after RM536, now in); RM523 + RM527; RM528 + RM529; RM506; RM558's field; RM557; RM509 last. The worktrees
+  - **Next by the pm's order:** RM513 (next up); RM523 + RM527; RM528 + RM529; RM506; RM558's field; RM557; RM509 last. The worktrees
     013-rm511-512 and 013-rm507-531 are landed and unlocked: reuse one for the next build (switch to a new branch off `origin/0.13`).
 - **The person dropped the HIrisPlex-S skin model (2026-12-19, in the lead's chat), nothing written down yet.** Their words: "Drop skin. No open
   Fitzpatrick model exists", and "2013 Hart, Croat Med J 8-plex — last model update. This is the only open model, rules based. Formalize that instead."
