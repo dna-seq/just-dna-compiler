@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 22:43 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 23:25 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -42,8 +42,13 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     Residual RM586 (the merge keeps a prior `ran(subjects=0)`), filed on `main` for the pm.
   - **RM528+RM529 building on Codex** (2026-12-19 ~22:3x UTC): worktree `013-rm541` (locked), branch `build/013-rm528-529` off ddac230b;
     brief `data/interim/lead/briefs/rm528-529-item.md`; OUT `rm528-out` in the seat's scratchpad (it does not survive a reboot).
-  - **Next by the pm's order:** RM506; RM558's field; RM557; RM509 last. The worktrees
-    013-rm511-512 and 013-rm507-531 are landed and unlocked: reuse one for the next build (switch to a new branch off `origin/0.13`).
+  - **RM557 building on Codex beside it** (2026-12-19 23:2x UTC): worktree `013-rm511-512` (locked), branch `build/013-rm557` off ddac230b;
+    brief `data/interim/lead/briefs/rm557-item.md`; OUT `rm557-out` in this session's scratchpad (`/tmp/claude-1000/s/817661219608/`).
+    Taken out of order because it shares no file with RM528+529.
+  - **Next after RM528+529 lands:** RM506 (it edits the same `orchestration.py` history block as RM528), RM558's field (`identifiers.py`,
+    small: build it myself); RM509 last. Worktree 013-rm507-531 is landed and unlocked: reuse it (a new branch off `origin/0.13`).
+  - **The watcher `builds` (`.claude/watch-builds.sh`, 775aa850) says each Codex build's and acceptance's end**; it starts once the
+    watchdog restarts on the changed seat table (it says so as a `seat table:` line).
 - **D21 written** (f636781a): skin model dropped, RM567 closed as superseded by RM587 (Hart 2013, the pm sizes it); pm told desk #841 is moot.
   - Filed from RM539: RM577, RM578, RM579 (patches, proposed; on `main` 9bcb6741). RM402 moved to the history.
   - **Then, grouped by the files they share:** RM513 (after RM536, same function); RM521 + RM522 + RM575 (ClinVar; RM575's entry is on `main` only, so merge `main`'s docs into `0.13`
@@ -77,10 +82,8 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 ## Retro items
 
 - **From the retro of 2026-12-16 ([desk #896](https://github.com/fogbank-isles/desk/issues/896), findings only), `unattended`, mine:**
-  (1) a notes updater that stamps "Last rewritten" plus a handoff skeleton from the notes, `.claude/`, about 45 min;
-  (2) `codex-build.sh accept` wakes the seat when it ends (`watchdog.sh send` to itself), about 20 min; (3) a time limit on the
-  acceptance's test calls (disk wait on the failing `/data`), about 10 min; (4) its touched-files check accepts a brief's partial
-  path (`cli/pass_commands.py`), about 10 min. Habit: before announcing a takeover of an item, read the notes for it marked as
+  (1) a notes updater that stamps "Last rewritten" plus a handoff skeleton from the notes, `.claude/`, about 45 min, open.
+  (2), (3), (4) done 2026-12-19: the `builds` watcher (775aa850), the acceptance's step time limits and partial paths (131a9374). Habit: before announcing a takeover of an item, read the notes for it marked as
   another seat's. Done the same night: notes pushes skip CI on `main`, and the brief preamble asks for residuals as items, plain
   arguments and the guard tests (5ced6eea).
 - **#787 done 2026-12-19** (54cf9790): `.claude/publish.sh gates WT DIST`, then `check`/`publish VERSION DIST COMMIT`. Its `gates` step and a real upload first run at the first D3 publish.
@@ -96,7 +99,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 ## Seats and tools
 
 - Seated 2026-11-03. The trust register (`docs/TRUST.md`) is the pm's to ask again after 1.0.
-- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.384 now (v0.1.385 is out: read its announcement, then move); after each move compare `.claude/`'s vendored triage tools with the
+- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.387 now (faa345ab); after each move compare `.claude/`'s vendored triage tools with the
   pinned kit's `classes/triage/` (`test_triage_tools.py` goes red on drift). Kit paths through `$BLUEPRINTS_KIT`, never a version.
 - A new script's mode: `git commit --only` drops a staged `--chmod=+x` (kit #1082), so commit it plainly after reading the staged list.
 - `.leak_words` is local only (git-excluded): refill it when the clone is re-made. claim.sh and land.sh refuse on it.
