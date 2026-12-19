@@ -4035,6 +4035,31 @@ coefficients exist to be missing, which is why it can be authored where the HIri
 class), or it needs a shape `model_terms.csv` does not have. If it does not fit, that is a schema gap to widen additively, and the
 first step is a probe that tries to author it with the tables as they are and records what they lack (`@dogfood-lacks-are-results`).
 
+## RM588 — an overlay update to a history or snapshot miss says no artifact can carry it, though RM507's reverse now restores the row
+
+**Severity** low · **Status** open — **a minor, 0.13** (a residual of RM507, which is on the `0.13` branch and uncut; reproduced
+by the lead 2026-12-19) · **Owner** compiler (`fact_checks.resolution_target_survives`, RM137's predicate) · *related* RM507, RM137, RM362
+
+**What was seen.** RM507 carries each unplaced rsID the table answered `not_found` on the module's build in
+`manifest.compilation.resolution_misses`, and `reverse_module` restores its `resolution.csv` row from it. RM137's predicate
+still reads "surviving" as "positioned": `resolution_target_survives` counts only rows with `chrom` and `start`, and the authored
+coordinates. So an `update` override on such a row gets `overlay_update_target_unreachable`, "no artifact of this module can carry",
+while the reversed `resolution.csv` carries that very row.
+
+**Reproduced** on the `0.13` branch at ddac230b, with RM507's own fixture (two `hfe_hemochromatosis` rsIDs, one history miss and one
+snapshot miss) and one override, `resolution.csv,rs776994377,0,source_release,update,dbsnp-157`: lap 1 and lap 2 both publish the
+unreachable warning for `rs776994377[0]`, and the reversed `resolution.csv` holds `rs776994377` with `source=reversed`,
+`status=not_found`. The two laps agree, so this is a false claim in the text, never a lap instability.
+
+**Direction.** The predicate counts as surviving every subject the artifact restores: the positioned ones as today, and those
+`resolution_misses` would carry (a `not_found` row on the module's build, by the same rule `resolution_misses` is built with, read
+from one function rather than restated). Lap-stable by construction: lap 1 reads the injected row, lap 2 the restored one. A miss on
+another build, or a subject outside the artifact, stays unreachable, as RM507's own residuals keep them. The test is RM507's fixture
+with the override above: no unreachable warning on either lap, and the laps' warnings equal.
+
+**Done when** an update override on a carried miss publishes no `overlay_update_target_unreachable` on either lap, a miss on another
+build still does, and both laps' warnings are equal.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
