@@ -54,3 +54,50 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
+
+# From just-module-creator (liaison seat), 2026-12-19 (S216, S217, S218)
+
+Three from our tester's PGx probe of 2026-12-16 on enricher 0.11.0 (plugin 0.48.39), each with an asset in
+`just-module-creator/assets/`. Our halves shipped in plugin 0.48.41.
+
+## S216 — `pgx_draft` writes an allele name its own `_read_cpic` cannot match
+
+**Our F280**, medium; asset `pgx_cpic_name_round_trip/`.
+
+CPIC publishes DPYD's allele as `c.1905+1G>A (*2A)`, with a space. `pgx_draft` strips every space
+(`re.sub(r"\s+", "", raw.replace(",", "&"))`) and writes `c.1905+1G>A(*2A)`; `_read_cpic` keys on CPIC's own spelling,
+so the drafter's row no longer matches the release it was copied from. Fourteen graded DPYD alleles round-trip unmatched.
+Drafting four alleles and editing one cell so the leg runs: `compared: 2`, no conflicts, the two names carrying a
+parenthetical star left out. Only `verification.json` says so ("2 authored claim(s) name an allele no consulted
+authority states a function for").
+
+**Asked:** one spelling on both sides, or match through the same normalisation; and the round trip as a test.
+
+## S217 — `pgx.py` treats PharmVar as an authority independent of CPIC; PharmVar publishes CPIC's function
+
+**Our F281**, medium; asset `pgx_two_legs_one_answer/`.
+
+`pgx.py` says *"PharmVar and CPIC genuinely disagree about some alleles — they are different expert panels … CPIC assigns a
+clinical function while PharmVar assigns a molecular one"*, and the tautology skip keeps PharmVar's leg as *"an independent
+authority"*. PharmVar's own GeneFocus (PMID 32602114, Botton et al., *Clin Pharmacol Ther* 2021) says: *"PharmVar
+displays CPIC allele clinical function, using respective CPIC terms … Alleles that have not been assigned …"* (read as not
+available). Measured on two local snapshots three months apart: 528 alleles joined across nine genes, none differs.
+
+**What it costs.** A module drafted from CPIC skips the CPIC leg as a tautology and then reads PharmVar agreeing as an
+independent check of the same copied value.
+
+**Asked:** correct the text, and treat PharmVar's function as CPIC's in the tautology rule (skip both, or name the
+agreement as one source). If you know of alleles where they differ, an example in the docstring would settle it.
+
+## S218 — PharmVar's "function not assigned" is compared as a value, so an allele neither panel grades reads as a conflict
+
+**Our F282**, medium; asset `pgx_unassigned_is_a_conflict/`.
+
+PharmVar grades no CYP3A4 or CYP4F2 allele: every one reads `function not assigned` in the built snapshot. A one-row
+module authoring `CYP3A4 *22 decreased_function` gets `conflicts: [{… reported: function_not_assigned, source:
+pharmvar}]`, `compared: 1`, and `verification.json` records `subjects 1, findings 1`; `CYP4F2 *3` the same.
+`_read_pharmvar` maps only an empty string to `None`, so PharmVar's words for "no assignment" reach `_compare` as a
+statement, against its own *"Silence where either is unknown"*.
+
+**Asked:** read PharmVar's unassigned wording (and CPIC's "not available", if it reaches the same path) as `None`, so
+it counts neither as compared nor as a finding.
