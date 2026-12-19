@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-16 — RM539: validate and compile warn when a variant has no study (a minor, for 0.13.0)
+
+A module could supply a study for one variant and leave the rest uncited without hearing about
+them. Both modes now report `variant_without_study` once, with the number of distinct authored
+variants lacking a study and the total checked. A study can name a variant by rsID or position,
+including a placement from the injected resolution table. A citation for the whole module still
+grounds the module. The warning gives its author the count of those citations separately.
+
 ## 2026-12-16 — RM536: a witnessed mirrored indel places positional rows (a minor, for 0.13.0)
 
 At CFTR rs113993960, both the deletion and the duplication can host `CTT/CTT`. Recompiling with

@@ -2884,7 +2884,29 @@ Tests: a module with every variant named warns nothing; one unnamed variant warn
 position case matches; `strict` passes the module and still prints the warning; the real multimorbidity_aging count
 is computed at test time, never copied.
 
-**Residuals** none yet.
+**Built (2026-12-16, on the `0.13` branch).** Validation and compilation report `variant_without_study`
+once per module in both modes. The denominator counts surviving authored variant keys before genotype expansion.
+A study can name a variant by its rsID or by a matching chromosome, start and reference allele, including
+an injected placement. The message counts module-level citations and incomparable variants separately.
+The existing missing-file and empty-file errors still handle modules with no study rows. The change adds
+no authored field and makes no study mandatory for an individual variant.
+
+RM495's draft warning, which said the compile checks grounding only per table, now points at this one.
+
+**Residuals** The compiler uses its own capped examples helper
+to keep the network tier out of the compile path. The denominator excludes a variant whose every row
+the symbolic-allele check drops, since reverse cannot recover it. The deprecated reference can supply
+placements unavailable to the pre-flight. The local just-dna-lite `multimorbidity_aging` fixture puts
+DOIs in the PMID column and needs those citation cells corrected before the compiler can report its count.
+Two reverse cases lose a placement used by this check. One is filed under a study's lead rsID when the
+variant is authored by coordinate. Another is filed under a noncanonical spelling of the resolution key.
+In each probe the next compile still reported one unnamed variant out of two, but also counted one
+incomparable variant. Preserving those injected rows through reverse is a follow-up. The existing
+`study_variant_orphan` check can still call a study an orphan when only a resolved rsID or the canonical
+spelling of a resolution key connects it to the variant. With a placement filed only under the study's
+rsID, the existing weights study join also leaves the study's stated `effect_unit` out of the weights rows.
+A collision between root and derived resolution files withholds RM539, but the existing resolution step
+can still emit `resolution_not_injected` alongside the collision error.
 
 ## RM541 — nothing tells an operator that a pulled lane's bytes rotted on disk until a read trips on them
 

@@ -2287,7 +2287,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
   `bins_ungrounded`, `measure_field_fractional`, `measurement_spans_bins`, `deprecated_bin_modifier`
 - **PGx tables** — `star_allele_undefined`, `diplotype_definitions_identical`,
   `diplotype_phase_ambiguous`
-- **studies and literature** — `study_variant_orphan`, `duplicate_study_citation`,
+- **studies and literature** — `variant_without_study`, `study_variant_orphan`, `duplicate_study_citation`,
   `p_value_encodings_disagree`, `study_effect_allele_not_at_locus`, `phenotype_class_unrecognized`,
   `study_effect_direction_disagrees_with_size`, `paired_field_half_stated`, `citation_not_in_pubmed`,
   `literature_row_uncited`, `quote_counter_stale`, `quoted_article_license_restrictive`
@@ -2394,6 +2394,17 @@ At a mirrored site the code for a sentence depends on what it reports (RM460, 0.
 | `rsid_genotype_reads_as_two_events` | “placed by the second source at a mirrored site” counts positional rows per table. Each example names the row’s allele, the position, the spelling used for the fill and the spelling omitted. |
 | `rsid_no_hosting_locus` | “position remains unset” when every candidate locus contradicts the row's genotype. |
 | `rsid_expanded_to_multiple_loci` | “expanded to” counts the separate finding about actual row expansion. A site narrowed to one locus has only the mirrored-site finding. |
+
+**Variants without a study (RM539, 0.13).** `variant_without_study` says “variants have no studies.csv row
+naming them” and gives the count out of the distinct authored `variants.csv` keys the compile keeps, with
+up to three rsIDs or authored coordinates. A genotype expansion counts once. A variant dropped entirely
+under best effort has its own symbolic-allele finding and is absent on reverse.
+A study names a variant by its lead rsID or by a shared `chrom:start:ref`, across the placements the injected
+table supplies on the active build. This includes other ALTs at the same position and reference allele.
+A proxy names a different subject. Both modes report the same finding, once in the manifest. When a
+finding fires, it also counts module-level citations and any variants whose identifiers could not be
+compared. Missing or empty studies and incomplete reads of the variants, studies or resolution table
+leave the diagnosis to the existing errors.
 
 **Duplicate labels for one variant (RM502).** `rsid_ambiguous_one_variant` says “dbSNP's unmerged
 duplicate rsID” and “not an identity fact”. It gives the total number of affected rows and up to three

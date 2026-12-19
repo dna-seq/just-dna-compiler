@@ -93,6 +93,7 @@ from just_dna_compiler.compiler.table_checks import (
     _check_misspelled_tables,
     _check_phenotype_classes,
     _check_study_effect_directions,
+    _check_variant_without_study,
     _cross_validate_haplotype_definitions,
     _cross_validate_phase_ambiguity,
     _cross_validate_studies,
@@ -1108,6 +1109,17 @@ def _validate_spec(
     if studies:
         _, study_warnings = _cross_validate_studies(studies, subjects)
         all_warnings.extend(study_warnings)
+        # Use the authored rows a compile keeps. Expansion would count a genotype several
+        # times, and a best-effort drop cannot survive reverse to be counted on the next lap.
+        # The compile inherits the pre-flight's sentence, including its denominator.
+        # A collision refuses to select a file, before the reader can mark a parse as incomplete.
+        resolution_collision = not injected.present and bool(injected.errors)
+        if not resolution_collision and not_fully_read.isdisjoint(
+            {"variants.csv", "studies.csv", "resolution.csv"}
+        ):
+            all_warnings.extend(
+                _check_variant_without_study(authored_survivors, studies, placements, declared_build)
+            )
     # The injected table's own rows against the same authored subjects (RM422, S138): a row whose
     # subject left the module is read by no check above, and the compile hashes it into
     # `manifest.derived`. Here and not in `compile_module`, which runs this pass and keeps its warnings;

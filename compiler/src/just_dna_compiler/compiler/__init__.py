@@ -354,6 +354,9 @@ from just_dna_compiler.compiler.table_checks import _REFERENCE_HAPLOTYPE as _REF
 from just_dna_compiler.compiler.table_checks import _ROOT_NEAR_MISS_SUFFIXES as _ROOT_NEAR_MISS_SUFFIXES
 from just_dna_compiler.compiler.table_checks import _check_misspelled_tables as _check_misspelled_tables
 from just_dna_compiler.compiler.table_checks import (
+    _check_variant_without_study as _check_variant_without_study,
+)
+from just_dna_compiler.compiler.table_checks import (
     _cross_validate_haplotype_definitions as _cross_validate_haplotype_definitions,
 )
 from just_dna_compiler.compiler.table_checks import (
