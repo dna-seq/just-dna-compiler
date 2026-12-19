@@ -36,6 +36,9 @@
   there was no live batch. Incomplete history coverage during an outage still raises
   `IdentifierUnavailable`.
 
+- **RM558.** Read an obsolete trait's candidate successors from `TraitStatus.consider` (a list of
+  CURIEs, empty when the record names none). Never treat them as `replaced_by`: OBO's `consider` names
+  terms to review, and several may be listed.
 - **RM563.** An `enrich` run that rewrites `clin_sig_authority_calls.csv` now logs one warning when
   the rewrite drops rows of authorities the concordance pass does not consult, counted per authority.
   A tool that keeps such a row by hand moves it to an `overrides.csv` row against
