@@ -9,6 +9,17 @@
 
 ## 1. The surface delta
 
+- **RM521.** Catch `ClinVarReferenceUnavailable` for a failed citation lookup, before any
+  broader `ClinVarReferenceError` handler. The drafter warns once and keeps the variants.
+- **RM522.** Readers that required URL strings in the `release.json` citations block must
+  accept null for either `source_url` or `vcv_xml_url`. Use the corresponding SHA-256 to
+  identify a local input.
+  A caller of `clinvar_build.build_citations` that downloaded its inputs itself now passes
+  `source_url` and `vcv_xml_url`: both default to `None` (they defaulted to ClinVar's two URLs),
+  so a call that names neither records a local input.
+- **RM575.** Read `ClinVarDraftResult.withheld` by `CLINVAR_WITHHELD_REASONS`. An empty
+  mapping means no counts. Without role information the method-only count is `None`.
+  `unjudged_links` counts links of unknown role before the cap and PMID check.
 - **RM541.** Operators can run `just-dna-enricher cache verify [--only LANE]...` to check payload
   integrity. It exits 1 for a differing or missing file. Add `--repair` to move damaged files
   aside, then run the indicated pull to restore them.

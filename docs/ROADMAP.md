@@ -2633,6 +2633,13 @@ The class is older than 0.12; RM495 adds an instance.
 **Direction.** One snapshot-read boundary that every optional reader goes through, translating the driver's error to
 the lane's could-not-ask arm; a test over every optional reader with a corrupt sidecar.
 
+**Built (2026-12-19, on the `0.13` branch).** The link, role and breadth queries share a read
+boundary that chains DuckDB and OS errors into `ClinVarReferenceUnavailable`. The drafter keeps
+the committed variants and warns once with the file and reason. It writes no studies from a failed
+read. This handles reported read errors and does no integrity scan.
+
+**Residuals** none.
+
 ## RM522 — the ClinVar citations build records the "latest" URL for a VCV XML it read from a local file
 
 **Severity** low · **Status** open — **a minor, 0.13** (0.12 review round 1, class O3; placed by the pm, 2026-12-11) ·
@@ -2645,6 +2652,12 @@ a local `--citations`. The signed-off `clinvar_2026-12-08` upload is not affecte
 pins the bytes.
 
 **Direction.** A URL is recorded only for bytes this build fetched from it; a local file records none (null).
+
+**Built (2026-12-19, on the `0.13` branch).** The citations builder and CLI record each input's
+download URL independently and write null for a local file. Both SHA-256 fields remain available.
+The cache rebuild names the two URLs it downloaded from. No existing snapshot was rewritten.
+
+**Residuals** none.
 
 ## RM523 — the clinical-assertion pass cannot be handed the run's sequence source
 
@@ -3816,7 +3829,14 @@ reach a caller only inside `warnings`. The CIViC, PubMind, MITOMAP and STRchive 
 **Sized (the pm, 2026-12-16): a minor, 0.13, as proposed, with the three distinctions above.** It is a fix, since the result
 lacks what its sibling drafters carry. The field is additive on a result model, which needs a minor.
 
-**Residuals** none yet.
+**Built (2026-12-19, on the `0.13` branch).** The draft result exposes all `CLINVAR_WITHHELD_REASONS`
+in `withheld` after a successful read. A build without roles leaves the method count unknown.
+A missing or unreadable table gives no counts. `unjudged_links` counts links of unknown role
+before the cap and PMID checks. The result changes neither the ranking nor the rows drafted.
+
+**Residuals** RM585: the unjudged warning still says its links were drafted when the cap or the PMID
+check dropped some. (The build left a readable table with no matching links warning that the table was
+missing; the lead's review fixed that in the same merge, and `test_empty_or_unusable_citations_explain_the_study_gap` pins it.)
 
 ## RM576 — a lengthless structural allele in `model_terms.csv` passes both modes unreported, since the model declares no allele column
 

@@ -184,6 +184,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "cli.clinvar_commands", "assertion-method column was not filled", "test_clinvar_assertion_method.py"
     ),
     Text("clinvar", ": not in ", "test_remote_snapshots.py"),
+    Carried("clinvar", "ClinVar citations at ", "test_clinvar_citations_unreadable.py"),
     Carried("clinvar_build", "the ClinVar VCV XML", "test_bulk_download_contract.py"),
     Carried("clinvar_build", "could not read the ClinVar VCV XML", "test_clinvar_assertion_method.py"),
     Text("clinvar_build", "citation(s) filed under PubMed whose id is not a PMID"),
@@ -201,7 +202,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("clinvar_draft", "indel rsID(s) (", "test_clinvar_draft.py"),
     Text("clinvar_draft", "neither an rsID nor a complete coordinate"),
     Forwarded("clinvar_draft", "_superseded_rsid_rows(report.path, ambiguous | set(framed))"),
-    Text("clinvar_draft", "Could not read the ClinVar citations table", "test_unreadable_lane.py"),
+    Text("clinvar_draft", "citation lookup counts as not asked", "test_clinvar_citations_unreadable.py"),
     Text("clinvar_draft", "no citations table in the snapshot"),
     Text("clinvar_draft", "method-only citation link(s)", "test_clinvar_assertion_method.py"),
     Carried(

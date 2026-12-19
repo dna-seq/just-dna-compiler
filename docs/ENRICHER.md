@@ -6671,6 +6671,19 @@ unanswered and the readable release records no XML digest, the report gives the 
 If the release cannot be read, the draft reports the unjudged links without guessing how the table was built. Among eligible links, `--max-citations` still takes the narrowest papers first by
 snapshot-wide breadth, breaking ties by PMID. RM494's broad-paper warning applies to drafted rows.
 
+**Citation counts on `ClinVarDraftResult` (RM575).** After a successful lookup,
+`ClinVarDraftResult.withheld` has every key in `clinvar_draft.CLINVAR_WITHHELD_REASONS`.
+`assertion_method_only` counts links marked `only`, `over_max_citations` counts eligible links
+beyond the cap, and `not_a_pmid` counts IDs rejected in the remaining slots. A zero means the
+draft measured that reason. If neither a selected role nor an XML digest establishes that roles
+were checked, `assertion_method_only` is `None`. With no table, a failed read or no selection to
+ask about, `withheld` is empty and `ClinVarDraftResult.unjudged_links` is `None`.
+
+`unjudged_links` counts the links kept at the role filter because their role was unknown.
+They can supply study rows. The cap and PMID check still apply to them, so do not add this count
+to the sum of drafted and withheld links. The counts describe the selection on each run, including
+a dry run or a repeat draft where the rows are already present.
+
 The draft also reports selected panel variants that have no study row after this run, including on
 a dry run. It matches studies by the rsID or the chromosome, start and REF written for that variant.
 The report groups variants whose links were all method-only, variants with no links in the snapshot,
@@ -6697,12 +6710,20 @@ pass returning an `AssertionMethodRoles` (`AssertionMethodRoles.items` yields ev
 `VALID_CLINVAR_ASSERTION_METHOD`, lane-local. `download_vcv_xml` fetches `DEFAULT_VCV_XML_URL` into
 `VCV_XML_FILENAME` beside the snapshot, which the publisher's allowlist leaves out. The citations block in `release.json`
 records the XML URL, SHA-256, release date and counts for each role plus `unanswered`. Without XML
-the three source fields are null and only the unanswered count is recorded. A lane rebuild downloads
-the 6.1 GB XML and spends about an hour and a half parsing it. The raw XML stays local.
+the three XML source fields are null and only the unanswered count is recorded. Since 0.13 (RM522),
+`source_url` is null for a local `--citations` file and `vcv_xml_url` is null for a local `--vcv-xml`
+file. Each download records its own URL. Both routes pin the input bytes in `source_sha256` and
+`vcv_xml_sha256`. A caller of `clinvar_build.build_citations` names `source_url` and `vcv_xml_url` only
+for bytes it fetched from them (the cache rebuild names ClinVar's two defaults, the URLs it downloaded);
+both default to `None`, which is what a local input records.
+A lane rebuild downloads the 6.1 GB XML and spends about an hour and a half parsing it.
+The raw XML stays local.
 
 If the drafter cannot read `citations/citations.parquet` for the PMID links, their roles or their
-breadth, it keeps the drafted variants, adds no studies rows and reports the path and filesystem
-error. Once the table is readable, rerunning the draft can fill in the studies.
+breadth, it keeps the drafted variants, adds no study rows and warns once with the path and
+reason. The optional readers `clinvar.citations_for` and `clinvar.assertion_method_for` raise
+`ClinVarReferenceUnavailable` for a DuckDB or filesystem failure (RM521). An absent table still
+returns an empty mapping. Once the table is readable, rerunning the draft can fill in the studies.
 
 **The snapshot is found, then provisioned — `--snapshot` used to be required (0.5).** `_resolve_snapshot`
 runs the ladder `enrich()` uses: an explicit path is taken as given (the inject-only escape hatch, and

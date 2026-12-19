@@ -485,7 +485,13 @@ def _rebuild_clinvar(request: RebuildRequest) -> RebuildOutcome:
         xml, xml_sha = clinvar_build.download_vcv_xml(request.out_dir / clinvar_build.VCV_XML_FILENAME)
         step = "citations and VCV XML downloaded, but the citations table did not build"
         citations = clinvar_build.build_citations(
-            citations_txt, request.out_dir, source_sha256=citations_sha, vcv_xml=xml, vcv_xml_sha256=xml_sha
+            citations_txt,
+            request.out_dir,
+            source_url=clinvar_build.DEFAULT_CITATIONS_URL,
+            source_sha256=citations_sha,
+            vcv_xml=xml,
+            vcv_xml_url=clinvar_build.DEFAULT_VCV_XML_URL,
+            vcv_xml_sha256=xml_sha,
         )
     except (clinvar_build.ClinVarBuildError, FileNotFoundError, ImportError, OSError) as exc:
         return RebuildOutcome(
