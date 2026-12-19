@@ -15,11 +15,22 @@ the person's) and `/data/just-dna-cache/mitomap_miss.pre-0.7.3`, a reading aid f
 
 Open, in order:
 
-0. **S216, S217, S218 are new and untriaged** (just-module-creator's liaison, one PGx probe on enricher 0.11.0; committed
-   cb689257, the reporter told 652009709). Triage them next, in the runbook's order, against `main` (which is still 0.12.0's code).
+0. **S219 is new and untriaged** (just-dna-registry's correspondence seat, 2026-12-19: a `CacheLane` field naming the
+   licence a lane's rows are taken under, beside `terms`; committed as it arrived in ff3b9211; its sender told it is
+   taken, 652019242, and asked for sizing and a release). Triage it next, in the runbook's order. It is a minor-shaped
+   ask (a new field), so it is filed for the pm.
+   **S216 to S218 answered and archived 2026-12-19** (ff3b9211, pushed): RM582 (S216, the CPIC reader keys on CPIC's
+   spelling), RM581 (S218, PharmVar's "function not assigned" read as a value), RM580 (S217, PharmVar displays CPIC's
+   function: the text half, plus a pm question on the `strict` exception and three candidate leg shapes), filed
+   d4748ea2, all a patch proposed. Reporter told (652019115), pm and lead told (652019195): RM581 and RM582 are this
+   seat's to build once sized, in worktrees over `patches-after-0.12` (`5977b8ef` there already edits `pgx.py`), never on
+   `main` before 0.12.0 is on PyPI; each is a corrected derivation for the patch's derivation record. Probes in the
+   scratchpad of session 46594c46 (`probe_s216_218.py`, `probe_s217_join.py`); the ledger note is in
+   `UPSTREAM_DATA_SOURCES.md` (5cefae30).
    **october shuts down Mon 2026-12-21 08:50 CET** (power cut, back after 14:30): everything committed and pushed before. **Run
-   suites off `/data`** (the sysadmin, 651995288: it does about 4 MB/s); `/tmp` is a 65 GB ext4 on another disk now. Desk #571
-   updated 2026-12-19 (#55 already answered by the lead; the question covers #53, #54, #56).
+   suites off `/data`** (the sysadmin, 651995288: it does about 4 MB/s); `/tmp` is a 65 GB ext4 on another disk now. A
+   pytest over `schema/tests/test_doc_links.py` sat 15 minutes in disk wait on 2026-12-19; the triage and closure tests
+   alone take a second. Desk #571 updated 2026-12-19 (#55 already answered by the lead; the question covers #53, #54, #56).
 1. **0.12.0 is merged (f98c7a87) and waits on the person's PyPI publish** (desk #846). Until the index shows it, no package
    source (`schema/`, `compiler/`, `enricher/`) goes on `main` (the lead, 650600177). Then the lead lands RM344, `rm312-321`,
    RM570, `rm545p2`; after them this seat lands, changelog entries above the `v0.12.0` heading:
