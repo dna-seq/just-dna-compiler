@@ -15,15 +15,38 @@ the person's) and `/data/just-dna-cache/mitomap_miss.pre-0.7.3`, a reading aid f
 
 Open, in order:
 
-1. **`patches-after-0.12`** (`.worktrees/build-rm562`, `1a5d9534`, five commits, not pushed): RM560 repair 2, RM561 repairs 1
-   and 2, RM562 repair 1. Lands right after `cut/0.12` (`6b46e9b5`) merges into `main`, which the lead says in
-   `#just-dna-compiler`. Then: replay if `main` moved, the suite at nice 18, push, check the remote, and tell lead, pm and
-   just-module-creator's seat (S205, S206, S207).
+1. **0.12.0 is merged (f98c7a87) and waits on the person's PyPI publish** (desk #846). Until the index shows it, no package
+   source (`schema/`, `compiler/`, `enricher/`) goes on `main` (the lead, 650600177). Then the lead lands RM344, `rm312-321`,
+   RM570, `rm545p2`; after them this seat lands, changelog entries above the `v0.12.0` heading:
+   - **`patches-after-0.12`** (`.worktrees/build-rm562`, `1a5d9534`, five commits, not pushed): RM560 repair 2, RM561 repairs
+     1 and 2, RM562 repair 1. Replay on `main`, the suite at nice 18, push, check the remote, tell lead, pm and
+     just-module-creator's seat (S205, S206, S207).
+   - **RM569, built 2026-12-16, suite green (10467 passed), docs build green**: 2b3f1df7 on `build/rm569` (`.worktrees/rm569`, not pushed; a patch copy is on the backup
+     branch, as is `patches-after-0.12`). RM570 edits `orchestration.py` and `emitted_texts.py` too: replay after it lands,
+     then rerun the suite. At the replay, name RM572 in RM569's residual (1) in ROADMAP. S212's reporter
+     (just-module-creator) is told when the release is out. The cut owes a `DERIVATION_RECORDS` entry for it.
+   - **RM572, built 2026-12-16** (66cd3573 on `build/rm572`, over RM569, `.worktrees/rm572`, not pushed), a patch sized by the
+     pm, lands last, after RM569. Full suite: 10506 passed, 1 failed, a fixture fixed in the commit; that file rerun green, the
+     whole suite not rerun since, so rerun it at the replay. Lead and pm told (650694789).
+   - **S213 to S215 answered 2026-12-16** (9f45875f, just-dna-registry told 650698234), RM574 and RM575 filed. The pm sized them
+     (650697369): RM573 a patch on `main`, RM574 the even minor after 0.12, RM575 in 0.13, RM378 unparked into the even minor.
+     Pushed by the lead; the whole `schema/tests` green (1779 passed).
+   - **RM573, built 2026-12-16** (d42d0e1b on `build/rm573`, `.worktrees/rm573`, over RM572 with `main` merged in, not pushed; a
+     patch copy on the backup branch). Full suite 10532 passed, 1 failed, fixed in d42d0e1b with `compiler/tests` green after; rerun
+     it whole at the replay. Lead and pm told (topic `RM573`). It lands after RM572.
+   - **RM576, built 2026-12-16** (bec4ba4e on `build/rm576`, over RM573, not pushed; a patch copy on the backup branch). Claimed in
+     topic `RM576` (650845451), since the pm's sizing went to the lead and nobody had taken it; if the lead had started it, theirs
+     wins. Its worktree is `.worktrees/rm573`, which is now on `build/rm576` (`build/rm573` is still the branch d42d0e1b). Whole
+     suite green at bec4ba4e (10543 passed, 157 skipped), which is also the first whole run of the stack RM569, RM572, RM573 after
+     their last fixes; still rerun it at the replay. Lead and pm told. It lands last. When it is merged into `0.13`, RM556's special case in `litvar._authored_alleles` goes: the lead's.
+   - RM571 is the lead's to build (their notes), not ours.
+   - **october shuts down Fri 2026-12-18 08:20 CET**: committed, pushed and no long job by 08:15; run `backup.sh` before.
+   - Once RM344 is in: duckdb 2 may enter the lock. At the publish: tell every consumer (the liaison part's item 4).
 2. **The merge is done** (2026-12-16): 84a486fc, 43cdc9ff, 6928f4c9 (phase 3, D20), triage retired in 782e4924. Owed only:
    the lead's and the pm's primings still name the old seats (LEAD.md 23, 34, 47 to 55; PM.md 34), theirs to edit, told
    in `#just-dna-compiler` (650558935).
-3. To build, patches for the first release after 0.12: RM569 (both repairs), RM570 (ask the lead who builds it).
-   Placed, parked and waiting items: the checklist's 7c, 7d and 7e.
+3. The lead builds RM570 and RM545 part 2; RM571 waits on the pm's sizing. Placed, parked and waiting items: the
+   checklist's 7c, 7d and 7e.
 4. **Desk #571** (comments on the forge issues #53 to #56 under the person's account): carried here; default, nothing posted.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
    2026-12-16: #53 to #56, all cited).
@@ -45,6 +68,17 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 20
 0. **just-prs is an upstream since RM542** (ledger `docs/UPSTREAM_JUST_PRS.md`, 7b45999c; no seats there, so notes go
    into its tree uncommitted, `docs/UPSTREAM_FROM_JUST_DNA_FORMAT.md`; item 11 is ours, 12 the pm's). The ask to publish
    a logical fingerprint is moot: D16 (4089bcbf) pins the format's own `jdf1:<hex>`. Nothing owed.
+0a. **The reformat of `/data` comes at the person's next sitting, on or after Fri 2026-12-18** (october-mx/sysadmin, 650876124;
+   the date is named in `agent-chat`, topic `disk`, first). `sources` is copied and comes back at the same path; `just-dna-cache`,
+   `uv` and every `.venv` are not, and are fetched again. So the clone paths stay as they are, and item 1's re-pull and hash check
+   follows it. Copied off by this seat 2026-12-16, the only things of ours there with no other copy: the three old
+   `mitomap_miss.*` snapshots, in `~/.local/state/agent-seat-blueprints/liaison/kept-snapshots/` (RM561 is tested on
+   `pre-0.7.3`). Answers to the sysadmin are due Thu 2026-12-17 20:00 CET; nothing else of ours needs one.
+   All unpushed branches of this seat (`patches-after-0.12`, `build/rm569`, `rm572`, `rm573`, `rm576`, `build-rm558`, `rm560` to
+   `rm562`, `liaison/deps-2026-12-15`) are whole in `patches/unpushed-2026-12-16.bundle` on the backup branch `liaison/local`;
+   restore with `git fetch BUNDLE BRANCH:BRANCH` (it needs `origin/main`). Remake it after any new commit on one of them.
+0b. **When this clone pins the kit at v0.1.385 or later**, take `duties = "upstream-read"` and the comment above it out of
+   `[seat.correspondence]` (650878559). The pin is the lead's.
 1. **The data disk (`/data`, Magnesium) is failing; it did not move on Friday 2026-12-11**: on 12-12 `/data` is still
    ntfs3, and the incident's Next waits on the replacement drive (desk #656, the person buys). Our `.venv` checked
    clean on 12-12 against every RECORD sha256 (20,474 files; the uv cache's 7 damaged packages are not ours). (october-mx
@@ -107,7 +141,7 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 20
 **Local-only files have a remote** (the person, 2026-12-14: "Make sure all scratchpad/local shit have remote copies"):
 `~/.local/state/agent-seat-blueprints/liaison/backup.sh` pushes the state folder and the scratchpads listed in its
 `scratchpads.txt` (add each new session's) to the private overlay `fogbank-isles/agent-seat-blueprints`, branch
-`just-dna-compiler/liaison/local`; first push b8ee310 (34 files). Run it after any write worth keeping, and before a power cut.
+`liaison/local` (read from the remote 2026-12-16; the older `just-dna-compiler/liaison/local` stopped at b8ee310). Run it after any write worth keeping, and before a power cut.
 
 Hash tools (`lanehash.py LANE_DIR REPO_ID [--direct]`, `venv_record_check.py VENV`, `fetch6.py`) kept at
 `/home/mau/.local/state/agent-seat-blueprints/liaison/tools/` (root disk, survives the power cuts; run with `uv run --package just-dna-enricher python -I`).
