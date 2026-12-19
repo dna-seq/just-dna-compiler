@@ -3466,41 +3466,6 @@ whole.
 **Done when** repair 1's tests hold (they do: `test_a_run_over_the_cap_stops_at_the_page_that_passes_it` and the five beside
 it), and repair 2 is sized.
 
-## RM567 — the HIrisPlex-S skin model cannot be authored: its paper publishes betas and no intercepts
-
-**Severity** low · **Status** open — **a minor, parked on the authors** (filed by the pm 2026-12-15, from D18) · **Owner**
-pm (an outside ask), then whoever authors the module · **Motivating case** the person, 2026-12-15: "make the module
-from HirisplexS (skin, eyes, hair)". The eye, hair and shade models shipped in 0.12's `hirisplex` reference example;
-the skin one could not · *related* RM542 (the table), D17, D18
-
-**The gap, measured.** Walsh S et al., *Global skin colour prediction from DNA*, Hum Genet 2017;136:847-863
-(PMID 28500464, doi:10.1007/s00439-017-1808-5, CC BY) publishes in Table 2 one beta per variant per class for 36
-variants over five classes (very pale, pale, intermediate, dark, dark-black), and in Table 1 each variant's
-coefficient in the fitted glm. It publishes **no intercepts**: §"To describe the final model chosen, the α and β for
-each SNP were derived from the full set of 1423 individuals" states that they exist and prints only the β. Its two
-supplementary files (read 2026-12-15, openly served) are the sample breakdown and the Fitzpatrick scale, neither
-carrying parameters. Chaitanya 2018 (PMID 29753263) cites the model as "Walsh et al., in preparation" and its own
-supplements carry predicted probabilities only. The Erasmus MC webtool computes skin server-side and publishes
-nothing; its manual reserves all rights and names European patent EP2195448 (Google Patents: active to 2027-08-20).
-
-**Corrected 2026-12-15: the printed betas are not the model's own either.** Table 2's footnote says each class "is
-measured as Very Pale versus the rest, Pale versus the rest", and so on, and its caption says "binomial prediction
-categories": five separate one-against-the-rest fits, each with its own p-value. The prediction model is one
-multinomial logistic regression over five classes, which has four sets of coefficients against a reference class. So
-intercepts alone would not complete Table 2 (the reading D18 and this entry first gave); the whole parameter table is
-missing.
-
-**Why nothing here can close it.** The multinomial model cannot be evaluated without its own intercepts and
-coefficients, and no term in `model_terms.csv` may be invented. Fitting them to the webtool's answers would publish numbers no paper states, from a tool whose manual forbids reproduction,
-and against a database larger than any publication describes — so that route is refused, not merely unused.
-
-**The ask, and its gate.** The pm writes to the corresponding authors (walshsus@iupui.edu, m.kayser@erasmusmc.nl,
-the addresses the paper prints) for the final multinomial model's parameter table (the reference class, and for each
-other class its intercept and 36 coefficients, with the allele counted), with permission to carry it in an open module.
-The letter is the person's to approve and send. It unparks when they answer, or when any publication prints that table. Nothing
-in this repository can satisfy the gate on its own, which is why it is parked on an outside party rather than
-scheduled.
-
 ## RM568 — a score that weights two alleles at one site gets no analytic mean and SD, since their counts depend on each other
 
 **Severity** low · **Status** open — **a minor, parked until a consumer asks** (RM553's residual, filed by the lead
@@ -4054,6 +4019,21 @@ skip moved.
 **Direction to size.** Whether a `nothing_to_check` skip may replace a prior `ran` with zero subjects and zero findings, for every
 check or for `clinical_significance` only. Either way it moves those `verification.json` bytes once, so it wants an INTEGRATION line.
 The alternative is to leave it: the old zero goes when the attestation is rebuilt or the authored bytes move.
+
+## RM587 — formalize Hart et al. 2013's eight-SNP rule-based predictor as a module, in place of the HIrisPlex-S skin model
+
+**Severity** low · **Status** open — **a minor, proposed** (the person, 2026-12-19, D21; the pm sizes it) · **Owner** pm (scope), then
+whoever authors the module · **Motivating case** the person, 2026-12-19: "2013 Hart, Croat Med J 8-plex — last model update. This is
+the only open model, rules based. Formalize that instead." · *related* RM567 (superseded by this), RM542 (the `hirisplex` example), D17,
+D18, D21
+
+**The source.** Hart KL et al., *Improved eye- and skin-color prediction based on 8 SNPs*, Croat Med J 2013;54:248-256 (PMID 23771755,
+PMC3694299, doi:10.3325/cmj.2013.54.248), published under **CC BY**. It is a decision tree over eight rsIDs, not a regression: no
+coefficients exist to be missing, which is why it can be authored where the HIrisPlex-S skin model (RM567) could not.
+
+**The question to size first.** Whether today's tables express a rule-based predictor (a tree of genotype conditions ending in a
+class), or it needs a shape `model_terms.csv` does not have. If it does not fit, that is a schema gap to widen additively, and the
+first step is a probe that tries to author it with the tables as they are and records what they lack (`@dogfood-lacks-are-results`).
 
 # Not format scope
 
@@ -4622,7 +4602,6 @@ possibly already satisfied, and the rest sound** — the sweep's value is mostly
 | **RM497** — a scale label for `weight` where one module mixes two | a module authors `weight` on two scales, or its author asks to | **Sound.** A module can mix scales and say so in `weighting.note` with the label unbuilt; just-dna-curation's coronary module did (S176) before withdrawing it (S177). Parked 2026-12-06. |
 | **RM510** — a FASTA read discarded when its proxy was rebuilt mid-run | a run reports it, or the roadmap is empty | **Sound.** A run can meet it with the fix unbuilt; nothing has yet. Parked 2026-12-10. |
 | **RM530** — an empty SPDI writes a dbSNP row with no alleles | eutils serves a build newer than the lane and re-supported ids show the split, a real run writes such a row, or the roadmap is empty | **Sound.** NCBI publishing a new build and a run meeting the arm both happen with the fix unbuilt. Parked 2026-12-12. |
-| **RM567** — the HIrisPlex-S skin model's full parameter table (parked 2026-12-15) | its authors publish or send the multinomial model's parameters | **Sound.** Only the authors can meet it, and they can today with nothing built here; the letter is desk #841. |
 | **RM568** — an analytic mean and SD for a score weighting two alleles at one site (parked 2026-12-15) | a consumer shows a multi-allelic Catalog score against a reference distribution | **Sound.** Such scores already bind (RM553), so a consumer can meet it with the fix unbuilt. |
 
 **What the sweep did not find, stated so it is not re-run for a while.** No gate anywhere is parked on
