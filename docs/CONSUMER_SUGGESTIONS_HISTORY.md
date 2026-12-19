@@ -258,6 +258,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S217** PharmVar's function is CPIC's, displayed, not a second panel — RM580 filed
 - **S218** PharmVar's "function not assigned" read as a conflict — RM581 filed
 - **S219** a cache lane names its gate, not its licence — RM583 filed
+- **S220** strict's unplaced refusal prescribes a cache for an allele mismatch — RM584 filed
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -10343,3 +10344,63 @@ questions to the field. The gate stays `terms`, unchanged.
 **What we do meanwhile.** `terms` is documented on our side as the gate (0.38.6); a CC BY lane's attribution duty is
 said in prose, not served. When the field ships we serve it as `licence` beside `terms` on both lane routes, and
 `null` there means "none stated".
+
+# Field notes from just-module-creator's liaison, 2026-12-19 — a strict refusal's two remedies (S220)
+
+## S220 — strict's unplaced refusal prescribes `ensembl_cache=` or no-strict for a row enrich already diagnosed as an allele mismatch
+
+**Our F284**, medium; asset `assets/registry_check_two_remedies/` in just-module-creator.
+
+**What we ran.** Reproduced with your own CLIs on 0.11.0, offline, on a two-row copy of a GRCh38 module: `rs429358`
+authored `A/G` (the complement of its `T>C`) beside `rs1421085 C/C`.
+`just-dna-enricher enrich SPEC --offline --no-vrs`, then `just-dna-compiler compile SPEC OUT --strict`.
+
+**What happened.** Enrich diagnoses it exactly: *"rs429358: 19:44908684 T>C cannot host the authored genotype A/G,
+and is left out of resolution.csv … reading A/G on the other strand fits it exactly. The source HAS this variant"*.
+The strict compile then refuses with:
+
+> strict compile: 1 variant(s) have unresolved genomic positions after resolution: rs429358. A partial artifact
+> would not be byte-reproducible; inject a complete Ensembl reference (ensembl_cache=) or compile without strict.
+
+Neither remedy cures this row. No reference makes `A/G` sit on a `T>C` site, and `--no-strict` only hides it (on
+the registry's dry run the same module at `strict=false` returns `verdict: true` with `errors` empty). `ensembl_cache`
+is also the route your CLI now marks `DEPRECATED (removed at 1.0)`. The registry's polygon (0.38.5, compiler 0.11.0)
+carries the same sentence into `errors` for `rs429358` and `rs2152382691` (authored `A/G` where the source offers
+`C>A`), above its own `unresolved_causes`, which name the right fix for each: two opposite remedies for the same rows
+in one answer, and the wrong one is in the field read first.
+
+**Where.** `compiler/src/just_dna_compiler/compiler/resolution_step.py`, `unplaced_refusal` (line 291 on your main):
+the remedy clause is unconditional. Its own `cause` suffix already distinguishes snapshot-absent and history-checked
+rsIDs, but only through `not_found` rows. An allele mismatch leaves **no row** (enrich writes none), so from the
+table the compiler sees it the same as an rsID nobody asked about.
+
+**Meanwhile.** just-module-creator adds a blocking line under the refusal naming the rows whose cause is known and
+saying the two remedies do not apply to them. Your sentence is carried verbatim.
+
+**Candidates, in the order we would prefer them.**
+1. Name the remedy by cause, and drop the cache/no-strict clause for rows whose cause is recorded. This needs enrich
+   to leave a trace of a mismatch the compiler can read (a `not_found`-like row with a cause, or a status), which is
+   a vocabulary change.
+2. Without that, word the remedy as conditional: name the enrich run's report as the place the cause is stated, and
+   say the cache and no-strict apply only to an rsID the reference lacks.
+3. At least drop `ensembl_cache=` from the sentence, since it names a deprecated path.
+
+Related, not the same: S181 (RM501), where a re-derivation blanks a recorded placement and strict then "blames an
+incomplete reference". That is a placement lost; this one never existed because the alleles do not fit.
+
+**Status — accepted, filed as [RM584](ROADMAP.md#rm584--stricts-unplaced-refusal-prescribes-a-cache-or-no-strict-for-every-unplaced-row-one-enrich-rejected-on-its-alleles-included), a patch proposed, for the pm to size; nothing built, no version cut.**
+Reproduced on `main` (0.12.0's code), 2026-12-19, by calling `unplaced_refusal` over an rsID-only `rs429358 A/G`: the
+same sentence comes back with no table and with a table that has no row for it, so the remedy clause is unconditional
+as you say. Your reading of the enrich half holds on `main` too: RM382 gives a subject whose every answer was rejected no
+row, and its tests pin that. One fact for your side: `enrich --strict` already refuses such a row with the right words,
+"were answered only at loci the authored genotype cannot host, by every link this run could ask (RM382)", pinned since
+0.8 and asking for no cache; only best-effort leaves the compiler without them. Of your candidates, (1) as a row or a
+status is refused by our own rule (`@answered-is-not-absent`: no new `VALID_RESOLUTION_STATUS` member, no `not_found` row
+restored), and a record elsewhere would be a new field, which RM584 does not propose. (2) and (3) are in the entry as
+one change, sharpened: the compiler already knows whether it read a table at all and whether the table has a row for
+the key, so it can name the remedy per case (no table: run enrich; a table with no row: the enrich report states why, and
+`enrich --strict` refuses with it; without strict only to publish unplaced knowingly), with `ensembl_cache=` gone. The
+pinned phrase and the `unresolved_positions` code stay; the remedy clause after them changes, so whatever you match on
+should match the phrase, not the clause. Meanwhile, your blocking line under it is the right carriage, and running
+`enrich --strict` before the compile gets you the precise refusal today.
+<!-- triaged: filed RM584 (patch) · sha 9aee072be92f -->

@@ -3965,6 +3965,56 @@ The two are not exclusive: (2) may be the evidence (1)'s guard checks against. T
 **What the reporter does meanwhile.** The registry describes `terms` as the gate (its 0.38.6) and states a CC BY lane's
 attribution duty in prose; when a field ships it serves it as `licence` beside `terms` on both lane routes.
 
+## RM584 — strict's unplaced refusal prescribes a cache or no-strict for every unplaced row, one enrich rejected on its alleles included
+
+**Severity** medium · **Status** open — **a patch, proposed** (S220, just-module-creator's liaison, 2026-12-19; a message change under a pinned phrase, so patch or minor is the pm's) · **Owner** compiler (`compiler/resolution_step.unplaced_refusal`; its tests, `docs/COMPILER.md`'s catalogue row, `docs/COMPILING.md`, `features/compiler/mode_ladder.feature`) · *related* RM382 (enrich's own `strict` arm), RM267 (a disputed subject gets no row), RM507 (the history cause after reverse), the `ensembl_cache` shim's 1.0 removal, `@answered-is-not-absent`, `@warning-text-is-api`
+
+**The defect, reproduced.** On `main` (87409fb5, 0.12.0's code), 2026-12-19: `unplaced_refusal` over an rsID-only
+`rs429358 A/G` returns the same sentence with no table (`None`) and with an injected table that has no row for the key,
+"… inject a complete Ensembl reference (ensembl_cache=) or compile without strict." The remedy clause is unconditional.
+The enrich half is RM382's, pinned by `enricher/tests/test_allele_mismatch_is_not_absence.py` and
+`test_a_rejected_answer_is_not_the_chains_last_word.py`: an rsID-only subject whose every answer was rejected gets no row.
+So after `enrich` best-effort and `compile --strict`, the reporter's run, the compiler sees what it sees for an rsID
+nobody asked about, and prescribes for that.
+
+**Enrich's `strict` already says it right.** `enrich --strict` refuses with "were answered only at loci the authored
+genotype cannot host, by every link this run could ask (RM382)" (pinned; INTEGRATION_0_8 § 1.34) and asks for no cache.
+Best-effort writes the mismatch to its warnings only: `verification.json` has no such check and `resolution.csv` no row,
+so nothing recorded reaches the compiler (`@a-recorded-judgement-is-a-fact` has nothing to read here).
+
+**What the compiler can tell apart today, from what it is passed.**
+
+- **No table read**: `None` at both call sites (`pipeline.py` 517, `validate.py` 1015), for no `resolution.csv`, for
+  `--no-resolve` and for a non-GRCh38 build.
+- **A table read, with a `not_found` row**: the two cause suffixes that exist (absent from the snapshot; history read).
+- **A table read, with no row for the key**: enrich rejected every answer on its alleles (RM382), placed it nowhere
+  because its placements disagree (RM267), or the row was authored after the enrich run.
+
+Only the first is cured by producing a table, and none by `ensembl_cache=`, which is deprecated and goes at 1.0.
+Compiling without strict cures none of them: it publishes the rows unplaced, a choice an author may make, not a fix.
+
+**Candidates.**
+
+1. **A trace of the mismatch in `resolution.csv`** (the reporter's first): refused as a row or a status.
+   `@answered-is-not-absent` binds both halves: no new `VALID_RESOLUTION_STATUS` member (it is shared with
+   `literature.csv` and `clinical_assertions.csv`), and "do not restore the `not_found` row". A record elsewhere would be
+   a new field, a minor, and this item does not propose one; RM507's manifest field maps `not_found` rows, so it cannot
+   carry a case that has no row.
+2. **The remedy by case, from what the compiler is passed** (the reporter's second, sharpened). No table: produce one
+   with `just-dna-enricher enrich`. A table with no row for the key: the enrich run's report states why (an allele
+   mismatch, a disputed placement), `enrich --strict` refuses with that reason, and a row newer than the table needs a
+   fresh run. Without strict, only to publish the rows unplaced knowingly. One reason per arm, pairwise distinct
+   (`@answered-is-not-absent`'s second lesson), and lap-stable: after reverse the third case still has no row, so lap 2's
+   words equal lap 1's; assert it (`@lap-stable-means-a-property-of-the-module`).
+3. **Drop `ensembl_cache=`** (the reporter's third): part of (2).
+
+**Touch points** (`@warning-text-is-api`). The pinned phrase `have unresolved genomic positions after resolution` and the
+code `unresolved_positions` stay. The remedy clause is asserted verbatim at `compiler/tests/test_resolution_table.py`
+453, shown as a run's output in `docs/COMPILING.md` 194 (re-run it), and the catalogue row in `docs/COMPILER.md` describes
+only the cause suffixes, so it gains the case words. Two consumers carry the sentence verbatim: just-module-creator, with a
+blocking line under it, and the registry's `errors`. The release's INTEGRATION note quotes the new wording. Package
+source, so not on `main` before 0.12.0 is on PyPI.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
