@@ -1962,35 +1962,6 @@ filed as [RM542](ROADMAP_HISTORY.md#rm542--a-module-cannot-carry-a-multi-snp-pre
 a weighted combiner with a categorical output, beside this entry's boolean one. Nothing here changes. Whoever opens
 either reads both, as this entry already asks of RM16.
 
-## RM402 — a snapshot answer rejected under RM382 is asked again of live Ensembl, the same authority, which answers the same locus
-
-**Placed, the pm (2026-11-07): after RM401 ships, and only if a re-measure still shows it.** The 600 s here is 38 cold one-at-a-time GETs, which is RM401's cost; batched, the same 38 ids are one POST of tens of seconds. What RM402 would then save is that remainder, bought with a new release-equality rule over two spellings of one label, which is its own risk. So it waits: once RM401 ships, a re-run of the registry's module (or any online re-derivation with reverse-complement genotypes) says whether the repeat asks still cost enough to build it. If not, it closes as superseded by RM401.
-
-**Re-measured (just-dna-registry, 2026-12-16, enricher 0.11.0, the same module): 37 rsIDs asked again, none placed, 2 POSTs, 39.6 s**,
-against about 600 s on 0.8.0; one run, answer store off. That is the remainder the placing above expected, and it does not pay
-for a release-equality rule over two spellings of one label. The registry does not ask for it.
-
-**Severity** medium · **Status** open — **decided: closes as superseded by RM401** (the pm, 2026-12-16; the records move is the lead's) · *before:* a patch, waits until RM401 ships and a re-measure (fewer requests; the written
-table is unchanged wherever the two releases agree) · **Owner** enricher (`enrich/orchestration.py`, the live link's
-`missing` ~:948) · **Motivating case** S133 in CONSUMER_SUGGESTIONS_HISTORY.md · *related* RM382, RM373, RM292,
-RM401
-
-**The gap.** RM382 sets a rejected answer aside so the next link is asked (`@answered-is-not-absent`). The live
-link's `missing` skips an rsID live Ensembl already rejected (`rejected_from(..., _LIVE_ENSEMBL_LINKS)`) but not
-one the Ensembl snapshot rejected. Live REST and the snapshot are one authority (RM292 counts REST
-self-consistent with it), so at one release REST returns the locus the snapshot did and the rejection repeats.
-On the registry's module that was 38 asks, none placed, about 600 s: every one an rsID whose authored genotype
-is the reverse complement. `enrich` already tells the author so ("check the strand your alleles are written
-on"), and flipping those genotypes is the author's remedy; this item is the cost of the repeat ask, not that.
-
-**What it would be.** An rsID the snapshot answered and the hosting rule rejected is not asked of live Ensembl
-when live REST's data release equals the snapshot's (RM373 records both: `/info/data` and the lane's release
-label). The release is asked before the loop rather than after it. ClinVar and gnomAD are still asked, being
-other authorities, so the rule the gotcha states holds for every *other* link. When the releases differ, or REST's
-cannot be read, the ask stays. **Open question:** the two labels are spelled differently (`ensembl_116` against
-`…vep116.0`, RM373's won't-fix), so equality needs a stated mapping, tested both ways
-(`@one-normalizer-two-spellings`).
-
 ## RM405 — an offline enrichment's floor is the Ensembl snapshot's lookups, and the snapshot has no rsID index
 
 **Parked, the pm (2026-11-07)**, as filed from S133. An offline enrichment takes about 10 s a module, which nobody reported as a problem: S133's complaint was the online path. The cheap half (measure the four queries, fewer scans) buys seconds; the real fix is an rsID-sorted layout, which is the snapshot builder's. **Unparks when** a consumer reports offline enrichment time as a problem (a sweep or a deadline it misses), the snapshot builder offers an rsID-sorted layout under RM303's contract, a scope the maintainer highlights touches it, or the roadmap is empty.
@@ -3783,6 +3754,44 @@ named by the existing code with a sentence of its own: the term is kept, its all
 `hirisplex` copy compiles in both modes with that warning, and `haplotypes.csv` is refused as before.
 
 **Residuals** none yet.
+
+## RM577 — a `resolution.csv` row whose key is spelled `RS…` places nothing, and reverse drops it
+
+**Severity** medium · **Status** open — **a patch, proposed** (RM539's residuals, the lead, 2026-12-19) · **Owner** compiler (`compiler/subjects.py`, the resolution reader, `compiler/reverse.py`) · *related* RM539, RM543, RM545
+
+Reproduced on `build/013-rm539` (2026-12-16) from `reference_examples/apoe_klvs_meta`: with the resolution row's `variant_key` written
+`RS10455872` for the variant `rs10455872`, validate says "rs10455872: not in the resolution table, position remains unset" and the
+weights row compiles with no position. D5 makes `rs1` and `RS1` one key, so the table's key is matched as spelled where it must be matched
+canonically (`just_dna_format.keys`). Reverse then files no row for the miss, and RM539's `variant_without_study` counts the variant as
+not comparable on the second lap (its strict expected failure `test_reverse_keeps_the_placement_used_to_name_a_variant[uppercase_key]`).
+
+**Direction.** Canonicalize the table's keys where it is loaded, once, so every reader (fills, `_placement_rows`, the orphan and study
+checks, reverse) sees one spelling; the authored cell stays verbatim for reverse. Tests: an `RS…` key places the row, reverse writes it back,
+and RM539's expected failure passes (remove its `xfail`).
+
+## RM578 — a placement filed only under a study's rsID reaches RM539's join but not the orphan check, the weights' `effect_unit` or reverse
+
+**Severity** medium · **Status** open — **a patch, proposed** (RM539's residuals, the lead, 2026-12-19) · **Owner** compiler (`table_checks._cross_validate_studies`, `parquets` weights study join, `reverse`) · *related* RM539, RM332
+
+Reproduced on `build/013-rm539` (2026-12-16) from `reference_examples/apoe_klvs_meta`: the variant authored by coordinate
+(`6:160589086 A>G`), the study by its rsID `rs10455872` with `effect_unit=SD`, and `resolution.csv` placing `rs10455872` at that coordinate.
+RM539's check reads the two as one variant. Three other readers do not: validate warns "Studies reference variants not in variants.csv:
+['rs10455872']" and "resolution.csv places 1 identity(ies) no table in this module names", the weights row compiles with `effect_unit`
+null where the same module authored by rsID gets `SD` (a wrong derived value, so P3's correction record applies), and reverse drops the
+row (RM539's strict expected failure `test_reverse_keeps_the_placement_used_to_name_a_variant[study_only]`).
+
+**Direction.** One join for "a study names this variant", the one RM539 uses, read by the orphan check, the weights join and reverse's
+choice of rows to keep (`@roster-is-as-wide-as-the-tables-it-reads`). Tests: the case above in both directions, the `effect_unit` equal to
+the rsID-authored module's, the orphan warning gone, RM539's expected failure passing.
+
+## RM579 — beside the error for `resolution.csv` in two places, the compile also says no `resolution.csv` was injected
+
+**Severity** low · **Status** open — **a patch, proposed** (RM539's residuals, the lead, 2026-12-19) · **Owner** compiler (`compiler/resolution_step.py`) · *related* RM539
+
+Reproduced on `build/013-rm539` (2026-12-16): with `resolution.csv` both at the root and under `derived/`, validate errors "… are the same
+table in two places, and both are present" and also warns "No resolution.csv and no ensembl_cache injected; variants lacking a genomic
+position are left unresolved. Produce a resolution.csv with just-dna-enricher." Two copies were found, so the warning is false and its
+remedy wrong. **Direction.** Withhold `resolution_not_injected` when the read refused on a collision; test both messages.
 
 # Not format scope
 
