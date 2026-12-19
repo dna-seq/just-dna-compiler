@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 21:11 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 21:37 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -37,7 +37,8 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     URL-in-a-str-subclass for plain arguments and fixed the empty-table warning. Residual RM585 filed on `main` (dddc2a37). Worktree
     `013-rm541` unlocked. The cut owes nothing for it in DERIVATION_RECORDS (no derived table moves).
   - RM507's builder says RM137's `resolution_target_survives` can call an overlay update to a restored miss unreachable: **reproduce before filing**.
-  - **Next by the pm's order:** RM513 (next up); RM523 + RM527; RM528 + RM529; RM506; RM558's field; RM557; RM509 last. The worktrees
+  - **RM513 merged into `0.13`** (f50290ac, built by the lead; CI on it owed after run 50540250853 ends: `cancel-in-progress`).
+  - **Next by the pm's order:** RM523 + RM527; RM528 + RM529; RM506; RM558's field; RM557; RM509 last. The worktrees
     013-rm511-512 and 013-rm507-531 are landed and unlocked: reuse one for the next build (switch to a new branch off `origin/0.13`).
 - **The person dropped the HIrisPlex-S skin model (2026-12-19, in the lead's chat), nothing written down yet.** Their words: "Drop skin. No open
   Fitzpatrick model exists", and "2013 Hart, Croat Med J 8-plex — last model update. This is the only open model, rules based. Formalize that instead."
