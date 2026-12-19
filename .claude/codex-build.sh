@@ -8,7 +8,9 @@
 #                                           @KEY@ placeholders filled, then ITEMFILE; refuses an unfilled one
 #   codex-build.sh run WT BRIEF OUT         start `codex exec` detached (setsid nohup, so a session restart
 #                                           does not kill it); log OUT/codex-build.log, final message
-#                                           OUT/codex-build.txt, and a last line `codex exit N` in the log
+#                                           OUT/codex-build.txt, and a last line `codex exit N` in the log; OUT is
+#                                           written to WT/data/interim/codex-out, where .claude/watch-builds.sh
+#                                           reads it and says the build's end to the lead (as it says an `accept`'s)
 #   codex-build.sh wait OUT [SECONDS]       wait up to SECONDS (default 540) for that line; exit 0 when it is
 #                                           there, 3 when still running
 #   codex-build.sh accept WT [--known-red NODEID]...
@@ -123,6 +125,8 @@ run)
     [ -d "$wt/data/interim" ] || die "$wt/data/interim is missing: run prepare first"
     [ ! -e "$out/codex-build.log" ] || die "$out/codex-build.log exists: one build per OUT"
     brief=$(cd "$(dirname "$brief")" && pwd)/$(basename "$brief")
+    # Where the build logs, for .claude/watch-builds.sh, which says once when it ends.
+    printf '%s\n' "$out" > "$wt/data/interim/codex-out"
     WT="$wt" BRIEF="$brief" OUT="$out" MODEL="$MODEL" setsid nohup sh -c '
         cd "$WT" || exit 1
         # Every credential the enricher reads is blanked for the build (RM526: a pytest diagnostic printed the

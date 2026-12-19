@@ -26,6 +26,11 @@ cmd = "sh kit:bin/py.sh kit:classes/desk/watch-answers.py just-dna-compiler lead
 [seat.lead.watch.pypi]
 cmd = "sh kit:bin/py.sh kit:drivers/pypi/watch-pypi.py"
 
+# A Codex build or an acceptance under .worktrees/ that ended, said once (.claude/watch-builds.sh; the lead's retro of
+# 2026-12-16, item 2): an acceptance that ended while the lead sat idle waited for its next prompt.
+[seat.lead.watch.builds]
+cmd = "sh .claude/watch-builds.sh"
+
 [seat.lead.zulip]
 pool = "~/.config/agent-seat-blueprints/zulip/pool"
 
