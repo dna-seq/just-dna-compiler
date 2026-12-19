@@ -2745,6 +2745,19 @@ comparing the two sees two answers to one question.
 `check_rsids` all apply, as round 2's mechanism proposed; a test over {up, down, offline} × {enrich, lookup} asserting
 the hint's placement equals the row's.
 
+**Built (2026-12-19, on the `0.13` branch).** The currency batch in `identifiers` holds the
+status, findings and placement evidence. Both placement callers use its choice of loci and
+source. `check_rsids` reads the statuses without fetching reference bases. RM546 superseded
+the offline example above. An Ensembl placement stays on a withdrawn row, and the archive
+supplies alleles on a miss. The hint now follows both paths and uses a newer live dbSNP
+placement when available. The build changes no written row or authored cell.
+
+**Residuals** A standalone hint has no recorded rows to replay or carry forward. It reports
+historical merge targets without placing the rsID through a target, since the choice can
+depend on a prior row and the authored genotype. Allele hosting, the second-witness check,
+the per-subject PAR choice and left alignment stay in enrichment. A bare `chrpos` still has
+no alleles (RM530).
+
 ## RM529 — `check_rsids` in an eutils outage returns the history lane's answers with no sign dbSNP was not asked
 
 **Severity** low · **Status** open — **a minor, 0.13** (0.12 review round 2, class K1, a known issue; placed by the pm,
@@ -2766,6 +2779,13 @@ three-valued: asked, not asked, or no batch at all (`@unreachable-not-absent`). 
 when nothing live was asked. Today that call returns the archive's answers, which are true and which a caller can use;
 a raise would discard them and turn a call that returns into one that raises. The raise when the lane does not cover
 every id stays as it is.
+
+**Built (2026-12-19, on the `0.13` branch).** `RsidStatus.live_asked` records a completed
+live batch as `True`, an outage as `False` and no live batch as `None`. The field leaves the
+warning and its severity intact. Full history coverage still returns every answer, partial
+coverage still raises and `enrich` still records the early failure. No warning code was added.
+
+**Residuals** none
 
 ## RM530 — an empty SPDI writes the dbSNP row with no alleles, and the clin_sig plan calls it coordinate-less
 
