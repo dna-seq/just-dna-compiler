@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 21:37 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 22:39 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -38,18 +38,13 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     `013-rm541` unlocked. The cut owes nothing for it in DERIVATION_RECORDS (no derived table moves).
   - RM507's builder says RM137's `resolution_target_survives` can call an overlay update to a restored miss unreachable: **reproduce before filing**.
   - **RM513 merged into `0.13`** (f50290ac, built by the lead; CI on it owed after run 50540250853 ends: `cancel-in-progress`).
-  - **RM523+RM527 building on Codex** (2026-12-19): worktree `013-rm507-531`, branch `build/013-rm523-527` off f50290ac, locked; brief
-    `data/interim/lead/briefs/rm523-527-item.md`; OUT in the seat's scratchpad, `rm523-out`.
-  - **Next by the pm's order:** RM528 + RM529; RM506; RM558's field; RM557; RM509 last. The worktrees
+  - **RM523+RM527 merged into `0.13`** (ddac230b; CI run 50548936782 by hand). Review fix: `offline=False` in `compare_clin_sig`.
+    Residual RM586 (the merge keeps a prior `ran(subjects=0)`), filed on `main` for the pm.
+  - **RM528+RM529 building on Codex** (2026-12-19 ~22:3x UTC): worktree `013-rm541` (locked), branch `build/013-rm528-529` off ddac230b;
+    brief `data/interim/lead/briefs/rm528-529-item.md`; OUT `rm528-out` in the seat's scratchpad (it does not survive a reboot).
+  - **Next by the pm's order:** RM506; RM558's field; RM557; RM509 last. The worktrees
     013-rm511-512 and 013-rm507-531 are landed and unlocked: reuse one for the next build (switch to a new branch off `origin/0.13`).
-- **The person dropped the HIrisPlex-S skin model (2026-12-19, in the lead's chat), nothing written down yet.** Their words: "Drop skin. No open
-  Fitzpatrick model exists", and "2013 Hart, Croat Med J 8-plex — last model update. This is the only open model, rules based. Formalize that instead."
-  They had read through BR-FDP-SKIN and VISAGE: none publishes intercepts openly. So **RM567 is to close** (it is parked on authors they no longer wait
-  for; it sits in ROADMAP, RM_TOC_500_599 and the gate audit), the decisions ledger owes an entry, `reference_examples/hirisplex/README.md` still says
-  "Tracked as RM567", and the Hart predictor is unfiled. Hart KL et al., Croat Med J 2013;54:248-256, PMID 23771755, PMC3694299, **CC BY**: a
-  decision tree over eight rsIDs with no coefficients, which is why it is authorable where HIrisPlex-S is not. **Ask the person before writing any of
-  it**: two turns moving toward the write-up were cut by Opus 5.5's `[bio]` safeguard (a false positive; the person, same day: none of their work is
-  original biological research, such a stop is reported to the kit's liaison and never worked around).
+- **D21 written** (f636781a): skin model dropped, RM567 closed as superseded by RM587 (Hart 2013, the pm sizes it); pm told desk #841 is moot.
   - Filed from RM539: RM577, RM578, RM579 (patches, proposed; on `main` 9bcb6741). RM402 moved to the history.
   - **Then, grouped by the files they share:** RM513 (after RM536, same function); RM521 + RM522 + RM575 (ClinVar; RM575's entry is on `main` only, so merge `main`'s docs into `0.13`
     first); RM523 + RM527; RM528 + RM529; RM506; RM558's field; RM557; **RM509 last**: about 35 call sites of `LaneResolver.__call__`, in the files the others edit.
