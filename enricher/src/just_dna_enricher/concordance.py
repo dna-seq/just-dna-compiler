@@ -35,16 +35,19 @@ but on its own it produces no row, because a question nobody could put is not a 
 
 import csv
 import logging
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
+from just_dna_format.keys import key_text, merge_key, row_key
 from just_dna_format.layout import atomic_writer, nothing_to_write, resolve_sidecar, sidecar_write_path
 
 from just_dna_enricher.licensing import overlay_answered_subjects, record_table_sources, require_sources_file
 from just_dna_enricher.net import stated_release
+from just_dna_enricher.verification import examples
 
 #: The licence layer the authority calls are recorded at (RM379): one row per authority a written call
 #: row names that was consulted, its `dataset` the release every such row states.
@@ -385,7 +388,8 @@ def write_concordance_tables(
     cannot, because the judgement about a contested subject goes in `overrides.csv` and never into
     this file. Merging would be actively wrong: a subject the archive stopped contesting has to
     *leave* the record, since a conflict that stops being reported is exactly how an author learns
-    the archive caught up with them.
+    the archive caught up with them. When the rewrite drops a hand row from an unconsulted authority,
+    `enrich` names the loss and points to an `overrides.csv` row against `clin_sig_concordance.csv`.
 
     A run that found nothing contested therefore empties a record already on disk rather than leaving
     the previous run's rows in place. Where there is no record yet it writes none (RM370,
@@ -479,6 +483,35 @@ def read_recorded_calls(spec_dir: Path) -> list[ClinSigAuthorityCallRow] | None:
         )
         return None
     return rows
+
+
+def _warn_dropped_calls(
+    recorded: Sequence[ClinSigAuthorityCallRow],
+    written: Sequence[ClinSigAuthorityCallRow],
+    authorities: Sequence[str],
+) -> None:
+    consulted = {key_text(authority) for authority in authorities}
+    foreign = [row for row in recorded if key_text(row.authority) not in consulted]
+    if not foreign:
+        return
+    kept = {merge_key(row) for row in written}
+    dropped = [row for row in foreign if merge_key(row) not in kept]
+    if dropped:
+        counts = Counter(key_text(row.authority) for row in dropped)
+        subjects = {
+            row_key(row, ClinSigConcordanceRow._KEY_FIELDS): f"{row.variant_key} {row.genotype}"
+            for row in dropped
+        }
+        logger.warning(
+            "%s dropped calls from unconsulted authorities (%d row(s), %s) affecting %d subject(s) (%s). "
+            "Record the judgement in an overrides.csv row against %s.",
+            AUTHORITY_CALLS_CSV,
+            len(dropped),
+            ", ".join(f"{authority}={counts[authority]}" for authority in sorted(counts)),
+            len(subjects),
+            examples(sorted(subjects.values())),
+            CONCORDANCE_CSV,
+        )
 
 
 # ── RM151: the disagreement an answer was written about, against the one on record now ───────────
