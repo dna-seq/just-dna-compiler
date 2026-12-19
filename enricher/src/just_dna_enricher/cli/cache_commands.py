@@ -2,7 +2,9 @@
 this out of the former single-file `cli.py`).
 """
 
+import shlex
 import tempfile
+from collections import Counter
 from collections.abc import Callable
 from pathlib import Path
 
@@ -21,6 +23,7 @@ from just_dna_enricher.caches import (
     RebuildRequest,
     _ensure_declaration,
     _gate,
+    _ladder_dir,
     _named_only_detail,
     _rebuild_blocked,
     _rebuild_detail,
@@ -32,10 +35,17 @@ from just_dna_enricher.caches import (
     rebuild_lane,
 )
 from just_dna_enricher.cli._shared import _publish_lane, _use
-from just_dna_enricher.download import SnapshotNotPublished, _FollowHub, _named_groups
+from just_dna_enricher.download import (
+    VERIFY_ANSWERS,
+    CacheFileVerification,
+    SnapshotNotPublished,
+    _FollowHub,
+    _named_groups,
+    verify_lane,
+)
 from just_dna_enricher.lane_io import LaneInspectionError, parquet_directory, readable_file
 from just_dna_enricher.licensing import LicenseRefusal, check_declared_use
-from just_dna_enricher.locations import CACHES_DIRNAME, RELEASE_FILENAME, repro_out
+from just_dna_enricher.locations import CACHE_BASE_VAR, CACHES_DIRNAME, RELEASE_FILENAME, load_env, repro_out
 from just_dna_enricher.upload import DEFAULT_DBSNP_HISTORY_REPO_ID
 
 #: Why `cache rebuild --rehearse-download` is refused without `--dry-run` and `--publish` (RM412). Pinned
@@ -280,6 +290,59 @@ def cache_status_() -> None:
         typer.secho(
             f"  {lane.name:13} present  {status.path}  {label}  {size}{publish_note}", fg=typer.colors.GREEN
         )
+
+
+def _verify_counts(counts: Counter[str]) -> str:
+    return " ".join(f"{answer}={counts[answer]}" for answer in sorted(VERIFY_ANSWERS))
+
+
+def _restore_detail(lane: CacheLane, cache: Path) -> str:
+    if lane.ensure is None:
+        return f"This lane has no pull route. Restore it with {lane.build_command}."
+    command = f"just-dna-enricher cache pull --only {lane.name}"
+    lead = "Restore with"
+    if lane.terms is not None and lane.terms.commercial_use is False:
+        command += " --use non-commercial"
+        lead = "For eligible non-commercial use, run"
+    default = lane.default_dir()
+    if cache.resolve() != default.resolve():
+        if cache.name != lane.subdir:
+            return f"{lead} {command} to provision {default}. Restore the verified override at {cache} from that copy."
+        command = f"{CACHE_BASE_VAR}={shlex.quote(str(cache.parent))} {command}"
+    return f"{lead} {command}"
+
+
+@cache_app.command("verify")
+def cache_verify_(
+    only: list[str] = typer.Option([], "--only", help="Verify just these lanes (repeatable)."),
+    repair: bool = typer.Option(False, "--repair", help="Move differing files aside for a subsequent pull."),
+) -> None:
+    """Check local payload bytes against their manifest or the recorded Hub release."""
+    _, lanes = _selected(only)
+    totals: Counter[str] = Counter()
+    load_env()
+    for lane in lanes:
+        try:
+            # The same lookup location as status, including an incomplete lane its reader withholds.
+            cache = _ladder_dir(lane, named=True)
+            rows = verify_lane(lane, cache, repair=repair)
+        except Exception as exc:  # a failed lane inspection must leave the other lanes their own answers
+            rows = (CacheFileVerification(Path("."), "cannot_say", str(exc), None),)
+        counts = Counter(row.answer for row in rows)
+        totals.update(counts)
+        absence = "" if rows else "absent "
+        typer.echo(f"{lane.name}: {absence}{_verify_counts(counts)}")
+        for row in rows:
+            if row.answer in {"differs", "missing"}:
+                typer.echo(f"  {row.answer} {row.path}: {row.reason}")
+        reasons = Counter(row.reason for row in rows if row.answer == "cannot_say")
+        for reason, count in reasons.items():
+            typer.echo(f"  cannot_say ({count}): {reason}")
+        if repair and (counts["differs"] or counts["missing"]):
+            typer.echo(f"  {_restore_detail(lane, cache)}")
+    typer.echo(f"total: {_verify_counts(totals)}")
+    if totals["differs"] or totals["missing"]:
+        raise typer.Exit(code=1)
 
 
 def _echo_groups(lane: str, follow: _FollowHub) -> None:

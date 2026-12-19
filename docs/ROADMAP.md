@@ -2884,6 +2884,16 @@ is computed at test time, never copied.
 (`download`, the `cache` commands) · **Motivating case** S197 in CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry,
 2026-12-13; the 2026-12-08 disk fault behind RM505) · *related* RM505, RM445, RM420, RM339
 
+**Built (2026-12-16, on the `0.13` branch).** `cache verify` streams the files a manifest
+attests in the core and selected groups, or checks the recorded pull against the listing of one Hub
+commit after comparing the release digests. The report counts all four answers and names the files
+to restore. `--repair` moves differing files to dated siblings for the existing pull to restore.
+Verification runs only when requested by the operator.
+
+**Residuals** `cache pull` provisions the registered subdirectory of a cache base. If a lane
+override has a different directory name, the repair output identifies the pull destination and the
+override that needs the restored copy. A lane with no pull route needs its own build command.
+
 **What was seen.** A disk returned bit-flipped pages in five `ensembl_variations` core parquets. Their footers and
 sizes were intact, so the lane read as present and current. Measured on `main` 2026-12-13 against the download tests'
 fake hub, one ClinVar file with a byte flipped mid-file, footer kept:

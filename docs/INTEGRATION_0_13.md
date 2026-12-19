@@ -9,6 +9,10 @@
 
 ## 1. The surface delta
 
+- **RM541.** Operators can run `just-dna-enricher cache verify [--only LANE]...` to check payload
+  integrity. It exits 1 for a differing or missing file. Add `--repair` to move damaged files
+  aside, then run the indicated pull to restore them.
+
 ### Old-reader breaks
 
 The table is checked against the closed vocabularies of 0.12.0 by `schema/tests/test_old_reader_breaks.py`, so it lists
