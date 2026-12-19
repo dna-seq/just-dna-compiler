@@ -3459,6 +3459,16 @@ problem; it is not in this item.
 naming the authority and the count, and a run over a calls file the pass wrote itself says nothing new. A test runs
 both offline.
 
+**Built (2026-12-16, on the `0.13` branch).** At commit, `enrich` compares the recorded call keys
+with the calls it writes, including the groups a scoped run keeps. One warning counts dropped rows
+by unconsulted authority, gives the total number of affected subjects with bounded examples, and
+directs the author to an `overrides.csv` row against `clin_sig_concordance.csv`. The pinned phrase
+`dropped calls from unconsulted authorities` identifies an enricher log line. The manifest carries
+no such finding, so the build adds no member to `VALID_WARNING_CODES`. Detecting hand edits to cells
+of the parent concordance table remains outside this item.
+
+**Residuals** none.
+
 ## RM566 — `enrich_expression` fetches and holds a whole interval before it tests the row cap, so a run it will refuse costs the full query
 
 **Severity** medium · **Status** open — **a patch, repair 1 built on `main` 2026-12-15, uncut** (triage); repair 2 a minor,

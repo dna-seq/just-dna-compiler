@@ -247,6 +247,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("clinvar_gkm_build", "indel rows from"),
     Text("concordance", "Wrote the clinical-significance concordance record"),
     Text("concordance", "is present but unreadable"),
+    Text("concordance", "dropped calls from unconsulted authorities", "test_concordance_dropped_calls.py"),
     Text("constraint_build", "Built gnomAD constraint snapshot"),
     Text("cpic_build", "defining variants"),
     Text("currency", "not a gzip stream", "test_dataset_currency.py"),
