@@ -1130,6 +1130,7 @@ COMPILATION_COMPARED: frozenset[str] = frozenset(
         "resolution_mode",
         "fully_resolved",
         "resolution_subjects",
+        "resolution_misses",
         "expanded_keys",
         "expanded_rows",
         "resolution_signature",

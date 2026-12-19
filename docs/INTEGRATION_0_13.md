@@ -13,6 +13,18 @@
   integrity. It exits 1 for a differing or missing file. Add `--repair` to move damaged files
   aside, then run the indicated pull to restore them.
 
+### Reverse
+
+**RM507.** Recompile to retain snapshot and dbSNP history misses in
+`compilation.resolution_misses`. An older format reader ignores this optional key.
+The manifest sits outside the Merkle root, so every module keeps its parquets and
+`artifact.digest`, including a module with a miss.
+
+**RM531.** A library caller can read `just_dna_compiler.compiler.reverse_loss_notice` before
+reversing an artifact. It returns the finished verification warning or `None` for a missing
+manifest or verification block. Pass the destination to name it in the remedy. An unreadable
+manifest raises. `reverse_module` keeps its path return.
+
 ### Old-reader breaks
 
 The table is checked against the closed vocabularies of 0.12.0 by `schema/tests/test_old_reader_breaks.py`, so it lists

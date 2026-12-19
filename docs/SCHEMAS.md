@@ -2933,6 +2933,11 @@ names this module's alleles instead of inferring it from the absence of warnings
 VRS minor those ids are pinned to, the rule the compiler verified against, `None` when no allele carries
 an id; a row stating another version in `resolution.csv`'s `vrs_spec` is `vrs_version_differs`.
 
+`Compilation.resolution_misses` (0.13) maps canonical unplaced rsIDs to the dbSNP history
+release that supplied no placement on the module's build. A null value records a snapshot miss
+without a history read. The compiler writes an empty map when it has no such answer to replay.
+An older manifest can omit the field.
+
 **Read `fully_resolved` with `resolution_subjects` or you will trust the wrong modules (RM44, 0.6).**
 The flag is `all(...)` over the module's variant rows, so on a module with no `variants.csv` it is
 `all()` over an empty list — **vacuously `true`**, and the rule

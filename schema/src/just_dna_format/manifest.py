@@ -350,6 +350,14 @@ class Compilation(BaseModel):
     # install is all of them. Both fields are still right to publish; the audience is a server projecting
     # a badge over many modules. Saying "a consumer" here sent one hunting for a read path they had
     # deliberately not built. Same correction applies to `positional_rows`/`positional_rows_placed`.
+    resolution_misses: dict[str, str | None] = Field(
+        default_factory=dict,
+        description=(
+            "Unplaced rsIDs with an answered miss on the module's build, sorted by canonical rsID. "
+            "A value names the dbSNP history release that missed. Null means the snapshot missed "
+            "without a recorded history read. Empty when there is no such answer to restore."
+        ),
+    )
     resolution_mode: str | None = Field(
         default=None, description="Resolution policy used: 'strict' | 'best_effort' (None = legacy/skipped)"
     )
