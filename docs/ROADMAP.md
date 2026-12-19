@@ -3808,7 +3808,7 @@ goes. Any patch after 0.12 may take it.
 
 **Severity** medium · **Status** open — **a patch, proposed** (S217, just-module-creator's liaison, 2026-12-19; the text half. the leg's shape is the pm's, three candidates in the entry, none picked) · **Owner** enricher (`pgx.py`, `cli/pass_commands.py`, `docs/ENRICHER.md`) · *related* RM73 (the per-leg tautology skip), `@a-source-recuring-is-not-a-strict-matter`, `@clinsig-never-escalates`
 
-**The claim, and what it rests on.** Five places say PharmVar and CPIC are different expert panels that genuinely disagree
+**The claim, and what it rests on.** Six places say PharmVar and CPIC are different expert panels that genuinely disagree
 about some alleles, CPIC assigning a clinical function and PharmVar a molecular one: `pgx.py`'s module docstring (line 20)
 and its RM73 comment (378), `cli/pass_commands.py` 802, `enricher/tests/test_pgx_record_scope.py` 5, and `ENRICHER.md` 330
 and 4535. PharmVar's own CYP2C19 GeneFocus (Botton et al., *Clin Pharmacol Ther* 2021, PMID 32602114, PMC7769975, section
@@ -3828,7 +3828,7 @@ releases: a release lag between the two can still differ, and that is the only w
 independent check, which is the same copied value; an edited cell reports the same difference twice, once per leg (the
 reporter's CYP2C19 `*17`, reproduced 2026-12-19).
 
-**The text half (this patch).** The five places say what PharmVar publishes, with the GeneFocus citation, and that the
+**The text half (this patch).** The six places say what PharmVar publishes, with the GeneFocus citation, and that the
 PharmVar leg can differ from CPIC's only by release. A text change only; built with the leg's shape if the pm sizes both
 together, since the comments sit on the code the shape changes.
 
@@ -3905,8 +3905,9 @@ names, all DPYD, all graded, and none of the 14 can be checked. The run's senten
 or x`, so a drafted name, CPIC's own spelling and an author's hand spelling of either meet. The translation moves to a home
 both modules import (`cpic_notation`, beside the HGVS helpers), since `pgx` would otherwise import a private name; `pgx_draft`
 does not import `pgx`, so there is no cycle either way. Changing the drafter to write CPIC's spelling instead is refused:
-every module already drafted carries the space-free name, so they would stop matching the drafter's own later rows, and its
-`content_signature` would move for a spelling change.
+CPIC's comma between variants would split any multi-valued cell, which is why RM253 writes `&` and drops the spaces (the
+maintainer's choice of the full name), and every module already drafted carries the written name, so a re-draft would stop
+matching it.
 
 **Tests.** Set equality: every name the drafter writes from the snapshot (computed at run time, not the count above) is found
 by the CPIC leg. The reporter's edited cell (`c.1905+1G>A(*2A)` set to `normal_function`, CPIC's `no_function`) becomes a

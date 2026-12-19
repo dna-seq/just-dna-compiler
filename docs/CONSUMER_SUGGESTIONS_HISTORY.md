@@ -10196,8 +10196,8 @@ on `main` (0.12.0's code) against this machine's CPIC snapshot: your `dpyd_as_dr
 answering, and over the whole snapshot the drafter rewrites 14 CPIC names, all DPYD and all graded, none of which the check
 can match. The repair goes in the reader, not the drafter. Both sides of the comparison key through the drafter's own
 translation, which its filters already use, so a drafted name, CPIC's spelling and a hand spelling of either all match.
-Changing the drafter to keep CPIC's space would stop every module already drafted from matching later rows, and would move
-their `content_signature`. Your round trip is the test (set equality over every name the drafter writes, and your edited cell
+Changing the drafter to keep CPIC's spelling is refused: CPIC's comma between variants would split a multi-valued cell
+(why RM253 writes `&` and drops the spaces), and every module already drafted carries the written name. Your round trip is the test (set equality over every name the drafter writes, and your edited cell
 becoming a conflict). It changes what `verification.json` says about a drafted DPYD module, so the patch's derivation record
 will declare it. **Nothing is installable yet**: 0.12.0 is merged and not on PyPI, and no package code goes on `main` until
 it is. Meanwhile read `compared` against your own row count, or take `verification.json`'s `detail` over the run's sentence.
@@ -10221,8 +10221,8 @@ sentence is verbatim at PMC7769975, section "CYP2C19 Allele function" (read 2026
 (PharmVar 2026-09-03, CPIC 2026-09-02), both read through CPIC's map: 436 alleles stated on both sides by name, all equal,
 and the 92 others are PharmVar's "function not assigned". Your join left out DPYD, where PharmVar names alleles by rsID and
 CPIC by HGVS. Joined by their defining variants, 81 meet a CPIC allele, all equal. So 517 comparable alleles, and none
-differs. The claim stands in five places (`pgx.py` twice, `cli/pass_commands.py`, a test docstring, `ENRICHER.md` twice), and
-all five change together. Correcting it removes the stated reason the check warns under `strict` too, so that question is in
+differs. The claim stands in six places (`pgx.py` twice, `cli/pass_commands.py`, a test docstring, `ENRICHER.md` twice), and
+all six change together. Correcting it removes the stated reason the check warns under `strict` too, so that question is in
 the item for the pm, with no severity changed. On the tautology rule we name three candidates and pick none, because each has
 a real cost. Skipping both legs loses the one route that can see a CPIC re-grade since drafting, and `_tautology_note` cannot
 say it, since PharmVar's label is never a CPIC release. Merging the agreement into one finding asserts a link only PharmVar's

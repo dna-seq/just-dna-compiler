@@ -17,8 +17,8 @@ Open, in order:
 
 0. **S219 is new and untriaged** (just-dna-registry's correspondence seat, 2026-12-19: a `CacheLane` field naming the
    licence a lane's rows are taken under, beside `terms`; committed as it arrived in ff3b9211; its sender told it is
-   taken, 652019242, and asked for sizing and a release). Triage it next, in the runbook's order. It is a minor-shaped
-   ask (a new field), so it is filed for the pm.
+   taken, 652019242, and asked for sizing and a release). Triage it next, in the runbook's order. Unread so far: it
+   asks for a new field, which would make it a minor, but nothing is reproduced or read against the charter yet.
    **S216 to S218 answered and archived 2026-12-19** (ff3b9211, pushed): RM582 (S216, the CPIC reader keys on CPIC's
    spelling), RM581 (S218, PharmVar's "function not assigned" read as a value), RM580 (S217, PharmVar displays CPIC's
    function: the text half, plus a pm question on the `strict` exception and three candidate leg shapes), filed
