@@ -766,9 +766,12 @@ def _rsid_supplier(loci: Sequence[ResolutionRow]) -> ResolutionRow | None:
     return next((lo for lo in loci if lo.rsid is not None), None)
 
 
-def _duplicate_label(v: VariantRow, rows: list[ResolutionRow], genome_build: str) -> str | None:
+_ALTERNATES_NOTE = "The other rsIDs are in resolution.csv's rsid_alternates where the enricher wrote them."
+
+
+def _duplicate_label(v: object, rows: list[ResolutionRow], genome_build: str) -> str | None:
     """Describe a positional fill only when every recorded candidate has the same known allele ID."""
-    authored = v.authored_ident or ()
+    authored = getattr(v, "authored_ident", None) or ()
     if "chrom" not in authored or "rsid" in authored:
         return None
     # The back-fill records the alternatives together on member 0. An injected subject may have
@@ -786,25 +789,56 @@ def _duplicate_label(v: VariantRow, rows: list[ResolutionRow], genome_build: str
     ids = {allele_id for lo in loci for allele_id in (split_vrs_ids(lo.vrs_id) or [None])}
     if len(ids) != 1 or None in ids:
         return None
-    candidates: dict[str, None] = {}
-    for lo in _sorted_loci(loci):
-        if lo.rsid:
-            candidates[lo.rsid] = None
-        for alternate in (lo.rsid_alternates or "").split(","):
-            if rid := alternate.strip():
-                candidates[rid] = None
-    # No count of candidates gates the acceptance: `rsid_alternates` does not survive reverse
-    # (`@rsid-alternates-closed`), so a gate on it would accept lap 1 and refuse lap 2. The evidence the
-    # decision rests on, a position-authored row whose loci name one VRS id, is what the artifact
-    # carries; the other labels are named when the table records them, and said to be missing when not.
-    label = supplier.rsid
-    others = [rid for rid in candidates if rid != label]
-    if not others:
-        return (
-            f"{v.variant_key} ({v.genotype}), label {label} (the other rsIDs are not recorded in this "
-            "table: reverse does not carry rsid_alternates; re-run the enricher to list them)"
+    # No candidate count gates acceptance: rsid_alternates does not survive reverse.
+    # The authored position and common VRS id do survive, so both laps accept the label.
+    stated = _stated_allele(v)
+    detail = f" ({stated})" if stated else ""
+    return f"{getattr(v, 'variant_key', None)}{detail}, label {supplier.rsid}"
+
+
+def _pick_text(subject: str) -> str:
+    # A history read's alternatives (placed merge or withdrawal, RM548) and an ordinary pick's
+    # alternatives alike are enrichment-time evidence. Reverse does not carry them on the next lap.
+    return ambiguous_pick(subject=subject, observed="rsid resolved as AMBIGUOUS", remedy=_ALTERNATES_NOTE)
+
+
+def _duplicate_warnings(examples: list[str], tables: str = "") -> list[str]:
+    if not examples:
+        return []
+    return [
+        CodedWarning(
+            "rsid_ambiguous_one_variant",
+            f"{len(examples)} position-authored row(s){tables} have multiple rsIDs for one variant. "
+            f"Each label is dbSNP's unmerged duplicate rsID for that variant, not an identity fact. "
+            f"{_ALTERNATES_NOTE} {_examples(examples)}.",
         )
-    return f"{v.variant_key} ({v.genotype}), label {label} ({len(others)} other rsID(s): {_examples(others)})"
+    ]
+
+
+def _other_ambiguous_warnings(
+    subjects: dict[str, list[tuple[str, object]]],
+    resolution: dict[str, list[ResolutionRow]],
+    genome_build: str,
+) -> list[str]:
+    warnings: list[str] = []
+    for key, citations in sorted(subjects.items()):
+        rows = resolution.get(key, [])
+        if not any(lo.status == "ambiguous" for lo in rows):
+            continue
+        tables = " in " + ", ".join(sorted({table for table, _ in citations}))
+        duplicates = [_duplicate_label(row, rows, genome_build) for _, row in citations]
+        if all(example is not None for example in duplicates):
+            warnings.extend(_duplicate_warnings([ex for ex in duplicates if ex is not None], tables))
+        else:
+            # 0.12 accepts these subjects under strict. P3 keeps this warning on one channel in
+            # both modes until 1.0, when strict can refuse the pick as it does in variants.csv.
+            warnings.append(
+                CodedWarning(
+                    "rsid_ambiguous",
+                    f"{_pick_text(key)} Cited by {len(citations)} row(s){tables}; strict refuses this from 1.0.",
+                )
+            )
+    return warnings
 
 
 def _ambiguous_findings(
@@ -824,26 +858,13 @@ def _ambiguous_findings(
         if example is not None:
             duplicates.append(example)
             continue
-        # A history read's candidate list is withheld whichever reading the row is (RM548): reverse
-        # does not carry `rsid_alternates`, so naming it would make lap 1 and lap 2 disagree.
-        warning = ambiguous_pick(
-            subject=v.variant_key,
-            observed="rsid resolved as AMBIGUOUS",
-            candidates=None if first.placed_at_merge_target else first.rsid_alternates or None,
-        )
         ladders.append(
-            LadderFinding(CodedWarning("rsid_ambiguous", warning), refusal=_ambiguous_refusal(v, first))
+            LadderFinding(
+                CodedWarning("rsid_ambiguous", _pick_text(str(v.variant_key))),
+                refusal=_ambiguous_refusal(v, first),
+            )
         )
-    if not duplicates:
-        return ladders, []
-    return ladders, [
-        CodedWarning(
-            "rsid_ambiguous_one_variant",
-            f"{len(duplicates)} position-authored row(s) have multiple rsIDs for one variant. "
-            f"Each label is dbSNP's unmerged duplicate rsID for that variant, not an identity fact. "
-            f"{_examples(duplicates)}.",
-        )
-    ]
+    return ladders, _duplicate_warnings(duplicates)
 
 
 def _ambiguous_refusal(v: VariantRow, lo: ResolutionRow) -> str:
