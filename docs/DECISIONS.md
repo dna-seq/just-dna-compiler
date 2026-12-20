@@ -289,3 +289,16 @@ models they read (BR-FDP-SKIN, VISAGE) publishes its parameters openly either. H
 decision tree over eight SNPs with nothing left unpublished. Rejected: waiting on the authors' answer (RM567's gate), and
 fitting parameters to the HIrisPlex webtool's answers, which RM567 had already refused. The eye, hair and shade models of
 the `hirisplex` reference example stay as they are.
+
+## D22 — built fixes drop into a cut feature release that is still waiting on its publish, on the person's request (2026-12-20)
+
+The person, in the lead's session, asked which fixes planned for 0.13 were already built while 0.12.0 waited on its
+publish (desk #846, filed 2026-12-16), and then said: "Move the built fixes to 0.12 release, notify me once 0.12 is
+rebuilt I'll publish. We shall do as so from now on on-request: built fixes drop into feature release if there was a lag
+between cut and me areaching publication lever." So 0.12.0 is re-cut. It takes the fixes merged into `0.13` and the patch
+branches held for the first patch after 0.12. The lead then names the new cut commit on the desk question. From now on, when a cut
+feature (tic) minor has waited for its publish, the fixes built in the meantime move into it whenever the person asks,
+and only then: the rule fires on their request, never by itself. It amends the lead's hold, kept in its notes since
+2026-12-16, that no package source lands on `main` before the index shows the cut. Why: the fixes were finished and accepted, and
+holding them for a patch and a fix minor after the publish only delayed them, with the 0.12 cut still unpublished. Rejected: publishing 0.12.0 as cut and shipping the
+held fixes as the first patch and 0.13, the plan since 2026-12-16.

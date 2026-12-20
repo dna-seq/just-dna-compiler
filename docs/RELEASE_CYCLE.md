@@ -215,6 +215,10 @@ reported, never asked about, and they never freeze scope.
      cut if I named release urgent, hold otherwise." So an unbuilt patch holds the cut too, built into it first,
      unless the maintainer named the release urgent; then it goes in the first patch after. "Open" runs until the publish: a cut built and not yet published is
      redone to take a minor-sized fix (0.10.0 was cut again on 2026-12-04 for RM498 and desk #469).
+   - **Built fixes drop into a cut feature minor still waiting on its publish, when the maintainer asks** (DECISIONS
+     D22, 2026-12-20, at the 0.12.0 re-cut): fixes built while a cut even minor waits on its publish (the open fix
+     minor's merged items and the patches held for after the publish) are re-cut into it on the maintainer's request,
+     and only then. The lead names the new cut commit on the publish's desk question.
 10. **After the publish** (added 2026-11-05: at 0.8.0 the tag, the GitHub release and the docs refresh were
     all missing hours after the publish). Once the maintainer has published, the lead does all three
     without asking (`python3 .claude/cut-release.py notes X.Y.Z` writes the notes skeleton and prints the
