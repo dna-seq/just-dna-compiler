@@ -4243,10 +4243,13 @@ the record names the row and the count; a module whose rows all lack `ref` says 
 
 **The rule it costs.** TABLES.md § `haplotypes.csv` (S118): a haplotype carries the reference at every site of its gene it
 does not list. Where the compiled row's `ref` is null, a reader taking the base from the artifact has nothing to give, so
-every haplotype not listing that site cannot be placed. The compiler's own phase-ambiguity check needs no base (its
-docstring, `table_checks.py` 185: only that "unmentioned" means one thing), and a caller reading REF from a VCF has its
-own, so the loss is a reader's who takes the base from the artifact. What is wrong for everyone is the silence: the
-artifact carries `ref` on most sites and null on some, and nothing says which.
+every haplotype not listing that site cannot be placed. A caller reading REF from a VCF has its own base. The compiler's
+own phase-ambiguity check does not: its docstring (`table_checks.py` 185) says it needs only that "unmentioned" means one
+thing, but it normalizes an allele equal to the row's `ref` to "reference", so where `ref` is null a CPIC reference row
+that lists every base (`*1`) reads as differing from a haplotype that carries the same base by omission. Measured on the
+CYP2C9 draft below: with the twelve bases null the check finds nothing; with them filled from CPIC's `*1` row it reports
+`*1/*71` and `*10/*12` as indistinguishable without phase. So the null hides a finding of ours as well, and the silence
+is wrong for everyone: the artifact carries `ref` on most sites and null on some, and nothing says which.
 
 **Reproduced** on `main` d996bf70 (0.12.0's code), 2026-12-20, offline: `draft --gene CYP2C9` from this machine's CPIC
 snapshot, `enrich --offline`, `compile --strict`. Green. `haplotypes.parquet` has 88 CYP2C9 sites, **12 with a null `ref`**,
@@ -4300,8 +4303,7 @@ reference, no network, a property of the module.
 
 **Its shape.** Two counts per gene, never a ratio or a boolean, as `vrs_alleles` / `vrs_alleles_identified` are
 (`@vrs-coverage`): the distinct pairs, and the pairs placeable from the artifact alone. Its words must say "from the
-artifact alone": a caller reading REF from a VCF can place more, and the compiler's own phase-ambiguity check needs no
-base at all.
+artifact alone": a caller reading REF from a VCF can place more.
 
 **Legality.** A new optional manifest field: a minor, with its row in that release's INTEGRATION § 1 where the model it
 lands on is `extra="forbid"`.
@@ -4343,7 +4345,8 @@ no definition.
    CPIC module repeats the hand step, and the reporter's ten-of-twelve shape stays the default output of a draft.
 
 **Proposed: 3, with RM592 and RM593 whichever is taken.** It answers the reporter's "not invented" with the source's own
-base rather than the assembly's, and keeps the reference check a check. It adds, removes and retypes nothing in the schema
+base rather than the assembly's, keeps the reference check a check, and gives the phase-ambiguity check the bases it
+needs (RM593 measured a collision the null hides). It adds, removes and retypes nothing in the schema
 (`HaplotypeRow.ref` exists since 0.4.0), so a patch; the pm sizes it and picks among the four.
 
 **Tests.** A drafted CYP2C9 `haplotypes.csv` carries `ref` at every site where CPIC's reference row states a single base,
