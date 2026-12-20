@@ -15,6 +15,11 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   docs build alone, the network gates, CI at the cut; (6) new dists, the safety copy replaced, run-846.sh re-rehearsed,
   desk #846 told the new commit, the person told. Correspondence (653302337, reply by 18:45 CET) and the pm
   (653302403) are told. The "tag on f98c7a87" line below is superseded: the tag goes on the new cut commit.
+  The person, on the plan: "Ok, once done, you push 0.12 recut" (push the finished re-cut; the publish stays theirs, desk #846).
+  Correspondence (653303027): `build/rm580-582` pushed (9480b645) and contains `patches-after-0.12`; `build/rm576` (bec4ba4e,
+  local in this clone) contains rm569, rm572, rm573: merge RM569 as it stands, no replay. Their merge-tree run of the
+  order over origin/main conflicts only in `docs/CHANGELOG.md` at each step and `docs/ROADMAP.md` at rm570. The stale
+  consumer replies are theirs to fix once the re-cut lands.
 
 - **`/data` is failing (october-mx D22)**: chkdsk repaired it on 2026-12-19 and it is mounted read-write again, still failing, to be reformatted (RM5 of october-mx).
   Keep writes small; one acceptance at a time. **october shuts down Mon 2026-12-21 08:50 CET** (power cut, back after 14:30): everything committed
