@@ -3429,6 +3429,72 @@ and read by reverse's carrier list. A new optional parquet column: a minor. If t
 **Tests.** The `study_only` case passes with its `xfail` removed; a third lap is byte-identical to the second; a module
 whose studies all name variants a variant table carries is measured before and after for what the column does to its bytes.
 
+## RM605 — a site whose study rows state two `effect_unit`s gets a null unit in `weights.parquet`, and nothing in the build says so
+
+**Severity** medium · **Status** open — **a minor, proposed** (S223, just-dna-curation, 2026-12-20; a new member of `VALID_WARNING_CODES`; the pm sizes it) · **Owner** compiler (`parquets._locus_study_facts`; the code in format's `vocab`) · *related* RM332 (the unanimity rule this reports on), RM578 (the other way a unit goes null), RM604, `@warning-code-names-the-finding`, `@parity-by-check`, `@lap-stable-means-a-property-of-the-module`
+
+**The defect.** `weights.parquet`'s `effect_unit` is the unit every supporting study row that states one agrees on, and
+null when two disagree (RM332, PT2 §3 item 17's unanimity default, never a guess). The rule is right and stays. What is
+missing is any signal: a site whose rows disagree compiles with a null unit and no warning, so a module that adds a second
+trait's studies to sites that already had one loses their unit silently. The reporter's module lost it on 25 sites that
+carried one in its previous build (375 null-unit sites in all, their count, not re-measured here). `studies.parquet` keeps
+every row's unit, so nothing is lost from the artifact; only the derived column goes null, and nobody is told why.
+RM332's entry and PT2 considered no warning and refused none: this is a gap, not a reopened decision.
+
+**A null unit has three causes**, and only the second is this item: no supporting row states a unit; two stating rows
+disagree; or the join never reached the study at all (a placement filed only under a study's rsID, RM578, open). A
+warning for the second must not claim the other two.
+
+**Reproduced** on `main` a6bffbc6, 2026-12-20, `compile --no-resolve`, with this module (`module_spec.yaml` aside):
+
+```
+variants.csv
+rsid,genotype,state,conclusion,gene
+rs10455872,A/A,neutral,Two copies of the common version.,LPA
+rs10455872,A/G,risk,One copy of the raising version.,LPA
+rs10455872,G/G,risk,Two copies of the raising version.,LPA
+rs429358,T/T,neutral,Common.,APOE
+rs429358,C/T,risk,One copy.,APOE
+
+studies.csv
+rsid,pmid,phenotype_class,population,effect_unit
+rs10455872,31413261,EXTREME_SURVIVAL_CC,European,OR per copy
+rs10455872,30642433,EXTREME_SURVIVAL_CC,European,mmHg
+rs429358,31413261,EXTREME_SURVIVAL_CC,European,OR per copy
+rs429358,30642433,EXTREME_SURVIVAL_CC,European,OR per  copy
+```
+
+Every `weights.parquet` row of both sites has `effect_unit` null; `studies.parquet` carries all four units; the
+compile's warnings name ancestry, the closure and a genotype gap, and nothing about units. `rs429358`'s two units differ
+by one doubled space.
+
+**Why a new code.** No member's remediation matches. `fact_rows_contradict` is the nearest: two rows of an
+enricher-written table under one merge key, cleared by deleting the wrong row or re-running the pass. Here the rows have
+different keys (different PMIDs), both may be right, and the remediation is to standardise a spelling or to accept the
+null. `carried`: no, an edit to `studies.csv` clears it. The check needs a `features/` scenario
+(`test_feature_corpus`), a line in COMPILER.md's warning catalogue beside the `effect_unit` paragraph, and a row in the
+next INTEGRATION file's old-reader table.
+
+**Shape, for the pm.** One warning, aggregated by reason (CLAUDE.md, CPIC's lesson): the count of sites, then the first
+few with their competing unit strings quoted, `(+N more)`. Raised wherever `weights.parquet` is derived and by `validate`
+too (`@parity-by-check`), and lap-stable: a property of the module, fired on every compile. Two questions it leaves:
+
+1. **Is a spelling variant a disagreement?** `OR per copy` and `OR per  copy` are one unit to a reader. Candidates:
+   (a) keep the verbatim comparison and let the warning mark a pair that is equal after case-folding and whitespace
+   collapse, as a likely spelling slip: no derived value moves, but the column stays null for a typo; (b) compare
+   normalized forms in the unanimity rule itself (D5's direction): the unit survives a slip, but the column must then
+   carry one spelling of several, which free-text-verbatim (RM332) does not decide, and every affected module's digest
+   moves; (c) two codes, one per remediation (standardise vs. accept), at the cost of a heuristic deciding which code a
+   site gets.
+2. **"Name the site" at scale.** The reporter asks for the site and the units on each; their module has 375. Aggregation
+   with examples is the house rule, so the full list needs a home if they need it: the warning's examples alone, a
+   manifest count, or nothing beyond the query a consumer can run over `studies.parquet` (the reply gives one).
+
+**Not asked and not here.** A way to say which study's effect is primary for a site. None exists: `VariantRow` names no
+study, and the one field that would have stated a variant's unit directly, `VariantRow.effect_unit`, was cut by the
+maintainer on 2026-11-04 before 0.8 (RM332). The reporter offered to ask for it separately; until they do, the warning's
+text must not point at a mechanism that does not exist.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
