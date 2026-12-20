@@ -127,6 +127,7 @@ from just_dna_compiler.compiler.positional import (
     positional_placement,
 )
 from just_dna_compiler.compiler.resolution_step import (
+    _no_table_reasons,
     _resolution_misses,
     identity_after_resolution,
     ploidy_after_resolution,
@@ -516,9 +517,13 @@ def compile_module(
     # no positions. The pre-flight asks the same function over the same rows (RM367); it used to ask a
     # predicate of its own, which agreed with this one only on GRCh38 with resolution switched on.
     if strict:
-        unplaced = unplaced_refusal(
-            variants, resolution_table if resolve_with_ensembl and config.genome_build == "GRCh38" else None
+        reasons = _no_table_reasons(
+            injected,
+            resolve=resolve_with_ensembl,
+            genome_build=config.genome_build,
+            legacy_reference=ensembl_cache is not None,
         )
+        unplaced = unplaced_refusal(variants, None if reasons else resolution_table, no_table_reasons=reasons)
         if unplaced:
             return CompilationResult(success=False, errors=unplaced, warnings=all_warnings)
 

@@ -85,6 +85,7 @@ Feature: The mode ladder and validate/compile parity
     When it is compiled in strict mode
     Then the compile refuses with a message containing "strict compile:"
     And the message names the count of variants that have unresolved genomic positions
+    And it explains "Compiling without strict publishes these rows unplaced."
 
   # source: compiler/src/just_dna_compiler/compiler/validate.py
   # anchor: _validate_spec

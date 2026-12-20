@@ -81,6 +81,7 @@ from just_dna_compiler.compiler.positional import (
     _check_positional_joinability,
 )
 from just_dna_compiler.compiler.resolution_step import (
+    _no_table_reasons,
     identity_after_resolution,
     ploidy_after_resolution,
     read_resolution,
@@ -1017,9 +1018,15 @@ def _validate_spec(
     # `strict`'s aggregate over the rows resolution left unplaced — under `--no-resolve` and on a
     # non-GRCh38 build too, where the compile refuses them and this pass used to say valid.
     if strict and variants and not legacy_resolves and not resolution_unread:
+        reasons = _no_table_reasons(
+            injected,
+            resolve=resolve_with_ensembl,
+            genome_build=declared_build,
+            legacy_reference=legacy_reference,
+        )
         all_errors.extend(
             unplaced_refusal(
-                resolved_variants, membership_table if resolution_ran and declared_build == "GRCh38" else None
+                resolved_variants, None if reasons else membership_table, no_table_reasons=reasons
             )
         )
 
