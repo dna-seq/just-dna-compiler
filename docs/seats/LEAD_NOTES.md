@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 02:57 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 03:17 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -58,11 +58,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     both; residual RM590). Next: `codex-build.sh accept 013-rm541` once RM586's acceptance ends (one at a time), then land with no paths
     and the message `/tmp/claude-1000/s/940004668166/scratchpad/rm584-build-msg.txt` adapted to a merge. After landing, tell
     correspondence the refusal's sentence moved (just-module-creator blocks on it; the registry's `errors` quotes it).
-  - **RM589 building, second attempt** (Codex, restarted 2026-12-20 ~03:00 UTC in `.worktrees/013-rm509`, branch `build/013-rm589` off
-    49dc84b9, locked; log `/tmp/claude-1000/s/940004668166/scratchpad/rm589-out/`). The first attempt stopped unedited: step 4 needs
-    one optional field on `EnrichmentResult` (`enrich/outcome.py`); the lead's ruling, appended to the brief
-    (`data/interim/lead/briefs/rm589-item.md`, copy in the safety folder), allows that one field and its set in `orchestration.py`.
-    Review against the three states (not there / there and unreadable / there and not answering) in all four reports; accept after RM584.
+  - **RM589 built, reviewed, committed** (`.worktrees/013-rm509`, `build/013-rm589`, bdd138c1 off 49dc84b9; second Codex run, the
+    lead allowed `enrich/outcome.py` for one field). Residual **RM591** filed on `main` (1ffa4243). Next, after RM584 lands: `git merge 0.13`
+    there (keep-both), `codex-build.sh accept 013-rm509` (its sandbox could not run `test_could_not_ask`'s regex-process test), land with
+    the message `/tmp/claude-1000/s/940004668166/scratchpad/rm589-build-msg.txt` adapted to a merge.
     Then 0.13 closes on what is built when the round ends, not on a count.
   - **The watcher `builds` (`.claude/watch-builds.sh`, 775aa850) says each Codex build's and acceptance's end**; it starts once the
     watchdog restarts on the changed seat table (it says so as a `seat table:` line).
