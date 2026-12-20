@@ -4159,6 +4159,19 @@ carry until RM509 lands. It is wording and one record's detail over outcomes alr
 own class. Built after RM584 and RM586; if it is unbuilt when 0.13's build round ends, it moves to the next fix minor
 whole, not in parts.
 
+## RM590 — the `resolution_not_injected` warning says "No resolution.csv" for a header-only table too
+
+**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-20, RM584's residual) · **Owner** compiler · *related* RM584
+
+**What was seen.** RM584's build (0.13) made the strict unplaced refusal tell a missing `resolution.csv` from one read
+with no rows (`InjectedResolution.present`, not truthiness). The separate warning `resolution_not_injected`
+(`just_dna_compiler.resolution_findings`) was outside that item and still words both as "No resolution.csv", so an
+author whose enrich wrote a header-only table is told to supply a file that is there. Reproduced by RM584's builder.
+
+**Direction.** Key the warning on file presence as RM584 did, with two wordings: no file, and a file read with no rows
+(the last enrich placed nothing; run `just-dna-enricher enrich --strict` for its reason). The warning code stays; a
+test pins both wordings and asserts they differ.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
