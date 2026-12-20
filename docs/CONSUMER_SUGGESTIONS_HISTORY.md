@@ -260,6 +260,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S219** a cache lane names its gate, not its licence — RM583 filed
 - **S220** strict's unplaced refusal prescribes a cache for an allele mismatch — RM584 filed
 - **S221** a haplotype site with no `ref` strands its gene — RM592–RM595 filed
+- **S222** where a symbolic allele sits, and that nothing normalises it — documented, RM601 filed
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -10533,3 +10534,31 @@ nothing in the build says so.
 **What we do meanwhile.** Our `audit_module` will name the null-`ref` sites from `resolution.csv` as a decision
 for the author (our RM155); it writes nothing. We do not fill `ref`. The module's files and the tool answers are
 kept on our side and can be sent whole.
+
+# From the forge, issue #57 (just-dna-curation), 2026-12-20
+
+## S222 — the symbolic-allele grammar does not say where a `<DEL:n>` record sits, or whether a repeat is normalised before matching
+
+**Status — accepted: both halves are documented on `main` (docs only, not yet released; the first patch after 0.12.0), and the code half is filed as [RM601](ROADMAP.md#rm601--a-haplotypescsv-site-authored-by-coordinate-alone-records-no-alt-so-its-indel-gets-no-vrs-id-and-no-spelling-verdict-and-a-symbolic-alleles-anchor-is-checked-by-nothing), a minor proposed, for the pm to size.** Probed offline on `main` aea7f64b against this machine's GRCh38 FASTA, with four one-row `haplotypes.csv` modules through `enrich --offline --sequence-uri fasta+file://…` and `compile`.
+
+- **Where the record sits: your corrected reading is right.** The format takes VCF 4.4's position rule along with its notation (§1.6.1, item 4): with a symbolic ALT the padding base is required, and POS is the base before the event. `start` is that POS and `ref` is the padding base, so a `<DEL:1>` removing the base at P is written at P - 1, and `start + 1` is the first deleted base, as `phenotype_caller` reads it. Nothing an author reads said so. SCHEMAS.md's allele grammar and `vocab.validate_allele`'s docstring now do. **One thing you did not ask:** nothing checks the anchor. Your rejected reading would have compiled clean. `<DEL:10>` placed one base along passed the reference-allele check against GRCh38, because that check compares the one padding base.
+- **Normalisation: the format does none; it records the spelling as written.** A symbolic allele has no sequence to left-align or to digest, so it gets no `vrs_id` and no `left_aligned` verdict, and its `variant_key` is the coordinate as written. The same `<DEL:10>` at three anchors gave three keys. So the spelling is the author's choice, and a consumer joining a left-aligned VCF by position meets a symbolic row only at the left-aligned anchor.
+- **Your allele, and the code half.** It is CYP2C9's 10 bp `g.94942213_94942222del`, in a repeat. `sequences.left_normalize` gives `10:94942205 CAATGGAAAGA>C`, Ensembl's 94,942,206 start, and Ensembl's cache names rs1304490498 at that spelling. CPIC's spelling, anchored, is `10:94942212 AAGAAATGGAA>A`. Asked directly, the two mint one VRS id (`ga4gh:VA.CERo7dFoxMB9IZ8Ig2DEX-YShJr1APAg`), which is what a spelling-independent join needs. But on a `haplotypes.csv` row named by coordinate alone nothing asks: `resolution.csv` records no ALT for it, so `haplotypes.parquet` carries `vrs_id` null whichever spelling you write. COMPILER.md's VRS section promised that id, and now says where it is missing. RM601 holds the repair candidates, and a finding for a symbolic deletion the reference can spell.
+
+**What to do now:** write that allele in bases, left-aligned: `chrom=10, start=94942205, ref=CAATGGAAAGA, allele=C`. That is the spelling a caller's `bcftools norm` writes, so a position join meets it. A deletion at a known position is always spellable from the reference, so it needs no symbolic notation; keep `<DEL:n>` for an event whose bounds or sequence are imprecise.
+<!-- triaged: docs fix, filed RM601 (a minor) · sha 3c0127e2d683 -->
+
+*Filed 2026-12-20 as [dna-seq/just-dna-compiler#57](https://github.com/dna-seq/just-dna-compiler/issues/57) by
+antonkulaga for just-dna-curation; taken into this inbox by triage on 2026-12-20, its body verbatim below.*
+
+The symbolic-allele grammar (`<DEL:n>`, 0.6/RM5) spells what an author may write, and takes its meaning from VCF 4.4 §1.4.5/§5 by reference. Two facts a writer needs are therefore available only by following that reference, and both cost us a wrong decision today while curating a pharmacogenetic panel.
+
+**1. Where the record sits.** `validate_allele`'s docstring says the length rides inside the token and that a lengthless token is refused by the compiler, but not that the record is anchored on the padding base *before* the deleted sequence. Reading the validator alone, we concluded that `<DEL:1>` should sit at the position of the deleted base, to share a `variant_key` with the haplotype's other line at that site. A consumer (just-dna-lite's `phenotype_caller`) correctly reads `start + 1` as the first deleted base, so our reading would have defined a deletion one base along from the real one — valid to every validator, and wrong. We caught it only because that consumer's code was read.
+
+**2. Whether a consumer normalises before matching.** For a deletion inside a repeat, the same event has two legitimate spellings: left-aligned, and as the clinical source writes it. For one allele here, Ensembl places the event at 94,942,206–94,942,222 and CPIC writes `g.94942213_94942222del` — one deletion, two spellings. A genome file is left-aligned by convention. Nothing in the grammar says whether an authored `<DEL:n>` is matched as spelled or normalised first, so an author cannot tell which to write. That allele is currently unwritten in our data rather than guessed.
+
+**What would close it:** two sentences in `validate_allele`'s docstring (or wherever the grammar is described for authors) stating the anchor convention explicitly, and stating whether normalisation happens before matching — or, if the second is a consumer's choice rather than the format's, saying that it is, so an author knows the spelling is not determined by the format.
+
+Both are documentation of an existing decision as far as we can tell; we are not asking for a behaviour change.
+
+Context, for anyone who wants it: `just-dna-curation` commits c8d697ca (the definition written under the corrected reading) and `modules/statin_response/panel_additions/SOURCES.md` (which records the rejected alternative and why).

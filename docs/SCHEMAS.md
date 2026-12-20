@@ -532,6 +532,21 @@ falls through to the coordinate key exactly as an indel does. And comparing it a
 allele is **undecided**, never "no match": it has no flank for `alleles.parsimony_reduce`, so
 `hosting_verdict` returns `None` (see [COMPILER.md](COMPILER.md)).
 
+**Where a symbolic allele's record sits, and what normalises it (S222).** The grammar takes VCF 4.4's
+position rule along with its notation (§1.6.1, item 4): with a symbolic ALT the padding base is required,
+and POS is the base *before* the event. `start` is that POS, and `ref` is the padding base. So a
+`<DEL:1>` removing the base at 100 is written at `start` 99, with `ref` the base at 99, and a reader takes
+`start + 1` as the first deleted base. **Nothing checks the anchor.** The reference-allele check compares
+the one padding base, which also matches the reference one position along, so a row placed on the deleted
+base compiles clean and names a different deletion. **Nothing normalises a symbolic allele either.** It
+has no sequence to left-align or to digest, so it carries no `vrs_id` and no `left_aligned` verdict, and
+its `variant_key` is the coordinate as written. The format matches nothing itself. It records the
+spelling as written, and `vrs_id` is minted only for a spelled allele. For a `haplotypes.csv` site
+named by coordinate alone even a spelled one gets none yet (RM601). A deletion at a known position is
+spellable from the reference, since its bases are the reference's, so the paragraph on spelling above
+applies: write the bases, left-aligned, which is the spelling `bcftools norm` gives a caller's VCF.
+Symbolic notation is for an event whose bounds or sequence are imprecise.
+
 **A lengthless `<DEL>` loads and the compiler refuses it**, which is forced rather than chosen: a
 model-level rejection is a load error, fatal in *both* modes, while the decided behaviour is
 warn-and-drop under `best_effort`. The schema says what the DSL can spell; the compiler says what

@@ -1556,6 +1556,13 @@ def validate_allele(value: str | None, field_name: str = "allele") -> str | None
     forced, not chosen: rejecting it at load makes the row fail to parse, which is fatal in **both**
     modes, and the decided behaviour is a warning-and-drop under `best_effort`. So the schema says
     what the DSL can spell and the compiler says what makes a usable rulebook.
+
+    **A symbolic allele's record is anchored as VCF 4.4 anchors it** (§1.6.1, item 4): the row's
+    `start` is the padding base *before* the event and its `ref` is that base, so a `<DEL:1>` removing
+    the base at P is written at P - 1 (S222). Nothing here or downstream checks that anchor, and nothing
+    normalises a symbolic allele: it has no sequence to left-align or to mint a VRS id from, so it is
+    keyed and matched as written. A deletion at a known position is spelled out in bases instead
+    (SCHEMAS.md, the allele grammar).
     """
     if value is None or ALLELE_PATTERN.match(value):
         return value

@@ -41,6 +41,16 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-20 — S222: a symbolic allele's anchor, and that nothing normalises it, are documented (docs only)
+
+The allele grammar named VCF 4.4 for its notation but not for where the record sits, so an author reading `validate_allele`
+put a `<DEL:1>` on the deleted base, one along from where a consumer reads it (S222, just-dna-curation, issue #57).
+SCHEMAS.md's allele grammar and `vocab.validate_allele`'s docstring now say that `start` is the padding base before the
+event (VCF 4.4 §1.6.1, item 4). They also say that nothing checks that anchor and nothing normalises a symbolic allele: it
+carries no `vrs_id` or `left_aligned` verdict and is keyed as written. COMPILER.md's VRS section now says that a
+`haplotypes.csv` site named by coordinate alone carries no id either. That gap, with a finding for a symbolic deletion the
+reference can spell, is filed as RM601, a minor proposed. No code changed; a docstring only.
+
 ## 2026-12-16 — RM571: study drafts keep distinct analyses of one paper (a patch, for 0.12)
 
 A full study draft now keeps both analyses of a variant in one paper when the compiler distinguishes

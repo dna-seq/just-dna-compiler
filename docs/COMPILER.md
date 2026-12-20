@@ -1443,6 +1443,13 @@ enricher recorded reaches the artifact:
 Not on `annotations.parquet`, which carries `variant_key` but no allele to be parallel to (it joins to
 `weights.parquet` on the key), nor on `frequencies.parquet`, whose `vrs_id` is gnomAD's.
 
+**A `haplotypes.csv` site named by coordinate alone carries no id.** With no rsID, its `resolution.csv`
+row is the authored cells with `alts` empty, because the PGx tables key without `alts`. Nothing is minted,
+and `haplotypes.parquet` holds `vrs_id` null whatever the row's `allele` spells. A caller's other spelling
+of such an indel meets it nowhere, so the author writes the spelling the caller's VCF carries, the
+left-aligned one (S222, RM601). A symbolic allele never carries one ([SCHEMAS.md](SCHEMAS.md), the allele
+grammar).
+
 **Copied, never minted** (`compiler/vrs_columns.py`): the compiler has no sequence to justify an indel
 (P2), and an id minted here would reach `resolution.csv` on reverse and make the second lap count more
 identified alleles than the first. **From the row's own `resolution.csv` row, by allele, not by position
