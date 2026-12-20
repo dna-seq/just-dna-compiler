@@ -4373,7 +4373,7 @@ the modules drafted before this patch.
 
 ## RM596 — the phase-ambiguity check reads only an authored `ref`, so on a CPIC draft it misses CYP2C9's `*1/*71` against `*10/*12`
 
-**Severity** medium · **Status** open — **a patch, proposed** (found triaging S221, 2026-12-20; a check that should have fired, no schema change) · **Owner** compiler (`table_checks._cross_validate_phase_ambiguity`, its call in `validate.py` 442) · *related* RM593 (the same probes), RM595 (candidate 3 would also feed it), `@ploidy-behind-resolution`
+**Severity** medium · **Status** open — **a patch, decided: candidate (1), the next patch on `main`** (found triaging S221, 2026-12-20; a check that should have fired, no schema change; sized by the pm 2026-12-20) · **Owner** compiler (`table_checks._cross_validate_phase_ambiguity`, its call in `validate.py` 442) · *related* RM593 (the same probes), RM595 (candidate 3 would also feed it), `@ploidy-behind-resolution`
 
 **The defect.** The check treats a site a haplotype does not list as reference, and normalizes a listed allele equal to the
 row's own `ref` to the same sentinel. It runs in `validate.py` over the authored rows, before the positional fill, so the
@@ -4400,6 +4400,15 @@ with such a pair, declared in the patch's derivation record; nothing authored mo
 
 **Tests.** The CYP2C9 draft as a fixture: the warning names `*1/*71` and `*10/*12` with no authored `ref`; the reference
 example `cyp2c19_star_alleles` keeps whatever it reports today, asserted equal before and after. Red on the old code.
+
+**Sized (the pm, 2026-12-20): candidate (1), a patch, the next on `main` beside RM592's sentence and RM595.** The warning
+and its code (`diplotype_phase_ambiguous`) exist and are warn-only in both modes, so firing where it was blind adds no
+closed member and refuses nothing a reader accepted: a corrected derivation of `manifest.compilation.warnings`, declared
+as RM577 and RM578 were. Without `resolution.csv` the check sees what it sees today, so moving it loses nothing. Its
+message embeds a count, so it runs once, after the fill, and the pre-flight's copy dedupes (`@no-rerun-with-counts`).
+Candidate (2) is refused: it reads a convention off a name, which TABLES.md's `*1` exemption declines to do. RM595's
+candidate 3 feeds it on new drafts; RM596 is what reaches modules drafted before RM595 and sites RM593 leaves null still
+hide a collision, which RM593's finding then names.
 
 # Not format scope
 
