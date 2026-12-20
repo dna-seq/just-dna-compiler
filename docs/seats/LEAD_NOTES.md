@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 02:02 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 02:12 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -67,7 +67,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     correspondence the sentence moved (just-module-creator blocks on it; the registry's `errors` quotes it).
   - **RM586's Codex build is running** (started 2026-12-20 01:55 UTC, the person away, beside RM584's) in `.worktrees/013-rm511-512` (reused, no
     dependency drift; branch `build/013-rm586` off 4166fc56, locked); brief `data/interim/lead/briefs/rm586-item.md`, log
-    `/tmp/claude-1000/s/109276704430/scratchpad/rm586-out/`. Its acceptance after RM584's, one at a time. Then RM589 when the pm sizes it. 0.13 closes on
+    `/tmp/claude-1000/s/109276704430/scratchpad/rm586-out/`. Its acceptance after RM584's, one at a time. Then RM589 (the pm sized it into 0.13, b1589b20: after RM584 and RM586, never holding the cut; unbuilt at the round's end it moves whole to the next fix minor). 0.13 closes on
     what is built when the round ends, not on a count.
   - **The watcher `builds` (`.claude/watch-builds.sh`, 775aa850) says each Codex build's and acceptance's end**; it starts once the
     watchdog restarts on the changed seat table (it says so as a `seat table:` line).
@@ -127,7 +127,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 ## Seats and tools
 
 - Seated 2026-11-03. The trust register (`docs/TRUST.md`) is the pm's to ask again after 1.0.
-- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.390 now (taken 2026-12-20); after each move compare `.claude/`'s vendored triage tools with the
+- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.391 now (taken 2026-12-20, vendored triage tools unchanged); after each move compare `.claude/`'s vendored triage tools with the
   pinned kit's `classes/triage/` (`test_triage_tools.py` goes red on drift). Kit paths through `$BLUEPRINTS_KIT`, never a version.
 - A new script's mode: `git commit --only` drops a staged `--chmod=+x` (kit #1082), so commit it plainly after reading the staged list.
 - `.leak_words` is local only (git-excluded): refill it when the clone is re-made. claim.sh and land.sh refuse on it.
