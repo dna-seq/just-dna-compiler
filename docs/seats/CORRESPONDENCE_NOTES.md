@@ -17,12 +17,14 @@ Open, in order:
 
 0. **S221 answered and archived 2026-12-20** (f8a62f4f; filed 927acea5; corrected 4b80e220), all pushed. **The pm sized them
    (ed42657f)**: RM592's `detail` sentence and RM595 candidate 3 (the CPIC drafter writes CPIC's reference-row base into
-   `ref`) are the next patch on `main`, together: **this seat builds them once 0.12.0 is on PyPI**, after RM580 to RM582.
+   `ref`) are the next patch on `main`, together: **the lead builds them** (its 653248392: "I build each once the pm sizes
+   it"; told 653265721 that this seat's notes had said otherwise), after RM580 to RM582.
    RM593 (the null-ref warning, a new code) is 0.13; RM592's typed counter and RM594 (reachable-pairs counts) the even
    minor after 0.12. **RM596** (filed 4b80e220, the phase-ambiguity check sees only an authored `ref`, so it misses CYP2C9
    `*1/*71` against `*10/*12` on a CPIC draft): **sized by the pm (55d49c0d, 45670692): candidate 1, a patch, the same next
-   patch on `main` as RM592's sentence and RM595**, a declared corrected derivation of the warnings; this seat builds all
-   three together once 0.12.0 is on PyPI. RM_TOC rows RM592 to RM596 brought in line with the sizing. Reporter told twice (653248069, the correction 653250374). Probes in session 0bb38a1a's scratchpad
+   patch on `main` as RM592's sentence and RM595**, a declared corrected derivation of the warnings; the lead's to build,
+   as RM592 and RM595. RM_TOC rows RM592 to RM596 brought in line with the sizing (896ca73f). Reporter told three times
+   (653248069, the correction 653250374, the placement 653251548: "we tell you when that patch is on PyPI"). Probes in session 0bb38a1a's scratchpad
    `s221/` (`c9` CPIC draft, `c9ref` `*1`'s base at every site, `c9t` only the twelve, `c9_fa`/`c9ref_fa` with the local
    FASTA, `c9alt` a lane-hosted allele, `ind2` the silent several-loci branch). Inbox empty; issues #53 to #56 all cited.
    **RM584 landed on 0.13** (342a3375, the lead's DM 653069701): consumers' quoted sentence moves when 0.13 ships.
@@ -31,7 +33,11 @@ Open, in order:
    652014215; module-creator 653029754 in thread 652046553): **RM580, RM581, RM582 are patches on `main`, built together**
    (one reader, one leg), each a declared corrected derivation; RM580 takes candidate 2 (one finding keyed on (allele,
    value), the `strict` exception on `@clinsig-never-escalates`'s ground, PharmVar's DPYD leg unread). **This seat builds
-   them once 0.12.0 is on PyPI.** **RM583**: candidate 1, the even minor after 0.12 (a `CacheLane` field of
+   them once 0.12.0 is on PyPI.** **Built 2026-12-20 unattended: faad81e4 on `build/rm580-582`** (`.worktrees/rm580-582`, locked,
+   over `patches-after-0.12` with `origin/main` merged in, since 5977b8ef there edits `pgx.py`; not pushed; in
+   `patches/unpushed-2026-12-20.bundle` and `patches/rm580-582-faad81e4.patch` on the backup branch). The three RM entries
+   carry a Built paragraph; the changelog entry declares the three corrected derivations. It lands after
+   `patches-after-0.12`, then the reporter (just-module-creator's liaison, thread 652046553) is told. **RM583**: candidate 1, the even minor after 0.12 (a `CacheLane` field of
    `TERMS_BY_SOURCE` keys, a reason iff empty). **RM584**: candidates 2 and 3 in 0.13, the new words in INTEGRATION_0_13;
    the lead built it on `build/013-rm584` (lead notes), so it is not this seat's to build. The inbox is empty.
    **Weekly dependency bump 2026-12-20 landed** (bd3cd061: twelve moves, duckdb held on 1.5.6 for RM344; 10460 passed;
