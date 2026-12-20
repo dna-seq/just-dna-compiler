@@ -45,7 +45,7 @@ from just_dna_enricher.clients import CLIENT_FIELDS as CLIENT_FIELDS
 from just_dna_enricher.clients import LookupClients as LookupClients
 from just_dna_enricher.clinvar import lookup_clin_sig
 from just_dna_enricher.clinvar import lookup_loci as clinvar_lookup_loci
-from just_dna_enricher.ensembl import EnsemblResolver, _capture_replay_reasons
+from just_dna_enricher.ensembl import EnsemblResolver, _capture_replay_reasons, _grch38_base_reader
 from just_dna_enricher.eutils import EutilsClient, is_missing
 from just_dna_enricher.gnomad import GnomadClient
 from just_dna_enricher.grch37 import GRCH37_BUILD, Grch37Client, RsidRecovery, recover_rsid
@@ -55,8 +55,8 @@ from just_dna_enricher.identifiers import (
     RsidStatus,
     TraitStatus,
     _check_rsids_with_history,
-    _status_from_lane,
 )
+from just_dna_enricher.licensing import resolution_authority
 from just_dna_enricher.literature import (
     CrossrefClient,
     EuropePmcClient,
@@ -79,6 +79,7 @@ from just_dna_enricher.remote import (
     SnapshotRouteUnavailable,
 )
 from just_dna_enricher.resolver import lookup_loci
+from just_dna_enricher.sequences import SequenceProxy
 
 logger = logging.getLogger(__name__)
 
@@ -144,6 +145,8 @@ class VariantHint:
     #: revision. `None` when no lane was answered remotely, which is every lookup without a
     #: `LookupClients.snapshots` holder; a lane answered from local disk is in `snapshots` instead.
     routes: dict[str, RemoteRoute] | None = None
+    #: The resolution link supplying the final loci. Other links can still appear in checked.
+    source: str | None = None
 
     @property
     def ambiguous(self) -> bool:
@@ -293,6 +296,8 @@ def lookup_variant(
             clinvar_sites,
             rsid_index=rsid_index,
         )
+        if cache_placement is not None:
+            hint.source = "cache" if cache_placement == "ensembl" else cache_placement
         no_local_snapshot = not hint.checked
         if not offline:
             # The live coordinate link, in `enrich()`'s own order: caches first, live Ensembl for what
@@ -308,7 +313,6 @@ def lookup_variant(
             clients,
             offline=offline,
             dbsnp_history_cache=dbsnp_history_cache,
-            ensembl_placed=bool(hint.loci) and cache_placement != "clinvar",
         )
         if no_local_snapshot and "dbsnp_history" not in hint.checked:
             hint.findings.append(
@@ -587,6 +591,7 @@ def _lookup_live_loci(hint: VariantHint, rsid: str | None, clients: LookupClient
         )
         return
     hint.loci.extend(loci)
+    hint.source = source or "ensembl"
     hint.findings.append(
         Finding(
             None,
@@ -605,16 +610,16 @@ def _check_rsid_currency(
     *,
     offline: bool,
     dbsnp_history_cache: Path | None,
-    ensembl_placed: bool,
 ) -> None:
     """dbSNP is the oracle for merge status — Ensembl 400s on some merged ids and would misreport."""
     if not rsid:
         return
+    placed = (rsid,) if resolution_authority(hint.source) == "ensembl" else ()
     batch = _check_rsids_with_history(
         [rsid],
         client=None if offline else clients.ensure("eutils", EutilsClient),
         dbsnp_history_cache=dbsnp_history_cache,
-        placed=(rsid,) if ensembl_placed else (),
+        placed=placed,
         ask_live=not offline,
     )
     if batch.failure is not None:
@@ -622,30 +627,42 @@ def _check_rsid_currency(
     if batch.history is not None:
         hint.checked.add("dbsnp_history")
         hint.snapshots["dbsnp_history"] = str(batch.history.path)
-    status = batch.statuses.get(rsid)
-    if status is not None and (warning := status.warning) is not None:
-        hint.findings.append(Finding(None, "rsid", "warning", warning))
-    if not offline and batch.failure is None and not batch.placements and status is not None:
-        historical = _status_from_lane(rsid, batch.history, None, placed=ensembl_placed)
-        if historical is not None and (status.state, status.current) != (
-            historical.state,
-            historical.current,
-        ):
-            hint.rsid_status = status
+    sequences = None if offline else getattr(clients.ensembl, "sequences", None)
+    if sequences is None:
+        sequences = SequenceProxy(offline=offline)
+    replacements = batch._placements(
+        [rsid], _grch38_base_reader(sequences.subsequence), placed=placed, live_ids=[rsid]
+    )
+    if rsid in batch.live_records:
+        hint.checked.add("dbsnp")
+    if replacement := replacements.get(rsid):
+        hint.loci = replacement.loci or []
+        hint.source = replacement.source if hint.loci else None
+        if replacement.loci is None:
             hint.findings.append(
-                Finding(
-                    None,
-                    "rsid",
-                    "warning",
-                    f"eutils reports {rsid} as {status.state} ({status}). dbsnp_history reports: {historical}.",
-                )
+                Finding(None, "rsid", "warning", f"{rsid}: dbSNP indel needs a reference anchor")
             )
-            return
-        if historical is not None:
-            status = historical
+        elif hint.source == "cache":
+            # Keep the archive's classification and release alongside the placed-withdrawal warning.
+            hint.findings.append(
+                Finding(None, "rsid", "info", f"{batch.statuses[rsid]}. The alleles come from dbSNP history.")
+            )
+    status, historical = batch._hint_status(rsid)
     if status is None:
         return
     hint.rsid_status = status
+    if (warning := status.warning) is not None:
+        hint.findings.append(Finding(None, "rsid", "warning", warning))
+    if historical is not None:
+        hint.findings.append(
+            Finding(
+                None,
+                "rsid",
+                "warning",
+                f"eutils reports {rsid} as {status.state} ({status}). dbsnp_history reports: {historical}.",
+            )
+        )
+        return
     if hint.rsid_status.is_current or hint.rsid_status.warning is not None:
         return
     hint.findings.append(Finding(None, "rsid", "warning", str(hint.rsid_status)))
@@ -1042,7 +1059,9 @@ def _offer_coordinates(hint: VariantHint) -> None:
     if len(hint.loci) != 1:
         return  # more than one locus is a choice, not an answer; zero is nothing to offer
     locus = hint.loci[0]
-    source = next((name for name in sorted(hint.checked) if name.startswith("ensembl-")), "snapshot")
+    if hint.source is None:
+        return
+    source = hint.source
     for column in ("chrom", "start", "ref", "alts"):
         value = locus.get(column)
         if value in (None, ""):

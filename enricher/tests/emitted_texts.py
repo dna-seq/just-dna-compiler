@@ -615,6 +615,8 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("lookup", "live Ensembl has no GRCh38 locus", "test_lookup.py"),
     Text("lookup", "locus/loci from live"),
     Text("lookup", "eutils could not be asked", "test_dbsnp_history.py"),
+    Text("lookup", "dbSNP indel needs a reference anchor", "test_currency_decision_shared.py"),
+    Text("lookup", "The alleles come from dbSNP history", "test_currency_decision_shared.py"),
     Forwarded("lookup", "warning", "test_dbsnp_history.py"),
     Text("lookup", "eutils reports", "test_dbsnp_history.py"),
     Forwarded("lookup", "str(hint.rsid_status)"),

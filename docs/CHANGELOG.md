@@ -49,6 +49,27 @@ out of all study rows and names up to three by variant and citation. Authors can
 1000 Genomes superpopulation codes and keep the cohort details in `population`. A cohort outside
 all five superpopulations stays uncoded and needs no edit.
 
+## 2026-12-19 — RM529: an rsID answer shows when live dbSNP was unreachable (a minor, for 0.13)
+
+When eutils fails and dbSNP history answers every id, `check_rsids` returns those answers with
+`RsidStatus.live_asked=False`. A completed live batch sets it to `True`. Without a live batch the
+field defaults to `None`. An outage with gaps in the history answers still raises `IdentifierUnavailable`.
+
+## 2026-12-19 — RM528: variant hints use the placement enrichment selects (a minor, for 0.13)
+
+For an rsID the archive lists as unsupported, `lookup_variant` now uses the newer live dbSNP
+placement when available. Offline or during an outage it keeps a usable Ensembl placement
+and otherwise reads the archived alleles. `VariantHint.source` and the coordinate offers name
+the link that supplied the loci. The rows `enrich` writes are unchanged.
+
+## 2026-12-19 — RM588: an overlay update to a carried resolution miss is no longer called unreachable (a minor, for 0.13)
+
+Since RM507 the manifest carries each on-build `not_found` miss and reverse restores its `resolution.csv` row, but
+RM137's reachability check still counted only positioned rows, so an `update` override on such a row read "no
+artifact of this module can carry" on both laps. The check now counts the misses the manifest carries, by the same
+rule (`_resolution_misses`), over the module's locus rows and its studies' proxies. A miss on another build stays
+unreachable.
+
 ## 2026-12-19 — RM527: a clinical check with no claim records why it skipped (a minor, for 0.13)
 
 With no `clin_sig` or legacy equivalent in scope, `enrich` now puts `nothing_to_check` in
@@ -158,6 +179,12 @@ check after an empty overlap still returns `none` and says the place could not b
 `RsidRecovery.starting_here` lists the dbSNP records at the exact position that did not match the
 given alleles, including when another record matched. `hint recover --json` exposes these records
 and `service_error` alongside the candidates.
+
+## 2026-12-19 — S219: a cache lane's `terms` is documented as the gate, not the licence (docs only)
+
+`docs/CACHE_SURFACE.md`'s field table said `terms` drives the `declared_use` gate and did not say what `None` there means; a
+host serving a lane read it as "no licence". It now says the field gates and names no licence, and that `None` is no statement
+about terms (S219, just-dna-registry). The field naming a lane's licence is filed as RM583, a minor proposed.
 
 ## 2026-12-16 — S213 to S215: the refusal of a bound score with no terms has a published phrase (docs and a test only)
 

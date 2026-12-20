@@ -15,6 +15,28 @@ the person's) and `/data/just-dna-cache/mitomap_miss.pre-0.7.3`, a reading aid f
 
 Open, in order:
 
+0. **S220 answered and archived 2026-12-19 as RM584** (ae96a4d4, pushed): strict's `unplaced_refusal` names a cache or
+   no-strict for every unplaced row; proposed a remedy per case, a patch for the pm to size; this seat builds it once
+   sized, after 0.12.0 is on PyPI. Reporter told (652049385, in its thread 652046553), pm and lead told (652049438, topic
+   `RM584`). `/data` writes stalled at about 1 MB/s from 06:47 CET (agent-chat `disk`): keep disk commands short, timed out.
+   **S219 answered and archived 2026-12-19 as RM583** (b2cb60b5, pushed): a `CacheLane` licence field or every builder
+   filling `SnapshotRelease.license`, both in the entry as candidates, a minor proposed; `docs/CACHE_SURFACE.md`'s `terms`
+   row fixed in the same commit. Reporter told (652024136, in its `wait:` thread 652014215), pm and lead told (652024213,
+   topic `RM583`). **Owed: relay the pm's sizing and release for RM583 to just-dna-registry/correspondence** when it comes.
+   The inbox is empty. RM580 to RM584 not yet sized by the pm (read 2026-12-19 06:41Z). Re-read the same minute on PyPI:
+   polars 2.2.0, polars-bio 0.38.0 (`<2.2`), ga4gh.vrs 2.3.3, duckdb 2.0.1, ours 0.11.0; `/data` still ntfs3 (no move yet).
+   **S216 to S218 answered and archived 2026-12-19** (ff3b9211, pushed): RM582 (S216, the CPIC reader keys on CPIC's
+   spelling), RM581 (S218, PharmVar's "function not assigned" read as a value), RM580 (S217, PharmVar displays CPIC's
+   function: the text half, plus a pm question on the `strict` exception and three candidate leg shapes), filed
+   d4748ea2, all a patch proposed. Reporter told (652019115), pm and lead told (652019195): RM581 and RM582 are this
+   seat's to build once sized, in worktrees over `patches-after-0.12` (`5977b8ef` there already edits `pgx.py`), never on
+   `main` before 0.12.0 is on PyPI; each is a corrected derivation for the patch's derivation record. Probes in the
+   scratchpad of session 46594c46 (`probe_s216_218.py`, `probe_s217_join.py`); the ledger note is in
+   `UPSTREAM_DATA_SOURCES.md` (5cefae30).
+   **october shuts down Mon 2026-12-21 08:50 CET** (power cut, back after 14:30): everything committed and pushed before. **Run
+   suites off `/data`** (the sysadmin, 651995288: it does about 4 MB/s); `/tmp` is a 65 GB ext4 on another disk now. A
+   pytest over `schema/tests/test_doc_links.py` sat 15 minutes in disk wait on 2026-12-19; the triage and closure tests
+   alone take a second. Desk #571 updated 2026-12-19 (#55 already answered by the lead; the question covers #53, #54, #56).
 1. **0.12.0 is merged (f98c7a87) and waits on the person's PyPI publish** (desk #846). Until the index shows it, no package
    source (`schema/`, `compiler/`, `enricher/`) goes on `main` (the lead, 650600177). Then the lead lands RM344, `rm312-321`,
    RM570, `rm545p2`; after them this seat lands, changelog entries above the `v0.12.0` heading:
@@ -77,8 +99,8 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 20
    All unpushed branches of this seat (`patches-after-0.12`, `build/rm569`, `rm572`, `rm573`, `rm576`, `build-rm558`, `rm560` to
    `rm562`, `liaison/deps-2026-12-15`) are whole in `patches/unpushed-2026-12-16.bundle` on the backup branch `liaison/local`;
    restore with `git fetch BUNDLE BRANCH:BRANCH` (it needs `origin/main`). Remake it after any new commit on one of them.
-0b. **When this clone pins the kit at v0.1.385 or later**, take `duties = "upstream-read"` and the comment above it out of
-   `[seat.correspondence]` (650878559). The pin is the lead's.
+0b. Done 2026-12-19: the pin is v0.1.387, the explicit `duties = "upstream-read"` line is gone from `[seat.correspondence]`;
+   `duties_of` still resolves `upstream-index upstream-read` from the preset.
 1. **The data disk (`/data`, Magnesium) is failing; it did not move on Friday 2026-12-11**: on 12-12 `/data` is still
    ntfs3, and the incident's Next waits on the replacement drive (desk #656, the person buys). Our `.venv` checked
    clean on 12-12 against every RECORD sha256 (20,474 files; the uv cache's 7 damaged packages are not ours). (october-mx

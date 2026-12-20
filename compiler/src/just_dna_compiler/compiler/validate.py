@@ -927,6 +927,7 @@ def _validate_spec(
             citing_kinds,
             kept,
             [row for rows in membership_table.values() for row in rows],
+            declared_build,
             not_fully_read=not_fully_read,
         )
     )
