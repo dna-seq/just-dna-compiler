@@ -3405,6 +3405,30 @@ either way.
 not a name; where no such allele exists it keeps nothing extra and the draft says so. `*1` is kept only when it is that row
 or the author asked for it. Tests over a CYP2C19-shaped payload and a CYP2C9-shaped one.
 
+## RM604 — reverse drops a `resolution.csv` placement filed only under a study's lead rsID: it has no carrier in the artifact
+
+**Severity** medium · **Status** open — **a minor, 0.13, decided: candidate (a)** (RM578's reverse half, split off by the lead 2026-12-20; sized by the pm 2026-12-20, 653333926) · **Owner** compiler (`compiler/parquets.py` the studies writer, `compiler/reverse.py`'s carrier list) · *related* RM578, RM539, RM331, `@resolution-reversible`
+
+**The defect.** RM578 (the first patch after 0.12.0) made one join answer "a study names this variant", so a variant
+authored by coordinate and a study naming it by its lead rsID are one subject once `resolution.csv` places the rsID there.
+The orphan checks and the weights' `effect_unit` read it. Reverse cannot: it rebuilds `resolution.csv` from the parquets'
+`resolution_loci` / `proxy_loci` carriers, and a placement filed only under a study's lead rsID, which no variant table
+carries, is in none of them. The second lap then reads the variant as not comparable. It stays the strict expected failure
+`compiler/tests/test_variant_without_study.py::test_reverse_keeps_the_placement_used_to_name_a_variant[study_only]`.
+
+**Refused, with reasons.** RM578's first build kept it in private parquet footer metadata; the lead refused that (a first
+channel of its kind, invisible to `sweep`, dropped by any tool that rewrites a parquet). A manifest field is refused by the
+pm (a per-row fact on `extra="forbid"` manifest models, when the parquet already has the shape). Leaving it dropped is
+refused by P7: a value that cannot round-trip means the artifact is missing a field.
+
+**Decided (the pm, 2026-12-20): candidate (a).** One more carrier column on `studies.parquet` beside `proxy_loci` (RM331),
+with the same `RESOLUTION_LOCUS_DTYPE`, filled for the study's own variant cell when no variant table carries that key,
+and read by reverse's carrier list. A new optional parquet column: a minor. If the column is written on every
+`studies.parquet` (null where unused), INTEGRATION_0_13 says `artifact.digest` moves on every module carrying studies.
+
+**Tests.** The `study_only` case passes with its `xfail` removed; a third lap is byte-identical to the second; a module
+whose studies all name variants a variant table carries is measured before and after for what the column does to its bytes.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
