@@ -183,12 +183,18 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
     # was asked about leaves the concordance and an unasked leg is recorded `unchecked`. RM495 and RM517 change
     # drafts, which are authored tables; RM514, RM489, RM516, RM519 and RM526 move no derived row. RM534, a patch
     # from main, stops a second gnomAD constraint pass writing ClinGen's licence row at layer `gene_metrics`.
+    # The re-cut (D22) added: RM506, a merged rsID whose final target dbSNP withdrew takes that target's archived
+    # placement and `withdrawn`; RM569, a re-run keeps a `source=manual` row of a variant no table names where 0.11
+    # dropped it; RM570, CIViC and PubMind find an indel at every anchored spelling, so the concordance tables and
+    # their licence rows move. RM580 to RM582 move only the `allele_function` record of `verification.json`, and
+    # RM527, RM586 and RM556 only verification records too, which this record does not key. RM536 is the
+    # compile's (RELEASE_RECORDS); RM572 stops new rows for a kept manual row and corrects none written before.
     "0.12.0": (
-        _correction("resolution.csv", "RM504", "RM515", "RM525", "RM546"),
-        _correction(SOURCES_CSV, "RM515", "RM534"),
+        _correction("resolution.csv", "RM504", "RM506", "RM515", "RM525", "RM546", "RM569"),
+        _correction(SOURCES_CSV, "RM515", "RM534", "RM570"),
         _correction("clinical_assertions.csv", "RM518"),
-        _correction("clin_sig_concordance.csv", "RM518"),
-        _correction("clin_sig_authority_calls.csv", "RM518"),
+        _correction("clin_sig_concordance.csv", "RM518", "RM570"),
+        _correction("clin_sig_authority_calls.csv", "RM518", "RM570"),
     ),
 }
 
