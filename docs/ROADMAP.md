@@ -3637,6 +3637,8 @@ files, and the probe (`docs/probes/GWAS_CATALOG_BULK.md`) compared them with the
 - **No file states its release.** The label comes from the release directory, or from `/v2/metadata` asked at build
   time, into `release.json`.
 - **The terms are the EBI Terms of Use**, which `GWAS_CATALOG_TERMS` already records.
+- **The comparison's limit:** none of the 2,985 rows compared was a haplotype (`; `), an interaction (` x `) or a
+  merged-rsID row. The equality above does not cover them, and the on/off-lane test includes one of each.
 
 **For the interview: the lane's source.** (a) the parquet: one release behind, experimental, with no update schedule.
 (b) the current TSV, with `association_id` joined from the parquet on a content tuple: a row newer than the parquet
