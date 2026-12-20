@@ -92,6 +92,11 @@ A program that treats an unknown outcome as `none` reads a wrong contig as an ab
 
 A re-derive or a re-run writes another value where 0.12 wrote one we no longer stand behind (Principle 3).
 
+- **RM506.** Re-derive `resolution.csv` with the Ensembl and dbSNP history snapshots. When
+  Ensembl places none of a merged rsID's final targets and dbSNP withdrew a target, enrichment
+  marks the authored rsID `withdrawn` and uses the target's archived GRCh38 placement. Without
+  a placement the row stays `not_found` and both compile modes refuse it.
+
 - **RM527.** Expect `clinical_significance.skipped` to read `nothing_to_check` when no
   effective clinical claim is in scope. Regenerating the check or replacing a different
   skip changes the `verification.json` bytes once and recomputes the signature and nonce. Re-enriching

@@ -259,6 +259,9 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("currency", "not a gzip stream", "test_dataset_currency.py"),
     Text("currency", "Could not settle which release"),
     Carried("dbsnp_history", "dbSNP classifies as unsupported", "test_dbsnp_history.py"),
+    Carried("dbsnp_history", "dbSNP merged it into an unsupported rsID", "test_merge_into_unsupported.py"),
+    Carried("dbsnp_history", "unsupported record has no GRCh38 chromosome ALT", "test_dbsnp_history.py"),
+    Carried("dbsnp_history", "unsupported indel needs a reference anchor", "test_dbsnp_history.py"),
     Carried("dbsnp_history", "lacks a readable release label", "test_dbsnp_history.py"),
     Carried("dbsnp_history", "requires dbSNP build", "test_dbsnp_history.py"),
     Carried("dbsnp_history", "changed during the lookup", "test_dbsnp_history.py"),
@@ -267,8 +270,6 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried("dbsnp_history", "merge record names no final target", "test_dbsnp_history.py"),
     Carried("dbsnp_history", "absent from both dbSNP history archives", "test_dbsnp_history.py"),
     Text("dbsnp_history", "dbSNP history:", "test_dbsnp_history.py"),
-    Carried("dbsnp_history", "unsupported record has no GRCh38 chromosome ALT", "test_dbsnp_history.py"),
-    Carried("dbsnp_history", "unsupported indel needs a reference anchor", "test_dbsnp_history.py"),
     Text("dbsnp_history", "would have asked dbsnp_history", "test_dbsnp_history.py"),
     Text("dbsnp_history", "could not read dbSNP history for", "test_dbsnp_history.py"),
     Carried(

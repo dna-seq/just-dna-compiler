@@ -2445,6 +2445,18 @@ rsIDs get the archive's coordinate, stamped `withdrawn`. The 45,934 whose target
 `withdrawn` with no coordinate. Both then refuse in both modes with the true cause, where today `best_effort` warns of a
 miss. Whether any published module cites one of the 58,823 is unchecked.
 
+**Built (2026-12-20, on the `0.13` branch).** Offline and online enrichment follow final merge
+targets into the unsupported archive when Ensembl places none of them. The authored id keeps
+its key and gains the withdrawal and history release. The report distinguishes a withdrawal of
+the target from a withdrawal of the id asked about. Following RM515, the unchanged compiler
+warns and uses the 12,889 archived placements in both modes and refuses only the 45,934
+unplaced withdrawals in both modes. The offline miss still omits the target that online
+currency records. The 880,396 merges with no evidence in either source remain outside RM506.
+
+The lead's review filled `rsid_current` on the offline `not_found` row too, so both modes name the target. An unplaced withdrawal is refused in both compile modes, as RM515 decided; the lead's brief had asked for a `best_effort` warning there in error, and the build kept the refusal.
+
+**Residuals** none
+
 ## RM507 — after reverse, strict's refusal for a history miss names no history cause
 
 **Severity** low · **Status** open — **a minor, 0.13** (a known issue of 0.11, review round 2's item 4 from

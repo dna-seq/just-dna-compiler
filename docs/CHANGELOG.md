@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-20 — RM506: enrichment follows a merge into a withdrawn dbSNP target (a minor, for 0.13)
+
+When Ensembl places none of a merged rsID's final targets, enrichment now checks the targets
+in dbSNP's unsupported archive. Re-deriving `resolution.csv` gives rs698551 the last GRCh38
+placement of rs80176 and marks it `withdrawn`. Both compile modes use that placement and warn.
+The target of rs39616 has no recorded GRCh38 placement. Its row stays `not_found` and the
+withdrawal now explains why both compile modes refuse it.
+
 ## 2026-12-19 — RM529: an rsID answer shows when live dbSNP was unreachable (a minor, for 0.13)
 
 When eutils fails and dbSNP history answers every id, `check_rsids` returns those answers with

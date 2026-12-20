@@ -44,6 +44,7 @@ from just_dna_format.resolution import ResolutionRow
 from just_dna_format.snapshot import read_release
 from just_dna_format.spec import VariantRow
 from just_dna_format.verification import read_verification
+from just_dna_format.vrs import REFSEQ_GRCh38
 from typer.testing import CliRunner
 
 from enricher.tests.test_a_position_rsid_is_narrowed_by_the_genotype import _snapshot, _spec
@@ -94,8 +95,8 @@ def test_builder(history: Path) -> None:
     assert edges == expected
     alleles = pl.read_parquet(history / "data/unsupported.parquet")
     actual = set(alleles.iter_rows())
-    # Only these primary accessions occur among the slice's historical alleles on GRCh38.
-    chromosomes = {"NC_000001.11": "1", "NC_000006.12": "6", "NC_000008.11": "8", "NC_000017.11": "17"}
+    # Use the primary GRCh38 accessions across the slice, including new historical alleles.
+    chromosomes = REFSEQ_GRCh38
     expected = set()
     for rs, record in records("unsupported").items():
         groups = {}
