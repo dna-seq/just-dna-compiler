@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 02:12 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 02:15 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -65,7 +65,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     into `build/013-rm584` (both edit CHANGELOG, INTEGRATION_0_13, ROADMAP). Review: the arms derived by one helper, file presence not
     truthiness, `ensembl_cache=` gone from the text, the rejected-row arm's compile/validate difference stated. After landing, tell
     correspondence the sentence moved (just-module-creator blocks on it; the registry's `errors` quotes it).
-  - **RM586's Codex build is running** (started 2026-12-20 01:55 UTC, the person away, beside RM584's) in `.worktrees/013-rm511-512` (reused, no
+  - **RM586 built and reviewed** (Codex exit 0 ~02:15 UTC; diff read: one guarded clause in `merge_records`, the vocabulary walked in the
+    test, 11 reference `verification.json` would move on a re-enrich, left as tracked; residuals none). Acceptance next after RM509 lands:
+    merge `0.13` into `build/013-rm586` first, then `codex-build.sh accept 013-rm511-512`. Was: build started 2026-12-20 01:55 UTC in `.worktrees/013-rm511-512` (reused, no
     dependency drift; branch `build/013-rm586` off 4166fc56, locked); brief `data/interim/lead/briefs/rm586-item.md`, log
     `/tmp/claude-1000/s/109276704430/scratchpad/rm586-out/`. Its acceptance after RM584's, one at a time. Then RM589 (the pm sized it into 0.13, b1589b20: after RM584 and RM586, never holding the cut; unbuilt at the round's end it moves whole to the next fix minor). 0.13 closes on
     what is built when the round ends, not on a count.
