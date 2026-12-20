@@ -65,10 +65,12 @@ from tenacity import (
 )
 
 from just_dna_enricher.dbsnp_history import (
+    _MERGED_UNSUPPORTED_REASON,
     UNSUPPORTED_REASON,
     HistoryAnswers,
     HistoryRecords,
     _lane_verdict,
+    _place,
     currency_history,
     place_unsupported,
 )
@@ -201,7 +203,8 @@ class RsidStatus:
         if self.state == "withdrawn" and self.warning is not None:
             return self.warning
         if self.source_release is not None and self.state == "withdrawn":
-            return f"{self.rsid}: {UNSUPPORTED_REASON} ({self.source_release})"
+            reason = _MERGED_UNSUPPORTED_REASON if self.current else UNSUPPORTED_REASON
+            return f"{self.rsid}: {reason} ({self.source_release})"
         if self.source_release is not None and self.state == "merged":
             return (
                 f"{self.rsid} is merged in dbSNP history ({self.source_release}), "
@@ -723,6 +726,7 @@ class _CurrencyBatch:
     live_records: dict[str, Mapping[str, object]] = field(default_factory=dict)
     failure: IdentifierUnavailable | None = None
     unconfirmed: set[str] = field(default_factory=set)
+    unplaced_merges: set[str] = field(default_factory=set)
     archive: HistoryAnswers = field(default_factory=HistoryAnswers)
 
     def _placements(
@@ -734,6 +738,10 @@ class _CurrencyBatch:
         live_ids: Collection[str],
         covered: Collection[str] = (),
         recorded_live: Collection[str] = (),
+        prior: dict[str, str | None] | None = None,
+        reference: Path | None = None,
+        rsid_index: Path | None = None,
+        rejected: Callable[[str, list[dict]], bool] | None = None,
     ) -> dict[str, _CurrencyPlacement]:
         """Only the answers that displace the resolver's loci, keyed by authored rsID.
 
@@ -742,13 +750,38 @@ class _CurrencyBatch:
         """
         if self.history is not None:
             withdrawn = [rs for rs in ids if rs in self.statuses and self.statuses[rs].state == "withdrawn"]
-            self.archive = place_unsupported(
-                self.history,
-                withdrawn,
-                read_base,
-                placed=set(placed).union(covered),
-                recorded_live=recorded_live if self.failure is not None else (),
-            )
+            preserved = recorded_live if self.failure is not None else ()
+            misses = {rs: target for rs, target in (prior or {}).items() if rs in self.unplaced_merges}
+            if misses and rejected is not None:
+                self.archive = _place(
+                    self.history,
+                    reference,
+                    rsid_index,
+                    misses,
+                    read_base,
+                    rejected,
+                    set(placed).union(covered),
+                    preserved,
+                    withdrawals=withdrawn,
+                    withdrawals_only=True,
+                )
+                for rs in misses.keys() & self.archive.withdrawn:
+                    self.unconfirmed.discard(rs)
+                    self.statuses[rs] = RsidStatus(
+                        rs,
+                        "withdrawn",
+                        current=self.archive.current.get(rs),
+                        source_release=self.history.release,
+                        live_asked=self.failure is None,
+                    )
+            else:
+                self.archive = place_unsupported(
+                    self.history,
+                    withdrawn,
+                    read_base,
+                    placed=set(placed).union(covered),
+                    recorded_live=preserved,
+                )
             for rs in self.archive.resupport_undecided:
                 self.statuses.pop(rs, None)
 
@@ -817,6 +850,17 @@ def _check_rsids_with_history(
         if ask_live and batch.failure is None:
             record = records.get(uid, {})
             status = _classify_rsid(rs, record, batch.history, placed=rs in placed)
+            # A served target with no placement can still be current. Only the same merge in
+            # the lane, with an unsupported target, warrants the Ensembl target check (RM506).
+            if (
+                status.state == "merged"
+                and record.get("chrpos") == ""
+                and record.get("spdi") == ""
+                and batch.history is not None
+                and status.current in batch.history.merged.get(rs, ())
+                and status.current in batch.history.unsupported
+            ):
+                batch.unplaced_merges.add(rs)
             if rs in recorded_withdrawn and status.state != "withdrawn":
                 # Neither an absent record nor one served without a placement clears a recorded withdrawal.
                 if not (status.is_current and (record.get("chrpos") or record.get("spdi"))):
@@ -827,6 +871,13 @@ def _check_rsids_with_history(
                 batch.live_records[rs] = record
         else:
             status = _status_from_lane(rs, batch.history, batch.failure, placed=rs in placed)
+            if (
+                batch.history is not None
+                and status is not None
+                and status.state == "merged"
+                and any(t in batch.history.unsupported for t in status.history_targets)
+            ):
+                batch.unplaced_merges.add(rs)
         if status is not None:
             status.live_asked = batch.failure is None if ask_live else None
             batch.statuses[rs] = status

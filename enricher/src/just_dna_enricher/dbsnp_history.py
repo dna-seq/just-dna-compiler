@@ -41,6 +41,9 @@ class HistoryRecords:
 #: The reason a withdrawal read off the lane's `unsupported` archive carries, the one wording offline placement
 #: and the online rsID check (RM515) both write, so the two modes record one row.
 UNSUPPORTED_REASON = "dbSNP classifies as unsupported"
+_MERGED_UNSUPPORTED_REASON = "dbSNP merged it into an unsupported rsID"
+_NO_CHROMOSOME_ALT = "unsupported record has no GRCh38 chromosome ALT"
+_NO_ANCHOR = "unsupported indel needs a reference anchor"
 
 
 @dataclass
@@ -92,7 +95,10 @@ def _read_history(ids: list[str], dbsnp_history_cache: Path | None) -> HistoryRe
         if target is not None:
             candidates.append(f"rs{target}")
     unsupported: dict[str, list[tuple[str | None, int | None, str | None, str | None]]] = defaultdict(list)
-    for rs, chrom, start, ref, alts in _lookup(data, ids, HISTORY_UNSUPPORTED):
+    # The builder already followed each merge to its final targets. Probe each id once,
+    # even when the module cites both the old id and its target.
+    probe = sorted(set(ids).union(*merged.values()))
+    for rs, chrom, start, ref, alts in _lookup(data, probe, HISTORY_UNSUPPORTED):
         unsupported[rs].append((chrom, start, ref, alts))
     if inspected_release(history) != release:
         raise ValueError(f"{history} changed during the lookup")
@@ -148,22 +154,51 @@ def _place(
     rejected: Callable[[str, list[dict]], bool],
     placed: Collection[str],
     recorded_live: Collection[str],
+    *,
+    withdrawals: Collection[str],
+    withdrawals_only: bool = False,
 ) -> HistoryAnswers:
-    result = place_unsupported(
-        records, records.unsupported.keys(), read_base, placed=placed, recorded_live=recorded_live
-    )
-    result.consulted.update(prior)
+    result = place_unsupported(records, withdrawals, read_base, placed=placed, recorded_live=recorded_live)
     merged = {rs: records.merged[rs] for rs in prior if rs in records.merged}
     targets = sorted({t for candidates in merged.values() for t in candidates})
-    places = (
-        lookup_loci_with_candidates(reference, targets, [], rsid_index=rsid_index)[0]
-        if targets and reference is not None
-        else {}
-    )
+    places = {}
+    if targets and reference is not None:
+        try:
+            places = lookup_loci_with_candidates(reference, targets, [], rsid_index=rsid_index)[0]
+        except (OSError, ValueError, duckdb.Error) as exc:
+            # A failed target lookup cannot establish that Ensembl places none of them.
+            _report_unreadable(sorted(merged), exc)
+            result.unanswered.update(merged)
+            return result
+    if not withdrawals_only:
+        result.consulted.update(prior)
     reasons: dict[str, list[str]] = defaultdict(list)
     for rs, candidates in merged.items():
-        found = [target for target in candidates if target in places]
-        if not found:
+        available = {t: places[t] for t in candidates if t in places}
+        if available and withdrawals_only:
+            # Online the resolver and esummary already own ordinary merges.
+            continue
+        recorded = prior[rs]
+        if not available and (archived := [t for t in candidates if t in records.unsupported]):
+            if rs in recorded_live:
+                result.resupport_undecided.add(rs)
+                continue
+            result.consulted.add(rs)
+            result.withdrawn.add(rs)
+            reasons[_MERGED_UNSUPPORTED_REASON].append(rs)
+            loci_by_target = {t: _archived_loci(records, t, read_base) for t in archived}
+            available = {t: loci for t, loci in loci_by_target.items() if loci}
+            if not available:
+                if None in loci_by_target.values():
+                    result.unanswered.add(rs)
+                    reasons[_NO_ANCHOR].append(rs)
+                else:
+                    reasons[_NO_CHROMOSOME_ALT].append(rs)
+                    result.current[rs] = (
+                        recorded if recorded is not None and recorded in archived else _lowest_rsid(archived)
+                    )
+                continue
+        if not available:
             reason = (
                 "no final merge target has a placement in the Ensembl snapshot"
                 if candidates
@@ -173,11 +208,10 @@ def _place(
             continue
         # RM502 chooses among candidates the authored allele can use. If all are rejected the
         # assembly loop still receives the answer and emits its usual allele-mismatch finding.
-        found = [t for t in found if not rejected(rs, places[t])] or found
-        recorded = prior[rs]
+        found = [t for t, loci in available.items() if not rejected(rs, loci)] or list(available)
         current = recorded if recorded is not None and recorded in found else _lowest_rsid(found)
         result.current[rs] = current
-        result.loci[rs] = places[current]
+        result.loci[rs] = available[current]
         if len(found) > 1:
             result.alternates[rs] = ",".join(found)
 
@@ -215,33 +249,42 @@ def place_unsupported(
         release=records.release, consulted=set(rsids), withdrawn=set(rsids), resupport_undecided=undecided
     )
     reasons: dict[str, list[str]] = defaultdict(list)
-    unsupported: dict[str, list[tuple[str, int, str, str]]] = defaultdict(list)
     # A usable Ensembl placement already supplies the coordinate. Only the remaining
     # withdrawals need archived alleles (and, for indels, a reference anchor).
     unplaced = [rs for rs in rsids if rs not in placed]
     for rs in unplaced:
-        for chrom, start, ref, alts in records.unsupported[rs]:
-            if chrom is None:
-                reasons["unsupported record has no GRCh38 chromosome ALT"].append(rs)
-                continue
-            for alt in alts.split(","):
-                allele = (chrom, start, ref, alt)
-                if not ref or not alt:
-                    anchored = anchor_indel((chrom, start - 1, ref, alt), read_base)
-                    if anchored is None:
-                        result.unanswered.add(rs)
-                        continue
-                    allele = anchored
-                unsupported[rs].append(allele)
-    for rs, alleles in unsupported.items():
-        if rs not in result.unanswered:
-            result.loci[rs] = per_alt_loci(alleles)
+        loci = _archived_loci(records, rs, read_base)
+        if loci is None:
+            result.unanswered.add(rs)
+        elif loci:
+            result.loci[rs] = loci
+        else:
+            reasons[_NO_CHROMOSOME_ALT].append(rs)
     if result.unanswered:
-        reasons["unsupported indel needs a reference anchor"].extend(sorted(result.unanswered))
+        reasons[_NO_ANCHOR].extend(sorted(result.unanswered))
     if unplaced:
         reasons[UNSUPPORTED_REASON].extend(unplaced)
     _report(reasons)
     return result
+
+
+def _archived_loci(
+    records: HistoryRecords, rs: str, read_base: Callable[[str, int], str | None]
+) -> list[dict] | None:
+    """An empty list means no chromosome ALT. A missing anchor withholds the whole answer."""
+    alleles: list[tuple[str, int, str, str]] = []
+    for chrom, start, ref, alts in records.unsupported[rs]:
+        if chrom is None or start is None or ref is None or alts is None:
+            continue
+        for alt in alts.split(","):
+            allele = (chrom, start, ref, alt)
+            if not ref or not alt:
+                anchored = anchor_indel((chrom, start - 1, ref, alt), read_base)
+                if anchored is None:
+                    return None
+                allele = anchored
+            alleles.append(allele)
+    return per_alt_loci(alleles) if alleles else []
 
 
 def lookup_history(
@@ -264,12 +307,26 @@ def lookup_history(
             logger.info("Resolution would have asked dbsnp_history about %d snapshot miss(es).", len(prior))
             # An explicitly requested snapshot owes an answer before a re-derivation can replace a row.
             return HistoryAnswers(unanswered=set(prior) if dbsnp_history_cache is not None else set())
-        return _place(history, reference, rsid_index, prior, read_base, rejected, placed, recorded_live)
-    except (OSError, ValueError, duckdb.Error) as exc:
-        logger.warning(
-            "Resolution could not read dbSNP history for %d rsID(s): %s. %s",
-            len(ids),
-            examples(ids),
-            exc,
+        return _place(
+            history,
+            reference,
+            rsid_index,
+            prior,
+            read_base,
+            rejected,
+            placed,
+            recorded_live,
+            withdrawals=[rs for rs in ids if rs in history.unsupported],
         )
+    except (OSError, ValueError, duckdb.Error) as exc:
+        _report_unreadable(ids, exc)
         return HistoryAnswers(unanswered=set(prior))
+
+
+def _report_unreadable(ids: list[str], exc: Exception) -> None:
+    logger.warning(
+        "Resolution could not read dbSNP history for %d rsID(s): %s. %s",
+        len(ids),
+        examples(ids),
+        exc,
+    )

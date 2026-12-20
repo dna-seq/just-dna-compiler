@@ -1354,25 +1354,27 @@ def _run_enrichment(
         for rs in rsid_to_loci
         if resolution_authority(source_of_rsid.get(rs)) == "ensembl" and rs not in restored_rsids
     }
+    prior = {
+        v.rsid: next((r.rsid_current for r in existing.get(_subject_key(v), ()) if r.locus_index == 0), None)
+        for v in need_pos
+        if (offline or dbsnp is not None)
+        and v.rsid
+        and v.rsid in snapshot_absent
+        and v.rsid not in rsid_to_loci
+        and "cache" in reverse_maps_read
+    }
+
+    def rejected_target(rs: str, loci: list[dict]) -> bool:
+        return _rejected_by_every_subject(judges[rs], loci, read_window)
+
     if dbsnp is None and currency_ids:
-        prior = {
-            v.rsid: next(
-                (r.rsid_current for r in existing.get(_subject_key(v), ()) if r.locus_index == 0), None
-            )
-            for v in need_pos
-            if offline
-            and v.rsid
-            and v.rsid in snapshot_absent
-            and v.rsid not in rsid_to_loci
-            and "cache" in reverse_maps_read
-        }
         if prior or lane_installed:
             batch.archive = lookup_history(
                 reference,
                 prior,
                 rsid_index,
                 read_base,
-                rejected=lambda rs, loci: _rejected_by_every_subject(judges[rs], loci, read_window),
+                rejected=rejected_target,
                 dbsnp_history_cache=dbsnp_history_cache,
                 currency_ids=currency_ids,
                 placed=ensembl_placed | covered_ensembl,
@@ -1398,6 +1400,10 @@ def _run_enrichment(
         live_ids=judges.keys() | recorded_withdrawn,
         covered=covered_ensembl,
         recorded_live=recorded_live,
+        prior=prior,
+        reference=reference,
+        rsid_index=rsid_index,
+        rejected=rejected_target,
     )
     history = batch.archive
     early_currency = batch.statuses
@@ -1456,6 +1462,8 @@ def _run_enrichment(
     }
     unanswered_withdrawals.update(unverified_placements)
     for rs in history.current:
+        if rs not in history.loci:
+            continue
         rsid_to_loci[rs] = history.loci[rs]
         source_of_rsid[rs] = "cache"
 
@@ -2003,6 +2011,9 @@ def _run_enrichment(
                         source_release=releases.of(src, v.rsid),
                         authority="dbsnp" if src == "dbsnp" else None,
                         rsid_status="withdrawn" if v.rsid in history.withdrawn else None,
+                        # RM506: a merge into a withdrawn target with no recorded placement names the target,
+                        # as the online row does, so the two modes write one row.
+                        rsid_current=history.current.get(v.rsid),
                         dbsnp_history_release=history.release if v.rsid in history.consulted else None,
                         status="not_found",
                     )

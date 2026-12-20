@@ -5668,6 +5668,21 @@ notice covers a missing lane for the run. An unreadable lookup or a one-sided in
 reference anchor withholds the fresh row. A re-derivation that replaces a placement with an answered
 miss reports `lost_placement`.
 
+**A withdrawn merge target (RM506, 0.13).** The history lane already stores final targets.
+The same batch reads their unsupported records alongside the requested ids. On an unresolved
+Ensembl snapshot miss, enrichment first checks every target in Ensembl. Only when none has
+a placement does it use an unsupported target's last GRCh38 chromosome alleles, with the same
+indel anchor and candidate rules as above. Online, an esummary naming the same target with
+empty `chrpos` and `spdi` takes the same path. The archive establishes the withdrawal. Empty
+placement fields alone cannot do that.
+
+The authored rsID stays the key. The row carries `rsid_status=withdrawn` and
+`dbsnp_history_release`. A placed row names the target in `rsid_current`, with `source=cache`
+and `authority=dbsnp`. Both compile modes issue `rsid_retracted_but_placed`. Without a recorded
+GRCh38 chromosome ALT the row is `not_found` and both modes refuse it. The online currency
+check records the target on that miss. The offline miss leaves `rsid_current` empty.
+The history report groups these merges separately from ids dbSNP itself lists as unsupported.
+
 For either mode, pass the snapshot directory to `enrich(dbsnp_history_cache=...)` or
 `--dbsnp-history-cache DIR`. The lookup reads only that directory. An empty directory leaves
 offline history lookups unanswered, so an offline re-derivation keeps their recorded rows. With `None` or the option
