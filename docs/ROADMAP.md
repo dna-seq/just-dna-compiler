@@ -4095,7 +4095,7 @@ the only open model, rules based. Formalize that instead." · *related* RM567 (s
 D18, D21
 
 **The source.** Hart KL et al., *Improved eye- and skin-color prediction based on 8 SNPs*, Croat Med J 2013;54:248-256 (PMID 23771755,
-PMC3694299, doi:10.3325/cmj.2013.54.248), published under **CC BY**. It is a decision tree over eight rsIDs, not a regression: no
+PMC3694299, doi:10.3325/cmj.2013.54.248), open access; its licence is **not a clean CC BY** (the trial below). It is a decision tree over eight rsIDs, not a regression: no
 coefficients exist to be missing, which is why it can be authored where the HIrisPlex-S skin model (RM567) could not.
 
 **The question to size first.** Whether today's tables express a rule-based predictor (a tree of genotype conditions ending in a
@@ -4107,6 +4107,17 @@ eight-SNP tree from the paper (CC BY) with the tables as they are and records wh
 several loci is not obviously a `model_terms.csv` shape (that table holds additive terms), so a gap is the likely result; its
 shape is decided from the probe, against the rule that a new table kind costs about ten authored columns. Until the probe, no
 shape is proposed.
+
+**Trial (the pm, 2026-12-20): [probes/RM587_HART_2013.md](probes/RM587_HART_2013.md).** Hart's rules already fit `meta.csv`:
+27 AND-combinations over 17 `variants.csv` rows validate, compile under `--strict` and round-trip to the same digests.
+What the tables lack is **order**. Step 2 applies only when step 1 named no colour, and skin's "light" outranks its
+"not dark". The trial approximated that order by listing complements, which assumes biallelic sites (two of the eight
+are tri-allelic) and compiled without a warning. Also missing: a model handle on unscored rows, an outcome for "nothing
+fired", a no-call rule, and k-of-n (10 rows today). The licence: the article prints "All rights reserved" and
+"non-commercial use" beside a CC BY 2.5 link. Commercial use is unknown, not granted (`@no-named-licence`), and is a
+point for a lawyer. Shape: A (widen `meta.csv` with a handle, a rank and a fall-through outcome), B (a rules table,
+about 7 authored columns) or C (a bounded count in the member grammar). **For the even minor's interview, the pm's
+default A.** Specs and outputs on the overlay `pm/surveys` `rm587/` (9a57149).
 
 ## RM588 — an overlay update to a history or snapshot miss says no artifact can carry it, though RM507's reverse now restores the row
 
