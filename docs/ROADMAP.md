@@ -3589,7 +3589,7 @@ a value with no word. It is a minor because it adds a warning code, the same gro
 - The warning claims only the second cause. A site with no stating row, or one the study join never reached (RM578's
   shared join, landing in the patch), raises nothing from this check. A test covers each of the three causes.
 
-## RM606 — the `gwas` pass cannot fetch a variant with a few hundred associations: a 500-row page outlasts its 30 s timeout, and the failure discards every subject already fetched
+## RM606 — the `gwas` pass fails a whole run when one 500-row page outlasts its 30 s timeout, and writes nothing for the subjects it already fetched
 
 **Severity** high · **Status** open — **a patch, decided** (found by the pm's D23 probe, 2026-12-20; sized by the pm the same day) · **Owner** enricher (`gwas.GwasCatalogClient`, `gwas.enrich_gwas`) · *related* RM428, RM354, `@client-exception-contract`, `@enrich-is-a-transaction`
 
@@ -3597,7 +3597,7 @@ a value with no word. It is a minor because it adds a warning code, the same gro
 times running, against `GwasCatalogClient`'s 30 s timeout. `just-dna-enricher gwas` on the `longevity_studies`
 reference example wrote nothing. With the timeout at 180 s the same module took 39 minutes and 2,204 requests. By the
 code, a timeout on any subject discards the subjects already fetched, since nothing commits before the end. rs429358
-(1,468 associations) was never tried at 30 s, so its failure is expected and not observed. The detail is in
+(1,468 associations) was never tried at 30 s. **The threshold is not a count:** the same run fetched rs4149056's 382 associations through the CLI at 30 s, and only rs10455872 failed, on one day, against a host whose HTTPS flapped on 2026-12-15. So it is a slow page, not a size the pass cannot reach. The discard is read from the code (pm, 2026-12-20): `association_pages` raises out of `enrich_gwas`'s subject loop, which catches nothing, and the table is written only after the loop. The detail is in
 `docs/probes/GWAS_CATALOG_BULK.md` § 5.
 
 **Direction.** Two repairs and a text fix, all in the patch.
@@ -3606,7 +3606,9 @@ code, a timeout on any subject discards the subjects already fetched, since noth
    timeout to a measured ceiling, or ask that page again at a smaller `size`, the way RM428's refused first page is
    asked again. The builder measures which, and says so.
 2. A subject the pass could not ask is could-not-ask (`@unreachable-not-absent`). It writes no row and is named. The
-   subjects already answered are kept, not discarded, the same partial-run rule the other passes keep.
+   subjects already answered are kept, not discarded. **The builder first reads how the sibling passes (`frequencies`,
+   `gene_metrics`) treat one subject's outage, and follows them.** If they also fail the whole run on purpose
+   (`@enrich-is-a-transaction`), this repair leaves the patch and is filed as its own item for the pm.
 3. The module docstring: `/gwas/rest/api/v2/metadata` now states the release (`data_release_date`); rs4149056 carries 382
    associations as of 2026-12-20, not 386; the `rs_id=` search matches the linked SNP, not the risk-allele text.
 
