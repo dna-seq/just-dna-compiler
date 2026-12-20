@@ -349,15 +349,15 @@ BLOCKS = [
 def _cli_text(result) -> str:
     """Rendered CLI output flattened to one line, for matching a phrase an operator would grep for.
 
-    **RM233.** Typer renders errors and `--help` through rich, which draws a box at a width
-    `CliRunner` pins itself — the environment cannot widen it. A diagnostic longer than the box is
-    therefore broken across lines with `│` and padding in the middle of a sentence, so
+    **RM233.** Typer renders errors and `--help` through rich, which draws a box as wide as
+    `TERMINAL_WIDTH` or `COLUMNS` says, else 80 columns under `CliRunner`. A diagnostic longer than the box is
+    broken across lines with `│` and padding in the middle of a sentence, so
     `"nothing will fetch it" in result.output` is false for a message that says exactly that. It was
     one of the two failures that made `main` red at `2001215` while every local run was green.
 
     Colour is handled once, in the root `conftest.py`, by pinning `TERM=dumb`; this is the other half,
-    and it cannot live there because no environment variable reaches `CliRunner`'s width. Escapes are
-    stripped here too so the helper is correct on its own rather than only in company.
+    and a width pinned there would not do it, since where a sentence breaks also depends on what it quotes
+    (a path's length, RM312). Escapes are stripped here too so the helper is correct on its own rather than only in company.
 
     Use it wherever a test matches **prose**. A test matching a token — a flag name, an exit code, a
     single word — is unaffected by wrapping and does not need it.

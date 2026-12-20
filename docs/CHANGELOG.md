@@ -54,6 +54,53 @@ curated names covering thirteen events. New panel drafts can therefore write dif
 in `variants.csv`, and `civic citations` can append previously missed papers to `studies.csv` at
 the module's own coordinate. Drafting over an older module recognizes its existing spelling.
 
+## 2026-12-16 — the query-shape timing test no longer fails on one stall of a shared runner (tests only)
+
+`test_clin_sig_lookup_beats_the_or_chain_by_an_order_of_magnitude` timed the joined lookup once, and a stall on a
+GitHub runner failed it on a commit that changed only documents. It now takes the best of three. A lookup that is
+quadratic again is slow on all three, so the guard still catches it.
+
+## 2026-12-16 — RM321: the flags description explains what reserving a tag means (a patch, for the first patch after 0.12.0)
+
+`describe_table` and the `variants.csv` reference now describe the reserved flags as labels whose names
+are held for future use. Authors can use other labels too. The compiler lists those in its INFO note.
+The `phased` column in `weights.parquet` records the separator in the authored genotype.
+
+## 2026-12-16 — RM312: the CLI test reproduces a wrapped diagnostic at any terminal width (a patch, for the first patch after 0.12.0)
+
+The test supplies a 76-character relative filename and checks the rendered error box is 80 columns
+wide. That places a line break inside “nothing will fetch it” wherever pytest creates its temporary
+directory, so the assertion exercises the phrase that `cli_text()` must put back together.
+
+## 2026-12-16 — RM344: an Ensembl cache serves parquet when DuckDB cannot open its database (a patch, for the first patch after 0.12.0)
+
+An Ensembl cache directory can now answer from its parquet snapshot when DuckDB raises `IOException`
+opening `ensembl_variations.duckdb`. The resolver warns once by default, naming the file and quoting
+DuckDB's full message. Without parquet it raises `EnsemblReferenceUnavailable`
+with the same diagnosis, so an `enrich` run says the cache could not be asked and carries on. Passing
+the database file directly raises the same type, with the remedy of pointing at a cache directory
+holding the parquet snapshot.
+
+## 2026-12-19 — S219: a cache lane's `terms` is documented as the gate, not the licence (docs only)
+
+`docs/CACHE_SURFACE.md`'s field table said `terms` drives the `declared_use` gate and did not say what `None` there means; a
+host serving a lane read it as "no licence". It now says the field gates and names no licence, and that `None` is no statement
+about terms (S219, just-dna-registry). The field naming a lane's licence is filed as RM583, a minor proposed.
+
+## 2026-12-16 — S213 to S215: the refusal of a bound score with no terms has a published phrase (docs and a test only)
+
+A host that validates before it enriches can now tell a bound PGS score whose terms are not fetched yet from any other error: the
+phrase `needs catalog_score_terms.csv rows` is contract, in COMPILER.md under *The refusal the PGS terms pass clears*. It is what
+0.12.0 already says, in both modes. When every error carries it, nothing else that was checked is wrong (S213, just-dna-registry).
+Filed from the same round: RM574, a limit on materializing a large Catalog score and on asking gnomAD about its terms (S214), and
+RM575, the `withheld` counts on `ClinVarDraftResult` (S215).
+
+## 2026-12-16 — RM549: the compiler reference states both limits of a reverse-only copy's rsID record (docs only)
+
+COMPILER.md § reverse now says that a `live` dbSNP answer which reverse left out is judged again offline from the
+dbSNP history snapshot, so that run may warn where the online run did not. The pm accepted it and the edge
+already documented there as limits of the reverse path. No code, artifact or digest moved.
+
 ## 2026-12-16 — `v0.12.0`: format, compiler, enricher 0.12.0 (a minor, the `0.12` branch)
 
 **Cut on 2026-12-16** from `cut/0.12`, after main's patches through RM565 were merged in.

@@ -18,12 +18,12 @@ collecting any test module, and read later because every rich `Console` in a Typ
 per invocation. A test that wants colour can put it back with `monkeypatch.setenv`; none does, and
 `enricher/tests/test_cli_rendering.py` fails if this stops working.
 
-`COLUMNS` is deliberately NOT set here, and that is the other half of RM233. Click's `CliRunner`
-pins its own terminal width inside `invoke()`, so the environment cannot widen the box: a long
-diagnostic still wraps mid-sentence at 80 columns, which is why `nothing will fetch it` was the second
-failure. Setting `COLUMNS` here looks like it addresses that and does nothing — it was in the first
-draft of this file for exactly that reason. Phrase matching goes through `cli_text()` in
-`enricher/tests/conftest.py` instead.
+`COLUMNS` is deliberately left unset here. The width `CliRunner` sets applies to Click's plain
+formatter. Typer's rich error box uses `MAX_WIDTH`, read from `TERMINAL_WIDTH` at import, and rich
+consults `COLUMNS` when that width is unset. Setting `COLUMNS` here, as the first draft did, can
+widen the box, but the missing path's length also decides where the diagnostic wraps. RM233's second
+failure was a raw match for `nothing will fetch it` across that break. Phrase matching therefore goes
+through `cli_text()` in `enricher/tests/conftest.py`.
 
 **No network (RM391, `@network-tests-optin`).** Network tests are opt-in with
 `JUST_DNA_NETWORK_TESTS=1`, and until RM391 nothing enforced it: the only fence was RM372's, over the

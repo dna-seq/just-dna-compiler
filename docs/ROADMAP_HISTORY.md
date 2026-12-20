@@ -40,6 +40,79 @@ retraction that never drops a placement (RM546 to RM548, D13), and a module that
 both review rounds' placements are the closed [history/ROADMAP_0_12.md](history/ROADMAP_0_12.md); the known issues 0.12
 ships with are in [INTEGRATION_0_12.md § 4](INTEGRATION_0_12.md#4-known-issues).
 
+## RM402 — a snapshot answer rejected under RM382 is asked again of live Ensembl, the same authority, which answers the same locus
+
+**Placed, the pm (2026-11-07): after RM401 ships, and only if a re-measure still shows it.** The 600 s here is 38 cold one-at-a-time GETs, which is RM401's cost; batched, the same 38 ids are one POST of tens of seconds. What RM402 would then save is that remainder, bought with a new release-equality rule over two spellings of one label, which is its own risk. So it waits: once RM401 ships, a re-run of the registry's module (or any online re-derivation with reverse-complement genotypes) says whether the repeat asks still cost enough to build it. If not, it closes as superseded by RM401.
+
+**Re-measured (just-dna-registry, 2026-12-16, enricher 0.11.0, the same module): 37 rsIDs asked again, none placed, 2 POSTs, 39.6 s**,
+against about 600 s on 0.8.0; one run, answer store off. That is the remainder the placing above expected, and it does not pay
+for a release-equality rule over two spellings of one label. The registry does not ask for it.
+
+**Severity** medium · **Status** ✖ **closed, not shipped, 2026-12-19: superseded by RM401** (the pm's decision of 2026-12-16 on the registry's re-measure, moved by the lead) (the pm, 2026-12-16; the records move is the lead's) · *before:* a patch, waits until RM401 ships and a re-measure (fewer requests; the written
+table is unchanged wherever the two releases agree) · **Owner** enricher (`enrich/orchestration.py`, the live link's
+`missing` ~:948) · **Motivating case** S133 in CONSUMER_SUGGESTIONS_HISTORY.md · *related* RM382, RM373, RM292,
+RM401
+
+**The gap.** RM382 sets a rejected answer aside so the next link is asked (`@answered-is-not-absent`). The live
+link's `missing` skips an rsID live Ensembl already rejected (`rejected_from(..., _LIVE_ENSEMBL_LINKS)`) but not
+one the Ensembl snapshot rejected. Live REST and the snapshot are one authority (RM292 counts REST
+self-consistent with it), so at one release REST returns the locus the snapshot did and the rejection repeats.
+On the registry's module that was 38 asks, none placed, about 600 s: every one an rsID whose authored genotype
+is the reverse complement. `enrich` already tells the author so ("check the strand your alleles are written
+on"), and flipping those genotypes is the author's remedy; this item is the cost of the repeat ask, not that.
+
+**What it would be.** An rsID the snapshot answered and the hosting rule rejected is not asked of live Ensembl
+when live REST's data release equals the snapshot's (RM373 records both: `/info/data` and the lane's release
+label). The release is asked before the loop rather than after it. ClinVar and gnomAD are still asked, being
+other authorities, so the rule the gotcha states holds for every *other* link. When the releases differ, or REST's
+cannot be read, the ask stays. **Open question:** the two labels are spelled differently (`ensembl_116` against
+`…vep116.0`, RM373's won't-fix), so equality needs a stated mapping, tested both ways
+(`@one-normalizer-two-spellings`).
+
+**Residuals** none: the repeat asks RM401 left cost 39.6 s on the registry's module, which does not pay for a release-equality rule.
+
+
+## RM567 — the HIrisPlex-S skin model cannot be authored: its paper publishes betas and no intercepts
+
+**Severity** low · **Status** ✖ **closed, not shipped, 2026-12-19: superseded by RM587** (the person, 2026-12-19, D21: "Drop skin. No open Fitzpatrick model exists"; moved by the lead) · *before:* a minor, parked on the authors (filed by the pm 2026-12-15, from D18) · **Owner**
+pm (an outside ask), then whoever authors the module · **Motivating case** the person, 2026-12-15: "make the module
+from HirisplexS (skin, eyes, hair)". The eye, hair and shade models shipped in 0.12's `hirisplex` reference example;
+the skin one could not · *related* RM542 (the table), D17, D18
+
+**The gap, measured.** Walsh S et al., *Global skin colour prediction from DNA*, Hum Genet 2017;136:847-863
+(PMID 28500464, doi:10.1007/s00439-017-1808-5, CC BY) publishes in Table 2 one beta per variant per class for 36
+variants over five classes (very pale, pale, intermediate, dark, dark-black), and in Table 1 each variant's
+coefficient in the fitted glm. It publishes **no intercepts**: §"To describe the final model chosen, the α and β for
+each SNP were derived from the full set of 1423 individuals" states that they exist and prints only the β. Its two
+supplementary files (read 2026-12-15, openly served) are the sample breakdown and the Fitzpatrick scale, neither
+carrying parameters. Chaitanya 2018 (PMID 29753263) cites the model as "Walsh et al., in preparation" and its own
+supplements carry predicted probabilities only. The Erasmus MC webtool computes skin server-side and publishes
+nothing; its manual reserves all rights and names European patent EP2195448 (Google Patents: active to 2027-08-20).
+
+**Corrected 2026-12-15: the printed betas are not the model's own either.** Table 2's footnote says each class "is
+measured as Very Pale versus the rest, Pale versus the rest", and so on, and its caption says "binomial prediction
+categories": five separate one-against-the-rest fits, each with its own p-value. The prediction model is one
+multinomial logistic regression over five classes, which has four sets of coefficients against a reference class. So
+intercepts alone would not complete Table 2 (the reading D18 and this entry first gave); the whole parameter table is
+missing.
+
+**Why nothing here can close it.** The multinomial model cannot be evaluated without its own intercepts and
+coefficients, and no term in `model_terms.csv` may be invented. Fitting them to the webtool's answers would publish numbers no paper states, from a tool whose manual forbids reproduction,
+and against a database larger than any publication describes — so that route is refused, not merely unused.
+
+**The ask, and its gate.** The pm writes to the corresponding authors (walshsus@iupui.edu, m.kayser@erasmusmc.nl,
+the addresses the paper prints) for the final multinomial model's parameter table (the reference class, and for each
+other class its intercept and 36 coefficients, with the allele counted), with permission to carry it in an open module.
+The letter is the person's to approve and send. It unparks when they answer, or when any publication prints that table. Nothing
+in this repository can satisfy the gate on its own, which is why it is parked on an outside party rather than
+scheduled.
+
+**Closed (the person, 2026-12-19, D21).** The person read the candidates (BR-FDP-SKIN, VISAGE) and found none publishing its
+parameters openly: "Drop skin. No open Fitzpatrick model exists." The letter to the authors (desk #841) is no longer needed. In its
+place: "2013 Hart, Croat Med J 8-plex — last model update. This is the only open model, rules based. Formalize that instead", filed
+as RM587. The eye, hair and shade models of the `hirisplex` example are untouched.
+
+**Residuals** RM587.
 ## RM489 — no public reader lists the `ensembl` lane's records in a GRCh38 window, so a curator cannot search the snapshot by gene or region
 
 **SHIPPED 2026-12-10 on `0.12` (18006f34), cut 2026-12-16 as `v0.12.0` — a minor.**

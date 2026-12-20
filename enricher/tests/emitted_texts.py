@@ -829,6 +829,13 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("remote", ": pinned ", "test_remote_snapshots.py"),
     Text("remote", "could not be read; it attests no file", "test_remote_snapshots.py"),
     Text("remote", "the proxy's replies to one lookup state ", "test_remote_snapshots.py"),
+    Carried(
+        "resolver",
+        "point at a cache directory holding the parquet snapshot",
+        "test_resolver_unreadable_db.py",
+    ),
+    Carried("resolver", "no parquet snapshot", "test_resolver_unreadable_db.py"),
+    Text("resolver", "using the parquet snapshot", "test_resolver_unreadable_db.py"),
     Forwarded("resolver", "msg"),
     Forwarded("resolver", "msg"),
     Forwarded("resolver", "msg"),

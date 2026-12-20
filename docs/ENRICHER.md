@@ -3510,6 +3510,11 @@ every lap (`@a-set-that-silences-is-narrower-than-one-that-raises`, taken the ot
   `_view_over_parquet` over a `.duckdb` file or a `data/*.parquet` dir, `resolve_variants` (fill/expand/
   verify with the one-to-many `ORDER BY id, chrom, start, ref` expansion), and the public `lookup_loci`
   the enricher and (until 1.0) the compiler's deprecated path share so they never drift.
+  If DuckDB raises `IOException` when opening the cache's prebuilt `.duckdb`, the resolver uses the
+  parquet snapshot beside it and issues a Python warning with the file path and DuckDB's full message.
+  The default warning filter reports the same fallback once. Without parquet, the resolver raises
+  `EnsemblReferenceUnavailable` with the path and message, and `enrich` degrades on it as on a corrupt parquet. Passing the unreadable file directly also raises
+  that error and directs the caller to a cache directory holding the parquet snapshot.
 
   `resolver.variants_in_region(reference, chrom, start, end, *, limit=10_000)` reads an injected local
   `.duckdb` file or Ensembl cache directory. Pass a gene’s MANE span from `gene_spans.gene_span` or any
