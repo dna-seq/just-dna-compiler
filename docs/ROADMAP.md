@@ -2915,6 +2915,21 @@ the rsID-authored module's, the orphan warning gone, RM539's expected failure pa
 corrected derivation (Principle 3): the patch's derivation record declares it, and names the cell that moves. Rides the first patch
 after 0.12 if green at its cut, never holding it.
 
+**The reverse half, sized (the pm, 2026-12-20): split out, a minor, 0.13, carried as `proxy_loci` already is.** The lead
+found it has no carrier in the artifact, and refused the builder's private parquet footer metadata (invisible to a
+sweep, dropped by any parquet rewrite). Of the lead's three options, (a) a locus column on `studies.parquet` is the one
+the charter leaves: Principle 7 says a value that cannot survive the round trip means the artifact is missing a field,
+which rules out (c), leaving it dropped. And the precedent is exact: `studies.parquet.proxy_loci` (RM331) already
+carries a study's LD-proxy placement in `RESOLUTION_LOCUS_DTYPE`, and reverse already reads it as a carrier. (b), a
+manifest field, would put a per-row fact in the manifest beside a parquet that carries the same kind of fact per row,
+and add a field to `extra="forbid"` models for nothing the column cannot hold. So: one more carrier column beside
+`proxy_loci`, the same struct, filled from the injected table for the study's own variant cell when that cell is
+a key the variant tables do not carry, and read by reverse's carrier list. A new optional parquet column is
+minor-legal (P3) and priced near free (P9); every module with a `studies.parquet` recompiles to a new
+`artifact.digest` if the column is written on every one, which INTEGRATION_0_13 says. The patch lands the shared join;
+RM539's `study_only` case stays a strict expected failure until the new item ships. The lead files it as its own
+`RMn`, into 0.13's row.
+
 ## RM579 — beside the error for `resolution.csv` in two places, the compile also says no `resolution.csv` was injected
 
 **Severity** low · **Status** open — **a patch, decided** (RM539's residuals, the lead, 2026-12-19; sized by the pm the same day) · **Owner** compiler (`compiler/resolution_step.py`) · *related* RM539
