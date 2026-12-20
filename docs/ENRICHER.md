@@ -1494,7 +1494,7 @@ A subject carrying `rsid` **and** `chrom`/`start` needs no resolution, and until
 whole of what happened to it: the verbatim branch wrote the authored coordinate into `resolution.csv`
 under `source="authored"`, with no `ref`, no `alts`, and therefore no VRS id. Yet the same run had
 already looked the rsID up — the rsid↔coordinate check rides its rsIDs in the Ensembl cache batch —
-and the answer was discarded. Every CPIC-drafted `haplotypes.csv` has this shape (`allele_definitions`
+and the answer was discarded. Older CPIC drafts have rows of this shape in `haplotypes.csv` (`allele_definitions`
 gives an rsID, a position and, since the `gene.chr` join, a chromosome), so every such module compiled
 with *"VRS allele identity covers 0/N"* and nothing the author could do about it, and the compiler's
 `_verify` compared the module against a photocopy of itself.
@@ -1503,7 +1503,7 @@ Now such a row takes the forward branch **when the reference knows its rsID**: t
 same allele-aware filter and the same PAR rule, and are recorded with the link's `source`, `ref` and
 `alts`, so a VRS id mints and the compiler holds two *independent* values. The authored coordinate is
 untouched — it is the row's identity, the compiler keeps it, and its positional fill only completes
-the cells the author left empty (`ref`, for the CPIC shape). Where the two disagree, that is the
+the cells the author left empty (`ref` on those older CPIC rows). Where the two disagree, that is the
 finding: `rsid_coordinate_agreement` records it here, and `resolve_from_table._verify` warns in
 `best_effort` and refuses in `strict`, exactly as the mishap matrix already said for an authored
 coordinate that contradicts the table. Three cases still write the authored row: an rsID the snapshot
@@ -3882,7 +3882,14 @@ recomputes the same wrong id and reports it *verified*.
 evidence that something upstream is wrong and silence a problem the author needs to decide about.
 
 Rows with no coordinate, and rows whose `ref` is not plain ACGT (a symbolic allele, RM5), are not
-checked — abstaining beats inventing a verdict. Reads are cached by `(accession, start, end)`, so a
+checked — abstaining beats inventing a verdict. A row with a coordinate and no `ref` is outside
+`subjects` too. `RefCheck.missing_ref_keys` keeps one variant key per such row in input order.
+`RefCheck.missing_ref_count` gives the total. The `reference_allele` record's `detail` gives that
+total and a few examples separately from failed reads. A symbolic `ref` does not count as missing.
+If every located row has an empty `ref`, the check reports `nothing_to_check` and says that
+nothing was compared. An unsupported assembly still takes precedence.
+
+Reads are cached by `(accession, start, end)`, so a
 module asking about one locus repeatedly costs one round trip, and the same `SequenceProxy` is shared
 with indel minting so a run builds one proxy in total (or none, when the caller passes one, RM404).
 Parallel runs may share one proxy. Callers that need the same reference build wait for its result.
@@ -6846,7 +6853,8 @@ draft measured that reason. If neither a selected role nor an XML digest establi
 were checked, `assertion_method_only` is `None`. With no table, a failed read or no selection to
 ask about, `withheld` is empty and `ClinVarDraftResult.unjudged_links` is `None`.
 
-`unjudged_links` counts the links kept at the role filter because their role was unknown.
+The “kept unjudged” warning and `unjudged_links` count the same links at the role filter,
+before ranking and the PMID check. Their role was unknown.
 They can supply study rows. The cap and PMID check still apply to them, so do not add this count
 to the sum of drafted and withheld links. The counts describe the selection on each run, including
 a dry run or a repeat draft where the rows are already present.
@@ -7138,6 +7146,15 @@ separate step.
 - **2 rps**, enforced by the shared `net.PacingGate` on an injectable clock. The unfiltered `/alleles`
   collection is ~25 MB and silently ignores a `geneSymbol` parameter it does not define; use
   `/genes/{symbol}`.
+- **A new single-base `haplotypes.csv` row takes its `ref` from CPIC (RM595).** Before applying
+  `--allele`, the drafter looks for the one allele that states a value at every site in the
+  gene's definitions. For CYP2C19 that allele is `*38`. If none qualifies or several do, the
+  drafter leaves `ref` empty across the gene and warns once with the reason. Otherwise it copies
+  each unambiguous single A, C, G or T from that allele to new single-base rows at the same site,
+  even offline. Conflicting or multi-base statements supply no base. The sequence remains an
+  independent check. A coordinate-only key includes the base where supplied. An rsID still takes
+  precedence. Appending leaves older rows and their keys alone, so replace those rows with a
+  fresh draft to pick up the base.
 - **CPIC `variantallele` carries two shapes that are not plain bases, and they are different
   findings.** IUPAC ambiguity codes (`R` at CYP2C19 `*2`, `Y` at `*4`) are an *uncertainty CPIC
   recorded* — expanding `R` would invent two defining variants where CPIC recorded one — and will never
@@ -7188,9 +7205,10 @@ separate step.
   diplotype rows, 73% `Indeterminate`: faithful, and unreadable. `--allele` takes the set the consumer's
   caller can actually emit (*n* alleles is *n(n+1)/2* pairs, so six make 21 diplotypes) and applies it to
   **all three** tables at once, because a module that names an allele it never defines is what
-  `_cross_validate_haplotype_definitions` exists to warn about. `*1` is always kept — it is defined by
-  carrying no variants, so it costs nothing, and without it `*1/*2` could not be drafted; so is CPIC's
-  `Reference` where it publishes one, and a name is matched as CPIC spells it or as it is written. An unknown
+  `_cross_validate_haplotype_definitions` exists to warn about. The filter always keeps `*1` so that
+  `*1/*2` can be drafted. This keeps any sites `*1` states, including its variant in CYP2C19.
+  The filter also keeps CPIC's `Reference` where published, and matches a name as CPIC spells it
+  or as it is written. An unknown
   allele refuses with the list CPIC publishes; the flag needs a single `--gene`, since `*2` in CYP2C9 and
   `*2` in CYP2C19 are different alleles.
 - **CPIC activity scores are inequality strings** (`"≥3.0"`, `"n/a"`), not numbers, so they do not drop

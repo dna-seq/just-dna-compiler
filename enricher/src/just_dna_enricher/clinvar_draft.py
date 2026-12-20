@@ -1133,8 +1133,8 @@ def draft_gene_panel(
                         "`just-dna-enricher clinvar citations --vcv-xml PATH` or `--download-vcv-xml`."
                     )
             warnings.append(
-                f"{draft.unjudged} citation link(s) kept unjudged: the citations table gives them no "
-                f"assertion-method role, so they were ranked and drafted as before RM495.{provenance}"
+                f"{draft.unjudged} citation link(s) kept unjudged at the role filter, before ranking "
+                f"and the PMID check. The citations table gives them no assertion-method role.{provenance}"
             )
         broad = _broad_citations(draft.rows, breadth)
         if broad:
