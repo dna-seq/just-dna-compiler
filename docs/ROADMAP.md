@@ -3615,7 +3615,7 @@ a value with no word. It is a minor because it adds a warning code, the same gro
 
 ## RM606 — the `gwas` pass fails a whole run when one 500-row page outlasts its 30 s timeout, and writes nothing for the subjects it already fetched
 
-**Severity** high · **Status** open — **a patch, decided** (found by the pm's D23 probe, 2026-12-20; sized by the pm the same day) · **Owner** enricher (`gwas.GwasCatalogClient`, `gwas.enrich_gwas`) · *related* RM428, RM354, `@client-exception-contract`, `@enrich-is-a-transaction`
+**Severity** high · **Status** open — **a patch, decided** (found by the pm's D23 probe, 2026-12-20; sized by the pm the same day); **its minor half, `GwasResult.unanswered`, in 0.13** (the pm, 2026-12-20, on the lead's question) · **Owner** enricher (`gwas.GwasCatalogClient`, `gwas.enrich_gwas`) · *related* RM428, RM354, `@client-exception-contract`, `@enrich-is-a-transaction`
 
 **What was seen.** On 2026-12-20 a 500-row page of `/gwas/rest/api/v2/associations?rs_id=rs10455872` took 33 s, three
 times running, against `GwasCatalogClient`'s 30 s timeout. `just-dna-enricher gwas` on the `longevity_studies`
@@ -3638,6 +3638,12 @@ code, a timeout on any subject discards the subjects already fetched, since noth
 
 **Tests.** A stub transport whose page outlasts the timeout once: the subject is answered on the retry. One that always
 outlasts it: the subject is named as not asked, and the others are written.
+
+**The field is the minor half (the pm, 2026-12-20, on the lead's question 653352581).** The build named the timed-out
+rsIDs in a new public `GwasResult.unanswered: list[str]`, the shape of `FrequencyResult.unanswered`. RELEASE_CYCLE's
+patch rule names a new field as minor scope that never lands on `main`, and the sibling field itself shipped in a minor
+(RM361, v0.8.0). So 0.12.1 ships the patch with the warning (total and examples) and the CLI's separate count, and the
+field goes to 0.13, same name and shape as the sibling.
 
 ## RM607 — an offline GWAS Catalog lane: the `gwas` pass answers from a stated release under `--offline` (D23)
 
@@ -3833,7 +3839,7 @@ is how the two lookups drifted apart here.
 
 ## RM613 — a host's skip keeps a `ran` record from an uploaded `verification.json`, so a host's attested document carries a check it never ran
 
-**Severity** medium · **Status** open — **a minor, proposed** (S227, just-dna-registry, 2026-12-20, found while it integrates 0.12.0 on its branch `0.39`, so D24 places it if the pm sizes it a minor) · **Owner** format (`verification.merge_records`) + enricher (`verification.record_verification`, `enrich()`) · *related* RM72, RM423, RM424, RM284, RM527, RM586
+**Severity** medium · **Status** open — **a minor, 0.13, candidate 4** (S227, just-dna-registry, 2026-12-20, found while it integrates 0.12.0 on its branch `0.39`; sized by the pm 2026-12-20 under D24; candidate 3 parked) · **Owner** format (`verification.merge_records`) + enricher (`verification.record_verification`, `enrich()`) · *related* RM72, RM423, RM424, RM284, RM527, RM586
 
 **The gap.** RM72 lets a skip keep an earlier `ran` record while the document's binding still holds. For an author that
 earlier record is their own run. A host that enriches an uploaded module cannot tell its own earlier run from a
@@ -3896,6 +3902,18 @@ not, for every check it puts, which held on this module and is not shown for eve
 the case out of `0.39`; a registry patch presents a check record as the publisher's word unless its run wrote it,
 never strips an upload, and marking which records its run wrote is a later registry minor, by the workaround or by
 this item's pick. So D24's gate on 0.13 does not wait on RM613.
+
+**Sized by the pm (2026-12-20): 0.13, candidate 4; candidate 3 parked.** S227 came from the registry's integration of
+0.12.0, so D24 puts it in 0.13. `EnrichmentResult` returns the records this run wrote, skip or not, for every check it
+put; the host's question (which records did my run write) is answered without the set-aside dance, and the RM72 merge
+an author relies on is untouched. It is exactly what the registry's patch needs to present the rest as the
+publisher's word. A test runs both of this entry's arms and asserts the run's own records, set-equal, against the
+merged document's. Why not 3 now: it breaks every 0.12 reader of a document carrying the field (`extra="forbid"`),
+and its meaning is relative to the last write, so an author's own re-run would publish their earlier answer as
+carried. Why not 1, 2 or 5: each discards the author's real answers wherever a host skips (1, 2), or closes one skip
+reason of four (5). **Candidate 3 unparks when** a reader of a compiled manifest it did not enrich (the lite app, a
+registry page) asks to tell carried records from attested ones; then the field's old-reader cost goes to that
+minor's interview.
 
 **Patch half, shipped with the answer to S227:** ENRICHER.md states that a host enriching over a document it did not
 write keeps that document's records of every check its run skips, and gives the first workaround above.
