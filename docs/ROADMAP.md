@@ -2678,7 +2678,7 @@ a lane ships.
 
 ## RM560 — after one edited cell on a drafted table, a cross-check counts every row still as drafted as an independent comparison
 
-**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S205; the pm sizes it)
+**Severity** medium · **Status** open — **a minor, 0.13, decided** for its minor half (proposed by triage 2026-12-15, from S205; sized by the pm 2026-12-15, below)
 · **Owner** enricher (`drafting.drafted_unchanged` and its three callers: `clinical.tautology_reason`,
 `clinpgx.enrich_clinpgx`, `pgx`'s CPIC leg) · **Motivating case** S205 in CONSUMER_SUGGESTIONS_HISTORY.md
 (just-module-creator, 2026-12-15, its finding F228) · *related* RM73 (the digest), RM123 (a record that cannot say what
@@ -2726,7 +2726,7 @@ counts off the record, offline.
 
 ## RM561 — the MITOMAP-miss drafter tells an author to rebuild a lane "if yours predates 2026-09-27", and no surface states when theirs was built
 
-**Severity** low · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S206; the pm sizes it)
+**Severity** low · **Status** open — **a minor, 0.13, decided** for its minor half (proposed by triage 2026-12-15, from S206; sized by the pm 2026-12-15, below)
 · **Owner** enricher (`mitomap_draft`'s indel note, the `mitomap_miss` lane, `caches.LaneStatus`) · **Motivating
 case** S206 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15) · *related* RM273 (the fix the note
 dates), RM182 and RM303 (a lane printing a blank release)
@@ -2765,7 +2765,7 @@ from the current lane says nothing to rebuild. A test reads both from recorded `
 
 ## RM562 — `append_partial_rows` reports a batch's own repeated key as `already_present` and drops its cells unread
 
-**Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S207; the pm sizes it)
+**Severity** medium · **Status** open — **a minor, 0.13, decided** for its minor half (proposed by triage 2026-12-15, from S207; sized by the pm 2026-12-15, below)
 · **Owner** compiler (`draft.append_partial_rows`) and enricher (`civic_draft`) · **Motivating case** S207 in
 CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F252) · *related* `@match-on-is-per-batch`,
 `@multiplicity-is-a-finding`, S41 (ClinVar's own collapse, repaired provider-side)
