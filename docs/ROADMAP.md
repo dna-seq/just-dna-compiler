@@ -3282,15 +3282,6 @@ Candidate (2) is refused: it reads a convention off a name, which TABLES.md's `*
 candidate 3 feeds it on new drafts; RM596 is what reaches modules drafted before RM595. A site RM593 leaves null still
 hides a collision, and RM593's finding is what names that site.
 
-**Built (2026-12-20, on the `0.13` branch).** Both concordance legs, the CIViC
-`published_refutation` detail, `assertions` and the `enrich` clinical-significance summary
-now give the failed path and the operating system's reason. ClinVar's leg and `assertions`
-also distinguish an absent snapshot from one that would not answer. No state, skip key
-or query changed. The separate CIViC comparison log still sees only a missing reference.
-
-**Residuals** RM591 (the CIViC refutation check's info log still says “no snapshot provisioned
-this run” after a failed inspection).
-
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

@@ -70,6 +70,15 @@ carry until RM509 lands. It is wording and one record's detail over outcomes alr
 own class. Built after RM584 and RM586; if it is unbuilt when 0.13's build round ends, it moves to the next fix minor
 whole, not in parts.
 
+**Built (2026-12-20, on the `0.13` branch).** Both concordance legs, the CIViC
+`published_refutation` detail, `assertions` and the `enrich` clinical-significance summary
+now give the failed path and the operating system's reason. ClinVar's leg and `assertions`
+also distinguish an absent snapshot from one that would not answer. No state, skip key
+or query changed. The separate CIViC comparison log still sees only a missing reference.
+
+**Residuals** RM591 (the CIViC refutation check's info log still says “no snapshot provisioned
+this run” after a failed inspection).
+
 ## RM584 — strict's unplaced refusal prescribes a cache or no-strict for every unplaced row, one enrich rejected on its alleles included
 
 **SHIPPED, cut 2026-12-20 as `v0.12.0`.** Built on the `0.13` branch and taken into the 0.12.0 re-cut under D22.
