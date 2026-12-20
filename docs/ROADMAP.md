@@ -3837,6 +3837,16 @@ directory) is answered on the result. Rejected: `lane_dir(lane)`. It would be a 
 beside `lane_status`'s `looked_in`, and a host pairing it with `verify_lane` would rebuild the command by hand, which
 is how the two lookups drifted apart here.
 
+**Built (2026-12-20, on the `main` branch).** The patch half shares the unnamed lookup with status.
+For each selected lane, `lane.inspect()` loads `.env` before `_ladder_dir(lane, named=False)` reads
+the override. Taking the full status would read `release.json` into memory before verify streams it.
+`verify_lane` documents the directory. The CLI tests check a snapshot named only
+in `.env` and compare verify in a fresh process with verify after status. Status keeps its
+`.env` lookup. This patch adds no public call.
+
+**Residuals** to file: RM612's minor half remains open in 0.13. Add a public `verify_lanes(names)`
+that returns the directory read for each lane and have `cache verify` call it.
+
 ## RM613 — a host's skip keeps a `ran` record from an uploaded `verification.json`, so a host's attested document carries a check it never ran
 
 **Severity** medium · **Status** open — **a minor, 0.13, candidate 4** (S227, just-dna-registry, 2026-12-20, found while it integrates 0.12.0 on its branch `0.39`; sized by the pm 2026-12-20 under D24; candidate 3 parked) · **Owner** format (`verification.merge_records`) + enricher (`verification.record_verification`, `enrich()`) · *related* RM72, RM423, RM424, RM284, RM527, RM586

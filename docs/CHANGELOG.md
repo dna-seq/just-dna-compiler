@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-20 — RM612: `cache verify` finds the same directory as `cache status` (a patch, for the first patch after 0.12.0)
+
+When only the nearest `.env` named a lane's directory, `cache verify` could check an empty
+default directory, report `absent` and exit 0. It now checks the directory `cache status`
+reports, even when verify runs first.
+
 ## 2026-12-20 — RM590: validation and compilation distinguish a header-only `resolution.csv` from a missing file (a patch, for the first patch after 0.12.0)
 
 When `resolution.csv` contains only a header, `validate` and `compile` now say that the last run of
