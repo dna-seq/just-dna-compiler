@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 01:18 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 01:41 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -47,12 +47,15 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM558 and RM506 merged into `0.13`** (RM506: e6721021, its tree identical to the accepted one: 10696 passed, every gate green),
     pushed; CI by hand, run 50563198190. Worktree `013-rm541` unlocked. The cut owes DERIVATION_RECORDS for RM506 (a re-derive moves
     `resolution.csv` for a module citing one of the 58,823) and RELEASE_RECORDS for RM557's four example manifests.
-  - **RM509 building on Codex** (started 2026-12-20 ~01:10 UTC): worktree `.worktrees/013-rm509` (branch `build/013-rm509`, locked),
-    brief `data/interim/lead/briefs/rm509-item.md` (copy in the safety folder), OUT
-    `/tmp/claude-1000/s/086964216575/scratchpad/rm509-out` (also in WT/data/interim/codex-out; the `builds` watcher says its end).
-    Then: read the diff against the brief's site table (every broad `except` around a resolve, the guard's allowlist reasons),
-    check the guard was shown red, `codex-build.sh accept 013-rm509`, `.claude/compare-builds.py` (no example should move), land.
-    It is the last item of 0.13's order; after it, the 0.13 cut waits on 0.12.0's publish and the patch landings.
+  - **RM509 built and reviewed, acceptance running** (started 2026-12-20 ~01:35 UTC; `codex-build.sh accept-wait 013-rm509`;
+    the `builds` watcher says its end). Worktree `.worktrees/013-rm509` (branch `build/013-rm509`, locked), UNCOMMITTED: Codex's 35
+    files plus the lead's fix to `cli/mitomap_commands.py` (an uninspectable parent of `mitomap miss` raised; now exit 2 with the
+    reason) and its test in `test_unreadable_lane.py` (red on the old code, shown). Handler order checked at the five provisioning
+    sites. Residuals filed as RM589 on `main` (a6f4e235), the entry points at it. Green → `.claude/compare-builds.py` (no example
+    should move), then `land-build.sh .worktrees/013-rm509 .worktrees/013 MSG <paths>`, merge `main`'s documents into `0.13` (RM589's
+    entry), push `0.13` after CI run 50563198190 ends, CI by hand.
+  - **Next for 0.13 after RM509** (the pm, 653017469): RM584 and RM586 (sized into 0.13), RM589 when the pm sizes it. 0.13 closes on
+    what is built when the round ends, not on a count.
   - **The watcher `builds` (`.claude/watch-builds.sh`, 775aa850) says each Codex build's and acceptance's end**; it starts once the
     watchdog restarts on the changed seat table (it says so as a `seat table:` line).
 - **D21 written** (f636781a): skin model dropped, RM567 closed as superseded by RM587 (Hart 2013, the pm sizes it); pm told desk #841 is moot.
