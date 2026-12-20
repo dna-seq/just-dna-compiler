@@ -3282,6 +3282,27 @@ Candidate (2) is refused: it reads a convention off a name, which TABLES.md's `*
 candidate 3 feeds it on new drafts; RM596 is what reaches modules drafted before RM595. A site RM593 leaves null still
 hides a collision, and RM593's finding is what names that site.
 
+## RM597 — a full `--rederive` retires a licence row that only a kept `resolution.csv` row's `authority` names
+
+**Severity** low · **Status** open — **a patch, decided, the next on `main`** (RM569's residual, item (2) of its build note; homed by the pm 2026-12-20 on the lead's ask) · **Owner** enricher (`enrich/orchestration.py`, the licence rows a full run writes and retires) · *related* RM569 (the kept rows this strands), RM572 (its item (1)), `@write-the-sourcerow`
+
+**The defect, as RM569's build recorded it.** Since RM569 a plain `enrich` and a `--rederive` keep a `resolution.csv` row
+for a variant no table names when its `authority` is `manual` (`_leftovers`): it joins the table at the write and is in
+none of the run's checks, counts, ids or licence rows. A full `--rederive` retires its own licence rows that no committed
+row names (`@write-the-sourcerow`, "a run that answered every row retires its own licence row no committed row names").
+It reads the names off the rows it wrote, never off a kept one, so a source that only a kept row's `authority` names
+loses its `sources.csv` row while the kept row still cites it.
+
+**The repair.** The retirement asks the table as committed, kept rows included, never the run's own rows alone: a source a
+kept row names keeps its licence row. Nothing else of RM569's decision moves (a kept row stays outside the run's checks
+and counts). No authored surface changes; `sources.csv` keeps a row it lost before, which is the declared correction.
+
+**Not decided here:** whether the kept row's `authority` should reach the compile's licence gate at all is RM569's closed
+call; this item only stops the enricher contradicting the table it commits.
+
+**Tests.** Reproduce first: a module with one `manual` row whose source no other row names, `enrich --rederive`
+offline; the licence row survives and the table and `sources.csv` agree. Red on the old code.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
@@ -3368,35 +3389,6 @@ release is assembled.
 Version-axis note: `schema_version` is `"1.0"` while the packages are `0.x` (now `0.5.0`). At `1.0`,
 either align them or document explicitly that they track different things (wire format vs. package
 release).
-
-### RM512's 1.0 switch — an ambiguous rsID outside `variants.csv` becomes a `strict` refusal
-
-**Severity** low · **Status** queued for 1.0 — **filed 2026-12-16 by the pm** · **Owner** compiler (`resolution._ambiguous_findings`) · *related* RM512, RM502
-
-From 0.12 the other subject tables warn (`rsid_ambiguous`) in both modes, because 0.11 accepts them under `strict` (Principle 3). At 1.0
-`strict` refuses them as it refuses `variants.csv`. **Upgrade line:** the remedy `variants.csv`'s refusal already names.
-
-### RM576's 1.0 switch — a lengthless structural allele in `model_terms.csv` becomes a refusal
-
-**Severity** low · **Status** queued for 1.0 — **filed 2026-12-16 by the pm** · **Owner** compiler (`allele_checks`) · *related* RM576, RM542
-
-The first patch after 0.12 warns about the row in both modes, because 0.12.0 accepts it (Principle 3). At 1.0 it is refused in both, as
-the same token in `haplotypes.csv` is already. The switch is emptying `_SYMBOLIC_KEPT_UNTIL_1_0`. It takes the other two reasons with it (a name
-outside the five types in `alts`, a symbolic `ref`), which 0.12.0 accepts as well. **Upgrade line:** write the length inside the token (`<DEL:1500>`), or spell the
-allele out.
-
-### RM543's 1.0 switch — a duplicate that differs only in spelling becomes a `strict` refusal (D9)
-
-**Severity** medium · **Status** queued for 1.0 — **filed 2026-12-14 by the lead** under the person's D9 ·
-**Owner** compiler · *related* RM543, D5, D6, D9
-
-From 0.12, two rows of a table older than 0.8 (`allele_function.csv`, `diplotypes.csv`, `pharm_variants.csv`,
-`haplotypes.csv`, `pgs.csv`, `sources.csv`, the concordance records, `overrides.csv`) that are one key spelled two
-ways compile with the warning `duplicate_row_by_spelling`, whose text promises that from 1.0 it is a compile refusal
-under `strict`. At 1.0 the duplicate check keys every table canonically (`compiler.tables.key_is_canonical` true for
-all), the warning becomes that refusal under `strict` (D9: "warn that in 1.0 it will be compile denial in strict";
-under `best_effort` it stays a warning unless 1.0 decides otherwise), and the code moves to `RETIRED_WARNING_CODES`
-if nothing emits it any more. Upgrade line (RM52): keep one of the two rows, or make them differ in a key column.
 
 ### RM135 — `ProvenanceItem.outranks` is superseded by the overlay, and one of them has to go
 
