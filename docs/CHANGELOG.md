@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-16 — RM344: an Ensembl cache serves parquet when DuckDB cannot open its database (a patch, for the first patch after 0.12.0)
+
+An Ensembl cache directory can now answer from its parquet snapshot when DuckDB raises `IOException`
+opening `ensembl_variations.duckdb`. The resolver warns once by default, naming the file and quoting
+DuckDB's full message. Without parquet it raises `EnsemblReferenceUnavailable`
+with the same diagnosis, so an `enrich` run says the cache could not be asked and carries on. Passing
+the database file directly raises the same type, with the remedy of pointing at a cache directory
+holding the parquet snapshot.
+
 ## 2026-12-19 — S219: a cache lane's `terms` is documented as the gate, not the licence (docs only)
 
 `docs/CACHE_SURFACE.md`'s field table said `terms` drives the `declared_use` gate and did not say what `None` there means; a
