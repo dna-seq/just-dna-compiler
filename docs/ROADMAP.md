@@ -3498,7 +3498,7 @@ whose studies all name variants a variant table carries is measured before and a
 
 ## RM605 — a site whose study rows state two `effect_unit`s gets a null unit in `weights.parquet`, and nothing in the build says so
 
-**Severity** medium · **Status** open — **a minor, proposed** (S223, just-dna-curation, 2026-12-20; a new member of `VALID_WARNING_CODES`; the pm sizes it) · **Owner** compiler (`parquets._locus_study_facts`; the code in format's `vocab`) · *related* RM332 (the unanimity rule this reports on), RM578 (the other way a unit goes null), RM604, `@warning-code-names-the-finding`, `@parity-by-check`, `@lap-stable-means-a-property-of-the-module`
+**Severity** medium · **Status** open — **a minor, 0.13, decided: one new code, units compared with whitespace collapsed and case kept** (S223, just-dna-curation, 2026-12-20; a new member of `VALID_WARNING_CODES`; sized by the pm the same day) · **Owner** compiler (`parquets._locus_study_facts`; the code in format's `vocab`) · *related* RM332 (the unanimity rule this reports on), RM578 (the other way a unit goes null), RM604, `@warning-code-names-the-finding`, `@parity-by-check`, `@lap-stable-means-a-property-of-the-module`
 
 **The defect.** `weights.parquet`'s `effect_unit` is the unit every supporting study row that states one agrees on, and
 null when two disagree (RM332, PT2 §3 item 17's unanimity default, never a guess). The rule is right and stays. What is
@@ -3561,6 +3561,24 @@ too (`@parity-by-check`), and lap-stable: a property of the module, fired on eve
 study, and the one field that would have stated a variant's unit directly, `VariantRow.effect_unit`, was cut by the
 maintainer on 2026-11-04 before 0.8 (RM332). The reporter offered to ask for it separately; until they do, the warning's
 text must not point at a mechanism that does not exist.
+
+**Sized (the pm, 2026-12-20): a minor, 0.13, one code, (b) for whitespace only.** It is a fix: the unanimity rule loses
+a value with no word. It is a minor because it adds a warning code, the same ground as RM593 in 0.13.
+
+- **The unanimity rule compares units with whitespace normalized** (D5: anything compared is compared in canonical form).
+  That means leading and trailing whitespace stripped and any run of Unicode whitespace, U+2009 included, made one
+  space. **Case is never folded.** A unit is case-sensitive (`mU/l` and `MU/l` differ by a factor of 10⁹), so a pair
+  differing in case is a real disagreement, and the warning quotes both strings. When the stating rows agree only
+  after normalizing, the column carries the first stating row's own spelling in authored row order. That is
+  deterministic, because the order is preserved, and it stays verbatim as RM332 asks. This is a corrected derivation
+  (P3) on any module with such a pair: `effect_unit` moves from null, declared in the release's derivation record.
+- **One code** for what is left, a real disagreement. After the normalization above its remediation is one: make the
+  rows agree, or accept the null. So (c)'s two codes would split on a heuristic for nothing (`@warning-code-names-the-finding`).
+- **The list lives in the warning only:** the site count, then the first few sites with their unit strings quoted,
+  `(+N more)`. No manifest field, which would add a member to an `extra="forbid"` model for what `studies.parquet`
+  already answers. The query over `studies.parquet` goes in COMPILER.md's warning catalogue beside the code.
+- The warning claims only the second cause. A site with no stating row, or one the study join never reached (RM578's
+  shared join, landing in the patch), raises nothing from this check. A test covers each of the three causes.
 
 # Not format scope
 
