@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 01:09 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 01:16 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -94,9 +94,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   arguments and the guard tests (5ced6eea).
 - **From the retro of 2026-12-19 ([desk #898](https://github.com/fogbank-isles/desk/issues/898), findings only), `unattended`, mine:**
   (a) done (e7ee5f65); (b) done (3584361b, `cut-release.py coverage X.Y.Z`); it found **0.12's note missing eight
-  patch entries** (RM520, RM532, RM538, RM540, RM558 r1, RM559 r1, RM564, RM566 r1): name or exempt each in
-  INTEGRATION_0_12 before 0.12.0's GitHub release notes, `unattended`; (c) a pin-move check that says
-  whether a kit release touches this repository, about 30 min; (d) done: kit [#1380](https://github.com/winternewt/agent-seat-blueprints/issues/1380). Habits taken: a decision the person states is written
+  patch entries**, now named (be0d712e, coverage 28 of 28); (c) the vendored triage tools declared under `[pin.vendored]`
+  (a1844bef), so a pin move says their drift; the per-repository impact report is the kit's, filed as
+  [kit #1381](https://github.com/winternewt/agent-seat-blueprints/issues/1381); (d) done: kit [#1380](https://github.com/winternewt/agent-seat-blueprints/issues/1380). Habits taken: a decision the person states is written
   to DECISIONS in the same turn, only its open part asked; notes and handoff current before a step the classifier may stop.
 - **#787 done 2026-12-19** (54cf9790): `.claude/publish.sh gates WT DIST`, then `check`/`publish VERSION DIST COMMIT`. Its `gates` step and a real upload first run at the first D3 publish.
 - Done 2026-12-16 (#831, #845, #705): `.claude/file-item.py` (files an `RMn` whole), `codex-build.sh accept` detached with `accept-wait` and `probe`,
