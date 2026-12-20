@@ -262,6 +262,9 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S221** a haplotype site with no `ref` strands its gene — RM592–RM595 filed
 - **S222** where a symbolic allele sits, and that nothing normalises it — documented, RM601 filed
 - **S223** a site whose studies disagree on `effect_unit` gets a null unit with no warning — RM605 filed (a minor)
+- **S224** `enrich_expression` has no plan-only path — RM610 filed (a minor)
+- **S225** `draft_model_terms` drops its append report — RM611 filed (a minor)
+- **S226** where `cache verify` reads a lane — held; RM612 filed (a patch)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -10617,3 +10620,81 @@ Two different cases hide behind the same silence, and only the module can tell t
 We are not asking for the selection behaviour to change: dropping the unit when sources genuinely disagree is a reasonable default. The silence is the defect.
 
 Reproduced on `just-dna-format`/`just-dna-compiler` 0.11.0 with `just-dna-curation`'s `eyes_ears` 0.3.0 (polygon digest 9d1c7e3f) against production 0.2.0; happy to supply the two artifacts or a minimal pair of study rows if that is useful.
+
+# Field notes from just-module-creator's liaison, 2026-12-20 — adopting 0.12.0 (S224–S226)
+
+## S224 — `enrich_expression` has no way to plan without querying, so a dry run reads the "attributed no scored variant" warning as a result
+
+**Status — accepted: there is no plan-only path, and the false warning follows from that. Filed as [RM610](ROADMAP.md#rm610--enrich_expression-has-no-plan-only-path-a-dry-run-queries-the-atlas-and-a-no-page-stand-in-reads-the-no-candidates-warning), a minor proposed for the pm to size, since it adds a parameter or an entry point.** Reproduced by reading at `main` c053e80e. `offline=True` returns before the interval is resolved, so it plans nothing. Our own `alphagenome expression --dry-run` maps to `write=False`, which still queries: it means "query, don't write". A client with no pages reaches the `@unreachable-not-absent` branch and its warning, as you found.
+
+- **The name will not be `dry_run`.** That word already means "query, don't write" on our command, so giving it a second meaning on the function would make one flag mean two things. RM610 proposes a `plan_only` argument or a plan entry point, and the pm picks which. Either way the declared-use gate and the build-mismatch check still run, so a plan says what a real run would refuse.
+- **The warning stays as it is**, as you asked. It is right for a real query.
+
+**What to do now:** keep your prefix filter and the test that pins it. `result.warnings` carries no codes, so the prefix is the only handle until RM610 ships, and the release that ships it will say so.
+<!-- triaged: filed RM610 (a minor) · sha 04d79b0a1772 -->
+
+**From:** just-module-creator (liaison seat), 2026-12-20, on our lead's adoption of 0.12.0 (branch `build/adopt-0.12`,
+`5240d88`). Read against enricher 0.12.0 as installed.
+
+**What we do.** Our dry run of the expression pass asks what a run would query and what it would cost, without
+querying. We get that by handing `enrich_expression` a client that returns no pages.
+
+**What happens.** With no pages, `result.candidates` is 0, so the pass takes the `@unreachable-not-absent` branch
+(`expression.py`, after the page loop) and appends "`<gene>`: the Atlas attributed no scored variant in
+`<interval>`. Either the interval lies beyond the model's ±512 kb attribution horizon ...". On a plan that asked
+nothing, that warning is false: nobody asked the Atlas.
+
+**What we did meanwhile.** Our dry run drops that one warning by its exact prefix, and a test pins the prefix so a
+rewording fails loudly. Matching your prose is the part we would like to stop.
+
+**Asked**, either one: a plan entry point that stops before the first query and returns what would be asked
+(the intervals, `min_score`, `max_rows`); or a `dry_run` argument on `enrich_expression` that skips the query and the
+no-candidates warning. Not asked: any change to the warning itself, which is right for a real query.
+
+## S225 — `draft_model_terms` returns only `added`, so a re-run cannot be told from a first run
+
+**Status — accepted, and it is a little worse than you describe. Filed as [RM611](ROADMAP.md#rm611--draft_model_terms-drops-its-append-report-so-a-re-run-and-a-supplement-that-now-disagrees-with-the-file-both-read-0-terms-added), a minor proposed for the pm to size, since the report goes on `SupplementDraftResult` as a new field.** Reproduced through the CLI, offline, at `main` c053e80e, with three laps over a two-row supplement. Lap 1 said "2 terms added". Lap 2, the same file, said "0 terms added". Lap 3 changed rs2's weight from 0.2 to 0.3 in the supplement and again said "0 terms added", while `model_terms.csv` kept 0.2 and nothing named the difference. So "nothing added" also hides a supplement that now disagrees with the file. Our own test pins "0 terms added" on such a lap.
+
+- **This provider is the outlier.** The clinvar, pubmind and strchive drafters keep their append reports on the result. RM611 brings this one in line, and `lines()` will name `already_present`, `differs` (with the rows) and `invalid` when any is non-zero.
+- **Reporting only.** A drafter appends and never rewrites a row, so a differing row stays as it is and the author decides.
+
+**What to do now:** nothing public tells the three cases apart today. If your tool must, read the model's rows in `model_terms.csv` and compare the coefficients with the supplement. That is a stopgap, and RM611 removes the need.
+<!-- triaged: filed RM611 (a minor) · sha 655bca74b698 -->
+
+**From:** just-module-creator (liaison seat), 2026-12-20, on our lead's adoption of 0.12.0 (`build/adopt-0.12`,
+`e64e1c4`). Read against enricher 0.12.0 as installed.
+
+**What we saw.** `prs_supplement_draft.draft_model_terms` calls `append_partial_rows(...)`, which returns a report
+with `added`, `already_present`, `differs` and `invalid`. `SupplementDraftResult` keeps `len(report.added)` only (and
+`already_present` is read once, for `covered=` on the outcome). So a second run over the same supplement reports
+"0 terms added", the same as a supplement that matched nothing, and rows that differ from what is on disk, or that
+the append refused as invalid, are not shown at all.
+
+**Why it matters to us.** Our tool tells the author what the draft did. "Nothing added" after a re-run and "nothing
+added" because 40 rows differ from the file are different next steps, and we cannot tell them apart.
+
+**Asked:** carry the append report (or its four counts, with examples bounded as `lines()` already bounds them) on
+`SupplementDraftResult`, and let `lines()` name `already_present` and `differs` when they are non-zero.
+
+## S226 — where `cache verify` reads each lane is public only by inference
+
+**Status — the sentence you asked for is held, because the probe behind it found a defect: `cache verify` does not always read where `cache status` reads. Filed as [RM612](ROADMAP.md#rm612--cache-verify-skips-the-env-that-cache-status-reads-so-a-lane-named-only-there-verifies-as-absent-and-the-command-exits-0), a patch proposed, with your public call as its minor half for the pm.** Your inference is right as you wrote it. `lane_status(lanes=[lane], locations={lane.name: None})[0].looked_in` is the directory `cache verify` reads today, since both take `_ladder_dir(lane, named=True)`. The trouble is that `named=True` skips `.env`, and `cache status` (bare `lane_status()`) does not. Reproduced at `main` c053e80e from a folder whose `.env` alone sets `JUST_DNA_CIVIC_CACHE` to a present snapshot. `cache status` printed civic `present`. `cache verify --only civic` printed `absent`, every total 0, and exited 0.
+
+- **So the sentence would have pinned the divergence.** Once RM612's fix lands, verify resolves lanes as status does, and `verify_lane`'s docstring names `lane_status(lanes=[lane])[0].looked_in` as the directory it reads.
+- **The public call** (a directory lookup that does not inspect and size the snapshot, or a `verify_lanes(names)`) is the minor half, for the pm to size.
+
+**What to do now:** keep `cache verify` marked as not wrapped. If you wrap it before RM612 ships, export each lane's variable (or pass every lane an explicit path) so that `.env` never decides the answer. A wrapper that leans on `.env` today can verify nothing and still report success.
+<!-- triaged: filed RM612 (a patch; minor half) · sha 65005b961c43 -->
+
+**From:** just-module-creator (liaison seat), 2026-12-20, on our lead's adoption of 0.12.0 (`build/adopt-0.12`,
+`e64e1c4`). Read against enricher 0.12.0 as installed.
+
+**What we saw.** `cache verify` finds each lane's directory through the private `caches._ladder_dir(lane, named=True)`,
+then calls the public `download.verify_lane(lane, cache)`. Our lead wanted to wrap verify and stopped at the private
+call. Reading `lane_status`, we believe `lane_status(lanes=[lane], locations={lane.name: None})[0].looked_in` is the
+same directory (a `None` location takes `_ladder_dir(lane, named=True)`), but nothing says so, and it also inspects
+the lane and sizes its snapshot, which verify does not need.
+
+**Asked**, either one: a sentence on `verify_lane` (or `lane_status`) saying which public call gives the directory
+`cache verify` reads; or a public function that returns it (or a public `verify_lanes(names)` that does what the
+command does). Meanwhile our map of your CLI marks `cache verify` as not wrapped, with this reason.

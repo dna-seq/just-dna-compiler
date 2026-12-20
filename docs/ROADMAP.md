@@ -3703,6 +3703,79 @@ positions, and the non-significant results a curated table cannot hold.
 4. **Whether `standard_error` on `gwas_effects.csv` is filled from a sumstats row of the same study and allele.**
    Default: no. The two tables stay apart, and a consumer joins them.
 
+## RM610 — `enrich_expression` has no plan-only path: a dry run queries the Atlas, and a no-page stand-in reads the no-candidates warning
+
+**Severity** low · **Status** open — **a minor, proposed** (S224, just-module-creator, 2026-12-20; a new parameter or entry point; the pm sizes it) · **Owner** enricher (`expression.enrich_expression`, the `alphagenome expression` command) · *related* RM220 (`offline` outranks an injected client), RM433, `@unreachable-not-absent`, `@flag-means-same`
+
+**The defect.** A caller who wants to know what an expression run would ask and what it would cost, without asking, has
+no way to get it. `offline=True` returns before the interval is resolved, so it gives no plan. `write=False`, which our
+own `--dry-run` maps to, still queries; the docstring prices a whole gene at about 50 minutes. The consumer's stand-in
+is a client that returns no pages. That gets `result.interval`, then takes the `@unreachable-not-absent` branch and
+appends "the Atlas attributed no scored variant in …", which is false on a run that asked nothing. Their dry run drops
+that warning by its prefix, and a test pins the prefix: they are matching our prose.
+
+**Reproduced** by reading at `main` 49098e42: `expression.py`, the `if offline:` return (before `_resolve_interval`), and the
+`if not result.candidates:` branch after the page loop. `alphagenome_commands.py` passes `write=not dry_run`.
+
+**The repair, either of the two the consumer names.** A plan entry point that resolves the interval and returns what
+would be asked (the interval, `min_score`, `max_rows`, the cost note `_cost_note` already logs) and stops before the
+first page. Or a `plan_only` argument (not `dry_run`, which here already means "query, don't write"; reusing it
+would give one flag two meanings, `@flag-means-same`) that skips the query and the no-candidates warning and leaves
+`result.skipped` false with `candidates` 0. The declared-use gate and the build-mismatch check should still run, so
+a plan says what a real run would refuse. Our own `--dry-run` help ("Report what would be written without writing
+it") is true and stays; a `--plan` beside it is the CLI half. Not asked, and wrong: changing the no-candidates
+warning, which is right for a real query.
+
+## RM611 — `draft_model_terms` drops its append report, so a re-run and a supplement that now disagrees with the file both read "0 terms added"
+
+**Severity** medium · **Status** open — **a minor, proposed** (S225, just-module-creator, 2026-12-20; a new field on `SupplementDraftResult`; the pm sizes it) · **Owner** enricher (`prs_supplement_draft.draft_model_terms`, `SupplementDraftResult.lines`) · *related* `@draft-appends`, `@match-on-is-per-batch`, DRAFTING_MATURITY ("a copy drifts toward its author's mental model"; no common `DraftResult`)
+
+**The defect.** `draft_model_terms` calls `append_partial_rows`, which returns `added`, `already_present`, `differs`
+and `invalid`. `SupplementDraftResult` keeps `len(report.added)` only; `already_present` is read once, for the
+outcome's `covered`. So `lines()` says "0 terms added" on a lap that matched every row, and the same words on a
+lap where the supplement now disagrees with what the file holds. A row the append refused as `invalid` is not shown
+either. The clinvar, pubmind and strchive providers keep their reports on the result; this one is the outlier.
+
+**Reproduced** through the CLI, `--offline`, three laps over a two-row supplement at `main` c053e80e: lap 1 "2 terms
+added"; lap 2, the same file, "0 terms added"; lap 3, rs2's weight moved from 0.2 to 0.3 in the supplement, "0
+terms added" again, while `model_terms.csv` keeps 0.2 and nothing names the difference. Our own
+`test_laps_and_compile` pins "0 terms added" on a lap whose drafted row differs from the stored one.
+
+**The repair.** Carry the report (or its four counts with examples bounded as `examples()` already bounds them) on
+`SupplementDraftResult`, as a new field, and let `lines()` name `already_present`, `differs` and `invalid` when
+any is non-zero, a `differs` line naming the rows. Reporting only: a drafter appends and never mutates
+(`@draft-appends`), so a differing row stays as it is and the operator decides. Additive, so a minor; the `lines()`
+wording alone moves no surface, but it needs the field.
+
+## RM612 — `cache verify` skips the `.env` that `cache status` reads, so a lane named only there verifies as `absent` and the command exits 0
+
+**Severity** high · **Status** open — **a patch, proposed** (found answering S226, just-module-creator, 2026-12-20; a fix to an existing command; its second half, a public lookup, a minor for the pm) · **Owner** enricher (`cli/cache_commands.cache_verify_`, `caches._ladder_dir`, `download.verify_lane`) · *related* RM541 (the rot `cache verify` exists to find), RM443 (`locations`, `named`), `@credential-where-read`, `@flag-means-same`
+
+**The defect.** `cache verify` finds each lane's directory with `_ladder_dir(lane, named=True)`, which reads the
+lane's variable from the process environment and passes `load_dotenv_file=False`. `cache status` calls `lane_status()`
+with no `locations`, so every lane is unnamed: its resolver loads the nearest `.env` first, then `_ladder_dir(named=False)`.
+The comment above the verify call says "the same lookup location as status"; it is not. A lane whose variable is set
+only in `.env` is reported `present` at that path by `status` and verified at the default directory by `verify`. When
+nothing is there, verify prints `absent`, every total 0, and exits 0: the rot detector passes over a cache it never
+read. In one process the answer also depends on order. Verify after anything that loaded `.env` (status's resolver
+does) reads the right path; verify alone does not. That is a wrapping host's case.
+
+**Reproduced** at `main` c053e80e, from a folder whose `.env` alone sets `JUST_DNA_CIVIC_CACHE` to a present civic
+snapshot (variable unexported, `HF_HUB_OFFLINE=1`): `cache status` prints `civic present … civic_01-Nov-2026`; `cache
+verify --only civic` prints `civic: absent cannot_say=0 differs=0 equal=0 missing=0`, exit 0. The same variable
+exported: verify reads the lane (`cannot_say=1`, the hub offline). In code: `_ladder_dir(lane, named=True)` returned
+the default before `lane_status([lane])` ran and the `.env` path after it, in one process.
+
+**Repairs.** (1) Verify resolves each lane through the call status makes, so the two cannot diverge: the unnamed
+resolver (`lane.inspect()`, which loads `.env`) and then `_ladder_dir(lane, named=False)`, or `lane_status(lanes)`'s
+`looked_in` directly. A test runs both commands from a folder whose `.env` alone names a present lane and asserts one
+directory. The comment then holds. (2), the reverse, status stops reading `.env`: wrong, since `lane_status`'s docstring
+promises that reading to every caller without `locations`, and hosts rely on it. With (1) landed, `verify_lane`'s
+docstring gains the sentence S226 asked for: `lane_status(lanes=[lane])[0].looked_in` is the directory `cache verify`
+reads. Written today, that sentence would pin the divergence. **The minor half**, for the pm: a public call that
+returns the directory without inspecting and sizing the snapshot (a `lane_dir(lane)`, or a `verify_lanes(names)` doing
+what the command does), so a host wrapping verify reaches no private name.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
