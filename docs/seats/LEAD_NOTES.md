@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 21:23 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 22:40 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -12,12 +12,15 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   unlocked. **Still open of step 10:** a green CI run on `main` holding aa07b52c (runs were cancelled by newer pushes); the
   civic rebuild for RM570 on the pm's sign-off (lane, label, dry-run count).
 - **The first patch after 0.12.0 (0.12.1), the person's word 2026-12-20: "stack and publish patches in usual manner"** (D3:
-  this seat publishes it). Landed on `main`: RM577-579 (25e7723b; footer metadata refused, RM578's reverse half is RM604, a
-  0.13 minor on the pm's sizing), RM585/592/595 (b07c8801; RM595's reference row by shape, never the name `*1`), RM596
-  (0940e8c4). compare-builds: nothing moved on the 24 reference modules for any of them. Filed: RM602, RM603, RM604.
-  Queued acceptance: `rm591-597` (running), then `rm590` (a background waiter starts it). Then: the cut (cut-release.py
-  prep for a patch, lane gates `JUST_DNA_NETWORK_TESTS=1 ... test_prerelease_gates.py`, dists, `.claude/publish.sh gates/
-  check/publish`, CI green at the cut commit), tag, release, announce.
+  this seat publishes it). Landed on `main`: RM577-579 (25e7723b), RM585/592/595 (b07c8801), RM596 (0940e8c4), RM591/597
+  (abd65d1b), RM590 (d143ef5d), RM612's patch half (234ca1d8). compare-builds: nothing moved on the 24 reference modules.
+  Filed: RM602, RM603, RM604. **RM606** rebuilt without `GwasResult.unanswered` (the pm's (b), d5030a19; the field build is
+  `build/rm606-field-013`, pushed, for the 0.13 line); its acceptance runs (background waiter), then land.
+  **The cut, next:** a worktree `cut/0.12.1` off main; `cut-release.py prep 0.12.1`; dists (`uv build --all-packages`,
+  twine check, SHA256SUMS, clean-venv smoke); sweep `--release 0.12.1` against the 0.12.0 wheels (corpus moved nothing, so
+  the record's corrections are declared: RM577 positions on an RS-keyed row, RM578 `effect_unit` in weights.parquet and the
+  orphan warnings, RM579/590/596 warnings); `DERIVATION_RECORDS["0.12.1"]`: sources.csv RM597, gwas_effects.csv RM606 (as
+  RM428 was); INTEGRATION_0_12 gains a "0.12.1" section; `publish.sh gates/check/publish`; tag; release; announce.
 - **RM570's civic rebuild: done** — just-dna-seq/civic published 2026-12-20 on the pm's yes (653341018): 14 of 507 rows
   moved, each a hand-placed identity re-spelled leftmost.
 - **`/data` is failing (october-mx D22)**: keep writes small. **october shuts down Mon 2026-12-21 08:50 CET** (07:50 UTC):
