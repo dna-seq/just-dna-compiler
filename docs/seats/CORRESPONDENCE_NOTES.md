@@ -15,14 +15,15 @@ the person's) and `/data/just-dna-cache/mitomap_miss.pre-0.7.3`, a reading aid f
 
 Open, in order:
 
-0. **S221 answered and archived 2026-12-20** (f8a62f4f, pushed; filed 927acea5, corrected 89391fda): RM592 (enricher
-   record names no-ref rows, patch proposed), RM593 (compiler warning, a new code, minor; the silent branch is
-   `resolve_positional_rows`' bare `continue` for a row authoring chrom and start whose rsID meets two loci), RM594
-   (reachable-pairs manifest counts, minor), RM595 (where the base comes from: four candidates, 3 proposed, the CPIC
-   drafter writing CPIC's reference-row base). Reporter told (653248069, reply to 653240303); pm and lead asked to size
-   in topic `RM592 to RM595` (653248156, `wait:`; reply-by about 30 min for taken). Probes: session 0bb38a1a's
-   scratchpad `s221/` (`c9` the CPIC draft, `c9ref` with *1's base copied into `ref`, `ind2` the silent branch). The inbox
-   is empty. Open issues #53 to #56 checked 2026-12-20, all cited.
+0. **S221 answered and archived 2026-12-20** (f8a62f4f; filed 927acea5; corrected 4b80e220), all pushed. **The pm sized them
+   (ed42657f)**: RM592's `detail` sentence and RM595 candidate 3 (the CPIC drafter writes CPIC's reference-row base into
+   `ref`) are the next patch on `main`, together: **this seat builds them once 0.12.0 is on PyPI**, after RM580 to RM582.
+   RM593 (the null-ref warning, a new code) is 0.13; RM592's typed counter and RM594 (reachable-pairs counts) the even
+   minor after 0.12. **RM596** (filed 4b80e220, the phase-ambiguity check sees only an authored `ref`, so it misses CYP2C9
+   `*1/*71` against `*10/*12` on a CPIC draft): a patch proposed, candidate 1, asked of the pm in topic `RM592 to RM595`
+   (653250451, `wait:`). Reporter told twice (653248069, the correction 653250374). Probes in session 0bb38a1a's scratchpad
+   `s221/` (`c9` CPIC draft, `c9ref` `*1`'s base at every site, `c9t` only the twelve, `c9_fa`/`c9ref_fa` with the local
+   FASTA, `c9alt` a lane-hosted allele, `ind2` the silent several-loci branch). Inbox empty; issues #53 to #56 all cited.
    **RM584 landed on 0.13** (342a3375, the lead's DM 653069701): consumers' quoted sentence moves when 0.13 ships.
    Desk #571 checked against the present 2026-12-20 (#53, #54 still open, unanswered): still true, nothing posted.
    **The pm sized S216 to S220's items 2026-12-20 (0522ac3f)**, relayed to the reporters (registry 653029577 in thread
