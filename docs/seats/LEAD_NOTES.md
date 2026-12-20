@@ -5,6 +5,17 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
+- **0.12.0 RE-CUT (D22, d2f99734, the maintainer 2026-12-20 ~17:30 CET):** every built fix goes into 0.12.0 before
+  they publish. That means the held patch stack in its landing order (below), then `0.13`'s 26 merged items. Not built,
+  so not in: RM592's sentence, RM595, RM596, RM593, RM544, RM545 part 1, and the minor halves of RM560 to RM562.
+  Stages, pushing after each: (1) the patch stack onto `main`; (2) merge `0.13` into `main`, its first-seen
+  declarations moved from 0.13.0 to 0.12.0; (3) INTEGRATION_0_13's lines folded into INTEGRATION_0_12, the changelog,
+  DERIVATION_RECORDS/RELEASE_RECORDS (compare-builds against f98c7a87), `cut-release.py coverage 0.12.0`;
+  (4) `civic` rebuilt and published on the pm's sign-off if the lane gate wants it; (5) gates: one full suite, the
+  docs build alone, the network gates, CI at the cut; (6) new dists, the safety copy replaced, run-846.sh re-rehearsed,
+  desk #846 told the new commit, the person told. Correspondence (653302337, reply by 18:45 CET) and the pm
+  (653302403) are told. The "tag on f98c7a87" line below is superseded: the tag goes on the new cut commit.
+
 - **`/data` is failing (october-mx D22)**: chkdsk repaired it on 2026-12-19 and it is mounted read-write again, still failing, to be reformatted (RM5 of october-mx).
   Keep writes small; one acceptance at a time. **october shuts down Mon 2026-12-21 08:50 CET** (power cut, back after 14:30): everything committed
   and pushed, no long job, by 08:40. Copies on the system disk, `~/.local/state/just-dna-compiler/lead-safety-2026-12-16/`: the 0.12.0 dists
