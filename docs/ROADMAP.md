@@ -4183,6 +4183,23 @@ author whose enrich wrote a header-only table is told to supply a file that is t
 (the last enrich placed nothing; run `just-dna-enricher enrich --strict` for its reason). The warning code stays; a
 test pins both wordings and asserts they differ.
 
+## RM591 — the CIViC refutation check's info log says "no snapshot provisioned this run" after a failed inspection
+
+**Severity** low · **Status** open — **a minor, proposed** (the lead, 2026-12-20, RM589's residual; the fold exists only since RM509, on `0.13`) · **Owner** enricher · *related* RM589, RM509
+
+**What was seen.** RM589's build (0.13) made the CIViC `published_refutation` skip's detail carry the failed path and the
+operating system's reason when inspection of the CIViC lane fails (RM509's `LaneInspectionError`). The check's own
+info log in `just_dna_enricher.civic_refutation` (`CIViC refutation check skipped: no snapshot provisioned this run.`)
+was outside that build's file list and still fires on the reference being `None`, so a run whose lane was there and
+unreadable logs both the warning naming the path and a line saying nothing was provisioned. Reported by RM589's
+builder; not yet reproduced by the lead.
+
+**Direction.** The log speaks only for the not-there state: the caller passes the inspection error as a named argument,
+or the check is not entered when inspection failed (the warning already said it). Check the ClinVar twin in
+`clinical.py` (`ClinVar clin_sig cross-check skipped: no snapshot provisioned this run.`) for the same fold and fix it
+in the same shape if it reaches that state. A test over an unreadable lane (`test_unreadable_lane.py`'s fixtures)
+asserts the not-provisioned line is absent there and still present when nothing is provisioned.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
