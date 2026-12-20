@@ -56,3 +56,32 @@ observed rather than of what was decided.
 ---
 
 # From the forge, issue #57 (just-dna-curation), 2026-12-20
+
+# From the forge, issue #58 (just-dna-curation), 2026-12-20
+
+## S223 — a site whose studies disagree on `effect_unit` gets a null unit in `weights.parquet`, with no warning
+
+*Filed 2026-12-20 as [dna-seq/just-dna-compiler#58](https://github.com/dna-seq/just-dna-compiler/issues/58) by
+antonkulaga for just-dna-curation; taken into this inbox by triage on 2026-12-20, its body verbatim below.*
+
+On 0.11.0, a variant whose study rows carry two or more distinct `effect_unit` strings comes out of the compile with a **null** unit in `weights.parquet` (`compiler/parquets.py`, around lines 86–96). Nothing in the build output says it happened.
+
+That is data loss a module cannot see from its own side, and it is not hypothetical: a module of ours added a second trait's studies to sites that already had one, and **25 sites that carried a unit in the previous production build silently lost it**, with 349 more new sites affected in the same build (375 null-unit sites in total). The authored rows and `studies.parquet` still hold the original unit; only the weights table drops it.
+
+How it surfaced: a downstream report checker flagged three rows per genome where a finding said "per copy" while the study unit stated no per-copy model — two steps away from the cause, and only because that checker exists. A curator reading the build output would have had no reason to look.
+
+Two different cases hide behind the same silence, and only the module can tell them apart:
+
+- the same unit written differently across a discovery and a replication study, which wants standardising on our side;
+- genuinely different endpoints on one site (a per-copy odds unit for one trait beside two measurements in mmHg for another), where dropping the unit is defensible but silence is not.
+
+**What would help, in order of value to a consumer:**
+
+1. **A warning naming the site and the competing unit strings** whenever the unit is dropped for this reason. That alone turns an evening's tracing into one line of build output, and it is the whole ask — everything below is optional.
+2. If a supported way to state which study's effect is primary for a site already exists, a pointer to it in the warning's text; if it does not, that is a feature request we are happy to make separately rather than assume.
+
+We are not asking for the selection behaviour to change: dropping the unit when sources genuinely disagree is a reasonable default. The silence is the defect.
+
+Reproduced on `just-dna-format`/`just-dna-compiler` 0.11.0 with `just-dna-curation`'s `eyes_ears` 0.3.0 (polygon digest 9d1c7e3f) against production 0.2.0; happy to supply the two artifacts or a minimal pair of study rows if that is useful.
+
+
