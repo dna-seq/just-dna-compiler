@@ -4202,7 +4202,7 @@ asserts the not-provisioned line is absent there and still present when nothing 
 
 ## RM592 — the reference-allele record leaves a resolved row with no `ref` out of every count, so "compared" and "could not compare" read the same
 
-**Severity** medium · **Status** open — **a patch, proposed** (S221, just-module-creator's liaison, 2026-12-20; the `detail` sentence. A typed counter is a minor, below) · **Owner** enricher (`sequences.verify_reference_alleles`, `enrich/verification_records.py`) · *related* RM593, RM594, RM595 (the same report, by tier), RM340, `@vrs-coverage`, `@tautology-zero`
+**Severity** medium · **Status** open — **a patch, decided; the typed counter in the even minor after 0.12** (S221, just-module-creator's liaison, 2026-12-20; sized by the pm 2026-12-20) · **Owner** enricher (`sequences.verify_reference_alleles`, `enrich/verification_records.py`) · *related* RM593, RM594, RM595 (the same report, by tier), RM340, `@vrs-coverage`, `@tautology-zero`
 
 **The defect.** `sequences.verify_reference_alleles` (`sequences.py` 945) skips any row with no `chrom`, `start` or `ref`, and
 the `reference_allele` record it feeds counts only the rows it compared. The record already names one population outside
@@ -4237,9 +4237,13 @@ attestation is a different repair from either.
 **Tests.** A module with one coordinate-only row and no `ref`, run through `verify_reference_alleles` with a local sequence:
 the record names the row and the count; a module whose rows all lack `ref` says nothing was compared. Red on the old code.
 
+**Sized (the pm, 2026-12-20).** The `detail` sentence: a patch on `main`, the next one, with RM595. The typed counter: the
+even minor after 0.12, beside RM594, so the two new fields on `extra="forbid"` models share one INTEGRATION § 1 row set. It
+is new reporting surface, not a repair: the sentence already repairs the silence.
+
 ## RM593 — a `haplotypes.csv` site that compiles with a null `ref` is named nowhere, though every haplotype not listing it loses the base S118's rule reads
 
-**Severity** medium · **Status** open — **a minor, proposed** (S221, just-module-creator's liaison, 2026-12-20; a new warning code) · **Owner** compiler (`resolution.resolve_positional_rows`, the haplotype checks in `compiler/table_checks.py`) · *related* RM592, RM594, RM595 (the same report, by tier), RM375, `@the-signal-may-already-be-firing-with-the-wrong-words`, `@ploidy-behind-resolution`, `@no-rerun-with-counts`, `@warning-code-names-the-finding`
+**Severity** medium · **Status** open — **a minor, 0.13, decided** (S221, just-module-creator's liaison, 2026-12-20; a new warning code; sized by the pm 2026-12-20) · **Owner** compiler (`resolution.resolve_positional_rows`, the haplotype checks in `compiler/table_checks.py`) · *related* RM592, RM594, RM595 (the same report, by tier), RM375, `@the-signal-may-already-be-firing-with-the-wrong-words`, `@ploidy-behind-resolution`, `@no-rerun-with-counts`, `@warning-code-names-the-finding`
 
 **The rule it costs.** TABLES.md § `haplotypes.csv` (S118): a haplotype carries the reference at every site of its gene it
 does not list. Where the compiled row's `ref` is null, a reader taking the base from the artifact has nothing to give, so
@@ -4287,9 +4291,13 @@ fill itself is not reopened.
 **Tests.** Both probes above as fixtures: the finding names each null site and its count of unlisting haplotypes, grouped by
 reason; the reference example unmodified stays silent. Red on the old code.
 
+**Sized (the pm, 2026-12-20): 0.13, never holding the cut.** It repairs a silence (case 2 is a bare `continue`), which is an
+odd minor's class, and its new code needs a minor. If it is unbuilt when 0.13's build round ends, it moves whole to the next
+fix minor. RM595 makes it fire less on new CPIC drafts, not never: cases 2 and 3 and every module drafted before RM595 remain.
+
 ## RM594 — the manifest does not say how many of a gene's diplotypes the artifact alone can place
 
-**Severity** low · **Status** open — **a minor, proposed** (S221, just-module-creator's liaison, 2026-12-20; a new manifest field) · **Owner** compiler (manifest stats) · *related* RM593 (the warning this counts beside), RM592, RM595, `@vrs-coverage`, `@dont-discard-computed`
+**Severity** low · **Status** open — **a minor, the even minor after 0.12, decided** (S221, just-module-creator's liaison, 2026-12-20; a new manifest field; sized by the pm 2026-12-20) · **Owner** compiler (manifest stats) · *related* RM593 (the warning this counts beside), RM592, RM595, `@vrs-coverage`, `@dont-discard-computed`
 
 **The ask.** The reporter's stronger form: per gene, the distinct diplotype pairs whose two haplotypes are both placeable
 with the `ref` the artifact carries, under S118's rule (a haplotype carries the reference at every site of its gene it
@@ -4311,9 +4319,12 @@ lands on is `extra="forbid"`.
 **Tests.** The CYP2C9 and CYP2C19 probes as fixtures, the expected counts computed in the test from the parquets, never
 read off this entry; a module with no `diplotypes.csv` carries no field.
 
+**Sized (the pm, 2026-12-20): the even minor after 0.12.** A new statistic is a feature, so the even minor takes it, with
+RM592's typed counter. RM593's warning in 0.13 carries the signal meanwhile.
+
 ## RM595 — a CPIC-drafted haplotype site carries no `ref`, though CPIC states the base on its reference allele's row
 
-**Severity** medium · **Status** open — **a patch, proposed** (S221, just-module-creator's liaison, 2026-12-20; candidate 3, a drafter change. which candidate is the pm's, four below) · **Owner** enricher (`pgx_draft`) · *related* RM592, RM593, RM594 (the same report, by tier), `@hint-redundancy-bearing`, `@identity-whole-or-none`, `@draft-appends`, `@tautology-zero`
+**Severity** medium · **Status** open — **a patch, decided: candidate 3** (S221, just-module-creator's liaison, 2026-12-20; picked and sized by the pm 2026-12-20) · **Owner** enricher (`pgx_draft`) · *related* RM592, RM593, RM594 (the same report, by tier), `@hint-redundancy-bearing`, `@identity-whole-or-none`, `@draft-appends`, `@tautology-zero`
 
 **The question, the reporter's.** For a coordinate-only single-base site the reference base is a fact of the assembly the
 run already reads (seqrepo): is filling `ref` from it in scope? Their author does not want invented bases.
@@ -4352,6 +4363,13 @@ needs (RM593 measured a collision the null hides). It adds, removes and retypes 
 **Tests.** A drafted CYP2C9 `haplotypes.csv` carries `ref` at every site where CPIC's reference row states a single base,
 equal to that row's allele; offline, a `DEL…` site is withheld as today; `verify_reference_alleles` over a drafted row whose
 `ref` is altered reports the finding. Red on the old code.
+
+**Sized (the pm, 2026-12-20): candidate 3, a patch on `main`, the next one, with RM592's sentence.** Candidates 1 and 2 are
+refused by rules already in force (`@hint-redundancy-bearing`, `@tautology-zero`), so they are not options. Between 3 and 4,
+3 has nothing against it that 4 avoids: a coordinate-only key gaining `:ref` happens only in a new draft, which an author
+re-drafts on purpose and which moves `content_signature` anyway. Under 4, every CPIC draft keeps shipping the
+ten-of-twelve shape. The CHANGELOG line says that a new draft's coordinate-only keys now carry the base. RM593 still covers
+the modules drafted before this patch.
 
 # Not format scope
 
