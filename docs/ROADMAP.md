@@ -3822,6 +3822,69 @@ directory) is answered on the result. Rejected: `lane_dir(lane)`. It would be a 
 beside `lane_status`'s `looked_in`, and a host pairing it with `verify_lane` would rebuild the command by hand, which
 is how the two lookups drifted apart here.
 
+## RM613 — a host's skip keeps a `ran` record from an uploaded `verification.json`, so a host's attested document carries a check it never ran
+
+**Severity** medium · **Status** open — **a minor, proposed** (S227, just-dna-registry, 2026-12-20, found while it integrates 0.12.0 on its branch `0.39`, so D24 places it if the pm sizes it a minor) · **Owner** format (`verification.merge_records`) + enricher (`verification.record_verification`, `enrich()`) · *related* RM72, RM423, RM424, RM284, RM527, RM586
+
+**The gap.** RM72 lets a skip keep an earlier `ran` record while the document's binding still holds. For an author that
+earlier record is their own run. A host that enriches an uploaded module cannot tell its own earlier run from a
+document the publisher wrote, because the binding is `module_binding(authored_input_entries(spec_dir))`, which anyone
+holding the files computes. So each check the host's run *skips* (`nothing_to_check`, `not_requested`, `offline`, …)
+keeps the publisher's record, and the rewritten document carries the host's `producer` at the block level over it. The
+record's own `producer` stays whatever the publisher wrote, so it marks nothing: a forger writes the host's label.
+SCHEMAS.md already says nothing in `manifest.verification` resists a deliberate forgery. The gap is that a host has no
+way to make its own run authoritative for the checks it puts.
+
+**Reproduced** at `main` 2b49683e through `enrich(offline=True)` over a one-row `variants.csv` module, with an
+uploaded document holding `clinical_significance` `ran(subjects=999, findings=0, detail="everything is perfect")` and
+`acmg_secondary_findings` `ran(subjects=5)`, both with `producer="publisher-tool 9.9"`, bound to the module's own
+bytes. No `clin_sig` in the module: the host's own record is `skipped=nothing_to_check` (RM527), and the published one
+is the forged `subjects=999`. With `clin_sig` and `verify_clinsig=False`: the host's own record is
+`skipped=not_requested`, and the forged one publishes. RM586 does not reach it: `nothing_to_check` displaces only a
+`ran` with zero subjects and zero findings. Not run here: the 0.11.0 arm, the registry's publish path, and any check
+but `clinical_significance` (the merge is per check, so every skip reason of every check is the same case).
+
+**The reporter's addendum (same day)** measured it at the library alone on 0.11.0 and 0.12.0: a `ran` then a skip
+over the same bytes keeps the `ran` for `nothing_to_check`, `unsupported`, `not_requested` and `no_reference`. So it is
+RM72 as designed, for any check, on both releases; RM527 only adds a skip a host now writes. And RM72 is doing real work
+on their box: an author's `rsid_currency` (288 subjects) legitimately survives the server's `not_requested`. Any repair
+that lets a host's skip replace the upload throws that away.
+
+**What a host can do today, keeping RM72 and knowing what was carried** (probed on both arms, 2b49683e): set the
+uploaded `verification.json` aside, run `enrich()`, read the records its document now holds (the run's own), put the
+upload back, and pass those records to `record_verification`. The result is the RM72 merge a plain run would write,
+under the host's binding, and it verifies; every record not equal to one of the run's own was carried from the upload
+(here `clinical_significance` `subjects=999` and `acmg_secondary_findings`), so the host can present those as the
+publisher's claim. One more proof-of-work, no roster. A host that wants its own run to stand for every check it puts
+stops after `enrich()` and passes `record_verification` only the uploaded records whose check is not among the run's,
+which discards the author's real answers wherever the host skipped. Both rely on `enrich()` writing a record, skip or
+not, for every check it puts, which held on this module and is not shown for every module shape.
+
+**Candidates.**
+1. **A host switch on `record_verification` and `enrich()`** (the reporter's first lean): a keyword saying the earlier
+   document is not this caller's own, under which a record this run put replaces any earlier record of that check,
+   skip or not. A new keyword with today's behaviour as default, so a minor. It discards the author's real answer
+   wherever the host skips, which the addendum measured as a real cost. It also has to answer `merge_records`'
+   "`existing_still_binds` is not a knob": that sentence is about whether the bytes moved, and this is a second axis,
+   whose run the earlier document records, which the binding cannot say.
+2. **The host strips the records of the checks it runs before enriching** (the reporter's fallback): the same cost as
+   1, and it needs a roster, which the second workaround above reads off the run instead.
+3. **Say on the record which run wrote it** (the addendum's lean): a field `merge_records` sets on a record it kept
+   rather than wrote. A new optional field on a published model, so a minor; outside the fact set like `producer` and
+   `checked_at`, or every carried record moves `verification.signature`. Its meaning is relative to the last write, so
+   an author's own re-run marks their own earlier answer carried too, and a compiled manifest publishes that.
+4. **Return the run's own records on `EnrichmentResult`.** The host learns what 3 records without a published field,
+   and without the set-aside dance. Enricher only, a minor (a new field on a result). It tells only the caller, so a
+   reader of the compiled manifest elsewhere still cannot tell carried from attested; that is the question 3 answers
+   and 4 does not.
+5. **`nothing_to_check` always displaces a `ran` while the bytes bind.** Rejected as the fix: it closes the RM527 arm
+   only, and the addendum shows the same case under four skip reasons.
+
+**Patch half, shipped with the answer to S227:** ENRICHER.md states that a host enriching over a document it did not
+write keeps that document's records of every check its run skips, and gives the first workaround above.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

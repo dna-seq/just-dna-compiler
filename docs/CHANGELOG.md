@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-20 — S227: a host's enrichment keeps an uploaded attestation's records of the checks it skips (docs only)
+
+ENRICHER.md now says what a host gets when it runs `enrich()` over a `verification.json` the
+publisher uploaded: every check the host's run skips keeps the publisher's record, because the
+binding that protects an earlier answer (RM72) is one anyone holding the files can compute. It gives
+a way to tell carried records from the run's own today. The library-side choice is RM613, a minor
+(S227, just-dna-registry).
+
 ## 2026-12-20 — RM591: CIViC distinguishes missing and unreadable snapshots, and RM597: hand placements retain their licences (a patch, for the first patch after 0.12.0)
 
 When `enrich` cannot inspect the CIViC snapshot, the warning gives the path and the operating
