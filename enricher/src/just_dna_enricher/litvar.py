@@ -78,8 +78,6 @@ from just_dna_compiler.resolution import usable_loci
 from just_dna_format.alleles import split_genotype
 from just_dna_format.base import (
     AuthoredModel,
-    authored_field_names,
-    case_insensitive_allele_fields,
     coordinate_key,
 )
 from just_dna_format.keys import (
@@ -576,16 +574,9 @@ def _place_order(place: _Place) -> tuple[int, str, int, str]:
 
 
 def _authored_alleles(row: AuthoredModel) -> list[str]:
-    columns = row.ALLELE_COLUMNS
-    if not columns and not getattr(row, "rsid", None):
-        # A coordinate model term stamps a position key, but declares its counted allele on
-        # the field. Include its authored ALTs even when the coefficient counts the REF.
-        model = type(row)
-        marked = case_insensitive_allele_fields(model)
-        columns = tuple(name for name in authored_field_names(model) if name in marked or name == "alts")
     return dedupe(
         allele
-        for column in columns
+        for column in row.ALLELE_COLUMNS
         if column != "ref"
         for allele in _split_alleles(getattr(row, column, None))
     )
