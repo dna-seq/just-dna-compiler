@@ -27,7 +27,7 @@ import csv
 import hashlib
 import logging
 import re
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -1189,6 +1189,7 @@ def record_table_sources(
     *,
     error: type[Exception],
     answered_every_row: bool = False,
+    retained_sources: Collection[str] = (),
     owned_source: str | None = None,
     declared_use: str = "unstated",
     score_licenses: Mapping[str, str | None] | None = None,
@@ -1210,6 +1211,8 @@ def record_table_sources(
 
     A producer sharing a layer supplies only its own releases and names its `owned_source`
     to limit retirement to the same source.
+    `retained_sources` names sources cited by rows kept outside the run's answers (RM597).
+    Those citations prevent retirement without creating a licence row or changing its label.
 
     **`answered_every_row` is the caller's declaration that this commit is the pass's whole answer**
     (RM383): an `enrich --rederive`, or a table rewritten whole on every run. Then a row of the pass's own
@@ -1275,10 +1278,11 @@ def record_table_sources(
     # Read from the file when this call recorded nothing: a table naming no licensed source writes no
     # row, and its stale ones are exactly what is left to retire.
     pool = recorded or (require_sources_file(spec_dir, error=error) if answered_every_row else [])
+    in_use = labels.keys() | retained_sources
     kept: list[SourceRow] = []
     retired: list[SourceRow] = []
     for row in pool:
-        (retired if answered_every_row and owned(row) and row.source not in labels else kept).append(row)
+        (retired if answered_every_row and owned(row) and row.source not in in_use else kept).append(row)
     if not stale and not retired:
         return recorded
     for row in stale:

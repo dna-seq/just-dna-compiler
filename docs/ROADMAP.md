@@ -3117,6 +3117,13 @@ or the check is not entered when inspection failed (the warning already said it)
 in the same shape if it reaches that state. A test over an unreadable lane (`test_unreadable_lane.py`'s fixtures)
 asserts the not-provisioned line is absent there and still present when nothing is provisioned.
 
+**Built (2026-12-20, on the `main` branch).** Reproduced the two conflicting lines. After a failed
+inspection `enrich` now leaves the CIViC refutation check uncalled. The warning still gives the path
+and reason, and a missing snapshot still gets the info line. Both ClinVar callers already distinguish
+these cases, so the twin needed no change. The test exercises both lanes in both states.
+
+**Residuals** none
+
 ## RM592 — the reference-allele record leaves a resolved row with no `ref` out of every count, so "compared" and "could not compare" read the same
 
 **Severity** medium · **Status** open — **a patch, decided; the typed counter in the even minor after 0.12** (S221, just-module-creator's liaison, 2026-12-20; sized by the pm 2026-12-20) · **Owner** enricher (`sequences.verify_reference_alleles`, `enrich/verification_records.py`) · *related* RM593, RM594, RM595 (the same report, by tier), RM340, `@vrs-coverage`, `@tautology-zero`
@@ -3376,6 +3383,14 @@ call; this item only stops the enricher contradicting the table it commits.
 
 **Tests.** Reproduce first: a module with one `manual` row whose source no other row names, `enrich --rederive`
 offline; the licence row survives and the table and `sources.csv` agree. Red on the old code.
+
+**Built (2026-12-20, on the `main` branch).** A full `--rederive` now spares an existing resolution
+licence when only a kept `source=manual` row names its source. The test covers both an authority and
+a placement witness, retires an unused licence beside each and checks both files byte for byte on
+the second offline run. The kept row creates no licence, supplies no release label and still enters
+no check, count or id. The compile gate is unchanged.
+
+**Residuals** none
 
 ## RM601 — a `haplotypes.csv` site authored by coordinate alone records no ALT, so its indel gets no VRS id and no spelling verdict, and a symbolic allele's anchor is checked by nothing
 

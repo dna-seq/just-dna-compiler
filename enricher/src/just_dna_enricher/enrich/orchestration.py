@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from just_dna_compiler.compiler import _restamp_for_build, load_csv_rows
+from just_dna_compiler.compiler.manifest import sources_in_use
 from just_dna_compiler.resolution import (
     LocusSpelling,
     _placed_withdrawals,
@@ -716,8 +717,9 @@ class _Leftovers:
     run asks about that subject and writes its answer, and two placements of one variant could contradict
     each other, so these go too, `manual` ones included.
 
-    **None of them is in `out`, and no check, id, count or licence row may come from one**: they are
+    **None of them is in `out`, and no check, id, count or new licence row may come from one**: they are
     about a variant the module does not contain. `kept` joins the table at the write and nowhere else.
+    A source it still names keeps its existing licence row there (RM597).
     """
 
     kept: tuple[ResolutionRow, ...]
@@ -2557,7 +2559,7 @@ def _run_enrichment(
         logger.warning("CIViC snapshot could not be read: %s", exc)
     refutation = (
         None
-        if no_variant_checks
+        if no_variant_checks or civic_failure is not None
         else compare_refutations(check_variants, check_rows, reference=civic_ref, read_window=read_window)
     )
     if no_variant_checks:
@@ -3313,6 +3315,9 @@ def _run_enrichment(
                 # `--rederive` re-answers every row, so the committed table is this pass's whole answer
                 # and a licence row no row names is retired with it (RM383). A merging run keeps them.
                 answered_every_row=rederive and rederive_subjects is None,
+                # The compiler credits these sources too. Keep their terms without attributing a
+                # release or a new licence row to a placement the run never made (RM597).
+                retained_sources=sources_in_use(list(leftovers.kept), {}),
             ),
         )
         if clin_sig_record is not None:
