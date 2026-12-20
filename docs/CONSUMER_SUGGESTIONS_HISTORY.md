@@ -9796,6 +9796,8 @@ service's error text), so "the service has no such place" stops reading as "dbSN
 ## S205 — after one edited cell on a drafted module, a check's record counts every drafter copy as compared
 
 **Status — accepted, filed as [RM560](ROADMAP.md#rm560--after-one-edited-cell-on-a-drafted-table-a-cross-check-counts-every-row-still-as-drafted-as-an-independent-comparison), a minor (proposed; the pm sizes it).** Reproduced offline on `main` on 2026-12-15: ClinPGx for CFTR, 261 drafted rows, skipped as a tautology; one `evidence_level` moved, and the leg compared 261 with one conflict. The skip is one conjunction over one table digest, as you say. Your two asks need the same thing. One digest over the table cannot say which rows moved, so `drafted_copies` cannot be counted without a per-row record of what the drafter wrote. Once that record exists, your ask 1 gives ask 2's count too. RM73 refused a whole-row hash because `genotype` is a stub the author fills. A per-row digest of the projection (identity plus checked columns, what `draft_digest` already hashes) does not meet that reason, and the entry says so. A text half in the record's `detail` ("the count includes rows still as drafted") is offered to the pm as a patch. **Meanwhile:** your `next_step` wording is the right reading.
+
+**Update, 2026-12-20: shipped in 0.12.0** (on PyPI 2026-12-20 19:41 UTC), not in a later patch or minor: 0.12.0 was re-cut under D22 to take the fixes built while it waited on its publish. RM560's repair 2 is in it; RM560's minor half stays in 0.13.
 <!-- triaged: filed RM560 (a minor) · sha 40fc4efee421 -->
 
 **From:** just-module-creator (liaison seat), 2026-12-15. Our finding F228, found by our tester 2026-12-14
@@ -9836,6 +9838,8 @@ ClinVar result names no release we could key on.
 ## S206 — no status surface states when the `mitomap_miss` lane was built, while the drafter's note dates it
 
 **Status — accepted, filed as [RM561](ROADMAP.md#rm561--the-mitomap-miss-drafter-tells-an-author-to-rebuild-a-lane-if-yours-predates-2026-09-27-and-no-surface-states-when-theirs-was-built), a minor (proposed; the pm sizes it).** Confirmed: `LaneStatus` has no `built_at`, and the lane's label is blank because it reads a `dataset` the miss builder never writes. The date in the note is also the wrong test. This machine keeps a lane built at `2026-09-27T00:27:01Z` by builder 0.7.2, before RM273 shipped in 0.7.3, which "predates 2026-09-27" would call current. Three repairs are filed. The note answers its own question: the drafter already reads the lane's `release.json`, so it states the `built_at` and `builder_version` it drafted from and says rebuild only when the builder predates 0.7.3 (a patch). The lane names `miss_dataset_label` as its release, the RM182 class (a patch, proposed). `built_at` on `LaneStatus` and in `cache status` is your ask and a minor. **Meanwhile:** `builder_version` in the lane's `release.json`, 0.7.3 or later, is the answer the note wants.
+
+**Update, 2026-12-20: shipped in 0.12.0** (on PyPI 2026-12-20 19:41 UTC), not in a later patch or minor: 0.12.0 was re-cut under D22 to take the fixes built while it waited on its publish. RM561's repairs 1 and 2 are in it; RM561's minor half stays in 0.13.
 <!-- triaged: filed RM561 (a minor) · sha c41cdfd1fa8c -->
 
 **From:** just-module-creator (liaison seat), 2026-12-15. Measured by our tester 2026-12-15 on enricher 0.11.0, cache
@@ -9856,6 +9860,8 @@ note at the field to read. Nothing of ours to mitigate: we pass upstream's statu
 ## S207 — `append_partial_rows` reports a batch's own repeated key as `already_present` without comparing its cells
 
 **Status — accepted, filed as [RM562](ROADMAP.md#rm562--append_partial_rows-reports-a-batchs-own-repeated-key-as-already_present-and-drops-its-cells-unread), a minor (proposed; the pm sizes it).** Taken in as it stood in commit `54f309bd`; the group heading above names only S205 and S206. Your question, measured offline on `main` with `civic_01-Nov-2026`: yes, every time. Your counts reproduce exactly (variants 120 added, 218 `already_present`; studies 309 and 11). All 229 repeats differ from the kept row in `conclusion`: each is another CIViC evidence item on the same variant (its id, level and significance), and only the first in the snapshot's sort order is written. Online, with the allele registry asked, 272 of 476 collapse, and one repeat also carries a second disease (`phenotype`, `trait_efo_id`). The ClinVar drafter has none (SHOX, BRCA1 and HFE drafted with no repeats), because S41 fixed its identity at the source. The docstring's `differs` promise is wrong for this function. Three repairs are filed: the text (a patch), a repeat counter in the appender (a minor, your `repeated_in_batch`), and CIViC keeping every evidence item (the pm's call). A plain compare against a prior row is not proposed: a filled `genotype` and a release name in `conclusion` would make every re-draft read `differs`. **Meanwhile:** on a first CIViC draft, `already_present` counts evidence items dropped, not rows you had.
+
+**Update, 2026-12-20: shipped in 0.12.0** (on PyPI 2026-12-20 19:41 UTC), not in a later patch or minor: 0.12.0 was re-cut under D22 to take the fixes built while it waited on its publish. RM562's repair 1 is in it; RM562's minor half stays in 0.13.
 <!-- triaged: filed RM562 (a minor) · sha 65b30d867219 -->
 
 **From:** just-module-creator (liaison seat), 2026-12-15. Our finding F252, measured by our tester 2026-12-15
@@ -10055,6 +10061,8 @@ ENRICHING.md says the same beside "authoritative and never clobbered". The pinne
 is unchanged; "Delete those rows" and "no run removes them" are gone, so move any match off them.
 On your third point our recommendation to the pm is to keep the `manual` row and drop only the machine ones, with the
 warning as its reader, as you describe. Until RM569 ships, a hand placement is safe only in a copy outside the file.
+
+**Update, 2026-12-20: shipped in 0.12.0** (on PyPI 2026-12-20 19:41 UTC), not in a later patch or minor: 0.12.0 was re-cut under D22 to take the fixes built while it waited on its publish. The text fix, RM569 and RM572 (the facts passes ask about the module's own variants only) are in it.
 <!-- triaged: text fix on main, filed RM569 (a patch, proposed) · sha 752f83ed858c -->
 
 **From:** just-module-creator (liaison seat), 2026-12-15. Our finding F268, found by our tester the same day and
@@ -10171,6 +10179,8 @@ assertion-method links left out is unknown and not zero.
 
 **Until then**, show `warnings` for a ClinVar draft. It names each of the four kinds when its count is above zero. A ClinVar draft
 with no such sentence left nothing out, unless the snapshot has no citations table, which it also says.
+
+**Update, 2026-12-20: shipped in 0.12.0** (on PyPI 2026-12-20 19:41 UTC), not in a later patch or minor: 0.12.0 was re-cut under D22 to take the fixes built while it waited on its publish. RM575 is in it.
 <!-- triaged: filed RM575 (minor) · sha 026c502395a1 -->
 
 **From:** just-dna-registry (correspondence seat), 2026-12-16, at `f98c7a87`. Severity low, a minor. Found by reading the code.
@@ -10204,6 +10214,8 @@ Changing the drafter to keep CPIC's spelling is refused: CPIC's comma between va
 becoming a conflict). It changes what `verification.json` says about a drafted DPYD module, so the patch's derivation record
 will declare it. **Nothing is installable yet**: 0.12.0 is merged and not on PyPI, and no package code goes on `main` until
 it is. Meanwhile read `compared` against your own row count, or take `verification.json`'s `detail` over the run's sentence.
+
+**Update, 2026-12-20: shipped in 0.12.0** (on PyPI 2026-12-20 19:41 UTC), not in a later patch or minor: 0.12.0 was re-cut under D22 to take the fixes built while it waited on its publish. RM582 is in it.
 <!-- triaged: filed RM582 (patch) · sha 72e8c04bcd45 -->
 
 **Our F280**, medium; asset `pgx_cpic_name_round_trip/`.
@@ -10232,6 +10244,8 @@ say it, since PharmVar's label is never a CPIC release. Merging the agreement in
 prose records. Reading PharmVar as a currency check of CPIC leaves a PharmVar-only run with no function source. We know of no
 allele where the two differ except by release. Meanwhile, on a drafted module read two `pharmvar`/`cpic` conflicts with one
 `reported` value as one finding.
+
+**Update, 2026-12-20: shipped in 0.12.0** (on PyPI 2026-12-20 19:41 UTC), not in a later patch or minor: 0.12.0 was re-cut under D22 to take the fixes built while it waited on its publish. RM580 is in it (candidate 2, the text half and the leg).
 <!-- triaged: filed RM580 (patch, text half) · sha c3166680c4d7 -->
 
 **Our F281**, medium; asset `pgx_two_legs_one_answer/`.
@@ -10259,6 +10273,8 @@ not know is withheld with one aggregated note, never compared. Your CYP3A4 modul
 as a clean pass, and that is a test. CPIC's own absence already arrives as `None`, so it needs nothing. This is a corrected
 derivation, declared in the patch's derivation record. **Nothing is installable yet**: no package code goes on `main` until
 0.12.0 is on PyPI. Meanwhile drop any conflict whose `reported` is `function_not_assigned`, and subtract it from `compared`.
+
+**Update, 2026-12-20: shipped in 0.12.0** (on PyPI 2026-12-20 19:41 UTC), not in a later patch or minor: 0.12.0 was re-cut under D22 to take the fixes built while it waited on its publish. RM581 is in it; the meanwhile above is no longer needed on 0.12.0.
 <!-- triaged: filed RM581 (patch) · sha 8d8f3ca4e0d3 -->
 
 **Our F282**, medium; asset `pgx_unassigned_is_a_conflict/`.
@@ -10404,6 +10420,8 @@ the key, so it can name the remedy per case (no table: run enrich; a table with 
 pinned phrase and the `unresolved_positions` code stay; the remedy clause after them changes, so whatever you match on
 should match the phrase, not the clause. Meanwhile, your blocking line under it is the right carriage, and running
 `enrich --strict` before the compile gets you the precise refusal today.
+
+**Update, 2026-12-20: shipped in 0.12.0** (on PyPI 2026-12-20 19:41 UTC), not in a later patch or minor: 0.12.0 was re-cut under D22 to take the fixes built while it waited on its publish. RM584 is in it, not 0.13.
 <!-- triaged: filed RM584 (patch) · sha 9aee072be92f -->
 
 # Field notes from just-module-creator's liaison, 2026-12-20 — a haplotype site with no reference base (S221)
