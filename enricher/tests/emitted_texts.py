@@ -576,6 +576,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("gwas", "GWAS pass withheld p_value_num on"),
     Text("gwas", "association(s) the Catalog published without an id"),
     Text("gwas", "GWAS pass withheld the effect columns of"),
+    Text("gwas", "GWAS Catalog pages timed out", "test_gwas.py"),
     Text("gwas", "GWAS association"),
     Carried("identifiers", "dbsnp_history reports", "test_dbsnp_history.py"),
     Carried("identifiers", "no readable dbsnp_history lane", "test_dbsnp_history.py"),

@@ -8186,6 +8186,19 @@ decides; the run warns once, naming the refused size and how many rsIDs paid the
 the could-not-ask `GwasError` as before. No unit test pins the number; the opt-in live test
 `test_live_rm428_the_catalog_accepts_the_page_size_this_pass_asks_for` asks with it and expects a 200.
 
+**A slow page belongs to one rsID (RM606).** On 2026-12-20 a 500-row page for rs10455872 took
+33 seconds three times running. `GwasCatalogClient` now allows 60 seconds for an association page
+read at the default timeout. Other reads keep 30 seconds. A nondefault `timeout` still applies to
+every request. A retry asks for the same page, preserving its offset. `requests_made` counts each
+page attempt, including retries and pages of an incomplete answer.
+
+If the read still times out, `enrich_gwas` warns with the total and examples. In best-effort mode
+it lists those rsIDs in `GwasResult.unanswered`, keeps their existing rows and adds nothing from
+their incomplete answers. The CLI counts them separately from `missing`, the rsIDs for which the
+Catalog returned an empty answer. The pass continues and commits the answered subjects together
+with their licence. If every subject times out, neither file changes. `--strict` raises `GwasError`
+on the first exhausted page timeout before writing either file.
+
 **How v2 maps onto `GwasEffectRow`** — the same columns the legacy payload filled, and the association
 ids carried over: legacy 13069 and 55421052 are v2 13069 and 55421052, so a re-run merges into a table
 the legacy pass wrote rather than doubling it (a test pins that).

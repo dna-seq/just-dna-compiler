@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-20 — RM606: a slow GWAS Catalog page no longer costs the run its other answers (a patch, for the first patch after 0.12.0)
+
+`gwas` now allows 60 seconds to read an association page. One page for rs10455872 took 33 seconds
+on every attempt, just over the old limit of 30. If a page still times out after retries, the
+best-effort pass warns, names the rsID in `GwasResult.unanswered` and writes the other answers.
+It adds no partial associations or `not_found` row for that rsID. `--strict` still refuses the
+timeout before writing.
+
 ## 2026-12-20 — RM591: CIViC distinguishes missing and unreadable snapshots, and RM597: hand placements retain their licences (a patch, for the first patch after 0.12.0)
 
 When `enrich` cannot inspect the CIViC snapshot, the warning gives the path and the operating

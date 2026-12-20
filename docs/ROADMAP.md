@@ -3630,6 +3630,17 @@ code, a timeout on any subject discards the subjects already fetched, since noth
 **Tests.** A stub transport whose page outlasts the timeout once: the subject is answered on the retry. One that always
 outlasts it: the subject is named as not asked, and the others are written.
 
+**Built (2026-12-20, on the `main` branch).** Association pages get a 60 s read timeout by default.
+The probe measured 33 s for one page and found no row-count threshold, so retries keep the same
+page size and offset. Each attempt counts. As with one unanswered gnomAD alias, best effort warns
+and lists the rsID in `GwasResult.unanswered`, adds no rows for it and commits the other answers
+together. An exhausted page timeout still stops a strict run before it writes. The docstring now
+records the metadata release field, the December count for rs4149056 and the linked SNP search.
+The release lookup and the first-page 400 fallback are unchanged. Tests used a stub transport.
+
+**Residuals** to file: move the GWAS strict gate for unusable associations, p-value underflows and
+unreadable effects ahead of the table and licence commit.
+
 ## RM607 — an offline GWAS Catalog lane: the `gwas` pass answers from a stated release under `--offline` (D23)
 
 **Severity** medium · **Status** open — **a minor, the even minor after 0.12, decided** (the person, 2026-12-20, D23; its shape goes to that minor's interview with the pm's default) · **Owner** enricher (a new lane `gwas_catalog`, `gwas.enrich_gwas`) · *related* D23, RM90, RM354, `docs/probes/GWAS_CATALOG_BULK.md`, `CACHE_SURFACE.md`
