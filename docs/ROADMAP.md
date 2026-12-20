@@ -3320,7 +3320,7 @@ offline; the licence row survives and the table and `sources.csv` agree. Red on 
 
 ## RM601 — a `haplotypes.csv` site authored by coordinate alone records no ALT, so its indel gets no VRS id and no spelling verdict, and a symbolic allele's anchor is checked by nothing
 
-**Severity** medium · **Status** open — **a minor, proposed** (S222, just-dna-curation, 2026-12-20; the pm sizes it) · **Owner** enricher (`enrich`'s authored-row branch, `vrs.VrsMinter`, `sequences.spelling_verdict`) · *related* RM251 (the rsID-plus-coordinate half of this, shipped in 0.7.1), RM270 (`left_aligned`, `vrs_id` on the PGx parquets), RM592, RM595 (a CPIC site with no `ref`), `@resolution-reads-pgx-tables`, `@symbolic-alleles`
+**Severity** medium · **Status** open — **a minor, 0.13, decided: candidate (1) and the symbolic finding** (S222, just-dna-curation, 2026-12-20; sized by the pm the same day) · **Owner** enricher (`enrich`'s authored-row branch, `vrs.VrsMinter`, `sequences.spelling_verdict`) · *related* RM251 (the rsID-plus-coordinate half of this, shipped in 0.7.1), RM270 (`left_aligned`, `vrs_id` on the PGx parquets), RM592, RM595 (a CPIC site with no `ref`), `@resolution-reads-pgx-tables`, `@symbolic-alleles`
 
 **The defect.** A `haplotypes.csv` row that names its site by `chrom` + `start` + `ref` and no rsID takes `enrich`'s
 authored branch: its `resolution.csv` row is the authored cells, `source=authored`, with `alts` empty. PGx tables key
@@ -3374,6 +3374,23 @@ the release's derivation record. Nothing authored moves.
 **Tests.** The four S222 modules as fixtures: today, `vrs_id` null on all four (red after the repair for the two spelled
 ones, which share one id); the `<DEL:10>` rows keep no id. A module with an rsID keeps what RM251 gives it, asserted
 equal before and after.
+
+**Sized (the pm, 2026-12-20): a minor, 0.13, candidate (1) with the symbolic finding beside it.** 0.13 is a fix minor,
+and this is a fix: COMPILER.md promises a VRS id on `haplotypes.parquet` that this path never asks for. It is a minor,
+not a patch, because the symbolic half adds a warning code, and RM593 already sits in 0.13 on the same ground.
+Candidate (2) breaks `@vrsid-per-alt` or adds a second column for one table. Candidate (3) leaves the promise broken on
+the sites where indels in repeats are common. So neither of them is a fork for the person. Candidate (1)'s drawback is
+settled by rules already standing, and the build keeps them:
+
+- **ALTs drawn from the module are not evidence about the module.** Every check that compares a haplotype's alleles with
+  the ALTs of the row it resolves to (the allele-membership union, `@membership-union`) withholds on a row whose ALTs
+  came from the authored branch. It counts that row as not compared, never as agreeing (`@tautology-zero`). A test
+  asserts the withhold.
+- **The row stays `source=authored`**, and reverse writes those ALTs only to `resolution.csv`, never into
+  `haplotypes.csv`, which has no such column. The round trip (P7) is asserted on the four fixtures.
+- **A corrected derivation, declared (P3):** `resolution.csv` needs a re-derive on any module with a coordinate-only
+  site, and `haplotypes.parquet`'s `vrs_id` moves from null. The release's derivation record names both. Nothing
+  authored moves, so `content_signature` stays.
 
 ## RM602 — `enrich` may drop a `resolution.csv` placement that only a study's lead rsID uses when it rewrites the table
 
