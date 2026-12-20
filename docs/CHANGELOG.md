@@ -41,6 +41,27 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-20 — RM577: the compiler matches resolution keys across spellings and uses study placements (a patch, for the first patch after 0.12.0)
+
+Two corrected derivations affect modules compiled from the same inputs. Recompile affected modules
+to pick up the corrections. Neither requires an edit to the authored tables.
+
+**RM577.** A placement filed under `RS10455872` or `Rs10455872` now fills a row keyed by
+`rs10455872`. In `weights.parquet`, `chrom`, `start` and `end` can gain a position, along with
+`ref`, `alts` and any recorded `vrs_id` and `vrs_spec`. Positional tables also receive the fill.
+The compiler uses the canonical key for `resolution_signature`, and reverse writes that key
+(`rs10455872`) in `resolution.csv`.
+
+**RM578.** When a study names a variant by rsID and the variant names its coordinate, a placement
+under the study's key now connects them in both directions. The study can supply the previously
+null `weights.parquet.effect_unit`. The same evidence feeds `eur_only_evidence`, `outcome_healthspan`,
+`outcome_lifespan` and `outcome_exceptional`. Both orphan checks recognize the placement.
+Reverse still drops a placement carried only by the study lead, so keep the original
+`resolution.csv` for recompilation.
+
+**RM579.** Two copies of `resolution.csv`, one at the root and one under `derived/`, still refuse
+validation and compilation. The refusal no longer tells the author to supply a missing file.
+
 ## 2026-12-16 — RM571: study drafts keep distinct analyses of one paper (a patch, for 0.12)
 
 A full study draft now keeps both analyses of a variant in one paper when the compiler distinguishes
