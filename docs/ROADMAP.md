@@ -3945,7 +3945,7 @@ write keeps that document's records of every check its run skips, and gives the 
 
 ## RM614 — the `gwas` pass refuses its other `strict` findings after it has committed the table and its licence row
 
-**Severity** medium · **Status** open — **a patch, proposed** (the lead, 2026-12-21, RM606's residual) · **Owner** enricher (`gwas.enrich_gwas`) · *related* RM606, `@enrich-is-a-transaction`, `@licence-row-inside-the-commit`
+**Severity** medium · **Status** open — **a patch, decided, the next on `main`** (the lead, 2026-12-21, RM606's residual; sized by the pm 2026-12-21: read in the code, the `strict` raise at the end of `enrich_gwas` runs after `_write_gwas_csv` has committed the table and, through `before_commit`, its licence row, so a refused run leaves both, against `@enrich-is-a-transaction`. A real run reaches it: the `pvalue: 0.0` underflow is one the Catalog really publishes (`@no-named-licence` in AGENT_NOTES) and `--strict` on any module that meets one refuses after writing. The fix moves a decision the pass already makes ahead of its commit, the shape RM606 just built, with no new field or code. It rides 0.12.1 only if built before that cut and never holds it; the stub-transport test asserting the bytes stays the acceptance) · **Owner** enricher (`gwas.enrich_gwas`) · *related* RM606, `@enrich-is-a-transaction`, `@licence-row-inside-the-commit`
 
 **What was seen.** RM606's build (the first patch after 0.12.0) made a page read timeout under `strict` raise before
 `gwas_effects.csv` or its licence row is written. Its builder reported that the pass's other `strict` refusals (an
