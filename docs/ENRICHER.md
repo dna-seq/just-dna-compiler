@@ -960,8 +960,8 @@ coord but no rsid), runs a **first-hit-wins chain**, and writes/merges `resoluti
    two apart before it commits, and the kept ones again on every later run, as the validator does
    (`derived_row_orphan`). A row whose rsID the module now carries under another key is left out too, a `manual`
    one included, and named with its locus and the present key, which is the one the run asks about. A kept row
-   reaches the file and nothing else in this run: no check, count, minted id or licence row reads it, and
-   `EnrichmentResult.rows` is the module's own rows without it. The later passes leave it out of what they ask
+   preserves the existing resolution licence of each source it names (RM597). It stays outside the run's
+   checks, counts, minted ids and `EnrichmentResult.rows`. The later passes leave it out of what they ask
    about too (RM572): `frequencies`, `assertions` and `opentargets enrich` ask about the module's own rows, by
    `enrich.subjects.module_resolution_rows`.
 2. **Local cache** (offline) — `locations.resolve_ensembl_reference` locates a cache; `resolver.lookup_loci`
@@ -1730,7 +1730,9 @@ release had answered. Three pieces now, one rule each (`enrich/releases.py`):
   Only rows of a source with a terms constant are stamped, so a curator's `manual` row is never touched.
 - **A run that answered every row retires the licence row no committed row names (RM383, 0.8).**
   `record_table_sources` takes `answered_every_row` (keyword-only, default `False`, and stated by every
-  call in this package, which a test walks). `enrich` passes `rederive`, and the concordance record, rewritten whole
+  call in this package, which a test walks). `enrich` passes `True` only for a full `--rederive`.
+  It passes the sources cited by kept hand placements as `retained_sources`, so those citations
+  prevent retirement without creating or relabelling a licence row. The concordance record, rewritten whole
   on each run that writes it, passes `True`. Then a row of the pass's own (its layer, a source with a
   terms constant) that no committed row names is removed inside the table's commit, and an info line
   names each `source,layer` retired. Measured on `mt_common_deletion`: its two point variants moved from
@@ -3411,7 +3413,8 @@ the counter is correctly 0 on every basis and the muddy variants are invisible t
   `VALID_WARNING_CODES` members, which is the compiler's vocabulary and whose guard asserts every
   member is built by a compiler check. A compile restates them as `verification_findings_recorded`.
   When the check skips for `no_reference`, read `detail` for the cause. A missing snapshot
-  gets build instructions. A failed inspection names the path and the operating system's
+  gets build instructions and is the only case that logs “no snapshot provisioned this run” (RM591).
+  A failed inspection names the path and the operating system's
   reason. A snapshot that resolved but failed on read still gets “a CIViC snapshot was
   located but could not be read”.
 

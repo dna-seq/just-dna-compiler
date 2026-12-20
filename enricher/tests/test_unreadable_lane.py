@@ -3,6 +3,7 @@
 import errno
 import hashlib
 import json
+import logging
 import os
 import shutil
 from collections.abc import Callable, Iterator
@@ -645,6 +646,25 @@ def test_lane_checks(
     assert "PubMind snapshot could not be read" in caplog.text
     assert "ClinVar-GKM snapshot could not be read" in caplog.text
     assert_reason(caplog.text, path)
+
+
+def test_snapshot_skip_logs_distinguish_absence_from_failed_inspection(
+    tmp_path: Path, blocked_lane: Callable[[str], Path], caplog: pytest.LogCaptureFixture
+) -> None:
+    spec = _clinical_spec(tmp_path / "claim", "pathogenic", "A/T")
+    caplog.set_level(logging.INFO, logger="just_dna_enricher")
+    enrich(spec, offline=True)
+    assert "CIViC refutation check skipped: no snapshot provisioned this run." in caplog.messages
+    assert "ClinVar clin_sig cross-check skipped: no snapshot provisioned this run." in caplog.messages
+
+    caplog.clear()
+    path = blocked_lane("civic")
+    blocked_lane("clinvar")
+    result = enrich(spec, offline=True)
+    assert result.refutation_not_checked == result.clin_sig_not_checked == "unusable_snapshot"
+    assert_reason(next(m for m in caplog.messages if "CIViC snapshot could not be read" in m), path)
+    assert "ClinVar clin_sig cross-check skipped: no snapshot provisioned this run." not in caplog.messages
+    assert "CIViC refutation check skipped: no snapshot provisioned this run." not in caplog.messages
 
 
 @pytest.mark.parametrize("offline", [True, False])

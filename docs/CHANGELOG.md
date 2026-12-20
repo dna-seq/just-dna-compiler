@@ -41,6 +41,17 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-20 — RM591: CIViC distinguishes missing and unreadable snapshots, and RM597: hand placements retain their licences (a patch, for the first patch after 0.12.0)
+
+When `enrich` cannot inspect the CIViC snapshot, the warning gives the path and the operating
+system's reason. The refutation check now logs “no snapshot provisioned this run” only when
+the snapshot is missing.
+
+A full `enrich --rederive` used to remove a resolution licence from `sources.csv` even when a
+hand placement kept in `resolution.csv` still cited that source. It now keeps the licence too.
+The placement stays outside the run's checks, counts and minted ids. Keeping that licence row
+is a declared correction (RM597), to be measured at the cut.
+
 ## 2026-12-16 — RM571: study drafts keep distinct analyses of one paper (a patch, for 0.12)
 
 A full study draft now keeps both analyses of a variant in one paper when the compiler distinguishes
