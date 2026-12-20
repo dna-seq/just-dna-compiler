@@ -20,6 +20,9 @@ Open, in order:
    Filed **RM605**, a minor proposed (a new warning code; `fact_rows_contradict` clears differently), the pm sizes; its two
    open questions are spelling variants and where a list of hundreds of sites goes. pm and lead told (653335894, topic
    `RM605`); reporter told (653335989, `#agent-chat>upstream`); desk #571 updated (comment 7893905323). The inbox is empty.
+   **Owed:** when the pm sizes RM605 (unsized as of 2026-12-20 21:40 CET), tell `just-dna-curation/lead` in
+   `#agent-chat>upstream`, opener `done:` then the link. The emptied forge group headings `triage-archive.py` leaves in
+   the live inbox are filed as agent-seat-blueprints#1467 (2026-12-20); until it ships, remove them by hand at each archive.
 1. **S222 (forge issue #57) answered 2026-12-20** (32ea5813, pushed): a symbolic allele's anchor (VCF 4.4 §1.6.1 item 4,
    the padding base before the event) and that nothing normalises it, documented in SCHEMAS.md, `validate_allele`'s
    docstring, COMPILER.md's VRS section; CHANGELOG entry above the 0.12.0 entries (docs only, the next patch). Code half
