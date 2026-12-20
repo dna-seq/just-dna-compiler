@@ -205,6 +205,8 @@ reported, never asked about, and they never freeze scope.
    link that moved. Every sentence a person writes is left marked with an HTML comment reading
    `cut-release: fill`, and `check` lists them. `schema/tests/test_cut_release.py` fails while one is left. It never writes the
    release or derivation record, which are measured.
+   `coverage VERSION` lists each CHANGELOG entry headed `for X.Y` that the release's INTEGRATION file neither names
+   nor exempts with `<!-- no-integration: KEY: reason -->`; run it before the note is called finished.
    - **A minor absorbs what lands while its cut is open, and waits only for minor-sized fixes in progress** (the
      maintainer, 2026-12-04, at the 0.10.0 re-cut): "Rule is: if a minor sized fix lands or is inprogress during
      minor cut open, minor absorbs it (due to cost of minor), patches can land separately, but if also landed during
@@ -213,17 +215,31 @@ reported, never asked about, and they never freeze scope.
      cut if I named release urgent, hold otherwise." So an unbuilt patch holds the cut too, built into it first,
      unless the maintainer named the release urgent; then it goes in the first patch after. "Open" runs until the publish: a cut built and not yet published is
      redone to take a minor-sized fix (0.10.0 was cut again on 2026-12-04 for RM498 and desk #469).
+   - **Built fixes drop into a cut feature minor still waiting on its publish, when the maintainer asks** (DECISIONS
+     D22, 2026-12-20, at the 0.12.0 re-cut): fixes built while a cut even minor waits on its publish (the open fix
+     minor's merged items and the patches held for after the publish) are re-cut into it on the maintainer's request,
+     and only then. The lead names the new cut commit on the publish's desk question.
 10. **After the publish** (added 2026-11-05: at 0.8.0 the tag, the GitHub release and the docs refresh were
     all missing hours after the publish). Once the maintainer has published, the lead does all three
     without asking (`python3 .claude/cut-release.py notes X.Y.Z` writes the notes skeleton and prints the
     tag and release commands):
-    - **The tag**: `vX.Y.Z` on the cut commit on `main`, annotated, naming each package's version
+    - **The tag**: `vX.Y.Z` on the commit on `main` that brought the cut in, never a later head. Where the files were
+      built on the cut's branch, its package sources are theirs: `git diff --quiet BUILT TAGGED -- schema compiler enricher
+      ':(exclude)*/tests/*'` exits 0. Annotated, naming each package's version
       (`just-dna-format 0.8.0, just-dna-compiler 0.8.0, just-dna-enricher 0.8.0`), and pushed.
     - **The GitHub release** on that tag (`gh release create vX.Y.Z --title "X.Y.Z — <one line>"
       --notes-file …`). The lead writes the notes: what the release lets a module or a consumer do, in plain
       words; what a consumer must do at the boundary (pins, caches, re-derivation, which digests move); a
       pointer to the INTEGRATION file and the CHANGELOG; the known issues. Every claim is checked against
       the code, not copied from an entry's title. The 0.7.0 release is the model.
+    - **Around them** (2026-12-16; each was done by hand at 0.11.0 but the last CI read). Before the tag: the index serves
+      the version for every package that moved, and its files are the tested ones by SHA-256. After the docs refresh: the
+      schema tests with `JUST_DNA_REQUIRE_TAGS=1`, and a green CI run on `main` at a commit that holds the refresh (a
+      later run answers the same question, so nobody holds a push). Last: the pm told, the announcement posted, the
+      release's desk questions marked, the cut's worktrees unlocked, the lead's notes at the present.
+    - **The same steps, one row each**, are `.claude/molecules/after-publish.formula.toml`, readable top to bottom or poured
+      as a beads run that a fresh session can pick up (its README, beside it, says how). A pilot: its first run is
+      the first patch after 0.12.0. This page is the authority.
     - **The docs refresh**, by a subagent on a branch off `main`, merged by the lead. The previous release's
       INTEGRATION file has already moved to `docs/history/` at step 8 (since the 0.10.0 cut); the refresh
       sets the live note's status line to published, with the tag, and refreshes every live sentence about the present (the current release, the current upgrade note, the
