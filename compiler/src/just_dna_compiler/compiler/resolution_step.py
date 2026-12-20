@@ -222,9 +222,10 @@ def resolve_variants(
     table: dict[str, list[ResolutionRow]],
     genome_build: str,
     *,
+    table_present: bool,
     strict: bool,
 ) -> ResolvedVariants:
-    """Apply the active table to `variants`, or say once that nothing was injected.
+    """Apply the active table to `variants`, or say once whether it was empty or missing.
 
     The caller decides whether resolution runs at all (`resolve_with_ensembl`, and the compile's
     deprecated `ensembl_cache` path, which places rows this function cannot see).
@@ -241,19 +242,25 @@ def resolve_variants(
             expanded_rows=outcome.expanded_rows,
         )
     if any(v.chrom is None or v.start is None for v in variants):
-        # Nothing injected: the compiler never auto-discovers or fetches a reference (P2). Said once,
-        # rather than blaming a file that does not exist once per variant.
+        # The compiler never auto-discovers or fetches a reference (P2). Report the table once
+        # rather than blaming a missing file per variant. An empty index can also come from a
+        # header-only file or an overlay that suppressed every placement in a populated file.
+        if table_present:
+            message = resolution_not_injected(
+                missing="resolution.csv is present but places nothing",
+                remedy=(
+                    "A header-only file means the last run of enrich placed no variants. "
+                    "Run just-dna-enricher enrich --strict to find out why."
+                ),
+            )
+        else:
+            message = resolution_not_injected(
+                missing="No resolution.csv and no ensembl_cache injected",
+                remedy="Produce a resolution.csv with just-dna-enricher.",
+            )
         return ResolvedVariants(
             variants=variants,
-            warnings=[
-                CodedWarning(
-                    "resolution_not_injected",
-                    resolution_not_injected(
-                        missing="No resolution.csv and no ensembl_cache injected",
-                        remedy="Produce a resolution.csv with just-dna-enricher.",
-                    ),
-                )
-            ],
+            warnings=[CodedWarning("resolution_not_injected", message)],
         )
     return ResolvedVariants(variants=variants)
 

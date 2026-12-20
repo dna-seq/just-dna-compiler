@@ -3100,6 +3100,15 @@ author whose enrich wrote a header-only table is told to supply a file that is t
 (the last enrich placed nothing; run `just-dna-enricher enrich --strict` for its reason). The warning code stays; a
 test pins both wordings and asserts they differ.
 
+**Built (2026-12-20, on the `main` branch).** Both commands pass `InjectedResolution.present` to
+`resolve_variants`. A header-only table now gets its own warning under `resolution_not_injected`,
+with `just-dna-enricher enrich --strict` for the reason. Tests pin both messages in both modes,
+including the original missing-file text verbatim. The warning also covers an overlay that
+suppresses every placement without claiming the file itself is empty. A collision still
+withholds the warning. Placement and strict refusal rules are unchanged.
+
+**Residuals** none.
+
 ## RM591 — the CIViC refutation check's info log says "no snapshot provisioned this run" after a failed inspection
 
 **Severity** low · **Status** open — **a patch, decided, the next on `main`** (the lead, 2026-12-20, RM589's residual; proposed as a minor because the fold lived only on `0.13`, sized a patch by the pm 2026-12-20: RM509 shipped in the 0.12.0 re-cut, so the fold is in a published release, and the line is an info log, not a warning a consumer greps. The builder reproduces it first) · **Owner** enricher · *related* RM589, RM509
