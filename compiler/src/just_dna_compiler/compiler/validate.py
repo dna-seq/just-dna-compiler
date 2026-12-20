@@ -92,6 +92,7 @@ from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS, ModuleS
 from just_dna_compiler.compiler.table_checks import (
     _check_misspelled_tables,
     _check_phenotype_classes,
+    _check_population_without_ancestry,
     _check_study_effect_directions,
     _check_variant_without_study,
     _cross_validate_haplotype_definitions,
@@ -1097,6 +1098,8 @@ def _validate_spec(
     # RM326's class check, outside `if variants:` for the same reason: a citation-only `studies.csv`
     # (RM47) beside a table kind and no `variants.csv` is legal, and its classes need the same check.
     all_warnings.extend(_check_phenotype_classes(studies))
+    # RM557, beside it and outside `if variants:` for the same reason.
+    all_warnings.extend(_check_population_without_ancestry(studies))
     # The two gene-keyed orphan checks, over `kept` (above): the compile's view, so one sentence each.
     # Called by name, one branch each, so RM367's path roster (`check_paths`) sees both on this path.
     for table, rows in gene_keyed_rows:
