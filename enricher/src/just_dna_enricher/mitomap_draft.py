@@ -47,7 +47,7 @@ from pydantic import ValidationError
 
 from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG
 from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
-from just_dna_enricher.lane_io import is_directory, readable_file
+from just_dna_enricher.lane_io import LaneInspectionError, is_directory, readable_file
 from just_dna_enricher.licensing import (
     MITOMAP_TERMS,
     check_declared_use,
@@ -205,7 +205,10 @@ def _study_rows(rows: Sequence[dict], citations: Sequence[dict]) -> tuple[list[S
 
 
 def _resolve_snapshot(snapshot: Path | None) -> Path:
-    reference = snapshot or resolve_mitomap_miss_reference()
+    try:
+        reference = snapshot or resolve_mitomap_miss_reference()
+    except LaneInspectionError as exc:
+        raise MitomapDraftError(f"MITOMAP-miss snapshot could not be read: {exc}") from exc
     if reference is None:
         raise MitomapDraftError(
             "no MITOMAP-miss snapshot. It is derived rather than downloaded — build it with "

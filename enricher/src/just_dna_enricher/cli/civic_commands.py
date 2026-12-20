@@ -8,6 +8,7 @@ import typer
 from just_dna_format.base import coordinate_key
 
 from just_dna_enricher.cli._shared import _DRAFT_PRECONDITION_ERRORS, SequenceURI, sequence_source
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.locations import repro_out
 from just_dna_enricher.sequences import verify_reference_alleles
 from just_dna_enricher.upload import DEFAULT_CIVIC_REPO_ID, PublishRefused, plan_reference_snapshot
@@ -230,7 +231,11 @@ def civic_citations_(
     from just_dna_enricher.enrich import spec_genome_build
     from just_dna_enricher.locations import resolve_civic_reference
 
-    reference = snapshot if snapshot is not None else resolve_civic_reference()
+    try:
+        reference = snapshot if snapshot is not None else resolve_civic_reference()
+    except LaneInspectionError as exc:
+        typer.secho(f"CIViC snapshot could not be read: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
     try:
         variants, resolution = read_module(spec, genome_build=spec_genome_build(spec))
         result = draft_civic_citations(

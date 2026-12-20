@@ -9,6 +9,7 @@
 
 ## 1. The surface delta
 
+- **RM509.** `locations.resolve_*_reference` and every other `LaneResolver` now raise `LaneInspectionError` (an `OSError`) when inspection fails, where they logged and returned `None`. Call the resolver directly (`.inspect` is gone) and catch `LaneInspectionError` before `OSError` if you relied on `None` there.
 - **RM521.** Catch `ClinVarReferenceUnavailable` for a failed citation lookup, before any
   broader `ClinVarReferenceError` handler. The drafter warns once and keeps the variants.
 - **RM522.** Readers that required URL strings in the `release.json` citations block must

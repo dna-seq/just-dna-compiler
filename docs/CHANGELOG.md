@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-20 — RM509: an unreadable snapshot stops provisioning and reports the failed path (a minor, for 0.13)
+
+Enrichment now reports the operating system's reason when a cache directory cannot be inspected.
+It leaves the directory alone and can still use an available live source. Offline, affected rsIDs
+stay unresolved without a fresh miss. A failed dbSNP history inspection reaches the currency check.
+Drafters, checks and variant hints name the path, as do the commands that need the local snapshot.
+Call a `LaneResolver` directly and catch `LaneInspectionError` for this case. Its separate `.inspect`
+attribute is gone.
+
 ## 2026-12-20 — RM506: enrichment follows a merge into a withdrawn dbSNP target (a minor, for 0.13)
 
 When Ensembl places none of a merged rsID's final targets, enrichment now checks the targets

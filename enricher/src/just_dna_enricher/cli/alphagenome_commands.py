@@ -18,7 +18,7 @@ from just_dna_enricher.cli._shared import _use
 from just_dna_enricher.enrich import EnrichmentError
 from just_dna_enricher.expression import DEFAULT_MAX_ROWS, ExpressionError, enrich_expression
 from just_dna_enricher.expression import SIDECAR_NAME as EXPRESSION_SIDECAR
-from just_dna_enricher.lane_io import inspecting, is_directory
+from just_dna_enricher.lane_io import LaneInspectionError, inspecting, is_directory
 from just_dna_enricher.licensing import sidecar_path
 from just_dna_enricher.locations import (
     SNAPSHOT_DATA_DIRNAME,
@@ -309,7 +309,11 @@ def _resolve_avi_snapshot() -> Path | None:
     `enricher/data/repro/alphagenome_avi` and refused. So the resolver comes first, which is the whole
     point of the lane having one, and the build directory is only the fallback.
     """
-    resolved = resolve_alphagenome_avi_reference.inspect()
+    try:
+        resolved = resolve_alphagenome_avi_reference()
+    except LaneInspectionError as exc:
+        typer.secho(f"AVI snapshot could not be read: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
     if resolved is not None:
         # `resolve` may hand back the `data/` directory; the publisher wants the snapshot root.
         return resolved.parent if resolved.name == SNAPSHOT_DATA_DIRNAME else resolved

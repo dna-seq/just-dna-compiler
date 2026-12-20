@@ -70,6 +70,7 @@ from just_dna_enricher.clinvar_gkm import bare_digest
 from just_dna_enricher.download import ensure_clinvar_snapshot
 from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
 from just_dna_enricher.enrich.build_declaration import build_mismatch, read_draft_spec
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     CLINVAR_TERMS,
     check_declared_use,
@@ -776,15 +777,20 @@ def _resolve_snapshot(snapshot: Path | None, *, offline: bool, download: bool) -
     if snapshot is not None:
         return Path(snapshot), []
     warnings: list[str] = []
-    reference = resolve_clinvar_reference()
-    if reference is None and not offline and download:
-        try:
-            reference = ensure_clinvar_snapshot()
-        except Exception as exc:
-            warnings.append(
-                f"could not provision the published ClinVar snapshot ({exc}); pass --snapshot with a "
-                f"locally built one, or build it with `just-dna-enricher clinvar build`."
-            )
+    try:
+        reference = resolve_clinvar_reference()
+        if reference is None and not offline and download:
+            try:
+                reference = ensure_clinvar_snapshot()
+            except LaneInspectionError:
+                raise
+            except Exception as exc:
+                warnings.append(
+                    f"could not provision the published ClinVar snapshot ({exc}); pass --snapshot with a "
+                    f"locally built one, or build it with `just-dna-enricher clinvar build`."
+                )
+    except LaneInspectionError as exc:
+        raise ClinVarDraftError(f"ClinVar snapshot could not be read: {exc}") from exc
     if reference is None:
         # Name the switch that actually stopped it, or none. `--offline` and `--no-download` both
         # close this path and the older message named only the first, so an author who passed the
