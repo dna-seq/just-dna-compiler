@@ -260,6 +260,8 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S219** a cache lane names its gate, not its licence — RM583 filed
 - **S220** strict's unplaced refusal prescribes a cache for an allele mismatch — RM584 filed
 - **S221** a haplotype site with no `ref` strands its gene — RM592–RM595 filed
+- **S222** where a symbolic allele sits, and that nothing normalises it — documented, RM601 filed
+- **S223** a site whose studies disagree on `effect_unit` gets a null unit with no warning — RM605 filed (a minor)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -10533,3 +10535,85 @@ nothing in the build says so.
 **What we do meanwhile.** Our `audit_module` will name the null-`ref` sites from `resolution.csv` as a decision
 for the author (our RM155); it writes nothing. We do not fill `ref`. The module's files and the tool answers are
 kept on our side and can be sent whole.
+
+# From the forge, issue #57 (just-dna-curation), 2026-12-20
+
+## S222 — the symbolic-allele grammar does not say where a `<DEL:n>` record sits, or whether a repeat is normalised before matching
+
+**Status — accepted: both halves are documented on `main` (docs only, not yet released; the first patch after 0.12.0), and the code half is filed as [RM601](ROADMAP.md#rm601--a-haplotypescsv-site-authored-by-coordinate-alone-records-no-alt-so-its-indel-gets-no-vrs-id-and-no-spelling-verdict-and-a-symbolic-alleles-anchor-is-checked-by-nothing), a minor proposed, for the pm to size.** Probed offline on `main` aea7f64b against this machine's GRCh38 FASTA, with four one-row `haplotypes.csv` modules through `enrich --offline --sequence-uri fasta+file://…` and `compile`.
+
+- **Where the record sits: your corrected reading is right.** The format takes VCF 4.4's position rule along with its notation (§1.6.1, item 4): with a symbolic ALT the padding base is required, and POS is the base before the event. `start` is that POS and `ref` is the padding base, so a `<DEL:1>` removing the base at P is written at P - 1, and `start + 1` is the first deleted base, as `phenotype_caller` reads it. Nothing an author reads said so. SCHEMAS.md's allele grammar and `vocab.validate_allele`'s docstring now do. **One thing you did not ask:** nothing checks the anchor. Your rejected reading would have compiled clean. `<DEL:10>` placed one base along passed the reference-allele check against GRCh38, because that check compares the one padding base.
+- **Normalisation: the format does none; it records the spelling as written.** A symbolic allele has no sequence to left-align or to digest, so it gets no `vrs_id` and no `left_aligned` verdict, and its `variant_key` is the coordinate as written. The same `<DEL:10>` at three anchors gave three keys. So the spelling is the author's choice, and a consumer joining a left-aligned VCF by position meets a symbolic row only at the left-aligned anchor.
+- **Your allele, and the code half.** It is CYP2C9's 10 bp `g.94942213_94942222del`, in a repeat. `sequences.left_normalize` gives `10:94942205 CAATGGAAAGA>C`, Ensembl's 94,942,206 start, and Ensembl's cache names rs1304490498 at that spelling. CPIC's spelling, anchored, is `10:94942212 AAGAAATGGAA>A`. Asked directly, the two mint one VRS id (`ga4gh:VA.CERo7dFoxMB9IZ8Ig2DEX-YShJr1APAg`), which is what a spelling-independent join needs. But on a `haplotypes.csv` row named by coordinate alone nothing asks: `resolution.csv` records no ALT for it, so `haplotypes.parquet` carries `vrs_id` null whichever spelling you write. COMPILER.md's VRS section promised that id, and now says where it is missing. RM601 holds the repair candidates, and a finding for a symbolic deletion the reference can spell.
+
+**What to do now:** write that allele in bases, left-aligned: `chrom=10, start=94942205, ref=CAATGGAAAGA, allele=C`. That is the spelling a caller's `bcftools norm` writes, so a position join meets it. A deletion at a known position is always spellable from the reference, so it needs no symbolic notation; keep `<DEL:n>` for an event whose bounds or sequence are imprecise.
+<!-- triaged: docs fix, filed RM601 (a minor) · sha 3c0127e2d683 -->
+
+*Filed 2026-12-20 as [dna-seq/just-dna-compiler#57](https://github.com/dna-seq/just-dna-compiler/issues/57) by
+antonkulaga for just-dna-curation; taken into this inbox by triage on 2026-12-20, its body verbatim below.*
+
+The symbolic-allele grammar (`<DEL:n>`, 0.6/RM5) spells what an author may write, and takes its meaning from VCF 4.4 §1.4.5/§5 by reference. Two facts a writer needs are therefore available only by following that reference, and both cost us a wrong decision today while curating a pharmacogenetic panel.
+
+**1. Where the record sits.** `validate_allele`'s docstring says the length rides inside the token and that a lengthless token is refused by the compiler, but not that the record is anchored on the padding base *before* the deleted sequence. Reading the validator alone, we concluded that `<DEL:1>` should sit at the position of the deleted base, to share a `variant_key` with the haplotype's other line at that site. A consumer (just-dna-lite's `phenotype_caller`) correctly reads `start + 1` as the first deleted base, so our reading would have defined a deletion one base along from the real one — valid to every validator, and wrong. We caught it only because that consumer's code was read.
+
+**2. Whether a consumer normalises before matching.** For a deletion inside a repeat, the same event has two legitimate spellings: left-aligned, and as the clinical source writes it. For one allele here, Ensembl places the event at 94,942,206–94,942,222 and CPIC writes `g.94942213_94942222del` — one deletion, two spellings. A genome file is left-aligned by convention. Nothing in the grammar says whether an authored `<DEL:n>` is matched as spelled or normalised first, so an author cannot tell which to write. That allele is currently unwritten in our data rather than guessed.
+
+**What would close it:** two sentences in `validate_allele`'s docstring (or wherever the grammar is described for authors) stating the anchor convention explicitly, and stating whether normalisation happens before matching — or, if the second is a consumer's choice rather than the format's, saying that it is, so an author knows the spelling is not determined by the format.
+
+Both are documentation of an existing decision as far as we can tell; we are not asking for a behaviour change.
+
+Context, for anyone who wants it: `just-dna-curation` commits c8d697ca (the definition written under the corrected reading) and `modules/statin_response/panel_additions/SOURCES.md` (which records the rejected alternative and why).
+
+# From the forge, issue #58 (just-dna-curation), 2026-12-20
+
+## S223 — a site whose studies disagree on `effect_unit` gets a null unit in `weights.parquet`, with no warning
+
+**Status — accepted: the silence is a defect. The warning you ask for is filed as [RM605](ROADMAP.md#rm605--a-site-whose-study-rows-state-two-effect_units-gets-a-null-unit-in-weightsparquet-and-nothing-in-the-build-says-so), a minor proposed for the pm to size, since it needs a new member of the published warning-code set.** Reproduced on `main` a6bffbc6 (0.12.0) with a two-site module: one site whose studies state `OR per copy` and `mmHg`, one whose two `OR per copy` differ by a doubled space. Every `weights.parquet` row of both sites has `effect_unit` null, `studies.parquet` keeps all four units, and the compile says nothing about units. The selection rule stays as it is, as you asked.
+
+- **Why it is a minor and not a patch on `main`.** No existing warning code is cleared the way this one is. `fact_rows_contradict` is the nearest, and it means two rows of an enricher-written table under one key, one of them wrong. Your rows have different keys and may both be right. A new code is an old-reader break under our release rules, so it waits for the next minor rather than a patch.
+- **Your 375 was not re-measured here.** A null unit has three causes: no study states one, two studies disagree, or the study never joined the variant at all. The last happens when a study is filed only under an rsID that `resolution.csv` places (RM578, open, the next patch). RM605's warning is for the second cause only. Some of your 375 may be the third.
+- **Your second question: no such mechanism exists.** `variants.csv` names no study, so nothing can mark one study as primary for a site. The nearest thing, an `effect_unit` on `variants.csv` that would have stated a variant's unit directly, was cut by the maintainer on 2026-11-04 before 0.8 shipped. A request for it is new work, and welcome as its own issue. RM605's warning will not point at a mechanism that does not exist.
+- **Two design questions are left for the pm**, written into RM605: whether a spelling variant like your discovery/replication case counts as a disagreement, and where the full site list goes when there are hundreds, since our warnings aggregate (a count and a few examples).
+
+**What to do now:** list the affected sites yourself from `studies.parquet`. This query groups by rsID, else `chrom:start:ref`. That is close to the compiler's join, but not the same: the compiler also matches a study to every position `resolution.csv` gives the variant's rsID.
+
+```python
+import polars as pl
+
+studies = pl.read_parquet("studies.parquet")
+site = pl.coalesce(pl.col("rsid"), pl.concat_str("chrom", "start", "ref", separator=":"))
+print(
+    studies.filter(pl.col("effect_unit").is_not_null())
+    .group_by(site.alias("site"))
+    .agg(pl.col("effect_unit").unique().sort())
+    .filter(pl.col("effect_unit").list.len() > 1)
+    .sort("site")
+)
+```
+
+Where the units are one unit spelled two ways, standardising the spelling in `studies.csv` brings the unit back on the next compile. Where they are different endpoints, the null is the intended result.
+<!-- triaged: filed RM605 (a minor) · sha 217137f1c48b -->
+
+
+*Filed 2026-12-20 as [dna-seq/just-dna-compiler#58](https://github.com/dna-seq/just-dna-compiler/issues/58) by
+antonkulaga for just-dna-curation; taken into this inbox by triage on 2026-12-20, its body verbatim below.*
+
+On 0.11.0, a variant whose study rows carry two or more distinct `effect_unit` strings comes out of the compile with a **null** unit in `weights.parquet` (`compiler/parquets.py`, around lines 86–96). Nothing in the build output says it happened.
+
+That is data loss a module cannot see from its own side, and it is not hypothetical: a module of ours added a second trait's studies to sites that already had one, and **25 sites that carried a unit in the previous production build silently lost it**, with 349 more new sites affected in the same build (375 null-unit sites in total). The authored rows and `studies.parquet` still hold the original unit; only the weights table drops it.
+
+How it surfaced: a downstream report checker flagged three rows per genome where a finding said "per copy" while the study unit stated no per-copy model — two steps away from the cause, and only because that checker exists. A curator reading the build output would have had no reason to look.
+
+Two different cases hide behind the same silence, and only the module can tell them apart:
+
+- the same unit written differently across a discovery and a replication study, which wants standardising on our side;
+- genuinely different endpoints on one site (a per-copy odds unit for one trait beside two measurements in mmHg for another), where dropping the unit is defensible but silence is not.
+
+**What would help, in order of value to a consumer:**
+
+1. **A warning naming the site and the competing unit strings** whenever the unit is dropped for this reason. That alone turns an evening's tracing into one line of build output, and it is the whole ask — everything below is optional.
+2. If a supported way to state which study's effect is primary for a site already exists, a pointer to it in the warning's text; if it does not, that is a feature request we are happy to make separately rather than assume.
+
+We are not asking for the selection behaviour to change: dropping the unit when sources genuinely disagree is a reasonable default. The silence is the defect.
+
+Reproduced on `just-dna-format`/`just-dna-compiler` 0.11.0 with `just-dna-curation`'s `eyes_ears` 0.3.0 (polygon digest 9d1c7e3f) against production 0.2.0; happy to supply the two artifacts or a minimal pair of study rows if that is useful.

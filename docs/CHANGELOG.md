@@ -49,6 +49,53 @@ genotype and different conclusions. The warning stays advisory under `strict`. A
 known reference base can still hide the collision. This is a corrected derivation of
 `manifest.compilation.warnings`, to be declared at the patch cut.
 
+## 2026-12-20 — RM585, RM592 and RM595: ClinVar counts links at the role filter, reference checks name missing bases and CPIC drafts supply them (a patch, for the first patch after 0.12.0)
+
+ClinVar's “kept unjudged” warning now says where it counted the links. They passed the role
+filter, but ranking and the PMID check can still leave them out of `studies.csv`.
+
+The `reference_allele` record gives the number of resolved rows with no `ref` and examples of
+their variant keys. They were never compared. When all lack a base, the check says
+`nothing_to_check` instead of reporting a clean comparison.
+
+CPIC drafts look for the one allele that states a value at every site in the gene before
+applying `--allele`. For CYP2C19 that is `*38`. If none qualifies or several do, the draft
+leaves `ref` empty for the gene and warns once with the reason. Otherwise it copies each
+unambiguous single A, C, G or T from that allele into `haplotypes.csv` on new single-base
+rows at the same site, even offline. New coordinate-only keys include that base. Appending
+leaves older rows alone, so authors need to re-draft those rows to pick up the base.
+
+## 2026-12-20 — RM577: the compiler matches resolution keys across spellings and uses study placements (a patch, for the first patch after 0.12.0)
+
+Two corrected derivations affect modules compiled from the same inputs. Recompile affected modules
+to pick up the corrections. Neither requires an edit to the authored tables.
+
+**RM577.** A placement filed under `RS10455872` or `Rs10455872` now fills a row keyed by
+`rs10455872`. In `weights.parquet`, `chrom`, `start` and `end` can gain a position, along with
+`ref`, `alts` and any recorded `vrs_id` and `vrs_spec`. Positional tables also receive the fill.
+The compiler uses the canonical key for `resolution_signature`, and reverse writes that key
+(`rs10455872`) in `resolution.csv`.
+
+**RM578.** When a study names a variant by rsID and the variant names its coordinate, a placement
+under the study's key now connects them in both directions. The study can supply the previously
+null `weights.parquet.effect_unit`. The same evidence feeds `eur_only_evidence`, `outcome_healthspan`,
+`outcome_lifespan` and `outcome_exceptional`. Both orphan checks recognize the placement.
+Reverse still drops a placement carried only by the study lead, so keep the original
+`resolution.csv` for recompilation.
+
+**RM579.** Two copies of `resolution.csv`, one at the root and one under `derived/`, still refuse
+validation and compilation. The refusal no longer tells the author to supply a missing file.
+
+## 2026-12-20 — S222: a symbolic allele's anchor, and that nothing normalises it, are documented (docs only)
+
+The allele grammar named VCF 4.4 for its notation but not for where the record sits, so an author reading `validate_allele`
+put a `<DEL:1>` on the deleted base, one along from where a consumer reads it (S222, just-dna-curation, issue #57).
+SCHEMAS.md's allele grammar and `vocab.validate_allele`'s docstring now say that `start` is the padding base before the
+event (VCF 4.4 §1.6.1, item 4). They also say that nothing checks that anchor and nothing normalises a symbolic allele: it
+carries no `vrs_id` or `left_aligned` verdict and is keyed as written. COMPILER.md's VRS section now says that a
+`haplotypes.csv` site named by coordinate alone carries no id either. That gap, with a finding for a symbolic deletion the
+reference can spell, is filed as RM601, a minor proposed. No code changed; a docstring only.
+
 ## 2026-12-16 — RM571: study drafts keep distinct analyses of one paper (a patch, for 0.12)
 
 A full study draft now keeps both analyses of a variant in one paper when the compiler distinguishes

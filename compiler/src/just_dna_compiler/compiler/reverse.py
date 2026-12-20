@@ -11,6 +11,7 @@ import polars as pl
 import yaml
 from just_dna_format.base import ConclusionRegisters, derive_variant_key
 from just_dna_format.integrity import sha256_file
+from just_dna_format.keys import key_variant
 from just_dna_format.layout import sidecar_relative_names, sidecar_write_path
 from just_dna_format.manifest import (
     LOGO_EXTENSIONS,
@@ -1190,7 +1191,7 @@ def _resolution_record(
     record: dict[str, object] = {name: _scalar_cell(row.get(name)) for name in RESOLUTION_LOCUS_FIELDS}
     record.update(
         {
-            "variant_key": resolution_key,
+            "variant_key": key_variant(resolution_key),
             "chrom": _scalar_cell(chrom),
             "start": _scalar_cell(start),
             "alts": alts_cell or "",

@@ -302,3 +302,16 @@ and only then: the rule fires on their request, never by itself. It amends the l
 2026-12-16, that no package source lands on `main` before the index shows the cut. Why: the fixes were finished and accepted, and
 holding them for a patch and a fix minor after the publish only delayed them, with the 0.12 cut still unpublished. Rejected: publishing 0.12.0 as cut and shipping the
 held fixes as the first patch and 0.13, the plan since 2026-12-16.
+
+## D23 — the GWAS Catalog's bulk downloads become an offline lane, with gene and trait queries and summary statistics, in 0.14 (2026-12-20)
+
+The person, in the pm's session, after the pm said the `gwas` pass reads only the Catalog's REST API, one rsID at a
+time, and that nothing used the downloads page (https://www.ebi.ac.uk/gwas/docs/file-downloads): "Download it, compare
+to api responses, goes as gwas offline for our enricher. Add the features you suggested too (whole genes/traits +
+sumstats). Goes into 0.14 feature release on top of what you size (or already sized) there". So the pm probes the
+downloads against what the API answers for the same variants, and three things join 0.14's scope (the even minor after
+0.12) beside what is already there: an offline GWAS Catalog lane the `gwas` pass reads, so `--offline` answers from a
+stated release where today nobody is asked; a query by gene or by trait, not only by the variants a module already
+names; and the harmonised summary statistics. Their shapes come from the probe and go to 0.14's interview with the pm's
+defaults. Why: the pass has no offline mode, and the bulk files are the Catalog's own published form of the same
+associations. Rejected: keeping the REST API as the only route.

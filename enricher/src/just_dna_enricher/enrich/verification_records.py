@@ -148,27 +148,43 @@ def _verification_records(
 
     # Reference allele. The reason comes off the check, which is the only thing that knows whether the
     # sequence service answered — `offline` is the caller's request, not the outcome.
+    missing = ref_check.missing_ref_keys
+    missing_detail = (
+        f"{ref_check.missing_ref_count} resolved row(s) carry no reference base and were not compared "
+        f"({examples(missing)})"
+        if missing
+        else None
+    )
     if not verify_ref:
         records.append(skipped("reference_allele", "not_requested", witness_source=ref_check.source))
     elif ref_check.not_checked is not None:
         # The detail follows the reason rather than assuming one: `unsupported` is not a sequence
         # failure at all — the service was fine and the *assembly* has no refget table, so saying
         # "no sequence access" would send an author looking for a network problem they do not have.
+        if ref_check.not_checked == "nothing_to_check":
+            reason = (
+                "no row states a reference base, so nothing was compared"
+                if missing
+                else "no fresh resolution row to compare"
+            )
+        elif ref_check.unread_reasons:
+            reason = "; ".join(ref_check.unread_reasons)
+        elif ref_check.not_checked == "unsupported":
+            reason = (
+                "this tier has a refget table for GRCh38 only, so an authored ref on another "
+                "assembly has nothing to be compared against (RM15)"
+            )
+        elif ref_check.unread:
+            reason = (
+                f"every one of {ref_check.unread} reference read(s) failed, so no authored ref was compared"
+            )
+        else:
+            reason = "no sequence access this run, so no authored ref was compared"
         records.append(
             skipped(
                 "reference_allele",
                 ref_check.not_checked,
-                detail="; ".join(ref_check.unread_reasons)
-                or (
-                    "no fresh resolution row to compare"
-                    if ref_check.not_checked == "nothing_to_check"
-                    else "this tier has a refget table for GRCh38 only, so an authored ref on another "
-                    "assembly has nothing to be compared against (RM15)"
-                    if ref_check.not_checked == "unsupported"
-                    else f"every one of {ref_check.unread} reference read(s) failed, so no authored ref was compared"
-                    if ref_check.unread
-                    else "no sequence access this run, so no authored ref was compared"
-                ),
+                detail="; ".join(filter(None, (reason, missing_detail))),
                 source=ref_check.source,
             )
         )
@@ -193,6 +209,7 @@ def _verification_records(
                             if ref_check.unread
                             else []
                         ),
+                        *([missing_detail] if missing_detail else []),
                     ]
                 )
                 or None,

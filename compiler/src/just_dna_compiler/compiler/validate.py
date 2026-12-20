@@ -92,7 +92,12 @@ from just_dna_compiler.compiler.resolution_step import (
     unplaced_refusal,
 )
 from just_dna_compiler.compiler.scoring import _check_scoring
-from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS, ModuleSubjects, module_subjects
+from just_dna_compiler.compiler.subjects import (
+    RESOLUTION_SUBJECT_KEYS,
+    ModuleSubjects,
+    _StudyIndex,
+    module_subjects,
+)
 from just_dna_compiler.compiler.table_checks import (
     _check_misspelled_tables,
     _check_phenotype_classes,
@@ -1134,20 +1139,17 @@ def _validate_spec(
     # (`@roster-is-as-wide-as-the-tables-it-reads`). A study's variant is carried when a row on the
     # locus roster carries it, a symbolic-allele row the compile drops included; a meta member reaches
     # only rows already on it (RM28's widening, now a subset the roster covers by construction).
+    study_index = _StudyIndex(studies, resolution=placements, genome_build=declared_build)
     if studies:
-        _, study_warnings = _cross_validate_studies(studies, subjects)
+        _, study_warnings = _cross_validate_studies(studies, subjects, study_index=study_index)
         all_warnings.extend(study_warnings)
         # Use the authored rows a compile keeps. Expansion would count a genotype several
         # times, and a best-effort drop cannot survive reverse to be counted on the next lap.
         # The compile inherits the pre-flight's sentence, including its denominator.
-        # A collision refuses to select a file, before the reader can mark a parse as incomplete.
-        resolution_collision = not injected.present and bool(injected.errors)
-        if not resolution_collision and not_fully_read.isdisjoint(
-            {"variants.csv", "studies.csv", "resolution.csv"}
-        ):
-            all_warnings.extend(
-                _check_variant_without_study(authored_survivors, studies, placements, declared_build)
-            )
+        # A collision refuses to select a file before parsing. The reader marks both
+        # that and an incomplete parse unread, so neither can establish a nonmatch.
+        if not_fully_read.isdisjoint({"variants.csv", "studies.csv", "resolution.csv"}):
+            all_warnings.extend(_check_variant_without_study(authored_survivors, study_index=study_index))
     # The injected table's own rows against the same authored subjects (RM422, S138): a row whose
     # subject left the module is read by no check above, and the compile hashes it into
     # `manifest.derived`. Here and not in `compile_module`, which runs this pass and keeps its warnings;
@@ -1156,7 +1158,9 @@ def _validate_spec(
     # never vouches for itself.
     # A study names an LD proxy no locus table does, so an unread study row withholds here too (RM564).
     if "studies.csv" not in not_fully_read:
-        all_warnings.extend(_cross_check_resolution(injected.rows, subjects, studies))
+        all_warnings.extend(
+            _cross_check_resolution(injected.rows, subjects, studies, study_keys=study_index.placement_keys)
+        )
 
     if variants or terms:
         cross_errors, cross_warnings = _cross_validate_variants(variants)

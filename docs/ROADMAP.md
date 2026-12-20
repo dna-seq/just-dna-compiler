@@ -2896,6 +2896,14 @@ and RM539's expected failure passes (remove its `xfail`).
 its derived cells move: that is a corrected derivation (Principle 3), declared in the patch's derivation record, never silent. It
 rides the first patch after 0.12 if it is green when that patch is cut, and never holds it.
 
+**Built (2026-12-20, on the `main` branch).** The compiler normalizes the active table's keys after overrides.
+The SNP and positional fills, checks and `resolution_signature` use the same canonical keys.
+Reverse normalizes the derived `variant_key` cell with `key_variant`, so placements and RM507's
+unpositioned misses both come back under the canonical key. Recompilation repeats the warnings
+and the next lap reproduces the same bytes.
+
+**Residuals** none.
+
 ## RM578 — a placement filed only under a study's rsID reaches RM539's join but not the orphan check, the weights' `effect_unit` or reverse
 
 **Severity** medium · **Status** open — **a patch, decided** (RM539's residuals, the lead, 2026-12-19; sized by the pm the same day) · **Owner** compiler (`table_checks._cross_validate_studies`, `parquets` weights study join, `reverse`) · *related* RM539, RM332
@@ -2915,6 +2923,30 @@ the rsID-authored module's, the orphan warning gone, RM539's expected failure pa
 corrected derivation (Principle 3): the patch's derivation record declares it, and names the cell that moves. Rides the first patch
 after 0.12 if green at its cut, never holding it.
 
+**Built (2026-12-20, on the `main` branch).** RM539's study join now supplies both orphan checks and
+the study facts on weights. A study lead placed at a variant's coordinate supplies `effect_unit`
+without either false orphan warning. Reverse still drops a placement filed only under the lead's
+rsID because the artifact has no field for it. The `study_only` case remains a strict expected
+failure. The enricher's subject collection is unchanged.
+
+**Residuals** RM604 (reverse keeps a study lead's placement: a carrier column on `studies.parquet`, 0.13), RM602 (the
+enricher may drop such a placement when it rewrites `resolution.csv`).
+
+**The reverse half, sized (the pm, 2026-12-20): split out, a minor, 0.13, carried as `proxy_loci` already is.** The lead
+found it has no carrier in the artifact, and refused the builder's private parquet footer metadata (invisible to a
+sweep, dropped by any parquet rewrite). Of the lead's three options, (a) a locus column on `studies.parquet` is the one
+the charter leaves: Principle 7 says a value that cannot survive the round trip means the artifact is missing a field,
+which rules out (c), leaving it dropped. And the precedent is exact: `studies.parquet.proxy_loci` (RM331) already
+carries a study's LD-proxy placement in `RESOLUTION_LOCUS_DTYPE`, and reverse already reads it as a carrier. (b), a
+manifest field, would put a per-row fact in the manifest beside a parquet that carries the same kind of fact per row,
+and add a field to `extra="forbid"` models for nothing the column cannot hold. So: one more carrier column beside
+`proxy_loci`, the same struct, filled from the injected table for the study's own variant cell when that cell is
+a key the variant tables do not carry, and read by reverse's carrier list. A new optional parquet column is
+minor-legal (P3) and priced near free (P9); every module with a `studies.parquet` recompiles to a new
+`artifact.digest` if the column is written on every one, which INTEGRATION_0_13 says. The patch lands the shared join;
+RM539's `study_only` case stays a strict expected failure until the new item ships. The lead files it as its own
+`RMn`, into 0.13's row.
+
 ## RM579 — beside the error for `resolution.csv` in two places, the compile also says no `resolution.csv` was injected
 
 **Severity** low · **Status** open — **a patch, decided** (RM539's residuals, the lead, 2026-12-19; sized by the pm the same day) · **Owner** compiler (`compiler/resolution_step.py`) · *related* RM539
@@ -2926,6 +2958,13 @@ remedy wrong. **Direction.** Withhold `resolution_not_injected` when the read re
 
 **Sized (the pm, 2026-12-19): a patch on `main`, as directed.** The compile already refuses; only a false warning beside the refusal
 goes. Any patch after 0.12 may take it.
+
+**Built (2026-12-20, on the `main` branch).** The reader marks a collision unread, so both commands keep
+the collision error and withhold `resolution_not_injected`. A missing table still warns when a
+variant needs a position. The refusal and the choice of legal file locations are unchanged.
+The separate warning for a header-only file remains with RM590.
+
+**Residuals** none.
 
 ## RM583 — a cache lane names its declared-use gate (`terms`) but not its licence, so a host serving the lane cannot state one
 
@@ -3009,6 +3048,12 @@ phrase a consumer greps stays, and `emitted_texts.py` moves with it.
 before ranking and the PMID check, as `unjudged_links` documents; the count is unchanged. A second count of the links that
 wrote a row is declined: one number, stated where it was taken, is enough, and the field and the sentence then agree. The
 greppable phrase `kept unjudged` stays.
+
+**Built (2026-12-20, on the `main` branch).** The “kept unjudged” warning now puts the count
+at the role filter, before ranking and the PMID check. It still reports `unjudged_links`. There is
+no second count of rows written.
+
+**Residuals** none
 
 ## RM587 — formalize Hart et al. 2013's eight-SNP rule-based predictor as a module, in place of the HIrisPlex-S skin model
 
@@ -3116,6 +3161,15 @@ the record names the row and the count; a module whose rows all lack `ref` says 
 even minor after 0.12, beside RM594, so the two new fields on `extra="forbid"` models share one INTEGRATION § 1 row set. It
 is new reporting surface, not a repair: the sentence already repairs the silence.
 
+**Built (2026-12-20, on the `main` branch).** The `reference_allele` detail counts resolved
+rows without a reference base and gives examples by variant key alongside any failed reads.
+Symbolic claims stay outside that count. With no stated base to compare the record says
+`nothing_to_check`, so a reader cannot mistake it for a clean run. Only the internal `RefCheck`
+carries the keys and count. The record schema is unchanged.
+
+**Residuals** RM592's own second half, the typed counter on the `reference_allele` record, stays open in this entry
+for the even minor after 0.12.
+
 ## RM593 — a `haplotypes.csv` site that compiles with a null `ref` is named nowhere, though every haplotype not listing it loses the base S118's rule reads
 
 **Severity** medium · **Status** open — **a minor, 0.13, decided** (S221, just-module-creator's liaison, 2026-12-20; a new warning code; sized by the pm 2026-12-20) · **Owner** compiler (`resolution.resolve_positional_rows`, the haplotype checks in `compiler/table_checks.py`) · *related* RM592, RM594, RM595 (the same report, by tier), RM375, `@the-signal-may-already-be-firing-with-the-wrong-words`, `@ploidy-behind-resolution`, `@no-rerun-with-counts`, `@warning-code-names-the-finding`
@@ -3205,7 +3259,7 @@ run already reads (seqrepo): is filling `ref` from it in scope? Their author doe
 `haplotypes.csv` row (the drafter writes `rsid`, `chrom`, `start`, `allele`). Ten sites get no base downstream either
 (RM592). But the module already states each base once: CPIC's reference allele, drafted as `*1`, lists every site with
 the reference nucleotide (`*1,,10,94938719,T`, where `*80` writes `G` and Ensembl's lane has `T>C`). The format does not
-read it, and should not: that `*1` carries the reference is CPIC's convention, and TABLES.md says the `*1` exemption infers
+read it, and should not: here CPIC uses `*1` for CYP2C9's reference, and TABLES.md says the `*1` exemption infers
 no definition.
 
 **The candidates.**
@@ -3242,6 +3296,17 @@ refused by rules already in force (`@hint-redundancy-bearing`, `@tautology-zero`
 re-drafts on purpose and which moves `content_signature` anyway. Under 4, every CPIC draft keeps shipping the
 ten-of-twelve shape. The CHANGELOG line says that a new draft's coordinate-only keys now carry the base. RM593 still covers
 the modules drafted before this patch.
+
+**Built (2026-12-20, on the `main` branch).** Candidate 3 uses the only allele that states a
+value at every site in CPIC's definitions for the gene, before `--allele` filters the rows. This
+selects `*38` for CYP2C19 and `B (reference)` for G6PD. If no allele qualifies or several do, the
+drafter leaves `ref` empty for the gene and warns once with the reason. Otherwise it copies a
+single unambiguous A, C, G or T to new single-base rows at that site, even offline. New
+coordinate-only keys include the base. Appending leaves older rows and their keys alone.
+Notation spelling, the resolver and the position back-fill are unchanged.
+
+**Residuals** RM596 (the phase check's docstring, corrected in its build), RM603 (the `--allele` filter keeps `*1` by
+name, which for CYP2C19 keeps a variant allele and drops the reference row `*38`).
 
 ## RM596 — the phase-ambiguity check reads only an authored `ref`, so on a CPIC draft it misses CYP2C9's `*1/*71` against `*10/*12`
 
@@ -3311,6 +3376,218 @@ call; this item only stops the enricher contradicting the table it commits.
 
 **Tests.** Reproduce first: a module with one `manual` row whose source no other row names, `enrich --rederive`
 offline; the licence row survives and the table and `sources.csv` agree. Red on the old code.
+
+## RM601 — a `haplotypes.csv` site authored by coordinate alone records no ALT, so its indel gets no VRS id and no spelling verdict, and a symbolic allele's anchor is checked by nothing
+
+**Severity** medium · **Status** open — **a minor, 0.13, decided: candidate (1) and the symbolic finding** (S222, just-dna-curation, 2026-12-20; sized by the pm the same day) · **Owner** enricher (`enrich`'s authored-row branch, `vrs.VrsMinter`, `sequences.spelling_verdict`) · *related* RM251 (the rsID-plus-coordinate half of this, shipped in 0.7.1), RM270 (`left_aligned`, `vrs_id` on the PGx parquets), RM592, RM595 (a CPIC site with no `ref`), `@resolution-reads-pgx-tables`, `@symbolic-alleles`
+
+**The defect.** A `haplotypes.csv` row that names its site by `chrom` + `start` + `ref` and no rsID takes `enrich`'s
+authored branch: its `resolution.csv` row is the authored cells, `source=authored`, with `alts` empty. PGx tables key
+without `alts` by design (`@resolution-reads-pgx-tables`), so the haplotype's own `allele` never reaches the row. With no
+ALT recorded, `VrsMinter` mints nothing, `spelling_verdict` judges nothing, and `haplotypes.parquet` carries `vrs_id`
+null. COMPILER.md's VRS section says "both spellings of one event carry one id" and lists `haplotypes` among the
+VRS-bearing parquets. For this shape there is no id, so a caller's other spelling of an indel in a repeat meets the
+haplotype row nowhere. RM251 closed the same hole for a row that also carries an rsID the snapshot knows. A
+coordinate-only row was not part of it.
+
+**Symbolic alleles have a second, independent gap.** `<DEL:n>` takes VCF 4.4 §1.6.1 item 4's anchor: POS is the base
+before the event, and the padding base is required. A row anchored one base along passes everything. The
+reference-allele check compares one base, which matches the reference at either position
+(`@a-one-base-allele-hides-an-off-by-one`), and the key and compile do not object. A `<DEL:n>` at a precise position is
+also always spellable, because the deleted bases are the reference's. SCHEMAS.md already says the spelled form is the
+default when the sequence is known, but nothing tells an author who wrote the symbolic one.
+
+**Reproduced** on `main` aea7f64b, 2026-12-20, offline, against this machine's GRCh38 FASTA. S222's deletion is CYP2C9's
+10 bp `g.94942213_94942222del` (CPIC's spelling), which sits in a repeat. The four one-row modules were: CPIC's spelling
+anchored (`10:94942212 AAGAAATGGAA>A`); the left-aligned one (`10:94942205 CAATGGAAAGA>C`, which
+`sequences.left_normalize` returns for it, and which Ensembl's cache places as rs1304490498); `<DEL:10>` at 94942212;
+and `<DEL:10>` one base along at 94942213. `enrich --offline --sequence-uri fasta+file://…` and `compile` ran clean on
+all four. Each `resolution.csv` row has `alts` empty and no `left_aligned`, and each `haplotypes.parquet` row has `alts`
+and `vrs_id` null. The only signal is the coverage line, `1 allele(s): no ALT recorded, and a VRS allele id names
+exactly one allele`. The reference-allele check compared the one-base-off row and found nothing. Called directly,
+`VrsMinter.mint` gives both spelled forms one id, `ga4gh:VA.CERo7dFoxMB9IZ8Ig2DEX-YShJr1APAg`, so the id exists and is
+simply never asked for on this path. The three `<DEL:10>` anchors get three different `variant_key`s and no id.
+
+**Candidates, for the pm.**
+
+1. **Record the site's authored alleles as the row's ALTs.** The ALTs would be every haplotype `allele` at that
+   `(chrom, start, ref)` that is not `ref`, sorted. That mints an id per ALT, judges `left_aligned`, and lets
+   `haplotypes.parquet` copy the id by allele as it does for an rsID row. Drawback: `alts` on `resolution.csv` is a fact
+   column, and filling it from the module's own claim makes the compiler's cross-check compare the module with itself,
+   the photocopy RM251 removed. So the row would need a source that says so (it stays `authored`), and a reverse that
+   does not write the ALTs back into an authored table, which has no such column.
+2. **Mint without recording `alts`.** Write `vrs_id` (and `left_aligned`) for each authored allele beside an empty
+   `alts`. Drawback: `vrs_id` is parallel to `alts` by contract (`@vrsid-per-alt`), so this breaks that rule for one
+   table or needs a second column. The second column is full cost on the authored side of the seam if it ever reaches
+   reverse.
+3. **Document it and do nothing in code.** COMPILER.md's VRS section and TABLES.md's `haplotypes.csv` say a
+   coordinate-only site carries no id, so the author writes the spelling the consumer's calls carry. Drawback: the join
+   the VRS id exists for is unavailable on exactly the PGx sites where indels in repeats are common.
+
+The symbolic half is separable: a finding from `enrich` on a `<DEL:n>` at a precise position, saying the reference
+spells it and naming the spelled form, which needs a new warning code (a minor). Proposed: (1) for the first half, since
+it is the only one that gives the parquet what its documentation already promises. The symbolic finding goes beside it.
+Either changes what `resolution.csv` records for an existing module (`needs_rederive` for `resolution.csv`), declared in
+the release's derivation record. Nothing authored moves.
+
+**Tests.** The four S222 modules as fixtures: today, `vrs_id` null on all four (red after the repair for the two spelled
+ones, which share one id); the `<DEL:10>` rows keep no id. A module with an rsID keeps what RM251 gives it, asserted
+equal before and after.
+
+**Sized (the pm, 2026-12-20): a minor, 0.13, candidate (1) with the symbolic finding beside it.** 0.13 is a fix minor,
+and this is a fix: COMPILER.md promises a VRS id on `haplotypes.parquet` that this path never asks for. It is a minor,
+not a patch, because the symbolic half adds a warning code, and RM593 already sits in 0.13 on the same ground.
+Candidate (2) breaks `@vrsid-per-alt` or adds a second column for one table. Candidate (3) leaves the promise broken on
+the sites where indels in repeats are common. So neither of them is a fork for the person. Candidate (1)'s drawback is
+settled by rules already standing, and the build keeps them:
+
+- **ALTs drawn from the module are not evidence about the module.** Every check that compares a haplotype's alleles with
+  the ALTs of the row it resolves to (the allele-membership union, `@membership-union`) withholds on a row whose ALTs
+  came from the authored branch. It counts that row as not compared, never as agreeing (`@tautology-zero`). A test
+  asserts the withhold.
+- **The row stays `source=authored`**, and reverse writes those ALTs only to `resolution.csv`, never into
+  `haplotypes.csv`, which has no such column. The round trip (P7) is asserted on the four fixtures.
+- **A corrected derivation, declared (P3):** `resolution.csv` needs a re-derive on any module with a coordinate-only
+  site, and `haplotypes.parquet`'s `vrs_id` moves from null. The release's derivation record names both. Nothing
+  authored moves, so `content_signature` stays.
+
+## RM602 — `enrich` may drop a `resolution.csv` placement that only a study's lead rsID uses when it rewrites the table
+
+**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-20, RM578's residual) · **Owner** enricher (the subject collection `enrich` rewrites `resolution.csv` from) · *related* RM578, RM539, `@roster-is-as-wide-as-the-tables-it-reads`
+
+**What was seen.** RM578's build (on `main`, for the first patch after 0.12.0) made the compiler read one join for "a study
+names this variant": a variant authored by coordinate and a study naming it by rsID are one subject once `resolution.csv`
+places the rsID there. Its builder reported that the enricher's own subject collection, the one `enrich` rewrites
+`resolution.csv` from, does not read that join, so a machine-written placement used only by a study's lead rsID can be
+discarded on the next `enrich`. **Unchecked:** the lead has not reproduced it.
+
+**Direction.** Reproduce first (`reference_examples/apoe_klvs_meta` with the variant by coordinate and the study by rsID,
+then `enrich --offline`). If it reproduces, the enricher's subject roster reads the same join the compiler does
+(one function, never a second copy of the rule); a second `enrich` lap keeps the row.
+
+## RM603 — `draft --allele` keeps `*1` by name, which for CYP2C19 is a variant allele, and drops CPIC's reference row `*38`
+
+**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-20, RM595's residual) · **Owner** enricher (`pgx_draft._REFERENCE_ALLELE`, `_selected_alleles`) · *related* RM595, `@draft-allele-filter`
+
+**What was seen.** `draft --allele` always keeps `_REFERENCE_ALLELE = "*1"`, on the reasoning that the reference allele is
+defined by carrying no variants. In this machine's CPIC snapshot (`allele_definitions.parquet`, read 2026-12-20) that holds
+for most genes but not CYP2C19: its reference row is `*38`, the only allele stating a value at all 43 sites, while `*1`
+states one site with a non-reference base. So a filtered CYP2C19 draft keeps a variant allele the author did not ask for
+and drops the reference row. The comment beside the constant said keeping `*1` "costs no rows"; RM595's build corrected
+it. RM595 itself reads the reference row by shape over the whole gene, before the filter, so the `ref` it fills is right
+either way.
+
+**Direction.** The filter keeps the gene's reference row as RM595 identifies it (the unique allele stating every site),
+not a name; where no such allele exists it keeps nothing extra and the draft says so. `*1` is kept only when it is that row
+or the author asked for it. Tests over a CYP2C19-shaped payload and a CYP2C9-shaped one.
+
+## RM604 — reverse drops a `resolution.csv` placement filed only under a study's lead rsID: it has no carrier in the artifact
+
+**Severity** medium · **Status** open — **a minor, 0.13, decided: candidate (a)** (RM578's reverse half, split off by the lead 2026-12-20; sized by the pm 2026-12-20, 653333926) · **Owner** compiler (`compiler/parquets.py` the studies writer, `compiler/reverse.py`'s carrier list) · *related* RM578, RM539, RM331, `@resolution-reversible`
+
+**The defect.** RM578 (the first patch after 0.12.0) made one join answer "a study names this variant", so a variant
+authored by coordinate and a study naming it by its lead rsID are one subject once `resolution.csv` places the rsID there.
+The orphan checks and the weights' `effect_unit` read it. Reverse cannot: it rebuilds `resolution.csv` from the parquets'
+`resolution_loci` / `proxy_loci` carriers, and a placement filed only under a study's lead rsID, which no variant table
+carries, is in none of them. The second lap then reads the variant as not comparable. It stays the strict expected failure
+`compiler/tests/test_variant_without_study.py::test_reverse_keeps_the_placement_used_to_name_a_variant[study_only]`.
+
+**Refused, with reasons.** RM578's first build kept it in private parquet footer metadata; the lead refused that (a first
+channel of its kind, invisible to `sweep`, dropped by any tool that rewrites a parquet). A manifest field is refused by the
+pm (a per-row fact on `extra="forbid"` manifest models, when the parquet already has the shape). Leaving it dropped is
+refused by P7: a value that cannot round-trip means the artifact is missing a field.
+
+**Decided (the pm, 2026-12-20): candidate (a).** One more carrier column on `studies.parquet` beside `proxy_loci` (RM331),
+with the same `RESOLUTION_LOCUS_DTYPE`, filled for the study's own variant cell when no variant table carries that key,
+and read by reverse's carrier list. A new optional parquet column: a minor. If the column is written on every
+`studies.parquet` (null where unused), INTEGRATION_0_13 says `artifact.digest` moves on every module carrying studies.
+
+**Tests.** The `study_only` case passes with its `xfail` removed; a third lap is byte-identical to the second; a module
+whose studies all name variants a variant table carries is measured before and after for what the column does to its bytes.
+
+## RM605 — a site whose study rows state two `effect_unit`s gets a null unit in `weights.parquet`, and nothing in the build says so
+
+**Severity** medium · **Status** open — **a minor, 0.13, decided: one new code, units compared with whitespace collapsed and case kept** (S223, just-dna-curation, 2026-12-20; a new member of `VALID_WARNING_CODES`; sized by the pm the same day) · **Owner** compiler (`parquets._locus_study_facts`; the code in format's `vocab`) · *related* RM332 (the unanimity rule this reports on), RM578 (the other way a unit goes null), RM604, `@warning-code-names-the-finding`, `@parity-by-check`, `@lap-stable-means-a-property-of-the-module`
+
+**The defect.** `weights.parquet`'s `effect_unit` is the unit every supporting study row that states one agrees on, and
+null when two disagree (RM332, PT2 §3 item 17's unanimity default, never a guess). The rule is right and stays. What is
+missing is any signal: a site whose rows disagree compiles with a null unit and no warning, so a module that adds a second
+trait's studies to sites that already had one loses their unit silently. The reporter's module lost it on 25 sites that
+carried one in its previous build (375 null-unit sites in all, their count, not re-measured here). `studies.parquet` keeps
+every row's unit, so nothing is lost from the artifact; only the derived column goes null, and nobody is told why.
+RM332's entry and PT2 considered no warning and refused none: this is a gap, not a reopened decision.
+
+**A null unit has three causes**, and only the second is this item: no supporting row states a unit; two stating rows
+disagree; or the join never reached the study at all (a placement filed only under a study's rsID, RM578, open). A
+warning for the second must not claim the other two.
+
+**Reproduced** on `main` a6bffbc6, 2026-12-20, `compile --no-resolve`, with this module (`module_spec.yaml` aside):
+
+```
+variants.csv
+rsid,genotype,state,conclusion,gene
+rs10455872,A/A,neutral,Two copies of the common version.,LPA
+rs10455872,A/G,risk,One copy of the raising version.,LPA
+rs10455872,G/G,risk,Two copies of the raising version.,LPA
+rs429358,T/T,neutral,Common.,APOE
+rs429358,C/T,risk,One copy.,APOE
+
+studies.csv
+rsid,pmid,phenotype_class,population,effect_unit
+rs10455872,31413261,EXTREME_SURVIVAL_CC,European,OR per copy
+rs10455872,30642433,EXTREME_SURVIVAL_CC,European,mmHg
+rs429358,31413261,EXTREME_SURVIVAL_CC,European,OR per copy
+rs429358,30642433,EXTREME_SURVIVAL_CC,European,OR per  copy
+```
+
+Every `weights.parquet` row of both sites has `effect_unit` null; `studies.parquet` carries all four units; the
+compile's warnings name ancestry, the closure and a genotype gap, and nothing about units. `rs429358`'s two units differ
+by one doubled space.
+
+**Why a new code.** No member's remediation matches. `fact_rows_contradict` is the nearest: two rows of an
+enricher-written table under one merge key, cleared by deleting the wrong row or re-running the pass. Here the rows have
+different keys (different PMIDs), both may be right, and the remediation is to standardise a spelling or to accept the
+null. `carried`: no, an edit to `studies.csv` clears it. The check needs a `features/` scenario
+(`test_feature_corpus`), a line in COMPILER.md's warning catalogue beside the `effect_unit` paragraph, and a row in the
+next INTEGRATION file's old-reader table.
+
+**Shape, for the pm.** One warning, aggregated by reason (CLAUDE.md, CPIC's lesson): the count of sites, then the first
+few with their competing unit strings quoted, `(+N more)`. Raised wherever `weights.parquet` is derived and by `validate`
+too (`@parity-by-check`), and lap-stable: a property of the module, fired on every compile. Two questions it leaves:
+
+1. **Is a spelling variant a disagreement?** `OR per copy` and `OR per  copy` are one unit to a reader. Candidates:
+   (a) keep the verbatim comparison and let the warning mark a pair that is equal after case-folding and whitespace
+   collapse, as a likely spelling slip: no derived value moves, but the column stays null for a typo; (b) compare
+   normalized forms in the unanimity rule itself (D5's direction): the unit survives a slip, but the column must then
+   carry one spelling of several, which free-text-verbatim (RM332) does not decide, and every affected module's digest
+   moves; (c) two codes, one per remediation (standardise vs. accept), at the cost of a heuristic deciding which code a
+   site gets.
+2. **"Name the site" at scale.** The reporter asks for the site and the units on each; their module has 375. Aggregation
+   with examples is the house rule, so the full list needs a home if they need it: the warning's examples alone, a
+   manifest count, or nothing beyond the query a consumer can run over `studies.parquet` (the reply gives one).
+
+**Not asked and not here.** A way to say which study's effect is primary for a site. None exists: `VariantRow` names no
+study, and the one field that would have stated a variant's unit directly, `VariantRow.effect_unit`, was cut by the
+maintainer on 2026-11-04 before 0.8 (RM332). The reporter offered to ask for it separately; until they do, the warning's
+text must not point at a mechanism that does not exist.
+
+**Sized (the pm, 2026-12-20): a minor, 0.13, one code, (b) for whitespace only.** It is a fix: the unanimity rule loses
+a value with no word. It is a minor because it adds a warning code, the same ground as RM593 in 0.13.
+
+- **The unanimity rule compares units with whitespace normalized** (D5: anything compared is compared in canonical form).
+  That means leading and trailing whitespace stripped and any run of Unicode whitespace, U+2009 included, made one
+  space. **Case is never folded.** A unit is case-sensitive (`mU/l` and `MU/l` differ by a factor of 10⁹), so a pair
+  differing in case is a real disagreement, and the warning quotes both strings. When the stating rows agree only
+  after normalizing, the column carries the first stating row's own spelling in authored row order. That is
+  deterministic, because the order is preserved, and it stays verbatim as RM332 asks. This is a corrected derivation
+  (P3) on any module with such a pair: `effect_unit` moves from null, declared in the release's derivation record.
+- **One code** for what is left, a real disagreement. After the normalization above its remediation is one: make the
+  rows agree, or accept the null. So (c)'s two codes would split on a heuristic for nothing (`@warning-code-names-the-finding`).
+- **The list lives in the warning only:** the site count, then the first few sites with their unit strings quoted,
+  `(+N more)`. No manifest field, which would add a member to an `extra="forbid"` model for what `studies.parquet`
+  already answers. The query over `studies.parquet` goes in COMPILER.md's warning catalogue beside the code.
+- The warning claims only the second cause. A site with no stating row, or one the study join never reached (RM578's
+  shared join, landing in the patch), raises nothing from this check. A test covers each of the three causes.
 
 # Not format scope
 

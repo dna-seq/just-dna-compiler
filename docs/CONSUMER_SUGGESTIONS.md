@@ -54,24 +54,3 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
-
-# From the forge, issue #57 (just-dna-curation), 2026-12-20
-
-## S222 — the symbolic-allele grammar does not say where a `<DEL:n>` record sits, or whether a repeat is normalised before matching
-
-*Filed 2026-12-20 as [dna-seq/just-dna-compiler#57](https://github.com/dna-seq/just-dna-compiler/issues/57) by
-antonkulaga for just-dna-curation; taken into this inbox by triage on 2026-12-20, its body verbatim below.*
-
-The symbolic-allele grammar (`<DEL:n>`, 0.6/RM5) spells what an author may write, and takes its meaning from VCF 4.4 §1.4.5/§5 by reference. Two facts a writer needs are therefore available only by following that reference, and both cost us a wrong decision today while curating a pharmacogenetic panel.
-
-**1. Where the record sits.** `validate_allele`'s docstring says the length rides inside the token and that a lengthless token is refused by the compiler, but not that the record is anchored on the padding base *before* the deleted sequence. Reading the validator alone, we concluded that `<DEL:1>` should sit at the position of the deleted base, to share a `variant_key` with the haplotype's other line at that site. A consumer (just-dna-lite's `phenotype_caller`) correctly reads `start + 1` as the first deleted base, so our reading would have defined a deletion one base along from the real one — valid to every validator, and wrong. We caught it only because that consumer's code was read.
-
-**2. Whether a consumer normalises before matching.** For a deletion inside a repeat, the same event has two legitimate spellings: left-aligned, and as the clinical source writes it. For one allele here, Ensembl places the event at 94,942,206–94,942,222 and CPIC writes `g.94942213_94942222del` — one deletion, two spellings. A genome file is left-aligned by convention. Nothing in the grammar says whether an authored `<DEL:n>` is matched as spelled or normalised first, so an author cannot tell which to write. That allele is currently unwritten in our data rather than guessed.
-
-**What would close it:** two sentences in `validate_allele`'s docstring (or wherever the grammar is described for authors) stating the anchor convention explicitly, and stating whether normalisation happens before matching — or, if the second is a consumer's choice rather than the format's, saying that it is, so an author knows the spelling is not determined by the format.
-
-Both are documentation of an existing decision as far as we can tell; we are not asking for a behaviour change.
-
-Context, for anyone who wants it: `just-dna-curation` commits c8d697ca (the definition written under the corrected reading) and `modules/statin_response/panel_additions/SOURCES.md` (which records the rejected alternative and why).
-
-
