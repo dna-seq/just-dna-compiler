@@ -15,16 +15,16 @@ the person's) and `/data/just-dna-cache/mitomap_miss.pre-0.7.3`, a reading aid f
 
 Open, in order:
 
-0. **S220 answered and archived 2026-12-19 as RM584** (ae96a4d4, pushed): strict's `unplaced_refusal` names a cache or
-   no-strict for every unplaced row; proposed a remedy per case, a patch for the pm to size; this seat builds it once
-   sized, after 0.12.0 is on PyPI. Reporter told (652049385, in its thread 652046553), pm and lead told (652049438, topic
-   `RM584`). `/data` writes stalled at about 1 MB/s from 06:47 CET (agent-chat `disk`): keep disk commands short, timed out.
-   **S219 answered and archived 2026-12-19 as RM583** (b2cb60b5, pushed): a `CacheLane` licence field or every builder
-   filling `SnapshotRelease.license`, both in the entry as candidates, a minor proposed; `docs/CACHE_SURFACE.md`'s `terms`
-   row fixed in the same commit. Reporter told (652024136, in its `wait:` thread 652014215), pm and lead told (652024213,
-   topic `RM583`). **Owed: relay the pm's sizing and release for RM583 to just-dna-registry/correspondence** when it comes.
-   The inbox is empty. RM580 to RM584 not yet sized by the pm (read 2026-12-19 06:41Z). Re-read the same minute on PyPI:
-   polars 2.2.0, polars-bio 0.38.0 (`<2.2`), ga4gh.vrs 2.3.3, duckdb 2.0.1, ours 0.11.0; `/data` still ntfs3 (no move yet).
+0. **The pm sized S216 to S220's items 2026-12-20 (0522ac3f)**, relayed to the reporters (registry 653029577 in thread
+   652014215; module-creator 653029754 in thread 652046553): **RM580, RM581, RM582 are patches on `main`, built together**
+   (one reader, one leg), each a declared corrected derivation; RM580 takes candidate 2 (one finding keyed on (allele,
+   value), the `strict` exception on `@clinsig-never-escalates`'s ground, PharmVar's DPYD leg unread). **This seat builds
+   them once 0.12.0 is on PyPI.** **RM583**: candidate 1, the even minor after 0.12 (a `CacheLane` field of
+   `TERMS_BY_SOURCE` keys, a reason iff empty). **RM584**: candidates 2 and 3 in 0.13, the new words in INTEGRATION_0_13;
+   the lead built it on `build/013-rm584` (lead notes), so it is not this seat's to build. The inbox is empty.
+   **Weekly dependency bump 2026-12-20 landed** (bd3cd061: twelve moves, duckdb held on 1.5.6 for RM344; 10460 passed;
+   mypy 2.5.0 two new pre-existing-class errors, none on a key type). Worktree `.worktrees/deps-2026-12-20` unlocked.
+   Next bump: the nightly says it due. `/data` still ntfs3.
    **S216 to S218 answered and archived 2026-12-19** (ff3b9211, pushed): RM582 (S216, the CPIC reader keys on CPIC's
    spelling), RM581 (S218, PharmVar's "function not assigned" read as a value), RM580 (S217, PharmVar displays CPIC's
    function: the text half, plus a pm question on the `strict` exception and three candidate leg shapes), filed
