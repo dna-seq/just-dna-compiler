@@ -1,14 +1,16 @@
-**Where it stands** (2026-12-20). **0.12.0 is on PyPI** (all three packages, 19:41 UTC). It took 0.13's built work and the
-held fixes in a re-cut (D22), so 0.13, the next fix release, has six items left. Nothing waits on you.
+**Where it stands** (2026-12-20, late). **0.12.0 is on PyPI.** 0.13, the next fix release, holds nine items and now
+cuts only after just-dna-registry, just-module-creator and just-dna-lite have integrated 0.12.0 and their minor-sized
+bugs are built in (D24). The GWAS Catalog's downloads are probed and planned for 0.14 (D23). Nothing waits on you.
 
-**What 0.12.0 brings**
-- ✅ A module can carry a published prediction model: HIrisPlex eye and hair colour, or a PGS Catalog risk score.
-- ✅ Two spellings of one thing (`A/G` and `G/A`, `0.5` and `0.50`, a gene's letter case) count as one entry everywhere.
-- ✅ Offline runs handle more of the variant ids dbSNP has withdrawn or merged.
-- ✅ About 40 fixes that were waiting for 0.13 or for a patch.
+**Results**
+- ✅ The GWAS Catalog's bulk files match the live API on every field, but only through their experimental parquet. It is
+  the one form that carries the association id, and it runs one release behind. Measured on 2,985 associations from
+  three modules at the same release (`docs/probes/GWAS_CATALOG_BULK.md`).
+- ⚠️ The live GWAS pass could not fetch the longevity module at all: one slow page outlasts its timeout. Filed as RM606, a patch.
 
 **Next**
-1. Lead: the tag, the GitHub release and the announcement for 0.12.0.
-2. Lead: 0.12.1, built on branches now: RM577 to RM579, RM585, RM592, RM595, RM596, RM597.
-3. Lead: 0.13: the type check (RM544, the largest), RM545 part 1, the rest of RM560 to RM562, RM593.
-4. Pm: sign off the rebuilt CIViC snapshot (RM570) when the lead asks.
+1. Lead: 0.12.1: RM577–RM579, RM585, RM590, RM591, RM592, RM595–RM597, RM606.
+2. Lead: 0.13's nine items; its cut waits on the three consumers' 0.12.0 integration (correspondence tracks them).
+3. Pm: size what the consumers report from integrating 0.12.0 (S224–S226 from just-module-creator first).
+4. Pm: 0.14's interview, with RM607–RM609 (the GWAS lane, gene/trait drafting, summary statistics) and a letter to EBI
+   asking for an association id in the TSV, drafted for you to send.

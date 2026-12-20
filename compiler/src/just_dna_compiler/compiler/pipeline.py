@@ -137,6 +137,7 @@ from just_dna_compiler.compiler.resolution_step import (
     unplaced_refusal,
 )
 from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS, module_subjects
+from just_dna_compiler.compiler.table_checks import _cross_validate_phase_ambiguity
 from just_dna_compiler.compiler.tables import (
     _FACT_TABLES,
     _TABLE_KINDS,
@@ -581,6 +582,14 @@ def compile_module(
         kind_rows, resolution_table, config.genome_build, resolve=resolve_with_ensembl
     )
     all_warnings.extend(w for w in fill_warnings if w not in all_warnings)
+    # The count must describe the same post-fill rows as the pre-flight's copy (RM596).
+    all_warnings.extend(
+        w
+        for w in _cross_validate_phase_ambiguity(
+            kind_rows.get("haplotypes.csv", []), kind_rows.get("diplotypes.csv", [])
+        )
+        if w not in all_warnings
+    )
 
     # "What the module carries" is asked once, of `module_subjects` (RM362), over the resolved variants
     # and the filled positional tables — the rows the artifact holds — so every orphan check below, the

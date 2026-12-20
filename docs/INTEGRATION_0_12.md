@@ -572,6 +572,14 @@ From RM542 to RM548, the late additions:
 - **A bound Catalog score is fetched live on every run that materializes it**; no cache lane holds it (RM551), and it
   cannot be bound from a file already on disk (RM552).
 
+Found after the re-cut, open at the publish, each a patch for the first patch after 0.12.0:
+
+- **A `resolution.csv` key spelled `RS…` places nothing**, and reverse drops the row (RM577).
+- **A placement filed only under a study's lead rsID** reaches RM539's join but not the orphan check, the weights'
+  `effect_unit` or reverse (RM578).
+- **The phase-ambiguity check reads only an authored `ref`**, so on a CPIC draft it misses CYP2C9's `*1/*71` against
+  `*10/*12` (RM596).
+
 Carried from 0.11, each re-read against 0.12's code at the cut (2026-12-12) and still present:
 
 - **Two threads and a FASTA replaced mid-run** (RM510, parked until a real run hits it).

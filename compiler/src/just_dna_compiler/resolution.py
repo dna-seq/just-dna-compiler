@@ -30,6 +30,7 @@ from just_dna_format.alleles import (
 )
 from just_dna_format.base import derive_variant_key
 from just_dna_format.findings import CodedWarning
+from just_dna_format.keys import key_variant
 from just_dna_format.resolution import ResolutionRow, authored_coordinate_key, split_source_loci
 from just_dna_format.scoring import ModelTermRow
 from just_dna_format.spec import VariantRow
@@ -172,7 +173,7 @@ def resolve_from_table(
     # A site can host several authored genotypes. Report their final fills together (RM481).
     mirrors: dict[tuple[str, str | None, int | None], dict[str, _MirroredFill]] = {}
     for v in variants:
-        rows = resolution.get(v.variant_key or "")
+        rows = resolution.get(key_variant(v.variant_key or ""))
         loci = usable_loci(rows, genome_build)
 
         if v.rsid is not None and v.chrom is None:
@@ -479,7 +480,7 @@ def resolve_positional_rows(
     """
     report = PositionalFill()
     for row in filter(names_locus, rows):
-        loci = usable_loci(resolution.get(getattr(row, "variant_key", None) or ""), genome_build)
+        loci = usable_loci(resolution.get(key_variant(getattr(row, "variant_key", None) or "")), genome_build)
         fillable = [
             name
             for name in ("rsid", "chrom", "start", "ref", "alts")
@@ -744,7 +745,7 @@ def withdrawn_key_refusals(
     # locus hide an ambiguity on a later one, even though they answer different questions.
     seen: set[str] = set()
     for key in dict.fromkeys(keys):
-        for locus in resolution.get(key, ()):
+        for locus in resolution.get(key_variant(key), ()):
             if locus.rsid_status != "withdrawn" or (locus.rsid or key) in seen:
                 continue
             seen.add(locus.rsid or key)
@@ -822,7 +823,7 @@ def _other_ambiguous_warnings(
 ) -> list[str]:
     warnings: list[str] = []
     for key, citations in sorted(subjects.items()):
-        rows = resolution.get(key, [])
+        rows = resolution.get(key_variant(key), [])
         if not any(lo.status == "ambiguous" for lo in rows):
             continue
         tables = " in " + ", ".join(sorted({table for table, _ in citations}))
@@ -850,7 +851,7 @@ def _ambiguous_findings(
     ladders: list[LadderFinding] = []
     duplicates: list[str] = []
     for v in variants:
-        rows = resolution.get(v.variant_key or "", [])
+        rows = resolution.get(key_variant(v.variant_key or ""), [])
         first = next((lo for lo in rows if lo.status == "ambiguous"), None)
         if first is None:
             continue
@@ -939,7 +940,7 @@ def unresolved_subjects(
     return sorted(
         v.rsid or v.variant_key or ""
         for v in variants
-        if v.chrom is None and not usable_loci(resolution.get(v.variant_key or ""), genome_build)
+        if v.chrom is None and not usable_loci(resolution.get(key_variant(v.variant_key or "")), genome_build)
     )
 
 

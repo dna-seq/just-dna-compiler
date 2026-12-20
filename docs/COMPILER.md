@@ -210,9 +210,10 @@ That is derivable from tables the compiler already holds, which is what makes it
 haplotype is edited. The signature is, per variant, the **sorted pair** of alleles the two haplotypes
 contribute — sorted because that is precisely what losing phase does. An unmentioned variant reads as
 the implied reference, and an allele explicitly equal to the row's own `ref` normalizes to the same
-sentinel; neither needs the reference *sequence*, only that "unmentioned" means one thing. So it runs
-unchanged on a CPIC-drafted table where haplotypes are sparse and `ref` is absent — and correctly finds
-nothing there.
+sentinel. Neither needs the reference *sequence*. Both `validate_spec` and `compile_module` check the
+pairs after the positional fill (RM596), so an authored `ref` and one supplied by `resolution.csv`
+work alike. On a sparse CYP2C9 draft this lets the check recognize that `*1/*71` and `*10/*12` give
+the same unphased genotype. A site whose `ref` stays null can still hide that collision (RM593).
 
 Two boundaries. It compares **distinct haplotype pairs**, never distinct rows: the dedup key admits a
 row per drug and per `clinical_context` for one pair, and grouping on rows reported 595 ambiguities in
@@ -1237,6 +1238,12 @@ a row can change shape. Everything below follows from one rule:
 > started from — the same bytes, the same *authored* content, and the same resolved facts. Where it
 > cannot, `strict` refuses rather than emitting an artifact nobody can re-derive.
 
+`read_resolution` applies `just_dna_format.keys.key_variant` to the active rows after overrides
+(RM577). The SNP and positional fills, checks and study join therefore see `RS10455872`,
+`Rs10455872` and `rs10455872` as one key. The compiler uses that canonical key for
+`resolution_signature`. Reverse writes `rs10455872` in the derived `resolution.csv`, just as
+it does for a cache miss rebuilt from the manifest (RM507).
+
 ### Scope: the SNP core plus the three positional tables (RM43, 0.6)
 
 **Resolution applies to `variants.csv` and to the three positional 0.4 kinds** —
@@ -1421,6 +1428,13 @@ records a history release, strict says history was read and supplied no placemen
 Since 0.12 the manifest carries these answers through reverse (RM507), including for a
 positional subject or study proxy. A missing answer supplies neither diagnosis.
 
+**A study can be the only row that supplies a placement key (RM578).** A study's lead rsID
+can place it at a variant's authored coordinate, and a variant's rsID can place it at a study's
+coordinate. Both orphan checks and the evidence columns on `weights.parquet`, including
+`effect_unit`, use this join. Reverse still drops a placement filed only under a study lead's
+rsID when no variant, positional row or study proxy carries it. Recompiling the reversed module
+can then lose the study's contribution to `effect_unit` and change its warnings.
+
 **`resolution.csv` still gets no parquet**, and that is the repair this item deliberately did not
 make: it is a build-time derived artifact whose consumers are the compiler and the enricher, and
 publishing it would turn it into a consumer contract it was never designed to be. See SCHEMAS.md.
@@ -1442,6 +1456,13 @@ enricher recorded reaches the artifact:
 
 Not on `annotations.parquet`, which carries `variant_key` but no allele to be parallel to (it joins to
 `weights.parquet` on the key), nor on `frequencies.parquet`, whose `vrs_id` is gnomAD's.
+
+**A `haplotypes.csv` site named by coordinate alone carries no id.** With no rsID, its `resolution.csv`
+row is the authored cells with `alts` empty, because the PGx tables key without `alts`. Nothing is minted,
+and `haplotypes.parquet` holds `vrs_id` null whatever the row's `allele` spells. A caller's other spelling
+of such an indel meets it nowhere, so the author writes the spelling the caller's VCF carries, the
+left-aligned one (S222, RM601). A symbolic allele never carries one ([SCHEMAS.md](SCHEMAS.md), the allele
+grammar).
 
 **Copied, never minted** (`compiler/vrs_columns.py`): the compiler has no sequence to justify an indel
 (P2), and an id minted here would reach `resolution.csv` on reverse and make the second lap count more
@@ -1683,13 +1704,14 @@ duplicate are refused by both commands now. What stays the compile's alone is th
 `ensembl_cache` reference, which the pre-flight is not handed. Under `strict` the pre-flight's error is
 the compile's, verbatim.
 
-Three behaviours to know:
+The result depends on what the reader found.
 
 | the module's table | what is reported |
 | --- | --- |
 | present, covers every row needing a position | nothing |
 | present, covers some | `rsid_unresolved` per uncovered row, then the strict refusal — the row is absent from a file that **was** consulted |
 | absent entirely | `resolution_not_injected`, once, plus the strict refusal — nothing was consulted, so nothing is named row by row |
+| present at the root and under `derived/` | the collision error alone for the read. Neither copy was selected, so both commands withhold `resolution_not_injected` (RM579) |
 
 `--no-resolve` silences the per-row findings the way it silences the fill: resolution is off by
 request, and `resolution_disabled` already says so once with its row count. The `strict` aggregate is
@@ -2428,6 +2450,8 @@ up to three rsIDs or authored coordinates. A genotype expansion counts once. A v
 under best effort has its own symbolic-allele finding and is absent on reverse.
 A study names a variant by its lead rsID or by a shared `chrom:start:ref`, across the placements the injected
 table supplies on the active build. This includes other ALTs at the same position and reference allele.
+`study_variant_orphan` uses the same join across the module's full locus roster. A placement the join
+reads under a study's lead key also counts as named for `derived_row_orphan` (RM578).
 A proxy names a different subject. Both modes report the same finding, once in the manifest. When a
 finding fires, it also counts module-level citations and any variants whose identifiers could not be
 compared. Missing or empty studies and incomplete reads of the variants, studies or resolution table

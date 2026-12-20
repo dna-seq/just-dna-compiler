@@ -249,7 +249,11 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "just-dna-enricher clinvar citations --vcv-xml PATH",
         "test_clinvar_assertion_method.py",
     ),
-    Text("clinvar_draft", "citation link(s) kept unjudged", "test_clinvar_assertion_method.py"),
+    Text(
+        "clinvar_draft",
+        "at the role filter, before ranking and the PMID check",
+        "test_clinvar_assertion_method.py",
+    ),
     Forwarded("clinvar_draft", "broad"),
     Text("clinvar_draft", "further ClinVar citation(s) not drafted (--max-citations"),
     Text("clinvar_draft", "the id ClinVar filed under PubMed is not a PMID"),
@@ -475,6 +479,16 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "enrich.rederive_words",
         "re-run online with rsID verification enabled",
         "test_dbsnp_history.py",
+    ),
+    Carried(
+        "enrich.verification_records",
+        "resolved row(s) carry no reference base and were not compared",
+        "test_local_fasta.py",
+    ),
+    Carried(
+        "enrich.verification_records",
+        "no row states a reference base, so nothing was compared",
+        "test_local_fasta.py",
     ),
     Carried("enrich.verification_records", "CIViC snapshot inspection failed", "test_unreadable_lane.py"),
     Carried(
@@ -752,6 +766,8 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("pgx", "CPIC snapshot could not be read", "test_unreadable_lane.py"),
     Text("pgx", "PGx allele-function difference"),
     Text("pgx_draft", "is not a star-allele string or an HGVS-named allele", context=": "),
+    Text("pgx_draft", "no CPIC allele states a value at every site", "test_pgx_draft.py"),
+    Text("pgx_draft", "multiple CPIC alleles state a value at every site", "test_pgx_draft.py"),
     Text("pgx_draft", "no usable locus", "test_pgx_draft.py"),
     Text("pgx_draft", "defining allele(s) in CPIC's notation not spelled"),
     Text("pgx_draft", "no CPIC recommendation for phenotype(s)"),

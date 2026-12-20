@@ -4,65 +4,23 @@ from collections.abc import Mapping
 from typing import Any
 
 import polars as pl
-from just_dna_format.base import DEFAULT_GENOME_BUILD, ConclusionRegisters
+from just_dna_format.base import ConclusionRegisters
 from just_dna_format.frequency import FrequencyRow
+from just_dna_format.keys import key_variant
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spec import ModuleSpecConfig, StudyRow, VariantRow
 from just_dna_format.vocab import OUTCOME_STRIP_CELLS
 from just_dna_format.vrs import join_vrs_ids
 
-from just_dna_compiler.compiler.subjects import ResolutionTable, row_positions
+from just_dna_compiler.compiler.subjects import ResolutionTable, _StudyIndex
 from just_dna_compiler.compiler.tables import (
     _omit_unstated_columns,
     _polars_type,
     _split_genotype,
-    study_coordinate_key,
 )
 from just_dna_compiler.compiler.vrs_columns import VrsIds, resolution_key
 
 # ── Parquet builders ───────────────────────────────────────────────────────────
-
-
-class _StudyIndex:
-    """The module's study rows, indexed once by the two identifiers a study can name a variant by.
-
-    "Supporting" is the orphan check's rule — the same rsid, or the same `chrom:start:ref`
-    (`tables.study_coordinate_key`, shared with `_cross_validate_studies`). Frozen-key equality would
-    contribute nothing for an rsid-authored study of a coordinate-keyed variant, and silently, since a
-    locus with no supporting rows reads as unknown. Built once per compile, so a module with thousands
-    of genotype rows and study rows costs two dict lookups per weights row, not a scan.
-    """
-
-    def __init__(
-        self,
-        studies: list[StudyRow],
-        resolution: ResolutionTable | None = None,
-        genome_build: str = DEFAULT_GENOME_BUILD,
-    ) -> None:
-        self.studies = studies
-        self.resolution = resolution
-        self.genome_build = genome_build
-        self.by_rsid: dict[str, list[int]] = {}
-        self.by_coord: dict[str, list[int]] = {}
-        for i, s in enumerate(studies):
-            if s.rsid is not None:
-                self.by_rsid.setdefault(s.rsid, []).append(i)
-            coord = study_coordinate_key(s.chrom, s.start, s.ref)
-            if coord is not None:
-                self.by_coord.setdefault(coord, []).append(i)
-
-    def supporting(self, variant: VariantRow) -> list[StudyRow]:
-        """`variant`'s supporting study rows, in authored order (which keeps every derivation stable).
-
-        `variant` is the post-resolution row, so a coordinate the enricher filled matches a coordinate-
-        authored study too. And every spelling the variant sits at (`subjects.row_positions`, RM362
-        2026-11-04): a study at the injected table's spelling of an rsID authored beside another
-        spelling is about the same place, as the orphan check already says.
-        """
-        hits = set(self.by_rsid.get(variant.rsid or "", ()))
-        for coord in row_positions(variant, self.resolution, self.genome_build):
-            hits.update(self.by_coord.get(coord, ()))
-        return [self.studies[i] for i in sorted(hits)]
 
 
 def _locus_study_facts(studies: list[StudyRow]) -> dict[str, Any]:
@@ -501,7 +459,7 @@ def resolution_loci(
     loci = sorted(
         (
             r
-            for r in resolution.get(key, [])
+            for r in resolution.get(key_variant(key), [])
             if r.genome_build == genome_build and r.chrom is not None and r.start is not None
         ),
         key=lambda r: r.locus_index,

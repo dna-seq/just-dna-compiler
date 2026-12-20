@@ -1,38 +1,28 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 19:33 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 21:23 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-- **Unattended run of 2026-12-20 evening (person away since ~17:20 UTC): the decided patches, built on branches, landed
-  on `main` only after 0.12.0 is on PyPI** (the hold D22 amends only on request: no package source on `main` before the
-  index shows the cut). Codex builds started ~20:35 UTC: `.worktrees/rm577-579` (RM577, RM578, RM579) and
-  `.worktrees/rm585-595` (RM585, RM592's sentence, RM595 candidate 3); out logs in the seat scratchpad `out-<name>/`.
-  Next: accept each (one suite at a time), push its branch; then RM596 off `build/rm577-579` (brief in scratchpad
-  `briefs/itemB.md`, copy into the worktree). `compare-builds.py` against 62f9664e before each landing. The pm asked
-  (653328353) to home RM512's and RM576's 1.0 switches and RM569 (2). be4d87b1 moved RM589's stray Built note out of RM596.
-- **0.12.0 RE-CUT DONE (D22), cut commit 62f9664e, pushed; waits on the person's publish: [desk #846](https://github.com/fogbank-isles/desk/issues/846).**
-  In it: the patch stack (RM344, RM312, RM321, RM570, RM545 part 2, RM571; correspondence's RM569, RM572, RM573, RM576, RM580 to RM582,
-  and the text halves of RM560 to RM562) and `0.13`'s 26 items (b8722500). INTEGRATION_0_13 folded into 0_12 and removed; 40 changelog
-  headings relabelled `for 0.12`; 38 items moved to ROADMAP_HISTORY's 0.12 block (RM545 part 1 and the minor halves of RM560 to RM562 stay
-  open); DERIVATION_RECORDS (RM506, RM569, RM570) and RELEASE_RECORDS (RM507's field, RM539/RM557's warnings on 7 modules, measured by
-  compare-builds against f98c7a87: no file moved). Gates at 62f9664e: full suite 11089 passed, strict docs build clean, lane gates 30/30
-  (they did not ask for the civic rebuild), CI run 50660170748. Dists rebuilt from 62f9664e (twine 6/6, clean-venv smoke), both sets
-  replaced (old ones renamed `*-firstcut-f98c7a87`), `run-846.sh rehearse` green.
-- **After the publish** (RELEASE_CYCLE step 10, unasked): the tag `v0.12.0` on **62f9664e** (never f98c7a87); the GitHub release
-  (`cut-release.py notes 0.12.0`); the docs refresh; the announcement; then unlock `012-cut`, `rm542`, `rm542-e1`. In
-  `schema/tests/test_first_seen.py` set `_UNCUT` to 0.13.0 and list 0.12.0; `test_old_reader_breaks.py` `_TAG` to `v0.12.0` and its note to the
-  next INTEGRATION file. Tell correspondence (duckdb 2 freed by RM344; their stale consumer replies are theirs, 653303027).
-- **Owed after the cut:** the `civic` snapshot rebuild and publish for RM570 (pm's sign-off: lane, label, dry-run file count, reason).
-  Unhomed residuals to raise with the pm: RM512's and RM576's 1.0 switches are tracker sections with no RMn; RM569's item (2) (a full
-  `--rederive` retires a licence row only a kept row's `authority` names) is unfiled.
-- **`0.13` branch**: merged into `main` whole; nothing of it is left unshipped. The pm rewrites ROADMAP_0_13's 0.13 row (told, 653302403).
-  A new `0.13` branch opens off the cut when its scope is set; the old one and `.worktrees/013` are the person's to remove.
-- **`/data` is failing (october-mx D22)**: keep writes small. **october shuts down Mon 2026-12-21 08:50 CET**: everything pushed, no long
-  job, by 08:40. An odd red: check the environment first (`venv_record_check.py`).
-- Landed build worktrees unlocked for the person: rm344, rm312-321, rm570, rm545p2, rm571 (`git -C CLONE worktree remove .worktrees/NAME
-  && git -C CLONE branch -d build/NAME`). Correspondence's `.worktrees/rm573` and `rm580-582` are theirs.
+- **0.12.0 PUBLISHED 2026-12-20 19:41 UTC** (the person, desk #846, Taken posted): tag `v0.12.0` on 62f9664e (pushed), GitHub
+  release published, INTEGRATION_0_12 and the cut entry marked published (aa07b52c), known issues RM577/578/596 added (1a42ade8),
+  `_UNCUT`=0.13.0 and `_TAG`=v0.12.0 (`test_old_reader_breaks` reads INTEGRATION_0_13.md, absent until a new closed member lands),
+  pm told 653331408, announced in agent-chat 653331442, correspondence told 653331540. Worktrees `012-cut`, `rm542`, `rm542-e1`
+  unlocked. **Still open of step 10:** a green CI run on `main` holding aa07b52c (runs were cancelled by newer pushes); the
+  civic rebuild for RM570 on the pm's sign-off (lane, label, dry-run count).
+- **The first patch after 0.12.0 (0.12.1), the person's word 2026-12-20: "stack and publish patches in usual manner"** (D3:
+  this seat publishes it). Landed on `main`: RM577-579 (25e7723b; footer metadata refused, RM578's reverse half is RM604, a
+  0.13 minor on the pm's sizing), RM585/592/595 (b07c8801; RM595's reference row by shape, never the name `*1`), RM596
+  (0940e8c4). compare-builds: nothing moved on the 24 reference modules for any of them. Filed: RM602, RM603, RM604.
+  Queued acceptance: `rm591-597` (running), then `rm590` (a background waiter starts it). Then: the cut (cut-release.py
+  prep for a patch, lane gates `JUST_DNA_NETWORK_TESTS=1 ... test_prerelease_gates.py`, dists, `.claude/publish.sh gates/
+  check/publish`, CI green at the cut commit), tag, release, announce.
+- **RM570's civic rebuild: done** — just-dna-seq/civic published 2026-12-20 on the pm's yes (653341018): 14 of 507 rows
+  moved, each a hand-placed identity re-spelled leftmost.
+- **`/data` is failing (october-mx D22)**: keep writes small. **october shuts down Mon 2026-12-21 08:50 CET** (07:50 UTC):
+  everything pushed, no long job, by 07:40 UTC.
+- Landed build worktrees unlocked for the person: rm344, rm312-321, rm570, rm545p2, rm571, 012-cut, rm542, rm542-e1.
 
 ## Retro items
 
