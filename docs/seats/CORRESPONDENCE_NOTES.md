@@ -33,8 +33,9 @@ Open, in order:
    replacing. Filed **RM613**, a minor proposed, five candidates; ENRICHER.md + CHANGELOG docs half. A no-format
    workaround probed (set the upload aside, enrich, fold the run's own records back; probes in this session's
    scratchpad `s227/probe{,2,3}.py`). Told pm/lead (653349477, topic `RM613`); reporter asked **wait:** whether S227
-   blocks `0.39` (653349568, `#agent-chat>S227`). **If yes: D24 holds 0.13 until the registry integrates 0.12.0,
-   so say it to the pm at once** (a deadlock unless the workaround or a patch carries it).
+   blocks `0.39` (653349568): **no** (653349913; their pm put a registry patch in 0.39, ledger eaf19d6), recorded in RM613
+   (94779b33), told pm/lead and replied (653352800, with candidate 3's old-reader cost). Owed: tell the registry when
+   the pm sizes RM613 and when it ships (the ledger entry is RM613 itself).
 0b. **D24** (819bc798, the person's rule): a fix minor cuts only after registry, module-creator and lite integrate the
    latest feature minor. This seat keeps the record, `docs/CONSUMER_TRIAGE_LOOP.md` §8 (49380b87): at 21:20 UTC none
    has integrated 0.12.0 (re-read 21:50 UTC: all three `main`s on 0.11.0; the registry adopts on `0.39`, 9d96d66, locking 0.12.0). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
