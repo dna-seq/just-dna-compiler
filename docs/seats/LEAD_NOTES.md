@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 00:15 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 00:40 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -44,12 +44,16 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     flagged it missing).
   - **RM528+RM529 merged into `0.13`** (e142c37e, CI 50555171676 green) and **RM557** (ee17dfdc, pushed; CI by hand,
     run 50557966698). Worktrees `013-rm511-512` unlocked; `013-rm541` reused for RM506.
-  - **RM558 built by the lead** (e626e0a7 on `build/013-rm558`, pushed, worktree `013-rm507-531`, locked): the public
-    `TraitStatus.consider`. Acceptance running (`codex-build.sh accept-wait 013-rm507-531`); green: `land-build.sh` it.
-  - **RM506 built** (Codex; 2f034352 on `build/013-rm506`, pushed, worktree `013-rm541` locked; log `data/interim/lead/out/rm506/`).
-    Reviewed: the review filled `rsid_current` on the offline `not_found` row (its Residual 1) and struck Residual 2,
-    which was my brief's error (an unplaced withdrawal refuses in both modes, RM515). Targeted tests green (460). Next: its acceptance after RM558's, then land. The cut owes DERIVATION_RECORDS for it (a re-derive
-    moves `resolution.csv` for a module citing one of the 58,823).
+  - **RM558 merged into `0.13`** locally (b0b72903, acceptance green), **not pushed yet**: push with RM506 so CI runs once.
+    Worktree `013-rm507-531` unlocked.
+  - **RM506 built and reviewed** (2f034352 on `build/013-rm506`, pushed; worktree `013-rm541` locked). `0.13` merged in
+    (e97e689d, a CHANGELOG keep-both); **its acceptance is running** over RM557+RM558+RM506 together
+    (`sh .claude/codex-build.sh accept-wait 013-rm541`; the `builds` watcher says its end). Green: `land-build.sh
+    .worktrees/013-rm541 .worktrees/013 MSG docs/CHANGELOG.md` (the commit exists, MSG becomes the merge's), the touched
+    suites, then push `0.13` and `gh workflow run ci.yml --ref 0.13` (check no CI is running on 0.13 first). The review
+    filled `rsid_current` on the offline `not_found` row and struck residual 2 (my brief's error: an unplaced withdrawal
+    refuses in both modes, RM515). The cut owes DERIVATION_RECORDS for it (a re-derive moves `resolution.csv` for a
+    module citing one of the 58,823), and RELEASE_RECORDS for RM557's four example manifests.
   - **Next after RM506:** RM509 last (about 35 call sites of `LaneResolver.__call__`).
   - **The watcher `builds` (`.claude/watch-builds.sh`, 775aa850) says each Codex build's and acceptance's end**; it starts once the
     watchdog restarts on the changed seat table (it says so as a `seat table:` line).
