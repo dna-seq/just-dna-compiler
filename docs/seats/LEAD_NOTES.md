@@ -83,7 +83,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **RM569 is correspondence's, built and green on `build/rm569`** (2b3f1df7, 2026-12-16). Order agreed: this seat's four landings, then
   `patches-after-0.12`, then RM569, which correspondence replays. The cut owes a `DERIVATION_RECORDS` entry for it. RM573 makes a module enriched before RM572 with an LD proxy warn, so a warning sweep may move there.
 - **The beads pilot for step 10 is landed and pushed** (`.claude/molecules/`): first run on the first patch, not 0.12.0. The store is in
-  `~/.local/state/just-dna-compiler/release-runs`; a dry run pours 13 steps. Send agents-kit/builder one line when `.claude/publish.sh` exists.
+  `~/.local/state/just-dna-compiler/release-runs`; a dry run pours 13 steps. agents-kit/builder told `.claude/publish.sh` exists (653083516, 2026-12-20).
 - **The landing order after the publish, now nine branches:** `rm344`, `rm312-321`, `rm570`, `rm545p2`, `rm571` (this seat's), then correspondence's
   `patches-after-0.12`, `rm569`, `rm572`, `rm573`, `rm576`, each stacked on the one before; RM576's whole suite is green over all of
   them (10543). Each of this seat's with `.claude/land-build.sh` (a re-run, the commits exist); the touched suites after each merge, one full suite before the push.
