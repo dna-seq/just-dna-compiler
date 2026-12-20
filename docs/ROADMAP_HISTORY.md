@@ -746,7 +746,7 @@ miss as unreachable: RM588, built on the `0.13` branch.
 
 **SHIPPED, cut 2026-12-20 as `v0.12.0`.** Built on the `0.13` branch and taken into the 0.12.0 re-cut under D22.
 
-**Residuals** none
+**Residuals** RM598
 
 **Severity** low · **Status** open — **a minor, 0.13** (RM502's Residuals, item 2; the pm placed it in the
 next minor on 2026-12-08, from 0.11 review round 2's D1; filed by the lead at the 0.11.0 cut) · **Owner** compiler (the
@@ -1310,7 +1310,7 @@ hand reads as before. `findings` already counted alleles, so no count moves for 
 
 **SHIPPED, cut 2026-12-20 as `v0.12.0`.** Built on `main` after the first 0.12.0 cut and taken into the re-cut under D22.
 
-**Residuals** none
+**Residuals** RM599
 
 **Severity** low · **Status** open — **a patch, decided: a warning, not a refusal** (RM556's residual, filed by the lead 2026-12-16; sized by the pm the same day) · **Owner** schema
 (`scoring.ModelTermRow`) + compiler (`allele_checks`) · *related* RM556, RM542, RM5, `@symbolic-alleles`, `@registry-completeness`
@@ -1446,7 +1446,7 @@ longer gets rows about it.
 
 **SHIPPED, cut 2026-12-20 as `v0.12.0`.** Built on `main` after the first 0.12.0 cut and taken into the re-cut under D22.
 
-**Residuals** RM572
+**Residuals** RM572, RM597
 
 **Severity** medium · **Status** open — **a patch, decided, the first after 0.12** (proposed by triage 2026-12-15, from S212;
 sized by the pm 2026-12-16: both repairs) · **Owner** enricher (`enrich/orchestration.py`, the assembly loop) · **Motivating
@@ -3020,7 +3020,7 @@ questions stand without it, and the maintainer decides whether it runs another w
 
 **SHIPPED 2026-12-14 on `cut/0.12` (7821f6b0 to 85294a88, then 2842eb91), cut 2026-12-16 as `v0.12.0` — a minor.**
 
-**Residuals** RM545
+**Residuals** RM545, RM600
 
 **Severity** high · **Status** open — **a minor, 0.12, urgent** (filed by the lead 2026-12-14 on D5; placed in 0.12 by
 D4, the last train) · **Owner** format (schema), compiler, enricher · **Motivating case** the pm's measurement under D5

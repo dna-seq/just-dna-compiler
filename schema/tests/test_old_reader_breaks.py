@@ -12,7 +12,10 @@ import pytest
 
 _ROOT = Path(__file__).resolve().parents[2]
 _PACKAGE = Path("schema/src/just_dna_format")
-_TAG = "v0.11.0"
+_TAG = "v0.12.0"
+#: The upgrade note of the release after `_TAG`. It is written when the first new closed member lands; until then
+#: there is none, and a new member with no note is the failure.
+_NOTE = _ROOT / "docs/INTEGRATION_0_13.md"
 
 
 def _vocabularies(source: Path) -> dict[str, list[str]]:
@@ -47,9 +50,12 @@ def test_upgrade_note_lists_new_closed_members(
     tmp_path: Path, git_output: Callable[..., str | None], release_tags: list[str]
 ) -> None:
     if _TAG not in release_tags:
-        pytest.skip("no full history with v0.11.0 here; nothing to measure")
+        pytest.skip(f"no full history with {_TAG} here; nothing to measure")
     new = _new_closed_members(tmp_path, git_output)
-    note = (_ROOT / "docs/INTEGRATION_0_12.md").read_text(encoding="utf-8")
+    if not _NOTE.exists():
+        assert not new, f"new closed members since {_TAG} and no {_NOTE.name} to list them: {sorted(new)}"
+        return
+    note = _NOTE.read_text(encoding="utf-8")
     section = note.split("# Old-reader breaks\n", 1)[1].split("\n#", 1)[0]
     rows = re.findall(r"^\| (.+?) \| `([^`\n]+)` \|$", section, re.MULTILINE)
     declared = {(name, member) for labels, member in rows for name in re.findall(r"`(\w+)`", labels)}

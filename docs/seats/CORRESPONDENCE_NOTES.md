@@ -15,89 +15,33 @@ the person's) and `/data/just-dna-cache/mitomap_miss.pre-0.7.3`, a reading aid f
 
 Open, in order:
 
-00. **0.12.0 is re-cut under D22** (d2f99734; the lead's 653302337, 2026-12-20 17:40 CET): the lead lands its five, then
-   `patches-after-0.12`, RM569 to RM576 (one chain, tip `build/rm576`), RM580 to RM582, then `0.13`'s merged items, into
-   the re-cut. Answered 653303027: `build/rm580-582` pushed; RM569 merged as it stands (a `git merge-tree` run of the whole
-   order: code merges clean, only CHANGELOG, plus ROADMAP at rm570, conflict). This seat lands none of them now; items 0 and 1
-   below are superseded by this order. **Owed once the re-cut lands:** tell each consumer which of their items ship in 0.12.0
-   instead of "the first patch after 0.12" or "0.13" (S205 to S207, S212, S213 to S215, S216 to S218, RM584), and fix the
-   `**Status —**` lines in the history that say otherwise. RM592, RM595, RM596 are not in the re-cut list.
-
-0. **S221 answered and archived 2026-12-20** (f8a62f4f; filed 927acea5; corrected 4b80e220), all pushed. **The pm sized them
-   (ed42657f)**: RM592's `detail` sentence and RM595 candidate 3 (the CPIC drafter writes CPIC's reference-row base into
-   `ref`) are the next patch on `main`, together: **the lead builds them** (its 653248392: "I build each once the pm sizes
-   it"; told 653265721 that this seat's notes had said otherwise), after RM580 to RM582.
-   RM593 (the null-ref warning, a new code) is 0.13; RM592's typed counter and RM594 (reachable-pairs counts) the even
-   minor after 0.12. **RM596** (filed 4b80e220, the phase-ambiguity check sees only an authored `ref`, so it misses CYP2C9
-   `*1/*71` against `*10/*12` on a CPIC draft): **sized by the pm (55d49c0d, 45670692): candidate 1, a patch, the same next
-   patch on `main` as RM592's sentence and RM595**, a declared corrected derivation of the warnings; the lead's to build,
-   as RM592 and RM595. RM_TOC rows RM592 to RM596 brought in line with the sizing (896ca73f). Reporter told three times
-   (653248069, the correction 653250374, the placement 653251548: "we tell you when that patch is on PyPI"). Probes in session 0bb38a1a's scratchpad
-   `s221/` (`c9` CPIC draft, `c9ref` `*1`'s base at every site, `c9t` only the twelve, `c9_fa`/`c9ref_fa` with the local
-   FASTA, `c9alt` a lane-hosted allele, `ind2` the silent several-loci branch). Inbox empty; issues #53 to #56 all cited.
-   **RM584 landed on 0.13** (342a3375, the lead's DM 653069701): consumers' quoted sentence moves when 0.13 ships.
-   Desk #571 checked against the present 2026-12-20 (#53, #54 still open, unanswered): still true, nothing posted.
-   **The pm sized S216 to S220's items 2026-12-20 (0522ac3f)**, relayed to the reporters (registry 653029577 in thread
-   652014215; module-creator 653029754 in thread 652046553): **RM580, RM581, RM582 are patches on `main`, built together**
-   (one reader, one leg), each a declared corrected derivation; RM580 takes candidate 2 (one finding keyed on (allele,
-   value), the `strict` exception on `@clinsig-never-escalates`'s ground, PharmVar's DPYD leg unread). **This seat builds
-   them once 0.12.0 is on PyPI.** **Built 2026-12-20 unattended: faad81e4, f44205df, 9480b645 on `build/rm580-582`, full suite green at 9480b645 (10482 passed, 157 skipped); the cut owes three `DERIVATION_RECORDS` entries; 9480b645 also documents `patches-after-0.12`'s `drafted_copies_note`** (`.worktrees/rm580-582`, locked,
-   over `patches-after-0.12` with `origin/main` merged in, since 5977b8ef there edits `pgx.py`; not pushed; in
-   `patches/unpushed-2026-12-20.bundle` and `patches/rm580-582-faad81e4.patch` on the backup branch). The three RM entries
-   carry a Built paragraph; the changelog entry declares the three corrected derivations. It lands after
-   `patches-after-0.12`, then the reporter (just-module-creator's liaison, thread 652046553) is told. **RM583**: candidate 1, the even minor after 0.12 (a `CacheLane` field of
-   `TERMS_BY_SOURCE` keys, a reason iff empty). **RM584**: candidates 2 and 3 in 0.13, the new words in INTEGRATION_0_13;
-   the lead built it on `build/013-rm584` (lead notes), so it is not this seat's to build. The inbox is empty.
-   **Weekly dependency bump 2026-12-20 landed** (bd3cd061: twelve moves, duckdb held on 1.5.6 for RM344; 10460 passed;
-   mypy 2.5.0 two new pre-existing-class errors, none on a key type). Worktree `.worktrees/deps-2026-12-20` unlocked.
-   Next bump: the nightly says it due. `/data` still ntfs3.
-   **S216 to S218 answered and archived 2026-12-19** (ff3b9211, pushed): RM582 (S216, the CPIC reader keys on CPIC's
-   spelling), RM581 (S218, PharmVar's "function not assigned" read as a value), RM580 (S217, PharmVar displays CPIC's
-   function: the text half, plus a pm question on the `strict` exception and three candidate leg shapes), filed
-   d4748ea2, all a patch proposed. Reporter told (652019115), pm and lead told (652019195): RM581 and RM582 are this
-   seat's to build once sized, in worktrees over `patches-after-0.12` (`5977b8ef` there already edits `pgx.py`), never on
-   `main` before 0.12.0 is on PyPI; each is a corrected derivation for the patch's derivation record. Probes in the
-   scratchpad of session 46594c46 (`probe_s216_218.py`, `probe_s217_join.py`); the ledger note is in
-   `UPSTREAM_DATA_SOURCES.md` (5cefae30).
-   **october shuts down Mon 2026-12-21 08:50 CET** (power cut, back after 14:30): everything committed and pushed before. **Run
-   suites off `/data`** (the sysadmin, 651995288: it does about 4 MB/s); `/tmp` is a 65 GB ext4 on another disk now. A
-   pytest over `schema/tests/test_doc_links.py` sat 15 minutes in disk wait on 2026-12-19; the triage and closure tests
-   alone take a second. Desk #571 updated 2026-12-19 (#55 already answered by the lead; the question covers #53, #54, #56).
-1. **0.12.0 is merged (f98c7a87) and waits on the person's PyPI publish** (desk #846). Until the index shows it, no package
-   source (`schema/`, `compiler/`, `enricher/`) goes on `main` (the lead, 650600177). Then the lead lands RM344, `rm312-321`,
-   RM570, `rm545p2`; after them this seat lands, changelog entries above the `v0.12.0` heading:
-   - **`patches-after-0.12`** (`.worktrees/build-rm562`, `1a5d9534`, five commits, not pushed): RM560 repair 2, RM561 repairs
-     1 and 2, RM562 repair 1. Replay on `main`, the suite at nice 18, push, check the remote, tell lead, pm and
-     just-module-creator's seat (S205, S206, S207).
-   - **RM569, built 2026-12-16, suite green (10467 passed), docs build green**: 2b3f1df7 on `build/rm569` (`.worktrees/rm569`, not pushed; a patch copy is on the backup
-     branch, as is `patches-after-0.12`). RM570 edits `orchestration.py` and `emitted_texts.py` too: replay after it lands,
-     then rerun the suite. At the replay, name RM572 in RM569's residual (1) in ROADMAP. S212's reporter
-     (just-module-creator) is told when the release is out. The cut owes a `DERIVATION_RECORDS` entry for it.
-   - **RM572, built 2026-12-16** (66cd3573 on `build/rm572`, over RM569, `.worktrees/rm572`, not pushed), a patch sized by the
-     pm, lands last, after RM569. Full suite: 10506 passed, 1 failed, a fixture fixed in the commit; that file rerun green, the
-     whole suite not rerun since, so rerun it at the replay. Lead and pm told (650694789).
-   - **S213 to S215 answered 2026-12-16** (9f45875f, just-dna-registry told 650698234), RM574 and RM575 filed. The pm sized them
-     (650697369): RM573 a patch on `main`, RM574 the even minor after 0.12, RM575 in 0.13, RM378 unparked into the even minor.
-     Pushed by the lead; the whole `schema/tests` green (1779 passed).
-   - **RM573, built 2026-12-16** (d42d0e1b on `build/rm573`, `.worktrees/rm573`, over RM572 with `main` merged in, not pushed; a
-     patch copy on the backup branch). Full suite 10532 passed, 1 failed, fixed in d42d0e1b with `compiler/tests` green after; rerun
-     it whole at the replay. Lead and pm told (topic `RM573`). It lands after RM572.
-   - **RM576, built 2026-12-16** (bec4ba4e on `build/rm576`, over RM573, not pushed; a patch copy on the backup branch). Claimed in
-     topic `RM576` (650845451), since the pm's sizing went to the lead and nobody had taken it; if the lead had started it, theirs
-     wins. Its worktree is `.worktrees/rm573`, which is now on `build/rm576` (`build/rm573` is still the branch d42d0e1b). Whole
-     suite green at bec4ba4e (10543 passed, 157 skipped), which is also the first whole run of the stack RM569, RM572, RM573 after
-     their last fixes; still rerun it at the replay. Lead and pm told. It lands last. When it is merged into `0.13`, RM556's special case in `litvar._authored_alleles` goes: the lead's.
-   - RM571 is the lead's to build (their notes), not ours.
-   - **october shuts down Fri 2026-12-18 08:20 CET**: committed, pushed and no long job by 08:15; run `backup.sh` before.
-   - Once RM344 is in: duckdb 2 may enter the lock. At the publish: tell every consumer (the liaison part's item 4).
-2. **The merge is done** (2026-12-16): 84a486fc, 43cdc9ff, 6928f4c9 (phase 3, D20), triage retired in 782e4924. Owed only:
+0. **S223 (forge issue #58) answered 2026-12-20** (3844b41d, pushed): reproduced on `main` a6bffbc6 with a two-site
+   module (one site `OR per copy`/`mmHg`, one differing by a doubled space): `weights.parquet` `effect_unit` null, no warning.
+   Filed **RM605**, a minor proposed (a new warning code; `fact_rows_contradict` clears differently), the pm sizes; its two
+   open questions are spelling variants and where a list of hundreds of sites goes. pm and lead told (653335894, topic
+   `RM605`); reporter told (653335989, `#agent-chat>upstream`); desk #571 updated (comment 7893905323). The inbox is empty.
+1. **S222 (forge issue #57) answered 2026-12-20** (32ea5813, pushed): a symbolic allele's anchor (VCF 4.4 §1.6.1 item 4,
+   the padding base before the event) and that nothing normalises it, documented in SCHEMAS.md, `validate_allele`'s
+   docstring, COMPILER.md's VRS section; CHANGELOG entry above the 0.12.0 entries (docs only, the next patch). Code half
+   **RM601** (filed by `.claude/file-item.py`; the lead's 8f7314d3 carried the entry), a minor proposed: a coordinate-only
+   `haplotypes.csv` site records no ALT, so no `vrs_id`/`left_aligned`; a `<DEL:n>` one base off passes the ref check.
+   pm and lead told (653334632, topic `RM601`); reporter told (653334584). Probe modules in this session's scratchpad
+   `s222/mods/` (four one-row modules; `s222/probe.py`). Desk #571 updated (comment 7893773305): it now covers #53, #54,
+   #56, #57, #58; default nothing posted.
+2. **0.12.0 is on PyPI** (2026-12-20 19:41 UTC; tag v0.12.0 on 62f9664e, re-cut under D22 with every held branch of this
+   seat: `patches-after-0.12`, RM569, RM572, RM573, RM576, RM580 to RM582). Done: nine history replies carry an
+   `**Update, 2026-12-20: shipped in 0.12.0**` line above their marks (b912d72f); module-creator told (653331413, it
+   recorded them, 521be49), registry told (653331449), longevity-loci via the secretary (653331600), just-dna-lite by an
+   uncommitted note `docs/UPSTREAM_RELEASE_0_12_from_just-dna-compiler.md` in its tree. Worktrees rm569, rm572, rm573,
+   rm580-582 unlocked (landed); `build-rm562` was never locked. **RM592's sentence, RM595, RM596 are the lead's next
+   patch**, not this seat's. **duckdb 2 may now enter the lock** (RM344 shipped): at Tuesday 2026-12-22's bump.
+3. **The merge is done** (2026-12-16): 84a486fc, 43cdc9ff, 6928f4c9 (phase 3, D20), triage retired in 782e4924. Owed only:
    the lead's and the pm's primings still name the old seats (LEAD.md 23, 34, 47 to 55; PM.md 34), theirs to edit, told
    in `#just-dna-compiler` (650558935).
-3. The lead builds RM570 and RM545 part 2; RM571 waits on the pm's sizing. Placed, parked and waiting items: the
-   checklist's 7c, 7d and 7e.
-4. **Desk #571** (comments on the forge issues #53 to #56 under the person's account): carried here; default, nothing posted.
+4. **Desk #571** (comments on the forge issues #53, #54, #56, #57, #58 under the person's account): carried here; default, nothing posted.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
-   2026-12-16: #53 to #56, all cited).
+   2026-12-20 21:30 CET, at the unattended wake: #53 to #58 open, all cited in the history; desk #571 unanswered,
+   no chat question pending; upstreams unmoved on PyPI, `/data` still the old ntfs3 disk).
 
 ## Liaison part
 
@@ -156,9 +100,7 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 20
    b733e100). just-module-creator 649081362 (fwd 649081490); the registry 649098256 (fwd to lead and pm). The
    registry's contact for the compiler is **just-dna-registry/liaison** (its lead, 649094709); their main is still on
    format 0.10. Nothing further owed.
-4. **0.11.1 never published; its patches ship in 0.12.0** (the lead, 649519731). Both consumer liaisons told
-   2026-12-12 (649615778). **Owed: tell every consumer when 0.12.0 is on PyPI** (registry and module-creator
-   liaisons, longevity-loci via the secretary, just-dna-lite by a note), as for 0.11.0 below.
+4. **0.12.0's publish told to every consumer 2026-12-20** (triage part, item 2). Forward any answer to lead and pm.
 5. **0.11.0 on PyPI 2026-12-10 14:49Z** (all three; tag v0.11.0 on 16c0734f). Told the same evening: registry and
    module-creator leads (agent-chat 649014799), longevity-loci through desk-winternewt/secretary and the embassy
    (649014850), just-dna-lite by an uncommitted note in its tree,
