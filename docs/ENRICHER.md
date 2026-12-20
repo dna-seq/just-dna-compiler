@@ -3218,6 +3218,9 @@ the live VCF header, and ClinVar-GKM reads its own distribution. Neither goes th
 | `repository not found` for cpic/clinpgx | nobody has published that snapshot yet | build it locally and point `$JUST_DNA_*_CACHE` at it |
 
 Run `just-dna-enricher cache verify` to check installed lanes, or repeat `--only LANE` to select them.
+For each lane, `cache verify` reads the directory `cache status` looks in,
+`lane_status(lanes=[lane])[0].looked_in`. Both commands pick up a lane override set only in the
+nearest `.env`, whichever command runs first.
 A full check reads every byte of the lane, and the operating system may serve a page from memory while
 the disk holds damaged bytes, so a check just after a write is weak evidence.
 

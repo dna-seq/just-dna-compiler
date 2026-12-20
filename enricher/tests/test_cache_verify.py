@@ -1,17 +1,20 @@
 """RM541 checks payload bytes through the operator command and the pull that restores them."""
 
 import hashlib
+import multiprocessing
 from collections import Counter
 from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import FrozenInstanceError
 from pathlib import Path
 from typing import Concatenate
+from unittest.mock import patch
 
 import huggingface_hub
 import pytest
 from just_dna_enricher import download as dl
 from just_dna_enricher.caches import CACHE_LANES, LANES_BY_NAME
-from just_dna_enricher.cli import app
+from just_dna_enricher.cli import app, cache_commands
 from just_dna_enricher.locations import (
     CACHE_BASE_VAR,
     PULL_RECORD_FILENAME,
@@ -23,6 +26,7 @@ from just_dna_enricher.locations import (
 from just_dna_enricher.verification import DETAIL_LIMIT
 from typer.testing import CliRunner
 
+from enricher.tests.test_cache_lanes import _isolated_dotenv
 from enricher.tests.test_cache_pull_follows_the_hub import _Hub, _parquet, _release
 from enricher.tests.test_ensembl_groups import _manifest, _published
 from enricher.tests.test_ensembl_groups import _release as _release_files
@@ -104,6 +108,50 @@ def _guard_open[**P, R](
 
 def _rows(name: str, cache: Path) -> dict[str, dl.CacheFileVerification]:
     return {row.path.as_posix(): row for row in dl.verify_lane(LANES_BY_NAME[name], cache)}
+
+
+@pytest.fixture
+def dotenv_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    lane = LANES_BY_NAME["ensembl"]
+    cache = tmp_path / "from-dotenv"
+    _install(monkeypatch, lane.name, _published(1, "test-release"))
+    dl.ensure_snapshot(cache)
+    # Unset just this lane so the file can supply it. The base and other lanes stay fenced.
+    _isolated_dotenv(tmp_path, monkeypatch, {lane.env_var: str(cache)})
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    monkeypatch.setenv("HF_HOME", str(tmp_path / "hf"))
+    return cache
+
+
+def _verify_ensembl() -> tuple[Path, str]:
+    # The CLI prints relative paths, so observe the directory passed to the real verifier.
+    with patch.object(cache_commands, "verify_lane", wraps=dl.verify_lane) as verify:
+        output = _cli("verify", "--only", "ensembl")
+    return verify.call_args.args[1], output
+
+
+def test_verify_reads_the_directory_status_reports_from_dotenv(dotenv_cache: Path) -> None:
+    directory, output = _verify_ensembl()
+    status = _cli("status")
+    assert f"ensembl present {dotenv_cache}" in " ".join(status.split())
+    assert directory == dotenv_cache
+    assert "absent" not in output
+    files = set((dotenv_cache / "data").glob("*.parquet"))
+    assert files and f"equal={len(files)}" in output.splitlines()[0].split()
+
+
+def test_verify_alone_matches_verify_after_status(
+    dotenv_cache: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The child imports this test module from outside the worktree.
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[2]))
+    # Spawn before status can export the file into the child's environment.
+    with ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn")) as pool:
+        alone = pool.submit(_verify_ensembl).result()
+    assert str(dotenv_cache) in _cli("status")
+    after_status = _verify_ensembl()
+    assert after_status[0] == dotenv_cache
+    assert alone == after_status
 
 
 def test_manifest_verifies_only_core_and_pulled_groups_and_repairs_offline(

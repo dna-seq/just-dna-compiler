@@ -1432,6 +1432,7 @@ def _verify_cache(lane: "CacheLane", cache: Path) -> Iterator[CacheFileVerificat
 def verify_lane(lane: "CacheLane", cache: Path, *, repair: bool = False) -> tuple[CacheFileVerification, ...]:
     """Verify a registered lane at its resolved path. An absent cache yields no answers.
 
+    `lane_status(lanes=[lane])[0].looked_in` is the directory `cache verify` reads.
     Compare the local manifest or the metadata of the recorded Hub release. With repair, move each
     confirmed mismatch beside its original path and retain its differs verdict for the caller.
     """
