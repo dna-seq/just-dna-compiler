@@ -4407,8 +4407,8 @@ closed member and refuses nothing a reader accepted: a corrected derivation of `
 as RM577 and RM578 were. Without `resolution.csv` the check sees what it sees today, so moving it loses nothing. Its
 message embeds a count, so it runs once, after the fill, and the pre-flight's copy dedupes (`@no-rerun-with-counts`).
 Candidate (2) is refused: it reads a convention off a name, which TABLES.md's `*1` exemption declines to do. RM595's
-candidate 3 feeds it on new drafts; RM596 is what reaches modules drafted before RM595 and sites RM593 leaves null still
-hide a collision, which RM593's finding then names.
+candidate 3 feeds it on new drafts; RM596 is what reaches modules drafted before RM595. A site RM593 leaves null still
+hides a collision, and RM593's finding is what names that site.
 
 # Not format scope
 
