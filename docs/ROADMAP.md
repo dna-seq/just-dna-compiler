@@ -3044,7 +3044,7 @@ default A.** Specs and outputs on the overlay `pm/surveys` `rm587/` (9a57149).
 
 ## RM590 — the `resolution_not_injected` warning says "No resolution.csv" for a header-only table too
 
-**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-20, RM584's residual) · **Owner** compiler · *related* RM584
+**Severity** low · **Status** open — **a patch, decided, the next on `main`** (the lead, 2026-12-20, RM584's residual; sized by the pm 2026-12-20: the code `resolution_not_injected` stays and the missing-file wording stays word for word, so a consumer matching either still matches; the header-only case gets its own sentence. No consumer's code quotes the text, only just-module-creator's `previous_issues.md` as a record) · **Owner** compiler · *related* RM584
 
 **What was seen.** RM584's build (0.13) made the strict unplaced refusal tell a missing `resolution.csv` from one read
 with no rows (`InjectedResolution.present`, not truthiness). The separate warning `resolution_not_injected`
@@ -3057,7 +3057,7 @@ test pins both wordings and asserts they differ.
 
 ## RM591 — the CIViC refutation check's info log says "no snapshot provisioned this run" after a failed inspection
 
-**Severity** low · **Status** open — **a minor, proposed** (the lead, 2026-12-20, RM589's residual; the fold exists only since RM509, on `0.13`) · **Owner** enricher · *related* RM589, RM509
+**Severity** low · **Status** open — **a patch, decided, the next on `main`** (the lead, 2026-12-20, RM589's residual; proposed as a minor because the fold lived only on `0.13`, sized a patch by the pm 2026-12-20: RM509 shipped in the 0.12.0 re-cut, so the fold is in a published release, and the line is an info log, not a warning a consumer greps. The builder reproduces it first) · **Owner** enricher · *related* RM589, RM509
 
 **What was seen.** RM589's build (0.13) made the CIViC `published_refutation` skip's detail carry the failed path and the
 operating system's reason when inspection of the CIViC lane fails (RM509's `LaneInspectionError`). The check's own
