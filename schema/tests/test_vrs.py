@@ -10,6 +10,7 @@ public seqrepo REST, so neither a drifting algorithm nor a mistyped accession ca
 """
 
 import pytest
+from just_dna_format import vrs
 from just_dna_format.base import derive_variant_key
 from just_dna_format.spec import VariantRow
 from just_dna_format.vrs import (
@@ -130,6 +131,10 @@ def test_refget_table_covers_the_primary_assembly() -> None:
     # Every accession is a well-formed refget digest, and no two contigs share one.
     assert all(a.startswith("SQ.") and len(a) == 35 for a in REFGET_GRCh38.values())
     assert len(set(REFGET_GRCh38.values())) == len(REFGET_GRCh38)
+
+
+def test_refseq_chromosomes_cover_the_refget_table() -> None:
+    assert set(vrs.REFSEQ_GRCh38.values()) == set(REFGET_GRCh38)
 
 
 def test_normalize_chrom_folds_the_spellings_we_accept() -> None:

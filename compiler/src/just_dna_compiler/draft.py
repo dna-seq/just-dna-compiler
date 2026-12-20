@@ -41,7 +41,7 @@ nothing. `DraftReport.shifted` names every row whose line moved.
 """
 
 import csv
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -49,6 +49,7 @@ from typing import Any
 from just_dna_format.base import authored_field_names
 from just_dna_format.base import field_category as base_field_category
 from just_dna_format.binning import MeasureBinRow
+from just_dna_format.keys import RowKey, cell_key, key_of
 from just_dna_format.layout import (
     SIDECAR_SPELLINGS,
     SOURCES_CSV,
@@ -58,6 +59,7 @@ from just_dna_format.layout import (
     sidecar_key,
     sidecar_spellings,
 )
+from just_dna_format.scoring import ModelTermRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import StudyRow, VariantRow
 from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
@@ -238,9 +240,9 @@ def natural_key(row: BaseModel) -> tuple | None:
     would then reject as a duplicate. The binning kinds return `None` on purpose: their duplicate rule
     is *overlap*, not equality (`validate_bins`), and two bins can conflict while sharing no key — so
     they are appended and the overlap is caught at compile, where it can actually be judged."""
-    for table, key_of in (*_CORE_DUPE_KEYS.items(), *_TABLE_DUPE_KEYS.items()):
+    for table, keyfn in (*_CORE_DUPE_KEYS.items(), *_TABLE_DUPE_KEYS.items()):
         if isinstance(row, table):
-            return key_of(row)
+            return keyfn(row)
     return None
 
 
@@ -290,10 +292,14 @@ def authoring_requirements(csv_name: str) -> dict[str, Any]:
     """
     model = model_for(csv_name)
     categories = {name: field_category(model, name) for name in authored_field_names(model)}
+    groups = getattr(model, "REQUIRED_ANY_OF", ())
+    if model is ModelTermRow:
+        # The alternatives describe the identity. A locus also needs the allele whose copies are counted.
+        groups = tuple(group if "covariate" in group else group | {"effect_allele"} for group in groups)
     return {
         "csv": csv_name,
         "always": [n for n, c in categories.items() if c == "required"],
-        "any_of": [sorted(group) for group in getattr(model, "REQUIRED_ANY_OF", ())],
+        "any_of": [sorted(group) for group in groups],
         "defaulted": {
             n: _scalar_cell(model.model_fields[n].get_default(call_default_factory=True))
             for n, c in categories.items()
@@ -663,22 +669,30 @@ def append_partial_rows(
 
     outcomes: list[RowOutcome] = []
     accepted: list[PartialRow] = []
-    covered = (
-        [tuple((row.get(column) or "").strip() for column in partials[0].match_on) for row in previous]
-        if partials
-        else []
-    )
+    # Both sides through the keying layer (RM543): an existing row's raw CSV text (`chr12`, `RS7412`) and a
+    # drafted row's cells are one row when their cells are one value, so a re-draft never appends it twice.
+    model = partials[0].model if partials else None
+
+    def _signature(cells: Mapping[str, Any], match_on: tuple[str, ...]) -> RowKey:
+        assert model is not None
+        return key_of(
+            *(cell_key(model, column, str(cells.get(column) or "").strip() or None) for column in match_on)
+        )
+
+    covered = [_signature(row, partials[0].match_on) for row in previous] if partials else []
 
     for partial in partials:
         errors = partial.validation_errors()
+        # The report names the row as the source spelled it; sameness is decided on the key form.
         signature = tuple(str(partial.cells.get(column) or "").strip() for column in partial.match_on)
+        canonical = _signature(partial.cells, partial.match_on)
         if errors:
             outcomes.append(RowOutcome(signature, "invalid", {"errors": (None, "; ".join(errors))}))
             continue
-        if signature in covered:
+        if canonical in covered:
             outcomes.append(RowOutcome(signature, "already_present"))
             continue
-        covered.append(signature)
+        covered.append(canonical)
         outcomes.append(RowOutcome(signature, "added"))
         accepted.append(partial)
 

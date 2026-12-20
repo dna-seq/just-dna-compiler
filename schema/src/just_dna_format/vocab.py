@@ -879,7 +879,10 @@ VALID_FREQUENCY_STATUS: frozenset[str] = frozenset({"resolved", "not_found", "no
 #
 # The two states are **not interchangeable in severity**: `absent` has benign causes (a very new rsID,
 # API lag, a typo) and refuses only under `strict`, while `withdrawn` is a repudiation of the variant
-# itself — the annotation resting on it may be worthless — and refuses in **both** modes.
+# itself — the annotation resting on it may be worthless — and refuses in **both** modes when nothing
+# places the id. A withdrawn id that a resolution row still places warns in both modes instead
+# (`rsid_retracted_but_placed`, RM546, D13): the retraction is drift in a source, never a property that
+# may split the modes.
 VALID_RSID_STATUS: frozenset[str] = frozenset({"live", "merged", "absent", "withdrawn"})
 
 # What a `provenance_quote`/`provenance_regex` was matched against. The distinction is load-bearing
@@ -1058,6 +1061,7 @@ VALID_VERIFICATION_CHECKS: frozenset[str] = frozenset(
         #   `check-identifiers`. The Catalog answers 200 with `{}` for a
         #   never-assigned id AND for a malformed one, so the check reads
         #   the body; the verdict is about the accession, never the status.
+        "scoring_digest",  # the bound score pin against the harmonized Catalog terms
         "pgs_metadata_agreement",  # authored `training_ancestry`/`training_cohort` vs the score
         #   record's `ancestry_distribution`/`samples_training` —
         #   `check-identifiers`. Its own member rather than a second
@@ -1620,6 +1624,12 @@ def validate_finite(value: float | None, field_name: str) -> float | None:
     return value
 
 
+def canonical_double(value: float | None, field_name: str) -> float | None:
+    """Store one finite IEEE-754 double, including one spelling for either sign of zero."""
+    validate_finite(value, field_name)
+    return 0.0 if value == 0.0 else value
+
+
 # ── What a release changed about compiled output (RM126) ────────────────────────────────────────
 # Principle 3, as amended 2026-08-21, lets a corrected derivation ship in any release but never
 # *silently*: each release declares its corrections, readable offline and without recompiling. These
@@ -1724,6 +1734,9 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "resolution_skipped_cross_build",  # resolution is GRCh38-bound and this module is not (RM15)
         "positional_identity_contradicted",  # a positional row's authored identity the table disagrees with
         "positional_rows_unjoinable",  # positional rows with no chrom+start, so they join by rsID only
+        "rsid_currency_disagrees",  # live dbSNP places an id the history snapshot lists as unsupported
+        "rsid_retracted_but_placed",  # the coordinate remains usable after a dbSNP withdrawal
+        "rsid_served_without_placement",  # eutils serves the id without a GRCh38 placement
         "rsid_unresolved",  # an rsID the resolution table does not place
         "rsid_without_resolution_label",  # coordinate-authored rows the table knows no rsID for
         "rsid_expanded_to_multiple_loci",  # one authored row became several, because the source says so
@@ -1801,9 +1814,18 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "overlay_targets_missing_table",  # an overlay correcting a table this module does not carry
         "overlay_rows_suppressed",  # rows removed by a `suppress`, invisible in the build product
         # ── the meta-table (meta.csv, 0.8) ──
+        "scoring_digest_unpinned",  # the author can pin the materialized Catalog terms
+        "scoring_digest_mismatch",  # the Catalog terms differ from the pinned fingerprint
+        "catalog_term_overrides",  # authored terms replace, add to or remove Catalog terms
+        "multiple_counted_alleles_at_site",  # dosages at one site are dependent
+        "altered_score_reference_withheld",  # the effective model has no published calibration
+        "model_term_strand_ambiguous",  # an A/T or C/G scoring term with no effect_allele_frequency to orient it
+        "match_rate_floor_deprecated",  # pgs.csv states match_rate_floor; weight_coverage_floor replaces it (D15)
         "meta_selector_matches_nothing",  # a meta member that matches no row of its table — a typo
         "meta_member_allele_ambiguous",  # a bare-locus member on a direction row whose rows disagree on effect_allele
         "meta_member_drug_disagrees",  # a drug-scoped meta row whose member reaches rows about another drug
+        # ── keys (RM543, D9) ──
+        "duplicate_row_by_spelling",  # two rows of a pre-0.8 table that are one key spelled two ways; refused at 1.0
         # ── verification and closure ──
         "verification_two_copies",  # an attestation under two legal spellings; neither is preferred
         "verification_unreadable",  # a `verification.json` that could not be read
@@ -1848,6 +1870,8 @@ CARRIED_WARNING_CODES: frozenset[str] = frozenset(
         "resolution_skipped_cross_build",
         "contig_ploidy_undecidable",
         "rsid_expanded_to_multiple_loci",
+        "rsid_currency_disagrees",  # a later live placement is a change at the source
+        "rsid_retracted_but_placed",  # the coordinate remains usable after a dbSNP withdrawal
         "locus_hosting_undecidable",
         "vrs_id_unverifiable",
         "vrs_coverage_incomplete",

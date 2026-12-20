@@ -21,10 +21,15 @@ import gzip
 import hashlib
 import logging
 import re
+import zlib
+from array import array
+from bisect import bisect_left
+from collections import Counter, defaultdict
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.snapshot import (
@@ -52,6 +57,12 @@ DEFAULT_CLINVAR_URL = "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/vcf_GRCh38/clinv
 #: (VariationID, citation source, citation id). Ingested as its own artifact beside the snapshot
 #: rather than folded into it, so an existing snapshot stays byte-identical and keeps its digest.
 DEFAULT_CITATIONS_URL = "https://ftp.ncbi.nlm.nih.gov/pub/clinvar/tab_delimited/var_citations.txt"
+
+#: ClinVar's whole VCV XML release, read for the `assertion_method` column (RM495). It is an input of
+#: the citations build, never part of the published snapshot: the publisher's allowlist leaves it out.
+VCV_XML_FILENAME = "ClinVarVCVRelease_00-latest.xml.gz"
+#: Where `download_vcv_xml` fetches it: ClinVar's current release, about 6.1 GB gzipped.
+DEFAULT_VCV_XML_URL = f"https://ftp.ncbi.nlm.nih.gov/pub/clinvar/xml/{VCV_XML_FILENAME}"
 
 # Longest ref/alt allele kept. SNVs and short indels (in VCF anchor-base form, which is still ACGT)
 # are what a consumer's small-variant VCF can carry and match; ClinVar's multi-kb structural variants
@@ -313,6 +324,116 @@ def download_var_citations(dest: Path, url: str = DEFAULT_CITATIONS_URL) -> tupl
     return streamed.path, streamed.sha256
 
 
+def download_vcv_xml(dest: Path, url: str = DEFAULT_VCV_XML_URL) -> tuple[Path, str]:
+    """Stream the VCV release and keep the digest of the compressed bytes for release.json."""
+    streamed = stream_to_file(
+        dest, url, error_cls=ClinVarUnavailable, retired=ClinVarRetired, what="the ClinVar VCV XML"
+    )
+    return streamed.path, streamed.sha256
+
+
+# Two presence bits encode whether either count is positive. Zero is an unanswered pair.
+_ROLE_BY_BITS = {1: "only", 2: "never", 3: "partly"}
+#: The lane-local closed vocabulary of `citations.parquet`'s `assertion_method`: every counted occurrence
+#: of the PMID in the variation's record is an assertion method (`only`), some are (`partly`), none is
+#: (`never`). A pair the XML does not answer is null, never a member.
+VALID_CLINVAR_ASSERTION_METHOD: frozenset[str] = frozenset(_ROLE_BY_BITS.values())
+
+
+@dataclass(frozen=True)
+class AssertionMethodRoles:
+    """The release and its counted pairs. Each PMID indexes sorted VariationIDs with two role bits."""
+
+    release_date: str | None
+    record_count: int
+    _by_pmid: dict[str, array[int]]
+
+    def items(self) -> Iterator[tuple[tuple[str, str], str]]:
+        """Every counted ((variation_id, pmid), role), grouped by PMID; no pair without an occurrence."""
+        for pmid, entries in self._by_pmid.items():
+            for entry in entries:
+                yield (str(entry >> 2), pmid), _ROLE_BY_BITS[entry & 3]
+
+    def role_for(self, variation_id: str | None, pmid: str) -> str | None:
+        """The pair's role, or None when the XML holds no counted occurrence of it (withheld, never `never`)."""
+        entries = self._by_pmid.get(pmid)
+        if entries is None or not variation_id or not variation_id.isascii() or not variation_id.isdecimal():
+            return None
+        # The TSV's keys are strings. A differently spelled ID must not acquire this record's answer.
+        if len(variation_id) > 1 and variation_id.startswith("0"):
+            return None
+        number = int(variation_id)
+        index = bisect_left(entries, number << 2)
+        if index < len(entries) and entries[index] >> 2 == number:
+            return _ROLE_BY_BITS[entries[index] & 3]
+        return None
+
+
+def _count_citation(citation: ET.Element, counts: Counter[str]) -> None:
+    for child in citation.findall("ID[@Source='PubMed']"):
+        counts.update(extract_pmids(child.text or ""))
+
+
+def read_assertion_method_roles(vcv_xml: Path) -> AssertionMethodRoles:
+    """Read one VCV at a time. Decide a direct AttributeSet citation only after all its siblings."""
+    by_pmid: defaultdict[str, array[int]] = defaultdict(lambda: array("Q"))
+    method: Counter[str] = Counter()
+    other: Counter[str] = Counter()
+    record_count = 0
+    try:
+        with gzip.open(vcv_xml, "rb") as handle:
+            events = ET.iterparse(handle, events=("start", "end"))
+            _, root = next(events)
+            release_date = root.get("ReleaseDate")
+            ancestors = [root.tag]
+            for event, element in events:
+                tag = element.tag
+                if event == "start":
+                    ancestors.append(tag)
+                    continue
+                ancestors.pop()
+                if tag == "Citation" and "VariationArchive" in ancestors and "TraitSet" not in ancestors:
+                    if ancestors[-1] != "AttributeSet":
+                        _count_citation(element, other)
+                elif (
+                    tag == "AttributeSet" and "VariationArchive" in ancestors and "TraitSet" not in ancestors
+                ):
+                    is_method = (
+                        "ClinicalAssertion" in ancestors
+                        and element.find("Attribute[@Type='AssertionMethod']") is not None
+                    )
+                    for citation in element.iterfind("Citation"):
+                        _count_citation(citation, method if is_method else other)
+                elif tag == "ClinicalAssertion":
+                    element.clear()
+                elif tag == "VariationArchive":
+                    variation_id = int(element.attrib["VariationID"])
+                    for pmid in method.keys() | other.keys():
+                        bits = int(pmid in method) | (int(pmid in other) << 1)
+                        by_pmid[pmid].append((variation_id << 2) | bits)
+                    record_count += 1
+                    method.clear()
+                    other.clear()
+                    element.clear()
+                    root.clear()
+    except (ET.ParseError, EOFError, OSError, zlib.error, KeyError, ValueError, OverflowError) as exc:
+        raise ClinVarBuildError(f"could not read the ClinVar VCV XML at {vcv_xml}: {exc}") from exc
+    if record_count == 0:
+        # A file that parses but holds no record is not a release that answered nothing: written null, every
+        # pair would read as an XML that was consulted and silent, which is a claim this file cannot make.
+        raise ClinVarBuildError(
+            f"could not read the ClinVar VCV XML at {vcv_xml}: it parsed, but holds no <VariationArchive> "
+            f"record, so it is not a VCV release"
+        )
+
+    # VCV records need not arrive in VariationID order. Sorting one paper at a time bounds the
+    # temporary Python integers by the broadest paper, rather than the release's millions of pairs.
+    for pmid, entries in by_pmid.items():
+        if len(entries) > 1:
+            by_pmid[pmid] = array("Q", sorted(entries))
+    return AssertionMethodRoles(release_date, record_count, by_pmid)
+
+
 @dataclass(frozen=True)
 class CitationsResult:
     """What a citations build produced, and whether the snapshot now says so."""
@@ -323,6 +444,7 @@ class CitationsResult:
     #: Rows ClinVar filed under `PubMed` whose id is not a PMID, dropped rather than stored. Reported
     #: because a silent drop reads as "this is everything ClinVar links", which it is not.
     unusable_citations: int = 0
+    assertion_method_counts: dict[str, int] = field(default_factory=dict)
 
 
 def build_citations(
@@ -331,6 +453,9 @@ def build_citations(
     *,
     source_url: str = DEFAULT_CITATIONS_URL,
     source_sha256: str | None = None,
+    vcv_xml: Path | None = None,
+    vcv_xml_url: str = DEFAULT_VCV_XML_URL,
+    vcv_xml_sha256: str | None = None,
 ) -> CitationsResult:
     """`var_citations.txt` → `out_dir/citations/citations.parquet`, PubMed rows only.
 
@@ -353,20 +478,21 @@ def build_citations(
             "polars is required to build the ClinVar citations table; install the publisher/dev "
             "surface with `pip install 'just-dna-enricher[dev]'` (or `uv sync --group dev`)."
         )
-    frame = pl.read_csv(
+    frame = pl.scan_csv(
         citations_txt,
         separator="\t",
         has_header=True,
         infer_schema_length=0,
         truncate_ragged_lines=True,
     )
-    columns = {name.lstrip("#").strip(): name for name in frame.columns}
+    names = frame.collect_schema().names()
+    columns = {name.lstrip("#").strip(): name for name in names}
     variation = columns.get("VariationID")
     source = columns.get("citation_source")
     citation = columns.get("citation_id")
     if not (variation and source and citation):
         raise ClinVarBuildError(
-            f"unexpected var_citations.txt columns: {frame.columns}. Refusing rather than guessing — "
+            f"unexpected var_citations.txt columns: {names}. Refusing rather than guessing — "
             f"a silently mis-parsed citations table would ground module rows in the wrong papers."
         )
     published = (
@@ -377,6 +503,7 @@ def build_citations(
         )
         .unique()
         .sort(["variation_id", "pmid"])
+        .collect(engine="streaming")
     )
     # ClinVar files a handful of ids under `PubMed` that are not PMIDs — 218 of 3,952,341 rows in the
     # 2026-06-27 file, all nine digits (Variation 12606 cites `168335863`; PubMed is at eight). The
@@ -395,13 +522,37 @@ def build_citations(
             unusable,
             kept.height,
         )
+    del published
+    counts = {"unanswered": kept.height}
+    xml_date = None
+    xml_digest = None
+    if vcv_xml is None:
+        kept = kept.with_columns(pl.lit(None, dtype=pl.String).alias("assertion_method"))
+    else:
+        roles = read_assertion_method_roles(vcv_xml)
+        xml_date = roles.release_date
+        xml_digest = vcv_xml_sha256 or _sha256_file(vcv_xml)
+        counts = dict.fromkeys(sorted(VALID_CLINVAR_ASSERTION_METHOD), 0)
+        counts["unanswered"] = 0
+
+        column = pl.Series(
+            "assertion_method",
+            (roles.role_for(vid, pmid) for vid, pmid in kept.iter_rows()),
+            dtype=pl.String,
+        )
+        # Index the closed vocabulary so a new spelling cannot reach the parquet unchecked.
+        for role, count in column.value_counts().iter_rows():
+            counts["unanswered" if role is None else role] += count
+        kept = kept.with_columns(column)
     target = Path(out_dir) / CITATIONS_DIRNAME
     # This half owns the record's `citations` block and nothing else: withdrawn before the table moves,
     # merged back after it (RM369), so a failure between the two leaves no block describing a table
     # this build replaced, and the records' own provenance is never touched.
     block = begin_block_write(Path(out_dir), "citations")
     target.mkdir(parents=True, exist_ok=True)
-    kept.write_parquet(target / "citations.parquet")
+    # The streaming sort can split identical sorted rows at different chunk boundaries.
+    # Normalize those boundaries before the parquet writer chooses its pages and row groups (P7).
+    kept.rechunk().write_parquet(target / "citations.parquet")
     logger.info("Wrote %s PubMed citation link(s)", kept.height)
     # Hash the input when the caller did not already have it (the downloader computes it in-stream, so
     # it passes one in and this re-read is skipped). Recording `null` while the bytes sit on disk would
@@ -413,6 +564,10 @@ def build_citations(
             "source_url": source_url,
             "source_sha256": digest,
             "row_count": kept.height,
+            "vcv_xml_url": vcv_xml_url if vcv_xml is not None else None,
+            "vcv_xml_sha256": xml_digest,
+            "vcv_xml_release_date": xml_date,
+            "assertion_method_counts": counts,
             "built_at": now_utc_iso(),
             "builder_version": _builder_version(),
         },
@@ -422,6 +577,7 @@ def build_citations(
         source_sha256=digest,
         release_updated=updated,
         unusable_citations=unusable,
+        assertion_method_counts=counts,
     )
 
 

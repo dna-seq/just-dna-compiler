@@ -2025,4 +2025,98 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "fixed-input compilations."
         ),
     ),
+    "0.12.0": ReleaseRecord(
+        version="0.12.0",
+        previous="0.11.0",
+        axes={
+            "parquet_schema": True,
+            "parquet_bytes": True,
+            "content_signature": False,
+            "manifest_fields": True,
+            "warnings": False,
+        },
+        manifest_fields=["scoring"],
+        declared=[
+            DeclaredChange(
+                axis="manifest_fields",
+                target="scoring",
+                kind="addition",
+                detail=(
+                    "RM542: the manifest gains `scoring`, what a module's prediction models state: a bound model's "
+                    "Catalog comparison and effective signature, and the count of analytic references. The key is "
+                    "new and null on a module that carries no model, so on every module an earlier release compiled."
+                ),
+                item="RM542",
+            ),
+            DeclaredChange(
+                axis="parquet_schema",
+                target="haplotypes.parquet,heteroplasmy.parquet,pharm_variants.parquet,weights.parquet:resolution_loci",
+                kind="addition",
+                detail=(
+                    "RM547: each placement in the `resolution_loci` struct gains `rsid_status` and `fetched_at`, "
+                    "dbSNP's recorded verdict on the rsID and the date it was read, so a module held only as an "
+                    "artifact can repeat a dated withdrawal offline. No value an earlier artifact carried changes."
+                ),
+                item="RM547",
+            ),
+            DeclaredChange(
+                axis="parquet_schema",
+                target="studies.parquet:proxy_loci",
+                kind="addition",
+                detail="RM547: the same two fields on a study's proxy placements, which share the struct.",
+                item="RM547",
+            ),
+            DeclaredChange(
+                axis="parquet_schema",
+                target="meta.parquet:link,phenotype,phenotype_id,training_ancestry,versus,weight_coverage_floor",
+                kind="addition",
+                detail=(
+                    "RM542: `meta.parquet` gains the six columns that state a prediction model's outcome, its link "
+                    "and what it was trained on. Null on every row that describes no model."
+                ),
+                item="RM542",
+            ),
+            DeclaredChange(
+                axis="parquet_bytes",
+                target="meta.parquet:members_key",
+                kind="correction",
+                detail=(
+                    "RM543: `members_key` spells each value in its key form (a gene or a phenotype label in one "
+                    "case, an unphased genotype sorted, a number written once), so two spellings of one member "
+                    "are one key. Three of the four reference modules carrying `meta.csv` hold a value that moved."
+                ),
+                item="RM543",
+                requires=("meta_selectors",),
+            ),
+            DeclaredChange(
+                axis="parquet_bytes",
+                target="parquet_bytes",
+                kind="addition",
+                detail=(
+                    "The schema additions above, measured as bytes: every module carrying a placement struct or a "
+                    "`meta.csv` moved `artifact.digest` (21 of the 22 reference modules) while `content_signature` "
+                    "stayed put. Both sides ran polars 2.2.0, so the toolchain played no part."
+                ),
+                item="RM547",
+            ),
+        ],
+        unmeasured=["hirisplex", "metaprs_cad"],
+        evidence=(
+            "22 reference module(s) compiled under 0.11.0 and 0.12.0 from one spec root, so the compiler is the "
+            "only variable; modules moved per axis: content_signature 0/22, manifest_fields 22/22, parquet_bytes "
+            "21/22, parquet_schema 21/22, warnings 0/22; unmeasured rather than unchanged, with no output under "
+            "0.11.0: hirisplex and metaprs_cad, which use tables new in 0.12. Both sides on polars 2.2.0 and Python "
+            "3.14.8, under the cut lock's third-party versions, the BEFORE side from the published 0.11.0 wheels. "
+            "The schema moves are exactly `rsid_status` and `fetched_at` in the placement structs (haplotypes 6, "
+            "weights 13, pharm_variants 2, heteroplasmy 2, studies' proxy_loci 14 modules) and six new columns in "
+            "`meta.parquet` (4 modules); htt_repeat_expansion carries neither and did not move. The only value "
+            "that moved is `meta.parquet:members_key`, on apoe_klvs_meta, cpic_gene_pairs and hla_alleles. RM517 "
+            "narrows the compile warning `panel_unmatched_has_rows` to rows under the block's significance, and no "
+            "reference module states a `panel_provenance:` block. RM564 withholds the orphan findings of a table "
+            "with a load error, which no reference module has. `rsid_retracted_but_placed` (RM546) and "
+            "`duplicate_row_by_spelling` (RM543) fire on rows absent from this corpus. Outside it, RM543 hashes a drug "
+            "name lower-case, so a module that wrote a drug with a capital gets a new `content_signature` on a "
+            "recompile; no reference module does."
+        ),
+    ),
 }

@@ -38,8 +38,8 @@ from pathlib import Path
 
 import httpx
 from just_dna_compiler.compiler import load_csv_rows
-from just_dna_format.base import merge_key
 from just_dna_format.gene_metrics import GeneMetricsRow
+from just_dna_format.keys import merge_key
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.sources import SourceRow
 from just_dna_format.spelling import gene_key

@@ -172,9 +172,10 @@ them from the artifact's `manifest.json`; a bare parquet directory with no manif
 name-derived defaults. → [COMPILER § Reverse](COMPILER.md#reverse).
 
 **Reverse drops `rsid_alternates` — is that a bug to file?**
-No, closed, do not re-flag. Reverse rebuilds the table from `weights.parquet`, which carries no
-provenance at all; those columns are outside the fact set precisely so they never reach the artifact,
-so the data does not exist for reverse to emit. Recovering them means re-running the enricher.
+No, closed, do not re-flag. Since RM380 the parquets carry every other `resolution.csv` column on their
+resolution loci, and since RM547 `rsid_status` and `fetched_at` too; `rsid_alternates` and `rsid_current`
+are left out on purpose, as statements about dbSNP at a moment rather than about the module, so the data
+does not exist for reverse to emit. Recovering them means re-running the enricher.
 
 **Why does a re-draft report `differs` instead of fixing the row?**
 Because rewriting your value would destroy the evidence of the disagreement, and only you know which

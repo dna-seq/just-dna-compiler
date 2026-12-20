@@ -398,6 +398,21 @@ def release_is_unreadable(reference: Path) -> bool:
     return False
 
 
+def release_block(release: SnapshotRelease | None, name: str) -> Any:
+    """The block `name` a second half wrote into a release record (`begin_block_write`), as stated.
+
+    A block is one sub-object a builder other than the snapshot's own owns, such as ClinVar's
+    `citations`; it rides in the record's extra keys, so it is read here, beside the model, rather
+    than off `model_extra` at each reader. `None` when there is no record or no such block. The value
+    is returned as the file states it, so a reader can tell an unstated block from one it cannot read
+    (a block that is not an object): the first is an unknown, the second a defect to name, never the
+    same answer (0.12 review round 1, C1).
+    """
+    if release is None:
+        return None
+    return (release.model_extra or {}).get(name)
+
+
 def release_label(reference: Path) -> str | None:
     """The release a snapshot directory states, its `dataset`, or `None` when it states none.
 

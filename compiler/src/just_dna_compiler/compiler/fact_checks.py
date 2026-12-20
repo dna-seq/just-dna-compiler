@@ -6,7 +6,7 @@ from collections.abc import Callable, Collection
 from typing import Any
 
 from just_dna_format.assertions import CLINICAL_ASSERTION_FACT_FIELDS, ClinicalAssertionRow
-from just_dna_format.base import DEFAULT_GENOME_BUILD, coordinate_key, derive_variant_key, merge_key
+from just_dna_format.base import DEFAULT_GENOME_BUILD, coordinate_key, derive_variant_key
 from just_dna_format.consequences import CONSEQUENCE_FACT_FIELDS, ConsequenceRow
 from just_dna_format.expression import EXPRESSION_FACT_FIELDS, ExpressionEffectRow
 from just_dna_format.findings import CodedWarning
@@ -19,6 +19,7 @@ from just_dna_format.gene_validity import (
     undecidable_groups,
 )
 from just_dna_format.gwas import GWAS_FACT_FIELDS, GwasEffectRow
+from just_dna_format.keys import merge_key
 from just_dna_format.ld_pairs import LD_PAIR_FACT_FIELDS, LdPairRow
 from just_dna_format.literature import LITERATURE_FACT_FIELDS, LiteratureRow
 from just_dna_format.locus_genes import (
@@ -75,7 +76,7 @@ def _stated(value: object) -> bool:
 def _check_fact_rows_contradict(table: str, model: type, rows: list[Any]) -> list[str]:
     """Two rows under one merge key that state different values for one fact (RM275).
 
-    The enricher writes every one of these tables by merge key (`base.merge_key`), so two rows under
+    The enricher writes every one of these tables by merge key (`keys.merge_key`), so two rows under
     one key are two answers to one question, and a consumer reading the parquet gets whichever comes
     first. **"Different" means both stated and different**: a repeated identical row says the same
     thing twice, and a row leaving a cell empty beside one that fills it is an absence, not a
@@ -126,7 +127,7 @@ def _check_fact_rows_contradict(table: str, model: type, rows: list[Any]) -> lis
     ]
 
 
-def _close(left: float, right: float, tolerance: float = _REDUNDANCY_TOLERANCE) -> bool:
+def relatively_close(left: float, right: float, tolerance: float = _REDUNDANCY_TOLERANCE) -> bool:
     """Relative comparison that behaves at zero (where a relative test alone is meaningless)."""
     return abs(left - right) <= tolerance * max(1.0, abs(left), abs(right))
 
@@ -163,7 +164,7 @@ def _check_frequency_arithmetic(rows: list[FrequencyRow]) -> tuple[list[str], li
         if row.faf95 is not None and frequency is not None and row.faf95 > frequency:  # noqa: SIM102
             # Separate layer on purpose: the outer asks whether it is above, this asks whether it is
             # above by more than float tolerance.
-            if not _close(row.faf95, frequency):
+            if not relatively_close(row.faf95, frequency):
                 warnings_out.append(
                     CodedWarning(
                         "faf95_exceeds_frequency",
@@ -198,7 +199,7 @@ def _check_gene_metrics_arithmetic(rows: list[GeneMetricsRow]) -> list[str]:
             )
         if row.obs_lof is not None and row.exp_lof and point is not None:
             derived = row.obs_lof / row.exp_lof
-            if not _close(derived, point, 1e-4):
+            if not relatively_close(derived, point, 1e-4):
                 warnings_out.append(
                     CodedWarning(
                         "oe_lof_disagrees_with_counts",

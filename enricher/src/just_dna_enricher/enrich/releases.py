@@ -38,6 +38,10 @@ LINKS_WITHOUT_A_RELEASE: dict[str, str] = {
         "retired on 2026-11-04 and never asked again; a row written before 0.8 that names it keeps the "
         "release it was written with, which is none"
     ),
+    "dbsnp": (
+        "the `esummary db=snp` record that answers it names no dbSNP build, so the release is withheld, "
+        "never guessed (the same reason the dbSNP placement witness carries none)"
+    ),
 }
 
 
@@ -114,7 +118,9 @@ def table_releases(
         if row.authority:
             releases.setdefault(row.authority, []).append(row.source_release)
         if row.placed_at_merge_target:
-            # dbSNP supplied the identity transition, Ensembl supplied the target coordinates.
+            # dbSNP supplied the identity transition (a placed merge) or the retraction (a placed
+            # withdrawal, RM546), and Ensembl the coordinates; both readings name the history release,
+            # so this caller needs the placement half only (RM548).
             releases.setdefault("dbsnp", []).append(row.dbsnp_history_release)
         for witness in filter(None, (row.placement_witness or "").split("+")):
             stated = recorded.get(witness) if id(row) in carried else witness_release.get(witness)

@@ -32,11 +32,14 @@ from just_dna_compiler.compiler.tables import (
     _PROVENANCE_FILE,
     _TABLE_KINDS,
     AUTHORED_NON_KIND_TABLES,
+    AUTHORED_REFERENCES_PARQUET,
+    SCORE_REFERENCES_CSV,
     _list_cell,
     _scalar_cell,
     _write_table_csv,
 )
 from just_dna_compiler.compiler.vrs_columns import resolution_key as _resolution_key
+from just_dna_compiler.resolution import names_locus
 
 # `validate_spec`/`compile_module` return their findings on a result object, which is the right shape
 # for anything a caller must act on. `reverse_module` returns a bare `Path` and has none, so the one
@@ -151,6 +154,7 @@ REVERSE_MANIFEST_RECONSTRUCTED: frozenset[str] = frozenset(
         "colocalisations",
         "consequences",
         "ld_pairs",
+        "scoring",  # Recomputed from the restored Catalog base, authored terms and model declarations.
         "literature",
         "clin_sig_concordance",
         "sources",
@@ -209,7 +213,7 @@ REVERSE_MANIFEST_EXCLUDED: dict[str, str] = {
     "compilation.warnings": (
         "the first lap's findings include the attestation and closure reverse drops, and those about "
         "the resolution provenance reverse stamps itself (`source`) or leaves to the enricher "
-        "(`rsid_status`, `rsid_alternates`, `parquets.RESOLUTION_LOCUS_EXCLUDED`)"
+        "(`rsid_current`, `rsid_alternates`, `parquets.RESOLUTION_LOCUS_EXCLUDED`)"
     ),
     "compilation.carried": "derived from `compilation.warnings`, which is excluded for the reason it gives",
     "compilation.warnings_summary": "derived from `compilation.warnings`, which is excluded for the reason it gives",
@@ -756,6 +760,8 @@ def reverse_module(
     # checked by test, never assumed — Principle 7 requires that of every derivation.
     for table in AUTHORED_NON_KIND_TABLES:
         authored_parquet = parquet_dir / table.parquets[0]
+        if table.csv == SCORE_REFERENCES_CSV and (parquet_dir / AUTHORED_REFERENCES_PARQUET).is_file():
+            authored_parquet = parquet_dir / AUTHORED_REFERENCES_PARQUET
         if authored_parquet.is_file():
             _write_table_csv(pl.read_parquet(authored_parquet), table.model, output_dir / table.csv)
 
@@ -767,9 +773,9 @@ def reverse_module(
 RESOLUTION_SOURCE_TABLES: tuple[str, ...] = tuple(RESOLUTION_SUBJECT_KEYS)
 
 
-#: The reversed `resolution.csv` header, in the model's column order: every column but the three reverse
-#: does not write, derived rather than hand-kept so a carried column reaches the file (RM380). The ones a
-#: locus does not carry (the key, the module's build, `source`, `fetched_at`) `_resolution_record` stamps.
+#: The reversed `resolution.csv` header follows the model's order, skipping the columns reverse omits.
+#: Deriving it lets each carried column reach the file (RM380). For the key, the module's build and
+#: `source`, which the locus does not carry, `_resolution_record` supplies the values.
 REVERSED_RESOLUTION_FIELDS: tuple[str, ...] = tuple(
     name for name in ResolutionRow.model_fields if name not in RESOLUTION_LOCUS_NOT_WRITTEN
 )
@@ -785,6 +791,25 @@ def _filed_nothing(row: dict[str, Any]) -> bool:
     return loci is not None and len(loci) == 0
 
 
+def _recorded_currency_loci(
+    positional: list[tuple[str, pl.DataFrame]], studies: pl.DataFrame | None
+) -> dict[str, list[dict[str, object]]]:
+    """Index observations a later parquet can supply for a key the writer reaches earlier (RM547)."""
+    carriers = [(frame, "variant_key", "resolution_loci") for _, frame in positional]
+    if studies is not None:
+        carriers.append((studies, "proxy_rsid", "proxy_loci"))
+    recorded: dict[str, list[dict[str, object]]] = {}
+    for frame, key_column, loci_column in carriers:
+        if loci_column not in frame.columns or key_column not in frame.columns:
+            continue
+        for key, loci in frame.select(key_column, loci_column).drop_nulls().iter_rows():
+            if key not in recorded and any(
+                locus.get("rsid_status") is not None or locus.get("fetched_at") is not None for locus in loci
+            ):
+                recorded[key] = loci
+    return recorded
+
+
 def _write_resolution_csv(
     weights_df: pl.DataFrame | None,
     positional: list[tuple[str, pl.DataFrame]],
@@ -798,16 +823,17 @@ def _write_resolution_csv(
 
     **Since RM364 a parquet carries the table's own rows** (`resolution_loci` on `weights.parquet` and the
     positional parquets, beside `proxy_loci`), and this writes those, keyed on the authored key, in the
-    order below. Everything from here to the end of this docstring describes the rebuild from a row's
-    cells, which is now the fallback for a parquet compiled before the column existed: it lost every
-    table row the fill did not take and wrote the author's coordinate back as a resolution fact.
+    order below. Reverse rebuilds from cells where they reproduce the placement and as the fallback
+    for a parquet compiled before the column existed. That older parquet lost every table row the
+    fill did not take and wrote the author's coordinate back as a resolution fact.
 
     Each *positioned* weights row yields one `ResolutionRow` keyed by its frozen `variant_key`,
     carrying the resolved rsid (which `variants.csv` drops on a coord-keyed row). On recompile,
     `resolution.resolve_from_table` restores that rsid and reproduces the identical `artifact.digest`.
     Rows without a resolved position (a best-effort partial) carry no fact and are skipped. Emitted in
     the weights' authored order; `resolution_signature` is order-independent regardless. `fetched_at`
-    is left blank (no wall-clock is read here, keeping the emit deterministic).
+    is left blank on a cell rebuild. A carried locus supplies its recorded timestamp. Neither path
+    reads a wall clock, so the emit stays deterministic.
 
     **The positional tables are a second source, and that is forced rather than chosen (RM43).** Since
     0.6 the compiler fills a resolved coordinate into `pharm_variants`/`haplotypes`/`heteroplasmy`, so
@@ -838,13 +864,12 @@ def _write_resolution_csv(
     all come back, because the next compile reads several of them (`sources_in_use`, the placement
     check's withholds, the release reading) and a second lap reading a table that says less than the
     first reached different findings. `status` is carried too, so an `ambiguous` pick stays one on the
-    second lap (the cell rebuild writes `resolved`, which every positioned locus it rebuilds is). Four
-    columns reverse stamps itself: the key, the module's `genome_build`, `source` (`reversed`, the link
-    that wrote this row) and an empty `fetched_at` (no clock is read, so the emit is deterministic). Three it leaves out:
-    `rsid_alternates`, `rsid_current` and `rsid_status`, statements about a reference at a moment that
-    re-running the enricher recovers (`@rsid-alternates-closed`). A row the cell rebuild writes (a
-    parquet compiled before the carried column existed, or one whose loci the row's cells reproduce and
-    which held no provenance) writes those columns empty, as before.
+    second lap (the cell rebuild writes `resolved`, which every positioned locus it rebuilds is).
+    Reverse stamps the key, the module's `genome_build` and `source=reversed` (the link that wrote
+    this row). A carried locus supplies `rsid_status` and `fetched_at` for D13's dated offline replay.
+    Older structs and rows rebuilt from cells have no recorded observation to write in those columns.
+    Reverse leaves out `rsid_alternates` and `rsid_current`, statements about a reference at a moment
+    that re-running the enricher recovers (`@rsid-alternates-closed`).
 
     `genome_build` is the module's, and it reaches **both** the column and `derive_variant_key`. Getting
     only the column right is not enough and was the first shape of this fix: the key is minted from
@@ -863,6 +888,9 @@ def _write_resolution_csv(
     #: The ordinals already written under each key — see `_reverse_locus_index`.
     emitted_indices: dict[str, set[int]] = {}
     emitted: list[dict[str, object]] = []
+    # Weights still own a shared key. Their cells can reproduce the placement while a positional row
+    # or study proxy carries the same key's dated observation. Use that locus in the key's usual slot.
+    recorded = _recorded_currency_loci(positional, studies_df)
 
     for row in weights_df.iter_rows(named=True) if weights_df is not None else ():
         chrom, start = row.get("chrom"), row.get("start")
@@ -870,20 +898,19 @@ def _write_resolution_csv(
         alts_cell = ",".join(alts_list) if alts_list else None
         if _filed_nothing(row):
             continue
-        if row.get("resolution_loci"):
+        if not row.get("resolution_loci") and (chrom is None or start is None):
+            continue
+        resolution_key = _resolution_key(row, chrom, start, alts_cell, genome_build)
+        if loci := row.get("resolution_loci") or recorded.get(resolution_key):
             # RM364: the loci the table filed under the row's AUTHORED key, as the table stated them,
             # carried exactly where this row's own cells would not reproduce them. Every genotype row and
             # every expanded locus of one authored row carries the same list, so the first emits it and
             # the key is then taken.
-            key = _resolution_key(row, chrom, start, alts_cell, genome_build)
-            if key not in locus_counter:
-                _emit_loci(key, row["resolution_loci"], locus_counter, emitted, genome_build)
+            if resolution_key not in locus_counter:
+                _emit_loci(resolution_key, loci, locus_counter, emitted, genome_build)
             continue
         # The cell rebuild: a row whose cells reproduce the table (the column is null there), and every
         # row of a `weights.parquet` compiled before the column existed.
-        if chrom is None or start is None:
-            continue
-        resolution_key = _resolution_key(row, chrom, start, alts_cell, genome_build)
         # One authored row may appear several times in weights (one per genotype); the resolved
         # fact is the same each time, so emit it once. Narrower than `parquets.CELL_FACT_FIELDS` on
         # purpose, and not RM389's defect: `vrs_id`/`vrs_spec` were looked up by exactly this key,
@@ -909,21 +936,31 @@ def _write_resolution_csv(
             )
         )
 
-    for _csv_name, table_df in positional:
+    unstated_status: set[tuple[object, object]] = set()
+    for csv_name, table_df in positional:
         # RM364: where a row carries `resolution_loci`, that answer is what comes back, never the row's own
         # cells. A row the fill left alone (its authored coordinate contradicted, its key naming several
         # loci, or a build the fill skips) holds the AUTHORED coordinate there, and writing that back as
         # a resolution fact both lost the table's answer and silenced the contradiction on the second
         # lap. The cell rebuild below serves a row whose cells reproduce the table (the column is null
         # there) and every row of a parquet compiled before the column existed.
-        for row in table_df.iter_rows(named=True):
+        for row in filter(names_locus, table_df.iter_rows(named=True)):
             chrom, start = row.get("chrom"), row.get("start")
             if _filed_nothing(row):
                 continue
-            if row.get("resolution_loci"):
-                key = row.get("variant_key")
+            key = row.get("variant_key")
+            if loci := row.get("resolution_loci") or recorded.get(key):
+                if csv_name == "model_terms.csv" and row.get("resolution_loci"):
+                    # Another table can already have emitted this key from cells, defaulting an
+                    # unstated status to resolved. Preserve the absence carried by the term in
+                    # either case so the next compile reproduces its resolution_loci.
+                    unstated_status.update(
+                        (key, locus["locus_index"])
+                        for locus in row["resolution_loci"]
+                        if locus["status"] is None
+                    )
                 if key and key not in locus_counter:
-                    _emit_loci(key, row["resolution_loci"], locus_counter, emitted, genome_build)
+                    _emit_loci(key, loci, locus_counter, emitted, genome_build)
                 continue
             if chrom is None or start is None:
                 continue
@@ -969,6 +1006,8 @@ def _write_resolution_csv(
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         for record in emitted:
+            if (record["variant_key"], record["locus_index"]) in unstated_status:
+                record["status"] = ""
             writer.writerow(record)
 
 
@@ -1116,10 +1155,10 @@ def _resolution_record(
             # An older artifact has neither column and writes empty cells, as before.
             "vrs_id": _vrs_cell(row.get("vrs_id")),
             "source": "reversed",
-            # The locus's own status where it carries one (an `ambiguous` pick stays one, RM380); the cell
-            # rebuild and an older parquet hold none, and every positioned locus they rebuild resolved.
-            "status": _scalar_cell(row.get("status")) or "resolved",
-            "fetched_at": "",
+            # Keep the locus's own status, including an ambiguous pick (RM380) or an unstated status
+            # beside a recorded withdrawal. Filling the latter would change the struct on recompile.
+            # The cell rebuild and older structs lacking the field rebuild a positioned, resolved locus.
+            "status": _scalar_cell(row.get("status", "resolved")),
         }
     )
     return record

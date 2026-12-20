@@ -1,0 +1,591 @@
+"""Paper-only scores, from the supplement's bytes through the public command and compiler."""
+
+import csv
+import gzip
+from collections.abc import Iterator, Sequence
+from pathlib import Path
+
+import polars as pl
+import pytest
+from just_dna_compiler.compiler import compile_module, reverse_module
+from just_dna_compiler.draft import DraftError
+from just_dna_enricher import download, ensembl
+from just_dna_enricher.cli import app
+from just_dna_enricher.clients import LookupClients
+from just_dna_enricher.drafting import DRAFT_PROVIDERS
+from just_dna_enricher.licensing import sources_path
+from just_dna_enricher.prs_supplement_draft import PRS_SUPPLEMENT_STUB_REASONS, draft_model_terms
+from just_dna_enricher.verification import examples
+from just_dna_format.alleles import reverse_complement
+from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
+from typer.testing import CliRunner
+
+type Sites = dict[str, tuple[str, str] | None]
+
+# First 40 consecutive records from dianguan0105/Custom-Personal-Genome-Interpretation at 15fe28a.
+FIXTURE = Path(__file__).parent / "fixtures/prs_supplement/metaprs_weights.tsv"
+PAPER = "European Heart Journal Table S3"
+HEADER = "rsid,effect_allele,other_allele,weight,eaf\n"
+
+
+@pytest.fixture
+def spec(tmp_path: Path) -> Path:
+    path = tmp_path / "spec"
+    path.mkdir()
+    template = Path(__file__).resolve().parents[2] / "reference_examples/pleiotropy_tradeoff/module_spec.yaml"
+    (path / "module_spec.yaml").write_bytes(template.read_bytes())
+    return path
+
+
+@pytest.fixture
+def sites(monkeypatch: pytest.MonkeyPatch) -> Sites:
+    """An omitted key is an answered absence. None is an unreachable request."""
+    records: Sites = {}
+
+    def answer(
+        self: ensembl.EnsemblResolver, rsids: Sequence[str]
+    ) -> Iterator[tuple[str, ensembl.RsidAnswer]]:
+        for rsid in rsids:
+            if rsid not in records:
+                yield rsid, ([], "ensembl-rest")
+            elif (site := records[rsid]) is None:
+                yield rsid, (None, None)
+            else:
+                yield (
+                    rsid,
+                    (
+                        [{"chrom": "1", "start": int(rsid[2:]), "ref": site[0], "alts": site[1]}],
+                        "ensembl-rest",
+                    ),
+                )
+
+    monkeypatch.setattr(download, "ensure_snapshot", lambda *args, **kwargs: None)
+    monkeypatch.setattr(ensembl.EnsemblResolver, "resolve_rsids_batched", answer)
+    return records
+
+
+def invoke(spec: Path, path: Path, *opts: str, success: bool = True) -> str:
+    result = CliRunner().invoke(
+        app,
+        [
+            "draft-model-terms",
+            str(spec),
+            "--file",
+            str(path),
+            "--model",
+            "metaPRS",
+            "--source",
+            PAPER,
+            "--use",
+            "non-commercial",
+            *opts,
+        ],
+    )
+    if success:
+        assert result.exit_code == 0, (result.output, result.exception)
+    else:
+        assert result.exit_code != 0
+    return result.output
+
+
+def read(path: Path) -> list[dict[str, str]]:
+    with path.open(newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def write(path: Path, rows: list[dict[str, str]]) -> None:
+    with path.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+def contents(path: Path) -> dict[str, bytes]:
+    return {f.name: f.read_bytes() for f in path.iterdir()}
+
+
+@pytest.mark.parametrize(
+    ("effect", "other", "site", "reason", "written", "alts"),
+    [
+        ("A", "C", None, "prs_supplement_strand_not_asked", TEMPLATE_PLACEHOLDER, ""),
+        ("A", "C", (), "prs_supplement_locus_absent", TEMPLATE_PLACEHOLDER, ""),
+        ("A", "T", ("A", "T"), "prs_supplement_palindromic", TEMPLATE_PLACEHOLDER, ""),
+        ("A", "C", ("A", "C"), "forward", "A", ""),
+        ("A", "C", ("T", "G"), "flipped", "T", ""),
+        ("A", "C", ("A", "C,G,T"), "prs_supplement_strand_ambiguous", TEMPLATE_PLACEHOLDER, ""),
+        ("A", "C", ("A", "G"), "prs_supplement_alleles_not_at_site", TEMPLATE_PLACEHOLDER, ""),
+        ("A", "", ("A", "C"), "no_witness", "A", ""),
+        ("A", "", ("A", "T"), "prs_supplement_palindromic", TEMPLATE_PLACEHOLDER, ""),
+        ("A", "", ("T", "C"), "prs_supplement_no_witness", TEMPLATE_PLACEHOLDER, ""),
+        ("AC", "A", ("AC", "A"), "forward", "AC", "A"),
+        # The counted allele is the ALT, which is how a score usually counts an insertion.
+        ("AC", "A", ("A", "AC"), "forward", "AC", "AC"),
+        ("A", "AC", ("AC", "A"), "forward", "A", "A"),
+        ("GT", "T", ("AC", "A"), "flipped", "AC", ""),
+    ],
+)
+def test_strand(
+    spec: Path,
+    sites: Sites,
+    effect: str,
+    other: str,
+    site: tuple[str, str] | tuple[()] | None,
+    reason: str,
+    written: str,
+    alts: str,
+) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER + f"rs1,{effect},{other},0.1200,0.87\n")
+    if site != ():
+        sites["rs1"] = site
+    output = invoke(spec, path)
+    assert f"{reason}: 1 (rs1)" in output
+    if reason == "flipped":
+        assert "flipped: 1" in output and "rs1" in output
+    (row,) = read(spec / "model_terms.csv")
+    assert (row["effect_allele"], row["alts"], row["coefficient"], row["effect_allele_frequency"]) == (
+        written,
+        alts,
+        "0.12",
+        "0.87",
+    )
+    assert row["ref"] == (site[0] if alts and site else "")
+    assert row["chrom"] == row["start"] == row["covariate"] == ""
+    assert "other_allele" not in row
+    assert not (spec / "resolution.csv").exists()
+
+
+def test_published_slice(spec: Path, sites: Sites) -> None:
+    path = spec.parent / FIXTURE.name
+    # The transcription has neither an indel nor a malformed witness. Exercise both
+    # alongside the unedited slice, in exactly the paper's six-column shape.
+    path.write_bytes(FIXTURE.read_bytes() + b"rs1\tAC\tA\t0.1230\tNA\t0.2\nrs2\tT\tN\t-0.1\t\t0.3\n")
+    with path.open() as handle:
+        rows = list(csv.DictReader(handle, delimiter="\t"))
+    groups: dict[str, list[str]] = {}
+    for index, row in enumerate(rows):
+        rsid, effect, other = (row[k] for k in ("# rsid", "effect_allele", "other_allele"))
+        if other == "N":
+            group = "refused"
+        elif len(effect) > 1:
+            group = "forward"
+            sites[rsid] = (effect, other)
+        elif float(row["metaprs_weight"]) == 0:
+            group = "zero"
+        elif index % 5 == 0:
+            group = "absent"
+        elif reverse_complement(effect) == other:
+            group = "palindromic"
+            sites[rsid] = (effect, other)
+        elif index % 2:
+            group = "flipped"
+            flipped_effect, flipped_other = reverse_complement(effect), reverse_complement(other)
+            assert flipped_effect is not None and flipped_other is not None
+            sites[rsid] = (flipped_effect, flipped_other)
+        else:
+            group = "forward"
+            sites[rsid] = (effect, other)
+        groups.setdefault(group, []).append(rsid)
+    assert set(groups) == {"zero", "forward", "flipped", "palindromic", "absent", "refused"}
+    opts = ("--column", "coefficient=metaprs_weight", "--citation", "pmid:12345")
+    output = invoke(spec, path, *opts)
+    terms = read(spec / "model_terms.csv")
+    assert {r["rsid"] for r in terms if r["effect_allele"] == TEMPLATE_PLACEHOLDER} == set(
+        groups["palindromic"] + groups["absent"]
+    )
+    assert {r["rsid"] for r in terms if r["effect_allele"] != TEMPLATE_PLACEHOLDER} == set(
+        groups["forward"] + groups["flipped"]
+    )
+    assert len(terms) + len(groups["zero"]) + len(groups["refused"]) == len(rows)
+    assert all(not r["gene"] and not r["effect_allele_frequency"] for r in terms)
+    assert (
+        f"forward {len(groups['forward'])} (including 0 no_witness), flipped {len(groups['flipped'])}, stubbed {len(groups['absent']) + len(groups['palindromic'])}, refused {len(groups['refused'])}, zero dropped {len(groups['zero'])}"
+        in output
+    )
+    assert f"zero coefficients dropped: {len(groups['zero'])}" in output
+    assert f"frequency withheld: {len(terms)}" in output and "maf" in output
+    assert "columns dropped: 1 (gene)" in output
+    assert f"prs_supplement_locus_absent: {len(groups['absent'])}" in output and "only Ensembl" in output
+    assert examples(groups["flipped"]) in output
+    (outcome,) = read(spec / "meta.csv")
+    assert (outcome["link"], outcome["members"], outcome["conclusion"], outcome["pmid"]) == (
+        "identity",
+        "model_terms[model=metaPRS]",
+        TEMPLATE_PLACEHOLDER,
+        "12345",
+    )
+    before = contents(spec)
+    assert "0 terms added" in invoke(spec, path, *opts)
+    assert contents(spec) == before
+
+
+def test_rows_before_strand(spec: Path, sites: Sites) -> None:
+    path = spec.parent / "bad.csv"
+    path.write_text(
+        HEADER
+        + ",A,G,1,\nrs2,X,A,1,\nrs3,A,N,1,\nrs4,,T,1,\nrs5,A,C,nope,\nrs6,A,C,-0.0,\nrs7,A,C,2,\nRS7,C,A,3,\n"
+    )
+    output = invoke(spec, path, "--offline")
+    assert {r["rsid"] for r in read(spec / "model_terms.csv")} == {"rs7"}
+    assert all(
+        fragment in output
+        for fragment in (
+            "missing locus",
+            "non-ACGT allele",
+            "'X'",
+            "'N'",
+            "empty effect_allele",
+            "invalid coefficient",
+            "'nope'",
+            "repeated locus",
+            "zero coefficients dropped: 1",
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    ("header", "options", "message"),
+    [
+        ("rsid,ea,beta,weight", (), "beta, weight"),
+        ("rsid,a1,weight", (), "missing effect_allele"),
+        ("rsid,ea,metaprs_weight", (), "missing coefficient"),
+        ("rsid,ea,beta", ("--column", "weight"), "FIELD=HEADER"),
+    ],
+)
+def test_header_refusal(spec: Path, header: str, options: tuple[str, ...], message: str) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text(header + "\n")
+    before = contents(spec)
+    output = invoke(spec, path, "--offline", *options, success=False)
+    assert message in output
+    if options:
+        assert "FIELD=HEADER" in output
+    if "beta,weight" in header:
+        assert "ambiguous" in output
+    assert contents(spec) == before
+
+
+@pytest.mark.parametrize(
+    ("header", "option", "expected"),
+    [
+        ("maf", (), ""),
+        ("maf", ("--frequency-of", "effect"), "0.39"),
+        ("EAF", ("--frequency-of", "minor"), ""),
+        ("allelefrequency_effect", (), "0.39"),
+        ("freq", (), ""),
+    ],
+)
+def test_gzip_and_frequency(spec: Path, header: str, option: tuple[str, ...], expected: str) -> None:
+    path = spec.parent / "terms.csv.gz"
+    with gzip.open(path, "wt") as handle:
+        handle.write(f" # SNP,A1,A2,BETA,{header},traits\nrs1,T,C,1,0.3900,cad\n")
+    output = invoke(
+        spec, path, "--offline", "--column", "effect_allele=A1", "--column", "other_allele=A2", *option
+    )
+    assert "columns dropped: 1 (traits)" in output
+    assert read(spec / "model_terms.csv")[0]["effect_allele_frequency"] == expected
+
+
+def test_laps_and_compile(spec: Path, sites: Sites) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER + "rs1,A,C,0.1000,\n")
+    before = contents(spec)
+    opts = ("--phenotype", "CAD", "--citation", "doi:10.1234/test")
+    invoke(spec, path, "--offline", "--dry-run", *opts)
+    assert contents(spec) == before
+    assert "prs_supplement_strand_not_asked: 1" in invoke(spec, path, "--offline", *opts)
+    (source,) = read(sources_path(spec, error=DraftError))
+    assert (source["source"], source["layer"], source["declared_use"]) == (
+        PAPER,
+        "annotation",
+        "non_commercial",
+    )
+    assert source["license"] == source["commercial_use"] == source["redistribution"] == ""
+    sites["rs1"] = ("A", "C")
+    before = contents(spec)
+    assert "0 terms added" in invoke(spec, path, *opts)
+    assert contents(spec) == before
+    (meta,) = read(spec / "meta.csv")
+    assert meta["phenotype"] == "CAD" and meta["doi"] == "10.1234/test"
+    meta["conclusion"] = ""  # A scored outcome forbids a finding.
+    write(spec / "meta.csv", [meta])
+    refused = compile_module(spec, spec.parent / "out")
+    assert not refused.success and any(
+        TEMPLATE_PLACEHOLDER in str(e) and "model_terms" in str(e) for e in refused.errors
+    )
+    (row,) = read(spec / "model_terms.csv")
+    row["effect_allele"] = "C"  # Deliberately different from the online drafter's answer.
+    write(spec / "model_terms.csv", [row])
+    before = contents(spec)
+    assert "outcome already exists" in invoke(spec, path, *opts)
+    assert contents(spec) == before
+    first = compile_module(spec, spec.parent / "out")
+    assert first.success and first.manifest, first.errors
+    back = spec.parent / "back"
+    reverse_module(spec.parent / "out", back)
+    second = compile_module(back, spec.parent / "again")
+    assert second.success and second.manifest, second.errors
+    assert second.manifest.artifact.digest == first.manifest.artifact.digest
+    # A curator establishes the paper's restriction. Only then is stripping the declaration a refusal.
+    source["commercial_use"] = "false"
+    write(sources_path(spec, error=DraftError), [source])
+    assert compile_module(spec, spec.parent / "licensed").success
+    source["declared_use"] = ""
+    write(sources_path(spec, error=DraftError), [source])
+    refused = compile_module(spec, spec.parent / "refused")
+    assert not refused.success and any("no non-commercial declaration" in str(e) for e in refused.errors)
+
+
+def test_no_contribution(spec: Path) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER + "rs1,A,C,-0.00,\n")
+    before = contents(spec)
+    assert "0 terms added" in invoke(spec, path, "--offline")
+    assert contents(spec) == before
+
+
+def test_registered_judgement() -> None:
+    provider = DRAFT_PROVIDERS["prs_supplement"]
+    assert provider.kind == "judgement"
+    assert provider.match_on == ("model", "phenotype", "rsid", "chrom", "start", "covariate")
+
+
+def test_snapshot_by_position_and_id(spec: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    data = spec.parent / "cache/data"
+    data.mkdir(parents=True)
+    pl.DataFrame(
+        {
+            "id": ["rs1801133", "rs429358"],
+            "chrom": ["1", "19"],
+            "start": [11856377, 44908683],
+            "ref": ["G", "T"],
+            "alt": ["A", "C"],
+        }
+    ).write_parquet(data / "chr.parquet")
+    monkeypatch.setenv("JUST_DNA_ENSEMBL_CACHE", str(data.parent))
+    path = spec.parent / "terms.csv"
+    path.write_text("rsid,chr,bp,ea,oa,beta\n,chr1,011856377,G,A,1\n,1,11856377,A,G,2\nrs429358,,,A,G,3\n")
+    output = invoke(spec, path, "--offline")
+    assert "repeated locus" in output
+    assert {
+        (r["rsid"], r["chrom"], r["start"], r["effect_allele"]) for r in read(spec / "model_terms.csv")
+    } == {("", "1", "11856377", "G"), ("rs429358", "", "", "T")}
+
+
+def test_injected_client(spec: Path, sites: Sites, monkeypatch: pytest.MonkeyPatch) -> None:
+    resolver = ensembl.EnsemblResolver()
+    clients = LookupClients(ensembl=resolver)
+    calls = []
+
+    def answer(rsids: Sequence[str]) -> Iterator[tuple[str, ensembl.RsidAnswer]]:
+        calls.append(list(rsids))
+        for rsid in rsids:
+            yield rsid, (None, None)
+
+    monkeypatch.setattr(resolver, "resolve_rsids_batched", answer)
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER + "rs1,A,C,1,\nrs2,A,G,0,\n")
+    try:
+        draft_model_terms(spec, path, model="s", source=PAPER, declared_use="commercial", clients=clients)
+    finally:
+        clients.close()
+    assert calls == [["rs1"]]
+    assert read(sources_path(spec, error=DraftError))[0]["declared_use"] == "commercial"
+
+
+@pytest.mark.parametrize(
+    ("opts", "message"),
+    [
+        (("--citation", "9781"), "--citation must be pmid:N or doi:X"),
+        (("--frequency-of", "reference"), "--frequency-of"),
+        (("--source", TEMPLATE_PLACEHOLDER), "paper name"),
+        (("--model", "bad]"), "invalid outcome"),
+    ],
+)
+def test_invalid_options_leave_spec_untouched(spec: Path, opts: tuple[str, ...], message: str) -> None:
+    before = contents(spec)
+    output = invoke(
+        spec, FIXTURE, "--column", "coefficient=metaprs_weight", "--offline", *opts, success=False
+    )
+    assert message in output
+    if opts[0] == "--citation":
+        assert "--citation must be pmid:N or doi:X" in output
+    if opts[0] == "--source":
+        assert "paper name" in output
+    if opts[0] == "--model":
+        assert "invalid outcome" in output
+    assert contents(spec) == before
+
+
+def test_a_bound_handle_cannot_be_drafted_as_local(spec: Path) -> None:
+    (spec / "pgs.csv").write_text("pgs_id,model\nPGS000135,METAPRS\n")
+    before = contents(spec)
+    assert "bound to a Catalog score" in invoke(
+        spec, FIXTURE, "--column", "coefficient=metaprs_weight", "--offline", success=False
+    )
+    assert contents(spec) == before
+
+
+def test_failure_after_a_partial_batch_is_unknown(
+    spec: Path, sites: Sites, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def interrupted(
+        self: ensembl.EnsemblResolver, rsids: Sequence[str]
+    ) -> Iterator[tuple[str, ensembl.RsidAnswer]]:
+        yield rsids[0], ([], "ensembl-rest")
+        raise ensembl.EnsemblError("temporary outage")
+
+    monkeypatch.setattr(ensembl.EnsemblResolver, "resolve_rsids_batched", interrupted)
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER + "rs1,A,C,1,\nrs2,A,C,2,\n")
+    output = invoke(spec, path)
+    assert "prs_supplement_locus_absent: 1 (rs1)" in output
+    assert "prs_supplement_strand_not_asked: 1 (rs2)" in output
+
+
+def test_keeps_curated_event_and_source_on_later_laps(spec: Path, sites: Sites) -> None:
+    # Neither published allele is the REF, so the pair names no REF/ALT event by itself.
+    sites["rs1"] = ("A", "AC,ACC")
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER + "rs1,AC,ACC,1,\n")
+    assert "indel event needs review" in invoke(spec, path)
+    (row,) = read(spec / "model_terms.csv")
+    assert row["effect_allele"] == "AC" and row["alts"] == row["ref"] == ""
+    row.update(ref="A", alts="AC")
+    write(spec / "model_terms.csv", [row])
+    before = contents(spec)
+    assert "0 terms added" in invoke(spec, path)
+    assert contents(spec) == before
+
+
+def test_terms_account_for_every_row(spec: Path, sites: Sites) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER + "rs1,A,,1,\nrs2,A,C,2,\nrs3,A,C,3,\nrs4,A,C,nope,\nrs5,A,C,0,\n")
+    sites.update(rs1=("A", "C"), rs2=("T", "G"))
+    output = invoke(spec, path)
+    assert "forward 1 (including 1 no_witness), flipped 1, stubbed 1, refused 1, zero dropped 1" in output
+    assert "The supplement supplies no licence terms" in output
+
+
+def test_recuration_with_unknown_release_withdraws_old_label(spec: Path) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER + "rs1,A,C,1,\n")
+    invoke(spec, path, "--offline")
+    licence = sources_path(spec, error=DraftError)
+    (source,) = read(licence)
+    source["dataset"] = "earlier edition"
+    write(licence, [source])
+    path.write_text(HEADER + "rs1,A,C,1,\nrs2,A,C,2,\n")
+    assert "release label was withdrawn" in invoke(spec, path, "--offline")
+    assert read(licence)[0]["dataset"] == ""
+
+
+def test_messages_explain_row_and_header_refusals(spec: Path) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER + "rs1,T,C,0.1,outside\nrs2,T,C\n")
+    output = invoke(spec, path, "--offline")
+    assert "invalid effect_allele_frequency" in output and "'outside'" in output
+    assert "wrong column count" in output
+    assert "selected for two fields" in invoke(
+        spec, path, "--offline", "--column", "other_allele=effect_allele", success=False
+    )
+    path.write_text("rsid,,effect_allele,weight\n")
+    assert "header; use --column" in invoke(
+        spec, path, "--offline", "--column", "coefficient=typo", success=False
+    )
+    path.write_text("")
+    assert "empty supplement" in invoke(spec, path, "--offline", success=False)
+    path.write_text("rsid effect_allele beta\n")
+    assert "tab- or comma-delimited" in invoke(spec, path, "--offline", success=False)
+
+
+def test_existing_outcome_by_normalized_binding(spec: Path) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER + "rs1,T,C,0.1,\n")
+    meta = spec / "meta.csv"
+    meta.write_text("members,phenotype,link\nmodel_terms[model= METAPRS ],CAD,identity\n")
+    before = meta.read_bytes()
+    assert "outcome already exists" in invoke(spec, path, "--phenotype", "cad", "--offline")
+    assert meta.read_bytes() == before
+    assert "identity model has one outcome" in invoke(
+        spec, path, "--phenotype", "other", "--offline", success=False
+    )
+
+
+def test_registered_stub_reasons_are_reported_separately() -> None:
+    assert PRS_SUPPLEMENT_STUB_REASONS == {
+        "prs_supplement_strand_not_asked",
+        "prs_supplement_locus_absent",
+        "prs_supplement_locus_ambiguous",
+        "prs_supplement_locus_mismatch",
+        "prs_supplement_palindromic",
+        "prs_supplement_strand_ambiguous",
+        "prs_supplement_alleles_not_at_site",
+        "prs_supplement_no_witness",
+    }
+
+
+def test_unreadable_and_off_build_inputs(spec: Path) -> None:
+    path = spec.parent / "terms.csv.gz"
+    path.write_bytes(b"not gzip")
+    assert "could not read supplement" in invoke(spec, path, "--offline", success=False)
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER + "rs1,A,C,1,\n")
+    spec_yaml = spec / "module_spec.yaml"
+    spec_yaml.write_text(spec_yaml.read_text().replace("GRCh38", "GRCh37"))
+    assert "prs_supplement_strand_not_asked" in invoke(spec, path)
+
+
+def test_zero_position_is_a_stable_locus(spec: Path) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text("chr,bp,ea,beta\nchr1,000,A,0.50\n")
+    invoke(spec, path, "--offline")
+    before = contents(spec)
+    assert "0 terms added" in invoke(spec, path, "--offline")
+    assert contents(spec) == before
+
+
+def test_failed_snapshot_and_live_miss_is_unknown(
+    spec: Path, sites: Sites, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def unavailable() -> Path:
+        raise OSError("snapshot unavailable")
+
+    monkeypatch.setattr(download, "ensure_snapshot", unavailable)
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER + "rs1,A,C,1,\nrs2,A,C,2,\n")
+    sites["rs2"] = ("C", "A")
+    output = invoke(spec, path)
+    assert "prs_supplement_strand_not_asked: 1 (rs1)" in output
+    assert {(r["rsid"], r["effect_allele"]) for r in read(spec / "model_terms.csv")} == {
+        ("rs1", TEMPLATE_PLACEHOLDER),
+        ("rs2", "A"),
+    }
+
+
+def test_reported_position_selects_one_of_several_rsid_placements(
+    spec: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = spec.parent / "cache/data"
+    data.mkdir(parents=True)
+    pl.DataFrame(
+        {
+            "id": ["rs1", "rs1", "rs2", "rs2", "rs3"],
+            "chrom": ["1"] * 5,
+            "start": [10, 20, 11, 21, 12],
+            "ref": ["A", "T", "A", "T", "A"],
+            "alt": ["C", "G", "C", "G", "C"],
+        }
+    ).write_parquet(data / "chr.parquet")
+    monkeypatch.setenv("JUST_DNA_ENSEMBL_CACHE", str(data.parent))
+    path = spec.parent / "terms.csv"
+    path.write_text("rsid,chr,bp,ea,oa,beta\nrs1,1,20,A,C,1\nrs2,,,A,C,1\nrs3,1,99,A,C,1\n")
+    output = invoke(spec, path, "--offline")
+    assert "flipped: 1 (rs1)" in output
+    assert "prs_supplement_locus_ambiguous: 1 (rs2)" in output
+    assert "prs_supplement_locus_mismatch: 1 (rs3)" in output
+    assert {r["rsid"]: r["effect_allele"] for r in read(spec / "model_terms.csv")} == {
+        "rs1": "T",
+        "rs2": TEMPLATE_PLACEHOLDER,
+        "rs3": TEMPLATE_PLACEHOLDER,
+    }

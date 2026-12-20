@@ -8,8 +8,11 @@ import yaml
 from just_dna_enricher.cli import app
 from just_dna_enricher.clinvar_build import build_snapshot
 from just_dna_enricher.clinvar_draft import DEFAULT_CLIN_SIG, draft_gene_panel
+from just_dna_format.derive import clin_sig_from_booleans
 from just_dna_format.integrity import sha256_file
 from typer.testing import CliRunner
+
+from enricher.tests.test_clinvar_draft import _snapshot_of
 
 _ROOT = Path(__file__).resolve().parents[2]
 _VCF = _ROOT / "assets" / "clinvar_GRCh38_slice.vcf.gz"
@@ -71,8 +74,8 @@ def test_cli_prints_merged_panel_provenance(spec: Path, snapshot: Path) -> None:
         spec, ["samd11", "OR4F5"], snapshot=snapshot, clin_sig=predicate, min_review_stars=0
     )
     with (spec / "variants.csv").open() as handle:
-        matched = {row["gene"] for row in csv.DictReader(handle)}
-    assert matched == {"HBB", "SAMD11"}
+        matched = {row["gene"] for row in csv.DictReader(handle) if row["clin_sig"] in predicate}
+    assert matched == {"SAMD11"}
     merged = [*asked, "OR4F5"]
     assert second.panel_provenance.model_dump() == {
         **expected,
@@ -120,7 +123,7 @@ def test_panel_provenance_no_matches_migrates_legacy_and_reports_unknown_digest(
     result = draft_gene_panel(spec, ["BRCA2", "PALB2"], snapshot=snapshot)
     assert result.panel_provenance.model_dump() == {
         "genes": [*legacy["genes"], "PALB2"],
-        "genes_unmatched": ["BRCA2", "PALB2"],
+        "genes_unmatched": [*legacy["genes"], "PALB2"],
         "significance": sorted(DEFAULT_CLIN_SIG),
         "reference_sha256": None,
     }
@@ -213,3 +216,62 @@ def test_an_unnamed_row_keeps_the_list_and_warns(
     assert result.panel_provenance.genes_unmatched == [gene]
     (warning,) = [w for w in result.warnings if "name no gene" in w]
     assert warning.startswith("1 variants.csv row(s)") and "1 listed gene(s)" in warning
+
+
+def test_s188_panel_and_unknown_rows_are_stable_between_laps(spec: Path, tmp_path: Path) -> None:
+    # VCV000014331, from the 2026-06-27 GRCh38 snapshot. S188's hand-authored BMI locus is rs1421085.
+    record = {
+        "chrom": "18",
+        "start": 60371403,
+        "ref": "A",
+        "alt": "C",
+        "rsid": "rs121913564",
+        "gene": "MC4R",
+        "clin_sig": "pathogenic",
+        "review_status": "criteria_provided,_multiple_submitters,_no_conflicts",
+        "review_stars": 2,
+        "condition": "BODY MASS INDEX QUANTITATIVE TRAIT LOCUS 20|Obesity due to melanocortin 4 receptor deficiency|Obesity",
+        "variation_id": "14331",
+    }
+    ref = _snapshot_of(tmp_path, [record])
+    hand_rows = [("rs1421085", "FTO", genotype, "") for genotype in ("T/T", "C/T", "C/C")]
+    with (spec / "variants.csv").open("w", newline="") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["rsid", "gene", "genotype", "clin_sig"])
+        writer.writerows(hand_rows)
+    genes = ["FTO", record["gene"]]
+    first = draft_gene_panel(spec, genes, snapshot=ref)
+    with (spec / "module_spec.yaml").open("a") as handle:
+        handle.write(yaml.safe_dump({"panel_provenance": first.panel_provenance.model_dump()}))
+    again = draft_gene_panel(spec, genes, snapshot=ref)
+    assert first.panel_provenance == again.panel_provenance
+    assert first.panel_provenance.genes_unmatched == ["FTO"]
+    for run in (first, again):
+        assert [w for w in run.warnings if "have no effective clinical significance" in w] == [
+            f"{len(hand_rows)} variants.csv row(s) of listed genes have no effective clinical significance, so "
+            "genes_unmatched may overstate. Fill clin_sig and re-run."
+        ]
+
+
+@pytest.mark.parametrize(
+    ("cell", "flag", "predicate", "effective"),
+    [
+        ("benign", "", DEFAULT_CLIN_SIG, "benign"),
+        ("", "true", DEFAULT_CLIN_SIG, clin_sig_from_booleans(True, None, None)),
+        ("", "false", DEFAULT_CLIN_SIG, clin_sig_from_booleans(False, None, None)),
+        ("likely-pathogenic", "", DEFAULT_CLIN_SIG, "likely_pathogenic"),
+        ("Pathogenic", "true", DEFAULT_CLIN_SIG, None),
+        ("", "", frozenset(), None),
+        ("benign", "", frozenset(), "benign"),
+    ],
+)
+def test_existing_panel_row_reads_effective_significance(
+    spec: Path, snapshot: Path, cell: str, flag: str, predicate: frozenset[str], effective: str | None
+) -> None:
+    (spec / "variants.csv").write_text(f"gene,clin_sig,pathogenic\nFTO,{cell},{flag}\n")
+    result = draft_gene_panel(spec, ["FTO"], snapshot=snapshot, clin_sig=predicate)
+    matched = not predicate or effective in predicate
+    assert result.panel_provenance.genes_unmatched == ([] if matched else ["FTO"])
+    assert any("have no effective clinical significance" in w for w in result.warnings) == (
+        effective is None and not matched
+    )

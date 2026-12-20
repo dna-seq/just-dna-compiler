@@ -9,11 +9,11 @@
 #    resolving step 2's conflict by hand, or a build already committed), the commit is skipped, and MSGFILE becomes
 #    step 3's merge message instead, so it is never dropped.
 # 2. Merges the target branch into WT's branch first, inside WT, when another build landed on the target since WT
-#    branched (desk #642, default applied 2026-12-10). The CHANGELOG and roadmap files are resolved by keeping both
+#    branched (desk #642, default applied 2026-12-10). The CHANGELOG, roadmap and upgrade-note files are resolved by keeping both
 #    sides; any other conflict is left in WT for the lead, with the files named, and the script exits 4: resolve and
 #    commit in WT, re-run the touched tests, then run this script again with the same arguments.
 # 3. In TARGET_WT (the worktree holding the target branch, e.g. .worktrees/010, or the primary checkout for main),
-#    which must be clean, merges WT's branch with --no-ff. A conflict in docs/CHANGELOG.md or a docs/ROADMAP*.md
+#    which must be clean, merges WT's branch with --no-ff. A conflict in docs/CHANGELOG.md, a docs/ROADMAP*.md or a docs/INTEGRATION_*.md
 #    file is resolved by keeping both sides (.claude/keep-both.py); a conflict anywhere else aborts the merge and
 #    exits 4 with the files named, the target left as it was.
 # 4. Unlocks WT and prints the line that removes it, for the person.
@@ -64,7 +64,7 @@ fi
 keep_both_in() {
     dir=$1
     conflicted=$(git -C "$dir" diff --name-only --diff-filter=U)
-    others=$(printf '%s\n' "$conflicted" | grep -v -E '^docs/(CHANGELOG\.md|ROADMAP[A-Z0-9_]*\.md)$' || true)
+    others=$(printf '%s\n' "$conflicted" | grep -v -E '^docs/(CHANGELOG\.md|ROADMAP[A-Z0-9_]*\.md|INTEGRATION_[0-9_]+\.md)$' || true)
     [ -z "$others" ] || { printf '%s\n' "$others"; return 1; }
     for f in $conflicted; do
         python3 "$HERE/keep-both.py" "$dir/$f" || { printf '%s (keep-both refused)\n' "$f"; return 1; }
@@ -99,7 +99,7 @@ if git -C "$target" merge -q --no-ff "$@" "$branch"; then
     :
 else
     conflicted=$(git -C "$target" diff --name-only --diff-filter=U)
-    others=$(printf '%s\n' "$conflicted" | grep -v -E '^docs/(CHANGELOG\.md|ROADMAP[A-Z0-9_]*\.md)$' || true)
+    others=$(printf '%s\n' "$conflicted" | grep -v -E '^docs/(CHANGELOG\.md|ROADMAP[A-Z0-9_]*\.md|INTEGRATION_[0-9_]+\.md)$' || true)
     if [ -n "$others" ]; then
         git -C "$target" merge --abort
         printf 'land-build: conflicts outside the CHANGELOG and roadmap files; merge aborted, nothing landed:\n%s\n' "$others" >&2

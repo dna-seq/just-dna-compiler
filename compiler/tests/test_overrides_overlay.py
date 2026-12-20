@@ -30,6 +30,7 @@ from just_dna_compiler.compiler import (
     reverse_module,
     validate_spec,
 )
+from just_dna_compiler.compiler.tables import AUTHORED_NON_KIND_TABLES
 from just_dna_format.integrity import artifact_digest
 from just_dna_format.manifest import FileEntry
 from just_dna_format.overrides import OVERRIDABLE_TABLES
@@ -305,7 +306,7 @@ def test_an_inserted_row_lands_at_the_end_of_its_subjects_group(tmp_path: Path) 
 # ── the registries and the promise to already-published modules ─────────────────────────────────
 
 
-def test_the_covered_set_is_every_derived_sidecar_but_three_named_decisions() -> None:
+def test_the_covered_set_is_every_derived_sidecar_except_the_named_exclusions() -> None:
     """An **equality over a walked set**, never a floor (`@registry-completeness`).
 
     Derived from the compiler's own table tuples, so a new derived sidecar landing without an entry
@@ -321,11 +322,14 @@ def test_the_covered_set_is_every_derived_sidecar_but_three_named_decisions() ->
     * `ld_pairs.csv` (RM331) is a reference panel's r² for a pair the author named; nothing in it is
       the author's to correct. A wrong `ancestry` is fixed on the study row and the pass asks again, and
       a cohort's own r² is a different fact from the panel's, which an overlay would pass off as it.
+    * `catalog_score_terms.csv` has exactly one override mechanism, the bound model's authored
+      rows in `model_terms.csv`.
     """
     derived = {"resolution.csv"} | {csv_name for csv_name, _, _ in _FACT_TABLES}
     assert set(OVERRIDABLE_TABLES) == derived - {
         "sources.csv",
         "clin_sig_authority_calls.csv",
+        "catalog_score_terms.csv",  # model_terms.csv alone overrides the Catalog base
         "ld_pairs.csv",
     }
 
@@ -342,12 +346,9 @@ def test_the_overlay_parquet_is_registered_last_and_it_is_absence_that_protects_
     """
     # Last until 0.8, which appended the meta-table's pair and the model-organism table after it, for the
     # same reason.
-    assert ARTIFACT_PARQUETS[-4:] == (
-        "overrides.parquet",
-        "meta.parquet",
-        "meta_resolved.parquet",
-        "model_organisms.parquet",
-    )
+    authored = tuple(name for table in AUTHORED_NON_KIND_TABLES for name in table.parquets)
+    assert authored[0] == "overrides.parquet"
+    assert ARTIFACT_PARQUETS[-len(authored) :] == authored
 
     entries = [
         FileEntry(name="weights.parquet", sha256=f"sha256:{'a' * 64}", size=1),

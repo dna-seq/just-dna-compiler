@@ -304,12 +304,15 @@ def test_required_any_of_agrees_with_each_models_own_validator() -> None:
         "VariantRow": {"genotype": "A/G", "state": "risk", "conclusion": "c"},
         "StudyRow": {"pmid": "12345678"},
         "HaplotypeRow": {"haplotype_name": "*4", "allele": "A"},
+        "ModelTermRow": {"model": "local", "coefficient": 0.5},
         "PharmVariantRow": {"drug": "warfarin", "conclusion": "c"},
         # The meta-table's groups are its statement columns rather than identity ones (0.8): a row
         # must state at least one finding or fact.
         "MetaRow": {"members": "variants[variant_key=rs1]"},
     }
     identity_values = {
+        "covariate": "constant",
+        "link": "identity",
         "rsid": "rs1801133",
         "chrom": "1",
         "start": 100,
@@ -328,7 +331,12 @@ def test_required_any_of_agrees_with_each_models_own_validator() -> None:
             continue
         base = filler[name]
         for group in groups:
-            model.model_validate({**base, **{c: identity_values[c] for c in group}})
+            cells = {**base, **{c: identity_values[c] for c in group}}
+            if name == "ModelTermRow" and "covariate" not in group:
+                cells["effect_allele"] = "A"
+            if name == "MetaRow" and "link" in group:
+                cells["members"] = "model_terms[model=local]"
+            model.model_validate(cells)
             checked += 1
         try:
             model.model_validate(dict(base))

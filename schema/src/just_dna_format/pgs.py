@@ -24,19 +24,42 @@ Data-agnostic (design north star — see CLAUDE.md): this declares *which* score
 how to caveat them; no sample, genotype, or computed score lives here.
 """
 
+import hashlib
+import json
 import re
-from typing import ClassVar
+from collections.abc import Sequence
+from itertools import pairwise
+from typing import ClassVar, cast
 
-from pydantic import Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic.json_schema import JsonDict
 
-from just_dna_format.base import AuthoredModel, since, vocabulary
-from just_dna_format.vocab import MULTI_SEP, VALID_SUPERPOPULATIONS, check_vocab, validate_finite
+from just_dna_format.base import CASE_INSENSITIVE_ALLELE, AuthoredModel, Companion, since, vocabulary
+from just_dna_format.keys import render, row_key
+from just_dna_format.scoring import validate_unit_double
+from just_dna_format.spelling import ChromCell
+from just_dna_format.vocab import (
+    MULTI_SEP,
+    VALID_SUPERPOPULATIONS,
+    canonical_double,
+    check_vocab,
+    validate_allele,
+    validate_finite,
+)
 
 PGS_ID_PATTERN: re.Pattern[str] = re.compile(r"^PGS\d+$")
 # 1000G superpopulation codes + `multi` for multi-ancestry scores (closed-validated, additive). Derived
 # from `vocab.VALID_SUPERPOPULATIONS` since 0.8 (RM328), which `StudyRow.ancestry` binds: one list of five
 # codes, so a sixth superpopulation reaches both tables at once.
 VALID_TRAINING_ANCESTRY: frozenset[str] = VALID_SUPERPOPULATIONS | {"multi"}
+
+#: The fingerprint algorithms a `scoring_digest` may name, closed (P6). `jdf1` is the format's own
+#: logical fingerprint of a bound Catalog score's terms as the enricher materializes them (amends D14:
+#: just-prs's `scoring_fingerprint` is never called in its production path). Another algorithm, just-prs's
+#: once it publishes one, joins as a member: an addition, never a rename.
+VALID_SCORING_DIGEST_ALGORITHMS: frozenset[str] = frozenset({"jdf1"})
+
+_SCORING_DIGEST = re.compile(r"([a-z]+[1-9][0-9]*):([0-9a-f]{64})")
 # Whether the score is usable only as a research-frame Z/percentile or is ancestry-calibrated.
 VALID_RESEARCH_TIERS: frozenset[str] = frozenset({"research_only", "calibrated"})
 
@@ -51,6 +74,10 @@ class PgsRow(AuthoredModel):
     #: PGS reported against two traits — is not a false duplicate. Declared here so the compiler
     #: derives its dupe key from one place and `hints.key_fields` can name the columns (S48).
     _KEY_FIELDS: ClassVar[tuple[str, ...]] = ("pgs_id", "trait_efo_id")
+
+    _PAIRED_FIELDS: ClassVar[tuple[Companion, ...]] = (
+        Companion("scoring_digest", ("model",), "name the local model bound to this Catalog file"),
+    )
 
     pgs_id: str = Field(json_schema_extra=since("0.4.0"), description="PGS Catalog id, e.g. PGS000135")
     trait_efo_id: str | None = Field(
@@ -84,7 +111,8 @@ class PgsRow(AuthoredModel):
         default=None,
         description=(
             "Author-set variant-match floor in [0,1]; a score computed below it is invalid. Only the "
-            "floor lives in-module — the observed per-sample match rate is a measurement (consumer-side)."
+            "floor lives in-module — the observed per-sample match rate is a measurement (consumer-side). "
+            "Deprecated in 0.12 in favour of weight_coverage_floor, which applies where both are set, and removed at 1.0."
         ),
     )
     research_tier: str | None = Field(
@@ -97,6 +125,52 @@ class PgsRow(AuthoredModel):
             "licensing.csv row, which is the only thing the gate reads."
         ),
     )
+
+    model: str | None = Field(
+        default=None,
+        json_schema_extra=since("0.12.0"),
+        pattern=r"\S",
+        description="Local model handle bound to this PGS Catalog score.",
+    )
+    scoring_digest: str | None = Field(
+        default=None,
+        json_schema_extra=cast(
+            JsonDict,
+            {**since("0.12.0"), **vocabulary("scoring_digest_algorithm", VALID_SCORING_DIGEST_ALGORITHMS)},
+        ),
+        description="Fingerprint of the bound Catalog score's terms, written <algorithm>:<64 lowercase hex>. "
+        "The algorithm is named in the prefix; jdf1, the format's own logical fingerprint of the terms "
+        "as the enricher materializes them, is the one 0.12 defines.",
+    )
+    weight_coverage_floor: float | None = Field(
+        default=None,
+        json_schema_extra=since("0.12.0"),
+        description="Minimum matched share of total absolute model weight, excluding the constant. Empty means 1.0.",
+    )
+
+    _floor = field_validator("weight_coverage_floor")(validate_unit_double)
+
+    @field_validator("scoring_digest")
+    @classmethod
+    def _validate_scoring_digest(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        known = ", ".join(sorted(VALID_SCORING_DIGEST_ALGORITHMS))
+        match = _SCORING_DIGEST.fullmatch(value)
+        if match is not None:
+            if match.group(1) in VALID_SCORING_DIGEST_ALGORITHMS:
+                return value
+            # `v1:` was just-prs's fingerprint version, which this field once named; it is not ours.
+            raise ValueError(
+                f"scoring_digest names algorithm {match.group(1)!r}; the known algorithms are {known}"
+            )
+        if re.fullmatch(r"[0-9A-Fa-f]{64}", value):
+            raise ValueError(
+                f"prefix the 64 hex digits with the algorithm that made them ({known}), e.g. jdf1:"
+            )
+        raise ValueError(
+            f"scoring_digest must have the form <algorithm>:<64 lowercase hex>, the algorithm must be one of {known}"
+        )
 
     @field_validator("pgs_id")
     @classmethod
@@ -138,3 +212,130 @@ class PgsRow(AuthoredModel):
     @classmethod
     def _validate_research_tier(cls, v: str | None) -> str | None:
         return check_vocab(v, VALID_RESEARCH_TIERS, "research_tier")
+
+
+_CATALOG_RELEASE = cast(JsonDict, since("0.12.0"))
+
+
+class CatalogScoreTermRow(BaseModel):
+    """One term read from a harmonized PGS Catalog file for the module's build."""
+
+    model_config = ConfigDict(extra="forbid")
+    _KEY_FIELDS: ClassVar[tuple[str, ...]] = (
+        "pgs_id",
+        "source_build",
+        "chrom",
+        "start",
+        "rsid",
+        "effect_allele",
+    )
+
+    pgs_id: str = Field(
+        pattern=PGS_ID_PATTERN,
+        json_schema_extra=_CATALOG_RELEASE,
+        description="PGS Catalog score identifier.",
+    )
+    rsid: str | None = Field(
+        default=None,
+        pattern=r"(?i)^rs\d+$",
+        json_schema_extra=_CATALOG_RELEASE,
+        description="dbSNP identifier when stated.",
+    )
+    chrom: ChromCell = Field(
+        default=None,
+        json_schema_extra=_CATALOG_RELEASE,
+        description="Chromosome of the harmonized placement.",
+    )
+    start: int | None = Field(
+        default=None, ge=0, json_schema_extra=_CATALOG_RELEASE, description="One-based harmonized position."
+    )
+    effect_allele: str = Field(
+        json_schema_extra={**_CATALOG_RELEASE, **CASE_INSENSITIVE_ALLELE},
+        description="Allele whose copies the published weight counts.",
+    )
+    other_allele: str | None = Field(
+        default=None,
+        json_schema_extra={**_CATALOG_RELEASE, **CASE_INSENSITIVE_ALLELE},
+        description="Other allele reported by the Catalog.",
+    )
+    coefficient: float = Field(
+        json_schema_extra=_CATALOG_RELEASE, description="Published additive weight, including zero."
+    )
+    effect_allele_frequency: float | None = Field(
+        default=None,
+        json_schema_extra=_CATALOG_RELEASE,
+        description="Frequency of the counted allele in the training cohort, when stated.",
+    )
+    source_build: str = Field(
+        pattern=r"\S",
+        json_schema_extra=_CATALOG_RELEASE,
+        description="Genome assembly of the harmonized file.",
+    )
+    source: str = Field(
+        json_schema_extra=_CATALOG_RELEASE,
+        description="Licensed source name, pgs_catalog: followed by the score identifier.",
+    )
+
+    weight_type: str | None = Field(
+        default=None, json_schema_extra=_CATALOG_RELEASE, description="Weight type in the score file header."
+    )
+    hm_match_pos: bool | None = Field(
+        default=None,
+        json_schema_extra=_CATALOG_RELEASE,
+        description="Whether the reported and harmonized positions match, when stated.",
+    )
+
+    _frequency = field_validator("effect_allele_frequency")(validate_unit_double)
+
+    @field_validator("effect_allele", "other_allele")
+    @classmethod
+    def _allele(cls, value: str | None) -> str | None:
+        return validate_allele(value)
+
+    @field_validator("coefficient")
+    @classmethod
+    def _weight(cls, value: float) -> float | None:
+        return canonical_double(value, "coefficient")
+
+    @model_validator(mode="after")
+    def _catalog_locus(self) -> "CatalogScoreTermRow":
+        if self.source != f"pgs_catalog:{self.pgs_id}":
+            raise ValueError(f"source must be pgs_catalog:{self.pgs_id}")
+        if (self.chrom is None) != (self.start is None) or (self.chrom is None and self.rsid is None):
+            raise ValueError("a Catalog term needs chrom and start together, or an rsid for an unplaced term")
+        return self
+
+
+#: The licensed `source` is provenance, outside this fact signature.
+CATALOG_SCORE_TERM_FACT_FIELDS: tuple[str, ...] = (
+    "pgs_id",
+    "source_build",
+    "rsid",
+    "chrom",
+    "start",
+    "effect_allele",
+    "other_allele",
+    "coefficient",
+    "effect_allele_frequency",
+    "weight_type",
+    "hm_match_pos",
+)
+
+# Frozen wire order for the author's pin. A future fact column cannot change a jdf1 fingerprint.
+_JDF1_FIELDS = ("rsid", "chrom", "start", "effect_allele", "other_allele", "coefficient")
+
+
+def scoring_digest(rows: Sequence[CatalogScoreTermRow]) -> str:
+    """Fingerprint one score on one build. The positions make this build-specific.
+
+    SHA-256 over compact UTF-8 JSON of lexicographically sorted arrays of six canonical strings.
+    Empty cells occupy their slot. The build label, frequencies and provenance are outside the pin.
+    """
+    if len({(r.pgs_id, r.source_build) for r in rows}) != 1:
+        raise ValueError("scoring_digest requires terms of one pgs_id and one source_build")
+    terms = sorted(tuple(render(part) for part in row_key(row, _JDF1_FIELDS)) for row in rows)
+    for first, second in pairwise(terms):
+        if first == second:
+            raise ValueError(f"repeated canonical Catalog term {first!r}")
+    payload = json.dumps(terms, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return "jdf1:" + hashlib.sha256(payload).hexdigest()

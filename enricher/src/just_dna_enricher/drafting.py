@@ -36,6 +36,7 @@ from just_dna_compiler.draft import authoring_requirements
 from just_dna_format.sources import SourceRow
 
 from just_dna_enricher.licensing import (
+    SourceTerms,
     record_source_terms,
     require_sources_file,
     sources_path,
@@ -281,6 +282,15 @@ DRAFT_PROVIDERS: dict[str, DraftProvider] = {
             ),
         ),
     ),
+    "prs_supplement": DraftProvider(
+        name="prs_supplement",
+        module="prs_supplement_draft",
+        table="model_terms.csv",
+        match_on=("model", "phenotype", "rsid", "chrom", "start", "covariate"),
+        # A projection owes a later cross-check against its source. The paper's local file
+        # has no published source that the cross-check can re-read.
+        kind="judgement",
+    ),
     "strchive": DraftProvider(
         name="strchive",
         module="strchive_draft",
@@ -301,6 +311,7 @@ def licence_commit(
     layer: str = "annotation",
     extra_datasets: Mapping[str, str] | None = None,
     license_texts: Mapping[str, str] | None = None,
+    source_terms: Mapping[str, SourceTerms] | None = None,
 ) -> Callable[[], None]:
     """The licence merge as a callable, for `draft.append_*`'s `before_commit` (RM232).
 
@@ -346,6 +357,7 @@ def licence_commit(
             declared_use=declared_use or "unstated",
             datasets=datasets or None,
             license_texts=license_texts,
+            source_terms=source_terms,
         )
 
     return commit
@@ -364,6 +376,7 @@ def record_draft_provenance(
     layer: str = "annotation",
     extra_datasets: Mapping[str, str] | None = None,
     license_texts: Mapping[str, str] | None = None,
+    source_terms: Mapping[str, SourceTerms] | None = None,
     stale_warning: Callable[[str, str | None], str] | None = None,
 ) -> list[str]:
     """Write this run's `SourceRow`s if it covered anything, and withdraw a stale release label.
@@ -412,6 +425,7 @@ def record_draft_provenance(
         layer=layer,
         extra_datasets=extra_datasets,
         license_texts=license_texts,
+        source_terms=source_terms,
     )()
     # A `projection` provider later re-reads a column it wrote, so its digest has to be restamped
     # explicitly — `record_source_terms` is never-clobber, and a second draft's digest would

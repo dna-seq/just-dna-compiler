@@ -29,6 +29,7 @@ not this question asked in another place.
 from dataclasses import dataclass
 
 from just_dna_enricher.licensing import (
+    _DBSNP_TERMS,
     ALPHAGENOME_ATLAS_TERMS,
     CIVIC_TERMS,
     CLINGEN_TERMS,
@@ -39,6 +40,7 @@ from just_dna_enricher.licensing import (
     GNOMAD_TERMS,
     GWAS_CATALOG_TERMS,
     OPENTARGETS_TERMS,
+    PGS_TERMS,
     PUBMIND_TERMS,
     STRCHIVE_TERMS,
 )
@@ -104,6 +106,13 @@ DERIVED_PRODUCERS: dict[str, tuple[DerivedProducer, ...]] = {
                 # The placement witness (RM267): no row is *answered* by it, but every row it was
                 # asked about names it, so its licence row carries its release like a link's.
                 (CLINVAR_GKM_TERMS.source, "clinvar_gkm"),
+                # dbSNP's history lane (RM501, RM519): a row the lane placed (`authority=dbsnp`, an
+                # unsupported id at its archived alleles) or a placed merge credits `dbsnp` with the lane's
+                # release (`enrich/releases.py` `table_releases`). A verdict cell alone (the lane's
+                # `rsid_status` on a row another source placed or left `not_found`) owes no licence row:
+                # the compiler's `sources_in_use` never credits a status cell, so such a row would warn
+                # `source_row_unused` on every compile; the check's witness in `verification.json` names it.
+                (_DBSNP_TERMS.source, "dbsnp_history"),
             ),
             checks=(
                 "reference_allele",
@@ -208,6 +217,15 @@ DERIVED_PRODUCERS: dict[str, tuple[DerivedProducer, ...]] = {
             # existence for what PubMed does not index (`@citation-existence`) and writes no row.
             sources=("pubmed", "europepmc"),
             checks=("citation_existence", "citation_identifier", "provenance_quote"),
+        ),
+    ),
+    "catalog_score_terms.csv": (
+        DerivedProducer(
+            table="catalog_score_terms.csv",
+            command="enrich",
+            module="catalog_terms",
+            sources=(PGS_TERMS.source,),
+            checks=("scoring_digest",),
         ),
     ),
     "clin_sig_concordance.csv": (

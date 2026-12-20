@@ -1,0 +1,168 @@
+"""Same-allele comparisons through the frequency pass and the gnomAD HTTP client."""
+
+import csv
+import json
+import re
+from pathlib import Path
+
+import httpx
+import pytest
+from just_dna_enricher.frequencies import enrich_frequencies
+from just_dna_enricher.gnomad import FREQUENCY_DATASET_LABEL, GnomadClient
+from just_dna_enricher.net import PacingGate
+
+ASSETS = Path(__file__).resolve().parents[2] / "assets"
+
+
+def write_rows(path: Path, rows: list[dict[str, str]]) -> None:
+    with path.open("w") as stream:
+        writer = csv.DictWriter(stream, list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+
+
+@pytest.mark.parametrize("populations", [None, ["afr"]])
+@pytest.mark.parametrize("mode", ["strict", "best_effort"])
+@pytest.mark.parametrize("source", ["authored", "catalog", "catalog_no_rsid"])
+def test_frequency_roster_and_comparison(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, source: str, mode: str, populations: list[str] | None
+) -> None:
+    data = json.loads((ASSETS / "gnomad_v4.1_variant_payload.json").read_text())["data"]
+    nodes = {
+        node["variant_id"]: node for node in data.values() if isinstance(node, dict) and node.get("joint")
+    }
+    requested: set[str] = set()
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        query = json.loads(request.content)["query"]
+        result = {}
+        for alias, field, value in re.findall(r'(v\d+): variant\((rsid|variantId): "([^"]+)"', query):
+            if field == "rsid":
+                result[alias] = next((n for n in nodes.values() if value in n["rsids"]), None)
+            else:
+                requested.add(value)
+                result[alias] = nodes.get(value)
+        return httpx.Response(200, json={"data": result})
+
+    rows = []
+    expected = set()
+    for vid, node in nodes.items():
+        chrom, pos, ref, alt = vid.split("-")
+        rsid = node["rsids"][0]
+        frequency = node["joint"]["ac"] / node["joint"]["an"]
+        # Both a real palindromic ALT that differs and a counted REF that agrees.
+        effect, stated = (alt, 1 - frequency) if {ref, alt} == {"A", "T"} else (ref, 1 - frequency)
+        if effect == alt:
+            expected.add((chrom, pos, effect))
+        row = {
+            "rsid": rsid,
+            "chrom": chrom,
+            "start": pos,
+            "effect_allele": effect,
+            "effect_allele_frequency": str(stated),
+        }
+        if source == "authored":
+            row.update(model="score", ref=ref, alts=alt, coefficient="1")
+        else:
+            row.update(
+                pgs_id="PGS000001",
+                rsid=rsid if source == "catalog" else "",
+                source="pgs_catalog:PGS000001",
+                source_build="GRCh38",
+                other_allele=alt if effect == ref else ref,
+                coefficient="1",
+            )
+        rows.append(row)
+    write_rows(tmp_path / ("model_terms.csv" if source == "authored" else "catalog_score_terms.csv"), rows)
+    (tmp_path / "resolution.csv").write_text(
+        "variant_key,rsid,chrom,start,ref,alts,genome_build,source,status\n"
+    )
+    client = GnomadClient(gate=PacingGate(0), _client=httpx.Client(transport=httpx.MockTransport(respond)))
+    result = enrich_frequencies(tmp_path, mode=mode, client=client, populations=populations)
+    if populations:
+        assert {r.population for r in result.rows} <= set(populations)
+    assert set(nodes) <= requested
+    assert {(r.chrom, str(r.start), r.ref, r.alt) for r in result.rows} == {
+        tuple(v.split("-")) for v in nodes
+    }
+    assert expected and {k for k in expected if ":".join(k) in caplog.text} == expected
+    assert "stated effect-allele frequency differs" in caplog.text
+    assert "strand-ambiguous" in caplog.text
+    assert len(result.model_frequency_differences) == len(expected)
+
+
+def test_offline_pinned_frequency_only_compares_identified_alleles(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    resolution = {
+        "chrom": "11",
+        "start": "5227002",
+        "rsid": "rs334",
+        "ref": "T",
+        "alts": "A,G",
+        "status": "resolved",
+        "source": "cache",
+        "variant_key": "rs334",
+        "genome_build": "GRCh38",
+    }
+    write_rows(tmp_path / "resolution.csv", [resolution])
+    terms = [
+        {
+            "rsid": "rs334",
+            "effect_allele": effect,
+            "effect_allele_frequency": "0.9",
+            "coefficient": "1",
+            "model": model,
+        }
+        for model, effect in (("alt", "A"), ("reference", "T"), ("missing", "C"))
+    ]
+    write_rows(tmp_path / "model_terms.csv", terms)
+    write_rows(
+        tmp_path / "frequencies.csv",
+        [
+            {
+                "chrom": "11",
+                "start": "5227002",
+                "ref": "T",
+                "alt": "A",
+                "population": "global",
+                "variant_key": "rs334",
+                "source": "gnomad",
+                "dataset": FREQUENCY_DATASET_LABEL,
+                "status": "resolved",
+                "allele_count": "1",
+                "allele_number": "10",
+            }
+        ],
+    )
+    result = enrich_frequencies(tmp_path, offline=True)
+    assert len(result.model_frequency_differences) == 1
+    assert "11:5227002:A" in caplog.text and "11:5227002:T" not in caplog.text
+
+
+def test_terms_without_a_frequency_still_enter_the_roster(tmp_path: Path) -> None:
+    row = {
+        "chrom": "11",
+        "start": "5227002",
+        "ref": "T",
+        "alts": "A",
+        "effect_allele": "A",
+        "coefficient": "1",
+        "model": "score",
+    }
+    write_rows(tmp_path / "model_terms.csv", [row])
+    (tmp_path / "resolution.csv").write_text("variant_key,chrom,start,ref,alts\n")
+    data = json.loads((ASSETS / "gnomad_v4.1_variant_payload.json").read_text())["data"]
+    node = next(
+        n
+        for n in data.values()
+        if isinstance(n, dict) and n.get("joint") and n["variant_id"] == "11-5227002-T-A"
+    )
+    http = httpx.Client(
+        transport=httpx.MockTransport(lambda req: httpx.Response(200, json={"data": {"v0": node}}))
+    )
+    result = enrich_frequencies(tmp_path, client=GnomadClient(gate=PacingGate(0), _client=http))
+    assert {(r.chrom, str(r.start), r.ref, r.alt) for r in result.rows} == {
+        (row["chrom"], row["start"], row["ref"], row["alts"])
+    }
+    assert result.model_frequency_differences == []

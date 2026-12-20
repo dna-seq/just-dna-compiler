@@ -265,3 +265,27 @@ rebuild the tested set. What comes with it, read off that licence page by the pr
 b.1): the lane carries GTEx's acknowledgement sentence and a plain notice that release 8 is not the most current data,
 which GTEx asks of anyone who redistributes an older release; the page names no standard licence and says nothing of
 commercial use, so that stays unknown, which warns and never gates.
+
+## D20 — the liaison and triage seats become one correspondence seat (2026-12-16)
+
+The person, to the kit's seat-builder: "same corr moves on triage+liaison for -registry and -compiler (make sure to keep
+repo-specific seat instructions and notes during these merges)", after the same merge in just-vcf the night before (the
+kit's D318); then "yes", in the liaison's own session, to the rename, the union of the two grants, and the table. So
+`just-dna-compiler/liaison` was renamed `just-dna-compiler/correspondence` and took the triage seat's work beside its own,
+by the kit's `correspondence` role in its library shape: the consumers' inbox down, the upstreams up, in one context.
+Both primings' texts moved whole into `docs/seats/CORRESPONDENCE.md`; the triage seat handed its duties over item by item
+(its checklist heads `docs/seats/TRIAGE_NOTES.md`, which stays as its record) and retired. Why: a consumer's report whose
+cause is upstream was a hand-off between two seats and is now one call; one account and one session read the chat
+instead of two. Rejected: keeping the two seats side by side, as since 2026-11-03.
+
+## D21 — the HIrisPlex-S skin model is dropped; Hart et al. 2013's rule-based predictor is formalized instead (2026-12-19)
+
+The person, in the lead's session, after reading the published skin-colour models: "Drop skin. No open Fitzpatrick
+model exists." and "2013 Hart, Croat Med J 8-plex — last model update. This is the only open model, rules based.
+Formalize that instead." So RM567 closes, not shipped, superseded by RM587, and the letter asking the HIrisPlex-S authors
+for their parameter table (desk #841) is no longer needed. Why: the HIrisPlex-S skin model's paper prints no intercepts
+and its classes are fitted one against the rest, so it cannot be evaluated from anything published, and none of the other
+models they read (BR-FDP-SKIN, VISAGE) publishes its parameters openly either. Hart et al. 2013 (PMID 23771755, CC BY) is a
+decision tree over eight SNPs with nothing left unpublished. Rejected: waiting on the authors' answer (RM567's gate), and
+fitting parameters to the HIrisPlex webtool's answers, which RM567 had already refused. The eye, hair and shade models of
+the `hirisplex` reference example stay as they are.

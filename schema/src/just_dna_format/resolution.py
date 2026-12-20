@@ -237,7 +237,10 @@ class ResolutionRow(PairedFields):
     source: str | None = Field(
         json_schema_extra=since("0.5.0"),
         default=None,
-        description="Which link filled this: cache|ensembl-graphql|ensembl-rest|manual|reversed (open)",
+        description=(
+            "Which link filled this: "
+            "cache|ensembl|ensembl-rest|ensembl-graphql|clinvar|gnomad|dbsnp|manual|reversed (open)"
+        ),
     )
     # **Two vocabularies were living under one name** (P5, across two tables). `source` here answers
     # *which link answered* and `sources.csv`'s `source` answers *which licensed source this is* — and
@@ -294,9 +297,10 @@ class ResolutionRow(PairedFields):
         default=None,
         description=(
             "What dbSNP says about `rsid`: live|merged|absent|withdrawn. A live lookup reports "
-            "an unserved id as absent. Offline dbSNP history records withdrawn for a placement from "
-            "an unsupported record. A curator can also record a retraction. Withdrawn refuses "
-            "in both compile modes because the annotation may rest on a retracted variant. "
+            "an unserved id as absent. The dbSNP history lane records withdrawn for an id it lists unsupported, "
+            "in both modes and even where Ensembl places it, unless a live dbSNP record places the id again. "
+            "A curator can also record a retraction. Both compile modes warn and use the placement when "
+            "a row for that rsID carries chrom and start. A withdrawal without a placement refuses in both modes. "
             "Provenance — EXCLUDED from resolution_signature (time-varying external state)."
         ),
         json_schema_extra={**vocabulary("rsid_status", VALID_RSID_STATUS), **since("0.5.0")},
@@ -425,7 +429,8 @@ class ResolutionRow(PairedFields):
         description=(
             "The dbSNP history snapshot read for this Ensembl miss, including a lookup that found "
             "no placement. On a placed merge, this release supplied the identity transition and "
-            "source_release identifies the Ensembl snapshot that supplied the coordinates. Empty "
+            "source_release identifies the Ensembl snapshot that supplied the coordinates. On a "
+            "placed withdrawal (RM546) it is the release that listed the id unsupported. Empty "
             "when no history read was recorded."
         ),
     )
@@ -452,13 +457,29 @@ class ResolutionRow(PairedFields):
 
     @property
     def placed_at_merge_target(self) -> bool:
-        """Whether dbSNP history supplied the merge and the Ensembl cache supplied its target locus."""
+        """Whether a dbSNP history read is recorded beside a locus the Ensembl cache supplied: the placement half only.
+
+        True for two readings that D13 lets the placement win in both: a merge whose target Ensembl
+        places, and an id dbSNP lists as withdrawn that Ensembl still places (RM546). The name is the
+        older of the two. It does not tell them apart: a caller that must (a remedy naming a merge
+        target, say) asks `placed_withdrawal` (RM548). A caller that only needs to know dbSNP answered
+        for the row, which is every licence and release caller, reads this alone.
+        """
         return (
             self.dbsnp_history_release is not None
             and self.authority == "ensembl"
             and self.chrom is not None
             and self.start is not None
         )
+
+    @property
+    def placed_withdrawal(self) -> bool:
+        """Whether this is the withdrawal reading of `placed_at_merge_target` (RM546, RM548).
+
+        dbSNP lists the id as withdrawn and Ensembl still places it, so the placement wins (D13) and
+        there is no merge target to record. The merge reading is `placed_at_merge_target` and not this.
+        """
+        return self.placed_at_merge_target and self.rsid_status == "withdrawn"
 
     @field_validator("rsid")
     @classmethod

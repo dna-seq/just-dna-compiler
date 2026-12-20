@@ -7,6 +7,7 @@ from typing import Any
 from just_dna_format.assertions import ClinicalAssertionRow
 from just_dna_format.base import DEFAULT_GENOME_BUILD, Companion, half_stated
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
+from just_dna_format.derive import under_panel_significance
 from just_dna_format.findings import CodedWarning
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
@@ -22,6 +23,7 @@ from just_dna_format.overrides import (
     apply_overrides,
     update_targets,
 )
+from just_dna_format.pgs import CatalogScoreTermRow
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import RESERVED_FLAGS, StudyRow, VariantRow
@@ -40,6 +42,7 @@ from just_dna_compiler.compiler.binning_checks import (
     _check_binning_grounding,
     _check_measure_shape,
 )
+from just_dna_compiler.compiler.catalog_scores import _check_scores
 from just_dna_compiler.compiler.fact_checks import (
     FACT_CONTRADICTION_FIELDS,
     _check_ba1_lint,
@@ -84,6 +87,7 @@ from just_dna_compiler.compiler.resolution_step import (
     resolve_variants,
     unplaced_refusal,
 )
+from just_dna_compiler.compiler.scoring import _check_scoring
 from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS, ModuleSubjects, module_subjects
 from just_dna_compiler.compiler.table_checks import (
     _check_misspelled_tables,
@@ -100,9 +104,11 @@ from just_dna_compiler.compiler.tables import (
     _TABLE_KINDS,
     AUTHORED_NON_KIND_TABLES,
     BA1_ALLELE_FREQUENCY_THRESHOLD,
+    CATALOG_SCORE_TERMS_CSV,
     META_CSV,
     MODEL_ORGANISMS_CSV,
     OVERRIDES_CSV,
+    SCORE_REFERENCES_CSV,
     _locate_sidecar,
 )
 from just_dna_compiler.compiler.variant_checks import (
@@ -119,7 +125,7 @@ from just_dna_compiler.compiler.vcf_checks import (
     _check_vcf_pointers,
 )
 from just_dna_compiler.models import ValidationResult
-from just_dna_compiler.resolution import withdrawn_key_refusals
+from just_dna_compiler.resolution import names_locus, withdrawn_key_refusals
 
 
 def load_overlay(spec_dir: Path) -> tuple[list[OverrideRow], list[str], list[str]]:
@@ -171,7 +177,12 @@ def _panel_provenance_warnings(panel: PanelProvenance, variants: list[VariantRow
     if not panel.genes_unmatched:
         return []
     requested = {gene_key(gene) for gene in panel.genes}
-    rows = ModuleSubjects(genes=tuple(distinct_spellings((row.gene for row in variants), "gene")))
+    matching_genes = (
+        row.gene
+        for row in variants
+        if under_panel_significance(row.effective_clin_sig, panel.significance) is True
+    )
+    rows = ModuleSubjects(genes=tuple(distinct_spellings(matching_genes, "gene")))
     unmatched: dict[str, str] = {}
     for gene in panel.genes_unmatched:
         if gene.strip():
@@ -192,7 +203,7 @@ def _panel_provenance_warnings(panel: PanelProvenance, variants: list[VariantRow
             CodedWarning(
                 "panel_unmatched_has_rows",
                 f"panel_provenance: {len(matched)} genes_unmatched entries already appear in variants.csv "
-                f"({_examples(matched)}). To refresh the block, re-run draft-panel.",
+                f"under significance [{', '.join(panel.significance)}] ({_examples(matched)}). To refresh the block, re-run draft-panel.",
             )
         )
     return warnings
@@ -820,6 +831,41 @@ def _validate_spec(
     # rows on both sides and each finding is one sentence (`@parity-by-check`). Every check here is
     # pure computation over authored bytes; none is a mode ladder.
     meta_rows, meta_errors, meta_warnings = non_kind[META_CSV]
+    reference_rows, reference_errors, reference_warnings = non_kind[SCORE_REFERENCES_CSV]
+    all_errors.extend(reference_errors)
+    all_warnings.extend(reference_warnings)
+    terms = survivors.get("model_terms.csv", [])
+    # A prediction model is judged across five tables, and nearly every finding about it is that something
+    # is missing: a reference class, an outcome row, its terms, its Catalog rows. While any of the five has a
+    # row that did not load, that row may be what is missing, so the model checks wait for a clean read
+    # (RM565's rule, met by RM542's checks). The refused row's own error is already reported.
+    scoring_tables = {META_CSV, SCORE_REFERENCES_CSV, "model_terms.csv", "pgs.csv", CATALOG_SCORE_TERMS_CSV}
+    if meta_errors or reference_errors:
+        not_fully_read |= {
+            name
+            for name, errors in ((META_CSV, meta_errors), (SCORE_REFERENCES_CSV, reference_errors))
+            if errors
+        }
+    if not_fully_read.isdisjoint(scoring_tables):
+        scoring_errors, scoring_warnings = _check_scoring(
+            meta_rows,
+            terms,
+            survivors.get("pgs.csv", []),
+            reference_rows,
+        )
+        scores = _check_scores(
+            meta_rows,
+            terms,
+            survivors.get("pgs.csv", []),
+            reference_rows,
+            fact_rows.get(CatalogScoreTermRow, []),
+            declared_build,
+            strict=strict,
+        )
+        all_errors.extend(scores.errors)
+        all_warnings.extend(scores.warnings)
+        all_errors.extend(scoring_errors)
+        all_warnings.extend(scoring_warnings)
     all_errors.extend(meta_errors)
     all_warnings.extend(meta_warnings)
     # A refused meta.csv keeps its rows for the citing view below (RM357), but is not expanded: its own
@@ -937,11 +983,13 @@ def _validate_spec(
             key
             for name, field in RESOLUTION_SUBJECT_KEYS.items()
             for row in other_tables.get(name, ())
-            if (key := getattr(row, field)) and key not in variant_keys
+            if names_locus(row) and (key := getattr(row, field)) and key not in variant_keys
         )
         all_errors.extend(
             f"resolution: {error}"
-            for error in withdrawn_key_refusals(other_keys, membership_table, declared_build)
+            for error in withdrawn_key_refusals(
+                other_keys, membership_table, declared_build, warnings=all_warnings
+            )
         )
     resolved_variants = authored_survivors
     legacy_places_rows = legacy_reference and not membership_table
@@ -1070,7 +1118,7 @@ def _validate_spec(
     if "studies.csv" not in not_fully_read:
         all_warnings.extend(_cross_check_resolution(injected.rows, subjects, studies))
 
-    if variants:
+    if variants or terms:
         cross_errors, cross_warnings = _cross_validate_variants(variants)
         all_errors.extend(cross_errors)
         all_warnings.extend(cross_warnings)
@@ -1089,10 +1137,11 @@ def _validate_spec(
         # the module carries no `resolution.csv`, and that is a working input: a row authoring its own
         # `ref`/`alts` is judged against those, and a row with neither is skipped either way.
         membership_errors, membership_warnings = _check_allele_membership(
-            variants, membership_table, strict=strict
+            variants, membership_table, strict=strict, terms=terms, genome_build=declared_build
         )
         all_errors.extend(membership_errors)
         all_warnings.extend(membership_warnings)
+    if variants:
         # Genotype coverage (S32). Here and **only** here: it is warning-only in both modes, so there
         # is no severity a compile-side re-run could recover, and its message carries a count — which
         # after resolution would be counted over the expanded rows and print a second, differently

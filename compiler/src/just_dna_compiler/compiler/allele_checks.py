@@ -14,19 +14,21 @@ from just_dna_format.alleles import (
     is_symbolic_allele,
     is_unobservable_allele,
     non_nucleotide_reason,
+    reverse_complement,
     symbolic_allele_defect,
 )
-from just_dna_format.base import derive_variant_key
+from just_dna_format.base import DEFAULT_GENOME_BUILD, derive_variant_key
 from just_dna_format.findings import CodedWarning
 from just_dna_format.normalize import parse_p_value
 from just_dna_format.resolution import ResolutionRow
+from just_dna_format.scoring import ModelTermRow
 from just_dna_format.spec import StudyRow, VariantRow, cited_as
 from just_dna_format.vocab import ALLELE_PATTERN
 
 from just_dna_compiler.compiler.table_checks import _examples
 from just_dna_compiler.compiler.tables import _split_genotype
 from just_dna_compiler.ladder import LadderFinding, route
-from just_dna_compiler.resolution import hosting_verdict, row_release, site_verdicts
+from just_dna_compiler.resolution import hosting_verdict, names_locus, row_release, site_verdicts, usable_loci
 
 
 def _allowed_alleles(
@@ -101,6 +103,10 @@ def _resolved_allele_verdict(
     """
     # RM381: the same site-frame reading resolution asked (`site_verdicts`), over the key's loci.
     rows = [row for row in resolution_table.get(variant_key or "", []) if row.ref and row.alts]
+    return _union_verdict(call, rows)
+
+
+def _union_verdict(call: str, rows: list[ResolutionRow]) -> bool | None:
     verdicts = site_verdicts(call, [(row.chrom, row.start, row.ref, row.alts) for row in rows])
     if not verdicts:
         return None
@@ -200,11 +206,76 @@ def _spelling_clauses(offenders: dict[str, str]) -> str:
     return "; and ".join(parts)
 
 
+def _alleles(ref: str, alts: str) -> set[str]:
+    return {ref.upper(), *(a.strip().upper() for a in alts.split(",") if a.strip())}
+
+
+def _term_alleles(
+    terms: list[ModelTermRow],
+    resolution: dict[str, list[ResolutionRow]],
+    genome_build: str,
+) -> tuple[list[LadderFinding], list[str]]:
+    findings: list[LadderFinding] = []
+    ambiguous = []
+    for term in filter(names_locus, terms):
+        loci = []
+        if term.chrom is not None and term.start is not None and genome_build == DEFAULT_GENOME_BUILD:
+            loci = [
+                r
+                for r in usable_loci(resolution.get(term.variant_key or ""), genome_build)
+                if r.start is not None
+            ]
+        effect = (term.effect_allele or "").upper()
+        label = f"model {term.model!r} phenotype {term.phenotype!r} {term.variant_key}"
+        # A sibling with no allele facts withholds a negative union verdict.
+        if loci and all(r.ref and r.alts for r in loci):
+            cells = [("effect_allele", effect)]
+            if term.ref and term.alts:
+                cells.append(("ref", term.ref))
+                cells.extend(("alts", alt.strip()) for alt in term.alts.split(",") if alt.strip())
+            for column, allele in cells:
+                if _union_verdict(allele, loci) is False:
+                    offered = sorted(set.union(*[_alleles(r.ref, r.alts) for r in loci if r.ref and r.alts]))
+                    message = (
+                        f"model_terms.csv {label}: {column} {allele!r} is absent from the "
+                        f"{len(offered)} resolved alleles ({_examples(offered)})."
+                    )
+                    if column == "effect_allele":
+                        findings.append(LadderFinding(CodedWarning("effect_allele_not_at_locus", message)))
+                    else:
+                        findings.append(
+                            LadderFinding(CodedWarning("positional_identity_contradicted", message))
+                        )
+        if term.effect_allele_frequency is not None or len(effect) != 1:
+            continue
+        if term.ref and term.alts:
+            alleles = _alleles(term.ref, term.alts)
+        else:
+            placed = [r for r in loci if (r.chrom, r.start) == (term.chrom, term.start)]
+            if not placed or not all(r.ref and r.alts for r in placed):
+                continue
+            alleles = set.union(*[_alleles(r.ref, r.alts) for r in placed if r.ref and r.alts])
+        if len(alleles) == 2 and effect in alleles and reverse_complement(effect) in alleles:
+            ambiguous.append(label)
+    warnings = []
+    if ambiguous:
+        warnings.append(
+            CodedWarning(
+                "model_term_strand_ambiguous",
+                f"model_terms.csv: {len(ambiguous)} strand-ambiguous term(s) lack "
+                f"effect_allele_frequency: {_examples(ambiguous)}.",
+            )
+        )
+    return findings, warnings
+
+
 def _check_allele_membership(
     variants: list[VariantRow],
     resolution_table: dict[str, list[ResolutionRow]],
     *,
     strict: bool,
+    terms: list[ModelTermRow] | None = None,
+    genome_build: str = DEFAULT_GENOME_BUILD,
 ) -> tuple[list[str], list[str]]:
     """Every `genotype` allele and every `effect_allele` must be an allele the locus actually has.
 
@@ -297,7 +368,9 @@ def _check_allele_membership(
         if not findings:
             continue
         ladders.extend(LadderFinding(finding) for finding in findings)
-    return route(ladders, strict=strict)
+    term_findings, term_warnings = _term_alleles(terms or [], resolution_table, genome_build)
+    errors, warnings = route([*ladders, *term_findings], strict=strict)
+    return errors, [*warnings, *term_warnings]
 
 
 # The links that answer from a live API that can serve an older dbSNP build than the snapshot (RM447:

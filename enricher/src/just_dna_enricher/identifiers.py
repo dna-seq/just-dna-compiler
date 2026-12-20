@@ -36,6 +36,8 @@ Ensembl alone would misclassify a merged rsID as unresolvable.
 
 import logging
 import re
+from collections import defaultdict
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -43,9 +45,12 @@ from typing import Any
 import httpx
 from just_dna_compiler.compiler import load_csv_rows, load_spec_variants
 from just_dna_compiler.draft import DRAFTABLE
+from just_dna_compiler.resolution import _retracted_but_placed
 from just_dna_format.base import AuthoredModel
+from just_dna_format.findings import CodedWarning
 from just_dna_format.layout import SidecarCollision, resolve_sidecar
 from just_dna_format.manifest import VerificationRecord
+from just_dna_format.normalize import now_utc_iso
 from just_dna_format.pgs import PGS_ID_PATTERN
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.sources import SourceRow
@@ -58,6 +63,12 @@ from tenacity import (
     retry_if_exception_type,
 )
 
+from just_dna_enricher.dbsnp_history import (
+    UNSUPPORTED_REASON,
+    HistoryRecords,
+    _lane_verdict,
+    currency_history,
+)
 from just_dna_enricher.eutils import EutilsClient, EutilsError, is_missing
 from just_dna_enricher.licensing import (
     PGS_TERMS,
@@ -157,6 +168,10 @@ class RsidStatus:
     state: str  # live | merged | absent | withdrawn
     current: str | None = None  # the surviving rsID, when merged
 
+    source_release: str | None = None
+    warning: CodedWarning | None = None
+    history_targets: tuple[str, ...] = ()
+
     @property
     def is_current(self) -> bool:
         return self.state == "live"
@@ -165,17 +180,27 @@ class RsidStatus:
     def is_fatal(self) -> bool:
         """Whether this refuses in **both** modes rather than only under `strict`.
 
-        Only `withdrawn` does. A merged rsID still resolves to the right locus (the module is dated,
+        Only `withdrawn` without a placement does. A merged rsID still resolves to the right locus (the module is dated,
         not wrong) and an absent one may be a typo, a very new id, or API lag — all leave the
         annotation itself intact. A withdrawn one is dbSNP repudiating the variant, so the annotation
         may be describing nothing.
 
         The live check reports an unserved id as absent. A curator can establish a retraction,
-        and offline resolution records withdrawn when dbSNP places an unsupported historical record.
+        and the history lane establishes unsupported membership even when live esummary serves the id.
+        Both offline placement and the online check can record that withdrawal for the compile gate.
         """
-        return self.state == "withdrawn"
+        return self.state == "withdrawn" and self.warning is None
 
     def __str__(self) -> str:
+        if self.state == "withdrawn" and self.warning is not None:
+            return self.warning
+        if self.source_release is not None and self.state == "withdrawn":
+            return f"{self.rsid}: {UNSUPPORTED_REASON} ({self.source_release})"
+        if self.source_release is not None and self.state == "merged":
+            return (
+                f"{self.rsid} is merged in dbSNP history ({self.source_release}), "
+                f"with {len(self.history_targets)} final target(s): {examples(list(self.history_targets))}"
+            )
         if self.state == "merged":
             return (
                 f"{self.rsid} has been merged into {self.current} — the locus is unchanged, so the "
@@ -546,13 +571,68 @@ class IdentifierReport:
 # ── dbSNP ───────────────────────────────────────────────────────────────────────────────────────
 
 
-def classify_rsid(rsid: str, record: dict[str, Any]) -> RsidStatus:
-    """One esummary record → `live` / `merged` / `absent`.
+def _served_without_placement(rsid: str, record: dict[str, Any]) -> bool:
+    return (
+        not is_missing(record)
+        and str(record.get("snp_id")) == rsid.removeprefix("rs")
+        and str(record.get("merged_sort")) == "0"
+        and record.get("chrpos") == ""
+        and record.get("spdi") == ""
+    )
+
+
+def history_status(rsid: str, history: HistoryRecords | None) -> RsidStatus | None:
+    """The rsID's state on the `dbsnp_history` lane alone: `withdrawn` or merged with its release, else `None`.
+
+    `None` when no lane answered (`history` is `None`) or the lane lists the id nowhere: the lane's own
+    answer only, which its callers set beside eutils' (RM515).
+    """
+    return _status_from_lane(rsid, history, None, placed=False)
+
+
+def _status_from_lane(
+    rsid: str, history: HistoryRecords | None, live: dict[str, Any] | Exception | None, *, placed: bool
+) -> RsidStatus | None:
+    verdict = _lane_verdict(rsid, history, live)
+    if history is None:
+        return None
+    if verdict == "resupported":
+        warning = CodedWarning(
+            "rsid_currency_disagrees",
+            "eutils reports a live rsID with a placement. dbsnp_history reports: "
+            f"{UNSUPPORTED_REASON} ({history.release}). The live answer takes precedence. "
+            "An offline run that has no recorded live answer has only the historical one.",
+        )
+        return RsidStatus(rsid, "live", warning=warning)
+    if verdict == "withdrawn":
+        warning = _retracted_but_placed(rsid, now_utc_iso(), history.release, "ensembl") if placed else None
+        return RsidStatus(rsid, "withdrawn", source_release=history.release, warning=warning)
+    if verdict == "merged":
+        targets = tuple(history.merged[rsid])
+        current = targets[0] if len(targets) == 1 else None
+        return RsidStatus(rsid, "merged", current, source_release=history.release, history_targets=targets)
+    return None
+
+
+def classify_rsid(
+    rsid: str, record: dict[str, Any], *, dbsnp_history_cache: Path | None = None, placed: bool = False
+) -> RsidStatus:
+    """Classify an esummary record against history. Pass `placed` when Ensembl supplies a coordinate."""
+    return _classify_rsid(rsid, record, currency_history([rsid], dbsnp_history_cache), placed=placed)
+
+
+def _classify_rsid(
+    rsid: str, record: dict[str, Any], history: HistoryRecords | None, *, placed: bool = False
+) -> RsidStatus:
+    """One esummary record and its history evidence → `live` / `merged` / `absent` / `withdrawn`.
 
     Split out from the batch so the state machine is testable against the recorded payload directly.
     `snp_id` comes back as an int and the uid as a string, so both sides are normalized before
     comparison — comparing them raw would classify every live rsID as merged.
     """
+    historical = _status_from_lane(rsid, history, record, placed=placed)
+    if historical is not None and historical.state in {"withdrawn", "live"}:
+        return historical
     if is_missing(record):
         return RsidStatus(rsid=rsid, state="absent")
     requested = rsid.removeprefix("rs")
@@ -560,6 +640,21 @@ def classify_rsid(rsid: str, record: dict[str, Any]) -> RsidStatus:
     merged = str(record.get("merged_sort") or "0") == "1"
     if served is not None and str(served) != requested:
         return RsidStatus(rsid=rsid, state="merged", current=f"rs{served}")
+    if _served_without_placement(rsid, record):
+        if history is None:
+            text = (
+                "dbSNP serves the rsID without a placement. It may be current but placed on no GRCh38 contig "
+                "or unsupported. There is no readable dbsnp_history lane. "
+                "Install it with `cache pull --only dbsnp_history`."
+            )
+        else:
+            text = (
+                f"dbSNP serves the rsID without a placement. dbsnp_history ({history.release}) "
+                "does not list this rsID as unsupported. It may be current but placed on no GRCh38 contig "
+                "or unsupported after that release."
+            )
+        warning = CodedWarning("rsid_served_without_placement", text)
+        return RsidStatus(rsid, "live", warning=warning)
     if merged:
         # dbSNP flagged a merge but served the requested id back — record it rather than silently
         # calling it live, since the two signals disagree.
@@ -567,8 +662,13 @@ def classify_rsid(rsid: str, record: dict[str, Any]) -> RsidStatus:
     return RsidStatus(rsid=rsid, state="live")
 
 
-def check_rsids(rsids: list[str], *, client: EutilsClient | None = None) -> list[RsidStatus]:
-    """Current/merged/absent for each authored rsID, batched through `esummary db=snp`.
+def check_rsids(
+    rsids: list[str],
+    *,
+    client: EutilsClient | None = None,
+    dbsnp_history_cache: Path | None = None,
+) -> list[RsidStatus]:
+    """Currency for each authored rsID, batched through `esummary db=snp` and the local history lane.
 
     **Report, never repair — and here that is load-bearing rather than tidy.** `weights.parquet`
     carries both `variant_key` and `rsid`, and for an rsid-authored row they are the same label.
@@ -577,21 +677,79 @@ def check_rsids(rsids: list[str], *, client: EutilsClient | None = None) -> list
     compile would key on it, and `variant_key` itself would change with no authored edit anywhere.
     The module's identity would drift and the round-trip would stop being a fixed point (Principle 7).
     """
+    batch = _check_rsids_with_history(rsids, client=client, dbsnp_history_cache=dbsnp_history_cache)
+    if batch.failure is not None and batch.statuses.keys() != {rs for rs in rsids if rs}:
+        raise batch.failure
+    return list(batch.statuses.values())
+
+
+@dataclass
+class _CurrencyBatch:
+    """Answers and the source records used to place them, including partial answers during an outage."""
+
+    history: HistoryRecords | None
+    statuses: dict[str, RsidStatus] = field(default_factory=dict)
+    placements: dict[str, dict[str, Any]] = field(default_factory=dict)
+    failure: IdentifierUnavailable | None = None
+    unconfirmed: set[str] = field(default_factory=set)
+
+
+def _check_rsids_with_history(
+    rsids: list[str],
+    *,
+    client: EutilsClient | None,
+    dbsnp_history_cache: Path | None,
+    placed: Collection[str] = (),
+    ask_live: bool = True,
+    recorded_withdrawn: Collection[str] = (),
+) -> _CurrencyBatch:
+    """Keep the currency verdict, the contributing records and any live failure together for each run."""
     wanted = dedupe(r for r in rsids if r)
-    if not wanted:
-        return []
-    owned = client is None
-    eutils = client or EutilsClient()
-    try:
-        records = eutils.esummary("snp", [r.removeprefix("rs") for r in wanted])
-    except EutilsError as exc:
-        # dbSNP is a *different* module's client, so `EutilsError` is not this module's type
-        # and `except IdentifierCheckError` around `check_rsids` never fired for a 5xx.
-        raise IdentifierUnavailable(f"dbSNP could not be reached: {exc}") from exc
-    finally:
-        if owned:
-            eutils.close()
-    return [classify_rsid(rsid, records.get(rsid.removeprefix("rs"), {})) for rsid in wanted]
+    batch = _CurrencyBatch(currency_history(wanted, dbsnp_history_cache) if wanted else None)
+    records = {}
+    if wanted and ask_live:
+        eutils = client or EutilsClient()
+        try:
+            records = eutils.esummary("snp", [r.removeprefix("rs") for r in wanted])
+        except EutilsError as exc:
+            # dbSNP is a *different* module's client, so `EutilsError` is not this module's type
+            # and `except IdentifierCheckError` around `check_rsids` never fired for a 5xx.
+            batch.failure = IdentifierUnavailable(f"dbSNP could not be reached: {exc}")
+            batch.failure.__cause__ = exc
+        finally:
+            if client is None:
+                eutils.close()
+    findings: dict[CodedWarning, list[str]] = defaultdict(list)
+    for rs in wanted:
+        uid = rs.removeprefix("rs")
+        if ask_live and batch.failure is None:
+            record = records.get(uid, {})
+            status = _classify_rsid(rs, record, batch.history, placed=rs in placed)
+            if rs in recorded_withdrawn and status.state != "withdrawn":
+                # Neither an absent record nor one served without a placement clears a recorded withdrawal.
+                if not (status.is_current and (record.get("chrpos") or record.get("spdi"))):
+                    batch.unconfirmed.add(rs)
+                    continue
+                # The sidecar can be the only remaining evidence of the withdrawal. Keep the live
+                # placement that supersedes it even when the history lane is no longer installed.
+                batch.placements[uid] = record
+        else:
+            status = _status_from_lane(rs, batch.history, batch.failure, placed=rs in placed)
+        if status is not None:
+            batch.statuses[rs] = status
+            if status.warning is not None:
+                findings[status.warning].append(rs)
+                if status.warning.code == "rsid_currency_disagrees":
+                    batch.placements[uid] = records[uid]
+    for warning, ids in findings.items():
+        logger.warning(
+            "%s: %s (%d rsID(s): %s)",
+            warning.code,
+            warning,
+            len(ids),
+            examples(ids),
+        )
+    return batch
 
 
 # ── ontology terms (OLS4) and gene symbols (HGNC) ───────────────────────────────────────────────

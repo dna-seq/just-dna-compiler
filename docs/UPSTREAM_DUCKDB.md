@@ -1,7 +1,7 @@
 # Upstream ledger — duckdb
 
-Kept by the liaison seat (`docs/seats/LIAISON.md`); another seat that meets a symptom here sends it to the
-liaison rather than writing in this file. What pip installs is built from <https://github.com/duckdb/duckdb-python>
+Kept by the correspondence seat (`docs/seats/CORRESPONDENCE.md`); another seat that meets a symptom here sends it to the
+correspondence seat rather than writing in this file. What pip installs is built from <https://github.com/duckdb/duckdb-python>
 (tags `v<version>`, patches tagged on version branches such as `v1.5-variegata`), which vendors the engine from
 <https://github.com/duckdb/duckdb>, where the release notes are. Clones as the liaison state file's
 `duckdb-python` (watched) and `duckdb` (a reading aid, not watched) lines say.

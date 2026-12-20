@@ -1,7 +1,7 @@
 # Upstream ledger — Ensembl
 
-Kept by the liaison seat (`docs/seats/LIAISON.md`); another seat that meets a symptom here sends it to the
-liaison rather than writing in this file. Ensembl is a web service, not a package: there is no clone, no tag and
+Kept by the correspondence seat (`docs/seats/CORRESPONDENCE.md`); another seat that meets a symptom here sends it to the
+correspondence seat rather than writing in this file. Ensembl is a web service, not a package: there is no clone, no tag and
 no watcher. It is a **standing watch**, re-checked by hand monthly or on any Ensembl dev-list post. Handed over by
 the lead on 2026-11-04 (the maintainer: "hand it to liaison, absolutely"), from the lead's probe of Ensembl's newer
 API surfaces.

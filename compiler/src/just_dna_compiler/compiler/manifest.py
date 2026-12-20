@@ -67,6 +67,7 @@ from just_dna_format.manifest import (
     OpenTargetsTable,
     Provenance,
     ProvenanceDoc,
+    Scoring,
     Sources,
     Stats,
     Verification,
@@ -933,6 +934,8 @@ def sources_in_use(resolution_rows: list[ResolutionRow], fact_rows: dict[type, l
     literature row's `source` names the registry that answered, whose terms are per article (RM46).
     """
     used = {row.authority for row in resolution_rows if row.authority}
+    # The placement half only (RM548): dbSNP supplied the identity transition of a placed merge and
+    # the retraction of a placed withdrawal, so both readings credit it.
     if any(row.placed_at_merge_target for row in resolution_rows):
         used.add("dbsnp")
     used |= {
@@ -1419,6 +1422,7 @@ def _build_manifest(
     literature: Literature | None = None,
     sources: Sources | None = None,
     verification: Verification | None = None,
+    scoring: Scoring | None = None,
     meta_selectors: list[MetaSelectorCount] | None = None,
 ) -> ModuleManifest:
     """Assemble the manifest from the spec, validation stats, and hashed input/output/log files."""
@@ -1518,6 +1522,7 @@ def _build_manifest(
         # RM28: every meta member's match count, computed by the expansion and published rather than
         # discarded (`@dont-discard-computed`).
         meta_selectors=meta_selectors,
+        scoring=scoring,
         # RM134: whose clinical call this curator weighted, copied verbatim and read by nothing.
         # Same class as `weighting` — advisory, in the manifest, in neither identity half — and the
         # compile path deliberately does not consult it: resolving a disagreement between two

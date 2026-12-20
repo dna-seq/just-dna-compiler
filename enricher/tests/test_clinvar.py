@@ -424,7 +424,7 @@ def test_citations_build_writes_the_sidecar_and_keeps_only_pubmed(tmp_path: Path
     # "unknown" would be an unknown we chose not to establish.
     assert result.source_sha256 and len(result.source_sha256) == 64
     table = pl.read_parquet(snapshot / clinvar.CITATIONS_DIRNAME / "citations.parquet")
-    assert table.columns == ["variation_id", "pmid"]
+    assert table.columns == ["variation_id", "pmid", "assertion_method"]
     assert set(table["pmid"].to_list()) == {"20613862", "20613861"}
     # Beside `data/`, never inside it — a two-column table under the reader's glob breaks every query.
     assert not (snapshot / "data" / "citations.parquet").exists()

@@ -1,7 +1,7 @@
 # Upstream ledger — AlphaGenome's terms
 
-Kept by the liaison seat (`docs/seats/LIAISON.md`); another seat that meets a symptom here sends it to the
-liaison rather than writing in this file. It covers the **terms** that bind the two AlphaGenome sources in
+Kept by the correspondence seat (`docs/seats/CORRESPONDENCE.md`); another seat that meets a symptom here sends it to the
+correspondence seat rather than writing in this file. It covers the **terms** that bind the two AlphaGenome sources in
 `enricher/src/just_dna_enricher/licensing.py` (`alphagenome_avi`, `alphagenome_atlas`). It does not cover the
 client or the protos: those are pinned in `docs/vendor/alphagenome_protos/`, and the v2.0.0 shim trap for the
 next pin bump is in the liaison's notes. The documents are web pages with a PDF beside each. There is no feed,

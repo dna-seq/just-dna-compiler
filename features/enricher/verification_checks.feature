@@ -321,6 +321,15 @@ Feature: The verification checks and their three outcomes
     # reading would call both of them fine. A retired filename still answering 200 is the same shape one
     # source over (`@probe-the-real-file`).
 
+  # source: enricher/src/just_dna_enricher/catalog_terms.py
+  # anchor: _report
+  @check:scoring_digest
+  Scenario: compare a bound model's authored pin with its harmonized term fingerprint
+    Given a bound score with a readable additive scoring file
+    When enrich computes its jdf1 fingerprint
+    Then the record counts a mismatch only when the author supplied a different pin
+    And a missing pin or an unreadable file counts as unverifiable
+
   # source: enricher/src/just_dna_enricher/identifiers.py
   # anchor: _pgs_metadata_record
   @check:pgs_metadata_agreement

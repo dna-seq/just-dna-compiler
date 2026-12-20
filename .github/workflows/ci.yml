@@ -9,6 +9,11 @@ name: CI
 on:
   push:
     branches: [main]
+    # A seat's notes, diary or priming changes no code (the link test reads them at the next push that runs CI),
+    # and a push that runs CI cancels the run on the commit before it (`cancel-in-progress` below): the lead held
+    # 9 notes pushes on 2026-12-16 so as not to cancel a run it had to judge.
+    paths-ignore:
+      - "docs/seats/**"
   pull_request:
   workflow_dispatch:
 
@@ -39,6 +44,11 @@ jobs:
       # pass on 2026-09-11, and without this step they drift back one commit at a time. Markdown and
       # the generated protos are excluded in pyproject, with the reasons written there.
       - run: uv run ruff format --check .
+      # D6 (RM543): a key is built only from normalized types. mypy runs over the three packages and
+      # the gate fails on any error naming a `just_dna_format.keys` type, so a raw `str` or `float`
+      # reaching a key is refused here, before the tests. Other mypy errors predate the gate and are
+      # not its to judge.
+      - run: uv run python .github/scripts/key_type_gate.py
 
   test:
     name: pytest (py${{ matrix.python-version }})

@@ -67,6 +67,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from just_dna_compiler.compiler import load_overlay
+from just_dna_format.overrides import overlay_key
 
 from just_dna_enricher import clinvar
 from just_dna_enricher.civic_build import GRCH38_REFSEQ_ACCESSIONS
@@ -573,5 +574,7 @@ def answered_placements(spec_dir: Path) -> set[str]:
     stated: dict[tuple[str, str], set[str]] = {}
     for row in overrides:
         if row.table == "resolution.csv" and row.operation in {"insert", "update"} and row.field:
-            stated.setdefault((row.subject, row.member or ""), set()).add(row.field)
+            subject = overlay_key("resolution.csv", "subject", row.subject)
+            member = overlay_key("resolution.csv", "member", row.member)
+            stated.setdefault((subject, member), set()).add(row.field)
     return {subject for (subject, _), fields in stated.items() if set(PLACEMENT_FIELDS) <= fields}

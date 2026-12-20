@@ -268,7 +268,7 @@ Feature: The mode ladder and validate/compile parity
   # anchor: resolve_from_table
   @refusal @both_modes @parity
   Scenario: a withdrawn rsID refuses in both modes, and the pre-flight asks it too
-    Given a resolution row recording an rsID as retracted by dbSNP
+    Given a resolution row recording an rsID as retracted by dbSNP and no row placing it
     When the module is compiled in best_effort mode
     Then the compile refuses
     When `validate` runs in either mode
@@ -280,10 +280,19 @@ Feature: The mode ladder and validate/compile parity
 
   # source: compiler/src/just_dna_compiler/resolution.py
   # anchor: resolve_from_table
-  Scenario: both refusals are asked over the AUTHORED keys, not the expanded ones
+  Scenario: the withdrawal check reads the authored key before expansion
     Given a one-to-many rsID that is also recorded as withdrawn
     When the module is compiled
-    Then the refusal still fires
+    Then the placed withdrawal still warns
     # An expansion rewrites `variant_key` to the locus's `ga4gh:VA.…` id, and a lookup of that id in a
     # table keyed by the rsID the author wrote misses every time — so the both-modes refusal was
     # silently skipped on exactly the rows that expanded (RM207).
+
+  # source: compiler/src/just_dna_compiler/resolution.py
+  # anchor: _retracted_but_placed
+  @code:rsid_retracted_but_placed @carried
+  Scenario: Ensembl places an rsID dbSNP has retracted
+    Given a resolution row with a withdrawal, a chromosome and a start
+    When the module is compiled in either mode
+    Then the compile uses "Ensembl's placement"
+    And one warning names the rsID, the recorded date and the history release

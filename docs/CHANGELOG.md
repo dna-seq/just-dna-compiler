@@ -41,6 +41,136 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-19 — S219: a cache lane's `terms` is documented as the gate, not the licence (docs only)
+
+`docs/CACHE_SURFACE.md`'s field table said `terms` drives the `declared_use` gate and did not say what `None` there means; a
+host serving a lane read it as "no licence". It now says the field gates and names no licence, and that `None` is no statement
+about terms (S219, just-dna-registry). The field naming a lane's licence is filed as RM583, a minor proposed.
+
+## 2026-12-16 — S213 to S215: the refusal of a bound score with no terms has a published phrase (docs and a test only)
+
+A host that validates before it enriches can now tell a bound PGS score whose terms are not fetched yet from any other error: the
+phrase `needs catalog_score_terms.csv rows` is contract, in COMPILER.md under *The refusal the PGS terms pass clears*. It is what
+0.12.0 already says, in both modes. When every error carries it, nothing else that was checked is wrong (S213, just-dna-registry).
+Filed from the same round: RM574, a limit on materializing a large Catalog score and on asking gnomAD about its terms (S214), and
+RM575, the `withheld` counts on `ClinVarDraftResult` (S215).
+
+## 2026-12-16 — RM549: the compiler reference states both limits of a reverse-only copy's rsID record (docs only)
+
+COMPILER.md § reverse now says that a `live` dbSNP answer which reverse left out is judged again offline from the
+dbSNP history snapshot, so that run may warn where the online run did not. The pm accepted it and the edge
+already documented there as limits of the reverse path. No code, artifact or digest moved.
+
+## 2026-12-16 — `v0.12.0`: format, compiler, enricher 0.12.0 (a minor, the `0.12` branch)
+
+**Cut on 2026-12-16** from `cut/0.12`, after main's patches through RM565 were merged in.
+
+- **Versions and floors (one number per cut):** format 0.12.0, compiler 0.12.0, enricher 0.12.0; floors compiler `just-dna-format>=0.12.0`, enricher `just-dna-format>=0.12.0`, enricher `just-dna-compiler>=0.12.0`, enricher `just-dna-compiler[compat]>=0.12.0`. No third-party floor moved. PyPI's latest at the cut is 0.11.0 for all three.
+- **A module can carry a published prediction model (RM542; the person's D4, D17, D18).** A local model is authored in
+  `model_terms.csv` with its classes in `meta.csv`; a bound one is a `pgs.csv` row whose PGS Catalog terms `enrich`
+  materializes. Two reference examples: `metaprs_cad` (one additive score by both routes) and `hirisplex` (eye colour,
+  hair colour and hair shade, three multinomial models with intercepts).
+- **Old-reader breaks: raise the format floor first.** New closed-vocabulary members, eleven of them warning codes, each
+  listed by a test against `v0.11.0`; [INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#old-reader-breaks) has the table. A
+  0.11 manifest reader refuses a `compilation.warnings_summary` naming one of the new codes and ignores the new
+  `scoring` block: checked with the published 0.11.0 format, which reads `hirisplex` and refuses `metaprs_cad`, the
+  one reference module that writes a new code.
+- **The release record** (`RELEASE_RECORDS["0.12.0"]`, measured at the cut against the published 0.11.0 wheels, polars
+  2.2.0 and Python 3.14.8 on both sides): on the 22 reference modules both releases compile, no `content_signature`
+  and no warning moved. `artifact.digest` moved on 21 through the parquet schema: two fields in the placement structs
+  (RM547) and six columns in `meta.parquet` (RM542). One value is corrected, `meta.parquet`'s `members_key`, on three
+  modules (RM543). The manifest gains `scoring`. `metaprs_cad` and `hirisplex` are unmeasured, since 0.11.0 compiles
+  neither.
+- **The derivation record** (`DERIVATION_RECORDS["0.12.0"]`): `needs_rederive("0.11.0", "0.12.0", table)` is
+  `True` for `resolution.csv` (RM504, RM515, RM525, RM546), `sources.csv` (RM515, RM534), and `clinical_assertions.csv`,
+  `clin_sig_concordance.csv` and `clin_sig_authority_calls.csv` (RM518, as round 1's C1 corrected it); `False`
+  elsewhere ([INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move)). RM495 and RM517
+  change drafts, which are authored: a re-draft appends and never removes a study row an earlier draft wrote.
+- **Every key is normalized before it is compared or hashed (RM543; the person's D5, D6, D9).** One keying layer,
+  `just_dna_format.keys`, builds every key from normalized types (a gene's case, an unphased genotype's order, a
+  number's form, a vocabulary's separator, an rsID's case, a CURIE's form, free text's case and spacing), and a
+  raw value reaching a key is a static type error that CI's new key type gate refuses before the tests. `meta.csv`'s
+  `members_key` and member matcher, the duplicate checks, every sidecar's `merge_key`, the overlay's match and the
+  enricher's answered sets, `sources.csv`'s merge and a re-draft's sameness all key that way. `content_signature`
+  hashes a drug lower-case: all 22 reference signatures unchanged, a module spelled otherwise moves (a corrected
+  derivation). `meta.parquet`'s stamped `members_key` is now canonical. A table new in 0.8 or later refuses a spelling-only duplicate; an older one warns,
+  `duplicate_row_by_spelling`, and `strict` refuses it from 1.0 (D9). A walked test feeds every model's key columns
+  two spellings of one value. [INTEGRATION_0_12 § 1](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move).
+- **Reviews:** the consumers' preview (just-module-creator and the registry, 24 h box) found nothing. Review round 1
+  ran on f809ff6f and round 2, the last, on a84bd3ab; in each, 2 of 4 readers answered (Opus and Sol; both Cursor
+  legs refused to run headless). Round 1's blockers O1 and C1 and round 2's K1 are built, and so is K2 (the NCBI
+  key kept out of httpx's request log); their entries are the "review round" ones below. The rest of both rounds'
+  findings are filed for 0.13 or parked (Known issues).
+- **Known issues** ([INTEGRATION_0_12 § 4](INTEGRATION_0_12.md#4-known-issues)), each carried by an `RMn`: from round 1,
+  RM521, RM522, RM523 and RM527 (0.13) and RM524 (parked); from round 2, RM528 and RM529 (0.13) and RM530 (parked); carried
+  from 0.11, RM506, RM507, RM509, RM511, RM512 and RM513 (0.13), and RM510, RM388 and RM390 (parked); filed since,
+  RM531, RM533's rows half, RM536 and RM539 (0.13), and RM545, RM549, RM551 and RM552.
+- **Residuals:** each shipped item's are in [ROADMAP_HISTORY § The 0.12 minor](ROADMAP_HISTORY.md#the-012-minor), every
+  one a filed `RMn`. Left half-built and still open: RM533's drafted rows, RM558's and RM559's second repairs, and
+  RM566's public per-page iterator.
+- **Gates at the cut:** the full suite, format, key types and the strict docs build green on cc262784 (10438 passed, 157
+  skipped; the commits after it change documents only); the 30 network gates green on d9777ab1 (`test_prerelease_gates.py`,
+  every lane with a repository published); the release sweep green on cc262784, with no digest moved since the record was
+  measured. CI runs on the merge into `main`.
+
+## 2026-12-15 — RM550: a reused output directory no longer ships a table the spec dropped (a patch, for 0.12)
+
+`compile_module` wrote into an existing directory without clearing it, and `build_artifact` hashes every artifact parquet
+it finds there. A table removed from the spec therefore stayed in the manifest, in `artifact.digest` and in what
+`reverse_module` gave back, so one spec had two digests depending on what the folder held. The compile now removes its own
+parquet names from the directory first, below every refusal, and touches no other file. An artifact compiled into a clean
+directory does not change. Any release before this one can have written such a leftover.
+
+## 2026-12-15 — RM542: a module carries a published prediction model (a minor, for 0.12)
+
+Two routes, both data the consumer evaluates. A **local** model is authored in `model_terms.csv`, one row per term
+(a counted allele's coefficient, or a class's constant), with its outcome in `meta.csv` (`link` `identity` or
+`multinomial_logit`); `draft-model-terms` drafts one from a paper's supplement and leaves a stub wherever the strand
+cannot be decided. A **bound** model is a `pgs.csv` row with a `model` handle: `enrich` materializes the PGS Catalog's
+harmonized terms into `catalog_score_terms.csv` with the score's licence, the author pins their `jdf1` fingerprint in
+`scoring_digest`, and authored terms edit the base without replacing it. A score whose rows cannot all be represented
+is refused with its reason, and a failed re-derivation keeps the previous rows. `score_references.csv` holds a paper's
+published distribution, withheld from a score an edit altered; an eligible additive score also gets an analytic mean
+and SD. The manifest gains the optional block `scoring`. Two counted alleles at one site are two terms (RM553), and
+the weight-label and count lines repeat on every lap (RM554). `reference_examples/metaprs_cad/` carries one published
+score by both routes, and `reference_examples/hirisplex/` three multinomial models with intercepts.
+
+## 2026-12-14 — RM547: a reverse-only copy replays a dated dbSNP withdrawal offline (a minor, for 0.12)
+
+The parquets' resolution loci now carry `rsid_status` and `fetched_at`, and `reverse_module` writes them back
+into `resolution.csv`, so a module held only as an artifact replays RM546's `rsid_retracted_but_placed` offline
+with the same date and release. A non-`live` status (`merged`, `absent`, a withdrawal) keeps its locus in the
+parquet; a `live` status or a fetch date alone does not, so a routine enrichment does not move a placement the
+row's own cells rebuild. Both columns stay outside `content_signature` and `resolution_signature`. The
+`resolution_loci` and `proxy_loci` structs gain the two fields, so a recompile moves `artifact.digest`.
+
+## 2026-12-14 — RM548: a placed withdrawal is no longer told to record a merge target (a minor, for 0.12)
+
+`ResolutionRow.placed_at_merge_target` is true for a placed merge and for a withdrawn rsID Ensembl still
+places (RM546), and its docstring now says it is the placement half only. The new `placed_withdrawal`
+names the withdrawal reading. The licence and release callers need only the placement half and keep it.
+The strict refusal for an ambiguous row is the one caller that must tell the two apart: a placed
+withdrawal is now told to set `status=resolved` to accept the placement, where it used to be asked for a
+verified target in `rsid_current` that a withdrawn id does not have.
+
+## 2026-12-14 — RM546: a retracted rsID keeps its Ensembl placement and warns offline (a minor, for 0.12)
+
+Enrichment records the withdrawal, its date and its dbSNP history release beside Ensembl's coordinate in
+`resolution.csv`. Lookup, enrichment, validate and compile report `rsid_retracted_but_placed` once per id.
+Both compile modes accept a placed withdrawal, including one recorded by hand. An unplaced withdrawal still
+refuses. Offline runs replay the row. An online re-derivation that finds dbSNP placing the id again records it live.
+
+## 2026-12-12 — 0.12 review round 2, K1: a recorded live dbSNP answer survives an unanswered check (a minor, for 0.12)
+
+If dbSNP previously placed an rsID its archive lists as unsupported, a merge or re-derivation
+keeps its recorded rows and their licence attribution during an eutils outage, offline, or with
+rsID verification off. This also covers a live dbSNP answer that placed the id off the primary
+assembly and left Ensembl's coordinate on the row. If a later live check confirms the withdrawal,
+the archived alleles and withdrawal status replace the live placement together. When live dbSNP
+places an id the archive says was merged, lookup returns the live status and reports the historical merge. The
+`rsid_currency_disagrees` warning says it too: an offline run that has no recorded live answer has only the
+historical one.
+
 ## 2026-12-15 — S212: the `resolution.csv` orphan warning no longer says that no run removes such rows (text only, on `main`)
 
 The warning told an author to delete rows for variants no table names, because "`enrich` keeps a row it is not asked
@@ -58,7 +188,9 @@ haplotype definitions identical, a genotype gap, bins with no grounding, a paper
 uses, an overlay correction no artifact can carry, "no resolution.csv" beside a `resolution.csv` with a bad row, and
 under `strict` a refusal of the variants that table places. Each now withholds while a table it looks in has a row that
 did not load, as RM564 did for the orphan findings. What was found in the loaded rows is still reported, and the load
-error stands. No new code and no new text; a module that loads whole is untouched, and so is a compile.
+error stands. No new code and no new text; a module that loads whole is untouched, and so is a compile. On 0.12, RM542's
+prediction-model checks wait in the same way while any of the model's five tables has a refused row; before, one bad row
+made them report a missing reference class or missing Catalog terms.
 
 ## 2026-12-15 — S211: `describe_table` no longer names a checker on a table that checker does not read (text only, on `main`)
 
@@ -198,7 +330,7 @@ committed table (RM373). **A module that already carries the stray row keeps it*
 row: delete the `clingen`/`gene_metrics` row from `sources.csv` (ClinGen's own row is the one at layer `annotation`)
 and re-run, or delete the sidecar and re-run.
 
-## 2026-12-12 — RM533, the warning half: the ClinPGx symbolic skip names its rsIDs and says "a deletion" (a patch, for 0.11.1)
+## 2026-12-12 — RM533, the warning half: the ClinPGx symbolic skip names its rsIDs and says "a deletion" (a patch, for 0.12)
 
 `draft_from_clinpgx` skips a genotype ClinPGx spells with `del`/`ins`/`dup` and no length, and the line said only
 "N annotation(s) skipped: naming a structural allele (del/ins/dup)". F508del's 14 carrier rows (`CTT/del`, `del/del`)
@@ -207,7 +339,7 @@ and the rest counted: *"14 annotation(s) skipped: naming a deletion whose length
 (rs113993960 ×14)"*. The rows are still skipped; drafting them is RM533's other half, for a later minor. A host that
 matched the old phrase "structural allele" must match the new one.
 
-## 2026-12-12 — RM532: `recover_rsid`'s `none` note names the record that starts at the position, and a strand flip (a patch, for 0.11.1)
+## 2026-12-12 — RM532: `recover_rsid`'s `none` note names the record that starts at the position, and a strand flip (a patch, for 0.12)
 
 When the alleles given miss, the `none` note used to say "N dbSNP record(s) overlap the position, none starting at it"
 and advise a neighbouring anchor, SNVs included. HFE C282Y asked on the other strand (`C>T` at GRCh37 6:26093141)
@@ -228,7 +360,7 @@ docstring now name the join: `chrom`, `start`, `ref` and `alt` against one membe
 coordinate-derived, is the module row's own key; its description now says so, and that `rsid` joins the weights rows
 an expanded rsID re-keyed. Nothing computed or stored moves.
 
-## 2026-12-12 — RM526, second half: the NCBI key stays out of httpx's request log and quoted error bodies (a patch, for 0.11.1)
+## 2026-12-12 — RM526, second half: the NCBI key stays out of httpx's request log and quoted error bodies (a patch, for 0.12)
 
 The enricher now puts a redacting filter on httpx's and httpcore's loggers, so httpx's own `HTTP Request: GET <url>`
 line reads `api_key=REDACTED` at INFO and DEBUG; a host no longer has to raise that logger to keep the key out of its
@@ -236,21 +368,105 @@ logs. A body NCBI answers with (a 200 `{"error": …}` envelope, a 410 page) is 
 into an error, so the key no longer reaches `rsid_unanswered`'s detail or `verification.json`, and a transport failure
 whose text quotes the URL is scrubbed before the retry policy logs it. Found by 0.12's review round 2 (K2).
 
-## 2026-12-11 — RM526: the NCBI key no longer appears in printed eutils settings or error text (a patch, for 0.11.1)
+## 2026-12-11 — 0.12 review round 1, O1: dbSNP history gives the same withdrawal in lookup and enrichment (a minor, for 0.12)
+
+An rsID listed as unsupported now gets the same archived resolution row even when Ensembl places
+it or eutils is unreachable. If neither dbSNP source can answer, a re-derivation keeps the
+recorded withdrawal. A newer live dbSNP placement wins and the warning names both answers. A
+placement-less live record names the history release checked or gives the command to install the
+lane. Best-effort enrichment reports a withdrawal found only in a meta-table member. A re-derivation
+that reads no history lane, and gets no decisive dbSNP answer, keeps a recorded withdrawal and says
+how to install the lane. A live dbSNP record that places the id off the GRCh38 primary assembly
+leaves Ensembl's placement in place.
+
+## 2026-12-11 — 0.12 review round 1, C1: ClinVar checks distinguish withheld questions from answered absences (a minor, for 0.12)
+
+The clin_sig result and CLI count values ClinVar was asked about separately from values the run
+could not place, and give the reason for withholding them. The verification denominator includes
+answered absences. A run that could ask nothing records a skip, so a previous finding over the same
+authored bytes survives. Concordance uses the subjects each authority actually checked. A ClinVar
+call can read `unchecked` on a subject that PubMind answered even when ClinVar answered other subjects.
+
+When a panel draft keeps citations with unknown roles, it reads the citations build's XML digest
+before suggesting a rebuild. If the build used the VCV XML, the warning says those links had no role
+in that XML. The eligible study rows stay the same.
+
+## 2026-12-10 — RM519: the resolution pass declares dbSNP's history lane as a licence-row source (a minor, for 0.12)
+
+`DerivedProducer.release_lanes` for `resolution.csv` now names `(dbsnp, dbsnp_history)`, and the stopgap
+exemption RM515 added to `LANES_READ_WITHOUT_A_LICENCE_ROW` is gone. The registry now states what the code already
+did: a row the lane placed, or a placed merge, writes the `dbsnp` licence row with the lane's release. A verdict
+cell alone (the lane's `rsid_status` on a row another source placed) still writes none, because the compiler would
+call such a row unused. No behaviour moves.
+
+## 2026-12-10 — RM495: ClinVar drafts leave method-only citations out of studies.csv (a minor, for 0.12)
+
+`draft-panel` spends its citation cap on papers still eligible as evidence after reading ClinVar’s
+assertion-method roles. It counts excluded links and unanswered roles, and names panel variants
+that still need a study after the draft. A study added by hand counts on the next run. Older
+snapshots keep their previous rows and the draft gives the command to rebuild their citation roles.
+
+## 2026-12-10 — RM517: unmatched panel genes follow the stated significance filter (a minor, for 0.12)
+
+A requested gene stays in `genes_unmatched` until a row in `variants.csv` names it under the panel’s
+significance filter. A matching legacy ClinVar flag counts when the cell is blank. An empty filter
+accepts any named row. The compiler applies the same test to `panel_unmatched_has_rows` and prints
+the filter alongside the genes that meet it. Rerunning the draft refreshes the block.
+
+## 2026-12-10 — RM495: ClinVar citation links carry the submitter's assertion-method role (a minor, for 0.12)
+
+The ClinVar citations parquet now records whether a paper appears only as an assertion method for
+that variation, both as a method and elsewhere, or only elsewhere in the VCV XML. Trait citations
+are excluded. A missing XML release or a link absent from that release leaves the role null.
+`clinvar citations` accepts a local XML file or downloads one. A cache rebuild fetches it and records
+its provenance and the role counts alongside the citations. An XML that parses but holds no record is refused rather than
+written as a release that answered nothing. Readers can query older caches and get
+an unanswered role for every link. Drafting still uses citation breadth.
+
+## 2026-12-10 — RM515: a placement-less rsID can be identified as withdrawn in either mode (a minor, for 0.12)
+
+When dbSNP serves an rsID without a placement, the currency check consults the installed
+`dbsnp_history` snapshot. For rs2152382691, build 157 supplies the same withdrawn resolution row
+online and offline. Without a matching unsupported record, the id stays live with a
+`rsid_served_without_placement` warning. Variant lookup also reports history offline and shows both
+sources when eutils and the snapshot disagree.
+
+## 2026-12-10 — RM516: hosts can map GRCh38 RefSeq accessions with the format package (a minor, for 0.12)
+
+`just_dna_format.vrs.REFSEQ_GRCh38` maps a versioned RefSeq primary accession to its chromosome,
+including the mitochondrial accession. Hosts can now accept the same contig names as the enricher's
+FASTA reader by importing the table from the format package alone.
+
+## 2026-12-10 — RM489: curators can list Ensembl variants in a GRCh38 window (a minor, for 0.12)
+
+The enricher’s `resolver.variants_in_region` reads an inclusive window from a local Ensembl reference.
+A curator can pass a gene’s MANE span and get a row for each nucleotide ALT whose trimmed start
+falls in the span, including alleles whose stored anchor precedes it.
+The reader returns up to 10,000 rows by default, ordered by start, id and ALT. Its `truncated` flag
+tells the caller whether the window holds more.
+
+## 2026-12-10 — RM514: offline enrichment reads the dbSNP history snapshot a host supplies (a minor, for 0.12)
+
+A host can pass its snapshot directory to `enrich(dbsnp_history_cache=...)` or use
+`--dbsnp-history-cache DIR` on the `enrich` command. An explicit path is the only directory searched.
+If it is empty, a re-derivation keeps the recorded rows for rsIDs it would have asked about. With the
+path omitted or set to `None`, enrichment uses `JUST_DNA_DBSNP_HISTORY_CACHE` or the cache base as before.
+
+## 2026-12-11 — RM526: the NCBI key no longer appears in printed eutils settings or error text (a patch, for 0.12)
 
 `EutilsSettings` leaves `api_key` out of its `repr`, and a failed E-utilities request's error, retry warning and
 recorded finding now read `api_key=REDACTED` where they quoted the request URL with the key in it. The key is still
 sent. httpx's own INFO request line still quotes the URL as sent; a host that logs `httpx` at INFO should raise that
 logger to WARNING.
 
-## 2026-12-11 — RM525: offline sequence reads stay local with an injected proxy (a patch, for 0.11.1)
+## 2026-12-11 — RM525: offline sequence reads stay local with an injected proxy (a patch, for 0.12)
 
 An offline run given an online FASTA proxy now reads only the contigs the file binds, even when the
 proxy is a subclass or another run has already wrapped it. The offline view has its own read cache,
 so an interval previously answered by seqrepo is withheld and the original run can keep reading online.
 The PGx drafter and its CLI pass the offline flag through to the sequence reader.
 
-## 2026-12-10 — RM518: a right-shifted indel is asked of ClinVar at its leftmost spelling (a patch, for 0.11.1, a declared corrected derivation)
+## 2026-12-10 — RM518: a right-shifted indel is asked of ClinVar at its leftmost spelling (a patch, for 0.12, a declared corrected derivation)
 
 S189: CFTR F508del authored as `7:117559591 TCTT>T` was asked of ClinVar at that spelling, found nothing, and an
 authored `benign` drew no conflict with ClinVar's four-star pathogenic `7:117559590 ATCT>A`. Now `enrich()`'s clin_sig
@@ -263,7 +479,7 @@ row at the shifted spelling is withdrawn), `clin_sig_authority_calls.csv` record
 conflicts are reported; the cut declares it in `DERIVATION_RECORDS`. The public `compare_clin_sig`, the CIViC legs
 and the PubMind leg still ask at the recorded spelling. Enricher only; no model, field or vocabulary moves.
 
-## 2026-12-10 — RM520: ClinVar drafts shared citations for alleles with different reference sequences (a patch, for 0.11.1)
+## 2026-12-10 — RM520: ClinVar drafts shared citations for alleles with different reference sequences (a patch, for 0.12)
 
 The ClinVar drafter now includes `ref` when deduplicating studies by coordinate and PMID. The ATM
 insertion `C>CT` and deletion `CT>C` at the same position each get a study row for every shared
@@ -293,7 +509,7 @@ RM482), RM469's registry of every emitted enricher text, RM459's proxy gene look
 RM496's honest half (a `fulltext` miss settles only on an article with no supplementary files), RM501's offline
 placement of merged and unsupported rsIDs from the new `dbsnp_history` lane, and RM502's ambiguous-rsID rules. Parts
 1–3 of RM502, RM500 and RM503, patches built on `main` after the 0.10.0 publish, ride the cut, and so do RM505 and
-RM508, patches built for it. The upgrade note is [INTEGRATION_0_11.md](INTEGRATION_0_11.md). Publishing to PyPI is the
+RM508, patches built for it. The upgrade note is [INTEGRATION_0_11.md](history/INTEGRATION_0_11.md). Publishing to PyPI is the
 maintainer's, and the tag `v0.11.0` follows it; `0.11` merges into `main` at this cut.
 
 - **Versions and floors (one number per cut):** all three packages are `0.11.0`, every intra-workspace floor (and the
@@ -302,27 +518,27 @@ maintainer's, and the tag `v0.11.0` follows it; `0.11` merges into `main` at thi
 - **Old-reader breaks: raise the format floor first.** One new closed-vocabulary member, the warning code
   `rsid_ambiguous_one_variant`, listed by a test against `v0.10.0`; two new optional fields on `extra="forbid"`
   models (`ResolutionRow.dbsnp_history_release`, `LiteratureRow.supplementary_files`), which a 0.10 format reader
-  refuses in a row that fills them. [INTEGRATION_0_11 § 1.0](INTEGRATION_0_11.md#10-what-a-010-reader-refuses) has
+  refuses in a row that fills them. [INTEGRATION_0_11 § 1.0](history/INTEGRATION_0_11.md#10-what-a-010-reader-refuses) has
   them.
 - **Behaviour change:** a module citing an rsID dbSNP lists as unsupported now refuses in both modes, since an offline
-  enrichment records it `withdrawn` ([INTEGRATION_0_11 § 1.2](INTEGRATION_0_11.md#12-behaviour-change-a-module-citing-a-dbsnp-unsupported-rsid-refuses-in-both-modes)).
+  enrichment records it `withdrawn` ([INTEGRATION_0_11 § 1.2](history/INTEGRATION_0_11.md#12-behaviour-change-a-module-citing-a-dbsnp-unsupported-rsid-refuses-in-both-modes)).
 - **The release record** (`RELEASE_RECORDS["0.11.0"]`, measured from 0.10.0 with polars 2.2.0 on both sides):
   `parquet_schema` and `parquet_bytes` move on 20 of the 22 reference modules (`dbsnp_history_release` in every
   placement struct, `supplementary_files` in `literature.parquet`), every other axis 0/22; `sweep --release 0.11.0`
   green at 8a53d7d6, after RM502 part 4.
 - **The derivation record** (`DERIVATION_RECORDS["0.11.0"]`): `needs_rederive("0.10.0", "0.11.0", table)` is `True`
   for `resolution.csv`, `sources.csv` and `literature.csv`, `False` elsewhere
-  ([INTEGRATION_0_11 § 1.8](INTEGRATION_0_11.md#18-what-a-recompile-moves)).
+  ([INTEGRATION_0_11 § 1.8](history/INTEGRATION_0_11.md#18-what-a-recompile-moves)).
 - **The new lane:** `dbsnp_history` (dbSNP build 157's merged and unsupported archives) is on the hub as
   `just-dna-seq/dbsnp_history`, label `dbsnp_157`; its LFS digests match the verified build.
   [ENRICHING.md](ENRICHING.md#merged-and-unsupported-rsids-offline-the-dbsnp_history-lane) runs it end to end.
 - **Reviews:** two review rounds ran on the branch (2026-12-07 and 2026-12-08); neither found a blocker, and their
   fixes are the "review round" entries below.
-- **Known issues** ([INTEGRATION_0_11 § 4](INTEGRATION_0_11.md#4-known-issues)), each filed for the next minor: RM506,
+- **Known issues** ([INTEGRATION_0_11 § 4](history/INTEGRATION_0_11.md#4-known-issues)), each filed for the next minor: RM506,
   RM507, RM509, RM510, and RM511 to RM513, which carry RM502's and RM481's residuals. None returns a wrong answer.
 - **Residuals:** `ROADMAP_0_11.md` closed into [history/](history/ROADMAP_0_11.md); the items' records are in
   [ROADMAP_HISTORY § The 0.11 minor](ROADMAP_HISTORY.md#the-011-minor), each with its `**Residuals**`.
-  [ROADMAP_0_12.md](ROADMAP_0_12.md) holds RM496's supplement search, lists 0.12's items for the pm to size, and keeps
+  [ROADMAP_0_12.md](history/ROADMAP_0_12.md) holds RM496's supplement search, lists 0.12's items for the pm to size, and keeps
   the methylation minor.
 - **Gates at this cut:** CI green at the cut commit (16c0734f: docs, ruff, pytest 3.13 and 3.14; the first run, at
   65c7dd08, failed `ruff format --check` on one conditional from RM502 part 4, fixed in 522abb53, formatting only);
@@ -4899,7 +5115,7 @@ corpus was written — so they were authored that way and nothing could say so.
 
 The corpus is now **13 files and 228 scenarios**, 118 registry-tagged and 110 structural, with 182
 quoted phrases checked against real string literals. **RM149 stays open**: still a draft nobody has
-read, and the second addendum in [ROADMAP_0_8.md](ROADMAP_0_12.md#rm149--expected-behaviour-lives-in-prose-and-the-prose-is-where-two-readers-split)
+read, and the second addendum in [ROADMAP_0_8.md](ROADMAP_0_13.md#rm149--expected-behaviour-lives-in-prose-and-the-prose-is-where-two-readers-split)
 carries the two scoping questions it answered with a measurement — why refusals without a code have no
 registry to walk, and why the phrase check's file scope is right.
 

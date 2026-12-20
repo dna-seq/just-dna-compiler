@@ -10,17 +10,22 @@ member matching nothing, an ambiguous locus) are pinned against the real compile
 """
 
 import pytest
+from just_dna_format.base import case_insensitive_allele_fields, field_vocabularies
 from just_dna_format.meta import (
     META_MEMBER_TABLES,
     MetaMember,
     MetaRow,
     MetaSelectorError,
+    allele_bearing,
+    canonical_value,
     member_rank,
     normalize_members,
     parse_members,
+    selectable_columns,
 )
 from just_dna_format.pgx import DiplotypeRow
 from just_dna_format.spec import VariantRow
+from just_dna_format.spelling import COMPARISON_KEYS
 from pydantic import ValidationError
 
 
@@ -112,11 +117,113 @@ def test_member_order_and_condition_order_do_not_change_the_key() -> None:
     assert a == b
 
 
-def test_the_row_key_is_members_trait_sex_and_drug_and_the_cell_stays_verbatim() -> None:
+# RM543 (D5): anything keyed is normalized before it is compared or hashed. Each pair is one value
+# spelled two ways; the old `normalize_members` kept the spelling, so every pair below was two keys.
+_TWO_SPELLINGS = [
+    ("variants[genotype=G/A]", "variants[genotype=A/G]"),
+    ("variants[genotype=a/g]", "variants[genotype=A/G]"),
+    ("variants[rsid=RS123]", "variants[rsid=rs123]"),
+    ("variants[variant_key=RS123]", "variants[variant_key=rs123]"),
+    ("variants[weight=0.50]", "variants[weight=0.5]"),
+    ("variants[weight=1]", "variants[weight=1.0]"),
+    ("variants[clinvar=TRUE]", "variants[clinvar=true]"),
+    ("variants[gene=apoe]", "variants[gene=APOE]"),
+    ("variants[chrom=chr12]", "variants[chrom=12]"),
+    (
+        "allele_function[gene=CYP2C19, function_status=no-function]",
+        "allele_function[gene=CYP2C19, function_status=no_function]",
+    ),
+    ("allele_function[gene=CYP2D6, activity_value=0.50]", "allele_function[gene=CYP2D6, activity_value=0.5]"),
+    (
+        "diplotypes[gene=TPMT, haplotype_a=*3A, haplotype_b=*1]",
+        "diplotypes[gene=TPMT, haplotype_a=*1, haplotype_b=*3A]",
+    ),
+]
+
+
+@pytest.mark.parametrize(("one", "other"), _TWO_SPELLINGS)
+def test_two_spellings_of_one_value_are_one_key(one: str, other: str) -> None:
+    assert normalize_members(one) == normalize_members(other)
+
+
+@pytest.mark.parametrize(("one", "other"), _TWO_SPELLINGS)
+def test_two_spellings_in_one_cell_are_one_member_named_twice(one: str, other: str) -> None:
+    with pytest.raises(MetaSelectorError, match="names one member twice"):
+        parse_members(f"{one} & {other}")
+
+
+@pytest.mark.parametrize(("one", "other"), _TWO_SPELLINGS)
+def test_the_key_is_a_fixed_point(one: str, other: str) -> None:
+    key = normalize_members(one)
+    assert normalize_members(key) == key
+
+
+def test_a_phased_genotype_keeps_its_order() -> None:
+    # P7 pins the authored order of a phased call: `A|G` and `G|A` are two claims, so two keys.
+    assert normalize_members("variants[genotype=A|G]") != normalize_members("variants[genotype=G|A]")
+    assert normalize_members("variants[genotype=a|g]") == normalize_members("variants[genotype=A|G]")
+
+
+def test_a_value_the_column_refuses_stays_as_written() -> None:
+    # Not a new refusal: the matcher's matches-nothing finding still names it as the author wrote it.
+    assert canonical_value("variants", "weight", "heavy") == "heavy"
+    assert canonical_value("variants", "rsid", "rsX1") == "rsX1"
+
+
+def test_the_authored_cell_stays_verbatim_beside_the_canonical_key() -> None:
+    row = _row(members="variants[weight=0.50, genotype=G/A]", tier="A")
+    assert row.members == "variants[weight=0.50, genotype=G/A]"
+    assert row.members_key == "variants[genotype=A/G, weight=0.5]"
+
+
+#: The selectable columns a key compares as written, each with why. Every other selectable column has a
+#: canonical shape that two spellings below must meet in; a new column lands in one or the other.
+_VERBATIM: dict[str, str] = {
+    "free text": "a sentence, a name or an identifier whose grammar has no second spelling",
+}
+
+
+def _second_spelling(table: str, column: str) -> tuple[str, str] | None:
+    """Two spellings of one value of `table.column`, from the column's own rule, or `None` for none."""
+    model = META_MEMBER_TABLES[table]
+    vocab = field_vocabularies(model).get(column)
+    if vocab and vocab.get("closed"):
+        member = next((m for m in sorted(vocab["options"]) if "_" in m), None)
+        return (member.replace("_", "-"), member) if member else None
+    if column in COMPARISON_KEYS:
+        return ("chr12", "12") if column == "chrom" else ("abc1", "ABC1")
+    if column in {"rsid", "variant_key"}:
+        return ("RS1", "rs1")
+    if column in case_insensitive_allele_fields(model):
+        return ("g/a", "A/G") if column == "genotype" else ("a", "A")
+    annotation = str(model.model_fields[column].annotation)
+    if "float" in annotation:
+        return ("1", "1.00")
+    if "bool" in annotation:
+        return ("TRUE", "true")
+    if "int" in annotation:
+        return ("07", "7")
+    return None
+
+
+@pytest.mark.parametrize(
+    ("table", "column"), [(t, c) for t in sorted(META_MEMBER_TABLES) for c in sorted(selectable_columns(t))]
+)
+def test_every_selectable_column_with_a_second_spelling_keys_it_once(table: str, column: str) -> None:
+    pair = _second_spelling(table, column)
+    if pair is None:
+        annotation = str(META_MEMBER_TABLES[table].model_fields[column].annotation)
+        assert "str" in annotation, f"{table}.{column} ({annotation}) has no canonical shape: {_VERBATIM}"
+        return
+    one, other = pair
+    assert canonical_value(table, column, one) == canonical_value(table, column, other), (table, column, pair)
+
+
+def test_the_row_key_includes_phenotype_and_the_cell_stays_verbatim() -> None:
     row = _row(members="variants[genotype=C/T, variant_key=rs1]", tier="A")
     assert row.members == "variants[genotype=C/T, variant_key=rs1]"
     assert row.members_key == normalize_members(row.members)
-    assert MetaRow._KEY_FIELDS == ("members_key", "trait_efo_id", "sex", "drug")
+    assert MetaRow._KEY_FIELDS == ("members_key", "trait_efo_id", "sex", "drug", "phenotype")
 
 
 def test_drug_is_free_text_as_on_diplotypes() -> None:
@@ -233,3 +340,96 @@ def test_a_concrete_member_is_the_full_key_of_the_row_it_matches() -> None:
     with_trait = {**target, "trait_efo_id": "EFO_1"}
     assert member_rank(member, target)[0] == 3
     assert member_rank(member, with_trait)[0] == 1
+
+
+_SCORED_MEMBER = "model_terms[model=IrisPlex]"
+
+
+def test_scored_member_names_one_model_without_entering_expansion() -> None:
+    (member,) = parse_members(_SCORED_MEMBER)
+    assert member.table not in META_MEMBER_TABLES
+    assert selectable_columns(member.table) == {"model"}
+    assert member.key() == normalize_members(_SCORED_MEMBER) == "model_terms[model=irisplex]"
+    assert allele_bearing(member) is False
+    with pytest.raises(ValueError, match="has no precedence rank"):
+        member_rank(member, {})
+
+
+@pytest.mark.parametrize("condition", ["phenotype=blue", "rsid=rs12913832", "model=IrisPlex, phenotype=blue"])
+def test_only_the_outcome_row_picks_the_class(condition: str) -> None:
+    with pytest.raises(MetaSelectorError, match="outcome row's own phenotype cell picks the class"):
+        parse_members(f"model_terms[{condition}]")
+
+
+@pytest.mark.parametrize(
+    ("cells", "phrase"),
+    [
+        ({"members": _SCORED_MEMBER, "conclusion": "blue"}, "model_terms member requires link"),
+        ({"link": "identity", "members": "variants[rsid=rs1]"}, "link requires a model_terms member"),
+        ({"link": "identity"}, "link requires a model_terms member"),
+        ({"link": "identity", "members": _SCORED_MEMBER + " & variants[rsid=rs1]"}, "only member"),
+        ({"link": "multinomial_logit", "members": _SCORED_MEMBER}, "multinomial_logit requires phenotype"),
+        (
+            {"link": "identity", "members": _SCORED_MEMBER, "versus": "brown"},
+            "versus requires multinomial_logit",
+        ),
+        (
+            {"link": "multinomial_logit", "members": _SCORED_MEMBER, "phenotype": "Blue", "versus": "blue"},
+            "versus names the row's own phenotype",
+        ),
+        (
+            {
+                "link": "multinomial_logit",
+                "members": _SCORED_MEMBER,
+                "phenotype": "blue",
+                "weight_coverage_floor": "0.5",
+            },
+            "every term is needed",
+        ),
+        *[
+            ({"link": "identity", "members": _SCORED_MEMBER, col: val}, f"scored row cannot state {col}")
+            for col, val in (("direction", "risk"), ("conclusion", "Blue"), ("negatives", "Brown"))
+        ],
+        *[
+            ({"members": "variants[rsid=rs1]", "tier": "A", col: val}, f"{col} requires link")
+            for col, val in (("versus", "blue"), ("weight_coverage_floor", "0"), ("training_ancestry", "EUR"))
+        ],
+        *[
+            ({"members": _SCORED_MEMBER, "link": link}, "one softmax or independent binary probabilities")
+            for link in ("logit", "logistic", "multinomial logistic", "multinomiallogit")
+        ],
+        (
+            {"link": "identity", "members": _SCORED_MEMBER, "training_ancestry": "FIN"},
+            "training_ancestry must be one of",
+        ),
+    ],
+)
+def test_scored_row_refuses_inconsistent_statement(cells: dict[str, str], phrase: str) -> None:
+    with pytest.raises(ValidationError, match=phrase):
+        MetaRow.model_validate(cells)
+
+
+@pytest.mark.parametrize("bad_id", ["blue", "HP:1;OBA:2", "HP:1,OBA:2", "HP:1|OBA:2"])
+def test_phenotype_id_names_one_class(bad_id: str) -> None:
+    with pytest.raises(ValidationError, match="one ontology CURIE"):
+        _row(members="variants[rsid=rs1]", tier="A", phenotype="Blue", phenotype_id=bad_id)
+
+
+@pytest.mark.parametrize("curie", ["HP:0000635", "OBA:1", "efo_1"])
+def test_a_class_and_its_ontology_are_kept_as_authored(curie: str) -> None:
+    row = _row(members="variants[rsid=rs1]", tier="A", phenotype="Blue", phenotype_id=curie)
+    assert (row.phenotype, row.phenotype_id) == ("Blue", curie)
+    with pytest.raises(ValidationError, match="phenotype is empty"):
+        _row(members=row.members, tier="A", phenotype_id=curie)
+
+
+def test_training_ancestry_is_a_canonical_set_only_on_the_outcome() -> None:
+    row = _row(
+        members=_SCORED_MEMBER, link="multinomial-logit", phenotype="blue", training_ancestry="EUR;AFR;EUR"
+    )
+    assert row.training_ancestry == ["AFR", "EUR"]
+    assert row.link == "multinomial_logit"
+    assert row.weight_coverage_floor is None
+    assert _row(members=_SCORED_MEMBER, link="identity", training_ancestry="multi").training_ancestry == [
+        "multi"
+    ]

@@ -10,7 +10,7 @@ Work runs in Claude Code sessions, each holding one seat for its whole run, on t
 2026-11-03. [seats/README.md](seats/README.md) lists the four with their primings. For a release:
 
 - the **pm** sizes each minor and major scope: what goes in, its plan and its proposals
-  ([ROADMAP_0_12.md](ROADMAP_0_12.md), [ROADMAP_1_0.md](ROADMAP_1_0.md), `proposals/`). It writes no code;
+  ([ROADMAP_0_13.md](ROADMAP_0_13.md), [ROADMAP_1_0.md](ROADMAP_1_0.md), `proposals/`). It writes no code;
 - the **lead** executes what the pm settled, working with the maintainer: each `RMn` in a worktree of its
   own, a minor's scope on that minor's branch, everything else on `main`. It merges, prepares a cut
   whole, and tags it once the maintainer has published (publishing stays theirs);
@@ -126,10 +126,13 @@ reported, never asked about, and they never freeze scope.
 2. **Proposal**: a plan with detailed implementation notes per item and every decision already made,
    so the build can run without asking.
 3. **Branch**, then **batch implementation**, mostly unattended.
+   Before merging a change to the format's keys, models or parquets, `uv run python .claude/compare-builds.py
+   BEFORE_WT AFTER_WT OUT` names what moved in every reference example's manifest and parquets (about 20 s); the item's
+   note states that, never `content_signature` alone (desk #831: RM543's note missed three modules).
 4. **Second pass**: items that emerge during implementation join the same release automatically,
    unless they need a major.
 5. **Review wave and dogfooding wave.** What they find becomes new items, interviewed on their
-   decisions and implemented. Repeat until the pm finds no new blocker (below), **at most twice**. The triage seat
+   decisions and implemented. Repeat until the pm finds no new blocker (below), **at most twice**. The correspondence seat
    monitors the branch meanwhile and processes whatever arrived during the build.
    - **At most two review rounds per minor** (the maintainer, 2026-11-26, after 0.9's trial of the rule: "iterative
      release audits aren't really productive. Stalling is real, and the result is 10 patches after that anyway. I
@@ -202,6 +205,8 @@ reported, never asked about, and they never freeze scope.
    link that moved. Every sentence a person writes is left marked with an HTML comment reading
    `cut-release: fill`, and `check` lists them. `schema/tests/test_cut_release.py` fails while one is left. It never writes the
    release or derivation record, which are measured.
+   `coverage VERSION` lists each CHANGELOG entry headed `for X.Y` that the release's INTEGRATION file neither names
+   nor exempts with `<!-- no-integration: KEY: reason -->`; run it before the note is called finished.
    - **A minor absorbs what lands while its cut is open, and waits only for minor-sized fixes in progress** (the
      maintainer, 2026-12-04, at the 0.10.0 re-cut): "Rule is: if a minor sized fix lands or is inprogress during
      minor cut open, minor absorbs it (due to cost of minor), patches can land separately, but if also landed during
@@ -214,13 +219,23 @@ reported, never asked about, and they never freeze scope.
     all missing hours after the publish). Once the maintainer has published, the lead does all three
     without asking (`python3 .claude/cut-release.py notes X.Y.Z` writes the notes skeleton and prints the
     tag and release commands):
-    - **The tag**: `vX.Y.Z` on the cut commit on `main`, annotated, naming each package's version
+    - **The tag**: `vX.Y.Z` on the commit on `main` that brought the cut in, never a later head. Where the files were
+      built on the cut's branch, its package sources are theirs: `git diff --quiet BUILT TAGGED -- schema compiler enricher
+      ':(exclude)*/tests/*'` exits 0. Annotated, naming each package's version
       (`just-dna-format 0.8.0, just-dna-compiler 0.8.0, just-dna-enricher 0.8.0`), and pushed.
     - **The GitHub release** on that tag (`gh release create vX.Y.Z --title "X.Y.Z — <one line>"
       --notes-file …`). The lead writes the notes: what the release lets a module or a consumer do, in plain
       words; what a consumer must do at the boundary (pins, caches, re-derivation, which digests move); a
       pointer to the INTEGRATION file and the CHANGELOG; the known issues. Every claim is checked against
       the code, not copied from an entry's title. The 0.7.0 release is the model.
+    - **Around them** (2026-12-16; each was done by hand at 0.11.0 but the last CI read). Before the tag: the index serves
+      the version for every package that moved, and its files are the tested ones by SHA-256. After the docs refresh: the
+      schema tests with `JUST_DNA_REQUIRE_TAGS=1`, and a green CI run on `main` at a commit that holds the refresh (a
+      later run answers the same question, so nobody holds a push). Last: the pm told, the announcement posted, the
+      release's desk questions marked, the cut's worktrees unlocked, the lead's notes at the present.
+    - **The same steps, one row each**, are `.claude/molecules/after-publish.formula.toml`, readable top to bottom or poured
+      as a beads run that a fresh session can pick up (its README, beside it, says how). A pilot: its first run is
+      the first patch after 0.12.0. This page is the authority.
     - **The docs refresh**, by a subagent on a branch off `main`, merged by the lead. The previous release's
       INTEGRATION file has already moved to `docs/history/` at step 8 (since the 0.10.0 cut); the refresh
       sets the live note's status line to published, with the tag, and refreshes every live sentence about the present (the current release, the current upgrade note, the

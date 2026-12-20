@@ -300,6 +300,15 @@ def _forward_ensembl(tmp_path: Path) -> dict[str, set[Spelling]]:
     return {rsid: _per_alt(loci[rsid]) for rsid in GENOTYPES}
 
 
+def _ensembl_window(tmp_path: Path) -> dict[str, set[Spelling]]:
+    found = {}
+    for rsid in GENOTYPES:
+        (locus,) = _padded_loci(SPLIT)[rsid]
+        result = resolver.variants_in_region(SPLIT, locus["chrom"], locus["start"], locus["start"])
+        found[rsid] = {(r.chrom, r.start, r.ref, r.alt) for r in result.rows if r.id == rsid}
+    return found
+
+
 def _forward_clinvar(tmp_path: Path) -> dict[str, set[Spelling]]:
     con = clinvar._connect(_clinvar_shaped(tmp_path))
     try:
@@ -382,6 +391,7 @@ def _forward_gnomad(tmp_path: Path) -> dict[str, set[Spelling]]:
 #: so it is held to the spellings whose ref no other rsID at the site carries).
 READERS: dict[str, Callable[[Path], dict[str, set[Spelling]]]] = {
     "resolver._lookup_positions_by_rsid": _forward_ensembl,
+    "resolver.variants_in_region": _ensembl_window,
     "clinvar._lookup_positions_by_rsid": _forward_clinvar,
     "ensembl._loci_from_rest": _forward_rest,
     "gnomad._loci_from_variant_ids": _forward_gnomad,

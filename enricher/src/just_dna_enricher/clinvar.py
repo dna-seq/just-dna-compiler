@@ -122,7 +122,7 @@ def _lookup_loci(
     positions: list[tuple[str | None, int | None, str | None, str | None]],
     candidate_loci: dict[tuple, dict[str, list[LocusSpelling]]] | None = None,
 ) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]]:
-    """`lookup_loci`, plus each reverse candidate's alleles into `candidate_loci`: `resolver._lookup_loci`'s twin (RM438)."""
+    """`lookup_loci`, plus each reverse candidate's alleles into `candidate_loci`: `resolver.lookup_loci_with_candidates`'s twin (RM438)."""
     with reading_snapshot("clinvar", ClinVarReferenceUnavailable), _connect(reference) as con:
         return _loci_over(con, rsids, positions, candidate_loci)
 
@@ -361,19 +361,39 @@ def citations_for(reference: Path, variation_ids: list[str]) -> dict[str, list[s
 
     Ordered by pmid so a re-draft emits the same rows in the same order (Principle 7).
     """
+    found: dict[str, list[str]] = defaultdict(list)
+    for variation_id, pmid, _ in _citation_rows(reference, variation_ids, with_method=False):
+        found[str(variation_id)].append(str(pmid))
+    return dict(found)
+
+
+def assertion_method_for(reference: Path, variation_ids: list[str]) -> dict[str, dict[str, str | None]]:
+    """Look up the VCV role of each published PMID. Older tables leave every role unanswered."""
+    found: dict[str, dict[str, str | None]] = defaultdict(dict)
+    for variation_id, pmid, role in _citation_rows(reference, variation_ids, with_method=True):
+        found[str(variation_id)][str(pmid)] = role
+    return dict(found)
+
+
+def _citation_rows(
+    reference: Path, variation_ids: list[str], *, with_method: bool
+) -> list[tuple[str, str, str | None]]:
     parquet = Path(reference) / CITATIONS_DIRNAME / "citations.parquet"
     if not variation_ids or not readable_file(parquet, ClinVarReferenceError):
-        return {}
+        return []
     wanted = lane_compare("clinvar", "citations", "variation_id").parameter(variation_ids)
     if not wanted:
-        return {}
+        return []
     pattern = str(parquet).replace("'", "''")
     con = duckdb.connect(":memory:")
     try:
+        role = "NULL"
+        if with_method and "assertion_method" in con.read_parquet(str(parquet)).columns:
+            role = "assertion_method"
         placeholders = ", ".join("?" for _ in wanted)
-        rows = con.execute(
+        return con.execute(
             f"""
-            SELECT variation_id, pmid FROM read_parquet('{pattern}')
+            SELECT variation_id, pmid, {role} FROM read_parquet('{pattern}')
             WHERE variation_id IN ({placeholders})
             ORDER BY variation_id, pmid
             """,
@@ -381,10 +401,6 @@ def citations_for(reference: Path, variation_ids: list[str]) -> dict[str, list[s
         ).fetchall()
     finally:
         con.close()
-    found: dict[str, list[str]] = defaultdict(list)
-    for variation_id, pmid in rows:
-        found[str(variation_id)].append(str(pmid))
-    return dict(found)
 
 
 def _citation_breadth(reference: Path, pmids: Collection[str]) -> dict[str, int]:
@@ -392,10 +408,12 @@ def _citation_breadth(reference: Path, pmids: Collection[str]) -> dict[str, int]
 
     The drafter's measure of how specific a paper is. A classification framework is cited by the
     submitter of every variant it was used on (ACMG/AMP 2015, `25741868`, is linked to 900,244
-    variations in `clinvar_2026-11-15`), while a study of a variant is linked to a handful, and the
-    table carries no citation type to tell the two apart (`var_citations.txt` has none). A count is
-    evidence about the paper, never a verdict: the drafter orders by it and reports it, and drops
-    nothing for it. `{}` when the table is absent or nothing was asked, as `citations_for`.
+    variations in `clinvar_2026-11-15`), while a study of a variant is linked to a handful, and
+    `var_citations.txt` carries no citation type to tell the two apart. Since RM495 a table built with
+    ClinVar's VCV XML carries `assertion_method`, ClinVar's own per-link word, which the drafter reads
+    first (`assertion_method_for`); this count still covers a table built without the XML, and the links
+    whose role the XML leaves unanswered. A count is evidence about the paper, never a verdict: the
+    drafter orders by it and reports it, and drops nothing for it. `{}` when the table is absent or nothing was asked, as `citations_for`.
     """
     parquet = Path(reference) / CITATIONS_DIRNAME / "citations.parquet"
     wanted = sorted(set(pmids))

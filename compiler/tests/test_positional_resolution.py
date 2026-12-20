@@ -32,6 +32,7 @@ import polars as pl
 import pytest
 from just_dna_compiler.compiler import (
     _POSITIONAL_TABLE_KINDS,
+    _TABLE_KINDS,
     compile_module,
     content_signature,
     reverse_module,
@@ -766,12 +767,13 @@ def test_a_haplotype_row_is_refused_before_anything_is_filled(tmp_path: Path) ->
 # ── the set itself ───────────────────────────────────────────────────────────────────────────────
 
 
-def test_the_positional_set_is_exactly_the_three_tables_lane_a_covers() -> None:
+def test_the_positional_set_includes_scoring_loci() -> None:
     """Derived from the models — a table is positional exactly when it declares both `chrom` and
-    `start` — and deliberately still three. Adding `repeat_alleles`/`copynumbers` is 0.7 work gated on
+    `start` — including scoring loci since 0.12. Adding `repeat_alleles`/`copynumbers` is 0.7 work gated on
     a real caller VCF, not something this fill should acquire by accident."""
-    assert {csv_name for csv_name, _model in _POSITIONAL_TABLE_KINDS} == {
-        "heteroplasmy.csv",
-        "haplotypes.csv",
-        "pharm_variants.csv",
+    positional = {csv_name for csv_name, _model in _POSITIONAL_TABLE_KINDS}
+    assert positional == {
+        csv_name for csv_name, _, model in _TABLE_KINDS if {"chrom", "start"} <= model.model_fields.keys()
     }
+    assert "model_terms.csv" in positional
+    assert positional.isdisjoint({"repeat_alleles.csv", "copynumbers.csv"})

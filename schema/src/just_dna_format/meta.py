@@ -34,9 +34,12 @@ from just_dna_format.base import (
     stamped_identity_field,
     vocabulary,
 )
+from just_dna_format.keys import CURIE_PATTERN, cell_key, render
+from just_dna_format.pgs import VALID_TRAINING_ANCESTRY
 from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, PharmVariantRow
+from just_dna_format.scoring import VALID_LINKS, ModelTermRow, validate_link, validate_unit_double
 from just_dna_format.spec import CitationPair, VariantRow, validate_pmid_cell
-from just_dna_format.vocab import MULTI_SEP, check_vocab
+from just_dna_format.vocab import MULTI_SEP, check_vocab, match_vocab
 
 #: The single-statement tables a member may name, in the order the compiler expands and sorts them.
 #: The pm seat's setting (2026-11-04): the tables that carry a finding, plus `allele_function.csv` as
@@ -48,6 +51,10 @@ META_MEMBER_TABLES: dict[str, type[AuthoredModel]] = {
     "pharm_variants": PharmVariantRow,
     "allele_function": AlleleFunctionRow,
 }
+
+#: A scored member binds a model handle. Only the existential tables above enter expansion.
+MODEL_TERMS_MEMBER_TABLE = "model_terms"
+_MEMBER_MODELS = {**META_MEMBER_TABLES, MODEL_TERMS_MEMBER_TABLE: ModelTermRow}
 
 #: The member tables that carry a `variant_key`, so `table[variant_key=…]` alone is a **locus-level**
 #: member. A locus member ranks below a concrete row key and above any other selector.
@@ -87,9 +94,55 @@ class MetaMember(NamedTuple):
         return frozenset(column for column, _value in self.conditions)
 
     def canonical(self) -> str:
-        """The member with its conditions sorted by column — one spelling per member, for the key."""
+        """The member with its conditions sorted by column, values as authored — the text a message quotes."""
         inner = ", ".join(f"{column}={value}" for column, value in sorted(self.conditions))
         return f"{self.table}[{inner}]"
+
+    def as_stored(self) -> "MetaMember":
+        """The member with every value in its column's canonical shape (RM543, D5), in authored order.
+
+        What the matcher compares against stored rows, each stored cell through the same `canonical_value`. A
+        diplotype pair is not reordered here: `DiplotypeRow` orders its pair on the raw names, and a fold of case
+        can reverse that order (`Z1` sorts before `a2`, `z1` after), so the matcher tries the pair both ways
+        (`swapped`) rather than guess which way the row stored it.
+        """
+        return MetaMember(
+            self.table,
+            tuple((column, canonical_value(self.table, column, value)) for column, value in self.conditions),
+        )
+
+    def swapped(self) -> "MetaMember | None":
+        """A diplotype member naming both halves, with the halves exchanged; `None` for any other member."""
+        conditions = dict(self.conditions)
+        a, b = conditions.get("haplotype_a"), conditions.get("haplotype_b")
+        if self.table != "diplotypes" or a is None or b is None:
+            return None
+        conditions["haplotype_a"], conditions["haplotype_b"] = b, a
+        return MetaMember(
+            self.table, tuple((column, conditions[column]) for column, _value in self.conditions)
+        )
+
+    def key(self) -> str:
+        """The member's part of `members_key`: `as_stored()`, a diplotype pair in canonical order, conditions sorted.
+
+        A pair is one pair whichever half is written first, so its key orders the canonical names."""
+        stored = self.as_stored()
+        other = stored.swapped()
+        if other is not None and other.canonical() < stored.canonical():
+            stored = other
+        return stored.canonical()
+
+
+def canonical_value(table: str, column: str, value: str) -> str:
+    """`value` of `table.column` in the one shape every spelling of it shares (RM543, D5), as text.
+
+    `keys.cell_key` decides the shape by the column's own rule (a closed vocabulary's declared member,
+    a compared kind through its comparison, an rsID lower-cased, an allele cell upper-cased with an
+    unphased genotype's alleles sorted, a number or boolean by the field's type); this writes it once
+    for `members_key`. A value the column would refuse stays as written (stripped), so the matcher's
+    matches-nothing finding still names it.
+    """
+    return render(cell_key(_MEMBER_MODELS[table], column, value))
 
 
 def selectable_columns(table: str) -> frozenset[str]:
@@ -98,7 +151,10 @@ def selectable_columns(table: str) -> frozenset[str]:
     `variant_key` is compiler-stamped on every table that carries it, so an authored-only roster would
     refuse the canonical locus member `variants[variant_key=…]`. It is the one stamped column admitted;
     the rest (`authored_ident`, the expansion marker) describe what the compiler did, not the row.
+    A scored member selects only the local model handle.
     """
+    if table == MODEL_TERMS_MEMBER_TABLE:
+        return frozenset({"model"})
     model = META_MEMBER_TABLES[table]
     columns = set(authored_field_names(model))
     if "variant_key" in model.model_fields:
@@ -187,6 +243,11 @@ def _parse_condition(table: str, member_text: str, condition: str) -> tuple[str,
     if not value:
         raise MetaSelectorError(f"member {member_text!r}: {condition!r} has an empty value")
     if column not in selectable_columns(table):
+        if table == MODEL_TERMS_MEMBER_TABLE:
+            raise MetaSelectorError(
+                f"member {member_text!r}: only model is selectable. The outcome row's own phenotype cell "
+                "picks the class, never a member condition."
+            )
         raise MetaSelectorError(
             f"member {member_text!r}: {table}.csv has no column {column!r}. Selectable: "
             f"{sorted(selectable_columns(table))}"
@@ -207,10 +268,10 @@ def _parse_member(text: str) -> MetaMember:
             f"member {stripped!r}: selectors over studies.csv are out of bounds — a study row is evidence "
             f"for a statement, not a statement. Cite it with this row's `pmid`"
         )
-    if table not in META_MEMBER_TABLES:
+    if table not in _MEMBER_MODELS:
         raise MetaSelectorError(
-            f"member {stripped!r}: {table!r} is not a member table. A member names a row of one of "
-            f"{sorted(META_MEMBER_TABLES)}"
+            f"member {stripped!r}: {table!r} is not a member table. Select from a single-statement "
+            f"table or bind a score with {MODEL_TERMS_MEMBER_TABLE}[model=…]."
         )
     if not inner.strip():
         raise MetaSelectorError(f"member {stripped!r} names no condition")
@@ -245,7 +306,7 @@ def parse_members(cell: str) -> list[MetaMember]:
             f"checked"
         )
     members = [_parse_member(part) for part in _split_depth0(cell)]
-    canon = [member.canonical() for member in members]
+    canon = [member.key() for member in members]
     if len(set(canon)) != len(canon):
         raise MetaSelectorError(f"members {cell!r} names one member twice")
     return members
@@ -263,11 +324,17 @@ def split_members(cell: str) -> list[str]:
 def normalize_members(cell: str) -> str:
     """The row key's member half: members sorted, conditions sorted within each, joined by ` & `.
 
-    `A & B` and `B & A` are one key, as are `[gene=X, allele=Y]` and `[allele=Y, gene=X]`. The authored
-    cell is kept verbatim on the row (P7: `reverse` writes back what the author wrote); this is a stamped
-    column beside it.
+    `A & B` and `B & A` are one key, as are `[gene=X, allele=Y]` and `[allele=Y, gene=X]`, and since
+    RM543 (D5) so are two spellings of one value (`genotype=G/A` and `A/G`, `rsid=RS123` and `rs123`,
+    `weight=0.50` and `0.5`): each value is in its column's canonical shape (`MetaMember.key`). The
+    authored cell is kept verbatim on the row (P7: `reverse` writes back what the author wrote); this is
+    a stamped column beside it.
     """
-    return " & ".join(sorted(member.canonical() for member in parse_members(cell)))
+    return _members_key(parse_members(cell))
+
+
+def _members_key(members: list[MetaMember]) -> str:
+    return " & ".join(sorted(member.key() for member in members))
 
 
 def allele_bearing(member: MetaMember) -> bool | None:
@@ -300,6 +367,8 @@ def member_rank(member: MetaMember, target: Mapping[str, Any]) -> tuple[int, int
     which is the maintainer's order: a concrete key, then a locus, then more conditions, then fewer.
     Equal ranks are incomparable, never ordered by anything else.
     """
+    if member.table == MODEL_TERMS_MEMBER_TABLE:
+        raise ValueError("a scored model_terms member has no precedence rank")
     model = META_MEMBER_TABLES[member.table]
     key_fields: tuple[str, ...] = model._KEY_FIELDS  # type: ignore[attr-defined]
     filled = {name for name in key_fields if target.get(name) is not None}
@@ -315,7 +384,7 @@ class MetaRow(CitationPair, AuthoredModel):
     """One row of `meta.csv`: a composite statement mapped to a finding and/or per-locus facts.
 
     The key is the normalized member set plus `trait_efo_id` plus `sex` (§3 item 4) plus `drug` (the
-    lead, 2026-11-04), so `A & B` and `B & A` are one key, refused as a duplicate, while a `male` row and
+    lead, 2026-11-04) plus the outcome `phenotype` where stated (D11), so `A & B` and `B & A` are one key, refused as a duplicate, while a `male` row and
     a `female` row for one member set are two statements, and so are an azathioprine row and a
     mercaptopurine row for one TPMT × NUDT15 phenotype pair (CPIC states one recommendation per
     thiopurine).
@@ -324,7 +393,9 @@ class MetaRow(CitationPair, AuthoredModel):
     validators).
     """
 
-    _KEY_FIELDS: ClassVar[tuple[str, ...]] = ("members_key", "trait_efo_id", "sex", "drug")
+    _KEY_FIELDS: ClassVar[tuple[str, ...]] = ("members_key", "trait_efo_id", "sex", "drug", "phenotype")
+    #: Existing meta keys have four cells, including any empty trait, sex and drug slots (D11).
+    _KEY_OMIT_WHEN_ABSENT: ClassVar[tuple[str, ...]] = ("phenotype",)
     #: A column meaningless without a companion (RM366, `base.Companion`), new in 0.8. The converse is
     #: not a rule: a trait with no role is an effect.
     #:
@@ -333,6 +404,7 @@ class MetaRow(CitationPair, AuthoredModel):
     #: meta expansion), so a row stating only the confidence combines with another row's age, and it
     #: is one of `REQUIRED_ANY_OF`'s groups on its own — refusing it would make that group unsatisfiable.
     _PAIRED_FIELDS: ClassVar[tuple[Companion, ...]] = (
+        Companion("phenotype_id", ("phenotype",), "name the outcome class that this ontology id identifies"),
         Companion(
             "trait_role",
             ("trait_efo_id",),
@@ -345,7 +417,7 @@ class MetaRow(CitationPair, AuthoredModel):
     #: `VariantRow` rsid-or-coordinate precedent); `conclusion` first, the one a stub offers.
     REQUIRED_ANY_OF: ClassVar[tuple[frozenset[str], ...]] = tuple(
         frozenset({name})
-        for name in sorted((*META_FINDING_COLUMNS, *META_FACT_COLUMNS), key=lambda n: n != "conclusion")
+        for name in dict.fromkeys(("conclusion", "link", *META_FINDING_COLUMNS, *META_FACT_COLUMNS))
     )
 
     members: str = Field(
@@ -354,7 +426,8 @@ class MetaRow(CitationPair, AuthoredModel):
             "The composite statement: one or more members joined by `&`, each `table[column=value, …]` "
             "over variants, diplotypes, pharm_variants or allele_function. Conditions are AND-ed; on a "
             "list column such as `flags`, `=` means contains. Inside a combination a member is "
-            "existential (any row it matches). A value may not contain `[`, `]`, `,` or `=`."
+            "existential (any row it matches). A value may not contain `[`, `]`, `,` or `=`. "
+            "A scored row binds one model with `model_terms[model=X]` and states its link."
         ),
     )
     members_key: str | None = stamped_identity_field(
@@ -459,6 +532,68 @@ class MetaRow(CitationPair, AuthoredModel):
         ),
     )
 
+    phenotype: str | None = Field(
+        default=None,
+        json_schema_extra=since("0.12.0"),
+        pattern=r"\S",
+        description="Outcome class label, kept verbatim. Part of the row key where stated.",
+    )
+    phenotype_id: str | None = Field(
+        default=None,
+        json_schema_extra=since("0.12.0"),
+        description="One ontology CURIE identifying the class named by phenotype.",
+    )
+    link: str | None = Field(
+        default=None,
+        json_schema_extra={**vocabulary("link", VALID_LINKS), **since("0.12.0")},
+        description="How the consumer maps the model's linear predictors to outcomes.",
+    )
+    versus: str | None = Field(
+        default=None,
+        json_schema_extra=since("0.12.0"),
+        pattern=r"\S",
+        description="Reference class label for this multinomial_logit equation. Empty on the reference class.",
+    )
+    training_ancestry: list[str] | None = Field(
+        default=None,
+        json_schema_extra={**vocabulary("training_ancestry", VALID_TRAINING_ANCESTRY), **since("0.12.0")},
+        description="Superpopulations used in training, or multi. Stored sorted and unique.",
+    )
+    weight_coverage_floor: float | None = Field(
+        default=None,
+        json_schema_extra=since("0.12.0"),
+        description="Minimum matched share of total absolute model weight, excluding the constant. "
+        "Empty means 1.0. A multinomial_logit prediction needs every term.",
+    )
+
+    _link = field_validator("link")(validate_link)
+    _floor = field_validator("weight_coverage_floor")(validate_unit_double)
+
+    @field_validator("phenotype_id")
+    @classmethod
+    def _phenotype_id(cls, value: str | None) -> str | None:
+        if value is not None and (not CURIE_PATTERN.fullmatch(value) or MULTI_SEP.search(value)):
+            raise ValueError("phenotype_id must be one ontology CURIE, e.g. HP:0000635")
+        return value
+
+    @field_validator("training_ancestry")
+    @classmethod
+    def _training_ancestry(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        return sorted(
+            {check_vocab(token, VALID_TRAINING_ANCESTRY, "training_ancestry") or token for token in value}
+        )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _require_scored_member(cls, data: object) -> object:
+        if isinstance(data, Mapping) and not data.get("members"):
+            link = data.get("link")
+            if isinstance(link, str) and match_vocab(link, VALID_LINKS) is not None:
+                raise ValueError("link requires a model_terms member")
+        return data
+
     @field_validator("members")
     @classmethod
     def _validate_members(cls, v: str) -> str:
@@ -475,9 +610,9 @@ class MetaRow(CitationPair, AuthoredModel):
     def _validate_sex(cls, v: str | None) -> str | None:
         return check_vocab(v, VALID_SEXES, "sex")
 
-    @field_validator("flags", mode="before")
+    @field_validator("flags", "training_ancestry", mode="before")
     @classmethod
-    def _split_flags(cls, v: object) -> object:
+    def _split_list_cell(cls, v: object) -> object:
         # `VariantRow.flags`' rule: a CSV cell arrives as a string and splits on the shared separator.
         if isinstance(v, str):
             tags = [t.strip() for t in MULTI_SEP.split(v) if t.strip()]
@@ -494,7 +629,36 @@ class MetaRow(CitationPair, AuthoredModel):
     @model_validator(mode="after")
     def _validate_statement(self) -> "MetaRow":
         # `members` failed its own validator if it did not parse, so this runs on a parseable cell.
-        self.members_key = normalize_members(self.members)
+        members = parse_members(self.members)
+        self.members_key = _members_key(members)
+        has_model = any(member.table == MODEL_TERMS_MEMBER_TABLE for member in members)
+        if has_model and self.link is None:
+            raise ValueError("a model_terms member requires link")
+        if self.link is not None:
+            if not has_model:
+                raise ValueError("link requires a model_terms member")
+            if len(members) != 1:
+                raise ValueError("model_terms must be the row's only member")
+            for name in META_FINDING_COLUMNS:
+                if getattr(self, name) is not None:
+                    raise ValueError(f"a scored row cannot state {name}")
+            if self.link == "multinomial_logit":
+                if self.phenotype is None:
+                    raise ValueError("multinomial_logit requires phenotype to name its outcome class")
+                if self.weight_coverage_floor not in (None, 1.0):
+                    raise ValueError(
+                        "multinomial_logit weight_coverage_floor must be empty or 1.0: every term is needed"
+                    )
+                if cell_key(type(self), "versus", self.versus) == cell_key(
+                    type(self), "phenotype", self.phenotype
+                ):
+                    raise ValueError("versus names the row's own phenotype")
+            elif self.versus is not None:
+                raise ValueError("versus requires multinomial_logit")
+            return self
+        for name in ("training_ancestry", "weight_coverage_floor", "versus"):
+            if getattr(self, name) is not None:
+                raise ValueError(f"{name} requires link")
         if not any(getattr(self, name) for name in (*META_FINDING_COLUMNS, *META_FACT_COLUMNS)):
             raise ValueError(
                 f"meta row {self.members!r} states no finding and no fact — fill at least one of "
@@ -502,7 +666,7 @@ class MetaRow(CitationPair, AuthoredModel):
                 f"nothing"
             )
         if self.direction is not None:
-            refused = [m.canonical() for m in parse_members(self.members) if allele_bearing(m) is False]
+            refused = [m.canonical() for m in members if allele_bearing(m) is False]
             if refused:
                 raise ValueError(
                     f"meta row {self.members!r} states a direction, and a member that fixes no allele "

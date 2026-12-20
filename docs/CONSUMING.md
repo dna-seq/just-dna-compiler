@@ -65,14 +65,14 @@ import polars as pl
 module = Path("apoe_epsilon")
 manifest = json.loads((module / "manifest.json").read_text())
 
-build = manifest["genome_build"]          # 'GRCh38' — it lives HERE, in no parquet column
+build = manifest["genome_build"]          # 'GRCh38' — use the manifest to interpret module coordinates
 haplotypes = pl.read_parquet(module / "haplotypes.parquet")
 ```
 
-!!! warning "`genome_build` is a manifest field and not a parquet column"
+!!! warning "`genome_build` names the module’s coordinate system"
 
-    Every coordinate in every table is in the build the manifest names, and nothing in the parquet
-    repeats it. A pipeline that joins two modules must read both manifests — mixing a GRCh37 module
+    Read coordinates in the build the manifest names. Catalog terms also carry the scoring file’s
+    `source_build`. A pipeline that joins two modules must read both manifests — mixing a GRCh37 module
     into a GRCh38 join produces coordinates that look fine and are wrong by thousands of bases.
 
 `start` is the **1-based VCF position**, not a 0-based offset. Do not subtract one.
@@ -340,7 +340,7 @@ rule you used before for that case.
 0.11 is a fixes release. A recompile under it moves `artifact.digest` but no `content_signature`: every placement
 struct (`resolution_loci`, and `proxy_loci` in `studies.parquet`) gains `dbsnp_history_release`, and
 `literature.parquet` gains `supplementary_files`. Both are null on everything a 0.10 enrichment wrote
-([INTEGRATION_0_11.md](INTEGRATION_0_11.md) § 1.8). A 0.10 `just-dna-format` refuses a `resolution.csv` or
+([INTEGRATION_0_11.md](history/INTEGRATION_0_11.md) § 1.8). A 0.10 `just-dna-format` refuses a `resolution.csv` or
 `literature.csv` that fills either column, so raise the format tier first, as before. What a module can now carry:
 
 - **`dbsnp_history_release`** on a placement: the dbSNP history release that placed an rsID dbSNP merged into another
@@ -367,14 +367,127 @@ gene_validity.csv False
 ('RM501', 'RM502', 'RM508')
 ```
 
+## 8. What 0.12 adds, and what to re-derive
+
+For the measured effects of recompiling an older module, see [the 0.12 integration note](INTEGRATION_0_12.md#what-a-recompile-and-a-re-derive-move).
+For modules carrying prediction models, see [Read a compiled prediction model](#read-a-compiled-prediction-model).
+
+- **Enricher warning codes** include `rsid_served_without_placement` and `rsid_currency_disagrees`.
+  A 0.11 `just-dna-format` refuses either name in `compilation.warnings_summary`. Raise the format tier first.
+- **`panel_provenance.genes_unmatched`** keeps a gene until a row under the block's `significance` names it, where
+  0.11 took one off for any row (RM517). The list is written when the panel is drafted, so a recompile moves no
+  block.
+- **`just_dna_format.vrs.REFSEQ_GRCh38`** maps a versioned RefSeq accession to the chromosome name the modules
+  use, so a host reading a VCF whose contigs are spelled `NC_000017.11` can join it with the format tier alone
+  (RM516):
+
+```python
+from just_dna_format.vrs import REFSEQ_GRCh38
+
+print(REFSEQ_GRCh38["NC_000017.11"], REFSEQ_GRCh38["NC_012920.1"], len(REFSEQ_GRCh38))
+print(REFSEQ_GRCh38.get("NC_000017.10"))
+```
+
+```text
+17 MT 25
+None
+```
+
+The table holds GRCh38's 25 primary accessions only, so a GRCh37 accession such as `NC_000017.10` answers
+`None`. [SCHEMAS.md](SCHEMAS.md#allele-identity--the-vrs-allele-id-05) has it beside `REFGET_GRCh38`.
+
+What to re-derive, asked offline as before:
+
+```python
+from just_dna_enricher.derivation_records import needs_rederive, rederive_reasons
+
+for table in ("resolution.csv", "sources.csv", "clinical_assertions.csv", "literature.csv"):
+    print(table, needs_rederive("0.11.0", "0.12.0", table))
+print(rederive_reasons("0.11.0", "0.12.0", "resolution.csv").changes[0][1].items)
+```
+
+```text
+resolution.csv True
+sources.csv True
+clinical_assertions.csv True
+literature.csv False
+('RM504', 'RM515', 'RM525')
+```
+
+`clin_sig_concordance.csv` and `clin_sig_authority_calls.csv` answer `True` too, for the same ClinVar change as
+`clinical_assertions.csv` (RM518); the integration note says what each correction moves.
+
+## Read a compiled prediction model
+
+Choose the model by name. The [CAD metaPRS example](REFERENCE_EXAMPLES.md#15-a-published-prediction-model)
+contains two versions of Lu et al.’s score. Compute them separately.
+
+- For `metaprs_cad_supplement`, read the outcome and its `link` in `meta.parquet` and select that
+  model’s rows from `model_terms.parquet`. A scored outcome contributes no finding to `meta_resolved.parquet`.
+- For `metaprs_cad_catalog`, read the binding in `pgs.parquet` and the terms for PGS002262 and its build
+  in `catalog_score_terms.parquet`. Apply only authored edits for the bound model from `model_terms.parquet`.
+  The [compiler reference](COMPILER.md#the-compile-pipeline) describes how to match, replace, add or delete
+  a term. The local supplement rows belong to a different model.
+
+Here is the `scoring` block from the example’s compiled `manifest.json`:
+
+```json
+{
+  "scoring": {
+    "bound_models": {
+      "metaprs_cad_catalog": {
+        "pgs_id": "PGS002262",
+        "catalog_identical": true,
+        "redundant": 0,
+        "alteration": 0,
+        "scoring_digest": "jdf1:97faf936a851a1e0fe86b92f526cba3fd53db1d8648f9e5cb9c65a75949a30e5",
+        "effective_signature": "sha256:a8c99026944819226f41ee2d3159bb6ccc020880fff0c834644bffe354ac6617"
+      }
+    },
+    "analytic_models": 0,
+    "catalog_terms_signature": "sha256:ca519dc88cda453613111d79195602074621fcf656126ccf4f5ec734ed8cf407"
+  }
+}
+```
+
+`catalog_identical` compares the effective bound model with its Catalog base. Here there are no edits.
+The `jdf1` value identifies that base on this build. The effective signature also accounts for the
+counted allele’s frequency. Neither comparison measures agreement with the supplement.
+
+**Match the genotype, then count the effect allele.** For a local term authored by rsID alone, use
+`resolution_loci` for the placement and site alleles in the manifest’s build. Establish which allele in
+the call corresponds to the counted allele. Multiply its copy count at the sample’s ploidy by the signed
+coefficient. For these diploid CAD loci the count is 0, 1 or 2. With `identity`, sum those contributions.
+For `multinomial_logit`, form each non-reference class’s sum with its intercept, give the reference class a
+linear predictor of zero and apply one softmax across the classes.
+
+Report a missing genotype as missing. An absent call in a variant-only file gives no dosage without evidence
+of callability and a known reference. Never impute from a training frequency. A multinomial prediction needs
+every term. For an identity score, check the matched share of total absolute weight against the outcome’s or
+binding’s `weight_coverage_floor` (full coverage when empty). Label a permitted incomplete sum as partial and
+withhold the paper’s published statistics from it. You may compare it with a reference recomputed over exactly
+the matched terms, labelled with its basis and coverage. See the
+[model contract](SCHEMAS.md#published-prediction-models-012).
+
+**Interpret the scale.** Read usable published statistics for the matching model, ancestry and cohort from
+`score_references.parquet`. A mean and SD, or a published quantile, place a full score on the paper’s scale.
+They do not give the person’s disease risk. An altered Catalog score loses its published reference.
+`analytic_score_references.parquet`, when present, estimates a mean and SD from training frequencies under
+Hardy–Weinberg equilibrium and independent loci. The example has no analytic reference (`analytic_models` is
+zero). In 0.12 there is no composite model or calibration procedure beyond that analytic reference. Two
+counted alleles at one site have dependent dosages. The format has no covariance for them, so the compiler
+withholds the analytic reference for a score that retains both.
+
 ## Where to go next
 
 - **[SCHEMAS.md](SCHEMAS.md)** — every model, every column, the vocabularies and the hash family.
 - **[MODULE_LIFECYCLE.md](MODULE_LIFECYCLE.md)** — where a module comes from and what a second version
   moves.
 - **[FAQ.md](FAQ.md)** — settled questions, keyed by the question you would actually ask.
-- **[Upgrading to 0.11](INTEGRATION_0_11.md)** — the 0.10.0 → 0.11 surface delta, the old-reader breaks,
-  the upgrade order and the known issues 0.11.0 ships with.
+- **[Upgrading to 0.12](INTEGRATION_0_12.md)** — the 0.11.0 → 0.12 surface delta, the old-reader breaks,
+  the upgrade order and the known issues 0.12.0 ships with.
+- **[Upgrading to 0.11](history/INTEGRATION_0_11.md)** (archived) — the 0.10.0 → 0.11 surface delta, the
+  old-reader breaks and the known issues 0.11.0 shipped with.
 - **[Upgrading to 0.10](history/INTEGRATION_0_10.md)** (archived) — the 0.9.0 → 0.10 surface delta, the
   old-reader breaks and the known issues 0.10.0 shipped with.
 - **[Upgrading to 0.9](history/INTEGRATION_0_9.md)** — the 0.8.10 → 0.9 surface delta, the upgrade order, and

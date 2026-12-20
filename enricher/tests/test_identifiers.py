@@ -12,6 +12,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from just_dna_compiler.compiler import compile_module
 from just_dna_enricher.eutils import EutilsClient, EutilsSettings
 from just_dna_enricher.identifiers import (
     _ONTOLOGY_IRI,
@@ -115,7 +116,12 @@ def test_the_absent_message_names_both_readings_and_asserts_neither() -> None:
 
 
 def test_withdrawn_is_a_real_state_that_the_live_api_cannot_produce() -> None:
-    """Kept in the vocabulary deliberately, even though nothing automated emits it.
+    """Kept in the vocabulary deliberately: the live esummary records tested here never produce it.
+
+    Since RM515 the history lane does, for a served placement-less id it lists as unsupported
+    (`test_dbsnp_history.py`). The records below have no such archive evidence. With the lane
+    installed, its membership can distinguish a withdrawal from the live API's ambiguous absence.
+    A placed live record has priority over an older unsupported entry.
 
     Two reasons it earns a slot rather than being dropped: a curator who has established a retraction
     can record it in `resolution.csv` and have the tooling honour it, and a future source that *can*
@@ -144,14 +150,12 @@ def test_withdrawn_is_a_real_state_that_the_live_api_cannot_produce() -> None:
     assert "withdrawn" not in states
 
 
-def test_a_withdrawn_rsid_refuses_in_both_modes(tmp_path: Path) -> None:
+def test_a_hand_recorded_placed_withdrawal_warns_in_both_modes(tmp_path: Path) -> None:
     """The severity difference from `absent`, driven through a real compile.
 
-    A curator records the retraction in `resolution.csv`; `best_effort` must refuse anyway, because a
-    retracted variant may leave the annotation describing nothing.
+    A curator records both a placement and the retraction in `resolution.csv`. The coordinate
+    lets both compile modes proceed and its manual provenance survives in the finding.
     """
-    from just_dna_compiler.compiler import compile_module
-
     spec = tmp_path / "spec"
     spec.mkdir()
     (spec / "module_spec.yaml").write_text(
@@ -168,8 +172,9 @@ def test_a_withdrawn_rsid_refuses_in_both_modes(tmp_path: Path) -> None:
     )
     for strict in (False, True):
         result = compile_module(spec, tmp_path / f"out{int(strict)}", strict=strict)
-        assert not result.success, f"withdrawn must refuse with strict={strict}"
-        assert any("WITHDRAWN" in e for e in result.errors)
+        assert result.success, result.errors
+        assert result.warnings_summary["rsid_retracted_but_placed"] == 1
+        assert any("compile used the recorded placement" in w and _WITHDRAWN in w for w in result.warnings)
 
 
 def test_the_merged_message_refuses_to_rewrite_the_identity() -> None:

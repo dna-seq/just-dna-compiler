@@ -29,11 +29,21 @@ from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.ld_pairs import LdPairRow
 from just_dna_format.literature import LiteratureRow
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
+from just_dna_format.pgs import CatalogScoreTermRow
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.vocab import VALID_RESOLUTION_STATUS
 
 #: A minimal valid row per model — the required fields and nothing else.
 _MINIMAL: dict[type, dict] = {
+    # A materialized term is a published coefficient, with no lookup status.
+    CatalogScoreTermRow: {
+        "pgs_id": "PGS1",
+        "rsid": "rs1",
+        "effect_allele": "A",
+        "coefficient": 0,
+        "source_build": "GRCh38",
+        "source": "pgs_catalog:PGS1",
+    },
     ResolutionRow: {"variant_key": "rs1800562"},
     FrequencyRow: {"variant_key": "rs1800562", "population": "global", "dataset": "gnomad_v4.1"},
     GeneMetricsRow: {"gene": "HFE", "dataset": "gnomad_v4.1_constraint"},

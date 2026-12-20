@@ -1,7 +1,7 @@
 # Upstream ledger — just-prs
 
-Kept by the liaison seat (`docs/seats/LIAISON.md`); another seat that meets a symptom here sends it to the
-liaison rather than writing in this file. just-prs (<https://github.com/dna-seq/just-prs>, clone
+Kept by the correspondence seat (`docs/seats/CORRESPONDENCE.md`); another seat that meets a symptom here sends it to the
+correspondence seat rather than writing in this file. just-prs (<https://github.com/dna-seq/just-prs>, clone
 `/data/sources/just-prs`, PyPI `just-prs`) scores PGS Catalog scores against a genome and publishes the HuggingFace
 dataset `just-dna-seq/pgs-catalog`. It is an upstream of ours since RM542 (0.12): `pgs.csv` binds a Catalog score,
 and D14 pins `pgs.csv.scoring_digest` to just-prs's *logical* scoring digest (`v<N>:<hex>`). It is also a consumer

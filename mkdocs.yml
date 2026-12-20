@@ -247,7 +247,8 @@ nav:
   # navigated and excluded. It caught exactly that on the first attempt, where this comment had claimed
   # otherwise.
   - Upgrading:
-      - "0.10 → 0.11": INTEGRATION_0_11.md
+      - "0.11 → 0.12": INTEGRATION_0_12.md
+      - "0.10 → 0.11 (archived)": history/INTEGRATION_0_11.md
       - "0.9 → 0.10 (archived)": history/INTEGRATION_0_10.md
       - "0.8 → 0.9 (archived)": history/INTEGRATION_0_9.md
       - "0.7 → 0.8 (archived)": history/INTEGRATION_0_8.md
@@ -263,7 +264,7 @@ nav:
       - Changelog: CHANGELOG.md
       - Shipped items, with their rationale: ROADMAP_HISTORY.md
       - Open items: ROADMAP.md
-      - Deferred to 0.12: ROADMAP_0_12.md
+      - Deferred to 0.13: ROADMAP_0_13.md
       - Deferred to 1.0: ROADMAP_1_0.md
       - Index of every item: RM_TOC.md
       - Items 1–99: RM_TOC_000_099.md
@@ -295,7 +296,7 @@ not_in_nav: |
   POSTMORTEM_2026_09_27.md
   PUBMIND_ASSESSMENT.md
   RELEASE_CYCLE.md
-  # The liaison seat's ledgers, one per upstream the packages stand on (docs/seats/LIAISON.md).
+  # The correspondence seat's ledgers, one per upstream the packages stand on (docs/seats/CORRESPONDENCE.md).
   UPSTREAM_*.md
   audit/
   history/
@@ -306,6 +307,7 @@ not_in_nav: |
   !history/INTEGRATION_0_8.md
   !history/INTEGRATION_0_9.md
   !history/INTEGRATION_0_10.md
+  !history/INTEGRATION_0_11.md
   probes/
   proposals/
   seats/

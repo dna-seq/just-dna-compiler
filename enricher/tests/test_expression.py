@@ -10,6 +10,7 @@ block carrying a `gene_scorers` payload, which is what the row-major measurement
 established and what `_gene_block`'s shape assertion is defending.
 """
 
+import dataclasses
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -557,3 +558,10 @@ def test_rm373_a_service_that_states_no_release_is_withheld_never_dated_by_the_r
     assert {r.dataset for r in result.rows} == {"alphagenome_atlas"}
     rows, errors, _ = load_csv_rows(spec / "licensing.csv", SourceRow, "licensing.csv")
     assert errors == [] and [r.dataset for r in rows] == [None]
+
+
+def test_the_mitochondrial_contig_is_stored_as_the_model_folds_it(tmp_path: Path) -> None:
+    # RM543: a bare strip of `chr` gave `M`, while every model stores the mitochondrion as `MT` (`fold_chrom`).
+    score = dataclasses.replace(_score(5000), chrom="chrM")
+    result = _run(_spec(tmp_path), _Stub((score,)), chrom="MT", start=4000, end=6000)
+    assert [row.chrom for row in result.rows] == ["MT"]
