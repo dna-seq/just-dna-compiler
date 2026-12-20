@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 02:15 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 02:23 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -59,7 +59,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     entry), push `0.13` after CI run 50563198190 ends, CI by hand.
   - **`0.13` at 4166fc56, pushed**: `main`'s documents merged in (the pm's RM584 to RM587 sizings, RM589's entry; one ROADMAP conflict, both
     halves kept). CI run 50563198190 on e6721021 green; no CI dispatched for a documents-only merge.
-  - **RM584's Codex build is running** (started 2026-12-20 ~01:58 UTC) in `.worktrees/013-rm541` (reused, now branch `build/013-rm584` off
+  - **RM584 built and reviewed** (Codex exit 0 ~02:25 UTC; diff read: `_no_table_reasons` shared by both commands, `injected.present`
+    not truthiness, `ensembl_cache=` gone, the opening and code kept, arms in a fixed order; the builder corrected the brief: both commands
+    return the locus refusals). Its residual filed as **RM590** on `main` (bce7a2b9); the worktree's RM584 entry names RM590, uncommitted.
+    **Acceptance order: RM509 (running) → RM586 → RM584**, each after `git -C WT merge 0.13`. Was: build started 2026-12-20 ~01:58 UTC in `.worktrees/013-rm541` (reused, now branch `build/013-rm584` off
     4166fc56, locked); brief `data/interim/lead/briefs/rm584-item.md` (a copy in the system-disk safety folder), log
     `/tmp/claude-1000/s/276613095686/scratchpad/rm584-out/`. Its acceptance waits until RM509 is green and landed and `0.13` is merged
     into `build/013-rm584` (both edit CHANGELOG, INTEGRATION_0_13, ROADMAP). Review: the arms derived by one helper, file presence not
