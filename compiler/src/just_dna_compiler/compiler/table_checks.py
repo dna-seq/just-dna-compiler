@@ -188,9 +188,10 @@ def _cross_validate_phase_ambiguity(haplotypes: list[Any], diplotypes: list[Any]
 
     A haplotype that does not mention a variant is treated as carrying the reference there, and an
     allele explicitly equal to the row's own `ref` normalizes to the same sentinel. Neither needs the
-    reference *sequence*: only that "unmentioned" means one thing. That is what lets this run on a
-    CPIC-drafted table, where haplotypes are sparse and `ref` is absent entirely — and on such a table
-    it correctly finds nothing, because sparse definitions genuinely do not collide.
+    reference *sequence*, only that "unmentioned" means one thing. On a sparse CPIC draft the check
+    detects a collision between an explicit base and an omitted site wherever the site's reference
+    base is known, whether authored or filled from `resolution.csv` (RM596). A site whose `ref` stays
+    null can still hide a collision. RM593 names those sites.
     """
     if not haplotypes or not diplotypes:
         return []

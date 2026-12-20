@@ -923,6 +923,13 @@ class RefCheck:
     unread: int = 0
     source: str = "seqrepo"
     unread_reasons: tuple[str, ...] = ()
+    #: One key per located row without a ref, including repeated keys. No read was attempted.
+    missing_ref_keys: tuple[str, ...] = ()
+
+    @property
+    def missing_ref_count(self) -> int:
+        """How many resolved rows stated no reference base, before capping the examples."""
+        return len(self.missing_ref_keys)
 
 
 def verify_reference_alleles(
@@ -960,6 +967,11 @@ def verify_reference_alleles(
     an unbuilt *assembly* means the question cannot be put for any row in the module.
     """
     sequences = held_by_one_run(sequences or SequenceProxy(offline=offline), offline=offline)
+    # This gap is knowable even when the sequence service is not. Count rows in input order,
+    # keeping a symbolic claim separate from an absent one.
+    missing = tuple(
+        row.variant_key for row in rows if row.chrom is not None and row.start is not None and not row.ref
+    )
     builds = {row.genome_build for row in rows if row.genome_build}
     if builds and all(not refget_supports_build(build) for build in builds):
         logger.info(
@@ -971,13 +983,24 @@ def verify_reference_alleles(
             if sequences.local_fasta
             else set()
         )
-        return RefCheck([], 0, "unsupported", source=sequences.source, unread_reasons=tuple(sorted(reasons)))
+        return RefCheck(
+            [],
+            0,
+            "unsupported",
+            source=sequences.source,
+            unread_reasons=tuple(sorted(reasons)),
+            missing_ref_keys=missing,
+        )
+    if missing and not any(row.chrom is not None and row.start is not None and row.ref for row in rows):
+        return RefCheck([], 0, "nothing_to_check", source=sequences.source, missing_ref_keys=missing)
     if not sequences.local_fasta and sequences.proxy() is None:
         logger.info("Reference-allele check skipped: no sequence access this run.")
         # `offline` is a choice and `unreachable` is a failure, and only the second is worth a re-run.
         # Read off the proxy rather than the argument, so an injected offline proxy is described by
         # what it is instead of by what this call happened to be passed.
-        return RefCheck([], 0, "offline" if (sequences.offline or offline) else "unreachable")
+        return RefCheck(
+            [], 0, "offline" if (sequences.offline or offline) else "unreachable", missing_ref_keys=missing
+        )
 
     mismatches: list[RefMismatch] = []
     subjects = 0
@@ -1026,12 +1049,19 @@ def verify_reference_alleles(
                 shift=shift,
             )
         )
-    if unread and not subjects:
-        # Rows were there to compare and no read came back: a check that could not run (RM361), never
-        # `ran(subjects=0)` and a build diagnosis saying no authored ref disagreed.
-        return RefCheck([], 0, "unreachable", unread, sequences.source, tuple(sorted(reasons)))
+    # Rows were there to compare and no read came back: a check that could not run (RM361), never
+    # `ran(subjects=0)` and a build diagnosis saying no authored ref disagreed.
+    not_checked = "unreachable" if unread and not subjects else None
     source = "+".join(sorted(set(answering.values()))) or sequences.source
-    return RefCheck(mismatches, subjects, unread=unread, source=source, unread_reasons=tuple(sorted(reasons)))
+    return RefCheck(
+        mismatches,
+        subjects,
+        not_checked=not_checked,
+        unread=unread,
+        source=source,
+        unread_reasons=tuple(sorted(reasons)),
+        missing_ref_keys=missing,
+    )
 
 
 def _read_with_neighbours(

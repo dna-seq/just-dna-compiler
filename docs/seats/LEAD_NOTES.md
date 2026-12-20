@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 20:04 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 21:23 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -11,15 +11,15 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   pm told 653331408, announced in agent-chat 653331442, correspondence told 653331540. Worktrees `012-cut`, `rm542`, `rm542-e1`
   unlocked. **Still open of step 10:** a green CI run on `main` holding aa07b52c (runs were cancelled by newer pushes); the
   civic rebuild for RM570 on the pm's sign-off (lane, label, dry-run count).
-- **The first patch after 0.12.0, building, the person's word 2026-12-20: "stack and publish patches in usual manner"** (D3:
-  this seat publishes a patch). Codex builds (logs in the seat scratchpad `out-<name>[-N]/`, briefs in `briefs/`):
-  - `rm577-579`: built; **sent back** (reviseA.md) to drop private parquet-footer metadata (first of its kind; refused).
-    RM577 writes the canonical key back; RM578's reverse half stays a strict xfail. **Asked the pm** (653332193) to size a
-    carrier for it (studies.parquet column = minor / manifest field / leave dropped). RM590 joins after A (same warning).
-  - `rm585-595`: built; **sent back** (reviseC.md): RM595's reference row by shape (the unique allele stating every site of the
-    gene), never by the name `*1` (CYP2C19's reference is `*38`; the name rule wrote a variant base as `ref`).
-  - `rm596` and `rm591-597`: started ~21:10 UTC off `main`.
-  - Each: accept (one suite at a time), `compare-builds.py` against v0.12.0, land with `land-build.sh`, then cut 0.12.1.
+- **The first patch after 0.12.0 (0.12.1), the person's word 2026-12-20: "stack and publish patches in usual manner"** (D3:
+  this seat publishes it). Landed on `main`: RM577-579 (25e7723b; footer metadata refused, RM578's reverse half is RM604, a
+  0.13 minor on the pm's sizing), RM585/592/595 (b07c8801; RM595's reference row by shape, never the name `*1`), RM596
+  (0940e8c4). compare-builds: nothing moved on the 24 reference modules for any of them. Filed: RM602, RM603, RM604.
+  Queued acceptance: `rm591-597` (running), then `rm590` (a background waiter starts it). Then: the cut (cut-release.py
+  prep for a patch, lane gates `JUST_DNA_NETWORK_TESTS=1 ... test_prerelease_gates.py`, dists, `.claude/publish.sh gates/
+  check/publish`, CI green at the cut commit), tag, release, announce.
+- **RM570's civic rebuild: done** — just-dna-seq/civic published 2026-12-20 on the pm's yes (653341018): 14 of 507 rows
+  moved, each a hand-placed identity re-spelled leftmost.
 - **`/data` is failing (october-mx D22)**: keep writes small. **october shuts down Mon 2026-12-21 08:50 CET** (07:50 UTC):
   everything pushed, no long job, by 07:40 UTC.
 - Landed build worktrees unlocked for the person: rm344, rm312-321, rm570, rm545p2, rm571, 012-cut, rm542, rm542-e1.

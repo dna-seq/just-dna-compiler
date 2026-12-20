@@ -12,7 +12,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from just_dna_compiler.compiler import _load_csv_rows, validate_spec
+from just_dna_compiler.compiler import _load_csv_rows, compile_module, reverse_module, validate_spec
 from just_dna_enricher.cpic import (
     CpicClient,
     CpicDefiningVariant,
@@ -24,7 +24,12 @@ from just_dna_enricher.cpic import (
 )
 from just_dna_enricher.licensing import LicenseRefusal
 from just_dna_enricher.pgx_draft import _haplotype_rows, _recommendation_rows, draft_gene
+from just_dna_enricher.sequences import verify_reference_alleles
+from just_dna_format.base import derive_variant_key
 from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, HaplotypeRow
+from just_dna_format.resolution import ResolutionRow
+
+from enricher.tests.test_reference_check import _FakeProxy
 
 _YAML = (
     'schema_version: "1.0"\n'
@@ -135,6 +140,178 @@ def _rows(spec: Path, csv_name: str, model):
     rows, errors, _ = _load_csv_rows(spec / csv_name, model, csv_name)
     assert not errors, errors
     return rows
+
+
+def _chrom10_client(gene: str, sites: dict[str, dict[int, str]]) -> CpicClient:
+    definitions = [{"genesymbol": gene, "id": i, "name": name} for i, name in enumerate(sites)]
+    locations = [
+        {
+            "alleledefinitionid": i,
+            "variantallele": value,
+            "sequence_location": {
+                "genesymbol": gene,
+                "dbsnpid": "rs1799853" if pos == 94942290 else None,
+                "position": pos,
+            },
+        }
+        for i, values in enumerate(sites.values())
+        for pos, value in values.items()
+    ]
+    tables = {
+        "gene": [{"symbol": gene, "chr": "chr10"}],
+        "allele": definitions,
+        "diplotype": [],
+        "allele_definition": definitions,
+        "allele_location_value": locations,
+    }
+
+    def dispatch(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json=tables[request.url.path.split("/")[-1]])
+
+    return CpicClient(client=httpx.Client(transport=httpx.MockTransport(dispatch)))
+
+
+@pytest.mark.parametrize("filtered", [False, True], ids=["all", "without-star38"])
+def test_cpic_cyp2c19_reference_comes_from_star38(tmp_path: Path, filtered: bool) -> None:
+    # Three sites from cpic_snapshot_b0ffd4c6f010. Only *38 states the third site.
+    sites = {
+        "*1": {94842866: "G"},
+        "*17": {94761900: "T", 94842866: "G"},
+        "*38": {94842866: "A", 94761900: "C", 94762715: "T"},
+    }
+    spec = _spec(tmp_path)
+    draft_gene(
+        spec,
+        "CYP2C19",
+        alleles=["*17"] if filtered else [],
+        declared_use="non_commercial",
+        client=_chrom10_client("CYP2C19", sites),
+        offline=True,
+    )
+    rows = _rows(spec, "haplotypes.csv", HaplotypeRow)
+    assert {(r.haplotype_name, r.start, r.ref) for r in rows} == {
+        (name, pos, sites["*38"][pos])
+        for name, values in sites.items()
+        if not filtered or name != "*38"
+        for pos in values
+    }
+    assert all(r.ref != sites["*1"][94842866] for r in rows)
+
+
+def test_cpic_tied_reference_warns_once() -> None:
+    variants = [
+        _variant(gene="ABCG2", allele="*1", rsid="rs2231142", variant_allele="G"),
+        _variant(gene="ABCG2", allele="*2", rsid="rs2231142", variant_allele="T"),
+    ]
+    rows, warnings = _haplotype_rows(variants)
+    assert {row.allele: row.ref for row in rows} == {"G": None, "T": None}
+    assert warnings == ["ABCG2: multiple CPIC alleles state a value at every site. Left `ref` empty."]
+
+
+@pytest.mark.parametrize("second_value", ["C", None])
+def test_cpic_incomplete_reference_warns_once(second_value: str | None) -> None:
+    variants = [
+        _variant(allele="*1", rsid="rs1799853", variant_allele="C"),
+        _variant(allele="*3", rsid="rs1057910", variant_allele=second_value),
+    ]
+    rows, warnings = _haplotype_rows(variants)
+    assert {row.rsid: row.ref for row in rows} == {v.rsid: None for v in variants if v.variant_allele}
+    assert warnings == ["CYP2C9: no CPIC allele states a value at every site. Left `ref` empty."]
+
+
+def test_cpic_g6pd_reference_can_supply_bases_even_if_its_name_cannot_be_drafted() -> None:
+    reference = [
+        _variant(gene="G6PD", allele="B (reference)", rsid="rs1050828", variant_allele="C"),
+        _variant(gene="G6PD", allele="B (reference)", rsid="rs1050829", variant_allele="T"),
+    ]
+    variant = _variant(gene="G6PD", allele="*2", rsid="rs1050828", variant_allele="T")
+    [row], warnings = _haplotype_rows([variant], whole_gene=[variant, *reference])
+    assert row.ref == reference[0].variant_allele
+    assert not warnings
+
+
+@pytest.mark.parametrize("offline", [False, True])
+def test_cpic_reference_bases_survive_drafting_and_reverse(tmp_path: Path, offline: bool) -> None:
+    # A CYP2C9-shaped payload, with the reference last so row order cannot supply the answer.
+    sites = {
+        "*10": {94938719: "G", 94942290: "T"},
+        "*12": {94942290: "T", 94942291: "C"},
+        "*71": {94942292: "G", 94942293: "C", 94942294: "INSCT"},
+        "*1": {
+            94938719: "T",
+            94942290: "C",
+            94942291: "A",
+            94942292: "TTGG",
+            94942293: "AA",
+            94942294: "DELTC",
+        },
+    }
+    spec = _spec(tmp_path)
+    client = _chrom10_client("CYP2C9", sites)
+    # The recorded T at 94938719 is independent of the CPIC payload. No window covers the delins.
+    proxy = _FakeProxy(window="T", first_pos=94938719)
+    draft_gene(spec, "CYP2C9", declared_use="non_commercial", client=client, offline=offline, sequences=proxy)
+    rows = _rows(spec, "haplotypes.csv", HaplotypeRow)
+    expected = {pos: base for pos, base in sites["*1"].items() if len(base) == 1}
+    assert {(r.haplotype_name, r.start, r.allele, r.ref) for r in rows} == {
+        (name, pos, value, expected.get(pos))
+        for name, values in sites.items()
+        for pos, value in values.items()
+        if not value.startswith(("DEL", "INS"))
+    }
+    assert {r.variant_key for r in rows} == {
+        derive_variant_key(r.rsid, r.chrom, r.start, expected.get(r.start)) for r in rows
+    }
+    before = (spec / "haplotypes.csv").read_bytes()
+    lap = draft_gene(
+        spec, "CYP2C9", declared_use="non_commercial", client=client, offline=offline, sequences=proxy
+    )
+    assert lap.added == 0 and (spec / "haplotypes.csv").read_bytes() == before
+
+    first = compile_module(spec, tmp_path / "first")
+    assert first.success, first.errors
+    reverse_module(tmp_path / "first", tmp_path / "reverse")
+    second = compile_module(tmp_path / "reverse", tmp_path / "second")
+    assert second.success, second.errors
+    assert first.manifest.artifact.digest == second.manifest.artifact.digest
+    assert first.manifest.content_signature == second.manifest.content_signature
+
+    site = next(r for r in rows if r.start == 94938719 and r.haplotype_name == "*10")
+    claim = ResolutionRow(variant_key=site.variant_key, chrom=site.chrom, start=site.start, ref=site.ref)
+    assert verify_reference_alleles([claim], sequences=proxy).subjects == 1
+    altered = claim.model_copy(update={"ref": site.allele})
+    [finding] = verify_reference_alleles([altered], sequences=proxy).mismatches
+    assert (finding.variant_key, finding.claimed, finding.actual) == (site.variant_key, site.allele, site.ref)
+
+    # Widen a legacy module. Its coordinate key lacks the base, so matching only the new
+    # key would append the old defining variant a second time.
+    table = spec / "haplotypes.csv"
+    table.write_text("haplotype_name,chrom,start,allele,gene\n*10,10,94938719,G,CYP2C9\n")
+    draft_gene(spec, "CYP2C9", declared_use="non_commercial", client=client, offline=offline, sequences=proxy)
+    widened = _rows(spec, "haplotypes.csv", HaplotypeRow)
+    assert [(r.haplotype_name, r.ref) for r in widened if r.start == site.start] == [
+        ("*10", None),
+        ("*1", site.ref),
+    ]
+
+
+def test_cpic_sites_without_a_position_do_not_share_a_reference() -> None:
+    reference = _variant(allele="*1", rsid="rs1799853", variant_allele="C")
+    second = _variant(allele="*1", rsid="rs1057910", variant_allele="AA")
+    variants = [_variant(rsid="rs1799853"), _variant(allele="*3", rsid="rs1057910")]
+    rows, _ = _haplotype_rows(variants, whole_gene=[reference, second, *variants])
+    assert {r.rsid: r.ref for r in rows} == {reference.rsid: reference.variant_allele, "rs1057910": None}
+
+
+def test_cpic_reference_is_site_specific_before_the_allele_filter() -> None:
+    variant = CpicDefiningVariant("DPYD", "c.1003G>T (*11)", None, "1", 1003, "T")
+    reference = CpicDefiningVariant("DPYD", "Reference", None, "1", 1003, "G")
+    other = CpicDefiningVariant("DPYD", "Reference", None, "1", 1003, "A")
+    second = CpicDefiningVariant("DPYD", "Reference", None, "1", 1004, "C")
+    [row], _ = _haplotype_rows([variant], whole_gene=[variant, reference, second])
+    assert row.ref == reference.variant_allele
+    [row], _ = _haplotype_rows([variant], whole_gene=[variant, reference, second, other])
+    assert row.ref is None
 
 
 def test_drafting_a_gene_produces_a_module_that_validates(tmp_path: Path) -> None:
@@ -516,9 +693,8 @@ def test_the_allele_filter_applies_to_all_three_tables(tmp_path: Path) -> None:
     assert validate_spec(spec).valid, validate_spec(spec).errors
 
 
-def test_the_reference_allele_is_kept_even_when_not_asked_for(tmp_path: Path) -> None:
-    """`*1` carries no defining variants, so keeping it costs nothing — and dropping it would make
-    `*1/*2`, the commonest real diplotype, undraftable for an author who asked for `*2`."""
+def test_star1_is_kept_even_when_not_asked_for(tmp_path: Path) -> None:
+    """Keeping `*1` lets an author asking for `*2` draft `*1/*2`."""
     spec = _spec(tmp_path)
     result = draft_gene(spec, "CYP2C19", alleles=["*2"], declared_use="non_commercial", client=_client())
     assert "*1" in {r.allele for r in _rows(spec, "allele_function.csv", AlleleFunctionRow)}

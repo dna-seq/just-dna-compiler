@@ -463,6 +463,12 @@ def test_empty_or_unusable_citations_explain_the_study_gap(
     # the table is on disk in both cases, so neither run may say it is missing
     assert not any("no citations table in the snapshot" in w for w in run.warnings)
     assert any("kept unjudged" in w for w in run.warnings) == malformed
+    if malformed:
+        [unjudged] = [w for w in run.warnings if "kept unjudged" in w]
+        assert run.unjudged_links == len({r["variation_id"] for r in records} & set(rows["variation_id"]))
+        assert f"{run.unjudged_links} citation link(s) kept unjudged" in unjudged
+        assert "at the role filter, before ranking and the PMID check" in unjudged
+        assert "ranked and drafted" not in unjudged
     assert not any("method-only citation link(s)" in w for w in run.warnings)
 
 

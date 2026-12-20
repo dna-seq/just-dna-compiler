@@ -48,6 +48,49 @@ When `resolution.csv` contains only a header, `validate` and `compile` now say t
 The warning code stays `resolution_not_injected`. If the file is missing, the warning text is
 unchanged. If two copies prevent a read, both commands still report the collision alone.
 
+## 2026-12-20 — S227: a host's enrichment keeps an uploaded attestation's records of the checks it skips (docs only)
+
+ENRICHER.md now says what a host gets when it runs `enrich()` over a `verification.json` the
+publisher uploaded: every check the host's run skips keeps the publisher's record, because the
+binding that protects an earlier answer (RM72) is one anyone holding the files can compute. It gives
+a way to tell carried records from the run's own today. The library-side choice is RM613, a minor
+(S227, just-dna-registry).
+
+## 2026-12-20 — RM591: CIViC distinguishes missing and unreadable snapshots, and RM597: hand placements retain their licences (a patch, for the first patch after 0.12.0)
+
+When `enrich` cannot inspect the CIViC snapshot, the warning gives the path and the operating
+system's reason. The refutation check now logs “no snapshot provisioned this run” only when
+the snapshot is missing.
+
+A full `enrich --rederive` used to remove a resolution licence from `sources.csv` even when a
+hand placement kept in `resolution.csv` still cited that source. It now keeps the licence too.
+The placement stays outside the run's checks, counts and minted ids. Keeping that licence row
+is a declared correction (RM597), to be measured at the cut.
+
+## 2026-12-20 — RM596: the phase check sees reference bases filled from resolution.csv (a patch, for the first patch after 0.12.0)
+
+Validation and compilation now compare diplotypes after filling `ref` in `haplotypes.csv`. On a
+sparse CYP2C9 draft, that lets both warn when `*1/*71` and `*10/*12` give the same unphased
+genotype and different conclusions. The warning stays advisory under `strict`. A site with no
+known reference base can still hide the collision. This is a corrected derivation of
+`manifest.compilation.warnings`, to be declared at the patch cut.
+
+## 2026-12-20 — RM585, RM592 and RM595: ClinVar counts links at the role filter, reference checks name missing bases and CPIC drafts supply them (a patch, for the first patch after 0.12.0)
+
+ClinVar's “kept unjudged” warning now says where it counted the links. They passed the role
+filter, but ranking and the PMID check can still leave them out of `studies.csv`.
+
+The `reference_allele` record gives the number of resolved rows with no `ref` and examples of
+their variant keys. They were never compared. When all lack a base, the check says
+`nothing_to_check` instead of reporting a clean comparison.
+
+CPIC drafts look for the one allele that states a value at every site in the gene before
+applying `--allele`. For CYP2C19 that is `*38`. If none qualifies or several do, the draft
+leaves `ref` empty for the gene and warns once with the reason. Otherwise it copies each
+unambiguous single A, C, G or T from that allele into `haplotypes.csv` on new single-base
+rows at the same site, even offline. New coordinate-only keys include that base. Appending
+leaves older rows alone, so authors need to re-draft those rows to pick up the base.
+
 ## 2026-12-20 — RM577: the compiler matches resolution keys across spellings and uses study placements (a patch, for the first patch after 0.12.0)
 
 Two corrected derivations affect modules compiled from the same inputs. Recompile affected modules

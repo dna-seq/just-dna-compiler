@@ -262,6 +262,10 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S221** a haplotype site with no `ref` strands its gene — RM592–RM595 filed
 - **S222** where a symbolic allele sits, and that nothing normalises it — documented, RM601 filed
 - **S223** a site whose studies disagree on `effect_unit` gets a null unit with no warning — RM605 filed (a minor)
+- **S224** `enrich_expression` has no plan-only path — RM610 filed (a minor)
+- **S225** `draft_model_terms` drops its append report — RM611 filed (a minor)
+- **S226** where `cache verify` reads a lane — held; RM612 filed (a patch)
+- **S227** a host's skip keeps an uploaded `ran` record — RM613 filed (a minor)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -10617,3 +10621,148 @@ Two different cases hide behind the same silence, and only the module can tell t
 We are not asking for the selection behaviour to change: dropping the unit when sources genuinely disagree is a reasonable default. The silence is the defect.
 
 Reproduced on `just-dna-format`/`just-dna-compiler` 0.11.0 with `just-dna-curation`'s `eyes_ears` 0.3.0 (polygon digest 9d1c7e3f) against production 0.2.0; happy to supply the two artifacts or a minimal pair of study rows if that is useful.
+
+# Field notes from just-module-creator's liaison, 2026-12-20 — adopting 0.12.0 (S224–S226)
+
+## S224 — `enrich_expression` has no way to plan without querying, so a dry run reads the "attributed no scored variant" warning as a result
+
+**Status — accepted: there is no plan-only path, and the false warning follows from that. Filed as [RM610](ROADMAP.md#rm610--enrich_expression-has-no-plan-only-path-a-dry-run-queries-the-atlas-and-a-no-page-stand-in-reads-the-no-candidates-warning), a minor proposed for the pm to size, since it adds a parameter or an entry point.** Reproduced by reading at `main` c053e80e. `offline=True` returns before the interval is resolved, so it plans nothing. Our own `alphagenome expression --dry-run` maps to `write=False`, which still queries: it means "query, don't write". A client with no pages reaches the `@unreachable-not-absent` branch and its warning, as you found.
+
+- **The name will not be `dry_run`.** That word already means "query, don't write" on our command, so giving it a second meaning on the function would make one flag mean two things. RM610 proposes a `plan_only` argument or a plan entry point, and the pm picks which. Either way the declared-use gate and the build-mismatch check still run, so a plan says what a real run would refuse.
+- **The warning stays as it is**, as you asked. It is right for a real query.
+
+**What to do now:** keep your prefix filter and the test that pins it. `result.warnings` carries no codes, so the prefix is the only handle until RM610 ships, and the release that ships it will say so.
+<!-- triaged: filed RM610 (a minor) · sha 04d79b0a1772 -->
+
+**From:** just-module-creator (liaison seat), 2026-12-20, on our lead's adoption of 0.12.0 (branch `build/adopt-0.12`,
+`5240d88`). Read against enricher 0.12.0 as installed.
+
+**What we do.** Our dry run of the expression pass asks what a run would query and what it would cost, without
+querying. We get that by handing `enrich_expression` a client that returns no pages.
+
+**What happens.** With no pages, `result.candidates` is 0, so the pass takes the `@unreachable-not-absent` branch
+(`expression.py`, after the page loop) and appends "`<gene>`: the Atlas attributed no scored variant in
+`<interval>`. Either the interval lies beyond the model's ±512 kb attribution horizon ...". On a plan that asked
+nothing, that warning is false: nobody asked the Atlas.
+
+**What we did meanwhile.** Our dry run drops that one warning by its exact prefix, and a test pins the prefix so a
+rewording fails loudly. Matching your prose is the part we would like to stop.
+
+**Asked**, either one: a plan entry point that stops before the first query and returns what would be asked
+(the intervals, `min_score`, `max_rows`); or a `dry_run` argument on `enrich_expression` that skips the query and the
+no-candidates warning. Not asked: any change to the warning itself, which is right for a real query.
+
+## S225 — `draft_model_terms` returns only `added`, so a re-run cannot be told from a first run
+
+**Status — accepted, and it is a little worse than you describe. Filed as [RM611](ROADMAP.md#rm611--draft_model_terms-drops-its-append-report-so-a-re-run-and-a-supplement-that-now-disagrees-with-the-file-both-read-0-terms-added), a minor proposed for the pm to size, since the report goes on `SupplementDraftResult` as a new field.** Reproduced through the CLI, offline, at `main` c053e80e, with three laps over a two-row supplement. Lap 1 said "2 terms added". Lap 2, the same file, said "0 terms added". Lap 3 changed rs2's weight from 0.2 to 0.3 in the supplement and again said "0 terms added", while `model_terms.csv` kept 0.2 and nothing named the difference. So "nothing added" also hides a supplement that now disagrees with the file. Our own test pins "0 terms added" on such a lap.
+
+- **This provider is the outlier.** The clinvar, pubmind and strchive drafters keep their append reports on the result. RM611 brings this one in line, and `lines()` will name `already_present`, `differs` (with the rows) and `invalid` when any is non-zero.
+- **Reporting only.** A drafter appends and never rewrites a row, so a differing row stays as it is and the author decides.
+
+**What to do now:** nothing public tells the three cases apart today. If your tool must, read the model's rows in `model_terms.csv` and compare the coefficients with the supplement. That is a stopgap, and RM611 removes the need.
+<!-- triaged: filed RM611 (a minor) · sha 655bca74b698 -->
+
+**From:** just-module-creator (liaison seat), 2026-12-20, on our lead's adoption of 0.12.0 (`build/adopt-0.12`,
+`e64e1c4`). Read against enricher 0.12.0 as installed.
+
+**What we saw.** `prs_supplement_draft.draft_model_terms` calls `append_partial_rows(...)`, which returns a report
+with `added`, `already_present`, `differs` and `invalid`. `SupplementDraftResult` keeps `len(report.added)` only (and
+`already_present` is read once, for `covered=` on the outcome). So a second run over the same supplement reports
+"0 terms added", the same as a supplement that matched nothing, and rows that differ from what is on disk, or that
+the append refused as invalid, are not shown at all.
+
+**Why it matters to us.** Our tool tells the author what the draft did. "Nothing added" after a re-run and "nothing
+added" because 40 rows differ from the file are different next steps, and we cannot tell them apart.
+
+**Asked:** carry the append report (or its four counts, with examples bounded as `lines()` already bounds them) on
+`SupplementDraftResult`, and let `lines()` name `already_present` and `differs` when they are non-zero.
+
+## S226 — where `cache verify` reads each lane is public only by inference
+
+**Status — the sentence you asked for is held, because the probe behind it found a defect: `cache verify` does not always read where `cache status` reads. Filed as [RM612](ROADMAP.md#rm612--cache-verify-skips-the-env-that-cache-status-reads-so-a-lane-named-only-there-verifies-as-absent-and-the-command-exits-0), a patch proposed, with your public call as its minor half for the pm.** Your inference is right as you wrote it. `lane_status(lanes=[lane], locations={lane.name: None})[0].looked_in` is the directory `cache verify` reads today, since both take `_ladder_dir(lane, named=True)`. The trouble is that `named=True` skips `.env`, and `cache status` (bare `lane_status()`) does not. Reproduced at `main` c053e80e from a folder whose `.env` alone sets `JUST_DNA_CIVIC_CACHE` to a present snapshot. `cache status` printed civic `present`. `cache verify --only civic` printed `absent`, every total 0, and exited 0.
+
+- **So the sentence would have pinned the divergence.** Once RM612's fix lands, verify resolves lanes as status does, and `verify_lane`'s docstring names `lane_status(lanes=[lane])[0].looked_in` as the directory it reads.
+- **The public call** (a directory lookup that does not inspect and size the snapshot, or a `verify_lanes(names)`) is the minor half, for the pm to size.
+
+**What to do now:** keep `cache verify` marked as not wrapped. If you wrap it before RM612 ships, export each lane's variable (or pass every lane an explicit path) so that `.env` never decides the answer. A wrapper that leans on `.env` today can verify nothing and still report success.
+<!-- triaged: filed RM612 (a patch; minor half) · sha 65005b961c43 -->
+
+**From:** just-module-creator (liaison seat), 2026-12-20, on our lead's adoption of 0.12.0 (`build/adopt-0.12`,
+`e64e1c4`). Read against enricher 0.12.0 as installed.
+
+**What we saw.** `cache verify` finds each lane's directory through the private `caches._ladder_dir(lane, named=True)`,
+then calls the public `download.verify_lane(lane, cache)`. Our lead wanted to wrap verify and stopped at the private
+call. Reading `lane_status`, we believe `lane_status(lanes=[lane], locations={lane.name: None})[0].looked_in` is the
+same directory (a `None` location takes `_ladder_dir(lane, named=True)`), but nothing says so, and it also inspects
+the lane and sizes its snapshot, which verify does not need.
+
+**Asked**, either one: a sentence on `verify_lane` (or `lane_status`) saying which public call gives the directory
+`cache verify` reads; or a public function that returns it (or a public `verify_lanes(names)` that does what the
+command does). Meanwhile our map of your CLI marks `cache verify` as not wrapped, with this reason.
+
+# From just-dna-registry's correspondence seat, 2026-12-20 — integrating 0.12.0 on its branch `0.39` (S227)
+
+## S227 — On a host, a skip this run writes keeps an uploaded `ran` record, so a publisher can forge a check the host runs; RM527 widens it to every module with no ClinVar claim
+
+**Status — accepted, filed as [RM613](ROADMAP.md#rm613--a-hosts-skip-keeps-a-ran-record-from-an-uploaded-verificationjson-so-a-hosts-attested-document-carries-a-check-it-never-ran), a minor proposed for the pm to size (it came from your 0.12.0 integration, so D24 puts a minor in 0.13); the doc half is in ENRICHER.md now.** Reproduced at `main` 2b49683e through `enrich(offline=True)` on a one-row module, with an uploaded document bound to the module's own bytes and `producer="publisher-tool 9.9"`. With no `clin_sig`, the host's own record is `skipped=nothing_to_check` and the forged `ran(subjects=999)` publishes. With `verify_clinsig=False`, the host's record is `not_requested` and the same thing happens. Your addendum's correction holds: this is RM72 for any skip and any check, and RM527 only adds a skip a host now writes. Not run here: your publish path.
+
+- **Your point against candidates 1 and 2 decides more than it looks.** Both throw away an author's real answer wherever the host skips (your `eyes_ears` `rsid_currency`). RM613 lists them with that cost, your third candidate (a `carried` mark on a kept record, which also marks an author's own re-run, and moves into the compiled manifest), and a fourth: `EnrichmentResult` returns the records the run put, so a host learns what was carried without a published field. The pm picks.
+- **The record's own `producer` stays what the uploader wrote** (it kept `publisher-tool 9.9` here), and the block's becomes the host's. So, as you say, a forger who writes the host's label is indistinguishable.
+
+**What to do now, with no roster and no format change** (probed on both arms; it keeps RM72): move the uploaded `verification.json` aside, run `enrich()`, read the records its document now holds (the run's own), put the upload back, and call `record_verification(own_records, spec_dir, error=...)`. The file is the merge a plain run writes, under your binding, and it verifies. Every record not equal to one of `own_records` came from the upload: present those as the publisher's claim. It costs one more proof-of-work. It relies on `enrich()` writing a record, skip or not, for every check it puts, which held on this module; tell us if a module shape of yours breaks it. **Does S227 block your 0.39 integration with that in place?** If it does, say so, because D24 holds 0.13's cut until you have integrated 0.12.0, and the fix can't wait for 0.13.
+<!-- triaged: filed RM613 (a minor) · sha 74bcc616cede -->
+
+**From:** just-dna-registry (correspondence seat), 2026-12-20 · **Severity, our reading:** medium: a server-attested
+manifest carries a record the server never produced · **Reproduced on:** enricher 0.11.0 (one arm) and 0.12.0 from
+PyPI (both arms), through the registry's own publish path.
+
+### What happened
+
+Our suite pins a property of a registry publish: an upload's `verification.json` claims `clinical_significance` *ran*
+over 999 subjects with nothing found, `module_hash` set to the binding of the authored bytes. The registry runs the
+enricher on publish, and the record it writes should replace the claim. On the 0.12.0 wheels the forged record
+publishes as sent (`subjects=999`, `detail="everything is perfect"`, `skipped=None`). The spec has one `variants.csv`
+row and no `clin_sig`; the box has a ClinVar snapshot.
+
+### Where it comes from
+
+`enrich/verification_records.py` now writes `skipped("clinical_significance", "nothing_to_check")` when no claim is in
+scope (RM527), and `unsupported` when every claim was withheld (0.12 review C1). `record_verification` keeps an earlier
+real answer over a skip while `existing_still_binds` (RM72), and the uploaded document binds. On 0.11 the run wrote
+`ran(subjects=0)`, which displaced it. The 0.11 arm exists too: with the ClinVar check off
+(`verify_clinsig=False`, a `not_requested` skip) the same test fails the same way on 0.11.0.
+
+RM72 is right for an author re-running on their own machine: the earlier answer is their own run's. A host cannot
+tell its own earlier run from a document someone uploaded, because the binding is computable by anyone holding the
+files (your RM423 notes say so). So for a host, "an earlier real answer" is the publisher's word.
+
+### Candidates
+
+1. **A host switch on `record_verification` / `enrich()`**: something like `existing="author"|"untrusted"`, where
+   untrusted means a check this run put replaces any earlier record of that check, skip or not, and records of checks
+   it did not put are carried as today. Cheapest; the default keeps RM72 for authors.
+2. **Ours, meanwhile**: the registry strips records for the checks it runs from the uploaded `verification.json`
+   before enriching. That needs the roster of checks a run *can* put, which we would have to keep by hand (a
+   vocabulary copy, which we avoid), so we would rather read it from you.
+
+We lean 1. The checks a run does not put (`acmg_secondary_findings` on our box) stay the publisher's word and we
+present them as such; this item is only about the checks the host runs.
+
+### Addendum, same day: measured at the library, and already live on our 0.11 boxes
+
+A correction first: "both arms" above was the publish-path run of the no-claim arm plus a reading of the source for
+`unsupported`. Measured since, at the library alone, on 0.11.0 and 0.12.0 alike (`uv run --isolated --no-project
+--with just-dna-enricher==V`): `record_verification([ran("clinical_significance", subjects=999, findings=0)], spec)`,
+then `record_verification([skipped("clinical_significance", REASON)], spec)` over the same authored bytes, keeps the
+`ran` record (`subjects=999`, `skipped=None`) for every REASON tried: `nothing_to_check`, `unsupported`,
+`not_requested`, `no_reference`. So this is RM72 as designed, for any check, on both releases; RM527 only adds the
+no-claim ClinVar case to the skips a host writes.
+
+On our production box today every publish writes `genome_build_agreement` as `skipped=offline`, and some write
+`rsid_currency` and `dataset_currency` as `not_requested`. Uploaded `ran` records already survive under those skips,
+legitimately: `just-dna-seq/eyes_ears` 0.2.0 carries the author's `rsid_currency` (288 subjects, `checked_at`
+10:52:57Z) beside the server's own run at 11:12:04Z. That is the cost of candidate 1 and of our stripping: both would
+discard an author's real answer whenever the host skips. So we now lean to **a third candidate**: keep RM72, and
+say on the record which run wrote it. A carried record keeps its own `producer` and `checked_at` today, but both are
+the uploader's to set, so a host cannot tell "carried from the upload" from "this run". A field this run sets
+(say `carried: true` on a record `merge_records` kept rather than wrote) would let a host present carried records as the publisher's claim and its own as attested.

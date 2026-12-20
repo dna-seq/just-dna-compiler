@@ -43,6 +43,7 @@ from just_dna_enricher.sequences import (
     spelling_verdict,
     verify_reference_alleles,
 )
+from just_dna_enricher.verification import DETAIL_LIMIT, examples
 from just_dna_enricher.vrs import VrsMinter, _WindowedReference
 from just_dna_format import vrs
 from just_dna_format.resolution import ResolutionRow
@@ -275,6 +276,54 @@ def test_bad_fasta_uri_still_refuses_a_subsequence() -> None:
     sequences = SequenceProxy(uri="fasta+file://relative/local.fa")
     with pytest.raises(FastaConfigurationError, match="expected a local absolute path"):
         sequences.subsequence(REFGET_GRCh38["MT"], 0, 1)
+
+
+@pytest.mark.parametrize("compared, unread", [(True, False), (True, True), (False, False), (False, True)])
+def test_reference_record_accounts_for_missing_bases(fasta: Path, compared: bool, unread: bool) -> None:
+    spec = fasta.parent / "module"
+    spec.mkdir()
+    shutil.copy(_MODULE / "module_spec.yaml", spec)
+    positions = [3243] if compared else list(range(3243, 3243 + DETAIL_LIMIT + 2))
+    rows = [f"*2,MT,{pos},,G" for pos in positions]
+    if compared:
+        rows.extend([f"*1,MT,8993,{_bases(fasta)[8992:8993].decode()},T", "*3,MT,8470,N,G"])
+    if unread:
+        rows.append("*4,10,94938719,T,G")  # the local FASTA binds only MT
+    (spec / "haplotypes.csv").write_text("haplotype_name,chrom,start,ref,allele\n" + "\n".join(rows) + "\n")
+    result = enrich(spec, sequences=_proxy(fasta), offline=True)
+    records = {r.check: r for r in read_verification(spec / "verification.json").records}
+    record = records["reference_allele"]
+    keys = [row.variant_key for row in result.rows if row.start in positions]
+    assert {row.start for row in result.rows if not row.ref} == set(positions)
+    assert (
+        record.detail
+        and f"{len(keys)} resolved row(s) carry no reference base and were not compared" in record.detail
+    )
+    assert result.ref_check and result.ref_check.missing_ref_count == len(keys)
+    assert examples(keys) in record.detail
+    assert all(key not in record.detail for key in keys[DETAIL_LIMIT:])
+    if compared:
+        assert (record.skipped, record.subjects, record.findings) == (None, 1, 0)
+        if unread:
+            assert "1 row(s) outside this denominator: their reference read failed" in record.detail
+    else:
+        assert record.skipped is not None
+        assert "no authored ref disagreed" not in (records["genome_build_agreement"].detail or "")
+        if unread:
+            assert record.skipped == "unreachable" and "no such contig 10" in record.detail
+        else:
+            assert record.skipped == "nothing_to_check"
+            assert "no row states a reference base, so nothing was compared" in record.detail
+
+
+@pytest.mark.parametrize("build, reason", [("GRCh38", "offline"), ("GRCh37", "unsupported")])
+def test_missing_bases_are_known_even_without_sequence_access(build: str, reason: str) -> None:
+    rows = [row.model_copy(update={"genome_build": build}) for row in _rows()]
+    missing = rows[0].model_copy(update={"ref": None})
+    unplaced = rows[0].model_copy(update={"ref": None, "start": None})
+    check = verify_reference_alleles([*rows, missing, unplaced], offline=True)
+    assert check.not_checked == reason
+    assert check.missing_ref_keys == (missing.variant_key,)
 
 
 def test_enrich_withholds_when_its_open_fasta_is_unlinked(fasta: Path, no_ambient_caches: Path) -> None:
