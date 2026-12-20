@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 02:00 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 02:10 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -54,15 +54,16 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     sites. Residuals filed as RM589 on `main` (a6f4e235), the entry points at it. Green → `.claude/compare-builds.py` (no example
     should move), then `land-build.sh .worktrees/013-rm509 .worktrees/013 MSG <paths>`, merge `main`'s documents into `0.13` (RM589's
     entry), push `0.13` after CI run 50563198190 ends, CI by hand.
-  - **`0.13` holds an unpushed local merge of `main`'s documents, 4166fc56** (the pm's RM584 to RM587 sizings and RM589's entry; one ROADMAP
-    conflict, both halves kept). Push it after CI run 50563198190 ends, with RM509's landing.
+  - **`0.13` at 4166fc56, pushed**: `main`'s documents merged in (the pm's RM584 to RM587 sizings, RM589's entry; one ROADMAP conflict, both
+    halves kept). CI run 50563198190 on e6721021 green; no CI dispatched for a documents-only merge.
   - **RM584's Codex build is running** (started 2026-12-20 ~01:58 UTC) in `.worktrees/013-rm541` (reused, now branch `build/013-rm584` off
     4166fc56, locked); brief `data/interim/lead/briefs/rm584-item.md` (a copy in the system-disk safety folder), log
     `/tmp/claude-1000/s/276613095686/scratchpad/rm584-out/`. Its acceptance waits until RM509 is green and landed and `0.13` is merged
     into `build/013-rm584` (both edit CHANGELOG, INTEGRATION_0_13, ROADMAP). Review: the arms derived by one helper, file presence not
     truthiness, `ensembl_cache=` gone from the text, the rejected-row arm's compile/validate difference stated. After landing, tell
     correspondence the sentence moved (just-module-creator blocks on it; the registry's `errors` quotes it).
-  - **Next for 0.13 after RM584** (the pm, 653017469): RM586 (sized into 0.13, for every check), RM589 when the pm sizes it. 0.13 closes on
+  - **Next for 0.13 after RM584** (the pm, 653017469): RM586 (sized into 0.13, for every check; brief ready,
+    `data/interim/lead/briefs/rm586-item.md`, the fix is in format's `merge_records`; launch once RM584's build ends), RM589 when the pm sizes it. 0.13 closes on
     what is built when the round ends, not on a count.
   - **The watcher `builds` (`.claude/watch-builds.sh`, 775aa850) says each Codex build's and acceptance's end**; it starts once the
     watchdog restarts on the changed seat table (it says so as a `seat table:` line).
