@@ -318,7 +318,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_CHECKS` | 29 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_WARNING_CODES` | 103 (closed) | every code a compile may stamp on a finding (members in `RETIRED_WARNING_CODES` are no longer emitted); the catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_WARNING_CODES` | 104 (closed) | every code a compile may stamp on a finding (members in `RETIRED_WARNING_CODES` are no longer emitted); the catalogue with texts is in [COMPILER.md](COMPILER.md) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -627,6 +627,8 @@ row whose `n_cases` exceeds its `sample_size` is refused. **`phenotype_class?`**
 **`ancestry?`** (RM328) — the 1000 Genomes superpopulation code(s) the estimate was measured in,
 multi-valued and closed over `VALID_SUPERPOPULATIONS` (`AFR`, `AMR`, `EAS`, `EUR`, `SAS`); a
 trans-ethnic study lists its codes, never `multi`, and `population` stays free text beside it.
+Text alone draws `population_without_ancestry` in both modes (RM557), which clears when `ancestry`
+lists the codes the paper states.
 `PgsRow.training_ancestry`'s set is now derived from the same constant plus `multi`.
 **`age_min?`/`age_max?`/`age_of?`** (RM329) — the age band an age-stratified estimate covers, in years
 (finite, ≥ 0; either bound may be empty for an open band), and whose age it is (`VALID_AGE_OF`:

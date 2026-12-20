@@ -580,6 +580,26 @@ def _check_phenotype_classes(studies: list[StudyRow]) -> list[str]:
     ]
 
 
+def _check_population_without_ancestry(studies: list[StudyRow]) -> list[str]:
+    """Count uncoded study lines in authored order without inferring ancestry from prose (RM557)."""
+    missing = [
+        f"{row.variant_key or 'module'} (PMID {cited_as(row.pmid, row.doi)})"
+        for row in studies
+        if row.population is not None and row.population.strip() and not row.ancestry
+    ]
+    if not missing:
+        return []
+    return [
+        CodedWarning(
+            "population_without_ancestry",
+            f"{len(missing)} of {len(studies)} studies.csv rows state population without ancestry "
+            f"({_examples(missing)}). Fill ancestry with the 1000 Genomes superpopulation codes the "
+            "paper states. Several codes are allowed, and population keeps the text a code cannot say. "
+            "A cohort no superpopulation covers stays uncoded by design and needs no edit.",
+        )
+    ]
+
+
 def _validate_table_kind(
     csv_name: str, model: type[BaseModel], rows: list[Any]
 ) -> tuple[list[str], list[str]]:

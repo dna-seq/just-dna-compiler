@@ -61,6 +61,7 @@ every new closed member of `just-dna-format` and nothing else.
 | Closed vocabulary and field binding | New member |
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM539) | `variant_without_study` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM557) | `population_without_ancestry` |
 
 ### New members of sets that only the enricher holds
 
@@ -87,6 +88,9 @@ A program that treats an unknown outcome as `none` reads a wrong contig as an ab
 - **RM513.** `rsid_genotype_reads_as_two_events` at a mixed-fill mirrored site is longer: after the per-genotype
   list it names each genotype still filled on both events, why, and the remedy. The pinned phrases are unchanged,
   so a consumer matching on them needs nothing; one comparing the whole sentence sees it move.
+- **RM557.** In both modes, `population_without_ancestry` counts `studies.csv` rows with
+  `population` text and no `ancestry` code. Expect one warning per affected module in
+  `warnings_summary`. The message gives the row count and up to three examples.
 
 ### Corrected derivations
 

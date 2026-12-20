@@ -42,6 +42,7 @@ PREFLIGHT_ONLY: frozenset[str] = frozenset(
         "_check_missing_allele_marker",
         "_check_misspelled_tables",
         "_check_phenotype_classes",
+        "_check_population_without_ancestry",
         "_check_qual_floor_on_reference_evidence",
         "_check_scoring",
         "_check_study_effect_directions",

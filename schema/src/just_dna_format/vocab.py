@@ -1788,6 +1788,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "study_effect_direction_disagrees_with_size",  # direction and estimate point opposite ways
         "study_effect_allele_not_at_locus",  # a study's `effect_allele` is not among the resolved alleles
         "phenotype_class_unrecognized",  # a study's `phenotype_class` outside the recommended set (RM326)
+        "population_without_ancestry",  # a study states population text without an ancestry code (RM557)
         "paired_field_half_stated",  # a stated column whose advisory companion is empty
         "citation_not_in_pubmed",  # a `pmid` PubMed has no record of
         "literature_row_uncited",  # a literature row nothing in the module cites — kept in the CSV
