@@ -53,14 +53,14 @@ def test_a_compared_claim_counts_even_when_legacy(tmp_path: Path, column: str, c
     assert record.subjects == record.findings == len(result.clin_sig_conflicts)
 
 
-def test_old_empty_run_survives_only_while_the_authored_bytes_bind(tmp_path: Path) -> None:
+def test_old_empty_run_is_replaced_even_while_the_authored_bytes_bind(tmp_path: Path) -> None:
     spec = _spec(tmp_path, clin_sig="")
     snapshot = _snapshot(tmp_path)
     old = ran("clinical_significance", subjects=0, findings=0, source="clinvar", release="clinvar_2026-12-08")
     record_verification([old], spec, error=ValueError)
-    previous = _attested(spec, "clinical_significance")
     enrich(spec, offline=True, clinvar_cache=snapshot)
-    assert _attested(spec, "clinical_significance") == previous
+    # RM586 lets RM527 correct the empty run without waiting for an authored edit.
+    assert _attested(spec, "clinical_significance").skipped == "nothing_to_check"
     path = spec / "variants.csv"
     path.write_text(path.read_text().replace(",risk,c,", ",risk,edited,"))
     enrich(spec, offline=True, clinvar_cache=snapshot)

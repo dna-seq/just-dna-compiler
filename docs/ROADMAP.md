@@ -4274,6 +4274,16 @@ record's, not one check's: a zero-subject `ran` holds nothing a skip could erase
 so `verification.json` moves once, under one INTEGRATION line. Leaving it was the alternative: eleven of fifteen reference
 examples would keep the tautology zero until their bytes moved.
 
+**Built (2026-12-20, on the `0.13` branch).** The format tier's `merge_records` now accepts
+`nothing_to_check` over a run with zero subjects and zero findings for every check. Other skips
+still preserve the run over unchanged authored bytes (RM72). Moved bytes still take only the
+fresh records (RM423). No check or record shape changed. In offline replays of the same 24
+reference modules before and after the change, only `clinical_significance` moved, on the
+eleven remaining no-claim modules. All fifteen now record the skip. The tracked examples
+retain their original attestations.
+
+**Residuals** none.
+
 ## RM587 — formalize Hart et al. 2013's eight-SNP rule-based predictor as a module, in place of the HIrisPlex-S skin model
 
 **Severity** low · **Status** open — **a minor, the even minor after 0.12**, decided (the person, 2026-12-19, D21; sized by the pm 2026-12-20) · **Owner** pm (scope), then

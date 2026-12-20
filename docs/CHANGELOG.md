@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-20 — RM586: re-enrichment replaces an empty run with `nothing_to_check` (a minor, for 0.13)
+
+Re-enriching a module without a clinical claim now corrects its old empty run in
+`verification.json` even when the authored bytes are unchanged. For every check,
+`nothing_to_check` is the only skip that can replace a run over those bytes, and only
+if both `subjects` and `findings` are zero. An offline skip still leaves the earlier run in place.
+
 ## 2026-12-20 — RM506: enrichment follows a merge into a withdrawn dbSNP target (a minor, for 0.13)
 
 When Ensembl places none of a merged rsID's final targets, enrichment now checks the targets

@@ -59,6 +59,8 @@ from just_dna_format.manifest import (
 )
 from just_dna_format.signing import sign_digest
 
+_NOTHING_TO_CHECK = "nothing_to_check"
+
 #: Fact columns feeding `verification_signature`, on the discipline `integrity.fact_signature`
 #: documents for the four CSV sidecars: what the record *claims*, with the producer's noise left out.
 #:
@@ -321,7 +323,7 @@ def merge_records(
     about it, and deleting the older answer would turn "not asked this time" into "never asked", which
     is the exact collapse RM45 exists to undo. Once the bytes have moved it does not (RM423, below).
 
-    **A `skipped` record does not replace a `ran` one (RM72), and that is the paragraph above applied
+    **A `skipped` record normally keeps a `ran` one (RM72), and that is the paragraph above applied
     one step further out.** A skip *is* a run that did not put the question — the same fact as an
     absent check, spelled as a record instead of as a silence — so the argument that protects the
     absent check protects this one, and unconditional newest-wins performed exactly the deletion the
@@ -330,6 +332,12 @@ def merge_records(
     skipped=offline`. Newest-wins still holds between two records of the same disposition — a fresh
     `ran` replaces an older `ran` (that is the point of re-running), and a fresh skip replaces an
     older skip (the newer reason is the current one).
+
+    **Only `nothing_to_check` replaces a run with zero subjects and zero findings (RM586).** It
+    establishes that nothing was in scope. With no subject to test and no finding to erase, the
+    apparent pass is the tautology zero that `@tautology-zero` forbids publishing. The counts and
+    the reason say this regardless of which check wrote the record. An `offline` run, for example,
+    could not ask, so the earlier "asked over nothing" still tells us more.
 
     **`existing_still_binds` is the condition on that protection, and it is not a knob.** An answer is
     worth protecting because it is still an answer *about this module*; once the authored bytes have
@@ -363,6 +371,9 @@ def merge_records(
             and record.skipped is not None
             and previous is not None
             and previous.skipped is None
+            and not (
+                record.skipped == _NOTHING_TO_CHECK and previous.subjects == 0 and previous.findings == 0
+            )
         ):
             continue
         by_check[record.check] = record
