@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-20 — RM596: the phase check sees reference bases filled from resolution.csv (a patch, for the first patch after 0.12.0)
+
+Validation and compilation now compare diplotypes after filling `ref` in `haplotypes.csv`. On a
+sparse CYP2C9 draft, that lets both warn when `*1/*71` and `*10/*12` give the same unphased
+genotype and different conclusions. The warning stays advisory under `strict`. A site with no
+known reference base can still hide the collision. This is a corrected derivation of
+`manifest.compilation.warnings`, to be declared at the patch cut.
+
 ## 2026-12-16 — RM571: study drafts keep distinct analyses of one paper (a patch, for 0.12)
 
 A full study draft now keeps both analyses of a variant in one paper when the compiler distinguishes

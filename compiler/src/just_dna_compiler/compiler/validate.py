@@ -443,13 +443,6 @@ def _validate_spec(
                 loaded_kinds.get("diplotypes.csv", []),
             )
         )
-        # Two definitions read as one where the row that separates them did not load.
-        all_warnings.extend(
-            _cross_validate_phase_ambiguity(
-                loaded_kinds.get("haplotypes.csv", []),
-                loaded_kinds.get("diplotypes.csv", []),
-            )
-        )
 
     # Filled from `resolution.csv` below when it is present, and deliberately usable empty: allele
     # membership needs it only for a row that did not author its own `ref`/`alts`.
@@ -782,6 +775,16 @@ def _validate_spec(
         survivors, membership_table, declared_build, resolve=resolve_with_ensembl
     )
     all_warnings.extend(fill_warnings)
+    # Two definitions read as one where the row that separates them did not load.
+    # Count collisions only after the fill (RM596). A missing or disabled table leaves authored refs
+    # intact, but if the table failed to load we cannot know which other refs it would have filled.
+    if not_fully_read.isdisjoint({"haplotypes.csv", "resolution.csv"}):
+        all_warnings.extend(
+            _cross_validate_phase_ambiguity(
+                survivors.get("haplotypes.csv", []),
+                survivors.get("diplotypes.csv", []),
+            )
+        )
     # Which rows the table would have placed is unknown where it did not load whole.
     if "resolution.csv" not in not_fully_read:
         all_warnings.extend(
