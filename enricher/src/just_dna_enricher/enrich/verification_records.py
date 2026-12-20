@@ -102,6 +102,7 @@ def _verification_records(
     refutation_subjects: int | None,
     refutation_skip: str | None,
     refutation_detail: str | None,
+    civic_inspection_error: str | None = None,
     refutation_basis: str | None,
     evidence_status: EvidenceStatusCheck,
     civic_ref: Path | None,
@@ -329,6 +330,8 @@ def _verification_records(
                 detail=(
                     "no fresh variant row to compare"
                     if refutation_skip == "nothing_to_check"
+                    else f"CIViC snapshot inspection failed: {civic_inspection_error}"
+                    if civic_inspection_error is not None
                     else "no CIViC snapshot was provisioned this run, so no authored direction was "
                     "compared against a published refutation. Build one with `civic build "
                     "--release <date> --submitted`"

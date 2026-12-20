@@ -107,6 +107,8 @@ class ClinicalAssertionResult:
     #: The pass did not run because no snapshot could be reached. A first-class answer, distinct from
     #: "ran and found nothing" and from a failure.
     skipped_no_snapshot: bool = False
+    #: Why inspection or use failed. A skip with no snapshot provisioned has no such error.
+    snapshot_error: str | None = None
 
 
 #: `(variant_key, rsid, chrom, start, ref, alt, asked)`: an allele as resolved, and the spelling the
@@ -320,6 +322,7 @@ def enrich_clinical_assertions(
             rows=sorted(existing_rows, key=_sort_key),
             mode=mode,
             skipped_no_snapshot=True,
+            snapshot_error=f"fix access to the ClinVar snapshot ({exc})",
             off_build=sorted(set(off_build)),
             not_asked=sorted(set(not_asked)),
         )
@@ -376,6 +379,7 @@ def enrich_clinical_assertions(
             rows=kept,
             mode=mode,
             skipped_no_snapshot=True,
+            snapshot_error=f"ClinVar reference at {reference} is present but not usable",
             off_build=sorted(set(off_build)),
             not_asked=sorted(set(not_asked)),
         )

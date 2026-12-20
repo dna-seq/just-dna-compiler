@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-20 — RM589: four reports give the path and reason when snapshot inspection fails (a minor, for 0.13)
+
+The PubMind and ClinVar concordance legs now explain why an authority went unchecked.
+The CIViC `published_refutation` skip keeps the inspection error in `verification.json`.
+When ClinVar inspection fails, `assertions` tells the operator to fix access and `enrich`
+prints the error in the `clin_sig` summary. The check outcomes and skip keys stay the same.
+
 ## 2026-12-20 — RM584: strict explains why variants remain unplaced (a minor, for 0.13)
 
 `validate --strict` and `compile --strict` now tell the author when to enable resolution, run

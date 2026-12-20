@@ -4379,6 +4379,15 @@ reads as one of the other two states. None raises: each is wording or a record's
 Each is a text or a detail field over an outcome that is already right, so no vocabulary member moves. Tests: one per
 report, each over a lane made unreadable with the fixtures of `enricher/tests/test_unreadable_lane.py`.
 
+**Built (2026-12-20, on the `0.13` branch).** Both concordance legs, the CIViC
+`published_refutation` detail, `assertions` and the `enrich` clinical-significance summary
+now give the failed path and the operating system's reason. ClinVar's leg and `assertions`
+also distinguish an absent snapshot from one that would not answer. No state, skip key
+or query changed. The separate CIViC comparison log still sees only a missing reference.
+
+**Residuals** RM591 (the CIViC refutation check's info log still says “no snapshot provisioned
+this run” after a failed inspection).
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

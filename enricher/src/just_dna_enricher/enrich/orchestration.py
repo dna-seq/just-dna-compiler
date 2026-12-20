@@ -1129,10 +1129,12 @@ def _run_enrichment(
     # snapshot is operator-built and `pubmind publish` refuses, so nothing provisions it for you and
     # a missing one reads `unchecked` rather than becoming a download this run should attempt.
     pubmind_ref: Path | None = None
+    pubmind_failure: str | None = None
     if verify_clinsig and genome_build == "GRCh38":
         try:
             pubmind_ref = resolve_pubmind_reference(pubmind_cache)
         except LaneInspectionError as exc:
+            pubmind_failure = str(exc)
             logger.warning("PubMind snapshot could not be read: %s", exc)
 
     if use_clinvar and genome_build == "GRCh38" and (need_pos or need_rsid):  # noqa: SIM102
@@ -2436,10 +2438,12 @@ def _run_enrichment(
     refutation_skip: str | None = None
     refutation_subjects: int | None = None
     refutation_basis: str | None = None
+    civic_failure: str | None = None
     try:
         civic_ref = resolve_civic_reference(civic_cache)
     except LaneInspectionError as exc:
         civic_ref = None
+        civic_failure = str(exc)
         refutation_not_checked = "unusable_snapshot"
         logger.warning("CIViC snapshot could not be read: %s", exc)
     refutation = (
@@ -2497,6 +2501,8 @@ def _run_enrichment(
             check_rows,
             reference=clinvar_ref,
             pubmind_reference=pubmind_ref,
+            pubmind_inspection_error=pubmind_failure,
+            clinvar_inspection_error=clinvar_failure,
             sources=recorded_sources,
             spec_dir=spec_dir,
             checked_at=now_utc_iso(),
@@ -2880,6 +2886,7 @@ def _run_enrichment(
         ref_check=ref_check,
         clin_sig_conflicts=clin_sig_conflicts,
         clin_sig_not_checked=clin_sig_not_checked,
+        clinvar_inspection_error=clinvar_failure,
         clin_sig_comparison=clin_sig_comparison,
         refutation_findings=refutation_findings,
         refutation_not_checked=refutation_not_checked,
@@ -3234,6 +3241,7 @@ def _run_enrichment(
                 refutation_subjects=refutation_subjects,
                 refutation_skip=refutation_skip,
                 refutation_detail=refutation_not_checked,
+                civic_inspection_error=civic_failure,
                 refutation_basis=refutation_basis,
                 evidence_status=evidence_status,
                 civic_ref=civic_ref,

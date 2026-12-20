@@ -68,12 +68,14 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "Clinical-assertion pass skipped: ClinVar snapshot could not be read",
         "test_unreadable_lane.py",
     ),
+    Carried("assertions", "fix access to the ClinVar snapshot", "test_unreadable_lane.py"),
     Text(
         "assertions",
         "Provision one with `just-dna-enricher cache pull --only clinvar`",
         "test_clinical_assertions.py",
     ),
     Text("assertions", "the clinical-assertion pass is skipped this run"),
+    Carried("assertions", "is present but not usable", "test_unreadable_lane.py"),
     Carried(
         "caches", "the citations half did not download", "test_the_clinvar_rebuild_carries_both_halves.py"
     ),
@@ -148,6 +150,10 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("clinical", "compared against the whole locus"),
     Carried("clinical", "no resolved coordinate", "test_rm518_shifted_indel_clinvar.py"),
     Text("clinical", "its leg of the clin_sig concordance check reads unchecked"),
+    Carried("clinical", "ClinVar snapshot inspection failed", "test_unreadable_lane.py"),
+    Carried("clinical", "no ClinVar snapshot was provisioned", "test_unreadable_lane.py"),
+    Carried("clinical", "the ClinVar snapshot is present and would not answer", "test_unreadable_lane.py"),
+    Carried("clinical", "PubMind snapshot inspection failed", "test_unreadable_lane.py"),
     Carried("clinical", "no resolved allele to ask about", "test_rm518_shifted_indel_clinvar.py"),
     Text("clinical", "no authority could be consulted"),
     Text("clinpgx", "ClinPGx cross-check skipped: the module carries no pharm_variants.csv."),
@@ -199,6 +205,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Carried(
         "cli.clinvar_commands", "assertion-method column was not filled", "test_clinvar_assertion_method.py"
     ),
+    Carried("cli.pass_commands", "ClinVar snapshot inspection failed", "test_unreadable_lane.py"),
     Text("clinvar", ": not in ", "test_remote_snapshots.py"),
     Carried("clinvar", "ClinVar citations at ", "test_clinvar_citations_unreadable.py"),
     Carried("clinvar_build", "the ClinVar VCV XML", "test_bulk_download_contract.py"),
@@ -457,6 +464,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "re-run online with rsID verification enabled",
         "test_dbsnp_history.py",
     ),
+    Carried("enrich.verification_records", "CIViC snapshot inspection failed", "test_unreadable_lane.py"),
     Carried(
         "enrich.verification_records",
         "the live dbSNP currency check requires a connection",

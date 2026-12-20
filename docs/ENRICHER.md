@@ -3372,6 +3372,10 @@ the counter is correctly 0 on every basis and the muddy variants are invisible t
   They are this pass's own keys and travel in the record's `detail` — deliberately **not**
   `VALID_WARNING_CODES` members, which is the compiler's vocabulary and whose guard asserts every
   member is built by a compiler check. A compile restates them as `verification_findings_recorded`.
+  When the check skips for `no_reference`, read `detail` for the cause. A missing snapshot
+  gets build instructions. A failed inspection names the path and the operating system's
+  reason. A snapshot that resolved but failed on read still gets “a CIViC snapshot was
+  located but could not be read”.
 
 **Warns in both modes and escalates in neither** — a source disagreeing with itself is not an
 authoring error, the same call `clin_sig` makes. Nothing is repaired: a refutation withholds a claim
@@ -4596,11 +4600,17 @@ passed that was never put. Its values are `not_requested` (the author's own `--n
 than a comparison of zeros), the tautology sentence, or `None` when the check really ran. Where a **human**
 typed the `clin_sig`, nothing changes — that is the case this check exists for.
 
+For `unusable_snapshot`, `EnrichmentResult.clinvar_inspection_error` gives the path and OS
+reason if inspection failed. The `enrich` summary prints that error. Only a failed query
+leaves this field at `None` with that skip and prints “the ClinVar snapshot is present but
+not queryable”. A missing snapshot still gives `no_snapshot`.
+
 ### The concordance record (`concordance.py`, offline) — RM130 + RM134 § B
 
 The check above counts its findings and, until 0.7, kept none of them. `clin_sig_concordance(variants,
 resolution_rows, *, reference, pubmind_reference=None, sources=None, spec_dir=None, checked_at=None,
-clinvar_comparison=None, clinvar_unusable=False)` in `clinical.py` consults every authority and returns a `ConcordanceRecord`
+clinvar_comparison=None, clinvar_unusable=False, clinvar_inspection_error=None,
+pubmind_inspection_error=None)` in `clinical.py` consults every authority and returns a `ConcordanceRecord`
 whose two tables `concordance.write_concordance_tables` puts beside the spec. `enrich()` calls it once
 per run and commits both tables **at the gate**, so a refused `strict` run leaves none behind.
 
@@ -4646,8 +4656,13 @@ another was never asked is not corroboration.
 | state | means | contributes |
 | --- | --- | --- |
 | `consulted` | a snapshot answered | that authority's call per subject |
-| `unchecked` | no snapshot, or one present that would not answer | an `unchecked` call per subject — never an absence, never agreement |
+| `unchecked` | no snapshot, inspection failed, or a snapshot would not answer | an `unchecked` call per subject — never an absence, never agreement |
 | `tautological` | this module's rows were drafted out of this very snapshot and have not moved | **nothing at all**; the reason is on the leg and reported separately |
+
+On an inspection failure, pass `str(exc)` from `LaneInspectionError` as
+`pubmind_inspection_error` or `clinvar_inspection_error` with the corresponding reference
+set to `None`. `AuthorityLegOutcome.reason` then includes the path and OS reason. Without
+an inspection error the leg says whether the snapshot was missing or would not answer.
 
 `AUTHORITY_ORDER` is `(clinvar, pubmind)` and it is walked rather than restated: it fixes the order
 the detail rows come out in, which matters because the table becomes a parquet whose bytes depend on
@@ -5299,6 +5314,10 @@ Four mechanics worth keeping straight:
   calls `download.ensure_clinvar_snapshot` — the `enrich()` shape, `--offline` as the only switch — and
   with none reachable at all it is a **no-op with a warning** (`skipped_no_snapshot`), leaving any
   existing table as the pin.
+  On a skip, `ClinicalAssertionResult.snapshot_error` is `None` when no snapshot was found,
+  and `assertions` gives the pull and build commands. A failed inspection gives the path,
+  OS reason and advice to fix access. A failed query or unusable record gives the path
+  and “is present but not usable”.
 - **`dataset` is the snapshot's own release**, read from `release.json` (the RM38 rule): a consumer
   must be able to tell a pinned file from whatever happened to be current, and a re-review is only
   visible against a stated release. A snapshot that cannot state one gets `clinvar_unknown` rather than
