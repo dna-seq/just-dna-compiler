@@ -4244,6 +4244,16 @@ blocks on it: a minor's INTEGRATION note is where they read the new words, and t
 open, so placing it there costs no wait (package patches wait on 0.12.0's publish anyway). Candidate 1 stays refused, as the
 entry says.
 
+**Built (2026-12-20, on the `0.13` branch).** Candidates 2 and 3. Both callers use one helper for
+the reasons a table was absent or skipped. The strict refusal groups unplaced rows by cause, keeps the
+snapshot and history words, and explains the choice to publish unplaced rows. A missing key keeps the
+same diagnosis after reverse. The deprecated reference is compile-only. Both public commands return
+the pre-flight's locus refusals and the aggregate pointing to them, before the compile's later defensive
+return can run. No trace row, new status or change to the resolution or publication rules.
+
+**Residuals** RM590 (distinguish a header-only `resolution.csv` from a missing file in the separate
+`resolution_not_injected` warning, which still says “No resolution.csv” for both).
+
 ## RM585 — the ClinVar draft's "kept unjudged" warning says the links were drafted, counted before the cap and the PMID check drop some
 
 **Severity** low · **Status** open — **a patch, decided** (the lead, 2026-12-19, a residual of RM575's build; sized by the pm 2026-12-20) · **Owner** enricher · *related* RM575, RM495

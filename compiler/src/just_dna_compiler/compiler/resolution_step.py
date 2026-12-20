@@ -8,7 +8,7 @@ resolving it is pure computation over bytes the pre-flight has already loaded, a
 no network. What the pre-flight genuinely cannot see is a reference it is not handed, the deprecated
 `ensembl_cache`, so that path stays the compile's alone and is the one entry left in `check_paths`.
 
-Five functions, each called by both commands:
+Both commands share these functions:
 
 * `read_resolution` reads the table and returns the **active** view. Under `--no-resolve` the view is
   empty, and every consumer reads the view, so the switch reaches every check, count, signature and
@@ -18,7 +18,8 @@ Five functions, each called by both commands:
   injected, and returns the refusals in the strings the compile publishes.
 * `identity_after_resolution`, `ploidy_after_resolution` and `unplaced_refusal` are what the resolved
   rows owe: the identity checks an expansion can break, the ploidy guardrail on the `chrom` resolution
-  filled, and the strict aggregate over rows still unplaced.
+  filled, and the strict aggregate over rows still unplaced. `_no_table_reasons` distinguishes a
+  skipped or absent table from a file read with no rows (RM584).
 """
 
 from collections.abc import Iterable
@@ -45,7 +46,13 @@ from just_dna_compiler.compiler.variant_checks import (
 )
 from just_dna_compiler.compiler.vrs_checks import _verify_vrs_ids, _vrs_coverage_warnings
 from just_dna_compiler.ladder import route
-from just_dna_compiler.resolution import _examples, placement_disagreements, resolve_from_table
+from just_dna_compiler.resolution import (
+    _examples,
+    _hostable_loci,
+    placement_disagreements,
+    resolve_from_table,
+    usable_loci,
+)
 from just_dna_compiler.resolution_findings import resolution_not_injected
 
 RESOLUTION_CSV = "resolution.csv"
@@ -281,8 +288,84 @@ def _resolution_misses(
     return dict(sorted(misses.items()))
 
 
+_NO_TABLE_REASONS: frozenset[str] = frozenset({"disabled", "build", "missing", "legacy"})
+
+# Publication order: remove the switch first, explain the build before advising enrichment, then
+# report table findings. The two historical suffixes count distinct rsIDs, even across genotypes.
+_UNPLACED_WORDS: dict[str, str] = {
+    "disabled": "drop --no-resolve to enable resolution.",
+    "build": (
+        "the resolution table is not read for this build. You must author coordinates "
+        "because enrich cannot place these rows outside GRCh38."
+    ),
+    "missing": "no resolution.csv was supplied. For GRCh38, run just-dna-enricher enrich on the module.",
+    "legacy": "the deprecated Ensembl reference supplied no position for these rows.",
+    "no_row": (
+        "no row for the key in resolution.csv. The last run of enrich did not place these rows. "
+        "Check the report for the reason. The run may have rejected every answer on the authored alleles "
+        "or found placements that disagree. It may have needed a link it could not reach, "
+        "or the row may have been authored after the run. "
+        "Run just-dna-enricher enrich --strict, which refuses with the reason."
+    ),
+    "other_build": "resolution.csv lists the key only on another build. Supply a GRCh38 placement.",
+    "incomplete": "resolution.csv gives an incomplete coordinate. Supply both chrom and start.",
+    "not_found": "resolution.csv records not_found. Check the rsID or author its coordinates.",
+    "rejected": "the compiler rejected every locus for the genotype (see the refusal above).",
+    "claimed": (
+        "authored coordinate rows already claim every matching event. "
+        "Check whether the rsID row duplicates those rows."
+    ),
+    "snapshot": (
+        "{count} rsID(s) are absent from the snapshot read: {examples}. "
+        "dbSNP may have merged or retired them. Re-derive with the dbSNP history snapshot."
+    ),
+    "history": "For {count} rsID(s), dbSNP history was read and supplied no placement: {examples}.",
+}
+
+
+def _no_table_reasons(
+    injected: InjectedResolution, *, resolve: bool, genome_build: str, legacy_reference: bool
+) -> frozenset[str]:
+    """Why no table placed variants. Only the deprecated fallback depends on the number of rows."""
+    reasons: set[str] = set()
+    if not resolve:
+        reasons.add("disabled")
+    if genome_build != DEFAULT_GENOME_BUILD:
+        reasons.add("build")
+    if not injected.present:
+        reasons.add("missing")
+    if resolve and legacy_reference and not injected.rows:
+        reasons.add("legacy")
+    return frozenset(reasons)
+
+
+def _table_arm(variant: VariantRow, table: dict[str, list[ResolutionRow]]) -> str:
+    """Classify a still-unplaced row after the two recorded miss causes have been accounted for."""
+    # A fill can copy a chrom without a start, even on an expansion that changed the frozen key.
+    if variant.chrom is not None:
+        return "incomplete"
+    rows = table.get(variant.variant_key or "")
+    if not rows:
+        return "no_row"
+    loci = usable_loci(rows, DEFAULT_GENOME_BUILD)
+    if loci:
+        # A single locus fills directly. With several, a hosting locus can still be lost when
+        # authored coordinate rows claim every mirrored spelling (RM449). No refusal names that.
+        hosting, _, _ = _hostable_loci(loci, variant.genotype)
+        return "claimed" if hosting else "rejected"
+    on_build = [row for row in rows if row.genome_build == DEFAULT_GENOME_BUILD]
+    if not on_build:
+        return "other_build"
+    if any(row.status == "not_found" for row in on_build):
+        return "not_found"
+    return "incomplete"
+
+
 def unplaced_refusal(
-    variants: list[VariantRow], table: dict[str, list[ResolutionRow]] | None = None
+    variants: list[VariantRow],
+    table: dict[str, list[ResolutionRow]] | None = None,
+    *,
+    no_table_reasons: frozenset[str] = frozenset(),
 ) -> list[str]:
     """`strict`'s all-or-nothing aggregate: rows that still carry no position once resolution is done.
 
@@ -290,36 +373,45 @@ def unplaced_refusal(
     non-GRCh38 module (which the table path skips wholesale), every candidate locus rejected, or
     `--no-resolve`. RM359 kept this aggregate out of its one-channel rule on purpose — it is a different
     finding from the per-subject warnings beside it — and that decision stands here.
+
+    The pre-flight accumulates the locus refusals before this aggregate. Both public commands return
+    that list: `compile_module` returns a failed pre-flight verbatim. Its later defensive return on
+    `resolved.refusals` would stop before this call. Only the deprecated reference bypasses the
+    pre-flight's aggregate, leaving the compile to report its own unplaced rows.
     """
-    unresolved = sorted(v.rsid or v.variant_key for v in variants if v.chrom is None or v.start is None)
-    if not unresolved:
+    if not no_table_reasons <= _NO_TABLE_REASONS or (table is None) != bool(no_table_reasons):
+        raise ValueError("Supply either a resolution table or known no-table reasons, exclusively.")
+    unplaced = [v for v in variants if v.chrom is None or v.start is None]
+    if not unplaced:
         return []
-    # Both callers supply a table only on the build where the variant resolver runs.
-    misses = _resolution_misses(
-        (
-            v.variant_key
-            for v in variants
-            if v.rsid and v.variant_key and (v.chrom is None or v.start is None)
-        ),
-        table or {},
-        DEFAULT_GENOME_BUILD,
-    )
-    unchecked = [key for key, release in misses.items() if release is None]
-    checked = [key for key, release in misses.items() if release is not None]
-    cause = ""
-    if unchecked:
-        cause += (
-            f" {len(unchecked)} rsID(s) are absent from the snapshot read: {_examples(sorted(unchecked))}. "
-            "dbSNP may have merged or retired them. Re-derive with the dbSNP history snapshot."
+    unresolved = sorted(v.rsid or v.variant_key or "" for v in unplaced)
+    groups: dict[str, list[str]] = {}
+    if table is None:
+        groups = dict.fromkeys(no_table_reasons, unresolved)
+    else:
+        # Both callers supply a table only on the build where the variant resolver runs.
+        misses = _resolution_misses(
+            (v.variant_key for v in unplaced if v.rsid and v.variant_key), table, DEFAULT_GENOME_BUILD
         )
-    if checked:
-        cause += (
-            f" For {len(checked)} rsID(s), dbSNP history was read and supplied no placement: "
-            f"{_examples(sorted(checked))}."
-        )
+        for key, release in misses.items():
+            groups.setdefault("snapshot" if release is None else "history", []).append(key)
+        for v in unplaced:
+            if v.rsid and v.variant_key and key_rsid(v.variant_key) in misses:
+                continue
+            groups.setdefault(_table_arm(v, table), []).append(v.rsid or v.variant_key or "")
+
+    causes: list[str] = []
+    for arm in sorted(groups, key=tuple(_UNPLACED_WORDS).index):
+        words = _UNPLACED_WORDS[arm]
+        labels = sorted(groups[arm])
+        count, examples = len(labels), _examples(labels)
+        if len(groups) > 1 and arm not in {"snapshot", "history"}:
+            causes.append(f"{count} variant(s) ({examples}): {words}")
+        else:
+            causes.append(words.format(count=count, examples=examples))
     return [
         f"strict compile: {len(unresolved)} variant(s) have unresolved genomic "
         f"positions after resolution: {_examples(unresolved)}. A partial artifact would not be "
-        f"byte-reproducible; inject a complete Ensembl reference (ensembl_cache=) or "
-        f"compile without strict.{cause}"
+        f"byte-reproducible; {' '.join(causes)} "
+        "Compiling without strict publishes these rows unplaced. That is an author's choice, not a fix."
     ]
