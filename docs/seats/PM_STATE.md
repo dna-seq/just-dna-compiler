@@ -12,4 +12,4 @@ has no question for you; the lead publishes it itself (D3).
 2. Lead: the tag, the GitHub release, the announcement, then the first patch after 0.12 (built or sized: RM344, RM312, RM321,
    RM570, RM545 part 2, RM569, RM572, RM573, RM576, RM577 to RM582, RM585). It waits only for the publish.
 3. Lead: 0.13, being built now (RM506, RM528, RM529, RM557, RM558 merged so far).
-4. Pm: a trial of Hart 2013's eight-SNP eye- and skin-colour predictor (RM587, your D21), for the release after 0.13.
+4. ✅ Pm: the Hart 2013 trial (RM587) is done: it fits the existing tables except for rule order. How to add the order is a question for you at the next feature release's interview (default: one more optional column).
