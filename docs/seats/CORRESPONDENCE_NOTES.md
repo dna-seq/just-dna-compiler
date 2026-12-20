@@ -34,8 +34,9 @@ Open, in order:
    workaround probed (set the upload aside, enrich, fold the run's own records back; probes in this session's
    scratchpad `s227/probe{,2,3}.py`). Told pm/lead (653349477, topic `RM613`); reporter asked **wait:** whether S227
    blocks `0.39` (653349568): **no** (653349913; their pm put a registry patch in 0.39, ledger eaf19d6), recorded in RM613
-   (94779b33), told pm/lead and replied (653352800, with candidate 3's old-reader cost). Owed: tell the registry when
-   the pm sizes RM613 and when it ships (the ledger entry is RM613 itself).
+   (94779b33), told pm/lead and replied (653352800, with candidate 3's old-reader cost). The pm sized it 0.13,
+   candidate 4, candidate 3 parked (d5030a19); the registry told in `#agent-chat>S227` (653353431). Owed: tell the
+   registry when 0.13 ships (the ledger entry is RM613 itself).
 0b. **D24** (819bc798, the person's rule): a fix minor cuts only after registry, module-creator and lite integrate the
    latest feature minor. This seat keeps the record, `docs/CONSUMER_TRIAGE_LOOP.md` §8 (49380b87): at 21:20 UTC none
    has integrated 0.12.0 (re-read 21:50 UTC: all three `main`s on 0.11.0; the registry adopts on `0.39`, 9d96d66, locking 0.12.0). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
@@ -60,8 +61,8 @@ Open, in order:
    in `#just-dna-compiler` (650558935).
 4. **Desk #571** (comments on the forge issues #53, #54, #56, #57, #58 under the person's account): carried here; default, nothing posted.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
-   2026-12-20 21:30 CET, at the unattended wake: #53 to #58 open, all cited in the history; desk #571 unanswered,
-   no chat question pending; upstreams unmoved on PyPI, `/data` still the old ntfs3 disk).
+   2026-12-20 23:24 CET, at the unattended wake after a /clear: #53 to #58 open, all cited in the history; the inbox
+   empty; desk #571 unanswered, no chat question pending; upstreams unmoved on PyPI, `/data` still the old ntfs3 disk).
 
 ## Liaison part
 
