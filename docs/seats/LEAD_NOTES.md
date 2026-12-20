@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 04:13 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 04:50 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -54,13 +54,11 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM584 merged into `0.13`** (342a3375, pushed 2026-12-20 ~04:10 UTC; acceptance 10808 passed, compare-builds moved nothing in
     24 modules; CI by hand, run 50579103757). Worktree `013-rm541` unlocked. Correspondence told the refusal's sentence moved
     (653069701). Residual RM590.
-  - **RM589 in acceptance** (`.worktrees/013-rm509`, `build/013-rm589`: build bdd138c1, `0.13` with RM584 merged in 5ca31f38;
-    started ~04:12 UTC). Green → `.claude/compare-builds.py .worktrees/013 .worktrees/013-rm509 NEWDIR` (run under `uv run python`)
-    → `land-build.sh .worktrees/013-rm509 .worktrees/013 MSG docs/CHANGELOG.md`, MSG
-    `/tmp/claude-1000/s/940004668166/scratchpad/rm589-build-msg.txt` reworded `Merge RM589 into 0.13: ...` plus the pass count
-    → `enricher/tests/test_unreadable_lane.py enricher/tests/test_could_not_ask.py enricher/tests/test_every_new_text_is_pinned.py`
-    → push `0.13` once CI run 50579103757 has ended, then CI by hand. Residual RM591 (the pm's to size).
-    Then 0.13 closes on what is built when the round ends, not on a count.
+  - **RM589 merged into `0.13`** (e2c7eef5, pushed 2026-12-20 ~04:45 UTC; acceptance 10828 passed, compare-builds moved nothing in
+    24 modules; CI by hand, run 50582705855). Worktree `013-rm509` unlocked. Residual RM591 (the pm's to size), as RM590.
+  - **Nothing of 0.13 is buildable now** (checked 2026-12-20 04:50 UTC against ROADMAP_0_13's 0.13 row): what is left, RM544,
+    RM545 part 1 and the minor halves of RM560, RM561, RM562, all wait on 0.12.0's publish (the patches land on `main` first, then
+    merge into `0.13`). Check CI run 50582705855's end at the next wake.
   - **The watcher `builds` (`.claude/watch-builds.sh`, 775aa850) says each Codex build's and acceptance's end**; it starts once the
     watchdog restarts on the changed seat table (it says so as a `seat table:` line).
 - **D21 written** (f636781a): skin model dropped, RM567 closed as superseded by RM587 (Hart 2013, the pm sizes it); pm told desk #841 is moot.
