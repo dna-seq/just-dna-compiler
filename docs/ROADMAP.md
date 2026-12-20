@@ -3303,6 +3303,93 @@ call; this item only stops the enricher contradicting the table it commits.
 **Tests.** Reproduce first: a module with one `manual` row whose source no other row names, `enrich --rederive`
 offline; the licence row survives and the table and `sources.csv` agree. Red on the old code.
 
+## RM601 — a `haplotypes.csv` site authored by coordinate alone records no ALT, so its indel gets no VRS id and no spelling verdict, and a symbolic allele's anchor is checked by nothing
+
+**Severity** medium · **Status** open — **a minor, proposed** (S222, just-dna-curation, 2026-12-20; the pm sizes it) · **Owner** enricher (`enrich`'s authored-row branch, `vrs.VrsMinter`, `sequences.spelling_verdict`) · *related* RM251 (the rsID-plus-coordinate half of this, shipped in 0.7.1), RM270 (`left_aligned`, `vrs_id` on the PGx parquets), RM592, RM595 (a CPIC site with no `ref`), `@resolution-reads-pgx-tables`, `@symbolic-alleles`
+
+**The defect.** A `haplotypes.csv` row that names its site by `chrom` + `start` + `ref` and no rsID takes `enrich`'s
+authored branch: its `resolution.csv` row is the authored cells, `source=authored`, with `alts` empty. PGx tables key
+without `alts` by design (`@resolution-reads-pgx-tables`), so the haplotype's own `allele` never reaches the row. With no
+ALT recorded, `VrsMinter` mints nothing, `spelling_verdict` judges nothing, and `haplotypes.parquet` carries `vrs_id`
+null. COMPILER.md's VRS section says "both spellings of one event carry one id" and lists `haplotypes` among the
+VRS-bearing parquets. For this shape there is no id, so a caller's other spelling of an indel in a repeat meets the
+haplotype row nowhere. RM251 closed the same hole for a row that also carries an rsID the snapshot knows. A
+coordinate-only row was not part of it.
+
+**Symbolic alleles have a second, independent gap.** `<DEL:n>` takes VCF 4.4 §1.6.1 item 4's anchor: POS is the base
+before the event, and the padding base is required. A row anchored one base along passes everything. The
+reference-allele check compares one base, which matches the reference at either position
+(`@a-one-base-allele-hides-an-off-by-one`), and the key and compile do not object. A `<DEL:n>` at a precise position is
+also always spellable, because the deleted bases are the reference's. SCHEMAS.md already says the spelled form is the
+default when the sequence is known, but nothing tells an author who wrote the symbolic one.
+
+**Reproduced** on `main` aea7f64b, 2026-12-20, offline, against this machine's GRCh38 FASTA. S222's deletion is CYP2C9's
+10 bp `g.94942213_94942222del` (CPIC's spelling), which sits in a repeat. The four one-row modules were: CPIC's spelling
+anchored (`10:94942212 AAGAAATGGAA>A`); the left-aligned one (`10:94942205 CAATGGAAAGA>C`, which
+`sequences.left_normalize` returns for it, and which Ensembl's cache places as rs1304490498); `<DEL:10>` at 94942212;
+and `<DEL:10>` one base along at 94942213. `enrich --offline --sequence-uri fasta+file://…` and `compile` ran clean on
+all four. Each `resolution.csv` row has `alts` empty and no `left_aligned`, and each `haplotypes.parquet` row has `alts`
+and `vrs_id` null. The only signal is the coverage line, `1 allele(s): no ALT recorded, and a VRS allele id names
+exactly one allele`. The reference-allele check compared the one-base-off row and found nothing. Called directly,
+`VrsMinter.mint` gives both spelled forms one id, `ga4gh:VA.CERo7dFoxMB9IZ8Ig2DEX-YShJr1APAg`, so the id exists and is
+simply never asked for on this path. The three `<DEL:10>` anchors get three different `variant_key`s and no id.
+
+**Candidates, for the pm.**
+
+1. **Record the site's authored alleles as the row's ALTs.** The ALTs would be every haplotype `allele` at that
+   `(chrom, start, ref)` that is not `ref`, sorted. That mints an id per ALT, judges `left_aligned`, and lets
+   `haplotypes.parquet` copy the id by allele as it does for an rsID row. Drawback: `alts` on `resolution.csv` is a fact
+   column, and filling it from the module's own claim makes the compiler's cross-check compare the module with itself,
+   the photocopy RM251 removed. So the row would need a source that says so (it stays `authored`), and a reverse that
+   does not write the ALTs back into an authored table, which has no such column.
+2. **Mint without recording `alts`.** Write `vrs_id` (and `left_aligned`) for each authored allele beside an empty
+   `alts`. Drawback: `vrs_id` is parallel to `alts` by contract (`@vrsid-per-alt`), so this breaks that rule for one
+   table or needs a second column. The second column is full cost on the authored side of the seam if it ever reaches
+   reverse.
+3. **Document it and do nothing in code.** COMPILER.md's VRS section and TABLES.md's `haplotypes.csv` say a
+   coordinate-only site carries no id, so the author writes the spelling the consumer's calls carry. Drawback: the join
+   the VRS id exists for is unavailable on exactly the PGx sites where indels in repeats are common.
+
+The symbolic half is separable: a finding from `enrich` on a `<DEL:n>` at a precise position, saying the reference
+spells it and naming the spelled form, which needs a new warning code (a minor). Proposed: (1) for the first half, since
+it is the only one that gives the parquet what its documentation already promises. The symbolic finding goes beside it.
+Either changes what `resolution.csv` records for an existing module (`needs_rederive` for `resolution.csv`), declared in
+the release's derivation record. Nothing authored moves.
+
+**Tests.** The four S222 modules as fixtures: today, `vrs_id` null on all four (red after the repair for the two spelled
+ones, which share one id); the `<DEL:10>` rows keep no id. A module with an rsID keeps what RM251 gives it, asserted
+equal before and after.
+
+## RM602 — `enrich` may drop a `resolution.csv` placement that only a study's lead rsID uses when it rewrites the table
+
+**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-20, RM578's residual) · **Owner** enricher (the subject collection `enrich` rewrites `resolution.csv` from) · *related* RM578, RM539, `@roster-is-as-wide-as-the-tables-it-reads`
+
+**What was seen.** RM578's build (on `main`, for the first patch after 0.12.0) made the compiler read one join for "a study
+names this variant": a variant authored by coordinate and a study naming it by rsID are one subject once `resolution.csv`
+places the rsID there. Its builder reported that the enricher's own subject collection, the one `enrich` rewrites
+`resolution.csv` from, does not read that join, so a machine-written placement used only by a study's lead rsID can be
+discarded on the next `enrich`. **Unchecked:** the lead has not reproduced it.
+
+**Direction.** Reproduce first (`reference_examples/apoe_klvs_meta` with the variant by coordinate and the study by rsID,
+then `enrich --offline`). If it reproduces, the enricher's subject roster reads the same join the compiler does
+(one function, never a second copy of the rule); a second `enrich` lap keeps the row.
+
+## RM603 — `draft --allele` keeps `*1` by name, which for CYP2C19 is a variant allele, and drops CPIC's reference row `*38`
+
+**Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-20, RM595's residual) · **Owner** enricher (`pgx_draft._REFERENCE_ALLELE`, `_selected_alleles`) · *related* RM595, `@draft-allele-filter`
+
+**What was seen.** `draft --allele` always keeps `_REFERENCE_ALLELE = "*1"`, on the reasoning that the reference allele is
+defined by carrying no variants. In this machine's CPIC snapshot (`allele_definitions.parquet`, read 2026-12-20) that holds
+for most genes but not CYP2C19: its reference row is `*38`, the only allele stating a value at all 43 sites, while `*1`
+states one site with a non-reference base. So a filtered CYP2C19 draft keeps a variant allele the author did not ask for
+and drops the reference row. The comment beside the constant said keeping `*1` "costs no rows"; RM595's build corrected
+it. RM595 itself reads the reference row by shape over the whole gene, before the filter, so the `ref` it fills is right
+either way.
+
+**Direction.** The filter keeps the gene's reference row as RM595 identifies it (the unique allele stating every site),
+not a name; where no such allele exists it keeps nothing extra and the draft says so. `*1` is kept only when it is that row
+or the author asked for it. Tests over a CYP2C19-shaped payload and a CYP2C9-shaped one.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
