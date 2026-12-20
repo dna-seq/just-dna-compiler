@@ -4135,7 +4135,7 @@ build still does, and both laps' warnings are equal.
 
 ## RM589 — four reports still word an unreadable snapshot as a missing or present one
 
-**Severity** low · **Status** open — **a minor, proposed** (RM509's residuals, the lead, 2026-12-20) · **Owner** enricher · *related* RM509
+**Severity** low · **Status** open — **a minor, 0.13, decided** (RM509's residuals, the lead, 2026-12-20; sized by the pm 2026-12-20) · **Owner** enricher · *related* RM509
 
 RM509 (0.13) makes calling a `LaneResolver` raise `LaneInspectionError` when a snapshot cannot be inspected, and every
 direct caller now routes it. Four reports downstream of those callers still lose the reason, so an unreadable lane
@@ -4152,6 +4152,12 @@ reads as one of the other two states. None raises: each is wording or a record's
 
 Each is a text or a detail field over an outcome that is already right, so no vocabulary member moves. Tests: one per
 report, each over a lane made unreadable with the fixtures of `enricher/tests/test_unreadable_lane.py`.
+
+**Sized (the pm, 2026-12-20): 0.13, after RM509, never holding the cut.** It cannot be a patch: on `main` a
+`LaneResolver` call still returns `None` for an unreadable lane, so there is no inspection error for these reports to
+carry until RM509 lands. It is wording and one record's detail over outcomes already right, a fix in an odd minor's
+own class. Built after RM584 and RM586; if it is unbuilt when 0.13's build round ends, it moves to the next fix minor
+whole, not in parts.
 
 # Not format scope
 
