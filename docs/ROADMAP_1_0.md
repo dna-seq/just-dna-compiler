@@ -652,3 +652,32 @@ to someone first:
 
 **What would unblock it:** picking one of the three *before* the gate is built. The severity change is one
 line; this question is the whole of the item.
+
+## RM598 — RM512's 1.0 switch: an ambiguous rsID outside `variants.csv` becomes a `strict` refusal
+
+**Severity** low · **Status** open, 1.0 — a refusal of what a 0.x release accepts (Principle 3) · **filed 2026-12-16 by the pm**; numbered by the pm 2026-12-20 as RM512's residual (it was a tracker section with no number, so RM512's closure named nothing) · **Owner** compiler (`resolution._ambiguous_findings`) · *related* RM512, RM502
+
+From 0.12 the other subject tables warn (`rsid_ambiguous`) in both modes, because 0.11 accepts them under `strict` (Principle 3). At 1.0
+`strict` refuses them as it refuses `variants.csv`. **Upgrade line:** the remedy `variants.csv`'s refusal already names.
+
+## RM599 — RM576's 1.0 switch: a lengthless structural allele in `model_terms.csv` becomes a refusal
+
+**Severity** low · **Status** open, 1.0 — a refusal of what a 0.x release accepts (Principle 3) · **filed 2026-12-16 by the pm**; numbered by the pm 2026-12-20 as RM576's residual (it was a tracker section with no number, so RM576's closure named nothing) · **Owner** compiler (`allele_checks`) · *related* RM576, RM542
+
+0.12.0 warns about the row in both modes (RM576 was taken into the re-cut, D22), because 0.11.0 accepts it (Principle 3). At 1.0 it is refused in both, as
+the same token in `haplotypes.csv` is already. The switch is emptying `_SYMBOLIC_KEPT_UNTIL_1_0`. It takes the other two reasons with it (a name
+outside the five types in `alts`, a symbolic `ref`), which a 0.x release accepts as well. **Upgrade line:** write the length inside the token (`<DEL:1500>`), or spell the
+allele out.
+
+## RM600 — RM543's 1.0 switch: a duplicate that differs only in spelling becomes a `strict` refusal (D9)
+
+**Severity** medium · **Status** open, 1.0 — a refusal of what a 0.x release accepts (Principle 3) · **filed 2026-12-14 by the lead**; numbered by the pm 2026-12-20 as RM543's residual (it was a tracker section with no number, so RM543's closure named nothing) under the person's D9 ·
+**Owner** compiler · *related* RM543, D5, D6, D9
+
+From 0.12, two rows of a table older than 0.8 (`allele_function.csv`, `diplotypes.csv`, `pharm_variants.csv`,
+`haplotypes.csv`, `pgs.csv`, `sources.csv`, the concordance records, `overrides.csv`) that are one key spelled two
+ways compile with the warning `duplicate_row_by_spelling`, whose text promises that from 1.0 it is a compile refusal
+under `strict`. At 1.0 the duplicate check keys every table canonically (`compiler.tables.key_is_canonical` true for
+all), the warning becomes that refusal under `strict` (D9: "warn that in 1.0 it will be compile denial in strict";
+under `best_effort` it stays a warning unless 1.0 decides otherwise), and the code moves to `RETIRED_WARNING_CODES`
+if nothing emits it any more. Upgrade line (RM52): keep one of the two rows, or make them differ in a key column.

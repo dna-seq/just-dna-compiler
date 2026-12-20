@@ -919,7 +919,7 @@ def _cross_check_opentargets(
 
 
 def _cross_check_resolution(
-    rows: list[ResolutionRow], authored: ModuleSubjects, studies: list[StudyRow]
+    rows: list[ResolutionRow], authored: ModuleSubjects, studies: list[StudyRow], *, study_keys: set[str]
 ) -> list[str]:
     """Warn when `resolution.csv` places an identity no table in the module names (RM422, S138).
 
@@ -934,6 +934,8 @@ def _cross_check_resolution(
     asks about (`collect_subjects`): every locus table's `variant_key` and `rsid`, the PGx tables
     included, plus each study's LD proxy (RM331), which is usually no module variant and is resolved on
     purpose. A table row is the module's when its `variant_key` or its `rsid` is one of them.
+    A study lead can also consult a placement under its own key (RM578). Only that key
+    counts here, so a different subject carrying the same back-filled label cannot vouch for itself.
 
     **Warning-only, in both modes**, the other `derived_row_orphan` arms' reason: a stale sidecar row is
     the ordinary result of narrowing a module, and a hand-kept `manual` row is plausible mid-edit, so
@@ -949,7 +951,9 @@ def _cross_check_resolution(
         {
             r.variant_key
             for r in rows
-            if not authored.carries(r.variant_key, r.rsid) and not ({r.variant_key, r.rsid} & proxies)
+            if r.variant_key not in study_keys
+            and not authored.carries(r.variant_key, r.rsid)
+            and not ({r.variant_key, r.rsid} & proxies)
         }
     )
     if not orphans:

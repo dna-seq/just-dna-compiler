@@ -57,6 +57,37 @@ unambiguous single A, C, G or T from that allele into `haplotypes.csv` on new si
 rows at the same site, even offline. New coordinate-only keys include that base. Appending
 leaves older rows alone, so authors need to re-draft those rows to pick up the base.
 
+## 2026-12-20 — RM577: the compiler matches resolution keys across spellings and uses study placements (a patch, for the first patch after 0.12.0)
+
+Two corrected derivations affect modules compiled from the same inputs. Recompile affected modules
+to pick up the corrections. Neither requires an edit to the authored tables.
+
+**RM577.** A placement filed under `RS10455872` or `Rs10455872` now fills a row keyed by
+`rs10455872`. In `weights.parquet`, `chrom`, `start` and `end` can gain a position, along with
+`ref`, `alts` and any recorded `vrs_id` and `vrs_spec`. Positional tables also receive the fill.
+The compiler uses the canonical key for `resolution_signature`, and reverse writes that key
+(`rs10455872`) in `resolution.csv`.
+
+**RM578.** When a study names a variant by rsID and the variant names its coordinate, a placement
+under the study's key now connects them in both directions. The study can supply the previously
+null `weights.parquet.effect_unit`. The same evidence feeds `eur_only_evidence`, `outcome_healthspan`,
+`outcome_lifespan` and `outcome_exceptional`. Both orphan checks recognize the placement.
+Reverse still drops a placement carried only by the study lead, so keep the original
+`resolution.csv` for recompilation.
+
+**RM579.** Two copies of `resolution.csv`, one at the root and one under `derived/`, still refuse
+validation and compilation. The refusal no longer tells the author to supply a missing file.
+
+## 2026-12-20 — S222: a symbolic allele's anchor, and that nothing normalises it, are documented (docs only)
+
+The allele grammar named VCF 4.4 for its notation but not for where the record sits, so an author reading `validate_allele`
+put a `<DEL:1>` on the deleted base, one along from where a consumer reads it (S222, just-dna-curation, issue #57).
+SCHEMAS.md's allele grammar and `vocab.validate_allele`'s docstring now say that `start` is the padding base before the
+event (VCF 4.4 §1.6.1, item 4). They also say that nothing checks that anchor and nothing normalises a symbolic allele: it
+carries no `vrs_id` or `left_aligned` verdict and is keyed as written. COMPILER.md's VRS section now says that a
+`haplotypes.csv` site named by coordinate alone carries no id either. That gap, with a finding for a symbolic deletion the
+reference can spell, is filed as RM601, a minor proposed. No code changed; a docstring only.
+
 ## 2026-12-16 — RM571: study drafts keep distinct analyses of one paper (a patch, for 0.12)
 
 A full study draft now keeps both analyses of a variant in one paper when the compiler distinguishes
@@ -411,6 +442,11 @@ already documented there as limits of the reverse path. No code, artifact or dig
 ## 2026-12-16 — `v0.12.0`: format, compiler, enricher 0.12.0 (a minor, the `0.12` branch)
 
 **Cut on 2026-12-16** from `cut/0.12`, after main's patches through RM565 were merged in.
+
+**Re-cut on 2026-12-20 under D22** at `62f9664e`, with the 26 items built on the `0.13` branch and the patches built
+on `main` after the first cut (their entries above say "for 0.12"), and **published** to PyPI the same day, all three
+packages, tagged `v0.12.0` on `62f9664e`. The release record's re-cut half adds two warnings on seven reference modules
+(RM539, RM557); the sentence below on warnings is the first cut's measurement.
 
 - **Versions and floors (one number per cut):** format 0.12.0, compiler 0.12.0, enricher 0.12.0; floors compiler `just-dna-format>=0.12.0`, enricher `just-dna-format>=0.12.0`, enricher `just-dna-compiler>=0.12.0`, enricher `just-dna-compiler[compat]>=0.12.0`. No third-party floor moved. PyPI's latest at the cut is 0.11.0 for all three.
 - **A module can carry a published prediction model (RM542; the person's D4, D17, D18).** A local model is authored in
