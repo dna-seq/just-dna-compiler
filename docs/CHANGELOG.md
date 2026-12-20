@@ -49,6 +49,13 @@ report and names the four possible causes. A rejected genotype points to the loc
 The `unresolved_positions` code and opening words stay. Compiling without strict publishes the
 rows unplaced.
 
+## 2026-12-20 — RM586: re-enrichment replaces an empty run with `nothing_to_check` (a minor, for 0.13)
+
+Re-enriching a module without a clinical claim now corrects its old empty run in
+`verification.json` even when the authored bytes are unchanged. For every check,
+`nothing_to_check` is the only skip that can replace a run over those bytes, and only
+if both `subjects` and `findings` are zero. An offline skip still leaves the earlier run in place.
+
 ## 2026-12-20 — RM509: an unreadable snapshot stops provisioning and reports the failed path (a minor, for 0.13)
 
 Enrichment now reports the operating system's reason when a cache directory cannot be inspected.

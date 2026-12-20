@@ -231,6 +231,37 @@ def test_merged_records_are_emitted_in_one_stable_order() -> None:
     assert [r.check for r in merge_records([a], [b])] == [r.check for r in merge_records([b], [a])]
 
 
+@pytest.mark.parametrize(
+    "subjects, findings, reason, replaces",
+    [
+        (0, 0, "nothing_to_check", True),
+        (1, 0, "nothing_to_check", False),
+        (0, 1, "nothing_to_check", False),
+        (1, 1, "nothing_to_check", False),
+        *((0, 0, reason, False) for reason in sorted(VALID_VERIFICATION_SKIPS - {"nothing_to_check"})),
+    ],
+)
+def test_only_nothing_to_check_replaces_an_empty_run(
+    subjects: int, findings: int, reason: str, replaces: bool
+) -> None:
+    """RM586 applies to every check, including those with no emitter yet."""
+    existing = []
+    fresh = []
+    for check in sorted(VALID_VERIFICATION_CHECKS):
+        if findings > subjects:
+            # The model refuses (0, 1). Exercise the merge's independent finding guard in memory.
+            previous = VerificationRecord(check=check).model_copy(update={"findings": findings})
+        else:
+            previous = VerificationRecord(check=check, subjects=subjects, findings=findings)
+        existing.append(previous)
+        fresh.append(VerificationRecord(check=check, skipped=reason))
+
+    merged = merge_records(existing, fresh)
+    assert {record.check for record in merged} == VALID_VERIFICATION_CHECKS
+    assert merged == (fresh if replaces else existing)
+    assert merge_records(existing, fresh, existing_still_binds=False) == fresh
+
+
 def test_a_skip_does_not_replace_an_answer_the_document_already_holds() -> None:
     """RM72. `check-acmg --offline` after a real run must not turn a verdict into 'never asked'.
 

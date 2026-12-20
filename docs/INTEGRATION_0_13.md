@@ -124,6 +124,11 @@ A re-derive or a re-run writes another value where 0.12 wrote one we no longer s
   unchanged authored bytes preserves a previous `ran`, even one with zero subjects.
   A real lookup with only answered absences still records `ran` with zero subjects.
 
+- **RM586.** This supersedes RM527's rule for a previous empty run. Re-enriching unchanged
+  authored bytes changes `verification.json` once when `nothing_to_check` replaces a
+  `ran` with zero subjects and zero findings. The writer recomputes the signature and nonce.
+  This applies to every check. Other skips preserve the earlier run.
+
 - **RM556.** Re-run `litvar coverage` on a module with coordinate-keyed loci. Each newly
   identified rsID that LitVar answers increases the `literature_coverage` record's `subjects`.
   An rsID already asked counts once. The detail reports any coordinate loci still lacking an
