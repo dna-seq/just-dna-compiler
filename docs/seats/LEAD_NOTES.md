@@ -58,7 +58,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     24 modules; CI by hand, run 50582705855). Worktree `013-rm509` unlocked. Residual RM591 (the pm's to size), as RM590.
   - **Nothing of 0.13 is buildable now** (checked 2026-12-20 04:50 UTC against ROADMAP_0_13's 0.13 row): what is left, RM544,
     RM545 part 1 and the minor halves of RM560, RM561, RM562, all wait on 0.12.0's publish (the patches land on `main` first, then
-    merge into `0.13`). Check CI run 50582705855's end at the next wake.
+    merge into `0.13`). CI run 50582705855 on e2c7eef5: success.
   - **The watcher `builds` (`.claude/watch-builds.sh`, 775aa850) says each Codex build's and acceptance's end**; it starts once the
     watchdog restarts on the changed seat table (it says so as a `seat table:` line).
 - **D21 written** (f636781a): skin model dropped, RM567 closed as superseded by RM587 (Hart 2013, the pm sizes it); pm told desk #841 is moot.
