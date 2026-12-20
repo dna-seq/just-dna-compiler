@@ -98,7 +98,6 @@ from just_dna_enricher.download import (
 from just_dna_enricher.ipd_imgt_hla_snapshot import payload_problem
 from just_dna_enricher.lane_io import (
     LaneInspectionError,
-    LaneResolver,
     entries,
     file_mode,
     inspecting,
@@ -415,7 +414,7 @@ class CacheLane:
     @property
     def inspect(self) -> Callable[..., Path | None]:
         """Resolve for a cache judgement that must report a filesystem error to its caller."""
-        return self.resolve.inspect if isinstance(self.resolve, LaneResolver) else self.resolve
+        return self.resolve
 
 
 # ── the adapters ────────────────────────────────────────────────────────────────────────────────

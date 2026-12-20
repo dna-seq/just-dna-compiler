@@ -1,6 +1,5 @@
 """Filesystem probes for local cache judgements. Only a missing path answers absence."""
 
-import logging
 import stat
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -8,9 +7,6 @@ from functools import update_wrapper
 from pathlib import Path
 
 from just_dna_format.snapshot import RELEASE_FILENAME, SNAPSHOT_DATA_DIRNAME, SnapshotRelease, parse_release
-
-#: The lane probes' logger: `LaneResolver` reports a failed inspection here before answering `None`.
-logger = logging.getLogger(__name__)
 
 
 class LaneInspectionError(OSError):
@@ -36,18 +32,14 @@ def inspecting(directory: Path, error: Callable[[str], Exception] | None = None)
 
 
 class LaneResolver[**P]:
-    """Keep the path-or-None reader API. A provisioner uses inspect to distinguish a failed read."""
+    """Locate a snapshot, returning None for absence and raising LaneInspectionError on inspection failure."""
 
     def __init__(self, inspect: Callable[P, Path | None]) -> None:
-        self.inspect = inspect
+        self._resolve = inspect
         update_wrapper(self, inspect)
 
     def __call__(self, *args: P.args, **kwargs: P.kwargs) -> Path | None:
-        try:
-            return self.inspect(*args, **kwargs)
-        except LaneInspectionError as exc:
-            logger.warning("%s", exc)
-            return None
+        return self._resolve(*args, **kwargs)
 
 
 def file_mode(path: Path) -> int:

@@ -2533,6 +2533,17 @@ lookup, reading as nobody-asked. The list was already short before 0.12: `assert
 `civic_draft.py`, `pubmind_draft.py` and the `clinvar_gkm` read in `orchestration.py` also call `__call__`; the walk
 over every caller is what finds them.
 
+**Built (2026-12-20, on the `0.13` branch).** Calling a `LaneResolver` raises `LaneInspectionError`
+on an inspection failure. The caller walk checks handler order and rejects the former `.inspect`
+spelling. Enrichment withholds unresolved rows and still asks dbSNP history. Checks, drafters,
+hints and commands report the failed path and operating system's reason. Provisioning stops for
+that lane. Existing live routes stay available. `mitomap miss`, which reaches its parents through
+`CacheLane.resolve` and so outside the walk, says a parent it could not inspect apart from one not on
+disk (the lead's review). The PubMind concordance reason, the CIViC skip detail and two CLI summaries
+still lose the reason.
+
+**Residuals** RM589 (the four reports that still word an unreadable snapshot as a missing or present one).
+
 ## RM510 — a local FASTA read whose proxy was rebuilt meanwhile is discarded and pinned unread with a misleading reason
 
 **Severity** low · **Status** open — **a minor, parked until a real run hits it** (a known issue of 0.11, review round 1's G1, older

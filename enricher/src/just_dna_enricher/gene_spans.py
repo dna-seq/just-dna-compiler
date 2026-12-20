@@ -118,7 +118,7 @@ def _connect(snapshot: Path) -> duckdb.DuckDBPyConnection:
 
 def _mane_snapshot(path: Path | None) -> Path | None:
     try:
-        return resolve_mane_reference.inspect(path)
+        return resolve_mane_reference(path)
     except LaneInspectionError as exc:
         raise GeneSpanError(str(exc)) from exc
 

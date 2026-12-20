@@ -74,7 +74,7 @@ def _lookup(data: Path, ids: list[str], filename: str) -> list[tuple]:
 
 def _read_history(ids: list[str], dbsnp_history_cache: Path | None) -> HistoryRecords | None:
     """Read archive membership even for records whose last allele has no GRCh38 placement."""
-    history = resolve_dbsnp_history_reference.inspect(dbsnp_history_cache)
+    history = resolve_dbsnp_history_reference(dbsnp_history_cache)
     if history is None and occupied(place := dbsnp_history_place(dbsnp_history_cache)):
         # Status says occupied and prepare pulls over it, but this run cannot read it: a miss is
         # could-not-ask, so a re-derivation keeps a recorded placement (S181) rather than erasing it.

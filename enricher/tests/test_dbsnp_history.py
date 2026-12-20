@@ -403,7 +403,7 @@ def test_a_snapshot_missing_a_member_is_occupied_and_keeps_recorded_placements(
     assert (recorded.status, recorded.chrom, recorded.start) == ("resolved", "X", 101398784)
     (history / member).unlink()
     lane = LANES_BY_NAME["dbsnp_history"]
-    assert resolve_dbsnp_history_reference.inspect() is None
+    assert resolve_dbsnp_history_reference() is None
     [status] = lane_status([lane])
     assert status.state == "occupied" and status.unreadable_reason is None
     asked: list[str] = []
@@ -429,7 +429,7 @@ def test_an_unreadable_member_is_still_an_inspection_failure(history: Path) -> N
         if os.access(member, os.R_OK):
             pytest.skip("this account reads a mode-0 file (root, or a filesystem with no modes)")
         with pytest.raises(LaneInspectionError):
-            resolve_dbsnp_history_reference.inspect()
+            resolve_dbsnp_history_reference()
         [status] = lane_status([LANES_BY_NAME["dbsnp_history"]])
         assert status.state == "unreadable"
     finally:

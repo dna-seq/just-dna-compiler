@@ -230,9 +230,7 @@ def build_rsid_index(
     started = time.monotonic()
     core = Path(core)
     with inspecting(core, RsidIndexError):
-        resolved = (
-            resolve_ensembl_reference.inspect(core, load_dotenv_file=False) if is_directory(core) else None
-        )
+        resolved = resolve_ensembl_reference(core, load_dotenv_file=False) if is_directory(core) else None
     if resolved is None or resolved != core:
         raise RsidIndexError(
             f"no Ensembl snapshot at {core} to index: the rsID index is built from a whole split core "

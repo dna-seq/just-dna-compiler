@@ -47,6 +47,7 @@ from just_dna_enricher.clinvar import clinvar_dataset_label, lookup_clin_sig
 from just_dna_enricher.download import ensure_clinvar_snapshot
 from just_dna_enricher.enrich.outcome import EnrichmentError
 from just_dna_enricher.enrich.subjects import study_proxy_rsids
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     CLINVAR_TERMS,
     overlaid_input_rows,
@@ -300,15 +301,28 @@ def enrich_clinical_assertions(
             off_build[:3],
         )
 
-    reference = resolve_clinvar_reference(clinvar_cache)
-    if reference is None and not offline and download:
-        # Provisioning wired the way `enrich()` wires it: best-effort, so a failure degrades to a
-        # skip rather than sinking the pass.
-        try:
-            ensure_clinvar_snapshot(clinvar_cache)
-            reference = resolve_clinvar_reference(clinvar_cache)
-        except Exception as exc:
-            logger.warning("ClinVar snapshot provisioning failed (%s); the pass is skipped.", exc)
+    try:
+        reference = resolve_clinvar_reference(clinvar_cache)
+        if reference is None and not offline and download:
+            # Provisioning wired the way `enrich()` wires it: best-effort, so a failure degrades to a
+            # skip rather than sinking the pass.
+            try:
+                ensure_clinvar_snapshot(clinvar_cache)
+            except LaneInspectionError:
+                raise
+            except Exception as exc:
+                logger.warning("ClinVar snapshot provisioning failed (%s); the pass is skipped.", exc)
+            else:
+                reference = resolve_clinvar_reference(clinvar_cache)
+    except LaneInspectionError as exc:
+        logger.warning("Clinical-assertion pass skipped: ClinVar snapshot could not be read. %s", exc)
+        return ClinicalAssertionResult(
+            rows=sorted(existing_rows, key=_sort_key),
+            mode=mode,
+            skipped_no_snapshot=True,
+            off_build=sorted(set(off_build)),
+            not_asked=sorted(set(not_asked)),
+        )
     if reference is None:
         logger.warning(
             "Clinical-assertion pass skipped: no ClinVar snapshot is reachable%s. Any existing "

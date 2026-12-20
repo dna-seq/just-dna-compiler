@@ -500,7 +500,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `_refseq` | Versioned GRCh38 chromosome names shared by the FASTA reader and the CIViC and ClinVar GKM builders | stdlib |
 | `sequences` | reference-sequence access (cached), the reference-allele check, and the one left-alignment every pass uses (`left_normalize`, `normalize_locus`, `spelling_verdict`; RM270 writes a fill left-aligned with it); `SequenceProxy.reference_for_read()` opens or rechecks the reference and hands a read the filesystem's own `OSError`, and `SequenceProxy.local_io_problem(exc)` words that error as the read's could-not-ask reason (RM479) | `ga4gh.vrs` |
 | `placement` | **0.8** (RM267): where the run's own link placed each rsID against where ClinVar and ClinVar-GKM place it, and, online, where Ensembl REST places a snapshot indel neither holds — by VRS id, else the left-aligned spelling; a disagreement withholds the rsID | `sequences`, `clinvar`, `clinvar_gkm` |
-| `lane_io` | Local cache probes that distinguish a missing path from an inspection failure and preserve the operating system’s reason (0.11, review round 1): `file_mode`, `entries`, `parquet_files`, `readable_file`, `is_directory`, `parquet_directory` and `inspected_release` answer absence only for a missing path and raise `LaneInspectionError` otherwise; `inspecting(directory, error)` wraps a block the same way, or into the caller's own error type. `LaneResolver` keeps a lane's path-or-`None` reader API (it logs the failure on `lane_io.logger` and answers `None`), and its `.inspect` raises, which `CacheLane.inspect` hands a cache judgement; `locations.inspect_ipd_imgt_hla_reference` is the IPD-IMGT/HLA lane's raising form | `pathlib`, `just_dna_format.snapshot` |
+| `lane_io` | Local cache probes that distinguish a missing path from an inspection failure and preserve the operating system’s reason (0.11, review round 1): `file_mode`, `entries`, `parquet_files`, `readable_file`, `is_directory`, `parquet_directory` and `inspected_release` answer absence only for a missing path and raise `LaneInspectionError` otherwise; `inspecting(directory, error)` wraps a block the same way, or into the caller's own error type. A `LaneResolver` returns the path or `None` for absence. Since 0.13 it raises `LaneInspectionError` on a failed inspection. `CacheLane.inspect` returns that same callable. `locations.inspect_ipd_imgt_hla_reference` is the IPD-IMGT/HLA lane's raising form | `pathlib`, `just_dna_format.snapshot` |
 | `locations` | cache-location resolution — **one `resolve`/`default_dir`/`env_var` triple per lane in `CACHE_LANES`**, paired by a test rather than counted here — plus `.env` and the pull record. The snapshot layout names and `read_release` are imported from `just_dna_format.snapshot` since 0.8 (RM303) and stay importable from here | `platformdirs`, `python-dotenv` |
 | `download` | HuggingFace **snapshot** download, footer-checked and atomic — **one `ensure_*` per lane whose `publish_repo` is set**, which is the registry's own answer to which lanes may be pulled rather than a second list. A lane with no repo is operator-built; see *The caches* | `huggingface_hub` (lazy) |
 | `cpic_build` | **`[dev]`** builder (0.5.1): the whole CPIC PostgREST database → parquets + `release.json` | `polars` (lazy), `cpic` |
@@ -1888,15 +1888,16 @@ with `source=ensembl-rest` may hold the older set. The compiler's allele refusal
 remedy is a re-derivation where the snapshot is provisioned. RM376 found no gap for `rs746071566`, whose alleles did
 not change between the builds.
 
-**`checked` carries labels only, and `snapshots` is where a path lives (S93, RM205).** The set used to
+**`checked` carries labels only (S93, RM205).** The set used to
 be mixed — `ensembl-rest` for the live leg beside an absolute path for a snapshot, and the
 unreadable-snapshot finding interpolated the same path — so a host serving `lookup_variant` over HTTP
 mapped every known path back to a lane name, inside prose too, an audit that has to be repeated on every
 field added. Now `checked` holds the lane's name (`ensembl`, `clinvar`) or the live source, the finding
 reads `ensembl snapshot unreadable: …`, and `VariantHint.snapshots` maps each label to the path it
-resolved to for every snapshot the lookup opened or tried to (`ensembl`, `clinvar`, `pubmind`) — the
-one field a host drops to keep its layout private. duckdb's own first line may still name a file; that
-is upstream's sentence and stays as evidence.
+resolved to for every snapshot the lookup opened or tried to (`ensembl`, `clinvar`, `pubmind`).
+Since 0.13 an inspection failure names the path and the operating system's reason in a finding.
+A host keeping its layout private must redact these findings as well as dropping `snapshots`.
+DuckDB's own first line may also name a file. That upstream diagnosis stays as evidence.
 
 The REST endpoint, species and timeout are configurable via `EnsemblSettings`.
 
@@ -2798,6 +2799,13 @@ at all:
 | `draft` | snapshot | live CPIC | skipped, with a reason |
 | `clinpgx check` | snapshot | provision (no live route exists — the API was retired) | skipped, with a reason |
 | `dosage`, `literature`, `frequencies` | — | live | no-op + warning (no snapshot exists) |
+
+**A failed inspection (RM509).** If the account cannot inspect a lane, the pass reports the path
+and the operating system's reason and leaves the lane alone. An online run can still ask the next
+source, including a remote holder for a variant hint. Offline, a failed inspection alone cannot
+justify a `not_found` row. To retry, restore access to the named path. A direct caller of a
+`locations.resolve_*_reference` resolver catches `LaneInspectionError` before a broader `OSError`
+handler. The resolver's separate `.inspect` attribute was removed in 0.13.
 
 The asymmetry in the middle column is deliberate. `clinpgx` provisions automatically because there is
 no live fallback to degrade to; `pgx` and `draft` fall back to live because there is one, and pulling a
@@ -4580,7 +4588,7 @@ The skip carries its reason on `EnrichmentResult.clin_sig_not_checked`, because 
 `clin_sig_conflicts` says two opposite things on its own ("compared everything, nothing disagreed" and
 "never compared"), and a consumer reading the first when the second happened has been told a check
 passed that was never put. Its values are `not_requested` (the author's own `--no-verify-clinsig`),
-`no_snapshot`, `unusable_snapshot` (present but not queryable — `compare_clin_sig` returns `None` rather
+`no_snapshot`, `unusable_snapshot` (inspection failed, or the snapshot was present but not queryable and `compare_clin_sig` returned `None` rather
 than a comparison of zeros), the tautology sentence, or `None` when the check really ran. Where a **human**
 typed the `clin_sig`, nothing changes — that is the case this check exists for.
 

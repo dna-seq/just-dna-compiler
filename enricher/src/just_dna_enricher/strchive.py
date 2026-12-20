@@ -73,7 +73,7 @@ from just_dna_enricher.locations import (
     STRCHIVE_CATALOGUE_FILENAME,
     resolve_strchive_reference,
 )
-from just_dna_enricher.net import EndpointRetired
+from just_dna_enricher.net import EndpointRetired, could_not_ask_reason
 from just_dna_enricher.verification import examples, ran, record_verification, skipped
 
 logger = logging.getLogger(__name__)
@@ -669,19 +669,25 @@ def check_repeat_bands(
         )
 
     if catalogue is None:
-        catalogue = resolve_strchive_reference()
+        try:
+            catalogue = resolve_strchive_reference()
+        except LaneInspectionError as exc:
+            skip = could_not_ask_reason(exc)
+            note = f"STRchive catalogue could not be read: {exc}"
+        else:
+            skip = "no_reference"
+            note = (
+                "repeat-band cross-check skipped: no STRchive catalogue was provisioned. Build one with "
+                "`just-dna-enricher strchive build`, or pass a downloaded STRchive-loci.json."
+            )
     if catalogue is None:
-        note = (
-            "repeat-band cross-check skipped: no STRchive catalogue was provisioned. Build one with "
-            "`just-dna-enricher strchive build`, or pass a downloaded STRchive-loci.json."
-        )
         result.warnings.append(note)
         logger.warning("%s", note)
         return _attest(
             result,
             spec_dir,
             write=write,
-            record=skipped("repeat_band_agreement", "no_reference", detail=note, source=SOURCE_NAME),
+            record=skipped("repeat_band_agreement", skip, detail=note, source=SOURCE_NAME),
         )
 
     loaded = catalogue if isinstance(catalogue, StrchiveCatalogue) else load_strchive_catalogue(catalogue)

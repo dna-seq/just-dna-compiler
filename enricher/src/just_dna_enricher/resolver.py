@@ -54,6 +54,7 @@ from just_dna_enricher.events import (
 )
 from just_dna_enricher.key_compare import KeyCompare, lane_compare
 from just_dna_enricher.lane_io import (
+    LaneInspectionError,
     LaneResolver,
     entries,
     inspecting,
@@ -173,13 +174,22 @@ def resolve_variants(
     if not need_pos and not need_rsid and not verify:
         return variants, []
 
-    reference = resolve_ensembl_reference(ensembl_cache)
+    inspection_failure: str | None = None
+    try:
+        reference = resolve_ensembl_reference(ensembl_cache)
+    except LaneInspectionError as exc:
+        reference = None
+        inspection_failure = f"Ensembl resolution skipped: Ensembl snapshot could not be read: {exc}"
     if reference is None:
         msg = CodedWarning(
             "resolution_not_injected",
             resolution_not_injected(
-                missing="Ensembl resolution skipped: no reference cache found",
-                remedy=("Set JUST_DNA_PIPELINES_CACHE_DIR or JUST_DNA_ENSEMBL_CACHE, or pass ensembl_cache."),
+                missing=inspection_failure or "Ensembl resolution skipped: no reference cache found",
+                remedy=(
+                    "Set JUST_DNA_PIPELINES_CACHE_DIR or JUST_DNA_ENSEMBL_CACHE, or pass ensembl_cache."
+                    if inspection_failure is None
+                    else None
+                ),
             ),
         )
         logger.warning(msg)
@@ -516,8 +526,11 @@ def lookup_loci_with_candidates(
     from the same query. The supplement drafter reads those alleles without filling an rsID.
     The simpler public signature `clinvar.lookup_loci` mirrors stays as it was.
     """
-    index_files = _rsid_index_beside(Path(reference), rsid_index) if rsids else None
     with reading_snapshot("ensembl", EnsemblReferenceUnavailable), _connect(reference) as con:
+        try:
+            index_files = _rsid_index_beside(Path(reference), rsid_index) if rsids else None
+        except LaneInspectionError as exc:
+            raise EnsemblReferenceUnavailable(str(exc)) from exc
         return _loci_over(con, rsids, positions, non_nucleotide, candidate_loci, index_files, absent)
 
 
