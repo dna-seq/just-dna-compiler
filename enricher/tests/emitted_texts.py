@@ -338,6 +338,8 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "OFFLINE_OUTRANKS_SEQUENCES",
     ),
     Forwarded("enrich.orchestration", "%s"),
+    Text("enrich.orchestration", "Left out of resolution.csv:", "test_leftover_resolution_rows.py"),
+    Text("enrich.orchestration", "Kept in resolution.csv:", "test_leftover_resolution_rows.py"),
     Text("enrich.orchestration", "GRCh38-bound", "test_build_awareness.py"),
     Text("enrich.orchestration", "which no authored genotype for it can sit on"),
     Text("enrich.orchestration", "Snapshot provisioning failed"),

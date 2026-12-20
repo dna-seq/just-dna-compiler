@@ -232,6 +232,7 @@ from just_dna_compiler.compiler.fact_checks import _cross_check_gene_metrics as 
 from just_dna_compiler.compiler.fact_checks import _cross_check_gene_validity as _cross_check_gene_validity
 from just_dna_compiler.compiler.fact_checks import _cross_check_gwas_effects as _cross_check_gwas_effects
 from just_dna_compiler.compiler.fact_checks import _cross_check_literature as _cross_check_literature
+from just_dna_compiler.compiler.fact_checks import _cross_check_opentargets as _cross_check_opentargets
 from just_dna_compiler.compiler.fact_checks import _currency_group_names as _currency_group_names
 from just_dna_compiler.compiler.fact_checks import cited_pmids as cited_pmids
 from just_dna_compiler.compiler.fact_checks import literature_target_survives as literature_target_survives

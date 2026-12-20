@@ -13,6 +13,8 @@ published rsIDs, coordinates and deleted lengths); a fabricated coordinate would
 behaviour look tested while testing nothing about the data it is for.
 """
 
+import csv
+import shutil
 from pathlib import Path
 
 import polars as pl
@@ -278,6 +280,96 @@ def test_a_haplotype_definition_refuses_rather_than_losing_a_defining_variant(
         result = compile_module(spec, tmp_path / f"out_{strict}", strict=strict)
         assert not result.success, strict
         assert any("fatal in both modes" in e for e in result.errors), strict
+
+
+# ── a score's term is kept and warned about until 1.0 (RM576) ─────────────────────────────────────
+
+_HIRISPLEX = Path(__file__).resolve().parents[2] / "reference_examples" / "hirisplex"
+_KEPT = "from 1.0 it is a compile refusal"
+
+
+def _hirisplex(directory: Path, **edit: str) -> Path:
+    """The reference example with its first locus term rewritten; everything else is as published."""
+    shutil.copytree(_HIRISPLEX, directory)
+    table = directory / "model_terms.csv"
+    with table.open(newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    next(row for row in rows if row["rsid"]).update(edit)
+    with table.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, rows[0].keys(), lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    return directory
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize(
+    ("edit", "reason"),
+    [
+        ({"ref": "A", "alts": "<DEL>", "effect_allele": "<DEL>"}, "no usable length"),
+        ({"ref": "A", "alts": "C,<FOO>", "effect_allele": "A"}, "not one this format holds"),
+        ({"ref": "<DEL:5>", "alts": "A", "effect_allele": "A"}, "reference-allele column"),
+    ],
+    ids=["no_length", "unknown_type", "reference_allele"],
+)
+def test_a_score_term_with_an_unusable_allele_is_kept_and_named_in_both_modes(
+    tmp_path: Path, edit: dict[str, str], reason: str, strict: bool
+) -> None:
+    """0.12.0 accepts every one of these, so none may be refused before 1.0 (P3), and none may be
+    dropped at all: a score without one of its terms is another score."""
+    spec = _hirisplex(tmp_path / "spec", **edit)
+    untouched = compile_module(_HIRISPLEX, tmp_path / "untouched", strict=strict)
+    checked = validate_spec(spec, strict=strict)
+    result = compile_module(spec, tmp_path / "out", strict=strict)
+
+    assert checked.valid, checked.errors
+    assert result.success, result.errors
+    for warnings in (checked.warnings, result.warnings):
+        [finding] = [w for w in warnings if _KEPT in w]
+        assert finding.startswith("model_terms.csv: 1 row(s) carry")
+        assert reason in finding
+        assert "rs12913832" in finding
+        assert "DROPPED" not in finding
+        assert "fatal in both modes" not in finding
+    assert result.manifest.compilation.warnings_summary["symbolic_allele_unusable"] == 1
+
+    terms = pl.read_parquet(tmp_path / "out" / "model_terms.parquet")
+    assert terms.height == pl.read_parquet(tmp_path / "untouched" / "model_terms.parquet").height
+    assert edit["effect_allele"] in terms["effect_allele"].to_list()
+    assert untouched.success and not [w for w in untouched.warnings if _KEPT in w]
+
+
+def test_a_score_term_whose_allele_states_its_length_says_nothing(tmp_path: Path) -> None:
+    spec = _hirisplex(tmp_path / "spec", ref="A", alts="<DEL:1500>", effect_allele="<DEL:1500>")
+    assert not [w for w in validate_spec(spec).warnings if "symbolic allele" in w]
+
+
+def test_a_kept_term_is_said_again_after_a_reverse(tmp_path: Path) -> None:
+    """The row survives the round trip, so the finding does too, word for word."""
+    spec = _hirisplex(tmp_path / "spec", ref="A", alts="<DEL>", effect_allele="<DEL>")
+    first = compile_module(spec, tmp_path / "out", strict=True)
+    reverse_module(tmp_path / "out", tmp_path / "back")
+    second = compile_module(tmp_path / "back", tmp_path / "again", strict=True)
+    assert second.success, second.errors
+    said = [[w for w in lap.warnings if _KEPT in w] for lap in (first, second)]
+    assert len(said[0]) == 1
+    assert said[0] == said[1]
+
+
+def test_a_kept_term_does_not_soften_the_tables_that_refuse_or_drop(tmp_path: Path) -> None:
+    """Three tables, three consequences, in one module: each line states its own table's."""
+    spec = _hirisplex(tmp_path / "spec", ref="A", alts="<DEL>", effect_allele="<DEL>")
+    (spec / "variants.csv").write_text(_VARIANTS_HEADER + _USABLE + _NO_LENGTH)
+    (spec / "studies.csv").write_text("rsid,pmid\nrs1667266283,16199547\nrs2104016493,16199547\n")
+    lenient = compile_module(spec, tmp_path / "out")
+    assert lenient.success, lenient.errors
+    assert sorted(w.split(":")[0] for w in lenient.warnings if "row(s) carry a symbolic" in w) == [
+        "model_terms.csv",
+        "variants.csv",
+    ]
+    strict = validate_spec(spec, strict=True)
+    assert [e.split(":")[0] for e in strict.errors if "row(s) carry a symbolic" in e] == ["variants.csv"]
+    assert [w.split(":")[0] for w in strict.warnings if "row(s) carry a symbolic" in w] == ["model_terms.csv"]
 
 
 # ── determinism and the round trip ───────────────────────────────────────────────────────────────

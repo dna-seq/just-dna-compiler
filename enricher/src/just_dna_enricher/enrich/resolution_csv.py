@@ -91,8 +91,10 @@ def _write_resolution_csv(
     nothing preserves such an edit — a correction to a derived row belongs in `overrides.csv` beside
     the spec, where the compiler applies it on every build and it travels with the reason it was
     made. That is what makes deleting this file and re-running cost nothing: the author's judgements
-    are not in here to lose. The re-run itself is unchanged, and still gap-fills rather than re-asking
-    every subject; what changed is that leaving a recorded row alone now risks nothing.
+    are not in here to lose. **A `source=manual` row is the exception**: a run keeps it, even for a
+    variant no table names any more (RM569), and deleting the file loses it. The re-run itself is
+    unchanged, and still gap-fills rather than re-asking every subject; what changed is that leaving a
+    recorded row alone now risks nothing.
 
     **Written even with no row, the one sidecar `layout.nothing_to_write` does not gate (RM370).**
     Every pass downstream of `enrich` (`frequencies`, `assertions`, `opentargets enrich`, `vrs`) reads

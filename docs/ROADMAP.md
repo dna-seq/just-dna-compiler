@@ -3552,6 +3552,19 @@ named by the validator on every run and takes one deletion, while a dropped one 
 **Done when** the run above names both rows and rs4988235 is still in the file. A test runs it offline, and once more
 with `--rederive`.
 
+**Built (2026-12-16, on the `main` branch).** Both repairs, on a plain run, `--rederive` and a scoped one. A leftover
+`manual` row joins the table at the write (`_leftovers`, `enrich/orchestration.py`) and is in none of the run's checks,
+counts, ids or licence rows. Decided in the build: rows are judged one by one, so a `manual` locus beside a machine one
+stays and the machine one goes; and a row whose rsID the module now carries under another key is dropped, a `manual` one
+included, named with its locus and the present key, since the run asks about that subject. The done-when case is in
+`test_leftover_resolution_rows.py`, where all but the two tests that assert silence fail on the code before.
+
+**Residuals** not built here: (1) `frequencies`, `assertions` and `opentargets enrich` ask about every row of
+`resolution.csv`, so a kept row's variant gets facts fetched that the compile then reports as orphans: filed as RM572; (2) a full
+`--rederive` retires a licence row only a kept row's `authority` names, because no licence row is read off a kept row;
+(3) an unread `studies.csv` row hides its LD proxy from the run, so the proxy's machine placement is dropped and named as
+a variant no table names, where the validator withholds (RM564).
+
 ## RM570 — the CIViC and PubMind legs ask about a right-shifted indel at its recorded spelling, so a record filed at the leftmost one reads as absent
 
 **Severity** medium · **Status** open — **a patch, decided, the first after 0.12** (RM518's residual, filed by the lead
@@ -3657,6 +3670,38 @@ on every run, so the two ship together, RM572 landing last. Two conditions. Ever
 included, and one left as it is gets its reason in the residuals. A fact row an earlier run already wrote about such a variant is
 left in place: these passes merge, and the validator's `derived_row_orphan` already names it.
 
+**Built (2026-12-16, on `build/rm572`, over RM569).** `enrich.subjects.module_resolution_rows`, read by the three passes. Over
+the 18 reference examples it leaves out one row, the LD proxy of `longevity_studies`. What the build found:
+
+- **The Open Targets pass asked about LD proxies as well.** The entry above says all three passes left them out; that one never
+  had the filter RM331 gave the other two. It has now.
+- **The model-term lookup reads every row.** A Catalog score term is no subject of the module, and a hand placement may be
+  what places it, so the filter is on what is asked about and not on where a term is looked up. An LD proxy's row is in its
+  reach too now, which it was not before.
+- **Withheld when the variants are not known**: a `variants.csv` row that did not load, or no table naming any variant.
+- **The second condition held for two of the three passes.** The rows stay everywhere; the validator named them in
+  `frequencies.csv` and `clinical_assertions.csv` and had no check over the Open Targets tables. Filed as RM573, built on top.
+- **A kept Open Targets row blanks its table's release label on the next run** (RM373's rule: no run answers it again), so a
+  module enriched before this patch loses the label until those rows are deleted. Tested both ways.
+
+The cut owes a `DERIVATION_RECORDS` entry for the three Open Targets tables: derived from nothing, a module with an LD proxy no
+longer gets rows about it.
+
+**Every other reader, walked, and why it is as it was.** The files that load the table are read off the code by a test
+(`test_every_reader_of_the_table_is_accounted_for`), which holds each one's reason; a new reader turns it red.
+- `vrs mint` stamps an id onto the file's own rows and writes no fact about a variant, so a kept row gets its id like any
+  other. An indel's takes a sequence read, once: a stamped row is not minted again.
+- `enrich` keeps or drops the row by name (RM569). Its reference check, mint, ClinVar cross-check and CIViC refutation are
+  handed the rows without it.
+- `civic_citations` starts from `variants.csv` and looks each variant up; `identifiers` looks a chromosome up by a module
+  variant's key; `litvar` skips a row whose rsID no table names.
+- `ld_pairs` looks a study lead's rsID up by its place. A kept row at that place with another rsID makes it ambiguous, and it
+  withholds, which is right while two rows of the file disagree.
+- The `gwas`, `literature`, `pubmind`, `gene_metrics` and `concordance` modules and the other CLI files name the table in text
+  or a message and load no row of it.
+
+**Residuals** RM573
+
 ## RM573 — the three Open Targets tables have no orphan check, so their rows about a variant the module dropped ship unnamed
 
 **Severity** low · **Status** open — **a patch, decided** (found building RM572, filed by correspondence 2026-12-16; sized by the pm the same day) · **Owner** compiler (`compiler/fact_checks.py`) · *related* RM572, RM569, RM422, RM362
@@ -3678,6 +3723,15 @@ variant is the resolution arm's, about its row in `resolution.csv`.
 
 **Sized (the pm, 2026-12-16): a patch on `main`, as proposed.** The arm warns in both modes and never refuses, and the code it uses
 already exists. A module's manifest changes only when the module carries such stale rows, which is the defect being reported.
+
+**Built (2026-12-16, on `build/rm573`, over RM572).** `_cross_check_opentargets` in `fact_checks.py`, called by both paths. The
+code had a stated reason for having no check: every row answers a variant the module asked about, so an orphan could only be a
+hand edit. It asked when the pass ran, which the reproduction above shows is not the same thing. The message counts rows
+beside variants, because the author deletes rows. Over the 18 reference examples, and again after a reverse, no key the pass
+would file a row under is named. `ld_pairs.csv` gave the same reason and needs no check: its pass drops a pair no study row names,
+and says so. `expression_effects.csv` keeps its own reason (locus-wide on purpose).
+
+**Residuals** none
 
 ## RM574 — materializing a bound Catalog score has no size limit, and the frequency pass then asks gnomAD about every term
 
@@ -3769,7 +3823,14 @@ named by the existing code with a sentence of its own: the term is kept, its all
 [the 1.0 cleanup](#the-10-cleanup-candidate-tracker), as D9 did for RM543. **This replaces the first clause of "Done when"**: the
 `hirisplex` copy compiles in both modes with that warning, and `haplotypes.csv` is refused as before.
 
-**Residuals** none yet.
+**Built (2026-12-16, on `build/rm576`, over RM573).** `ModelTermRow` declares its three columns, and `allele_checks` gains a third
+consequence beside dropped and fatal: kept until 1.0, outside the mode ladder, so `strict` accepts what 0.12.0's `strict` accepted.
+It covers all three reasons the check has, not only the missing length, because 0.12.0 accepts a `<FOO>` in `alts` and a symbolic
+`ref` as well. The walk is an equality over every authored model, red with the declaration removed. Its one named exemption is
+`StudyRow.ref`. On `main` the declaration also gives LitVar's `module_loci` a term's alleles, which it did not have.
+
+**Residuals** RM556's `litvar._authored_alleles`, on `0.13` only, special-cases a model with no allele columns. When this patch is
+merged into `0.13` the special case covers nothing and goes; that merge is the lead's.
 
 ## RM577 — a `resolution.csv` row whose key is spelled `RS…` places nothing, and reverse drops it
 
@@ -4560,7 +4621,8 @@ From 0.13 the other subject tables warn (`rsid_ambiguous`) in both modes, becaus
 **Severity** low · **Status** queued for 1.0 — **filed 2026-12-16 by the pm** · **Owner** compiler (`allele_checks`) · *related* RM576, RM542
 
 The first patch after 0.12 warns about the row in both modes, because 0.12.0 accepts it (Principle 3). At 1.0 it is refused in both, as
-the same token in `haplotypes.csv` is already. **Upgrade line:** write the length inside the token (`<DEL:1500>`), or spell the
+the same token in `haplotypes.csv` is already. The switch is emptying `_SYMBOLIC_KEPT_UNTIL_1_0`. It takes the other two reasons with it (a name
+outside the five types in `alts`, a symbolic `ref`), which 0.12.0 accepts as well. **Upgrade line:** write the length inside the token (`<DEL:1500>`), or spell the
 allele out.
 
 ### RM543's 1.0 switch — a duplicate that differs only in spelling becomes a `strict` refusal (D9)

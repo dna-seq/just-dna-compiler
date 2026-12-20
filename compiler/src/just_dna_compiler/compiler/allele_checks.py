@@ -654,7 +654,13 @@ def _check_genotype_coverage(
 # finding is fatal in both modes there, and the message says why the `best_effort` escape is not on
 # offer. It is clearable by an authored edit (state the length), which is what separates it from the
 # findings P5 keeps out of `strict`.
+#
+# `model_terms.csv` is a composite too (a score without one of its terms is another score), so it is
+# never dropped from. It is not refused either, until 1.0: 0.12.0 shipped the table with no allele
+# column declared, so it accepts these rows, and what a release accepts stays accepted within the major
+# (P3; RM576). **At 1.0 this set empties**, and the table joins the fatal default.
 _SYMBOLIC_DROPPABLE_TABLES: frozenset[str] = frozenset({"variants.csv", "pharm_variants.csv"})
+_SYMBOLIC_KEPT_UNTIL_1_0: frozenset[str] = frozenset({"model_terms.csv"})
 
 
 #: Splits a cell into the alleles it names: `/` and `|` for a genotype, `,` for a multi-allelic `alts`.
@@ -785,22 +791,29 @@ def _symbolic_allele_messages(findings: list[_SymbolicFinding]) -> list[str]:
         affected = len({e.index for e in entries})
         shown = ", ".join(f"{e.label} {e.column}={e.allele!r}" for e in entries[:3])
         rest = f" (+{len(entries) - 3} more)" if len(entries) > 3 else ""
-        fate = (
-            "Those row(s) are DROPPED from the compiled artifact — reverse will not re-emit them — "
-            "and --strict refuses instead."
-            if table in _SYMBOLIC_DROPPABLE_TABLES
-            else (
+        if table in _SYMBOLIC_DROPPABLE_TABLES:
+            fate = (
+                "Those row(s) are DROPPED from the compiled artifact — reverse will not re-emit them — "
+                "and --strict refuses instead."
+            )
+        elif table in _SYMBOLIC_KEPT_UNTIL_1_0:
+            fate = (
+                "Those row(s) are kept, because a score without one of its terms is a different score, "
+                "but a consumer cannot match that allele. This compiles today in both modes; from 1.0 it "
+                "is a compile refusal."
+            )
+        else:
+            fate = (
                 f"This is fatal in both modes: a {table} row is part of a composite (a haplotype's "
                 f"definition, a bin tiling), so dropping it would not make a smaller module but a "
                 f"quietly different one."
             )
-        )
         # Coded even where the caller routes the line into `errors` — one builder, one sentence, and
         # the code costs nothing on the error path, where nothing reads it. **That is also why the
         # code names the unusable allele and not the drop**: `fate` says "dropped" for a droppable
-        # table and "fatal in both modes" for a composite one, so a code naming the consequence would
-        # be accurate on one path and a false claim on the other the day somebody routes the errors
-        # here too. A code names the finding; the sentence carries which of its two consequences fired.
+        # table, "fatal in both modes" for a composite one and "kept" for a score's term, so a code
+        # naming the consequence would be accurate on one path and a false claim on the others. A code
+        # names the finding; the sentence carries which of its three consequences fired.
         messages.append(
             CodedWarning(
                 "symbolic_allele_unusable",
@@ -833,9 +846,12 @@ def _check_symbolic_alleles(
     findings = _symbolic_findings(rows_by_table)
     if not findings:
         return [], [], {}
-    fatal = [f for f in findings if f.table not in _SYMBOLIC_DROPPABLE_TABLES]
+    kept = [f for f in findings if f.table in _SYMBOLIC_KEPT_UNTIL_1_0]
     droppable = [f for f in findings if f.table in _SYMBOLIC_DROPPABLE_TABLES]
+    fatal = [f for f in findings if f.table not in _SYMBOLIC_DROPPABLE_TABLES | _SYMBOLIC_KEPT_UNTIL_1_0]
     errors = _symbolic_allele_messages(fatal)
+    # Not a ladder: `strict` may not refuse what 0.12.0's `strict` accepted, so the mode never reaches it.
+    kept_warnings = _symbolic_allele_messages(kept)
     # The droppable half is a ladder member with the same sentence in both channels (RM246) — which is
     # what `refusal=None` states, where the third spelling this used to carry (`if strict:` moving the
     # same list into `errors`) only implied it. The mode ALSO decides whether the rows are dropped, and
@@ -845,12 +861,12 @@ def _check_symbolic_alleles(
     ladder_errors, ladder_warnings = route(ladders, strict=strict)
     errors.extend(ladder_errors)
     if strict:
-        return errors, [], {}
+        return errors, kept_warnings, {}
     drops: dict[str, set[int]] = {}
     for finding in droppable:
         drops.setdefault(finding.table, set()).add(finding.index)
     errors.extend(_emptied_table_errors(rows_by_table, drops))
-    return errors, ladder_warnings, drops
+    return errors, kept_warnings + ladder_warnings, drops
 
 
 def _emptied_table_errors(rows_by_table: dict[str, list[Any]], drops: dict[str, set[int]]) -> list[str]:

@@ -2,7 +2,7 @@
 validity currency, and the cross-checks against `variants.csv`.
 """
 
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from typing import Any
 
 from just_dna_format.assertions import CLINICAL_ASSERTION_FACT_FIELDS, ClinicalAssertionRow
@@ -66,6 +66,10 @@ FACT_CONTRADICTION_FIELDS: dict[type, tuple[str, ...]] = {
     ConsequenceRow: CONSEQUENCE_FACT_FIELDS,
     LdPairRow: LD_PAIR_FACT_FIELDS,
 }
+
+
+#: The three tables `opentargets enrich` writes, each filed by the module variant it asked about.
+type OpenTargetsRow = LocusToGeneRow | ColocalisationRow | ConsequenceRow
 
 
 def _stated(value: object) -> bool:
@@ -860,6 +864,39 @@ def _cross_check_gwas_effects(rows: list[GwasEffectRow], subjects: ModuleSubject
     ]
 
 
+def _cross_check_opentargets(
+    rows: Sequence[OpenTargetsRow], subjects: ModuleSubjects, *, table: str
+) -> list[str]:
+    """Warn when an Open Targets row is about a variant no table in the module names (RM573).
+
+    The pass answers about the module's variants and keeps the rows of one it did not ask about
+    (`@rederive-never-shortens`), so a variant taken out of the module leaves its rows in all three tables,
+    and no later run answers or removes them. A row about a study's LD proxy, which the pass asked about
+    until RM572, is the same case. While one is there the table's release is unknown too (RM373).
+
+    Matched on `variant_key`, which the pass copies from `resolution.csv`, and on the `rsid` where the model
+    has one: `_cross_check_gwas_effects`'s rule, for its reason. The row count stands beside the variants,
+    because one variant has hundreds of rows here and the author deletes rows.
+
+    **Warning-only, in both modes**, like every other arm. Serves the three tables, which go stale together,
+    so one function says it.
+    """
+    if subjects.loci_unknown or not subjects.identities:
+        return []
+    stale = [r for r in rows if not subjects.carries(r.variant_key, getattr(r, "rsid", None))]
+    if not stale:
+        return []
+    orphans = sorted({r.variant_key for r in stale})
+    return [
+        CodedWarning(
+            "derived_row_orphan",
+            f"{table} carries {len(stale)} row(s) about {len(orphans)} variant(s) no table in this module names: "
+            f"{orphans}. `opentargets enrich` neither answers nor removes them, and a run leaves the table's "
+            f"release unknown while one is there. Delete them if the variant is gone for good",
+        )
+    ]
+
+
 def _cross_check_resolution(
     rows: list[ResolutionRow], authored: ModuleSubjects, studies: list[StudyRow]
 ) -> list[str]:
@@ -867,8 +904,8 @@ def _cross_check_resolution(
 
     Every other check over this table asks about the rows an authored table names, so a row whose
     subject the author removed was read by nothing, and the compile hashed it into `manifest.derived`.
-    An `enrich` run that writes the table leaves such a row out and does not say so, `source=manual` ones
-    included (S212, RM569), so this is also the one warning an author gets before a hand placement is lost.
+    An `enrich` run that writes the table keeps such a row when it is `source=manual` and drops it
+    otherwise, naming both (S212, RM569), so a hand placement warns here until its author deletes it.
 
     **`authored` must be the module's subjects over the AUTHORED rows, with no resolution consulted**,
     or a table row vouches for itself (`@tautology-zero`): `module_subjects` widens positions through
@@ -900,7 +937,7 @@ def _cross_check_resolution(
         CodedWarning(
             "derived_row_orphan",
             f"resolution.csv places {len(orphans)} identity(ies) no table in this module names: {orphans}. "
-            f"The next `enrich` that writes the table drops them without saying so, so copy out a `source=manual` "
-            f"row you want to keep: no source gives it back. Otherwise delete them",
+            f"The next `enrich` that writes the table keeps a `source=manual` row and drops the others, naming "
+            f"both. Delete a `manual` one yourself if its variant is gone for good",
         )
     ]

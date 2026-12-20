@@ -150,7 +150,7 @@ def test_a_genuine_absence_is_still_recorded_as_a_fact(tmp_path: Path) -> None:
     locus gnomAD has no allele for is a real finding about a real callset."""
     spec = tmp_path / "spec"
     spec.mkdir()
-    (spec / "variants.csv").write_text("rsid,genotype,state,conclusion,gene\nrs137852556,C/T,risk,c,SHOX\n")
+    (spec / "variants.csv").write_text("rsid,genotype,state,conclusion,gene\nrs137852552,A/C,risk,c,SHOX\n")
     # An X-PAR locus gnomAD covers but (per the handler) has no record of.
     key = derive_vrs_allele_id("X", 641037, "C", "A")
     (spec / "resolution.csv").write_text(

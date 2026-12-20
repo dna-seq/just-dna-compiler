@@ -587,6 +587,19 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   nothing. Read the two halves separately, because the old sentence conflated them: "a re-run does not
   refresh what is recorded" is still true, and "deleting discards the curator's rows" is not.
 
+  **A `source=manual` row of `resolution.csv` is the one row deleting does lose, and no run drops it** (RM569,
+  S212). The assembly loop walks the module's subjects, so a recorded row for a variant no table named any
+  more was left out of the next table without a word, hand placements included. The `manual` row now joins the
+  table at the write and nowhere earlier. Adding it to `out` is the repair that looks obvious and is wrong:
+  `out` feeds the reference check, the mint, every count and the licence rows, so a `strict` run would refuse over
+  a variant the module does not contain.
+
+  **So a pass that asks a source row by row asks about `module_resolution_rows`, never about the file** (RM572).
+  The kept row, and a study's LD proxy, are in the file and are no locus of the module. Filter what is *asked
+  about* and not what is *looked up*: the frequency pass places a Catalog score term through the same rows, that
+  term is no subject, and a filter ahead of both would lose the hand placement it needs. The filter withholds
+  while a `variants.csv` row does not load, or the rejected row's variant would be skipped without a word.
+
 - `@overlay-not-inside` — **`overrides.csv` is applied, never merged into the table it corrects, and
   four things about it are counter-intuitive enough to be worth the entry** (RM124, 0.7).
 

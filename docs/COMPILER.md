@@ -1167,6 +1167,11 @@ that says so**, and `strict` refuses. On `haplotypes.csv` and `heteroplasmy.csv`
 modes: those rows are parts of a composite, so dropping one silently redefines a haplotype or punches a
 hole in a bin tiling — not a smaller module but a different one.
 
+**On `model_terms.csv` the row is kept, with a warning in both modes, until 1.0** (RM576). A score is a composite too, since one
+without a term is another score, so nothing is dropped there. It is not refused either: 0.12.0 shipped the table with the check
+blind to it and accepts these rows, so they stay valid within the major (Principle 3). From 1.0 the table joins the two above.
+The warning carries the same code, `symbolic_allele_unusable`, and says "from 1.0 it is a compile refusal".
+
 A drop that would empty a table **outright** is an error in both modes as well, and on its own reason:
 the drop exists so a module can lose one unusable rule and still say the rest, while a table that loses
 every row says nothing at all and says it only in a warning. (Not, as a first cut claimed, because the
@@ -2540,8 +2545,13 @@ published, which is the honest answer rather than a winner picked from an identi
 deliberately, not skipped.
 
 derived_row_orphan (the resolution arm, RM422, 0.8.3): resolution.csv places {n} identity(ies) no table
-in this module names: {orphans}. The next `enrich` that writes the table drops them without saying so,
-so copy out a `source=manual` row you want to keep: no source gives it back. Otherwise delete them.
+in this module names: {orphans}. The next `enrich` that writes the table keeps a `source=manual` row and
+drops the others, naming both. Delete a `manual` one yourself if its variant is gone for good.
+
+derived_row_orphan (the Open Targets arm, RM573, the first patch after 0.12.0): {table} carries {n} row(s) about {m}
+variant(s) no table in this module names: {orphans}. `opentargets enrich` neither answers nor removes them, and a run
+leaves the table's release unknown while one is there. Delete them if the variant is gone for good. ({table} is
+locus_to_gene.csv, colocalisations.csv or consequences.csv.)
 ```
 
 Every `derived_row_orphan` arm, and `study_variant_orphan`, withholds while a table it reads the module's

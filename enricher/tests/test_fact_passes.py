@@ -167,10 +167,10 @@ def test_faf95_round_trips_through_its_canonical_cell() -> None:
 def test_unknown_allele_records_not_found_rather_than_silence(tmp_path: Path) -> None:
     spec = tmp_path / "spec"
     spec.mkdir()
-    (spec / "variants.csv").write_text(_VARIANTS)
+    (spec / "variants.csv").write_text("chrom,start,ref,alts,genotype,state,conclusion\n9,9,A,G,A/G,risk,x\n")
     (spec / "resolution.csv").write_text(
         "variant_key,rsid,chrom,start,ref,alts,genome_build,locus_index,source,status\n"
-        "9:9:A:G,,9,9,A,G,GRCh38,0,cache,resolved\n"
+        f"{derive_vrs_allele_id('9', 9, 'A', 'G')},,9,9,A,G,GRCh38,0,cache,resolved\n"
     )
     result = enrich_frequencies(spec, client=_mock_client(_frequency_handler))
     assert len(result.missing) == 1

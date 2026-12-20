@@ -103,6 +103,70 @@ holding the parquet snapshot.
 host serving a lane read it as "no licence". It now says the field gates and names no licence, and that `None` is no statement
 about terms (S219, just-dna-registry). The field naming a lane's licence is filed as RM583, a minor proposed.
 
+## 2026-12-16 — RM576: a structural allele a score cannot use is named (a patch, for the first patch after 0.12.0)
+
+A term of `model_terms.csv` may state a structural allele that nothing can match: `<DEL>` with no length, a name outside the five
+types, or one in the `ref` column. 0.12.0 compiles it without a word, in both modes. `validate` and `compile` now warn, with the
+existing code `symbolic_allele_unusable`, and name the term.
+
+- **Nothing is refused or dropped.** The term stays in the artifact, since a score without it is another score. From 1.0 the row is
+  a compile refusal, as it is in `haplotypes.csv`. Write the length inside the token (`<DEL:1500>`), or spell the bases out.
+- **The LitVar coverage pass reads a term's own effect allele** (and its `alts`), as it does for the other tables. Until now it knew
+  a term's locus and not its allele, so a locus could reach the allele tier only through `resolution.csv`.
+
+## 2026-12-16 — RM573: a leftover Open Targets row is named (a patch, for the first patch after 0.12.0)
+
+Take a variant out of a module and its rows stay in `locus_to_gene.csv`, `colocalisations.csv` and `consequences.csv`, often
+hundreds of them: `opentargets enrich` keeps what it did not ask about. Nothing said so, and the rows shipped in the parquet.
+`validate` and `compile` now warn, once per table, with the number of rows and the variants they are about.
+
+- **It is one more arm of `derived_row_orphan`**, so there is no new code: `warnings_summary` counts up to three more on a module
+  that has such rows. It is a warning in both modes and refuses nothing. A module without such rows compiles as before.
+- **Rows about a study's LD proxy are named too**, since the pass no longer asks about proxies (RM572). A module with a proxy that
+  was enriched before this patch will see it. Deleting the rows is the remedy, and the next run then states the tables' release.
+- It withholds while a table that names variants has a row that did not load, like every other arm (RM564).
+
+## 2026-12-16 — RM572: the frequency, ClinVar and Open Targets passes ask about the module's own variants only (a patch, for the first patch after 0.12.0)
+
+`frequencies`, `assertions` and `opentargets enrich` took their alleles from every row of `resolution.csv`. A hand-placed row
+whose variant no table names any more, which `enrich` now keeps (RM569), was therefore asked about on every run and got fact
+rows nothing in the module uses. The three passes now leave such a row out, by the rule the validator uses: a row is the
+module's when a table names its `variant_key` or its `rsid`.
+
+- **`opentargets enrich` no longer asks about a study's LD proxy** (`studies.csv` `proxy_rsid`). The other two never did. A
+  first run on a module with a proxy writes no Open Targets rows about it.
+- **`opentargets enrich` now refuses an invalid `pharm_variants.csv`, `haplotypes.csv`, `heteroplasmy.csv` or
+  `model_terms.csv`**, with `OpenTargetsError`, as the other two passes do with their own.
+- **No row already written is removed.** The validator names leftovers, in the Open Targets tables too since RM573 (above).
+- **Re-running `opentargets enrich` on a module that already has rows about its LD proxy, or about a hand-placed variant no
+  table names, blanks that table's `dataset` in the licence table.** No later run answers those rows, so their release is
+  unknown, and one such row withholds the table's label (RM373). Delete the rows from `locus_to_gene.csv`,
+  `colocalisations.csv` and `consequences.csv`, and the next run states the release again.
+- A Catalog score term named by the rsID of an LD proxy is now placed through the proxy's row in the frequency pass. Before,
+  that row was out of its reach.
+- While a `variants.csv` row does not load, or no table names any variant, the passes ask about every row but a proxy's, as
+  before.
+
+No field, vocabulary member or warning code was added, and a compile reads nothing new.
+
+## 2026-12-16 — RM569: `enrich` keeps a hand-placed row of a variant no table names, and names every row it drops (a patch, for the first patch after 0.12.0)
+
+A recorded `resolution.csv` row for a variant no table in the module names was left out of the next table `enrich` wrote,
+a `source=manual` one included, and nothing said so (S212, just-module-creator). Now, on a plain run, `--rederive` and
+`--rederive-subject` alike:
+
+- **A `source=manual` row stays**, every cell as recorded. The run says so each time it writes ("Kept in
+  resolution.csv: ..."), and no run removes one: delete it yourself if its variant is gone for good.
+- **Every other such row is dropped, as before, and the run names it** ("Left out of resolution.csv: ...").
+- A row filed under a key its variant no longer has in the module (a coordinate key, where a table now authors the rsID)
+  is dropped, a `manual` one included, and named with its locus and the present key, since two placements of one variant
+  could disagree.
+
+The kept row enters no check, count, minted id or licence row of the run, so a `strict` run never refuses over it. The
+validator's orphan warning keeps its code and its pinned phrase, "no table in this module names"; **its second sentence
+changed**, because it told an author to copy a `manual` row out first. **A re-enrich can now leave a module with a
+`resolution.csv` row, and a `manifest.derived` hash, that it would have lost before.** No field, vocabulary member or
+warning code was added, and a module with no such row is written byte for byte as before.
 ## 2026-12-16 — S213 to S215: the refusal of a bound score with no terms has a published phrase (docs and a test only)
 
 A host that validates before it enriches can now tell a bound PGS score whose terms are not fetched yet from any other error: the

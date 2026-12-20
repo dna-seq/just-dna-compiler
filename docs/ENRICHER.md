@@ -944,7 +944,16 @@ coord but no rsid), runs a **first-hit-wins chain**, and writes/merges `resoluti
 `(variant_key, locus_index)`), stamping each row's `source`/`status`. The chain:
 
 1. **Existing / human rows** — a `resolution.csv` already beside the spec is authoritative and never
-   clobbered; a `variant_key` it already covers is skipped by the chain.
+   clobbered; a `variant_key` it already covers is skipped by the chain. **A row whose variant no table in
+   the module names any more** (by `variant_key` or `rsid`, an LD proxy counted as named) is kept when it is
+   `source=manual` and left out otherwise, by a plain run and by `--rederive` alike (RM569). The run names the
+   two apart before it commits, and the kept ones again on every later run, as the validator does
+   (`derived_row_orphan`). A row whose rsID the module now carries under another key is left out too, a `manual`
+   one included, and named with its locus and the present key, which is the one the run asks about. A kept row
+   reaches the file and nothing else in this run: no check, count, minted id or licence row reads it, and
+   `EnrichmentResult.rows` is the module's own rows without it. The later passes leave it out of what they ask
+   about too (RM572): `frequencies`, `assertions` and `opentargets enrich` ask about the module's own rows, by
+   `enrich.subjects.module_resolution_rows`.
 2. **Local cache** (offline) — `locations.resolve_ensembl_reference` locates a cache; `resolver.lookup_loci`
    runs the DuckDB lookups (`rsid → [loci]`, `pos → rsid`). Source `cache`. A failed core read raises
    `resolver.EnsemblReferenceUnavailable`. In `enrich`, the warning names the subjects, DuckDB's reason
@@ -1282,14 +1291,29 @@ An invalid study row does **not** stop the run, unlike an invalid `pharm_variant
 `haplotypes.csv` (coordinate sources, so a run that cannot read one has nothing honest to resolve):
 `studies.csv` only adds proxies, so the valid rows' proxies are asked for and one warning names the
 rest (`studies.csv has N invalid row(s), and any LD proxy on them is not asked for`); the compile refuses
-those rows anyway. **A proxy is not one of the module's loci**, so the passes that read `resolution.csv`
-as the module's own coordinates — the frequency pass and the clinical-assertion pass — leave out every
-row keyed by a proxy-only rsID (`enrich.subjects.study_proxy_rsids`), and the GWAS pass never asks about
-one. Otherwise each would spend a request on a locus the module does not annotate and write a fact row
-the compile reports as `derived_row_orphan`. Naming those rsIDs runs the subject collector, so the
-frequency and clinical-assertion passes now refuse an invalid `pharm_variants.csv`, `haplotypes.csv` or
-`heteroplasmy.csv` with their own error type, as `enrich` already did; before 0.8 they read only
-`resolution.csv`.
+those rows anyway.
+
+**A pass asks about the module's own rows of `resolution.csv`, not about every row** (RM331, RM572). Two
+kinds of row are in the file and are no locus of the module: a study's LD proxy, and a row of a variant no
+table names any more, which `enrich` keeps when a person placed it. The passes that ask a source row by row
+(`frequencies`, `assertions`, `opentargets enrich`) leave both out through one helper,
+`enrich.subjects.module_resolution_rows`, and the GWAS pass never asks about a proxy. Otherwise each would
+spend a request on a locus the module does not annotate and write fact rows about it. The rule is the
+validator's: a row is the module's when its `variant_key` or its `rsid` is one a table names. Three things
+follow:
+
+- **Unknown withholds.** While a row of `variants.csv` does not load, or when no table names a variant at
+  all, every row but a proxy's is asked about, as it was before.
+- **Nothing written is removed.** Fact rows an earlier run wrote about such a variant stay, and the validator
+  names them in every one of these tables (`derived_row_orphan`; the three Open Targets ones since RM573). In an
+  Open Targets table such a row also withholds the table's `dataset` in the licence table, since no run answers
+  it again (RM373), until it is deleted.
+- **A lookup reads the whole file.** A Catalog score term named only by rsID finds its coordinate in any row,
+  a hand placement included, and the frequency pass then asks about that term.
+
+Naming the subjects runs the subject collector, so the three passes refuse an invalid `pharm_variants.csv`,
+`haplotypes.csv`, `heteroplasmy.csv` or `model_terms.csv` with their own error type, as `enrich` does. The
+Open Targets pass read none of them before RM572, and it asked about LD proxies too.
 
 **What the enricher resolves is not what the compiler applies.** These subjects all land in
 `resolution.csv`, and the compiler applies that table to `variants.csv` only; a PGx or heteroplasmy
@@ -5057,7 +5081,7 @@ and the snapshot is 5.2 GB, 4.6 GB of it coloc; with `rs_ids` (2026-11-04) `cach
 5,457.3 MB, inside the lane's declared 5,500.
 No row is dropped for its value: no L2G, posterior or h4 threshold is applied anywhere.
 
-**Fill.** `just-dna-enricher opentargets enrich <spec>` reads the module's `resolution.csv` (overlaid,
+**Fill.** `just-dna-enricher opentargets enrich <spec>` reads the module's own rows of `resolution.csv` (RM572; overlaid,
 GRCh38 only: the release is GRCh38 and its ids carry no assembly) and joins each resolved allele to the
 release's allele table on `(chrom, position, ref, alt)`. A row that states no ALT is matched another way,
 described under the table below. Then:
@@ -7742,7 +7766,8 @@ asked to run continuously.
 
 What changed is what leaving a recorded row alone risks, and the answer is now **nothing**. A
 curator's correction to a covered derived table lives in `overrides.csv`
-beside the spec, not inside the sidecar; the compiler applies it on every build. So every derived file
+beside the spec, not inside the sidecar; the compiler applies it on every build. (A `source=manual` row of
+`resolution.csv` is the exception: it is a person's, a re-run keeps it, and deleting the file loses it.) So every derived file
 this tier writes is a pure build product, hand-editing one is not expected, and `rm` plus a re-run —
 the crude form of a full re-derivation — costs nothing. Each writer's docstring says so at the point a
 reader outside this repo actually meets it.
