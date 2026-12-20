@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-19 23:49 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 00:12 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -42,16 +42,16 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM588 merged into `0.13`** (104cc2f9, pushed; acceptance green, 10660 passed; CI by hand, run 50552677253). Worktree `013-rm507-531`
     unlocked; the stash `rm588-red-check` is mine and stays. Also on `0.13`: 1dadca51, RM563's line in INTEGRATION_0_13 (both builders
     flagged it missing).
-  - **RM528+RM529 built** (Codex done 2026-12-19 ~23:00 UTC), reviewed: the refactor keeps `enrich`'s rows (offline, online and
-    no-batch paths traced); acceptance running in `013-rm541` (`codex-build.sh accept-wait 013-rm541`). Green: commit by
-    `land-build.sh` with its own files, then RM557.
-  - **RM557 built**, reviewed and fixed by the lead (worktree `013-rm511-512`, uncommitted): the build ran its check inside
-    `_check_phenotype_classes`; it is now its own call in `validate.py` and in `check_paths.PREFLIGHT_ONLY` (206 targeted passed).
-    Acceptance after RM528's; then land. Four example manifests gain the warning: the cut owes RELEASE_RECORDS for them.
-  - **RM506's brief is written**: `data/interim/lead/briefs/rm506-item.md`, with real NCBI records in `data/interim/lead/briefs/rm506-ncbi/`
-    (rs698551→rs80176 archive-placed, rs39616→rs32538 unplaced; both absent from Ensembl, checked). At `prepare`, copy that folder to
-    `WT/data/interim/rm506-ncbi/`. Build after RM528+529 lands (same orchestration block); base off `origin/0.13`.
-  - **Next:** RM506, RM558's field (`identifiers.py`, small: build it myself), RM509 last.
+  - **RM528+RM529 merged into `0.13`** (e142c37e, CI 50555171676 green) and **RM557** (ee17dfdc, pushed; CI by hand,
+    run 50557966698). Worktrees `013-rm511-512` unlocked; `013-rm541` reused for RM506.
+  - **RM558 built by the lead** (e626e0a7 on `build/013-rm558`, worktree `013-rm507-531`, locked): the public
+    `TraitStatus.consider`. Acceptance running (`codex-build.sh accept-wait 013-rm507-531`); green: `land-build.sh` it.
+  - **RM506 built** (Codex, worktree `013-rm541`, branch `build/013-rm506`, uncommitted; log `data/interim/lead/out/rm506/`).
+    Reviewed: the review filled `rsid_current` on the offline `not_found` row (its Residual 1) and struck Residual 2,
+    which was my brief's error (an unplaced withdrawal refuses in both modes, RM515). Targeted tests were running at
+    the handoff. Next: its acceptance after RM558's, then land. The cut owes DERIVATION_RECORDS for it (a re-derive
+    moves `resolution.csv` for a module citing one of the 58,823).
+  - **Next after RM506:** RM509 last (about 35 call sites of `LaneResolver.__call__`).
   - **The watcher `builds` (`.claude/watch-builds.sh`, 775aa850) says each Codex build's and acceptance's end**; it starts once the
     watchdog restarts on the changed seat table (it says so as a `seat table:` line).
 - **D21 written** (f636781a): skin model dropped, RM567 closed as superseded by RM587 (Hart 2013, the pm sizes it); pm told desk #841 is moot.
@@ -80,7 +80,6 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **The landing order after the publish, now nine branches:** `rm344`, `rm312-321`, `rm570`, `rm545p2`, `rm571` (this seat's), then correspondence's
   `patches-after-0.12`, `rm569`, `rm572`, `rm573`, `rm576`, each stacked on the one before; RM576's whole suite is green over all of
   them (10543). Each of this seat's with `.claude/land-build.sh` (a re-run, the commits exist); the touched suites after each merge, one full suite before the push.
-- **october shuts down Fri 2026-12-18 at 08:20 CET** (power cuts), back after 15:00 at the earliest: everything committed and pushed, no long job, by 08:15.
 - **First patch after 0.12**: correspondence's `patches-after-0.12` (RM560, RM561, RM562 text halves); RM569 (theirs); this seat's RM545 part 2,
   RM344, RM549 (on `main`, docs), RM570, RM312, RM321. This seat publishes it (D3).
 
@@ -93,7 +92,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   another seat's. Done the same night: notes pushes skip CI on `main`, and the brief preamble asks for residuals as items, plain
   arguments and the guard tests (5ced6eea).
 - **From the retro of 2026-12-19 ([desk #898](https://github.com/fogbank-isles/desk/issues/898), findings only), `unattended`, mine:**
-  (a) `codex-build.sh run` picks a fresh OUT itself on a retry, about 10 min; (b) the cut checks every CHANGELOG entry of
+  (a) done (e7ee5f65); (b) the cut checks every CHANGELOG entry of
   the release has an INTEGRATION line or a stated reason (`cut-release.py`), about 30 min; (c) a pin-move check that says
   whether a kit release touches this repository, about 30 min; (d) file on the kit (`report-to-kit`): `agent-chat` lines
   for other seats fill a lead's context (about 20 on 2026-12-19). Habits taken: a decision the person states is written
