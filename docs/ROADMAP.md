@@ -3589,6 +3589,116 @@ a value with no word. It is a minor because it adds a warning code, the same gro
 - The warning claims only the second cause. A site with no stating row, or one the study join never reached (RM578's
   shared join, landing in the patch), raises nothing from this check. A test covers each of the three causes.
 
+## RM606 — the `gwas` pass cannot fetch a variant with a few hundred associations: a 500-row page outlasts its 30 s timeout, and the failure discards every subject already fetched
+
+**Severity** high · **Status** open — **a patch, decided** (found by the pm's D23 probe, 2026-12-20; sized by the pm the same day) · **Owner** enricher (`gwas.GwasCatalogClient`, `gwas.enrich_gwas`) · *related* RM428, RM354, `@client-exception-contract`, `@enrich-is-a-transaction`
+
+**What was seen.** On 2026-12-20 a 500-row page of `/gwas/rest/api/v2/associations?rs_id=rs10455872` took 33 s, three
+times running, against `GwasCatalogClient`'s 30 s timeout. `just-dna-enricher gwas` on the `longevity_studies`
+reference example wrote nothing. With the timeout at 180 s the same module took 39 minutes and 2,204 requests. By the
+code, a timeout on any subject discards the subjects already fetched, since nothing commits before the end. rs429358
+(1,468 associations) was never tried at 30 s, so its failure is expected and not observed. The detail is in
+`docs/probes/GWAS_CATALOG_BULK.md` § 5.
+
+**Direction.** Two repairs and a text fix, all in the patch.
+
+1. A timeout is a page that came back too slowly. It must not fail the subject on its first try. Either raise the read
+   timeout to a measured ceiling, or ask that page again at a smaller `size`, the way RM428's refused first page is
+   asked again. The builder measures which, and says so.
+2. A subject the pass could not ask is could-not-ask (`@unreachable-not-absent`). It writes no row and is named. The
+   subjects already answered are kept, not discarded, the same partial-run rule the other passes keep.
+3. The module docstring: `/gwas/rest/api/v2/metadata` now states the release (`data_release_date`); rs4149056 carries 382
+   associations as of 2026-12-20, not 386; the `rs_id=` search matches the linked SNP, not the risk-allele text.
+
+**Tests.** A stub transport whose page outlasts the timeout once: the subject is answered on the retry. One that always
+outlasts it: the subject is named as not asked, and the others are written.
+
+## RM607 — an offline GWAS Catalog lane: the `gwas` pass answers from a stated release under `--offline` (D23)
+
+**Severity** medium · **Status** open — **a minor, the even minor after 0.12, decided** (the person, 2026-12-20, D23; its shape goes to that minor's interview with the pm's default) · **Owner** enricher (a new lane `gwas_catalog`, `gwas.enrich_gwas`) · *related* D23, RM90, RM354, `docs/probes/GWAS_CATALOG_BULK.md`, `CACHE_SURFACE.md`
+
+**What D23 asks.** Today `gwas --offline` means nobody is asked. The Catalog publishes its curated associations as bulk
+files, and the probe (`docs/probes/GWAS_CATALOG_BULK.md`) compared them with the live pass on three reference modules,
+2,985 associations at the same release.
+
+**What the probe settled.**
+
+- **Only the experimental parquet export carries `association_id`**, the table's whole key (`GwasEffectRow._KEY_FIELDS`).
+  The association TSVs do not. Through the parquet, every field equals the live pass on every shared key, after two
+  normalisations.
+- **The two normalisations change the online pass too.** Multi-trait `trait_efo_id` and `trait` must be sorted, since
+  the API and the files serve different orders, and the parquet's Float32 `effect_size` is read through its shortest
+  decimal. Sorting moves `gwas_effect_signature` on any committed table with a multi-trait row. This is a corrected
+  derivation, declared (P3).
+- **Ancestry comes from the ancestry TSV** with a comma split that respects parentheses, and equals the API's on every
+  probed row.
+- **No file states its release.** The label comes from the release directory, or from `/v2/metadata` asked at build
+  time, into `release.json`.
+- **The terms are the EBI Terms of Use**, which `GWAS_CATALOG_TERMS` already records.
+
+**For the interview: the lane's source.** (a) the parquet: one release behind, experimental, with no update schedule.
+(b) the current TSV, with `association_id` joined from the parquet on a content tuple: a row newer than the parquet
+gets no id and is withheld, never keyed another way. In either case, (c) ask EBI for an id in the TSV or a scheduled
+parquet. **The pm's default: (a) with (c).** It is the only one whose rows merge with online rows as they are, and (b)
+lags the same way for every new row. The TSV's `P-VALUE (TEXT)` context, filled on ~73k associations that the API
+leaves empty, is a second question: a new optional column, defaulting to no.
+
+**Build.** The `CACHE_SURFACE.md` checklist whole: builder, `release.json`, `ensure`, `cache status`. A test runs the
+pass on and off the lane over one fixture release and asserts equal rows.
+
+## RM608 — draft `gwas_effects.csv` rows by gene or by trait from the GWAS Catalog lane, not only for the variants a module names (D23)
+
+**Severity** low · **Status** open — **a minor, the even minor after 0.12, decided** (the person, 2026-12-20, D23; its shape goes to that minor's interview with the pm's default) · **Owner** enricher (a drafting provider over the `gwas_catalog` lane, `drafting.DRAFT_PROVIDERS`) · *related* D23, RM607 (the offline lane), `docs/probes/GWAS_CATALOG_BULK.md` § 4, `DRAFTING_MATURITY.md`
+
+**What D23 asks.** A query by whole gene or by trait. It drafts variants and their effects into a module, which makes it
+a drafter, not an enrich pass. It reads RM607's lane.
+
+**What the probe measured.** A gene has three readings that disagree: mapped inside the gene, an intergenic flank
+(`UP - DOWN`), or author-reported (empty on 78% of rows). They give APOE 3,068, 1,611 and 407 rows, and the
+association count follows the number of studies, not loci (APOE's 3,068 name 20 rsIDs). A trait is matched by exact
+EFO id only, since the files carry no ontology closure. A trait is large: LDL cholesterol is 18,422 associations over
+4,736 rsIDs.
+
+**For the interview.**
+
+1. Which gene reading. **Default: mapped inside the gene only.** The flank and the reported reading are flags the author
+   asks for, and each row says which reading drew it.
+2. A trait query matches the exact id with no children. A limit the author sets bounds the row count, and an
+   over-limit draft refuses rather than truncating.
+3. Haplotype (`; `) and interaction (` x `) rows: drafted only if every SNP is placeable, otherwise counted and named.
+
+**Build.** The drafting rules (`@draft-appends`, `@drafting-scaffold`, a `SourceRow` per drafted table) and
+`DRAFTING_MATURITY.md`'s patterns, read before the provider is written.
+
+## RM609 — the GWAS Catalog's harmonised summary statistics, fetched per study, as a derived table of their own (D23)
+
+**Severity** low · **Status** open — **a minor, the even minor after 0.12, decided** (the person, 2026-12-20, D23; its shape goes to that minor's interview with the pm's default) · **Owner** enricher (format for the new row model) · *related* D23, RM607 (the offline lane), `docs/probes/GWAS_CATALOG_BULK.md` §§ 4 and 6, `@a-hosts-terms-are-not-its-contents-terms`
+
+**What D23 asks.** The harmonised summary statistics: per-variant effects with standard errors, both alleles,
+positions, and the non-significant results a curated table cannot hold.
+
+**What the probe measured.**
+
+- 169,012 studies have harmonised files, about 500 MB each and ~90 TB in all, so a lane can only fetch per study.
+- There are two layouts: GWAS-SSF v1.0 and the legacy `hm_*` columns. Both are GRCh38.
+- Harmonisation reorients alleles in place. HFE C282Y is curated as `G`, a decrease, and harmonised as effect `A`,
+  +0.4635.
+- **The terms are per study**, on the study record (`terms_of_license`), not in the file's YAML. 14% of studies with
+  summary statistics are under EBI terms rather than CC0, and 11 say only "Please Refer to ReadMe File", which is the
+  unknown arm.
+- A sumstats row has no association id and may state a null, so it is not a `GwasEffectRow`.
+
+**For the interview.**
+
+1. **A new derived table**, one row per (study, variant), keyed by study accession and the variant's allele-aware key.
+   It is filled only for the module's own variants from the studies an author names. **Default: yes.** Not a bulk
+   mirror.
+2. **Each study's licence is written as its own `SourceRow`** (`@a-hosts-terms-are-not-its-contents-terms`). A study
+   with no named licence warns and never gates (`@no-named-licence`).
+3. **The allele orientation is stated per row**, never silently flipped to match a curated row.
+4. **Whether `standard_error` on `gwas_effects.csv` is filled from a sumstats row of the same study and allele.**
+   Default: no. The two tables stay apart, and a consumer joins them.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
