@@ -2033,9 +2033,9 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "parquet_bytes": True,
             "content_signature": False,
             "manifest_fields": True,
-            "warnings": False,
+            "warnings": True,
         },
-        manifest_fields=["scoring"],
+        manifest_fields=["compilation.resolution_misses", "scoring"],
         declared=[
             DeclaredChange(
                 axis="manifest_fields",
@@ -2047,6 +2047,31 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
                     "new and null on a module that carries no model, so on every module an earlier release compiled."
                 ),
                 item="RM542",
+            ),
+            DeclaredChange(
+                axis="manifest_fields",
+                target="compilation.resolution_misses",
+                kind="addition",
+                detail=(
+                    "RM507, taken in at the re-cut (D22): the manifest carries the canonical rsIDs a compile left "
+                    "unplaced with the snapshot and dbSNP history answers about them, so strict's refusal survives "
+                    "reverse. Present on all 24 reference modules, empty where nothing missed; it sits outside the "
+                    "Merkle root, so no parquet and no `artifact.digest` moved."
+                ),
+                item="RM507",
+            ),
+            DeclaredChange(
+                axis="warnings",
+                target="compilation.warnings",
+                kind="addition",
+                detail=(
+                    "RM539 and RM557, taken in at the re-cut (D22): `variant_without_study` (apoe_klvs_meta, "
+                    "cyp2d6_structural, hboc_palb2, shox_par1) and `population_without_ancestry` (apoe_klvs_meta, "
+                    "grch37_build, longevity_studies, pleiotropy_tradeoff), seven reference modules in all. Both "
+                    "codes are new closed members, so a 0.11 manifest reader refuses such a module "
+                    "(INTEGRATION_0_12 § 1). The warnings axis stays outside the recompile drivers."
+                ),
+                item="RM539",
             ),
             DeclaredChange(
                 axis="parquet_schema",
@@ -2116,7 +2141,11 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "with a load error, which no reference module has. `rsid_retracted_but_placed` (RM546) and "
             "`duplicate_row_by_spelling` (RM543) fire on rows absent from this corpus. Outside it, RM543 hashes a drug "
             "name lower-case, so a module that wrote a drug with a capital gets a new `content_signature` on a "
-            "recompile; no reference module does."
+            "recompile; no reference module does. The re-cut (D22) was measured against the first cut, f98c7a87, with "
+            "`.claude/compare-builds.py` over all 24 reference modules: no file and no digest moved; "
+            "`compilation.resolution_misses` (RM507) was added on 24 of 24 and the two new warning codes on 7, "
+            "which the 0.11.0 side never had, so warnings now moved on 7 of the 22 measured modules. RM536's "
+            "placement and RM512's widened `rsid_ambiguous` reach no reference module."
         ),
     ),
 }
