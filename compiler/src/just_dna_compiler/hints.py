@@ -48,12 +48,12 @@ from pydantic import BaseModel
 
 from just_dna_compiler.compiler import _FACT_TABLES, _list_cell, _list_fields, _scalar_cell
 from just_dna_compiler.compiler.load import _cells_as_loaded
-from just_dna_compiler.compiler.tables import same_row
 from just_dna_compiler.conclusion import conclusion_genotype_mismatches
 from just_dna_compiler.draft import (
     DRAFTABLE,
     DraftError,
     _comparison_bucket,
+    _matching_row,
     authoring_requirements,
     model_for,
     natural_key,
@@ -848,9 +848,9 @@ def _pseudoautosomal_pair(one: BaseModel, other: BaseModel) -> str | None:
 
 
 def _check_duplicate_keys(parsed: list[BaseModel | None], report: HintReport) -> None:
-    """Two rows the compiler would reject as the same row. Uses the compiler's own key and its own
-    `same_row` predicate (RM356), so a column the model declares distinct-when-stated splits here
-    exactly where it splits at compile."""
+    """Find the same duplicate as a draft, including studies the compiler warns about and keys it
+    refuses. A distinct-when-stated column (RM356) or a study's narrowing cell splits here exactly
+    where it splits at compile."""
     seen: dict[tuple, tuple[list[BaseModel], list[int]]] = {}
     for index, instance in enumerate(parsed):
         if instance is None:
@@ -859,10 +859,10 @@ def _check_duplicate_keys(parsed: list[BaseModel | None], report: HintReport) ->
         if bucket is None:
             continue
         rows, indices = seen.setdefault(bucket, ([], []))
-        first = same_row(instance, rows)
-        if first is not None:
-            message = f"duplicate of row {indices[rows.index(first)]} — same key {natural_key(instance)}"
-            twin = _pseudoautosomal_pair(instance, first)
+        match = _matching_row(instance, rows)
+        if match is not None:
+            message = f"duplicate of row {indices[rows.index(match)]} — same key {natural_key(instance)}"
+            twin = _pseudoautosomal_pair(instance, match)
             if twin:
                 message += f"; {twin}"
             report.findings.append(Finding(index, None, "error", message))

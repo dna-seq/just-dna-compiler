@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-16 — RM571: study drafts keep distinct analyses of one paper (a patch, for the first patch after 0.12.0)
+
+A full study draft now keeps both analyses of a variant in one paper when the compiler distinguishes
+them by statistical test, phenotype class, age band or stratum. The hints lint accepts the same pairs.
+A blank on either side leaves that distinction unknown. If several authored rows could match, a
+draft reports `already_present` when one agrees with every stated incoming cell. Otherwise it
+reports the differences against the first matching row in file order.
+
 ## 2026-12-16 — RM545: study drafts recognize citation spellings and keep distinct preprints (a patch, for the first patch after 0.12.0)
 
 On one variant, a draft now recognizes a bracketed PMID and its bare digits as the same citation.
