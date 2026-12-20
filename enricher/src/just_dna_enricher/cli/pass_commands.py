@@ -239,7 +239,11 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
     if result.clin_sig_not_checked and result.clin_sig_not_checked != "not_requested":
         reason = {
             "no_snapshot": "no ClinVar snapshot this run",
-            "unusable_snapshot": "the ClinVar snapshot is present but not queryable",
+            "unusable_snapshot": (
+                f"ClinVar snapshot inspection failed: {result.clinvar_inspection_error}"
+                if result.clinvar_inspection_error is not None
+                else "the ClinVar snapshot is present but not queryable"
+            ),
         }.get(result.clin_sig_not_checked, result.clin_sig_not_checked)
         typer.secho(f"  clin_sig cross-check not run: {reason}", fg=typer.colors.CYAN)
     # One aggregated line, never one per row: on a drafted panel this is thousands of comparisons and
@@ -597,7 +601,9 @@ def assertions_(
         raise typer.Exit(code=1) from exc
     if result.skipped_no_snapshot:
         typer.secho(
-            "skipped: no ClinVar snapshot reachable (provision one with "
+            f"skipped: {result.snapshot_error}"
+            if result.snapshot_error is not None
+            else "skipped: no ClinVar snapshot reachable (provision one with "
             "`cache pull --only clinvar`, or build one with `clinvar build`)",
             fg=typer.colors.YELLOW,
         )

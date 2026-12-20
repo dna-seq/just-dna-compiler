@@ -378,6 +378,11 @@ class EnrichmentResult:
 
     catalog_scores: dict[str, ScoreReport] = field(default_factory=dict)
 
+    # The failed path and OS reason when ClinVar inspection failed, otherwise `None`. Both a
+    # failed inspection and a failed query can give `clin_sig_not_checked` the value
+    # `unusable_snapshot`, but only the latter establishes that a snapshot is present.
+    clinvar_inspection_error: str | None = None
+
     @property
     def fully_resolved(self) -> bool:
         return not self.unresolved

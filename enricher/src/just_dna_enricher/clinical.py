@@ -768,7 +768,7 @@ class AuthorityLegOutcome:
     Three states, and the third is the one this release exists to keep honest:
 
     * `consulted` — a snapshot was open and answered. The only state that produces evidence.
-    * `unchecked` — nobody asked. No snapshot was provisioned, or one was present and would not
+    * `unchecked` — nobody asked. No snapshot was provisioned, inspection failed, or one was present and would not
       answer. Never an absence of records and never agreement (`@unreachable-not-absent`).
     * `tautological` — asking would compare the authority's own values against themselves, because
       this module's rows were drafted out of this very snapshot and have not moved since. The
@@ -1074,6 +1074,8 @@ def clin_sig_concordance(
     checked_at: str | None = None,
     clinvar_comparison: ClinSigComparison | None = None,
     clinvar_unusable: bool = False,
+    clinvar_inspection_error: str | None = None,
+    pubmind_inspection_error: str | None = None,
 ) -> ConcordanceRecord | None:
     """The N-authority concordance record for a module, or `None` when nobody could be consulted.
 
@@ -1112,6 +1114,8 @@ def clin_sig_concordance(
     consumer the whole look-up again (25 s on a 7,818-row panel) for an answer already in hand. It is
     ignored where the leg is tautological. A caller whose lookup failed sets `clinvar_unusable`
     so the leg keeps the snapshot label and never retries the comparison at the recorded spelling.
+    When inspection failed before a reference could be located, pass that authority's inspection
+    error so the unchecked leg can name the failed path and the operating system's reason.
     """
     recorded_sources = list(sources) if sources is not None else []
     plan, wanted, misses = _plan(
@@ -1139,14 +1143,18 @@ def clin_sig_concordance(
         )
     else:
         comparison = clinvar_comparison
-        if comparison is None and not clinvar_unusable:
+        if comparison is None and not clinvar_unusable and clinvar_inspection_error is None:
             comparison = compare_clin_sig(variants, resolution_rows, reference=reference)
         if comparison is None:
             outcomes[CLINVAR_AUTHORITY] = AuthorityLegOutcome(
                 CLINVAR_AUTHORITY,
                 "unchecked",
                 clinvar_dataset,
-                "no ClinVar snapshot was provisioned, or the one present would not answer",
+                f"ClinVar snapshot inspection failed: {clinvar_inspection_error}"
+                if clinvar_inspection_error is not None
+                else "no ClinVar snapshot was provisioned"
+                if reference is None
+                else "the ClinVar snapshot is present and would not answer",
             )
         elif not comparison.subjects and comparison.not_asked_reasons:
             # Claims existed and none could be put: say so. A module with no claim at all keeps the
@@ -1172,7 +1180,9 @@ def clin_sig_concordance(
             PUBMIND_AUTHORITY,
             "unchecked",
             pubmind_dataset,
-            "no PubMind snapshot was provisioned; it is operator-built and nothing provisions it "
+            f"PubMind snapshot inspection failed: {pubmind_inspection_error}"
+            if pubmind_inspection_error is not None
+            else "no PubMind snapshot was provisioned; it is operator-built and nothing provisions it "
             "for you (`just-dna-enricher pubmind build`)",
         )
     elif not wanted and misses:

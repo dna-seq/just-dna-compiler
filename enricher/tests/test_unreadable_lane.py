@@ -80,6 +80,7 @@ from enricher.tests.test_lookup import _clinvar_snapshot, _ensembl_snapshot
 from enricher.tests.test_pgx_draft import _client as _draft_client
 from enricher.tests.test_pgx_licensing import _cpic_client, _pharmvar_client
 from enricher.tests.test_pgx_licensing import _spec as _pgx_spec
+from enricher.tests.test_pubmind_concordance import _pubmind
 
 pytestmark = pytest.mark.skipif(
     getattr(os, "geteuid", lambda: 0)() == 0,
@@ -970,3 +971,102 @@ def test_mitomap_miss_reports_an_uninspectable_parent_rather_than_raising(
     assert "could not be inspected" in result.output and "clinvar (" in result.output
     assert "not on disk" not in result.output
     assert_reason(result.output, path)
+
+
+@pytest.mark.parametrize("lane", ["pubmind", "clinvar"])
+@pytest.mark.parametrize("condition", ["unreadable", "missing", "unqueryable"])
+def test_report_concordance_leg(
+    tmp_path: Path, blocked_lane: Callable[[str], Path], lane: str, condition: str
+) -> None:
+    spec = _clinical_spec(tmp_path / "claim", "pathogenic", "A/T")
+    # Keep the other authority queryable so enrich returns the record and its unchecked leg.
+    failed = None
+    if condition == "unreadable":
+        path = blocked_lane(lane)
+    elif condition == "unqueryable":
+        # A readable parquet with the wrong columns reaches the query.
+        failed = _ensembl_snapshot(tmp_path)
+    result = enrich(
+        spec,
+        offline=True,
+        clinvar_cache=failed if lane == "clinvar" else _assertion_snapshot(tmp_path),
+        pubmind_cache=failed
+        if lane == "pubmind"
+        else _pubmind(tmp_path / "pm", [("11", 5227002, "T", "A", "PV1", "Pathogenic", "0.9", "2")]),
+    )
+    assert result.clin_sig_record is not None
+    (leg,) = [leg for leg in result.clin_sig_record.legs if leg.authority == lane]
+    assert leg.state == "unchecked" and leg.reason is not None
+    if condition == "unreadable":
+        assert_reason(leg.reason, path)
+        assert "provisioned" not in leg.reason
+        if lane == "pubmind":
+            assert "PubMind snapshot inspection failed" in leg.reason
+        else:
+            assert "ClinVar snapshot inspection failed" in leg.reason
+    elif condition == "missing":
+        if lane == "pubmind":
+            assert leg.reason.startswith("no PubMind snapshot was provisioned")
+        else:
+            assert leg.reason == "no ClinVar snapshot was provisioned"
+    elif lane == "pubmind":
+        assert leg.reason == "the PubMind snapshot is present and would not answer"
+    else:
+        assert leg.reason == "the ClinVar snapshot is present and would not answer"
+
+
+def test_report_refutation_detail(
+    tmp_path: Path, blocked_lane: Callable[[str], Path], lane_spec: Path
+) -> None:
+    enrich(lane_spec, offline=True)
+    missing = _attested(lane_spec, "published_refutation")
+    assert missing.detail and "no CIViC snapshot was provisioned this run" in missing.detail
+    enrich(lane_spec, offline=True, civic_cache=_ensembl_snapshot(tmp_path))
+    assert (
+        _attested(lane_spec, "published_refutation").detail
+        == "a CIViC snapshot was located but could not be read"
+    )
+
+    path = blocked_lane("civic")
+    result = enrich(lane_spec, offline=True)
+    record = _attested(lane_spec, "published_refutation")
+    assert result.refutation_not_checked == "unusable_snapshot" and record.skipped == "no_reference"
+    assert_reason(record.detail, path)
+    assert record.detail and "CIViC snapshot inspection failed" in record.detail
+
+
+@pytest.mark.parametrize("condition", ["unreadable", "missing", "unqueryable"])
+def test_report_assertions_command(
+    tmp_path: Path, blocked_lane: Callable[[str], Path], condition: str
+) -> None:
+    args = ["assertions", str(_assertion_spec(tmp_path)), "--offline"]
+    if condition == "unreadable":
+        path = blocked_lane("clinvar")
+    elif condition == "unqueryable":
+        args.extend(["--clinvar-cache", str(_ensembl_snapshot(tmp_path))])
+    run = CliRunner().invoke(app, args)
+    assert run.exit_code == 0, run.exception
+    if condition == "missing":
+        assert "skipped: no ClinVar snapshot reachable (provision one with" in run.stdout
+    elif condition == "unqueryable":
+        assert "is present but not usable" in run.stdout
+    else:
+        assert "provision" not in run.output.lower() and "cache pull" not in run.output
+        assert "fix access to the ClinVar snapshot" in run.stdout
+        assert_reason(run.stdout, path)
+
+
+def test_report_clin_sig_summary(tmp_path: Path, blocked_lane: Callable[[str], Path]) -> None:
+    args = ["enrich", str(_clinical_spec(tmp_path / "claim", "pathogenic", "A/T")), "--offline"]
+    runner = CliRunner()
+    missing = runner.invoke(app, args)
+    assert "clin_sig cross-check not run: no ClinVar snapshot this run" in missing.stdout
+    failed = runner.invoke(app, [*args, "--clinvar-cache", str(_ensembl_snapshot(tmp_path))])
+    assert "clin_sig cross-check not run: the ClinVar snapshot is present but not queryable" in failed.stdout
+
+    path = blocked_lane("clinvar")
+    run = runner.invoke(app, args)
+    assert run.exit_code == 0, run.exception
+    assert "present but not queryable" not in run.output
+    assert "clin_sig cross-check not run: ClinVar snapshot inspection failed" in run.stdout
+    assert_reason(run.stdout, path)

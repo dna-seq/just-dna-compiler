@@ -10,6 +10,17 @@
 ## 1. The surface delta
 
 - **RM509.** `locations.resolve_*_reference` and every other `LaneResolver` now raise `LaneInspectionError` (an `OSError`) when inspection fails, where they logged and returned `None`. Call the resolver directly (`.inspect` is gone) and catch `LaneInspectionError` before `OSError` if you relied on `None` there.
+- **RM589.** If you match messages, a failed inspection now includes `could not inspect snapshot at <path>: <OS error>`.
+  In concordance, `no PubMind snapshot was provisioned` becomes `PubMind snapshot inspection failed`,
+  and `no ClinVar snapshot was provisioned, or the one present would not answer` becomes
+  `ClinVar snapshot inspection failed`. The other ClinVar cases now say `no ClinVar snapshot was provisioned`
+  or `the ClinVar snapshot is present and would not answer`. The `published_refutation` detail changes from
+  `a CIViC snapshot was located but could not be read` to `CIViC snapshot inspection failed`.
+  In `assertions`, `skipped: no ClinVar snapshot reachable (provision one with` becomes
+  `skipped: fix access to the ClinVar snapshot` for inspection errors and
+  `skipped: ClinVar reference at <path> is present but not usable` for a failed read.
+  The `enrich` summary changes from `clin_sig cross-check not run: the ClinVar snapshot is present but not queryable`
+  to `clin_sig cross-check not run: ClinVar snapshot inspection failed` on inspection errors.
 - **RM521.** Catch `ClinVarReferenceUnavailable` for a failed citation lookup, before any
   broader `ClinVarReferenceError` handler. The drafter warns once and keeps the variants.
 - **RM522.** Readers that required URL strings in the `release.json` citations block must
