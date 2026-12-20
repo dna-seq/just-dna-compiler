@@ -38,7 +38,49 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from just_dna_format.pgx import STAR_ALLELE_PATTERN
+
 from just_dna_enricher.sequences import _left_align, _read_exact_window
+
+#: CPIC's name for the reference allele of a gene it does not name with stars (DPYD, RYR1, CACNA1S,
+#: MT-RNR1). A name, so it is written as CPIC spells it.
+REFERENCE_NAME = "Reference"
+
+#: One variant of an HGVS-named allele once spaces are dropped: `c.`/`g.`/`m.`/`n.` and an expression,
+#: then CPIC's optional label in parentheses (`(*11)`, `(HapB3)`). Nothing in it may be `&`, which joins
+#: the variants of one allele, a `MULTI_SEP` character (`,;|`), which would split the cell, or `/`, which
+#: separates the halves of a diplotype.
+_HGVS_VARIANT = re.compile(r"^[cgmn]\.[^\s&(),;|/]+(\([^\s&(),;|/]+\))?$")
+
+
+def draft_name(raw: str | None) -> str | None:
+    """The name a CPIC allele is written under, or `None` when the drafter cannot write it (RM253).
+
+    A star allele and CPIC's `Reference` are written as they are. An **HGVS-named** allele is written
+    with its spaces dropped and `&` for the comma between its variants, so DPYD's
+    `c.1129-5923C>G, c.1236G>A (HapB3)` is `c.1129-5923C>G&c.1236G>A(HapB3)` — the maintainer's choice of
+    the full name, and the pm's `&` because every other candidate already means something in an allele
+    name (`:` is HGVS's reference separator, `+` an intronic offset, `_` a range, `/` a diplotype).
+
+    **Only when every part is HGVS.** G6PD's `Mediterranean, Dallas, Panama, …` uses the comma between
+    *aliases*, and an `&` there would claim a compound of variants that is not one; CFTR's legacy names,
+    `rs2231142 reference (G)` and HLA's `*57:01` are not HGVS either. They stay skipped, as before.
+
+    A fixed point: a written name translates to itself, so a name read back out of a module is found.
+    **Two modules key through it** (RM582): `pgx_draft` writes the name, and `pgx`'s function check keys
+    both its CPIC answer and the authored cell through `draft_name(x) or x`, so a drafted name, CPIC's
+    own spelling and an author's hand spelling of either meet. It lives here, beside the other CPIC
+    notation, because `pgx` would otherwise import a private name from the drafter.
+    """
+    if not raw:
+        return None
+    if STAR_ALLELE_PATTERN.match(raw) or raw == REFERENCE_NAME:
+        return raw
+    written = re.sub(r"\s+", "", raw.replace(",", "&"))
+    if all(_HGVS_VARIANT.match(part) for part in written.split("&")):
+        return written
+    return None
+
 
 #: `read_window(chrom, start, end)` → the reference bases over 1-based inclusive `[start, end]`, or
 #: `None`. The shape `_left_align` reads, so one reader serves both.

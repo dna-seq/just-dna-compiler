@@ -374,11 +374,11 @@ def test_pass_cross_checks_and_records_terms(tmp_path: Path) -> None:
         pharmvar_client=_pharmvar_client(),
         cpic_client=_cpic_client(),
     )
-    # Both authorities independently contradict the authored *2 — and agree with each other.
-    assert {(c.source, c.allele, c.reported) for c in result.conflicts} == {
-        ("pharmvar", "*2", "no_function"),
-        ("cpic", "*2", "no_function"),
-    }
+    # Both legs contradict the authored *2 with one value, which is one finding naming both (RM580):
+    # PharmVar displays CPIC's grade, so they agree by construction.
+    assert [(c.source, c.also, c.allele, c.reported) for c in result.conflicts] == [
+        ("cpic", ("pharmvar",), "*2", "no_function"),
+    ]
     # ...and the correctly-authored *1 is silent.
     assert all(c.allele != "*1" for c in result.conflicts)
     # Never repaired: the authored file is untouched.
@@ -548,8 +548,8 @@ def test_the_cross_check_records_what_it_compared(tmp_path: Path) -> None:
     assert record.skipped is None
     # Both authorities name both authored alleles, so both claims were really compared.
     assert record.subjects == result.compared == 2
-    # ONE allele is in dispute — reported twice, once per authority. Counting conflicts would say 2.
-    assert record.findings == 1 and len(result.conflicts) == 2
+    # ONE allele is in dispute, and both legs state one value about it: one finding naming both (RM580).
+    assert record.findings == 1 and len(result.conflicts) == 1
     # Two authorities answer one check and `source` is a single join key into the licensing table, so
     # it names one only when one is implicated; the sentence carries both.
     assert record.source is None
@@ -573,9 +573,13 @@ def test_two_authorities_disputing_one_allele_is_one_finding_not_two(tmp_path: P
         pharmvar_client=_pharmvar_client(),
         cpic_client=_cpic_client(),
     )
-    assert len(result.conflicts) == 2 and result.compared == 1
+    # Merged on the value since RM580, so the run reports one; a release lag between the legs would
+    # still give two, and a count per source is what the model refuses.
+    assert len(result.conflicts) == 1 and result.compared == 1
+    per_source = len({source for c in result.conflicts for source in (c.source, *c.also)})
+    assert per_source == 2
     with pytest.raises(ValidationError):
-        VerificationRecord(check="allele_function", subjects=result.compared, findings=len(result.conflicts))
+        VerificationRecord(check="allele_function", subjects=result.compared, findings=per_source)
     record = _record(spec)
     assert (record.subjects, record.findings) == (1, 1)
 

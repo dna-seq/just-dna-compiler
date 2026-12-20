@@ -210,9 +210,9 @@ Feature: The verification checks and their three outcomes
     When `pgx` runs
     Then the record carries the finding
     And it warns under strict too
-    # PharmVar and CPIC are different expert panels — one assigns a molecular function, the other a
-    # clinical one — and they genuinely disagree about some alleles, so failing a compile would make the
-    # format arbitrate between the two authorities it depends on. One of the two deliberate breaks in the
+    # A function grade is a clinical claim, so failing a compile would make the format arbitrate a clinical
+    # dispute (the clin_sig exception's ground, RM580). PharmVar displays CPIC's grade, so where both legs
+    # state one value the record carries one finding naming both. One of the two deliberate breaks in the
     # severity rule; the other, the declared-use gate, goes the opposite way.
 
   # source: enricher/src/just_dna_enricher/clinpgx.py

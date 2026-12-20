@@ -2,8 +2,8 @@
 
 RM73 gave `enrich_pgx` a **per-leg** tautology skip: a module drafted from CPIC has its
 `function_status` compared against the very release it was copied out of, so that leg cannot disagree,
-while PharmVar's leg is an independent authority and still runs. The skip is right and it is announced
-at run time.
+while PharmVar's leg still runs: it displays CPIC's grade (RM580), possibly of a later release, so it
+can fail. The skip is right and it is announced at run time.
 
 What it did not do is reach `verification.json`, which is the record a later reader trusts — the run's
 stderr is not part of the module. The skip branch of `_function_check_record` already joins every

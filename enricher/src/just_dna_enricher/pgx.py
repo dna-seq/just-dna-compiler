@@ -16,12 +16,18 @@ drew, and would hand the human author a file they never wrote but are accountabl
 is a separate, explicit call that emits a starting CSV for a human to own, and the automatic pass only
 ever reads.
 
-**The function-status cross-check warns in both modes**, joining the ClinVar `clin_sig` exception.
-The reason is the same one: PharmVar and CPIC genuinely disagree about some alleles — they are
-different expert panels applying different evidence criteria, and CPIC assigns a clinical function
-while PharmVar assigns a molecular one. Failing a compile over that would make the format arbitrate a
-scientific disagreement between the two authorities it depends on. The finding names both callers so a
-reader can weigh it.
+**The function-status cross-check warns in both modes**, joining the ClinVar `clin_sig` exception, on
+that exception's ground (RM580): a function grade is a clinical claim, and refusing a module because its
+author's grade differs from CPIC's would make the format arbitrate a clinical dispute.
+
+**PharmVar's function is CPIC's grade, as PharmVar displays it** (RM580, S217). PharmVar's own CYP2C19
+GeneFocus says so verbatim (Botton et al., *Clin Pharmacol Ther* 2021, PMID 32602114, section "CYP2C19
+Allele function"): "PharmVar displays CPIC allele clinical function, using respective CPIC terms", and an
+allele CPIC has not graded is shown "not available" (`function not assigned` in its data). So the PharmVar
+leg is not a second panel: it is a currency check against CPIC, which can differ from the CPIC leg only by
+release. Both legs still run, because PharmVar may display a later CPIC release than the module was drafted
+from, and that leg is then the only one that sees the re-grade. Where both state the **same** value against
+an authored cell, the run reports one finding naming both (`_merge_on_value`); two values are two findings.
 
 Source order for the star-allele layer is **PharmVar then CPIC**, on data-authority grounds: PharmVar
 is the naming authority for CYP star alleles. It is *not* a licensing preference — both are CC BY-SA
@@ -40,6 +46,7 @@ must be able to tell a pinned file from a live API, because the two can differ b
 """
 
 import logging
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -50,7 +57,8 @@ from just_dna_format.pgx import AlleleFunctionRow, HaplotypeRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spelling import gene_key
 
-from just_dna_enricher.cpic import CpicClient, CpicError, CpicSnapshotClient
+from just_dna_enricher.cpic import CpicClient, CpicError, CpicSnapshotClient, map_function_status
+from just_dna_enricher.cpic_notation import draft_name
 from just_dna_enricher.drafting import DRAFT_PROJECTIONS, drafted_copies_note, drafted_unchanged
 from just_dna_enricher.licensing import (
     CPIC_TERMS,
@@ -128,15 +136,25 @@ class PgxEnrichmentError(RuntimeError):
 
 @dataclass
 class FunctionConflict:
-    """An authored allele function that a nomenclature authority does not support."""
+    """An authored allele function that a source does not support.
+
+    `source` names one source, a join key into the licence table. `also` names the other sources that
+    state the **same** value against the same authored cell (RM580): CPIC and PharmVar agreeing is one
+    disagreement with the author, reported once, whoever copied whom. Sorted, so `source` is the first
+    by name; empty for a finding one source alone makes.
+    """
 
     gene: str
     allele: str
     authored: str | None
     reported: str | None
     source: str
+    also: tuple[str, ...] = ()
 
     def __str__(self) -> str:
+        if self.also:
+            sources = " and ".join((self.source, *self.also))
+            return f"{self.gene}{self.allele}: module says {self.authored!r}, {sources} say {self.reported!r}"
         return (
             f"{self.gene}{self.allele}: module says {self.authored!r}, {self.source} says {self.reported!r}"
         )
@@ -210,6 +228,70 @@ def _authored_functions(spec_dir: Path) -> list[AlleleFunctionRow]:
     return rows
 
 
+#: PharmVar's spellings of "no function was assigned": its data's `function not assigned`, and the
+#: `not available` its pages show for the same absence (Botton et al. 2021, "CYP2C19 Allele function"),
+#: in case the API ever returns the page's word. An absence, never a value: an allele no panel grades
+#: has no grade to compare (RM581, S218).
+_PHARMVAR_NO_FUNCTION_STATED: frozenset[str] = frozenset({"function not assigned", "not available"})
+
+
+def _pharmvar_function(raw: str | None) -> tuple[str | None, str | None]:
+    """PharmVar's `function` word → `(member, unreadable)`, read through CPIC's closed map (RM581).
+
+    PharmVar uses CPIC's terms, so `cpic.map_function_status` holds every word it states. Its absence
+    is `(None, None)`, silently, as a blank is. Any other word is one this check cannot hold: it is
+    withheld as `(None, word)`, and the caller says so, aggregated by word. Never the word itself as a
+    value: no authored cell can equal a non-member, so every such allele was a certain conflict.
+    """
+    word = " ".join((raw or "").split()).lower()
+    if not word or word in _PHARMVAR_NO_FUNCTION_STATED:
+        return None, None
+    member = map_function_status(word)
+    return (member, None) if member is not None else (None, word)
+
+
+def _unreadable_note(source: str, words: Counter[str]) -> list[str]:
+    """One sentence for every word a leg could not read, with a count each, or none."""
+    if not words:
+        return []
+    listed = ", ".join(f"{word!r} ({count})" for word, count in sorted(words.items()))
+    return [
+        f"{source}: {sum(words.values())} allele(s) carry a function word this check cannot read, so "
+        f"they were not compared: {listed}."
+    ]
+
+
+def _allele_key(gene: str, allele: str) -> tuple[str, str]:
+    """The key both sides of `_compare` meet on: the gene by `gene_key`, the allele as the drafter writes it.
+
+    `draft_name(x) or x` (RM582): CPIC names DPYD's alleles `c.1905+1G>A (*2A)` and the drafter writes
+    `c.1905+1G>A(*2A)`; a star allele, `Reference` and any name the drafter cannot write pass unchanged.
+    """
+    return gene_key(gene), draft_name(allele) or allele
+
+
+def _merge_on_value(conflicts: list[FunctionConflict]) -> list[FunctionConflict]:
+    """One finding per (allele, stated value), naming every source that states it (RM580).
+
+    Keyed on the value (`@a-cell-key-carries-the-value-when-two-rows-may-state-two-claims`), never on a
+    claim about who copied whom: two sources stating one value against the author are one disagreement,
+    and two values are two. In the order each first occurred, so the output does not depend on a set.
+    """
+    groups: dict[tuple[str, str, str | None], list[FunctionConflict]] = {}
+    for conflict in conflicts:
+        groups.setdefault((gene_key(conflict.gene), conflict.allele, conflict.reported), []).append(conflict)
+    merged: list[FunctionConflict] = []
+    for group in groups.values():
+        sources = sorted({c.source for c in group})
+        first = group[0]
+        merged.append(
+            FunctionConflict(
+                first.gene, first.allele, first.authored, first.reported, sources[0], tuple(sources[1:])
+            )
+        )
+    return merged
+
+
 def _normalize_allele(gene: str, allele: str) -> str:
     """`CYP2C19*2` and `*2` are the same allele — PharmVar prefixes the gene, this workspace does not."""
     return allele.removeprefix(gene)
@@ -230,12 +312,19 @@ def _compare(
     conflicts: list[FunctionConflict] = []
     compared: set[tuple[str, str]] = set()
     # The source's gene against the authored one by `gene_key` (RM363): PharmVar writes `CYP2C19`, and an
-    # authored `Cyp2c19` is the same gene, not an allele no authority lists.
-    by_key = {(gene_key(gene), allele): function for (gene, allele), function in reported.items()}
+    # authored `Cyp2c19` is the same gene, not an allele no authority lists. The allele through the
+    # drafter's translation on both sides (RM582), so a drafted HGVS name meets CPIC's spelling.
+    by_key: dict[tuple[str, str], str | None] = {}
+    for (gene, allele), function in reported.items():
+        key = _allele_key(gene, allele)
+        # Two source names meeting at one key with two values: neither is compared, rather than
+        # whichever was read last. The translation is one to one over CPIC's names today (a test
+        # asserts it on the drafter's own cases), so this is the withhold for a source that changes.
+        by_key[key] = function if key not in by_key or by_key[key] == function else None
     for row in authored:
         if row.function_status is None:
             continue
-        theirs = by_key.get((gene_key(row.gene), row.allele))
+        theirs = by_key.get(_allele_key(row.gene, row.allele))
         if theirs is None:
             continue
         compared.add((gene_key(row.gene), row.allele))
@@ -378,8 +467,9 @@ def enrich_pgx(
         # **Per LEG, never per record (RM73).** `pgx_draft` copies `function_status` straight out of
         # CPIC and this check then compares that very column against CPIC, so on a drafted module the
         # CPIC leg cannot fail — RM4's tautology, unmarked here for two releases because this was the
-        # provider recording no release at all. PharmVar's leg is an independent authority and still
-        # runs; the record aggregates both. A whole-record skip would have thrown away a real
+        # provider recording no release at all. PharmVar's leg still runs: it displays CPIC's grade
+        # (RM580), possibly of a later release than the draft's, so it is a currency check that can
+        # fail, never an independent panel. The record aggregates both. A whole-record skip would have thrown away a real
         # comparison to suppress a hollow one, which is why the module-level shape did not fit.
         tautological = _tautology_note(spec_dir, terms.source, dataset, existing)
         if tautological is not None:
@@ -475,11 +565,14 @@ def enrich_pgx(
 
     def _read_pharmvar(client) -> tuple[dict[tuple[str, str], str | None], list[str]]:
         reported: dict[tuple[str, str], str | None] = {}
+        unreadable: Counter[str] = Counter()
         for gene in genes:
             for allele in client.alleles_for_gene(gene):
                 key = (allele.gene, _normalize_allele(allele.gene, allele.allele))
-                reported[key] = (allele.function or "").replace(" ", "_").lower() or None
-        return reported, []
+                reported[key], word = _pharmvar_function(allele.function)
+                if word is not None:
+                    unreadable[word] += 1
+        return reported, _unreadable_note(PHARMVAR_TERMS.source, unreadable)
 
     def _read_cpic(client) -> tuple[dict[tuple[str, str], str | None], list[str]]:
         reported: dict[tuple[str, str], str | None] = {}
@@ -493,6 +586,7 @@ def enrich_pgx(
     consult(PHARMVAR_TERMS, use_pharmvar, _resolve_pharmvar, _read_pharmvar)
     consult(CPIC_TERMS, use_cpic, _resolve_cpic, _read_cpic)
 
+    result.conflicts = _merge_on_value(result.conflicts)
     for conflict in result.conflicts:
         logger.warning("PGx allele-function difference — %s", conflict)
 
@@ -602,6 +696,13 @@ def _function_check_record(
     # is what a later reader trusts — the run's stderr is not part of the module. So the mixed case,
     # the one the per-leg design exists for, was the one case whose scope the record lost. Joined with
     # a space for the skip branch's reason: each note is a finished sentence written by the leg.
+    if PHARMVAR_TERMS.source in answered:
+        # What the PharmVar leg is, in the record a later reader trusts (RM580): CPIC's grade as
+        # PharmVar displays it, so a currency check against CPIC, never a second panel's opinion.
+        detail += (
+            "; PharmVar displays CPIC's grade, so its leg is a currency check against CPIC, not an "
+            "independent panel"
+        )
     withheld = " ".join(note for _source, (outcome, note) in sorted(legs.items()) if outcome != _ANSWERED)
     if withheld:
         detail += f". {withheld}"

@@ -326,12 +326,18 @@ above that are recording rather than comparing — **Ambiguous back-fill**, **Ar
 named as the exception rather than left to be inferred.
 
 **Two of these break the severity rule in opposite directions, and both are deliberate.** The
-allele-function check joins the clinical cross-check in warning under `strict` too: PharmVar and CPIC
-are different expert panels — one assigns a molecular function, the other a clinical one — and they
-genuinely disagree about some alleles, so failing a compile would make the format arbitrate between
-the two authorities it depends on. The declared-use gate goes the other way and **refuses in both
-modes**, because it is not a finding about the data at all: it is a statement that the fetch is not
-permitted, and `best_effort` means "resolve what you can", never "take what you may not".
+allele-function check joins the clinical cross-check in warning under `strict` too, on its ground: a
+function grade is a clinical claim, and refusing a module because its author's grade differs from CPIC's
+would make the format arbitrate a clinical dispute. It is **not** that PharmVar and CPIC are two panels
+that disagree: PharmVar displays CPIC's grade (Botton et al., *Clin Pharmacol Ther* 2021, PMID 32602114,
+"PharmVar displays CPIC allele clinical function"), and over this machine's snapshots (measured
+2026-12-19) all 517 alleles both grade are equal (RM580). So the PharmVar leg is a currency check
+against CPIC, which can differ only by release, and where both legs state one value against an authored
+cell the run reports one finding naming both (`cpic and pharmvar say …`). PharmVar's `function not
+assigned` is an absence, never a value (RM581), and an allele name the drafter wrote meets CPIC's
+spelling (RM582). The declared-use gate goes the other way and **refuses in both modes**, because it is
+not a finding about the data at all: it is a statement that the fetch is not permitted, and
+`best_effort` means "resolve what you can", never "take what you may not".
 
 **The clinical cross-check warns in `strict` too.** Every other check compares an authored value against a *fact* — the
 genome's bases, a deterministic digest, a registry's own id — where the source is simply right. A
@@ -4532,8 +4538,9 @@ later edit re-enables the check.
 `function_status` out of CPIC and `pgx._function_conflicts` compares that column against CPIC;
 `clinpgx_draft` writes `evidence_level` out of ClinPGx and the ClinPGx check compares that. Both were
 tautologies nobody had filed, both publishing a structurally guaranteed `findings=0`. In `enrich_pgx`
-the skip is **per leg**: the CPIC leg records `tautology` while PharmVar, an independent authority,
-still runs and the record aggregates both.
+the skip is **per leg**: the CPIC leg records `tautology` while PharmVar still runs and the record
+aggregates both. PharmVar displays CPIC's grade (RM580), possibly of a later CPIC release than the
+draft's, so its leg can still fail: a currency check, never an independent panel, and the record says so.
 
 The skip carries its reason on `EnrichmentResult.clin_sig_not_checked`, because an empty
 `clin_sig_conflicts` says two opposite things on its own ("compared everything, nothing disagreed" and

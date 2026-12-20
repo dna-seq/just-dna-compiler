@@ -41,6 +41,32 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-20 — RM580 to RM582: `enrich-pgx` reads PharmVar as CPIC's grade, its "function not assigned" as an absence, and the drafter's DPYD names (a patch, three declared corrected derivations)
+
+Three defects in the allele-function check's two legs, reported by just-module-creator (S216 to S218):
+
+- **RM581: PharmVar's `function not assigned` was read as a value.** No authored cell can equal it, so every allele no
+  panel grades was a certain conflict and was counted as compared; for six genes (CYP1A2, CYP2A6, CYP2A13, CYP2C8, CYP3A4,
+  CYP4F2) that was every claim. PharmVar's word now goes through the same closed map as CPIC's: its absence (and the
+  `not available` its pages show) is no grade, silently, and any other word is withheld and named in one aggregated
+  warning (`pharmvar: N allele(s) carry a function word this check cannot read`).
+- **RM582: a DPYD name the drafter wrote was never compared.** `draft --gene DPYD` writes CPIC's `c.1905+1G>A (*2A)` as
+  `c.1905+1G>A(*2A)`, and the check looked it up as written in a table keyed on CPIC's spelling, so all 14 such names went
+  unchecked while the run read "none differs". Both sides now key through the drafter's translation, which moved to
+  `cpic_notation.draft_name` (it was `pgx_draft._draft_name`, private). The drafter writes what it wrote before.
+- **RM580: two legs stating one value are one finding.** PharmVar displays CPIC's grade (Botton et al. 2021, PMID
+  32602114), so the PharmVar leg is a currency check against CPIC, not a second panel; an edited cell was reported twice.
+  Where both legs state the same value, the run now reports one finding naming both
+  (`CYP2C19*17: module says 'normal_function', cpic and pharmvar say 'increased_function'`; `FunctionConflict.also` names
+  the second source, empty otherwise). Two different values, a release lag, are still two. The check still warns in both
+  modes, now on the `clin_sig` exception's ground (a function grade is a clinical claim), and no severity moves.
+
+**Corrected derivations, declared.** For a module naming an ungraded allele, `verification.json`'s and
+`manifest.verification`'s `allele_function` record has fewer `subjects` and fewer `findings` (RM581); for a drafted DPYD
+module, more (RM582). Every record the PharmVar leg answered gains one clause in `detail`: `PharmVar displays CPIC's grade,
+so its leg is a currency check against CPIC, not an independent panel` (RM580). `findings` already counted alleles, not
+sources, so the merge moves no count. Nothing authored moves; re-run `enrich-pgx` to apply them.
+
 ## 2026-12-19 — S219: a cache lane's `terms` is documented as the gate, not the licence (docs only)
 
 `docs/CACHE_SURFACE.md`'s field table said `terms` drives the `declared_use` gate and did not say what `None` there means; a

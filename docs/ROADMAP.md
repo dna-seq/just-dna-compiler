@@ -3861,6 +3861,17 @@ variant is part of the same question.
 - **PharmVar's DPYD leg stays unread** (rsID names against CPIC's HGVS): CPIC grades the same 81 alleles, and 2 meet none. No
   item until a module needs PharmVar's grade where CPIC states none.
 
+**Built (2026-12-20, on `build/rm580-582`, for the first patch after 0.12.0), with RM581 and RM582.** The six places say
+what PharmVar publishes, with the GeneFocus quote; the docstring's `strict` exception stands on `@clinsig-never-escalates`'s
+ground. `_merge_on_value` turns the conflicts the legs raised into one per (allele, stated value), `FunctionConflict.also`
+naming every further source (`cpic and pharmvar say …`); two values stay two. Every record the PharmVar leg answered says in
+`detail` that PharmVar displays CPIC's grade, so its leg is a currency check. Decided in the build: the merged finding names
+the sources sorted by name, so `source` stays a single licence-table key, and `also` defaults to empty so a finding built by
+hand reads as before. `findings` already counted alleles, so no count moves for the merge. Tests:
+`test_pgx_function_check.py`, red on the code before; the three tests that pinned two findings for one value now pin one.
+
+**Residuals**: none. PharmVar's DPYD leg stays unread, as sized.
+
 ## RM581 — `enrich-pgx` reads PharmVar's "function not assigned" as a function, so an allele no panel grades is a certain conflict
 
 **Severity** medium · **Status** open — **a patch, decided** (S218, just-module-creator's liaison, 2026-12-19; sized by the pm 2026-12-20) · **Owner** enricher (`pgx._read_pharmvar`) · *related* RM580 (the same reader, the same leg), `@two-vocabularies-that-do-not-meet-withhold`, `@a-withhold-cannot-be-delegated-to-a-default-that-is-a-definite-answer`
@@ -3897,6 +3908,12 @@ does. Nothing authored moves.
 **Sized (the pm, 2026-12-20): a patch on `main`, as proposed**, with RM580 and RM582 (one reader, one leg). A declared
 corrected derivation, as the entry says. Waits, like every package patch now, on 0.12.0 reaching PyPI.
 
+**Built (2026-12-20, on `build/rm580-582`), with RM580 and RM582.** `_pharmvar_function` reads PharmVar's word through
+`cpic.map_function_status`; `function not assigned` and `not available` are no grade, silently; any other word is withheld
+and counted, and `_read_pharmvar`'s notes carry one sentence for all of them (`pharmvar: N allele(s) carry a function word
+this check cannot read, so they were not compared: 'word' (n), …`). The entry's three tests are in
+`test_pgx_function_check.py`, red on the code before. **Residuals**: none.
+
 ## RM582 — `enrich-pgx` cannot match an HGVS-named allele `pgx_draft` wrote, because the CPIC reader keys on CPIC's spelling
 
 **Severity** medium · **Status** open — **a patch, decided** (S216, just-module-creator's liaison, 2026-12-19; sized by the pm 2026-12-20) · **Owner** enricher (`pgx._compare`, `pgx._read_cpic`; the name translation in `pgx_draft._draft_name`) · *related* RM253 (the drafter's HGVS names)
@@ -3931,6 +3948,13 @@ name either way. RM580 records that measurement; whether the leg should read DPY
 
 **Sized (the pm, 2026-12-20): a patch on `main`, as proposed**: the reader keys through the drafter's translation, moved to
 `cpic_notation`; the drafter is unchanged. A declared corrected derivation, with RM580 and RM581.
+
+**Built (2026-12-20, on `build/rm580-582`), with RM580 and RM581.** `_draft_name` moved to `cpic_notation.draft_name`
+(with `REFERENCE_NAME`); `pgx._compare` keys both sides through `_allele_key`, `draft_name(x) or x`. Decided in the build:
+two source names meeting at one key with two values are withheld rather than one winning, a guard for a source that changes,
+since the translation is one to one over CPIC's names today. The entry's third test (an authored name with CPIC's space) is
+not possible: `AlleleFunctionRow` refuses whitespace in an allele, so the drafter's spelling is the only authorable one.
+Tests in `test_pgx_function_check.py`, red on the code before. **Residuals**: none.
 
 ## RM583 — a cache lane names its declared-use gate (`terms`) but not its licence, so a host serving the lane cannot state one
 

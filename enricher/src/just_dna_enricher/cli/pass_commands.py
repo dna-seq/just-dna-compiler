@@ -799,8 +799,8 @@ def pgx_(
         typer.secho(f"  skipped: {reason}", fg=typer.colors.YELLOW, err=True)
     for warning in result.warnings:
         typer.secho(f"  {warning}", fg=typer.colors.YELLOW, err=True)
-    # Warns in BOTH modes on purpose: PharmVar and CPIC are different expert panels and genuinely
-    # disagree, so failing would make the format arbitrate between its own authorities.
+    # Warns in BOTH modes on purpose: a function grade is a clinical claim, and refusing a module whose
+    # author grades differently from CPIC would make the format arbitrate a clinical dispute (RM580).
     for conflict in result.conflicts:
         typer.secho(f"  allele-function difference: {conflict}", fg=typer.colors.YELLOW, err=True)
 
