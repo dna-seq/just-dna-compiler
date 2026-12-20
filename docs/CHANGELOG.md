@@ -396,6 +396,11 @@ already documented there as limits of the reverse path. No code, artifact or dig
 
 **Cut on 2026-12-16** from `cut/0.12`, after main's patches through RM565 were merged in.
 
+**Re-cut on 2026-12-20 under D22** at `62f9664e`, with the 26 items built on the `0.13` branch and the patches built
+on `main` after the first cut (their entries above say "for 0.12"), and **published** to PyPI the same day, all three
+packages, tagged `v0.12.0` on `62f9664e`. The release record's re-cut half adds two warnings on seven reference modules
+(RM539, RM557); the sentence below on warnings is the first cut's measurement.
+
 - **Versions and floors (one number per cut):** format 0.12.0, compiler 0.12.0, enricher 0.12.0; floors compiler `just-dna-format>=0.12.0`, enricher `just-dna-format>=0.12.0`, enricher `just-dna-compiler>=0.12.0`, enricher `just-dna-compiler[compat]>=0.12.0`. No third-party floor moved. PyPI's latest at the cut is 0.11.0 for all three.
 - **A module can carry a published prediction model (RM542; the person's D4, D17, D18).** A local model is authored in
   `model_terms.csv` with its classes in `meta.csv`; a bound one is a `pgs.csv` row whose PGS Catalog terms `enrich`

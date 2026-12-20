@@ -2801,8 +2801,8 @@ dropped unseen. A test drafts it offline and reads the counts.
 
 ## RM566 — `enrich_expression` fetches and holds a whole interval before it tests the row cap, so a run it will refuse costs the full query
 
-**Severity** medium · **Status** open — **repair 1 shipped in the 0.12.0 cut (62f9664e; built on `main` 2026-12-15, triage)**; repair 2 a minor,
-the even minor after 0.12 (the pm, 2026-12-15: a new public reader is a feature, and nothing waits on it) · **Owner** enricher (`atlas_client.AtlasClient`, `expression.enrich_expression`) · **Motivating
+**Severity** medium · **Status** open — **a minor, the even minor after 0.12: repair 2** (the pm, 2026-12-15: a new public reader is a
+feature, and nothing waits on it); repair 1, a patch built on `main` 2026-12-15 by triage, shipped in the 0.12.0 cut (62f9664e) · **Owner** enricher (`atlas_client.AtlasClient`, `expression.enrich_expression`) · **Motivating
 case** S210 in CONSUMER_SUGGESTIONS_HISTORY.md (just-module-creator, 2026-12-15, its finding F259) · *related* RM192,
 RM194
 

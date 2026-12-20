@@ -1,6 +1,7 @@
 # Integrating 0.12 — what changed against the 0.11 surfaces
 
-Finished at the 0.12.0 cut (2026-12-16) and re-cut on 2026-12-20 under D22, in the shape of [INTEGRATION_0_11.md](history/INTEGRATION_0_11.md) and for the
+Finished at the 0.12.0 cut (2026-12-16), re-cut on 2026-12-20 under D22 at `62f9664e`, and published as 0.12.0 on
+2026-12-20 (tag `v0.12.0`), in the shape of [INTEGRATION_0_11.md](history/INTEGRATION_0_11.md) and for the
 same four consumers: **just-dna-registry**, **just-dna-lite**, **just-dna-pipelines** (inside just-dna-lite) and
 **just-module-creator**.
 
@@ -384,7 +385,9 @@ one stored `A/G`). On a table older than 0.8 such a pair compiles with the warni
 `release_records.RELEASE_RECORDS["0.12.0"]`, measured at the cut against the published compiler 0.11.0 wheels, polars
 2.2.0 and Python 3.14.8 on both sides, over the 22 reference modules both releases compile:
 
-- **No `content_signature` and no warning moved** on any of them.
+- **No `content_signature` moved** on any of them, and at the first cut no warning did. The re-cut added two
+  warnings: `variant_without_study` (RM539) and `population_without_ancestry` (RM557) fire on seven of them, as the
+  record's declared warnings change names.
 - **The parquet schema, and so `artifact.digest`, moved on 21.** `resolution_loci` (on `weights.parquet` and the
   positional parquets) and `studies.parquet`'s `proxy_loci` gain `rsid_status` and `fetched_at` (RM547), and
   `meta.parquet` gains `link`, `phenotype`, `phenotype_id`, `training_ancestry`, `versus` and `weight_coverage_floor`
