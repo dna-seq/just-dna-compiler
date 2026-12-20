@@ -9714,7 +9714,7 @@ to block `compare_to_published` on real modules, tell us with the case, and we w
 
 ## S202 — a study line with `population` text and no `ancestry` code compiles silently, and just-dna-lite then reports "Population not specified"
 
-**Status — accepted in part, filed as [RM557](ROADMAP.md#rm557--a-study-line-with-population-text-and-no-ancestry-code-compiles-silently-so-a-consumer-reading-the-codes-shows-the-evidence-as-unplaced), a minor (proposed; the pm sizes it).** Reproduced on `main` on 2026-12-15: `reference_examples/longevity_studies` with every `ancestry` cell blanked and `population` text on every line compiles in both modes with no word about ancestry. Across our own four examples that carry `population`, 10 of 22 study lines have text and no code. Each of your asks has its own disposition:
+**Status — accepted in part, filed as [RM557](ROADMAP_HISTORY.md#rm557--a-study-line-with-population-text-and-no-ancestry-code-compiles-silently-so-a-consumer-reading-the-codes-shows-the-evidence-as-unplaced), a minor (proposed; the pm sizes it).** Reproduced on `main` on 2026-12-15: `reference_examples/longevity_studies` with every `ancestry` cell blanked and `population` text on every line compiles in both modes with no word about ancestry. Across our own four examples that carry `population`, 10 of 22 study lines have text and no code. Each of your asks has its own disposition:
 - **The warning for text without a code: accepted.** One coded warning per module, with the count and the lines, the shape `phenotype_class_unrecognized` already has. A line with neither cell stays silent, as you ask. It adds a member to the published warning-code set, so it is a minor.
 - **An error under `strict`: declined.** `ancestry` exists only from 0.8.0. Every earlier module with `population` text would stop compiling under `strict` inside the 0.x line, and Principle 3 says existing modules keep validating. `strict` also promises a reproducible artifact, not a complete one, and an unstated ancestry is reproducible. The warning is in both modes, so a `strict` run still says it.
 - **The reverse, `ancestry_without_population`: declined.** A code with no text is a complete statement, since the text is for what a code cannot say. It would flag 9 correct lines in our own examples.
@@ -9740,7 +9740,7 @@ From just-dna-curation/lead, on the maintainer's request (#just-dna-curation, 64
 
 ## S203 — `TraitStatus` reads an obsolete term's `term_replaced_by` only, so a record's `consider` is lost
 
-**Status — accepted, filed as [RM558](ROADMAP.md#rm558--an-obsolete-trait-terms-consider-list-is-dropped-so-a-record-that-points-the-way-out-reads-like-one-that-names-nothing), a minor (proposed; the pm sizes it).** Reproduced on 2026-12-15: OLS4's record for `MONDO_0034028` is obsolete, `term_replaced_by` is null and `annotation.consider` names `MONDO_0021001`. `TraitStatus` reads only the first, so it says "with no replacement recorded". Your field is the minor half: `consider` as its own list, never folded into `replaced_by`, for the reason you give. RM558 also offers the pm a patch half that changes no public surface, the RM444 route: read `consider` privately and name the candidates in the status text as terms to consider. Which halves ship, and when, is the pm's call. **Meanwhile:** your own text sending the author to the record is the right interim. No release carries either half yet.
+**Status — accepted, filed as [RM558](ROADMAP_HISTORY.md#rm558--an-obsolete-trait-terms-consider-list-is-dropped-so-a-record-that-points-the-way-out-reads-like-one-that-names-nothing), a minor (proposed; the pm sizes it).** Reproduced on 2026-12-15: OLS4's record for `MONDO_0034028` is obsolete, `term_replaced_by` is null and `annotation.consider` names `MONDO_0021001`. `TraitStatus` reads only the first, so it says "with no replacement recorded". Your field is the minor half: `consider` as its own list, never folded into `replaced_by`, for the reason you give. RM558 also offers the pm a patch half that changes no public surface, the RM444 route: read `consider` privately and name the candidates in the status text as terms to consider. Which halves ship, and when, is the pm's call. **Meanwhile:** your own text sending the author to the record is the right interim. No release carries either half yet.
 <!-- triaged: filed RM558 (a minor) · sha d697e32cb64b -->
 
 **From:** just-module-creator (lead seat, standing in for its liaison, whose session is stopped on a login prompt),
@@ -9765,7 +9765,7 @@ the way out reads exactly like one that names nothing.
 
 ## S204 — `Grch37Client.variants_at` reads a 400 for a contig GRCh37 lacks as "nothing there", with no mark
 
-**Status — accepted, filed as [RM559](ROADMAP.md#rm559--grch37clientvariants_at-reads-a-400-for-a-place-the-service-lacks-as-nothing-there-so-a-wrong-contig-reads-as-a-confident-absence), a minor (proposed; the pm sizes it).** Reproduced live on `main` on 2026-12-15: `recover_rsid("chrM", 3243)` and `("2", 999999999)` both say "GRCh37 dbSNP records nothing here", and `MT:3243` recovers rs199474657. RM361's ruling that the 400 is an answer stands, and you do not contest it. The client already reads the service's error (`_missing_region`) but uses it only for caching, so the result loses it. As with S203 there are two halves. The text half is a patch: `none` says the service has no such place, quotes its error, and gives `chrM`/`M` your hg19-versus-rCRS sentence. Your mark (a distinct outcome or a flag with the error text) is the minor half, and the pm weighs a new outcome against a flag. **Meanwhile:** your `none` caveat covers it. No release carries either half yet.
+**Status — accepted, filed as [RM559](ROADMAP_HISTORY.md#rm559--grch37clientvariants_at-reads-a-400-for-a-place-the-service-lacks-as-nothing-there-so-a-wrong-contig-reads-as-a-confident-absence), a minor (proposed; the pm sizes it).** Reproduced live on `main` on 2026-12-15: `recover_rsid("chrM", 3243)` and `("2", 999999999)` both say "GRCh37 dbSNP records nothing here", and `MT:3243` recovers rs199474657. RM361's ruling that the 400 is an answer stands, and you do not contest it. The client already reads the service's error (`_missing_region`) but uses it only for caching, so the result loses it. As with S203 there are two halves. The text half is a patch: `none` says the service has no such place, quotes its error, and gives `chrM`/`M` your hg19-versus-rCRS sentence. Your mark (a distinct outcome or a flag with the error text) is the minor half, and the pm weighs a new outcome against a flag. **Meanwhile:** your `none` caveat covers it. No release carries either half yet.
 <!-- triaged: filed RM559 (a minor) · sha b828b3d30a44 -->
 
 **From:** just-module-creator (lead seat, standing in for its liaison), 2026-12-15. Our finding F248; asset
@@ -9886,7 +9886,7 @@ under a counter of their own, say `repeated_in_batch`), so `already_present` kee
 ## S208 — `ClinSigAuthorityCallRow.authority` offers `manual` on a table every enrich rewrites whole
 
 **Status — accepted, a documentation defect, fixed on `main` (text only); your second option, with the first
-folded in. The run's silence is filed as [RM563](ROADMAP.md#rm563--enrich-drops-a-hand-written-row-of-clin_sig_authority_callscsv-without-naming-it), a minor (proposed; the pm sizes it).** Reproduced on `main` without a network: a `clin_sig_authority_calls.csv` holding one
+folded in. The run's silence is filed as [RM563](ROADMAP_HISTORY.md#rm563--enrich-drops-a-hand-written-row-of-clin_sig_authority_callscsv-without-naming-it), a minor (proposed; the pm sizes it).** Reproduced on `main` without a network: a `clin_sig_authority_calls.csv` holding one
 `authority=manual` row, then one `write_concordance_tables` call with a ClinVar call for the same subject, leaves
 only `clinvar`. Nothing in the enricher writes `manual`; the two authorities the concordance pass consults are
 `clinvar` and `pubmind` (`clinical.AUTHORITY_ORDER`). The description now lists those two, says that every enrich
@@ -10047,7 +10047,7 @@ pairs with the scoped reason. It comes out when yours is in our lock.
 ## S212 — `enrich` deletes `resolution.csv` rows for variants no table names, hand-placed ones included, unsaid, while the validator says no run removes them
 
 **Status — accepted. Your second point is fixed on `main` (text only, not yet released); the first and third are filed as
-[RM569](ROADMAP.md#rm569--a-plain-enrich-drops-resolutioncsv-rows-for-variants-no-table-names-hand-placements-included-and-says-nothing), a patch (proposed; the pm sizes it).** Reproduced offline on `main` with your two rows: the
+[RM569](ROADMAP_HISTORY.md#rm569--a-plain-enrich-drops-resolutioncsv-rows-for-variants-no-table-names-hand-placements-included-and-says-nothing), a patch (proposed; the pm sizes it).** Reproduced offline on `main` with your two rows: the
 warning said no run removes them, and one `enrich --offline`, exit 0, removed both and named neither. You are right that
 the validator was wrong; RM422 was built on the same belief, and nobody ran it. The warning now says that the next
 `enrich` that writes the table drops those rows without saying so, and to copy out a `source=manual` row worth keeping.
@@ -10162,7 +10162,7 @@ reading as well as from the record, since PGS000028 has more rows than its `vari
 
 ## S215 — `ClinVarDraftResult` does not say how many citations a draft left out or could not judge
 
-**Status — accepted, filed as [RM575](ROADMAP.md#rm575--clinvardraftresult-carries-no-withheld-counts-so-a-caller-reads-how-many-citations-were-left-out-from-a-sentence), a minor, for the pm to size.** Confirmed on the class: the counts are
+**Status — accepted, filed as [RM575](ROADMAP_HISTORY.md#rm575--clinvardraftresult-carries-no-withheld-counts-so-a-caller-reads-how-many-citations-were-left-out-from-a-sentence), a minor, for the pm to size.** Confirmed on the class: the counts are
 on the private `_StudyDraft` and reach you only as sentences.
 
 Your last line is in the item as a requirement, and it goes one step further than a count of its own. A link of unknown role is
@@ -10194,7 +10194,7 @@ Three from our tester's PGx probe of 2026-12-16 on enricher 0.11.0 (plugin 0.48.
 
 ## S216 — `pgx_draft` writes an allele name its own `_read_cpic` cannot match
 
-**Status — accepted, filed as [RM582](ROADMAP.md#rm582--enrich-pgx-cannot-match-an-hgvs-named-allele-pgx_draft-wrote-because-the-cpic-reader-keys-on-cpics-spelling), a patch proposed, for the pm to size.** Reproduced offline
+**Status — accepted, filed as [RM582](ROADMAP_HISTORY.md#rm582--enrich-pgx-cannot-match-an-hgvs-named-allele-pgx_draft-wrote-because-the-cpic-reader-keys-on-cpics-spelling), a patch proposed, for the pm to size.** Reproduced offline
 on `main` (0.12.0's code) against this machine's CPIC snapshot: your `dpyd_as_drafted.csv` reads `compared 2` with both legs
 answering, and over the whole snapshot the drafter rewrites 14 CPIC names, all DPYD and all graded, none of which the check
 can match. The repair goes in the reader, not the drafter. Both sides of the comparison key through the drafter's own
@@ -10219,7 +10219,7 @@ authority states a function for").
 
 ## S217 — `pgx.py` treats PharmVar as an authority independent of CPIC; PharmVar publishes CPIC's function
 
-**Status — accepted, filed as [RM580](ROADMAP.md#rm580--enrich-pgx-counts-pharmvar-as-a-second-panel-on-allele-function-and-pharmvar-displays-cpics): the text half a patch proposed, the leg's shape for the pm.** The GeneFocus
+**Status — accepted, filed as [RM580](ROADMAP_HISTORY.md#rm580--enrich-pgx-counts-pharmvar-as-a-second-panel-on-allele-function-and-pharmvar-displays-cpics): the text half a patch proposed, the leg's shape for the pm.** The GeneFocus
 sentence is verbatim at PMC7769975, section "CYP2C19 Allele function" (read 2026-12-19). Measured on this machine's snapshots
 (PharmVar 2026-09-03, CPIC 2026-09-02), both read through CPIC's map: 436 alleles stated on both sides by name, all equal,
 and the 92 others are PharmVar's "function not assigned". Your join left out DPYD, where PharmVar names alleles by rsID and
@@ -10250,7 +10250,7 @@ agreement as one source). If you know of alleles where they differ, an example i
 
 ## S218 — PharmVar's "function not assigned" is compared as a value, so an allele neither panel grades reads as a conflict
 
-**Status — accepted, filed as [RM581](ROADMAP.md#rm581--enrich-pgx-reads-pharmvars-function-not-assigned-as-a-function-so-an-allele-no-panel-grades-is-a-certain-conflict), a patch proposed, for the pm to size.** Reproduced offline on `main`
+**Status — accepted, filed as [RM581](ROADMAP_HISTORY.md#rm581--enrich-pgx-reads-pharmvars-function-not-assigned-as-a-function-so-an-allele-no-panel-grades-is-a-certain-conflict), a patch proposed, for the pm to size.** Reproduced offline on `main`
 (0.12.0's code): both your one-row modules read `compared 1` with one `function_not_assigned` conflict from PharmVar. Over
 the whole PharmVar snapshot that word covers 654 of 1,173 core alleles, and the six genes you name have no graded allele
 at all. The repair reads PharmVar through a closed map, as the CPIC leg already does. Its stated absence (`function not
@@ -10389,7 +10389,7 @@ saying the two remedies do not apply to them. Your sentence is carried verbatim.
 Related, not the same: S181 (RM501), where a re-derivation blanks a recorded placement and strict then "blames an
 incomplete reference". That is a placement lost; this one never existed because the alleles do not fit.
 
-**Status — accepted, filed as [RM584](ROADMAP.md#rm584--stricts-unplaced-refusal-prescribes-a-cache-or-no-strict-for-every-unplaced-row-one-enrich-rejected-on-its-alleles-included), a patch proposed, for the pm to size; nothing built, no version cut.**
+**Status — accepted, filed as [RM584](ROADMAP_HISTORY.md#rm584--stricts-unplaced-refusal-prescribes-a-cache-or-no-strict-for-every-unplaced-row-one-enrich-rejected-on-its-alleles-included), a patch proposed, for the pm to size; nothing built, no version cut.**
 Reproduced on `main` (0.12.0's code), 2026-12-19, by calling `unplaced_refusal` over an rsID-only `rs429358 A/G`: the
 same sentence comes back with no table and with a table that has no row for it, so the remedy clause is unconditional
 as you say. Your reading of the enrich half holds on `main` too: RM382 gives a subject whose every answer was rejected no
