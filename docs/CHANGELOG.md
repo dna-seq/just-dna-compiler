@@ -41,6 +41,18 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-21 — `v0.12.1`: format, compiler, enricher 0.12.1 (a patch, on `main`)
+
+**Cut on 2026-12-21.** <!-- cut-release: fill -->
+
+- **Versions and floors (one number per cut):** format 0.12.1, compiler 0.12.1, enricher 0.12.1; floors compiler `just-dna-format>=0.12.1`, enricher `just-dna-format>=0.12.1`, enricher `just-dna-compiler>=0.12.1`, enricher `just-dna-compiler[compat]>=0.12.1`. Third-party floors and PyPI's latest at the cut: <!-- cut-release: fill -->
+- **Old-reader breaks:** <!-- cut-release: fill -->
+- **The release record** (`RELEASE_RECORDS["0.12.1"]`): <!-- cut-release: fill -->
+- **The derivation record** (`DERIVATION_RECORDS["0.12.1"]`): <!-- cut-release: fill -->
+- **Known issues:** <!-- cut-release: fill -->
+- **Residuals:** <!-- cut-release: fill -->
+- **Gates at the cut:** <!-- cut-release: fill -->
+
 ## 2026-12-20 — RM606: a slow GWAS Catalog page no longer costs the run its other answers (a patch, for the first patch after 0.12.0)
 
 `gwas` now allows 60 seconds to read an association page. One page for rs10455872 took 33 seconds

@@ -95,6 +95,8 @@ _RELEASES: frozenset[str] = frozenset(
         "0.11.0",
         # Cut 2026-12-16, re-cut 2026-12-20 under D22, published and tagged 2026-12-20.
         "0.12.0",
+        # The first patch after 0.12.0, cut on `main` 2026-12-21.
+        "0.12.1",
         _UNCUT,
     }
 )
