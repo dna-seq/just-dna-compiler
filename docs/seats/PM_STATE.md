@@ -11,6 +11,6 @@ bugs are built in (D24). The GWAS Catalog's downloads are probed and planned for
 **Next**
 1. Lead: 0.12.1: RM577–RM579, RM585, RM590, RM591, RM592, RM595–RM597, RM606.
 2. Lead: 0.13's fourteen items; its cut waits on the three consumers' 0.12.0 integration (correspondence tracks them).
-3. Pm: size what the consumers report from integrating 0.12.0. four sized into 0.13 so far: RM610, RM611, RM612's public half (module-creator), RM613 (registry).
+3. Pm: size what the consumers report from integrating 0.12.0. Four sized into 0.13 so far: RM610, RM611, RM612's public half (module-creator), RM613 (registry).
 4. You: send the letter to EBI asking for an association id in the TSV (drafted in chat, 2026-12-20).
 5. Pm: 0.14's interview, with RM607–RM609 (the GWAS lane, gene/trait drafting, summary statistics).
