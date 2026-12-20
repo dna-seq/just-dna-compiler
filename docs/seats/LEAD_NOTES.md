@@ -1,10 +1,17 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 18:26 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 19:33 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
+- **Unattended run of 2026-12-20 evening (person away since ~17:20 UTC): the decided patches, built on branches, landed
+  on `main` only after 0.12.0 is on PyPI** (the hold D22 amends only on request: no package source on `main` before the
+  index shows the cut). Codex builds started ~20:35 UTC: `.worktrees/rm577-579` (RM577, RM578, RM579) and
+  `.worktrees/rm585-595` (RM585, RM592's sentence, RM595 candidate 3); out logs in the seat scratchpad `out-<name>/`.
+  Next: accept each (one suite at a time), push its branch; then RM596 off `build/rm577-579` (brief in scratchpad
+  `briefs/itemB.md`, copy into the worktree). `compare-builds.py` against 62f9664e before each landing. The pm asked
+  (653328353) to home RM512's and RM576's 1.0 switches and RM569 (2). be4d87b1 moved RM589's stray Built note out of RM596.
 - **0.12.0 RE-CUT DONE (D22), cut commit 62f9664e, pushed; waits on the person's publish: [desk #846](https://github.com/fogbank-isles/desk/issues/846).**
   In it: the patch stack (RM344, RM312, RM321, RM570, RM545 part 2, RM571; correspondence's RM569, RM572, RM573, RM576, RM580 to RM582,
   and the text halves of RM560 to RM562) and `0.13`'s 26 items (b8722500). INTEGRATION_0_13 folded into 0_12 and removed; 40 changelog
