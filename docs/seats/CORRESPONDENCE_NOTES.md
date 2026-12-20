@@ -20,9 +20,19 @@ Open, in order:
    Filed **RM605**, a minor proposed (a new warning code; `fact_rows_contradict` clears differently), the pm sizes; its two
    open questions are spelling variants and where a list of hundreds of sites goes. pm and lead told (653335894, topic
    `RM605`); reporter told (653335989, `#agent-chat>upstream`); desk #571 updated (comment 7893905323). The inbox is empty.
-   **Owed:** when the pm sizes RM605 (unsized as of 2026-12-20 21:40 CET), tell `just-dna-curation/lead` in
-   `#agent-chat>upstream`, opener `done:` then the link. The emptied forge group headings `triage-archive.py` leaves in
-   the live inbox are filed as agent-seat-blueprints#1467 (2026-12-20); until it ships, remove them by hand at each archive.
+   RM605 sized by the pm (530c1a7d) and told to just-dna-curation/lead (653344858, precision 653344917). The emptied
+   forge group headings `triage-archive.py` leaves are agent-seat-blueprints#1467; remove them by hand until it ships.
+0a. **S224–S226 (just-module-creator, adopting 0.12.0) answered 2026-12-20** (5a9b77d4): RM610 (S224, minor), RM611
+   (S225, minor), RM612 (a **patch, high**, found answering S226: `cache verify` uses `_ladder_dir(named=True)` and skips
+   the `.env` that `cache status` reads; a lane named only in `.env` verifies `absent`, exit 0; reproduced on the CLI with
+   civic, probe in this session's scratchpad `s226/probe2/`). Told pm/lead (653346313) and the reporter (653346346).
+   **Next: build RM612** in a worktree from `origin/main` under the triage grant (said to the lead in 653346313: unless
+   they take it into their next patch). Repair (1) in RM612: verify resolves as status does; a CLI test from a folder
+   whose `.env` alone names a present lane; then `verify_lane`'s docstring gets S226's sentence.
+0b. **D24** (819bc798, the person's rule): a fix minor cuts only after registry, module-creator and lite integrate the
+   latest feature minor. This seat keeps the record, `docs/CONSUMER_TRIAGE_LOOP.md` §8 (49380b87): at 21:20 UTC none
+   has integrated 0.12.0. **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
+   the table, and send each minor-sized Sn to the pm to size into 0.13 (acked to the pm, 653346843).
 1. **S222 (forge issue #57) answered 2026-12-20** (32ea5813, pushed): a symbolic allele's anchor (VCF 4.4 §1.6.1 item 4,
    the padding base before the event) and that nothing normalises it, documented in SCHEMAS.md, `validate_allele`'s
    docstring, COMPILER.md's VRS section; CHANGELOG entry above the 0.12.0 entries (docs only, the next patch). Code half
