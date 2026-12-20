@@ -20,8 +20,9 @@ Open, in order:
    `ref`) are the next patch on `main`, together: **this seat builds them once 0.12.0 is on PyPI**, after RM580 to RM582.
    RM593 (the null-ref warning, a new code) is 0.13; RM592's typed counter and RM594 (reachable-pairs counts) the even
    minor after 0.12. **RM596** (filed 4b80e220, the phase-ambiguity check sees only an authored `ref`, so it misses CYP2C9
-   `*1/*71` against `*10/*12` on a CPIC draft): a patch proposed, candidate 1, asked of the pm in topic `RM592 to RM595`
-   (653250451, `wait:`). Reporter told twice (653248069, the correction 653250374). Probes in session 0bb38a1a's scratchpad
+   `*1/*71` against `*10/*12` on a CPIC draft): **sized by the pm (55d49c0d, 45670692): candidate 1, a patch, the same next
+   patch on `main` as RM592's sentence and RM595**, a declared corrected derivation of the warnings; this seat builds all
+   three together once 0.12.0 is on PyPI. RM_TOC rows RM592 to RM596 brought in line with the sizing. Reporter told twice (653248069, the correction 653250374). Probes in session 0bb38a1a's scratchpad
    `s221/` (`c9` CPIC draft, `c9ref` `*1`'s base at every site, `c9t` only the twelve, `c9_fa`/`c9ref_fa` with the local
    FASTA, `c9alt` a lane-hosted allele, `ind2` the silent several-loci branch). Inbox empty; issues #53 to #56 all cited.
    **RM584 landed on 0.13** (342a3375, the lead's DM 653069701): consumers' quoted sentence moves when 0.13 ships.
