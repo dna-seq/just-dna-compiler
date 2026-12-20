@@ -11,6 +11,9 @@ Rules for this build:
 - **Edit only the files and sections this brief lists** (desk #628, default applied 2026-12-10), plus the item's own
   tests, its CHANGELOG entry, its ROADMAP paragraph and the registries a rule below names. Never reword text outside
   them, a comment or a changelog line included; a change you think one needs goes in your report instead.
+  **When the right place for what you add is off that list** (the caller that should call a new check, the roster
+  that names it), stop and say so in your report; never route the change through a file that is on the list (RM557's
+  build ran a new check inside an unrelated one because `validate.py` was not listed).
 - Tests run as `nice -n 18 uv run pytest <paths> -q`, with at most `-n @PARALLEL@`. Never un-niced.
 - Every new behaviour gets a test shown **failing first** on the unchanged code where that is possible; say in your
   report which tests you saw fail first and how. Expected values are computed at runtime from real fixtures, never

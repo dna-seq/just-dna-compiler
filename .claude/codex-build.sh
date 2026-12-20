@@ -11,6 +11,8 @@
 #                                           OUT/codex-build.txt, and a last line `codex exit N` in the log; OUT is
 #                                           written to WT/data/interim/codex-out, where .claude/watch-builds.sh
 #                                           reads it and says the build's end to the lead (as it says an `accept`'s)
+#                                           A used OUT (one holding a log) is never overwritten: the run goes to
+#                                           OUT-2, OUT-3, ..., and says which
 #   codex-build.sh wait OUT [SECONDS]       wait up to SECONDS (default 540) for that line; exit 0 when it is
 #                                           there, 3 when still running
 #   codex-build.sh accept WT [--known-red NODEID]...
@@ -123,7 +125,15 @@ run)
     out=$(cd "$out" && pwd)
     case "$out" in "$wt" | "$wt"/*) die "OUT must be outside the worktree (the seat's scratchpad)" ;; esac
     [ -d "$wt/data/interim" ] || die "$wt/data/interim is missing: run prepare first"
-    [ ! -e "$out/codex-build.log" ] || die "$out/codex-build.log exists: one build per OUT"
+    # One build per OUT: a retry into a used OUT goes to OUT-2, OUT-3, ..., the first without a log, so the
+    # earlier attempt's log stays readable (the lead's retro of 2026-12-19: a retry was refused here).
+    if [ -e "$out/codex-build.log" ]; then
+        n=2
+        while [ -e "$out-$n/codex-build.log" ]; do n=$((n + 1)); done
+        printf '%s holds an earlier build: this one logs to %s-%s\n' "$out" "$out" "$n"
+        out="$out-$n"
+        mkdir -p "$out"
+    fi
     brief=$(cd "$(dirname "$brief")" && pwd)/$(basename "$brief")
     # Where the build logs, for .claude/watch-builds.sh, which says once when it ends.
     printf '%s\n' "$out" > "$wt/data/interim/codex-out"
