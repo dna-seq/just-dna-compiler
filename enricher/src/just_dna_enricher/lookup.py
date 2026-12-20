@@ -56,6 +56,7 @@ from just_dna_enricher.identifiers import (
     TraitStatus,
     _check_rsids_with_history,
 )
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import resolution_authority
 from just_dna_enricher.literature import (
     CrossrefClient,
@@ -136,9 +137,9 @@ class VariantHint:
     #: reader can act on. Which files those labels resolved to is `snapshots`.
     checked: set[str] = field(default_factory=set)
     #: Label → the snapshot path it resolved to, for every snapshot this lookup opened or tried to
-    #: (`ensembl`, `clinvar`, `pubmind`). The one place a path lives in the payload, so a host that
-    #: does not want to publish its layout drops this field and audits nothing else — the findings
-    #: interpolate the label, and `checked` carries the label.
+    #: (`ensembl`, `clinvar`, `pubmind`). A host that keeps its layout private drops this field.
+    #: Ordinary findings and `checked` use labels. Inspection failures include the failed path
+    #: so the operator can fix permissions, so the host must also redact those findings.
     snapshots: dict[str, str] = field(default_factory=dict)
     #: Lane → where its answer came from, for every lane answered **remotely** (0.9, RM430): the route
     #: (`proxy`, `hf`), the release label that route states, the proxy's `served_from` and the Hub
@@ -283,6 +284,7 @@ def lookup_variant(
     with _lookup_clients(clients) as clients:
         remote = None if offline else clients.snapshots
         clinvar_sites = _ClinVarSites()
+        unreadable: set[str] = set()
         cache_placement = _lookup_from_cache(
             hint,
             rsid,
@@ -294,11 +296,12 @@ def lookup_variant(
             clinvar_cache,
             remote,
             clinvar_sites,
+            unreadable=unreadable,
             rsid_index=rsid_index,
         )
         if cache_placement is not None:
             hint.source = "cache" if cache_placement == "ensembl" else cache_placement
-        no_local_snapshot = not hint.checked
+        no_local_snapshot = not hint.checked and not unreadable
         if not offline:
             # The live coordinate link, in `enrich()`'s own order: caches first, live Ensembl for what
             # they missed. Without it this surface was *silently weaker than the pass it advises on* —
@@ -380,6 +383,7 @@ def _lookup_from_cache(
     remote: RemoteSnapshots | None,
     clinvar_sites: _ClinVarSites,
     *,
+    unreadable: set[str],
     rsid_index: Path | None = None,
 ) -> str | None:
     """The snapshot links: the Ensembl snapshot, then ClinVar, in `enrich()`'s own order.
@@ -391,14 +395,27 @@ def _lookup_from_cache(
     reader SQL over the rows the remote route answered, so the link reads alike on every route."""
     positions = [(chrom, start, ref, alts)] if chrom is not None and start is not None else []
     links = (
-        (
-            resolve_ensembl_reference(ensembl_cache),
-            functools.partial(lookup_loci, rsid_index=rsid_index),
-            "ensembl",
-        ),
-        (resolve_clinvar_reference(clinvar_cache), clinvar_lookup_loci, "clinvar"),
+        (functools.partial(lookup_loci, rsid_index=rsid_index), "ensembl"),
+        (clinvar_lookup_loci, "clinvar"),
     )
-    for reference, lookup, label in links:
+    for lookup, label in links:
+        try:
+            reference = (
+                resolve_ensembl_reference(ensembl_cache)
+                if label == "ensembl"
+                else resolve_clinvar_reference(clinvar_cache)
+            )
+        except LaneInspectionError as exc:
+            unreadable.add(label)
+            reference = None
+            hint.findings.append(
+                Finding(
+                    None,
+                    None,
+                    "warning",
+                    f"{label} was not consulted locally: snapshot could not be read: {exc}",
+                )
+            )
         if reference is None and remote is None:
             continue
         # A snapshot that is present but not the shape this link expects is a normal condition for an
@@ -409,7 +426,9 @@ def _lookup_from_cache(
                 hint.snapshots[label] = str(reference)
                 by_rsid, by_position, warnings = lookup(reference, [rsid] if rsid else [], positions)
             else:
-                answered = _remote_loci(hint, label, rsid, positions, remote, clinvar_sites)
+                answered = _remote_loci(
+                    hint, label, rsid, positions, remote, clinvar_sites, local_unreadable=label in unreadable
+                )
                 if answered is None:
                     continue
                 by_rsid, by_position, warnings = answered
@@ -457,6 +476,8 @@ def _remote_loci(
     positions: list[tuple[str | None, int | None, str | None, str | None]],
     remote: RemoteSnapshots,
     clinvar_sites: _ClinVarSites | None = None,
+    *,
+    local_unreadable: bool = False,
 ) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]] | None:
     """One link's answer from `remote`, through the link's own reader SQL; `None` when it asks nothing.
 
@@ -466,7 +487,7 @@ def _remote_loci(
     chrom, start = (positions[0][0], positions[0][1]) if positions else (None, None)
     position_key = {"chrom": [chrom], "start": [start]} if positions else None
     if REMOTE_LANES[label].needs_position and position_key is None:
-        if rsid:
+        if rsid and not local_unreadable:
             hint.findings.append(
                 Finding(
                     None,
@@ -831,7 +852,13 @@ def _lookup_clin_sig(
 
     With a remote holder the same query reads the position replies already held for this hint.
     A resolved allele at a position first learned from live Ensembl can need another read."""
-    reference = resolve_clinvar_reference(clinvar_cache)
+    try:
+        reference = resolve_clinvar_reference(clinvar_cache)
+    except LaneInspectionError as exc:
+        hint.findings.append(
+            Finding(None, "clin_sig", "warning", f"ClinVar snapshot could not be read: {exc}")
+        )
+        reference = None
     if reference is None and remote is None:
         return
     if reference is not None:
@@ -958,7 +985,13 @@ def _lookup_pubmind(
     ]
     if not alleles:
         return
-    reference = resolve_pubmind_reference(pubmind_cache)
+    try:
+        reference = resolve_pubmind_reference(pubmind_cache)
+    except LaneInspectionError as exc:
+        hint.findings.append(
+            Finding(None, "clin_sig", "warning", f"PubMind snapshot could not be read: {exc}")
+        )
+        return
     if reference is None:
         hint.findings.append(
             Finding(

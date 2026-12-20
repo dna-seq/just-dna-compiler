@@ -1008,14 +1008,22 @@ def _run_enrichment(
 
     # ── Ensembl cache link (offline, first) ────────────────────────────────────────────────────
     unavailable_source: str | None = None
+    cache_failure: OSError | None = None
     snapshot_absent: set[str] = set()
-    reference = resolve_ensembl_reference(ensembl_cache)
-    if reference is None and not offline and download:
-        try:
-            ensure_snapshot(ensembl_cache)
-            reference = resolve_ensembl_reference(ensembl_cache)
-        except Exception as exc:  # provisioning is best-effort; degrade to live/offline
-            logger.warning("Snapshot provisioning failed (%s); continuing without cache.", exc)
+    try:
+        reference = resolve_ensembl_reference(ensembl_cache)
+        if reference is None and not offline and download:
+            try:
+                ensure_snapshot(ensembl_cache)
+            except LaneInspectionError:
+                raise
+            except Exception as exc:  # provisioning is best-effort; degrade to live/offline
+                logger.warning("Snapshot provisioning failed (%s); continuing without cache.", exc)
+            else:
+                reference = resolve_ensembl_reference(ensembl_cache)
+    except LaneInspectionError as exc:
+        reference = None
+        cache_failure = exc
     if reference is not None and (need_pos or need_rsid or verify_pairs) and genome_build == "GRCh38":
         # The verify rsIDs ride in the batch this call was already making, which is the whole cost of
         # the pair check. `verify_pairs` is in the gate too: a module where *every* row authors both
@@ -1035,17 +1043,8 @@ def _run_enrichment(
             )
             reverse_maps_read.add("cache")
         except EnsemblReferenceUnavailable as exc:
-            unavailable_source = "cache"
-            snapshot_unusable = True
             reference = None
-            if need_pos or need_rsid:
-                asked = sorted(set(rsids) | {v.variant_key for v in need_rsid})
-                logger.warning("Ensembl cache could not be asked for %s. %s", ", ".join(asked), exc)
-            else:
-                logger.warning(
-                    "Ensembl cache could not be asked, so the rsID↔coordinate check is recorded as unrun. %s",
-                    exc,
-                )
+            cache_failure = exc
         except Exception as exc:
             # Inspection failures already degrade. Other failures (e.g. a foreign schema)
             # stay fatal when coordinates were needed, and advisory for a pair check alone.
@@ -1067,6 +1066,29 @@ def _run_enrichment(
         tracker.settle(k for rsid in rsid_to_loci for k in subjects_of_rsid.get(rsid, ()))
         withdraw_rejected(rsid_to_loci)
 
+    if cache_failure is not None:
+        unavailable_source = "cache"
+        snapshot_unusable = True
+        if need_pos or need_rsid:
+            asked = sorted(
+                {v.rsid for v in need_pos if v.rsid}
+                | {v.variant_key for v in need_rsid}
+                | {rsid for rsid, _, _, _ in verify_pairs}
+            )
+            logger.warning(
+                "Ensembl cache could not be asked for %d subject(s): %s. %s",
+                len(asked),
+                examples(asked),
+                cache_failure,
+            )
+        elif verify_pairs:
+            logger.warning(
+                "Ensembl cache could not be asked, so the rsID↔coordinate check is recorded as unrun. %s",
+                cache_failure,
+            )
+        else:
+            logger.warning("%s", cache_failure)
+
     # ── ClinVar cache link (offline, after Ensembl cache, before live) ─────────────────────────
     # Fills only what the Ensembl cache missed, stamping source="clinvar". Placing it after the
     # Ensembl cache keeps a both-caches variant on source="cache"/Ensembl `alts`, so no compiled
@@ -1074,14 +1096,30 @@ def _run_enrichment(
     # Located once rather than inside the link, because the clin_sig cross-check below needs the same
     # snapshot even when every variant is already resolved and the link itself has nothing to do.
     clinvar_ref: Path | None = None
+    clinvar_failure: str | None = None
     if (use_clinvar or verify_clinsig) and genome_build == "GRCh38":
-        clinvar_ref = resolve_clinvar_reference(clinvar_cache)
-        if clinvar_ref is None and not offline and download:
-            try:
-                ensure_clinvar_snapshot(clinvar_cache)
-                clinvar_ref = resolve_clinvar_reference(clinvar_cache)
-            except Exception as exc:  # provisioning is best-effort; degrade to live/offline
-                logger.warning("ClinVar snapshot provisioning failed (%s); continuing without it.", exc)
+        try:
+            clinvar_ref = resolve_clinvar_reference(clinvar_cache)
+            if clinvar_ref is None and not offline and download:
+                try:
+                    ensure_clinvar_snapshot(clinvar_cache)
+                except LaneInspectionError:
+                    raise
+                except Exception as exc:  # provisioning is best-effort; degrade to live/offline
+                    logger.warning("ClinVar snapshot provisioning failed (%s); continuing without it.", exc)
+                else:
+                    clinvar_ref = resolve_clinvar_reference(clinvar_cache)
+        except LaneInspectionError as exc:
+            clinvar_failure = str(exc)
+            logger.warning("ClinVar cache could not be asked. %s", exc)
+            if (
+                use_clinvar
+                and offline
+                and reference is None
+                and unavailable_source is None
+                and (need_pos or need_rsid)
+            ):
+                unavailable_source = "clinvar"
 
     # The PubMind snapshot is the concordance check's *second* authority (RM134 § B), and it is
     # located beside ClinVar's for the same reason ClinVar's is located outside its own link: one
@@ -1092,7 +1130,10 @@ def _run_enrichment(
     # a missing one reads `unchecked` rather than becoming a download this run should attempt.
     pubmind_ref: Path | None = None
     if verify_clinsig and genome_build == "GRCh38":
-        pubmind_ref = resolve_pubmind_reference(pubmind_cache)
+        try:
+            pubmind_ref = resolve_pubmind_reference(pubmind_cache)
+        except LaneInspectionError as exc:
+            logger.warning("PubMind snapshot could not be read: %s", exc)
 
     if use_clinvar and genome_build == "GRCh38" and (need_pos or need_rsid):  # noqa: SIM102
         # Kept nested: the outer clause is the build/mode gate, the inner is whether a cache resolved.
@@ -1346,9 +1387,13 @@ def _run_enrichment(
         else []
     )
     read_base = _grch38_base_reader(sequences.subsequence)
-    lane_installed = (
-        resolve_dbsnp_history_reference(dbsnp_history_cache) is not None if currency_ids else False
-    )
+    try:
+        lane_installed = (
+            bool(currency_ids) and resolve_dbsnp_history_reference(dbsnp_history_cache) is not None
+        )
+    except LaneInspectionError:
+        # Let the batch reader report the failed lookup with the currency ids it actually asked about.
+        lane_installed = True
     ensembl_placed = {
         rs
         for rs in rsid_to_loci
@@ -1476,7 +1521,15 @@ def _run_enrichment(
     fresh_rsids = sorted(
         {v.rsid for v in subjects if v.rsid and _subject_key(v) not in covered} & set(rsid_to_loci)
     )
-    clinvar_gkm_ref = resolve_clinvar_gkm_reference(clinvar_gkm_cache) if genome_build == "GRCh38" else None
+    gkm_unreadable = False
+    try:
+        clinvar_gkm_ref = (
+            resolve_clinvar_gkm_reference(clinvar_gkm_cache) if genome_build == "GRCh38" else None
+        )
+    except LaneInspectionError as exc:
+        clinvar_gkm_ref = None
+        gkm_unreadable = True
+        logger.warning("ClinVar-GKM snapshot could not be read: %s", exc)
     if genome_build != "GRCh38":
         placement = PlacementCheck(not_checked="unsupported")
     else:
@@ -1532,7 +1585,9 @@ def _run_enrichment(
         if not fresh_rsids:
             placement.not_checked = "nothing_to_check"
         elif not witnesses:
-            placement.not_checked = "no_reference"
+            placement.not_checked = (
+                "unreachable" if gkm_unreadable or clinvar_failure is not None else "no_reference"
+            )
         elif placement.subjects == 0:
             # Witnesses were loaded and held no counterpart for anything placed: a comparison over zero
             # subjects is a skip with the one-witness count as its sentence, never a `ran` 0 of 0.
@@ -2339,7 +2394,7 @@ def _run_enrichment(
     elif no_variant_checks:
         clin_sig_not_checked = clin_sig_skip = "nothing_to_check"
     elif clinvar_ref is None:
-        clin_sig_not_checked = "no_snapshot"
+        clin_sig_not_checked = "no_snapshot" if clinvar_failure is None else "unusable_snapshot"
         clin_sig_skip = "no_reference"
     else:
         # **No mode branch any more (RM73).** The skip used to be `best_effort`-only, because deciding
@@ -2381,14 +2436,20 @@ def _run_enrichment(
     refutation_skip: str | None = None
     refutation_subjects: int | None = None
     refutation_basis: str | None = None
-    civic_ref = resolve_civic_reference(civic_cache)
+    try:
+        civic_ref = resolve_civic_reference(civic_cache)
+    except LaneInspectionError as exc:
+        civic_ref = None
+        refutation_not_checked = "unusable_snapshot"
+        logger.warning("CIViC snapshot could not be read: %s", exc)
     refutation = (
         None if no_variant_checks else compare_refutations(check_variants, check_rows, reference=civic_ref)
     )
     if no_variant_checks:
         refutation_not_checked = refutation_skip = "nothing_to_check"
     elif refutation is None:
-        refutation_not_checked = "no_snapshot" if civic_ref is None else "unusable_snapshot"
+        if refutation_not_checked is None:
+            refutation_not_checked = "no_snapshot" if civic_ref is None else "unusable_snapshot"
         refutation_skip = "no_reference"
     else:
         refutation_findings = refutation.findings
@@ -3163,7 +3224,11 @@ def _run_enrichment(
                 clin_sig_conflicts=clin_sig_conflicts,
                 clin_sig_misses=clin_sig_misses,
                 clin_sig_skip=clin_sig_skip,
-                clin_sig_detail=clin_sig_not_checked,
+                clin_sig_detail=(
+                    clinvar_failure
+                    if clin_sig_not_checked == "unusable_snapshot" and clinvar_failure is not None
+                    else clin_sig_not_checked
+                ),
                 clinvar_ref=clinvar_ref,
                 refutation_findings=refutation_findings,
                 refutation_subjects=refutation_subjects,

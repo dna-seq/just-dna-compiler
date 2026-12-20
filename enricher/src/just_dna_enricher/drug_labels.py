@@ -64,13 +64,13 @@ from just_dna_format.snapshot import read_release
 from just_dna_format.spelling import drug_key, gene_key
 
 from just_dna_enricher.key_compare import lane_compare
-from just_dna_enricher.lane_io import readable_file
+from just_dna_enricher.lane_io import LaneInspectionError, readable_file
 from just_dna_enricher.licensing import CLINPGX_TERMS, check_declared_use, effective_declared_use
 from just_dna_enricher.locations import (
     SNAPSHOT_DATA_DIRNAME,
     resolve_drug_labels_reference,
 )
-from just_dna_enricher.net import EndpointRetired
+from just_dna_enricher.net import EndpointRetired, could_not_ask_reason
 from just_dna_enricher.resolver import _typed_rows_connection
 from just_dna_enricher.verification import examples, ran, record_verification, skipped
 
@@ -794,15 +794,21 @@ def check_drug_labels(
     if snapshot is None:
         # A provisioned snapshot is used without being named — the same repair the ClinPGx annotation
         # lane got when `resolve_clinpgx_reference` landed, one archive later.
-        snapshot = resolve_drug_labels_reference()
+        try:
+            snapshot = resolve_drug_labels_reference()
+        except LaneInspectionError as exc:
+            skip = could_not_ask_reason(exc)
+            note = f"drug-label snapshot could not be read: {exc}"
+        else:
+            skip = "no_reference"
+            note = (
+                "drug-label cross-check skipped: no snapshot was provisioned. Build one with "
+                "`just-dna-enricher clinpgx build-labels --out <dir>`, or point at one with --snapshot."
+            )
     if snapshot is None:
-        note = (
-            "drug-label cross-check skipped: no snapshot was provisioned. Build one with "
-            "`just-dna-enricher clinpgx build-labels --out <dir>`, or point at one with --snapshot."
-        )
         result.warnings.append(note)
         logger.warning("%s", note)
-        result.not_checked = "no_reference"
+        result.not_checked = skip
         return _attest(result, spec_dir, write=write)
 
     index = snapshot if isinstance(snapshot, DrugLabelIndex) else load_drug_labels(snapshot)

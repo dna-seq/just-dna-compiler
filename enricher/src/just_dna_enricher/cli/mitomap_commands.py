@@ -8,6 +8,7 @@ import typer
 
 from just_dna_enricher.caches import LANES_BY_NAME
 from just_dna_enricher.cli._shared import _publish_lane
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.locations import repro_out
 from just_dna_enricher.mitomap import MitomapError
 from just_dna_enricher.mitomap_build import DEFAULT_MITOMAP_URL
@@ -146,12 +147,26 @@ def mitomap_miss_(
 
     parents = {}
     missing = []
+    unreadable = []
     for name, explicit in (("mitomap", mitomap_cache), ("clinvar", clinvar_cache)):
-        found = explicit or LANES_BY_NAME[name].resolve()
+        try:
+            found = explicit or LANES_BY_NAME[name].resolve()
+        except LaneInspectionError as exc:
+            unreadable.append(f"{name} ({exc})")
+            continue
         if found is None:
             missing.append(name)
         else:
             parents[name] = found
+    if unreadable:
+        typer.secho(
+            f"MITOMAP MISS NOT RUN: a parent could not be inspected, so whether it is on disk is unknown: "
+            f"{'; '.join(unreadable)}. Provisioning over it is not the remedy; fix the access, or name a "
+            f"readable one with --mitomap-cache/--clinvar-cache.",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
+        raise typer.Exit(code=2)
     if missing:
         typer.secho(
             f"MITOMAP MISS NOT RUN: derived from mitomap and clinvar, and "

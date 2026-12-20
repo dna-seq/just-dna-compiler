@@ -48,6 +48,15 @@ Re-enriching a module without a clinical claim now corrects its old empty run in
 `nothing_to_check` is the only skip that can replace a run over those bytes, and only
 if both `subjects` and `findings` are zero. An offline skip still leaves the earlier run in place.
 
+## 2026-12-20 — RM509: an unreadable snapshot stops provisioning and reports the failed path (a minor, for 0.13)
+
+Enrichment now reports the operating system's reason when a cache directory cannot be inspected.
+It leaves the directory alone and can still use an available live source. Offline, affected rsIDs
+stay unresolved without a fresh miss. A failed dbSNP history inspection reaches the currency check.
+Drafters, checks and variant hints name the path, as do the commands that need the local snapshot.
+Call a `LaneResolver` directly and catch `LaneInspectionError` for this case. Its separate `.inspect`
+attribute is gone.
+
 ## 2026-12-20 — RM506: enrichment follows a merge into a withdrawn dbSNP target (a minor, for 0.13)
 
 When Ensembl places none of a merged rsID's final targets, enrichment now checks the targets

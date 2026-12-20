@@ -325,7 +325,13 @@ def enrich_gene_metrics(
     # not this pass's work. Keying on the gene alone is the older bug in the other direction.
     # The snapshot route's label is the snapshot's own (RM373), read without provisioning here: until
     # one is provisioned, the published release's label is the one a recorded row would carry.
-    located = resolve_constraint_reference(constraint_cache)
+    inspection_failed = False
+    try:
+        located = resolve_constraint_reference(constraint_cache)
+    except LaneInspectionError as exc:
+        located = None
+        inspection_failed = True
+        logger.warning("gnomAD constraint snapshot could not be read: %s", exc)
     pass_datasets = {
         dataset or _snapshot_dataset(located) or CONSTRAINT_DATASET_LABEL,
         API_CONSTRAINT_DATASET_LABEL,
@@ -363,8 +369,8 @@ def enrich_gene_metrics(
     # value: with nothing wanted, no snapshot was resolved.
     reference: Path | None = None
     if wanted:
-        reference = resolve_constraint_reference(constraint_cache)
-        if reference is None and not offline and download:
+        reference = located
+        if reference is None and not inspection_failed and not offline and download:
             # **Provisioning, wired the same way `enrich()` wires the other two snapshots.**
             # `download.ensure_constraint_snapshot` existed from the day the download body was
             # generalized and had no caller, so a plain install fell straight through to the live API —
@@ -374,6 +380,9 @@ def enrich_gene_metrics(
             try:
                 ensure_constraint_snapshot(constraint_cache)
                 reference = resolve_constraint_reference(constraint_cache)
+            except LaneInspectionError as exc:
+                inspection_failed = True
+                logger.warning("gnomAD constraint snapshot could not be read: %s", exc)
             except Exception as exc:
                 logger.warning(
                     "gnomAD constraint snapshot provisioning failed (%s); continuing with the live "
@@ -397,7 +406,8 @@ def enrich_gene_metrics(
                     exc,
                 )
                 reference = None
-        if reference is None and offline:
+                inspection_failed = True
+        if reference is None and offline and not inspection_failed:
             logger.warning(
                 "No gnomAD constraint snapshot found and --offline: gene metrics will be empty. "
                 "Provision one with `just-dna-enricher gnomad constraint build|publish`."
@@ -486,7 +496,7 @@ def enrich_gene_metrics(
         )
 
     out.sort(key=lambda r: (r.gene, r.dataset))
-    if unconsulted:
+    if unconsulted and not inspection_failed:
         # Warned in BOTH modes. The pass already logs "gene metrics will be empty" above; what this
         # adds is that the emptiness is now honest -- before RM98 it went on to write one `not_found`
         # row per gene anyway, stamped with a release it had just said it could not open.

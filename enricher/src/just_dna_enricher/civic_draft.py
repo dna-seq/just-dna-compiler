@@ -52,7 +52,7 @@ from just_dna_enricher.clingen_allele import ClingenAlleleClient, anchor_indel
 from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
 from just_dna_enricher.drafting import identity_refused_by_model as scaffold_identity_refused
 from just_dna_enricher.key_compare import lane_compare
-from just_dna_enricher.lane_io import is_directory, readable_file
+from just_dna_enricher.lane_io import LaneInspectionError, is_directory, readable_file
 from just_dna_enricher.licensing import CIVIC_TERMS, CLINGEN_ALLELE_REGISTRY_TERMS
 from just_dna_enricher.locations import resolve_civic_reference
 from just_dna_enricher.resolver import _typed_rows_connection
@@ -614,7 +614,12 @@ def draft_panel_from_civic(
     `accounts_for_every_candidate()` is an equality over both.
     """
     result = CivicDraftResult(withheld=dict.fromkeys(CIVIC_WITHHELD_REASONS, 0))
-    reference = snapshot if snapshot is not None else resolve_civic_reference()
+    try:
+        reference = snapshot if snapshot is not None else resolve_civic_reference()
+    except LaneInspectionError as exc:
+        result.skipped = True
+        result.warnings.append(f"CIViC snapshot could not be read: {exc}")
+        return result
     if reference is None:
         result.skipped = True
         result.warnings.append(
