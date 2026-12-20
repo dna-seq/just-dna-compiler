@@ -3930,6 +3930,20 @@ write keeps that document's records of every check its run skips, and gives the 
 
 **Residuals** none yet.
 
+## RM614 — the `gwas` pass refuses its other `strict` findings after it has committed the table and its licence row
+
+**Severity** medium · **Status** open — **a patch, proposed** (the lead, 2026-12-21, RM606's residual) · **Owner** enricher (`gwas.enrich_gwas`) · *related* RM606, `@enrich-is-a-transaction`, `@licence-row-inside-the-commit`
+
+**What was seen.** RM606's build (the first patch after 0.12.0) made a page read timeout under `strict` raise before
+`gwas_effects.csv` or its licence row is written. Its builder reported that the pass's other `strict` refusals (an
+association it cannot use, a p-value that underflows, an effect it cannot read) are raised after that commit, so a refused
+`strict` run leaves the table it refused written (`@enrich-is-a-transaction`: a refused `strict` run commits nothing).
+**Unchecked:** the lead has not reproduced it.
+
+**Direction.** Reproduce first, with a stub transport serving one unusable association under `strict`. If it
+reproduces, every `strict` gate of the pass decides before the commit, as RM606's does, and the test asserts the bytes:
+no table and no licence row written by a refused run.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
