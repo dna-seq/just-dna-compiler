@@ -9,7 +9,7 @@ from just_dna_format.base import coordinate_key
 
 from just_dna_enricher.cli._shared import _DRAFT_PRECONDITION_ERRORS, SequenceURI, sequence_source
 from just_dna_enricher.locations import repro_out
-from just_dna_enricher.sequences import verify_reference_alleles
+from just_dna_enricher.sequences import SequenceProxy, _grch38_window, verify_reference_alleles
 from just_dna_enricher.upload import DEFAULT_CIVIC_REPO_ID, PublishRefused, plan_reference_snapshot
 
 # ── the PubMind snapshot (build only; publish exists in order to refuse) — RM134 § A ────────────
@@ -232,13 +232,17 @@ def civic_citations_(
 
     reference = snapshot if snapshot is not None else resolve_civic_reference()
     try:
-        variants, resolution = read_module(spec, genome_build=spec_genome_build(spec))
+        build = spec_genome_build(spec)
+        variants, resolution = read_module(spec, genome_build=build)
         result = draft_civic_citations(
             spec,
             variants=variants,
             resolution_rows=resolution,
             reference=reference,
             requested=variant_id,
+            read_window=_grch38_window(SequenceProxy(offline=offline).subsequence)
+            if build == "GRCh38"
+            else None,
             offline=offline,
             dry_run=dry_run,
         )

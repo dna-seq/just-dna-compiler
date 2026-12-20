@@ -72,7 +72,7 @@ from just_dna_enricher.civic_api import (
 )
 from just_dna_enricher.civic_identities import CIVIC_NAME_IDENTITIES
 from just_dna_enricher.civic_refutation import civic_snapshot_rows
-from just_dna_enricher.clinical import comparison_plan
+from just_dna_enricher.clinical import _incomplete_detail, comparison_plan
 from just_dna_enricher.licensing import (
     CIVIC_TERMS,
     merge_sources_file,
@@ -80,6 +80,8 @@ from just_dna_enricher.licensing import (
     sidecar_path,
 )
 from just_dna_enricher.net import aggregate_reason, could_not_ask_reason
+from just_dna_enricher.sequences import _Allele, _event_spellings, _WindowReader
+from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
 
@@ -291,13 +293,16 @@ def read_studies(spec_dir: Path) -> list[StudyRow] | None:
     return rows
 
 
-def _snapshot_variant_ids(reference: Path | None) -> dict[tuple[str, int, str, str], tuple[int, str | None]]:
+_VariantIds = dict[_Allele, dict[int, str | None]]
+
+
+def _snapshot_variant_ids(reference: Path | None) -> _VariantIds:
     """`(chrom, start, ref, alt)` → `(civic variant id, name)` from a built snapshot.
 
-    First-seen wins, so the mapping is deterministic in the snapshot's own row order (Principle 7).
+    Each distinct id is retained, with its first-seen name, so the mapping is deterministic in the snapshot's own row order (Principle 7).
     A snapshot row with no coordinate is unreachable from an authored one and is simply absent here.
     """
-    out: dict[tuple[str, int, str, str], tuple[int, str | None]] = {}
+    out: _VariantIds = {}
     if reference is None:
         return out
     try:
@@ -316,23 +321,23 @@ def _snapshot_variant_ids(reference: Path | None) -> dict[tuple[str, int, str, s
         chrom, start, ref, alt = row.get("chrom"), row.get("start"), row.get("ref"), row.get("alt")
         variant_id = row.get("variant_id")
         if chrom and start is not None and ref and alt and variant_id is not None:
-            out.setdefault(
-                (str(chrom), int(start), str(ref), str(alt)),
-                (int(variant_id), row.get("variant_name")),
-            )
+            ids = out.setdefault((str(chrom), int(start), str(ref), str(alt)), {})
+            ids.setdefault(int(variant_id), row.get("variant_name"))
     return out
 
 
-def _curated_variant_ids() -> dict[tuple[str, int, str, str], tuple[int, str | None]]:
+def _curated_variant_ids() -> _VariantIds:
     """The same mapping from the curated name-identity table, which needs no snapshot at all.
 
     This is the route that exists *because* the snapshot cannot carry these rows: every identity in
     that table was read out of a CIViC variant's own `name`, for a record CIViC publishes no
     identifier for. Built from the shipped tuple rather than restated, so the two cannot drift.
     """
-    return {
-        (row.chrom, row.start, row.ref, row.alt): (row.variant_id, row.name) for row in CIVIC_NAME_IDENTITIES
-    }
+    out: _VariantIds = {}
+    for row in CIVIC_NAME_IDENTITIES:
+        for key in row._recorded_spellings():
+            out.setdefault(key, {})[row.variant_id] = row.name
+    return out
 
 
 def plan_subjects(
@@ -340,6 +345,7 @@ def plan_subjects(
     resolution_rows: Sequence[ResolutionRow],
     *,
     reference: Path | None,
+    read_window: _WindowReader | None = None,
     requested: Iterable[int] = (),
 ) -> tuple[list[CivicSubject], int]:
     """`(subjects, authored rows that mapped to no CIViC variant)`.
@@ -353,43 +359,68 @@ def plan_subjects(
     speaking for itself and the curated table is this workspace's reading of a name. A row matching
     both gets the snapshot's answer and the route says so.
     """
+    subjects, unmapped, _ = _plan_subjects(
+        variants, resolution_rows, reference=reference, requested=requested, read_window=read_window
+    )
+    return subjects, unmapped
+
+
+def _plan_subjects(
+    variants: Sequence[VariantRow],
+    resolution_rows: Sequence[ResolutionRow],
+    *,
+    reference: Path | None,
+    read_window: _WindowReader | None,
+    requested: Iterable[int] = (),
+) -> tuple[list[CivicSubject], int, list[tuple[str | None, str, str]]]:
     from_snapshot = _snapshot_variant_ids(reference)
     curated = _curated_variant_ids()
     subjects: list[CivicSubject] = []
     seen: set[tuple[int, str | None]] = set()
     unmapped = 0
+    incomplete: list[tuple[str | None, str, str]] = []
     # Every authored row that resolves to a locus is a candidate: a citation is about the variant, not
     # about any one cell of it, so there is no authored column to cross-examine here.
-    plan, _wanted, _no_alt = comparison_plan(
+    plan, wanted, _no_alt = comparison_plan(
         list(variants), list(resolution_rows), authored=lambda variant: variant.variant_key
     )
+    queries = {target: _event_spellings(target, read_window) for target in wanted}
     for entry in plan:
         matched = False
+        reasons: set[str] = set()
         for target in entry.targets:
+            keys, reason = queries[target]
             for route, mapping in (
                 ("snapshot_coordinate", from_snapshot),
                 ("curated_name_identity", curated),
             ):
-                found = mapping.get(target)
-                if found is None:
+                ids = {vid: name for key in keys for vid, name in mapping.get(key, {}).items()}
+                if not ids:
                     continue
-                variant_id, name = found
-                subject = CivicSubject(
-                    variant_id=variant_id,
-                    route=route,
-                    rsid=entry.variant.rsid,
-                    chrom=entry.variant.chrom,
-                    start=entry.variant.start,
-                    ref=entry.variant.ref,
-                    civic_name=name,
-                )
-                key = (variant_id, subject.study_key)
-                if key not in seen:
-                    seen.add(key)
-                    subjects.append(subject)
+                for variant_id, name in ids.items():
+                    subject = CivicSubject(
+                        variant_id=variant_id,
+                        route=route,
+                        rsid=entry.variant.rsid,
+                        chrom=entry.variant.chrom,
+                        start=entry.variant.start,
+                        ref=entry.variant.ref,
+                        civic_name=name,
+                    )
+                    key = (variant_id, subject.study_key)
+                    if key not in seen:
+                        seen.add(key)
+                        subjects.append(subject)
                 matched = True
                 break
-        if not matched:
+            else:
+                if reason:
+                    reasons.add(reason)
+        if reasons:
+            variant = entry.variant
+            study_key = derive_variant_key(variant.rsid, variant.chrom, variant.start, variant.ref)
+            incomplete.append((study_key, entry.subject[0], " and ".join(sorted(reasons))))
+        elif not matched:
             unmapped += 1
     for variant_id in requested:
         # An operator naming an id directly. It carries no identity cells, so its citations ground the
@@ -400,7 +431,7 @@ def plan_subjects(
         if key not in seen:
             seen.add(key)
             subjects.append(subject)
-    return subjects, unmapped
+    return subjects, unmapped, incomplete
 
 
 # ── drafting ────────────────────────────────────────────────────────────────────────────────────
@@ -431,15 +462,21 @@ class RecoveredCitation:
         When the API was asked is on the `SourceRow`; putting it here would fold the moment of a read
         into `content_signature`, where only claims belong.
         """
-        quoted = ", ".join(item.restate() for item in sorted(self.items, key=lambda i: i.evidence_id))
+        ordered = sorted(self.items, key=lambda item: item.evidence_id)
+        if len({item.variant_id for item in ordered}) > 1:
+            named = [f"CIViC variant {item.variant_id}, {item.restate()}" for item in ordered]
+            evidence = f"{len(named)} evidence items: {examples(named)}"
+        else:
+            quoted = ", ".join(item.restate() for item in ordered)
+            evidence = f"{self.subject.restate()}: {quoted}"
         return (
-            f"{self.subject.restate()}: {quoted}. Recovered from CIViC's GraphQL API, which "
+            f"{evidence}. Recovered from CIViC's GraphQL API, which "
             f"publishes evidence at every curation status; the dated bulk release does not carry it."
         )
 
 
 def _citations(
-    subject: CivicSubject, items: Sequence[CivicEvidenceItem]
+    answers: Sequence[tuple[CivicSubject, Sequence[CivicEvidenceItem]]],
 ) -> tuple[list[RecoveredCitation], dict[str, int]]:
     """Group one variant's items into citations, with what was withheld and why.
 
@@ -449,7 +486,13 @@ def _citations(
     """
     withheld = dict.fromkeys(CIVIC_CITATION_WITHHELD_REASONS, 0)
     by_pmid: dict[str, list[CivicEvidenceItem]] = {}
-    for item in items:
+    sources: dict[int, CivicSubject] = {}
+    distinct: dict[tuple[int, str, str | None], CivicEvidenceItem] = {}
+    for subject, items in answers:
+        for item in items:
+            sources.setdefault(item.variant_id, subject)
+            distinct.setdefault((item.evidence_id, item.status, item.pmid), item)
+    for item in distinct.values():
         pmid = item.pmid
         if pmid is None:
             withheld["not_a_pubmed_source"] += 1
@@ -461,7 +504,7 @@ def _citations(
         if not live:
             withheld["rejected_by_source"] += 1
             continue
-        citations.append(RecoveredCitation(subject, pmid, tuple(live)))
+        citations.append(RecoveredCitation(sources[live[0].variant_id], pmid, tuple(live)))
     return citations, withheld
 
 
@@ -497,6 +540,7 @@ def draft_civic_citations(
     resolution_rows: Sequence[ResolutionRow],
     reference: Path | None,
     requested: Iterable[int] = (),
+    read_window: _WindowReader | None = None,
     client: CivicApiClient | None = None,
     offline: bool = False,
     dry_run: bool = False,
@@ -515,9 +559,16 @@ def draft_civic_citations(
     """
     spec_dir = Path(spec_dir)
     result = CivicCitationsResult(withheld=dict.fromkeys(CIVIC_CITATION_WITHHELD_REASONS, 0), offline=offline)
-    subjects, unmapped = plan_subjects(variants, resolution_rows, reference=reference, requested=requested)
+    subjects, unmapped, incomplete = _plan_subjects(
+        variants, resolution_rows, reference=reference, requested=requested, read_window=read_window
+    )
+    if incomplete:
+        detail = _incomplete_detail([(key, reason) for _, key, reason in incomplete])
+        result.warnings.append(f"CIViC citation mapping was incomplete. {detail}")
     result.subjects = subjects
     result.unmapped_rows = unmapped
+    if not subjects and incomplete:
+        return result
     if not subjects:
         result.warnings.append(
             "No authored row maps onto a CIViC variant and no --variant-id was given, so CIViC's API "
@@ -528,6 +579,7 @@ def draft_civic_citations(
 
     api = client if client is not None else CivicApiClient(offline=offline)
     partials: list[PartialRow] = []
+    grouped: dict[str | int, list[tuple[CivicSubject, Sequence[CivicEvidenceItem]]]] = {}
     for subject in subjects:
         try:
             items = api.evidence_items(subject.variant_id)
@@ -543,7 +595,9 @@ def draft_civic_citations(
             result.unreachable[subject.variant_id] = "unreadable"
             logger.warning("CIViC's answer for variant %s could not be read (%s)", subject.variant_id, exc)
             continue
-        citations, withheld = _citations(subject, items)
+        grouped.setdefault(subject.study_key or subject.variant_id, []).append((subject, items))
+    for answers in grouped.values():
+        citations, withheld = _citations(answers)
         for reason, count in withheld.items():
             result.withheld[reason] += count
         result.citations_seen += len(citations)
@@ -551,7 +605,7 @@ def draft_civic_citations(
             if citation.status is None:
                 result.confidence_withheld += 1
                 result.warnings.append(
-                    f"{subject.restate()} PMID {citation.pmid}: CIViC states "
+                    f"{citation.subject.restate()} PMID {citation.pmid}: CIViC states "
                     f"{sorted({i.status for i in citation.items})} for the items citing this paper, "
                     f"so the row was written with no confidence rather than with one of them."
                 )
@@ -650,6 +704,7 @@ class EvidenceStatusCheck:
     #: Set when `studies.csv` would not parse (RM361): the citations it records were never read, so the
     #: skip is `no_reference` with this sentence, never `nothing_to_check`.
     studies_unreadable: str | None = None
+    _mapping_detail: str = ""
 
     def detail(self) -> str:
         """The sentence beside the machine key, on every run including the empty one."""
@@ -665,6 +720,10 @@ class EvidenceStatusCheck:
             )
         if self.skip == "offline":
             return f"--offline, so none of the {self.recorded} recorded CIViC citation(s) was re-asked"
+        if self.skip == "no_reference" and self._mapping_detail:
+            return (
+                f"{self.not_re_askable} recorded citation set(s) could not be mapped. {self._mapping_detail}"
+            )
         if self.skip == "no_reference":
             return (
                 f"none of the {self.recorded} recorded CIViC citation(s) could be mapped back to a "
@@ -676,6 +735,7 @@ class EvidenceStatusCheck:
             return (
                 f"CIViC did not answer for any of the {len(self.unreachable)} variant(s) this run "
                 f"asked about, so nothing was compared"
+                + (f". {self._mapping_detail}" if self._mapping_detail else "")
             )
         moved = [f for f in self.findings if f.code == CIVIC_STATUS_MOVED]
         added = [f for f in self.findings if f.code == CIVIC_CITATION_ADDED]
@@ -683,6 +743,8 @@ class EvidenceStatusCheck:
             f"{self.subjects} recorded CIViC citation set(s) re-asked; {len(moved)} status(es) "
             f"moved, {len(added)} citation(s) added since"
         ]
+        if self._mapping_detail:
+            parts.append(self._mapping_detail)
         if self.not_re_askable:
             parts.append(f"{self.not_re_askable} row(s) could not be mapped back to a variant id")
         if self.unreachable:
@@ -755,6 +817,7 @@ def check_evidence_status_currency(
     studies: Sequence[StudyRow] | None,
     *,
     reference: Path | None,
+    read_window: _WindowReader | None = None,
     client: CivicApiClient | None = None,
     offline: bool = False,
 ) -> EvidenceStatusCheck:
@@ -787,9 +850,18 @@ def check_evidence_status_currency(
         # never put (`@unreachable-not-absent`).
         check.skip = "offline"
         return check
-    subjects, _unmapped = plan_subjects(variants, resolution_rows, reference=reference)
-    by_key = {subject.study_key: subject for subject in subjects if subject.study_key}
-    askable = {key: by_key[key] for key in recorded if key in by_key}
+    subjects, _unmapped, incomplete = _plan_subjects(
+        variants, resolution_rows, reference=reference, read_window=read_window
+    )
+    incomplete_keys = {study_key for study_key, _, _ in incomplete}
+    check._mapping_detail = _incomplete_detail(
+        [(key, reason) for study_key, key, reason in incomplete if study_key in recorded]
+    )
+    askable: dict[str, list[CivicSubject]] = {}
+    for subject in subjects:
+        key = subject.study_key
+        if key is not None and key in recorded:
+            askable.setdefault(key, []).append(subject)
     # Both halves of the reach this run does not have: a recorded subject no route placed, and every
     # module-level row, which by construction no route can place.
     check.not_re_askable = (len(recorded) - len(askable)) + grounding
@@ -797,18 +869,27 @@ def check_evidence_status_currency(
         check.skip = "no_reference"
         return check
     api = client if client is not None else CivicApiClient(offline=offline)
-    for key, subject in askable.items():
-        try:
-            items = api.evidence_items(subject.variant_id)
-        except CivicApiUnavailable as exc:
-            check.unreachable[subject.variant_id] = "offline" if api.offline else could_not_ask_reason(exc)
-            continue
-        except CivicApiError as exc:
-            check.unreachable[subject.variant_id] = "unreadable"
-            logger.warning("CIViC's answer for variant %s could not be read (%s)", subject.variant_id, exc)
+    for key, mapped in askable.items():
+        answers: list[tuple[CivicSubject, Sequence[CivicEvidenceItem]]] = []
+        for subject in mapped:
+            try:
+                items = api.evidence_items(subject.variant_id)
+            except CivicApiUnavailable as exc:
+                check.unreachable[subject.variant_id] = (
+                    "offline" if api.offline else could_not_ask_reason(exc)
+                )
+                continue
+            except CivicApiError as exc:
+                check.unreachable[subject.variant_id] = "unreadable"
+                logger.warning(
+                    "CIViC's answer for variant %s could not be read (%s)", subject.variant_id, exc
+                )
+                continue
+            answers.append((subject, items))
+        if not answers:
             continue
         check.subjects += 1
-        citations, _withheld = _citations(subject, items)
+        citations, _withheld = _citations(answers)
         current = {citation.pmid: citation for citation in citations}
         held = recorded[key]
         # The narrow set decides which statuses are compared; the wide one decides what counts as
@@ -817,7 +898,11 @@ def check_evidence_status_currency(
         cited = everything_cited.get(key, set())
         # A read short of CIViC's own total cannot say a paper is gone: it may be in what was not
         # served (RM361). Its served items still answer, so only the absence arm is withheld.
-        short = subject.variant_id in getattr(api, "short_reads", set())
+        short = (
+            key in incomplete_keys
+            or len(answers) < len(mapped)
+            or any(s.variant_id in getattr(api, "short_reads", set()) for s in mapped)
+        )
         for pmid, was in held.items():
             citation = current.get(pmid)
             if citation is None and short:
@@ -827,15 +912,19 @@ def check_evidence_status_currency(
                 # status axis rather than as a third code: the remedy is the same one, which is to
                 # read what CIViC now says about a row this module already carries.
                 check.findings.append(
-                    MovedCitation(CIVIC_STATUS_MOVED, subject, pmid, was, "rejected or withdrawn")
+                    MovedCitation(CIVIC_STATUS_MOVED, mapped[0], pmid, was, "rejected or withdrawn")
                 )
                 continue
             if citation.status is not None and citation.status != was:
-                check.findings.append(MovedCitation(CIVIC_STATUS_MOVED, subject, pmid, was, citation.status))
+                check.findings.append(
+                    MovedCitation(CIVIC_STATUS_MOVED, citation.subject, pmid, was, citation.status)
+                )
         for pmid, citation in current.items():
             if pmid not in cited:
                 check.findings.append(
-                    MovedCitation(CIVIC_CITATION_ADDED, subject, pmid, None, citation.status or "unstated")
+                    MovedCitation(
+                        CIVIC_CITATION_ADDED, citation.subject, pmid, None, citation.status or "unstated"
+                    )
                 )
     if not check.subjects:
         check.skip = aggregate_reason(check.unreachable.values())

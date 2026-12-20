@@ -748,6 +748,51 @@ def indel_spellings(
     return None
 
 
+_Allele = tuple[str, int, str, str]
+_WindowReader = Callable[[str, int, int], str | None]
+
+
+def _indel_payload(locus: _Allele) -> str | None:
+    """Signed payload of a pure indel, including one padded to a multiallelic site."""
+    _, pos, ref, alt = locus
+    if len(ref) == len(alt) or not _ACGT.issuperset((ref + alt).upper()):
+        return None
+    _, ref, alt = trim_allele(pos, ref, alt)
+    shorter, longer = sorted((ref, alt), key=len)
+    if len(shorter) != 1:
+        return None
+    if longer.startswith(shorter):
+        payload = longer[1:]
+    elif longer.endswith(shorter):
+        payload = longer[:-1]
+    else:
+        return None
+    return ("-" if len(ref) > len(alt) else "+") + payload
+
+
+def _event_spellings(locus: _Allele, read_window: _WindowReader | None) -> tuple[list[_Allele], str | None]:
+    """Lookup keys and the reason a miss would be inconclusive. Always include the input key."""
+    if _indel_payload(locus) is None:
+        return [locus], None
+
+    unreadable = "no complete reference window was readable"
+    if read_window is None:
+        return [locus], unreadable
+    reason = "the repeat extended beyond the reference window"
+
+    def read(chrom: str, start: int, end: int) -> str | None:
+        nonlocal reason
+        bases = read_window(chrom, start, end)
+        if bases is None or len(bases) != end - start + 1:
+            reason = unreadable
+        return bases
+
+    spellings = indel_spellings(*locus, read)
+    if spellings is None:
+        return [locus], reason
+    return list(dict.fromkeys([*spellings, locus])), None
+
+
 def _indel_payloads(
     chrom: str,
     pos: int,

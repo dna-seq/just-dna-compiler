@@ -11,6 +11,9 @@ Rules for this build:
 - **Edit only the files and sections this brief lists** (desk #628, default applied 2026-12-10), plus the item's own
   tests, its CHANGELOG entry, its ROADMAP paragraph and the registries a rule below names. Never reword text outside
   them, a comment or a changelog line included; a change you think one needs goes in your report instead.
+  **When the right place for what you add is off that list** (the caller that should call a new check, the roster
+  that names it), stop and say so in your report; never route the change through a file that is on the list (RM557's
+  build ran a new check inside an unrelated one because `validate.py` was not listed).
 - Tests run as `nice -n 18 uv run pytest <paths> -q`, with at most `-n @PARALLEL@`. Never un-niced.
 - Every new behaviour gets a test shown **failing first** on the unchanged code where that is possible; say in your
   report which tests you saw fail first and how. Expected values are computed at runtime from real fixtures, never
@@ -34,6 +37,16 @@ Rules for this build:
 - **Residuals names every omission**: each thing this brief asked for that you did not build, each case you left out,
   and each follow-up the build showed, one by one; `none` only when there is truly none. An omission found later that
   Residuals did not name is a defect of the build.
+  Write each one in your report under its own heading, in a sentence that could open a roadmap item; in the
+  `**Residuals**` line itself write `to file:` before them, never prose that reads as closed: the lead files each as an
+  `RMn` and puts the numbers there (a residual is an item, never a paragraph).
+- **A new value travels as a named argument**: never inside another value's type (a `str` subclass carrying a URL
+  through a `(path, sha256)` tuple was rejected on 2026-12-19), never in a context variable or module state to spare a
+  read. If the plain version needs a signature change, make it and name every caller.
+- **The repository-wide guard tests run on every build**, whatever the brief lists: `schema/tests/test_one_normalizer_per_kind.py`,
+  `enricher/tests/test_sequence_readers.py`, `enricher/tests/test_every_new_text_is_pinned.py`,
+  `schema/tests/test_new_public_names.py`, and every test that walks the reference examples (find them by grep). Each
+  of these has turned an acceptance red after a build that did not run it.
 - **An unsettled question is decided, never a stop**: where this brief leaves something open, decide it by the house
   rules (the Constitution, then CLAUDE.md and its AGENT_NOTES entry, then the nearest precedent in the code), build
   it, and name the decision and its reason in your report.

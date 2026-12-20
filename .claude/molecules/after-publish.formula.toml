@@ -1,0 +1,190 @@
+# After the publish: docs/RELEASE_CYCLE.md, "Minors" step 10, one row per step, so a fresh session sees what is done.
+# The page is the authority: where this file and the page differ, follow the page and say so to the lead.
+# By hand, without bd: read the steps below from top to bottom; each says what to run and when it is done.
+# Every step: run its "Done when" check FIRST. Already so: close the step with the check's output as the reason.
+# A close reason quotes the check's output, never "done".
+# Read a step raw (README.md beside this file): bd show wraps at 80 columns and drops backslashes, so a command copied
+# from it can be wrong.
+# Checks marked (ran on 0.11.0) were run on 2026-12-16 against that release; (not run) means nobody has run it yet.
+formula = "after-publish"
+description = "After {{version}} is on the index: tag, release, docs, CI, word to the others. RELEASE_CYCLE.md step 10."
+version = 1
+type = "workflow"
+
+[vars.version]
+description = "The published release, X.Y.Z, without the v"
+required = true
+pattern = "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+
+[vars.minor]
+description = "Its minor as the upgrade note's file name has it, e.g. 0_12"
+required = true
+pattern = "^[0-9]+_[0-9]+$"
+
+[vars.commit]
+description = "The full 40-character commit on main that brought the cut in: the one the tag goes on"
+required = true
+pattern = "^[0-9a-f]{40}$"
+
+[vars.built]
+description = "The full 40-character commit the published files were built from; the same as commit when they were built on main"
+required = true
+pattern = "^[0-9a-f]{40}$"
+
+[vars.dists]
+description = "The folder holding the built files that were published"
+required = true
+
+[[steps]]
+id = "index"
+title = "01 The index serves {{version}}"
+description = """
+Run, in the clone: sh "$BLUEPRINTS_KIT/bin/kit-run.sh" drivers/pypi/versions.py
+Done when: every package this release moved lists {{version}}. A package that did not move keeps its version. (ran on 0.11.0)
+Source: the page, step 10, "Around them".
+"""
+
+[[steps]]
+id = "checksums"
+title = "02 The index's files are the ones that were tested"
+needs = ["index"]
+description = """
+Run, once for each package the index step showed at {{version}} (NAME = just-dna-format, just-dna-compiler, just-dna-enricher):
+  curl -fsS https://pypi.org/pypi/NAME/{{version}}/json | jq -r '.urls[]|.digests.sha256+"  "+.filename' | (cd {{dists}} && sha256sum -c -)
+Done when: exit 0 and "OK" for a wheel and an sdist of each package. A version that is not there exits 1. (ran on 0.11.0)
+If one differs: stop, tag nothing, tell the maintainer.
+Source: the page, step 10, "Around them".
+"""
+
+[[steps]]
+id = "tag"
+title = "03 Tag v{{version}} on the commit that brought the cut into main"
+needs = ["checksums"]
+description = """
+First: git diff --quiet {{built}} {{commit}} -- schema compiler enricher ':(exclude)*/tests/*'
+Exit 0: the packages at the tag are the ones that were built (tests are in no built file). Exit 1: they differ; stop, tag nothing, tell the maintainer.
+Then: python3 .claude/cut-release.py notes {{version}}
+It prints the tag command with each package's version; run that command with {{commit}} as the commit. It also writes the
+notes skeleton for the next step, and leaves one that exists alone.
+Done when: git ls-remote origin 'refs/tags/v{{version}}^{}' prints {{commit}}. (ran on 0.11.0)
+Never a later head of main. A tag on the wrong commit is the maintainer's to move.
+Source: the page, step 10, "The tag".
+"""
+
+[[steps]]
+id = "notes"
+title = "04 Write the release notes"
+needs = ["index"]
+description = """
+Write data/interim/release/v{{version}}-notes.md (cut-release.py notes {{version}} makes the skeleton): what the release lets a
+module or a consumer do, what a consumer does at the boundary, the known issues, the pointers.
+Done when this exits 0 (ran on a 0.12.0 skeleton, which it refuses while unfilled, as it does an absent or empty file):
+  python3 .claude/cut-release.py check --notes data/interim/release/v{{version}}-notes.md
+Without --notes it never looks at the file.
+Source: the page, step 10, "The GitHub release".
+"""
+
+[[steps]]
+id = "claims"
+title = "05 Check each claim in the notes against the code"
+needs = ["notes"]
+description = """
+List every claim the notes make (a requirement, a name, a default, a digest that moves) and find each in the code at the tag
+commit: git grep -n 'TERM' {{commit}}
+Done when: the close reason gives the number of claims and the number found, and they are equal. Nothing else checks this file.
+At 0.11.0 "each package requires the others" was public for about 20 minutes; format requires neither.
+Source: the page, step 10: "Every claim is checked against the code".
+"""
+
+[[steps]]
+id = "release"
+title = "06 Publish the GitHub release v{{version}}"
+needs = ["tag", "claims"]
+description = """
+Run, alone in its call, the path written out (the forge gate refuses a shell variable, and then refuses the whole call):
+  gh release create v{{version}} --title "{{version}} — ONE LINE" --notes-file data/interim/release/v{{version}}-notes.md
+Done when: gh release view v{{version}} --json tagName,isDraft,url shows isDraft false. (ran on 0.11.0)
+Source: the page, step 10, "The GitHub release".
+"""
+
+[[steps]]
+id = "upgrade-note"
+title = "07 The upgrade note says published"
+needs = ["tag"]
+description = """
+Edit the status line at the top of docs/INTEGRATION_{{minor}}.md: published as {{version}}, the date, the tag. Where the note has
+only a "Finished at the cut" line, that line is the one to change. A patch that no upgrade note names: close with "no note names it".
+Done when: head -20 docs/INTEGRATION_{{minor}}.md | grep -n 'published as {{version}}' prints the line. (ran on the 0.11 note)
+Forgotten until about 20 minutes after the tag at 0.11.0.
+Source: the page, step 10, "The docs refresh".
+"""
+
+[[steps]]
+id = "changelog"
+title = "08 The changelog's cut entry no longer waits for the publish"
+needs = ["tag"]
+description = """
+Read the v{{version}} entry of docs/CHANGELOG.md. A sentence saying the publish or the tag is still to come is brought to the present.
+Done when: no such sentence is left in that entry, quoted or "none found" in the close reason.
+Source: the page, "Closing an item" (a cut entry says it was cut and tagged). At 0.11.0 the sentence stayed.
+"""
+
+[[steps]]
+id = "docs-refresh"
+title = "09 Bring the live sentences about the current release to {{version}}"
+needs = ["tag"]
+description = """
+By a subagent on a branch off main, merged by the lead: README.md, the user guides, the tier references, CLAUDE.md's doc map.
+Dated records stay as they are.
+Find candidates (a start, not the whole list; 7 files on 2026-12-16):
+  git grep -n -i -E 'current release|live upgrade note|open minor' -- README.md CLAUDE.md docs
+Done when: each hit names {{version}}, or is a dated record; the close reason gives the count and the merge commit.
+Source: the page, step 10, "The docs refresh".
+"""
+
+[[steps]]
+id = "docs-checks"
+title = "10 Strict docs build and tests with tags required, then push"
+needs = ["upgrade-note", "changelog", "docs-refresh"]
+description = """
+Run, one after the other, never beside a suite (the build took 67 to 363 s):
+  uv run --group docs properdocs build --strict -f mkdocs.yml
+  JUST_DNA_REQUIRE_TAGS=1 nice -n 18 uv run pytest schema/tests -n 4
+Done when: both exit 0 on the commit that is pushed; the close reason gives that commit's full id. (not run for this file)
+Source: the page, step 10 (the strict build and the link tests).
+"""
+
+[[steps]]
+id = "ci"
+title = "11 CI is green on main with the docs refresh in it"
+needs = ["docs-checks"]
+description = """
+Nobody holds a push for this: a newer push cancels a run, and a later green run answers the same question.
+Run: gh run list --branch main --workflow ci.yml --status success --limit 5 --json headSha,databaseId,createdAt
+Then, with PUSHED the commit from the step before and HEADSHA the newest one listed (git fetch first):
+  git merge-base --is-ancestor PUSHED HEADSHA
+Done when: that exits 0; the close reason gives the run's id and HEADSHA. Exit 1: no green run holds the refresh yet, wait for
+the next. Any other exit is unknown, never green. A cancelled run is not green. (ran on 0.11.0's tag commit)
+Source: the page, step 10, "Around them".
+"""
+
+[[steps]]
+id = "tell"
+title = "12 Tell the pm and announce {{version}}"
+needs = ["release"]
+description = """
+One message to the pm and the announcement, each with the release's link.
+Done when: the close reason holds both message ids.
+Source: the page, step 10, "Around them".
+"""
+
+[[steps]]
+id = "close-out"
+title = "13 Desk items marked, worktrees of the cut unlocked, notes at the present"
+needs = ["release", "ci", "tell"]
+description = """
+Post **Taken:** on each desk question about this release; unlock the cut's worktrees once nothing needs {{dists}}; rewrite
+"In flight" in docs/seats/LEAD_NOTES.md; then start what waited for the publish.
+Done when: git worktree list shows the cut's worktrees unlocked, and the notes no longer say "after the publish" for {{version}}. (not run)
+Source: the page, step 10, "Around them".
+"""

@@ -1,7 +1,7 @@
-"""A CLI's rendered output carries no escape codes and no wrapped phrase, so a test can match prose.
+"""CLI tests can match flag names in plain output and wrapped phrases through `cli_text()`.
 
-**RM233.** This is the guard over the root `conftest.py`, which pins `TERM=dumb`/`COLUMNS` for the
-suite. Without it that file is an unexplained two-line side effect that a later cleanup deletes, and the
+**RM233.** This is the guard over the root `conftest.py`, which pins `TERM=dumb` for the
+suite. Without it the colour pin is an unexplained side effect that a later cleanup deletes, and the
 failure returns as a red `main` on a green local run — which is exactly how it was found.
 
 It asserts the property rather than the mechanism: that the text a CLI test matches against is plain.
@@ -10,13 +10,29 @@ renders `--use` as three ANSI spans and the first assertion here fails.
 """
 
 import re
+from collections.abc import Callable
+from pathlib import Path
 
+import pytest
 from just_dna_enricher.cli import app
-from typer.testing import CliRunner
+from just_dna_enricher.verification import examples
+from typer import rich_utils
+from typer.testing import CliRunner, Result
 
 #: A CSI escape sequence — what rich emits to colour a span, and what makes `'--use' in output` false
 #: for a flag that is right there in the text.
 _ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+#: The width the tests below are drawn at, whatever the terminal that runs them.
+_BOX_WIDTH = 80
+
+
+@pytest.fixture
+def box_width(monkeypatch: pytest.MonkeyPatch) -> int:
+    """Pin the width rich draws at (RM312). `MAX_WIDTH` outranks `COLUMNS`, and typer fills it from
+    `TERMINAL_WIDTH` at import, so this one pin covers both; it raises if typer renames the constant."""
+    monkeypatch.setattr(rich_utils, "MAX_WIDTH", _BOX_WIDTH)
+    return _BOX_WIDTH
 
 
 def test_cli_help_output_carries_no_escape_codes() -> None:
@@ -25,29 +41,36 @@ def test_cli_help_output_carries_no_escape_codes() -> None:
     found = _ANSI.findall(result.output)
     assert not found, (
         "rendered CLI output carries ANSI escapes, so any assertion over a phrase in it is a lottery — "
-        f"the root conftest.py's TERM/COLUMNS pin has stopped working. First few: {found[:5]}"
+        f"the root conftest.py's TERM=dumb pin has stopped working ({len(found)} escapes: {examples(found)!r})"
     )
 
 
+@pytest.mark.usefixtures("box_width")
 def test_a_flag_name_survives_rendering_whole() -> None:
-    """The precise thing that broke: rich styles `-` and `-use` as separate spans."""
+    """The precise thing that broke: rich styles `-` and `-use` as separate spans.
+
+    Drawn at a pinned width, since a 40-column terminal abbreviates `--strict` to `--stri…`."""
     result = CliRunner().invoke(app, ["check-identifiers", "--help"])
     assert "--use" in result.output, "a flag the command declares is unfindable in its own --help"
     assert "--strict" in result.output
 
 
-def test_a_wrapped_diagnostic_is_matchable_through_cli_text(tmp_path, cli_text) -> None:
-    """The second half of RM233: a phrase longer than the box, matchable only after normalizing.
+def test_a_wrapped_diagnostic_is_matchable_through_cli_text(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, box_width: int, cli_text: Callable[[Result], str]
+) -> None:
+    """The second half of RM233 exercises a phrase split by the error box.
 
     `--source acmg=<missing file>` is refused before anything downloads, and the wording is the part an
-    operator acts on (`@warning-text-is-api`). Typer's box is drawn at a width `CliRunner` pins itself,
-    so the sentence is broken across lines with `│` and padding in the middle — the raw assertion
-    below is the one that went red on CI, and it fails **locally too**, which is the useful part: this
-    half was never environment-dependent, it was only ever hidden by a shorter phrase.
+    operator acts on (`@warning-text-is-api`). The missing name sets the phrase's position in the
+    sentence. At 76 characters in an 80-column box, rich splits the phrase with `│` and padding.
+    Pin both inputs to reproduce the raw match that went red on CI wherever pytest runs.
     """
-    missing = tmp_path / "nope.xls"
+    monkeypatch.chdir(tmp_path)
+    missing = "x" * 76
     result = CliRunner().invoke(app, ["cache", "rebuild", "--source", f"acmg={missing}"])
     assert result.exit_code != 0
+    widest = max(map(len, result.output.splitlines()))
+    assert widest == box_width, "the Typer error-box width pin stopped working"
 
     assert "nothing will fetch it" in cli_text(result)
     # And the raw output does NOT contain it, which is why the helper has to exist rather than being a

@@ -48,6 +48,7 @@ from just_dna_format.spec import VariantRow
 from just_dna_enricher.civic_build import CIVIC_PARQUET
 from just_dna_enricher.clinical import comparison_plan
 from just_dna_enricher.lane_io import LaneInspectionError, inspected_release, is_directory, readable_file
+from just_dna_enricher.sequences import _event_spellings, _WindowReader
 
 logger = logging.getLogger(__name__)
 
@@ -160,6 +161,14 @@ class RefutationComparison:
     #: The basis the snapshot was built on, from its own `release.json`. `None` when unreadable —
     #: which is worth saying, because a finding count means nothing without it.
     status_basis: str | None = None
+    #: Rows with at least one unanswered ALT whose indel window was incomplete.
+    not_fully_asked: int = 0
+    not_fully_asked_reasons: list[tuple[str, str]] = field(default_factory=list)
+
+    @property
+    def not_fully_asked_keys(self) -> list[str]:
+        """Module keys of rows whose question could only be put at the recorded spelling and missed."""
+        return [key for key, _ in self.not_fully_asked_reasons]
 
 
 def _snapshot_release_basis(reference: Path) -> str | None:
@@ -214,6 +223,7 @@ def compare_refutations(
     resolution_rows: Sequence[ResolutionRow],
     *,
     reference: Path | None,
+    read_window: _WindowReader | None = None,
 ) -> RefutationComparison | None:
     """Authored directions against the refutations CIViC publishes. `None` when nothing was compared.
 
@@ -257,23 +267,36 @@ def compare_refutations(
         if chrom and start is not None and ref and alt:
             by_target.setdefault((str(chrom), int(start), str(ref), str(alt)), []).append(row)
 
-    plan, _wanted, _no_alt = comparison_plan(
+    plan, wanted, _no_alt = comparison_plan(
         list(variants), list(resolution_rows), authored=lambda variant: variant.direction
     )
     comparison = RefutationComparison(status_basis=basis)
     # Keyed by the refuting evidence ids so one statement about a combination genotype stays one
     # finding. Insertion-ordered, so findings come out in the module's own row order (Principle 7).
     grouped: dict[tuple[str, tuple[str, ...]], list[tuple[RefutedSubject, list[dict]]]] = {}
+    queries = {target: _event_spellings(target, read_window) for target in wanted}
     for entry in plan:
-        matched = [row for target in entry.targets for row in by_target.get(target, [])]
+        matched: list[dict] = []
+        reasons: set[str] = set()
+        for target in entry.targets:
+            keys, reason = queries[target]
+            for key in keys:
+                matched.extend(by_target.get(key, []))
+            if reason and target not in by_target:
+                reasons.add(reason)
+        if reasons:
+            comparison.not_fully_asked_reasons.append((entry.subject[0], " and ".join(sorted(reasons))))
         if not matched:
-            comparison.unmatched += 1
+            comparison.unmatched += int(not reasons)
             continue
         comparison.subjects += 1
         refuting = [row for row in matched if row.get("evidence_direction_raw") == CIVIC_REFUTES]
         if not refuting:
             continue
         supporting = [row for row in matched if row.get("direction")]
+        if reasons and not supporting:
+            # An unasked ALT may hold the supporting item this finding would say is absent.
+            continue
         code = REFUTATION_BESIDE_CLAIM if supporting else REFUTATION_WITHOUT_CLAIM
         first = matched[0]
         subject = RefutedSubject(
@@ -309,4 +332,5 @@ def compare_refutations(
                 status_basis=basis,
             )
         )
+    comparison.not_fully_asked = len(comparison.not_fully_asked_reasons)
     return comparison

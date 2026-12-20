@@ -585,8 +585,8 @@ thing, and it only works while the description is complete.
 `chrom?`, `start? (ge=0)`, `ref?`, `alts?` (needs rsid **or** chrom+start), plus the frozen `variant_key`.
 Annotation: `weight?`, `negatives?`, `priority?`, `gene?`, `phenotype?`, `category?`,
 `clinvar?/pathogenic?/benign?` (tri-state bool). 0.3 axes: `direction?`, `stat_significance?`,
-`effect_size?`, `effect_measure?`, `effect_allele?`, `flags?` (open list; reserved
-`conditional|phased|pleiotropic`), `trait_efo_id?`, `clin_sig?`. 0.4 axes: `requires_callable?`,
+`effect_size?`, `effect_measure?`, `effect_allele?`, `flags?` (open list, reserved names
+`conditional|phased|pleiotropic` with no behaviour today), `trait_efo_id?`, `clin_sig?`. 0.4 axes: `requires_callable?`,
 `acmg_sf?`, `actionability?` (`ACTIONABILITY_SEED`). 0.5: `callable_from?` — the VCF field(s) a consumer
 establishes callability from (`FORMAT/DP`, `FORMAT/GQ`, `FORMAT/FT`, or `FORMAT/DP|FORMAT/GQ`), the
 RM6 pointer half of `requires_callable`; same pointer grammar as `source_field`, validated on
