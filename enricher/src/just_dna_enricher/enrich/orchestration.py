@@ -2403,7 +2403,9 @@ def _run_enrichment(
     refutation_basis: str | None = None
     civic_ref = resolve_civic_reference(civic_cache)
     refutation = (
-        None if no_variant_checks else compare_refutations(check_variants, check_rows, reference=civic_ref)
+        None
+        if no_variant_checks
+        else compare_refutations(check_variants, check_rows, reference=civic_ref, read_window=read_window)
     )
     if no_variant_checks:
         refutation_not_checked = refutation_skip = "nothing_to_check"
@@ -2425,7 +2427,7 @@ def _run_enrichment(
         study_keys = {derive_variant_key(v.rsid, v.chrom, v.start, v.ref) for v in check_variants}
         studies = [study for study in studies if study.variant_key in study_keys]
     evidence_status = check_evidence_status_currency(
-        check_variants, check_rows, studies, reference=civic_ref, offline=offline
+        check_variants, check_rows, studies, reference=civic_ref, offline=offline, read_window=read_window
     )
     for moved in evidence_status.findings:
         # Warned in both modes, escalated in neither, and the row is left exactly as authored: CIViC
@@ -2456,6 +2458,7 @@ def _run_enrichment(
             check_rows,
             reference=clinvar_ref,
             pubmind_reference=pubmind_ref,
+            read_window=read_window,
             sources=recorded_sources,
             spec_dir=spec_dir,
             checked_at=now_utc_iso(),
@@ -3181,6 +3184,7 @@ def _run_enrichment(
                 refutation_skip=refutation_skip,
                 refutation_detail=refutation_not_checked,
                 refutation_basis=refutation_basis,
+                refutation_misses=refutation.not_fully_asked_reasons if refutation else (),
                 evidence_status=evidence_status,
                 civic_ref=civic_ref,
                 verify_rsids=verify_rsids,

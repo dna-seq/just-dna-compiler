@@ -55,7 +55,7 @@ from just_dna_enricher.pubmind import (
     lookup_pubmind_calls,
     pubmind_dataset_label,
 )
-from just_dna_enricher.sequences import left_normalize
+from just_dna_enricher.sequences import _event_spellings, _WindowReader, left_normalize
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -356,7 +356,7 @@ def comparison_plan(
     with nothing.
 
     It asks at each row's recorded spelling. `enrich()`'s ClinVar leg asks a right-shifted indel at its
-    leftmost spelling instead (RM518), through `_plan`; the CIViC legs and PubMind still ask here.
+    leftmost spelling instead (RM518), through `_plan`; the CIViC legs and PubMind expand these targets after planning.
     """
     plan, wanted, misses = _plan(variants, resolution_rows, authored=authored, spelling=None)
     return plan, wanted, sum(reason == _MISS_NO_ALT for _, reason in misses)
@@ -885,6 +885,8 @@ def concordance_notes(record: ConcordanceRecord | None) -> list[str]:
             )
         elif leg.state == "tautological":
             notes.append(str(leg.reason))
+        elif leg.reason:
+            notes.append(f"{leg.authority}: {leg.reason}")
     if record.multi_record_subjects:
         notes.append(
             f"{record.multi_record_subjects} of {record.subjects} subject(s) drew more than one "
@@ -983,12 +985,23 @@ def fold_authority_records(records: Sequence[dict]) -> tuple[str | None, str | N
     raise ValueError(f"no severity rank for any of {distinct!r}")
 
 
+def _incomplete_detail(misses: Sequence[tuple[str, str]]) -> str:
+    by_reason: dict[str, list[str]] = {}
+    for key, reason in misses:
+        by_reason.setdefault(reason, []).append(key)
+    return "; ".join(
+        f"{len(keys)} subject(s) not fully asked because {reason}: {examples(keys)}"
+        for reason, keys in by_reason.items()
+    )
+
+
 def _pubmind_calls_by_subject(
     reference: Path,
     plan: Sequence[PlannedComparison],
     wanted: list[tuple[str, int, str, str]],
     dataset: str | None,
-) -> tuple[dict[tuple[str, str], AuthorityCall], int, int] | None:
+    read_window: _WindowReader | None,
+) -> tuple[dict[tuple[str, str], AuthorityCall], int, int, str] | None:
     """PubMind's call per subject, plus the two multiplicity counts. `None` if it will not answer.
 
     `None` rather than a dict of `no_record` calls when the snapshot is unusable, for the reason
@@ -999,8 +1012,10 @@ def _pubmind_calls_by_subject(
     count is per record, so two records each reporting 2 do not make 2 the subject's evidence depth,
     and any function of the two would be an arithmetic nobody defined. Withheld, never averaged.
     """
+    queries = {target: _event_spellings(target, read_window) for target in wanted}
+    expanded = list(dict.fromkeys(key for keys, _ in queries.values() for key in keys))
     try:
-        found = lookup_pubmind_calls(reference, wanted)
+        found = lookup_pubmind_calls(reference, expanded)
     except Exception as exc:
         # The same degradation the ClinVar leg uses: a located-but-unusable snapshot must not sink an
         # enrichment the rest of the chain can still complete. Broad because duckdb publishes no
@@ -1016,33 +1031,42 @@ def _pubmind_calls_by_subject(
         return None
 
     pooled: dict[tuple[str, str], list[dict]] = {}
+    incomplete: dict[tuple[str, str], set[str]] = {}
     for entry in plan:
-        pooled.setdefault(entry.subject, []).extend(
-            record for target in entry.targets for record in found.get(target, [])
-        )
+        records = pooled.setdefault(entry.subject, [])
+        for target in entry.targets:
+            keys, reason = queries[target]
+            if reason and not found.get(target):
+                incomplete.setdefault(entry.subject, set()).add(reason)
+            for key in keys:
+                records.extend(found.get(key, []))
     calls: dict[tuple[str, str], AuthorityCall] = {}
     multi_record = 0
     contested = 0
     for subject, records in pooled.items():
-        if len(records) > 1:
+        # A PVID reached twice contributes once, unless it states two calls. Keep all raw
+        # wordings for the fold and require the copies to agree on the one record's depth.
+        identities = {(r["pvid"], r["clin_sig"]) for r in records}
+        if len(identities) > 1:
             multi_record += 1
         clin_sig, raw, internally_contested = fold_authority_records(records)
         contested += int(internally_contested)
+        depths = {r.get("confidence") for r in records}
         confidence = (
-            str(records[0]["confidence"])
-            if len(records) == 1 and records[0].get("confidence") is not None
-            else None
+            str(depths.pop()) if len(identities) == 1 and len(depths) == 1 and None not in depths else None
         )
+        status = "unchecked" if subject in incomplete else "no_record"
         calls[subject] = AuthorityCall(
             authority=PUBMIND_AUTHORITY,
-            status="recorded" if clin_sig is not None else "no_record",
+            status="recorded" if clin_sig is not None else status,
             clin_sig=clin_sig,
             clin_sig_raw=raw,
             confidence=confidence,
             confidence_unit=None if confidence is None else PUBMIND_CONFIDENCE_UNIT,
             dataset=dataset,
         )
-    return calls, multi_record, contested
+    misses = [(key, " and ".join(sorted(reasons))) for (key, _), reasons in incomplete.items()]
+    return calls, multi_record, contested, _incomplete_detail(misses)
 
 
 def clin_sig_concordance(
@@ -1056,6 +1080,7 @@ def clin_sig_concordance(
     checked_at: str | None = None,
     clinvar_comparison: ClinSigComparison | None = None,
     clinvar_unusable: bool = False,
+    read_window: _WindowReader | None = None,
 ) -> ConcordanceRecord | None:
     """The N-authority concordance record for a module, or `None` when nobody could be consulted.
 
@@ -1162,7 +1187,7 @@ def clin_sig_concordance(
             PUBMIND_AUTHORITY, "unchecked", pubmind_dataset, "no resolved allele to ask about"
         )
     else:
-        answered = _pubmind_calls_by_subject(pubmind_reference, plan, wanted, pubmind_dataset)
+        answered = _pubmind_calls_by_subject(pubmind_reference, plan, wanted, pubmind_dataset, read_window)
         if answered is None:
             outcomes[PUBMIND_AUTHORITY] = AuthorityLegOutcome(
                 PUBMIND_AUTHORITY,
@@ -1171,8 +1196,10 @@ def clin_sig_concordance(
                 "the PubMind snapshot is present and would not answer",
             )
         else:
-            pubmind_calls, multi_record_subjects, internally_contested = answered
-            outcomes[PUBMIND_AUTHORITY] = AuthorityLegOutcome(PUBMIND_AUTHORITY, "consulted", pubmind_dataset)
+            pubmind_calls, multi_record_subjects, internally_contested, detail = answered
+            outcomes[PUBMIND_AUTHORITY] = AuthorityLegOutcome(
+                PUBMIND_AUTHORITY, "consulted", pubmind_dataset, detail or None
+            )
             by_authority[PUBMIND_AUTHORITY] = pubmind_calls
 
     legs = tuple(outcomes[authority] for authority in AUTHORITY_ORDER)
