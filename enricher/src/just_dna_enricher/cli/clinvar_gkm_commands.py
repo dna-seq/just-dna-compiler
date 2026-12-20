@@ -16,6 +16,7 @@ from just_dna_enricher.clinvar_gkm import (
     parse_manifest,
 )
 from just_dna_enricher.clinvar_gkm_build import build_snapshot, download_and_build
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.locations import repro_out, resolve_clinvar_gkm_reference
 from just_dna_enricher.upload import DEFAULT_CLINVAR_GKM_REPO_ID
 
@@ -101,7 +102,11 @@ def clinvar_gkm_build_(
 
 
 def _snapshot_or_exit(snapshot: Path | None) -> Path:
-    found = snapshot or resolve_clinvar_gkm_reference()
+    try:
+        found = snapshot or resolve_clinvar_gkm_reference()
+    except LaneInspectionError as exc:
+        typer.secho(f"ClinVar-GKM snapshot could not be read: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=1) from exc
     if found is None:
         typer.secho(
             "no ClinVar-GKM snapshot found: build one with `clinvar-gkm build`, or `cache pull clinvar_gkm`",

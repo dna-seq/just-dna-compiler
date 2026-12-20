@@ -677,7 +677,7 @@ def verify_acmg_sf(
     # page that still serves v3.2. An explicit argument still wins: this fills the *unset* case.
     if snapshot_dir is None:
         try:
-            snapshot_dir = resolve_acmg_reference.inspect()
+            snapshot_dir = resolve_acmg_reference()
         except LaneInspectionError as exc:
             raise _unreachable_list(str(exc)) from exc
     if snapshot_dir is not None:

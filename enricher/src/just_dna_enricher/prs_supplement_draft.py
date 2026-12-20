@@ -259,10 +259,10 @@ def _sites(
     sites: dict[str, list[LocusSpelling] | None] = {}
     snapshot_unreachable = False
     try:
-        reference = resolve_ensembl_reference.inspect()
+        reference = resolve_ensembl_reference()
         if reference is None and not offline:
             download.ensure_snapshot()
-            reference = resolve_ensembl_reference.inspect()
+            reference = resolve_ensembl_reference()
         if reference is not None:
             candidates: dict[LocusSpelling, dict[str, list[LocusSpelling]]] = {}
             by_id, _, _ = lookup_loci_with_candidates(reference, rsids, positions, candidate_loci=candidates)
