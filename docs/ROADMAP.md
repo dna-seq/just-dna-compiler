@@ -3024,7 +3024,18 @@ corrected derivation; the gene fold not taken.** Measured on `cut/0.12` (scratch
   unparks when such a table is readable without a network in the compile path, or a consumer reports two modules
   that differ only by a gene's case.
 
-**Residuals** none yet.
+**Built (2026-12-16, on the `main` branch).** Part 2 is built for the first patch after 0.12.0.
+Full study drafts and the hints duplicate check group rows by variant and `spec.citation_key`.
+Partial study drafts use the record's own citation when matching on `pmid`. Reports retain the
+incoming spelling, and re-drafting equivalent citations preserves the authored bytes. Part 1 stays
+open for 0.13.
+
+**Residuals** Part 1's DOI and CURIE folds in `content_signature` are due in 0.13. The gene fold
+stays parked under the conditions above. For two rows of one variant citing the same work, a run
+tested pairs where both rows gave different values for `statistical_test`, age band, stratum or
+`phenotype_class`. In each case validation accepted the authored pair without `duplicate_study_citation`.
+The full draft reported `differs` and kept only the first row, and the hints lint flagged the second
+authored row as a duplicate. Filed as RM571. Reporting a repeated partial key within one batch is tracked separately by RM562.
 
 ## RM549 — two reverse-path edges where a reverse-only copy's D13 replay differs from the online run
 

@@ -53,6 +53,7 @@ from just_dna_compiler.conclusion import conclusion_genotype_mismatches
 from just_dna_compiler.draft import (
     DRAFTABLE,
     DraftError,
+    _comparison_bucket,
     authoring_requirements,
     model_for,
     natural_key,
@@ -854,13 +855,13 @@ def _check_duplicate_keys(parsed: list[BaseModel | None], report: HintReport) ->
     for index, instance in enumerate(parsed):
         if instance is None:
             continue
-        key = natural_key(instance)
-        if key is None:
+        bucket = _comparison_bucket(instance)
+        if bucket is None:
             continue
-        rows, indices = seen.setdefault(key, ([], []))
+        rows, indices = seen.setdefault(bucket, ([], []))
         first = same_row(instance, rows)
         if first is not None:
-            message = f"duplicate of row {indices[rows.index(first)]} — same key {key}"
+            message = f"duplicate of row {indices[rows.index(first)]} — same key {natural_key(instance)}"
             twin = _pseudoautosomal_pair(instance, first)
             if twin:
                 message += f"; {twin}"

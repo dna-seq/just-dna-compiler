@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-16 — RM545: study drafts recognize citation spellings and keep distinct preprints (a patch, for the first patch after 0.12.0)
+
+On one variant, a draft now recognizes a bracketed PMID and its bare digits as the same citation.
+It also recognizes a multi-PMID cell in either order. For a study with `pmid=NONE`, the DOI identifies
+the preprint. A second preprint with a different DOI is appended, and a doi.org URL for the first
+preprint leaves its authored row intact. Partial drafts matching on `pmid` and the hints duplicate
+check use the same citation rule. A full draft still reports a different conclusion as `differs`.
+
 ## 2026-12-16 — RM570: CIViC and PubMind find an indel at every anchored spelling (a patch, for the first patch after 0.12.0)
 
 This is a corrected derivation. A re-run can change `clin_sig_concordance.csv` and
