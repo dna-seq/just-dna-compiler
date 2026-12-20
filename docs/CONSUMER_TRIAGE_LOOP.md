@@ -895,3 +895,24 @@ carrying into the next run is above, in the algorithm — Step 0 exists because 
 - **Answering an item is not finishing it.** RM43, RM44, RM45 and RM46 are open with S9, S13, S8 and S10
   as their motivating cases. `RM_TOC.md` is the index for that half — this file's history is the record
   of what a consumer was *told*.
+
+## 8. Integration of the latest feature minor (D24)
+
+An odd (fix) minor cuts only once just-dna-registry, just-module-creator and just-dna-lite have each integrated the
+latest even (feature) minor, and each minor-sized defect they reported while doing so is built into it
+([DECISIONS.md D24](DECISIONS.md), [RELEASE_CYCLE.md](RELEASE_CYCLE.md)). This table is the per-consumer record the lead
+reads before such a cut, kept by the correspondence seat.
+
+**Integrated** means the consumer's default branch on its remote locks all three of our packages at that minor. A
+branch in progress is not integrated. Read the lock from the remote, never from a clone on this machine, and date the
+read. An `Sn` counts here when its reporter says it came from the integration. The size column is ours: patch-sized
+items ship as patches on `main` and do not hold the cut, and minor-sized ones are built into the fix minor before it
+cuts.
+
+### 0.12.0, gating the 0.13 cut
+
+| Consumer | Integrated 0.12.0? (read from its remote) | `Sn` from the integration | Size, and where it is |
+|---|---|---|---|
+| just-module-creator | **no**, as of 2026-12-20 21:20 UTC: `main` 64f152b locks 0.11.0, and adoption is in progress on `build/adopt-0.12` | S224, S225, S226 | S224 → RM610, minor; S225 → RM611, minor; S226 → RM612, a patch (`cache verify` skips `.env`) with a minor half (a public lane-dir lookup) |
+| just-dna-registry | **no**, as of 2026-12-20 21:20 UTC: `main` dd4e1b0 locks 0.11.0 | none yet | |
+| just-dna-lite | **no**, as of 2026-12-20 21:20 UTC: `main` f142eb2 locks 0.11.0 | none yet | |
