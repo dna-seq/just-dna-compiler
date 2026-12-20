@@ -80,9 +80,11 @@ from just_dna_format.vrs import normalize_chrom, sole_build_naming_contig
 # authored models). `VALID_DIRECTIONS`/`VALID_SIGNIFICANCE`/`VALID_CLIN_SIG` (and `ALLELE_PATTERN`)
 # are re-exported here for backward compatibility. Spec-only vocabularies stay below.
 VALID_STATES: frozenset[str] = frozenset({"risk", "protective", "neutral", "significant", "alt", "ref"})
-# `flags` is an OPEN list. These are the reserved tags the tooling acts on; any other tag is
-# accepted and surfaced as INFO (not a warning) by the compiler. Never put direction / clinical
-# / consequence / drug words here — those have (or get) typed columns.
+# `flags` is an open, multi-valued list of labels for the reader. These names are reserved so a
+# later release can give them meaning. No tier gives them special behaviour today, and the compiler
+# accepts any other tag and lists it as INFO. The `phased` column in weights.parquet comes from a
+# `|` in `genotype`, never from the tag. Never put direction / clinical / consequence / drug words
+# here — those have (or get) typed columns.
 RESERVED_FLAGS: frozenset[str] = frozenset({"conditional", "phased", "pleiotropic"})
 # A PMID is a run of digits. Real sources present them bare (`9545397`), bracketed/prefixed
 # (`[PMID: 9545397]`), or as a `;`-joined list (`PMID 17478681; PMID: 30278588`). We accept any
@@ -863,8 +865,10 @@ class VariantRow(ConclusionRegisters):
         default=None,
         json_schema_extra={**vocabulary("reserved_flags", RESERVED_FLAGS, closed=False), **since("0.3.0")},
         description=(
-            "Open, multi-valued tag list (CSV: comma/semicolon/pipe-separated). Reserved tags the "
-            "tooling acts on: conditional|phased|pleiotropic; other tags are allowed (surfaced as INFO)."
+            "Open, multi-valued tag list (CSV: comma/semicolon/pipe-separated). "
+            f"The names {', '.join(sorted(RESERVED_FLAGS))} are reserved for a later release "
+            "and carry no special behaviour in any tier today. Each tag is a label for the reader, "
+            "and any other tag is allowed and listed in a compiler INFO note."
         ),
     )
     trait_efo_id: str | None = Field(

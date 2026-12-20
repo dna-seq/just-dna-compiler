@@ -41,6 +41,24 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-16 — the query-shape timing test no longer fails on one stall of a shared runner (tests only)
+
+`test_clin_sig_lookup_beats_the_or_chain_by_an_order_of_magnitude` timed the joined lookup once, and a stall on a
+GitHub runner failed it on a commit that changed only documents. It now takes the best of three. A lookup that is
+quadratic again is slow on all three, so the guard still catches it.
+
+## 2026-12-16 — RM321: the flags description explains what reserving a tag means (a patch, for the first patch after 0.12.0)
+
+`describe_table` and the `variants.csv` reference now describe the reserved flags as labels whose names
+are held for future use. Authors can use other labels too. The compiler lists those in its INFO note.
+The `phased` column in `weights.parquet` records the separator in the authored genotype.
+
+## 2026-12-16 — RM312: the CLI test reproduces a wrapped diagnostic at any terminal width (a patch, for the first patch after 0.12.0)
+
+The test supplies a 76-character relative filename and checks the rendered error box is 80 columns
+wide. That places a line break inside “nothing will fetch it” wherever pytest creates its temporary
+directory, so the assertion exercises the phrase that `cli_text()` must put back together.
+
 ## 2026-12-16 — RM344: an Ensembl cache serves parquet when DuckDB cannot open its database (a patch, for the first patch after 0.12.0)
 
 An Ensembl cache directory can now answer from its parquet snapshot when DuckDB raises `IOException`
