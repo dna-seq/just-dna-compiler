@@ -4200,6 +4200,156 @@ or the check is not entered when inspection failed (the warning already said it)
 in the same shape if it reaches that state. A test over an unreadable lane (`test_unreadable_lane.py`'s fixtures)
 asserts the not-provisioned line is absent there and still present when nothing is provisioned.
 
+## RM592 — the reference-allele record leaves a resolved row with no `ref` out of every count, so "compared" and "could not compare" read the same
+
+**Severity** medium · **Status** open — **a patch, proposed** (S221, just-module-creator's liaison, 2026-12-20; the `detail` sentence. A typed counter is a minor, below) · **Owner** enricher (`sequences.verify_reference_alleles`, `enrich/verification_records.py`) · *related* RM593, RM594, RM595 (the same report, by tier), RM340, `@vrs-coverage`, `@tautology-zero`
+
+**The defect.** `sequences.verify_reference_alleles` (`sequences.py` 945) skips any row with no `chrom`, `start` or `ref`, and
+the `reference_allele` record it feeds counts only the rows it compared. The record already names one population outside
+its denominator, the rows whose reference read failed (`verification_records.py` 184); a resolved row that carries no `ref`
+is in no count and no sentence. The reporter's CYP2C9 module: 131 resolved rows, `reference_allele` `subjects: 121,
+findings: 0, skipped: null`, and ten rows nothing mentions.
+
+**Reproduced** on `main` d996bf70 (0.12.0's code; 0.11.0 is the newest on PyPI), 2026-12-20: `draft --gene CYP2C9 --offline`
+from this machine's CPIC snapshot (built 2026-09-02), then `enrich --offline`, gives the reporter's ten rows exactly: four
+`source=authored` with no rsID, six `source=cache` with an rsID. The offline run does not run the reference check (no
+local FASTA), so the record's counts above are the reporter's; the skip is read in the code.
+
+**The split S127 asked for does not sort these ten.** All ten are coordinate-only rows the CPIC drafter wrote with a position
+and a defining allele and no `ref`. The six with an rsID got it from the position back-fill (`resolver.py` 322: "Fill the
+rsid; the frozen variant_key stays the coordinate"), which takes the rsID only. This machine's Ensembl lane
+(ensembl-variation 2026_07_13, read 2026-12-20) holds a REF at all six positions (rs2031306438 T, rs2493007059 TTGG,
+rs1589405327 G, rs2492591664 A, rs2032054912 A, rs147665916 G). So a newer lane cures none of them: the reason is one,
+"this row states no reference base", and that is what the record should say. Where the base could come from is RM595.
+
+**The repair.** The `reference_allele` record's `detail` says how many resolved rows carry no reference base and were not
+compared, and names them by variant key, beside the existing unread sentence. A
+run where every row lacks a base must not read as `findings: 0` over a clean comparison (`@tautology-zero`): the sentence
+says nothing was compared. Message text only, under `@warning-text-is-api`, the existing phrases kept: a patch, as RM340 was.
+
+**A typed counter is a minor.** A field on the `reference_allele` record (a count, `None` when the check did not run) is a
+new field on an `extra="forbid"` model, so an old reader refuses the record: a minor with its row in that release's
+INTEGRATION § 1. The `detail` sentence does not wait for it.
+
+**Not taken, and not reopened.** RM340's refusals stand: no new `status` member, no second `source` value. A count in the
+attestation is a different repair from either.
+
+**Tests.** A module with one coordinate-only row and no `ref`, run through `verify_reference_alleles` with a local sequence:
+the record names the row and the count; a module whose rows all lack `ref` says nothing was compared. Red on the old code.
+
+## RM593 — a `haplotypes.csv` site that compiles with a null `ref` is named nowhere, though every haplotype not listing it loses the base S118's rule reads
+
+**Severity** medium · **Status** open — **a minor, proposed** (S221, just-module-creator's liaison, 2026-12-20; a new warning code) · **Owner** compiler (`resolution.resolve_positional_rows`, the haplotype checks in `compiler/table_checks.py`) · *related* RM592, RM594, RM595 (the same report, by tier), RM375, `@the-signal-may-already-be-firing-with-the-wrong-words`, `@ploidy-behind-resolution`, `@no-rerun-with-counts`, `@warning-code-names-the-finding`
+
+**The rule it costs.** TABLES.md § `haplotypes.csv` (S118): a haplotype carries the reference at every site of its gene it
+does not list. Where the compiled row's `ref` is null, a reader taking the base from the artifact has nothing to give, so
+every haplotype not listing that site cannot be placed. The compiler's own phase-ambiguity check needs no base (its
+docstring, `table_checks.py` 185: only that "unmentioned" means one thing), and a caller reading REF from a VCF has its
+own, so the loss is a reader's who takes the base from the artifact. What is wrong for everyone is the silence: the
+artifact carries `ref` on most sites and null on some, and nothing says which.
+
+**Reproduced** on `main` d996bf70 (0.12.0's code), 2026-12-20, offline: `draft --gene CYP2C9` from this machine's CPIC
+snapshot, `enrich --offline`, `compile --strict`. Green. `haplotypes.parquet` has 88 CYP2C9 sites, **12 with a null `ref`**,
+the reporter's twelve; by the reporter's stat 1 of 2,850 distinct pairs is placeable (`*1/*1`, CPIC's reference row, which
+lists every site). The twelve end null three ways, and each needs its own sentence:
+
+1. **Ten: the resolution row has no base** (RM592's rows). The VRS coverage line fires (`10 allele(s): no ALT recorded`)
+   but names no site, no haplotype and not `ref`: the signal is already firing with the wrong words.
+2. **rs9332131: several loci, both coordinate cells authored, and nothing said.** `resolve_positional_rows` (`resolution.py`
+   497) leaves a row whose rsID meets more than one hosting locus. It counts it (`unplaced_ambiguous`, the existing
+   *"have no chrom+start … at more than one locus"* sentence) only when the row lacks `chrom` or `start`; a row authoring both
+   takes a bare `continue`, with no count and `ref` left null. In the CYP2C9 run, enrich keeps both loci of rs9332131
+   (94949281 `G>GA` and `GA>G`, hosting undecided) and the compile says nothing of it. Isolated on the reference example
+   `cyp2c19_star_alleles`: `chrom` authored on every `haplotypes.csv` row and a second locus for rs12769205 five bases on,
+   strict green, the three rows at 94775367 compile with a null `ref`, and no line names them (6 of 595 pairs placeable).
+3. **rs1304490498: the enricher recorded the spelling `undecided`.** The existing sentence fires (*"left exactly as
+   authored"*) and names the row; it does not say that the site's base is now missing for every other haplotype.
+
+**The repair.** One finding over `haplotypes.csv` after the positional fill (its input exists only then,
+`@ploidy-behind-resolution`): per gene, the sites with a null `ref` that some haplotype of that gene does not list, and how
+many haplotypes that leaves without a base there, grouped by the three reasons above, never one line per row. It embeds
+counts, so it is emitted once and deduped where the pre-flight also runs (`@no-rerun-with-counts`). It warns in both modes,
+as the VRS coverage line does (`@vrs-coverage`): the rows contradict nothing, and `strict` means reproducible. A gene where every haplotype
+lists every null site is silent.
+
+**Why a new code, and so a minor.** Case 2 cannot ride the existing unplaced sentence: it is the detail of a sentence whose phrase
+*"have no chrom+start"* a consumer pins (`positional.UNJOINABLE_PHRASE`, just-dna-registry's facet), and these rows have both. Case 1's VRS
+line is about identity, a different remediation (`@warning-code-names-the-finding`). A new warning code is a new closed
+member, an old-reader break listed in that release's INTEGRATION § 1.
+
+**Not this item.** RM375's respelled fill (`_SPELLING_FREE`, rsid and chrom only) also leaves `ref` null on purpose, and
+correctly: the locus's base belongs to another spelling. It falls under the same finding when it strands a site; the
+fill itself is not reopened.
+
+**Tests.** Both probes above as fixtures: the finding names each null site and its count of unlisting haplotypes, grouped by
+reason; the reference example unmodified stays silent. Red on the old code.
+
+## RM594 — the manifest does not say how many of a gene's diplotypes the artifact alone can place
+
+**Severity** low · **Status** open — **a minor, proposed** (S221, just-module-creator's liaison, 2026-12-20; a new manifest field) · **Owner** compiler (manifest stats) · *related* RM593 (the warning this counts beside), RM592, RM595, `@vrs-coverage`, `@dont-discard-computed`
+
+**The ask.** The reporter's stronger form: per gene, the distinct diplotype pairs whose two haplotypes are both placeable
+with the `ref` the artifact carries, under S118's rule (a haplotype carries the reference at every site of its gene it
+does not list). Their 20-line reading over `haplotypes.parquet` and `diplotypes.parquet` is in S221. On `main` d996bf70,
+the reporter's CYP2C9 case reproduced from this machine's CPIC snapshot gives 1 of 2,850; the reference example
+`cyp2c19_star_alleles` gives 595 of 595, and 6 of 595 or 1 of 595 with one site stranded (RM593's probes).
+
+**Why it is the compiler's.** The rule is the format's (TABLES.md § `haplotypes.csv`), so the count belongs beside it
+rather than in each consumer's copy of the arithmetic (`@dont-discard-computed`). It reads only the compiled tables: no
+reference, no network, a property of the module.
+
+**Its shape.** Two counts per gene, never a ratio or a boolean, as `vrs_alleles` / `vrs_alleles_identified` are
+(`@vrs-coverage`): the distinct pairs, and the pairs placeable from the artifact alone. Its words must say "from the
+artifact alone": a caller reading REF from a VCF can place more, and the compiler's own phase-ambiguity check needs no
+base at all.
+
+**Legality.** A new optional manifest field: a minor, with its row in that release's INTEGRATION § 1 where the model it
+lands on is `extra="forbid"`.
+
+**Tests.** The CYP2C9 and CYP2C19 probes as fixtures, the expected counts computed in the test from the parquets, never
+read off this entry; a module with no `diplotypes.csv` carries no field.
+
+## RM595 — a CPIC-drafted haplotype site carries no `ref`, though CPIC states the base on its reference allele's row
+
+**Severity** medium · **Status** open — **a patch, proposed** (S221, just-module-creator's liaison, 2026-12-20; candidate 3, a drafter change. which candidate is the pm's, four below) · **Owner** enricher (`pgx_draft`) · *related* RM592, RM593, RM594 (the same report, by tier), `@hint-redundancy-bearing`, `@identity-whole-or-none`, `@draft-appends`, `@tautology-zero`
+
+**The question, the reporter's.** For a coordinate-only single-base site the reference base is a fact of the assembly the
+run already reads (seqrepo): is filling `ref` from it in scope? Their author does not want invented bases.
+
+**What is there.** On `main` d996bf70, the CYP2C9 module drafted from this machine's CPIC snapshot carries no `ref` on any
+`haplotypes.csv` row (the drafter writes `rsid`, `chrom`, `start`, `allele`). Ten sites get no base downstream either
+(RM592). But the module already states each base once: CPIC's reference allele, drafted as `*1`, lists every site with
+the reference nucleotide (`*1,,10,94938719,T`, where `*80` writes `G` and Ensembl's lane has `T>C`). The format does not
+read it, and should not: that `*1` carries the reference is CPIC's convention, and TABLES.md says the `*1` exemption infers
+no definition.
+
+**The candidates.**
+
+1. **The enricher fills `resolution.csv`'s `ref` from the reference sequence.** Refused by `@hint-redundancy-bearing`,
+   which names this pair: `verify_reference_alleles` would then compare the sequence with itself, and a row would move
+   from honestly unchecked to apparently checked (`@tautology-zero`). The row's `variant_key` was minted without `ref`
+   and is frozen, so the row would also carry a base its key does not. For a site with no ALT the event's length is
+   unknown, as the reporter says.
+2. **The position back-fill takes the lane's REF with the rsID** (six of the ten). The same tautology, since Ensembl's REF
+   is the reference base, and the same frozen key; it reaches only rows the lane names.
+3. **The CPIC drafter writes the base CPIC states on its reference allele's row into `haplotypes.csv` `ref`.** A source's
+   statement, so `verify_reference_alleles` compares two independent things and a wrong one is caught. Drawbacks: it changes
+   what a draft writes into an authored file, and drafting appends and never mutates (`@draft-appends`), so a module drafted
+   before it keeps its null until its author re-drafts the rows; a new draft's coordinate-only key would gain the base
+   (`chrom:start` to `chrom:start:ref`, by `derive_variant_key`'s order), so an old draft and a new one of one gene name the site differently; it reaches
+   CPIC drafts only; and a multi-base reference (`DEL…` sites) needs the anchor the drafter already reads for spelling,
+   withheld offline as today.
+4. **Nothing is filled; RM592 to RM594 make the gap visible**, and the author fills `ref` by hand from CPIC. Drawback: every
+   CPIC module repeats the hand step, and the reporter's ten-of-twelve shape stays the default output of a draft.
+
+**Proposed: 3, with RM592 and RM593 whichever is taken.** It answers the reporter's "not invented" with the source's own
+base rather than the assembly's, and keeps the reference check a check. It adds, removes and retypes nothing in the schema
+(`HaplotypeRow.ref` exists since 0.4.0), so a patch; the pm sizes it and picks among the four.
+
+**Tests.** A drafted CYP2C9 `haplotypes.csv` carries `ref` at every site where CPIC's reference row states a single base,
+equal to that row's allele; offline, a `DEL…` site is withheld as today; `verify_reference_alleles` over a drafted row whose
+`ref` is altered reports the finding. Red on the old code.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
