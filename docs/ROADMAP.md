@@ -3010,6 +3010,12 @@ before ranking and the PMID check, as `unjudged_links` documents; the count is u
 wrote a row is declined: one number, stated where it was taken, is enough, and the field and the sentence then agree. The
 greppable phrase `kept unjudged` stays.
 
+**Built (2026-12-20, on the `main` branch).** The “kept unjudged” warning now puts the count
+at the role filter, before ranking and the PMID check. It still reports `unjudged_links`. There is
+no second count of rows written.
+
+**Residuals** none
+
 ## RM587 — formalize Hart et al. 2013's eight-SNP rule-based predictor as a module, in place of the HIrisPlex-S skin model
 
 **Severity** low · **Status** open — **a minor, the even minor after 0.12**, decided (the person, 2026-12-19, D21; sized by the pm 2026-12-20) · **Owner** pm (scope), then
@@ -3116,6 +3122,15 @@ the record names the row and the count; a module whose rows all lack `ref` says 
 even minor after 0.12, beside RM594, so the two new fields on `extra="forbid"` models share one INTEGRATION § 1 row set. It
 is new reporting surface, not a repair: the sentence already repairs the silence.
 
+**Built (2026-12-20, on the `main` branch).** The `reference_allele` detail counts resolved
+rows without a reference base and gives examples by variant key alongside any failed reads.
+Symbolic claims stay outside that count. With no stated base to compare the record says
+`nothing_to_check`, so a reader cannot mistake it for a clean run. Only the internal `RefCheck`
+carries the keys and count. The record schema is unchanged.
+
+**Residuals** RM592's own second half, the typed counter on the `reference_allele` record, stays open in this entry
+for the even minor after 0.12.
+
 ## RM593 — a `haplotypes.csv` site that compiles with a null `ref` is named nowhere, though every haplotype not listing it loses the base S118's rule reads
 
 **Severity** medium · **Status** open — **a minor, 0.13, decided** (S221, just-module-creator's liaison, 2026-12-20; a new warning code; sized by the pm 2026-12-20) · **Owner** compiler (`resolution.resolve_positional_rows`, the haplotype checks in `compiler/table_checks.py`) · *related* RM592, RM594, RM595 (the same report, by tier), RM375, `@the-signal-may-already-be-firing-with-the-wrong-words`, `@ploidy-behind-resolution`, `@no-rerun-with-counts`, `@warning-code-names-the-finding`
@@ -3205,7 +3220,7 @@ run already reads (seqrepo): is filling `ref` from it in scope? Their author doe
 `haplotypes.csv` row (the drafter writes `rsid`, `chrom`, `start`, `allele`). Ten sites get no base downstream either
 (RM592). But the module already states each base once: CPIC's reference allele, drafted as `*1`, lists every site with
 the reference nucleotide (`*1,,10,94938719,T`, where `*80` writes `G` and Ensembl's lane has `T>C`). The format does not
-read it, and should not: that `*1` carries the reference is CPIC's convention, and TABLES.md says the `*1` exemption infers
+read it, and should not: here CPIC uses `*1` for CYP2C9's reference, and TABLES.md says the `*1` exemption infers
 no definition.
 
 **The candidates.**
@@ -3242,6 +3257,17 @@ refused by rules already in force (`@hint-redundancy-bearing`, `@tautology-zero`
 re-drafts on purpose and which moves `content_signature` anyway. Under 4, every CPIC draft keeps shipping the
 ten-of-twelve shape. The CHANGELOG line says that a new draft's coordinate-only keys now carry the base. RM593 still covers
 the modules drafted before this patch.
+
+**Built (2026-12-20, on the `main` branch).** Candidate 3 uses the only allele that states a
+value at every site in CPIC's definitions for the gene, before `--allele` filters the rows. This
+selects `*38` for CYP2C19 and `B (reference)` for G6PD. If no allele qualifies or several do, the
+drafter leaves `ref` empty for the gene and warns once with the reason. Otherwise it copies a
+single unambiguous A, C, G or T to new single-base rows at that site, even offline. New
+coordinate-only keys include the base. Appending leaves older rows and their keys alone.
+Notation spelling, the resolver and the position back-fill are unchanged.
+
+**Residuals** RM596 (the phase check's docstring, corrected in its build), RM603 (the `--allele` filter keeps `*1` by
+name, which for CYP2C19 keeps a variant allele and drops the reference row `*38`).
 
 ## RM596 — the phase-ambiguity check reads only an authored `ref`, so on a CPIC draft it misses CYP2C9's `*1/*71` against `*10/*12`
 

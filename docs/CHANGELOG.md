@@ -41,6 +41,22 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-20 — RM585, RM592 and RM595: ClinVar counts links at the role filter, reference checks name missing bases and CPIC drafts supply them (a patch, for the first patch after 0.12.0)
+
+ClinVar's “kept unjudged” warning now says where it counted the links. They passed the role
+filter, but ranking and the PMID check can still leave them out of `studies.csv`.
+
+The `reference_allele` record gives the number of resolved rows with no `ref` and examples of
+their variant keys. They were never compared. When all lack a base, the check says
+`nothing_to_check` instead of reporting a clean comparison.
+
+CPIC drafts look for the one allele that states a value at every site in the gene before
+applying `--allele`. For CYP2C19 that is `*38`. If none qualifies or several do, the draft
+leaves `ref` empty for the gene and warns once with the reason. Otherwise it copies each
+unambiguous single A, C, G or T from that allele into `haplotypes.csv` on new single-base
+rows at the same site, even offline. New coordinate-only keys include that base. Appending
+leaves older rows alone, so authors need to re-draft those rows to pick up the base.
+
 ## 2026-12-16 — RM571: study drafts keep distinct analyses of one paper (a patch, for 0.12)
 
 A full study draft now keeps both analyses of a variant in one paper when the compiler distinguishes
