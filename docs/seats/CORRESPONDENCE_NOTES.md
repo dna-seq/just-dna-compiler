@@ -33,7 +33,7 @@ Open, in order:
    652014215; module-creator 653029754 in thread 652046553): **RM580, RM581, RM582 are patches on `main`, built together**
    (one reader, one leg), each a declared corrected derivation; RM580 takes candidate 2 (one finding keyed on (allele,
    value), the `strict` exception on `@clinsig-never-escalates`'s ground, PharmVar's DPYD leg unread). **This seat builds
-   them once 0.12.0 is on PyPI.** **Built 2026-12-20 unattended: faad81e4 on `build/rm580-582`** (`.worktrees/rm580-582`, locked,
+   them once 0.12.0 is on PyPI.** **Built 2026-12-20 unattended: faad81e4, f44205df, 9480b645 on `build/rm580-582`, full suite green at 9480b645 (10482 passed, 157 skipped); the cut owes three `DERIVATION_RECORDS` entries; 9480b645 also documents `patches-after-0.12`'s `drafted_copies_note`** (`.worktrees/rm580-582`, locked,
    over `patches-after-0.12` with `origin/main` merged in, since 5977b8ef there edits `pgx.py`; not pushed; in
    `patches/unpushed-2026-12-20.bundle` and `patches/rm580-582-faad81e4.patch` on the backup branch). The three RM entries
    carry a Built paragraph; the changelog entry declares the three corrected derivations. It lands after
