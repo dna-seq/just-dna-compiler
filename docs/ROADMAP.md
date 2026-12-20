@@ -3630,16 +3630,18 @@ code, a timeout on any subject discards the subjects already fetched, since noth
 **Tests.** A stub transport whose page outlasts the timeout once: the subject is answered on the retry. One that always
 outlasts it: the subject is named as not asked, and the others are written.
 
-**Built (2026-12-20, on the `main` branch).** Association pages get a 60 s read timeout by default.
+**Built (2026-12-20, patch half).** Association pages get a 60 s read timeout by default.
 The probe measured 33 s for one page and found no row-count threshold, so retries keep the same
-page size and offset. Each attempt counts. As with one unanswered gnomAD alias, best effort warns
-and lists the rsID in `GwasResult.unanswered`, adds no rows for it and commits the other answers
-together. An exhausted page timeout still stops a strict run before it writes. The docstring now
+page size and offset. Each attempt counts. As with one unanswered gnomAD alias, best effort adds
+no rows for a timed-out rsID and commits the other answers together. The warning and CLI give the
+total and capped examples. The CLI counts these rsIDs separately from `missing`. The public field
+`GwasResult.unanswered` is RM606's minor half in 0.13 (pm, 2026-12-20). An exhausted page timeout
+still stops a strict run before it writes. The docstring now
 records the metadata release field, the December count for rs4149056 and the linked SNP search.
 The release lookup and the first-page 400 fallback are unchanged. Tests used a stub transport.
 
-**Residuals** to file: move the GWAS strict gate for unusable associations, p-value underflows and
-unreadable effects ahead of the table and licence commit.
+**Residuals** RM606's minor half, `GwasResult.unanswered` (0.13, in this entry), and RM614 (the GWAS strict gate for unusable
+associations, p-value underflows and unreadable effects comes after the table and licence commit).
 
 ## RM607 — an offline GWAS Catalog lane: the `gwas` pass answers from a stated release under `--offline` (D23)
 

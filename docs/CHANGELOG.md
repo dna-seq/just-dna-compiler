@@ -45,9 +45,9 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 `gwas` now allows 60 seconds to read an association page. One page for rs10455872 took 33 seconds
 on every attempt, just over the old limit of 30. If a page still times out after retries, the
-best-effort pass warns, names the rsID in `GwasResult.unanswered` and writes the other answers.
-It adds no partial associations or `not_found` row for that rsID. `--strict` still refuses the
-timeout before writing.
+best-effort pass warns with the number of affected rsIDs and examples, then writes the other
+answers. The CLI counts timeouts separately from empty answers. The pass adds no partial
+associations or `not_found` row for a timed-out rsID. `--strict` refuses the timeout before writing.
 
 ## 2026-12-20 — RM591: CIViC distinguishes missing and unreadable snapshots, and RM597: hand placements retain their licences (a patch, for the first patch after 0.12.0)
 

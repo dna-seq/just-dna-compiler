@@ -21,6 +21,7 @@ import csv
 import os
 import time
 from collections.abc import Callable
+from dataclasses import fields
 from pathlib import Path
 
 import httpx
@@ -962,7 +963,7 @@ def test_rm606_a_slow_next_page_is_retried_in_place(tmp_path: Path, monkeypatch:
     assert calls[1].url == calls[2].url
     assert all(request.extensions["timeout"]["read"] > 33 for request in calls)
     assert result.requests_made == len(calls)
-    assert result.covered == ["rs4149056"] and not result.unanswered
+    assert result.covered == ["rs4149056"] and not result._unanswered
     assert {row["association_id"] for row in _rows(spec)} == {
         str(association["association_id"]) for association in _ASSOCIATIONS
     }
@@ -993,7 +994,9 @@ def test_rm606_timeouts_keep_answers_before_and_after_and_name_only_unanswered(
     spec = _spec(tmp_path, variants=variants)
     client, calls = _slow_catalog(monkeypatch, slow=slow)
     result = enrich_gwas(spec, client=client, study_facts=False)
-    assert result.unanswered == sorted(slow)
+    assert not hasattr(result, "unanswered")
+    assert all("unanswered" not in field.name for field in fields(result))
+    assert result._unanswered == sorted(slow)
     assert result.missing == ["rs111033563"]
     assert result.covered == ["rs4149056"]
     assert "GWAS Catalog pages timed out" in caplog.text
@@ -1012,7 +1015,7 @@ def test_rm606_timeouts_keep_answers_before_and_after_and_name_only_unanswered(
     calls.clear()
     again = enrich_gwas(spec, client=client, study_facts=False)
     assert again.requests_made == len(calls)
-    assert again.unanswered == result.unanswered
+    assert again._unanswered == result._unanswered
     assert (spec / "gwas_effects.csv").read_bytes() == before
 
 
@@ -1032,7 +1035,7 @@ def test_rm606_no_partial_subject_or_spurious_output_path(
     monkeypatch.setattr("just_dna_enricher.gwas.GwasCatalogClient", lambda: client)
     run = CliRunner().invoke(app, ["gwas", str(spec), "--no-study-facts"])
     assert run.exit_code == 0, run.output
-    assert f"{len(slow)} unanswered" in run.output
+    assert f"{len(slow)} unanswered ({examples(sorted(slow))})" in run.output
     assert "0 with no published association" in run.output
     assert "gwas effects:" not in run.output
     assert f"{len(slow)} rsID(s) ({examples(sorted(slow))})" in caplog.text

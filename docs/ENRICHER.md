@@ -8192,12 +8192,12 @@ read at the default timeout. Other reads keep 30 seconds. A nondefault `timeout`
 every request. A retry asks for the same page, preserving its offset. `requests_made` counts each
 page attempt, including retries and pages of an incomplete answer.
 
-If the read still times out, `enrich_gwas` warns with the total and examples. In best-effort mode
-it lists those rsIDs in `GwasResult.unanswered`, keeps their existing rows and adds nothing from
-their incomplete answers. The CLI counts them separately from `missing`, the rsIDs for which the
-Catalog returned an empty answer. The pass continues and commits the answered subjects together
-with their licence. If every subject times out, neither file changes. `--strict` raises `GwasError`
-on the first exhausted page timeout before writing either file.
+If the read still times out after retries, `enrich_gwas` warns with the number of affected rsIDs
+and up to five examples. In best-effort mode the CLI shows the same count and examples, separate
+from `missing`, the rsIDs for which the Catalog returned an empty answer. The pass keeps existing
+rows for timed-out rsIDs, adds nothing from incomplete answers and commits the answered subjects
+together with their licence. If every subject times out, neither file changes. `--strict` raises
+`GwasError` on the first exhausted page timeout before writing either file.
 
 **How v2 maps onto `GwasEffectRow`** — the same columns the legacy payload filled, and the association
 ids carried over: legacy 13069 and 55421052 are v2 13069 and 55421052, so a re-run merges into a table

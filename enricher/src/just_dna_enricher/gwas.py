@@ -98,7 +98,7 @@ from just_dna_enricher.net import (
     retry_if_transient,
     stated_release,
 )
-from just_dna_enricher.verification import examples
+from just_dna_enricher.verification import examples as _examples
 
 logger = logging.getLogger(__name__)
 
@@ -206,8 +206,10 @@ class GwasResult:
     #: because `strict` reads it (RM100) and because "we dropped some" is not a thing to leave in a log.
     unusable: int = 0
     skipped_offline: bool = False
-    #: No complete answer after page read timeouts. Never included in `missing` (RM606).
-    unanswered: list[str] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        # Keep the CLI's timeout detail out of the dataclass fields and asdict() (RM606).
+        self._unanswered: list[str] = []
 
 
 @dataclass
@@ -726,8 +728,8 @@ def enrich_gwas(
     `mode` is the severity ladder the CLI's `--strict` sets, and it is deliberately **not** about
     `missing`: see the block above the raise at the end of this function for why the Catalog's empty
     answer is a fact rather than a shortfall, and what `strict` reads instead. An exhausted page
-    read timeout leaves the rsID in `unanswered` and contributes no rows, even from earlier pages.
-    In `strict` it raises before the table or its licence is written.
+    read timeout triggers a warning and contributes no rows for that rsID, even from earlier
+    pages. In `strict` it raises before the table or its licence is written.
     """
     spec_dir = Path(spec_dir)
     output_path = sidecar_path(spec_dir, "gwas_effects.csv", error=GwasError)
@@ -878,13 +880,13 @@ def enrich_gwas(
             rows=out,
             covered=covered,
             missing=missing,
-            unanswered=unanswered,
             requests_made=catalog._page_requests - requests_before + cache.misses,
             requests_saved=cache.hits,
             p_value_underflows=len(underflows),
             unusable=unusable,
             unparsed_effects=len(unparsed),
         )
+        result._unanswered = unanswered
 
         if write and (covered or missing):
             # The licence row lands inside the table's commit (S98, RM231).
@@ -936,7 +938,7 @@ def _warn_unanswered(unanswered: list[str]) -> None:
         "GWAS Catalog pages timed out after retries for %d rsID(s) (%s). No new rows for these "
         "variants. Their associations remain unchecked. Re-run the pass to ask again.",
         len(unanswered),
-        examples(unanswered),
+        _examples(unanswered),
     )
 
 
