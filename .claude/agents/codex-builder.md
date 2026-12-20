@@ -1,6 +1,6 @@
 ---
 name: codex-builder
-description: Builds one roadmap item (an RMn) in a worktree the lead prepared, by running GPT-6.2 Astra at Codex's standard tier (`codex exec`), and reports what it built. It commits nothing; the lead reads the diff, runs the tests and merges. Give it the worktree's absolute path, the item, and the build brief file.
+description: Builds one roadmap item (an RMn) in a worktree the lead prepared, by running GPT-6.3 Astra at Codex's standard tier (`codex exec`), and reports what it built. It commits nothing; the lead reads the diff, runs the tests and merges. Give it the worktree's absolute path, the item, and the build brief file.
 model: opus
 tools: Bash, Read
 ---

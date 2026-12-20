@@ -181,6 +181,24 @@ naming the new line instead of answering 404, is a design call. Sent to the lead
 placement (0.9.0 or a patch) is the lead's and the pm's. **Taken as RM470** the same day, both halves (v1/1.2 with the
 typed columns, and a refusal naming a superseded line), built off the 0.9.0 cut; placement asked of the pm.
 
+## Source note: PharmVar's allele function is CPIC's (2026-12-19, from S216 to S218)
+
+Read 2026-12-19, offline, on this machine's snapshots (`pharmvar_snapshot_56d4125c2ce4` built 2026-09-03,
+`cpic_snapshot_b0ffd4c6f010` built 2026-09-02); counts and vocabulary words only, since the PharmVar snapshot is not
+redistributable.
+
+- **What `function` is.** PharmVar's CYP2C19 GeneFocus (PMID 32602114, PMC7769975, section "CYP2C19 Allele function",
+  read 2026-12-19): "PharmVar displays CPIC allele clinical function, using respective CPIC terms … Alleles that have not
+  been assigned function by CPIC are shown 'not available'." Measured: 436 alleles joined by name with a function on
+  both sides, all equal; 81 more DPYD alleles joined by their defining variants (PharmVar names DPYD by rsID, CPIC by
+  HGVS), all equal. So the column is a copy of CPIC's and can differ from it only by release.
+- **Its words.** In the snapshot's 1,173 core alleles: `function not assigned` 654, `uncertain function` 152, `no
+  function` 119, `decreased function` 108, `normal function` 85, `unknown function` 49, `increased function` 6. The
+  absence is spelled `function not assigned` in the data and `not available` on the pages.
+- **Ungraded genes.** CYP1A2, CYP2A6, CYP2A13, CYP2C8, CYP3A4 and CYP4F2 have no allele with a stated function.
+- **What it breaks here**: `enrich-pgx` reads the absence as a value (RM581) and counts PharmVar as a second panel
+  (RM580). Re-read at the next PharmVar rebuild: a word outside the seven above is the first sign the map needs a member.
+
 ## Verdicts
 
 - **`constraint`**: filed by the lead as **RM410** (2026-11-07) from the adoption note above, shipped in 0.8.2;

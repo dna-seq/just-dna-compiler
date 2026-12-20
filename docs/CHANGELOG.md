@@ -59,6 +59,29 @@ The test supplies a 76-character relative filename and checks the rendered error
 wide. That places a line break inside “nothing will fetch it” wherever pytest creates its temporary
 directory, so the assertion exercises the phrase that `cli_text()` must put back together.
 
+## 2026-12-16 — RM344: an Ensembl cache serves parquet when DuckDB cannot open its database (a patch, for the first patch after 0.12.0)
+
+An Ensembl cache directory can now answer from its parquet snapshot when DuckDB raises `IOException`
+opening `ensembl_variations.duckdb`. The resolver warns once by default, naming the file and quoting
+DuckDB's full message. Without parquet it raises `EnsemblReferenceUnavailable`
+with the same diagnosis, so an `enrich` run says the cache could not be asked and carries on. Passing
+the database file directly raises the same type, with the remedy of pointing at a cache directory
+holding the parquet snapshot.
+
+## 2026-12-19 — S219: a cache lane's `terms` is documented as the gate, not the licence (docs only)
+
+`docs/CACHE_SURFACE.md`'s field table said `terms` drives the `declared_use` gate and did not say what `None` there means; a
+host serving a lane read it as "no licence". It now says the field gates and names no licence, and that `None` is no statement
+about terms (S219, just-dna-registry). The field naming a lane's licence is filed as RM583, a minor proposed.
+
+## 2026-12-16 — S213 to S215: the refusal of a bound score with no terms has a published phrase (docs and a test only)
+
+A host that validates before it enriches can now tell a bound PGS score whose terms are not fetched yet from any other error: the
+phrase `needs catalog_score_terms.csv rows` is contract, in COMPILER.md under *The refusal the PGS terms pass clears*. It is what
+0.12.0 already says, in both modes. When every error carries it, nothing else that was checked is wrong (S213, just-dna-registry).
+Filed from the same round: RM574, a limit on materializing a large Catalog score and on asking gnomAD about its terms (S214), and
+RM575, the `withheld` counts on `ClinVarDraftResult` (S215).
+
 ## 2026-12-16 — RM549: the compiler reference states both limits of a reverse-only copy's rsID record (docs only)
 
 COMPILER.md § reverse now says that a `live` dbSNP answer which reverse left out is judged again offline from the

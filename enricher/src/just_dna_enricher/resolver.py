@@ -13,6 +13,7 @@ import logging
 import os
 import re
 import threading
+import warnings
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
@@ -83,7 +84,7 @@ class EnsemblReferenceError(FileNotFoundError):
 
 
 class EnsemblReferenceUnavailable(EnsemblReferenceError):
-    """DuckDB could not read the local Ensembl snapshot during a locus lookup."""
+    """DuckDB could not open or read the local Ensembl reference: could not ask, which `enrich` degrades on."""
 
 
 def _has_ensembl_table(con: duckdb.DuckDBPyConnection) -> bool:
@@ -109,23 +110,39 @@ def _open_reference(reference: Path) -> tuple[duckdb.DuckDBPyConnection, Path]:
     """
     reference = Path(reference)
 
-    if reference.suffix == ".duckdb" and readable_file(reference, EnsemblReferenceError):
-        con = duckdb.connect(str(reference), read_only=True)
-        if _has_ensembl_table(con):
-            return con, reference
-        con.close()
-        raise EnsemblReferenceError(f"{reference} has no ensembl_variations table")
-
-    db = reference / DUCKDB_NAME
-    if readable_file(db, EnsemblReferenceError):
-        con = duckdb.connect(str(db), read_only=True)
-        if _has_ensembl_table(con):
-            return con, db
-        con.close()  # empty/stale prebuilt db — fall back to parquet
+    direct = reference.suffix == ".duckdb" and readable_file(reference, EnsemblReferenceError)
+    db = reference if direct else reference / DUCKDB_NAME
+    open_error: duckdb.IOException | None = None
+    if direct or readable_file(db, EnsemblReferenceError):
+        try:
+            con = duckdb.connect(str(db), read_only=True)
+        except duckdb.IOException as exc:
+            if direct:
+                raise EnsemblReferenceUnavailable(
+                    f"Cannot open {db}. Please point at a cache directory holding the parquet snapshot. {exc}"
+                ) from exc
+            open_error = exc
+        else:
+            if _has_ensembl_table(con):
+                return con, db
+            con.close()  # empty/stale prebuilt db — fall back to parquet for a cache directory
+            if direct:
+                raise EnsemblReferenceError(f"{reference} has no ensembl_variations table")
 
     directory = parquet_directory(reference, EnsemblReferenceError)
     if directory is None:
+        if open_error is not None:
+            # The type `enrich` degrades on: the reference is there and could not be asked.
+            raise EnsemblReferenceUnavailable(
+                f"Cannot open {db} and found no parquet snapshot. {open_error}"
+            ) from open_error
         raise EnsemblReferenceError(f"no usable Ensembl .duckdb or parquet files at {reference}")
+    if open_error is not None:
+        # Attribute this warning to the common open site so the default filter says it once across callers.
+        warnings.warn(
+            f"Cannot open {db}. The resolver is using the parquet snapshot at {directory}. {open_error}",
+            stacklevel=1,
+        )
     return _view_over_parquet(directory), directory
 
 

@@ -179,6 +179,29 @@ No behaviour moves; the registry now says what the code did.
 - `lookup_variant` returns the live status `check_rsids` returns when live dbSNP places an id the lane says merged,
   and still reports the historical merge as a finding; before, `rsid_status` was `None`.
 
+### The patches that landed after 0.11.0
+
+No 0.11 patch was published, so these reach a consumer first in 0.12.0. None adds a field, a vocabulary member or a
+warning code.
+
+- **RM520, a corrected derivation:** the ClinVar drafter keys a shared citation on `ref` too, so an insertion and a
+  deletion at one position each get their study rows. Re-run the draft on an affected module; it appends the missing
+  `studies.csv` rows and keeps the existing ones in order.
+- **RM532, text:** `recover_rsid`'s `none` note names a record that starts at the position with its alleles, and says
+  where the alleles given are its other strand. The outcome stays `none`.
+- **RM538:** `alleles.event_profile` drops VCF's `*` and returns `None` when `.` is among the alleles; a caller
+  comparing profiles of joint-caller output gets one event where it got two.
+- **RM540:** the ClinGen dosage pass adds no row for a gene whose newest ClinGen ratings did not change, and the
+  `dosage` count line reads `genes with a new row: N` (it read `genes curated:`). Rows already duplicated stay.
+- **RM558, repair 1, text:** an obsolete trait term's status names the terms its OLS4 record suggests considering;
+  `replaced_by` never takes one. The public field is 0.13's.
+- **RM559, repair 1, text and one request:** `recover_rsid`'s `none` says when GRCh37 has no such place (a contig it
+  lacks, a position past the end, hg19's `chrM`), at the cost of one more paced request on an empty answer.
+- **RM564:** `validate` withholds the orphan findings (`derived_row_orphan`, `study_variant_orphan`) while any row of
+  a table they read did not load, so a mistyped cell no longer reads as every sidecar row being an orphan.
+- **RM566:** `enrich_expression` stops at the page that passes `max_rows`, and the refusal reads "at least N rows
+  would be written". A caller matching the old exact count changes its match.
+
 ### What a recompile and a re-derive move
 
 **RM543 (D5): `content_signature` hashes a drug lower-case.** A module whose `drug` cells are spelled otherwise gets

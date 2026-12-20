@@ -89,3 +89,54 @@ def test_a_section_ends_at_the_next_heading_of_its_level_or_higher() -> None:
     assert "# Another block" in lead
     assert "".join([lead, *sections.values()]) != ""
     assert sorted("".join(chunk for _, chunk in cut_release.split_blocks(text, "##"))) == sorted(text)
+
+
+def test_check_refuses_a_notes_file_that_is_not_there(tmp_path: Path) -> None:
+    """A mistyped path once read as finished notes: "no cut-release marker left", exit 0."""
+    notes = tmp_path / "v0.0.0-notes.md"
+    assert cut_release.main(["check", "--notes", str(notes)]) == 2
+    notes.write_text("\n")
+    assert cut_release.main(["check", "--notes", str(notes)]) == 2, "an empty file is not finished notes"
+    notes.write_text("Filled.\n")
+    assert cut_release.main(["check", "--notes", str(notes)]) == 0
+    notes.write_text(f"{cut_release.MARK}\n")
+    assert cut_release.main(["check", "--notes", str(notes)]) == 1
+
+
+_CHANGELOG = """# Changelog
+
+## 2026-12-19 — RM2: a second thing works (a minor, for 0.13)
+
+## 2026-12-19 — 0.13 review round 1, K1: a finding fixed (a minor, for 0.13)
+
+## 2026-12-18 — S9: a page reads better (docs only)
+
+## 2026-12-17 — RM1, repair 1: a thing works (a patch, for 0.13.0)
+
+## 2026-12-16 — RM7: an older release's item (a minor, for 0.12)
+"""
+
+
+def test_coverage_reads_only_the_releases_entries_by_item_id_then_finding_code() -> None:
+    """The retro of 2026-12-19 (b): RM563's line was missing from the 0.13 note until two later builds flagged it."""
+    keys = [k for _, ks in cut_release.release_entries(_CHANGELOG, "0.13") for k in ks]
+    assert sorted(keys) == ["K1", "RM1", "RM2"], "docs-only and other releases' entries are not read"
+    note = "RM1 changed the reader. K1 too."
+    assert [line.split(":")[0] for line in cut_release.uncovered(_CHANGELOG, note, "0.13")] == ["RM2"]
+    assert cut_release.uncovered(_CHANGELOG, note + "\n<!-- no-integration: RM2: text only -->", "0.13") == []
+
+
+def test_coverage_needs_a_reason_and_a_whole_id() -> None:
+    """An exemption with no reason exempts nothing, a comment does not name what it exempts, and RM12 is not RM1."""
+    assert cut_release.uncovered(_CHANGELOG, "RM12 and RM22. K1. <!-- no-integration: RM2: -->", "0.13") == [
+        "RM2: 2026-12-19 — RM2: a second thing works (a minor, for 0.13)",
+        "RM1: 2026-12-17 — RM1, repair 1: a thing works (a patch, for 0.13.0)",
+    ]
+    assert cut_release.uncovered(
+        _CHANGELOG, "<!-- no-integration: RM1: a patch with no reader change --> K1", "0.13"
+    ) == ["RM2: 2026-12-19 — RM2: a second thing works (a minor, for 0.13)"]
+
+
+def test_coverage_refuses_a_release_it_cannot_check() -> None:
+    """No note, or no entry for the release, is a refusal (exit 2), never a green 'everything is named'."""
+    assert cut_release.main(["coverage", "9.98.0"]) == 2
