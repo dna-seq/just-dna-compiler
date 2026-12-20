@@ -195,6 +195,10 @@ reported, never asked about, and they never freeze scope.
    checked, and the cache-lane gates green (§ Patches; a lane with a repository and nothing published in
    it blocks the cut). Publishing to PyPI stays the maintainer's; step 10 follows the publish.
    Write the enricher's `DERIVATION_RECORDS` entry for this release.
+   **An odd (fix) minor cuts only once the three consumers have integrated the latest even minor** (D24, § Tic/tac):
+   just-dna-registry, just-module-creator and just-dna-lite, with each minor-sized defect they reported while integrating
+   it built into this minor. The correspondence seat keeps, per consumer, whether it has integrated and which `Sn` came
+   of it; the lead reads that before the cut, and a consumer not yet integrated holds the cut.
    **The sweep's BEFORE side runs the third-party versions `uv.lock` names** (polars above all), installed
    beside the previous release's wheels. A BEFORE built under another polars moves every parquet's bytes
    and reads as this release's change (desk #627: on 2026-11-28 every result moved until it was rebuilt).
@@ -272,6 +276,13 @@ are like 0.9 - with fixes and mostly decided stuff (minimum blockers, batched fi
   maintainer: "Batch on your judgement, rough trescholds from old stays, 10-20 items in minor as trigger. Closer to
   lower or upper - you decide by severity/upstream demand"). For a fix minor this count is the start signal; the
   triage runbook's §4 counts stay a lamp for everything else.
+- **When a fix minor may cut is the consumers' integration** (D24; the person, 2026-12-20: "-tac releases come out
+  after -registry -creator and -lite all integrate the latest feature release and submit the minor-sized bugs that pop up
+  during. (it cuts after these fixes are built into it)"). An odd minor cuts only after just-dna-registry,
+  just-module-creator and just-dna-lite have each integrated the latest even minor, and each minor-sized defect they
+  reported while doing so is built into it. A patch-sized one ships as a patch on `main` and does not wait. The 10–20
+  count says when a fix minor **starts**; this gate says when it may **cut**. In force from 0.13, which waits on the
+  three integrating 0.12.0.
 
 This replaces the earlier intent, written for after 1.0 and never in force, which had it the other way round (even
 minors bugfix only, odd minors features). Agreed: nothing checks it.
