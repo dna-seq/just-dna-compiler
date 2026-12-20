@@ -15,17 +15,14 @@ the person's) and `/data/just-dna-cache/mitomap_miss.pre-0.7.3`, a reading aid f
 
 Open, in order:
 
-0. **S221 open, untriaged** (committed as it arrived, 15f7d267; just-module-creator's liaison, their F285, announced
-   653240303): a `haplotypes.csv` site with a null `ref` strands every haplotype not listing it under S118's rule
-   (CYP2C9 1 of 2,850 pairs reachable) while enrich, strict compile and check read green; three asks by tier
-   (an enricher no-base count split as S127 asked, a compiler warning per null-ref site, a reachable-diplotypes stat)
-   and one question (fill `ref` of a coordinate-only single base from seqrepo?). **Probed 2026-12-20 on main
-   d996bf70, not yet filed or answered**: the findings, the routing and what is still owed are in the handoff of that
-   afternoon (`.git/seats/handoffs/correspondence/`), probes in session 33d6c248's scratchpad `s221/`. In short: the
-   coordinate-only case reproduces (strict green, nothing names the site); the enricher's `verify_reference_alleles`
-   drops a no-`ref` row uncounted (`@vrs-coverage`); the two-loci indel shape already warns, the respelled
-   `same_event` fill (RM375) is the likely silent one, to confirm with the reporter's rows; the seqrepo fill meets
-   `@hint-redundancy-bearing`. Next: read the Constitution and FAQ, file one RM per tier, reply.
+0. **S221 answered and archived 2026-12-20** (f8a62f4f, pushed; filed 927acea5, corrected 89391fda): RM592 (enricher
+   record names no-ref rows, patch proposed), RM593 (compiler warning, a new code, minor; the silent branch is
+   `resolve_positional_rows`' bare `continue` for a row authoring chrom and start whose rsID meets two loci), RM594
+   (reachable-pairs manifest counts, minor), RM595 (where the base comes from: four candidates, 3 proposed, the CPIC
+   drafter writing CPIC's reference-row base). Reporter told (653248069, reply to 653240303); pm and lead asked to size
+   in topic `RM592 to RM595` (653248156, `wait:`; reply-by about 30 min for taken). Probes: session 0bb38a1a's
+   scratchpad `s221/` (`c9` the CPIC draft, `c9ref` with *1's base copied into `ref`, `ind2` the silent branch). The inbox
+   is empty. Open issues #53 to #56 checked 2026-12-20, all cited.
    **RM584 landed on 0.13** (342a3375, the lead's DM 653069701): consumers' quoted sentence moves when 0.13 ships.
    Desk #571 checked against the present 2026-12-20 (#53, #54 still open, unanswered): still true, nothing posted.
    **The pm sized S216 to S220's items 2026-12-20 (0522ac3f)**, relayed to the reporters (registry 653029577 in thread
