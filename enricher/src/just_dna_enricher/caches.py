@@ -1825,10 +1825,15 @@ def lane_status(
         named = lane.name in given
         value = given.get(lane.name)
         try:
-            path = lane.inspect(value, load_dotenv_file=False) if named else lane.inspect()
-            # The resolver has now loaded .env for an unnamed lane.
-            looked_in = Path(value) if value else _ladder_dir(lane, named=named)
-            out[index] = _lane_verdict(lane, path, looked_in)
+            if not named:
+                inspection, looked_in = _inspect_unnamed_lane(lane)
+            else:
+                inspection = lane.inspect(value, load_dotenv_file=False)
+                looked_in = Path(value) if value else _ladder_dir(lane, named=True)
+            if isinstance(inspection, OSError):
+                out[index] = _unreadable_status(lane, looked_in, inspection)
+            else:
+                out[index] = _lane_verdict(lane, inspection, looked_in)
         except OSError as exc:
             looked_in = Path(value) if value else _ladder_dir(lane, named=named)
             out[index] = _unreadable_status(lane, looked_in, exc)
@@ -1910,6 +1915,21 @@ def _rebuild_detail(lane: CacheLane, looked_in: Path | None = None) -> str:
             lane, looked_in if looked_in is not None else _ladder_dir(lane, named=False)
         )
     return f"rebuild it with `just-dna-enricher {lane.build_command}`"
+
+
+def _inspect_unnamed_lane(lane: CacheLane) -> tuple[Path | None | OSError, Path]:
+    """Return the inspection result and where we looked, even when the payload was unreadable.
+
+    Status reports the inspection error. Verify still needs the directory to check each file
+    independently and report the reason for each one it cannot read.
+    """
+    inspection: Path | None | OSError
+    try:
+        inspection = lane.inspect()
+    except OSError as exc:
+        inspection = exc
+    # The resolver has now loaded .env for an unnamed lane. Only now can the ladder see its override.
+    return inspection, _ladder_dir(lane, named=False)
 
 
 def _ladder_dir(lane: CacheLane, *, named: bool) -> Path:

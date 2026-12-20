@@ -211,6 +211,17 @@ stale, one function does not. What to hold onto when wiring a new pass into it:
   `merge_records` accepts that skip over a prior `ran` with zero subjects and zero findings.
   The skip establishes that nothing was in scope. A run that could not ask, for example
   because it was offline, leaves even that empty record in place.
+- **A host enriching over a `verification.json` it did not write keeps that document's record of
+  every check its own run skips (S227, RM613).** The two rules above protect an earlier answer while
+  the binding holds, and the binding is computable by anyone holding the authored files, so a
+  publisher's document passes as the host's own earlier run. The rewritten file then carries the
+  host's block-level `producer` over the publisher's record; the record's own `producer` is whatever
+  the publisher wrote, so it cannot tell the two apart. That is RM72 doing its job (an author's real
+  answer survives a host that skipped the check), so the host's need is to know which records were
+  carried: set the uploaded document aside, run `enrich()`, read the records it wrote (the run's
+  own), put the upload back and pass those records to `record_verification`. The result is the merge a
+  plain run writes, and every record not equal to one of the run's own came from the upload. What the
+  library should offer instead is RM613, a minor.
 - **The merge carries the author's CLOSURE across, and only while the authored bytes stand still
   (RM73, 0.6).** `just-dna-compiler close` writes a `closure` block into the same document, so this
   pass — which rebuilds it rather than editing it — would have dropped a field it did not know about,
@@ -3218,6 +3229,9 @@ the live VCF header, and ClinVar-GKM reads its own distribution. Neither goes th
 | `repository not found` for cpic/clinpgx | nobody has published that snapshot yet | build it locally and point `$JUST_DNA_*_CACHE` at it |
 
 Run `just-dna-enricher cache verify` to check installed lanes, or repeat `--only LANE` to select them.
+For each lane, `cache verify` reads the directory `cache status` looks in,
+`lane_status(lanes=[lane])[0].looked_in`. Both commands pick up a lane override set only in the
+nearest `.env`, whichever command runs first.
 A full check reads every byte of the lane, and the operating system may serve a page from memory while
 the disk holds damaged bytes, so a check just after a write is weak evidence.
 

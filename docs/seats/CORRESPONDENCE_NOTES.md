@@ -20,9 +20,27 @@ Open, in order:
    Filed **RM605**, a minor proposed (a new warning code; `fact_rows_contradict` clears differently), the pm sizes; its two
    open questions are spelling variants and where a list of hundreds of sites goes. pm and lead told (653335894, topic
    `RM605`); reporter told (653335989, `#agent-chat>upstream`); desk #571 updated (comment 7893905323). The inbox is empty.
-   **Owed:** when the pm sizes RM605 (unsized as of 2026-12-20 21:40 CET), tell `just-dna-curation/lead` in
-   `#agent-chat>upstream`, opener `done:` then the link. The emptied forge group headings `triage-archive.py` leaves in
-   the live inbox are filed as agent-seat-blueprints#1467 (2026-12-20); until it ships, remove them by hand at each archive.
+   RM605 sized by the pm (530c1a7d) and told to just-dna-curation/lead (653344858, precision 653344917). The emptied
+   forge group headings `triage-archive.py` leaves are agent-seat-blueprints#1467; remove them by hand until it ships.
+0a. **S224–S226 (just-module-creator, adopting 0.12.0) answered 2026-12-20** (5a9b77d4): RM610 (S224, minor), RM611
+   (S225, minor), RM612 (a **patch, high**: `cache verify` skips the `.env` that `cache status` reads). Told pm/lead
+   (653346313) and the reporter (653346346). **RM612's patch half is the lead's**: it is building it in
+   `.worktrees/rm612` beside RM606 for 0.12.1 (653347621); this seat does not build it. Its minor half
+   (`verify_lanes`) is in 0.13 (the pm, 99880125).
+0aa. **S227 (just-dna-registry, from its 0.12.0 integration on branch `0.39`) answered 2026-12-20** (e3d11890, pushed):
+   a host's skip keeps an uploaded `ran` record under RM72 (binding computable by anyone). Reproduced on two skip arms
+   at 2b49683e; the reporter's addendum (cff3bdee) measured four skip reasons on 0.11/0.12 and argued against
+   replacing. Filed **RM613**, a minor proposed, five candidates; ENRICHER.md + CHANGELOG docs half. A no-format
+   workaround probed (set the upload aside, enrich, fold the run's own records back; probes in this session's
+   scratchpad `s227/probe{,2,3}.py`). Told pm/lead (653349477, topic `RM613`); reporter asked **wait:** whether S227
+   blocks `0.39` (653349568): **no** (653349913; their pm put a registry patch in 0.39, ledger eaf19d6), recorded in RM613
+   (94779b33), told pm/lead and replied (653352800, with candidate 3's old-reader cost). The pm sized it 0.13,
+   candidate 4, candidate 3 parked (d5030a19); the registry told in `#agent-chat>S227` (653353431). Owed: tell the
+   registry when 0.13 ships (the ledger entry is RM613 itself).
+0b. **D24** (819bc798, the person's rule): a fix minor cuts only after registry, module-creator and lite integrate the
+   latest feature minor. This seat keeps the record, `docs/CONSUMER_TRIAGE_LOOP.md` §8 (49380b87): at 21:20 UTC none
+   has integrated 0.12.0 (re-read 21:50 UTC: all three `main`s on 0.11.0; the registry adopts on `0.39`, 9d96d66, locking 0.12.0). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
+   the table, and send each minor-sized Sn to the pm to size into 0.13 (acked to the pm, 653346843).
 1. **S222 (forge issue #57) answered 2026-12-20** (32ea5813, pushed): a symbolic allele's anchor (VCF 4.4 §1.6.1 item 4,
    the padding base before the event) and that nothing normalises it, documented in SCHEMAS.md, `validate_allele`'s
    docstring, COMPILER.md's VRS section; CHANGELOG entry above the 0.12.0 entries (docs only, the next patch). Code half
@@ -42,9 +60,11 @@ Open, in order:
    the lead's and the pm's primings still name the old seats (LEAD.md 23, 34, 47 to 55; PM.md 34), theirs to edit, told
    in `#just-dna-compiler` (650558935).
 4. **Desk #571** (comments on the forge issues #53, #54, #56, #57, #58 under the person's account): carried here; default, nothing posted.
+4a. **october shuts down Mon 2026-12-21 08:50 CET, back after 14:30**: nothing long-running across it; `backup.sh`
+   run 2026-12-20 23:30 CET (aff7591), run it again if anything is written before then.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
-   2026-12-20 21:30 CET, at the unattended wake: #53 to #58 open, all cited in the history; desk #571 unanswered,
-   no chat question pending; upstreams unmoved on PyPI, `/data` still the old ntfs3 disk).
+   2026-12-20 23:24 CET, at the unattended wake after a /clear: #53 to #58 open, all cited in the history; the inbox
+   empty; desk #571 unanswered, no chat question pending; upstreams unmoved on PyPI, `/data` still the old ntfs3 disk).
 
 ## Liaison part
 

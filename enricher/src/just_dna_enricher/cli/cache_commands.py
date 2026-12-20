@@ -23,7 +23,7 @@ from just_dna_enricher.caches import (
     RebuildRequest,
     _ensure_declaration,
     _gate,
-    _ladder_dir,
+    _inspect_unnamed_lane,
     _named_only_detail,
     _rebuild_blocked,
     _rebuild_detail,
@@ -323,7 +323,8 @@ def cache_verify_(
     for lane in lanes:
         try:
             # The same lookup location as status, including an incomplete lane its reader withholds.
-            cache = _ladder_dir(lane, named=True)
+            # A full status would also read release.json into memory before verify streams it.
+            _, cache = _inspect_unnamed_lane(lane)
             rows = verify_lane(lane, cache, repair=repair)
         except Exception as exc:  # a failed lane inspection must leave the other lanes their own answers
             rows = (CacheFileVerification(Path("."), "cannot_say", str(exc), None),)
