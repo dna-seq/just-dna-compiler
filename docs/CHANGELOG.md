@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-20 — RM596: the phase check sees reference bases filled from resolution.csv (a patch, for the first patch after 0.12.0)
+
+Validation and compilation now compare diplotypes after filling `ref` in `haplotypes.csv`. On a
+sparse CYP2C9 draft, that lets both warn when `*1/*71` and `*10/*12` give the same unphased
+genotype and different conclusions. The warning stays advisory under `strict`. A site with no
+known reference base can still hide the collision. This is a corrected derivation of
+`manifest.compilation.warnings`, to be declared at the patch cut.
+
 ## 2026-12-20 — RM585, RM592 and RM595: ClinVar counts links at the role filter, reference checks name missing bases and CPIC drafts supply them (a patch, for the first patch after 0.12.0)
 
 ClinVar's “kept unjudged” warning now says where it counted the links. They passed the role

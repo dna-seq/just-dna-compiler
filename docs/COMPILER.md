@@ -210,9 +210,10 @@ That is derivable from tables the compiler already holds, which is what makes it
 haplotype is edited. The signature is, per variant, the **sorted pair** of alleles the two haplotypes
 contribute — sorted because that is precisely what losing phase does. An unmentioned variant reads as
 the implied reference, and an allele explicitly equal to the row's own `ref` normalizes to the same
-sentinel; neither needs the reference *sequence*, only that "unmentioned" means one thing. So it runs
-unchanged on a CPIC-drafted table where haplotypes are sparse and `ref` is absent — and correctly finds
-nothing there.
+sentinel. Neither needs the reference *sequence*. Both `validate_spec` and `compile_module` check the
+pairs after the positional fill (RM596), so an authored `ref` and one supplied by `resolution.csv`
+work alike. On a sparse CYP2C9 draft this lets the check recognize that `*1/*71` and `*10/*12` give
+the same unphased genotype. A site whose `ref` stays null can still hide that collision (RM593).
 
 Two boundaries. It compares **distinct haplotype pairs**, never distinct rows: the dedup key admits a
 row per drug and per `clinical_context` for one pair, and grouping on rows reported 595 ambiguities in

@@ -3347,6 +3347,15 @@ Candidate (2) is refused: it reads a convention off a name, which TABLES.md's `*
 candidate 3 feeds it on new drafts; RM596 is what reaches modules drafted before RM595. A site RM593 leaves null still
 hides a collision, and RM593's finding is what names that site.
 
+**Built (2026-12-20, on the `main` branch).** Validation and compilation now count ambiguous pairs
+after the positional fill. Both see an authored `ref` even when the fill is skipped, and the compile
+keeps one copy of the warning. The CYP2C9 fixture reproduces the collision in both modes and keeps
+the same warnings through reverse. CYP2C19 stays quiet. No definition is inferred from `*1`, and
+a site left without a `ref` can still hide a collision (RM593). The patch cut will declare the
+corrected derivation of `manifest.compilation.warnings`.
+
+**Residuals** none
+
 ## RM597 — a full `--rederive` retires a licence row that only a kept `resolution.csv` row's `authority` names
 
 **Severity** low · **Status** open — **a patch, decided, the next on `main`** (RM569's residual, item (2) of its build note; homed by the pm 2026-12-20 on the lead's ask) · **Owner** enricher (`enrich/orchestration.py`, the licence rows a full run writes and retires) · *related* RM569 (the kept rows this strands), RM572 (its item (1)), `@write-the-sourcerow`
