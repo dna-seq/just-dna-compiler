@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 02:54 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 02:57 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -54,13 +54,14 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     .worktrees/013-rm511-512 NEWDIR` (only `verification.json` replays could move; tracked examples should not) → `land-build.sh
     .worktrees/013-rm511-512 .worktrees/013 <msg>` with no paths (a re-run: the commit exists; the message is
     `/tmp/claude-1000/s/070108072388/scratchpad/rm586-msg.txt`, a copy is c7e17ba8's own message) → touched suites, push `0.13`, CI by hand.
-  - **RM584 next** (`.worktrees/013-rm541`, `build/013-rm584`, built and reviewed, uncommitted; residual RM590, its entry already names it):
-    commit it on its branch with a message file (as RM586 was), `git merge 0.13` (keep-both on docs conflicts: `.claude/keep-both.py`),
-    `accept 013-rm541`. Review: the arms derived by one helper, file presence not truthiness, `ensembl_cache=` gone from the text, the
-    rejected-row arm's compile/validate difference stated. After landing, tell correspondence the refusal's sentence moved
-    (just-module-creator blocks on it; the registry's `errors` quotes it).
-  - **RM589 building** (Codex started 2026-12-20 02:54 UTC in `.worktrees/013-rm509`, branch `build/013-rm589` off 49dc84b9, locked; brief
-    `data/interim/lead/briefs/rm589-item.md`, a copy in the safety folder; log `/tmp/claude-1000/s/070108072388/scratchpad/rm589-out/`).
+  - **RM584 committed and `0.13` merged in** (`.worktrees/013-rm541`, `build/013-rm584`: build 978ce441, merge 9fc71898, CHANGELOG kept
+    both; residual RM590). Next: `codex-build.sh accept 013-rm541` once RM586's acceptance ends (one at a time), then land with no paths
+    and the message `/tmp/claude-1000/s/940004668166/scratchpad/rm584-build-msg.txt` adapted to a merge. After landing, tell
+    correspondence the refusal's sentence moved (just-module-creator blocks on it; the registry's `errors` quotes it).
+  - **RM589 building, second attempt** (Codex, restarted 2026-12-20 ~03:00 UTC in `.worktrees/013-rm509`, branch `build/013-rm589` off
+    49dc84b9, locked; log `/tmp/claude-1000/s/940004668166/scratchpad/rm589-out/`). The first attempt stopped unedited: step 4 needs
+    one optional field on `EnrichmentResult` (`enrich/outcome.py`); the lead's ruling, appended to the brief
+    (`data/interim/lead/briefs/rm589-item.md`, copy in the safety folder), allows that one field and its set in `orchestration.py`.
     Review against the three states (not there / there and unreadable / there and not answering) in all four reports; accept after RM584.
     Then 0.13 closes on what is built when the round ends, not on a count.
   - **The watcher `builds` (`.claude/watch-builds.sh`, 775aa850) says each Codex build's and acceptance's end**; it starts once the
