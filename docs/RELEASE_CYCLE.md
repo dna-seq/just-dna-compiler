@@ -205,6 +205,8 @@ reported, never asked about, and they never freeze scope.
    link that moved. Every sentence a person writes is left marked with an HTML comment reading
    `cut-release: fill`, and `check` lists them. `schema/tests/test_cut_release.py` fails while one is left. It never writes the
    release or derivation record, which are measured.
+   `coverage VERSION` lists each CHANGELOG entry headed `for X.Y` that the release's INTEGRATION file neither names
+   nor exempts with `<!-- no-integration: KEY: reason -->`; run it before the note is called finished.
    - **A minor absorbs what lands while its cut is open, and waits only for minor-sized fixes in progress** (the
      maintainer, 2026-12-04, at the 0.10.0 re-cut): "Rule is: if a minor sized fix lands or is inprogress during
      minor cut open, minor absorbs it (due to cost of minor), patches can land separately, but if also landed during
