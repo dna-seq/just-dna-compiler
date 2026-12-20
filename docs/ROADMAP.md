@@ -3841,8 +3841,9 @@ document the publisher wrote, because the binding is `module_binding(authored_in
 holding the files computes. So each check the host's run *skips* (`nothing_to_check`, `not_requested`, `offline`, …)
 keeps the publisher's record, and the rewritten document carries the host's `producer` at the block level over it. The
 record's own `producer` stays whatever the publisher wrote, so it marks nothing: a forger writes the host's label.
-SCHEMAS.md already says nothing in `manifest.verification` resists a deliberate forgery. The gap is that a host has no
-way to make its own run authoritative for the checks it puts.
+SCHEMAS.md already says nothing in `manifest.verification` resists a deliberate forgery. The gap is that the library
+gives a host no way to tell a record it carried from one its run wrote; today a host can learn it only by the
+two-pass workaround below.
 
 **Reproduced** at `main` 2b49683e through `enrich(offline=True)` over a one-row `variants.csv` module, with an
 uploaded document holding `clinical_significance` `ran(subjects=999, findings=0, detail="everything is perfect")` and
@@ -3880,7 +3881,9 @@ not, for every check it puts, which held on this module and is not shown for eve
    1, and it needs a roster, which the second workaround above reads off the run instead.
 3. **Say on the record which run wrote it** (the addendum's lean): a field `merge_records` sets on a record it kept
    rather than wrote. A new optional field on a published model, so a minor; outside the fact set like `producer` and
-   `checked_at`, or every carried record moves `verification.signature`. Its meaning is relative to the last write, so
+   `checked_at`, or every carried record moves `verification.signature`. **An old-reader break**: `VerificationRecord`
+   is `extra="forbid"`, so a 0.12 reader refuses a document carrying the field, as 0.7's `producer` did
+   (INTEGRATION_0_7); candidate 4 carries no such cost. Its meaning is relative to the last write, so
    an author's own re-run marks their own earlier answer carried too, and a compiled manifest publishes that.
 4. **Return the run's own records on `EnrichmentResult`.** The host learns what 3 records without a published field,
    and without the set-aside dance. Enricher only, a minor (a new field on a result). It tells only the caller, so a
@@ -3888,6 +3891,11 @@ not, for every check it puts, which held on this module and is not shown for eve
    and 4 does not.
 5. **`nothing_to_check` always displaces a `ran` while the bytes bind.** Rejected as the fix: it closes the RM527 arm
    only, and the addendum shows the same case under four skip reasons.
+
+**Not blocking the registry's 0.12.0 integration** (its correspondence seat, 2026-12-20, 653349913): its pm ruled
+the case out of `0.39`; a registry patch presents a check record as the publisher's word unless its run wrote it,
+never strips an upload, and marking which records its run wrote is a later registry minor, by the workaround or by
+this item's pick. So D24's gate on 0.13 does not wait on RM613.
 
 **Patch half, shipped with the answer to S227:** ENRICHER.md states that a host enriching over a document it did not
 write keeps that document's records of every check its run skips, and gives the first workaround above.
