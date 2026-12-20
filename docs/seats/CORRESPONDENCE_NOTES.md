@@ -15,10 +15,11 @@ the person's) and `/data/just-dna-cache/mitomap_miss.pre-0.7.3`, a reading aid f
 
 Open, in order:
 
-0. **S223 (forge issue #58, just-dna-curation) is in the inbox, unanswered** (taken in ae00aa3c, 2026-12-20): a site whose
-   studies disagree on `effect_unit` gets a null unit in `weights.parquet` (`compiler/parquets.py` ~86-96) with no warning;
-   375 null-unit sites in their module. Next: reproduce on `main`, route, reply, archive, tell `just-dna-curation/lead` in
-   `#agent-chat>upstream` (as for S222, 653334584), add #58's outcome to desk #571.
+0. **S223 (forge issue #58) answered 2026-12-20** (3844b41d, pushed): reproduced on `main` a6bffbc6 with a two-site
+   module (one site `OR per copy`/`mmHg`, one differing by a doubled space): `weights.parquet` `effect_unit` null, no warning.
+   Filed **RM605**, a minor proposed (a new warning code; `fact_rows_contradict` clears differently), the pm sizes; its two
+   open questions are spelling variants and where a list of hundreds of sites goes. pm and lead told (653335894, topic
+   `RM605`); reporter told (653335989, `#agent-chat>upstream`); desk #571 updated (comment 7893905323). The inbox is empty.
 1. **S222 (forge issue #57) answered 2026-12-20** (32ea5813, pushed): a symbolic allele's anchor (VCF 4.4 §1.6.1 item 4,
    the padding base before the event) and that nothing normalises it, documented in SCHEMAS.md, `validate_allele`'s
    docstring, COMPILER.md's VRS section; CHANGELOG entry above the 0.12.0 entries (docs only, the next patch). Code half
@@ -39,7 +40,7 @@ Open, in order:
    in `#just-dna-compiler` (650558935).
 4. **Desk #571** (comments on the forge issues #53, #54, #56, #57, #58 under the person's account): carried here; default, nothing posted.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
-   2026-12-20 21:50 CET: #53 to #58, all cited: S222 #57, S223 #58).
+   2026-12-20 22:40 CET: #53 to #58 open, all cited in the history).
 
 ## Liaison part
 
