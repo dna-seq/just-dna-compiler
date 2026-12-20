@@ -40,7 +40,8 @@ Open, in order:
    in `#just-dna-compiler` (650558935).
 4. **Desk #571** (comments on the forge issues #53, #54, #56, #57, #58 under the person's account): carried here; default, nothing posted.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
-   2026-12-20 22:40 CET: #53 to #58 open, all cited in the history).
+   2026-12-20 21:30 CET, at the unattended wake: #53 to #58 open, all cited in the history; desk #571 unanswered,
+   no chat question pending; upstreams unmoved on PyPI, `/data` still the old ntfs3 disk).
 
 ## Liaison part
 
