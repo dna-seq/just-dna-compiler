@@ -2540,6 +2540,13 @@ claim by whoever **that record's** `producer` names. The real guarantee in this 
 `manifest.signature`, a detached Ed25519 signature over `artifact.digest` made by a party the client
 pins.
 
+**`verification.merge_records` keeps one record per check.** While the authored bytes still
+bind, a check omitted from the new run keeps its record. A fresh `ran` replaces the old record
+and a fresh skip replaces an older skip. A skip preserves a prior run (RM72) with one exception
+for every check (RM586, 0.13). The skip `nothing_to_check` replaces a run when `subjects` and
+`findings` are both zero. Even then, `offline` leaves the earlier run in place.
+When the binding changes, only the fresh records survive (RM423).
+
 **`producer` is on the record as well as on the block, and the two answer different questions
 (S71).** `VerificationRecord.producer` names who put *that* check, beside the `source`, `release` and
 `checked_at` that already describe that one piece of work; `Verification.producer` names what last

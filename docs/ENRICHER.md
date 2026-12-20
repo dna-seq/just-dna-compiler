@@ -207,6 +207,10 @@ stale, one function does not. What to hold onto when wiring a new pass into it:
   counter-argument — that a reader may want to know today's run could not reach the source — is
   answered rather than dismissed: that is a fact about the **run**, and this is a per-check document,
   so it would need a run-level place, which is a different question and is not opened.
+- **An empty run gives way to `nothing_to_check` (RM586, 0.13).** For every check,
+  `merge_records` accepts that skip over a prior `ran` with zero subjects and zero findings.
+  The skip establishes that nothing was in scope. A run that could not ask, for example
+  because it was offline, leaves even that empty record in place.
 - **The merge carries the author's CLOSURE across, and only while the authored bytes stand still
   (RM73, 0.6).** `just-dna-compiler close` writes a `closure` block into the same document, so this
   pass — which rebuilds it rather than editing it — would have dropped a field it did not know about,
@@ -4479,10 +4483,10 @@ three cases (RM527).
   Answered absences alone can therefore give zero subjects. The detail names those absences
   and any withheld values (`ClinSigComparison.not_asked`).
 
-A skip preserves a prior `ran` over the same authored bytes, including a finding or an older
-zero-subject run. The new reason appears on a fresh record, over an earlier skip or after the
-authored bytes change. This changes the attestation only. The run's comparison and snapshot
-status remain available on `EnrichmentResult`.
+Over unchanged authored bytes, `nothing_to_check` now replaces an older `ran` with zero
+subjects and zero findings (RM586). A prior subject or finding still protects the run.
+`unsupported` preserves even an empty run. This changes the attestation only. The run's
+comparison and snapshot status remain available on `EnrichmentResult`.
 
 **What counts as a disagreement** is coarser than the vocabulary: `pathogenic` vs `likely_pathogenic`
 is a difference of confidence inside one conclusion, not a conflict, and anything paired with
