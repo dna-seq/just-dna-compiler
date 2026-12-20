@@ -23,15 +23,21 @@ Open, in order:
    RM605 sized by the pm (530c1a7d) and told to just-dna-curation/lead (653344858, precision 653344917). The emptied
    forge group headings `triage-archive.py` leaves are agent-seat-blueprints#1467; remove them by hand until it ships.
 0a. **S224–S226 (just-module-creator, adopting 0.12.0) answered 2026-12-20** (5a9b77d4): RM610 (S224, minor), RM611
-   (S225, minor), RM612 (a **patch, high**, found answering S226: `cache verify` uses `_ladder_dir(named=True)` and skips
-   the `.env` that `cache status` reads; a lane named only in `.env` verifies `absent`, exit 0; reproduced on the CLI with
-   civic, probe in this session's scratchpad `s226/probe2/`). Told pm/lead (653346313) and the reporter (653346346).
-   **Next: build RM612** in a worktree from `origin/main` under the triage grant (said to the lead in 653346313: unless
-   they take it into their next patch). Repair (1) in RM612: verify resolves as status does; a CLI test from a folder
-   whose `.env` alone names a present lane; then `verify_lane`'s docstring gets S226's sentence.
+   (S225, minor), RM612 (a **patch, high**: `cache verify` skips the `.env` that `cache status` reads). Told pm/lead
+   (653346313) and the reporter (653346346). **RM612's patch half is the lead's**: it is building it in
+   `.worktrees/rm612` beside RM606 for 0.12.1 (653347621); this seat does not build it. Its minor half
+   (`verify_lanes`) is in 0.13 (the pm, 99880125).
+0aa. **S227 (just-dna-registry, from its 0.12.0 integration on branch `0.39`) answered 2026-12-20** (e3d11890, pushed):
+   a host's skip keeps an uploaded `ran` record under RM72 (binding computable by anyone). Reproduced on two skip arms
+   at 2b49683e; the reporter's addendum (cff3bdee) measured four skip reasons on 0.11/0.12 and argued against
+   replacing. Filed **RM613**, a minor proposed, five candidates; ENRICHER.md + CHANGELOG docs half. A no-format
+   workaround probed (set the upload aside, enrich, fold the run's own records back; probes in this session's
+   scratchpad `s227/probe{,2,3}.py`). Told pm/lead (653349477, topic `RM613`); reporter asked **wait:** whether S227
+   blocks `0.39` (653349568, `#agent-chat>S227`). **If yes: D24 holds 0.13 until the registry integrates 0.12.0,
+   so say it to the pm at once** (a deadlock unless the workaround or a patch carries it).
 0b. **D24** (819bc798, the person's rule): a fix minor cuts only after registry, module-creator and lite integrate the
    latest feature minor. This seat keeps the record, `docs/CONSUMER_TRIAGE_LOOP.md` §8 (49380b87): at 21:20 UTC none
-   has integrated 0.12.0. **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
+   has integrated 0.12.0 (re-read 21:50 UTC: all three `main`s on 0.11.0; the registry adopts on `0.39`, 9d96d66, locking 0.12.0). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
    the table, and send each minor-sized Sn to the pm to size into 0.13 (acked to the pm, 653346843).
 1. **S222 (forge issue #57) answered 2026-12-20** (32ea5813, pushed): a symbolic allele's anchor (VCF 4.4 §1.6.1 item 4,
    the padding base before the event) and that nothing normalises it, documented in SCHEMAS.md, `validate_allele`'s
