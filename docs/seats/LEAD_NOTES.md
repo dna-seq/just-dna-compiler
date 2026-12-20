@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 00:40 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 01:09 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -44,17 +44,15 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     flagged it missing).
   - **RM528+RM529 merged into `0.13`** (e142c37e, CI 50555171676 green) and **RM557** (ee17dfdc, pushed; CI by hand,
     run 50557966698). Worktrees `013-rm511-512` unlocked; `013-rm541` reused for RM506.
-  - **RM558 merged into `0.13`** locally (b0b72903, acceptance green), **not pushed yet**: push with RM506 so CI runs once.
-    Worktree `013-rm507-531` unlocked.
-  - **RM506 built and reviewed** (2f034352 on `build/013-rm506`, pushed; worktree `013-rm541` locked). `0.13` merged in
-    (e97e689d, a CHANGELOG keep-both); **its acceptance is running** over RM557+RM558+RM506 together
-    (`sh .claude/codex-build.sh accept-wait 013-rm541`; the `builds` watcher says its end). Green: `land-build.sh
-    .worktrees/013-rm541 .worktrees/013 MSG docs/CHANGELOG.md` (the commit exists, MSG becomes the merge's), the touched
-    suites, then push `0.13` and `gh workflow run ci.yml --ref 0.13` (check no CI is running on 0.13 first). The review
-    filled `rsid_current` on the offline `not_found` row and struck residual 2 (my brief's error: an unplaced withdrawal
-    refuses in both modes, RM515). The cut owes DERIVATION_RECORDS for it (a re-derive moves `resolution.csv` for a
-    module citing one of the 58,823), and RELEASE_RECORDS for RM557's four example manifests.
-  - **Next after RM506:** RM509 last (about 35 call sites of `LaneResolver.__call__`).
+  - **RM558 and RM506 merged into `0.13`** (RM506: e6721021, its tree identical to the accepted one: 10696 passed, every gate green),
+    pushed; CI by hand, run 50563198190. Worktree `013-rm541` unlocked. The cut owes DERIVATION_RECORDS for RM506 (a re-derive moves
+    `resolution.csv` for a module citing one of the 58,823) and RELEASE_RECORDS for RM557's four example manifests.
+  - **RM509 building on Codex** (started 2026-12-20 ~01:10 UTC): worktree `.worktrees/013-rm509` (branch `build/013-rm509`, locked),
+    brief `data/interim/lead/briefs/rm509-item.md` (copy in the safety folder), OUT
+    `/tmp/claude-1000/s/086964216575/scratchpad/rm509-out` (also in WT/data/interim/codex-out; the `builds` watcher says its end).
+    Then: read the diff against the brief's site table (every broad `except` around a resolve, the guard's allowlist reasons),
+    check the guard was shown red, `codex-build.sh accept 013-rm509`, `.claude/compare-builds.py` (no example should move), land.
+    It is the last item of 0.13's order; after it, the 0.13 cut waits on 0.12.0's publish and the patch landings.
   - **The watcher `builds` (`.claude/watch-builds.sh`, 775aa850) says each Codex build's and acceptance's end**; it starts once the
     watchdog restarts on the changed seat table (it says so as a `seat table:` line).
 - **D21 written** (f636781a): skin model dropped, RM567 closed as superseded by RM587 (Hart 2013, the pm sizes it); pm told desk #841 is moot.
@@ -95,10 +93,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   another seat's. Done the same night: notes pushes skip CI on `main`, and the brief preamble asks for residuals as items, plain
   arguments and the guard tests (5ced6eea).
 - **From the retro of 2026-12-19 ([desk #898](https://github.com/fogbank-isles/desk/issues/898), findings only), `unattended`, mine:**
-  (a) done (e7ee5f65); (b) the cut checks every CHANGELOG entry of
-  the release has an INTEGRATION line or a stated reason (`cut-release.py`), about 30 min; (c) a pin-move check that says
-  whether a kit release touches this repository, about 30 min; (d) file on the kit (`report-to-kit`): `agent-chat` lines
-  for other seats fill a lead's context (about 20 on 2026-12-19). Habits taken: a decision the person states is written
+  (a) done (e7ee5f65); (b) done (3584361b, `cut-release.py coverage X.Y.Z`); it found **0.12's note missing eight
+  patch entries** (RM520, RM532, RM538, RM540, RM558 r1, RM559 r1, RM564, RM566 r1): name or exempt each in
+  INTEGRATION_0_12 before 0.12.0's GitHub release notes, `unattended`; (c) a pin-move check that says
+  whether a kit release touches this repository, about 30 min; (d) done: kit [#1380](https://github.com/winternewt/agent-seat-blueprints/issues/1380). Habits taken: a decision the person states is written
   to DECISIONS in the same turn, only its open part asked; notes and handoff current before a step the classifier may stop.
 - **#787 done 2026-12-19** (54cf9790): `.claude/publish.sh gates WT DIST`, then `check`/`publish VERSION DIST COMMIT`. Its `gates` step and a real upload first run at the first D3 publish.
 - Done 2026-12-16 (#831, #845, #705): `.claude/file-item.py` (files an `RMn` whole), `codex-build.sh accept` detached with `accept-wait` and `probe`,
