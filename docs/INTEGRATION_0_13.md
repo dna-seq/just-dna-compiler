@@ -106,6 +106,19 @@ A program that treats an unknown outcome as `none` reads a wrong contig as an ab
 - **RM557.** In both modes, `population_without_ancestry` counts `studies.csv` rows with
   `population` text and no `ancestry` code. Expect one warning per affected module in
   `warnings_summary`. The message gives the row count and up to three examples.
+- **RM584.** The strict refusal keeps its head through “A partial artifact would not be
+  byte-reproducible;” and its code `unresolved_positions`. Consumers quoting “inject a complete
+  Ensembl reference (ensembl_cache=) or compile without strict.” verbatim must update the blocking
+  line in the authoring tool and the registry's error list. Match “have unresolved genomic positions
+  after resolution” and display the full message. It now says “drop --no-resolve”, “the resolution
+  table is not read for this build” (author coordinates), “no resolution.csv was supplied. For GRCh38,
+  run just-dna-enricher enrich on the module.” or “the deprecated Ensembl reference supplied no position
+  for these rows.” Several can apply. “no row for the key in resolution.csv” gives the four possible
+  causes and says “Run just-dna-enricher enrich --strict, which refuses with the reason.” The snapshot
+  and history clauses stay. Other entries can say “resolution.csv records not_found”, “only on another
+  build” or “incomplete coordinate”. A rejected placement points to “see the refusal above”, distinct
+  from “authored coordinate rows already claim every matching event”. All end with “Compiling without
+  strict publishes these rows unplaced. That is an author's choice, not a fix.”
 
 ### Corrected derivations
 
@@ -121,6 +134,11 @@ A re-derive or a re-run writes another value where 0.12 wrote one we no longer s
   skip changes the `verification.json` bytes once and recomputes the signature and nonce. Re-enriching
   unchanged authored bytes preserves a previous `ran`, even one with zero subjects.
   A real lookup with only answered absences still records `ran` with zero subjects.
+
+- **RM586.** This supersedes RM527's rule for a previous empty run. Re-enriching unchanged
+  authored bytes changes `verification.json` once when `nothing_to_check` replaces a
+  `ran` with zero subjects and zero findings. The writer recomputes the signature and nonce.
+  This applies to every check. Other skips preserve the earlier run.
 
 - **RM556.** Re-run `litvar coverage` on a module with coordinate-keyed loci. Each newly
   identified rsID that LitVar answers increases the `literature_coverage` record's `subjects`.

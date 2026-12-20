@@ -191,7 +191,7 @@ reads, not `variants.csv` alone: each positional table's `variant_key` and a stu
 about says so; one it was asked about says "dbSNP history was read and supplied no placement" instead:
 
 ```text
-  error: strict compile: 1 variant(s) have unresolved genomic positions after resolution: rs10455872. A partial artifact would not be byte-reproducible; inject a complete Ensembl reference (ensembl_cache=) or compile without strict. 1 rsID(s) are absent from the snapshot read: rs10455872. dbSNP may have merged or retired them. Re-derive with the dbSNP history snapshot.
+  error: strict compile: 1 variant(s) have unresolved genomic positions after resolution: rs10455872. A partial artifact would not be byte-reproducible; 1 rsID(s) are absent from the snapshot read: rs10455872. dbSNP may have merged or retired them. Re-derive with the dbSNP history snapshot. Compiling without strict publishes these rows unplaced. That is an author's choice, not a fix.
 ```
 
 **Under `--strict`**, an `ambiguous` row names the correction a sweep can apply, two update rows in

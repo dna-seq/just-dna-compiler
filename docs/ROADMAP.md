@@ -4244,6 +4244,16 @@ blocks on it: a minor's INTEGRATION note is where they read the new words, and t
 open, so placing it there costs no wait (package patches wait on 0.12.0's publish anyway). Candidate 1 stays refused, as the
 entry says.
 
+**Built (2026-12-20, on the `0.13` branch).** Candidates 2 and 3. Both callers use one helper for
+the reasons a table was absent or skipped. The strict refusal groups unplaced rows by cause, keeps the
+snapshot and history words, and explains the choice to publish unplaced rows. A missing key keeps the
+same diagnosis after reverse. The deprecated reference is compile-only. Both public commands return
+the pre-flight's locus refusals and the aggregate pointing to them, before the compile's later defensive
+return can run. No trace row, new status or change to the resolution or publication rules.
+
+**Residuals** RM590 (distinguish a header-only `resolution.csv` from a missing file in the separate
+`resolution_not_injected` warning, which still says “No resolution.csv” for both).
+
 ## RM585 — the ClinVar draft's "kept unjudged" warning says the links were drafted, counted before the cap and the PMID check drop some
 
 **Severity** low · **Status** open — **a patch, decided** (the lead, 2026-12-19, a residual of RM575's build; sized by the pm 2026-12-20) · **Owner** enricher · *related* RM575, RM495
@@ -4284,6 +4294,16 @@ subjects and findings are both zero; it never replaces a `ran` that holds a find
 record's, not one check's: a zero-subject `ran` holds nothing a skip could erase, whichever check wrote it. In 0.13 with RM527
 so `verification.json` moves once, under one INTEGRATION line. Leaving it was the alternative: eleven of fifteen reference
 examples would keep the tautology zero until their bytes moved.
+
+**Built (2026-12-20, on the `0.13` branch).** The format tier's `merge_records` now accepts
+`nothing_to_check` over a run with zero subjects and zero findings for every check. Other skips
+still preserve the run over unchanged authored bytes (RM72). Moved bytes still take only the
+fresh records (RM423). No check or record shape changed. In offline replays of the same 24
+reference modules before and after the change, only `clinical_significance` moved, on the
+eleven remaining no-claim modules. All fifteen now record the skip. The tracked examples
+retain their original attestations.
+
+**Residuals** none.
 
 ## RM587 — formalize Hart et al. 2013's eight-SNP rule-based predictor as a module, in place of the HIrisPlex-S skin model
 
