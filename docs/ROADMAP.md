@@ -3720,7 +3720,7 @@ positions, and the non-significant results a curated table cannot hold.
 
 ## RM610 — `enrich_expression` has no plan-only path: a dry run queries the Atlas, and a no-page stand-in reads the no-candidates warning
 
-**Severity** low · **Status** open — **a minor, proposed** (S224, just-module-creator, 2026-12-20; a new parameter or entry point; the pm sizes it) · **Owner** enricher (`expression.enrich_expression`, the `alphagenome expression` command) · *related* RM220 (`offline` outranks an injected client), RM433, `@unreachable-not-absent`, `@flag-means-same`
+**Severity** low · **Status** open — **a minor, 0.13** (S224, just-module-creator, 2026-12-20; sized by the pm 2026-12-20: a defect reported while integrating 0.12.0, so 0.13 under D24, and the `plan_only` shape) · **Owner** enricher (`expression.enrich_expression`, the `alphagenome expression` command) · *related* RM220 (`offline` outranks an injected client), RM433, `@unreachable-not-absent`, `@flag-means-same`
 
 **The defect.** A caller who wants to know what an expression run would ask and what it would cost, without asking, has
 no way to get it. `offline=True` returns before the interval is resolved, so it gives no plan. `write=False`, which our
@@ -3741,9 +3741,27 @@ a plan says what a real run would refuse. Our own `--dry-run` help ("Report what
 it") is true and stays; a `--plan` beside it is the CLI half. Not asked, and wrong: changing the no-candidates
 warning, which is right for a real query.
 
+**Sized by the pm (2026-12-20): 0.13, the `plan_only` argument.** S224 came from just-module-creator's integration of
+0.12.0, so D24 puts it in 0.13 and 0.13 does not cut without it. Of the two shapes, the argument: it keeps one function
+whose gates run in their real order, where an entry point would restate that order beside it, and it is one entity
+fewer (the maintainer's standing rule, 2026-11-04). What it must do:
+
+- **Stop where the first page would be fetched.** Everything before it runs as in a real run: the declared-use gate,
+  the interval's resolution, the build-mismatch check, the missing-client refusal. So a plan refuses what the real run
+  would refuse, and says why in the same words.
+- **Honour it under `offline`.** A plan asks nothing, so `offline` does not skip it; the offline skip stays on the
+  query. Today `offline` returns before the interval, which is why the consumer had no plan at all.
+- **Say on the result that it was a plan.** A new `planned` field, true, beside `skipped` false and `candidates` 0, so a
+  plan cannot be read as a query that found nothing: nobody asked is the third state (`@unreachable-not-absent`). The
+  cost `_cost_note` computes goes on the result as a field too, not only into the log (`@dont-discard-computed`), so
+  the consumer stops matching our prose.
+- **CLI**: `--plan` beside `--dry-run`, whose meaning does not change.
+
+Rejected: the entry point (a second body to keep in step with the first), and reusing `dry_run` (`@flag-means-same`).
+
 ## RM611 — `draft_model_terms` drops its append report, so a re-run and a supplement that now disagrees with the file both read "0 terms added"
 
-**Severity** medium · **Status** open — **a minor, proposed** (S225, just-module-creator, 2026-12-20; a new field on `SupplementDraftResult`; the pm sizes it) · **Owner** enricher (`prs_supplement_draft.draft_model_terms`, `SupplementDraftResult.lines`) · *related* `@draft-appends`, `@match-on-is-per-batch`, DRAFTING_MATURITY ("a copy drifts toward its author's mental model"; no common `DraftResult`)
+**Severity** medium · **Status** open — **a minor, 0.13** (S225, just-module-creator, 2026-12-20; sized by the pm 2026-12-20: a defect reported while integrating 0.12.0, so 0.13 under D24) · **Owner** enricher (`prs_supplement_draft.draft_model_terms`, `SupplementDraftResult.lines`) · *related* `@draft-appends`, `@match-on-is-per-batch`, DRAFTING_MATURITY ("a copy drifts toward its author's mental model"; no common `DraftResult`)
 
 **The defect.** `draft_model_terms` calls `append_partial_rows`, which returns `added`, `already_present`, `differs`
 and `invalid`. `SupplementDraftResult` keeps `len(report.added)` only; `already_present` is read once, for the
@@ -3762,9 +3780,14 @@ any is non-zero, a `differs` line naming the rows. Reporting only: a drafter app
 (`@draft-appends`), so a differing row stays as it is and the operator decides. Additive, so a minor; the `lines()`
 wording alone moves no surface, but it needs the field.
 
+**Sized by the pm (2026-12-20): 0.13.** S225 came from just-module-creator's integration of 0.12.0, so D24 puts it in
+0.13. The field follows the shape the clinvar, pubmind and strchive results already carry, so this provider stops being
+the outlier; a common `DraftResult` (DRAFTING_MATURITY's largest gap) is not folded in here. `test_laps_and_compile`'s
+pinned "0 terms added" on a differing lap is the test that changes: it then pins the `differs` line naming rs2.
+
 ## RM612 — `cache verify` skips the `.env` that `cache status` reads, so a lane named only there verifies as `absent` and the command exits 0
 
-**Severity** high · **Status** open — **a patch, proposed** (found answering S226, just-module-creator, 2026-12-20; a fix to an existing command; its second half, a public lookup, a minor for the pm) · **Owner** enricher (`cli/cache_commands.cache_verify_`, `caches._ladder_dir`, `download.verify_lane`) · *related* RM541 (the rot `cache verify` exists to find), RM443 (`locations`, `named`), `@credential-where-read`, `@flag-means-same`
+**Severity** high · **Status** open — **a patch, proposed** (found answering S226, just-module-creator, 2026-12-20; a fix to an existing command); **its minor half in 0.13** (sized by the pm 2026-12-20: a public `verify_lanes`, D24) · **Owner** enricher (`cli/cache_commands.cache_verify_`, `caches._ladder_dir`, `download.verify_lane`) · *related* RM541 (the rot `cache verify` exists to find), RM443 (`locations`, `named`), `@credential-where-read`, `@flag-means-same`
 
 **The defect.** `cache verify` finds each lane's directory with `_ladder_dir(lane, named=True)`, which reads the
 lane's variable from the process environment and passes `load_dotenv_file=False`. `cache status` calls `lane_status()`
@@ -3790,6 +3813,14 @@ docstring gains the sentence S226 asked for: `lane_status(lanes=[lane])[0].looke
 reads. Written today, that sentence would pin the divergence. **The minor half**, for the pm: a public call that
 returns the directory without inspecting and sizing the snapshot (a `lane_dir(lane)`, or a `verify_lanes(names)` doing
 what the command does), so a host wrapping verify reaches no private name.
+
+**The minor half, sized by the pm (2026-12-20): 0.13, a public `verify_lanes(names)`.** S226 came from
+just-module-creator's integration of 0.12.0, so D24 puts it in 0.13; the patch half does not wait for it. The command
+then calls `verify_lanes` and nothing else, so the command and the call a host wraps are one body and cannot diverge,
+which is the defect this item is. Each lane's result names the directory it read, so the consumer's question (which
+directory) is answered on the result. Rejected: `lane_dir(lane)`. It would be a second public way to resolve a lane,
+beside `lane_status`'s `looked_in`, and a host pairing it with `verify_lane` would rebuild the command by hand, which
+is how the two lookups drifted apart here.
 
 # Not format scope
 
