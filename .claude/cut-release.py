@@ -6,6 +6,7 @@
     python3 .claude/cut-release.py close VERSION --shipped RMa,RMb,... [--date YYYY-MM-DD]
     python3 .claude/cut-release.py notes VERSION [--out PATH]
     python3 .claude/cut-release.py check [--notes PATH]
+    python3 .claude/cut-release.py coverage VERSION                  # every CHANGELOG entry in the upgrade note
 
 A cut rebuilt the same chain of documents by hand each time (2026-11-28: 18 hand edits, two broken links found
 afterwards). This writes what follows from the previous state alone and marks every sentence a person must write
@@ -33,6 +34,9 @@ The stages match the cut's commits (docs/RELEASE_CYCLE.md § Minors, steps 8-10)
 - `notes`: the GitHub release notes skeleton (under `data/`, git-ignored) and the tag and release commands, with each
   package's version read from its `pyproject.toml`.
 - `check`: every marker left, in tracked files and in the notes file.
+- `coverage`: every CHANGELOG entry headed `for X.Y` must be named in `docs/INTEGRATION_X_Y.md` by its item id
+  (its subject when it has none), or exempted there with `<!-- no-integration: KEY: reason -->`. Exit 1 lists the
+  rest. RM563's line was missing from the 0.13 note until two later builds flagged it (the retro of 2026-12-19).
 
 Run it in a worktree of its own (`.worktrees/`): the shared checkout nearly always holds another seat's edits, and
 every stage that writes refuses a tree with uncommitted changes to tracked files, so a re-run never overwrites a filled
@@ -719,6 +723,73 @@ def cmd_notes(args: argparse.Namespace) -> None:
     )
 
 
+# ---------------------------------------------------------------------------------------------------- coverage
+
+# A CHANGELOG entry of a release: `## <date> — <subject>: <what> (<class>, for X.Y[.Z])`. Entries with no `for X.Y`
+# (docs only, text only on `main`) state their own reason in the heading and are not read.
+_ENTRY = re.compile(
+    r"^## \d{4}-\d{2}-\d{2} — (?P<subject>[^:\n]+):.*\(.*\bfor (?P<release>\d+\.\d+)(?:\.\d+)?\)\s*$"
+)
+_ITEM_ID = re.compile(r"\b(?:RM|S)\d+\b")
+# A review round's finding is named by its code (`0.12 review round 2, K1` → K1), as the notes name it.
+_FINDING_CODE = re.compile(r"\b[A-Z]\d+\b")
+# The stated reason an entry needs no upgrade-note line, written into the note itself so it ships with the release
+# record: `<!-- no-integration: RM123: why -->`.
+_EXEMPT = re.compile(r"<!--\s*no-integration:\s*(?P<key>[^:]+?)\s*:\s*(?P<reason>.*?)\s*-->")
+
+
+def release_entries(changelog: str, release: str) -> list[tuple[str, list[str]]]:
+    """Each CHANGELOG entry `for release` (X.Y), as (heading, keys): its item ids, else its finding codes, else its subject."""
+    entries = []
+    for line in changelog.splitlines():
+        match = _ENTRY.match(line)
+        if match is None or match["release"] != release:
+            continue
+        subject = match["subject"].strip()
+        entries.append((line[3:], _ITEM_ID.findall(subject) or _FINDING_CODE.findall(subject) or [subject]))
+    return entries
+
+
+def exemptions(note: str) -> dict[str, str]:
+    """The note's `no-integration` comments, key → reason; an empty reason is no exemption."""
+    return {m["key"].strip(): m["reason"] for m in _EXEMPT.finditer(note) if m["reason"].strip()}
+
+
+def uncovered(changelog: str, note: str, release: str) -> list[str]:
+    """Each entry of `release` with a key the note neither names nor exempts with a reason (retro of 2026-12-19, b)."""
+    exempt = exemptions(note)
+    named = _EXEMPT.sub("", note)
+    missing = []
+    for heading, keys in release_entries(changelog, release):
+        left = [
+            key
+            for key in keys
+            if key not in exempt and not re.search(rf"(?<![\w.]){re.escape(key)}(?![\w])", named)
+        ]
+        if left:
+            missing.append(f"{', '.join(left)}: {heading}")
+    return missing
+
+
+def cmd_coverage(args: argparse.Namespace) -> int:
+    major, minor, _ = parse_version(args.version)
+    release = f"{major}.{minor}"
+    note = DOCS / f"INTEGRATION_{major}_{minor}.md"
+    if not note.is_file():
+        raise Refused(f"no upgrade note at {rel(note)}: nothing to check the {release} entries against")
+    changelog = (DOCS / "CHANGELOG.md").read_text()
+    entries = release_entries(changelog, release)
+    if not entries:
+        raise Refused(f"no CHANGELOG entry says `for {release}`: nothing was checked")
+    missing = uncovered(changelog, note.read_text(), release)
+    if missing:
+        say(f"CHANGELOG entries for {release} that {rel(note)} neither names nor exempts", missing)
+        print("name each in the note, or add `<!-- no-integration: KEY: reason -->` there")
+        return 1
+    print(f"every one of {len(entries)} CHANGELOG entries for {release} is named or exempted in {rel(note)}")
+    return 0
+
+
 def markers(notes: Path | None) -> list[str]:
     hits = []
     for name in git("ls-files").splitlines():
@@ -780,6 +851,10 @@ def main(argv: list[str]) -> int:
     n.add_argument("--out")
     k = sub.add_parser("check", help="list every marker left to fill")
     k.add_argument("--notes")
+    v = sub.add_parser(
+        "coverage", help="every CHANGELOG entry of the release named or exempted in its upgrade note"
+    )
+    v.add_argument("version")
     args = parser.parse_args(argv)
     try:
         if args.stage == "prep":
@@ -792,6 +867,8 @@ def main(argv: list[str]) -> int:
             cmd_close(args)
         elif args.stage == "notes":
             cmd_notes(args)
+        elif args.stage == "coverage":
+            return cmd_coverage(args)
         else:
             return cmd_check(args)
     except Refused as refusal:
