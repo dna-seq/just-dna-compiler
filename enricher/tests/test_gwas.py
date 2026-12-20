@@ -19,12 +19,15 @@ parsing, merging and writing code with no network and no sleeping.
 import copy
 import csv
 import os
+import time
 from collections.abc import Callable
+from dataclasses import fields
 from pathlib import Path
 
 import httpx
 import pytest
 from just_dna_compiler.compiler import load_csv_rows
+from just_dna_enricher.cli import app
 from just_dna_enricher.gwas import (
     _PAGE_SIZE,
     DEFAULT_GWAS_ENDPOINT,
@@ -37,8 +40,10 @@ from just_dna_enricher.gwas import (
 )
 from just_dna_enricher.licensing import sources_path
 from just_dna_enricher.net import PacingGate
+from just_dna_enricher.verification import DETAIL_LIMIT, examples
 from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.sources import SourceRow
+from typer.testing import CliRunner
 
 _YAML = """\
 schema_version: "1.0"
@@ -922,6 +927,135 @@ def test_rm428_a_400_on_a_later_page_is_never_re_asked(tmp_path: Path) -> None:
     with pytest.raises(GwasError):
         client_pages("rs4149056")
     assert [("page=" in c) for c in calls] == [False, True], calls
+
+
+# RM606. The transport sees the actual read budget and never sleeps, even on a retry.
+def _slow_catalog(
+    monkeypatch: pytest.MonkeyPatch, *, slow: set[str], once: bool = False
+) -> tuple[GwasCatalogClient, list[httpx.Request]]:
+    monkeypatch.setattr(time, "sleep", lambda _seconds: None)
+    monkeypatch.setenv("JUST_DNA_HTTP_RETRY_ATTEMPTS", "4")
+    calls: list[httpx.Request] = []
+    serve = _page(_ASSOCIATIONS, page_size=1)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if not request.url.path.endswith("/associations"):
+            assert request.url.path.endswith("/stats")
+            return httpx.Response(200, json={})
+        calls.append(request)
+        rsid = request.url.params["rs_id"]
+        # Lose a later page of the recorded subject, so an incomplete answer cannot slip through.
+        slow_page = rsid != "rs4149056" or request.url.params.get("page") == "1"
+        first_attempt = sum(call.url == request.url for call in calls) == 1
+        if rsid in slow and slow_page and (not once or first_attempt):
+            raise httpx.ReadTimeout("slow page", request=request)
+        return httpx.Response(200, json=serve(request) if rsid == "rs4149056" else _EMPTY_PAGE)
+
+    client = GwasCatalogClient(gate=PacingGate(0.0))
+    client._client = httpx.Client(transport=httpx.MockTransport(handler), timeout=client.timeout)
+    return client, calls
+
+
+def test_rm606_a_slow_next_page_is_retried_in_place(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    client, calls = _slow_catalog(monkeypatch, slow={"rs4149056"}, once=True)
+    spec = _spec(tmp_path)
+    result = enrich_gwas(spec, client=client, study_facts=False)
+    assert calls[1].url == calls[2].url
+    assert all(request.extensions["timeout"]["read"] > 33 for request in calls)
+    assert result.requests_made == len(calls)
+    assert result.covered == ["rs4149056"] and not result._unanswered
+    assert {row["association_id"] for row in _rows(spec)} == {
+        str(association["association_id"]) for association in _ASSOCIATIONS
+    }
+
+
+def test_rm606_a_custom_timeout_still_applies_to_pages_and_other_requests() -> None:
+    """The probe completed the longevity module with timeout=180. Keep that override (RM606)."""
+    calls: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(200, json=_EMPTY_PAGE)
+
+    client = GwasCatalogClient(timeout=180, gate=PacingGate(0.0))
+    client._client = httpx.Client(transport=httpx.MockTransport(handler), timeout=client.timeout)
+    client.association_pages("rs10455872")
+    client.release()
+    assert [request.extensions["timeout"]["read"] for request in calls] == [client.timeout] * 2
+
+
+def test_rm606_timeouts_keep_answers_before_and_after_and_name_only_unanswered(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    slow = {"rs10455872", "rs429358"}
+    variants = _VARIANTS + (
+        "rs10455872,,,,,A/G,risk,LPA,LPA\nrs111033563,,,,,C/C,risk,HFE,HFE\nrs429358,,,,,C/T,risk,APOE,APOE\n"
+    )
+    spec = _spec(tmp_path, variants=variants)
+    client, calls = _slow_catalog(monkeypatch, slow=slow)
+    result = enrich_gwas(spec, client=client, study_facts=False)
+    assert not hasattr(result, "unanswered")
+    assert all("unanswered" not in field.name for field in fields(result))
+    assert result._unanswered == sorted(slow)
+    assert result.missing == ["rs111033563"]
+    assert result.covered == ["rs4149056"]
+    assert "GWAS Catalog pages timed out" in caplog.text
+    assert f"{len(slow)} rsID(s) ({examples(sorted(slow))})" in caplog.text
+    assert result.requests_made == len(calls)
+    for rsid in slow:
+        assert sum(call.url.params["rs_id"] == rsid for call in calls) == 4
+    assert {row["association_id"] for row in _rows(spec)} == {
+        "rs111033563:not_found",
+        *(str(association["association_id"]) for association in _ASSOCIATIONS),
+    }
+    assert sources_path(spec, error=GwasError).is_file()
+
+    # A second pass over the same answers must neither accumulate rows nor count earlier attempts.
+    before = (spec / "gwas_effects.csv").read_bytes()
+    calls.clear()
+    again = enrich_gwas(spec, client=client, study_facts=False)
+    assert again.requests_made == len(calls)
+    assert again._unanswered == result._unanswered
+    assert (spec / "gwas_effects.csv").read_bytes() == before
+
+
+def test_rm606_no_partial_subject_or_spurious_output_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    root = Path(__file__).resolve().parents[2] / "reference_examples"
+    variants = (root / "hfe_hemochromatosis" / "variants.csv").read_text()
+    pgx = (root / "pgx_slco1b1_simvastatin" / "pharm_variants.csv").read_text()
+    spec = _spec(tmp_path, variants=variants)
+    (spec / "pharm_variants.csv").write_text(pgx)
+    slow = {
+        row["rsid"] for table in (variants, pgx) for row in csv.DictReader(table.splitlines()) if row["rsid"]
+    }
+    assert len(slow) > DETAIL_LIMIT
+    client, _ = _slow_catalog(monkeypatch, slow=slow)
+    monkeypatch.setattr("just_dna_enricher.gwas.GwasCatalogClient", lambda: client)
+    run = CliRunner().invoke(app, ["gwas", str(spec), "--no-study-facts"])
+    assert run.exit_code == 0, run.output
+    assert f"{len(slow)} unanswered ({examples(sorted(slow))})" in run.output
+    assert "0 with no published association" in run.output
+    assert "gwas effects:" not in run.output
+    assert f"{len(slow)} rsID(s) ({examples(sorted(slow))})" in caplog.text
+    assert not (spec / "gwas_effects.csv").exists()
+    assert not sources_path(spec, error=GwasError).exists()
+
+
+def test_rm606_strict_timeout_refuses_before_either_file_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    spec = _spec(tmp_path, variants=_VARIANTS + "rs429358,,,,,C/T,risk,APOE,APOE\n")
+    enrich_gwas(spec, client=_client(associations=[]), dataset="d")
+    before = {path: path.read_bytes() for path in spec.rglob("*.csv")}
+    client, _ = _slow_catalog(monkeypatch, slow={"rs429358"})
+    with pytest.raises(GwasError) as caught:
+        enrich_gwas(spec, client=client, mode="strict", study_facts=False)
+    assert isinstance(caught.value.__cause__, httpx.ReadTimeout)
+    assert "GWAS Catalog pages timed out" in caplog.text
+    assert "rs429358" in str(caught.value)
+    assert {path: path.read_bytes() for path in spec.rglob("*.csv")} == before
 
 
 @pytest.mark.network

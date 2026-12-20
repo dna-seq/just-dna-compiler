@@ -11,16 +11,20 @@ this pass read from 0.6 until 2026-11-04, answers HTTP 410 on every path with "T
 Catalog REST API is no longer available". A 410 now raises `GwasRetired`, never the plain could-not-ask
 `GwasError`, because a source that moved and a source that is down are cleared by different things.
 
-**Everything below was established by probing v2 on 2026-11-04** (`/gwas/rest/api/v2/associations?
-rs_id=`), not from its migration guide, and these findings shaped the pass:
+**These findings come from probing v2 on 2026-11-04 and 2026-12-20** (`/gwas/rest/api/v2/associations?
+rs_id=`), not from its migration guide, and shaped the pass:
 
+* **`rs_id=` matches the linked SNP**, which can differ from the risk-allele text.
+* **`/gwas/rest/api/v2/metadata` now states the release** in `data_release_date`. The pass still reads
+  the same date from `/gwas/api/search/stats`.
 * **The association is fat now, and the request budget collapsed with it.** `pubmed_id`,
   `accession_id` and `efo_traits` sit on the association itself, so the legacy `1 + 2N` per variant
   (a study and a trait link per association, measured at 382 requests for one real module) is gone.
   Ancestry is the one fact still behind a request — `/studies/<accession>/ancestries` — so the cost is
   one request per page plus one per **distinct** study, and `_LinkCache` keyed on that URL now pays.
-* **It pages, 20 per page by default.** rs4149056 carries 386 associations. The pass asks for large
-  pages and follows `_links.next` until there is none, and every page is counted in the request total.
+* **It pages, 20 per page by default.** rs4149056 carries 382 associations as of 2026-12-20. The pass
+  asks for large pages and follows `_links.next` until there is none, and every page is counted in
+  the request total.
   **A server may refuse a large page, not only cap it** (RM428): `size=1000` answered whole on
   2026-11-04 and a bare 400 six days later, when the ceiling had dropped to 500. A refused first
   request is asked once more with no `size`, so the Catalog's own default page decides, and the run
@@ -94,12 +98,14 @@ from just_dna_enricher.net import (
     retry_if_transient,
     stated_release,
 )
+from just_dna_enricher.verification import examples as _examples
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_GWAS_ENDPOINT = "https://www.ebi.ac.uk/gwas/rest/api/v2"
 #: Where the Catalog states its release (`{"date": "2026-10-29", "ensemblbuild": "116", …}`, read by hand
-#: on 2026-11-05). The v2 API states none, so a row's `dataset` is read from here (RM373).
+#: on 2026-11-05). The pass reads a row's `dataset` here (RM373) because v2 gave no release then.
+#: On 2026-12-20 its metadata and the stats endpoint both gave 2026-12-08.
 DEFAULT_GWAS_STATS_URL = "https://www.ebi.ac.uk/gwas/api/search/stats"
 #: The bare lane a row's `dataset` carries when the Catalog stated no release (`release_dataset`).
 GWAS_LANE = "gwas_catalog"
@@ -126,6 +132,13 @@ _BETA_GRAMMAR = re.compile(r"^(?P<size>\S+)(?:\s+(?P<unit>.*?))?\s+(?P<direction
 #: server decides the ceiling and has moved it**: 1000 answered on 2026-11-04, and on 2026-11-10 anything
 #: above 500 was a bare 400 (RM428). Measured, never documented; the opt-in live test re-asks it.
 _PAGE_SIZE = 500
+
+#: Keep the existing timeout for connection setup, writes, the pool and smaller resources.
+_DEFAULT_TIMEOUT = 30.0
+#: One 500-row page took 33 s three times on 2026-12-20, while 382 rows fit in 30 s (RM606).
+#: Allow twice the old read budget for pages alone. Keeping the size preserves the offset of a
+#: later page on retry and avoids paying for the Catalog's small default pages on a slow response.
+_PAGE_READ_TIMEOUT = 60.0
 
 #: Seconds between requests. **Not a transcribed limit** — see the module docstring. Conservative,
 #: well under the 15 queries a second the v2 docs page publishes, because the pass can issue several
@@ -194,13 +207,17 @@ class GwasResult:
     unusable: int = 0
     skipped_offline: bool = False
 
+    def __post_init__(self) -> None:
+        # Keep the CLI's timeout detail out of the dataclass fields and asdict() (RM606).
+        self._unanswered: list[str] = []
+
 
 @dataclass
 class _LinkCache:
     """Memoize the per-study follow by URL, and count what the memoization saved.
 
     On v2 the only follow left is a study's ancestries, so this pays whenever two associations share
-    a study (rs4149056: 386 associations, 371 studies). On the legacy API it paid nothing at all.
+    a study (rs4149056 on 2026-11-04: 386 associations, 371 studies). On the legacy API it paid nothing at all.
 
     The counting is not decoration. The pass's cost is dominated by these follows, the budget it is
     spending is somebody else's, and a number this workspace computes and discards is one every
@@ -233,12 +250,13 @@ class GwasCatalogClient:
 
     endpoint: str = DEFAULT_GWAS_ENDPOINT
     stats_url: str = DEFAULT_GWAS_STATS_URL
-    timeout: float = 30.0
+    timeout: float = _DEFAULT_TIMEOUT
     gate: PacingGate = field(default_factory=lambda: PacingGate(DEFAULT_REQUEST_INTERVAL))
     #: First requests the Catalog refused for their `size` and that were asked again without one
     #: (RM428). Requests spent, so the pass counts them; and the run warns once when any were.
     size_refusals: int = 0
     _client: httpx.Client | None = None
+    _page_requests: int = field(default=0, init=False)
 
     def _http(self) -> httpx.Client:
         if self._client is None:
@@ -260,7 +278,7 @@ class GwasCatalogClient:
         retry=retry_if_transient(),
         reraise=True,
     )
-    def _request(self, url: str) -> dict:
+    def _request(self, url: str, *, association_page: bool) -> dict:
         """The retrying half, kept separate so the translation sits **outside** the retry (RM208).
 
         Every leg is translated in `_get`, not here. Before RM354 the status and body legs were
@@ -270,11 +288,19 @@ class GwasCatalogClient:
         (`test_retry_is_reachable.py`), and every leg moved out together.
         """
         self.gate.wait()
-        response = self._http().get(url, headers={"Accept": "application/json"})
+        client = self._http()
+        timeout = client.timeout
+        if association_page:
+            # Count every attempt, including the pages of a subject that never finishes (RM606).
+            self._page_requests += 1
+            if timeout.read == _DEFAULT_TIMEOUT:
+                timeout = httpx.Timeout(client.timeout)
+                timeout.read = _PAGE_READ_TIMEOUT
+        response = client.get(url, headers={"Accept": "application/json"}, timeout=timeout)
         response.raise_for_status()
         return response.json()
 
-    def _get(self, url: str) -> dict:
+    def _get(self, url: str, *, association_page: bool = False) -> dict:
         """Every way this client can fail, spelled as `GwasError` and its subclasses.
 
         After the retry has spent its attempts: a 404 is `GwasNotFound`, a 410 `GwasRetired`, any
@@ -283,7 +309,7 @@ class GwasCatalogClient:
         this `except` — and it becomes the tier's own type here instead of escaping as `httpx`'s.
         """
         try:
-            return self._request(url)
+            return self._request(url, association_page=association_page)
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code == 404:
                 raise GwasNotFound(f"GWAS Catalog has no record at {url}") from exc
@@ -310,9 +336,10 @@ class GwasCatalogClient:
         return date.strip() if isinstance(date, str) and date.strip() else None
 
     def association_pages(self, rsid: str) -> list[list[dict]]:
-        """Every page of the Catalog's associations for one rsID, one list per request made.
+        """Every page of the Catalog's associations for one rsID, one list per page answered.
 
-        Pages rather than a flat list so the pass can count what it spent (`@dont-discard-computed`).
+        Pages rather than a flat list so the caller can count the answers (`@dont-discard-computed`).
+        The pass counts attempts at the request itself so a retry or an incomplete subject counts too.
         **Three outcomes, not two** — the S20 shape. Associations are an answer; a single empty page
         is *also* an answer (the Catalog was reached and holds nothing for this variant, which the
         caller records as `not_found`); and a raised `GwasError` means it could not be asked, which is
@@ -345,7 +372,7 @@ class GwasCatalogClient:
                 raise GwasError(f"GWAS Catalog paging for {rsid} links back to {url}; refusing to loop")
             asked.add(url)
             # A later page is never re-asked on a 400: by now the size has been accepted (RM428).
-            payload = self._get(url)
+            payload = self._get(url, association_page=True)
         return pages
 
     def _first_page(self, rsid: str) -> tuple[str, dict]:
@@ -359,14 +386,14 @@ class GwasCatalogClient:
         """
         sized = str(httpx.URL(f"{self.endpoint}/associations", params={"rs_id": rsid, "size": _PAGE_SIZE}))
         try:
-            return sized, self._get(sized)
+            return sized, self._get(sized, association_page=True)
         except GwasError as exc:
             cause = exc.__cause__
             if not (isinstance(cause, httpx.HTTPStatusError) and cause.response.status_code == 400):
                 raise
         self.size_refusals += 1
         unsized = str(httpx.URL(f"{self.endpoint}/associations", params={"rs_id": rsid}))
-        return unsized, self._get(unsized)
+        return unsized, self._get(unsized, association_page=True)
 
     def study_ancestries_url(self, accession: str) -> str:
         """Where v2 keeps one study's ancestries. Built from the accession: v2 associations carry no
@@ -700,7 +727,9 @@ def enrich_gwas(
 
     `mode` is the severity ladder the CLI's `--strict` sets, and it is deliberately **not** about
     `missing`: see the block above the raise at the end of this function for why the Catalog's empty
-    answer is a fact rather than a shortfall, and what `strict` reads instead.
+    answer is a fact rather than a shortfall, and what `strict` reads instead. An exhausted page
+    read timeout triggers a warning and contributes no rows for that rsID, even from earlier
+    pages. In `strict` it raises before the table or its licence is written.
     """
     spec_dir = Path(spec_dir)
     output_path = sidecar_path(spec_dir, "gwas_effects.csv", error=GwasError)
@@ -747,15 +776,26 @@ def enrich_gwas(
         covered: list[str] = []
         missing: list[str] = []
         unusable = 0
-        direct_requests = 0
+        unanswered: list[str] = []
+        requests_before = catalog._page_requests
         refusals_before = catalog.size_refusals
         underflows: list[str] = []
 
         unparsed: list[str] = []
 
         for rsid, variant_key in subjects:
-            pages = catalog.association_pages(rsid)
-            direct_requests += len(pages)
+            try:
+                pages = catalog.association_pages(rsid)
+            except GwasError as exc:
+                # One page belongs to exactly one subject, like one gnomAD alias. Only a slow
+                # read is isolated here. A retired endpoint or a changed reply still fails the pass.
+                if not isinstance(exc.__cause__, httpx.ReadTimeout):
+                    raise
+                unanswered.append(rsid)
+                if mode == "strict":
+                    _warn_unanswered(unanswered)
+                    raise
+                continue
             associations = [association for page in pages for association in page]
             if not associations:
                 missing.append(rsid)
@@ -796,7 +836,8 @@ def enrich_gwas(
                 out.append(built)
 
         size_refusals = catalog.size_refusals - refusals_before
-        direct_requests += size_refusals
+        if unanswered:
+            _warn_unanswered(unanswered)
         if size_refusals:
             # Once per run (RM428), so the next drop of the Catalog's page ceiling is seen rather than
             # paid for silently, one extra request per rsID.
@@ -839,14 +880,15 @@ def enrich_gwas(
             rows=out,
             covered=covered,
             missing=missing,
-            requests_made=direct_requests + cache.misses,
+            requests_made=catalog._page_requests - requests_before + cache.misses,
             requests_saved=cache.hits,
             p_value_underflows=len(underflows),
             unusable=unusable,
             unparsed_effects=len(unparsed),
         )
+        result._unanswered = unanswered
 
-        if write:
+        if write and (covered or missing):
             # The licence row lands inside the table's commit (S98, RM231).
             _write_gwas_csv(
                 out,
@@ -889,6 +931,15 @@ def enrich_gwas(
             f"mode='best_effort' to record what is holdable and read the warnings."
         )
     return result
+
+
+def _warn_unanswered(unanswered: list[str]) -> None:
+    logger.warning(
+        "GWAS Catalog pages timed out after retries for %d rsID(s) (%s). No new rows for these "
+        "variants. Their associations remain unchecked. Re-run the pass to ask again.",
+        len(unanswered),
+        _examples(unanswered),
+    )
 
 
 def _build_row(

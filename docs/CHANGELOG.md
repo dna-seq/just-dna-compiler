@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-20 — RM606: a slow GWAS Catalog page no longer costs the run its other answers (a patch, for the first patch after 0.12.0)
+
+`gwas` now allows 60 seconds to read an association page. One page for rs10455872 took 33 seconds
+on every attempt, just over the old limit of 30. If a page still times out after retries, the
+best-effort pass warns with the number of affected rsIDs and examples, then writes the other
+answers. The CLI counts timeouts separately from empty answers. The pass adds no partial
+associations or `not_found` row for a timed-out rsID. `--strict` refuses the timeout before writing.
+
 ## 2026-12-20 — RM612: `cache verify` finds the same directory as `cache status` (a patch, for the first patch after 0.12.0)
 
 When only the nearest `.env` named a lane's directory, `cache verify` could check an empty

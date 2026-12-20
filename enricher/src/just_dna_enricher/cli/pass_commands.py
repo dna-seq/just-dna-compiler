@@ -546,17 +546,21 @@ def gwas_(
             "skipped: --offline (the GWAS Catalog pass has no offline snapshot)", fg=typer.colors.YELLOW
         )
         return
+    unanswered = result._unanswered
+    detail = f" ({examples(unanswered)})" if unanswered else ""
     # Both halves of the request budget, because the pass computed them and an operator spending
     # somebody else's rate limit is the person who needs the number.
     typer.secho(
         f"gwas: {len(result.rows)} row(s) for {len(result.covered)} variant(s), "
-        f"{len(result.missing)} with no published association; "
+        f"{len(result.missing)} with no published association, {len(unanswered)} unanswered{detail}; "
         f"{result.requests_made} request(s), {result.requests_saved} saved by caching, "
         f"{result.p_value_underflows} p-value(s) below float64 range, "
         f"{result.unparsed_effects} effect string(s) withheld as unreadable, "
         f"{result.unusable} association(s) with no usable id",
         fg=typer.colors.GREEN,
     )
+    if unanswered and not (result.covered or result.missing):
+        return
     # The path the pass actually wrote, never `spec_dir / <name>` — a module keeping its sidecars
     # under `derived/` is written there, and a guess sends the author to the wrong file.
     typer.secho(
