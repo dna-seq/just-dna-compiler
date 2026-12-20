@@ -4,6 +4,15 @@ id = "just-dna-compiler"
 # The workspace root has no [project] name, so the package-index reader and watcher read the names here (L136).
 pypi = "just-dna-compiler just-dna-enricher just-dna-format"
 
+# The kit files `.claude/` carries so CI can lint the real triage documents (schema/tests/test_triage_tools.py): a pin
+# move says each one that drifted, and `move-to-tag.py --sync TAG` copies it across (the kit's #1130; the lead's retro
+# of 2026-12-19, item c).
+[pin.vendored]
+".claude/ledger_markdown.py" = "classes/triage/ledger_markdown.py"
+".claude/triage-archive.py" = "classes/triage/triage-archive.py"
+".claude/triage-state.py" = "classes/triage/triage-state.py"
+".claude/triage_conf.py" = "classes/triage/triage_conf.py"
+
 # Questions the sessions here put to the decision model (RM14); carried over from the clone's own copy.
 [decisions]
 send = true
