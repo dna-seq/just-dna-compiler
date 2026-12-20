@@ -19,8 +19,13 @@ Open, in order:
    653240303): a `haplotypes.csv` site with a null `ref` strands every haplotype not listing it under S118's rule
    (CYP2C9 1 of 2,850 pairs reachable) while enrich, strict compile and check read green; three asks by tier
    (an enricher no-base count split as S127 asked, a compiler warning per null-ref site, a reachable-diplotypes stat)
-   and one question (fill `ref` of a coordinate-only single base from seqrepo?). Triage it next: reproduce on main,
-   read S118, S127/RM340, TABLES.md § haplotypes.csv, `@hosting-tri-state`, `@tautology-zero` first.
+   and one question (fill `ref` of a coordinate-only single base from seqrepo?). **Probed 2026-12-20 on main
+   d996bf70, not yet filed or answered**: the findings, the routing and what is still owed are in the handoff of that
+   afternoon (`.git/seats/handoffs/correspondence/`), probes in session 33d6c248's scratchpad `s221/`. In short: the
+   coordinate-only case reproduces (strict green, nothing names the site); the enricher's `verify_reference_alleles`
+   drops a no-`ref` row uncounted (`@vrs-coverage`); the two-loci indel shape already warns, the respelled
+   `same_event` fill (RM375) is the likely silent one, to confirm with the reporter's rows; the seqrepo fill meets
+   `@hint-redundancy-bearing`. Next: read the Constitution and FAQ, file one RM per tier, reply.
    **RM584 landed on 0.13** (342a3375, the lead's DM 653069701): consumers' quoted sentence moves when 0.13 ships.
    Desk #571 checked against the present 2026-12-20 (#53, #54 still open, unanswered): still true, nothing posted.
    **The pm sized S216 to S220's items 2026-12-20 (0522ac3f)**, relayed to the reporters (registry 653029577 in thread
