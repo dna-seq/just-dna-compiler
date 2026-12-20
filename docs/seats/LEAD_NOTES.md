@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 02:23 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 02:54 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -47,33 +47,22 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM558 and RM506 merged into `0.13`** (RM506: e6721021, its tree identical to the accepted one: 10696 passed, every gate green),
     pushed; CI by hand, run 50563198190. Worktree `013-rm541` unlocked. The cut owes DERIVATION_RECORDS for RM506 (a re-derive moves
     `resolution.csv` for a module citing one of the 58,823) and RELEASE_RECORDS for RM557's four example manifests.
-  - **RM509's first acceptance red** (2026-12-20 ~01:58 UTC: 1 of 10767, `test_could_not_ask`'s handler walk: six new `LaneInspectionError`
-    handlers wrote `"unreachable"` as a literal). Lead's fix: each reads `could_not_ask_reason(exc)` (alphagenome_check, clinpgx, drug_labels,
-    pgx ×2, strchive); touched suites 422 passed; **second acceptance running** (02:01 UTC).
-  - **RM509 built and reviewed** (started 2026-12-20 ~01:35 UTC; `codex-build.sh accept-wait 013-rm509`;
-    the `builds` watcher says its end). Worktree `.worktrees/013-rm509` (branch `build/013-rm509`, locked), UNCOMMITTED: Codex's 35
-    files plus the lead's fix to `cli/mitomap_commands.py` (an uninspectable parent of `mitomap miss` raised; now exit 2 with the
-    reason) and its test in `test_unreadable_lane.py` (red on the old code, shown). Handler order checked at the five provisioning
-    sites. Residuals filed as RM589 on `main` (a6f4e235), the entry points at it. Green → `.claude/compare-builds.py` (no example
-    should move), then `land-build.sh .worktrees/013-rm509 .worktrees/013 MSG <paths>`, merge `main`'s documents into `0.13` (RM589's
-    entry), push `0.13` after CI run 50563198190 ends, CI by hand.
-  - **`0.13` at 4166fc56, pushed**: `main`'s documents merged in (the pm's RM584 to RM587 sizings, RM589's entry; one ROADMAP conflict, both
-    halves kept). CI run 50563198190 on e6721021 green; no CI dispatched for a documents-only merge.
-  - **RM584 built and reviewed** (Codex exit 0 ~02:25 UTC; diff read: `_no_table_reasons` shared by both commands, `injected.present`
-    not truthiness, `ensembl_cache=` gone, the opening and code kept, arms in a fixed order; the builder corrected the brief: both commands
-    return the locus refusals). Its residual filed as **RM590** on `main` (bce7a2b9); the worktree's RM584 entry names RM590, uncommitted.
-    **Acceptance order: RM509 (running) → RM586 → RM584**, each after `git -C WT merge 0.13`. Was: build started 2026-12-20 ~01:58 UTC in `.worktrees/013-rm541` (reused, now branch `build/013-rm584` off
-    4166fc56, locked); brief `data/interim/lead/briefs/rm584-item.md` (a copy in the system-disk safety folder), log
-    `/tmp/claude-1000/s/276613095686/scratchpad/rm584-out/`. Its acceptance waits until RM509 is green and landed and `0.13` is merged
-    into `build/013-rm584` (both edit CHANGELOG, INTEGRATION_0_13, ROADMAP). Review: the arms derived by one helper, file presence not
-    truthiness, `ensembl_cache=` gone from the text, the rejected-row arm's compile/validate difference stated. After landing, tell
-    correspondence the sentence moved (just-module-creator blocks on it; the registry's `errors` quotes it).
-  - **RM586 built and reviewed** (Codex exit 0 ~02:15 UTC; diff read: one guarded clause in `merge_records`, the vocabulary walked in the
-    test, 11 reference `verification.json` would move on a re-enrich, left as tracked; residuals none). Acceptance next after RM509 lands:
-    merge `0.13` into `build/013-rm586` first, then `codex-build.sh accept 013-rm511-512`. Was: build started 2026-12-20 01:55 UTC in `.worktrees/013-rm511-512` (reused, no
-    dependency drift; branch `build/013-rm586` off 4166fc56, locked); brief `data/interim/lead/briefs/rm586-item.md`, log
-    `/tmp/claude-1000/s/109276704430/scratchpad/rm586-out/`. Its acceptance after RM584's, one at a time. Then RM589 (the pm sized it into 0.13, b1589b20: after RM584 and RM586, never holding the cut; unbuilt at the round's end it moves whole to the next fix minor). 0.13 closes on
-    what is built when the round ends, not on a count.
+  - **RM509 merged into `0.13`** (49dc84b9, pushed 2026-12-20 ~02:50 UTC; acceptance 10767 passed, compare-builds moved nothing in 24
+    modules; CI by hand, run 50572549114). Worktree `013-rm509` reused for RM589 (below).
+  - **RM586 in acceptance** (`.worktrees/013-rm511-512`, `build/013-rm586`: build committed c7e17ba8, `0.13` merged in 93a3d0ab, CHANGELOG
+    kept both; acceptance started 02:52 UTC, `codex-build.sh accept-wait 013-rm511-512`). Green → `.claude/compare-builds.py .worktrees/013
+    .worktrees/013-rm511-512 NEWDIR` (only `verification.json` replays could move; tracked examples should not) → `land-build.sh
+    .worktrees/013-rm511-512 .worktrees/013 <msg>` with no paths (a re-run: the commit exists; the message is
+    `/tmp/claude-1000/s/070108072388/scratchpad/rm586-msg.txt`, a copy is c7e17ba8's own message) → touched suites, push `0.13`, CI by hand.
+  - **RM584 next** (`.worktrees/013-rm541`, `build/013-rm584`, built and reviewed, uncommitted; residual RM590, its entry already names it):
+    commit it on its branch with a message file (as RM586 was), `git merge 0.13` (keep-both on docs conflicts: `.claude/keep-both.py`),
+    `accept 013-rm541`. Review: the arms derived by one helper, file presence not truthiness, `ensembl_cache=` gone from the text, the
+    rejected-row arm's compile/validate difference stated. After landing, tell correspondence the refusal's sentence moved
+    (just-module-creator blocks on it; the registry's `errors` quotes it).
+  - **RM589 building** (Codex started 2026-12-20 02:54 UTC in `.worktrees/013-rm509`, branch `build/013-rm589` off 49dc84b9, locked; brief
+    `data/interim/lead/briefs/rm589-item.md`, a copy in the safety folder; log `/tmp/claude-1000/s/070108072388/scratchpad/rm589-out/`).
+    Review against the three states (not there / there and unreadable / there and not answering) in all four reports; accept after RM584.
+    Then 0.13 closes on what is built when the round ends, not on a count.
   - **The watcher `builds` (`.claude/watch-builds.sh`, 775aa850) says each Codex build's and acceptance's end**; it starts once the
     watchdog restarts on the changed seat table (it says so as a `seat table:` line).
 - **D21 written** (f636781a): skin model dropped, RM567 closed as superseded by RM587 (Hart 2013, the pm sizes it); pm told desk #841 is moot.
