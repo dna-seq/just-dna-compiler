@@ -4133,6 +4133,26 @@ with the override above: no unreachable warning on either lap, and the laps' war
 **Done when** an update override on a carried miss publishes no `overlay_update_target_unreachable` on either lap, a miss on another
 build still does, and both laps' warnings are equal.
 
+## RM589 — four reports still word an unreadable snapshot as a missing or present one
+
+**Severity** low · **Status** open — **a minor, proposed** (RM509's residuals, the lead, 2026-12-20) · **Owner** enricher · *related* RM509
+
+RM509 (0.13) makes calling a `LaneResolver` raise `LaneInspectionError` when a snapshot cannot be inspected, and every
+direct caller now routes it. Four reports downstream of those callers still lose the reason, so an unreadable lane
+reads as one of the other two states. None raises: each is wording or a record's detail.
+
+- `clinical.clin_sig_concordance`: `AuthorityLegOutcome.reason` says an unreadable PubMind snapshot the same way as an
+  unprovisioned one; the inspection error should reach the reason.
+- `enrich/verification_records.py`: the CIViC published-refutation skip detail is a fixed text; the result already
+  reports `unusable_snapshot` and logs the path and OS reason, which the detail should carry.
+- `cli/pass_commands.py`, the clinical-assertions command: its advice says to provision ClinVar over a lane that is
+  there and unreadable; it should say the access is what to fix.
+- `cli/pass_commands.py`, the clinical-significance summary: it says a ClinVar snapshot is present when inspection
+  failed.
+
+Each is a text or a detail field over an outcome that is already right, so no vocabulary member moves. Tests: one per
+report, each over a lane made unreadable with the fixtures of `enricher/tests/test_unreadable_lane.py`.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
