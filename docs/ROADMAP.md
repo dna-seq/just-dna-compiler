@@ -4212,14 +4212,17 @@ findings: 0, skipped: null`, and ten rows nothing mentions.
 
 **Reproduced** on `main` d996bf70 (0.12.0's code; 0.11.0 is the newest on PyPI), 2026-12-20: `draft --gene CYP2C9 --offline`
 from this machine's CPIC snapshot (built 2026-09-02), then `enrich --offline`, gives the reporter's ten rows exactly: four
-`source=authored` with no rsID, six `source=cache` with an rsID. The offline run does not run the reference check (no
-local FASTA), so the record's counts above are the reporter's; the skip is read in the code.
+`source=authored` with no rsID, six `source=cache` with an rsID. Run again with this machine's GRCh38 FASTA
+(`--sequence-uri fasta+file://…`), the record reads `subjects: 79, findings: 0, detail: null` over 89 rows: the ten are in
+no count. With `*1`'s allele copied into `ref` at every site, it reads `subjects: 89, findings: 0`.
 
 **The split S127 asked for does not sort these ten.** All ten are coordinate-only rows the CPIC drafter wrote with a position
 and a defining allele and no `ref`. The six with an rsID got it from the position back-fill (`resolver.py` 322: "Fill the
 rsid; the frozen variant_key stays the coordinate"), which takes the rsID only. This machine's Ensembl lane
 (ensembl-variation 2026_07_13, read 2026-12-20) holds a REF at all six positions (rs2031306438 T, rs2493007059 TTGG,
-rs1589405327 G, rs2492591664 A, rs2032054912 A, rs147665916 G). So a newer lane cures none of them: the reason is one,
+rs1589405327 G, rs2492591664 A, rs2032054912 A, rs147665916 G), and the base is not taken even where the defining
+allele is one of the lane's ALTs (`*80` set to the lane's `C` at 94938719: rsID back-filled, `ref` empty). So a newer lane
+cures none of them: the reason is one,
 "this row states no reference base", and that is what the record should say. Where the base could come from is RM595.
 
 **The repair.** The `reference_allele` record's `detail` says how many resolved rows carry no reference base and were not
@@ -4247,13 +4250,10 @@ is new reporting surface, not a repair: the sentence already repairs the silence
 
 **The rule it costs.** TABLES.md § `haplotypes.csv` (S118): a haplotype carries the reference at every site of its gene it
 does not list. Where the compiled row's `ref` is null, a reader taking the base from the artifact has nothing to give, so
-every haplotype not listing that site cannot be placed. A caller reading REF from a VCF has its own base. The compiler's
-own phase-ambiguity check does not: its docstring (`table_checks.py` 185) says it needs only that "unmentioned" means one
-thing, but it normalizes an allele equal to the row's `ref` to "reference", so where `ref` is null a CPIC reference row
-that lists every base (`*1`) reads as differing from a haplotype that carries the same base by omission. Measured on the
-CYP2C9 draft below: with the twelve bases null the check finds nothing; with them filled from CPIC's `*1` row it reports
-`*1/*71` and `*10/*12` as indistinguishable without phase. So the null hides a finding of ours as well, and the silence
-is wrong for everyone: the artifact carries `ref` on most sites and null on some, and nothing says which.
+every haplotype not listing that site cannot be placed. A caller reading REF from a VCF has its own base. (The compiler's
+own phase-ambiguity check reads only an authored `ref`, so it is blind on a CPIC draft whether or not a site is null:
+RM596, found on the same probes. A first version of this paragraph blamed the null sites for it; filling only the twelve
+does not bring the warning back.) The silence is wrong for everyone: the artifact carries `ref` on most sites and null on some, and nothing says which.
 
 **Reproduced** on `main` d996bf70 (0.12.0's code), 2026-12-20, offline: `draft --gene CYP2C9` from this machine's CPIC
 snapshot, `enrich --offline`, `compile --strict`. Green. `haplotypes.parquet` has 88 CYP2C9 sites, **12 with a null `ref`**,
@@ -4356,8 +4356,8 @@ no definition.
    CPIC module repeats the hand step, and the reporter's ten-of-twelve shape stays the default output of a draft.
 
 **Proposed: 3, with RM592 and RM593 whichever is taken.** It answers the reporter's "not invented" with the source's own
-base rather than the assembly's, keeps the reference check a check, and gives the phase-ambiguity check the bases it
-needs (RM593 measured a collision the null hides). It adds, removes and retypes nothing in the schema
+base rather than the assembly's, keeps the reference check a check, and gives the phase-ambiguity check authored bases
+at every site (RM596). It adds, removes and retypes nothing in the schema
 (`HaplotypeRow.ref` exists since 0.4.0), so a patch; the pm sizes it and picks among the four.
 
 **Tests.** A drafted CYP2C9 `haplotypes.csv` carries `ref` at every site where CPIC's reference row states a single base,
@@ -4370,6 +4370,36 @@ refused by rules already in force (`@hint-redundancy-bearing`, `@tautology-zero`
 re-drafts on purpose and which moves `content_signature` anyway. Under 4, every CPIC draft keeps shipping the
 ten-of-twelve shape. The CHANGELOG line says that a new draft's coordinate-only keys now carry the base. RM593 still covers
 the modules drafted before this patch.
+
+## RM596 — the phase-ambiguity check reads only an authored `ref`, so on a CPIC draft it misses CYP2C9's `*1/*71` against `*10/*12`
+
+**Severity** medium · **Status** open — **a patch, proposed** (found triaging S221, 2026-12-20; a check that should have fired, no schema change) · **Owner** compiler (`table_checks._cross_validate_phase_ambiguity`, its call in `validate.py` 442) · *related* RM593 (the same probes), RM595 (candidate 3 would also feed it), `@ploidy-behind-resolution`
+
+**The defect.** The check treats a site a haplotype does not list as reference, and normalizes a listed allele equal to the
+row's own `ref` to the same sentinel. It runs in `validate.py` over the authored rows, before the positional fill, so the
+only `ref` it can see is an authored one. A CPIC draft authors none, and CPIC's reference allele (`*1`) lists every site
+with its reference base: so `*1`'s explicit bases never equal "unmentioned", and a diplotype with `*1` never collides with
+one that carries the same bases by omission. The docstring says that on a CPIC-drafted table the check "correctly finds
+nothing, because sparse definitions genuinely do not collide"; CYP2C9 is a counter-example.
+
+**Reproduced** on `main` d996bf70, 2026-12-20, offline, `draft --gene CYP2C9` from this machine's CPIC snapshot (built
+2026-09-02): `*71` is exactly `*10` plus `*12` (G at 94949280, T at 94989020), so `*1/*71` and `*10/*12` are one unphased
+genotype. As drafted, enriched and compiled `--strict`: no phase warning. With `ref` authored at the twelve sites S221
+names only: still none, and every pair is placeable. With `ref` authored at all 88 sites (copied from `*1`'s alleles, which
+the reference-allele check then compares against GRCh38: 89 rows, 0 findings): *"CYP2C9: 1 group(s) of diplotype rows are
+indistinguishable without phase … e.g. *1/*71, *10/*12"*. Whether the two rows' conclusions really differ is the check's
+own test, which it passed once it could see the bases.
+
+**The repair, two candidates for the pm.** (1) Run the check where the filled `ref` exists, after the positional fill
+(`@ploidy-behind-resolution`); the pre-flight then sees it only where `resolution.csv` is present, and a site whose `ref`
+stays null (RM593) still hides a collision. (2) Treat the gene's reference haplotype's listed allele at a site as that
+site's reference when no `ref` is known; drawback: "the reference haplotype" is CPIC's convention, and TABLES.md says the
+`*1` exemption infers no definition, so the rule would need a stated source (CPIC's reference row) rather than a name.
+Proposed: (1). A warning that now fires is a corrected derivation of `manifest.compilation.warnings` on every CPIC module
+with such a pair, declared in the patch's derivation record; nothing authored moves.
+
+**Tests.** The CYP2C9 draft as a fixture: the warning names `*1/*71` and `*10/*12` with no authored `ref`; the reference
+example `cyp2c19_star_alleles` keeps whatever it reports today, asserted equal before and after. Red on the old code.
 
 # Not format scope
 

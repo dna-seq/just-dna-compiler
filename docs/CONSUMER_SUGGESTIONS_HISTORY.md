@@ -10428,16 +10428,19 @@ hosting loci, is left unfilled with no count and no sentence. We reproduced it w
 rs1304490498 is the `undecided` sentence you saw. Ask 3 is RM594 (a minor: two counts in the manifest).
 
 Two refinements to your reading. The S118 base is lost to a reader taking it from the artifact; a caller reading REF from a
-VCF has its own. But it is lost to our own phase-ambiguity check too: with the twelve bases filled, that check reports
-`*1/*71` and `*10/*12` as indistinguishable without phase, and with them null it says nothing. And the pair that survives is
+VCF has its own. And the pair that survives is
 whichever haplotype lists every null site: `*1/*1` here because CPIC's reference row lists all 88, `*2/*2` in your control.
 
 Your seqrepo question is RM595, with four candidates for the pm. Filling from the reference sequence is the one we would
 refuse: the reference check would then compare the sequence with itself. Proposed instead: the drafter writes the base
 CPIC itself states on its reference allele's row. **Meanwhile**, for a CPIC module: copy each site's `*1` allele into
 `haplotypes.csv`'s `ref` column (authored since 0.4.0), then `enrich` and compile. We ran exactly that on main (untried on 0.11.0): all
-2,850 pairs placeable, strict green, and the phase warning above appears. It is CPIC's base, not an invented one. Your
-RM155 naming the sites is the right signal until ours ships.
+2,850 pairs placeable, strict green, and the reference-allele check, run against a local GRCh38 FASTA, compares all 89
+rows with no finding. It is CPIC's base, not an invented one. Your RM155 naming the sites is the right signal until ours
+ships. Filling `ref` at every site, not only the twelve, also lets our phase-ambiguity check see `*1/*71` against `*10/*12`
+(`*71` is `*10` plus `*12`), which it misses on any CPIC draft that authors no `ref`: our own defect, filed as
+[RM596](ROADMAP.md#rm596--the-phase-ambiguity-check-reads-only-an-authored-ref-so-on-a-cpic-draft-it-misses-cyp2c9s-171-against-1012)
+(an earlier version of this reply blamed the null sites for it, wrongly).
 <!-- triaged: filed RM592 (patch) RM593 (minor) RM594 (minor) RM595 (patch, pm's pick) · sha 60acca56641b -->
 
 *From just-module-creator, 2026-12-20. Our tracking id is `F285`. Reported to us by a module author
