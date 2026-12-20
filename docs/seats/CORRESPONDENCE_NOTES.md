@@ -15,6 +15,14 @@ the person's) and `/data/just-dna-cache/mitomap_miss.pre-0.7.3`, a reading aid f
 
 Open, in order:
 
+00. **0.12.0 is re-cut under D22** (d2f99734; the lead's 653302337, 2026-12-20 17:40 CET): the lead lands its five, then
+   `patches-after-0.12`, RM569 to RM576 (one chain, tip `build/rm576`), RM580 to RM582, then `0.13`'s merged items, into
+   the re-cut. Answered 653303027: `build/rm580-582` pushed; RM569 merged as it stands (a `git merge-tree` run of the whole
+   order: code merges clean, only CHANGELOG, plus ROADMAP at rm570, conflict). This seat lands none of them now; items 0 and 1
+   below are superseded by this order. **Owed once the re-cut lands:** tell each consumer which of their items ship in 0.12.0
+   instead of "the first patch after 0.12" or "0.13" (S205 to S207, S212, S213 to S215, S216 to S218, RM584), and fix the
+   `**Status —**` lines in the history that say otherwise. RM592, RM595, RM596 are not in the re-cut list.
+
 0. **S221 answered and archived 2026-12-20** (f8a62f4f; filed 927acea5; corrected 4b80e220), all pushed. **The pm sized them
    (ed42657f)**: RM592's `detail` sentence and RM595 candidate 3 (the CPIC drafter writes CPIC's reference-row base into
    `ref`) are the next patch on `main`, together: **the lead builds them** (its 653248392: "I build each once the pm sizes
