@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 03:17 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 03:32 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -49,15 +49,14 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     `resolution.csv` for a module citing one of the 58,823) and RELEASE_RECORDS for RM557's four example manifests.
   - **RM509 merged into `0.13`** (49dc84b9, pushed 2026-12-20 ~02:50 UTC; acceptance 10767 passed, compare-builds moved nothing in 24
     modules; CI by hand, run 50572549114). Worktree `013-rm509` reused for RM589 (below).
-  - **RM586 in acceptance** (`.worktrees/013-rm511-512`, `build/013-rm586`: build committed c7e17ba8, `0.13` merged in 93a3d0ab, CHANGELOG
-    kept both; acceptance started 02:52 UTC, `codex-build.sh accept-wait 013-rm511-512`). Green → `.claude/compare-builds.py .worktrees/013
-    .worktrees/013-rm511-512 NEWDIR` (only `verification.json` replays could move; tracked examples should not) → `land-build.sh
-    .worktrees/013-rm511-512 .worktrees/013 <msg>` with no paths (a re-run: the commit exists; the message is
-    `/tmp/claude-1000/s/070108072388/scratchpad/rm586-msg.txt`, a copy is c7e17ba8's own message) → touched suites, push `0.13`, CI by hand.
-  - **RM584 committed and `0.13` merged in** (`.worktrees/013-rm541`, `build/013-rm584`: build 978ce441, merge 9fc71898, CHANGELOG kept
-    both; residual RM590). Next: `codex-build.sh accept 013-rm541` once RM586's acceptance ends (one at a time), then land with no paths
-    and the message `/tmp/claude-1000/s/940004668166/scratchpad/rm584-build-msg.txt` adapted to a merge. After landing, tell
-    correspondence the refusal's sentence moved (just-module-creator blocks on it; the registry's `errors` quotes it).
+  - **RM586 merged into `0.13`** (ebd719e0, pushed 2026-12-20 ~03:40 UTC; acceptance 10786 passed, compare-builds moved nothing in
+    24 modules; CI by hand, run 50576066599). Worktree `013-rm511-512` unlocked.
+  - **RM584 in acceptance** (`.worktrees/013-rm541`, `build/013-rm584`: build 978ce441, `0.13` with RM586 merged in 708ca453; started
+    ~03:42 UTC, `codex-build.sh accept-wait 013-rm541`; residual RM590). Green → `.claude/compare-builds.py .worktrees/013
+    .worktrees/013-rm541 NEWDIR` → `land-build.sh .worktrees/013-rm541 .worktrees/013 MSG docs/CHANGELOG.md` (one unchanged path makes
+    MSG the merge's; MSG: `/tmp/claude-1000/s/940004668166/scratchpad/rm584-build-msg.txt` reworded `Merge RM584 into 0.13: ...` plus the
+    pass count) → `compiler/tests/test_resolution_table.py compiler/tests/test_unplaced_refusal_by_case.py` → push `0.13`, CI by hand.
+    After landing, tell correspondence the refusal's sentence moved (just-module-creator blocks on it; the registry's `errors` quotes it).
   - **RM589 built, reviewed, committed** (`.worktrees/013-rm509`, `build/013-rm589`, bdd138c1 off 49dc84b9; second Codex run, the
     lead allowed `enrich/outcome.py` for one field). Residual **RM591** filed on `main` (1ffa4243). Next, after RM584 lands: `git merge 0.13`
     there (keep-both), `codex-build.sh accept 013-rm509` (its sandbox could not run `test_could_not_ask`'s regex-process test), land with
