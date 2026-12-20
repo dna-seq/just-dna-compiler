@@ -292,6 +292,17 @@ Feature: Derived sidecars, their arithmetic, and their orphans
     # stand. The warning is for the second spelling — v2 itself writes the long forms beside FAMILIAL
     # and MR — which a consumer grouping by class would otherwise read as two classes.
 
+  # source: compiler/src/just_dna_compiler/compiler/table_checks.py
+  # anchor: _check_population_without_ancestry
+  @code:population_without_ancestry @actionable @both_modes
+  Scenario: a study names its population but gives no ancestry code
+    Given studies.csv rows with population text and no ancestry, both cells filled, and both empty
+    When the module is compiled
+    Then the compile succeeds
+    And one warning fires whose text contains "studies.csv rows state population without ancestry"
+    And it counts the text-only rows out of all study rows and names up to the first three
+    And a cohort no superpopulation covers needs no edit
+
   # source: compiler/src/just_dna_compiler/compiler/fact_checks.py
   # anchor: _cross_check_literature
   @code:citation_not_in_pubmed @actionable @both_modes

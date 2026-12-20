@@ -3382,6 +3382,14 @@ lines, in both modes, and a module whose lines all carry a code, or carry neithe
 the count off a fixture with all three kinds of line. The uncodable-cohort question is answered in the entry before
 the build.
 
+**Built (2026-12-19, on the `0.13` branch).** `validate` and `compile` issue one actionable
+`population_without_ancestry` warning per affected module in both modes. It counts text-only rows
+out of all `studies.csv` rows, names up to three by variant and citation, and explains when a cohort
+needs no edit. Both cells stay optional. The compiler neither infers codes from text nor warns on
+a code alone, and `strict` still accepts an uncoded study. The release cut records the manifest changes.
+
+**Residuals** none
+
 ## RM558 — an obsolete trait term's `consider` list is dropped, so a record that points the way out reads like one that names nothing
 
 **Severity** low · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S203; the pm sizes it)
@@ -3410,6 +3418,13 @@ ten obsolete hits for one query.
 
 **Done when** the obsolete `MONDO_0034028` status names `MONDO_0021001` as a term to consider, never as its
 replacement. A test reads a recorded OLS4 payload with `consider` and none with it, offline.
+
+**Built (2026-12-20, on the `0.13` branch).** Repair 2: the private `_consider` became the public
+`TraitStatus.consider: list[str]`, filled from `annotation.consider` in the record's order and empty when it
+names none; `replaced_by` is unchanged. The test reads the field off the recorded payloads for `MONDO_0034028`,
+`MONDO_0010582` and `EFO_0001645`, red on the old code. Built by the lead.
+
+**Residuals** none
 
 ## RM559 — `Grch37Client.variants_at` reads a 400 for a place the service lacks as "nothing there", so a wrong contig reads as a confident absence
 

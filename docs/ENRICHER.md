@@ -5605,7 +5605,10 @@ module perfectly well-formed and quietly out of date.
 - **Traits and gene symbols** are module-level with no sidecar column to fill, so they get their own
   command, `just-dna-enricher check-identifiers`. HGNC uses the **exact** `fetch/symbol` and
   `fetch/prev_symbol` endpoints, never `search/` — `search/BRCA1` is fuzzy and returns 19 hits including
-  `ABRAXAS1`.
+  `ABRAXAS1`. An obsolete trait's `TraitStatus` keeps two successors apart (RM558): `replaced_by` is
+  OLS4's `term_replaced_by`, the one successor, and `consider` lists the record's OBO `consider` terms,
+  candidates to review that a consumer must never read as a replacement. Both are empty when the record
+  names none.
 - **Gene ↔ locus agreement** (0.5.4) rides on the same command and is the first check here about a
   *relationship* between two identifiers rather than the currency of one. See below.
 - **PGS accessions** (0.7, RM163) are the fourth registry and ride on the same command, under

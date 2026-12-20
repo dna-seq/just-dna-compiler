@@ -2311,6 +2311,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
   `diplotype_phase_ambiguous`
 - **studies and literature** — `variant_without_study`, `study_variant_orphan`, `duplicate_study_citation`,
   `p_value_encodings_disagree`, `study_effect_allele_not_at_locus`, `phenotype_class_unrecognized`,
+  `population_without_ancestry`,
   `study_effect_direction_disagrees_with_size`, `paired_field_half_stated`, `citation_not_in_pubmed`,
   `literature_row_uncited`, `quote_counter_stale`, `quoted_article_license_restrictive`
 - **sources and licensing** — `source_row_unused`, `source_terms_unrecorded`,
@@ -2427,6 +2428,13 @@ A proxy names a different subject. Both modes report the same finding, once in t
 finding fires, it also counts module-level citations and any variants whose identifiers could not be
 compared. Missing or empty studies and incomplete reads of the variants, studies or resolution table
 leave the diagnosis to the existing errors.
+
+**Population without ancestry (RM557, 0.13).** `population_without_ancestry` says
+“studies.csv rows state population without ancestry”. In both modes, validation and compilation report
+one warning per affected module with the count out of all study rows. It names up to three in file order by
+variant (or `module`) and PMID or DOI. Fill `ancestry` with the 1000 Genomes superpopulation codes the
+paper states and keep any further detail in `population`. A cohort outside all five superpopulations
+counts toward the total and needs no edit.
 
 **Duplicate labels for one variant (RM502).** `rsid_ambiguous_one_variant` says “dbSNP's unmerged
 duplicate rsID” and “not an identity fact”. It gives the total number of affected rows and up to three

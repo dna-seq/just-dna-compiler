@@ -49,6 +49,21 @@ placement of rs80176 and marks it `withdrawn`. Both compile modes use that place
 The target of rs39616 has no recorded GRCh38 placement. Its row stays `not_found` and the
 withdrawal now explains why both compile modes refuse it.
 
+## 2026-12-20 — RM558: an obsolete trait's candidate terms are a public field (a minor, for 0.13)
+
+`TraitStatus.consider` lists the CURIEs an obsolete ontology record suggests considering, in the record's
+order, beside `replaced_by`, which stays the one recorded successor. `MONDO_0034028` now carries
+`consider == ["MONDO_0021001"]` with `replaced_by` empty. The status text already named the candidates
+since the patch half; the field lets a consumer read them without parsing it.
+
+## 2026-12-19 — RM557: study population text without an ancestry code draws a warning (a minor, for 0.13)
+
+`validate` and `compile` now warn once per module in both modes when a `studies.csv` row gives
+`population` text and leaves `ancestry` empty. `population_without_ancestry` counts those rows
+out of all study rows and names up to three by variant and citation. Authors can list several
+1000 Genomes superpopulation codes and keep the cohort details in `population`. A cohort outside
+all five superpopulations stays uncoded and needs no edit.
+
 ## 2026-12-19 — RM529: an rsID answer shows when live dbSNP was unreachable (a minor, for 0.13)
 
 When eutils fails and dbSNP history answers every id, `check_rsids` returns those answers with

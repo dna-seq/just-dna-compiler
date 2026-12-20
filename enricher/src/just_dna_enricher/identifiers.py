@@ -243,19 +243,20 @@ class TraitStatus:
     state: str  # current | obsolete | absent | unchecked
     label: str | None = None
     replaced_by: str | None = None
-    #: The obsolete record's OBO `consider` terms (RM558): candidates, never a successor, so never
-    #: folded into `replaced_by`. Private until the public field lands in a minor; read only by
-    #: `__str__`, so a record that points the way out stops reading like one that names nothing.
-    _consider: tuple[str, ...] = field(default=(), repr=False)
+    #: The obsolete record's OBO `consider` terms as CURIEs, in the record's order (RM558): candidates
+    #: to review, several allowed, never a successor, so never folded into `replaced_by`. Empty when the
+    #: record names none, or the term is not obsolete. `__str__` names them, so a record that points the
+    #: way out stops reading like one that names nothing.
+    consider: list[str] = field(default_factory=list)
 
     def __str__(self) -> str:
         if self.state == "obsolete":
             if self.replaced_by:
                 replacement = f", replaced by {self.replaced_by}"
-            elif self._consider:
+            elif self.consider:
                 replacement = (
                     f" with no replacement recorded; the record suggests considering "
-                    f"{', '.join(self._consider)} (a candidate to review, not a successor)"
+                    f"{', '.join(self.consider)} (a candidate to review, not a successor)"
                 )
             else:
                 replacement = " with no replacement recorded"
@@ -1015,7 +1016,7 @@ class OntologyClient:
                 state="obsolete",
                 label=term.get("label"),
                 replaced_by=_curie_from_iri(term.get("term_replaced_by")),
-                _consider=_consider_curies(term),
+                consider=_consider_curies(term),
             )
         return TraitStatus(curie=curie, state="current", label=term.get("label"))
 
@@ -1078,17 +1079,17 @@ def _json(response: httpx.Response) -> dict:
     return payload
 
 
-def _consider_curies(term: dict[str, object]) -> tuple[str, ...]:
-    """An OLS4 term's `annotation.consider` IRIs as CURIEs, in the record's order; `()` when absent.
+def _consider_curies(term: dict[str, object]) -> list[str]:
+    """An OLS4 term's `annotation.consider` IRIs as CURIEs, in the record's order; `[]` when absent.
 
     OLS4 lists them as IRIs; a value that is not a string, or reduces to nothing, is skipped rather
-    than guessed at, since the field only feeds a sentence."""
+    than guessed at: a candidate this cannot name is no candidate."""
     annotation = term.get("annotation")
     values = annotation.get("consider") if isinstance(annotation, dict) else None
     if not isinstance(values, list):
-        return ()
+        return []
     curies = (_curie_from_iri(value) for value in values if isinstance(value, str))
-    return tuple(curie for curie in curies if curie)
+    return [curie for curie in curies if curie]
 
 
 def _curie_from_iri(iri: str | None) -> str | None:
