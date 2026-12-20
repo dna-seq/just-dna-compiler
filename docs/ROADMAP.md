@@ -3629,7 +3629,9 @@ applies, so no column, key or published surface moves, and no module that compil
 as it is, for the reason given. It lands after RM545 part 2, whose code it extends. It is low and no drafter here reaches it, so it
 rides the first patch after 0.12 only if it is green when that patch is cut, and never holds it.
 
-**Residuals** none yet.
+**Built (2026-12-16, on the `main` branch).** Full study drafts and the hints lint now use the compiler’s `_distinct_study_rows` rule within each variant and citation. When several authored rows match, both use `_compare` to prefer one that agrees on every stated incoming cell, because an omitted source cell makes no claim. If all candidates disagree, the first matching row in file order supplies the comparison. A second lap writes nothing. Partial drafts still match on `match_on` alone, other row models retain `same_row`, and the published study key and package versions are unchanged.
+
+**Residuals** none.
 
 ## RM572 — the passes that read `resolution.csv` ask their sources about a kept hand placement of a variant no table names
 
