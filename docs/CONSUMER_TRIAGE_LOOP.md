@@ -913,6 +913,6 @@ cuts.
 
 | Consumer | Integrated 0.12.0? (read from its remote) | `Sn` from the integration | Size, and where it is |
 |---|---|---|---|
-| just-module-creator | **no**, as of 2026-12-20 21:20 UTC: `main` 64f152b locks 0.11.0, and adoption is in progress on `build/adopt-0.12` | S224, S225, S226 | S224 → RM610, minor; S225 → RM611, minor; S226 → RM612, a patch (`cache verify` skips `.env`) with a minor half (a public lane-dir lookup) |
-| just-dna-registry | **no**, as of 2026-12-20 21:20 UTC: `main` dd4e1b0 locks 0.11.0 | none yet | |
-| just-dna-lite | **no**, as of 2026-12-20 21:20 UTC: `main` f142eb2 locks 0.11.0 | none yet | |
+| just-module-creator | **no**, as of 2026-12-20 21:50 UTC: `main` 64f152b locks 0.11.0, and adoption is in progress on `build/adopt-0.12` | S224, S225, S226 | S224 → RM610, minor; S225 → RM611, minor; S226 → RM612, a patch (`cache verify` skips `.env`) with a minor half (a public lane-dir lookup) |
+| just-dna-registry | **no**, as of 2026-12-20 21:50 UTC: `main` c1ef47c locks 0.11.0; adoption in progress on `0.39` (9d96d66, locks 0.12.0) | S227 | S227 → RM613, a minor proposed (a host's skip keeps an uploaded `ran` record); a workaround with no format change given in the reply, and asked whether S227 blocks `0.39` |
+| just-dna-lite | **no**, as of 2026-12-20 21:50 UTC: `main` 27b2a9c locks 0.11.0 | none yet | |

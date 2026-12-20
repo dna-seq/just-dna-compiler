@@ -1022,7 +1022,13 @@ def _validate_spec(
         bool(variants) and resolve_with_ensembl and not legacy_places_rows and not resolution_unread
     )
     if resolution_ran:
-        resolved = resolve_variants(authored_survivors, membership_table, declared_build, strict=strict)
+        resolved = resolve_variants(
+            authored_survivors,
+            membership_table,
+            declared_build,
+            table_present=injected.present,
+            strict=strict,
+        )
         all_errors.extend(resolved.refusals)
         all_warnings.extend(w for w in resolved.warnings if w not in all_warnings)
         resolved_variants = resolved.variants

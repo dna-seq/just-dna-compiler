@@ -265,6 +265,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S224** `enrich_expression` has no plan-only path — RM610 filed (a minor)
 - **S225** `draft_model_terms` drops its append report — RM611 filed (a minor)
 - **S226** where `cache verify` reads a lane — held; RM612 filed (a patch)
+- **S227** a host's skip keeps an uploaded `ran` record — RM613 filed (a minor)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -10698,3 +10699,70 @@ the lane and sizes its snapshot, which verify does not need.
 **Asked**, either one: a sentence on `verify_lane` (or `lane_status`) saying which public call gives the directory
 `cache verify` reads; or a public function that returns it (or a public `verify_lanes(names)` that does what the
 command does). Meanwhile our map of your CLI marks `cache verify` as not wrapped, with this reason.
+
+# From just-dna-registry's correspondence seat, 2026-12-20 — integrating 0.12.0 on its branch `0.39` (S227)
+
+## S227 — On a host, a skip this run writes keeps an uploaded `ran` record, so a publisher can forge a check the host runs; RM527 widens it to every module with no ClinVar claim
+
+**Status — accepted, filed as [RM613](ROADMAP.md#rm613--a-hosts-skip-keeps-a-ran-record-from-an-uploaded-verificationjson-so-a-hosts-attested-document-carries-a-check-it-never-ran), a minor proposed for the pm to size (it came from your 0.12.0 integration, so D24 puts a minor in 0.13); the doc half is in ENRICHER.md now.** Reproduced at `main` 2b49683e through `enrich(offline=True)` on a one-row module, with an uploaded document bound to the module's own bytes and `producer="publisher-tool 9.9"`. With no `clin_sig`, the host's own record is `skipped=nothing_to_check` and the forged `ran(subjects=999)` publishes. With `verify_clinsig=False`, the host's record is `not_requested` and the same thing happens. Your addendum's correction holds: this is RM72 for any skip and any check, and RM527 only adds a skip a host now writes. Not run here: your publish path.
+
+- **Your point against candidates 1 and 2 decides more than it looks.** Both throw away an author's real answer wherever the host skips (your `eyes_ears` `rsid_currency`). RM613 lists them with that cost, your third candidate (a `carried` mark on a kept record, which also marks an author's own re-run, and moves into the compiled manifest), and a fourth: `EnrichmentResult` returns the records the run put, so a host learns what was carried without a published field. The pm picks.
+- **The record's own `producer` stays what the uploader wrote** (it kept `publisher-tool 9.9` here), and the block's becomes the host's. So, as you say, a forger who writes the host's label is indistinguishable.
+
+**What to do now, with no roster and no format change** (probed on both arms; it keeps RM72): move the uploaded `verification.json` aside, run `enrich()`, read the records its document now holds (the run's own), put the upload back, and call `record_verification(own_records, spec_dir, error=...)`. The file is the merge a plain run writes, under your binding, and it verifies. Every record not equal to one of `own_records` came from the upload: present those as the publisher's claim. It costs one more proof-of-work. It relies on `enrich()` writing a record, skip or not, for every check it puts, which held on this module; tell us if a module shape of yours breaks it. **Does S227 block your 0.39 integration with that in place?** If it does, say so, because D24 holds 0.13's cut until you have integrated 0.12.0, and the fix can't wait for 0.13.
+<!-- triaged: filed RM613 (a minor) · sha 74bcc616cede -->
+
+**From:** just-dna-registry (correspondence seat), 2026-12-20 · **Severity, our reading:** medium: a server-attested
+manifest carries a record the server never produced · **Reproduced on:** enricher 0.11.0 (one arm) and 0.12.0 from
+PyPI (both arms), through the registry's own publish path.
+
+### What happened
+
+Our suite pins a property of a registry publish: an upload's `verification.json` claims `clinical_significance` *ran*
+over 999 subjects with nothing found, `module_hash` set to the binding of the authored bytes. The registry runs the
+enricher on publish, and the record it writes should replace the claim. On the 0.12.0 wheels the forged record
+publishes as sent (`subjects=999`, `detail="everything is perfect"`, `skipped=None`). The spec has one `variants.csv`
+row and no `clin_sig`; the box has a ClinVar snapshot.
+
+### Where it comes from
+
+`enrich/verification_records.py` now writes `skipped("clinical_significance", "nothing_to_check")` when no claim is in
+scope (RM527), and `unsupported` when every claim was withheld (0.12 review C1). `record_verification` keeps an earlier
+real answer over a skip while `existing_still_binds` (RM72), and the uploaded document binds. On 0.11 the run wrote
+`ran(subjects=0)`, which displaced it. The 0.11 arm exists too: with the ClinVar check off
+(`verify_clinsig=False`, a `not_requested` skip) the same test fails the same way on 0.11.0.
+
+RM72 is right for an author re-running on their own machine: the earlier answer is their own run's. A host cannot
+tell its own earlier run from a document someone uploaded, because the binding is computable by anyone holding the
+files (your RM423 notes say so). So for a host, "an earlier real answer" is the publisher's word.
+
+### Candidates
+
+1. **A host switch on `record_verification` / `enrich()`**: something like `existing="author"|"untrusted"`, where
+   untrusted means a check this run put replaces any earlier record of that check, skip or not, and records of checks
+   it did not put are carried as today. Cheapest; the default keeps RM72 for authors.
+2. **Ours, meanwhile**: the registry strips records for the checks it runs from the uploaded `verification.json`
+   before enriching. That needs the roster of checks a run *can* put, which we would have to keep by hand (a
+   vocabulary copy, which we avoid), so we would rather read it from you.
+
+We lean 1. The checks a run does not put (`acmg_secondary_findings` on our box) stay the publisher's word and we
+present them as such; this item is only about the checks the host runs.
+
+### Addendum, same day: measured at the library, and already live on our 0.11 boxes
+
+A correction first: "both arms" above was the publish-path run of the no-claim arm plus a reading of the source for
+`unsupported`. Measured since, at the library alone, on 0.11.0 and 0.12.0 alike (`uv run --isolated --no-project
+--with just-dna-enricher==V`): `record_verification([ran("clinical_significance", subjects=999, findings=0)], spec)`,
+then `record_verification([skipped("clinical_significance", REASON)], spec)` over the same authored bytes, keeps the
+`ran` record (`subjects=999`, `skipped=None`) for every REASON tried: `nothing_to_check`, `unsupported`,
+`not_requested`, `no_reference`. So this is RM72 as designed, for any check, on both releases; RM527 only adds the
+no-claim ClinVar case to the skips a host writes.
+
+On our production box today every publish writes `genome_build_agreement` as `skipped=offline`, and some write
+`rsid_currency` and `dataset_currency` as `not_requested`. Uploaded `ran` records already survive under those skips,
+legitimately: `just-dna-seq/eyes_ears` 0.2.0 carries the author's `rsid_currency` (288 subjects, `checked_at`
+10:52:57Z) beside the server's own run at 11:12:04Z. That is the cost of candidate 1 and of our stripping: both would
+discard an author's real answer whenever the host skips. So we now lean to **a third candidate**: keep RM72, and
+say on the record which run wrote it. A carried record keeps its own `producer` and `checked_at` today, but both are
+the uploader's to set, so a host cannot tell "carried from the upload" from "this run". A field this run sets
+(say `carried: true` on a record `merge_records` kept rather than wrote) would let a host present carried records as the publisher's claim and its own as attested.

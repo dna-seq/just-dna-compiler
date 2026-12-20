@@ -3100,6 +3100,15 @@ author whose enrich wrote a header-only table is told to supply a file that is t
 (the last enrich placed nothing; run `just-dna-enricher enrich --strict` for its reason). The warning code stays; a
 test pins both wordings and asserts they differ.
 
+**Built (2026-12-20, on the `main` branch).** Both commands pass `InjectedResolution.present` to
+`resolve_variants`. A header-only table now gets its own warning under `resolution_not_injected`,
+with `just-dna-enricher enrich --strict` for the reason. Tests pin both messages in both modes,
+including the original missing-file text verbatim. The warning also covers an overlay that
+suppresses every placement without claiming the file itself is empty. A collision still
+withholds the warning. Placement and strict refusal rules are unchanged.
+
+**Residuals** none.
+
 ## RM591 — the CIViC refutation check's info log says "no snapshot provisioned this run" after a failed inspection
 
 **Severity** low · **Status** open — **a patch, decided, the next on `main`** (the lead, 2026-12-20, RM589's residual; proposed as a minor because the fold lived only on `0.13`, sized a patch by the pm 2026-12-20: RM509 shipped in the 0.12.0 re-cut, so the fold is in a published release, and the line is an info log, not a warning a consumer greps. The builder reproduces it first) · **Owner** enricher · *related* RM589, RM509
@@ -3606,7 +3615,7 @@ a value with no word. It is a minor because it adds a warning code, the same gro
 
 ## RM606 — the `gwas` pass fails a whole run when one 500-row page outlasts its 30 s timeout, and writes nothing for the subjects it already fetched
 
-**Severity** high · **Status** open — **a patch, decided** (found by the pm's D23 probe, 2026-12-20; sized by the pm the same day) · **Owner** enricher (`gwas.GwasCatalogClient`, `gwas.enrich_gwas`) · *related* RM428, RM354, `@client-exception-contract`, `@enrich-is-a-transaction`
+**Severity** high · **Status** open — **a patch, decided** (found by the pm's D23 probe, 2026-12-20; sized by the pm the same day); **its minor half, `GwasResult.unanswered`, in 0.13** (the pm, 2026-12-20, on the lead's question) · **Owner** enricher (`gwas.GwasCatalogClient`, `gwas.enrich_gwas`) · *related* RM428, RM354, `@client-exception-contract`, `@enrich-is-a-transaction`
 
 **What was seen.** On 2026-12-20 a 500-row page of `/gwas/rest/api/v2/associations?rs_id=rs10455872` took 33 s, three
 times running, against `GwasCatalogClient`'s 30 s timeout. `just-dna-enricher gwas` on the `longevity_studies`
@@ -3629,6 +3638,12 @@ code, a timeout on any subject discards the subjects already fetched, since noth
 
 **Tests.** A stub transport whose page outlasts the timeout once: the subject is answered on the retry. One that always
 outlasts it: the subject is named as not asked, and the others are written.
+
+**The field is the minor half (the pm, 2026-12-20, on the lead's question 653352581).** The build named the timed-out
+rsIDs in a new public `GwasResult.unanswered: list[str]`, the shape of `FrequencyResult.unanswered`. RELEASE_CYCLE's
+patch rule names a new field as minor scope that never lands on `main`, and the sibling field itself shipped in a minor
+(RM361, v0.8.0). So 0.12.1 ships the patch with the warning (total and examples) and the CLI's separate count, and the
+field goes to 0.13, same name and shape as the sibling.
 
 ## RM607 — an offline GWAS Catalog lane: the `gwas` pass answers from a stated release under `--offline` (D23)
 
@@ -3831,6 +3846,89 @@ in `.env` and compare verify in a fresh process with verify after status. Status
 
 **Residuals** to file: RM612's minor half remains open in 0.13. Add a public `verify_lanes(names)`
 that returns the directory read for each lane and have `cache verify` call it.
+
+## RM613 — a host's skip keeps a `ran` record from an uploaded `verification.json`, so a host's attested document carries a check it never ran
+
+**Severity** medium · **Status** open — **a minor, 0.13, candidate 4** (S227, just-dna-registry, 2026-12-20, found while it integrates 0.12.0 on its branch `0.39`; sized by the pm 2026-12-20 under D24; candidate 3 parked) · **Owner** format (`verification.merge_records`) + enricher (`verification.record_verification`, `enrich()`) · *related* RM72, RM423, RM424, RM284, RM527, RM586
+
+**The gap.** RM72 lets a skip keep an earlier `ran` record while the document's binding still holds. For an author that
+earlier record is their own run. A host that enriches an uploaded module cannot tell its own earlier run from a
+document the publisher wrote, because the binding is `module_binding(authored_input_entries(spec_dir))`, which anyone
+holding the files computes. So each check the host's run *skips* (`nothing_to_check`, `not_requested`, `offline`, …)
+keeps the publisher's record, and the rewritten document carries the host's `producer` at the block level over it. The
+record's own `producer` stays whatever the publisher wrote, so it marks nothing: a forger writes the host's label.
+SCHEMAS.md already says nothing in `manifest.verification` resists a deliberate forgery. The gap is that the library
+gives a host no way to tell a record it carried from one its run wrote; today a host can learn it only by the
+two-pass workaround below.
+
+**Reproduced** at `main` 2b49683e through `enrich(offline=True)` over a one-row `variants.csv` module, with an
+uploaded document holding `clinical_significance` `ran(subjects=999, findings=0, detail="everything is perfect")` and
+`acmg_secondary_findings` `ran(subjects=5)`, both with `producer="publisher-tool 9.9"`, bound to the module's own
+bytes. No `clin_sig` in the module: the host's own record is `skipped=nothing_to_check` (RM527), and the published one
+is the forged `subjects=999`. With `clin_sig` and `verify_clinsig=False`: the host's own record is
+`skipped=not_requested`, and the forged one publishes. RM586 does not reach it: `nothing_to_check` displaces only a
+`ran` with zero subjects and zero findings. Not run here: the 0.11.0 arm, the registry's publish path, and any check
+but `clinical_significance` (the merge is per check, so every skip reason of every check is the same case).
+
+**The reporter's addendum (same day)** measured it at the library alone on 0.11.0 and 0.12.0: a `ran` then a skip
+over the same bytes keeps the `ran` for `nothing_to_check`, `unsupported`, `not_requested` and `no_reference`. So it is
+RM72 as designed, for any check, on both releases; RM527 only adds a skip a host now writes. And RM72 is doing real work
+on their box: an author's `rsid_currency` (288 subjects) legitimately survives the server's `not_requested`. Any repair
+that lets a host's skip replace the upload throws that away.
+
+**What a host can do today, keeping RM72 and knowing what was carried** (probed on both arms, 2b49683e): set the
+uploaded `verification.json` aside, run `enrich()`, read the records its document now holds (the run's own), put the
+upload back, and pass those records to `record_verification`. The result is the RM72 merge a plain run would write,
+under the host's binding, and it verifies; every record not equal to one of the run's own was carried from the upload
+(here `clinical_significance` `subjects=999` and `acmg_secondary_findings`), so the host can present those as the
+publisher's claim. One more proof-of-work, no roster. A host that wants its own run to stand for every check it puts
+stops after `enrich()` and passes `record_verification` only the uploaded records whose check is not among the run's,
+which discards the author's real answers wherever the host skipped. Both rely on `enrich()` writing a record, skip or
+not, for every check it puts, which held on this module and is not shown for every module shape.
+
+**Candidates.**
+1. **A host switch on `record_verification` and `enrich()`** (the reporter's first lean): a keyword saying the earlier
+   document is not this caller's own, under which a record this run put replaces any earlier record of that check,
+   skip or not. A new keyword with today's behaviour as default, so a minor. It discards the author's real answer
+   wherever the host skips, which the addendum measured as a real cost. It also has to answer `merge_records`'
+   "`existing_still_binds` is not a knob": that sentence is about whether the bytes moved, and this is a second axis,
+   whose run the earlier document records, which the binding cannot say.
+2. **The host strips the records of the checks it runs before enriching** (the reporter's fallback): the same cost as
+   1, and it needs a roster, which the second workaround above reads off the run instead.
+3. **Say on the record which run wrote it** (the addendum's lean): a field `merge_records` sets on a record it kept
+   rather than wrote. A new optional field on a published model, so a minor; outside the fact set like `producer` and
+   `checked_at`, or every carried record moves `verification.signature`. **An old-reader break**: `VerificationRecord`
+   is `extra="forbid"`, so a 0.12 reader refuses a document carrying the field, as 0.7's `producer` did
+   (INTEGRATION_0_7); candidate 4 carries no such cost. Its meaning is relative to the last write, so
+   an author's own re-run marks their own earlier answer carried too, and a compiled manifest publishes that.
+4. **Return the run's own records on `EnrichmentResult`.** The host learns what 3 records without a published field,
+   and without the set-aside dance. Enricher only, a minor (a new field on a result). It tells only the caller, so a
+   reader of the compiled manifest elsewhere still cannot tell carried from attested; that is the question 3 answers
+   and 4 does not.
+5. **`nothing_to_check` always displaces a `ran` while the bytes bind.** Rejected as the fix: it closes the RM527 arm
+   only, and the addendum shows the same case under four skip reasons.
+
+**Not blocking the registry's 0.12.0 integration** (its correspondence seat, 2026-12-20, 653349913): its pm ruled
+the case out of `0.39`; a registry patch presents a check record as the publisher's word unless its run wrote it,
+never strips an upload, and marking which records its run wrote is a later registry minor, by the workaround or by
+this item's pick. So D24's gate on 0.13 does not wait on RM613.
+
+**Sized by the pm (2026-12-20): 0.13, candidate 4; candidate 3 parked.** S227 came from the registry's integration of
+0.12.0, so D24 puts it in 0.13. `EnrichmentResult` returns the records this run wrote, skip or not, for every check it
+put; the host's question (which records did my run write) is answered without the set-aside dance, and the RM72 merge
+an author relies on is untouched. It is exactly what the registry's patch needs to present the rest as the
+publisher's word. A test runs both of this entry's arms and asserts the run's own records, set-equal, against the
+merged document's. Why not 3 now: it breaks every 0.12 reader of a document carrying the field (`extra="forbid"`),
+and its meaning is relative to the last write, so an author's own re-run would publish their earlier answer as
+carried. Why not 1, 2 or 5: each discards the author's real answers wherever a host skips (1, 2), or closes one skip
+reason of four (5). **Candidate 3 unparks when** a reader of a compiled manifest it did not enrich (the lite app, a
+registry page) asks to tell carried records from attested ones; then the field's old-reader cost goes to that
+minor's interview.
+
+**Patch half, shipped with the answer to S227:** ENRICHER.md states that a host enriching over a document it did not
+write keeps that document's records of every check its run skips, and gives the first workaround above.
+
+**Residuals** none yet.
 
 # Not format scope
 
