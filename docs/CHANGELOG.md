@@ -97,6 +97,32 @@ with the same diagnosis, so an `enrich` run says the cache could not be asked an
 the database file directly raises the same type, with the remedy of pointing at a cache directory
 holding the parquet snapshot.
 
+## 2026-12-20 — RM580 to RM582: `enrich-pgx` reads PharmVar as CPIC's grade, its "function not assigned" as an absence, and the drafter's DPYD names (a patch, three declared corrected derivations)
+
+Three defects in the allele-function check's two legs, reported by just-module-creator (S216 to S218):
+
+- **RM581: PharmVar's `function not assigned` was read as a value.** No authored cell can equal it, so every allele no
+  panel grades was a certain conflict and was counted as compared; for six genes (CYP1A2, CYP2A6, CYP2A13, CYP2C8, CYP3A4,
+  CYP4F2) that was every claim. PharmVar's word now goes through the same closed map as CPIC's: its absence (and the
+  `not available` its pages show) is no grade, silently, and any other word is withheld and named in one aggregated
+  warning (`pharmvar: N allele(s) carry a function word this check cannot read`).
+- **RM582: a DPYD name the drafter wrote was never compared.** `draft --gene DPYD` writes CPIC's `c.1905+1G>A (*2A)` as
+  `c.1905+1G>A(*2A)`, and the check looked it up as written in a table keyed on CPIC's spelling, so all 14 such names went
+  unchecked while the run read "none differs". Both sides now key through the drafter's translation, which moved to
+  `cpic_notation.draft_name` (it was `pgx_draft._draft_name`, private). The drafter writes what it wrote before.
+- **RM580: two legs stating one value are one finding.** PharmVar displays CPIC's grade (Botton et al. 2021, PMID
+  32602114), so the PharmVar leg is a currency check against CPIC, not a second panel; an edited cell was reported twice.
+  Where both legs state the same value, the run now reports one finding naming both
+  (`CYP2C19*17: module says 'normal_function', cpic and pharmvar say 'increased_function'`; `FunctionConflict.also` names
+  the second source, empty otherwise). Two different values, a release lag, are still two. The check still warns in both
+  modes, now on the `clin_sig` exception's ground (a function grade is a clinical claim), and no severity moves.
+
+**Corrected derivations, declared.** For a module naming an ungraded allele, `verification.json`'s and
+`manifest.verification`'s `allele_function` record has fewer `subjects` and fewer `findings` (RM581); for a drafted DPYD
+module, more (RM582). Every record the PharmVar leg answered gains one clause in `detail`: `PharmVar displays CPIC's grade,
+so its leg is a currency check against CPIC, not an independent panel` (RM580). `findings` already counted alleles, not
+sources, so the merge moves no count. Nothing authored moves; re-run `enrich-pgx` to apply them.
+
 ## 2026-12-19 — S219: a cache lane's `terms` is documented as the gate, not the licence (docs only)
 
 `docs/CACHE_SURFACE.md`'s field table said `terms` drives the `declared_use` gate and did not say what `None` there means; a
@@ -320,6 +346,33 @@ Both now take the sentence from one helper: where the checker does not read the 
 with no finding is not agreement; for `doi` both add the one question still asked, whether a DOI cited with `pmid=NONE`
 exists. It stays a non-empty string, so a caller that tests it for truth is unaffected; one that
 matches the checker's name as the whole value is not. What a provider may fill does not change.
+
+## 2026-12-15 — RM562, repair 1: `append_partial_rows` says it compares no cells (text only, on `main`)
+
+The draft module's docstring promised `differs` when incoming cells disagree, and `append_partial_rows` said it kept
+`append_rows`' promises. It never reports `differs`: a partial whose `match_on` signature is already covered, by the file or
+by an earlier partial of the same batch, is `already_present` with its cells unread (S207: CIViC VHL, 218 evidence items).
+Both docstrings now say so. Nothing computed moves; counting a batch's repeats apart, and the CIViC provider keeping every
+evidence item, are RM562's 0.13 half.
+
+## 2026-12-15 — RM561, repairs 1 and 2: the MITOMAP-miss note names the builder of the lane, and `cache status` its label (a patch)
+
+The MITOMAP-miss drafter's note on indel rows said to rebuild the lane "if yours predates 2026-09-27", and the date was the
+wrong test: a lane kept from before the event join was built that very day, by 0.7.2 (S206). The note now reads the
+lane's `release.json` and says which builder made it and when: 0.7.3 or later compares events and needs nothing; earlier
+compared spellings and is told to rebuild; a lane naming no builder is said to be unknown. `cache status` printed a blank
+release for `mitomap_miss`, whose builder records its two parents and no `dataset`; it now prints the pair,
+`mitomap_<date>+clinvar_<date>`, the label the drafter already writes on the licence row. A `built_at` field on
+`LaneStatus` is RM561's minor half, in 0.13.
+
+## 2026-12-15 — RM560, repair 2: a check over an edited draft says its count includes the drafter's copies (a patch)
+
+A module drafted from a source skips that source's check while every checked cell is still as drafted. One edited cell
+runs the check over every row, and the rows nobody touched were then counted as compared, against the release they
+were copied from (S205: ClinPGx, 261 compared for one moved cell). The ClinVar, ClinPGx and CPIC checks now add a sentence
+to their `verification.json` record's `detail` in exactly that case (the licence row names the release the check read,
+and the drafter's digest has moved): the count includes rows still as drafted, and how many is not recorded. Only
+`detail` moves, and only for such modules. Counting the copies, and skipping them, is RM560's repair 1, in 0.13.
 
 ## 2026-12-15 — RM566, repair 1: `enrich_expression` reads an interval page by page and stops at the cap (a patch, for 0.12)
 

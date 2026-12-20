@@ -23,11 +23,12 @@ from just_dna_enricher.cpic_notation import (
     Notation,
     Spelled,
     delins_partner,
+    draft_name,
     parse_notation,
     spell,
 )
 from just_dna_enricher.locations import resolve_cpic_reference
-from just_dna_enricher.pgx_draft import _draft_name, _reference_reader, draft_gene
+from just_dna_enricher.pgx_draft import _reference_reader, draft_gene
 from just_dna_enricher.sequences import SequenceProxy
 from just_dna_format.pgx import STAR_ALLELE_PATTERN, AlleleFunctionRow, DiplotypeRow, HaplotypeRow
 from just_dna_format.vrs import refget_accession
@@ -237,7 +238,7 @@ def test_every_deletion_and_insertion_is_the_event_cpic_states(tmp_path: Path, g
         parsed = parse_notation(value)
         if not isinstance(parsed, Notation) or parsed.kind == "repeat":
             continue
-        name = _draft_name(allele)
+        name = draft_name(allele)
         lo, hi = start - 40, start + 60
         candidates = [r for r in by_allele.get(name, []) if r.ref and lo < r.start < hi]
         if start in delins_loci:
@@ -328,19 +329,19 @@ def test_alternatives_stay_skipped_as_an_uncertainty(tmp_path: Path) -> None:
 
 
 def test_a_dpyd_name_drops_its_spaces_and_writes_the_comma_as_an_ampersand() -> None:
-    assert _draft_name("c.1129-5923C>G, c.1236G>A (HapB3)") == "c.1129-5923C>G&c.1236G>A(HapB3)"
-    assert _draft_name("c.1003G>T (*11)") == "c.1003G>T(*11)"
-    assert _draft_name("Reference") == "Reference"
-    assert _draft_name("*28") == "*28"
+    assert draft_name("c.1129-5923C>G, c.1236G>A (HapB3)") == "c.1129-5923C>G&c.1236G>A(HapB3)"
+    assert draft_name("c.1003G>T (*11)") == "c.1003G>T(*11)"
+    assert draft_name("Reference") == "Reference"
+    assert draft_name("*28") == "*28"
     # A translated name is a fixed point, so a name read back from the module translates to itself.
-    assert _draft_name("c.1129-5923C>G&c.1236G>A(HapB3)") == "c.1129-5923C>G&c.1236G>A(HapB3)"
+    assert draft_name("c.1129-5923C>G&c.1236G>A(HapB3)") == "c.1129-5923C>G&c.1236G>A(HapB3)"
     # Not HGVS: a comma there separates aliases, not variants, and `&` would claim a compound.
-    assert _draft_name("Mediterranean, Dallas, Panama") is None
-    assert _draft_name("rs2231142 reference (G)") is None
+    assert draft_name("Mediterranean, Dallas, Panama") is None
+    assert draft_name("rs2231142 reference (G)") is None
 
 
 def test_all_three_pgx_models_accept_the_translated_name_without_widening() -> None:
-    name = _draft_name("c.1129-5923C>G, c.1236G>A (HapB3)")
+    name = draft_name("c.1129-5923C>G, c.1236G>A (HapB3)")
     HaplotypeRow(haplotype_name=name, rsid="rs75017182", allele="C")
     AlleleFunctionRow(gene="DPYD", allele=name)
     DiplotypeRow(gene="DPYD", haplotype_a=name, haplotype_b="Reference", conclusion="c")
@@ -439,7 +440,7 @@ def test_the_allele_filter_does_not_change_how_a_locus_is_read(tmp_path: Path) -
 
 def test_a_written_name_never_holds_a_separator() -> None:
     for raw in ("c.[61C>G;70A>G]", "c.61C>G|c.70A>G", "c.61C>G/c.70A>G"):
-        assert _draft_name(raw) is None, raw
+        assert draft_name(raw) is None, raw
 
 
 # ── The registries the warnings index ────────────────────────────────────────────────────────────

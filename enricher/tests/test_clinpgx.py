@@ -33,6 +33,7 @@ from just_dna_enricher.clinpgx import (
     ClinPgxEnrichmentError,
     WithheldLevel,
     enrich_clinpgx,
+    load_snapshot,
 )
 from just_dna_enricher.clinpgx_build import (
     CURRENT_ARCHIVE,
@@ -47,7 +48,8 @@ from just_dna_enricher.clinpgx_build import (
     read_license,
     staleness_finding,
 )
-from just_dna_enricher.licensing import LicenseRefusal
+from just_dna_enricher.drafting import draft_digest
+from just_dna_enricher.licensing import CLINPGX_TERMS, LicenseRefusal, write_sources_csv
 from just_dna_format import verification as verification_module
 from just_dna_format.layout import VERIFICATION_JSON
 from just_dna_format.verification import read_verification
@@ -696,3 +698,42 @@ def test_a_sibling_missing_its_header_or_failing_leaves_nothing_to_compare() -> 
 def test_a_build_from_a_local_archive_records_no_dates(tmp_path: Path) -> None:
     build_snapshot(_archive(tmp_path), tmp_path / "out")
     assert "archive_last_modified" not in json.loads((tmp_path / "out" / "release.json").read_text())
+
+
+# ── RM560 repair 2: an edited drafted table's count includes the drafter's copies ─────────────────
+def _drafted_from(spec: Path, snapshot: Path, *, dataset: str | None = None) -> str:
+    """Stamp the licence row a draft from `snapshot` writes, digest included, and return its release."""
+    release = load_snapshot(snapshot)[1].dataset
+    row = CLINPGX_TERMS.row("annotation", declared_use="non_commercial", dataset=dataset or release)
+    write_sources_csv(
+        [row.model_copy(update={"draft_digest": draft_digest(spec, "clinpgx")})], spec / "sources.csv"
+    )
+    return release
+
+
+def test_an_edit_after_a_draft_says_the_count_includes_copies(snapshot: Path, tmp_path: Path) -> None:
+    """S205's shape: drafted, one level moved, so every row is compared and the rest are still copies."""
+    faithful = _faithful_rows()
+    spec = _spec(tmp_path, _csv(faithful))
+    release = _drafted_from(spec, snapshot)
+    untouched = enrich_clinpgx(spec, snapshot=snapshot, declared_use="non_commercial")
+    assert untouched.not_checked == "tautology", "an untouched draft still skips"
+
+    rows, _moved = _stale(faithful)
+    (spec / "pharm_variants.csv").write_text(_csv(rows))
+    enrich_clinpgx(spec, snapshot=snapshot, declared_use="non_commercial")
+    record = _records(spec)["pgx_evidence_level"]
+    assert record.skipped is None and record.subjects == len(rows)
+    assert release in (record.detail or "") and "how many is not recorded" in (record.detail or "")
+
+
+def test_an_edit_after_a_draft_from_another_release_says_nothing_of_copies(
+    snapshot: Path, tmp_path: Path
+) -> None:
+    """Rows copied from another release are a genuine comparison against this one."""
+    rows, _moved = _stale(_faithful_rows())
+    spec = _spec(tmp_path, _csv(_faithful_rows()))
+    _drafted_from(spec, snapshot, dataset="clinpgx_1999-01-01")
+    (spec / "pharm_variants.csv").write_text(_csv(rows))
+    enrich_clinpgx(spec, snapshot=snapshot, declared_use="non_commercial")
+    assert "how many is not recorded" not in (_records(spec)["pgx_evidence_level"].detail or "")

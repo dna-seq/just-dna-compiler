@@ -659,7 +659,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "mitomap_draft",
         " MITOMAP citation(s) were refused by studies.csv's own model and were not written.",
     ),
-    Forwarded("mitomap_draft", "_notes(result, drafted, incomplete)"),
+    Forwarded("mitomap_draft", "_notes(result, drafted, incomplete, release)"),
     Forwarded(
         "mitomap_draft",
         "record_draft_provenance(provider=_PROVIDER, sources=[MITOMAP_TERMS.source], "
@@ -1299,7 +1299,7 @@ HISTORICALLY_UNPINNED: frozenset[TextKey] = frozenset(
             " MITOMAP citation(s) were refused by studies.csv's own model and were not written.",
             1,
         ),
-        ("mitomap_draft", "_notes(result, drafted, incomplete)", 1),
+        ("mitomap_draft", "_notes(result, drafted, incomplete, release)", 1),
         (
             "mitomap_draft",
             "record_draft_provenance(provider=_PROVIDER, sources=[MITOMAP_TERMS.source], spec_dir=spec_dir, dataset=result.dataset, covered=covered, drafted=bool(result.added), declared_use=declared_use, error=MitomapDraftError)",

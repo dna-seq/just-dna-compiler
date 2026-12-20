@@ -229,10 +229,12 @@ def test_the_lane_that_reads_its_release_differently_is_exactly_the_one_named() 
     builder writes `dataset`, and the snapshot model reads an older ClinVar release's
     `clinvar_file_date` through the same formula, so its override went. Since RM372 it is `ensembl`:
     the split release states its release in `manifest.json`, built by prepare-annotations, and carries
-    no `release.json` (`test_ensembl_split_release.py` pins what its label reads).
+    no `release.json` (`test_ensembl_split_release.py` pins what its label reads). Since RM561,
+    `mitomap_miss`: a derived lane, whose builder records its two parents and no `dataset` of its own, so
+    its label is the pair (`test_mitomap_draft.py` pins it on two recorded payloads).
     """
     overridden = {lane.name for lane in CACHE_LANES if lane.release_label is not snapshot_release_label}
-    assert overridden == {"ensembl"}
+    assert overridden == {"ensembl", "mitomap_miss"}
 
 
 def test_the_clinvar_label_is_the_one_the_drafter_writes(tmp_path: Path) -> None:

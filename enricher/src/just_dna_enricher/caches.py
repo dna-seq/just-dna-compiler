@@ -1007,6 +1007,17 @@ def _rebuild_mitomap_miss(request: RebuildRequest) -> RebuildOutcome:
     )
 
 
+def _mitomap_miss_label(path: Path) -> str | None:
+    """The increment's release label: a stated `dataset`, else both parents or none (RM561).
+
+    The builder writes `parents` and no `dataset`, so the default reader left `cache status` blank; the pair
+    is `mitomap_miss_build.miss_dataset_label`'s, the label the drafter already writes on the licence row.
+    """
+    return snapshot_release_label(path) or mitomap_miss_build.miss_dataset_label(
+        mitomap_miss_build.read_miss_release(path)
+    )
+
+
 def _mitomap_miss_stale(miss: Path, parents: Mapping[str, Path | None]) -> str | None:
     """`CacheLane.stale_reason` for the MITOMAP increment: `stale_parents`, the verdict `draft` warns by.
 
@@ -1334,6 +1345,9 @@ CACHE_LANES: list[CacheLane] = [
     CacheLane(
         name="mitomap_miss",
         approx_mb=1,
+        # The increment's builder writes `parents` and no `dataset`, so the default label read blank
+        # (RM561): its label is the pair it was derived from, as its licence row already states.
+        release_label=_mitomap_miss_label,
         build_command="mitomap miss",
         subdir=MITOMAP_MISS_SUBDIR,
         env_var=MITOMAP_MISS_CACHE_VAR,

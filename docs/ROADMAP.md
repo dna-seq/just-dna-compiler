@@ -3379,6 +3379,12 @@ stub out and keeps that reason intact.
 
 **Sized (the pm, 2026-12-15): repair 2 a patch on `main` now, repair 1 in 0.13.** The per-row record lives in a derived place (a sidecar the drafter writes, half cost), never as an authored cell (P9: the authored layer is the dear one); where exactly is the lead's. Its new record or result field is an old-reader break named in INTEGRATION_0_13.
 
+**Repair 2 built 2026-12-15, uncut** (triage): `drafting.drafted_copies_note` writes the sentence where every
+`annotation` licence row names the release the check read and the digest has moved, and the ClinVar, ClinPGx and CPIC
+records append it to `detail`. Tests: the ClinVar drafted-panel test, `test_an_edit_after_a_draft_says_the_count_includes_copies`
+(ClinPGx, red on the old code) and its other-release control, the CPIC record, and the helper's arms. Repair 1 stays open
+for 0.13.
+
 **Done when** the S205 reproduction's record, after one moved cell, states one independent comparison and 260 rows
 skipped as copies, and an untouched module still skips as a tautology. A test drafts, moves one cell, and reads both
 counts off the record, offline.
@@ -3411,6 +3417,13 @@ RM273 shipped (0.7.3, 2026-09-27). `builder_version` answers the question the no
 **Meanwhile.** `release.json` in the lane's directory carries `built_at` and `builder_version`.
 
 **Sized (the pm, 2026-12-15): repairs 1 and 2 patches on `main` now, repair 3 (`built_at` on `LaneStatus`) in 0.13.** The note's three arms key on `builder_version`, never on the date.
+
+**Repairs 1 and 2 built 2026-12-15, uncut** (triage). The note's sentence is `mitomap_draft._event_join_sentence`,
+keyed on `builder_version` (0.7.3 or later, earlier, none or unreadable). The lane's `release_label` reads a stated
+`dataset` first and otherwise `miss_dataset_label`, and `test_cache_lanes`' enumerated overrides now name it. Measured on
+this machine's two lanes: the live one reads `mitomap_2026-11-24+2026-11-03+clinvar_2026-11-29` and "0.10.0 … compares
+events"; `mitomap_miss.pre-0.7.3` reads "0.7.2, before 0.7.3 … Rebuild". Tests read both recorded payloads. Repair 3 stays
+open for 0.13.
 
 **Done when** the note, drafted from `mitomap_miss.pre-0.7.3`, says that lane was built before the fix by 0.7.2, and
 from the current lane says nothing to rebuild. A test reads both from recorded `release.json` payloads.
@@ -3445,6 +3458,8 @@ BRCA1 2,852, HFE 13 candidates, none repeated), because S41 repaired its identit
    every record; dropping all but the first is the shape it refuses.
 
 **Sized (the pm, 2026-12-15): repair 1 a patch on `main` now; repairs 2 and 3 in 0.13.** Repair 3's rule: no evidence item is dropped (`@multiplicity-is-a-finding`). Where a table's grain is the variant (`variants.csv`), the provider folds every evidence item into the one row it writes, each id in `conclusion`; where a table's key can tell the items apart (`studies.csv` by its citation), they are written apart. Repair 2's `repeated_in_batch` count then stays as the appender's guard for any provider that still repeats.
+
+**Repair 1 built 2026-12-15, uncut** (triage): the module docstring and `append_partial_rows`' own say it compares no cells and never reports `differs`, a batch's own repeat included. Repairs 2 and 3 stay open for 0.13.
 
 **Done when** a CIViC VHL draft into an empty spec reports no `already_present`, and none of the 218 evidence items is
 dropped unseen. A test drafts it offline and reads the counts.
@@ -3958,6 +3973,17 @@ variant is part of the same question.
 - **PharmVar's DPYD leg stays unread** (rsID names against CPIC's HGVS): CPIC grades the same 81 alleles, and 2 meet none. No
   item until a module needs PharmVar's grade where CPIC states none.
 
+**Built (2026-12-20, on `build/rm580-582`, for the first patch after 0.12.0), with RM581 and RM582.** The six places say
+what PharmVar publishes, with the GeneFocus quote; the docstring's `strict` exception stands on `@clinsig-never-escalates`'s
+ground. `_merge_on_value` turns the conflicts the legs raised into one per (allele, stated value), `FunctionConflict.also`
+naming every further source (`cpic and pharmvar say …`); two values stay two. Every record the PharmVar leg answered says in
+`detail` that PharmVar displays CPIC's grade, so its leg is a currency check. Decided in the build: the merged finding names
+the sources sorted by name, so `source` stays a single licence-table key, and `also` defaults to empty so a finding built by
+hand reads as before. `findings` already counted alleles, so no count moves for the merge. Tests:
+`test_pgx_function_check.py`, red on the code before; the three tests that pinned two findings for one value now pin one.
+
+**Residuals**: none. PharmVar's DPYD leg stays unread, as sized.
+
 ## RM581 — `enrich-pgx` reads PharmVar's "function not assigned" as a function, so an allele no panel grades is a certain conflict
 
 **Severity** medium · **Status** open — **a patch, decided** (S218, just-module-creator's liaison, 2026-12-19; sized by the pm 2026-12-20) · **Owner** enricher (`pgx._read_pharmvar`) · *related* RM580 (the same reader, the same leg), `@two-vocabularies-that-do-not-meet-withhold`, `@a-withhold-cannot-be-delegated-to-a-default-that-is-a-definite-answer`
@@ -3994,6 +4020,12 @@ does. Nothing authored moves.
 **Sized (the pm, 2026-12-20): a patch on `main`, as proposed**, with RM580 and RM582 (one reader, one leg). A declared
 corrected derivation, as the entry says. Waits, like every package patch now, on 0.12.0 reaching PyPI.
 
+**Built (2026-12-20, on `build/rm580-582`), with RM580 and RM582.** `_pharmvar_function` reads PharmVar's word through
+`cpic.map_function_status`; `function not assigned` and `not available` are no grade, silently; any other word is withheld
+and counted, and `_read_pharmvar`'s notes carry one sentence for all of them (`pharmvar: N allele(s) carry a function word
+this check cannot read, so they were not compared: 'word' (n), …`). The entry's three tests are in
+`test_pgx_function_check.py`, red on the code before. **Residuals**: none.
+
 ## RM582 — `enrich-pgx` cannot match an HGVS-named allele `pgx_draft` wrote, because the CPIC reader keys on CPIC's spelling
 
 **Severity** medium · **Status** open — **a patch, decided** (S216, just-module-creator's liaison, 2026-12-19; sized by the pm 2026-12-20) · **Owner** enricher (`pgx._compare`, `pgx._read_cpic`; the name translation in `pgx_draft._draft_name`) · *related* RM253 (the drafter's HGVS names)
@@ -4028,6 +4060,16 @@ name either way. RM580 records that measurement; whether the leg should read DPY
 
 **Sized (the pm, 2026-12-20): a patch on `main`, as proposed**: the reader keys through the drafter's translation, moved to
 `cpic_notation`; the drafter is unchanged. A declared corrected derivation, with RM580 and RM581.
+
+**Built (2026-12-20, on `build/rm580-582`), with RM580 and RM581.** `_draft_name` moved to `cpic_notation.draft_name`
+(with `REFERENCE_NAME`); `pgx._compare` keys both sides through `_allele_key`, `draft_name(x) or x`. Decided in the build:
+two source names meeting at one key with two values are withheld rather than one winning, a guard for a source that changes,
+since the translation is one to one over CPIC's names today (all 1,378 in the 2026-09-02 snapshot, per gene, measured
+2026-12-20). On that snapshot, the same day: the 14 rewritten DPYD names authored as drafted compare 14 of 14 (2 before),
+CYP3A4 `*22` and CYP4F2 `*3` compare 0 with no conflict, S217's edited CYP2C19 `*17` is one finding naming both legs, and
+no PharmVar function word is unreadable. The entry's third test (an authored name with CPIC's space) is
+not possible: `AlleleFunctionRow` refuses whitespace in an allele, so the drafter's spelling is the only authorable one.
+Tests in `test_pgx_function_check.py`, red on the code before. **Residuals**: none.
 
 ## RM583 — a cache lane names its declared-use gate (`terms`) but not its licence, so a host serving the lane cannot state one
 

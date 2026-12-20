@@ -100,6 +100,7 @@ def _verification_records(
     clin_sig_skip: str | None,
     clin_sig_detail: str | None,
     clinvar_ref: Path | None,
+    clin_sig_copies: str | None = None,
     refutation_findings: list[RefutationFinding],
     refutation_subjects: int | None,
     refutation_skip: str | None,
@@ -312,7 +313,11 @@ def _verification_records(
                 # and the values the run could not ask about.
                 detail="; ".join(
                     part
-                    for part in (_clin_sig_detail(clin_sig_conflicts), _misses_detail(clin_sig_misses))
+                    for part in (
+                        _clin_sig_detail(clin_sig_conflicts),
+                        _misses_detail(clin_sig_misses),
+                        clin_sig_copies,
+                    )
                     if part
                 )
                 or None,

@@ -43,6 +43,7 @@ from just_dna_enricher.civic_citations import check_evidence_status_currency, re
 from just_dna_enricher.civic_refutation import RefutationFinding, compare_refutations
 from just_dna_enricher.clients import LookupClients
 from just_dna_enricher.clinical import (
+    CLINVAR_AUTHORITY,
     ClinSigComparison,
     ClinSigConflict,
     ConcordanceRecord,
@@ -78,6 +79,7 @@ from just_dna_enricher.dbsnp_history import (
     place_unsupported,
 )
 from just_dna_enricher.download import ensure_clinvar_snapshot, ensure_snapshot
+from just_dna_enricher.drafting import drafted_copies_note
 from just_dna_enricher.enrich.build_declaration import spec_genome_build
 from just_dna_enricher.enrich.outcome import (
     EnrichmentError,
@@ -2454,6 +2456,8 @@ def _run_enrichment(
     # Which closed `VALID_VERIFICATION_SKIPS` key the prose reason above maps onto. Recorded beside the
     # sentence rather than parsed back out of it, which is the whole point of RM45's vocabularies.
     clin_sig_skip: str | None = None
+    #: RM560: the check ran over rows drafted from this ClinVar release and edited since.
+    clin_sig_copies: str | None = None
     no_variant_checks = verify_written_only and not check_variants
     if not verify_clinsig:
         clin_sig_not_checked = "not_requested"
@@ -2489,6 +2493,9 @@ def _run_enrichment(
             else:
                 clin_sig_conflicts = comparison.conflicts
                 clin_sig_compared = comparison.compared
+                clin_sig_copies = drafted_copies_note(
+                    spec_dir, CLINVAR_AUTHORITY, recorded_sources, clinvar.clinvar_dataset_label(clinvar_ref)
+                )
                 clin_sig_comparison = comparison
     for conflict in clin_sig_conflicts:
         logger.warning("ClinVar clin_sig %s — %s", "conflict" if conflict.opposed else "difference", conflict)
@@ -3287,6 +3294,7 @@ def _run_enrichment(
                 clin_sig_misses=clin_sig_misses,
                 clin_sig_skip=clin_sig_skip,
                 clin_sig_detail=clin_sig_not_checked,
+                clin_sig_copies=clin_sig_copies,
                 clinvar_ref=clinvar_ref,
                 refutation_findings=refutation_findings,
                 refutation_subjects=refutation_subjects,

@@ -12,14 +12,17 @@ import json
 from pathlib import Path
 
 import pytest
+from just_dna_enricher.caches import CACHE_LANES
 from just_dna_enricher.cli import app
 from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG, normalize_clin_sig
 from just_dna_enricher.mitomap import MITOMAP_VCEP_CLASSES
 from just_dna_enricher.mitomap_draft import (
     MitomapDraftError,
+    _event_join_sentence,
     draft_panel_from_mitomap_miss,
 )
 from just_dna_enricher.mitomap_miss_build import CITATIONS_PARQUET
+from just_dna_format.snapshot import SnapshotRelease
 from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
 from typer.testing import CliRunner
 
@@ -298,3 +301,56 @@ def test_a_clin_sig_dial_is_named_as_inert_under_this_source(
     )
     printed = result.output + (result.stderr if result.stderr_bytes else "")
     assert "--clin-sig does nothing" in printed
+
+
+# ── RM561 (S206): the indel note reads the builder that built the lane, never a date ─────────────
+
+#: Two recorded `release.json` payloads, trimmed to the keys read here and otherwise verbatim (read
+#: 2026-12-15): the live lane, and a copy kept from before the event join shipped. The second was built
+#: ON the day 0.7.3 shipped, by 0.7.2, which is why a date cannot answer the question.
+_LIVE_LANE = {
+    "built_at": "2026-12-06T18:43:21Z",
+    "builder_version": "0.10.0",
+    "parents": {
+        "clinvar": {"dataset": "clinvar_2026-11-29", "clinvar_file_date": "2026-11-29"},
+        "mitomap": {"dataset": "mitomap_2026-11-24+2026-11-03"},
+    },
+}
+_PRE_073_LANE = {
+    "built_at": "2026-09-27T00:27:01Z",
+    "builder_version": "0.7.2",
+    "parents": {
+        "clinvar": {"clinvar_file_date": "2026-08-29"},
+        "mitomap": {"dataset": "mitomap_2026-08-21+2026-08-19"},
+    },
+}
+
+
+def test_a_lane_built_before_the_event_join_is_told_to_rebuild_on_its_own_builder() -> None:
+    old = _event_join_sentence(SnapshotRelease.model_validate(_PRE_073_LANE))
+    assert "0.7.2" in old and "2026-09-27T00:27:01Z" in old and "Rebuild" in old
+    live = _event_join_sentence(SnapshotRelease.model_validate(_LIVE_LANE))
+    assert "0.10.0" in live and "Rebuild" not in live
+    assert "predates" not in old + live, "the date test is gone"
+
+
+def test_a_lane_naming_no_builder_is_said_to_be_unknown() -> None:
+    for version in (None, "", "dev"):
+        text = _event_join_sentence(
+            SnapshotRelease.model_validate({**_LIVE_LANE, "builder_version": version})
+        )
+        assert "unknown" in text and "so these are absent from ClinVar" not in text, version
+
+
+@pytest.mark.parametrize(
+    ("payload", "label"),
+    [
+        (_LIVE_LANE, "mitomap_2026-11-24+2026-11-03+clinvar_2026-11-29"),
+        (_PRE_073_LANE, "mitomap_2026-08-21+2026-08-19+clinvar_2026-08-29"),
+    ],
+)
+def test_cache_status_names_the_lane_by_both_parents(tmp_path: Path, payload: dict, label: str) -> None:
+    """The lane's label read blank: its builder writes `parents` and no `dataset` (RM561 repair 2)."""
+    (tmp_path / "release.json").write_text(json.dumps(payload), encoding="utf-8")
+    lane = next(lane for lane in CACHE_LANES if lane.name == "mitomap_miss")
+    assert lane.release_label(tmp_path) == label

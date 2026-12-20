@@ -26,14 +26,13 @@ published table is machine work; deciding what a module says about a patient is 
 count `UNIT(n)` is spelled as the VCF-anchored, left-normalized indel a caller writes (`cpic_notation`),
 reading the anchor base and the run from the GRCh38 reference; and an HGVS-named allele (DPYD's
 `c.1129-5923C>G, c.1236G>A (HapB3)`) is written with its spaces dropped and `&` for the comma between
-variants (`_draft_name`), since a comma would split any multi-valued cell.
+variants (`draft_name`), since a comma would split any multi-valued cell.
 
 Coordinates from CPIC are GRCh38 and **1-based**, which is what this pipeline already stores — the
 instinctive `-1` introduces an off-by-one.
 """
 
 import logging
-import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -57,10 +56,12 @@ from just_dna_enricher.cpic import (
 )
 from just_dna_enricher.cpic_notation import (
     NOT_SPELLED_EXPLANATION,
+    REFERENCE_NAME,
     Notation,
     ReadWindow,
     Spelled,
     delins_partner,
+    draft_name,
     parse_notation,
     spell,
 )
@@ -97,43 +98,8 @@ logger = logging.getLogger(__name__)
 #: CPIC's spelling for "not scored" — an absence, never a value the module should carry.
 _NOT_SCORED: frozenset[str] = frozenset({"n/a", "na", "none", "-"})
 
-#: CPIC writes a diplotype as `*1/*2`; both halves must be names `_draft_name` can write.
+#: CPIC writes a diplotype as `*1/*2`; both halves must be names `draft_name` can write.
 _DIPLOTYPE_SEP = "/"
-
-#: CPIC's name for the reference allele of a gene it does not name with stars (DPYD, RYR1, CACNA1S,
-#: MT-RNR1). A name, so it is written as CPIC spells it.
-_REFERENCE_NAME = "Reference"
-
-#: One variant of an HGVS-named allele once spaces are dropped: `c.`/`g.`/`m.`/`n.` and an expression,
-#: then CPIC's optional label in parentheses (`(*11)`, `(HapB3)`). Nothing in it may be `&`, which joins
-#: the variants of one allele, a `MULTI_SEP` character (`,;|`), which would split the cell, or `/`, which
-#: separates the halves of a diplotype.
-_HGVS_VARIANT = re.compile(r"^[cgmn]\.[^\s&(),;|/]+(\([^\s&(),;|/]+\))?$")
-
-
-def _draft_name(raw: str | None) -> str | None:
-    """The name a CPIC allele is written under, or `None` when the drafter cannot write it (RM253).
-
-    A star allele and CPIC's `Reference` are written as they are. An **HGVS-named** allele is written
-    with its spaces dropped and `&` for the comma between its variants, so DPYD's
-    `c.1129-5923C>G, c.1236G>A (HapB3)` is `c.1129-5923C>G&c.1236G>A(HapB3)` — the maintainer's choice of
-    the full name, and the pm's `&` because every other candidate already means something in an allele
-    name (`:` is HGVS's reference separator, `+` an intronic offset, `_` a range, `/` a diplotype).
-
-    **Only when every part is HGVS.** G6PD's `Mediterranean, Dallas, Panama, …` uses the comma between
-    *aliases*, and an `&` there would claim a compound of variants that is not one; CFTR's legacy names,
-    `rs2231142 reference (G)` and HLA's `*57:01` are not HGVS either. They stay skipped, as before.
-
-    A fixed point: a written name translates to itself, so a name read back out of a module is found.
-    """
-    if not raw:
-        return None
-    if STAR_ALLELE_PATTERN.match(raw) or raw == _REFERENCE_NAME:
-        return raw
-    written = re.sub(r"\s+", "", raw.replace(",", "&"))
-    if all(_HGVS_VARIANT.match(part) for part in written.split("&")):
-        return written
-    return None
 
 
 def _no_reference(chrom: str, start: int, end: int) -> str | None:
@@ -225,7 +191,7 @@ def _haplotype_rows(
             continue  # nothing definite to write
         if variant.unusable and variant.unusable != "notation":
             continue  # already reported by the client
-        name = _draft_name(variant.allele)
+        name = draft_name(variant.allele)
         if name is None:
             warnings.append(
                 f"{variant.gene}: {variant.allele!r} is not a star-allele string or an HGVS-named allele "
@@ -332,7 +298,7 @@ def _split_diplotype(diplotype: str) -> tuple[str, str] | None:
     parts = [p.strip() for p in diplotype.split(_DIPLOTYPE_SEP)]
     if len(parts) != 2:
         return None
-    first, second = _draft_name(parts[0]), _draft_name(parts[1])
+    first, second = draft_name(parts[0]), draft_name(parts[1])
     if first is None or second is None:
         return None
     return first, second
@@ -341,7 +307,7 @@ def _split_diplotype(diplotype: str) -> tuple[str, str] | None:
 def _unparsable_by_reason(diplotypes: Sequence[str]) -> dict[str, list[str]]:
     """`copy_number` for a pair whose halves are star strings carrying `x`/`≥` copy-number notation;
     `single` for an entry naming one allele and no pair (MT-RNR1's haploid calls, `m.1555A>G`);
-    `not_star` for a pair whose half is neither a star string nor a name `_draft_name` writes.
+    `not_star` for a pair whose half is neither a star string nor a name `draft_name` writes.
 
     `single` is its own bucket since RM253 made MT-RNR1's names writable: filed under `not_star`, its
     entries were reported as names the drafter cannot write, which is false — they are names it writes
@@ -398,8 +364,8 @@ def _selected_alleles(requested: Sequence[str], published: Sequence[str], gene: 
         return None
     # Compared under the names the module writes, so `c.1003G>T (*11)` and `c.1003G>T(*11)` are one
     # allele; a name the drafter cannot write is compared as CPIC spells it.
-    written = {(_draft_name(p) or p) for p in published}
-    wanted = {(_draft_name(a.strip()) or a.strip()) for a in requested if a.strip()}
+    written = {(draft_name(p) or p) for p in published}
+    wanted = {(draft_name(a.strip()) or a.strip()) for a in requested if a.strip()}
     unknown = sorted(wanted - written)
     if unknown:
         raise CpicError(
@@ -408,11 +374,11 @@ def _selected_alleles(requested: Sequence[str], published: Sequence[str], gene: 
         )
     # A gene CPIC does not name with stars has `Reference` where others have `*1`; kept for the same
     # reason, and only where CPIC publishes it, so a star-named gene's set is unchanged.
-    return frozenset(wanted | {_REFERENCE_ALLELE} | ({_REFERENCE_NAME} & written))
+    return frozenset(wanted | {_REFERENCE_ALLELE} | ({REFERENCE_NAME} & written))
 
 
 #: The names CPIC gives a gene's reference allele: `*1` for a star-named gene, `Reference` otherwise.
-_REFERENCE_NAMES: frozenset[str] = frozenset({_REFERENCE_ALLELE, _REFERENCE_NAME})
+_REFERENCE_NAMES: frozenset[str] = frozenset({_REFERENCE_ALLELE, REFERENCE_NAME})
 
 
 def _pair_in(diplotype: str, selected: frozenset[str]) -> bool:
@@ -635,8 +601,8 @@ def draft_gene(
             f"diplotype(s) drafted; the rest name an allele outside the set."
         )
         diplotypes = kept
-        published = [a for a in published if (_draft_name(a.allele) or a.allele) in selected]
-        defining = [v for v in defining if (_draft_name(v.allele) or v.allele) in selected]
+        published = [a for a in published if (draft_name(a.allele) or a.allele) in selected]
+        defining = [v for v in defining if (draft_name(v.allele) or v.allele) in selected]
 
     unread: set[str] = set()
     read_window = _reference_reader(
@@ -649,7 +615,7 @@ def draft_gene(
 
     function_rows: list[AlleleFunctionRow] = []
     for allele in published:
-        name = _draft_name(allele.allele)
+        name = draft_name(allele.allele)
         if name is None:
             warnings.append(
                 f"{gene}: allele {allele.allele!r} is not a star-allele string or an HGVS-named allele "
@@ -657,7 +623,7 @@ def draft_gene(
             )
             continue
         # The model's own HLA rule (RM334), asked rather than restated, on the name the row is written
-        # under: `_draft_name` keeps a star allele such as `*5701`, which `AlleleFunctionRow` refuses
+        # under: `draft_name` keeps a star allele such as `*5701`, which `AlleleFunctionRow` refuses
         # for an `HLA-` gene.
         hla_refusal = hla_allele_refusal(allele.gene, name)
         if hla_refusal is not None:

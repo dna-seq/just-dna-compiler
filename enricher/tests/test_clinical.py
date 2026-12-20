@@ -504,6 +504,9 @@ def test_a_drafted_column_reads_self_consistent_and_an_edit_withholds_it(
     assert record.skipped is None and record.findings >= 1
     assert record.checked_source is None
     assert record.independence is None
+    # RM560 repair 2: one edited row, and the rest still the drafter's copies: the count says so.
+    assert "how many is not recorded" in (record.detail or "")
+    assert clinvar_dataset_label(snapshot) in (record.detail or "")
 
 
 def _attested(spec: Path, check: str) -> VerificationRecord:

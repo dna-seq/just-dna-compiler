@@ -348,10 +348,10 @@ def test_the_pgx_pass_runs_fully_offline_off_snapshots_and_records_the_route(tmp
     )
     assert result.routes == {"cpic": "snapshot", "pharmvar": "snapshot"}
     assert result.skipped_offline == []
-    assert {(c.source, c.allele, c.reported) for c in result.conflicts} == {
-        ("cpic", "*2", "no_function"),
-        ("pharmvar", "*2", "no_function"),
-    }
+    # One value from both legs: one finding naming both (RM580).
+    assert [(c.source, c.also, c.allele, c.reported) for c in result.conflicts] == [
+        ("cpic", ("pharmvar",), "*2", "no_function"),
+    ]
     by_source = {r.source: r for r in result.rows}
     assert by_source["cpic"].dataset == "cpic_snapshot_deadbeef1234"
     assert by_source["pharmvar"].dataset == "pharmvar_snapshot_cafe12345678"
