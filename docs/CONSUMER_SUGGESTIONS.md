@@ -92,3 +92,22 @@ files (your RM423 notes say so). So for a host, "an earlier real answer" is the 
 
 We lean 1. The checks a run does not put (`acmg_secondary_findings` on our box) stay the publisher's word and we
 present them as such; this item is only about the checks the host runs.
+
+### Addendum, same day: measured at the library, and already live on our 0.11 boxes
+
+A correction first: "both arms" above was the publish-path run of the no-claim arm plus a reading of the source for
+`unsupported`. Measured since, at the library alone, on 0.11.0 and 0.12.0 alike (`uv run --isolated --no-project
+--with just-dna-enricher==V`): `record_verification([ran("clinical_significance", subjects=999, findings=0)], spec)`,
+then `record_verification([skipped("clinical_significance", REASON)], spec)` over the same authored bytes, keeps the
+`ran` record (`subjects=999`, `skipped=None`) for every REASON tried: `nothing_to_check`, `unsupported`,
+`not_requested`, `no_reference`. So this is RM72 as designed, for any check, on both releases; RM527 only adds the
+no-claim ClinVar case to the skips a host writes.
+
+On our production box today every publish writes `genome_build_agreement` as `skipped=offline`, and some write
+`rsid_currency` and `dataset_currency` as `not_requested`. Uploaded `ran` records already survive under those skips,
+legitimately: `just-dna-seq/eyes_ears` 0.2.0 carries the author's `rsid_currency` (288 subjects, `checked_at`
+10:52:57Z) beside the server's own run at 11:12:04Z. That is the cost of candidate 1 and of our stripping: both would
+discard an author's real answer whenever the host skips. So we now lean to **a third candidate**: keep RM72, and
+say on the record which run wrote it. A carried record keeps its own `producer` and `checked_at` today, but both are
+the uploader's to set, so a host cannot tell "carried from the upload" from "this run". A field this run sets
+(say `carried: true` on a record `merge_records` kept rather than wrote) would let a host present carried records as the publisher's claim and its own as attested.
