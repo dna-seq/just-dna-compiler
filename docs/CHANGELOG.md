@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-20 — RM558: an obsolete trait's candidate terms are a public field (a minor, for 0.13)
+
+`TraitStatus.consider` lists the CURIEs an obsolete ontology record suggests considering, in the record's
+order, beside `replaced_by`, which stays the one recorded successor. `MONDO_0034028` now carries
+`consider == ["MONDO_0021001"]` with `replaced_by` empty. The status text already named the candidates
+since the patch half; the field lets a consumer read them without parsing it.
+
 ## 2026-12-19 — RM557: study population text without an ancestry code draws a warning (a minor, for 0.13)
 
 `validate` and `compile` now warn once per module in both modes when a `studies.csv` row gives
