@@ -4542,6 +4542,13 @@ the skip is **per leg**: the CPIC leg records `tautology` while PharmVar still r
 aggregates both. PharmVar displays CPIC's grade (RM580), possibly of a later CPIC release than the
 draft's, so its leg can still fail: a currency check, never an independent panel, and the record says so.
 
+**One edited cell runs a skipped check over every row, copies included (RM560 repair 2).** When the licence row names
+the release a check reads but the drafter's digest has moved, the skip's second half fails and the ClinVar, ClinPGx
+and CPIC checks compare every row, the untouched ones still copies of what they are compared with.
+`drafting.drafted_copies_note` writes the sentence their records then append to `detail`: the count includes rows
+still as drafted, and how many is not recorded, since one table digest cannot say which rows moved. Counting the
+copies per row is the repair's minor half.
+
 The skip carries its reason on `EnrichmentResult.clin_sig_not_checked`, because an empty
 `clin_sig_conflicts` says two opposite things on its own ("compared everything, nothing disagreed" and
 "never compared"), and a consumer reading the first when the second happened has been told a check

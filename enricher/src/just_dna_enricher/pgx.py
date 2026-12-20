@@ -261,13 +261,16 @@ def _unreadable_note(source: str, words: Counter[str]) -> list[str]:
     ]
 
 
-def _allele_key(gene: str, allele: str) -> tuple[str, str]:
-    """The key both sides of `_compare` meet on: the gene by `gene_key`, the allele as the drafter writes it.
+def _allele_key(keyed_gene: str, allele: str) -> tuple[str, str]:
+    """The key both sides of `_compare` meet on: the gene as `gene_key` gave it, the allele as the drafter writes it.
+
+    The caller keys the gene (`_allele_key(gene_key(row.gene), …)`), so the normalizer sits at the
+    comparison site where `test_one_normalizer_per_kind` reads it.
 
     `draft_name(x) or x` (RM582): CPIC names DPYD's alleles `c.1905+1G>A (*2A)` and the drafter writes
     `c.1905+1G>A(*2A)`; a star allele, `Reference` and any name the drafter cannot write pass unchanged.
     """
-    return gene_key(gene), draft_name(allele) or allele
+    return keyed_gene, draft_name(allele) or allele
 
 
 def _merge_on_value(conflicts: list[FunctionConflict]) -> list[FunctionConflict]:
@@ -316,7 +319,7 @@ def _compare(
     # drafter's translation on both sides (RM582), so a drafted HGVS name meets CPIC's spelling.
     by_key: dict[tuple[str, str], str | None] = {}
     for (gene, allele), function in reported.items():
-        key = _allele_key(gene, allele)
+        key = _allele_key(gene_key(gene), allele)
         # Two source names meeting at one key with two values: neither is compared, rather than
         # whichever was read last. The translation is one to one over CPIC's names today (all 1,378 in
         # the 2026-09-02 snapshot, measured 2026-12-20), so this is the withhold for a source that changes.
@@ -324,7 +327,7 @@ def _compare(
     for row in authored:
         if row.function_status is None:
             continue
-        theirs = by_key.get(_allele_key(row.gene, row.allele))
+        theirs = by_key.get(_allele_key(gene_key(row.gene), row.allele))
         if theirs is None:
             continue
         compared.add((gene_key(row.gene), row.allele))
