@@ -15,7 +15,7 @@ from just_dna_enricher.civic_refutation import (
     REFUTATION_WITHOUT_CLAIM,
     RefutationFinding,
 )
-from just_dna_enricher.clinical import _MISS_NONE_HELD, ClinSigConflict, _misses_detail
+from just_dna_enricher.clinical import _MISS_NONE_HELD, ClinSigConflict, _incomplete_detail, _misses_detail
 from just_dna_enricher.clinvar import clinvar_dataset_label
 from just_dna_enricher.currency import CurrencyCheck, summarize_currency
 from just_dna_enricher.grch37 import BuildDiagnosisResult
@@ -60,7 +60,9 @@ def _civic_release(reference: Path | None) -> str | None:
     return _snapshot_release(reference)
 
 
-def _refutation_detail(findings: Sequence[RefutationFinding], basis: str | None) -> str | None:
+def _refutation_detail(
+    findings: Sequence[RefutationFinding], basis: str | None, misses: Sequence[tuple[str, str]] = ()
+) -> str:
     """What the refutation check found, and **on which basis** — the basis on every run.
 
     The basis is not decoration here the way a release label is elsewhere. On the `accepted` basis
@@ -74,7 +76,7 @@ def _refutation_detail(findings: Sequence[RefutationFinding], basis: str | None)
     module asserting what the source only ever denied.
     """
     stated = f"basis {basis}" if basis else "basis unstated by the snapshot"
-    if not findings:
+    if not findings and not misses:
         return f"no authored direction sits beside a published refutation ({stated})"
     parts = []
     for code in (REFUTATION_BESIDE_CLAIM, REFUTATION_WITHOUT_CLAIM):
@@ -82,7 +84,8 @@ def _refutation_detail(findings: Sequence[RefutationFinding], basis: str | None)
         if group:
             named = examples([subject.variant_key for finding in group for subject in finding.subjects])
             parts.append(f"{len(group)} {code}: {named}")
-    return "; ".join(parts) + f" ({stated})"
+    finding_detail = "; ".join(parts) if parts else "no refutation found among the alleles checked"
+    return "; ".join(filter(None, (f"{finding_detail} ({stated})", _incomplete_detail(misses))))
 
 
 def _verification_records(
@@ -102,6 +105,7 @@ def _verification_records(
     refutation_skip: str | None,
     refutation_detail: str | None,
     refutation_basis: str | None,
+    refutation_misses: Sequence[tuple[str, str]] = (),
     evidence_status: EvidenceStatusCheck,
     civic_ref: Path | None,
     verify_rsids: bool,
@@ -346,7 +350,7 @@ def _verification_records(
                 findings=len(refutation_findings),
                 source="civic",
                 release=_civic_release(civic_ref),
-                detail=_refutation_detail(refutation_findings, refutation_basis),
+                detail=_refutation_detail(refutation_findings, refutation_basis, refutation_misses),
             )
         )
 

@@ -41,7 +41,7 @@ footnote says each class is measured "versus the rest", so they are five separat
 the model is one multinomial regression over five classes. Its own coefficients and intercepts ("the α
 and β for each SNP were derived from the full set of 1423 individuals") are not printed, so the
 equations cannot be evaluated, and a module may not invent them. The webtool computes skin server-side
-and publishes no parameters. Tracked as RM567.
+and publishes no parameters. RM567 tracked it until the person dropped the skin model on 2026-12-19 (D21); RM587 formalizes Hart et al. 2013's rule-based predictor instead.
 
 ## The counted allele, and the strand
 

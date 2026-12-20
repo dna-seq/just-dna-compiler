@@ -2660,6 +2660,20 @@ Both phrases are contract, as the four constants above are, and the table is the
 refusal fails the suite until it has a row here. The counts in both sentences vary; the phrases do not.
 Coded errors, with an `errors_summary` beside `warnings_summary`, are RM378, a minor.
 
+### The refusal the PGS terms pass clears
+
+A `pgs.csv` row that binds a `model` needs that score's rows in `catalog_score_terms.csv`, in both modes. A host that
+validates before it enriches meets that as an error on a module whose only fault is that `enrich` has not run (S213).
+The phrase below is contract, like the two above, and `test_missing_terms_refusal_phrase.py` reads it from this table:
+
+| Finding | Phrase | What it says |
+|---|---|---|
+| `catalog_terms_missing` | `needs catalog_score_terms.csv rows` | the bound score has no term rows. `enrich` fetches them, online. One error per bound model |
+
+**When every error carries the phrase, nothing else that was checked is wrong**, so the host may go on to `enrich` and
+validate again. That second pass is needed: the checks over a score's own terms, its pin included, run only once the rows
+are there. Term rows on another build are a different refusal and do not carry the phrase.
+
 ## CLI, and what it maps onto
 
 `just-dna-compiler` (Typer) is a thin shell over the Python API. Exit 0/1, CI/registry-gateable.
