@@ -207,7 +207,7 @@ stale, one function does not. What to hold onto when wiring a new pass into it:
   counter-argument — that a reader may want to know today's run could not reach the source — is
   answered rather than dismissed: that is a fact about the **run**, and this is a per-check document,
   so it would need a run-level place, which is a different question and is not opened.
-- **An empty run gives way to `nothing_to_check` (RM586, 0.13).** For every check,
+- **An empty run gives way to `nothing_to_check` (RM586, 0.12).** For every check,
   `merge_records` accepts that skip over a prior `ran` with zero subjects and zero findings.
   The skip establishes that nothing was in scope. A run that could not ask, for example
   because it was offline, leaves even that empty record in place.
@@ -510,7 +510,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `_refseq` | Versioned GRCh38 chromosome names shared by the FASTA reader and the CIViC and ClinVar GKM builders | stdlib |
 | `sequences` | reference-sequence access (cached), the reference-allele check, and the one left-alignment every pass uses (`left_normalize`, `normalize_locus`, `spelling_verdict`; RM270 writes a fill left-aligned with it); `SequenceProxy.reference_for_read()` opens or rechecks the reference and hands a read the filesystem's own `OSError`, and `SequenceProxy.local_io_problem(exc)` words that error as the read's could-not-ask reason (RM479) | `ga4gh.vrs` |
 | `placement` | **0.8** (RM267): where the run's own link placed each rsID against where ClinVar and ClinVar-GKM place it, and, online, where Ensembl REST places a snapshot indel neither holds — by VRS id, else the left-aligned spelling; a disagreement withholds the rsID | `sequences`, `clinvar`, `clinvar_gkm` |
-| `lane_io` | Local cache probes that distinguish a missing path from an inspection failure and preserve the operating system’s reason (0.11, review round 1): `file_mode`, `entries`, `parquet_files`, `readable_file`, `is_directory`, `parquet_directory` and `inspected_release` answer absence only for a missing path and raise `LaneInspectionError` otherwise; `inspecting(directory, error)` wraps a block the same way, or into the caller's own error type. A `LaneResolver` returns the path or `None` for absence. Since 0.13 it raises `LaneInspectionError` on a failed inspection. `CacheLane.inspect` returns that same callable. `locations.inspect_ipd_imgt_hla_reference` is the IPD-IMGT/HLA lane's raising form | `pathlib`, `just_dna_format.snapshot` |
+| `lane_io` | Local cache probes that distinguish a missing path from an inspection failure and preserve the operating system’s reason (0.11, review round 1): `file_mode`, `entries`, `parquet_files`, `readable_file`, `is_directory`, `parquet_directory` and `inspected_release` answer absence only for a missing path and raise `LaneInspectionError` otherwise; `inspecting(directory, error)` wraps a block the same way, or into the caller's own error type. A `LaneResolver` returns the path or `None` for absence. Since 0.12 it raises `LaneInspectionError` on a failed inspection. `CacheLane.inspect` returns that same callable. `locations.inspect_ipd_imgt_hla_reference` is the IPD-IMGT/HLA lane's raising form | `pathlib`, `just_dna_format.snapshot` |
 | `locations` | cache-location resolution — **one `resolve`/`default_dir`/`env_var` triple per lane in `CACHE_LANES`**, paired by a test rather than counted here — plus `.env` and the pull record. The snapshot layout names and `read_release` are imported from `just_dna_format.snapshot` since 0.8 (RM303) and stay importable from here | `platformdirs`, `python-dotenv` |
 | `download` | HuggingFace **snapshot** download, footer-checked and atomic — **one `ensure_*` per lane whose `publish_repo` is set**, which is the registry's own answer to which lanes may be pulled rather than a second list. A lane with no repo is operator-built; see *The caches* | `huggingface_hub` (lazy) |
 | `cpic_build` | **`[dev]`** builder (0.5.1): the whole CPIC PostgREST database → parquets + `release.json` | `polars` (lazy), `cpic` |
@@ -1929,7 +1929,7 @@ mapped every known path back to a lane name, inside prose too, an audit that has
 field added. Now `checked` holds the lane's name (`ensembl`, `clinvar`) or the live source, the finding
 reads `ensembl snapshot unreadable: …`, and `VariantHint.snapshots` maps each label to the path it
 resolved to for every snapshot the lookup opened or tried to (`ensembl`, `clinvar`, `pubmind`).
-Since 0.13 an inspection failure names the path and the operating system's reason in a finding.
+Since 0.12 an inspection failure names the path and the operating system's reason in a finding.
 A host keeping its layout private must redact these findings as well as dropping `snapshots`.
 DuckDB's own first line may also name a file. That upstream diagnosis stays as evidence.
 
@@ -2839,7 +2839,7 @@ and the operating system's reason and leaves the lane alone. An online run can s
 source, including a remote holder for a variant hint. Offline, a failed inspection alone cannot
 justify a `not_found` row. To retry, restore access to the named path. A direct caller of a
 `locations.resolve_*_reference` resolver catches `LaneInspectionError` before a broader `OSError`
-handler. The resolver's separate `.inspect` attribute was removed in 0.13.
+handler. The resolver's separate `.inspect` attribute was removed in 0.12.
 
 The asymmetry in the middle column is deliberate. `clinpgx` provisions automatically because there is
 no live fallback to degrade to; `pgx` and `draft` fall back to live because there is one, and pulling a
@@ -5704,7 +5704,7 @@ module perfectly well-formed and quietly out of date.
   after that release. When the lane is absent or unreadable the warning gives
   `cache pull --only dbsnp_history`. The coded findings travel on the returned rsID status and
   in `EnrichmentResult.rsid_warnings`.
-  Since 0.13 (RM529), `identifiers.check_rsids` returns each verdict with
+  Since 0.12 (RM529), `identifiers.check_rsids` returns each verdict with
   `RsidStatus.live_asked`. A completed live batch sets it to `True`, even when the history lane
   establishes the withdrawal. If eutils could not be asked and history answers every requested
   id, each answer carries `False`. If any id is still unanswered, the call raises
@@ -5748,7 +5748,7 @@ the coordinate. Lookup reports conflicting states or merge targets together and 
 from the live check. A historical merge with several final targets
 offers no single replacement.
 
-**Placement in a hint (RM528, 0.13).** For an id listed as unsupported, `lookup_variant` now
+**Placement in a hint (RM528, 0.12).** For an id listed as unsupported, `lookup_variant` now
 uses the same placement as a fresh `enrich` run with the same evidence. `VariantHint.source`
 names the link supplying `loci`, or is `None` without a placement. The coordinate offers carry
 that source too. `checked` still lists the links consulted. A live primary dbSNP placement
@@ -5777,7 +5777,7 @@ notice covers a missing lane for the run. An unreadable lookup or a one-sided in
 reference anchor withholds the fresh row. A re-derivation that replaces a placement with an answered
 miss reports `lost_placement`.
 
-**A withdrawn merge target (RM506, 0.13).** The history lane already stores final targets.
+**A withdrawn merge target (RM506, 0.12).** The history lane already stores final targets.
 The same batch reads their unsupported records alongside the requested ids. On an unresolved
 Ensembl snapshot miss, enrichment first checks every target in Ensembl. Only when none has
 a placement does it use an unsupported target's last GRCh38 chromosome alleles, with the same
@@ -6858,7 +6858,7 @@ and variants whose remaining links produced no row (for example, an unusable PMI
 Adding a study for the variant by hand clears it from this report. A variant written by coordinate is named
 with its alleles (`11:108256251 CT>C`), since two alleles at one position are two variants. With no citations table
 on disk the report is not made: the missing-table warning says so, and naming every variant as uncited would be a
-claim about ClinVar read off no file. Since 0.13 the compile also counts the
+claim about ClinVar read off no file. Since 0.12 the compile also counts the
 variants no study names (`variant_without_study`, RM539). The two counts can differ: the draft compares the
 cells as written and covers the panel it drafted, while the compile covers the whole module and also joins a
 variant and a study through `resolution.csv`.
@@ -6877,7 +6877,7 @@ pass returning an `AssertionMethodRoles` (`AssertionMethodRoles.items` yields ev
 `VALID_CLINVAR_ASSERTION_METHOD`, lane-local. `download_vcv_xml` fetches `DEFAULT_VCV_XML_URL` into
 `VCV_XML_FILENAME` beside the snapshot, which the publisher's allowlist leaves out. The citations block in `release.json`
 records the XML URL, SHA-256, release date and counts for each role plus `unanswered`. Without XML
-the three XML source fields are null and only the unanswered count is recorded. Since 0.13 (RM522),
+the three XML source fields are null and only the unanswered count is recorded. Since 0.12 (RM522),
 `source_url` is null for a local `--citations` file and `vcv_xml_url` is null for a local `--vcv-xml`
 file. Each download records its own URL. Both routes pin the input bytes in `source_sha256` and
 `vcv_xml_sha256`. A caller of `clinvar_build.build_citations` names `source_url` and `vcv_xml_url` only

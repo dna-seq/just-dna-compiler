@@ -2543,7 +2543,7 @@ pins.
 **`verification.merge_records` keeps one record per check.** While the authored bytes still
 bind, a check omitted from the new run keeps its record. A fresh `ran` replaces the old record
 and a fresh skip replaces an older skip. A skip preserves a prior run (RM72) with one exception
-for every check (RM586, 0.13). The skip `nothing_to_check` replaces a run when `subjects` and
+for every check (RM586, 0.12). The skip `nothing_to_check` replaces a run when `subjects` and
 `findings` are both zero. Even then, `offline` leaves the earlier run in place.
 When the binding changes, only the fresh records survive (RM423).
 
@@ -2942,7 +2942,7 @@ names this module's alleles instead of inferring it from the absence of warnings
 VRS minor those ids are pinned to, the rule the compiler verified against, `None` when no allele carries
 an id; a row stating another version in `resolution.csv`'s `vrs_spec` is `vrs_version_differs`.
 
-`Compilation.resolution_misses` (0.13) maps canonical unplaced rsIDs to the dbSNP history
+`Compilation.resolution_misses` (0.12) maps canonical unplaced rsIDs to the dbSNP history
 release that supplied no placement on the module's build. A null value records a snapshot miss
 without a history read. The compiler writes an empty map when it has no such answer to replay.
 An older manifest can omit the field.

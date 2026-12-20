@@ -1337,7 +1337,7 @@ Four rules, and the last two are what separate it from the naive repair:
   `hosting_verdict` against whatever allele the row states — a `genotype` on a pharm row, the defining
   `allele` on a haplotype junction or the `effect_allele` on a score term. A heteroplasmy band
   states no allele. If several candidates still host the stated allele at a mirrored insertion and
-  deletion, the fill uses RM449's second witness (RM536, 0.13). It fills only when a single locus
+  deletion, the fill uses RM449's second witness (RM536, 0.12). It fills only when a single locus
   remains across all sites. With both mirror spellings witnessed, neither witnessed, or another
   candidate at a paralog, the row stays unplaced and the joinability line counts it. There is deliberately **no
   expansion**: multiplying a pharm annotation's `(variant_key, drug, genotype, …)` key across loci the
@@ -1418,7 +1418,7 @@ table it is handed and writes `[]` again. A module that read no table keeps null
 An unplaced rsID can still have an answer. For a cache miss on the module's build, strict
 says the snapshot lacked the rsID and advises re-deriving with dbSNP history. If the row
 records a history release, strict says history was read and supplied no placement.
-Since 0.13 the manifest carries these answers through reverse (RM507), including for a
+Since 0.12 the manifest carries these answers through reverse (RM507), including for a
 positional subject or study proxy. A missing answer supplies neither diagnosis.
 
 **`resolution.csv` still gets no parquet**, and that is the repair this item deliberately did not
@@ -2422,7 +2422,7 @@ At a mirrored site the code for a sentence depends on what it reports (RM460, 0.
 | `rsid_no_hosting_locus` | “position remains unset” when every candidate locus contradicts the row's genotype. |
 | `rsid_expanded_to_multiple_loci` | “expanded to” counts the separate finding about actual row expansion. A site narrowed to one locus has only the mirrored-site finding. |
 
-**Variants without a study (RM539, 0.13).** `variant_without_study` says “variants have no studies.csv row
+**Variants without a study (RM539, 0.12).** `variant_without_study` says “variants have no studies.csv row
 naming them” and gives the count out of the distinct authored `variants.csv` keys the compile keeps, with
 up to three rsIDs or authored coordinates. A genotype expansion counts once. A variant dropped entirely
 under best effort has its own symbolic-allele finding and is absent on reverse.
@@ -2433,7 +2433,7 @@ finding fires, it also counts module-level citations and any variants whose iden
 compared. Missing or empty studies and incomplete reads of the variants, studies or resolution table
 leave the diagnosis to the existing errors.
 
-**Population without ancestry (RM557, 0.13).** `population_without_ancestry` says
+**Population without ancestry (RM557, 0.12).** `population_without_ancestry` says
 “studies.csv rows state population without ancestry”. In both modes, validation and compilation report
 one warning per affected module with the count out of all study rows. It names up to three in file order by
 variant (or `module`) and PMID or DOI. Fill `ancestry` with the 1000 Genomes superpopulation codes the

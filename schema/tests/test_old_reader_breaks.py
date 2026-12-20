@@ -12,9 +12,7 @@ import pytest
 
 _ROOT = Path(__file__).resolve().parents[2]
 _PACKAGE = Path("schema/src/just_dna_format")
-_TAG = "v0.12.0"
-#: The commit that tag goes on, read while 0.12.0 is cut and not yet published. Delete it once the tag exists.
-_COMMIT = "f98c7a8763198af558198520a25add07ebf7a612"
+_TAG = "v0.11.0"
 
 
 def _vocabularies(source: Path) -> dict[str, list[str]]:
@@ -25,15 +23,13 @@ def _vocabularies(source: Path) -> dict[str, list[str]]:
     return json.loads(output)
 
 
-def _new_closed_members(
-    tmp_path: Path, git_output: Callable[..., str | None], base: str
-) -> set[tuple[str, str]]:
+def _new_closed_members(tmp_path: Path, git_output: Callable[..., str | None]) -> set[tuple[str, str]]:
     # Load the tag's own dependencies too: several sets are derived from another module.
-    listing = git_output("ls-tree", "-r", "--name-only", base, "--", str(_PACKAGE))
+    listing = git_output("ls-tree", "-r", "--name-only", _TAG, "--", str(_PACKAGE))
     assert listing
     for path in map(Path, listing.splitlines()):
         if path.suffix == ".py":
-            source = git_output("show", f"{base}:{path}")
+            source = git_output("show", f"{_TAG}:{path}")
             assert source is not None
             target = tmp_path / path.relative_to(_PACKAGE.parent)
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -50,10 +46,10 @@ def _new_closed_members(
 def test_upgrade_note_lists_new_closed_members(
     tmp_path: Path, git_output: Callable[..., str | None], release_tags: list[str]
 ) -> None:
-    if not release_tags:
-        pytest.skip("no full history here; nothing to measure")
-    new = _new_closed_members(tmp_path, git_output, _TAG if _TAG in release_tags else _COMMIT)
-    note = (_ROOT / "docs/INTEGRATION_0_13.md").read_text(encoding="utf-8")
+    if _TAG not in release_tags:
+        pytest.skip("no full history with v0.11.0 here; nothing to measure")
+    new = _new_closed_members(tmp_path, git_output)
+    note = (_ROOT / "docs/INTEGRATION_0_12.md").read_text(encoding="utf-8")
     section = note.split("# Old-reader breaks\n", 1)[1].split("\n#", 1)[0]
     rows = re.findall(r"^\| (.+?) \| `([^`\n]+)` \|$", section, re.MULTILINE)
     declared = {(name, member) for labels, member in rows for name in re.findall(r"`(\w+)`", labels)}
