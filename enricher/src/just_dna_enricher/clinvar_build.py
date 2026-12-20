@@ -451,10 +451,10 @@ def build_citations(
     citations_txt: Path,
     out_dir: Path,
     *,
-    source_url: str = DEFAULT_CITATIONS_URL,
+    source_url: str | None = None,
     source_sha256: str | None = None,
     vcv_xml: Path | None = None,
-    vcv_xml_url: str = DEFAULT_VCV_XML_URL,
+    vcv_xml_url: str | None = None,
     vcv_xml_sha256: str | None = None,
 ) -> CitationsResult:
     """`var_citations.txt` → `out_dir/citations/citations.parquet`, PubMed rows only.
@@ -472,6 +472,9 @@ def build_citations(
     documenting only the VCF is mixed-vintage and silent about it. The block is merged, never
     overwritten, so the VCF's own provenance survives; a snapshot from a builder that wrote no
     `release.json` gets one with just this block, because partial provenance beats none.
+
+    A URL is recorded only for bytes this run fetched from it: the caller that downloaded names it,
+    and a local input leaves it `None`, even when its hash is known (RM522).
     """
     if pl is None:  # pragma: no cover - exercised only where the [dev] extra is absent
         raise ImportError(

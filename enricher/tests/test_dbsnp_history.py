@@ -44,6 +44,7 @@ from just_dna_format.resolution import ResolutionRow
 from just_dna_format.snapshot import read_release
 from just_dna_format.spec import VariantRow
 from just_dna_format.verification import read_verification
+from just_dna_format.vrs import REFSEQ_GRCh38
 from typer.testing import CliRunner
 
 from enricher.tests.test_a_position_rsid_is_narrowed_by_the_genotype import _snapshot, _spec
@@ -94,8 +95,8 @@ def test_builder(history: Path) -> None:
     assert edges == expected
     alleles = pl.read_parquet(history / "data/unsupported.parquet")
     actual = set(alleles.iter_rows())
-    # Only these primary accessions occur among the slice's historical alleles on GRCh38.
-    chromosomes = {"NC_000001.11": "1", "NC_000006.12": "6", "NC_000008.11": "8", "NC_000017.11": "17"}
+    # Use the primary GRCh38 accessions across the slice, including new historical alleles.
+    chromosomes = REFSEQ_GRCh38
     expected = set()
     for rs, record in records("unsupported").items():
         groups = {}
@@ -402,7 +403,7 @@ def test_a_snapshot_missing_a_member_is_occupied_and_keeps_recorded_placements(
     assert (recorded.status, recorded.chrom, recorded.start) == ("resolved", "X", 101398784)
     (history / member).unlink()
     lane = LANES_BY_NAME["dbsnp_history"]
-    assert resolve_dbsnp_history_reference.inspect() is None
+    assert resolve_dbsnp_history_reference() is None
     [status] = lane_status([lane])
     assert status.state == "occupied" and status.unreadable_reason is None
     asked: list[str] = []
@@ -428,7 +429,7 @@ def test_an_unreadable_member_is_still_an_inspection_failure(history: Path) -> N
         if os.access(member, os.R_OK):
             pytest.skip("this account reads a mode-0 file (root, or a filesystem with no modes)")
         with pytest.raises(LaneInspectionError):
-            resolve_dbsnp_history_reference.inspect()
+            resolve_dbsnp_history_reference()
         [status] = lane_status([LANES_BY_NAME["dbsnp_history"]])
         assert status.state == "unreadable"
     finally:

@@ -318,7 +318,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_CHECKS` | 29 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_WARNING_CODES` | 102 (closed) | every code a compile may stamp on a finding (members in `RETIRED_WARNING_CODES` are no longer emitted); the catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_WARNING_CODES` | 104 (closed) | every code a compile may stamp on a finding (members in `RETIRED_WARNING_CODES` are no longer emitted); the catalogue with texts is in [COMPILER.md](COMPILER.md) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -627,6 +627,8 @@ row whose `n_cases` exceeds its `sample_size` is refused. **`phenotype_class?`**
 **`ancestry?`** (RM328) — the 1000 Genomes superpopulation code(s) the estimate was measured in,
 multi-valued and closed over `VALID_SUPERPOPULATIONS` (`AFR`, `AMR`, `EAS`, `EUR`, `SAS`); a
 trans-ethnic study lists its codes, never `multi`, and `population` stays free text beside it.
+Text alone draws `population_without_ancestry` in both modes (RM557), which clears when `ancestry`
+lists the codes the paper states.
 `PgsRow.training_ancestry`'s set is now derived from the same constant plus `multi`.
 **`age_min?`/`age_max?`/`age_of?`** (RM329) — the age band an age-stratified estimate covers, in years
 (finite, ≥ 0; either bound may be empty for an open band), and whose age it is (`VALID_AGE_OF`:
@@ -2538,6 +2540,13 @@ claim by whoever **that record's** `producer` names. The real guarantee in this 
 `manifest.signature`, a detached Ed25519 signature over `artifact.digest` made by a party the client
 pins.
 
+**`verification.merge_records` keeps one record per check.** While the authored bytes still
+bind, a check omitted from the new run keeps its record. A fresh `ran` replaces the old record
+and a fresh skip replaces an older skip. A skip preserves a prior run (RM72) with one exception
+for every check (RM586, 0.13). The skip `nothing_to_check` replaces a run when `subjects` and
+`findings` are both zero. Even then, `offline` leaves the earlier run in place.
+When the binding changes, only the fresh records survive (RM423).
+
 **`producer` is on the record as well as on the block, and the two answer different questions
 (S71).** `VerificationRecord.producer` names who put *that* check, beside the `source`, `release` and
 `checked_at` that already describe that one piece of work; `Verification.producer` names what last
@@ -2932,6 +2941,11 @@ names this module's alleles instead of inferring it from the absence of warnings
 `identified == alleles`, derived rather than stored twice. Beside them, `vrs_version?` (0.8, RM304): the
 VRS minor those ids are pinned to, the rule the compiler verified against, `None` when no allele carries
 an id; a row stating another version in `resolution.csv`'s `vrs_spec` is `vrs_version_differs`.
+
+`Compilation.resolution_misses` (0.13) maps canonical unplaced rsIDs to the dbSNP history
+release that supplied no placement on the module's build. A null value records a snapshot miss
+without a history read. The compiler writes an empty map when it has no such answer to replay.
+An older manifest can omit the field.
 
 **Read `fully_resolved` with `resolution_subjects` or you will trust the wrong modules (RM44, 0.6).**
 The flag is `all(...)` over the module's variant rows, so on a module with no `variants.csv` it is

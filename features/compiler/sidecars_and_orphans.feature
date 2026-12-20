@@ -171,6 +171,14 @@ Feature: Derived sidecars, their arithmetic, and their orphans
       | "5e-8 (adjusted)"  | skipped in silence              |
 
   # source: compiler/src/just_dna_compiler/compiler/table_checks.py
+  # anchor: _check_variant_without_study
+  @code:variant_without_study @actionable @both_modes
+  Scenario: a module-level paper leaves individual variants without a study
+    Given several genotype rows for a variant and a studies.csv row citing the whole module
+    When the module is compiled
+    Then one warning contains "variants have no studies.csv row naming them"
+
+  # source: compiler/src/just_dna_compiler/compiler/table_checks.py
   # anchor: _cross_validate_studies
   @code:study_variant_orphan @actionable @both_modes
   Scenario: a study citing a variant the module does not carry
@@ -286,6 +294,17 @@ Feature: Derived sidecars, their arithmetic, and their orphans
     # RM326: the set is open, because three real studies fit none of v2's twelve classes, so the rows
     # stand. The warning is for the second spelling — v2 itself writes the long forms beside FAMILIAL
     # and MR — which a consumer grouping by class would otherwise read as two classes.
+
+  # source: compiler/src/just_dna_compiler/compiler/table_checks.py
+  # anchor: _check_population_without_ancestry
+  @code:population_without_ancestry @actionable @both_modes
+  Scenario: a study names its population but gives no ancestry code
+    Given studies.csv rows with population text and no ancestry, both cells filled, and both empty
+    When the module is compiled
+    Then the compile succeeds
+    And one warning fires whose text contains "studies.csv rows state population without ancestry"
+    And it counts the text-only rows out of all study rows and names up to the first three
+    And a cohort no superpopulation covers needs no edit
 
   # source: compiler/src/just_dna_compiler/compiler/fact_checks.py
   # anchor: _cross_check_literature

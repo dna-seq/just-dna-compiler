@@ -47,6 +47,7 @@ from just_dna_enricher.clinvar import clinvar_dataset_label, lookup_clin_sig
 from just_dna_enricher.download import ensure_clinvar_snapshot
 from just_dna_enricher.enrich.outcome import EnrichmentError
 from just_dna_enricher.enrich.subjects import module_resolution_rows
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     CLINVAR_TERMS,
     overlaid_input_rows,
@@ -106,6 +107,8 @@ class ClinicalAssertionResult:
     #: The pass did not run because no snapshot could be reached. A first-class answer, distinct from
     #: "ran and found nothing" and from a failure.
     skipped_no_snapshot: bool = False
+    #: Why inspection or use failed. A skip with no snapshot provisioned has no such error.
+    snapshot_error: str | None = None
 
 
 #: `(variant_key, rsid, chrom, start, ref, alt, asked)`: an allele as resolved, and the spelling the
@@ -172,15 +175,22 @@ def _alleles_from_resolution(
     return out, off_build, not_asked
 
 
-def _assertion_spelling(rows: list[ResolutionRow], *, offline: bool) -> _Spelling | None:
+def _assertion_spelling(
+    rows: list[ResolutionRow], *, offline: bool, sequences: SequenceProxy | None
+) -> _Spelling | None:
     """The leftmost-spelling map for this run, or `None` when no row needs one (RM518).
 
-    The sequence source is the one `enrich()` builds when given none, read through the same window, and
-    built only when a row was judged not left-aligned, so a module with none reads no sequence.
+    Read the supplied source through the same window as `enrich()`, building its default only
+    when a row was judged not left-aligned, so a module with none reads no sequence.
     """
     if not any(row.left_aligned is False for row in rows):
         return None
-    sequences = held_by_one_run(SequenceProxy(offline=offline), offline=offline)
+    if offline and sequences is not None and not getattr(sequences, "local_fasta", False):
+        logger.warning("Clinical-assertion pass: offline ignores the supplied non-FASTA sequence proxy.")
+        sequences = None
+    if sequences is None:
+        sequences = SequenceProxy(offline=offline)
+    sequences = held_by_one_run(sequences, offline=offline)
     return _leftmost_spelling(_grch38_window(sequences.subsequence))
 
 
@@ -208,6 +218,7 @@ def enrich_clinical_assertions(
     clinvar_cache: Path | None = None,
     download: bool = True,
     write: bool = True,
+    sequences: SequenceProxy | None = None,
 ) -> ClinicalAssertionResult:
     """Fill `clinical_assertions.csv` from the coordinates already in `resolution.csv`.
 
@@ -221,6 +232,9 @@ def enrich_clinical_assertions(
     pass's silence. The two differ because the sources differ: ClinVar covers the genome, so "asked
     and absent" is a fact about the allele, while a gene-curation body's silence only means nobody has
     assessed the gene yet.
+
+    `sequences` supplies the reference for a right-shifted indel, as in `enrich()`. With no
+    override the run builds its default proxy. Only a local FASTA can supply bases offline.
 
     `download` provisions the published snapshot when no local one is found, exactly as `enrich()`
     does — `--offline` is the switch, and there is deliberately no second flag. With no snapshot
@@ -263,7 +277,7 @@ def enrich_clinical_assertions(
         existing_rows = parsed
 
     alleles, off_build, not_asked = _alleles_from_resolution(
-        resolution_rows, spelling=_assertion_spelling(resolution_rows, offline=offline)
+        resolution_rows, spelling=_assertion_spelling(resolution_rows, offline=offline, sequences=sequences)
     )
     if not_asked:
         # Warned in both modes and written as no row: nobody asked, which is not ClinVar having no
@@ -288,15 +302,29 @@ def enrich_clinical_assertions(
             off_build[:3],
         )
 
-    reference = resolve_clinvar_reference(clinvar_cache)
-    if reference is None and not offline and download:
-        # Provisioning wired the way `enrich()` wires it: best-effort, so a failure degrades to a
-        # skip rather than sinking the pass.
-        try:
-            ensure_clinvar_snapshot(clinvar_cache)
-            reference = resolve_clinvar_reference(clinvar_cache)
-        except Exception as exc:
-            logger.warning("ClinVar snapshot provisioning failed (%s); the pass is skipped.", exc)
+    try:
+        reference = resolve_clinvar_reference(clinvar_cache)
+        if reference is None and not offline and download:
+            # Provisioning wired the way `enrich()` wires it: best-effort, so a failure degrades to a
+            # skip rather than sinking the pass.
+            try:
+                ensure_clinvar_snapshot(clinvar_cache)
+            except LaneInspectionError:
+                raise
+            except Exception as exc:
+                logger.warning("ClinVar snapshot provisioning failed (%s); the pass is skipped.", exc)
+            else:
+                reference = resolve_clinvar_reference(clinvar_cache)
+    except LaneInspectionError as exc:
+        logger.warning("Clinical-assertion pass skipped: ClinVar snapshot could not be read. %s", exc)
+        return ClinicalAssertionResult(
+            rows=sorted(existing_rows, key=_sort_key),
+            mode=mode,
+            skipped_no_snapshot=True,
+            snapshot_error=f"fix access to the ClinVar snapshot ({exc})",
+            off_build=sorted(set(off_build)),
+            not_asked=sorted(set(not_asked)),
+        )
     if reference is None:
         logger.warning(
             "Clinical-assertion pass skipped: no ClinVar snapshot is reachable%s. Any existing "
@@ -350,6 +378,7 @@ def enrich_clinical_assertions(
             rows=kept,
             mode=mode,
             skipped_no_snapshot=True,
+            snapshot_error=f"ClinVar reference at {reference} is present but not usable",
             off_build=sorted(set(off_build)),
             not_asked=sorted(set(not_asked)),
         )

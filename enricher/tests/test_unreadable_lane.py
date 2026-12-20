@@ -9,11 +9,13 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from just_dna_enricher import (
     acmg,
     alphagenome_check,
+    assertions,
     civic_build,
     civic_draft,
     civic_refutation,
@@ -25,24 +27,32 @@ from just_dna_enricher import (
     drug_labels,
     gene_metrics,
     gene_spans,
+    locations,
     lookup,
     mitomap_draft,
+    opentargets,
+    pgx,
+    pgx_draft,
     pharmvar,
     pubmind,
+    pubmind_draft,
     resolver,
     strchive,
+    strchive_draft,
 )
 from just_dna_enricher.caches import CACHE_LANES, LANES_BY_NAME, CacheLane, lane_status, prepare_caches
 from just_dna_enricher.cli import app, cache_commands
 from just_dna_enricher.download import ensure_ipd_imgt_hla_snapshot
 from just_dna_enricher.enrich import enrich, orchestration
 from just_dna_enricher.ipd_imgt_hla_snapshot import IPD_ALLELE_FILES, IpdHlaUnavailable
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.locations import (
     PULL_RECORD_FILENAME,
     EnsemblGroupReleaseError,
     ensembl_group_dir,
     ipd_imgt_hla_reference_with_reason,
 )
+from just_dna_enricher.remote import RemoteAnswer, RemoteRoute
 from just_dna_enricher.upload import SnapshotNotPublishable, plan_reference_snapshot
 from just_dna_format.snapshot import (
     CITATIONS_DIRNAME,
@@ -51,14 +61,26 @@ from just_dna_format.snapshot import (
     SNAPSHOT_LICENSE_FILENAME,
     SNAPSHOT_MANIFEST_FILENAME,
 )
+from just_dna_format.spec import VariantRow
 from typer.testing import CliRunner
 
 from enricher.tests.test_civic_build import SLICE
+from enricher.tests.test_clinical import _attested
+from enricher.tests.test_clinical import _spec as _clinical_spec
+from enricher.tests.test_clinical_assertions import _snapshot as _assertion_snapshot
+from enricher.tests.test_clinical_assertions import _spec as _assertion_spec
+from enricher.tests.test_clinpgx import _csv, _faithful_rows
+from enricher.tests.test_clinpgx import _spec as _clinpgx_spec
 from enricher.tests.test_clinvar_draft import _NARROW, _PALB2, _cite, _snapshot_of
+from enricher.tests.test_drug_labels import _module
 from enricher.tests.test_enrich import _spec
 from enricher.tests.test_ensembl_groups import _OLD, _published
 from enricher.tests.test_ipd_imgt_hla import EXAMPLE, LANE, build, records
 from enricher.tests.test_lookup import _clinvar_snapshot, _ensembl_snapshot
+from enricher.tests.test_pgx_draft import _client as _draft_client
+from enricher.tests.test_pgx_licensing import _cpic_client, _pharmvar_client
+from enricher.tests.test_pgx_licensing import _spec as _pgx_spec
+from enricher.tests.test_pubmind_concordance import _pubmind
 
 pytestmark = pytest.mark.skipif(
     getattr(os, "geteuid", lambda: 0)() == 0,
@@ -254,9 +276,7 @@ def test_hla_distinguishes_read_error_from_damage(filename: str, ipd_files: Path
 
 
 @pytest.mark.parametrize("blocked", ["directory", "file", "record"])
-def test_parquet_inspection_keeps_nested_error(
-    blocked: str, tmp_path: Path, caplog: pytest.LogCaptureFixture
-) -> None:
+def test_parquet_inspection_keeps_nested_error(blocked: str, tmp_path: Path) -> None:
     lane = LANES_BY_NAME["clinvar"]
     data = tmp_path / SNAPSHOT_DATA_DIRNAME
     data.mkdir()
@@ -266,8 +286,9 @@ def test_parquet_inspection_keeps_nested_error(
     record.write_text('{"files": ["data/chr1.parquet"]}')
     failed = {"directory": data, "file": payload, "record": record}[blocked]
     with restricted(failed, 0o300 if failed == data else 0):
-        assert lane.resolve(tmp_path) is None
-        assert_reason(caplog.text, failed)
+        with pytest.raises(LaneInspectionError) as caught:
+            lane.resolve(tmp_path)
+        assert_reason(str(caught.value), failed)
         (status,) = lane_status([lane], {lane.name: tmp_path})
         assert status.state == "unreadable"
         assert_reason(status.unreadable_reason, failed)
@@ -457,6 +478,7 @@ def test_publish_does_not_fall_back_from_uninspectable_avi(
     monkeypatch.setenv(LANES_BY_NAME["alphagenome_avi"].env_var, str(unlistable))
     result = CliRunner().invoke(app, ["alphagenome", "publish", "--dry-run"])
     assert result.exit_code == 1
+    assert "AVI snapshot could not be read" in result.output
     assert_reason(result.output, unlistable)
 
 
@@ -530,3 +552,521 @@ def test_unreadable_ensembl_release_reports_the_failed_read(
     monkeypatch.setattr(orchestration, "ensembl_release_label", unreadable)
     enrich(spec, ensembl_cache=directory, offline=True)
     assert_reason(caplog.text, directory)
+
+
+@pytest.fixture
+def blocked_lane(unlistable: Path, monkeypatch: pytest.MonkeyPatch) -> Callable[[str], Path]:
+    def block(name: str) -> Path:
+        monkeypatch.setenv(LANES_BY_NAME[name].env_var, str(unlistable))
+        return unlistable
+
+    return block
+
+
+@pytest.fixture
+def lane_spec(tmp_path: Path) -> Path:
+    return _spec(tmp_path / "spec", "rsid,genotype,state,conclusion,gene\nrs1801133,A/G,risk,c,MTHFR\n")
+
+
+def test_lane_call(blocked_lane: Callable[[str], Path], tmp_path: Path) -> None:
+    assert locations.resolve_ensembl_reference(tmp_path / "missing") is None
+    path = blocked_lane("ensembl")
+    with pytest.raises(LaneInspectionError) as caught:
+        locations.resolve_ensembl_reference()
+    assert_reason(str(caught.value), path)
+
+
+@pytest.mark.parametrize(("lane", "source"), [("ensembl", "cache"), ("clinvar", "clinvar")])
+@pytest.mark.parametrize("offline", [True, False])
+def test_lane_resolution(
+    blocked_lane: Callable[[str], Path],
+    lane_spec: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    lane: str,
+    source: str,
+    offline: bool,
+) -> None:
+    path = blocked_lane(lane)
+    ensure = Mock()
+    monkeypatch.setattr(orchestration, "ensure_snapshot", ensure if lane == "ensembl" else Mock())
+    monkeypatch.setattr(orchestration, "ensure_clinvar_snapshot", ensure if lane == "clinvar" else Mock())
+    writer = Mock(wraps=orchestration._write_resolution_csv)
+    monkeypatch.setattr(orchestration, "_write_resolution_csv", writer)
+    live = Mock(spec=["resolve_rsid"])
+    live.resolve_rsid.return_value = (None, None)
+    result = enrich(
+        lane_spec,
+        offline=offline,
+        resolver=live,
+        download=True,
+        use_gnomad=False,
+        verify_ref=False,
+        verify_rsids=False,
+        verify_datasets=False,
+        mint_vrs=False,
+    )
+    ensure.assert_not_called()
+    if offline:
+        assert writer.call_args.kwargs["unavailable_lane"] == source
+        assert not result.rows
+    if lane == "ensembl":
+        assert "Ensembl cache could not be asked for " in caplog.text
+    else:
+        assert "ClinVar cache could not be asked." in caplog.text
+    assert_reason(caplog.text, path)
+
+
+def test_lane_history(
+    blocked_lane: Callable[[str], Path],
+    lane_spec: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    path = blocked_lane("dbsnp_history")
+    read = Mock(wraps=orchestration.lookup_history)
+    monkeypatch.setattr(orchestration, "lookup_history", read)
+    enrich(lane_spec, offline=True)
+    read.assert_called_once()
+    assert set(read.call_args.kwargs["currency_ids"]) == {"rs1801133"}
+    assert "Resolution could not read dbSNP history" in caplog.text
+    assert_reason(caplog.text, path)
+
+
+def test_lane_checks(
+    blocked_lane: Callable[[str], Path], lane_spec: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = blocked_lane("civic")
+    blocked_lane("pubmind")
+    blocked_lane("clinvar_gkm")
+    result = enrich(lane_spec, offline=True)
+    assert result.refutation_not_checked == "unusable_snapshot"
+    assert "CIViC snapshot could not be read" in caplog.text
+    assert "PubMind snapshot could not be read" in caplog.text
+    assert "ClinVar-GKM snapshot could not be read" in caplog.text
+    assert_reason(caplog.text, path)
+
+
+@pytest.mark.parametrize("offline", [True, False])
+def test_lane_constraint(
+    blocked_lane: Callable[[str], Path],
+    lane_spec: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    offline: bool,
+) -> None:
+    path = blocked_lane("constraint")
+    ensure = Mock()
+    monkeypatch.setattr(gene_metrics, "ensure_constraint_snapshot", ensure)
+    live = Mock(unanswered={})
+    live.fetch_gene_constraint.return_value = {}
+    result = gene_metrics.enrich_gene_metrics(lane_spec, offline=offline, download=True, client=live)
+    ensure.assert_not_called()
+    if offline:
+        assert result.unconsulted == ["MTHFR"] and not result.rows
+        live.fetch_gene_constraint.assert_not_called()
+    else:
+        live.fetch_gene_constraint.assert_called_once_with(["MTHFR"])
+    assert caplog.text.count("constraint snapshot could not be read") == 1
+    assert "No gnomAD constraint snapshot found" not in caplog.text
+    assert "no constraint snapshot is present" not in caplog.text
+    assert_reason(caplog.text, path)
+
+
+def test_lane_assertions(
+    blocked_lane: Callable[[str], Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    spec = _assertion_spec(tmp_path)
+    assertions.enrich_clinical_assertions(spec, clinvar_cache=_assertion_snapshot(tmp_path), offline=True)
+    pin = spec / "clinical_assertions.csv"
+    before = pin.read_bytes()
+    path = blocked_lane("clinvar")
+    ensure = Mock()
+    monkeypatch.setattr(assertions, "ensure_clinvar_snapshot", ensure)
+    result = assertions.enrich_clinical_assertions(spec, download=True)
+    ensure.assert_not_called()
+    assert result.skipped_no_snapshot and pin.read_bytes() == before
+    assert "Clinical-assertion pass skipped: ClinVar snapshot could not be read" in caplog.text
+    assert_reason(caplog.text, path)
+
+
+def test_lane_draft_errors(
+    blocked_lane: Callable[[str], Path], lane_spec: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = blocked_lane("clinvar")
+    ensure = Mock(return_value=None)
+    monkeypatch.setattr(clinvar_draft, "ensure_clinvar_snapshot", ensure)
+    with pytest.raises(clinvar_draft.ClinVarDraftError, match="ClinVar snapshot could not be read") as cv:
+        clinvar_draft._resolve_snapshot(None, offline=False, download=True)
+    ensure.assert_not_called()
+    assert_reason(str(cv.value), path)
+
+
+def test_lane_pubmind_draft(blocked_lane: Callable[[str], Path], lane_spec: Path) -> None:
+    path = blocked_lane("pubmind")
+    with pytest.raises(pubmind_draft.PubMindDraftError, match="PubMind snapshot could not be read") as pm:
+        pubmind_draft.draft_gene_panel_from_pubmind(lane_spec, ["MTHFR"])
+    assert_reason(str(pm.value), path)
+
+
+def test_lane_mitomap_draft(blocked_lane: Callable[[str], Path]) -> None:
+    path = blocked_lane("mitomap_miss")
+    with pytest.raises(
+        mitomap_draft.MitomapDraftError, match="MITOMAP-miss snapshot could not be read"
+    ) as mt:
+        mitomap_draft._resolve_snapshot(None)
+    assert_reason(str(mt.value), path)
+
+
+@pytest.mark.parametrize("lane", ["clinvar_gkm", "civic"])
+def test_lane_cli(blocked_lane: Callable[[str], Path], lane_spec: Path, lane: str) -> None:
+    path = blocked_lane(lane)
+    args = (
+        ["clinvar-gkm", "currency"]
+        if lane == "clinvar_gkm"
+        else ["civic", "citations", str(lane_spec), "--offline"]
+    )
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 1
+    if lane == "clinvar_gkm":
+        assert "ClinVar-GKM snapshot could not be read" in result.output
+    else:
+        assert "CIViC snapshot could not be read" in result.output
+    assert_reason(result.output, path)
+
+
+def test_lane_hint(blocked_lane: Callable[[str], Path]) -> None:
+    path = blocked_lane("ensembl")
+    blocked_lane("clinvar")
+    blocked_lane("pubmind")
+    hint = lookup.lookup_variant(chrom="1", start=11856377, ref="G", alts="A", offline=True)
+    messages = [f.message for f in hint.findings]
+    assert any("ensembl was not consulted locally: snapshot could not be read" in m for m in messages)
+    assert any("clinvar was not consulted locally: snapshot could not be read" in m for m in messages)
+    assert any("ClinVar snapshot could not be read" in m for m in messages)
+    assert any("PubMind snapshot could not be read" in m for m in messages)
+    assert "no snapshot found" not in " ".join(messages)
+    assert "no local snapshot found" not in " ".join(messages)
+    assert_reason(" ".join(messages), path)
+
+
+def test_lane_resolver_warning(blocked_lane: Callable[[str], Path]) -> None:
+    path = blocked_lane("ensembl")
+    row = VariantRow(rsid="rs1801133", genotype="A/G", state="risk", conclusion="c")
+    rows, warnings = resolver.resolve_variants([row])
+    assert rows == [row] and warnings[0].code == "resolution_not_injected"
+    assert "Ensembl snapshot could not be read" in warnings[0]
+    assert_reason(warnings[0], path)
+
+
+def test_lane_index(unlistable: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def denied(reference: Path, explicit: Path | None) -> Path | None:
+        raise LaneInspectionError(unlistable, PermissionError(errno.EACCES, os.strerror(errno.EACCES)))
+
+    monkeypatch.setattr(resolver, "_rsid_index_beside", denied)
+    with pytest.raises(resolver.EnsemblReferenceUnavailable) as caught:
+        resolver.lookup_loci_with_candidates(_ensembl_snapshot(tmp_path), ["rs1801133"], [])
+    assert_reason(str(caught.value), unlistable)
+
+
+@pytest.mark.parametrize("offline", [True, False])
+def test_lane_pgx(
+    blocked_lane: Callable[[str], Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch, offline: bool
+) -> None:
+    path = blocked_lane("cpic")
+    blocked_lane("pharmvar")
+    monkeypatch.setattr(pgx, "PharmVarClient", _pharmvar_client)
+    monkeypatch.setattr(pgx, "CpicClient", _cpic_client)
+    result = pgx.enrich_pgx(_pgx_spec(tmp_path), offline=offline, declared_use="non_commercial", write=False)
+    assert any("PharmVar snapshot could not be read" in w for w in result.warnings)
+    assert any("CPIC snapshot could not be read" in w for w in result.warnings)
+    assert_reason(" ".join(result.warnings), path)
+    assert "no built snapshot" not in " ".join(result.skipped_offline)
+    assert bool(result.compared) is not offline
+
+
+@pytest.mark.parametrize("offline", [True, False])
+def test_lane_cpic_draft(
+    blocked_lane: Callable[[str], Path], lane_spec: Path, monkeypatch: pytest.MonkeyPatch, offline: bool
+) -> None:
+    path = blocked_lane("cpic")
+    monkeypatch.setattr(pgx_draft, "CpicClient", _draft_client)
+    result = pgx_draft.draft_gene(
+        lane_spec, "CYP2C19", offline=offline, declared_use="non_commercial", dry_run=True
+    )
+    assert result.skipped is offline
+    assert "CPIC snapshot could not be read" in " ".join(result.warnings)
+    assert_reason(" ".join(result.warnings), path)
+
+
+def test_lane_clinpgx(
+    blocked_lane: Callable[[str], Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = blocked_lane("clinpgx")
+    ensure = Mock(return_value=None)
+    monkeypatch.setattr(clinpgx, "ensure_clinpgx_snapshot", ensure)
+    spec = _clinpgx_spec(tmp_path, _csv(_faithful_rows()))
+    result = clinpgx.enrich_clinpgx(spec, declared_use="non_commercial", download=True)
+    ensure.assert_not_called()
+    assert result.not_checked == "unreachable"
+    assert "ClinPGx snapshot could not be read" in " ".join(result.warnings)
+    assert_reason(" ".join(result.warnings), path)
+
+
+def test_lane_drug_labels(blocked_lane: Callable[[str], Path], tmp_path: Path) -> None:
+    path = blocked_lane("drug_labels")
+    result = drug_labels.check_drug_labels(
+        _module(tmp_path, "cyp2c19_star_alleles"), declared_use="non_commercial"
+    )
+    assert result.not_checked == "unreachable"
+    assert "drug-label snapshot could not be read" in " ".join(result.warnings)
+    assert_reason(" ".join(result.warnings), path)
+
+
+def test_lane_avi(blocked_lane: Callable[[str], Path], lane_spec: Path) -> None:
+    path = blocked_lane("alphagenome_avi")
+    result = alphagenome_check.check_variant_impact(lane_spec, offline=True)
+    assert "AVI snapshot could not be read" in " ".join(result.warnings)
+    assert_reason(" ".join(result.warnings), path)
+
+
+def test_lane_civic_draft(blocked_lane: Callable[[str], Path], lane_spec: Path) -> None:
+    path = blocked_lane("civic")
+    result = civic_draft.draft_panel_from_civic(lane_spec)
+    assert result.skipped
+    assert "CIViC snapshot could not be read" in " ".join(result.warnings)
+    assert_reason(" ".join(result.warnings), path)
+
+
+@pytest.mark.parametrize("draft", [True, False])
+def test_lane_strchive(
+    unlistable: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, draft: bool
+) -> None:
+    # This lane stats a fixed filename, so it need never list a directory.
+    def denied() -> Path | None:
+        raise LaneInspectionError(unlistable, PermissionError(errno.EACCES, os.strerror(errno.EACCES)))
+
+    spec = _module(tmp_path, "htt_repeat_expansion")
+    if draft:
+        monkeypatch.setattr(strchive_draft, "resolve_strchive_reference", denied)
+        result = strchive_draft.draft_repeat_loci(spec)
+        assert result.skipped
+        messages = result.warnings
+    else:
+        monkeypatch.setattr(strchive, "resolve_strchive_reference", denied)
+        messages = strchive.check_repeat_bands(spec).warnings
+    assert "STRchive catalogue could not be read" in " ".join(messages)
+    assert_reason(" ".join(messages), unlistable)
+
+
+def test_lane_opentargets(
+    blocked_lane: Callable[[str], Path], lane_spec: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = blocked_lane("opentargets")
+    assert opentargets.enrich_opentargets(lane_spec).skipped == "unusable_snapshot"
+    assert "Open Targets snapshot could not be read" in caplog.text
+    assert_reason(caplog.text, path)
+
+
+def test_lane_remote_hint(blocked_lane: Callable[[str], Path]) -> None:
+    path = blocked_lane("ensembl")
+    remote = Mock()
+    remote.lookup.return_value = RemoteAnswer([], RemoteRoute("proxy"))
+    hint = lookup.lookup_variant(chrom="1", start=11856377, clients=lookup.LookupClients(snapshots=remote))
+    assert "ensembl was not consulted locally" in " ".join(f.message for f in hint.findings)
+    assert remote.lookup.call_args_list[0].args[0] == "ensembl"
+    assert "ensembl" in hint.checked
+    assert_reason(" ".join(f.message for f in hint.findings), path)
+
+
+def test_lane_witness(blocked_lane: Callable[[str], Path], lane_spec: Path, tmp_path: Path) -> None:
+    blocked_lane("clinvar_gkm")
+    enrich(lane_spec, offline=True, ensembl_cache=_ensembl_snapshot(tmp_path))
+    (verification,) = lane_spec.rglob("verification.json")
+    record = next(
+        r for r in json.loads(verification.read_text())["records"] if r["check"] == "placement_agreement"
+    )
+    assert record["skipped"] == "unreachable"
+    assert "no ClinVar or ClinVar-GKM snapshot was located" not in record["detail"]
+
+
+@pytest.mark.parametrize("lane", ["ensembl", "clinvar", "assertions", "constraint"])
+def test_lane_after_provisioning(
+    blocked_lane: Callable[[str], Path],
+    lane_spec: Path,
+    tmp_path: Path,
+    lane: str,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # Only the second resolve sees the unlistable directory.
+    ensure = Mock(side_effect=lambda _: blocked_lane("clinvar" if lane == "assertions" else lane))
+    if lane == "assertions":
+        monkeypatch.setattr(assertions, "ensure_clinvar_snapshot", ensure)
+        assertions.enrich_clinical_assertions(_assertion_spec(tmp_path / "other"))
+        assert "Clinical-assertion pass skipped: ClinVar snapshot could not be read" in caplog.text
+    elif lane == "constraint":
+        monkeypatch.setattr(gene_metrics, "ensure_constraint_snapshot", ensure)
+        live = Mock(unanswered={})
+        live.fetch_gene_constraint.return_value = {}
+        gene_metrics.enrich_gene_metrics(lane_spec, client=live)
+        assert "constraint snapshot could not be read" in caplog.text
+    else:
+        monkeypatch.setattr(orchestration, "ensure_snapshot", ensure if lane == "ensembl" else Mock())
+        monkeypatch.setattr(orchestration, "ensure_clinvar_snapshot", ensure if lane == "clinvar" else Mock())
+        live = Mock(spec=["resolve_rsid"])
+        live.resolve_rsid.return_value = (None, None)
+        enrich(
+            lane_spec,
+            resolver=live,
+            download=True,
+            use_gnomad=False,
+            verify_ref=False,
+            verify_rsids=False,
+            verify_datasets=False,
+            mint_vrs=False,
+        )
+        assert "cache could not be asked" in caplog.text
+    ensure.assert_called_once()
+    assert "provisioning failed" not in caplog.text
+    assert_reason(caplog.text, blocked_lane("clinvar" if lane == "assertions" else lane))
+
+
+@pytest.mark.parametrize("requested", [True, False])
+def test_lane_claim(blocked_lane: Callable[[str], Path], tmp_path: Path, requested: bool) -> None:
+    path = blocked_lane("clinvar")
+    spec = _clinical_spec(tmp_path / "claim", "pathogenic", "A/T")
+    result = enrich(spec, offline=True, verify_clinsig=requested)
+    record = _attested(spec, "clinical_significance")
+    if requested:
+        assert result.clin_sig_not_checked == "unusable_snapshot"
+        assert_reason(record.detail, path)
+    else:
+        assert record.skipped == record.detail == "not_requested"
+
+
+def test_lane_pair_only(
+    blocked_lane: Callable[[str], Path], tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    path = blocked_lane("ensembl")
+    spec = _spec(
+        tmp_path / "paired",
+        "rsid,chrom,start,ref,alts,genotype,state,conclusion\nrs1801133,1,11856377,G,A,A/G,risk,c\n",
+    )
+    enrich(spec, offline=True)
+    assert "the rsID↔coordinate check is recorded as unrun" in caplog.text
+    assert_reason(caplog.text, path)
+
+
+def test_mitomap_miss_reports_an_uninspectable_parent_rather_than_raising(
+    blocked_lane: Callable[[str], Path], tmp_path: Path
+) -> None:
+    """RM509's review: `mitomap miss` reaches a lane through `CacheLane.resolve`, which the AST guard does not walk."""
+    path = blocked_lane("clinvar")
+    result = CliRunner().invoke(app, ["mitomap", "miss", "--out", str(tmp_path / "out")])
+    assert result.exit_code == 2, result.exception
+    assert "could not be inspected" in result.output and "clinvar (" in result.output
+    assert "not on disk" not in result.output
+    assert_reason(result.output, path)
+
+
+@pytest.mark.parametrize("lane", ["pubmind", "clinvar"])
+@pytest.mark.parametrize("condition", ["unreadable", "missing", "unqueryable"])
+def test_report_concordance_leg(
+    tmp_path: Path, blocked_lane: Callable[[str], Path], lane: str, condition: str
+) -> None:
+    spec = _clinical_spec(tmp_path / "claim", "pathogenic", "A/T")
+    # Keep the other authority queryable so enrich returns the record and its unchecked leg.
+    failed = None
+    if condition == "unreadable":
+        path = blocked_lane(lane)
+    elif condition == "unqueryable":
+        # A readable parquet with the wrong columns reaches the query.
+        failed = _ensembl_snapshot(tmp_path)
+    result = enrich(
+        spec,
+        offline=True,
+        clinvar_cache=failed if lane == "clinvar" else _assertion_snapshot(tmp_path),
+        pubmind_cache=failed
+        if lane == "pubmind"
+        else _pubmind(tmp_path / "pm", [("11", 5227002, "T", "A", "PV1", "Pathogenic", "0.9", "2")]),
+    )
+    assert result.clin_sig_record is not None
+    (leg,) = [leg for leg in result.clin_sig_record.legs if leg.authority == lane]
+    assert leg.state == "unchecked" and leg.reason is not None
+    if condition == "unreadable":
+        assert_reason(leg.reason, path)
+        assert "provisioned" not in leg.reason
+        if lane == "pubmind":
+            assert "PubMind snapshot inspection failed" in leg.reason
+        else:
+            assert "ClinVar snapshot inspection failed" in leg.reason
+    elif condition == "missing":
+        if lane == "pubmind":
+            assert leg.reason.startswith("no PubMind snapshot was provisioned")
+        else:
+            assert leg.reason == "no ClinVar snapshot was provisioned"
+    elif lane == "pubmind":
+        assert leg.reason == "the PubMind snapshot is present and would not answer"
+    else:
+        assert leg.reason == "the ClinVar snapshot is present and would not answer"
+
+
+def test_report_refutation_detail(
+    tmp_path: Path, blocked_lane: Callable[[str], Path], lane_spec: Path
+) -> None:
+    enrich(lane_spec, offline=True)
+    missing = _attested(lane_spec, "published_refutation")
+    assert missing.detail and "no CIViC snapshot was provisioned this run" in missing.detail
+    enrich(lane_spec, offline=True, civic_cache=_ensembl_snapshot(tmp_path))
+    assert (
+        _attested(lane_spec, "published_refutation").detail
+        == "a CIViC snapshot was located but could not be read"
+    )
+
+    path = blocked_lane("civic")
+    result = enrich(lane_spec, offline=True)
+    record = _attested(lane_spec, "published_refutation")
+    assert result.refutation_not_checked == "unusable_snapshot" and record.skipped == "no_reference"
+    assert_reason(record.detail, path)
+    assert record.detail and "CIViC snapshot inspection failed" in record.detail
+
+
+@pytest.mark.parametrize("condition", ["unreadable", "missing", "unqueryable"])
+def test_report_assertions_command(
+    tmp_path: Path, blocked_lane: Callable[[str], Path], condition: str
+) -> None:
+    args = ["assertions", str(_assertion_spec(tmp_path)), "--offline"]
+    if condition == "unreadable":
+        path = blocked_lane("clinvar")
+    elif condition == "unqueryable":
+        args.extend(["--clinvar-cache", str(_ensembl_snapshot(tmp_path))])
+    run = CliRunner().invoke(app, args)
+    assert run.exit_code == 0, run.exception
+    if condition == "missing":
+        assert "skipped: no ClinVar snapshot reachable (provision one with" in run.stdout
+    elif condition == "unqueryable":
+        assert "is present but not usable" in run.stdout
+    else:
+        assert "provision" not in run.output.lower() and "cache pull" not in run.output
+        assert "fix access to the ClinVar snapshot" in run.stdout
+        assert_reason(run.stdout, path)
+
+
+def test_report_clin_sig_summary(tmp_path: Path, blocked_lane: Callable[[str], Path]) -> None:
+    args = ["enrich", str(_clinical_spec(tmp_path / "claim", "pathogenic", "A/T")), "--offline"]
+    runner = CliRunner()
+    missing = runner.invoke(app, args)
+    assert "clin_sig cross-check not run: no ClinVar snapshot this run" in missing.stdout
+    failed = runner.invoke(app, [*args, "--clinvar-cache", str(_ensembl_snapshot(tmp_path))])
+    assert "clin_sig cross-check not run: the ClinVar snapshot is present but not queryable" in failed.stdout
+
+    path = blocked_lane("clinvar")
+    run = runner.invoke(app, args)
+    assert run.exit_code == 0, run.exception
+    assert "present but not queryable" not in run.output
+    assert "clin_sig cross-check not run: ClinVar snapshot inspection failed" in run.stdout
+    assert_reason(run.stdout, path)

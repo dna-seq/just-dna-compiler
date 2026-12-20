@@ -16,17 +16,22 @@ No credential is involved anywhere in this module — the GRCh37 service is unau
 `.env`-neutralizing fixture the keyed clients need has no counterpart here.
 """
 
+import json
+import re
+from collections.abc import Callable
 from pathlib import Path
 
 import httpx
 import pytest
 from just_dna_enricher.answer_store import AnswerStore, answer_run
+from just_dna_enricher.cli import app
 from just_dna_enricher.clients import LookupClients
 from just_dna_enricher.grch37 import (
     GRCH37_BUILD,
     VALID_RECOVERY_OUTCOME,
     BuildDiagnosis,
     Grch37Client,
+    RsidRecovery,
     diagnose_wrong_build,
     recover_rsid,
     summarize_build_diagnoses,
@@ -34,6 +39,7 @@ from just_dna_enricher.grch37 import (
 from just_dna_enricher.lookup import lookup_old_assembly
 from just_dna_enricher.net import PacingGate
 from just_dna_enricher.sequences import RefMismatch
+from typer.testing import CliRunner
 
 #: The real `/overlap/region/human/7:140453136-140453136?feature=variation` payload, trimmed to the
 #: fields this module reads and otherwise verbatim (recorded 2026-08-13).
@@ -124,13 +130,14 @@ def _overlap_handler(payload=None, status: int = 200):
 
 
 class TestRecoveryOutcomes:
-    """Four outcomes, and the fourth is not padding.
+    """The service can answer, fail to answer, or be skipped.
 
     The decision names three — *recovered*, *none*, *ambiguous* — because that is where a liftover
     library goes wrong: `pyliftover` fuses the last two, answering "no result" both for a position
     that maps nowhere and for one that maps to several. Those three are all **answers**, and S20
     established in this same resolution path that an unreachable source is *unchecked* rather than
-    absent. So `unchecked` sits beside them on the other axis, and this class pins all four.
+    absent. So `unchecked` sits beside them on the other axis. A missing place is a separate
+    answer, and an offline run never asked. The cases below cover the whole vocabulary.
     """
 
     def test_an_allele_exact_query_recovers_exactly_one(self) -> None:
@@ -154,11 +161,14 @@ class TestRecoveryOutcomes:
         """The service 400s on an unknown contig and on a position past the end of one, and both of
         those really are "GRCh37 has nothing for you here" — stated by the service, not guessed."""
         recovery = recover_rsid("7", 140453136, client=_client(_overlap_handler(status=400)))
-        assert recovery.outcome == "none"
+        assert recovery.outcome == "place_unknown"
+        assert "has no such place" in str(recovery)
 
     def test_a_5xx_is_unchecked_rather_than_absent(self) -> None:
         recovery = recover_rsid("7", 140453136, client=_client(_overlap_handler(status=503)))
         assert recovery.outcome == "unchecked"
+        assert recovery.starting_here == []
+        assert recovery.service_error is None
         assert "unchecked rather than" in str(recovery)
 
     def test_a_transport_failure_is_unchecked_too(self) -> None:
@@ -173,6 +183,8 @@ class TestRecoveryOutcomes:
 
         recovery = recover_rsid("7", 140453136, client=_client(handler), offline=True)
         assert recovery.outcome == "skipped_offline"
+        assert recovery.starting_here == []
+        assert recovery.service_error is None
         assert recovery.rsids == []
 
     def test_every_outcome_it_can_produce_is_in_the_vocabulary(self) -> None:
@@ -184,8 +196,8 @@ class TestRecoveryOutcomes:
             recover_rsid("7", 140453136, client=_client(_overlap_handler(payload=[]))).outcome,
             recover_rsid("7", 140453136, client=_client(_overlap_handler(status=503))).outcome,
         }
-        assert produced <= VALID_RECOVERY_OUTCOME
-        assert produced == {"recovered", "ambiguous", "none", "unchecked", "skipped_offline"}
+        produced.add(recover_rsid("chrM", 3243, client=_client(_place_handler())).outcome)
+        assert produced == VALID_RECOVERY_OUTCOME
 
 
 class TestWhatRecoveryRefusesToMatch:
@@ -373,6 +385,36 @@ _HFE_H63D_OVERLAP = [
 ]
 
 
+@pytest.mark.parametrize(
+    "chrom,start,payload,ref,alts,outcome",
+    [
+        ("6", 26093141, _HFE_C282Y_OVERLAP, "C", "T", "none"),
+        ("6", 26091179, _HFE_H63D_OVERLAP, "G", "C", "none"),
+        ("7", 117199644, _F508DEL_AT_VCF_ANCHOR, "ATCT", "A", "none"),
+        ("7", 117199645, _F508DEL_AT_ENSEMBL_ANCHOR, "TCTT", "T", "recovered"),
+        ("7", 117199646, _F508DEL_AT_HGVS_POSITION, "T", "C", "none"),
+        ("7", 140453136, _BRAF_OVERLAP, "C", "T", "none"),
+        ("7", 140453136, _BRAF_OVERLAP, None, None, "ambiguous"),
+    ],
+)
+def test_starting_here_reports_only_other_alleles(
+    chrom: str, start: int, payload: list[dict], ref: str | None, alts: str | None, outcome: str
+) -> None:
+    recovery = recover_rsid(chrom, start, ref=ref, alts=alts, client=_client(_overlap_handler(payload[::-1])))
+    assert recovery.outcome == outcome
+    expected = [
+        {"rsid": row["id"], "start": start, "end": row["end"], "alleles": row["alleles"]}
+        for row in payload
+        if row["source"] == "dbSNP" and row["start"] == start and row["id"] not in recovery.rsids
+    ]
+    assert recovery.starting_here == sorted(expected, key=lambda row: row["rsid"])
+    assert recovery.service_error is None
+    if outcome == "none":
+        assert set(re.findall(r"rs\d+", recovery.note)) == {row["rsid"] for row in recovery.starting_here}
+    else:
+        assert all(row["rsid"] not in str(recovery) for row in expected)
+
+
 class TestANoneNamesTheRecordThatStartsHere:
     """RM532 (S192): an allele miss at a record that starts at the position is not an anchor problem.
 
@@ -456,7 +498,9 @@ _PLACES = {
 }
 
 
-def _place_handler(sequence_status: int | None = None, asked: list[str] | None = None):
+def _place_handler(
+    sequence_status: int | httpx.TransportError | None = None, asked: list[str] | None = None
+) -> Callable[[httpx.Request], httpx.Response]:
     """Replays `_PLACES`; `sequence_status` fails the sequence leg alone, `asked` records the paths."""
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -469,6 +513,8 @@ def _place_handler(sequence_status: int | None = None, asked: list[str] | None =
         span = path.rsplit("/", 1)[1]
         overlap, sequence = _PLACES[span.split(".." if is_sequence else "-")[0]]
         if is_sequence and sequence_status is not None:
+            if isinstance(sequence_status, httpx.TransportError):
+                raise sequence_status
             return httpx.Response(sequence_status)
         status, body = sequence if is_sequence else overlap
         return httpx.Response(status, text=body)
@@ -483,7 +529,11 @@ class TestANoneSaysWhetherTheServiceHasThePlace:
     def test_a_place_the_service_lacks_makes_no_claim_about_dbsnp(self, chrom: str, start: int) -> None:
         recovery = recover_rsid(chrom, start, client=_client(_place_handler()))
         text = str(recovery)
-        assert recovery.outcome == "none", "the distinct outcome is RM559's minor half"
+        assert recovery.outcome == "place_unknown"
+        error = json.loads(_PLACES[f"{chrom}:{start}"][1][1])["error"]
+        assert recovery.service_error == error
+        assert f'"{error}"' in text
+        assert recovery.starting_here == []
         assert "records nothing here" not in text
         assert "has no such place" in text
         assert "anchor" not in text, "no neighbouring position helps where the contig or place is missing"
@@ -501,13 +551,37 @@ class TestANoneSaysWhetherTheServiceHasThePlace:
         assert recovery.outcome == "none"
         assert "dbSNP records nothing here" in str(recovery)
         assert "no such place" not in str(recovery)
+        assert recovery.service_error is None
+        assert recovery.starting_here == []
 
     @pytest.mark.parametrize(("chrom", "start"), [("chrM", 3243), ("1", 122000000)])
-    def test_a_place_that_could_not_be_checked_claims_neither(self, chrom: str, start: int) -> None:
-        text = str(recover_rsid(chrom, start, client=_client(_place_handler(sequence_status=404))))
+    @pytest.mark.parametrize("failure", [404, 503, httpx.ConnectError("connection refused")])
+    def test_a_place_that_could_not_be_checked_claims_neither(
+        self, chrom: str, start: int, failure: int | httpx.TransportError
+    ) -> None:
+        recovery = recover_rsid(chrom, start, client=_client(_place_handler(sequence_status=failure)))
+        assert recovery.outcome == "none"
+        assert recovery.service_error is None
+        text = str(recovery)
         assert "records nothing here" not in text
         assert "has no such place" not in text
         assert "could not be checked" in text
+
+    def test_an_injected_sequence_reader_still_decides_the_place(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        client = _client(_overlap_handler(payload=[]))
+        asked: list[tuple[str, int, int]] = []
+
+        def missing(chrom: str, start: int, end: int) -> str:
+            asked.append((chrom, start, end))
+            return ""
+
+        monkeypatch.setattr(client, "reference_bases", missing)
+        recovery = recover_rsid("chrM", 3243, client=client)
+        assert asked == [("chrM", 3243, 3243)]
+        assert recovery.outcome == "place_unknown"
+        assert recovery.service_error is None
 
     def test_a_record_found_asks_no_second_question(self) -> None:
         asked: list[str] = []
@@ -520,19 +594,46 @@ class TestANoneSaysWhetherTheServiceHasThePlace:
         assert [path.split("/")[1] for path in asked] == ["overlap"]
 
     @pytest.mark.parametrize(("chrom", "start"), [("chrM", 3243), ("2", 999999999), ("1", 122000000)])
-    def test_the_text_is_the_same_when_both_answers_are_kept(
+    def test_the_recovery_is_the_same_when_both_answers_are_kept(
         self, tmp_path: Path, chrom: str, start: int
     ) -> None:
         """The overlap answer is kept as `[]` for both readings, so only the sequence leg can tell them."""
         store = AnswerStore(tmp_path / "answers")
-        laps: list[str] = []
+        laps: list[RsidRecovery] = []
         asked: list[str] = []
-        for _ in range(2):
-            asked.clear()
-            with answer_run(store):
-                laps.append(str(recover_rsid(chrom, start, client=_client(_place_handler(asked=asked)))))
+        with answer_run(store) as run:
+            for _ in range(2):
+                asked.clear()
+                laps.append(recover_rsid(chrom, start, client=_client(_place_handler(asked=asked))))
+        (usage,) = run.report()
+        assert usage.stored == usage.live == 2
+        status, body = _PLACES[f"{chrom}:{start}"][1]
+        expected_error = json.loads(body)["error"] if status == 400 else None
+        assert laps[0].service_error == expected_error
         assert laps[0] == laps[1]
-        assert [p for p in asked if p != "/info/data"] == [], "the second lap reads both answers back"
+        assert asked == [], "the second lap reads both answers back"
+        assert str(laps[0]) == str(laps[1])
+
+
+@pytest.mark.parametrize("chrom,start,ref,alts", [("chrM", 3243, None, None), ("7", 140453136, "A", "T")])
+def test_hint_recover_json_carries_the_recovery_fields(
+    monkeypatch: pytest.MonkeyPatch, chrom: str, start: int, ref: str | None, alts: str | None
+) -> None:
+    handler = _place_handler() if chrom == "chrM" else _overlap_handler()
+    client = _client(handler)
+    monkeypatch.setattr(Grch37Client, "_http", lambda self: client._client)
+    args = ["--no-answer-store", "hint", "recover", "--chrom", chrom, "--start", str(start), "--json"]
+    if ref and alts:
+        args.extend(["--ref", ref, "--alts", alts])
+    result = CliRunner().invoke(app, args)
+    assert result.exit_code == 0, result.output
+    payload = json.loads(result.output)
+    recovery = recover_rsid(chrom, start, ref=ref, alts=alts, client=client)
+    assert payload["service_error"] == recovery.service_error
+    assert payload["starting_here"] == recovery.starting_here
+    if chrom == "chrM":
+        assert payload["outcome"] == "place_unknown"
+        assert payload["findings"] == [f"warning: {recovery}"]
 
 
 class TestTheWrongBuildDiagnosis:

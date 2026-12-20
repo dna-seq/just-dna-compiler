@@ -344,6 +344,7 @@ from just_dna_compiler.compiler.reverse import _write_resolution_csv as _write_r
 from just_dna_compiler.compiler.reverse import _write_studies_csv as _write_studies_csv
 from just_dna_compiler.compiler.reverse import _write_variants_csv as _write_variants_csv
 from just_dna_compiler.compiler.reverse import logger as logger
+from just_dna_compiler.compiler.reverse import reverse_loss_notice as reverse_loss_notice
 from just_dna_compiler.compiler.reverse import reverse_module as reverse_module
 from just_dna_compiler.compiler.subjects import MODULE_GENE_TABLES as MODULE_GENE_TABLES
 from just_dna_compiler.compiler.subjects import MODULE_LOCUS_TABLES as MODULE_LOCUS_TABLES
@@ -354,6 +355,9 @@ from just_dna_compiler.compiler.table_checks import _KNOWN_SPEC_FILES as _KNOWN_
 from just_dna_compiler.compiler.table_checks import _REFERENCE_HAPLOTYPE as _REFERENCE_HAPLOTYPE
 from just_dna_compiler.compiler.table_checks import _ROOT_NEAR_MISS_SUFFIXES as _ROOT_NEAR_MISS_SUFFIXES
 from just_dna_compiler.compiler.table_checks import _check_misspelled_tables as _check_misspelled_tables
+from just_dna_compiler.compiler.table_checks import (
+    _check_variant_without_study as _check_variant_without_study,
+)
 from just_dna_compiler.compiler.table_checks import (
     _cross_validate_haplotype_definitions as _cross_validate_haplotype_definitions,
 )

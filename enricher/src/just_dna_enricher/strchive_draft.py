@@ -49,6 +49,7 @@ from just_dna_enricher.drafting import (
     missing_required,
     record_draft_provenance,
 )
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import STRCHIVE_TERMS, check_declared_use, effective_declared_use
 from just_dna_enricher.locations import resolve_strchive_reference
 from just_dna_enricher.strchive import (
@@ -189,7 +190,12 @@ def draft_repeat_loci(
     # A provisioned catalogue is used without being named, as `check_repeat_bands` uses it (RM395):
     # `draft-repeats --help` promised the lane and the drafter skipped on a machine holding one.
     if catalogue is None:
-        catalogue = resolve_strchive_reference()
+        try:
+            catalogue = resolve_strchive_reference()
+        except LaneInspectionError as exc:
+            result.skipped = True
+            result.warnings.append(f"STRchive catalogue could not be read: {exc}")
+            return result
     if catalogue is None:
         result.skipped = True
         result.warnings.append(

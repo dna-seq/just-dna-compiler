@@ -123,6 +123,191 @@ module, more (RM582). Every record the PharmVar leg answered gains one clause in
 so its leg is a currency check against CPIC, not an independent panel` (RM580). `findings` already counted alleles, not
 sources, so the merge moves no count. Nothing authored moves; re-run `enrich-pgx` to apply them.
 
+## 2026-12-20 — RM589: four reports give the path and reason when snapshot inspection fails (a minor, for 0.13)
+
+The PubMind and ClinVar concordance legs now explain why an authority went unchecked.
+The CIViC `published_refutation` skip keeps the inspection error in `verification.json`.
+When ClinVar inspection fails, `assertions` tells the operator to fix access and `enrich`
+prints the error in the `clin_sig` summary. The check outcomes and skip keys stay the same.
+
+## 2026-12-20 — RM584: strict explains why variants remain unplaced (a minor, for 0.13)
+
+`validate --strict` and `compile --strict` now tell the author when to enable resolution, run
+`just-dna-enricher enrich` or supply coordinates. A missing key in a table points to the enrich
+report and names the four possible causes. A rejected genotype points to the locus refusal.
+The `unresolved_positions` code and opening words stay. Compiling without strict publishes the
+rows unplaced.
+
+## 2026-12-20 — RM586: re-enrichment replaces an empty run with `nothing_to_check` (a minor, for 0.13)
+
+Re-enriching a module without a clinical claim now corrects its old empty run in
+`verification.json` even when the authored bytes are unchanged. For every check,
+`nothing_to_check` is the only skip that can replace a run over those bytes, and only
+if both `subjects` and `findings` are zero. An offline skip still leaves the earlier run in place.
+
+## 2026-12-20 — RM509: an unreadable snapshot stops provisioning and reports the failed path (a minor, for 0.13)
+
+Enrichment now reports the operating system's reason when a cache directory cannot be inspected.
+It leaves the directory alone and can still use an available live source. Offline, affected rsIDs
+stay unresolved without a fresh miss. A failed dbSNP history inspection reaches the currency check.
+Drafters, checks and variant hints name the path, as do the commands that need the local snapshot.
+Call a `LaneResolver` directly and catch `LaneInspectionError` for this case. Its separate `.inspect`
+attribute is gone.
+
+## 2026-12-20 — RM506: enrichment follows a merge into a withdrawn dbSNP target (a minor, for 0.13)
+
+When Ensembl places none of a merged rsID's final targets, enrichment now checks the targets
+in dbSNP's unsupported archive. Re-deriving `resolution.csv` gives rs698551 the last GRCh38
+placement of rs80176 and marks it `withdrawn`. Both compile modes use that placement and warn.
+The target of rs39616 has no recorded GRCh38 placement. Its row stays `not_found` and the
+withdrawal now explains why both compile modes refuse it.
+
+## 2026-12-20 — RM558: an obsolete trait's candidate terms are a public field (a minor, for 0.13)
+
+`TraitStatus.consider` lists the CURIEs an obsolete ontology record suggests considering, in the record's
+order, beside `replaced_by`, which stays the one recorded successor. `MONDO_0034028` now carries
+`consider == ["MONDO_0021001"]` with `replaced_by` empty. The status text already named the candidates
+since the patch half; the field lets a consumer read them without parsing it.
+
+## 2026-12-19 — RM557: study population text without an ancestry code draws a warning (a minor, for 0.13)
+
+`validate` and `compile` now warn once per module in both modes when a `studies.csv` row gives
+`population` text and leaves `ancestry` empty. `population_without_ancestry` counts those rows
+out of all study rows and names up to three by variant and citation. Authors can list several
+1000 Genomes superpopulation codes and keep the cohort details in `population`. A cohort outside
+all five superpopulations stays uncoded and needs no edit.
+
+## 2026-12-19 — RM529: an rsID answer shows when live dbSNP was unreachable (a minor, for 0.13)
+
+When eutils fails and dbSNP history answers every id, `check_rsids` returns those answers with
+`RsidStatus.live_asked=False`. A completed live batch sets it to `True`. Without a live batch the
+field defaults to `None`. An outage with gaps in the history answers still raises `IdentifierUnavailable`.
+
+## 2026-12-19 — RM528: variant hints use the placement enrichment selects (a minor, for 0.13)
+
+For an rsID the archive lists as unsupported, `lookup_variant` now uses the newer live dbSNP
+placement when available. Offline or during an outage it keeps a usable Ensembl placement
+and otherwise reads the archived alleles. `VariantHint.source` and the coordinate offers name
+the link that supplied the loci. The rows `enrich` writes are unchanged.
+
+## 2026-12-19 — RM588: an overlay update to a carried resolution miss is no longer called unreachable (a minor, for 0.13)
+
+Since RM507 the manifest carries each on-build `not_found` miss and reverse restores its `resolution.csv` row, but
+RM137's reachability check still counted only positioned rows, so an `update` override on such a row read "no
+artifact of this module can carry" on both laps. The check now counts the misses the manifest carries, by the same
+rule (`_resolution_misses`), over the module's locus rows and its studies' proxies. A miss on another build stays
+unreachable.
+
+## 2026-12-19 — RM527: a clinical check with no claim records why it skipped (a minor, for 0.13)
+
+With no `clin_sig` or legacy equivalent in scope, `enrich` now puts `nothing_to_check` in
+`verification.json`. Withheld claims still get `unsupported` when none could be asked.
+An answered absence still counts as a run. A previous run over unchanged authored bytes
+survives either skip, including an old zero-subject result.
+
+## 2026-12-19 — RM523: clinical assertions and comparisons can share a sequence source (a minor, for 0.13)
+
+`assertions --offline --sequence-uri` can use the same local FASTA as `enrich` to ask ClinVar
+about a shifted indel at its leftmost spelling. The assertion row keeps its original coordinate.
+`enrich_clinical_assertions`, `compare_clin_sig` and `verify_clin_sig` accept `sequences=`.
+Without a proxy the two standalone comparisons still ask at the recorded spelling.
+
+## 2026-12-19 — RM513: at a mirrored site with mixed fills, the genotype still filled on both events gets its reason and remedy (a minor, for 0.13.0)
+
+`rsid_genotype_reads_as_two_events`, at a site where one genotype's fill was narrowed by an authored coordinate
+and another's was not, listed the second genotype's spellings and stopped. The sentence now goes on, for each
+genotype still filled on both events, with the placement reason the one-genotype sentence gives (no second
+source asked, `undecided`, `unplaced`, or placed both) and the same remedy: an authored coordinate row picks
+the event. Every phrase the catalogue pinned is unchanged; the one-genotype sentences are byte-identical.
+
+## 2026-12-19 — RM575: ClinVar panel drafts report citation counts by reason (a minor, for 0.13.0)
+
+`ClinVarDraftResult.withheld` counts method-only links, links over the cap and unusable IDs.
+A snapshot without roles leaves the method count unknown. A missing or unreadable table yields
+no counts. `unjudged_links` counts the links that remain eligible despite an unknown role.
+
+## 2026-12-19 — RM522: ClinVar citations record a URL only for a download (a minor, for 0.13.0)
+
+The citations block in `release.json` records null for the URL of a local citations file or
+VCV XML release. Each input keeps its SHA-256 whether supplied locally or downloaded.
+
+## 2026-12-19 — RM521: a damaged ClinVar citations table leaves the panel draft usable (a minor, for 0.13.0)
+
+The optional citation readers raise `ClinVarReferenceUnavailable` when DuckDB or the filesystem
+cannot read the table. `draft-panel` keeps `variants.csv`, writes no studies from that table and
+warns once with the file and the reason. Rerun the draft after restoring the table to add studies.
+
+## 2026-12-19 — RM531: callers can read the verification notice before reverse (a minor, for 0.13.0)
+
+`reverse_loss_notice` reports which attestation a reverse would drop and where to re-attest
+or close the spec. The reverse logs the same text and returns the output path.
+
+## 2026-12-19 — RM507: strict remembers snapshot and history misses after reverse (a minor, for 0.13.0)
+
+The compilation manifest records answered misses for unplaced rsIDs the artifact carries.
+Reverse restores those resolution rows, so strict gives the same diagnosis on the next lap.
+The addition leaves every parquet and artifact digest unchanged.
+
+## 2026-12-19 — RM512: every resolution subject table reports ambiguous rsIDs (a minor, for 0.13.0)
+
+Validation and compilation now report an ambiguous subject cited by positional rows or study proxies.
+One warning names the tables and counts their rows. A positional duplicate label uses the same one-allele
+test as a variant. Other ambiguous picks outside `variants.csv` warn in both modes until the 1.0 strict refusal.
+
+## 2026-12-19 — RM511: published ambiguous-rsID warnings agree across a round trip (a minor, for 0.13.0)
+
+Both ambiguous-rsID warnings point to the enricher's `resolution.csv` for the other labels. The warning
+keeps the same wording after reverse, which omits `rsid_alternates`. The strict refusal still gives the
+recorded candidates for an ordinary ambiguous pick.
+
+## 2026-12-16 — RM541: cache verify detects damage behind an intact parquet footer (a minor, for 0.13.0)
+
+`just-dna-enricher cache verify` checks an installed lane against its manifest offline, or against
+the Hub listing for the release its pull recorded. It reports every differing or missing file,
+including same-size damage in large shards. With `--repair` it moves differing files aside under
+dated names and prints the pull command that restores them.
+
+## 2026-12-16 — RM539: validate and compile warn when a variant has no study (a minor, for 0.13.0)
+
+A module could supply a study for one variant and leave the rest uncited without hearing about
+them. Both modes now report `variant_without_study` once, with the number of distinct authored
+variants lacking a study and the total checked. A study can name a variant by rsID or position,
+including a placement from the injected resolution table. A citation for the whole module still
+grounds the module. The warning gives its author the count of those citations separately.
+
+## 2026-12-16 — RM536: a witnessed mirrored indel places positional rows (a minor, for 0.13.0)
+
+At CFTR rs113993960, both the deletion and the duplication can host `CTT/CTT`. Recompiling with
+a resolution table that witnesses the deletion now places the pharm row on `7:117559590 ATCT>A`.
+The same rule applies to haplotype alleles and score terms. Validation and compilation name the
+choice once per affected table, and newly positioned rows count toward `positional_rows_placed`.
+
+## 2026-12-16 — RM563: enrich names the hand-written authority calls it drops (a minor, for 0.13.0)
+
+When `enrich` rewrites `clin_sig_authority_calls.csv`, it now warns once if the rewrite drops
+rows from authorities outside the concordance pass’s roster. The warning counts rows by authority,
+names the affected subjects up to the display limit, and points to an `overrides.csv` row against
+`clin_sig_concordance.csv` for the author’s judgement. A scoped run reports only rows it removes.
+
+## 2026-12-16 — RM556: LitVar coverage asks resolved coordinate loci and reports the rest (a minor, for 0.13.0)
+
+`litvar coverage` now asks for an rsID that `resolution.csv` supplies for an authored
+coordinate. On the HFE example, both alleles at `6:26091590:G` join to `rs773443949`, bringing
+the roster from 10 to 11 rsIDs. Without that placement the record names the one locus left out.
+When every locus lacks an rsID, the command records an `unsupported` skip and explains how
+to supply the identifiers. Re-running the check writes the corrected subject count.
+
+## 2026-12-16 — RM559: rsID recovery distinguishes a missing GRCh37 place from an empty dbSNP result (a minor, for 0.13.0)
+
+`recover_rsid` returns `place_unknown` when the GRCh37 service has no such place. The hint warns the
+author to check the coordinate and quotes the service's error when available, including on replay.
+A 0.12 answer store still identifies the missing place but has no error text. A failed sequence
+check after an empty overlap still returns `none` and says the place could not be checked.
+
+`RsidRecovery.starting_here` lists the dbSNP records at the exact position that did not match the
+given alleles, including when another record matched. `hint recover --json` exposes these records
+and `service_error` alongside the candidates.
+
 ## 2026-12-19 — S219: a cache lane's `terms` is documented as the gate, not the licence (docs only)
 
 `docs/CACHE_SURFACE.md`'s field table said `terms` drives the `declared_use` gate and did not say what `None` there means; a

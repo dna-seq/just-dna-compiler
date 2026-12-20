@@ -43,7 +43,7 @@ the mode** (`best_effort` warns and carries on; `strict` refuses). What exists t
 | **Repeat bands** | an authored `repeat_alleles.csv` band table vs STRchive's `benign_*`/`intermediate_*`/`pathogenic_*` (0.7, RM165) | `strchive.check_repeat_bands` (**warns in both modes**; the catalogue's `pathogenic_max` is reported and never written) | `authored` | `strchive` | `repeat_band_agreement` |
 | **Regulator drug labels** | a `(gene[, allele], drug)` claim vs the `Testing Level` five drug regulators' labels carry, at two join tiers (0.7, RM166) | `drug_labels.check_drug_labels` (**warns in both modes**; a blank level is `unknown` and never `No Clinical PGx`) | `authored` | `clinpgx` | `regulator_label_agreement` |
 | **Published refutation** | an authored `direction` vs the refutations CIViC publishes for the same variant (0.7, RM170) | `civic_refutation.compare_refutations` → `enrich()` (**warns in both modes**; the record names its `status_basis`, because on the `accepted` basis the class is empty by construction) | `authored` | `civic` | `published_refutation` |
-| **Literature coverage** | which papers a variant-literature index holds for a module's alleles, and **at which tier** (0.7, RM167) | `litvar.check_literature_coverage` (reports only; allele-resolved, position-only and absent are three outcomes) | `authored` | `litvar` | `literature_coverage` |
+| **Literature coverage** | which papers a variant-literature index holds for a module's alleles, and **at which tier** (0.7, RM167) | `litvar.check_literature_coverage` (reports only, with allele-resolved, position-only and absent outcomes and a count of coordinate loci without an rsID) | `authored` | `litvar` | `literature_coverage` |
 | **Evidence-status currency** | a recorded `StudyRow.confidence` — a curation status a citing source published when the row was drafted — vs what that source says about the same item **now** (0.7, RM160) | `civic_citations.check_evidence_status_currency` → `enrich()` (**warns in both modes**; a status accepted or rejected since, or a citation added since. Not `dataset_currency`: that one asks which release, this one asks whether one judgement moved) | `civic` | `civic` | `evidence_status_currency` |
 | **Allele function** | authored `function_status` vs PharmVar and CPIC, querying each distinct gene in its first authored spelling | `pgx.enrich_pgx` (**warns in both modes**) | `authored` | `cpic`, `pharmvar` | `allele_function` |
 | **Declared use** | the caller's `--use` vs a source's terms | `licensing.check_declared_use` (**refuses in both modes**) | — | — | — *(an acquisition gate, not a comparison)* |
@@ -207,6 +207,10 @@ stale, one function does not. What to hold onto when wiring a new pass into it:
   counter-argument — that a reader may want to know today's run could not reach the source — is
   answered rather than dismissed: that is a fact about the **run**, and this is a per-check document,
   so it would need a run-level place, which is a different question and is not opened.
+- **An empty run gives way to `nothing_to_check` (RM586, 0.13).** For every check,
+  `merge_records` accepts that skip over a prior `ran` with zero subjects and zero findings.
+  The skip establishes that nothing was in scope. A run that could not ask, for example
+  because it was offline, leaves even that empty record in place.
 - **The merge carries the author's CLOSURE across, and only while the authored bytes stand still
   (RM73, 0.6).** `just-dna-compiler close` writes a `closure` block into the same document, so this
   pass — which rebuilds it rather than editing it — would have dropped a field it did not know about,
@@ -506,7 +510,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `_refseq` | Versioned GRCh38 chromosome names shared by the FASTA reader and the CIViC and ClinVar GKM builders | stdlib |
 | `sequences` | reference-sequence access (cached), the reference-allele check, and the one left-alignment every pass uses (`left_normalize`, `normalize_locus`, `spelling_verdict`; RM270 writes a fill left-aligned with it); `SequenceProxy.reference_for_read()` opens or rechecks the reference and hands a read the filesystem's own `OSError`, and `SequenceProxy.local_io_problem(exc)` words that error as the read's could-not-ask reason (RM479) | `ga4gh.vrs` |
 | `placement` | **0.8** (RM267): where the run's own link placed each rsID against where ClinVar and ClinVar-GKM place it, and, online, where Ensembl REST places a snapshot indel neither holds — by VRS id, else the left-aligned spelling; a disagreement withholds the rsID | `sequences`, `clinvar`, `clinvar_gkm` |
-| `lane_io` | Local cache probes that distinguish a missing path from an inspection failure and preserve the operating system’s reason (0.11, review round 1): `file_mode`, `entries`, `parquet_files`, `readable_file`, `is_directory`, `parquet_directory` and `inspected_release` answer absence only for a missing path and raise `LaneInspectionError` otherwise; `inspecting(directory, error)` wraps a block the same way, or into the caller's own error type. `LaneResolver` keeps a lane's path-or-`None` reader API (it logs the failure on `lane_io.logger` and answers `None`), and its `.inspect` raises, which `CacheLane.inspect` hands a cache judgement; `locations.inspect_ipd_imgt_hla_reference` is the IPD-IMGT/HLA lane's raising form | `pathlib`, `just_dna_format.snapshot` |
+| `lane_io` | Local cache probes that distinguish a missing path from an inspection failure and preserve the operating system’s reason (0.11, review round 1): `file_mode`, `entries`, `parquet_files`, `readable_file`, `is_directory`, `parquet_directory` and `inspected_release` answer absence only for a missing path and raise `LaneInspectionError` otherwise; `inspecting(directory, error)` wraps a block the same way, or into the caller's own error type. A `LaneResolver` returns the path or `None` for absence. Since 0.13 it raises `LaneInspectionError` on a failed inspection. `CacheLane.inspect` returns that same callable. `locations.inspect_ipd_imgt_hla_reference` is the IPD-IMGT/HLA lane's raising form | `pathlib`, `just_dna_format.snapshot` |
 | `locations` | cache-location resolution — **one `resolve`/`default_dir`/`env_var` triple per lane in `CACHE_LANES`**, paired by a test rather than counted here — plus `.env` and the pull record. The snapshot layout names and `read_release` are imported from `just_dna_format.snapshot` since 0.8 (RM303) and stay importable from here | `platformdirs`, `python-dotenv` |
 | `download` | HuggingFace **snapshot** download, footer-checked and atomic — **one `ensure_*` per lane whose `publish_repo` is set**, which is the registry's own answer to which lanes may be pulled rather than a second list. A lane with no repo is operator-built; see *The caches* | `huggingface_hub` (lazy) |
 | `cpic_build` | **`[dev]`** builder (0.5.1): the whole CPIC PostgREST database → parquets + `release.json` | `polars` (lazy), `cpic` |
@@ -532,7 +536,7 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `drug_labels` | RM166: five regulators' drug labels — the `(gene[, allele], drug)` cross-check at two join tiers (offline, reports only, writes no `SourceRow`). **0.9** (RM431): the keyed function `lookup_genes` | `duckdb`, format `pgx`, compiler `load_csv_rows` |
 | `drug_labels_build` | **`[dev]`** builder (0.7, RM166): ClinPGx's `drugLabels.zip` → one parquet + `LICENSE.txt` + its own `release.json`, dated from the archive's own `CREATED_*.txt` | `polars` (lazy), `httpx` |
 | `caches` | The cache registry (`CACHE_LANES`) and the rebuild adapters behind `cache rebuild` — one entry per lane carrying its three stages and, for each stage it lacks, the reason as a field. Walked by a test against the `*_build` modules on disk (RM176) | — |
-| `cli` | A package since RM260 — `__init__` assembles the app and re-exports every name `cli.py` carried, one `*_commands` submodule per command group. Typer app: the runtime commands (`enrich`, `frequencies`, `gene-metrics`, `gene-validity`, `assertions`, `enrich-and-compile`), the authoring ones (`hint`, `draft-*`, the `check-*` family), `upload`, `cache status`/`pull`/`rebuild`/`prune`, `vrs mint`, and **one builder group per `CACHE_LANES` lane carrying a `build_command`** — a `publish` exists exactly where the lane names a `publish_repo`, and `pubmind publish` is the one that exists in order to refuse with its reason. The per-command flag tables are `--help` and the dated listing in [audit/](audit/README.md); a hand-kept copy here would be the second thing to update | `typer` |
+| `cli` | A package since RM260 — `__init__` assembles the app and re-exports every name `cli.py` carried, one `*_commands` submodule per command group. Typer app: the runtime commands (`enrich`, `frequencies`, `gene-metrics`, `gene-validity`, `assertions`, `enrich-and-compile`), the authoring ones (`hint`, `draft-*`, the `check-*` family), `upload`, `cache status`/`pull`/`verify`/`rebuild`/`prune`, `vrs mint`, and **one builder group per `CACHE_LANES` lane carrying a `build_command`** — a `publish` exists exactly where the lane names a `publish_repo`, and `pubmind publish` is the one that exists in order to refuse with its reason. The per-command flag tables are `--help` and the dated listing in [audit/](audit/README.md); a hand-kept copy here would be the second thing to update | `typer` |
 
 ## Rate limits (public APIs)
 
@@ -784,7 +788,7 @@ The host provisions the FASTA and its index. The CLI's `sequence_source` opens a
 local reference before starting the command. `SequenceProxy.local_fasta` identifies that URI
 scheme (`fasta.FASTA_SCHEME`, the prefix `fasta+file:`), and `SequenceProxy.source` gives the source label used in reports.
 
-On the CLI, `--sequence-uri` selects this reference for `enrich`, `vrs mint`, CPIC `draft` and
+On the CLI, `--sequence-uri` selects this reference for `enrich`, `assertions`, `vrs mint`, CPIC `draft` and
 `draft-panel --source civic`. Other panel sources do not read sequence. On `civic reproduce`, the
 option selects the reference for the coordinate cross-check. That command still downloads its
 dated release, and its `--offline` flag skips the cross-check.
@@ -1918,15 +1922,16 @@ with `source=ensembl-rest` may hold the older set. The compiler's allele refusal
 remedy is a re-derivation where the snapshot is provisioned. RM376 found no gap for `rs746071566`, whose alleles did
 not change between the builds.
 
-**`checked` carries labels only, and `snapshots` is where a path lives (S93, RM205).** The set used to
+**`checked` carries labels only (S93, RM205).** The set used to
 be mixed — `ensembl-rest` for the live leg beside an absolute path for a snapshot, and the
 unreadable-snapshot finding interpolated the same path — so a host serving `lookup_variant` over HTTP
 mapped every known path back to a lane name, inside prose too, an audit that has to be repeated on every
 field added. Now `checked` holds the lane's name (`ensembl`, `clinvar`) or the live source, the finding
 reads `ensembl snapshot unreadable: …`, and `VariantHint.snapshots` maps each label to the path it
-resolved to for every snapshot the lookup opened or tried to (`ensembl`, `clinvar`, `pubmind`) — the
-one field a host drops to keep its layout private. duckdb's own first line may still name a file; that
-is upstream's sentence and stays as evidence.
+resolved to for every snapshot the lookup opened or tried to (`ensembl`, `clinvar`, `pubmind`).
+Since 0.13 an inspection failure names the path and the operating system's reason in a finding.
+A host keeping its layout private must redact these findings as well as dropping `snapshots`.
+DuckDB's own first line may also name a file. That upstream diagnosis stays as evidence.
 
 The REST endpoint, species and timeout are configurable via `EnsemblSettings`.
 
@@ -2327,6 +2332,7 @@ rather than assuming one shape for every lane.
 ### Pre-caching the published snapshots from HuggingFace
 
 ```bash
+just-dna-enricher cache verify --only ensembl         # check core files and previously pulled groups
 just-dna-enricher cache status                       # what is present, where, which release
 just-dna-enricher cache pull                         # every published lane with no `--use` gate
 just-dna-enricher cache pull --use non-commercial    # …and the gated ones you may hold
@@ -2828,6 +2834,13 @@ at all:
 | `clinpgx check` | snapshot | provision (no live route exists — the API was retired) | skipped, with a reason |
 | `dosage`, `literature`, `frequencies` | — | live | no-op + warning (no snapshot exists) |
 
+**A failed inspection (RM509).** If the account cannot inspect a lane, the pass reports the path
+and the operating system's reason and leaves the lane alone. An online run can still ask the next
+source, including a remote holder for a variant hint. Offline, a failed inspection alone cannot
+justify a `not_found` row. To retry, restore access to the named path. A direct caller of a
+`locations.resolve_*_reference` resolver catches `LaneInspectionError` before a broader `OSError`
+handler. The resolver's separate `.inspect` attribute was removed in 0.13.
+
 The asymmetry in the middle column is deliberate. `clinpgx` provisions automatically because there is
 no live fallback to degrade to; `pgx` and `draft` fall back to live because there is one, and pulling a
 whole database to answer one gene would be the wrong default for an author on a laptop. Neither adds a
@@ -3202,6 +3215,24 @@ the live VCF header, and ClinVar-GKM reads its own distribution. Neither goes th
 | a pass says a source was "skipped: --offline and no built snapshot" | exactly what it says | `cache pull`, or `<source> build` |
 | `repository not found` for cpic/clinpgx | nobody has published that snapshot yet | build it locally and point `$JUST_DNA_*_CACHE` at it |
 
+Run `just-dna-enricher cache verify` to check installed lanes, or repeat `--only LANE` to select them.
+A full check reads every byte of the lane, and the operating system may serve a page from memory while
+the disk holds damaged bytes, so a check just after a write is weak evidence.
+
+The command checks core files and previously pulled groups against local manifest SHA-256 digests
+offline. For a recorded pull without manifest digests it reads Hub listing metadata at one commit,
+checks the identity of `release.json`, then compares each recorded file with its LFS SHA-256 or git
+blob ID. This includes STRchive's root catalogue. A lane without a usable reference reports why the
+comparison could not be made. Each lane and the total count all four answers. Exit 1 means at least
+one file differs or is missing. With `--repair`, a differing file moves to a dated sibling and still
+counts as differing. Follow the printed pull command to restore the payload. For an override with
+a custom directory name, the output identifies where the pull writes and which directory to restore.
+
+The callback `cache_verify_` uses `download.verify_lane(lane, cache, repair=False)`. It returns a tuple
+of frozen `download.CacheFileVerification` results, each with the cache-relative `path`, `answer`,
+`reason` and `reference`. An absent lane yields an empty tuple. The answers in
+`download.VERIFY_ANSWERS` are `equal`, `differs`, `missing` and `cannot_say`.
+
 
 ## The drafting scaffold — what every provider shares, and what it is allowed to differ on (RM228)
 
@@ -3379,6 +3410,10 @@ the counter is correctly 0 on every basis and the muddy variants are invisible t
   They are this pass's own keys and travel in the record's `detail` — deliberately **not**
   `VALID_WARNING_CODES` members, which is the compiler's vocabulary and whose guard asserts every
   member is built by a compiler check. A compile restates them as `verification_findings_recorded`.
+  When the check skips for `no_reference`, read `detail` for the cause. A missing snapshot
+  gets build instructions. A failed inspection names the path and the operating system's
+  reason. A snapshot that resolved but failed on read still gets “a CIViC snapshot was
+  located but could not be read”.
 
 **Warns in both modes and escalates in neither** — a source disagreeing with itself is not an
 authoring error, the same call `clin_sig` makes. Nothing is repaired: a refutation withholds a claim
@@ -3894,13 +3929,19 @@ row's **sole identity with nothing to check it against**, a generator of unverif
 identities. That is the hazard class behind this tree's 3,038-row off-by-one, where a content-addressed
 id was a correct digest of the wrong input and every offline gate passed, `--strict` included.
 
-`recover_rsid(chrom, start, *, ref, alts, client, offline)` answers with one of **four** outcomes.
-Three of them — `recovered` / `ambiguous` / `none` — are the ones `pyliftover` fuses, reporting "no
-result" both for a position that maps nowhere and for one that maps to several. The fourth is
-`unchecked`, on the other axis: S20 established in this same resolution path that an unreachable source
-is unchecked rather than absent. A **4xx is an answer** (the service 400s on an unknown contig and on a
-position past the end of one); only a 5xx, a transport error or a timeout is `unchecked`. `--offline`
-reports `skipped_offline`, never a pass.
+`recover_rsid(chrom, start, *, ref, alts, client, offline)` returns an `RsidRecovery`.
+Its `outcome` is `recovered` for one matching rsID, `ambiguous` for several, and `none` when the
+overlap lookup completed without a match. After an empty overlap, `place_unknown` means the GRCh37
+sequence service answered that it has no such place. A failed overlap lookup gives `unchecked`,
+and `--offline` gives `skipped_offline`.
+
+`RsidRecovery.service_error` carries the sequence response's JSON `error` string for `place_unknown`
+when available, read from `Grch37Client.region_error`. The advice quotes it verbatim. The field defaults to `None`, including for a missing
+place read from a 0.12 answer store, which kept only the empty values. `RsidRecovery.starting_here`
+lists dbSNP records starting at the requested position whose alleles did not match. Each entry has
+`rsid`, `start`, `end` and `alleles`, sorted by rsID as in `candidates`. These records are reported
+for comparison and are never candidates, even when another record matches. The list defaults to empty.
+`hint recover --json` includes both fields.
 
 The match is **anchored on the authored position**: a candidate must start exactly there, carry the
 authored `ref`, and contain every authored alt. Anchoring is what keeps it honest — at
@@ -3911,10 +3952,10 @@ Ensembl's, which may be neither VCF's left-aligned position nor HGVS's first cha
 (rs113993960) is `TCTT/T/TCTTCTT` at GRCh37 `7:117199645`, one base right of VCF's `ATCT>A` and one left
 of HGVS's position, and asked at either of those it comes back `none` rather than wrong. So the text keeps
 "records nothing here" for an empty answer at a place the service has: a `none` beside overlapping records says no
-record starts here and counts the overlaps, a reason to retry at a neighbouring anchor. An empty answer costs one more
+record matches here and counts the overlaps. It names records starting here with other alleles. An empty answer costs one more
 request, for the base there, because the service answers the same emptiness for a place it lacks (`chrM`, a position past
-a contig's end): such a `none` says the service has no such place and claims nothing about dbSNP, and one whose place
-could not be checked claims neither (RM559). hg19's `chrM` is NC_001807, not GRCh37's `MT` (the rCRS, NC_012920), so
+a contig's end). A missing place gives `place_unknown`. If the sequence lookup fails, `none` says the place
+could not be checked (RM559). hg19's `chrM` is NC_001807, not GRCh37's `MT` (the rCRS, NC_012920), so
 its positions are not asked as the same positions on `MT`. A `recovered` with no
 `ref` says it matched on position alone and makes its advice conditional, because at a padded indel's
 VCF position the record starting there is the anchor base's (rs1801178 under F508del). The text names
@@ -4460,7 +4501,7 @@ nothing built to date moves.
 
 ### The clinical cross-check (`clinical.py`, offline)
 
-`verify_clin_sig(variants, resolution_rows, *, reference)` compares each authored `clin_sig` against
+`verify_clin_sig(variants, resolution_rows, *, reference, sequences=None)` compares each authored `clin_sig` against
 the ClinVar snapshot's own and returns the disagreements. It runs inside `enrich()` by default
 (`--verify-clinsig/--no-verify-clinsig`) and lands on `EnrichmentResult.clin_sig_conflicts`.
 
@@ -4481,9 +4522,15 @@ at its leftmost spelling, so a row `resolution.csv` records with `left_aligned` 
 `7:117559591 TCTT>T` for CFTR F508del, which ClinVar files as `7:117559590 ATCT>A`) is asked at the
 spelling `sequences.left_normalize` gives with the run's sequence source; its authored cells stay as
 written. The effect allele is chosen in the authored frame first. With no readable sequence the row is
-**not asked**, warned in both modes, and never counted as compared. This is `enrich()`'s ClinVar leg
-only: the public `compare_clin_sig`/`verify_clin_sig` still ask at the recorded spelling. The CIViC and
-PubMind rules for sliding indels are described in their sections.
+**not asked**, warned in both modes, and never counted as compared. The CIViC and PubMind rules for
+sliding indels are described in their sections.
+
+Since 0.12 (RM523), `compare_clin_sig` and `verify_clin_sig` accept the same optional
+`sequences: SequenceProxy | None` as `enrich()`. Pass a proxy to use that leftmost lookup.
+The proxy controls whether it may go online. `None` leaves the caller's default in place.
+Standalone comparisons have no run supplying a reference, so they still ask at the recorded
+spelling without opening a sequence source. An explicit proxy that cannot read the bases
+withholds the question.
 
 **The record names what was asked.** The CLI reports three counts. `compared` counts values compared
 with a ClinVar call, `no_record` counts questions ClinVar answered without a record to compare, and
@@ -4491,11 +4538,21 @@ with a ClinVar call, `no_record` counts questions ClinVar answered without a rec
 for each withheld value. The reasons are an indel with no readable sequence for its leftmost spelling
 (`not_asked`), a locus with no ALT (`no_alt`), and a claim without a resolved coordinate (`unresolved`).
 
-In `verification.json`, `clinical_significance.subjects` counts the compared values, as before 0.12.
-Its detail groups the answered absences and the withheld values by reason and shows example keys
-(`ClinSigComparison.not_asked` is the withheld count). When every claim was withheld, the run records
-an `unsupported` skip with that detail, which preserves an earlier finding while the authored bytes
-still match. A module with no claim still records `ran` with zero subjects (RM527).
+For a requested check, the `clinical_significance` record in `verification.json` distinguishes
+three cases (RM527).
+
+- With no `effective_clin_sig` in scope, the check skips with `nothing_to_check` even without a
+  snapshot. The legacy ClinVar booleans count wherever they supply an effective value.
+- If the comparison withheld every claim, the check skips with `unsupported`. The detail groups
+  the reasons and shows example keys.
+- If ClinVar answered, the check records `ran`. Only compared values count toward `subjects`.
+  Answered absences alone can therefore give zero subjects. The detail names those absences
+  and any withheld values (`ClinSigComparison.not_asked`).
+
+Over unchanged authored bytes, `nothing_to_check` now replaces an older `ran` with zero
+subjects and zero findings (RM586). A prior subject or finding still protects the run.
+`unsupported` preserves even an empty run. This changes the attestation only. The run's
+comparison and snapshot status remain available on `EnrichmentResult`.
 
 **What counts as a disagreement** is coarser than the vocabulary: `pathogenic` vs `likely_pathogenic`
 is a difference of confidence inside one conclusion, not a conflict, and anything paired with
@@ -4609,15 +4666,21 @@ The skip carries its reason on `EnrichmentResult.clin_sig_not_checked`, because 
 `clin_sig_conflicts` says two opposite things on its own ("compared everything, nothing disagreed" and
 "never compared"), and a consumer reading the first when the second happened has been told a check
 passed that was never put. Its values are `not_requested` (the author's own `--no-verify-clinsig`),
-`no_snapshot`, `unusable_snapshot` (present but not queryable — `compare_clin_sig` returns `None` rather
+`no_snapshot`, `unusable_snapshot` (inspection failed, or the snapshot was present but not queryable and `compare_clin_sig` returned `None` rather
 than a comparison of zeros), the tautology sentence, or `None` when the check really ran. Where a **human**
 typed the `clin_sig`, nothing changes — that is the case this check exists for.
+
+For `unusable_snapshot`, `EnrichmentResult.clinvar_inspection_error` gives the path and OS
+reason if inspection failed. The `enrich` summary prints that error. Only a failed query
+leaves this field at `None` with that skip and prints “the ClinVar snapshot is present but
+not queryable”. A missing snapshot still gives `no_snapshot`.
 
 ### The concordance record (`concordance.py`, offline) — RM130 + RM134 § B
 
 The check above counts its findings and, until 0.7, kept none of them. `clin_sig_concordance(variants,
 resolution_rows, *, reference, pubmind_reference=None, sources=None, spec_dir=None, checked_at=None,
-clinvar_comparison=None, clinvar_unusable=False)` in `clinical.py` consults every authority and returns a `ConcordanceRecord`
+clinvar_comparison=None, clinvar_unusable=False, clinvar_inspection_error=None,
+pubmind_inspection_error=None)` in `clinical.py` consults every authority and returns a `ConcordanceRecord`
 whose two tables `concordance.write_concordance_tables` puts beside the spec. `enrich()` calls it once
 per run and commits both tables **at the gate**, so a refused `strict` run leaves none behind.
 
@@ -4647,6 +4710,10 @@ recorded where it always was counted, the `clinical_significance` record's denom
 The one empty record still written is one the module's `overrides.csv` answers: its emptiness is what
 compiles to `overlay_answer_vindicated`, where a missing table would read `overlay_targets_missing_table`.
 
+When a rewrite drops calls from authorities outside `clinical.AUTHORITY_ORDER`, `enrich` logs one
+warning with the row count per authority, the total number of affected subjects, and examples. Record
+a hand judgement in an `overrides.csv` row against `clin_sig_concordance.csv`.
+
 **The three-way check subsumes the two-way rather than running beside it.** With no PubMind snapshot
 that authority's call reads `unchecked` on every subject, and the degenerate case is exactly the
 ClinVar-only finding: the same subjects are contested, the same conflicts are logged in the same
@@ -4659,8 +4726,13 @@ another was never asked is not corroboration.
 | state | means | contributes |
 | --- | --- | --- |
 | `consulted` | a snapshot answered | that authority's call per subject |
-| `unchecked` | no snapshot, or one present that would not answer | an `unchecked` call per subject — never an absence, never agreement |
+| `unchecked` | no snapshot, inspection failed, or a snapshot would not answer | an `unchecked` call per subject — never an absence, never agreement |
 | `tautological` | this module's rows were drafted out of this very snapshot and have not moved | **nothing at all**; the reason is on the leg and reported separately |
+
+On an inspection failure, pass `str(exc)` from `LaneInspectionError` as
+`pubmind_inspection_error` or `clinvar_inspection_error` with the corresponding reference
+set to `None`. `AuthorityLegOutcome.reason` then includes the path and OS reason. Without
+an inspection error the leg says whether the snapshot was missing or would not answer.
 
 `AUTHORITY_ORDER` is `(clinvar, pubmind)` and it is walked rather than restated: it fixes the order
 the detail rows come out in, which matters because the table becomes a parquet whose bytes depend on
@@ -5280,7 +5352,7 @@ crediting only the aggregator credits nobody who did the work.
 
 ## Clinical assertions (`assertions.py`, offline capable) — RM25
 
-`enrich_clinical_assertions(spec_dir, *, mode, offline, clinvar_cache, download, write)` reads
+`enrich_clinical_assertions(spec_dir, *, mode, offline, clinvar_cache, download, write, sequences=None)` reads
 `resolution.csv` and the ClinVar snapshot and writes `clinical_assertions.csv`: one row per **(allele,
 archive record)** carrying the clinical call, ClinVar's own review wording, the 0-to-4 star rating and
 the VariationID. `just-dna-enricher assertions spec/`.
@@ -5293,10 +5365,12 @@ to the same `clin_sig`, and every consumer that wanted the difference re-derived
 recomputed downstream is a place to drift (RM40/RM41, a fourth time).
 
 **A right-shifted indel is asked at its leftmost spelling (RM518).** A `resolution.csv` row whose
-`left_aligned` is `false` is asked at the spelling `sequences.left_normalize` gives, read through the
-sequence source `enrich()` builds when given none (built only when such a row is in scope). The written
-row keeps the resolved coordinate and the `variant_key` minted from it, so it joins the module as
-authored. With no readable sequence the allele is not asked and gets **no row**, never `not_found`, and
+`left_aligned` is `false` is asked at the spelling `sequences.left_normalize` gives. Pass the run's
+`SequenceProxy` as `sequences` or use `assertions --sequence-uri` (RM523). With `None`, the pass
+builds the same default as `enrich()` only when such a row is in scope. Offline, only an indexed
+local GRCh38 FASTA (`fasta+file:///abs/path.fa`) can supply bases. The pass warns when it sets
+aside another supplied source. The written row keeps the resolved coordinate and the
+`variant_key` minted from it, so it joins the module as authored. With no readable sequence the allele is not asked and gets **no row**, never `not_found`, and
 the pass warns in both modes; a `not_found` row an earlier release wrote at the shifted spelling is
 withdrawn once the record is found, as any answered absence is.
 
@@ -5318,6 +5392,10 @@ Four mechanics worth keeping straight:
   calls `download.ensure_clinvar_snapshot` — the `enrich()` shape, `--offline` as the only switch — and
   with none reachable at all it is a **no-op with a warning** (`skipped_no_snapshot`), leaving any
   existing table as the pin.
+  On a skip, `ClinicalAssertionResult.snapshot_error` is `None` when no snapshot was found,
+  and `assertions` gives the pull and build commands. A failed inspection gives the path,
+  OS reason and advice to fix access. A failed query or unusable record gives the path
+  and “is present but not usable”.
 - **`dataset` is the snapshot's own release**, read from `release.json` (the RM38 rule): a consumer
   must be able to tell a pinned file from whatever happened to be current, and a re-review is only
   visible against a stated release. A snapshot that cannot state one gets `clinvar_unknown` rather than
@@ -5626,10 +5704,20 @@ module perfectly well-formed and quietly out of date.
   after that release. When the lane is absent or unreadable the warning gives
   `cache pull --only dbsnp_history`. The coded findings travel on the returned rsID status and
   in `EnrichmentResult.rsid_warnings`.
+  Since 0.13 (RM529), `identifiers.check_rsids` returns each verdict with
+  `RsidStatus.live_asked`. A completed live batch sets it to `True`, even when the history lane
+  establishes the withdrawal. If eutils could not be asked and history answers every requested
+  id, each answer carries `False`. If any id is still unanswered, the call raises
+  `IdentifierUnavailable` as before. The default `None` means there was no live batch, as in
+  `classify_rsid`, `history_status` or an offline lookup. Test for `False` explicitly to detect an
+  outage. The marker leaves `warning` available for the finding about the id itself.
 - **Traits and gene symbols** are module-level with no sidecar column to fill, so they get their own
   command, `just-dna-enricher check-identifiers`. HGNC uses the **exact** `fetch/symbol` and
   `fetch/prev_symbol` endpoints, never `search/` — `search/BRCA1` is fuzzy and returns 19 hits including
-  `ABRAXAS1`.
+  `ABRAXAS1`. An obsolete trait's `TraitStatus` keeps two successors apart (RM558): `replaced_by` is
+  OLS4's `term_replaced_by`, the one successor, and `consider` lists the record's OBO `consider` terms,
+  candidates to review that a consumer must never read as a replacement. Both are empty when the record
+  names none.
 - **Gene ↔ locus agreement** (0.5.4) rides on the same command and is the first check here about a
   *relationship* between two identifiers rather than the currency of one. See below.
 - **PGS accessions** (0.7, RM163) are the fourth registry and ride on the same command, under
@@ -5660,6 +5748,21 @@ the coordinate. Lookup reports conflicting states or merge targets together and 
 from the live check. A historical merge with several final targets
 offers no single replacement.
 
+**Placement in a hint (RM528, 0.13).** For an id listed as unsupported, `lookup_variant` now
+uses the same placement as a fresh `enrich` run with the same evidence. `VariantHint.source`
+names the link supplying `loci`, or is `None` without a placement. The coordinate offers carry
+that source too. `checked` still lists the links consulted. A live primary dbSNP placement
+sets `source=dbsnp` and replaces the earlier loci before the lookup asks about their alleles.
+A bare primary `chrpos` supplies only a coordinate. A record placed only off the primary
+assembly leaves the Ensembl placement in place and the live verdict stands.
+
+Offline or during an outage, a usable Ensembl placement stays with the withdrawal, with
+`source=cache` for its snapshot. Otherwise the history lane supplies the archived alleles
+when it can (`source=cache`, with the history release on `rsid_status.source_release`).
+An unreadable indel anchor leaves the placement unset and the hint says why. The hint has
+no module genotype, prior resolution rows or placement witnesses. It reports the source loci
+before the pass filters and spells them for individual subjects. The offers remain advisory.
+
 **Offline history (RM501).** Enrichment checks unsupported membership for fresh rsIDs, including
 ids the Ensembl snapshot places. When a snapshot miss is still unresolved, a merge places
 the authored rsID using the final target's Ensembl coordinates. If several targets have placements,
@@ -5673,6 +5776,21 @@ A read failure also names the affected rsIDs with the same cap. One
 notice covers a missing lane for the run. An unreadable lookup or a one-sided indel without a
 reference anchor withholds the fresh row. A re-derivation that replaces a placement with an answered
 miss reports `lost_placement`.
+
+**A withdrawn merge target (RM506, 0.13).** The history lane already stores final targets.
+The same batch reads their unsupported records alongside the requested ids. On an unresolved
+Ensembl snapshot miss, enrichment first checks every target in Ensembl. Only when none has
+a placement does it use an unsupported target's last GRCh38 chromosome alleles, with the same
+indel anchor and candidate rules as above. Online, an esummary naming the same target with
+empty `chrpos` and `spdi` takes the same path. The archive establishes the withdrawal. Empty
+placement fields alone cannot do that.
+
+The authored rsID stays the key. The row carries `rsid_status=withdrawn` and
+`dbsnp_history_release`. A placed row names the target in `rsid_current`, with `source=cache`
+and `authority=dbsnp`. Both compile modes issue `rsid_retracted_but_placed`. Without a recorded
+GRCh38 chromosome ALT the row is `not_found` and both modes refuse it. The online currency
+check records the target on that miss. The offline miss leaves `rsid_current` empty.
+The history report groups these merges separately from ids dbSNP itself lists as unsupported.
 
 For either mode, pass the snapshot directory to `enrich(dbsnp_history_cache=...)` or
 `--dbsnp-history-cache DIR`. The lookup reads only that directory. An empty directory leaves
@@ -6720,6 +6838,19 @@ unanswered and the readable release records no XML digest, the report gives the 
 If the release cannot be read, the draft reports the unjudged links without guessing how the table was built. Among eligible links, `--max-citations` still takes the narrowest papers first by
 snapshot-wide breadth, breaking ties by PMID. RM494's broad-paper warning applies to drafted rows.
 
+**Citation counts on `ClinVarDraftResult` (RM575).** After a successful lookup,
+`ClinVarDraftResult.withheld` has every key in `clinvar_draft.CLINVAR_WITHHELD_REASONS`.
+`assertion_method_only` counts links marked `only`, `over_max_citations` counts eligible links
+beyond the cap, and `not_a_pmid` counts IDs rejected in the remaining slots. A zero means the
+draft measured that reason. If neither a selected role nor an XML digest establishes that roles
+were checked, `assertion_method_only` is `None`. With no table, a failed read or no selection to
+ask about, `withheld` is empty and `ClinVarDraftResult.unjudged_links` is `None`.
+
+`unjudged_links` counts the links kept at the role filter because their role was unknown.
+They can supply study rows. The cap and PMID check still apply to them, so do not add this count
+to the sum of drafted and withheld links. The counts describe the selection on each run, including
+a dry run or a repeat draft where the rows are already present.
+
 The draft also reports selected panel variants that have no study row after this run, including on
 a dry run. It matches studies by the rsID or the chromosome, start and REF written for that variant.
 The report groups variants whose links were all method-only, variants with no links in the snapshot,
@@ -6727,8 +6858,10 @@ and variants whose remaining links produced no row (for example, an unusable PMI
 Adding a study for the variant by hand clears it from this report. A variant written by coordinate is named
 with its alleles (`11:108256251 CT>C`), since two alleles at one position are two variants. With no citations table
 on disk the report is not made: the missing-table warning says so, and naming every variant as uncited would be a
-claim about ClinVar read off no file. Compilation checks grounding per table, so it cannot tell an author which
-individual variant still needs a paper.
+claim about ClinVar read off no file. Since 0.13 the compile also counts the
+variants no study names (`variant_without_study`, RM539). The two counts can differ: the draft compares the
+cells as written and covers the panel it drafted, while the compile covers the whole module and also joins a
+variant and a study through `resolution.csv`.
 
 Since 0.12, the citations builder can
 also read ClinVar's VCV XML. For each (variation, PMID) in `citations/citations.parquet`, the nullable
@@ -6744,12 +6877,20 @@ pass returning an `AssertionMethodRoles` (`AssertionMethodRoles.items` yields ev
 `VALID_CLINVAR_ASSERTION_METHOD`, lane-local. `download_vcv_xml` fetches `DEFAULT_VCV_XML_URL` into
 `VCV_XML_FILENAME` beside the snapshot, which the publisher's allowlist leaves out. The citations block in `release.json`
 records the XML URL, SHA-256, release date and counts for each role plus `unanswered`. Without XML
-the three source fields are null and only the unanswered count is recorded. A lane rebuild downloads
-the 6.1 GB XML and spends about an hour and a half parsing it. The raw XML stays local.
+the three XML source fields are null and only the unanswered count is recorded. Since 0.13 (RM522),
+`source_url` is null for a local `--citations` file and `vcv_xml_url` is null for a local `--vcv-xml`
+file. Each download records its own URL. Both routes pin the input bytes in `source_sha256` and
+`vcv_xml_sha256`. A caller of `clinvar_build.build_citations` names `source_url` and `vcv_xml_url` only
+for bytes it fetched from them (the cache rebuild names ClinVar's two defaults, the URLs it downloaded);
+both default to `None`, which is what a local input records.
+A lane rebuild downloads the 6.1 GB XML and spends about an hour and a half parsing it.
+The raw XML stays local.
 
 If the drafter cannot read `citations/citations.parquet` for the PMID links, their roles or their
-breadth, it keeps the drafted variants, adds no studies rows and reports the path and filesystem
-error. Once the table is readable, rerunning the draft can fill in the studies.
+breadth, it keeps the drafted variants, adds no study rows and warns once with the path and
+reason. The optional readers `clinvar.citations_for` and `clinvar.assertion_method_for` raise
+`ClinVarReferenceUnavailable` for a DuckDB or filesystem failure (RM521). An absent table still
+returns an empty mapping. Once the table is readable, rerunning the draft can fill in the studies.
 
 **The snapshot is found, then provisioned — `--snapshot` used to be required (0.5).** `_resolve_snapshot`
 runs the ladder `enrich()` uses: an explicit path is taken as given (the inject-only escape hatch, and
@@ -8128,6 +8269,24 @@ allele-level question; one that names an rsID and nothing else asks a position-l
 position node answers it exactly. Without that split a purely positional module would have every locus
 counted as a shortfall. The allele columns come off `AuthoredModel.ALLELE_COLUMNS`, and the rsID roster
 off `DRAFTABLE`, so a table kind added later joins by existing.
+
+For a coordinate-keyed row, `module_loci` reads the module build and joins the row's
+`variant_key` to placements in the overlaid `resolution.csv`. A row that states no allele can
+join by chromosome, start and reference allele. Each recorded rsID gets one lookup, including
+when another table already names it. An allele-bearing row contributes its alleles to the
+matching rsID. For a coordinate model term, the pass reads the counted allele from the model's
+field declaration and includes its authored ALTs. A study joined by position alone asks a
+position-level question.
+
+`LocusRoster.not_asked` and `LiteratureCoverageReport.not_asked` list each coordinate locus
+without an rsID once, in contig and position order. Each name is `chrom:start:ref`, or
+`chrom:start` when the reference allele is absent. `LiteratureCoverageReport.not_asked_detail`
+gives the total and a bounded sample for the CLI and the attestation. Every fresh record includes
+this detail when the list has entries, including offline and failed lookups. If these are the
+module's only loci, the CLI records an `unsupported` skip. Run `enrich` to supply the rsIDs
+in `resolution.csv`, or author the rsIDs. A module with no locus of either kind still has
+the `nothing_to_check` result and the CLI writes no attestation. The verification merge keeps an
+earlier answered record over the same authored bytes when a later run skips.
 
 **Four outcomes, and the fourth is the house algebra's.** `allele` / `position` / `absent` /
 `unchecked`, each with its own reason and its own sentence (`coverage_reason`, one arm per way of

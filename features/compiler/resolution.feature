@@ -157,6 +157,16 @@ Feature: Resolution from the injected table
     And with every verdict there "undecided", both are filled and the sentence says the source "could not decide whether either is the same event"
     And when the fill emits multiple rows, the ordinary expansion has its own finding
 
+  # source: compiler/src/just_dna_compiler/compiler/positional.py
+  # anchor: _apply_positional_resolution
+  @code:rsid_genotype_reads_as_two_events @actionable @both_modes
+  Scenario: the second witness places a positional row at a mirrored indel
+    Given a positional row whose allele fits both the CFTR deletion and duplication at 7:117559590
+    When the injected table witnesses just the deletion and no other candidate remains
+    Then validation and compilation report the table's count "placed by the second source at a mirrored site"
+    And the compiled row takes the deletion's coordinate and spelling
+    And with neither spelling witnessed or both witnessed the row stays unplaced
+
   # source: compiler/src/just_dna_compiler/resolution.py
   # anchor: resolve_from_table
   @code:rsid_genotype_reads_as_two_events @actionable @both_modes
@@ -208,18 +218,18 @@ Feature: Resolution from the injected table
   Scenario: the table marks an rsID ambiguous and the pick is carried as a pick
     Given an rsID-authored row whose resolution is ambiguous with candidates listed in rsid_alternates
     When the module is compiled in best_effort mode
-    Then a warning says the rsID "resolved as AMBIGUOUS" and names the candidates
+    Then a warning says the rsID "resolved as AMBIGUOUS" and points to rsid_alternates in the enriched resolution.csv
     And it says the pick "is a pick, not a finding."
 
   # source: compiler/src/just_dna_compiler/resolution.py
-  # anchor: _ambiguous_findings
+  # anchor: _duplicate_warnings
   @code:rsid_ambiguous_one_variant @actionable @both_modes
   Scenario: two current dbSNP records label the same position-authored SURF1 allele
     Given the authored substitution 9:133352059 A>G
     And an ambiguous resolution locus with one VRS id and candidates rs782482707 and rs2130004034
     When the module is validated or compiled in either mode
     Then one warning says "dbSNP's unmerged duplicate rsID" and "not an identity fact"
-    And it names rs782482707 as the label and rs2130004034 as the other candidate
+    And it names rs782482707 as the label and points to rsid_alternates in the enriched resolution.csv for the other records
 
   # source: compiler/src/just_dna_compiler/resolution.py
   # anchor: _verify

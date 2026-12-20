@@ -55,7 +55,14 @@ from just_dna_enricher.pubmind import (
     lookup_pubmind_calls,
     pubmind_dataset_label,
 )
-from just_dna_enricher.sequences import _event_spellings, _WindowReader, left_normalize
+from just_dna_enricher.sequences import (
+    SequenceProxy,
+    _event_spellings,
+    _grch38_window,
+    _WindowReader,
+    held_by_one_run,
+    left_normalize,
+)
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -478,6 +485,7 @@ def verify_clin_sig(
     resolution_rows: list[ResolutionRow],
     *,
     reference: Path | None,
+    sequences: SequenceProxy | None = None,
 ) -> list[ClinSigConflict]:
     """Compare each authored `clin_sig` against the ClinVar snapshot. Returns the disagreements.
 
@@ -486,7 +494,7 @@ def verify_clin_sig(
     snapshot could not be read at all; a caller that needs to tell that apart from "nothing
     disagreed" calls `compare_clin_sig` and branches on its `None`.
     """
-    audit = compare_clin_sig(variants, resolution_rows, reference=reference)
+    audit = compare_clin_sig(variants, resolution_rows, reference=reference, sequences=sequences)
     return audit.conflicts if audit is not None else []
 
 
@@ -495,6 +503,7 @@ def compare_clin_sig(
     resolution_rows: list[ResolutionRow],
     *,
     reference: Path | None,
+    sequences: SequenceProxy | None = None,
 ) -> ClinSigComparison | None:
     """Compare each authored `clin_sig` against the ClinVar snapshot, and classify every comparison.
 
@@ -510,8 +519,17 @@ def compare_clin_sig(
     Variants with no `clin_sig` are skipped: the module makes no clinical claim, so there is nothing to
     disagree with. `effective_clin_sig` is used rather than the raw column so a legacy row that set
     only the `pathogenic`/`benign` booleans is covered too.
+
+    `sequences` overrides the standalone default, just as it overrides the run's source in
+    `enrich()`. Without a run there is no implicit sequence access, so omission preserves the
+    recorded-spelling lookup. With a proxy, withhold a shifted indel if its window is unreadable.
     """
-    return _compare_clin_sig(variants, resolution_rows, reference=reference, spelling=None)[0]
+    spelling = None
+    if sequences is not None:
+        # No run-level offline switch here: the proxy the caller built carries its own (`offline=False`
+        # leaves it as passed, where `True` would replace an online proxy with a file-only reader).
+        spelling = _leftmost_spelling(_grch38_window(held_by_one_run(sequences, offline=False).subsequence))
+    return _compare_clin_sig(variants, resolution_rows, reference=reference, spelling=spelling)[0]
 
 
 def _compare_clin_sig(
@@ -757,7 +775,7 @@ class AuthorityLegOutcome:
     Three states, and the third is the one this release exists to keep honest:
 
     * `consulted` — a snapshot was open and answered. The only state that produces evidence.
-    * `unchecked` — nobody asked. No snapshot was provisioned, or one was present and would not
+    * `unchecked` — nobody asked. No snapshot was provisioned, inspection failed, or one was present and would not
       answer. Never an absence of records and never agreement (`@unreachable-not-absent`).
     * `tautological` — asking would compare the authority's own values against themselves, because
       this module's rows were drafted out of this very snapshot and have not moved since. The
@@ -898,7 +916,11 @@ def concordance_notes(record: ConcordanceRecord | None) -> list[str]:
 
 
 def answered_call_shift(
-    spec_dir: Path, calls: Sequence[ClinSigAuthorityCallRow] | None, *, checked_keys: set[str] | None = None
+    spec_dir: Path,
+    calls: Sequence[ClinSigAuthorityCallRow] | None,
+    *,
+    checked_keys: set[str] | None = None,
+    read_recorded: Callable[[Path], list[ClinSigAuthorityCallRow] | None] = read_recorded_calls,
 ) -> AnsweredCallReport:
     """Read this module's answers and its previous record, and compare them to `calls` (RM151).
 
@@ -919,6 +941,9 @@ def answered_call_shift(
     With no record to compare against (`calls is None` — nobody could be consulted, or the check is
     off) the overlay's own pairs in `checked_keys` (all by default) are the count of answers that went
     unexamined. `enrich()` has already said why in that case.
+
+    `read_recorded` is the read of the previous record. `enrich()` hands in one it shares with the warning about
+    the rows its rewrite drops (RM563), so the file is read, and an unreadable one named, once.
     """
     pairs = overlay_answered_subjects(spec_dir, CONCORDANCE_CSV)
     if checked_keys is not None:
@@ -941,7 +966,7 @@ def answered_call_shift(
             for variant_key, member in pairs
         )
     ]
-    return shifted_authority_calls(read_recorded_calls(spec_dir), calls, answered)
+    return shifted_authority_calls(read_recorded(spec_dir), calls, answered)
 
 
 def fold_authority_records(records: Sequence[dict]) -> tuple[str | None, str | None, bool]:
@@ -1081,6 +1106,8 @@ def clin_sig_concordance(
     clinvar_comparison: ClinSigComparison | None = None,
     clinvar_unusable: bool = False,
     read_window: _WindowReader | None = None,
+    clinvar_inspection_error: str | None = None,
+    pubmind_inspection_error: str | None = None,
 ) -> ConcordanceRecord | None:
     """The N-authority concordance record for a module, or `None` when nobody could be consulted.
 
@@ -1119,6 +1146,8 @@ def clin_sig_concordance(
     consumer the whole look-up again (25 s on a 7,818-row panel) for an answer already in hand. It is
     ignored where the leg is tautological. A caller whose lookup failed sets `clinvar_unusable`
     so the leg keeps the snapshot label and never retries the comparison at the recorded spelling.
+    When inspection failed before a reference could be located, pass that authority's inspection
+    error so the unchecked leg can name the failed path and the operating system's reason.
     """
     recorded_sources = list(sources) if sources is not None else []
     plan, wanted, misses = _plan(
@@ -1146,14 +1175,18 @@ def clin_sig_concordance(
         )
     else:
         comparison = clinvar_comparison
-        if comparison is None and not clinvar_unusable:
+        if comparison is None and not clinvar_unusable and clinvar_inspection_error is None:
             comparison = compare_clin_sig(variants, resolution_rows, reference=reference)
         if comparison is None:
             outcomes[CLINVAR_AUTHORITY] = AuthorityLegOutcome(
                 CLINVAR_AUTHORITY,
                 "unchecked",
                 clinvar_dataset,
-                "no ClinVar snapshot was provisioned, or the one present would not answer",
+                f"ClinVar snapshot inspection failed: {clinvar_inspection_error}"
+                if clinvar_inspection_error is not None
+                else "no ClinVar snapshot was provisioned"
+                if reference is None
+                else "the ClinVar snapshot is present and would not answer",
             )
         elif not comparison.subjects and comparison.not_asked_reasons:
             # Claims existed and none could be put: say so. A module with no claim at all keeps the
@@ -1179,7 +1212,9 @@ def clin_sig_concordance(
             PUBMIND_AUTHORITY,
             "unchecked",
             pubmind_dataset,
-            "no PubMind snapshot was provisioned; it is operator-built and nothing provisions it "
+            f"PubMind snapshot inspection failed: {pubmind_inspection_error}"
+            if pubmind_inspection_error is not None
+            else "no PubMind snapshot was provisioned; it is operator-built and nothing provisions it "
             "for you (`just-dna-enricher pubmind build`)",
         )
     elif not wanted and misses:

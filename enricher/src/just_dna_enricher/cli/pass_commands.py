@@ -239,7 +239,11 @@ def enrich_(  # `enrich` command; function name avoids shadowing the imported en
     if result.clin_sig_not_checked and result.clin_sig_not_checked != "not_requested":
         reason = {
             "no_snapshot": "no ClinVar snapshot this run",
-            "unusable_snapshot": "the ClinVar snapshot is present but not queryable",
+            "unusable_snapshot": (
+                f"ClinVar snapshot inspection failed: {result.clinvar_inspection_error}"
+                if result.clinvar_inspection_error is not None
+                else "the ClinVar snapshot is present but not queryable"
+            ),
         }.get(result.clin_sig_not_checked, result.clin_sig_not_checked)
         typer.secho(f"  clin_sig cross-check not run: {reason}", fg=typer.colors.CYAN)
     # One aggregated line, never one per row: on a drafted panel this is thousands of comparisons and
@@ -568,6 +572,7 @@ def assertions_(
         False, "--strict/--best-effort", help="Fail unless every resolved allele has a ClinVar record."
     ),
     offline: bool = typer.Option(False, "--offline", help="Snapshot only: never touch the network."),
+    sequence_uri: SequenceURI = None,
     clinvar_cache: Path | None = typer.Option(
         None, "--clinvar-cache", help="Explicit ClinVar snapshot directory."
     ),
@@ -576,8 +581,9 @@ def assertions_(
 
     Records what ClinVar says about each allele **and how much review sits behind it** — the star
     rating a compiled module previously discarded, so a one-star single submission and a practice
-    guideline stopped being the same claim. Offline-capable: with a snapshot provisioned this pass
-    never touches the network, and with none reachable it is a no-op rather than a failure.
+    guideline stopped being the same claim. Use --offline to avoid all network access. A local
+    ClinVar snapshot supplies the calls and --sequence-uri can supply a FASTA for shifted indels.
+    Without a reachable snapshot the pass is a no-op rather than a failure.
 
     It records; it does not adjudicate. Whether the module's own clin_sig agrees with ClinVar's is the
     `enrich` cross-check's question, and that one warns in both modes on purpose.
@@ -588,13 +594,16 @@ def assertions_(
             mode=_mode(strict),
             offline=offline,
             clinvar_cache=clinvar_cache,
+            sequences=sequence_source(sequence_uri, offline),
         )
     except ClinicalAssertionError as exc:
         typer.secho(f"ASSERTIONS FAILED: {exc}", fg=typer.colors.RED, err=True)
         raise typer.Exit(code=1) from exc
     if result.skipped_no_snapshot:
         typer.secho(
-            "skipped: no ClinVar snapshot reachable (provision one with "
+            f"skipped: {result.snapshot_error}"
+            if result.snapshot_error is not None
+            else "skipped: no ClinVar snapshot reachable (provision one with "
             "`cache pull --only clinvar`, or build one with `clinvar build`)",
             fg=typer.colors.YELLOW,
         )

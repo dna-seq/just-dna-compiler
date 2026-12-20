@@ -42,7 +42,7 @@ from just_dna_format.vocab import MULTI_SEP, validate_phenotype_categories
 from just_dna_enricher.download import ensure_clinpgx_snapshot
 from just_dna_enricher.drafting import drafted_copies_note, drafted_unchanged
 from just_dna_enricher.key_compare import lane_compare
-from just_dna_enricher.lane_io import readable_file
+from just_dna_enricher.lane_io import LaneInspectionError, readable_file
 from just_dna_enricher.licensing import (
     CLINPGX_TERMS,
     check_declared_use,
@@ -54,6 +54,7 @@ from just_dna_enricher.locations import (
     SNAPSHOT_DATA_DIRNAME,
     resolve_clinpgx_reference,
 )
+from just_dna_enricher.net import could_not_ask_reason
 from just_dna_enricher.resolver import _typed_rows_connection
 from just_dna_enricher.verification import examples, ran, record_verification, skipped
 
@@ -430,16 +431,23 @@ def enrich_clinpgx(
         result.not_checked = "not_permitted"
         return _attest(result, spec_dir, write=write)
 
-    reference = Path(snapshot) if snapshot is not None else resolve_clinpgx_reference()
-    if reference is None and not offline and download:
-        # Same shape as `enrich()`: provision only when the local resolve came back empty, and degrade
-        # to the honest skip on failure rather than raising — a snapshot that cannot be fetched is not
-        # a finding about the module.
-        try:
-            reference = ensure_clinpgx_snapshot()
-        except Exception as exc:
-            logger.info("Could not provision the ClinPGx snapshot (%s).", exc)
-            reference = None
+    try:
+        reference = Path(snapshot) if snapshot is not None else resolve_clinpgx_reference()
+        if reference is None and not offline and download:
+            # Same shape as `enrich()`: provision only when the local resolve came back empty, and degrade
+            # to the honest skip on failure rather than raising — a snapshot that cannot be fetched is not
+            # a finding about the module.
+            try:
+                reference = ensure_clinpgx_snapshot()
+            except LaneInspectionError:
+                raise
+            except Exception as exc:
+                logger.info("Could not provision the ClinPGx snapshot (%s).", exc)
+                reference = None
+    except LaneInspectionError as exc:
+        result.warnings.append(f"ClinPGx snapshot could not be read: {exc}")
+        result.not_checked = could_not_ask_reason(exc)
+        return _attest(result, spec_dir, write=write)
     if reference is None:
         result.warnings.append(
             "ClinPGx cross-check skipped: no snapshot available"

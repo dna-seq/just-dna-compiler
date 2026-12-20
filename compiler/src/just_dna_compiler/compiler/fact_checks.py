@@ -19,7 +19,7 @@ from just_dna_format.gene_validity import (
     undecidable_groups,
 )
 from just_dna_format.gwas import GWAS_FACT_FIELDS, GwasEffectRow
-from just_dna_format.keys import merge_key
+from just_dna_format.keys import key_rsid, merge_key
 from just_dna_format.ld_pairs import LD_PAIR_FACT_FIELDS, LdPairRow
 from just_dna_format.literature import LITERATURE_FACT_FIELDS, LiteratureRow
 from just_dna_format.locus_genes import (
@@ -38,8 +38,10 @@ from just_dna_format.spec import StudyRow, VariantRow, extract_pmids
 from just_dna_format.spelling import distinct_spellings
 
 from just_dna_compiler.compiler.load import table_citations
+from just_dna_compiler.compiler.resolution_step import _resolution_misses
 from just_dna_compiler.compiler.subjects import ModuleSubjects, ResolutionTable, row_positions
 from just_dna_compiler.compiler.tables import BA1_ALLELE_FREQUENCY_THRESHOLD
+from just_dna_compiler.resolution import names_locus
 
 # Relative tolerance for the float redundancy checks. These are published numbers rendered through a
 # CSV, so exact equality is the wrong test; anything looser than this would stop catching real slips.
@@ -398,7 +400,10 @@ def literature_target_survives(
 
 
 def resolution_target_survives(
-    subjects: ModuleSubjects, resolution_rows: list[ResolutionRow]
+    subjects: ModuleSubjects,
+    resolution_rows: list[ResolutionRow],
+    studies: list[StudyRow],
+    genome_build: str,
 ) -> Callable[[str], bool]:
     """Can an artifact of this module carry a `resolution.csv` row for this `variant_key`? (RM137)
 
@@ -415,10 +420,25 @@ def resolution_target_survives(
     writes a `resolution.csv` row for each placed row of a positional table too (RM43), so a
     `heteroplasmy.csv` row with authored coordinates was reported "no artifact of this module can
     carry" on lap 1 and matched on lap 2. `subjects.placed` is `module_subjects`' answer.
+
+    **A carried miss survives too (RM588).** Since RM507 `manifest.compilation.resolution_misses` keeps each
+    unplaced rsID the table answered `not_found` on the module's build, and `reverse_module` restores its
+    row, so an artifact does carry it. The set is `_resolution_misses` itself, over every subject the module
+    carries (its locus rows' identities and its studies' proxies): a placed subject already survives, so
+    asking over all of them rather than the unplaced ones answers the same, and needs no resolution result.
+    Lap-stable like the rest: lap 1 reads the injected miss row, lap 2 the restored one, and the rule reads
+    only what both keep. A miss on another build, or of a subject the module does not carry, stays
+    unreachable, as it is not carried.
     """
     placed: set[str] = {row.variant_key for row in resolution_rows if row.chrom and row.start is not None}
     placed.update(subjects.placed)
-    return lambda subject: subject in placed
+    table: dict[str, list[ResolutionRow]] = {}
+    for row in resolution_rows:
+        table.setdefault(row.variant_key, []).append(row)
+    carried = set(subjects.identities)
+    carried.update(study.proxy_rsid for study in studies if study.proxy_rsid and names_locus(study))
+    misses = _resolution_misses(carried, table, genome_build)
+    return lambda subject: subject in placed or key_rsid(subject) in misses
 
 
 def _check_quote_counter_is_current(
@@ -644,6 +664,7 @@ def _classify_deferred_overlay_updates(
     kind_rows: dict[str, list[Any]],
     subjects: ModuleSubjects,
     resolution_rows: list[ResolutionRow],
+    genome_build: str,
     *,
     not_fully_read: Collection[str] = (),
 ) -> list[str]:
@@ -670,7 +691,7 @@ def _classify_deferred_overlay_updates(
         if table == "literature.csv":
             survives = literature_target_survives(studies, kind_rows)
         elif table == "resolution.csv":
-            survives = resolution_target_survives(subjects, resolution_rows)
+            survives = resolution_target_survives(subjects, resolution_rows, studies, genome_build)
         else:  # pragma: no cover - only the deferred tables reach here
             survives = None
         if not_fully_read and survives is not None:

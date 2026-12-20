@@ -450,7 +450,7 @@ def test_s182_duplicate_labels_warn_once_in_both_commands(
         [warning] = [w for w in report.warnings if "dbSNP's unmerged duplicate" in w]
         assert "not an identity fact" in warning
         assert f"label {label}" in warning
-        assert set(re.findall(r"\brs\d+\b", warning)) == candidates
+        assert set(re.findall(r"\brs\d+\b", warning)) == {label}
     assert (spec / "resolution.csv").read_bytes() == before
     assert set(pl.read_parquet(tmp_path / "out" / "weights.parquet")["rsid"]) == {label}
 
@@ -512,28 +512,20 @@ def test_s182_strict_round_trip_keeps_the_digest_and_warning_set(
     assert all(lap.warnings_summary[_ONE_VARIANT] == 1 for lap in laps)
     assert all("rsid_ambiguous" not in lap.warnings_summary for lap in laps)
     # `rsid_alternates` is a statement about dbSNP at a moment and reverse does not carry it
-    # (`@rsid-alternates-closed`); lap 2's warning says so instead of naming the other labels.
+    # (`@rsid-alternates-closed`); both laps point to the original enrichment for the other labels.
     with (reversed_spec / "resolution.csv").open(newline="") as stream:
         [restored] = csv.DictReader(stream)
     assert restored["status"] == "ambiguous"
     assert not restored.get("rsid_alternates")
     label = min(row["rsid_alternates"].split(","), key=lambda rid: int(rid[2:]))
     [lap2] = [w for w in second.warnings if "dbSNP's unmerged duplicate" in w]
-    assert f"label {label}" in lap2 and "reverse does not carry rsid_alternates" in lap2
+    assert f"label {label}" in lap2 and "rsid_alternates" in lap2
+    assert first.warnings == second.warnings
 
 
-def test_s182_aggregates_rows_and_bounds_both_lists(
-    tmp_path: Path, surf1: tuple[Path, dict[str, str]]
-) -> None:
+def test_s182_aggregates_rows_and_bounds_examples(tmp_path: Path, surf1: tuple[Path, dict[str, str]]) -> None:
     spec, row = surf1
-    # Exercise the display limit with extra labels and genotype rows in the injected fixture.
-    others = [rid for rid in row["rsid_alternates"].split(",") if rid != row["rsid"]]
-    example = Path(__file__).resolve().parents[2] / "reference_examples/hfe_hemochromatosis/variants.csv"
-    with example.open(newline="") as stream:
-        other_labels = dict.fromkeys(r["rsid"] for r in csv.DictReader(stream) if r["rsid"])
-    others.extend(list(other_labels)[:3])
-    row["rsid_alternates"] = ",".join([row["rsid"], *others])
-    _write_loci(spec, [row])
+    # Only the row examples have a display limit now. The other labels stay in the injected table.
     ref, alt = row["ref"], row["alts"]
     genotypes = [ref, alt, f"{ref}/{alt}", f"{alt}/{alt}"]
     coords = ",{chrom},{start},{ref},{alts}".format(**row)
@@ -545,12 +537,11 @@ def test_s182_aggregates_rows_and_bounds_both_lists(
     assert result.warnings_summary[_ONE_VARIANT] == 1
     [warning] = [w for w in result.warnings if "dbSNP's unmerged duplicate" in w]
     assert f"{len(genotypes)} position-authored row(s)" in warning
-    assert f"{len(others)} other rsID(s)" in warning
-    assert set(re.findall(r"\brs\d+\b", warning)) == {row["rsid"], *others[:3]}
+    assert "rsid_alternates" in warning
+    assert set(re.findall(r"\brs\d+\b", warning)) == {row["rsid"]}
     assert all(f"({gt})" in warning for gt in genotypes[:3])
     assert f"({genotypes[-1]})" not in warning
     assert warning.endswith(f"… and {len(genotypes) - 3} more.")
-    assert f"… and {len(others) - 3} more)" in warning
 
 
 def test_s182_shared_id_on_two_members_keeps_the_recorded_label(
@@ -574,5 +565,28 @@ def test_s182_shared_id_on_two_members_keeps_the_recorded_label(
         assert report.warnings_summary[_ONE_VARIANT] == 1
         [warning] = [w for w in report.warnings if "dbSNP's unmerged duplicate" in w]
         assert f"label {recorded}" in warning
-        assert set(re.findall(r"\brs\d+\b", warning)) == set(candidates)
+        assert set(re.findall(r"\brs\d+\b", warning)) == {recorded}
     assert set(pl.read_parquet(tmp_path / "out" / "weights.parquet")["rsid"]) == {recorded}
+
+
+@pytest.mark.parametrize("position_authored", [False, True])
+def test_ambiguous_warning_is_a_property_of_the_module(
+    tmp_path: Path, surf1: tuple[Path, dict[str, str]], position_authored: bool
+) -> None:
+    spec, row = surf1
+    if not position_authored:
+        (spec / "variants.csv").write_text(_VAR_HEADER + "{rsid},,,,,{ref}/{alts},risk,SURF1\n".format(**row))
+        row["variant_key"] = row["rsid"]
+        _write_loci(spec, [row])
+        strict = compile_module(spec, tmp_path / "strict", strict=True)
+        assert any(f"(candidates: {row['rsid_alternates']})" in error for error in strict.errors)
+    first = compile_module(spec, tmp_path / "first")
+    assert first.success, first.errors
+    second = compile_module(reverse_module(tmp_path / "first", tmp_path / "reverse"), tmp_path / "second")
+    assert second.success, second.errors
+    assert first.warnings == second.warnings
+    others = set(row["rsid_alternates"].split(",")) - {row["rsid"]}
+    assert not any(other in warning for other in others for warning in first.warnings)
+    row["rsid_alternates"] = ""
+    _write_loci(spec, [row])
+    assert compile_module(spec, tmp_path / "empty").warnings == first.warnings

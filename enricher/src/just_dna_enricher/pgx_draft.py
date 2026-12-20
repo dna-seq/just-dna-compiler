@@ -67,6 +67,7 @@ from just_dna_enricher.cpic_notation import (
 )
 from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
 from just_dna_enricher.enrich import EnrichmentError, source_build_mismatch
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import CPIC_TERMS, LicenseRefusal, check_declared_use, effective_declared_use
 from just_dna_enricher.locations import resolve_cpic_reference
 from just_dna_enricher.sequences import SequenceProxy, held_by_one_run
@@ -508,11 +509,18 @@ def draft_gene(
     # itself is still appended in its old place, so the reported order does not move.
     build_warning = source_build_mismatch(spec_dir, "CPIC", CPIC_GENOME_BUILD)
 
+    warnings: list[str] = []
     owned = client is None
     if client is not None:
         cpic = client
     else:
-        reference = resolve_cpic_reference(cpic_cache)
+        try:
+            reference = resolve_cpic_reference(cpic_cache)
+        except LaneInspectionError as exc:
+            warnings.append(f"CPIC snapshot could not be read: {exc}")
+            if offline:
+                return PgxDraftResult(warnings=warnings, skipped=True)
+            reference = None
         if reference is not None:
             cpic = CpicSnapshotClient(reference)
         elif offline:
@@ -569,7 +577,7 @@ def draft_gene(
         if owned:
             cpic.close()
 
-    warnings = list(defining_warnings)
+    warnings = [*warnings, *defining_warnings]
     if declared_from is not None:
         warnings.append(
             f"{gene}: CPIC use {declared_use!r} read from {declared_from}, recorded by an earlier run; "

@@ -84,6 +84,7 @@ from just_dna_compiler.compiler.positional import (
     _check_positional_joinability,
 )
 from just_dna_compiler.compiler.resolution_step import (
+    _no_table_reasons,
     identity_after_resolution,
     ploidy_after_resolution,
     read_resolution,
@@ -95,7 +96,9 @@ from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS, ModuleS
 from just_dna_compiler.compiler.table_checks import (
     _check_misspelled_tables,
     _check_phenotype_classes,
+    _check_population_without_ancestry,
     _check_study_effect_directions,
+    _check_variant_without_study,
     _cross_validate_haplotype_definitions,
     _cross_validate_phase_ambiguity,
     _cross_validate_studies,
@@ -128,7 +131,7 @@ from just_dna_compiler.compiler.vcf_checks import (
     _check_vcf_pointers,
 )
 from just_dna_compiler.models import ValidationResult
-from just_dna_compiler.resolution import names_locus, withdrawn_key_refusals
+from just_dna_compiler.resolution import _other_ambiguous_warnings, names_locus, withdrawn_key_refusals
 
 
 def load_overlay(spec_dir: Path) -> tuple[list[OverrideRow], list[str], list[str]]:
@@ -751,6 +754,30 @@ def _validate_spec(
         csv_name: _apply_symbolic_drops(rows, would_drop.get(csv_name, set()))
         for csv_name, rows in loaded_kinds.items()
     }
+    studies_path = spec_dir / "studies.csv"
+    studies: list[StudyRow] = []
+    has_studies = studies_path.exists()
+    if has_studies:
+        studies, study_errors, study_warnings = _load_csv_rows(
+            studies_path, StudyRow, "studies.csv", genome_build=declared_build
+        )
+    authored_survivors = _apply_symbolic_drops(variants, would_drop.get("variants.csv", set()))
+    other_warnings: list[str] = []
+    other_refusals: list[str] = []
+    if membership_table and declared_build == "GRCh38":
+        # The SNP resolver checks the variants. Ask both independent questions for the remaining
+        # subjects before the positional fill, including a study's proxy under its own rsID.
+        variant_keys = {v.variant_key for v in authored_survivors}
+        other_tables = {**survivors, "studies.csv": studies}
+        citations: dict[str, list[tuple[str, object]]] = {}
+        for name, field in RESOLUTION_SUBJECT_KEYS.items():
+            for row in other_tables.get(name, ()):
+                if names_locus(row) and (key := getattr(row, field)) and key not in variant_keys:
+                    citations.setdefault(key, []).append((name, row))
+        other_refusals = withdrawn_key_refusals(
+            citations, membership_table, declared_build, warnings=other_warnings
+        )
+        other_warnings.extend(_other_ambiguous_warnings(citations, membership_table, declared_build))
     fill_warnings, fill_applied = _apply_positional_resolution(
         survivors, membership_table, declared_build, resolve=resolve_with_ensembl
     )
@@ -802,12 +829,7 @@ def _validate_spec(
     # sort. The real reason is that `StudyRow` can only name a variant, so for a gene-keyed table the
     # requirement would be unsatisfiable rather than merely unmet — which is S19/RM47, and is why
     # `_check_binning_grounding` below reports the absence instead of demanding the table.
-    studies_path = spec_dir / "studies.csv"
-    studies: list[StudyRow] = []
-    if studies_path.exists():
-        studies, study_errors, study_warnings = _load_csv_rows(
-            studies_path, StudyRow, "studies.csv", genome_build=declared_build
-        )
+    if has_studies:
         all_errors.extend(study_errors)
         all_warnings.extend(study_warnings)
         if study_errors:
@@ -909,6 +931,7 @@ def _validate_spec(
             citing_kinds,
             kept,
             [row for rows in membership_table.values() for row in rows],
+            declared_build,
             not_fully_read=not_fully_read,
         )
     )
@@ -976,24 +999,8 @@ def _validate_spec(
     # that were pinned compile-only. What it still cannot run is the deprecated `ensembl_cache`
     # reference, which it is not handed; with no table beside the spec that reference places the rows,
     # so the coverage judgement is left to the compile (`legacy_reference`).
-    authored_survivors = _apply_symbolic_drops(variants, would_drop.get("variants.csv", set()))
-    # The SNP resolver checks withdrawals for variants. Check every other authored subject
-    # on its original key, including a study's proxy under its own rsID.
-    if membership_table:
-        variant_keys = {v.variant_key for v in authored_survivors}
-        other_tables = {**survivors, "studies.csv": studies}
-        other_keys = (
-            key
-            for name, field in RESOLUTION_SUBJECT_KEYS.items()
-            for row in other_tables.get(name, ())
-            if names_locus(row) and (key := getattr(row, field)) and key not in variant_keys
-        )
-        all_errors.extend(
-            f"resolution: {error}"
-            for error in withdrawn_key_refusals(
-                other_keys, membership_table, declared_build, warnings=all_warnings
-            )
-        )
+    all_errors.extend(f"resolution: {error}" for error in other_refusals)
+    all_warnings.extend(other_warnings)
     resolved_variants = authored_survivors
     legacy_places_rows = legacy_reference and not membership_table
     #: The deprecated reference will place rows this pass cannot see, so every judgement over the
@@ -1014,9 +1021,15 @@ def _validate_spec(
     # `strict`'s aggregate over the rows resolution left unplaced — under `--no-resolve` and on a
     # non-GRCh38 build too, where the compile refuses them and this pass used to say valid.
     if strict and variants and not legacy_resolves and not resolution_unread:
+        reasons = _no_table_reasons(
+            injected,
+            resolve=resolve_with_ensembl,
+            genome_build=declared_build,
+            legacy_reference=legacy_reference,
+        )
         all_errors.extend(
             unplaced_refusal(
-                resolved_variants, membership_table if resolution_ran and declared_build == "GRCh38" else None
+                resolved_variants, None if reasons else membership_table, no_table_reasons=reasons
             )
         )
 
@@ -1104,6 +1117,8 @@ def _validate_spec(
     # RM326's class check, outside `if variants:` for the same reason: a citation-only `studies.csv`
     # (RM47) beside a table kind and no `variants.csv` is legal, and its classes need the same check.
     all_warnings.extend(_check_phenotype_classes(studies))
+    # RM557, beside it and outside `if variants:` for the same reason.
+    all_warnings.extend(_check_population_without_ancestry(studies))
     # The two gene-keyed orphan checks, over `kept` (above): the compile's view, so one sentence each.
     # Called by name, one branch each, so RM367's path roster (`check_paths`) sees both on this path.
     for table, rows in gene_keyed_rows:
@@ -1119,6 +1134,17 @@ def _validate_spec(
     if studies:
         _, study_warnings = _cross_validate_studies(studies, subjects)
         all_warnings.extend(study_warnings)
+        # Use the authored rows a compile keeps. Expansion would count a genotype several
+        # times, and a best-effort drop cannot survive reverse to be counted on the next lap.
+        # The compile inherits the pre-flight's sentence, including its denominator.
+        # A collision refuses to select a file, before the reader can mark a parse as incomplete.
+        resolution_collision = not injected.present and bool(injected.errors)
+        if not resolution_collision and not_fully_read.isdisjoint(
+            {"variants.csv", "studies.csv", "resolution.csv"}
+        ):
+            all_warnings.extend(
+                _check_variant_without_study(authored_survivors, studies, placements, declared_build)
+            )
     # The injected table's own rows against the same authored subjects (RM422, S138): a row whose
     # subject left the module is read by no check above, and the compile hashes it into
     # `manifest.derived`. Here and not in `compile_module`, which runs this pass and keeps its warnings;

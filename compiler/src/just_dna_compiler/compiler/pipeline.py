@@ -128,13 +128,15 @@ from just_dna_compiler.compiler.positional import (
     positional_placement,
 )
 from just_dna_compiler.compiler.resolution_step import (
+    _no_table_reasons,
+    _resolution_misses,
     identity_after_resolution,
     ploidy_after_resolution,
     read_resolution,
     resolve_variants,
     unplaced_refusal,
 )
-from just_dna_compiler.compiler.subjects import module_subjects
+from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS, module_subjects
 from just_dna_compiler.compiler.tables import (
     _FACT_TABLES,
     _TABLE_KINDS,
@@ -161,6 +163,7 @@ from just_dna_compiler.compiler.variant_checks import _restamp_for_build
 from just_dna_compiler.compiler.vrs_checks import _vrs_coverage
 from just_dna_compiler.compiler.vrs_columns import VrsIds, with_vrs_columns
 from just_dna_compiler.models import ClosureResult, CompilationResult
+from just_dna_compiler.resolution import names_locus, usable_loci
 
 
 def compile_module(
@@ -515,9 +518,13 @@ def compile_module(
     # no positions. The pre-flight asks the same function over the same rows (RM367); it used to ask a
     # predicate of its own, which agreed with this one only on GRCh38 with resolution switched on.
     if strict:
-        unplaced = unplaced_refusal(
-            variants, resolution_table if resolve_with_ensembl and config.genome_build == "GRCh38" else None
+        reasons = _no_table_reasons(
+            injected,
+            resolve=resolve_with_ensembl,
+            genome_build=config.genome_build,
+            legacy_reference=ensembl_cache is not None,
         )
+        unplaced = unplaced_refusal(variants, None if reasons else resolution_table, no_table_reasons=reasons)
         if unplaced:
             return CompilationResult(success=False, errors=unplaced, warnings=all_warnings)
 
@@ -954,7 +961,7 @@ def compile_module(
     all_warnings.extend(
         w
         for w in _classify_deferred_overlay_updates(
-            compile_deferred, studies, citing_rows, subjects, resolution_rows
+            compile_deferred, studies, citing_rows, subjects, resolution_rows, config.genome_build
         )
         if w not in all_warnings
     )
@@ -1030,6 +1037,23 @@ def compile_module(
     verification, verification_warnings = _verification_block(spec_dir)
     all_warnings.extend(w for w in verification_warnings if w not in all_warnings)
 
+    # A study's coordinate belongs to the lead, so it cannot establish placement of its proxy.
+    carried_tables = {"variants.csv": variants, "studies.csv": studies, **kind_rows}
+    unplaced_keys = (
+        key
+        for name, column in RESOLUTION_SUBJECT_KEYS.items()
+        for row in carried_tables.get(name, ())
+        if names_locus(row)
+        and (key := getattr(row, column))
+        and (
+            not any(
+                locus.start is not None
+                for locus in usable_loci(resolution_table.get(key), config.genome_build)
+            )
+            if column == "proxy_rsid"
+            else row.chrom is None or row.start is None
+        )
+    )
     # Content identity over the RAW authored data (re-read from disk, so pre-resolution and
     # reference-independent — the in-scope `variants` here are already resolved). Out of
     # `artifact.digest`; lets a registry dedup across recompile/metadata-strip.
@@ -1051,6 +1075,7 @@ def compile_module(
         resolution_mode=resolution_mode,
         fully_resolved=fully_resolved,
         resolution_subjects=resolution_subjects,
+        resolution_misses=_resolution_misses(unplaced_keys, resolution_table, config.genome_build),
         expanded_keys=expanded_keys,
         expanded_rows=expanded_rows,
         positional_rows=positional_rows,

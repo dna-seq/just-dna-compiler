@@ -1781,12 +1781,14 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "diplotype_definitions_identical",  # diplotype rows naming haplotypes defined identically
         "diplotype_phase_ambiguous",  # diplotype rows indistinguishable without phase
         # ── studies and literature ──
+        "variant_without_study",  # an authored variant that no studies.csv row names
         "study_variant_orphan",  # a studies.csv row naming a variant the module does not carry
         "duplicate_study_citation",  # two study rows on one (variant, pmid)
         "p_value_encodings_disagree",  # `p_value` and `p_value_num` are two readings of one number
         "study_effect_direction_disagrees_with_size",  # direction and estimate point opposite ways
         "study_effect_allele_not_at_locus",  # a study's `effect_allele` is not among the resolved alleles
         "phenotype_class_unrecognized",  # a study's `phenotype_class` outside the recommended set (RM326)
+        "population_without_ancestry",  # a study states population text without an ancestry code (RM557)
         "paired_field_half_stated",  # a stated column whose advisory companion is empty
         "citation_not_in_pubmed",  # a `pmid` PubMed has no record of
         "literature_row_uncited",  # a literature row nothing in the module cites — kept in the CSV

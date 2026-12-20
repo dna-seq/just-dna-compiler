@@ -19,7 +19,8 @@ The snapshot ships as parquet only (built by `clinvar_build`, `[dev]`); there is
 
 import logging
 from collections import defaultdict
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 
 import duckdb
@@ -51,7 +52,7 @@ class ClinVarReferenceError(FileNotFoundError):
 
 
 class ClinVarReferenceUnavailable(ClinVarReferenceError):
-    """DuckDB could not read the local ClinVar snapshot during a locus lookup."""
+    """The local ClinVar snapshot could not be read during a locus or citation lookup."""
 
 
 def clinvar_dataset_label(reference: Path | None) -> str | None:
@@ -375,32 +376,45 @@ def assertion_method_for(reference: Path, variation_ids: list[str]) -> dict[str,
     return dict(found)
 
 
+@contextmanager
+def _reading_citations(reference: Path) -> Iterator[Path | None]:
+    """Only absence makes this table optional. Keep the probe and the full query under one handler.
+
+    Unlike a glob over the core, this is one known file. Even a DuckDB error without a filename
+    (including a bad page behind a readable footer) leaves the optional question unanswered.
+    """
+    parquet = Path(reference) / CITATIONS_DIRNAME / "citations.parquet"
+    try:
+        yield parquet if readable_file(parquet) else None
+    except (duckdb.Error, OSError) as exc:
+        raise ClinVarReferenceUnavailable(f"ClinVar citations at {parquet}: {exc}") from exc
+
+
 def _citation_rows(
     reference: Path, variation_ids: list[str], *, with_method: bool
 ) -> list[tuple[str, str, str | None]]:
-    parquet = Path(reference) / CITATIONS_DIRNAME / "citations.parquet"
-    if not variation_ids or not readable_file(parquet, ClinVarReferenceError):
+    if not variation_ids:
         return []
     wanted = lane_compare("clinvar", "citations", "variation_id").parameter(variation_ids)
     if not wanted:
         return []
-    pattern = str(parquet).replace("'", "''")
-    con = duckdb.connect(":memory:")
-    try:
-        role = "NULL"
-        if with_method and "assertion_method" in con.read_parquet(str(parquet)).columns:
-            role = "assertion_method"
-        placeholders = ", ".join("?" for _ in wanted)
-        return con.execute(
-            f"""
-            SELECT variation_id, pmid, {role} FROM read_parquet('{pattern}')
-            WHERE variation_id IN ({placeholders})
-            ORDER BY variation_id, pmid
-            """,
-            wanted,
-        ).fetchall()
-    finally:
-        con.close()
+    with _reading_citations(reference) as parquet:
+        if parquet is None:
+            return []
+        with duckdb.connect(":memory:") as con:
+            pattern = str(parquet).replace("'", "''")
+            role = "NULL"
+            if with_method and "assertion_method" in con.read_parquet(str(parquet)).columns:
+                role = "assertion_method"
+            placeholders = ", ".join("?" for _ in wanted)
+            return con.execute(
+                f"""
+                SELECT variation_id, pmid, {role} FROM read_parquet('{pattern}')
+                WHERE variation_id IN ({placeholders})
+                ORDER BY variation_id, pmid
+                """,
+                wanted,
+            ).fetchall()
 
 
 def _citation_breadth(reference: Path, pmids: Collection[str]) -> dict[str, int]:
@@ -415,22 +429,21 @@ def _citation_breadth(reference: Path, pmids: Collection[str]) -> dict[str, int]
     whose role the XML leaves unanswered. A count is evidence about the paper, never a verdict: the
     drafter orders by it and reports it, and drops nothing for it. `{}` when the table is absent or nothing was asked, as `citations_for`.
     """
-    parquet = Path(reference) / CITATIONS_DIRNAME / "citations.parquet"
     wanted = sorted(set(pmids))
-    if not wanted or not readable_file(parquet, ClinVarReferenceError):
+    if not wanted:
         return {}
-    pattern = str(parquet).replace("'", "''")
-    con = duckdb.connect(":memory:")
-    try:
-        placeholders = ", ".join("?" for _ in wanted)
-        rows = con.execute(
-            f"""
-            SELECT pmid, count(DISTINCT variation_id) FROM read_parquet('{pattern}')
-            WHERE pmid IN ({placeholders})
-            GROUP BY pmid
-            """,
-            wanted,
-        ).fetchall()
-    finally:
-        con.close()
+    with _reading_citations(reference) as parquet:
+        if parquet is None:
+            return {}
+        with duckdb.connect(":memory:") as con:
+            pattern = str(parquet).replace("'", "''")
+            placeholders = ", ".join("?" for _ in wanted)
+            rows = con.execute(
+                f"""
+                SELECT pmid, count(DISTINCT variation_id) FROM read_parquet('{pattern}')
+                WHERE pmid IN ({placeholders})
+                GROUP BY pmid
+                """,
+                wanted,
+            ).fetchall()
     return {str(pmid): int(count) for pmid, count in rows}

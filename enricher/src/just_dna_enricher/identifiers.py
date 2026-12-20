@@ -37,8 +37,8 @@ Ensembl alone would misclassify a merged rsID as unresolvable.
 import logging
 import re
 from collections import defaultdict
-from collections.abc import Collection
-from dataclasses import dataclass, field
+from collections.abc import Callable, Collection, Mapping
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -57,6 +57,7 @@ from just_dna_format.sources import SourceRow
 from just_dna_format.spec import VariantRow
 from just_dna_format.spelling import gene_key
 from just_dna_format.vocab import MULTI_SEP
+from just_dna_format.vrs import normalize_chrom, refget_accession
 from pydantic import BaseModel
 from tenacity import (
     retry,
@@ -64,10 +65,14 @@ from tenacity import (
 )
 
 from just_dna_enricher.dbsnp_history import (
+    _MERGED_UNSUPPORTED_REASON,
     UNSUPPORTED_REASON,
+    HistoryAnswers,
     HistoryRecords,
     _lane_verdict,
+    _place,
     currency_history,
+    place_unsupported,
 )
 from just_dna_enricher.eutils import EutilsClient, EutilsError, is_missing
 from just_dna_enricher.licensing import (
@@ -100,6 +105,7 @@ from just_dna_enricher.pgs import (
     score_ancestries,
     score_cohort_names,
 )
+from just_dna_enricher.placement import _dbsnp_placements
 from just_dna_enricher.verdict import Verdict
 from just_dna_enricher.verification import examples, ran, skipped
 
@@ -171,6 +177,8 @@ class RsidStatus:
     source_release: str | None = None
     warning: CodedWarning | None = None
     history_targets: tuple[str, ...] = ()
+    #: True for a completed live batch, False for an outage, None without a live batch.
+    live_asked: bool | None = None
 
     @property
     def is_current(self) -> bool:
@@ -195,7 +203,8 @@ class RsidStatus:
         if self.state == "withdrawn" and self.warning is not None:
             return self.warning
         if self.source_release is not None and self.state == "withdrawn":
-            return f"{self.rsid}: {UNSUPPORTED_REASON} ({self.source_release})"
+            reason = _MERGED_UNSUPPORTED_REASON if self.current else UNSUPPORTED_REASON
+            return f"{self.rsid}: {reason} ({self.source_release})"
         if self.source_release is not None and self.state == "merged":
             return (
                 f"{self.rsid} is merged in dbSNP history ({self.source_release}), "
@@ -234,19 +243,20 @@ class TraitStatus:
     state: str  # current | obsolete | absent | unchecked
     label: str | None = None
     replaced_by: str | None = None
-    #: The obsolete record's OBO `consider` terms (RM558): candidates, never a successor, so never
-    #: folded into `replaced_by`. Private until the public field lands in a minor; read only by
-    #: `__str__`, so a record that points the way out stops reading like one that names nothing.
-    _consider: tuple[str, ...] = field(default=(), repr=False)
+    #: The obsolete record's OBO `consider` terms as CURIEs, in the record's order (RM558): candidates
+    #: to review, several allowed, never a successor, so never folded into `replaced_by`. Empty when the
+    #: record names none, or the term is not obsolete. `__str__` names them, so a record that points the
+    #: way out stops reading like one that names nothing.
+    consider: list[str] = field(default_factory=list)
 
     def __str__(self) -> str:
         if self.state == "obsolete":
             if self.replaced_by:
                 replacement = f", replaced by {self.replaced_by}"
-            elif self._consider:
+            elif self.consider:
                 replacement = (
                     f" with no replacement recorded; the record suggests considering "
-                    f"{', '.join(self._consider)} (a candidate to review, not a successor)"
+                    f"{', '.join(self.consider)} (a candidate to review, not a successor)"
                 )
             else:
                 replacement = " with no replacement recorded"
@@ -670,6 +680,10 @@ def check_rsids(
 ) -> list[RsidStatus]:
     """Currency for each authored rsID, batched through `esummary db=snp` and the local history lane.
 
+    A failed live batch returns history answers with `live_asked=False` if they cover every id.
+    Otherwise it raises `IdentifierUnavailable`. A completed batch sets `live_asked=True` even
+    when history supplies the verdict.
+
     **Report, never repair — and here that is load-bearing rather than tidy.** `weights.parquet`
     carries both `variant_key` and `rsid`, and for an rsid-authored row they are the same label.
     Writing the merged-into id back would not be a one-time digest move but an *identity migration
@@ -683,15 +697,125 @@ def check_rsids(
     return list(batch.statuses.values())
 
 
+def _resupported_loci(
+    record: Mapping[str, object], read_base: Callable[[str, int], str | None]
+) -> list[dict] | None:
+    """The current record's GRCh38 alleles, or its bare chromosome position when SPDI is empty."""
+    if record.get("spdi"):
+        return _dbsnp_placements(record, read_base)
+    chrom, _, start = str(record.get("chrpos") or "").partition(":")
+    if refget_accession(chrom) and start.isdecimal() and int(start) > 0:
+        return [{"chrom": normalize_chrom(chrom), "start": int(start), "ref": None, "alts": None}]
+    return []
+
+
+@dataclass(frozen=True)
+class _CurrencyPlacement:
+    """A replacement for the resolver's answer. None means an unreadable anchor, [] no placement."""
+
+    source: str
+    loci: list[dict] | None
+
+
 @dataclass
 class _CurrencyBatch:
     """Answers and the source records used to place them, including partial answers during an outage."""
 
     history: HistoryRecords | None
     statuses: dict[str, RsidStatus] = field(default_factory=dict)
-    placements: dict[str, dict[str, Any]] = field(default_factory=dict)
+    live_records: dict[str, Mapping[str, object]] = field(default_factory=dict)
     failure: IdentifierUnavailable | None = None
     unconfirmed: set[str] = field(default_factory=set)
+    unplaced_merges: set[str] = field(default_factory=set)
+    archive: HistoryAnswers = field(default_factory=HistoryAnswers)
+
+    def _placements(
+        self,
+        ids: Collection[str],
+        read_base: Callable[[str, int], str | None],
+        *,
+        placed: Collection[str],
+        live_ids: Collection[str],
+        covered: Collection[str] = (),
+        recorded_live: Collection[str] = (),
+        prior: dict[str, str | None] | None = None,
+        reference: Path | None = None,
+        rsid_index: Path | None = None,
+        rejected: Callable[[str, list[dict]], bool] | None = None,
+    ) -> dict[str, _CurrencyPlacement]:
+        """Only the answers that displace the resolver's loci, keyed by authored rsID.
+
+        A status-only caller needs no reference reads. Offline enrichment already has the archive's
+        answers from its joint withdrawal and merge-target lookup, including prior target choices.
+        """
+        if self.history is not None:
+            withdrawn = [rs for rs in ids if rs in self.statuses and self.statuses[rs].state == "withdrawn"]
+            preserved = recorded_live if self.failure is not None else ()
+            misses = {rs: target for rs, target in (prior or {}).items() if rs in self.unplaced_merges}
+            if misses and rejected is not None:
+                self.archive = _place(
+                    self.history,
+                    reference,
+                    rsid_index,
+                    misses,
+                    read_base,
+                    rejected,
+                    set(placed).union(covered),
+                    preserved,
+                    withdrawals=withdrawn,
+                    withdrawals_only=True,
+                )
+                for rs in misses.keys() & self.archive.withdrawn:
+                    self.unconfirmed.discard(rs)
+                    self.statuses[rs] = RsidStatus(
+                        rs,
+                        "withdrawn",
+                        current=self.archive.current.get(rs),
+                        source_release=self.history.release,
+                        live_asked=self.failure is None,
+                    )
+            else:
+                self.archive = place_unsupported(
+                    self.history,
+                    withdrawn,
+                    read_base,
+                    placed=set(placed).union(covered),
+                    recorded_live=preserved,
+                )
+            for rs in self.archive.resupport_undecided:
+                self.statuses.pop(rs, None)
+
+        replacements: dict[str, _CurrencyPlacement] = {}
+        # Read the newer record's actual SPDI, so its row cannot inherit the snapshot's coordinates.
+        for rs in sorted(self.live_records.keys() & set(live_ids)):
+            loci = _resupported_loci(self.live_records[rs], read_base)
+            if loci == []:
+                # dbSNP answered `live` but places the id on no GRCh38 primary contig this tier reads
+                # (RM400's rule): its currency verdict stands, and its placement cannot replace another
+                # link's answer, so whatever Ensembl placed stays (`@answered-is-not-absent`).
+                continue
+            replacements[rs] = _CurrencyPlacement("dbsnp", loci)
+        for rs in sorted(self.archive.withdrawn - set(placed)):
+            loci = None if rs in self.archive.unanswered else self.archive.loci.get(rs, [])
+            replacements[rs] = _CurrencyPlacement("cache", loci)
+        return replacements
+
+    def _hint_status(self, rsid: str) -> tuple[RsidStatus | None, RsidStatus | None]:
+        """The decision and any conflicting historical verdict a hint must show alongside it."""
+        status = self.statuses.get(rsid)
+        if status is None:
+            return None, None
+        if rsid in self.archive.loci:
+            warning = _retracted_but_placed(rsid, None, self.archive.release, "dbsnp")
+            return replace(status, warning=warning), None
+        if status.live_asked is True and rsid not in self.live_records:
+            historical = history_status(rsid, self.history)
+            if historical is not None:
+                if (status.state, status.current) != (historical.state, historical.current):
+                    return status, historical
+                if status.state == "merged":
+                    return replace(historical, live_asked=True), None
+        return status, None
 
 
 def _check_rsids_with_history(
@@ -721,10 +845,22 @@ def _check_rsids_with_history(
                 eutils.close()
     findings: dict[CodedWarning, list[str]] = defaultdict(list)
     for rs in wanted:
+        status: RsidStatus | None
         uid = rs.removeprefix("rs")
         if ask_live and batch.failure is None:
             record = records.get(uid, {})
             status = _classify_rsid(rs, record, batch.history, placed=rs in placed)
+            # A served target with no placement can still be current. Only the same merge in
+            # the lane, with an unsupported target, warrants the Ensembl target check (RM506).
+            if (
+                status.state == "merged"
+                and record.get("chrpos") == ""
+                and record.get("spdi") == ""
+                and batch.history is not None
+                and status.current in batch.history.merged.get(rs, ())
+                and status.current in batch.history.unsupported
+            ):
+                batch.unplaced_merges.add(rs)
             if rs in recorded_withdrawn and status.state != "withdrawn":
                 # Neither an absent record nor one served without a placement clears a recorded withdrawal.
                 if not (status.is_current and (record.get("chrpos") or record.get("spdi"))):
@@ -732,15 +868,23 @@ def _check_rsids_with_history(
                     continue
                 # The sidecar can be the only remaining evidence of the withdrawal. Keep the live
                 # placement that supersedes it even when the history lane is no longer installed.
-                batch.placements[uid] = record
+                batch.live_records[rs] = record
         else:
             status = _status_from_lane(rs, batch.history, batch.failure, placed=rs in placed)
+            if (
+                batch.history is not None
+                and status is not None
+                and status.state == "merged"
+                and any(t in batch.history.unsupported for t in status.history_targets)
+            ):
+                batch.unplaced_merges.add(rs)
         if status is not None:
+            status.live_asked = batch.failure is None if ask_live else None
             batch.statuses[rs] = status
             if status.warning is not None:
                 findings[status.warning].append(rs)
                 if status.warning.code == "rsid_currency_disagrees":
-                    batch.placements[uid] = records[uid]
+                    batch.live_records[rs] = records[uid]
     for warning, ids in findings.items():
         logger.warning(
             "%s: %s (%d rsID(s): %s)",
@@ -872,7 +1016,7 @@ class OntologyClient:
                 state="obsolete",
                 label=term.get("label"),
                 replaced_by=_curie_from_iri(term.get("term_replaced_by")),
-                _consider=_consider_curies(term),
+                consider=_consider_curies(term),
             )
         return TraitStatus(curie=curie, state="current", label=term.get("label"))
 
@@ -935,17 +1079,17 @@ def _json(response: httpx.Response) -> dict:
     return payload
 
 
-def _consider_curies(term: dict[str, object]) -> tuple[str, ...]:
-    """An OLS4 term's `annotation.consider` IRIs as CURIEs, in the record's order; `()` when absent.
+def _consider_curies(term: dict[str, object]) -> list[str]:
+    """An OLS4 term's `annotation.consider` IRIs as CURIEs, in the record's order; `[]` when absent.
 
     OLS4 lists them as IRIs; a value that is not a string, or reduces to nothing, is skipped rather
-    than guessed at, since the field only feeds a sentence."""
+    than guessed at: a candidate this cannot name is no candidate."""
     annotation = term.get("annotation")
     values = annotation.get("consider") if isinstance(annotation, dict) else None
     if not isinstance(values, list):
-        return ()
+        return []
     curies = (_curie_from_iri(value) for value in values if isinstance(value, str))
-    return tuple(curie for curie in curies if curie)
+    return [curie for curie in curies if curie]
 
 
 def _curie_from_iri(iri: str | None) -> str | None:

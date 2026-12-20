@@ -285,9 +285,40 @@ def test_one_site_reports_different_genotype_fills_together(tmp_path: Path) -> N
         result,
         "rs1057516393: at 11:108256251, where an insertion and a deletion share allele spellings, "
         "C/CT fills C>CT and is not filled on 11:108256251:CT:C because the module authors that "
-        "coordinate row with the same genotype, which picks that event, CT/CT fills C>CT, CT>C (RM449)",
+        "coordinate row with the same genotype, which picks that event, CT/CT fills C>CT, CT>C (RM449); "
+        "CT/CT is filled on both because no second source was asked where either is placed "
+        "(`placement_verdict` is empty: an offline run, a ClinVar fill, or a table written before 0.8). "
+        "If that row is about one of them, replace it with a row authoring that event's coordinate and "
+        "re-run the enricher so the table files it; an online run records the witness",
     )
     assert result.warnings_summary["rsid_genotype_reads_as_two_events"] == 1
+
+
+@pytest.mark.parametrize(
+    ("verdicts", "reason"),
+    [
+        (("same_event", "same_event"), "a second source places both under this rsID"),
+        (("undecided", "undecided"), "could not decide whether either is the same event"),
+        (("unplaced", "unplaced"), "placed neither as the same event"),
+    ],
+)
+def test_the_unclaimed_genotype_at_a_mixed_site_gets_the_placement_reason_and_remedy(
+    tmp_path: Path, verdicts: tuple[str, str], reason: str
+) -> None:
+    """RM513: the genotype no claim narrowed is still filled on both events, so its sentence says why
+    and what picks one, as the one-genotype sentence does; the claimed genotype's clause is unchanged."""
+    loci = _locus("rs1057516393", 0, 108256251, "C", "CT", verdicts[0])
+    loci += _locus("rs1057516393", 1, 108256251, "CT", "C", verdicts[1])
+    rows = _HEADER + _RSID_ROW + "rs1057516393,,,,,CT/CT,risk,other,ATM\n"
+    rows += ",11,108256251,CT,C,C/CT,risk,del,ATM\n"
+    spec = _spec(tmp_path, rows, loci, "rs1057516393")
+    result = compile_module(spec, tmp_path / "out", strict=True)
+    assert result.success, result.errors
+    (said,) = [w for w in result.warnings if "share allele spellings" in w]
+    assert "which picks that event, CT/CT fills C>CT, CT>C (RM449); CT/CT is filled on both because " in said
+    assert reason in said
+    assert said.count("re-run the enricher so the table files it") == 1
+    _assert_finding(spec, result, said)
 
 
 def test_one_witnessed_spelling_for_two_genotypes_gets_one_finding(tmp_path: Path) -> None:

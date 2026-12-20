@@ -86,6 +86,7 @@ from pydantic import BaseModel
 from just_dna_enricher.enrich.outcome import EnrichmentError
 from just_dna_enricher.enrich.subjects import module_resolution_rows
 from just_dna_enricher.key_compare import lane_compare
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     OPENTARGETS_TERMS,
     overlaid_input_rows,
@@ -409,7 +410,11 @@ def enrich_opentargets(
     owes an artifact holding everything the release says. `best_effort` writes and warns.
     """
     spec_dir = Path(spec_dir)
-    resolved = resolve_opentargets_reference(snapshot)
+    try:
+        resolved = resolve_opentargets_reference(snapshot)
+    except LaneInspectionError as exc:
+        logger.warning("Open Targets snapshot could not be read: %s", exc)
+        return OpenTargetsResult(skipped="unusable_snapshot")
     if resolved is None:
         logger.warning(
             "Open Targets pass skipped: no snapshot is provisioned (set JUST_DNA_OPENTARGETS_CACHE or "

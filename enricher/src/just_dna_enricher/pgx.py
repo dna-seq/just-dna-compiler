@@ -60,6 +60,7 @@ from just_dna_format.spelling import gene_key
 from just_dna_enricher.cpic import CpicClient, CpicError, CpicSnapshotClient, map_function_status
 from just_dna_enricher.cpic_notation import draft_name
 from just_dna_enricher.drafting import DRAFT_PROJECTIONS, drafted_copies_note, drafted_unchanged
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     CPIC_TERMS,
     PHARMVAR_TERMS,
@@ -456,6 +457,9 @@ def enrich_pgx(
             legs[terms.source] = ("no_reference", note)
             return
         if resolved is None:
+            if terms.source in legs:  # The offline reader already recorded an inspection failure.
+                result.skipped_offline.append(legs[terms.source][1])
+                return
             note = (
                 f"{terms.source}: skipped — --offline and no built snapshot. Build one with "
                 f"`just-dna-enricher {terms.source} build`, or point at it with "
@@ -541,7 +545,14 @@ def enrich_pgx(
                     "and is never stored in a module)"
                 )
             return resolved
-        reference = resolve_pharmvar_reference(pharmvar_cache)
+        try:
+            reference = resolve_pharmvar_reference(pharmvar_cache)
+        except LaneInspectionError as exc:
+            result.warnings.append(f"PharmVar snapshot could not be read: {exc}")
+            if offline:
+                legs[PHARMVAR_TERMS.source] = (could_not_ask_reason(exc), f"PharmVar: skipped — {exc}.")
+                return None
+            reference = None
         if reference is not None:
             return PharmVarSnapshotClient(reference), True, "snapshot"
         if offline:
@@ -559,7 +570,14 @@ def enrich_pgx(
     def _resolve_cpic():
         if cpic_client is not None:
             return _injected(cpic_client)
-        reference = resolve_cpic_reference(cpic_cache)
+        try:
+            reference = resolve_cpic_reference(cpic_cache)
+        except LaneInspectionError as exc:
+            result.warnings.append(f"CPIC snapshot could not be read: {exc}")
+            if offline:
+                legs[CPIC_TERMS.source] = (could_not_ask_reason(exc), f"CPIC: skipped — {exc}.")
+                return None
+            reference = None
         if reference is not None:
             return CpicSnapshotClient(reference), True, "snapshot"
         if offline:

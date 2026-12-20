@@ -2470,6 +2470,18 @@ rsIDs get the archive's coordinate, stamped `withdrawn`. The 45,934 whose target
 `withdrawn` with no coordinate. Both then refuse in both modes with the true cause, where today `best_effort` warns of a
 miss. Whether any published module cites one of the 58,823 is unchecked.
 
+**Built (2026-12-20, on the `0.13` branch).** Offline and online enrichment follow final merge
+targets into the unsupported archive when Ensembl places none of them. The authored id keeps
+its key and gains the withdrawal and history release. The report distinguishes a withdrawal of
+the target from a withdrawal of the id asked about. Following RM515, the unchanged compiler
+warns and uses the 12,889 archived placements in both modes and refuses only the 45,934
+unplaced withdrawals in both modes. The offline miss still omits the target that online
+currency records. The 880,396 merges with no evidence in either source remain outside RM506.
+
+The lead's review filled `rsid_current` on the offline `not_found` row too, so both modes name the target. An unplaced withdrawal is refused in both compile modes, as RM515 decided; the lead's brief had asked for a `best_effort` warning there in error, and the build kept the refusal.
+
+**Residuals** none
+
 ## RM507 — after reverse, strict's refusal for a history miss names no history cause
 
 **Severity** low · **Status** open — **a minor, 0.13** (a known issue of 0.11, review round 2's item 4 from
@@ -2508,6 +2520,21 @@ lap against lap. A parquet directory with no manifest still loses the cause, as 
 manifest field is a minor. Rejected: the column in every table (every digest moves at the next recompile, for one sentence), and
 the column only where there is a miss (a parquet's schema would depend on its data).
 
+**Built (2026-12-19, on the `0.13` branch).** The compilation block records the history release, or null for a snapshot-only miss, for each
+carried unplaced rsID answered on the module's build. Reverse restores the rows and strict's
+two diagnoses. All parquets and the Merkle root retain their bytes.
+
+**Residuals** Misses on another build and misses for subjects outside the artifact are excluded.
+A bare directory and an older manifest cannot recover the cause. A history miss retains the release
+only, so the restored source is `reversed`. One entry per rsID collapses repeated miss
+rows, taking the lexically first recorded release when labels differ. The original spelling,
+optional cells and locus ordinals of such sentinels cannot be reconstructed from this map.
+An explicit reverse onto another build omits the miss. A miss without a history release from
+a source other than `cache` supplies neither diagnosis. The RM137 overlay reachability check
+treated only positioned resolution targets as surviving and reported an update to a restored
+miss as unreachable: RM588, built on the `0.13` branch.
+
+
 ## RM509 — five readers still call `LaneResolver.__call__`, so an unreadable lane reads as "no snapshot"
 
 **Severity** low · **Status** open — **a minor, 0.13** (a known issue carried from 0.10 into 0.11: review round
@@ -2530,6 +2557,17 @@ unreadable history lane skips the early currency batch online and, offline with 
 lookup, reading as nobody-asked. The list was already short before 0.12: `assertions.py`, `lookup.py` (three sites),
 `civic_draft.py`, `pubmind_draft.py` and the `clinvar_gkm` read in `orchestration.py` also call `__call__`; the walk
 over every caller is what finds them.
+
+**Built (2026-12-20, on the `0.13` branch).** Calling a `LaneResolver` raises `LaneInspectionError`
+on an inspection failure. The caller walk checks handler order and rejects the former `.inspect`
+spelling. Enrichment withholds unresolved rows and still asks dbSNP history. Checks, drafters,
+hints and commands report the failed path and operating system's reason. Provisioning stops for
+that lane. Existing live routes stay available. `mitomap miss`, which reaches its parents through
+`CacheLane.resolve` and so outside the walk, says a parent it could not inspect apart from one not on
+disk (the lead's review). The PubMind concordance reason, the CIViC skip detail and two CLI summaries
+still lose the reason.
+
+**Residuals** RM589 (the four reports that still word an unreadable snapshot as a missing or present one).
 
 ## RM510 — a local FASTA read whose proxy was rebuilt meanwhile is discarded and pinned unread with a misleading reason
 
@@ -2583,6 +2621,12 @@ The `strict` refusal keeps its `(candidates: …)`: it is never published, and t
 then says the same as lap 1, the other rsIDs being in `rsid_alternates` when the enricher wrote the table. COMPILER.md's
 catalogue sentence (“counts the other rsIDs, showing up to three”) changes with it, and INTEGRATION_0_13 says so.
 
+**Built (2026-12-19, on the `0.13` branch).** Both ambiguous-rsID warnings point to the enricher's `resolution.csv` for the other labels. The warning
+keeps the same wording after reverse, which omits `rsid_alternates`. The strict refusal still gives the
+recorded candidates for an ordinary ambiguous pick.
+
+**Residuals** none. COMPILER.md's “pick among equals” paragraph no longer says a missing second candidate label refuses.
+
 ## RM512 — the ambiguous-rsID check reads `variants.csv` only, while the other resolution subject tables carry rsIDs too
 
 **Severity** low · **Status** open — **a minor, 0.13** (RM502's Residuals, item 2; the pm placed it in the
@@ -2604,6 +2648,12 @@ refused under `strict` from 1.0. `variants.csv` keeps the refusal it has. The co
 by table, which the sentence states. Rejected: refusing in 0.13 as RM501 did for withdrawn rsIDs, which is a precedent for a
 wrong placement and not for a pick among candidates.
 
+**Built (2026-12-19, on the `0.13` branch).** Validation and compilation now report an ambiguous subject cited by positional rows or study proxies.
+One warning names the tables and counts their rows. A positional duplicate label uses the same one-allele
+test as a variant. Other ambiguous picks outside `variants.csv` warn in both modes until the 1.0 strict refusal.
+
+**Residuals** the strict refusal outside `variants.csv` is queued in this file for 1.0 (Principle 3).
+
 ## RM513 — at a mixed-fill mirrored site, the unclaimed genotype's sentence omits the placement verdict and the remedy
 
 **Severity** low · **Status** open — **a minor, 0.13** (RM481's Residuals; left by the review for a separate
@@ -2616,6 +2666,15 @@ authored coordinate row is the remedy.
 
 **Direction.** Decide the wording (the frame is pinned in the compiler warning catalogue, `@warning-text-is-api`), then
 pin the whole sentence in validation and the manifest as RM481's test does.
+
+**Built (2026-12-19, on the `0.13` branch, by the lead).** The wording decided: after the per-genotype list, one
+clause names every genotype still filled on both events (`CT/CT is filled on both because …`), with the reason
+the one-genotype sentence gives for the site's placement verdicts and the same remedy, an authored coordinate row.
+The reasons live in one helper, `_placement_reason`, which the one-genotype sentences now read too, byte for byte
+as before. Pinned whole in validation and the manifest for the unasked case, and by phrase for `same_event`,
+`undecided` and `unplaced` (`test_a_mirrored_indel_genotype_names_one_event.py`; all four red on the old code).
+
+**Residuals** none.
 
 ## RM521 — the optional ClinVar citation readers let a `duckdb` error escape the drafter after `variants.csv` is committed
 
@@ -2631,6 +2690,13 @@ The class is older than 0.12; RM495 adds an instance.
 **Direction.** One snapshot-read boundary that every optional reader goes through, translating the driver's error to
 the lane's could-not-ask arm; a test over every optional reader with a corrupt sidecar.
 
+**Built (2026-12-19, on the `0.13` branch).** The link, role and breadth queries share a read
+boundary that chains DuckDB and OS errors into `ClinVarReferenceUnavailable`. The drafter keeps
+the committed variants and warns once with the file and reason. It writes no studies from a failed
+read. This handles reported read errors and does no integrity scan.
+
+**Residuals** none.
+
 ## RM522 — the ClinVar citations build records the "latest" URL for a VCV XML it read from a local file
 
 **Severity** low · **Status** open — **a minor, 0.13** (0.12 review round 1, class O3; placed by the pm, 2026-12-11) ·
@@ -2643,6 +2709,12 @@ a local `--citations`. The signed-off `clinvar_2026-12-08` upload is not affecte
 pins the bytes.
 
 **Direction.** A URL is recorded only for bytes this build fetched from it; a local file records none (null).
+
+**Built (2026-12-19, on the `0.13` branch).** The citations builder and CLI record each input's
+download URL independently and write null for a local file. Both SHA-256 fields remain available.
+The cache rebuild names the two URLs it downloaded from. No existing snapshot was rewritten.
+
+**Residuals** none.
 
 ## RM523 — the clinical-assertion pass cannot be handed the run's sequence source
 
@@ -2658,6 +2730,13 @@ URI, nor does its command. Offline it therefore asks no right-shifted indel at i
 
 **Widened (the pm, 2026-12-15).** The public `compare_clin_sig` and `verify_clin_sig` take no sequence source either
 (RM518's residual), so they take the same parameter.
+
+**Built (2026-12-19, on the `0.13` branch).** The assertion pass and both public comparisons take
+`sequences=`. The command shares `enrich`'s `--sequence-uri` and reads an indexed FASTA offline.
+Only the lookup moves to the leftmost spelling. The row keeps its coordinate. No implicit sequence
+read was added to standalone comparisons, which still use the recorded spelling by default.
+
+**Residuals** none.
 
 ## RM524 — two hand-kept rosters: the clin_sig miss reasons and the carried warning codes
 
@@ -2688,7 +2767,14 @@ case, every authored value withheld, where the empty `ran` replaced an earlier f
 **Direction.** A `nothing_to_check` skip, as the other checks with no subject write; it moves every such module's
 `verification.json` bytes once, so it belongs in a minor with an INTEGRATION line, never a round fix.
 
-**Residuals** none yet.
+**Built (2026-12-19, on the `0.13` branch).** The requested check reads `effective_clin_sig` on
+the variants in scope. No claim gives `nothing_to_check`, every claim withheld keeps C1's
+`unsupported`, and an answered absence still counts as a run. The merge did not change.
+A re-enrich over unchanged authored bytes keeps even a zero-subject `ran`, so the one-time
+change to the attested facts applies on regeneration or replacement of a different skip.
+
+**Residuals** RM586: an existing zero-subject `ran` over unchanged bytes remains until the attestation
+is rebuilt or the authored bytes move (eleven of the fifteen no-claim reference examples, replayed offline).
 
 ## RM528 — `lookup_variant` reports Ensembl's position for an id where `enrich` writes dbSNP's
 
@@ -2706,6 +2792,19 @@ comparing the two sees two answers to one question.
 **Direction.** One decision object (status, placement, provenance, findings) that `enrich`, `lookup_variant` and
 `check_rsids` all apply, as round 2's mechanism proposed; a test over {up, down, offline} × {enrich, lookup} asserting
 the hint's placement equals the row's.
+
+**Built (2026-12-19, on the `0.13` branch).** The currency batch in `identifiers` holds the
+status, findings and placement evidence. Both placement callers use its choice of loci and
+source. `check_rsids` reads the statuses without fetching reference bases. RM546 superseded
+the offline example above. An Ensembl placement stays on a withdrawn row, and the archive
+supplies alleles on a miss. The hint now follows both paths and uses a newer live dbSNP
+placement when available. The build changes no written row or authored cell.
+
+**Residuals** A standalone hint has no recorded rows to replay or carry forward. It reports
+historical merge targets without placing the rsID through a target, since the choice can
+depend on a prior row and the authored genotype. Allele hosting, the second-witness check,
+the per-subject PAR choice and left alignment stay in enrichment. A bare `chrpos` still has
+no alleles (RM530).
 
 ## RM529 — `check_rsids` in an eutils outage returns the history lane's answers with no sign dbSNP was not asked
 
@@ -2728,6 +2827,13 @@ three-valued: asked, not asked, or no batch at all (`@unreachable-not-absent`). 
 when nothing live was asked. Today that call returns the archive's answers, which are true and which a caller can use;
 a raise would discard them and turn a call that returns into one that raises. The raise when the lane does not cover
 every id stays as it is.
+
+**Built (2026-12-19, on the `0.13` branch).** `RsidStatus.live_asked` records a completed
+live batch as `True`, an outage as `False` and no live batch as `None`. The field leaves the
+warning and its severity intact. Full history coverage still returns every answer, partial
+coverage still raises and `enrich` still records the early failure. No warning code was added.
+
+**Residuals** none
 
 ## RM530 — an empty SPDI writes the dbSNP row with no alleles, and the clin_sig plan calls it coordinate-less
 
@@ -2789,6 +2895,12 @@ artifact, what a reverse would drop and the remedy, as the notice's one text (`N
 `reverse_module` keeps its `Path` and its log line, which calls the same function. Rejected: a keyword that turns
 the return into a report, since one function then has two return types a caller must branch on. 0.13 by tic/tac (a
 decided consumer ask, low severity); a docstring, a COMPILER.md line and a test pinning the text with it.
+
+**Built (2026-12-19, on the `0.13` branch).** Library callers can obtain the finished verification loss notice before reverse, with the destination
+in the remedy. Reverse logs it and returns the path. The query propagates an unreadable manifest.
+
+**Residuals** none.
+
 
 ## RM533 — `clinpgx_draft` skips a three-base deletion ClinPGx spells `del` beside its own reference allele as a lengthless structural allele, and the skip names no rsID
 
@@ -2886,6 +2998,14 @@ alone leaves two loci non-False, as RM449 lets the witnessed spelling decide a m
 the deletion locus; without it nothing is placed; the duplication's rows are never placed on the deletion. RM533's
 carrier rows (spelling C, `A/ATCT` and `A/A`, decided by the pm) wait on this item and on RM537.
 
+**Built (2026-12-16, on the `0.13` branch).** Positional rows that state an allele now use RM449's
+witness when hosting leaves several candidates. A unique remaining locus fills the row after the
+authored-coordinate checks. Validation and compilation count the fills per table and name both
+spellings. Heteroplasmy bands and ambiguous placements keep their existing joinability diagnosis.
+Positional rows keep their authored keys, so there is no expansion for another coordinate row to claim.
+
+**Residuals** none.
+
 ## RM539 — a `variants.csv` variant no `studies.csv` row names compiles with no finding, so an ungrounded variant ships silently
 
 **Severity** medium · **Status** open — **a minor, 0.13**, decided (desk #694's answer, D2, 2026-12-12; placed by the
@@ -2909,13 +3029,37 @@ Tests: a module with every variant named warns nothing; one unnamed variant warn
 position case matches; `strict` passes the module and still prints the warning; the real multimorbidity_aging count
 is computed at test time, never copied.
 
-**Residuals** none yet.
+**Built (2026-12-16, on the `0.13` branch).** Validation and compilation report `variant_without_study`
+once per module in both modes. The denominator counts surviving authored variant keys before genotype expansion.
+A study can name a variant by its rsID or by a matching chromosome, start and reference allele, including
+an injected placement. The message counts module-level citations and incomparable variants separately.
+The existing missing-file and empty-file errors still handle modules with no study rows. The change adds
+no authored field and makes no study mandatory for an individual variant.
+
+RM495's draft warning, which said the compile checks grounding only per table, now points at this one.
+
+**Residuals** RM577 (a resolution key spelled `RS…` places nothing and reverse drops it), RM578 (a placement filed only
+under a study's rsID reaches this check but not the orphan check, the weights' `effect_unit` or reverse), RM579 (a collision error
+comes with a false "no resolution.csv injected"); RM577 and RM578 are each held by a strict expected failure in
+`compiler/tests/test_variant_without_study.py`. Not items: the denominator leaves out a variant the symbolic-allele check drops whole,
+which reverse cannot recover either; the deprecated `ensembl_cache` reference can place what the pre-flight cannot; the just-dna-lite
+`multimorbidity_aging` fixture spells DOIs in its PMID column, which the test corrects in a copy (that repository's to fix).
 
 ## RM541 — nothing tells an operator that a pulled lane's bytes rotted on disk until a read trips on them
 
 **Severity** medium · **Status** open — **a minor, 0.13**, decided (proposed by triage 2026-12-13, from S197; sized by the pm, 2026-12-13) · **Owner** enricher
 (`download`, the `cache` commands) · **Motivating case** S197 in CONSUMER_SUGGESTIONS_HISTORY.md (just-dna-registry,
 2026-12-13; the 2026-12-08 disk fault behind RM505) · *related* RM505, RM445, RM420, RM339
+
+**Built (2026-12-16, on the `0.13` branch).** `cache verify` streams the files a manifest
+attests in the core and selected groups, or checks the recorded pull against the listing of one Hub
+commit after comparing the release digests. The report counts all four answers and names the files
+to restore. `--repair` moves differing files to dated siblings for the existing pull to restore.
+Verification runs only when requested by the operator.
+
+**Residuals** `cache pull` provisions the registered subdirectory of a cache base. If a lane
+override has a different directory name, the repair output identifies the pull destination and the
+override that needs the restored copy. A lane with no pull route needs its own build command.
 
 **What was seen.** A disk returned bit-flipped pages in five `ensembl_variations` core parquets. Their footers and
 sizes were intact, so the lane read as present and current. Measured on `main` 2026-12-13 against the download tests'
@@ -3218,6 +3362,20 @@ If repair 2 is taken, it instead says 11 were asked, with the correction declare
 its count and never reads `nothing_to_check`. A test reads the count off a fixture with a coordinate-keyed row, with
 and without a resolved rsID.
 
+**Built (2026-12-16, on the `0.13` branch).** Both repairs landed. LitVar asks the rsIDs of
+coordinate-keyed rows through the module's own build and overlaid placements. The HFE example
+asks 11 rsIDs with resolution and names one unasked locus without it. The report carries the
+unasked coordinates, and every record that has any states the count and examples in `detail`.
+A wholly unresolved positional module records `unsupported`. The correction uses the existing
+verification record and skip vocabulary.
+
+**Residuals** Both repairs are complete. The format's `ModelTermRow` still lacks an
+`ALLELE_COLUMNS` declaration for consumers of that list. LitVar reads the coordinate term's
+marked allele field and authored ALTs. Adding the declaration belongs to the format tier, a patch filed on `main`.
+One attestation limit also applies here. If only the derived resolution is removed after an
+answered run, the next run reports its skip, and the shared verification merge keeps the
+earlier answered record over the same authored bytes.
+
 ## RM557 — a study line with `population` text and no `ancestry` code compiles silently, so a consumer reading the codes shows the evidence as unplaced
 
 **Severity** medium · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S202; the pm sizes
@@ -3271,6 +3429,14 @@ lines, in both modes, and a module whose lines all carry a code, or carry neithe
 the count off a fixture with all three kinds of line. The uncodable-cohort question is answered in the entry before
 the build.
 
+**Built (2026-12-19, on the `0.13` branch).** `validate` and `compile` issue one actionable
+`population_without_ancestry` warning per affected module in both modes. It counts text-only rows
+out of all `studies.csv` rows, names up to three by variant and citation, and explains when a cohort
+needs no edit. Both cells stay optional. The compiler neither infers codes from text nor warns on
+a code alone, and `strict` still accepts an uncoded study. The release cut records the manifest changes.
+
+**Residuals** none
+
 ## RM558 — an obsolete trait term's `consider` list is dropped, so a record that points the way out reads like one that names nothing
 
 **Severity** low · **Status** open — **a minor, proposed** (proposed by triage 2026-12-15, from S203; the pm sizes it)
@@ -3299,6 +3465,13 @@ ten obsolete hits for one query.
 
 **Done when** the obsolete `MONDO_0034028` status names `MONDO_0021001` as a term to consider, never as its
 replacement. A test reads a recorded OLS4 payload with `consider` and none with it, offline.
+
+**Built (2026-12-20, on the `0.13` branch).** Repair 2: the private `_consider` became the public
+`TraitStatus.consider: list[str]`, filled from `annotation.consider` in the record's order and empty when it
+names none; `replaced_by` is unchanged. The test reads the field off the recorded payloads for `MONDO_0034028`,
+`MONDO_0010582` and `EFO_0001645`, red on the old code. Built by the lead.
+
+**Residuals** none
 
 ## RM559 — `Grch37Client.variants_at` reads a 400 for a place the service lacks as "nothing there", so a wrong contig reads as a confident absence
 
@@ -3340,6 +3513,14 @@ the error text in `place_unknown`, so it has to keep that text in the store. Tes
 
 **Done when** `recover_rsid` on `chrM:3243` and `2:999999999` no longer says dbSNP records nothing there, and
 `1:122000000` still does. A test runs both through a fake transport with the service's real 400 bodies.
+
+**Built (2026-12-16, on the `0.13` branch).** Repair 2 adds `place_unknown` and the sequence service's
+error text. A companion store key preserves the words across runs. A 0.12 store still identifies a
+missing place from its sequence answer. `starting_here` reports exact-start allele misses beside any
+candidates, and the lookup warns on a missing place. The CLI exposes both fields in JSON. The build
+adds no authored data and makes no new request to interpret a kept answer.
+
+**Residuals** none.
 
 ## RM560 — after one edited cell on a drafted table, a cross-check counts every row still as drafted as an independent comparison
 
@@ -3490,6 +3671,16 @@ problem; it is not in this item.
 **Done when** an enrich run over a spec whose calls file carries a row of an authority no pass consults warns once,
 naming the authority and the count, and a run over a calls file the pass wrote itself says nothing new. A test runs
 both offline.
+
+**Built (2026-12-16, on the `0.13` branch).** At commit, `enrich` compares the recorded call keys
+with the calls it writes, including the groups a scoped run keeps. One warning counts dropped rows
+by unconsulted authority, gives the total number of affected subjects with bounded examples, and
+directs the author to an `overrides.csv` row against `clin_sig_concordance.csv`. The pinned phrase
+`dropped calls from unconsulted authorities` identifies an enricher log line. The manifest carries
+no such finding, so the build adds no member to `VALID_WARNING_CODES`. Detecting hand edits to cells
+of the parent concordance table remains outside this item.
+
+**Residuals** none.
 
 ## RM566 — `enrich_expression` fetches and holds a whole interval before it tests the row cap, so a run it will refuse costs the full query
 
@@ -3804,7 +3995,14 @@ reach a caller only inside `warnings`. The CIViC, PubMind, MITOMAP and STRchive 
 **Sized (the pm, 2026-12-16): a minor, 0.13, as proposed, with the three distinctions above.** It is a fix, since the result
 lacks what its sibling drafters carry. The field is additive on a result model, which needs a minor.
 
-**Residuals** none yet.
+**Built (2026-12-19, on the `0.13` branch).** The draft result exposes all `CLINVAR_WITHHELD_REASONS`
+in `withheld` after a successful read. A build without roles leaves the method count unknown.
+A missing or unreadable table gives no counts. `unjudged_links` counts links of unknown role
+before the cap and PMID checks. The result changes neither the ranking nor the rows drafted.
+
+**Residuals** RM585: the unjudged warning still says its links were drafted when the cap or the PMID
+check dropped some. (The build left a readable table with no matching links warning that the table was
+missing; the lead's review fixed that in the same merge, and `test_empty_or_unusable_citations_explain_the_study_gap` pins it.)
 
 ## RM576 — a lengthless structural allele in `model_terms.csv` passes both modes unreported, since the model declares no allele column
 
@@ -4200,6 +4398,16 @@ blocks on it: a minor's INTEGRATION note is where they read the new words, and t
 open, so placing it there costs no wait (package patches wait on 0.12.0's publish anyway). Candidate 1 stays refused, as the
 entry says.
 
+**Built (2026-12-20, on the `0.13` branch).** Candidates 2 and 3. Both callers use one helper for
+the reasons a table was absent or skipped. The strict refusal groups unplaced rows by cause, keeps the
+snapshot and history words, and explains the choice to publish unplaced rows. A missing key keeps the
+same diagnosis after reverse. The deprecated reference is compile-only. Both public commands return
+the pre-flight's locus refusals and the aggregate pointing to them, before the compile's later defensive
+return can run. No trace row, new status or change to the resolution or publication rules.
+
+**Residuals** RM590 (distinguish a header-only `resolution.csv` from a missing file in the separate
+`resolution_not_injected` warning, which still says “No resolution.csv” for both).
+
 ## RM585 — the ClinVar draft's "kept unjudged" warning says the links were drafted, counted before the cap and the PMID check drop some
 
 **Severity** low · **Status** open — **a patch, decided** (the lead, 2026-12-19, a residual of RM575's build; sized by the pm 2026-12-20) · **Owner** enricher · *related* RM575, RM495
@@ -4240,6 +4448,16 @@ subjects and findings are both zero; it never replaces a `ran` that holds a find
 record's, not one check's: a zero-subject `ran` holds nothing a skip could erase, whichever check wrote it. In 0.13 with RM527
 so `verification.json` moves once, under one INTEGRATION line. Leaving it was the alternative: eleven of fifteen reference
 examples would keep the tautology zero until their bytes moved.
+
+**Built (2026-12-20, on the `0.13` branch).** The format tier's `merge_records` now accepts
+`nothing_to_check` over a run with zero subjects and zero findings for every check. Other skips
+still preserve the run over unchanged authored bytes (RM72). Moved bytes still take only the
+fresh records (RM423). No check or record shape changed. In offline replays of the same 24
+reference modules before and after the change, only `clinical_significance` moved, on the
+eleven remaining no-claim modules. All fifteen now record the skip. The tracked examples
+retain their original attestations.
+
+**Residuals** none.
 
 ## RM587 — formalize Hart et al. 2013's eight-SNP rule-based predictor as a module, in place of the HIrisPlex-S skin model
 
@@ -4297,6 +4515,14 @@ with the override above: no unreachable warning on either lap, and the laps' war
 
 **Done when** an update override on a carried miss publishes no `overlay_update_target_unreachable` on either lap, a miss on another
 build still does, and both laps' warnings are equal.
+
+**Built (2026-12-19, on the `0.13` branch, by the lead).** `resolution_target_survives` takes the studies and the module's build and
+counts as surviving every rsID `_resolution_misses` carries, over the module's locus identities and its studies' proxies; both
+callers of `_classify_deferred_overlay_updates` pass the build. Tests in `compiler/tests/test_history_miss_round_trip.py`: a history miss
+reachable on both laps with equal warnings, and in `validate_spec`; a miss on another build still unreachable; a proxy miss reachable
+(red when the proxy half is removed). The first was red on the old code.
+
+**Residuals** none.
 
 ## RM589 — four reports still word an unreadable snapshot as a missing or present one
 
@@ -4563,6 +4789,15 @@ message embeds a count, so it runs once, after the fill, and the pre-flight's co
 Candidate (2) is refused: it reads a convention off a name, which TABLES.md's `*1` exemption declines to do. RM595's
 candidate 3 feeds it on new drafts; RM596 is what reaches modules drafted before RM595. A site RM593 leaves null still
 hides a collision, and RM593's finding is what names that site.
+
+**Built (2026-12-20, on the `0.13` branch).** Both concordance legs, the CIViC
+`published_refutation` detail, `assertions` and the `enrich` clinical-significance summary
+now give the failed path and the operating system's reason. ClinVar's leg and `assertions`
+also distinguish an absent snapshot from one that would not answer. No state, skip key
+or query changed. The separate CIViC comparison log still sees only a missing reference.
+
+**Residuals** RM591 (the CIViC refutation check's info log still says “no snapshot provisioned
+this run” after a failed inspection).
 
 # Not format scope
 

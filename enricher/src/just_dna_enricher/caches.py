@@ -98,7 +98,6 @@ from just_dna_enricher.download import (
 from just_dna_enricher.ipd_imgt_hla_snapshot import payload_problem
 from just_dna_enricher.lane_io import (
     LaneInspectionError,
-    LaneResolver,
     entries,
     file_mode,
     inspecting,
@@ -415,7 +414,7 @@ class CacheLane:
     @property
     def inspect(self) -> Callable[..., Path | None]:
         """Resolve for a cache judgement that must report a filesystem error to its caller."""
-        return self.resolve.inspect if isinstance(self.resolve, LaneResolver) else self.resolve
+        return self.resolve
 
 
 # ── the adapters ────────────────────────────────────────────────────────────────────────────────
@@ -485,7 +484,13 @@ def _rebuild_clinvar(request: RebuildRequest) -> RebuildOutcome:
         xml, xml_sha = clinvar_build.download_vcv_xml(request.out_dir / clinvar_build.VCV_XML_FILENAME)
         step = "citations and VCV XML downloaded, but the citations table did not build"
         citations = clinvar_build.build_citations(
-            citations_txt, request.out_dir, source_sha256=citations_sha, vcv_xml=xml, vcv_xml_sha256=xml_sha
+            citations_txt,
+            request.out_dir,
+            source_url=clinvar_build.DEFAULT_CITATIONS_URL,
+            source_sha256=citations_sha,
+            vcv_xml=xml,
+            vcv_xml_url=clinvar_build.DEFAULT_VCV_XML_URL,
+            vcv_xml_sha256=xml_sha,
         )
     except (clinvar_build.ClinVarBuildError, FileNotFoundError, ImportError, OSError) as exc:
         return RebuildOutcome(

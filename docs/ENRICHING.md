@@ -323,7 +323,7 @@ drafts 443 study rows and reports what it left out and which variants now have n
   warning: 304 method-only citation link(s) left out of this studies.csv draft, covering 5 distinct PMID(s) (25741868, 26467025, 28492532, 33116287, 40093400). ClinVar's VCV XML marks each as a submitter's assertion method (a classification framework), not evidence about the variant.
   warning: 1 citation link(s) kept unjudged: the citations table gives them no assertion-method role, so they were ranked and drafted as before RM495.
   …
-  warning: 3 panel variant(s) have no studies.csv row. For the citation links in this snapshot, every link is method-only: 3 (rs2133588176 GGT>G, rs35395625 AG>A, rs63750320 TTC>T). Find a paper or drop the variant. Grounding is checked per table at compile time, so a missing study for an individual variant is not reported there.
+  warning: 3 panel variant(s) have no studies.csv row. For the citation links in this snapshot, every link is method-only: 3 (rs2133588176 GGT>G, rs35395625 AG>A, rs63750320 TTC>T). Find a paper or drop the variant. The compile warns about every variant of the module that still has no study (variant_without_study).
 ```
 
 A study you add by hand clears a variant from that last report on the next run. A re-draft never removes a row

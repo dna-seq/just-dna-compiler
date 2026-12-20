@@ -84,6 +84,7 @@ from just_dna_enricher.clinvar_draft import (
 )
 from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
 from just_dna_enricher.enrich import source_build_mismatch
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     PUBMIND_TERMS,
 )
@@ -481,7 +482,10 @@ def draft_gene_panel_from_pubmind(
     if pubmind_snapshot is not None:
         reference = Path(pubmind_snapshot)
     else:
-        resolved = resolve_pubmind_reference()
+        try:
+            resolved = resolve_pubmind_reference()
+        except LaneInspectionError as exc:
+            raise PubMindDraftError(f"PubMind snapshot could not be read: {exc}") from exc
         if resolved is None:
             raise PubMindDraftError(
                 "no PubMind snapshot found. It is operator-built and never published — the "

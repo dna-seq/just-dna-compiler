@@ -60,6 +60,7 @@ from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG
 from just_dna_enricher.clinvar import (
     ClinVarReferenceError,
     _citation_breadth,
+    _reading_citations,
     assertion_method_for,
     citations_for,
     clinvar_dataset_label,
@@ -69,12 +70,13 @@ from just_dna_enricher.clinvar_gkm import bare_digest
 from just_dna_enricher.download import ensure_clinvar_snapshot
 from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
 from just_dna_enricher.enrich.build_declaration import build_mismatch, read_draft_spec
+from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     CLINVAR_TERMS,
     check_declared_use,
     effective_declared_use,
 )
-from just_dna_enricher.locations import CITATIONS_DIRNAME, resolve_clinvar_reference
+from just_dna_enricher.locations import resolve_clinvar_reference
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -93,6 +95,14 @@ DEFAULT_CLIN_SIG: frozenset[str] = frozenset({"pathogenic", "likely_pathogenic"}
 CLINVAR_GENOME_BUILD = "GRCh38"
 
 
+#: Citation links excluded from the draft. An unknown role leaves a link eligible (RM575).
+CLINVAR_WITHHELD_REASONS: tuple[str, ...] = (
+    "assertion_method_only",
+    "over_max_citations",
+    "not_a_pmid",
+)
+
+
 @dataclass
 class ClinVarDraftResult:
     """What a panel draft did."""
@@ -101,6 +111,10 @@ class ClinVarDraftResult:
     warnings: list[str] = field(default_factory=list)
     skipped: bool = False
     panel_provenance: PanelProvenance | None = None
+    #: Empty when the table was not consulted successfully. A role-blind build cannot measure methods.
+    withheld: dict[str, int | None] = field(default_factory=dict)
+    #: Links kept at the role filter, before ranking and PMID validation, as in the warning.
+    unjudged_links: int | None = None
 
     @property
     def added(self) -> int:
@@ -744,8 +758,8 @@ def _report_missing_studies(
         )
         warnings.append(
             f"{len(missing)} panel variant(s) have no studies.csv row. For the citation links in this snapshot, {groups}. "
-            "Find a paper or drop the variant. Grounding is checked per table at compile time, "
-            "so a missing study for an individual variant is not reported there."
+            "Find a paper or drop the variant. The compile warns about every variant of the module that "
+            "still has no study (variant_without_study)."
         )
 
 
@@ -763,15 +777,20 @@ def _resolve_snapshot(snapshot: Path | None, *, offline: bool, download: bool) -
     if snapshot is not None:
         return Path(snapshot), []
     warnings: list[str] = []
-    reference = resolve_clinvar_reference()
-    if reference is None and not offline and download:
-        try:
-            reference = ensure_clinvar_snapshot()
-        except Exception as exc:
-            warnings.append(
-                f"could not provision the published ClinVar snapshot ({exc}); pass --snapshot with a "
-                f"locally built one, or build it with `just-dna-enricher clinvar build`."
-            )
+    try:
+        reference = resolve_clinvar_reference()
+        if reference is None and not offline and download:
+            try:
+                reference = ensure_clinvar_snapshot()
+            except LaneInspectionError:
+                raise
+            except Exception as exc:
+                warnings.append(
+                    f"could not provision the published ClinVar snapshot ({exc}); pass --snapshot with a "
+                    f"locally built one, or build it with `just-dna-enricher clinvar build`."
+                )
+    except LaneInspectionError as exc:
+        raise ClinVarDraftError(f"ClinVar snapshot could not be read: {exc}") from exc
     if reference is None:
         # Name the switch that actually stopped it, or none. `--offline` and `--no-download` both
         # close this path and the older message named only the first, so an author who passed the
@@ -1057,19 +1076,27 @@ def draft_gene_panel(
     # Grounding evidence, from ClinVar's own literature links. Without this a drafted panel could not
     # compile at all — `studies.csv` is mandatory and the VCF carries no PMIDs — so the provider
     # produced a module that needed evidence nobody could supply. Build it with `clinvar citations`.
+    citation_withheld: dict[str, int | None] = {}
+    unjudged_links: int | None = None
+    links: dict[str, list[str]] | None
     variation_ids = [str(r.get("variation_id") or "") for r in records]
     try:
         links = citations_for(reference, variation_ids)
         roles = assertion_method_for(reference, variation_ids)
         breadth = _citation_breadth(reference, {pmid for pmids in links.values() for pmid in pmids})
+        if not links:
+            # A successful query with no matching links still measures the selection.
+            with _reading_citations(reference) as table:
+                if table is None:
+                    links = None
     except ClinVarReferenceError as exc:
         links = None
         warnings.append(
             f"Could not read the ClinVar citations table ({exc}), so no studies.csv rows were drafted. "
-            "Restore read access to the table and rerun the draft."
+            "The citation lookup counts as not asked. Restore read access to the table and rerun the draft."
         )
     else:
-        if not links:
+        if links is None:
             warnings.append(
                 "no citations table in the snapshot, so no studies.csv rows were drafted — grounding "
                 "evidence is mandatory, so add it by hand, or run `just-dna-enricher clinvar citations` "
@@ -1084,20 +1111,23 @@ def draft_gene_panel(
                 f"{len(pmids)} distinct PMID(s) ({examples(pmids)}). ClinVar's VCV XML marks each as a "
                 "submitter's assertion method (a classification framework), not evidence about the variant."
             )
+        release = read_release(reference)
+        # The block `clinvar citations` writes (clinvar_build's `begin_block_write(..., "citations")`).
+        # No record at all withholds the advice; a record without the block is a citations build
+        # that predates the XML, or none. An XML build may leave this entire selection unanswered.
+        block = release_block(release, "citations")
+        digest = block.get("vcv_xml_sha256") if isinstance(block, dict) else None
+        used_xml = isinstance(digest, str) and bool(digest.strip())
+        has_roles = any(role is not None for group in roles.values() for role in group.values())
+        counts = (draft.method_only_count if used_xml or has_roles else None, draft.dropped, draft.unusable)
+        citation_withheld = dict(zip(CLINVAR_WITHHELD_REASONS, counts, strict=True))
+        unjudged_links = draft.unjudged
         if draft.unjudged:
-            release = read_release(reference)
             provenance = ""
-            # The block `clinvar citations` writes (clinvar_build's `begin_block_write(..., "citations")`).
-            # No record at all withholds the advice; a record without the block is a citations build
-            # that predates the XML, or none.
-            block = release_block(release, "citations")
             if release is not None and (block is None or isinstance(block, dict)):
-                digest = (block or {}).get("vcv_xml_sha256")
-                if isinstance(digest, str) and digest.strip():
+                if used_xml:
                     provenance = " The VCV XML left these citation links without a role."
-                elif digest is None and all(
-                    role is None for group in roles.values() for role in group.values()
-                ):
+                elif digest is None and not has_roles:
                     provenance = (
                         " For this selection the table carries no assertion-method roles. Rebuild with "
                         "`just-dna-enricher clinvar citations --vcv-xml PATH` or `--download-vcv-xml`."
@@ -1146,10 +1176,9 @@ def draft_gene_panel(
         # An absent table is nobody-asked, not "ClinVar links no PMID": the warning above already says
         # the table is missing, and naming every variant under the no-PMID reason would be a claim
         # about ClinVar made from a file that is not on disk (`@unreachable-not-absent`).
-        if (Path(reference) / CITATIONS_DIRNAME / "citations.parquet").is_file():
-            _report_missing_studies(
-                spec_dir / "studies.csv", projected_studies, held, links, draft.method_only, warnings
-            )
+        _report_missing_studies(
+            spec_dir / "studies.csv", projected_studies, held, links, draft.method_only, warnings
+        )
     warnings.extend(_refusal_summary(report.invalid))
 
     # ── What is still open, scoped to the FILE rather than to this run (RM71) ────────────────────
@@ -1264,4 +1293,10 @@ def draft_gene_panel(
         if outcome.status == "added"
     )
     _record_unmatched(panel, report.path, projected if dry_run else (), warnings)
-    return ClinVarDraftResult(reports=reports, warnings=warnings, panel_provenance=panel)
+    return ClinVarDraftResult(
+        reports=reports,
+        warnings=warnings,
+        panel_provenance=panel,
+        withheld=citation_withheld,
+        unjudged_links=unjudged_links,
+    )

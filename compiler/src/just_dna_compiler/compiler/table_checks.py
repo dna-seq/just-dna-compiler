@@ -10,15 +10,24 @@ from typing import Any
 from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import MeasureBinRow, format_group_key, validate_bins
 from just_dna_format.findings import CodedWarning, restate
-from just_dna_format.keys import row_key
+from just_dna_format.keys import key_rsid, key_variant, row_key
 from just_dna_format.layout import DERIVED_SUBDIR, VERIFICATION_JSON, sidecar_spellings
 from just_dna_format.pgx import is_hla_gene
-from just_dna_format.spec import StudyRow, citation_key, cited_as
+from just_dna_format.resolution import ResolutionRow
+from just_dna_format.spec import StudyRow, VariantRow, citation_key, cited_as
 from just_dna_format.spelling import gene_key
 from just_dna_format.vocab import EFFECT_MEASURE_NULLS, RECOMMENDED_PHENOTYPE_CLASSES
 from pydantic import BaseModel
 
-from just_dna_compiler.compiler.subjects import MODULE_LOCUS_TABLES, VARIANTS_CSV, ModuleSubjects
+from just_dna_compiler.compiler.subjects import (
+    MODULE_LOCUS_TABLES,
+    VARIANTS_CSV,
+    ModuleSubjects,
+    ResolutionTable,
+    _placement_rows,
+    identity_placements,
+    row_positions,
+)
 from just_dna_compiler.compiler.tables import (
     _DERIVED_FILES,
     _FACT_TABLES,
@@ -29,6 +38,7 @@ from just_dna_compiler.compiler.tables import (
     key_is_canonical,
     same_row,
 )
+from just_dna_compiler.resolution import _locus_label, _rsid_supplier
 
 #: The reference star allele by CYP naming, exempt from the used-but-not-defined warning for every
 #: gene. It carries none of a gene's variants, so an author usually lists no rows for it — but a module
@@ -306,6 +316,92 @@ def _examples(groups: list[str], limit: int = 3) -> str:
     return f"e.g. {shown}" + (f" (+{extra} more)" if extra > 0 else "")
 
 
+def _study_handles(
+    row: VariantRow | StudyRow, resolution: ResolutionTable | None, genome_build: str
+) -> tuple[str | None, frozenset[str]]:
+    """Identifiers this row states or the active placement supplies, on either side of the join."""
+    rsid = row.rsid
+    if rsid is None:
+        supplier = _rsid_supplier(_placement_rows(row, resolution, genome_build))
+        if supplier is not None:
+            rsid = supplier.rsid
+    # An rsID-only authored subject can be named at any of its placements. A row already
+    # at a position gets only the spellings row_positions can attribute to that one place.
+    positions = (
+        identity_placements(row, resolution, genome_build)
+        if row.start is None
+        else row_positions(row, resolution, genome_build)
+    )
+    return key_rsid(rsid) if rsid else None, positions
+
+
+def _check_variant_without_study(
+    variants: list[VariantRow], studies: list[StudyRow], resolution: ResolutionTable | None, genome_build: str
+) -> list[str]:
+    """Count distinct authored variant keys that every locus-specific study can be ruled out for."""
+    if not variants or not studies:
+        return []
+    if resolution and any(key != key_variant(key) for key in resolution):
+        canonical: dict[str, list[ResolutionRow]] = defaultdict(list)
+        for key, loci in resolution.items():
+            canonical[key_variant(key)].extend(loci)
+        resolution = canonical
+    study_rsids: set[str] = set()
+    study_positions: set[str] = set()
+    # A nonmatch is conclusive only if the variant could be compared with *each* study.
+    # Remember which kinds of handle each study supplies. The union of those kinds over
+    # the whole file would hide an incomparable row beside a comparable nonmatch.
+    study_shapes: set[tuple[bool, bool]] = set()
+    citations = 0
+    for study in studies:
+        if study.variant_key is None:
+            citations += 1
+            continue
+        rsid, positions = _study_handles(study, resolution, genome_build)
+        if rsid:
+            study_rsids.add(rsid)
+        study_positions.update(positions)
+        study_shapes.add((rsid is not None, bool(positions)))
+
+    # Two genotype rows of an authored variant can state different handles. Pool them before
+    # deciding absence, so a study naming either row grounds the variant in either row order.
+    grouped: dict[str, list[VariantRow]] = defaultdict(list)
+    for variant in variants:
+        if variant.variant_key is not None:
+            grouped[key_variant(variant.variant_key)].append(variant)
+
+    missing: list[str] = []
+    unknown = 0
+    for rows in grouped.values():
+        ids: set[str] = set()
+        places: set[str] = set()
+        for row in rows:
+            rsid, positions = _study_handles(row, resolution, genome_build)
+            if rsid:
+                ids.add(rsid)
+            places.update(positions)
+        if not ids.isdisjoint(study_rsids) or not places.isdisjoint(study_positions):
+            continue
+        if any(not ((ids and by_id) or (places and by_place)) for by_id, by_place in study_shapes):
+            unknown += 1
+        else:
+            missing.append(rows[0].rsid or _locus_label(rows[0]))
+    if not missing:
+        return []
+    detail = f" {citations} module-level citation(s) name no variant." if citations else ""
+    if unknown:
+        detail += f" {unknown} could not be compared with every study."
+    # Warning even under strict: refusing would invalidate modules strict already accepts (P3).
+    return [
+        CodedWarning(
+            "variant_without_study",
+            f"{len(missing)} of {len(grouped)} variants have no studies.csv row naming them "
+            f"by rsID or chrom:start:ref ({_examples(sorted(missing))}).{detail} "
+            "Find a paper or drop the variant.",
+        )
+    ]
+
+
 def _cross_validate_studies(studies: list[StudyRow], subjects: ModuleSubjects) -> tuple[list[str], list[str]]:
     """Validate study rows against the variants the module carries. Returns (errors, warnings).
 
@@ -480,6 +576,26 @@ def _check_phenotype_classes(studies: list[StudyRow]) -> list[str]:
             f"studies.csv phenotype_class outside the recommended set: {named} — the set is open, so the "
             f"rows stand; check each is not a second spelling of a recommended class "
             f"({', '.join(sorted(RECOMMENDED_PHENOTYPE_CLASSES))})",
+        )
+    ]
+
+
+def _check_population_without_ancestry(studies: list[StudyRow]) -> list[str]:
+    """Count uncoded study lines in authored order without inferring ancestry from prose (RM557)."""
+    missing = [
+        f"{row.variant_key or 'module'} (PMID {cited_as(row.pmid, row.doi)})"
+        for row in studies
+        if row.population is not None and row.population.strip() and not row.ancestry
+    ]
+    if not missing:
+        return []
+    return [
+        CodedWarning(
+            "population_without_ancestry",
+            f"{len(missing)} of {len(studies)} studies.csv rows state population without ancestry "
+            f"({_examples(missing)}). Fill ancestry with the 1000 Genomes superpopulation codes the "
+            "paper states. Several codes are allowed, and population keeps the text a code cannot say. "
+            "A cohort no superpopulation covers stays uncoded by design and needs no edit.",
         )
     ]
 

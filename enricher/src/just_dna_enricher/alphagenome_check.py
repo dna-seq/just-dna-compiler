@@ -49,7 +49,7 @@ from just_dna_enricher.alphagenome_avi_build import (
     to_long,
 )
 from just_dna_enricher.atlas_protos import ATLAS_IMPORT_FAILURES, client_absence
-from just_dna_enricher.lane_io import parquet_files, readable_file
+from just_dna_enricher.lane_io import LaneInspectionError, parquet_files, readable_file
 from just_dna_enricher.licensing import ALPHAGENOME_AVI_TERMS
 from just_dna_enricher.locations import (
     SNAPSHOT_DATA_DIRNAME,
@@ -438,20 +438,26 @@ def check_variant_impact(
         return result
 
     if reference is None:
-        reference = resolve_alphagenome_avi_reference()
+        try:
+            reference = resolve_alphagenome_avi_reference()
+        except LaneInspectionError as exc:
+            skip = could_not_ask_reason(exc)
+            note = f"AVI snapshot could not be read: {exc}"
+        else:
+            skip = "no_reference"
+            note = (
+                "AlphaGenome variant-impact check skipped: no AVI snapshot is provisioned. Build one "
+                "with `just-dna-enricher alphagenome build --input <the artifact you downloaded>`; it "
+                "is never fetched, because the source is behind an eligibility gate."
+            )
     if reference is None:
-        note = (
-            "AlphaGenome variant-impact check skipped: no AVI snapshot is provisioned. Build one "
-            "with `just-dna-enricher alphagenome build --input <the artifact you downloaded>`; it "
-            "is never fetched, because the source is behind an eligibility gate."
-        )
         result.warnings.append(note)
         logger.warning("%s", note)
         return _attest(
             result,
             spec_dir,
             write=write,
-            record=skipped(CHECK, "no_reference", detail=note, source=SOURCE_NAME),
+            record=skipped(CHECK, skip, detail=note, source=SOURCE_NAME),
         )
 
     local = read_local_scores(reference, variants)
