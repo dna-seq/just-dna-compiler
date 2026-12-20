@@ -29,12 +29,14 @@ from functools import cached_property
 from typing import Any
 
 from just_dna_format.base import DEFAULT_GENOME_BUILD
+from just_dna_format.keys import key_rsid, key_variant
 from just_dna_format.resolution import ResolutionRow
+from just_dna_format.spec import StudyRow, VariantRow
 from just_dna_format.spelling import gene_key
 from just_dna_format.vocab import MULTI_SEP
 
 from just_dna_compiler.compiler.tables import _TABLE_KINDS, study_coordinate_key
-from just_dna_compiler.resolution import names_locus, usable_loci
+from just_dna_compiler.resolution import _rsid_supplier, names_locus, usable_loci
 
 #: The injected `resolution.csv`, keyed by `variant_key` as every compile path holds it.
 ResolutionTable = Mapping[str, Sequence[ResolutionRow]]
@@ -98,6 +100,10 @@ class ModuleSubjects:
     #: The positions taken from `resolution.csv` (`identity_placements` over every locus row), each
     #: also in `positions`: kept apart so a test can compare them with the table as an equality.
     resolved_positions: frozenset[str] = frozenset()
+    # A study can use a supplied rsID, but only positions attributable to a row. Keep these
+    # separate from the union for fact checks and the authored identities for resolution orphans.
+    _study_rsids: frozenset[str] = frozenset()
+    _study_positions: frozenset[str] = frozenset()
 
     @cached_property
     def gene_symbols(self) -> tuple[str, ...]:
@@ -149,7 +155,7 @@ def _placement_rows(row: Any, resolution: ResolutionTable | None, genome_build: 
         if identity:
             out.extend(
                 locus
-                for locus in usable_loci(resolution.get(identity), genome_build)
+                for locus in usable_loci(resolution.get(key_variant(identity)), genome_build)
                 if locus.start is not None
             )
     return out
@@ -164,10 +170,12 @@ def identity_placements(row: Any, resolution: ResolutionTable | None, genome_bui
     `usable_loci`, the predicate both fills use. Empty with no table and on a non-GRCh38 module, where
     the fills decline to join (RM15), so a caller passes `None` under `--no-resolve`.
     """
+    return _positions(_placement_rows(row, resolution, genome_build))
+
+
+def _positions(placed: list[ResolutionRow]) -> frozenset[str]:
     return frozenset(
-        key
-        for locus in _placement_rows(row, resolution, genome_build)
-        if (key := position_key(locus.chrom, locus.start, locus.ref)) is not None
+        key for locus in placed if (key := position_key(locus.chrom, locus.start, locus.ref)) is not None
     )
 
 
@@ -184,19 +192,101 @@ def row_positions(row: Any, resolution: ResolutionTable | None, genome_build: st
       the house algebra withholds rather than hand it all of them. `module_subjects` still takes the
       union, because "does the module sit here" asks about the module, not about one row.
     """
+    return _attributed_positions(row, _placement_rows(row, resolution, genome_build))
+
+
+def _attributed_positions(row: object, placed: list[ResolutionRow]) -> frozenset[str]:
     own = _own_position(row)
-    placed = _placement_rows(row, resolution, genome_build)
     chrom, start, ref = getattr(row, "chrom", None), getattr(row, "start", None), getattr(row, "ref", None)
     if any(
         locus.chrom == chrom and locus.start == start and (ref is None or locus.ref == ref)
         for locus in placed
     ):
         return frozenset({own}) if own is not None else frozenset()
-    others = {
-        key for locus in placed if (key := position_key(locus.chrom, locus.start, locus.ref)) is not None
-    }
+    others = _positions(placed)
     mine = {own} if own is not None else set()
     return frozenset(mine | others) if len(others) == 1 else frozenset(mine)
+
+
+def _study_handles(row: object, placed: list[ResolutionRow]) -> tuple[str | None, frozenset[str]]:
+    """Identifiers this row states or the active placement supplies, on either side of the join."""
+    rsid = getattr(row, "rsid", None)
+    if rsid is None:
+        supplier = _rsid_supplier(placed)
+        if supplier is not None:
+            rsid = supplier.rsid
+    # An rsID-only authored subject can be named at any of its placements. A row already
+    # at a position gets only the spellings row_positions can attribute to that one place.
+    positions = (
+        _positions(placed) if getattr(row, "start", None) is None else _attributed_positions(row, placed)
+    )
+    return key_rsid(rsid) if rsid else None, positions
+
+
+class _StudyIndex:
+    """The module's study rows, indexed once by the two identifiers a study can name a variant by.
+
+    "Supporting" is the orphan check's rule — the same rsid, or the same `chrom:start:ref`
+    (`tables.study_coordinate_key`, shared with `_cross_validate_studies`). Frozen-key equality would
+    contribute nothing for an rsid-authored study of a coordinate-keyed variant, and silently, since a
+    locus with no supporting rows reads as unknown. Built once per compile, so a module with thousands
+    of genotype rows and study rows costs a lookup per handle (usually two per weights row),
+    never a scan. Both sides use the active placements, including a study lead placed by rsID.
+    """
+
+    def __init__(
+        self,
+        studies: list[StudyRow],
+        resolution: ResolutionTable | None = None,
+        genome_build: str = DEFAULT_GENOME_BUILD,
+    ) -> None:
+        self.studies = studies
+        self.resolution = resolution
+        self.genome_build = genome_build
+        self.by_rsid: dict[str, list[int]] = {}
+        self.by_coord: dict[str, list[int]] = {}
+        self.placement_keys: set[str] = set()
+        self.citations = 0
+        # A nonmatch is conclusive only if the variant could be compared with *each* study.
+        # The union of kinds over the file would hide an incomparable row beside a comparable one.
+        self.shapes: set[tuple[bool, bool]] = set()
+        for i, study in enumerate(studies):
+            if study.variant_key is None:
+                self.citations += 1
+                continue
+            placed = _placement_rows(study, resolution, genome_build)
+            # Even a nonmatch can depend on these rows. The orphan check counts a lead
+            # that used a placement separately from the study's proxy (RM331).
+            self.placement_keys.update(locus.variant_key for locus in placed)
+            rsid, positions = _study_handles(study, placed)
+            self.shapes.add((rsid is not None, bool(positions)))
+            if rsid:
+                self.by_rsid.setdefault(rsid, []).append(i)
+            for coord in positions:
+                self.by_coord.setdefault(coord, []).append(i)
+
+    def handles(self, row: VariantRow) -> tuple[str | None, frozenset[str]]:
+        """The same handles on an authored variant or one of its expanded rows."""
+        return _study_handles(row, _placement_rows(row, self.resolution, self.genome_build))
+
+    def matches(self, ids: Iterable[str], positions: Iterable[str]) -> set[int]:
+        """Studies sharing any identifier with a row, an authored key or the entire locus roster."""
+        hits = {i for rsid in ids for i in self.by_rsid.get(rsid, ())}
+        for coord in positions:
+            hits.update(self.by_coord.get(coord, ()))
+        return hits
+
+    def supporting(self, variant: VariantRow) -> list[StudyRow]:
+        """`variant`'s supporting study rows, in authored order (which keeps every derivation stable).
+
+        `variant` is the post-resolution row, so a coordinate the enricher filled matches a coordinate-
+        authored study too. And every spelling the variant sits at (`subjects.row_positions`, RM362
+        2026-11-04): a study at the injected table's spelling of an rsID authored beside another
+        spelling is about the same place, as the orphan check already says.
+        """
+        rsid, positions = self.handles(variant)
+        hits = self.matches([rsid] if rsid else [], positions)
+        return [self.studies[i] for i in sorted(hits)]
 
 
 def module_subjects(
@@ -228,6 +318,8 @@ def module_subjects(
     identities: set[str] = set()
     placed: set[str] = set()
     resolved: set[str] = set()
+    study_rsids: set[str] = set()
+    study_positions: set[str] = set()
     for table, rows in rows_by_table.items():
         if table in MODULE_GENE_TABLES:
             for row in rows:
@@ -242,7 +334,12 @@ def module_subjects(
                     positions.add(own)
                     if key:
                         placed.add(key)
-                resolved.update(identity_placements(row, resolution, genome_build))
+                loci = _placement_rows(row, resolution, genome_build)
+                resolved.update(_positions(loci))
+                rsid, places = _study_handles(row, loci)
+                if rsid:
+                    study_rsids.add(rsid)
+                study_positions.update(places)
                 for identity in (key, getattr(row, "rsid", None)):
                     if identity:
                         identities.add(identity)
@@ -254,4 +351,6 @@ def module_subjects(
         genes_unknown=bool(unread & set(MODULE_GENE_TABLES)),
         loci_unknown=bool(unread & set(MODULE_LOCUS_TABLES)),
         resolved_positions=frozenset(resolved),
+        _study_rsids=frozenset(study_rsids),
+        _study_positions=frozenset(study_positions),
     )

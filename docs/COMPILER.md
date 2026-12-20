@@ -1237,6 +1237,12 @@ a row can change shape. Everything below follows from one rule:
 > started from — the same bytes, the same *authored* content, and the same resolved facts. Where it
 > cannot, `strict` refuses rather than emitting an artifact nobody can re-derive.
 
+`read_resolution` applies `just_dna_format.keys.key_variant` to the active rows after overrides
+(RM577). The SNP and positional fills, checks and study join therefore see `RS10455872`,
+`Rs10455872` and `rs10455872` as one key. The compiler uses that canonical key for
+`resolution_signature`. Reverse writes `rs10455872` in the derived `resolution.csv`, just as
+it does for a cache miss rebuilt from the manifest (RM507).
+
 ### Scope: the SNP core plus the three positional tables (RM43, 0.6)
 
 **Resolution applies to `variants.csv` and to the three positional 0.4 kinds** —
@@ -1420,6 +1426,13 @@ says the snapshot lacked the rsID and advises re-deriving with dbSNP history. If
 records a history release, strict says history was read and supplied no placement.
 Since 0.12 the manifest carries these answers through reverse (RM507), including for a
 positional subject or study proxy. A missing answer supplies neither diagnosis.
+
+**A study can be the only row that supplies a placement key (RM578).** A study's lead rsID
+can place it at a variant's authored coordinate, and a variant's rsID can place it at a study's
+coordinate. Both orphan checks and the evidence columns on `weights.parquet`, including
+`effect_unit`, use this join. Reverse still drops a placement filed only under a study lead's
+rsID when no variant, positional row or study proxy carries it. Recompiling the reversed module
+can then lose the study's contribution to `effect_unit` and change its warnings.
 
 **`resolution.csv` still gets no parquet**, and that is the repair this item deliberately did not
 make: it is a build-time derived artifact whose consumers are the compiler and the enricher, and
@@ -1690,13 +1703,14 @@ duplicate are refused by both commands now. What stays the compile's alone is th
 `ensembl_cache` reference, which the pre-flight is not handed. Under `strict` the pre-flight's error is
 the compile's, verbatim.
 
-Three behaviours to know:
+The result depends on what the reader found.
 
 | the module's table | what is reported |
 | --- | --- |
 | present, covers every row needing a position | nothing |
 | present, covers some | `rsid_unresolved` per uncovered row, then the strict refusal — the row is absent from a file that **was** consulted |
 | absent entirely | `resolution_not_injected`, once, plus the strict refusal — nothing was consulted, so nothing is named row by row |
+| present at the root and under `derived/` | the collision error alone for the read. Neither copy was selected, so both commands withhold `resolution_not_injected` (RM579) |
 
 `--no-resolve` silences the per-row findings the way it silences the fill: resolution is off by
 request, and `resolution_disabled` already says so once with its row count. The `strict` aggregate is
@@ -2435,6 +2449,8 @@ up to three rsIDs or authored coordinates. A genotype expansion counts once. A v
 under best effort has its own symbolic-allele finding and is absent on reverse.
 A study names a variant by its lead rsID or by a shared `chrom:start:ref`, across the placements the injected
 table supplies on the active build. This includes other ALTs at the same position and reference allele.
+`study_variant_orphan` uses the same join across the module's full locus roster. A placement the join
+reads under a study's lead key also counts as named for `derived_row_orphan` (RM578).
 A proxy names a different subject. Both modes report the same finding, once in the manifest. When a
 finding fires, it also counts module-level citations and any variants whose identifiers could not be
 compared. Missing or empty studies and incomplete reads of the variants, studies or resolution table

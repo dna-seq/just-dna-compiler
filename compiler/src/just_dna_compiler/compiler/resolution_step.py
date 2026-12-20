@@ -28,11 +28,12 @@ from pathlib import Path
 
 from just_dna_format.base import DEFAULT_GENOME_BUILD
 from just_dna_format.findings import CodedWarning
-from just_dna_format.keys import key_rsid
+from just_dna_format.keys import key_rsid, key_variant
 from just_dna_format.overrides import OverrideRow, apply_overrides, update_targets
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spec import VariantRow
 from just_dna_format.vocab import RSID_PATTERN
+from pydantic import BaseModel
 
 from just_dna_compiler.compiler.load import _load_csv_rows
 from just_dna_compiler.compiler.manifest import _snapshot_unplaced_rsids_recorded
@@ -77,8 +78,8 @@ class InjectedResolution:
     deferred: list[tuple[tuple[str, str], bool]] | None = None
     #: The file parsed and the switch is on: `rows` is what the module asserts.
     consulted: bool = False
-    #: The file is there and some row of it did not load, so no row of it is held: what it places is
-    #: unknown, never nothing (RM565).
+    #: The file is there and some row of it did not load, or two copies prevented a read,
+    #: so no row of it is held. What it places is unknown, never nothing (RM565, RM579).
     unread: bool = False
 
     @property
@@ -100,7 +101,17 @@ class InjectedResolution:
         Only for a sentence saying what was skipped (the positional joinability report's "resolution.csv
         names N of them and was not consulted"); nothing reads it to place, verify or count a row.
         """
-        return self.table if self.consulted else _by_key(self.loaded)
+        return self.table if self.consulted else _by_key(_canonical_rows(self.loaded))
+
+
+def _canonical_rows(rows: Iterable[BaseModel]) -> list[ResolutionRow]:
+    """Normalize once before indexing, including for readers that index the flat rows (VRS, RM374)."""
+    active = []
+    for row in rows:
+        assert isinstance(row, ResolutionRow)  # apply_overrides returns the target table’s model.
+        key = key_variant(row.variant_key)
+        active.append(row if key == row.variant_key else row.model_copy(update={"variant_key": key}))
+    return active
 
 
 def _by_key(rows: list[ResolutionRow]) -> dict[str, list[ResolutionRow]]:
@@ -112,7 +123,7 @@ def _by_key(rows: list[ResolutionRow]) -> dict[str, list[ResolutionRow]]:
 
 def resolution_disabled(rows: list[ResolutionRow]) -> CodedWarning:
     """The `--no-resolve` notice, with the size of what it skipped (rows, and the keys they cover)."""
-    keys = len({row.variant_key for row in rows})
+    keys = len({key_variant(row.variant_key) for row in rows})
     return CodedWarning(
         "resolution_disabled",
         f"--no-resolve (resolve_with_ensembl=False) switches off resolution entirely, including "
@@ -146,6 +157,9 @@ def read_resolution(
     out.warnings.extend(spelling_warnings)
     out.errors.extend(spelling_errors)
     if path is None:
+        # A collision refuses to choose a copy. As with a failed parse, its placements
+        # are unknown, so the pre-flight must not diagnose a missing table (RM579).
+        out.unread = bool(spelling_errors)
         return out
     out.present = True
     loaded, load_errors, load_warnings = _load_csv_rows(path, ResolutionRow, path.name)
@@ -163,11 +177,12 @@ def read_resolution(
     # Deferred and stashed on the PRE-overlay rows (RM137): `apply_overrides` rebinds its input, and an
     # `insert` earlier in the same overlay would otherwise make a later update look matched.
     out.deferred = update_targets(RESOLUTION_CSV, loaded, overrides)
-    rows, apply_errors, apply_warnings = apply_overrides(
+    overlaid, apply_errors, apply_warnings = apply_overrides(
         RESOLUTION_CSV, loaded, overrides, defer_unmatched=True
     )
     out.errors.extend(apply_errors)
     out.warnings.extend(apply_warnings)
+    rows = _canonical_rows(overlaid)
     out.rows = rows
     if rows:
         tbl_errors, tbl_warnings = _validate_table_kind(path.name, ResolutionRow, rows)

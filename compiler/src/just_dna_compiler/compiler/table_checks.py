@@ -10,10 +10,9 @@ from typing import Any
 from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import MeasureBinRow, format_group_key, validate_bins
 from just_dna_format.findings import CodedWarning, restate
-from just_dna_format.keys import key_rsid, key_variant, row_key
+from just_dna_format.keys import key_variant, row_key
 from just_dna_format.layout import DERIVED_SUBDIR, VERIFICATION_JSON, sidecar_spellings
 from just_dna_format.pgx import is_hla_gene
-from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spec import StudyRow, VariantRow, citation_key, cited_as
 from just_dna_format.spelling import gene_key
 from just_dna_format.vocab import EFFECT_MEASURE_NULLS, RECOMMENDED_PHENOTYPE_CLASSES
@@ -23,10 +22,7 @@ from just_dna_compiler.compiler.subjects import (
     MODULE_LOCUS_TABLES,
     VARIANTS_CSV,
     ModuleSubjects,
-    ResolutionTable,
-    _placement_rows,
-    identity_placements,
-    row_positions,
+    _StudyIndex,
 )
 from just_dna_compiler.compiler.tables import (
     _DERIVED_FILES,
@@ -38,7 +34,7 @@ from just_dna_compiler.compiler.tables import (
     key_is_canonical,
     same_row,
 )
-from just_dna_compiler.resolution import _locus_label, _rsid_supplier
+from just_dna_compiler.resolution import _locus_label
 
 #: The reference star allele by CYP naming, exempt from the used-but-not-defined warning for every
 #: gene. It carries none of a gene's variants, so an author usually lists no rows for it — but a module
@@ -316,52 +312,11 @@ def _examples(groups: list[str], limit: int = 3) -> str:
     return f"e.g. {shown}" + (f" (+{extra} more)" if extra > 0 else "")
 
 
-def _study_handles(
-    row: VariantRow | StudyRow, resolution: ResolutionTable | None, genome_build: str
-) -> tuple[str | None, frozenset[str]]:
-    """Identifiers this row states or the active placement supplies, on either side of the join."""
-    rsid = row.rsid
-    if rsid is None:
-        supplier = _rsid_supplier(_placement_rows(row, resolution, genome_build))
-        if supplier is not None:
-            rsid = supplier.rsid
-    # An rsID-only authored subject can be named at any of its placements. A row already
-    # at a position gets only the spellings row_positions can attribute to that one place.
-    positions = (
-        identity_placements(row, resolution, genome_build)
-        if row.start is None
-        else row_positions(row, resolution, genome_build)
-    )
-    return key_rsid(rsid) if rsid else None, positions
-
-
-def _check_variant_without_study(
-    variants: list[VariantRow], studies: list[StudyRow], resolution: ResolutionTable | None, genome_build: str
-) -> list[str]:
+def _check_variant_without_study(variants: list[VariantRow], study_index: _StudyIndex) -> list[str]:
     """Count distinct authored variant keys that every locus-specific study can be ruled out for."""
-    if not variants or not studies:
+    if not variants or not study_index.studies:
         return []
-    if resolution and any(key != key_variant(key) for key in resolution):
-        canonical: dict[str, list[ResolutionRow]] = defaultdict(list)
-        for key, loci in resolution.items():
-            canonical[key_variant(key)].extend(loci)
-        resolution = canonical
-    study_rsids: set[str] = set()
-    study_positions: set[str] = set()
-    # A nonmatch is conclusive only if the variant could be compared with *each* study.
-    # Remember which kinds of handle each study supplies. The union of those kinds over
-    # the whole file would hide an incomparable row beside a comparable nonmatch.
-    study_shapes: set[tuple[bool, bool]] = set()
-    citations = 0
-    for study in studies:
-        if study.variant_key is None:
-            citations += 1
-            continue
-        rsid, positions = _study_handles(study, resolution, genome_build)
-        if rsid:
-            study_rsids.add(rsid)
-        study_positions.update(positions)
-        study_shapes.add((rsid is not None, bool(positions)))
+    citations = study_index.citations
 
     # Two genotype rows of an authored variant can state different handles. Pool them before
     # deciding absence, so a study naming either row grounds the variant in either row order.
@@ -376,13 +331,13 @@ def _check_variant_without_study(
         ids: set[str] = set()
         places: set[str] = set()
         for row in rows:
-            rsid, positions = _study_handles(row, resolution, genome_build)
+            rsid, positions = study_index.handles(row)
             if rsid:
                 ids.add(rsid)
             places.update(positions)
-        if not ids.isdisjoint(study_rsids) or not places.isdisjoint(study_positions):
+        if study_index.matches(ids, places):
             continue
-        if any(not ((ids and by_id) or (places and by_place)) for by_id, by_place in study_shapes):
+        if any(not ((ids and by_id) or (places and by_place)) for by_id, by_place in study_index.shapes):
             unknown += 1
         else:
             missing.append(rows[0].rsid or _locus_label(rows[0]))
@@ -402,7 +357,9 @@ def _check_variant_without_study(
     ]
 
 
-def _cross_validate_studies(studies: list[StudyRow], subjects: ModuleSubjects) -> tuple[list[str], list[str]]:
+def _cross_validate_studies(
+    studies: list[StudyRow], subjects: ModuleSubjects, *, study_index: _StudyIndex | None = None
+) -> tuple[list[str], list[str]]:
     """Validate study rows against the variants the module carries. Returns (errors, warnings).
 
     A study matches a variant on **any shared identifier** — same rsid or same `chrom:start:ref` —
@@ -438,11 +395,10 @@ def _cross_validate_studies(studies: list[StudyRow], subjects: ModuleSubjects) -
     bury the load errors that are the real report (RM564). The duplicate half reads only `studies` and still runs."""
     warnings: list[str] = []
     orphans: list[str] = []
-    for row in studies:
-        if row.variant_key is None or subjects.loci_unknown:
-            continue
-        if not subjects.carries(row.rsid) and not subjects.sits_at(row.chrom, row.start, row.ref):
-            orphans.append(row.variant_key)
+    if not subjects.loci_unknown:
+        index = study_index or _StudyIndex(studies)
+        matched = index.matches(subjects._study_rsids, subjects._study_positions)
+        orphans = [row.variant_key for i, row in enumerate(studies) if row.variant_key and i not in matched]
     if orphans:
         others = ", ".join(name for name in MODULE_LOCUS_TABLES if name != VARIANTS_CSV)
         warnings.append(

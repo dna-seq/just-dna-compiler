@@ -2896,6 +2896,14 @@ and RM539's expected failure passes (remove its `xfail`).
 its derived cells move: that is a corrected derivation (Principle 3), declared in the patch's derivation record, never silent. It
 rides the first patch after 0.12 if it is green when that patch is cut, and never holds it.
 
+**Built (2026-12-20, on the `main` branch).** The compiler normalizes the active table's keys after overrides.
+The SNP and positional fills, checks and `resolution_signature` use the same canonical keys.
+Reverse normalizes the derived `variant_key` cell with `key_variant`, so placements and RM507's
+unpositioned misses both come back under the canonical key. Recompilation repeats the warnings
+and the next lap reproduces the same bytes.
+
+**Residuals** none.
+
 ## RM578 — a placement filed only under a study's rsID reaches RM539's join but not the orphan check, the weights' `effect_unit` or reverse
 
 **Severity** medium · **Status** open — **a patch, decided** (RM539's residuals, the lead, 2026-12-19; sized by the pm the same day) · **Owner** compiler (`table_checks._cross_validate_studies`, `parquets` weights study join, `reverse`) · *related* RM539, RM332
@@ -2914,6 +2922,15 @@ the rsID-authored module's, the orphan warning gone, RM539's expected failure pa
 **Sized (the pm, 2026-12-19): a patch on `main`, as directed.** The `effect_unit` that was null is a wrong derived value, so this is a
 corrected derivation (Principle 3): the patch's derivation record declares it, and names the cell that moves. Rides the first patch
 after 0.12 if green at its cut, never holding it.
+
+**Built (2026-12-20, on the `main` branch).** RM539's study join now supplies both orphan checks and
+the study facts on weights. A study lead placed at a variant's coordinate supplies `effect_unit`
+without either false orphan warning. Reverse still drops a placement filed only under the lead's
+rsID because the artifact has no field for it. The `study_only` case remains a strict expected
+failure. The enricher's subject collection is unchanged.
+
+**Residuals** RM604 (reverse keeps a study lead's placement: a carrier column on `studies.parquet`, 0.13), RM602 (the
+enricher may drop such a placement when it rewrites `resolution.csv`).
 
 **The reverse half, sized (the pm, 2026-12-20): split out, a minor, 0.13, carried as `proxy_loci` already is.** The lead
 found it has no carrier in the artifact, and refused the builder's private parquet footer metadata (invisible to a
@@ -2941,6 +2958,13 @@ remedy wrong. **Direction.** Withhold `resolution_not_injected` when the read re
 
 **Sized (the pm, 2026-12-19): a patch on `main`, as directed.** The compile already refuses; only a false warning beside the refusal
 goes. Any patch after 0.12 may take it.
+
+**Built (2026-12-20, on the `main` branch).** The reader marks a collision unread, so both commands keep
+the collision error and withhold `resolution_not_injected`. A missing table still warns when a
+variant needs a position. The refusal and the choice of legal file locations are unchanged.
+The separate warning for a header-only file remains with RM590.
+
+**Residuals** none.
 
 ## RM583 — a cache lane names its declared-use gate (`terms`) but not its licence, so a host serving the lane cannot state one
 
