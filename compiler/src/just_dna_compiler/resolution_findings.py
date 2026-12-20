@@ -108,11 +108,12 @@ def skipped_cross_build(
 
 
 def resolution_not_injected(*, missing: str, remedy: str | None = None) -> str:
-    """Nothing was injected to resolve against — nobody-asked rather than asked-and-absent.
+    """No placements were injected. This alone cannot establish that a source answered in the negative.
 
     `missing` names what this tier looked for, because the two look for different things: the compiler
     for a `resolution.csv` or an `ensembl_cache`, the enricher for a reference cache on any of its
-    searched paths. `remedy` is `None` where the caller is reporting an exception it cannot turn into
+    searched paths. For a present but empty table the compiler names the missing placements (RM590).
+    `remedy` is `None` where the caller is reporting an exception it cannot turn into
     an instruction; the reason travels in `missing` instead.
     """
     text = f"{missing}; variants lacking a genomic position are left unresolved."

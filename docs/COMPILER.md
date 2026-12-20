@@ -2432,6 +2432,16 @@ PLACEMENTS_DISAGREE_PHRASE     = "two placement sets for this one rsID"   # reso
 UNDECIDED_PHRASE               = "could not decide whether either is the same event"   # resolution.py, RM449
 ```
 
+**Missing or empty resolution table (RM590).** When resolution runs without an injected cache
+and a variant needs a position, `validate` and `compile` report `resolution_not_injected` once
+if the active table is empty. With no file the warning still begins “No resolution.csv and no
+ensembl_cache injected” and asks for a table. With a file it begins “resolution.csv is present
+but places nothing” and explains “A header-only file means the last run of enrich placed no
+variants. Run just-dna-enricher enrich --strict to find out why.” An overlay can also leave
+the active table empty by suppressing every placement. Both wordings keep “variants lacking
+a genomic position are left unresolved”. If two copies prevent a read, both commands report
+the collision and withhold the warning (RM579).
+
 At a mirrored site the code for a sentence depends on what it reports (RM460, 0.10).
 
 | Code | Fragments in the published warning |

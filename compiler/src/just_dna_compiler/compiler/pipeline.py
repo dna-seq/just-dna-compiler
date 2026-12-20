@@ -457,7 +457,9 @@ def compile_module(
         if resolution_table or ensembl_cache is None:
             # The step `validate_spec` runs too (RM367): fill/expand from the active table, or say once
             # that nothing was injected. Its refusals are the pre-flight's, so this return is defensive.
-            resolved = resolve_variants(variants, resolution_table, config.genome_build, strict=strict)
+            resolved = resolve_variants(
+                variants, resolution_table, config.genome_build, table_present=injected.present, strict=strict
+            )
             variants = resolved.variants
             expanded_keys, expanded_rows = resolved.expanded_keys, resolved.expanded_rows
             all_warnings.extend(w for w in resolved.warnings if w not in all_warnings)
