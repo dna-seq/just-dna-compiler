@@ -3952,7 +3952,10 @@ name either way. RM580 records that measurement; whether the leg should read DPY
 **Built (2026-12-20, on `build/rm580-582`), with RM580 and RM581.** `_draft_name` moved to `cpic_notation.draft_name`
 (with `REFERENCE_NAME`); `pgx._compare` keys both sides through `_allele_key`, `draft_name(x) or x`. Decided in the build:
 two source names meeting at one key with two values are withheld rather than one winning, a guard for a source that changes,
-since the translation is one to one over CPIC's names today. The entry's third test (an authored name with CPIC's space) is
+since the translation is one to one over CPIC's names today (all 1,378 in the 2026-09-02 snapshot, per gene, measured
+2026-12-20). On that snapshot, the same day: the 14 rewritten DPYD names authored as drafted compare 14 of 14 (2 before),
+CYP3A4 `*22` and CYP4F2 `*3` compare 0 with no conflict, S217's edited CYP2C19 `*17` is one finding naming both legs, and
+no PharmVar function word is unreadable. The entry's third test (an authored name with CPIC's space) is
 not possible: `AlleleFunctionRow` refuses whitespace in an allele, so the drafter's spelling is the only authorable one.
 Tests in `test_pgx_function_check.py`, red on the code before. **Residuals**: none.
 

@@ -318,8 +318,8 @@ def _compare(
     for (gene, allele), function in reported.items():
         key = _allele_key(gene, allele)
         # Two source names meeting at one key with two values: neither is compared, rather than
-        # whichever was read last. The translation is one to one over CPIC's names today (a test
-        # asserts it on the drafter's own cases), so this is the withhold for a source that changes.
+        # whichever was read last. The translation is one to one over CPIC's names today (all 1,378 in
+        # the 2026-09-02 snapshot, measured 2026-12-20), so this is the withhold for a source that changes.
         by_key[key] = function if key not in by_key or by_key[key] == function else None
     for row in authored:
         if row.function_status is None:
@@ -628,9 +628,9 @@ def _function_check_record(
     * **`subjects` is alleles an authority named back**, never authored rows. A claim about an allele
       neither PharmVar nor CPIC states a function for went unanswered — the source may not list it at
       all, or may list it unscored — and counting it would publish a comparison nobody put.
-    * **`findings` counts alleles in dispute, not conflicts.** Two authorities contradicting one
-      authored status is one allele reported twice, and `VerificationRecord` rightly refuses a record
-      with more findings than subjects.
+    * **`findings` counts alleles in dispute, not conflicts.** Two legs stating one value are one
+      finding since RM580, but two legs stating two values (a release lag) are two findings about one
+      allele, and `VerificationRecord` rightly refuses a record with more findings than subjects.
     * **A module stating no `function_status` is `nothing_to_check`**, whoever answered: there was no
       claim to put, and zero out of zero would read as agreement.
 

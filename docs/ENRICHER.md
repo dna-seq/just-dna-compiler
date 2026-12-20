@@ -330,8 +330,8 @@ allele-function check joins the clinical cross-check in warning under `strict` t
 function grade is a clinical claim, and refusing a module because its author's grade differs from CPIC's
 would make the format arbitrate a clinical dispute. It is **not** that PharmVar and CPIC are two panels
 that disagree: PharmVar displays CPIC's grade (Botton et al., *Clin Pharmacol Ther* 2021, PMID 32602114,
-"PharmVar displays CPIC allele clinical function"), and over this machine's snapshots (measured
-2026-12-19) all 517 alleles both grade are equal (RM580). So the PharmVar leg is a currency check
+"PharmVar displays CPIC allele clinical function"), and over a PharmVar snapshot built 2026-09-03 and a
+CPIC one built 2026-09-02 all 517 alleles both grade are equal (RM580, measured 2026-12-19). So the PharmVar leg is a currency check
 against CPIC, which can differ only by release, and where both legs state one value against an authored
 cell the run reports one finding naming both (`cpic and pharmvar say …`). PharmVar's `function not
 assigned` is an absence, never a value (RM581), and an allele name the drafter wrote meets CPIC's
@@ -6967,7 +6967,7 @@ separate step.
   `c.1003G>T(*11)`; `HAPLOTYPE_NAME_PATTERN` (`^\S+$`) accepts both on all three PGx models with no
   widening. The comma goes because `MULTI_SEP` would split it, and `&` because every other candidate
   already means something in an allele name (`:` HGVS's reference separator, `+` an intronic offset,
-  `_` a range, `/` a diplotype). `pgx_draft._draft_name` writes a name only when **every** part is HGVS
+  `_` a range, `/` a diplotype). `cpic_notation.draft_name` writes a name only when **every** part is HGVS
   (`c.`/`g.`/`m.`/`n.`), plus CPIC's `Reference`: G6PD's `Mediterranean, Dallas, Panama, …` separates
   *aliases* with its comma, and an `&` there would claim a compound, so G6PD, CFTR's legacy names,
   `rs… reference (G)` and HLA's `*57:01` stay skipped. DPYD, RYR1, CACNA1S and MT-RNR1 draft. MT-RNR1's
@@ -7069,7 +7069,8 @@ compared against an arbitrary one.
 
 Severity follows the **mode ladder**, unlike the allele-function check beside it. An evidence level
 is ClinPGx's own metadata about its own annotation, so a difference means the module is stale — not
-that two expert panels disagree.
+that a module's author grades a clinical function differently, which is why that check warns in both
+modes.
 
 **That holds only for a row compared with the annotation it cites (RM297, from S122).** Nothing marks a
 row as ClinPGx-derived, and `annotation_id` is the source's own accession whatever the source. So two

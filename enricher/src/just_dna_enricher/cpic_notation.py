@@ -68,9 +68,10 @@ def draft_name(raw: str | None) -> str | None:
 
     A fixed point: a written name translates to itself, so a name read back out of a module is found.
     **Two modules key through it** (RM582): `pgx_draft` writes the name, and `pgx`'s function check keys
-    both its CPIC answer and the authored cell through `draft_name(x) or x`, so a drafted name, CPIC's
-    own spelling and an author's hand spelling of either meet. It lives here, beside the other CPIC
-    notation, because `pgx` would otherwise import a private name from the drafter.
+    both its CPIC answer and the authored cell through `draft_name(x) or x`, so a drafted name meets
+    CPIC's own spelling. (An allele name cannot carry whitespace, so the drafter's spelling is the only
+    one an author can write.) It lives here, beside the other CPIC notation, because `pgx` would
+    otherwise import a private name from the drafter.
     """
     if not raw:
         return None
