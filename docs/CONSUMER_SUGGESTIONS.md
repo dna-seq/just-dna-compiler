@@ -54,3 +54,78 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
+
+## S221 — a haplotype site with no `ref` makes nearly every diplotype of its gene unreachable, and enrich, compile and check all read green
+
+*From just-module-creator, 2026-12-20. Our tracking id is `F285`. Reported to us by a module author
+(our issue dna-seq/just-module-creator#9); reproduced by our lead and re-run by this seat. Follows on from
+**S127** (RM340), whose row-level split of `source="authored"` was not taken; this is what that split
+costs one level down.*
+
+**What we ran.** Installed format, compiler and enricher **0.11.0**. A CPIC module for CYP2C9 and SLCO1B1
+(`draft_from_cpic`, curated), its `resolution.csv` deleted, then `enrich` and `compile --strict`.
+
+- **Enrich:** success, `unresolved: []`, `resolved: 131`, `ref_checked: 121`, `ref_not_checked: null`.
+  Ten `resolution.csv` rows end `status=resolved` with empty `ref` and `alts`: four coordinate-only
+  (`source=authored`, no rsID), six with a live rsID and still no base (`source=cache`,
+  `rsid_status=live`: rs2031306438, rs2493007059, rs1589405327, rs2492591664, rs2032054912, rs147665916).
+  The author reports that deleting the ten rows and enriching again, from cache and live, gives them back exactly.
+- **Compile, strict:** success. In `haplotypes.parquet`, CYP2C9 has 88 sites and **12 with a null `ref`**: the
+  ten above, plus two indels whose authored start is not the VCF anchor: rs1304490498 (authored 94942213,
+  resolution 94942205, `authored_event=undecided`) and rs9332131 (authored 94949283, resolution 94949281,
+  expanded to two loci). Each compiled row keeps the authored start and a null `ref`.
+- **What fires:** `VRS allele identity covers 205/215 … 10 allele(s): no ALT recorded`, which names no site,
+  does not mention `ref` and names no haplotype. A "left exactly as authored" line for rs1304490498. rs9332131
+  appears only in two "vrs_id could not be verified" lines; nothing says its start did not join its resolution
+  row. `verification.json`'s `reference_allele` record reports `subjects: 121, findings: 0, skipped: null`, so
+  the ten resolved rows with no base are in no count. Our offline `registry_check` (strict) gives `valid: true`,
+  `errors: []`; its one blocking line is the copy's name not matching its folder, unrelated.
+
+**What that means under your own rule.** TABLES.md § haplotypes.csv (S118): a haplotype carries `ref` at any
+site of its gene it does not list. With `ref` null that reading has nothing to give, so every haplotype not
+listing all twelve sites cannot be placed. Read off the compiled artifact (script below):
+
+| gene | sites | null `ref` | alleles placeable | distinct diplotype pairs reachable |
+|---|---|---|---|---|
+| CYP2C9 | 88 | 12 | 1 of 93 (`*1`) | **1 of 2,850** (`*1/*1`) |
+| SLCO1B1 | 35 | 0 | 47 of 47 | 741 of 741 |
+
+A smaller control: our reference example `cyp2c19_star_alleles` (CPIC-drafted) reaches 595 of 595 pairs and
+compiles with no warnings; add one invented coordinate-only site to `*2` and it reaches **1 of 595**, with the
+same green run (there `reference_allele` reports `subjects: 35, findings: 0` over 36 rows).
+
+A genome reading reference everywhere gets the usual phenotype; every other genome gets no call at all, and
+nothing in the build says so.
+
+**What would catch it, by tier.**
+
+1. **Enricher: count and name the rows left without a reference base.** `ref_checked` is the denominator of the
+   compared rows; nothing counts the ones with none, so "priced" and "could not price" read the same. A counter
+   and a list beside `ref_checked` (null when nothing counted, per your None-means-unchecked rule) would do it,
+   split as S127 asked: no rsID ever (permanent) against an rsID the lane lacks (a newer lane cures it).
+   *A question, not an ask:* for a coordinate-only single-base site, the reference base is a fact of the
+   assembly the run already reads (seqrepo). Is filling `ref` from it in scope? Our author is explicit that
+   they do not want invented bases; a base read from the reference is not invented, but the event's length is
+   not known without an ALT. Your call.
+2. **Compiler: a warning when a `haplotypes.csv` site has a null `ref` and some haplotype of the gene does not
+   list it**, saying how many haplotypes and diplotypes become unplaceable under the S118 rule. **This is not
+   S118's declined warning**: that was about differing site sets, which are the norm. This is a site where the
+   documented rule cannot apply. It should also cover the indel case: a compiled row whose start did not join
+   its resolution row gets a null `ref` silently (rs9332131).
+3. **Compiler stat, the stronger form:** reachable diplotypes, distinct pairs whose two alleles are both
+   placeable with the `ref` the artifact carries. The rule is yours, so the count belongs beside it. Our reading
+   of it, offered as the tool (20 lines, polars over the compiled `haplotypes.parquet` and `diplotypes.parquet`):
+
+   ```python
+   null = {(r["gene"], r["chrom"], r["start"]) for r in h.filter(pl.col("ref").is_null()).iter_rows(named=True)}
+   listed = {}
+   for r in h.iter_rows(named=True): listed.setdefault((r["gene"], r["haplotype_name"]), set()).add((r["gene"], r["chrom"], r["start"]))
+   pairs = d.select("gene", "haplotype_a", "haplotype_b").unique()
+   names = {(g, a) for g, a, _ in pairs.iter_rows()} | {(g, b) for g, _, b in pairs.iter_rows()} | set(listed)
+   ok = {n for n in names if {s for s in null if s[0] == n[0]} <= listed.get(n, set())}
+   reach = [p for p in pairs.iter_rows() if (p[0], p[1]) in ok and (p[0], p[2]) in ok]
+   ```
+
+**What we do meanwhile.** Our `audit_module` will name the null-`ref` sites from `resolution.csv` as a decision
+for the author (our RM155); it writes nothing. We do not fill `ref`. The module's files and the tool answers are
+kept on our side and can be sent whole.
