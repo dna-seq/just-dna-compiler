@@ -15,7 +15,15 @@ the person's) and `/data/just-dna-cache/mitomap_miss.pre-0.7.3`, a reading aid f
 
 Open, in order:
 
-0. **The pm sized S216 to S220's items 2026-12-20 (0522ac3f)**, relayed to the reporters (registry 653029577 in thread
+0. **S221 open, untriaged** (committed as it arrived, 15f7d267; just-module-creator's liaison, their F285, announced
+   653240303): a `haplotypes.csv` site with a null `ref` strands every haplotype not listing it under S118's rule
+   (CYP2C9 1 of 2,850 pairs reachable) while enrich, strict compile and check read green; three asks by tier
+   (an enricher no-base count split as S127 asked, a compiler warning per null-ref site, a reachable-diplotypes stat)
+   and one question (fill `ref` of a coordinate-only single base from seqrepo?). Triage it next: reproduce on main,
+   read S118, S127/RM340, TABLES.md § haplotypes.csv, `@hosting-tri-state`, `@tautology-zero` first.
+   **RM584 landed on 0.13** (342a3375, the lead's DM 653069701): consumers' quoted sentence moves when 0.13 ships.
+   Desk #571 checked against the present 2026-12-20 (#53, #54 still open, unanswered): still true, nothing posted.
+   **The pm sized S216 to S220's items 2026-12-20 (0522ac3f)**, relayed to the reporters (registry 653029577 in thread
    652014215; module-creator 653029754 in thread 652046553): **RM580, RM581, RM582 are patches on `main`, built together**
    (one reader, one leg), each a declared corrected derivation; RM580 takes candidate 2 (one finding keyed on (allele,
    value), the `strict` exception on `@clinsig-never-escalates`'s ground, PharmVar's DPYD leg unread). **This seat builds
