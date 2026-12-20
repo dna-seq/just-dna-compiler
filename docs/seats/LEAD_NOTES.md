@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 02:20 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-20 02:02 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -47,9 +47,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM558 and RM506 merged into `0.13`** (RM506: e6721021, its tree identical to the accepted one: 10696 passed, every gate green),
     pushed; CI by hand, run 50563198190. Worktree `013-rm541` unlocked. The cut owes DERIVATION_RECORDS for RM506 (a re-derive moves
     `resolution.csv` for a module citing one of the 58,823) and RELEASE_RECORDS for RM557's four example manifests.
-  - **RM509's first acceptance red** (2026-12-20 ~02:10 UTC: 1 of 10767, `test_could_not_ask`'s handler walk: six new `LaneInspectionError`
+  - **RM509's first acceptance red** (2026-12-20 ~01:58 UTC: 1 of 10767, `test_could_not_ask`'s handler walk: six new `LaneInspectionError`
     handlers wrote `"unreachable"` as a literal). Lead's fix: each reads `could_not_ask_reason(exc)` (alphagenome_check, clinpgx, drug_labels,
-    pgx ×2, strchive); touched suites 422 passed; **second acceptance running** (02:20 UTC).
+    pgx ×2, strchive); touched suites 422 passed; **second acceptance running** (02:01 UTC).
   - **RM509 built and reviewed** (started 2026-12-20 ~01:35 UTC; `codex-build.sh accept-wait 013-rm509`;
     the `builds` watcher says its end). Worktree `.worktrees/013-rm509` (branch `build/013-rm509`, locked), UNCOMMITTED: Codex's 35
     files plus the lead's fix to `cli/mitomap_commands.py` (an uninspectable parent of `mitomap miss` raised; now exit 2 with the
