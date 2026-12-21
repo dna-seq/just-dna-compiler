@@ -2148,4 +2148,26 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "placement and RM512's widened `rsid_ambiguous` reach no reference module."
         ),
     ),
+    # Measured at the 0.12.1 cut (2026-12-21). `previous` is 0.12.0, the newest published compiler, and BEFORE
+    # was compiled by it from this tree's `reference_examples/`, pinned to the lock's third-party versions: every
+    # module on both sides records polars 2.2.0 and Python 3.14.8, so no toolchain sweep.
+    "0.12.1": ReleaseRecord(
+        version="0.12.1",
+        previous="0.12.0",
+        # A measured zero, with its denominator in `evidence`. A declaration needs an axis the record says
+        # moved, and none did here: RM577's position on an `RS…`-keyed row, RM578's `effect_unit`, and the
+        # warnings of RM578, RM579, RM590 and RM596 reach modules the corpus does not hold, so the CHANGELOG
+        # and INTEGRATION_0_12 declare them, as 0.8.5's CHANGELOG declared RM438.
+        axes=dict.fromkeys(VALID_RELEASE_OUTPUT_AXES, False),
+        manifest_fields=[],
+        declared=[],
+        evidence=(
+            "24 reference module(s) compiled under 0.12.0 and 0.12.1 from one spec root, so the compiler is the "
+            "only variable; modules moved per axis: content_signature 0/24, manifest_fields 0/24, parquet_bytes "
+            "0/24, parquet_schema 0/24, warnings 0/24. No reference module carries an `RS…`-spelled resolution "
+            "key, a study placed only by its lead rsID, a header-only or doubled `resolution.csv`, or a CPIC "
+            "haplotype table whose sites lack an authored `ref`, so none of the corrections the CHANGELOG declares "
+            "reaches the corpus. RM585, RM591, RM592, RM595, RM597, RM606 and RM612 are enricher-only."
+        ),
+    ),
 }
