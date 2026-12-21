@@ -32,6 +32,7 @@ from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
 from pydantic import BaseModel
 
 from just_dna_compiler.compiler import _TABLE_KIND_CSVS
+from just_dna_compiler.compiler.tables import META_CSV, SCORE_REFERENCES_CSV
 from just_dna_compiler.draft import field_category, model_for, stub_template
 
 logger = logging.getLogger(__name__)
@@ -56,10 +57,26 @@ MODULE_SPEC = "module_spec.yaml"
 #: precisely so a binning module can ground its thresholds, and that is the *intended* shape. Ask
 #: `companions_for()` rather than this mapping: it applies the condition, and it is what
 #: `scaffold_module` itself uses.
+#:
+#: **The model pair is conditional too (S231).** A local model's terms need its outcome row in
+#: `meta.csv` (scoring: "has no outcome row in meta.csv"), and `score_references.csv` describes the scale
+#: of a model that is either local (its terms and outcome here) or bound by a `pgs.csv` row. Whether a
+#: model is bound is a *cell* (`pgs.model`), which a scaffold cannot see; a `pgs.csv` among the requested
+#: kinds is the author's own signal that it will be, and a bound model takes no outcome row and its terms
+#: from the enricher's PGS terms pass. So beside `pgs.csv` neither pulls anything, which keeps RM114's
+#: rule: never invite an empty table into a module that does not need it.
 COMPANION_KINDS: dict[str, tuple[str, ...]] = {
     "variants.csv": ("studies.csv",),
     "studies.csv": ("variants.csv",),
+    "model_terms.csv": (META_CSV,),
+    SCORE_REFERENCES_CSV: ("model_terms.csv", META_CSV),
 }
+
+#: The kinds whose companions are a local model's, withheld when the requested kinds say it is bound.
+_MODEL_KINDS: frozenset[str] = frozenset({"model_terms.csv", SCORE_REFERENCES_CSV})
+
+#: The table whose rows bind a model to a Catalog score (`PgsRow.model`).
+_BINDING_TABLE = "pgs.csv"
 
 #: What actually satisfies the compiler's composition rule — `variants.csv` **or** at least one table
 #: kind (`compiler`: `if not has_variants and not kind_row_counts`). Derived from the compiler's own
@@ -80,9 +97,13 @@ def companions_for(kinds: Sequence[str]) -> list[str]:
     `studies.csv` pulls `variants.csv` **only when nothing else recognised was requested**, which is
     the "alone" its own justification always named: beside a binning table the studies row grounds the
     bins through `pmid` and the module needs no variant at all.
+
+    `model_terms.csv` and `score_references.csv` pull a local model's companions **unless `pgs.csv` is
+    requested** beside them, the author's signal that the model is bound (S231).
     """
     requested = list(dict.fromkeys(kinds))
     grounded_by_another_table = bool(_RECOGNIZED_TABLES & set(requested))
+    bound = _BINDING_TABLE in requested
     companions: list[str] = []
     for kind in requested:
         for companion in COMPANION_KINDS.get(kind, ()):
@@ -90,8 +111,30 @@ def companions_for(kinds: Sequence[str]) -> list[str]:
                 continue
             if kind == "studies.csv" and grounded_by_another_table:
                 continue
+            if kind in _MODEL_KINDS and bound:
+                continue
             companions.append(companion)
     return companions
+
+
+def _outcome_stub(rows: int) -> str:
+    """`meta.csv`'s stub as a model's outcome row: `members` and `link` are the author's to decide.
+
+    The plain `meta.csv` stub is a *claim* row (a `conclusion` to write, no `link`), so an author who
+    filled its placeholders beside a model still met "has no outcome row in meta.csv" (S231). An outcome
+    row states a `link` and asserts no finding, so here `link` is the placeholder and `conclusion` is
+    empty. `members` stays a whole-cell placeholder: a placeholder inside a selector
+    (`model_terms[model=<<REPLACE>>]`) is not one `reject_template_placeholders` can see.
+    """
+    lines = stub_template(META_CSV, rows=rows).splitlines()
+    header = lines[0].split(",")
+    link, conclusion = header.index("link"), header.index("conclusion")
+    body: list[str] = []
+    for line in lines[1:]:
+        cells = line.split(",")
+        cells[link], cells[conclusion] = TEMPLATE_PLACEHOLDER, ""
+        body.append(",".join(cells))
+    return "\n".join([lines[0], *body]) + "\n"
 
 
 @dataclass
@@ -180,8 +223,16 @@ def scaffold_module(
             f" does not compile without it."
         )
 
+    planned = requested + companions
+    local_model = bool(_MODEL_KINDS & set(planned)) and _BINDING_TABLE not in planned
     targets: list[tuple[Path, str]] = [(spec_dir / MODULE_SPEC, module_spec_template(name=name))]
-    targets.extend((spec_dir / kind, stub_template(kind, rows=rows)) for kind in requested + companions)
+    targets.extend(
+        (
+            spec_dir / kind,
+            _outcome_stub(rows) if kind == META_CSV and local_model else stub_template(kind, rows=rows),
+        )
+        for kind in planned
+    )
 
     for path, content in targets:
         if _exists(path):

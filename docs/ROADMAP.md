@@ -4139,6 +4139,49 @@ columns, red on 57e1ad97; a test that every column a reader's SQL selects is in 
 cannot fall behind a new query; `enrich` with a wrong-schema core still stops when it needs coordinates and still
 warns for a pair check alone. `variants_in_region`'s docstring names both types.
 
+## RM619 — scaffolding `model_terms.csv` or `score_references.csv` brings no `meta.csv`, and its stub is a claim row, so a filled scaffold still fails "has no outcome row in meta.csv"
+
+**Severity** low · **Status** open — **a patch, decided** (S231, just-module-creator, 2026-12-21, found probing the HIrisPlex example on 0.12; a defect against `scaffold`'s own contract that a scaffold "is never invalid for a reason unrelated to the stubs", no schema or name added; built by the correspondence seat on `main`) · **Owner** compiler (`scaffold.COMPANION_KINDS`, `scaffold.companions_for`, `scaffold.scaffold_module`) · *related* RM114, RM542, `@placeholder-protects-decision`, `@registry-completeness`
+
+**The defect.** `COMPANION_KINDS` held only `variants.csv` ↔ `studies.csv`, so `companions_for(["model_terms.csv"])`
+and `companions_for(["score_references.csv"])` were `[]`, while `compiler/scoring.py` refuses a local model with no
+`meta.csv` outcome row. A second half the report did not name: the `meta.csv` stub is a *claim* row (`conclusion` a
+placeholder, `link` blank), so even an author who added `meta.csv` and filled its placeholders wrote a row that is no
+outcome and met the same refusal. The suite knew: `test_every_kind_can_be_scaffolded_and_filled` hand-added `meta.csv`
+beside both kinds, and its fill helper rewrites the meta row into an outcome, so the fact lived in a third place.
+
+**Reproduced** at `main` 611cf8de (probe `s231/` in correspondence session b2b2c406's scratchpad): every `DRAFTABLE`
+kind scaffolded alone and filled as the suite fills it. Two fail for a table they were not given:
+
+| Kind alone | Errors after filling |
+|---|---|
+| `model_terms.csv` | `model_terms.csv model '1' has no outcome row in meta.csv.` |
+| `score_references.csv` | `module has no recognized table…`; `score_references.csv model '1' has no outcome row in meta.csv and no pgs.csv row binds it.` |
+
+The other failures are composition (`licensing.csv`, `meta.csv`, `model_organisms.csv`, `overrides.csv`, `sources.csv`:
+no table a module consists of, S21/RM124), not a missing companion. Beside `pgs.csv`, with `pgs.model` set to bind the
+model, both still fail, now for `catalog_score_terms.csv`, a table the enricher's PGS terms pass derives: a bound
+model cannot be scaffolded to valid, and it takes no outcome row.
+
+**The reporter's options.** (1) add the entries, with `score_references.csv`'s conditional half; (2) derive the
+companions from `scoring`'s rule. Built: (1), widened, and (2)'s aim met by a test rather than by derivation, because
+`scoring`'s rule is over cells (an outcome row's `link`, a `pgs.model` naming the model), and a companion map is over
+file kinds: no derivation from the one gives the other. What can be derived is the check that they agree.
+
+- `model_terms.csv` → `meta.csv`; `score_references.csv` → `model_terms.csv`, `meta.csv`. Both pull nothing when
+  `pgs.csv` is requested beside them: binding is a cell the scaffold cannot see, `pgs.csv` is the author's own signal,
+  and a bound model takes no outcome row (RM114's rule: invite no empty table).
+- Beside a local model, the `meta.csv` stub is an outcome row: `members` and `link` placeholders, `conclusion` empty.
+  `members` stays a whole-cell placeholder, since `reject_template_placeholders` matches whole cells only and a
+  placeholder inside `model_terms[model=…]` would pass it.
+- `test_no_kind_scaffolded_alone_fails_for_a_table_it_was_not_given` walks every `DRAFTABLE` kind, so a kind that
+  needs a companion nobody listed fails there; the pin test only walks the mapping's own keys. The hand-added
+  `meta.csv` in `test_every_kind_can_be_scaffolded_and_filled` is gone.
+
+**Tests.** Eleven red on 611cf8de's `scaffold.py`, green with the fix: the mapping, the five `companions_for` cases
+(with and without `pgs.csv`), both kinds scaffolded alone and filled, the outcome stub's cells, the claim stub kept
+beside a bound model, and the walk over every kind.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

@@ -41,6 +41,21 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-21 — RM619: a scaffolded model brings its `meta.csv`, as an outcome row (a patch, on `main`)
+
+From S231 (just-module-creator). `scaffold.companions_for(["model_terms.csv"])` and `(["score_references.csv"])`
+returned `[]`, though the compiler refuses a local model with no outcome row in `meta.csv`, and the `meta.csv` stub
+was a claim row, so filling it did not help.
+
+- **`COMPANION_KINDS`** gains `model_terms.csv` → `meta.csv` and `score_references.csv` → `model_terms.csv`,
+  `meta.csv`. `companions_for` applies neither when `pgs.csv` is requested beside them: the author has said the model
+  is bound, and a bound model takes no outcome row.
+- **`scaffold_module`** writes `meta.csv` beside a local model as an outcome row: `members` and `link` are
+  placeholders, `conclusion` is empty. Elsewhere its stub is unchanged.
+- **For consumers:** a caller passing `COMPANION_KINDS` through, or calling `companions_for`, now gets the model
+  companions; nothing else moves. No compiled module changes, so no release or derivation record is owed.
+- **Guard:** a test scaffolds every `DRAFTABLE` kind alone and fails if one needs a table it was not given.
+
 ## 2026-12-21 — `v0.12.2`: enricher 0.12.2 (a patch, on `main`)
 
 **Cut on 2026-12-21** on `cut/0.12.2` off `main`: the enricher alone, for the 0.12.1 regression a consumer

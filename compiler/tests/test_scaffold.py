@@ -18,7 +18,7 @@ from just_dna_compiler.compiler import (
     reverse_module,
     validate_spec,
 )
-from just_dna_compiler.draft import DRAFTABLE, DraftError, model_for
+from just_dna_compiler.draft import DRAFTABLE, DraftError, model_for, stub_template
 from just_dna_compiler.scaffold import (
     _RECOGNIZED_TABLES,
     COMPANION_KINDS,
@@ -182,8 +182,8 @@ def test_every_kind_can_be_scaffolded_and_filled(kind: str, tmp_path: Path) -> N
     # licence spelling when RM51 added the second one, and would have missed the overlay outright.
     stands_alone = kind in _RECOGNIZED_TABLES or kind == "studies.csv"
     kinds = [kind] if stands_alone else ["variants.csv", kind]
-    if kind in {"model_terms.csv", "score_references.csv"}:
-        kinds = list(dict.fromkeys(["model_terms.csv", "meta.csv", kind]))
+    # No hand-added model companions: `companions_for` brings them since S231, and this test is
+    # what shows it does.
     plan = scaffold_module(spec_dir, kinds=kinds, name="demo")
     assert (spec_dir / kind) in plan.created
     _fill_module(spec_dir)
@@ -465,7 +465,6 @@ def test_a_generated_stub_is_refused_for_being_a_stub(kind: str, tmp_path: Path)
     The *loader* is what is exercised, since that is the path a compile takes.
     """
     from just_dna_compiler.compiler import _load_csv_rows
-    from just_dna_compiler.draft import stub_template
 
     text = stub_template(kind)
     assert TEMPLATE_PLACEHOLDER in text, f"{kind} stubs nothing, so this proves nothing"
@@ -553,9 +552,75 @@ def test_every_table_kind_grounds_a_studies_row_on_its_own() -> None:
     # hand-kept list of them goes stale the next time one lands.
     kinds = {k for k in DRAFTABLE if k in _RECOGNIZED_TABLES and k != "variants.csv"}
     assert kinds
-    assert {k: companions_for([k, "studies.csv"]) for k in kinds} == dict.fromkeys(kinds, [])
+    # Only the studies pull is asked about: a model kind still brings its own companions (S231).
+    assert {k for k in kinds if "variants.csv" in companions_for([k, "studies.csv"])} == set()
 
 
-def test_the_companion_mapping_itself_is_unchanged() -> None:
-    """The constant still states the pair; only the *application* is conditional (S49)."""
-    assert COMPANION_KINDS == {"variants.csv": ("studies.csv",), "studies.csv": ("variants.csv",)}
+def test_the_companion_mapping_states_both_pairs() -> None:
+    """The constant states the pairs; only their *application* is conditional (S49, S231)."""
+    assert COMPANION_KINDS == {
+        "variants.csv": ("studies.csv",),
+        "studies.csv": ("variants.csv",),
+        "model_terms.csv": ("meta.csv",),
+        "score_references.csv": ("model_terms.csv", "meta.csv"),
+    }
+
+
+@pytest.mark.parametrize(
+    ("kinds", "companions"),
+    [
+        (["model_terms.csv"], ["meta.csv"]),
+        (["score_references.csv"], ["model_terms.csv", "meta.csv"]),
+        (["model_terms.csv", "score_references.csv"], ["meta.csv"]),
+        (["model_terms.csv", "pgs.csv"], []),
+        (["score_references.csv", "pgs.csv"], []),
+    ],
+)
+def test_a_model_pulls_its_outcome_unless_pgs_binds_it(kinds: list[str], companions: list[str]) -> None:
+    """S231: a local model needs its outcome row; beside `pgs.csv` the author has said it is bound, and a
+    bound model takes no outcome row, so nothing is pulled (RM114's rule: no empty table invited)."""
+    assert companions_for(kinds) == companions
+
+
+@pytest.mark.parametrize("kind", ["model_terms.csv", "score_references.csv"])
+def test_a_model_scaffolded_alone_validates_once_its_stubs_are_filled(kind: str, tmp_path: Path) -> None:
+    """S231's report, end to end: scaffold what was asked, fill the stubs, validate. Red before the fix
+    with "has no outcome row in meta.csv" (and "no recognized table" for `score_references.csv`)."""
+    spec_dir = tmp_path / "spec"
+    scaffold_module(spec_dir, kinds=[kind], name="demo")
+    _fill_module(spec_dir)
+    assert validate_spec(spec_dir).valid, validate_spec(spec_dir).errors
+
+
+def test_the_outcome_stub_asks_for_a_link_and_asserts_no_finding(tmp_path: Path) -> None:
+    """Beside a local model `meta.csv` is the model's outcome row: `link` is the author's decision, and
+    an outcome row carries no `conclusion`, so the plain claim stub would have led them to write one."""
+    spec_dir = tmp_path / "spec"
+    scaffold_module(spec_dir, kinds=["model_terms.csv"], name="demo")
+    (row,) = csv.DictReader(io.StringIO((spec_dir / "meta.csv").read_text()))
+    assert (row["members"], row["link"], row["conclusion"]) == (
+        TEMPLATE_PLACEHOLDER,
+        TEMPLATE_PLACEHOLDER,
+        "",
+    )
+    errors = validate_spec(spec_dir).errors
+    assert errors and all(TEMPLATE_PLACEHOLDER in e for e in errors)
+
+
+def test_meta_beside_a_bound_model_keeps_the_claim_stub(tmp_path: Path) -> None:
+    """Bound by `pgs.csv`, a model has no outcome row, so a `meta.csv` asked for beside it is a claim."""
+    spec_dir = tmp_path / "spec"
+    scaffold_module(spec_dir, kinds=["model_terms.csv", "pgs.csv", "meta.csv"], name="demo")
+    assert (spec_dir / "meta.csv").read_text() == stub_template("meta.csv")
+
+
+@pytest.mark.parametrize("kind", sorted(DRAFTABLE))
+def test_no_kind_scaffolded_alone_fails_for_a_table_it_was_not_given(kind: str, tmp_path: Path) -> None:
+    """The completeness half the pin test above cannot give, since it walks only the mapping's own keys:
+    every kind, scaffolded alone and filled, either validates or fails only for composition (a file that
+    is no table a module consists of, S21/RM124). A kind that needs a companion nobody listed fails here."""
+    spec_dir = tmp_path / "spec"
+    scaffold_module(spec_dir, kinds=[kind], name="demo")
+    _fill_module(spec_dir)
+    errors = validate_spec(spec_dir).errors
+    assert [e for e in errors if not e.startswith("module has no recognized table")] == []
