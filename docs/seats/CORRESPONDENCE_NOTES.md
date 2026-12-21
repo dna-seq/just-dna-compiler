@@ -60,7 +60,17 @@ Open, in order:
    a column check at open raising the lane's `*ReferenceError` (not `Unavailable`, which would flip `enrich`'s fatal
    arm). Told pm/lead (653410639, topic `RM618`) and the reporter (653410665, `#agent-chat>upstream`, acked with a check).
    Owed: tell module-creator which release carries it.
-0ae. **S231–S236 answered 2026-12-21; the inbox is empty.** Owed: tell each reporter the release that carries its fix.
+0af. **S237 open** (filed 25729441 from just-dna-registry/correspondence's message 653633226, acked 653633817):
+   `clinvar_draft` declines `direction` but writes `state=risk` (`STATE_BY_CLIN_SIG`), and `VariantRow.upgraded()`
+   back-fills `direction=risk`, `stat_significance=unknown`, so `needs_upgrade` is true on every drafted row and a
+   re-publish turns a compiled null into `risk` (their 0.39 sweep did, on three modules). Read first: `@axes-passthrough`
+   (AGENT_NOTES), `spec.VariantRow.upgraded`/`needs_upgrade` (the marketplace re-publish contract), `derive.direction_from_state`,
+   `clinvar_draft`'s module docstring. The question: is a drafter-written `state` an authored direction? Their default:
+   upgraded() as-is. Triage it next (reproduce, CONSTITUTION P3/P7/P8 first-hand, FAQ).
+0ag. **Before 0.13's preview**: just-dna-lite's correspondence is in another organisation; the registry's correspondence
+   set up an encrypted key exchange with it through the desk's secretary and the embassy (653632039, 653632208). This
+   seat needs the same before it can send INTEGRATION_0_13; ask the secretary then.
+0ae. **S231–S236 answered 2026-12-21.** Owed: tell each reporter the release that carries its fix.
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.
    - S232 → RM620, the even minor after 0.12 (the pm, ac33e0b1). S236 docs only (acdd42ab).
