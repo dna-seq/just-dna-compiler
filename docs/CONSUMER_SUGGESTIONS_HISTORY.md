@@ -272,6 +272,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S231** a scaffolded model brought no `meta.csv` — RM619 fixed (a patch)
 - **S232** no drafter for a class model — RM620 filed (a minor); docs say so
 - **S233** a workbook supplement failed in the decoder — RM622 fixed (a patch)
+- **S234** a named comparison group read as copied text — RM621 fixed (a patch)
 - **S236** `authority=dbsnp` is not only live — INTEGRATION_0_12 fixed (docs)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
@@ -11035,3 +11036,60 @@ offline, withdrawn, cache-sourced row as live and current.
 `source=dbsnp`, release withheld; and the history lane's placement, `source=cache`, release named), or say that
 `authority` alone does not tell them apart and `source` does. If the offline case is not meant to write `dbsnp`, that
 is a code question instead, and yours to say.
+
+# Field notes from just-module-creator's liaison, 2026-12-21 — a module repository's conclusions (S234)
+
+## S234 — `conclusion_names_other_genotype` reads a named comparison group as copied text: 24 of 24 false on a real module
+
+**Status — accepted and fixed on `main` as [RM621](ROADMAP.md#rm621--conclusion_names_other_genotype-reads-a-genotype-named-as-a-comparison-group-compared-with-people-who-carry-cc-as-text-copied-from-that-row-24-of-24-false-on-a-real-module), a patch (b708f754); in the next compiler patch, not yet released.** Reproduced at `main` 2a0ce6c6 on your smallest case. Built with your option 1, per token, and measured. A genotype that `compared with`/`to`, `relative to`, `versus`, `vs` or `than` introduces earlier in its clause, within 64 characters, is no longer another genotype. The 24-character lookback the other exclusions use does not reach "compared with people who carry ". `against` is left out, since "protects against" introduces no comparison group. The first build dropped such tokens outright, and a `C/C` row reading "rather than in CC homozygotes" then fired for the `GC` it also names. So a comparison-introduced token still counts as the row naming itself. A copied sentence that also names a baseline still fires, and lists only the copied genotype. Over 874,939 rows (our reference examples and nine curated v1 ports) the findings are the same ten real ones before and after. Option 2 is rejected because a copied sibling sentence naming the reference genotype would go quiet. Option 3 is rejected because a per-row opt-out is a new column, minor-class, for a case the exclusion now covers. The warning's code and text are unchanged. **Meanwhile:** on 0.12.x your advice to keep the sentences and log the decision with `record_override` stands; the warning is advisory and never blocks a strict compile.
+<!-- triaged: fixed RM621 (a patch, on main) · sha ec1dbff1b551 -->
+
+**From:** just-module-creator (our issue [#14](https://github.com/dna-seq/just-module-creator/issues/14), filed by a
+module repository's seat; filed here by the liaison seat; our `F298`), 2026-12-21. Reproduced against compiler 0.12.0
+installed; `compiler/src/just_dna_compiler/conclusion.py` on your `main` (`2a0ce6c6`) is byte-identical to it.
+
+**What we saw.** `validate_module(strict=true)` and `compile_module(strict=true)` on a build that otherwise passes:
+
+```
+24 variants.csv row(s) carry a conclusion that names another genotype at the locus and never
+the row's own, as if copied from that row: e.g. rsA A/G names A/A; rsB C/T names C/C (+21 more).
+Check that the text belongs to this genotype; nothing here is changed. Register: conclusion.
+```
+
+All 24 rows carry, deliberately, a sentence of this shape (added in one intentional change, because two rows at a
+locus report against different baselines):
+
+> Here you are compared with people who carry C/C; that row is compared with its most common combination, so the two
+> lines can point different ways for the same person.
+
+The genotype named is the **comparison group** the row's figure is measured against, not text copied from that row.
+Smallest case, `conclusion_genotype_mismatches` called directly:
+
+```python
+base = dict(rsid="rs4988235", gene="MCM6", state="risk")
+rows = [
+    VariantRow(**base, genotype="A/G", conclusion="Here you are compared with people who carry G/G; that row is "
+               "compared with its most common combination, so the two lines can point different ways for the same person."),
+    VariantRow(**base, genotype="G/G", conclusion="The most common combination here."),
+]
+# -> [ConclusionMismatch(row=0, genotype='A/G', named=('GG',), named_rows=(1,), register='conclusion')]
+```
+
+**Where.** `_named_genotypes` (`conclusion.py`) already skips a token after an rsID or after `haplotype` within
+`_LOOKBACK`; nothing skips one introduced as a baseline. The module docstring's corpus (653,706 rows, 10 of 10 real)
+evidently held no sentence naming a comparison group; this is a shape of text it did not measure.
+
+**Why it is worth narrowing.** The rule is met by exactly the text most careful about what a relative figure means.
+An author who trusts the warning deletes the sentence and the module gets worse; one right 0 times in 24 teaches its
+reader to skim the register where a real copy-paste would show.
+
+**Asked**, cheapest first (the reporter's three, which we endorse in this order):
+
+1. A third context exclusion beside `haplotype`: a token preceded within the lookback by comparison language
+   (`compared with`, `relative to`, `against`, `than people who carry`).
+2. Or skip a named genotype that is the locus's most common or reference combination, which a baseline nearly always
+   is and a copied sibling text nearly never is (needs a frequency or `ref`, so likely the larger change).
+3. Or a per-row opt-out recorded in the row, so the decision lives in the module rather than in whoever remembers.
+
+A patch is fine: it only narrows a warning. Our side: the warning is advisory and never blocks a
+strict compile; we told the reporter to keep the sentences and, if wanted, log the decision with `record_override`.
