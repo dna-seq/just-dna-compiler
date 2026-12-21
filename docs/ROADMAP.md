@@ -4139,6 +4139,19 @@ columns, red on 57e1ad97; a test that every column a reader's SQL selects is in 
 cannot fall behind a new query; `enrich` with a wrong-schema core still stops when it needs coordinates and still
 warns for a pair check alone. `variants_in_region`'s docstring names both types.
 
+**Built (2026-12-21, on the `main` branch).** The local readers use one `DESCRIBE` per open to
+check the Ensembl table or parquet view and the ClinVar parquet view. A missing column raises
+the lane’s base reference error with the path, a count, examples and the pull command. ClinVar
+checks the columns each of its three queries needs, so a placement-only snapshot still works.
+Tests bind the SQL against the declared columns and cover both the fatal and advisory paths in
+`enrich`. The patch leaves read-failure translation, other DuckDB errors and remote answers alone. The handlers
+catching `OSError` or `FileNotFoundError` now take a wrong-schema snapshot as they took a missing table, the cost
+candidate 1 named: the deprecated `ensembl_cache` resolution warns and keeps its input, the PRS drafter withholds or
+falls back, and `draft-panel` reports the refusal; `enrich`, both lookup hints, dbSNP history, the clinical checks,
+assertions and placement keep their verdicts.
+
+**Residuals** none.
+
 ## RM619 — scaffolding `model_terms.csv` or `score_references.csv` brings no `meta.csv`, and its stub is a claim row, so a filled scaffold still fails "has no outcome row in meta.csv"
 
 **Severity** low · **Status** open — **a patch, decided** (S231, just-module-creator, 2026-12-21, found probing the HIrisPlex example on 0.12; a defect against `scaffold`'s own contract that a scaffold "is never invalid for a reason unrelated to the stubs", no schema or name added; built by the correspondence seat on `main`) · **Owner** compiler (`scaffold.COMPANION_KINDS`, `scaffold.companions_for`, `scaffold.scaffold_module`) · *related* RM114, RM542, `@placeholder-protects-decision`, `@registry-completeness`

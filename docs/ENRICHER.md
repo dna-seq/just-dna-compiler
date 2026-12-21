@@ -1408,6 +1408,20 @@ recorded rows byte for byte, and with every subject placed by a carried row `str
 page-header and footer-length ones) as the lane's `*ReferenceUnavailable`, and lets any other `duckdb.Error` through. For a coordinate-only subject, the authored coordinate still stands and
 a re-derivation keeps a previously back-filled rsID when its map could not be read.
 
+**A readable snapshot can have the wrong columns (RM618, 0.12.3).** When a column is missing,
+`resolver.lookup_loci` and `resolver.variants_in_region` raise `resolver.EnsemblReferenceError`
+for either a DuckDB core or a parquet directory. On a ClinVar parquet directory, `clinvar.lookup_loci`,
+`clinvar.lookup_clin_sig` and `clinvar.select_by_gene` raise `clinvar.ClinVarReferenceError`.
+Each reader checks the names its query needs at open. A placement lookup can use a ClinVar
+snapshot that lacks clinical columns. The error gives the total, examples of the missing names,
+the reference path and the repair command (`just-dna-enricher cache pull --only ensembl` or
+`just-dna-enricher cache pull --only clinvar`).
+
+These errors are the lane’s base errors. Catch the `*ReferenceUnavailable` subclass first to
+handle a failed read separately. With missing Ensembl columns, `enrich` stops if it needs a
+coordinate or an rsID. For a pair check alone it warns and records the check as unrun.
+With missing ClinVar columns it warns and skips the affected link or cross-check.
+
 **A `not_found` row also says something false when the source ANSWERED and the alleles did not match
 (S85, 0.7).** That is a fourth state, and until it was named the row was byte-identical to a genuine
 absence: `enrich` asked, the source returned loci, the allele-aware filter rejected every one, and the
