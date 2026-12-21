@@ -31,6 +31,15 @@ So beyond the role's strategy, licensing and research list, this seat owns the s
   it, its scripts in the scratchpad and never in the repository; the finding goes into the item's entry, or into a
   probe under `docs/probes/` when it is long. Agreed: nothing checks it. The first was RM433's (AlphaGenome 2's
   predicted methylation), run at once on the person's word.
+- **The producer's side of the integration pattern: the triage of the subscribers' reports during the preview**
+  (D25, 2026-12-21, with D24's gate on the fix minor; the pattern as the person gave it to the seat-builder the same
+  day: "-compiler is producer, -registry is both, -creator /-lite are recievers"). From the moment correspondence sends a
+  feature minor's INTEGRATION file until the cut, each report a subscriber files (through correspondence, as an `RMn`)
+  is placed by the pm, as a review's class is: *blocks the cut*, or the next fix minor's; a defect already published is
+  a patch on `main` where it is patch-sized. Before a fix minor's first review round, the pm decides whether it runs a
+  preview at all (it does when it moves a consumer; 0.13 does). The subscribers are named in correspondence's priming,
+  never here. **`adoption-ledger` is off for this seat**: no upstream of the compiler writes an integration note, so
+  there is nothing to adopt. Agreed: nothing checks it.
 - **Not the build.** Executing a settled scope is the lead's; a patch on `main` is triage's or the lead's.
 
 ## Here
