@@ -277,6 +277,8 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S236** `authority=dbsnp` is not only live — INTEGRATION_0_12 fixed (docs)
 - **S237** a drafted row's `state` fold upgrades into `direction` — intended; RM624 filed (a minor proposed)
 - **S238** the CPIC drafter skips plain allele names (G6PD) — RM625 filed (a minor proposed)
+- **S239** the supplement drafter refuses a packed or U+2212 coefficient — RM626 filed (a patch proposed, a minor half)
+- **S240** `--column` cannot leave an aliased header unread — RM627 filed (a minor proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11212,3 +11214,80 @@ hand-author `allele_function.csv` from CPIC's table (our dossier says so today).
    why, and let the warning say it instead of *"legacy or alias names"* for every one.
 3. Separately, and yours to size: how the 49 whitespace names should be spelled (the space dropped, as RM253 does for
    HGVS, would turn `A- 202A_376G` into `A-202A_376G`; the comma lists stay out under RM253's reason).
+
+# Field notes from just-module-creator's liaison, 2026-12-21 — drafting PRS supplements (S239, S240)
+
+## S239 — `prs_supplement_draft` refuses a coefficient published with its interval in one cell, which is how supplements usually print an effect
+
+**Status — reproduced and filed as RM626: the U+2212 fold as a patch proposed, your shape 1 as its minor half for the pm to size.** At `main` 189866b8, `-0.12` drafts while `−0.12` and `-0.12 (-0.14, -0.097)` are both refused `invalid coefficient`. **The minus:** folded to `-` in every cell the drafter reads as a number (`coefficient`, `frequency`, `start`), U+2212 only; a leading en dash stays refused, since it is also a range separator. The authored `model_terms.csv` stays as strict as it is, because the drafter writes the float it read. **The packed cell:** an explicit option naming the column, read under a stated grammar close to your `_PACKED`, with one check yours does not make: `lower ≤ estimate ≤ upper`, so a bracket holding something other than an interval is refused by name. Lenient parsing is recorded as refused, for your reason. One difference from your offer: the interval is checked and then dropped, because `ModelTermRow` has no column for it. Keeping it would be an authored-schema change nobody has asked for, so it is not filed. **Meanwhile:** your `save_estimate_column` stands.
+<!-- triaged: filed RM626 (a patch proposed, a minor half) · sha d386e61f7ba1 -->
+
+**From:** just-module-creator (built by its lead as RM167, `2623773`; filed by the liaison seat), 2026-12-21.
+Enricher 0.12.0 and format 0.12.1 installed.
+
+**What we ran.** Bell S et al. 2021, *A genome-wide meta-analysis yields 46 new loci associating with biomarkers of
+iron homeostasis* (PMID 33536631), Supplementary Data 2 (`42003_2020_1575_MOESM4_ESM.xlsx`), saved as a CSV and handed
+to the drafter with `coefficient=Effect in SD (95% CI) #4`. Each effect is printed with its interval in one cell,
+`-0.12 (-0.14, -0.097)`. Result: 86 rows read, no term, 84 refused as `invalid coefficient`. The refusal is right: the
+cell is not a number, and `ModelTermRow.coefficient` is a float. A typeset minus sign gets the same refusal: measured on
+`ModelTermRow.model_validate`, `'-0.12'` passes, while `'−0.12'` (U+2212 MINUS SIGN) and `'-0.12 (-0.14, -0.097)'`
+both fail with `float_parsing`.
+
+**Why it matters.** A supplement prints an interval for the reader, not for a parser. Of the papers we drafted from
+today, Bell 2021 packs every effect this way and Cho 2024 (S240) prints one value per cell, so this is one shape of
+two, not a corner. The drafter cannot read it without an edit outside any tool.
+
+**What we did meanwhile (our tool, on our main):** `read_supplementary(save_estimate_column=NAME)` keeps the packed
+column as it is and adds three after the last: `NAME estimate`, `NAME lower` and `NAME upper`. It reads only an estimate
+followed by an interval in round or square brackets, with the bounds separated by `,`, `;`, `to`, an en or em dash, or
+a hyphen, optionally labelled `95% CI`. U+2212 is folded to `-` first. A plain number goes to `estimate` alone. Any
+other cell (a `±` spread, text) is left blank and counted, never read for a number it might hold. The regex is
+`_PACKED` in `src/just_module_creator/supplementary.py`. On the same sheet, kept to one trait
+(`save_keep_column="Phenotype", save_keep_values=["Ferritin"]`, the long table's other 44 rows left out) and bound to
+`coefficient=Effect in SD (95% CI) #4 estimate`: 42 rows read, 40 terms planned (22 forward, 18 stubs, 8 palindromic
+and 10 strand-ambiguous), 2 refused on their own terms (a `3.5 kb del` allele, an rsID of `-`). Before: 0 terms.
+Recipe and numbers: `assets/supplement_draft_workbook/README.md`, section "After RM167".
+
+**The offer.** Should the reader accept a packed cell itself? Two shapes:
+
+1. **An explicit option** (for example `--estimate-column HEADER`, or `--column coefficient=HEADER --packed`) that
+   splits the named column under a stated grammar like ours, so the interval is kept and nothing is guessed. A cell
+   that does not parse is refused by name, as today. This is the one we would recommend.
+2. **Parse every coefficient cell leniently.** We think this is wrong: a cell like `0.12 ± 0.01` or `0.12 (0.003)`
+   (estimate and SE) would be read as an estimate whose meaning the drafter cannot know.
+
+Separately, folding U+2212 to `-` before the float parse looks safe in every column the drafter reads as a number. It is
+the same character typeset differently, and a refusal of it reads to an author as a defect in their table.
+
+## S240 — `--column` can rebind a field but cannot leave a header unread, so a sheet whose `Position` is on another build cannot be drafted by rsID
+
+**Status — reproduced and filed as RM627, a minor proposed: `--column FIELD=` as "not read, by alias either", your smallest shape.** At `main` 189866b8, `start` binds `Position` by alias, `--column start=` is refused as you quote, and `--column start=nonexistent` is refused `missing start header`, so no spelling unbinds a field today. The recommended shape keeps every refusal you listed (an unknown field, a field given twice, `effect_allele=` and `coefficient=` as required), and the result names the fields left unread beside `columns dropped`. `--ignore HEADER` is recorded with your drawback. One thing seen beside it and filed in RM627 as unmeasured: `Chromosome` matches no `chrom` alias, so on Cho's headers with no `--column` the drafter reads the GRCh37 `start` alone and writes it into the term with no `chrom`. The build checks what the compile does with that. **Meanwhile:** your `ignore_columns` copy stands.
+<!-- triaged: filed RM627 (a minor proposed) · sha 79ceb7b85833 -->
+
+**From:** just-module-creator (found by the tester as our F303, measured on our plugin 0.48.47; mitigation by the lead
+in `7ef65f6`; filed by the liaison seat), 2026-12-21. Enricher 0.12.0 and format 0.12.1 installed.
+
+**What we ran.** Cho 2024, *Large-scale cross-ancestry genome-wide meta-analysis of serum urate* (PMID 38658550,
+PMC11043400), Supplementary Data 3: 270 European lead loci, with `SNP`, `Chromosome`, `Position`, `Effect allele`,
+`Reference allele` and one effect each. The positions are GRCh37; the module declares GRCh38. Drafted with
+`rsid=SNP, chrom=Chromosome, start=Position, ...`: 270 read, 2 forward, 267 stubbed `prs_supplement_locus_mismatch`,
+1 refused. Each stub is right on its own terms.
+
+**The gap.** Once the author sees that the coordinates are on another build, the repair is to draft by rsID and let
+resolution place each term on GRCh38, which is what `lookup_old_assembly` points to. `_columns` cannot express that.
+A field the author does not name falls back to `_ALIASES`, and `Position` matches the `start` aliases
+(`chr_position`, `pos`, `position`, `bp`) by itself. The override parser refuses an empty value
+(`--column start=` → `expected one --column FIELD=HEADER per field, got 'start='`, the `not value.strip()` test).
+So there is no way to say "do not read a start". The author has to delete the columns from the file before the
+drafter sees it.
+
+**What we did meanwhile (our tool, on our main):** `draft_from_supplement(ignore_columns=["Chromosome", "Position"])`
+writes a copy without those headers to a resolved cache path and drafts that copy. The author's file is untouched, and
+the result says which columns were left out. On the same sheet: 179 forward, 1 flipped, 89 stubbed, 0 refused.
+Recipe: `assets/supplement_strand_and_build/README.md`.
+
+**The offer.** A way to unbind a field upstream. The smallest one we see is to accept an empty value, `--column start=`,
+as "this field is not read, even by alias", keeping the refusal for an unknown field name and for a field given twice.
+It must stay refused for the two required fields (`effect_allele`, `coefficient`), where the existing "missing … header"
+error already says why. A separate `--ignore HEADER` would also work. Its cost is that it names a header rather than a
+field, so it would also have to decide what happens when the ignored header is one an explicit `--column` names.

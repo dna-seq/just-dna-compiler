@@ -4393,6 +4393,79 @@ reason. The reporter's ask 3.
 bucketed; `draft_name` stays a fixed point over every name it writes; a G6PD draft compiles `--strict`; CYP2D6's
 copy-number names and HLA's colon names stay skipped with their own reasons.
 
+## RM626 — the supplement drafter refuses a coefficient printed with its interval in one cell (`-0.12 (-0.14, -0.097)`) or with a typeset minus sign (U+2212), so a supplement printed for a reader drafts nothing
+
+**Severity** medium · **Status** open — **a patch, proposed: the U+2212 fold; its minor half for the pm to size** (the packed-cell option, a new CLI and API surface) (S239, just-module-creator, 2026-12-21, its RM167; reproduced the same day) · **Owner** enricher (`prs_supplement_draft._parse`, `draft_model_terms`, the `draft --supplement` command) · *related* RM615, RM618, `@non-nucleotide-spelling`, `@specific-rejection`, `@a-withhold-cannot-be-delegated-to-a-default-that-is-a-definite-answer`
+
+**What happens.** `_parse` hands each numeric cell to `ModelTermRow` as the supplement spells it. A cell printed with
+its interval, `-0.12 (-0.14, -0.097)`, and a cell whose minus is U+2212, `−0.12`, both fail `float_parsing` and are
+refused `invalid coefficient`. Bell 2021 (PMID 33536631, Supplementary Data 2) prints every effect the first way: 86
+rows read, 84 refused, no term.
+
+**Reproduced** at `main` 189866b8 on `_read` with a three-row TSV: `-0.12` drafts; `−0.12` and
+`-0.12 (-0.14, -0.097)` are refused `invalid coefficient`. Probe `s239_240/probe.py` in correspondence session
+f2af2639's scratchpad.
+
+**The patch half: fold U+2212 to `-` in every cell the drafter reads as a number** (`coefficient`, `frequency`,
+`start`) before the model sees it. It is the same character typeset, so nothing is guessed. Only U+2212: an en dash
+is also a range separator, and a leading one is left refused. No new name, no field, no CLI change. The authored
+`model_terms.csv` stays as strict as it is: the drafter writes the float it read, so the fold never reaches a module.
+
+**The minor half: read a packed cell under a stated grammar, only when asked.**
+
+1. **Recommended: an explicit option naming the column as packed** (the reporter's shape 1; spelling for the pm, e.g.
+   `--packed coefficient`). The cell must be an estimate followed by one bracketed interval, the bounds separated by
+   `,` `;` `to` or a dash, optionally labelled `95% CI`, and `lower ≤ estimate ≤ upper` must hold. Anything else is
+   refused by name ("not an estimate with its interval"), so `0.12 ± 0.01` and `0.12 (0.003)` (an estimate and its
+   SE) are never read as an estimate. A plain number in a packed column is read as itself. The interval is checked and
+   then dropped, because `ModelTermRow` has no column for it; the result line counts the cells read this way.
+2. **Parse every coefficient leniently.** Refused: a bracket holding an SE reads the same as one holding an
+   interval, and the drafter cannot know which it was given (the reporter's own argument). That is the
+   withhold-on-unknown rule.
+3. **Nothing upstream: the consumer keeps splitting the column** (module-creator's `save_estimate_column` does this
+   today). Drawback: every author outside that tool edits the sheet by hand, and the grammar lives in one consumer.
+
+**Not filed: keeping the interval.** A `coefficient_lower` / `coefficient_upper` pair on `ModelTermRow` would be an
+authored-schema change at full cost. Nobody has asked for it; option 1 neither needs it nor blocks it.
+
+**Tests.** `−0.12` drafts as `-0.12` in each numeric field, and a leading en dash stays refused. Under option 1, a
+packed column reads every spelling in the grammar to the same float; `0.12 ± 0.01`, `0.12 (0.003)` and an estimate
+outside its interval are each refused by name; without the option, a packed cell is refused as today.
+
+## RM627 — `draft --supplement --column` can rebind a field but cannot leave one unread, so a header matching an alias (`Position` on another build) is always read
+
+**Severity** low · **Status** open — **a minor, proposed** (a new meaning of the `--column` option, a CLI surface; the pm sizes it, and may read an empty value that no name or signature changes as patch-sized) (S240, just-module-creator, 2026-12-21, its F303; reproduced the same day) · **Owner** enricher (`prs_supplement_draft._columns`) · *related* RM239, `@specific-rejection`, `@published-identity-not-liftover`, `@old-assembly-vs-shift`
+
+**What happens.** A field the author does not name with `--column` is matched by `_ALIASES`, so a header `Position`
+binds `start` by itself. The override parser refuses an empty value (`not value.strip()`), and naming a header that is
+not there is refused as `missing start header`. So there is no way to say "read no start". A sheet whose coordinates
+are on another build (Cho 2024, PMID 38658550, Supplementary Data 3: 270 GRCh37 lead loci in a GRCh38 module) then
+stubs 267 rows `prs_supplement_locus_mismatch`, when drafting by rsID and letting resolution place each term is the
+repair `@published-identity-not-liftover` names. The author has to delete the columns from the file first.
+
+**Reproduced** at `main` 189866b8 on `_columns` with Cho's headers: by default `start` binds `Position`;
+`--column start=` is refused `expected one --column FIELD=HEADER per field`, and `--column start=nonexistent` is
+refused `missing start header`. Probes `s239_240/probe.py`, `probe2.py` in correspondence session f2af2639's
+scratchpad.
+
+**Seen beside it, not probed further.** `ModelTermRow` accepts an rsID with `start` and no `chrom`, and `Chromosome`
+matches no `chrom` alias, so on Cho's headers with no `--column` the drafter reads the GRCh37 `start` alone and
+`_draft_rows` writes it into the term. What the compile then does with that half locus is not measured here; the
+build that settles this item should check it, since unbinding `start` is exactly the author's way out of it.
+
+**Candidates.**
+
+1. **Recommended: `--column FIELD=` (an empty header) means the field is not read, by alias either** (the reporter's
+   smallest shape). Still refused: an unknown field, a field given twice, and the two required fields
+   (`effect_allele`, `coefficient`), with a message saying they are required. The result says which fields were left
+   unread, beside `columns dropped`. The Python API keeps its `column` sequence, so no signature moves.
+2. **`--ignore HEADER`.** Drawback: it names a header, not a field, so it needs a rule for a header an explicit
+   `--column` also names, and a second option for one concern.
+
+**Tests.** With `start=` given, a `Position` header binds nothing and appears among the dropped columns; `chrom=`
+and `start=` together draft Cho-shaped rows by rsID alone; `effect_allele=` and `coefficient=` are refused as
+required; `start=` given twice is refused; the default binding without the option is unchanged.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
