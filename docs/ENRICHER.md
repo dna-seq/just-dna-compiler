@@ -5988,6 +5988,16 @@ compiling. A single-base term leaves the allele hints empty. The local report us
 | `prs_supplement_alleles_not_at_site` | Neither reading of the pair fits the reported locus. |
 | `prs_supplement_no_witness` | The counted allele is absent and the supplement supplies no other allele to establish a flip. |
 
+`SupplementDraftResult.groups` maps each group name to its terms. The names fall into four kinds, and
+only the stub reasons above are published as a set. A term is **drafted** under `forward`, `flipped`,
+`no_witness` or one of the stub reasons. A term is **refused** under any other name except the two
+below. That set is open, because one name is spelt from the rejected field (`invalid coefficient`, for
+example), and `refused` counts it. A term is **dropped** under `zero coefficients dropped`, which
+`refused` does not count. A **note**, `indel event needs review`, names a term that is also listed under
+its drafted arm, so a noted term appears twice and the group sizes do not sum to `rows_read`. The
+drafted groups record the drafter's decision before the append. A term already in `model_terms.csv`
+is still listed while `added` is 0. A public kind for each group name is RM615.
+
 **Frequency withheld** counts nonempty values left out because the frequency’s orientation was minor
 or unspecified. An effect-named header or an explicit `--frequency-of effect` carries its value through
 a flip. An explicit `--frequency-of minor` withholds even an effect-named column.

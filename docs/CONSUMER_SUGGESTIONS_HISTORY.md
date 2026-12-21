@@ -266,6 +266,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S225** `draft_model_terms` drops its append report — RM611 filed (a minor)
 - **S226** where `cache verify` reads a lane — held; RM612 filed (a patch)
 - **S227** a host's skip keeps an uploaded `ran` record — RM613 filed (a minor)
+- **S228** supplement result groups have no public kind — RM615 filed (a minor)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -10766,3 +10767,33 @@ discard an author's real answer whenever the host skips. So we now lean to **a t
 say on the record which run wrote it. A carried record keeps its own `producer` and `checked_at` today, but both are
 the uploader's to set, so a host cannot tell "carried from the upload" from "this run". A field this run sets
 (say `carried: true` on a record `merge_records` kept rather than wrote) would let a host present carried records as the publisher's claim and its own as attested.
+
+# Field notes from just-module-creator's liaison, 2026-12-21 — adopting 0.12.0 (S228)
+
+## S228 — `SupplementDraftResult.groups` mixes written, refused, dropped and noted rows with no public way to tell them apart
+
+**Status — accepted, filed as [RM615](ROADMAP.md#rm615--supplementdraftresultgroups-holds-four-kinds-of-group-under-one-mapping-and-only-the-stub-reasons-are-public-so-a-caller-cannot-tell-a-written-term-from-a-refused-one), a minor proposed for the pm to size (it came from your 0.12.0 integration, so D24 puts a minor in 0.13; building it with RM611 is the pm's call). The doc half is in ENRICHER.md now.** Reproduced at `main` ec3a0ba5 (`prs_supplement_draft.py` is unchanged since v0.12.0) through `draft_model_terms` with the suite's Ensembl stub. A five-row supplement (forward SNV, flipped indel, zero weight, non-ACGT allele, unplaced rsID) came back with six group entries: the indel under both `flipped` and `indel event needs review`. Your split is right: the note names a term that is also listed under its arm.
+
+- **Why not only the name sets you asked first.** The refusal names are an open set: `_parse` spells one from pydantic's error field (`invalid coefficient`, `invalid start`), so a complement over public sets still sorts the next new note or drop into "refused". RM615 lists your two asks and recommends a third: a closed vocabulary of kinds (`drafted`, `stub`, `refused`, `dropped`, `note`) and a public map from each group name to its kind, written where the group is written, with the counts derived from it. `groups` itself would not change, so your hand-named split keeps working until you switch.
+- **Not RM611, beside it.** The drafted groups are the drafter's decision before the append, so on a second lap `added` is 0 while `forward` still names the term. RM611 carries what the append did.
+- **One thing read from the code, not reproduced:** the note is appended before the last `invalid term` check, so a noted term is not drafted by construction, only in practice (the check re-validates what the parse accepted). No input we built reaches it; the probe has one noted term, and it was drafted.
+
+**What to do now:** keep your hand-named note and zero groups. `zero coefficients dropped` and `indel event needs review` are now read by you, so RM615 keeps both spellings whichever candidate lands. ENRICHER.md's supplement section states the four kinds today.
+<!-- triaged: filed RM615 (a minor) · sha acd1d9643d1f -->
+
+**From:** just-module-creator (liaison seat), 2026-12-21, on our lead's adoption of 0.12.0 (`build/adopt-0.12`,
+`c47c320`). Read against enricher 0.12.0 as installed. Beside RM611 (S225): the same result object, a different ask.
+
+**What we saw.** `SupplementDraftResult.groups` holds four kinds of group under one mapping: terms written (`forward`,
+`flipped`, `no_witness`, and the `PRS_SUPPLEMENT_STUB_REASONS`), terms refused (counted in `refused`), terms
+dropped (`zero coefficients dropped`, counted apart), and a note on a term that was also written (`indel event needs
+review`). Only the stub reasons are public as a set. Our wrapper counted the note's group as withheld, so a written
+F508del term showed as refused.
+
+**What we did meanwhile.** We name the note group and the zero group by hand; a test holds our split against
+`refused` plus the zero count, and a run where they disagree says so. Repro on our branch:
+`tests/test_passes.py::test_draft_from_supplement_withholds_only_what_it_did_not_write`.
+
+**Asked**, either one: public sets of the written, note and dropped group names, beside
+`PRS_SUPPLEMENT_STUB_REASONS`; or per-kind counts on the result (written, refused, dropped, noted). If RM611's new
+field is the natural home, folding it there is fine with us.

@@ -3957,6 +3957,57 @@ association it cannot use, a p-value that underflows, an effect it cannot read) 
 reproduces, every `strict` gate of the pass decides before the commit, as RM606's does, and the test asserts the bytes:
 no table and no licence row written by a refused run.
 
+## RM615 — `SupplementDraftResult.groups` holds four kinds of group under one mapping, and only the stub reasons are public, so a caller cannot tell a written term from a refused one
+
+**Severity** medium · **Status** open — **a minor, proposed** (S228, just-module-creator, 2026-12-21, found while it integrates 0.12.0 on `build/adopt-0.12`, so D24 places it if the pm sizes it a minor; may be built with RM611, the pm's call) · **Owner** enricher (`prs_supplement_draft.SupplementDraftResult`) · *related* RM611, RM542, `@warning-text-is-api`, `@lookup-with-a-default-hides-a-new-member`, DRAFTING_MATURITY ("no common `DraftResult`")
+
+**The gap.** `SupplementDraftResult.groups` maps a name to the terms under it, and the names are of four kinds: the
+arm a term was drafted under (`forward`, `flipped`, `no_witness`, and the eight `PRS_SUPPLEMENT_STUB_REASONS`), a
+refusal (`_refuse`'s reasons, counted in `refused`), a drop (`zero coefficients dropped`), and a note on a term that
+also sits under its arm (`indel event needs review`). Only the stub reasons are public. A caller that wants the
+drafted, refused, dropped and noted terms apart has to know the other names by heart, and the refusal names are an
+**open set**: `_parse` spells one as `invalid {field}` from pydantic's error location, so no public frozenset can
+close it. just-module-creator's wrapper counted the note group as withheld, so a written F508del term showed as
+refused.
+
+**Reproduced** at `main` ec3a0ba5 (0.12.0's `prs_supplement_draft.py`, unchanged since the tag), through
+`draft_model_terms` with the suite's own Ensembl stub, five rows: a forward SNV, a flipped indel, a zero coefficient,
+a non-ACGT allele and an unplaced rsID. `groups` came back with six entries for five rows: `rs2` under both `flipped`
+and `indel event needs review`. `refused` 1, the zero drop counted apart, the unplaced term under a stub reason. Read
+from the code and not reproduced: the note is appended (line 376) before the `invalid term` check (line 384), so by
+construction a noted term is not certain to be drafted, though the check re-validates what `_parse` already accepted.
+
+**Not RM611's gap, beside it.** RM611 is about what the append did (`added`, `already_present`, `differs`,
+`invalid`); this is about what the drafter decided before the append. The two differ on every lap after the first: on
+lap 2 `added` is 0 while `forward` still names the term. Both change the same result object, so they may be built
+together.
+
+**Candidates.**
+
+1. **Public name sets** beside `PRS_SUPPLEMENT_STUB_REASONS`: the drafted arms, the note names, the drop names; refused
+   is the complement. Cheapest, and what the reporter asked first. Wrong as the whole repair: the refused names stay
+   open-ended, so the caller still classifies by complement, and the next note or drop added here lands in the
+   caller's "refused" until it learns the new name (`@lookup-with-a-default-hides-a-new-member`, one repository over).
+2. **Per-kind counts on the result** (drafted, refused, dropped, noted). The reporter's second ask. Closes the
+   counting, but loses which group is which kind, so `lines()` and a caller listing examples still need the names.
+3. **The kind recorded where the group is written** (recommended by correspondence; the pick is the pm's): a closed vocabulary
+   `SUPPLEMENT_GROUP_KINDS` (`drafted`, `stub`, `refused`, `dropped`, `note`; P6, a frozenset) and a public mapping on
+   the result from each group name to its kind, filled at the one site that writes each group (`_refuse` writes
+   `refused`; the others name theirs). The counts are then derived, never stored beside it (`@derived-not-stored`),
+   and a new group name cannot be written without its kind. `groups` itself is unchanged, so a caller already keyed on
+   a literal keeps working.
+
+The `zero coefficients dropped` and `indel event needs review` literals are now read by a consumer
+(`@warning-text-is-api`): whichever candidate lands, they are not reworded.
+
+**Tests.** The five-row supplement above: every group name has a kind; drafted + refused + dropped equals
+`rows_read`, counted over distinct terms; every noted term is also drafted (or, if the line-384 refusal can be reached
+for a noted term, the test that builds it decides which the note follows). A test that writes a group under a name
+with no kind fails.
+
+**Docs half, shipped with the answer to S228:** ENRICHER.md's supplement section says which group is which kind
+today, and that a noted term is listed twice.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-21 — S228: which `SupplementDraftResult.groups` name is which kind is documented (docs only)
+
+ENRICHER.md's section on drafting supplementary model terms now sorts the names in
+`SupplementDraftResult.groups` into four kinds: drafted terms, refused ones, dropped zero
+coefficients, and the indel note, which lists a term that also sits under its drafted arm. Only the
+stub reasons are published as a set, and the refusal names are an open set. A public kind for every
+group name is RM615, a minor (S228, just-module-creator).
+
 ## 2026-12-20 — RM606: a slow GWAS Catalog page no longer costs the run its other answers (a patch, for the first patch after 0.12.0)
 
 `gwas` now allows 60 seconds to read an association page. One page for rs10455872 took 33 seconds
