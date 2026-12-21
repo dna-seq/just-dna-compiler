@@ -49,8 +49,9 @@ Open, in order:
    **the lead builds it next for 0.12.2, ahead of RM614** (653378464); this seat builds nothing. Probe:
    `s229/probe.py` in session d3fb76e2's scratchpad. Told lead/pm (653378778: also INTEGRATION_0_12's known issues
    and RM616's minor half for the pm) and the reporter (653378797). Owed: tell module-creator when 0.12.2 is on PyPI,
-   and an Update line on S229. 0.12.2 (enricher alone: RM616, RM614) is cut on `cut/0.12.2` (653390423): **no push to
-   `main` from the lead's merge post until its "main is open" post**; commit locally. RM616's minor half is 0.13, beside
+   and an Update line on S229. 0.12.2 (enricher alone: RM616, RM614) is merged at 5952e197, `main` open again
+   (653401404); **its PyPI upload is the person's, desk #912 (the lead's)**: not on PyPI at 05:58 CET. Once it is, an
+   `**Update, DATE: shipped in 0.12.2**` line above S229's marker, and tell module-creator in `#agent-chat>upstream`. RM616's minor half is 0.13, beside
    RM544 (the pm, 5623840e): tell module-creator when 0.13 ships, with RM615. longevity-loci heard of 0.12.0 and 0.12.1
    through the secretary (653389991).
 0ad. **S230 (just-module-creator, from `build/adopt-0.12`) answered 2026-12-21**: a snapshot whose table lacks a column
