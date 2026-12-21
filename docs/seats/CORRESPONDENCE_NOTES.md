@@ -49,7 +49,10 @@ Open, in order:
    **the lead builds it next for 0.12.2, ahead of RM614** (653378464); this seat builds nothing. Probe:
    `s229/probe.py` in session d3fb76e2's scratchpad. Told lead/pm (653378778: also INTEGRATION_0_12's known issues
    and RM616's minor half for the pm) and the reporter (653378797). Owed: tell module-creator when 0.12.2 is on PyPI,
-   and an Update line on S229.
+   and an Update line on S229. 0.12.2 (enricher alone: RM616, RM614) is cut on `cut/0.12.2` (653390423): **no push to
+   `main` from the lead's merge post until its "main is open" post**; commit locally. RM616's minor half is 0.13, beside
+   RM544 (the pm, 5623840e): tell module-creator when 0.13 ships, with RM615. longevity-loci heard of 0.12.0 and 0.12.1
+   through the secretary (653389991).
 0b. **D24** (819bc798, the person's rule): a fix minor cuts only after registry, module-creator and lite integrate the
    latest feature minor. This seat keeps the record, `docs/CONSUMER_TRIAGE_LOOP.md` §8 (49380b87): at 21:20 UTC none
    has integrated 0.12.0 (re-read 2026-12-21 00:06 UTC: all three `main`s on 0.11.0, §8 updated in 8b2841be; the registry adopts on `0.39`, 9d96d66, locking 0.12.0; re-read 01:15 UTC: **the registry's `main` b310857 locks 0.12.1, integrated**, module-creator 180d2b1 and lite f718cc6 still 0.11.0). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
