@@ -70,6 +70,11 @@ Open, in order:
    9,871 rows, `--strict` clean. Open naming call: the 49 whitespace names. Probes `s238_probe{,2,3}.py` in session
    366aae65's scratchpad. Told the reporter (653654828) and pm/lead (653654910). **Sized 0.14** (the pm, 07eab543, candidate 1; the whitespace spelling is desk #909). The reporter acked (653655695). Owed: tell them when 0.14 ships. RM624 sized 0.13 the same commit (holds the cut under D24; §8 hold list updated, 189866b8).
 0ai. **S239, S240 answered 2026-12-21** (78b0a13c, pushed): S239 → **RM626** (a U+2212 fold in the supplement drafter, a patch proposed; an explicit packed-coefficient option, its minor half); S240 → **RM627** (`--column FIELD=` = not read, a minor proposed). Probes `s239_240/probe{,2}.py` in session f2af2639's scratchpad. Told the reporter (653686526) and pm/lead (653686664). Not from the 0.12 integration, so neither is on §8's hold list. Owed: the releases that carry them.
+0aj. **S241 answered 2026-12-22** (1f0f65ea, pushed): no public reader of the release the Hub publishes for a lane, and
+   `verify_lane`'s another-release `cannot_say` is prose with `reference=None`. Filed **RM628**, a minor proposed
+   (candidate 1: public `published_release(lane)` + a closed `cause` and `published` field). Probe `s241/test_probe.py`
+   in session 34701ffe's scratchpad. Told the reporter (653709847) and pm/lead (653709940, topic `RM628`). Not from the
+   0.12 integration, so not on §8's hold list. Owed: tell module-creator the release that carries it once the pm sizes it.
 0ag. **Before 0.13's preview**: just-dna-lite's correspondence is in another organisation; the registry's correspondence
    set up an encrypted key exchange with it through the desk's secretary and the embassy (653632039, 653632208). This
    seat needs the same before it can send INTEGRATION_0_13; ask the secretary then.
@@ -116,7 +121,7 @@ Open, in order:
 4a. **october shuts down next on Wed 2026-12-23 08:50 CET** (the Mon 2026-12-21 one is past): nothing long-running across it; `backup.sh`
    run 2026-12-20 23:30 CET (aff7591), run it again if anything is written before then.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
-   2026-12-21 23:31 CET, at the unattended wake after a fourth /clear: #53 to #58 open, all cited, inbox empty, no chat
+   2026-12-22 00:20 CET after S241: same, inbox empty; 2026-12-21 23:31 CET, at the unattended wake after a fourth /clear: #53 to #58 open, all cited, inbox empty, no chat
    question pending (desk #925 already filed), enricher 0.12.2 not on PyPI (desk #912), upstreams unmoved on PyPI; the
    bump waits for the `nightly` watcher's Tuesday line; 05:55 CET, at the unattended wake after a third /clear: #53 to #58 open, all cited, inbox empty, desk #571
    unanswered, upstreams unmoved; 02:15 CET, same result; before that 01:30 CET: #53 to #58 open, all cited in the history; the inbox
