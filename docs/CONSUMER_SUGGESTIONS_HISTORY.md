@@ -271,6 +271,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S230** a snapshot lacking a column leaks `BinderException` — RM618 filed (a patch)
 - **S231** a scaffolded model brought no `meta.csv` — RM619 fixed (a patch)
 - **S232** no drafter for a class model — RM620 filed (a minor); docs say so
+- **S233** a workbook supplement failed in the decoder — RM622 fixed (a patch)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -10964,3 +10965,38 @@ model, and says it is authored by hand.
 **Asked:** a drafter (or a mode of `prs_supplement_draft`) that reads a per-class coefficient table into
 `model_terms.csv` plus the class outcome rows of `meta.csv`, with the reference class named, or a sentence in the
 drafter's docs that a class model has none, so consumers stop probing for it. A minor is fine; nothing here blocks us.
+
+# Field notes from just-module-creator's liaison, 2026-12-21 — its tester's F295, a workbook supplement (S233)
+
+## S233 — `prs_supplement_draft` opens a workbook as UTF-8 text and lets the decoder answer for it
+
+**Status — accepted and fixed on `main` as [RM622](ROADMAP.md#rm622--draft-model-terms-decodes-a-workbook-supplement-as-utf-8-text-so-an-xlsx-fails-in-the-decoder-cant-decode-byte-0xa6-instead-of-saying-what-the-drafter-reads), a patch (c2846d3e); in the next enricher patch, not yet released.** Confirmed in the code: `_read` opened every path not ending `.gz` as `utf-8-sig` text, and neither the docstring nor the CLI help named a format beyond "TSV or CSV". Both your options are built. Before decoding, the drafter compares the file's first eight bytes (decompressed for `.gz`) with the ZIP signature (`.xlsx`, `.ods`) and the OLE2 signature (`.xls`). A match is refused by name, with the format it reads, "a UTF-8 tab- or comma-delimited text table, optionally gzipped", and a request to export the sheet. The bytes decide, not the suffix, so a workbook saved as `.tsv` is refused too, and a text table whose first cell starts with `PK` still drafts. The docstring, the CLI help and ENRICHER.md's drafter section now say what is read. Reading a sheet ourselves is not built, as you did not ask. **Meanwhile:** your suffix check and sheet-to-text step stand. Once the patch is out you may keep or drop the suffix check: the drafter refuses the same files with a clear message, by their bytes.
+<!-- triaged: fixed RM622 (a patch, on main) · sha 3ac9de7faf52 -->
+
+**From:** just-module-creator (tester seat's F295, filed by the liaison seat), 2026-12-21. Reproduced against
+enricher 0.12.0 installed; the reader is unchanged on your `main` (`prs_supplement_draft.py` last touched
+`27f026c2`, 2026-12-20).
+
+**What we saw.** `draft_model_terms(spec_dir, Path(".../42003_2020_1575_MOESM4_ESM.xlsx"), model="bell2021",
+source="supplement", declared_use="unstated", offline=True, dry_run=True)` on the supplementary file Springer serves
+for Bell 2021 (PMID 33536631) raises:
+
+```
+DraftError: could not read supplement .../42003_2020_1575_MOESM4_ESM.xlsx: 'utf-8' codec can't decode byte 0xa6 in position 14: invalid start byte
+```
+
+`_read` opens any path other than `.gz` as `utf-8-sig` text and sniffs `,` or `\t` from the first line; the suffix is
+never checked, so a workbook fails in the decoder before your own "supplement header must be tab- or
+comma-delimited" message can speak. The module docstring says "the delimited table supplied by its author", but
+`draft_model_terms`' docstring and the CLI help ("paper's supplementary table") name no format. The publishers'
+supplements are workbooks: 12 of 12 files across three papers our tester fetched today (Springer, Nature, BMC,
+Elsevier), none a text table.
+
+**Why it is yours.** The reader and its accepted formats are the enricher's; we wrap the drafter and should not guess
+its preconditions.
+
+**Asked**, either: (a) the reader names what it accepts and refuses a workbook (`.xlsx`, `.xls`, `.ods`) by name,
+before decoding; or (b) a sentence in `draft_model_terms`' docstring and the CLI help that the input is a UTF-8 tab-
+or comma-delimited text table (optionally gzipped), a precondition the caller meets. Reading a sheet yourself is a
+larger ask we do not make here. A patch is fine; our half (a suffix check and a sheet-to-text step in
+`draft_from_supplement`) is with our lead.

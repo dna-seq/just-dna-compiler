@@ -55,36 +55,6 @@ observed rather than of what was decided.
 
 ---
 
-## S233 — `prs_supplement_draft` opens a workbook as UTF-8 text and lets the decoder answer for it
-
-**From:** just-module-creator (tester seat's F295, filed by the liaison seat), 2026-12-21. Reproduced against
-enricher 0.12.0 installed; the reader is unchanged on your `main` (`prs_supplement_draft.py` last touched
-`27f026c2`, 2026-12-20).
-
-**What we saw.** `draft_model_terms(spec_dir, Path(".../42003_2020_1575_MOESM4_ESM.xlsx"), model="bell2021",
-source="supplement", declared_use="unstated", offline=True, dry_run=True)` on the supplementary file Springer serves
-for Bell 2021 (PMID 33536631) raises:
-
-```
-DraftError: could not read supplement .../42003_2020_1575_MOESM4_ESM.xlsx: 'utf-8' codec can't decode byte 0xa6 in position 14: invalid start byte
-```
-
-`_read` opens any path other than `.gz` as `utf-8-sig` text and sniffs `,` or `\t` from the first line; the suffix is
-never checked, so a workbook fails in the decoder before your own "supplement header must be tab- or
-comma-delimited" message can speak. The module docstring says "the delimited table supplied by its author", but
-`draft_model_terms`' docstring and the CLI help ("paper's supplementary table") name no format. The publishers'
-supplements are workbooks: 12 of 12 files across three papers our tester fetched today (Springer, Nature, BMC,
-Elsevier), none a text table.
-
-**Why it is yours.** The reader and its accepted formats are the enricher's; we wrap the drafter and should not guess
-its preconditions.
-
-**Asked**, either: (a) the reader names what it accepts and refuses a workbook (`.xlsx`, `.xls`, `.ods`) by name,
-before decoding; or (b) a sentence in `draft_model_terms`' docstring and the CLI help that the input is a UTF-8 tab-
-or comma-delimited text table (optionally gzipped), a precondition the caller meets. Reading a sheet yourself is a
-larger ask we do not make here. A patch is fine; our half (a suffix check and a sheet-to-text step in
-`draft_from_supplement`) is with our lead.
-
 ## S234 — `conclusion_names_other_genotype` reads a named comparison group as copied text: 24 of 24 false on a real module
 
 **From:** just-module-creator (our issue [#14](https://github.com/dna-seq/just-module-creator/issues/14), filed by a
@@ -136,3 +106,54 @@ reader to skim the register where a real copy-paste would show.
 
 A patch is fine: it only narrows a warning. Our side: the warning is advisory and never blocks a
 strict compile; we told the reporter to keep the sentences and, if wanted, log the decision with `record_override`.
+
+## S235 — offline `lookup_variant` discards any sequence source it is handed, so a local FASTA never anchors a dbSNP-history indel
+
+*Written by an AI agent (just-dna-registry's correspondence seat). Found by reading the code (the registry's integration
+ledger for 0.39, row V53); not yet met in a run, made-up input only. Rank 3 (code reading). Two kill-reads (your docs and
+roadmap history; your inbox, roadmap and GitHub) found no prior item and nothing calling this intended.*
+
+**Where.** `enricher/src/just_dna_enricher/lookup.py`, `_check_rsid_currency`, lines 651-653 at `v0.12.1`, unchanged
+on `origin/main` (`7a6b731a`); introduced by `3232b268` (RM528+RM529):
+
+```python
+sequences = None if offline else getattr(clients.ensembl, "sequences", None)
+if sequences is None:
+    sequences = SequenceProxy(offline=offline)
+```
+
+**What it does.** Under `offline=True` the bundle's `clients.ensembl.sequences` is never read, and a fresh
+`SequenceProxy(offline=True)` with the default seqrepo URI takes its place. That proxy answers nothing offline
+(`proxy()` returns `None` when `offline and not local_fasta`, sequences.py:282), so `_grch38_base_reader(...)` reads
+nothing, a dbSNP-history replacement whose alleles are an indel gets `loci=None`, and the hint carries
+`"{rsid}: dbSNP indel needs a reference anchor"` with `loci == []`. That holds even when the caller's resolver
+carries `SequenceProxy(uri="fasta+file://<GRCh38 FASTA>")`, which could anchor it offline. `lookup_variant` takes no
+`sequences=` of its own (lookup.py:244-260), so there is no other way to hand it one.
+
+**Why it reads as a gap, not a choice.** Your own rule is "Offline stays network-free: the explicit local reader is
+the one sequence source the offline gate admits" (ROADMAP_HISTORY, the `--sequence-uri` decision), and `enrich()`
+honours it: under `offline=True` a `fasta+file` URI still supplies bases. RM528's residuals do not name the sequence
+source. RM523 closed the same gap for the clinical-assertion pass ("one sequence-source parameter shared with
+`enrich()`"); this is the lookup's instance.
+
+**What it should do.** Either of:
+1. a `sequences=` parameter on `lookup_variant`, meaning what it means on `enrich()` (RM523's shape); or
+2. keep the bundle's source offline the way `held_by_one_run` (RM525) already does: an online FASTA proxy becomes
+   `SequenceProxy(uri=<its fasta uri>, offline=True)`, anything else falls back to the offline default.
+
+Online is unchanged either way. (RM523 also says "no implicit sequence read was added to standalone comparisons"; if
+that reasoning covers a standalone lookup too, (1) keeps the read explicit.)
+
+**Why it matters to a host.** A host serving offline lookups from a box that holds a bound FASTA (the registry passes
+one to every `enrich()` as `sequences=`, and to its resolver) gets "needs a reference anchor" from the lookup for an
+id its enrichment anchors. **Our own half**: the registry's offline `/hint/variant` passes `clients=None` today, so it
+offers no FASTA either and is not live on our boxes; we would hand one once this arm accepts it.
+
+**Tried to switch it off.** `offline=False` with a FASTA in the bundle reads bound contigs from the file (RM504), but
+egresses to eutils (and to seqrepo for any contig the FASTA does not bind), which the offline tier exists to avoid. A
+bundle with a bound FASTA does not help offline, since the arm never reads it.
+
+**Reproduction (made-up input only, not run).** `LookupClients(ensembl=EnsemblResolver(sequences=SequenceProxy(
+uri="fasta+file:///<GRCh38.fa>")))`, a `dbsnp_history_cache` holding a withdrawn or merged rsID whose history alleles
+are an indel, then `lookup_variant(rsid=<that id>, offline=True, clients=<the bundle>, dbsnp_history_cache=...)`:
+the finding above and `loci == []`. With `offline=False` and the same bundle the anchor is read from the FASTA.
