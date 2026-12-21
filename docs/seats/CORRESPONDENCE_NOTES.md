@@ -60,23 +60,17 @@ Open, in order:
    a column check at open raising the lane's `*ReferenceError` (not `Unavailable`, which would flip `enrich`'s fatal
    arm). Told pm/lead (653410639, topic `RM618`) and the reporter (653410665, `#agent-chat>upstream`, acked with a check).
    Owed: tell module-creator which release carries it.
-0ae. **S231–S235 (2026-12-21 afternoon)**, in flight:
-   - **S231 done**: RM619 built and on `main` (2a0ce6c6), a patch in the next compiler release; answered and archived
-     (c0777e9d); pm/lead told (653570992), reporter (653571071, acked). Owed: tell module-creator which release ships it.
-   - **S232 done**: RM620, sized by the pm into the even minor after 0.12 (ac33e0b1, 653581765); docs half on `main`.
-     Owed: tell module-creator when that minor ships.
-   - **S233 done**: RM622 on `main` (c2846d3e), a patch in the next enricher release; answered and archived (615e0746);
-     reporter (653589539) and pm/lead (653589619) told. Owed: tell module-creator which release ships it.
-   - **S234** (`conclusion_names_other_genotype` on a comparison group): **built, not landed**, in
-     `.worktrees/correspondence-s234-baseline` (locked), RM621 filed there with CHANGELOG and COMPILER.md lines;
-     measured over 874,939 rows (13 reference tables + nine v1 ports): same 10 findings; probes `s234/`. Its full
-     suite runs (`s234/suite.txt`). **The main checkout's `RM_TOC.md` holds RM621's reservation row, uncommitted, on
-     purpose**: the allocator reads the main checkout, and without it hands RM621 out again. Drop it when S234 lands.
-     Left: carry the diff onto `origin/main` (diff, checkout, ff, `git apply --3way`, keep both sides of an
-     append conflict), commit, push, reply, archive, tell.
-   - **S235** (just-dna-registry/correspondence, 653578850): offline `lookup_variant` discards the bundle's FASTA
-     (lookup.py:651-653), confirmed by reading. A patch, candidate 2 (`held_by_one_run`, as assertions.py:193 and
-     pgx_draft.py:126). RM entry drafted in session b2b2c406's scratchpad `s235_rm_body.md`; file it after S234 lands.
+0ae. **S231–S236 answered 2026-12-21; the inbox is empty.** Owed: tell each reporter the release that carries its fix.
+   - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
+   - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.
+   - S232 → RM620, the even minor after 0.12 (the pm, ac33e0b1). S236 docs only (acdd42ab).
+   - S235 → RM623, a patch decided, **not built**; asked the lead (653603845) whether it builds it or I do.
+   - Reporters: module-creator (S231–S234, S236), the registry's correspondence (S235).
+   - **To file with the kit, unattended:** `.claude/file-item.py` run in a worktree claims its number by scanning the
+     main checkout, so an RM filed but uncommitted in another worktree is handed out again (RM621 was offered twice;
+     worked around by leaving its reservation row uncommitted in the main checkout until it landed).
+   - Integration preview (D25): the subscribers are in the priming (f5840ecc). **Asked the person in chat** whether
+     longevity-loci is a fourth; default, add it through the embassy.
 0b. **D24** (819bc798, the person's rule): a fix minor cuts only after registry, module-creator and lite integrate the
    latest feature minor. This seat keeps the record, `docs/CONSUMER_TRIAGE_LOOP.md` §8 (49380b87): at 21:20 UTC none
    has integrated 0.12.0 (re-read 2026-12-21 00:06 UTC: all three `main`s on 0.11.0, §8 updated in 8b2841be; the registry adopts on `0.39`, 9d96d66, locking 0.12.0; re-read 01:15 UTC: **the registry's `main` b310857 locks 0.12.1, integrated**, module-creator 180d2b1 and lite f718cc6 still 0.11.0). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
