@@ -60,13 +60,11 @@ Open, in order:
    a column check at open raising the lane's `*ReferenceError` (not `Unavailable`, which would flip `enrich`'s fatal
    arm). Told pm/lead (653410639, topic `RM618`) and the reporter (653410665, `#agent-chat>upstream`, acked with a check).
    Owed: tell module-creator which release carries it.
-0af. **S237 open** (filed 25729441 from just-dna-registry/correspondence's message 653633226, acked 653633817):
-   `clinvar_draft` declines `direction` but writes `state=risk` (`STATE_BY_CLIN_SIG`), and `VariantRow.upgraded()`
-   back-fills `direction=risk`, `stat_significance=unknown`, so `needs_upgrade` is true on every drafted row and a
-   re-publish turns a compiled null into `risk` (their 0.39 sweep did, on three modules). Read first: `@axes-passthrough`
-   (AGENT_NOTES), `spec.VariantRow.upgraded`/`needs_upgrade` (the marketplace re-publish contract), `derive.direction_from_state`,
-   `clinvar_draft`'s module docstring. The question: is a drafter-written `state` an authored direction? Their default:
-   upgraded() as-is. Triage it next (reproduce, CONSTITUTION P3/P7/P8 first-hand, FAQ).
+0af. **S237 answered 2026-12-21** (4e5a24c0, pushed): the derived values are intended (a drafter's `state` fold is
+   its direction claim; `upgraded()` materializes it losslessly); the registry's default stands. Filed **RM624**, a minor
+   proposed: drafts are born `needs_upgrade` (three candidates, 2 recommended: drafters write the axes their fold implies).
+   Probes `s237/probe.py`, `s237/probe_compile.py` in session 366aae65's scratchpad. Told the reporter (653638060) and
+   pm/lead (653638194, topic `RM624`). Owed: tell the registry the release that carries RM624 once the pm sizes it.
 0ag. **Before 0.13's preview**: just-dna-lite's correspondence is in another organisation; the registry's correspondence
    set up an encrypted key exchange with it through the desk's secretary and the embassy (653632039, 653632208). This
    seat needs the same before it can send INTEGRATION_0_13; ask the secretary then.
