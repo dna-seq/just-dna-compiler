@@ -57,7 +57,8 @@ Open, in order:
    leaks duckdb's `BinderException` from `variants_in_region`/`lookup_loci`, and the ClinVar lane's readers the same
    (probe `s230/probe.py` in session 5dcb4959's scratchpad, run at 57e1ad97). Filed **RM618**, a patch proposed:
    a column check at open raising the lane's `*ReferenceError` (not `Unavailable`, which would flip `enrich`'s fatal
-   arm). Owed: tell module-creator which release carries it.
+   arm). Told pm/lead (653410639, topic `RM618`) and the reporter (653410665, `#agent-chat>upstream`, acked with a check).
+   Owed: tell module-creator which release carries it.
 0b. **D24** (819bc798, the person's rule): a fix minor cuts only after registry, module-creator and lite integrate the
    latest feature minor. This seat keeps the record, `docs/CONSUMER_TRIAGE_LOOP.md` §8 (49380b87): at 21:20 UTC none
    has integrated 0.12.0 (re-read 2026-12-21 00:06 UTC: all three `main`s on 0.11.0, §8 updated in 8b2841be; the registry adopts on `0.39`, 9d96d66, locking 0.12.0; re-read 01:15 UTC: **the registry's `main` b310857 locks 0.12.1, integrated**, module-creator 180d2b1 and lite f718cc6 still 0.11.0). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
@@ -89,7 +90,8 @@ Open, in order:
 4a. **october shuts down Mon 2026-12-21 08:50 CET, back after 14:30**: nothing long-running across it; `backup.sh`
    run 2026-12-20 23:30 CET (aff7591), run it again if anything is written before then.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
-   2026-12-21 02:15 CET, at the unattended wake after a second /clear, same result; before that 01:30 CET: #53 to #58 open, all cited in the history; the inbox
+   2026-12-21 05:55 CET, at the unattended wake after a third /clear: #53 to #58 open, all cited, inbox empty, desk #571
+   unanswered, upstreams unmoved; 02:15 CET, same result; before that 01:30 CET: #53 to #58 open, all cited in the history; the inbox
    empty; desk #571 unanswered, no chat question pending; upstreams unmoved on PyPI (polars 2.2.0, ga4gh.vrs 2.3.3,
    duckdb 2.0.1, polars-bio 0.38.0); `backup.sh` run, 6a58645).
 
