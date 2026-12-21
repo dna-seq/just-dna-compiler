@@ -37,9 +37,15 @@ Open, in order:
    (94779b33), told pm/lead and replied (653352800, with candidate 3's old-reader cost). The pm sized it 0.13,
    candidate 4, candidate 3 parked (d5030a19); the registry told in `#agent-chat>S227` (653353431). Owed: tell the
    registry when 0.13 ships (the ledger entry is RM613 itself).
+0ab. **S228 (just-module-creator, from its 0.12.0 integration) answered 2026-12-21** (8b2841be, pushed):
+   `SupplementDraftResult.groups` mixes drafted, refused, dropped and noted groups; only the stub reasons are public.
+   Reproduced at ec3a0ba5 (a noted indel listed twice; probe `s228/test_probe.py` in this session's scratchpad, it ran
+   outside the suite's conftest so the unplaced rsID read the real snapshot). Filed **RM615**, a minor proposed, three
+   candidates (3 recommended: a kind per group name, written at the write site); docs half in ENRICHER.md. Told pm/lead
+   (653370576, topic `RM615`), reporter (653370626). Owed: tell module-creator when the pm sizes RM615 and when it ships.
 0b. **D24** (819bc798, the person's rule): a fix minor cuts only after registry, module-creator and lite integrate the
    latest feature minor. This seat keeps the record, `docs/CONSUMER_TRIAGE_LOOP.md` §8 (49380b87): at 21:20 UTC none
-   has integrated 0.12.0 (re-read 21:50 UTC: all three `main`s on 0.11.0; the registry adopts on `0.39`, 9d96d66, locking 0.12.0). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
+   has integrated 0.12.0 (re-read 2026-12-21 00:06 UTC: all three `main`s on 0.11.0, §8 updated in 8b2841be; the registry adopts on `0.39`, 9d96d66, locking 0.12.0). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
    the table, and send each minor-sized Sn to the pm to size into 0.13 (acked to the pm, 653346843).
 1. **S222 (forge issue #57) answered 2026-12-20** (32ea5813, pushed): a symbolic allele's anchor (VCF 4.4 §1.6.1 item 4,
    the padding base before the event) and that nothing normalises it, documented in SCHEMAS.md, `validate_allele`'s
