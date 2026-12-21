@@ -4008,6 +4008,39 @@ with no kind fails.
 **Docs half, shipped with the answer to S228:** ENRICHER.md's supplement section says which group is which kind
 today, and that a noted term is listed twice.
 
+## RM616 — since 0.12.1 `enrich_gwas(client=...)` reads the private `_page_requests` off the client it is handed, so a stand-in client that ran on 0.12.0 raises `AttributeError` before its first subject
+
+**Severity** high · **Status** open — **a patch, decided** (S229, just-module-creator, 2026-12-21, found trying 0.12.1 on its adoption branch; a regression 0.12.1 introduced, fixed with no new name and no retype); **its minor half for the pm to size** (a public page counter and a typed protocol for `client`) · **Owner** enricher (`gwas.enrich_gwas`) · *related* RM606, RM428, `@client-exception-contract`
+
+**The defect.** RM606 (0.12.1) counts association-page attempts on `GwasCatalogClient._page_requests`, and
+`enrich_gwas` reads it off whatever `client` it was handed (`requests_before = catalog._page_requests`, and
+`requests_made` from the difference). 0.12.0 counted from what the client returned: `len(pages)` per subject, plus the
+`size_refusals` delta, plus the follows `_LinkCache` missed. A client that is not a `GwasCatalogClient` and carries only
+the names 0.12.0 read (`release`, `association_pages`, `follow`, `study_ancestries_url`, `size_refusals`, `close`)
+now raises `AttributeError: ... has no attribute '_page_requests'` before the first subject. The parameter is annotated
+`GwasCatalogClient | None`, so such a client worked by duck typing; it still worked, for a whole minor, and a patch
+broke it. `test_old_reader_breaks` reads vocabularies, not what an injection parameter reads off its argument, so the
+0.12.1 cut's "no old-reader break" could not see it.
+
+**Reproduced** at `main` f289a96a (0.12.1) with a stand-in that delegates every public name to a recorded
+`GwasCatalogClient` and has no `_page_requests`: the real client's run counts 5 requests, the stand-in's raises.
+
+**Fix (the patch), as triage proposes it; the lead builds it next for 0.12.2, ahead of RM614, and picks the shape** (its default, 653378464: the pass counts its own page attempts and reads no client's private state). A client of ours counts every attempt, as RM606 does. Any other client is counted as 0.12.0 counted
+it: the pages it returned, plus the refusals it states, plus the missed follows. So `requests_made` keeps its type and
+its meaning for the real client, and a stand-in's run counts as it did on 0.12.0. The cost is one field with two bases
+(attempts for ours, pages for a stand-in, which cannot see a timed-out attempt); the docstring of
+`GwasResult.requests_made` and ENRICHER.md say so. The reporter's other ask, `requests_made=None` for "not counted",
+retypes a public `int` field and is not patch-legal.
+
+**Tests.** A stand-in with only the 0.12.0 names runs `enrich_gwas` and its `requests_made` equals the real client's on
+the same recorded payloads (no timeout, so the two bases agree); red on f289a96a.
+
+**The minor half, for the pm.** A public page counter beside `size_refusals` (the reporter's `page_requests`), and a
+typed protocol for the `client` parameter, so which names are the contract is written down rather than read off the
+code. A guard over every pass that takes an injected client (no private read off it) belongs with the protocol. One
+pre-existing read of the same kind, `lookup.py` calling `resolver._loci_from_rows`, is older than 0.12 and not part of
+this regression.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

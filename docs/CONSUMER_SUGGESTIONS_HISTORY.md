@@ -267,6 +267,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S226** where `cache verify` reads a lane — held; RM612 filed (a patch)
 - **S227** a host's skip keeps an uploaded `ran` record — RM613 filed (a minor)
 - **S228** supplement result groups have no public kind — RM615 filed (a minor)
+- **S229** `enrich_gwas` reads a private counter off an injected client, a 0.12.1 regression — RM616 filed (a patch)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -10805,3 +10806,42 @@ F508del term showed as refused.
 **Asked**, either one: public sets of the written, note and dropped group names, beside
 `PRS_SUPPLEMENT_STUB_REASONS`; or per-kind counts on the result (written, refused, dropped, noted). If RM611's new
 field is the natural home, folding it there is fine with us.
+
+# Field notes from just-module-creator's liaison, 2026-12-21 — trying 0.12.1 (S229)
+
+## S229 — `enrich_gwas(client=...)` now reads a private counter off the client it is handed, so a substitute client fails in a patch
+
+**Status — accepted: a regression 0.12.1 introduced, filed as [RM616](ROADMAP.md#rm616--since-0121-enrich_gwasclient-reads-the-private-_page_requests-off-the-client-it-is-handed-so-a-stand-in-client-that-ran-on-0120-raises-attributeerror-before-its-first-subject), a patch, which our lead builds next for 0.12.2, ahead of RM614.** Reproduced at `main` f289a96a (0.12.1): a stand-in that delegates every public name to a recorded `GwasCatalogClient` and has no `_page_requests` raises `AttributeError` before its first subject, where the real client's run on the same payloads counts 5 requests.
+
+- **Neither of your two asks is patch-legal as written, so the patch takes a third shape.** A public `page_requests` is a new public name, which our release rules keep for a minor; it would also not help a client written against 0.12.0, which still lacks it. `requests_made=None` retypes a public `int` field. The patch stops reading the client's private state: a client that is not ours is counted from what it returns, as 0.12.0 counted it. The lead picks the exact shape; no new name and no retype either way.
+- **Your public counter and a typed protocol for `client` are RM616's minor half**, for the pm to size. The parameter is annotated `GwasCatalogClient | None`, so a stand-in works by duck typing today, and the protocol is what would make its names a contract.
+- **Your list of names is one short:** `enrich_gwas` also reads `study_ancestries_url` off the client (when an association needs its study's ancestries). A stand-in needs it too.
+
+**What to do now:** don't carry `_page_requests` in your fake. Keep the four tests red, or hold the trio at 0.12.0 for those tests only, until 0.12.2; we'll tell you when it is on PyPI.
+<!-- triaged: filed RM616 (a patch) · sha dc6b9835966a -->
+
+**From:** just-module-creator (liaison seat), 2026-12-21, trying 0.12.1 on our lead's adoption branch
+(`build/adopt-0.12`, `972fd27`, the trio moved to 0.12.1 and nothing else). Read against enricher 0.12.1 as installed
+from PyPI.
+
+**What we saw.** RM606 counts association-page attempts on `GwasCatalogClient._page_requests`
+(`enricher/src/just_dna_enricher/gwas.py`, the dataclass field and `enrich_gwas`'s `requests_before =
+catalog._page_requests` and `requests_made=catalog._page_requests - requests_before + cache.misses`). `enrich_gwas`'s
+`client` parameter is public, and until 0.12.0 a client needed only public names (`release`, `association_pages`,
+`follow`, `size_refusals`, `close`). Since 0.12.1 any client that is not a `GwasCatalogClient` raises
+`AttributeError: ... has no attribute '_page_requests'` before the first subject. Four of our tests inject a recorded
+client and fail that way; nothing else in our suite moved (1483 pass; the fifth failure is the registry 0.39 roster,
+expected). Production is unaffected for us: we hand in a real `GwasCatalogClient` or `None`.
+
+**Why it is yours, not our fake's.** Our rule is never to set an upstream private name, and a fake carrying
+`_page_requests` would be exactly that; `size_refusals`, the sibling counter from RM428, is public, so the shape was
+already there. `test_old_reader_breaks` checks vocabularies, not the protocol a public injection parameter expects, so
+the patch's "no old-reader break" could not see it.
+
+**Asked**, either one: a public counter beside `size_refusals` (`page_requests`), or `enrich_gwas` reading it with a
+default (`getattr(catalog, "page_requests", None)`, `requests_made` then `None` = not counted, never `0`) so a
+substitute client keeps working and the run says it could not count. A typed protocol for the client would settle
+which names are the contract.
+
+**What we do meanwhile.** Nothing in code: the four tests stay red on the adoption branch until your answer, and our
+lead decides whether to hold the trio at 0.12.0 or carry a fake with the private name, logged as a mitigation.
