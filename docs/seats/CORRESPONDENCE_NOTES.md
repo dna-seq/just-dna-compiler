@@ -52,7 +52,7 @@ Open, in order:
    and an Update line on S229.
 0b. **D24** (819bc798, the person's rule): a fix minor cuts only after registry, module-creator and lite integrate the
    latest feature minor. This seat keeps the record, `docs/CONSUMER_TRIAGE_LOOP.md` §8 (49380b87): at 21:20 UTC none
-   has integrated 0.12.0 (re-read 2026-12-21 00:06 UTC: all three `main`s on 0.11.0, §8 updated in 8b2841be; the registry adopts on `0.39`, 9d96d66, locking 0.12.0). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
+   has integrated 0.12.0 (re-read 2026-12-21 00:06 UTC: all three `main`s on 0.11.0, §8 updated in 8b2841be; the registry adopts on `0.39`, 9d96d66, locking 0.12.0; re-read 01:15 UTC: **the registry's `main` b310857 locks 0.12.1, integrated**, module-creator 180d2b1 and lite f718cc6 still 0.11.0). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
    the table, and send each minor-sized Sn to the pm to size into 0.13 (acked to the pm, 653346843).
 1. **S222 (forge issue #57) answered 2026-12-20** (32ea5813, pushed): a symbolic allele's anchor (VCF 4.4 §1.6.1 item 4,
    the padding base before the event) and that nothing normalises it, documented in SCHEMAS.md, `validate_allele`'s
@@ -81,7 +81,7 @@ Open, in order:
 4a. **october shuts down Mon 2026-12-21 08:50 CET, back after 14:30**: nothing long-running across it; `backup.sh`
    run 2026-12-20 23:30 CET (aff7591), run it again if anything is written before then.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
-   2026-12-21 01:30 CET, at the unattended wake after a /clear: #53 to #58 open, all cited in the history; the inbox
+   2026-12-21 02:15 CET, at the unattended wake after a second /clear, same result; before that 01:30 CET: #53 to #58 open, all cited in the history; the inbox
    empty; desk #571 unanswered, no chat question pending; upstreams unmoved on PyPI (polars 2.2.0, ga4gh.vrs 2.3.3,
    duckdb 2.0.1, polars-bio 0.38.0); `backup.sh` run, 6a58645).
 
