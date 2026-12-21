@@ -1,6 +1,6 @@
-**Where it stands** (2026-12-21, early). 0.12.1 is on PyPI. **0.12.0 is on PyPI.** 0.13, the next fix release, holds fourteen items and now
-cuts only after just-dna-registry, just-module-creator and just-dna-lite have integrated 0.12.0 and their minor-sized
-bugs are built in (D24). The GWAS Catalog's downloads are probed and planned for 0.14 (D23). One desk question waits on you (Next 4).
+**Where it stands** (2026-12-21, early). **0.12.1 is on PyPI.** 0.13, the next fix release, holds sixteen items and
+cuts only after just-module-creator and just-dna-lite have integrated 0.12 (the registry has) and their minor-sized bugs
+are built in (D24). 0.14's interview is on the desk; one question waits on you (Next 3).
 
 **Results**
 - ✅ The GWAS Catalog's bulk files match the live API on every field, but only through their experimental parquet. It is
