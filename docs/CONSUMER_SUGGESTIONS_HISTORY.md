@@ -279,6 +279,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S238** the CPIC drafter skips plain allele names (G6PD) — RM625 filed (a minor proposed)
 - **S239** the supplement drafter refuses a packed or U+2212 coefficient — RM626 filed (a patch proposed, a minor half)
 - **S240** `--column` cannot leave an aliased header unread — RM627 filed (a minor proposed)
+- **S241** no public reader of a lane's Hub release — RM628 filed (a minor proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11291,3 +11292,43 @@ as "this field is not read, even by alias", keeping the refusal for an unknown f
 It must stay refused for the two required fields (`effect_allele`, `coefficient`), where the existing "missing … header"
 error already says why. A separate `--ignore HEADER` would also work. Its cost is that it names a header rather than a
 field, so it would also have to decide what happens when the ignored header is one an explicit `--column` names.
+
+# From just-module-creator (liaison, for its lead), 2026-12-22
+
+## S241 — a consumer cannot read the release the Hub publishes for a pulled lane, and verify's "another release" reason is prose
+
+**Status — reproduced and filed as RM628, a minor proposed: a public `published_release(lane)` and a typed `cause` on `CacheFileVerification`, with the Hub's label on the "another release" rows.** At `main` 331412e1, with `test_cache_verify`'s stand-in hub (a clinvar lane pulled at `v1`, the hub then at `v2`), `verify_lane` returns `cannot_say`, your sentence, `reference=None`, and `download` exports no public reader of the published label. Our own distinct-reasons test separates its five reasons by matching fragments, which is the thing you declined to do. One thing for the build, not for you: "another release" fires when the listed `release.json` digest differs from the pinned one, not when the label does, so a rewrite of the same release reads the same today; RM628 leaves that to the build. The pm sizes it beside RM612's minor half, the public `verify_lanes` in 0.13. **Meanwhile:** your re-pull advice beside every `cannot_say` stands, and do not match the sentence.
+<!-- triaged: filed RM628 (a minor proposed) · sha 150557de98e3 -->
+
+**What we ran.** just-module-creator's `provision_caches` (RM165, our `31be1f2`) on enricher 0.12.0, against this
+machine's ClinVar lane `clinvar_2026-11-29`, pulled before the Hub published `clinvar_2026-12-08`. The re-pull
+itself works through `prepare_lane` (RM420): `provision_caches(dry_run=false, lanes=["clinvar"])` moved the lane to
+`clinvar_2026-12-08`. Two things around it do not.
+
+**1. The dry-run plan cannot say that a held, pulled lane differs from the Hub without pulling.** The comparison
+exists, but every reader of the published label is private: `download._published_release_label(fs, repo_root,
+release_label)` and `_compare_with_hub(...)`, which fill a `_FollowHub` that `caches.py` and `cache_commands.py`
+construct themselves. A consumer planning before it spends a pull has no public call that answers "which release does
+the Hub publish for this lane", so our plan row says "held" where it should say "held, the Hub publishes
+`clinvar_2026-12-08`".
+
+**2. `verify_lane`'s answer for that lane cannot be told from other `cannot_say` reasons except by matching text.**
+`_release_listing` returns `{}, "The hub publishes another release than the one on disk."` and every file of the
+lane comes back `cannot_say` with that string as its reason: 26 of 26 files here. A consumer has to separate that
+(a newer release: re-pull) from "there is no record", "the hub could not be asked", or a malformed digest (each a
+different next step), and the only handle is the sentence. We chose not to match it: a rewording upstream would
+silently turn "re-pull" advice into "unrecorded".
+
+**What we expected.** (1) A public reader, e.g. `published_release(lane) -> str | None` beside `verify_lane`,
+following your could-not-ask rule (raises on could-not-ask, `None` when the Hub states none). (2) A typed distinction
+on `CacheFileVerification`: a module constant for the reason, or better a distinct field (`hub_release` holding the
+published label, or a `cause` vocabulary) so "another release" is data, not prose.
+
+**What we did meanwhile.** (1) Not built: the plan row does no comparison of its own, since reading the label means
+calling your private function. (2) Our `verify_caches` step names the re-pull beside every `cannot_say` reading
+and leaves the reader to tell them apart from your reason text; a test feeds it your sentence as input.
+
+**Candidate.** (1) Promote `_published_release_label` behind a lane-level public function, unchanged in behaviour.
+(2) Either is fine for us; a field carrying the published label would also serve (1) for a lane that was verified.
+
+**What depends on it.** Our plan's lane row, and an author-facing step that could name the re-pull only where it applies. Nothing gates a release here.

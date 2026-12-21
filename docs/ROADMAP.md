@@ -4466,6 +4466,54 @@ build that settles this item should check it, since unbinding `start` is exactly
 and `start=` together draft Cho-shaped rows by rsID alone; `effect_allele=` and `coefficient=` are refused as
 required; `start=` given twice is refused; the default binding without the option is unchanged.
 
+## RM628 — a consumer cannot read which release the Hub publishes for a pulled lane, and `verify_lane`'s "another release" is told from other `cannot_say` answers only by its wording
+
+**Severity** low · **Status** open — **a minor, proposed** (a new public function and a new field on `CacheFileVerification`; the pm sizes it, beside RM612's minor half, which makes `verify_lanes` public in 0.13) (S241, just-module-creator, 2026-12-22, its F304; reproduced the same day) · **Owner** enricher (`download._published_release_label`, `download._release_listing`, `download.CacheFileVerification`) · *related* RM612, RM420, RM541, RM378, `@warning-code-names-the-finding`, `@client-exception-contract`, `@unreachable-not-absent`
+
+**What happens.** Two gaps around one question, "is the lane I hold the release the Hub publishes?".
+
+1. Every reader of the published release label is private: `_published_release_label(fs, repo_root, release_label)`
+   and `_compare_with_hub`, which fill a `_FollowHub` that only `cache pull` and `cache prepare` construct
+   (`_FollowHub`'s docstring: "Private on `main`, because a new public name is minor scope"). A consumer planning
+   before it spends a pull has no call that answers it, so just-module-creator's `provision_caches` dry run says
+   "held" where it should say "held, the Hub publishes `clinvar_2026-12-08`".
+2. `verify_lane` answers `cannot_say` with the reason `"The hub publishes another release than the one on disk."`
+   for every file of such a lane (26 of 26 on the reporter's `clinvar_2026-11-29`). `CacheFileVerification` has
+   `path`, `answer`, `reason`, `reference`; `reference` is `None` there, so nothing on the row names the published
+   release, and the only handle separating "re-pull" from "no pull record" (pull), "the hub could not be asked"
+   (retry) or "no digest" / "malformed digest" (nothing to compare) is the sentence. Our own
+   `test_unknown_reasons_are_distinct_and_repair_leaves_the_file_alone` tells its five reasons apart the same way,
+   by `fragment in row.reason`.
+
+**Reproduced** at `main` 331412e1 with `test_cache_verify`'s stand-in hub: a clinvar lane pulled at `v1`, the hub's
+`release.json` then moved to `v2`; `verify_lane` returns `CacheFileVerification(path='data/clinvar-chr1.parquet',
+answer='cannot_say', reason='The hub publishes another release than the one on disk.', reference=None)`, and
+`download` exports no public name for the published label. Probe `s241/test_probe.py` in correspondence session
+34701ffe's scratchpad.
+
+**Seen beside it, an open question for the build.** `_release_listing` says "another release" when the listed
+`release.json` digest differs from the one the pull record pins, not when the label differs: the test above triggers
+it by appending a newline to an unchanged `v1`. So a field carrying the published label may equal the local one. The
+build decides whether a same-label rewrite is the same cause, or its own (the description moved, the release did not).
+
+**Candidates.**
+
+1. **Recommended: both halves, typed.** (a) A public `published_release(lane) -> str | None` beside `verify_lane`,
+   `_published_release_label` behind it unchanged: `None` when the Hub states no release, could-not-ask raised as a
+   type of the lane's (`@client-exception-contract`), never `None` (`@unreachable-not-absent`). (b) A closed `cause`
+   on `CacheFileVerification`, one member per remediation (`@warning-code-names-the-finding`), and a `published`
+   field holding the Hub's label on the "another release" rows. The reason text stays for people.
+2. **Module constants for the reason strings.** Drawback: several reasons embed an exception's text ("The hub could
+   not be asked (…)", "The file could not be read (…)"), so a constant matches only the fixed ones, and a consumer
+   still compares prose by equality.
+3. **(a) alone, the reporter's first ask.** Drawback: `verify` keeps answering in prose, and a consumer that verified
+   still asks the Hub a second time for the label.
+
+**Tests.** `published_release` on a stand-in hub: the label, `None` for a repo stating none, a raise when the hub is
+down. Every `cannot_say` arm of `verify_lane` yields a distinct `cause`, the set equal to the vocabulary (walked, not
+counted); the "another release" rows carry the published label; the existing distinct-reasons test asserts causes
+instead of fragments.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
