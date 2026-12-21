@@ -14,7 +14,8 @@ complaint. Run the ledger against the history file afterwards — a well-formed 
 
 A section is moved together with its group heading and dateline when the history file is not already
 under that group. A group whose items split across the two files therefore keeps its dateline in both,
-which is the documented shape.
+which is the documented shape. A group whose last item this run moved loses its heading and dateline from
+the inbox, said in one line each, in a dry run too (#1467).
 
 The contents line is deliberately NOT written: naming what an item was and how it ended is editorial,
 and a generated line would be a worse version of the thing the index exists for.
@@ -105,6 +106,26 @@ def group_span(lines: list[str], before: int) -> tuple[int, int] | None:
     return start, boundary_after(lines, start, fenced)
 
 
+def drop_emptied_groups(lines: list[str], cut_from: set[str]) -> list[str]:
+    """Delete from LINES each group heading this run cut a section from that has nothing left under it, with its
+    dateline; return the headings dropped (#1467: an inbox kept empty by the split opened with one heading for every
+    item ever archived, each reading as intake waiting).
+
+    Only a group this run moved a section out of: its heading and dateline are in the history file already, under the
+    section. Only one with no `## ` heading of any kind left before the next group or the file's end: a group that
+    still holds an item, prefixed or not, keeps its heading, the documented shape for a group split across the two
+    files. The document's title is never a group."""
+    fenced, _ = fenced_lines(lines)
+    headings = [i for i, line in enumerate(lines) if i not in fenced and GROUP_RE.match(line)]
+    dropped = []
+    for i in reversed(headings[1:]):
+        end = boundary_after(lines, i, fenced)
+        if lines[i] in cut_from and (end == len(lines) or GROUP_RE.match(lines[end])):
+            dropped.append(lines[i])
+            del lines[i:end]
+    return dropped[::-1]
+
+
 def current_group(lines: list[str]) -> str | None:
     """Text of the last `# ` heading in a file, or None."""
     fenced, _ = fenced_lines(lines)
@@ -171,6 +192,7 @@ def main() -> int:
     for ident, _, _ in reversed(list(moved)):
         start, end = section_span(inbox, ident)
         del inbox[start:end]
+    dropped = drop_emptied_groups(inbox, {heading[0] for _, _, heading in moved if heading})
 
     ungrouped: list[str] = []
     for ident, body, heading in moved:
@@ -184,6 +206,8 @@ def main() -> int:
         print(f"{ident}: moved ({len(body)} lines)")
         if heading is None:
             ungrouped.append(ident)
+    for line in dropped:
+        print(f"group heading dropped from {INBOX.name}, nothing left under it: {line}")
 
     def render(lines: list[str]) -> str:
         return "\n".join(lines).rstrip("\n") + "\n"
