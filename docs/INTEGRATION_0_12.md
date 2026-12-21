@@ -400,6 +400,23 @@ answers no move. RM577, RM578 and RM596 are corrections it cannot see, declared 
 an `RS…`-spelled resolution key, a study placed only by its lead rsID, or a CPIC haplotype table with no authored `ref`.
 `needs_rederive("0.12.0", "0.12.1", table)` is `True` for `sources.csv` and `gwas_effects.csv`.
 
+### 0.12.2, the second patch (2026-12-21)
+
+Only the enricher moves, to 0.12.2; format and compiler stay at 0.12.1, and no closed member is new. What a consumer
+may see:
+
+- **RM616, the 0.12.1 regression S229 found:** `enrich_gwas(client=...)` again accepts a client that is not a
+  `GwasCatalogClient`, as 0.12.0 did; 0.12.1 read a private counter off it and raised `AttributeError` before the first
+  variant. For such a client `requests_made` counts the pages it returned and the size refusals it reports, as in
+  0.12.0; for ours it counts every page attempt. A test that replaces `gwas.GwasCatalogClient` with a factory keeps
+  working too.
+- **RM614:** `gwas --strict` refuses an unusable association, an underflowing p-value or an unreadable effect before it
+  writes, so a refused run leaves `gwas_effects.csv` and its licence row as they were; 0.12.1 wrote both, then
+  refused. Best effort is unchanged.
+
+`DERIVATION_RECORDS["0.12.2"]` is examined and empty, so `needs_rederive("0.12.1", "0.12.2", table)` is `False` for
+every table, and no module needs a recompile.
+
 ### What a recompile and a re-derive move
 
 **RM543 (D5): `content_signature` hashes a drug lower-case.** A module whose `drug` cells are spelled otherwise gets
@@ -611,6 +628,13 @@ Found after the re-cut, open at the publish, each fixed in 0.12.1 (RM578's rever
   `effect_unit` or reverse (RM578).
 - **The phase-ambiguity check reads only an authored `ref`**, so on a CPIC draft it misses CYP2C9's `*1/*71` against
   `*10/*12` (RM596).
+
+Found in 0.12.1, fixed in 0.12.2:
+
+- **`enrich_gwas(client=...)` reads a private counter off the client it is handed**, so a stand-in client that ran
+  on 0.12.0 raises `AttributeError` (S229, RM616).
+- **A refused `gwas --strict` run writes the table and its licence row first** (RM614). Its warnings still say the
+  rows were recorded (RM617, the next patch).
 
 Carried from 0.11, each re-read against 0.12's code at the cut (2026-12-12) and still present:
 

@@ -41,6 +41,27 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-21 — `v0.12.2`: enricher 0.12.2 (a patch, on `main`)
+
+**Cut on 2026-12-21** on `cut/0.12.2` off `main`: the enricher alone, for the 0.12.1 regression a consumer
+found on its adoption branch (S229, RM616) and RM614 beside it.
+
+- **Versions and floors (one number per cut):** format 0.12.1, compiler 0.12.1, enricher 0.12.2; floors compiler `just-dna-format>=0.12.1`, enricher `just-dna-format>=0.12.1`, enricher `just-dna-compiler>=0.12.1`, enricher `just-dna-compiler[compat]>=0.12.1`. No third-party floor moved. PyPI's latest at the cut is 0.12.1 for all three.
+- **Old-reader breaks:** none. No closed vocabulary gained a member, and no public name was added or retyped.
+- **The release record** (`RELEASE_RECORDS["0.12.2"]`): none is written. The compiler did not move, so nothing
+  compiles differently, and format and compiler stay at 0.12.1.
+- **The derivation record** (`DERIVATION_RECORDS["0.12.2"]`): examined, and empty. `needs_rederive("0.12.1",
+  "0.12.2", table)` is `False` for every table: RM616 changes a count no table holds, and RM614 changes only what a
+  refused `strict` run leaves behind, whose rows a best-effort run writes unchanged.
+- **Known issues:** 0.12.1's `enrich_gwas(client=...)` regression (S229) is fixed. Filed from this patch's build:
+  RM617 (a patch, decided: under `strict` the gwas pass still warns that rows were recorded before it refuses).
+- **Residuals:** RM617 (RM614); RM616's minor half, a public page counter and a typed client protocol with its
+  guard, is sized into 0.13.
+- **Gates at the cut:** the full suite on db428528 (11141 passed, 157 skipped, 1 xfailed; three red: the unfilled gates
+  line, read by two tests, and 0.12.2 missing from `test_first_seen`'s release list, both fixed in the next commit and
+  their tests rerun green); ruff, the key type gate and the strict docs build green; the release sweep's gate covers
+  the measurement.
+
 ## 2026-12-21 — RM616: `enrich_gwas` accepts stand-in clients again and refuses before writing (RM614) (a patch, for 0.12.2)
 
 In 0.12.1 a stand-in client could raise `AttributeError` before the first variant because the pass
