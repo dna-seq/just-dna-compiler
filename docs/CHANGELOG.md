@@ -57,7 +57,10 @@ found on its adoption branch (S229, RM616) and RM614 beside it.
   RM617 (a patch, decided: under `strict` the gwas pass still warns that rows were recorded before it refuses).
 - **Residuals:** RM617 (RM614); RM616's minor half, a public page counter and a typed client protocol with its
   guard, is sized into 0.13.
-- **Gates at the cut:** <!-- cut-release: fill -->
+- **Gates at the cut:** the full suite on db428528 (11141 passed, 157 skipped, 1 xfailed; three red: the unfilled gates
+  line, read by two tests, and 0.12.2 missing from `test_first_seen`'s release list, both fixed in the next commit and
+  their tests rerun green); ruff, the key type gate and the strict docs build green; the release sweep's gate covers
+  the measurement.
 
 ## 2026-12-21 — RM616: `enrich_gwas` accepts stand-in clients again and refuses before writing (RM614) (a patch, for 0.12.2)
 
