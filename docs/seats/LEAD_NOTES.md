@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 03:45 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 06:38 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -19,7 +19,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   2026-12-13), never worked around. It waits on the person: [desk #912](https://github.com/fogbank-isles/desk/issues/912), their move `sh ~/moves/run-912.sh` (dry run passed), or allowing the call. After it: tag v0.12.2 on 5952e197 ->
   GitHub release (`cut-release.py notes 0.12.2`) -> mark published and append "the 30 cache-lane gates and CI green at
   5952e197; the published files are the tested ones by SHA-256" to the Gates line (as f289a96a) -> announce -> tell
-  correspondence (S229). Main was opened to pm/correspondence at 03:47 UTC (the dists are bound to 5952e197, later
+  correspondence (S229). Go/no-go 06:30 UTC passed unpublished, as planned. Main was opened to pm/correspondence at 03:47 UTC (the dists are bound to 5952e197, later
   pushes do not touch them). RM617 (low) waits for the next patch.
 - **How 0.12.1 was cut, for 0.12.2:** worktree `cut/0.12.X` off main; `cut-release.py prep`; sweep script
   `.worktrees/0121-cut/data/interim/sweep-0.12.1/sweep-run.sh` (change versions); record = measured zero unless a module
@@ -70,7 +70,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 ## Seats and tools
 
 - Seated 2026-11-03. The trust register (`docs/TRUST.md`) is the pm's to ask again after 1.0.
-- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.397 now (taken 2026-12-20, vendored triage tools unchanged); after each move compare `.claude/`'s vendored triage tools with the
+- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.398 now (taken 2026-12-21; triage-archive.py re-vendored, 17ffc4eb); after each move compare `.claude/`'s vendored triage tools with the
   pinned kit's `classes/triage/` (`test_triage_tools.py` goes red on drift). Kit paths through `$BLUEPRINTS_KIT`, never a version.
 - A new script's mode: `git commit --only` drops a staged `--chmod=+x` (kit #1082), so commit it plainly after reading the staged list.
 - `.leak_words` is local only (git-excluded): refill it when the clone is re-made. claim.sh and land.sh refuse on it.
