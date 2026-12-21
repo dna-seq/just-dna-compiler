@@ -70,7 +70,8 @@ Open, in order:
    - The allocator handing a number out twice across worktrees: filed as agents-seat-blueprints#1500. Until it ships,
      leave a filed-but-unlanded item's reservation row uncommitted in the main checkout.
    - Integration preview (D25): the subscribers are in the priming (f5840ecc). **Asked the person in chat** whether
-     longevity-loci is a fourth; default, add it through the embassy.
+     longevity-loci is a fourth; unattended, moved to the desk as #925 (held under the budget); default, add it
+     through the embassy at the next feature release's preview.
 0b. **D24** (819bc798, the person's rule): a fix minor cuts only after registry, module-creator and lite integrate the
    latest feature minor. This seat keeps the record, `docs/CONSUMER_TRIAGE_LOOP.md` §8 (49380b87): at 21:20 UTC none
    has integrated 0.12.0 (re-read 2026-12-21 00:06 UTC: all three `main`s on 0.11.0, §8 updated in 8b2841be; the registry adopts on `0.39`, 9d96d66, locking 0.12.0; re-read 01:15 UTC: **the registry's `main` b310857 locks 0.12.1, integrated**, module-creator 180d2b1 and lite f718cc6 still 0.11.0). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
