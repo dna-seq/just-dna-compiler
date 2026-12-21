@@ -53,6 +53,11 @@ Open, in order:
    `main` from the lead's merge post until its "main is open" post**; commit locally. RM616's minor half is 0.13, beside
    RM544 (the pm, 5623840e): tell module-creator when 0.13 ships, with RM615. longevity-loci heard of 0.12.0 and 0.12.1
    through the secretary (653389991).
+0ad. **S230 (just-module-creator, from `build/adopt-0.12`) answered 2026-12-21**: a snapshot whose table lacks a column
+   leaks duckdb's `BinderException` from `variants_in_region`/`lookup_loci`, and the ClinVar lane's readers the same
+   (probe `s230/probe.py` in session 5dcb4959's scratchpad, run at 57e1ad97). Filed **RM618**, a patch proposed:
+   a column check at open raising the lane's `*ReferenceError` (not `Unavailable`, which would flip `enrich`'s fatal
+   arm). Owed: tell module-creator which release carries it.
 0b. **D24** (819bc798, the person's rule): a fix minor cuts only after registry, module-creator and lite integrate the
    latest feature minor. This seat keeps the record, `docs/CONSUMER_TRIAGE_LOOP.md` §8 (49380b87): at 21:20 UTC none
    has integrated 0.12.0 (re-read 2026-12-21 00:06 UTC: all three `main`s on 0.11.0, §8 updated in 8b2841be; the registry adopts on `0.39`, 9d96d66, locking 0.12.0; re-read 01:15 UTC: **the registry's `main` b310857 locks 0.12.1, integrated**, module-creator 180d2b1 and lite f718cc6 still 0.11.0). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update

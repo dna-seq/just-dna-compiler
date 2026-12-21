@@ -4085,6 +4085,60 @@ change, so `enricher/tests/emitted_texts.py` and every pinned fragment hold; a t
 
 **Residuals** none yet.
 
+## RM618 — a local Ensembl or ClinVar snapshot whose table lacks a column the reader needs raises duckdb's raw `BinderException` from the public readers, where a missing table raises the lane's typed error
+
+**Severity** low · **Status** open — **a patch, proposed** (S230, just-module-creator, 2026-12-21, found building its RM148 on `build/adopt-0.12`; a better diagnosis on a path that already fails, with `enrich`'s verdict unchanged under the recommended candidate) · **Owner** enricher (`resolver._open_reference`, `clinvar._connect`) · *related* RM505, RM489, RM616, `@client-exception-contract`
+
+**The defect.** `resolver._open_reference` checks that a `.duckdb` core has an `ensembl_variations` table
+(`_has_ensembl_table`) and raises `EnsemblReferenceError` when it has none, but never checks its columns; a parquet
+snapshot directory is checked for files, never for columns. A relation that lacks a column the reader selects then
+fails in the first query, as `duckdb.BinderException`, and `parquet_reads.reading_snapshot` passes it through
+unchanged on purpose (its docstring: "a foreign schema stays its own failure"; RM505 translated only read failures).
+So two cores damaged the same way, a wrong schema, raise two unrelated types, and the second is catchable only by
+importing DuckDB. `variants_in_region`'s docstring promises `EnsemblReferenceUnavailable` for a corrupt core.
+
+**Reproduced** at `main` 57e1ad97, no network (probe `s230/probe.py` in correspondence session 5dcb4959's scratchpad):
+
+| Snapshot | `variants_in_region` | `resolver.lookup_loci` |
+|---|---|---|
+| `.duckdb`, no `ensembl_variations` table | `EnsemblReferenceError` | `EnsemblReferenceError` |
+| `.duckdb`, table `(chrom, pos)` | `BinderException` (`ref`) | `BinderException` (`id`) |
+| `.duckdb`, table lacks `ref` only | `BinderException` (`ref`) | `BinderException` (`ref`) |
+| parquet directory, `(chrom, pos)` | `BinderException` (`ref`) | `BinderException` (`id`) |
+
+The reporter scoped it to a `.duckdb` core; the parquet directory is the real cache's shape and leaks the same way. The
+ClinVar lane shares the wrapper and has the same gap: a parquet directory `(chrom, pos)` makes `clinvar.lookup_loci`
+raise `BinderException` (`rsid`) and `clinvar.lookup_clin_sig` raise `BinderException`. No other lane was probed.
+
+**`enrich` today.** The Ensembl cache link (`enrich/orchestration.py`, the `_lookup_loci` call) catches
+`EnsemblReferenceUnavailable` and degrades to could-not-ask; anything else is fatal when the run needed coordinates and
+a warning for a pair check alone, its comment naming "a foreign schema" as the fatal case. That is a decision on
+record, and the candidates differ on it.
+
+**Candidates.**
+
+1. **Recommended: check the columns at open and raise the lane's `*ReferenceError`** (not `*Unavailable`). Each
+   lane's reader states the columns its queries select, once; `_open_reference` and `clinvar._connect` read the
+   relation's columns (`DESCRIBE`) and raise `EnsemblReferenceError` / `ClinVarReferenceError` naming the reference,
+   the missing columns and the remedy (`cache pull --only <lane>`), as the missing-table case already does. `enrich`'s
+   verdict does not move: the typed error is not `Unavailable`, so the fatal arm still takes it. This is the reporter's
+   preferred option 1.
+2. **Translate `BinderException` inside `reading_snapshot` to the lane's `*Unavailable`.** Rejected: it turns a
+   wrong-schema core from fatal into could-not-ask in `enrich`, against the decision above, and a `BinderException`
+   from a defect in our own SQL would read as "re-pull the lane".
+3. **Docs only (the reporter's option 2): say which DuckDB error a wrong schema raises.** Rejected: it writes the
+   storage engine's exception into the contract, and a consumer still imports DuckDB to catch it.
+
+**Cost of candidate 1.** Both `*ReferenceError`s subclass `FileNotFoundError`, so a handler catching `OSError` now
+takes the wrong-schema case: walk them (`clinvar.py:389` catches `(duckdb.Error, OSError)`), and the handlers catching
+`duckdb.Error` that relied on the leak (`lookup.py`'s hint catches both families, so it reports the same finding).
+One `DESCRIBE` per open, which reads the footer of one file of a parquet view.
+
+**Tests.** Each row of the table above, and the ClinVar pair, raise the lane's `*ReferenceError` naming the missing
+columns, red on 57e1ad97; a test that every column a reader's SQL selects is in its lane's stated set, so the check
+cannot fall behind a new query; `enrich` with a wrong-schema core still stops when it needs coordinates and still
+warns for a pair check alone. `variants_in_region`'s docstring names both types.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

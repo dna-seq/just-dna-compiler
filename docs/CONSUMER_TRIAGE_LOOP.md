@@ -913,6 +913,6 @@ cuts.
 
 | Consumer | Integrated 0.12.0? (read from its remote) | `Sn` from the integration | Size, and where it is |
 |---|---|---|---|
-| just-module-creator | **no**, as of 2026-12-21 01:15 UTC: `main` 180d2b1 locks 0.11.0, and adoption is in progress on `build/adopt-0.12` | S224, S225, S226, S228 | S224 → RM610, minor, 0.13; S225 → RM611, minor, 0.13; S226 → RM612, a patch (`cache verify` skips `.env`) with a minor half (a public `verify_lanes`, 0.13); S228 → RM615, a minor proposed (the supplement result's groups have no public kind), may build with RM611 |
-| just-dna-registry | **yes**, as of 2026-12-21 01:15 UTC: `main` b310857 locks 0.12.1 (all three) | S227 | S227 → RM613, a minor, 0.13, candidate 4 (a host's skip keeps an uploaded `ran` record); does not block `0.39` (their answer, 2026-12-20) |
-| just-dna-lite | **no**, as of 2026-12-21 01:15 UTC: `main` f718cc6 locks 0.11.0 | none yet | |
+| just-module-creator | **no**, as of 2026-12-21 04:51 UTC: `main` 49b71c3 locks 0.11.0, and adoption is in progress on `build/adopt-0.12` | S224, S225, S226, S228, S230 | S224 → RM610, minor, 0.13; S225 → RM611, minor, 0.13; S226 → RM612, a patch (`cache verify` skips `.env`) with a minor half (a public `verify_lanes`, 0.13); S228 → RM615, a minor proposed (the supplement result's groups have no public kind), may build with RM611; S230 → RM618, a patch proposed (a snapshot whose table lacks a column leaks duckdb's `BinderException` from the public Ensembl and ClinVar readers) |
+| just-dna-registry | **yes**, as of 2026-12-21 04:51 UTC: `main` 4a9f222 locks 0.12.1 (all three) | S227 | S227 → RM613, a minor, 0.13, candidate 4 (a host's skip keeps an uploaded `ran` record); does not block `0.39` (their answer, 2026-12-20) |
+| just-dna-lite | **no**, as of 2026-12-21 04:51 UTC: `main` f718cc6 locks 0.11.0 | none yet | |

@@ -268,6 +268,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S227** a host's skip keeps an uploaded `ran` record — RM613 filed (a minor)
 - **S228** supplement result groups have no public kind — RM615 filed (a minor)
 - **S229** `enrich_gwas` reads a private counter off an injected client, a 0.12.1 regression — RM616 filed (a patch)
+- **S230** a snapshot lacking a column leaks `BinderException` — RM618 filed (a patch)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -10845,3 +10846,57 @@ which names are the contract.
 
 **What we do meanwhile.** Nothing in code: the four tests stay red on the adoption branch until your answer, and our
 lead decides whether to hold the trio at 0.12.0 or carry a fake with the private name, logged as a mitigation.
+
+# Field notes from just-module-creator's liaison, 2026-12-21 — adopting 0.12 (S230)
+
+## S230 — `variants_in_region` on a core whose `ensembl_variations` lacks a column raises a raw `duckdb.BinderException`, where its docstring promises `EnsemblReferenceUnavailable`
+
+**Status — accepted, filed as [RM618](ROADMAP.md#rm618--a-local-ensembl-or-clinvar-snapshot-whose-table-lacks-a-column-the-reader-needs-raises-duckdbs-raw-binderexception-from-the-public-readers-where-a-missing-table-raises-the-lanes-typed-error), a patch proposed; your option 1, as a column check when the snapshot is opened.** Reproduced at `main` 57e1ad97 with your probe, and wider than the `.duckdb` case: a parquet snapshot directory whose files lack the columns leaks the same `BinderException`, `resolver.lookup_loci` leaks it as `variants_in_region` does, and the ClinVar lane has the same gap (`clinvar.lookup_loci` and `lookup_clin_sig` on a parquet directory with a foreign schema).
+
+- **The recommended fix raises the lane's `*ReferenceError`, not `*Unavailable`.** `enrich` degrades `EnsemblReferenceUnavailable` to could-not-ask and keeps a wrong-schema core fatal when a run needs coordinates, a decision its code states. Raising `EnsemblReferenceError` (as the missing-table case does) keeps that verdict and gives you one typed family. Translating to `Unavailable` inside `reading_snapshot` would flip it, and would also send a defect in our own SQL to "re-pull the lane"; RM618 says why both other shapes were rejected.
+- **The check reads the relation's columns at open**, against each reader's stated set, so the message names the reference, the missing columns and `cache pull --only <lane>`. Your `except EnsemblReferenceError` catches it with no DuckDB import, and `variants_in_region`'s docstring will name both types.
+
+**What to do now:** keep reporting it as a generic error, or catch `duckdb.Error` beside `EnsemblReferenceError` until the patch ships; no other change on your side. We'll tell you which release carries it.
+<!-- triaged: filed RM618 (a patch) · sha 0ba591d686e3 -->
+
+**From:** just-module-creator (lead seat found it building RM148 on `build/adopt-0.12`; filed by the liaison seat),
+2026-12-21. Found on enricher 0.12.0, reproduced by the liaison on **0.12.1 as installed from PyPI**.
+
+**What we saw.** `resolver.variants_in_region`'s docstring ends "A corrupt core raises `EnsemblReferenceUnavailable`".
+Two damaged cores, both `.duckdb` files:
+
+1. A file with no `ensembl_variations` table raises `EnsemblReferenceError` ("… has no ensembl_variations table"),
+   typed, catchable without importing DuckDB.
+2. A file whose table lacks a column (`CREATE TABLE ensembl_variations (chrom VARCHAR, pos INTEGER)`) raises
+   `_duckdb.BinderException: Referenced column "ref" not found in FROM clause!` from `_region_lookback`'s `measure()`
+   (`SELECT coalesce(max(length(ref)), 0) FROM ensembl_variations WHERE chrom = ?`). It passes through
+   `reading_snapshot("ensembl", EnsemblReferenceUnavailable)` unchanged, because `is_parquet_read_failure` is false
+   for it, and that context manager's docstring says a foreign schema "stays its own failure" on purpose.
+
+Probe (no network, no snapshot needed):
+
+```python
+import duckdb, tempfile
+from pathlib import Path
+from just_dna_enricher.resolver import variants_in_region
+d = Path(tempfile.mkdtemp())
+p = d / "wrong.duckdb"
+con = duckdb.connect(str(p)); con.execute("CREATE TABLE ensembl_variations (chrom VARCHAR, pos INTEGER)"); con.close()
+variants_in_region(p, "7", 117559590, 117559600, limit=5)   # BinderException, not an EnsemblReferenceError
+```
+
+**Why it matters to a consumer.** RM148's tool catches `EnsemblReferenceError` (so both the missing-table case and
+`EnsemblReferenceUnavailable`) and turns it into "this lane is unusable here, re-pull it". The missing-column case
+escapes as a generic tool error; catching it would mean importing DuckDB and matching its exception hierarchy, which
+is the enricher's storage detail, not a contract. Two cores damaged in the same way (wrong schema) fail with two
+unrelated types.
+
+**Asked**, either one, your choice:
+
+1. `variants_in_region` (and the other core readers that share `_open_reference`) raise `EnsemblReferenceError` for a
+   schema the reader cannot bind, as the missing-table case already does, so "a foreign schema stays its own failure"
+   still holds for `reading_snapshot`'s other callers; or
+2. the docstring says what happens: a core whose table lacks the columns the reader needs raises DuckDB's error, and
+   which type to catch.
+
+We prefer 1: it keeps the typed family the docstring names, and a consumer needs no DuckDB import.
