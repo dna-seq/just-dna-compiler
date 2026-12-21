@@ -909,10 +909,26 @@ read. An `Sn` counts here when its reporter says it came from the integration. T
 items ship as patches on `main` and do not hold the cut, and minor-sized ones are built into the fix minor before it
 cuts.
 
+**The preview of a feature minor (D25).** D24 gates a fix minor on the consumers' integration of a *published*
+feature minor; D25 has them read a feature minor *before* it is published ([DECISIONS.md D25](DECISIONS.md)). Two
+steps are this seat's:
+
+1. **The send.** When the lead says the release's INTEGRATION file is ready, at the last planned feature merge, send
+   it the same day to just-dna-registry, just-module-creator and just-dna-lite (lite by an uncommitted note in its
+   tree, it has no seats), naming the commit it was read at. The preview then runs until the cut, beside the review
+   rounds; nothing waits on it. Each report is answered as any `Sn` is, and its RM goes to the pm, who places it as
+   *blocks the cut* or as the next fix minor's. A defect already in a published version is placed as any other report.
+2. **The diff at the release.** When the minor is published, tell the same three what changed since the commit they
+   previewed, item by item (`git log PREVIEWED..vX.Y.0` over the INTEGRATION file and the CHANGELOG), or that nothing
+   did.
+
+A fix minor skips both unless the pm decides otherwise before its first review round: **0.13 runs them** (the pm, D25
+message 653545422; INTEGRATION_0_13 is due when the last item of 0.13's row merges).
+
 ### 0.12.0, gating the 0.13 cut
 
 | Consumer | Integrated 0.12.0? (read from its remote) | `Sn` from the integration | Size, and where it is |
 |---|---|---|---|
-| just-module-creator | **no**, as of 2026-12-21 04:51 UTC: `main` 49b71c3 locks 0.11.0, and adoption is in progress on `build/adopt-0.12` | S224, S225, S226, S228, S230 | S224 → RM610, minor, 0.13; S225 → RM611, minor, 0.13; S226 → RM612, a patch (`cache verify` skips `.env`) with a minor half (a public `verify_lanes`, 0.13); S228 → RM615, a minor proposed (the supplement result's groups have no public kind), may build with RM611; S230 → RM618, a patch proposed (a snapshot whose table lacks a column leaks duckdb's `BinderException` from the public Ensembl and ClinVar readers) |
-| just-dna-registry | **yes**, as of 2026-12-21 04:51 UTC: `main` 4a9f222 locks 0.12.1 (all three) | S227 | S227 → RM613, a minor, 0.13, candidate 4 (a host's skip keeps an uploaded `ran` record); does not block `0.39` (their answer, 2026-12-20) |
-| just-dna-lite | **no**, as of 2026-12-21 04:51 UTC: `main` f718cc6 locks 0.11.0 | none yet | |
+| just-module-creator | **yes**, as of 2026-12-21 15:04 UTC: `main` 71a774b locks format 0.12.1, compiler 0.12.0, enricher 0.12.0 (its v0.48.46) | S224, S225, S226, S228, S230 | S224 → RM610, minor, 0.13; S225 → RM611, minor, 0.13; S226 → RM612, a patch (`cache verify` skips `.env`) with a minor half (a public `verify_lanes`, 0.13); S228 → RM615, a minor proposed (the supplement result's groups have no public kind), may build with RM611; S230 → RM618, a patch proposed (a snapshot whose table lacks a column leaks duckdb's `BinderException` from the public Ensembl and ClinVar readers) |
+| just-dna-registry | **yes**, as of 2026-12-21 15:04 UTC: `main` 0a34e25 locks 0.12.1 (all three); both boxes serve it (its 0.39.0) | S227 | S227 → RM613, a minor, 0.13, candidate 4 (a host's skip keeps an uploaded `ran` record); does not block `0.39` (their answer, 2026-12-20) |
+| just-dna-lite | **no**, as of 2026-12-21 15:04 UTC: `main` e324c56 locks 0.11.0 | none yet | |
