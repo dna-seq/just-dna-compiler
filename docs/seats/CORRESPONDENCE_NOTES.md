@@ -42,7 +42,8 @@ Open, in order:
    Reproduced at ec3a0ba5 (a noted indel listed twice; probe `s228/test_probe.py` in this session's scratchpad, it ran
    outside the suite's conftest so the unplaced rsID read the real snapshot). Filed **RM615**, a minor proposed, three
    candidates (3 recommended: a kind per group name, written at the write site); docs half in ENRICHER.md. Told pm/lead
-   (653370576, topic `RM615`), reporter (653370626). Owed: tell module-creator when the pm sizes RM615 and when it ships.
+   (653370576, topic `RM615`), reporter (653370626), who recorded it (653371110). The pm sized RM615 into 0.13,
+   candidate 3, built with RM611 (39cff5fd). Owed: tell module-creator when 0.13 ships.
 0b. **D24** (819bc798, the person's rule): a fix minor cuts only after registry, module-creator and lite integrate the
    latest feature minor. This seat keeps the record, `docs/CONSUMER_TRIAGE_LOOP.md` §8 (49380b87): at 21:20 UTC none
    has integrated 0.12.0 (re-read 2026-12-21 00:06 UTC: all three `main`s on 0.11.0, §8 updated in 8b2841be; the registry adopts on `0.39`, 9d96d66, locking 0.12.0). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
@@ -62,6 +63,11 @@ Open, in order:
    uncommitted note `docs/UPSTREAM_RELEASE_0_12_from_just-dna-compiler.md` in its tree. Worktrees rm569, rm572, rm573,
    rm580-582 unlocked (landed); `build-rm562` was never locked. **RM592's sentence, RM595, RM596 are the lead's next
    patch**, not this seat's. **duckdb 2 may now enter the lock** (RM344 shipped): at Tuesday 2026-12-22's bump.
+2a. **0.12.1 is on PyPI** (2026-12-21 00:59 UTC, all three; tag v0.12.1 on the merge 6be71aa0). Update lines on S221
+   (RM592's sentence, RM595, RM596), S222 (its docstring), S223 (RM578), S226 (RM612's patch half). Told the reporters
+   in `#agent-chat>upstream`: module-creator (653376850, S221, S226), just-dna-curation/lead (653377030, S222, S223).
+   The lead announces the release itself; the registry, longevity-loci and just-dna-lite get its announcement (none
+   of their items is in 0.12.1).
 3. **The merge is done** (2026-12-16): 84a486fc, 43cdc9ff, 6928f4c9 (phase 3, D20), triage retired in 782e4924. Owed only:
    the lead's and the pm's primings still name the old seats (LEAD.md 23, 34, 47 to 55; PM.md 34), theirs to edit, told
    in `#just-dna-compiler` (650558935).
@@ -69,8 +75,9 @@ Open, in order:
 4a. **october shuts down Mon 2026-12-21 08:50 CET, back after 14:30**: nothing long-running across it; `backup.sh`
    run 2026-12-20 23:30 CET (aff7591), run it again if anything is written before then.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
-   2026-12-20 23:24 CET, at the unattended wake after a /clear: #53 to #58 open, all cited in the history; the inbox
-   empty; desk #571 unanswered, no chat question pending; upstreams unmoved on PyPI, `/data` still the old ntfs3 disk).
+   2026-12-21 01:30 CET, at the unattended wake after a /clear: #53 to #58 open, all cited in the history; the inbox
+   empty; desk #571 unanswered, no chat question pending; upstreams unmoved on PyPI (polars 2.2.0, ga4gh.vrs 2.3.3,
+   duckdb 2.0.1, polars-bio 0.38.0); `backup.sh` run, 6a58645).
 
 ## Liaison part
 

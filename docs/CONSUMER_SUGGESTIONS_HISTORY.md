@@ -10466,6 +10466,8 @@ ships. Filling `ref` at every site, not only the twelve, also lets our phase-amb
 (`*71` is `*10` plus `*12`), which it misses on any CPIC draft that authors no `ref`: our own defect, filed as
 [RM596](ROADMAP.md#rm596--the-phase-ambiguity-check-reads-only-an-authored-ref-so-on-a-cpic-draft-it-misses-cyp2c9s-171-against-1012)
 (an earlier version of this reply blamed the null sites for it, wrongly).
+
+**Update, 2026-12-21: shipped in 0.12.1** (on PyPI 2026-12-21 00:59 UTC): RM592's sentence (the `reference_allele` record names the rows with no base), RM595 (a CPIC draft writes the base CPIC states on its reference allele's row) and RM596 (the phase-ambiguity check reads a `ref` filled from `resolution.csv`). RM592's typed counter and RM593 are in 0.13; RM594 is in the even minor after 0.12.
 <!-- triaged: filed RM592 (patch) RM593 (minor) RM594 (minor) RM595 (patch, pm's pick) · sha 60acca56641b -->
 
 *From just-module-creator, 2026-12-20. Our tracking id is `F285`. Reported to us by a module author
@@ -10552,6 +10554,8 @@ kept on our side and can be sent whole.
 - **Your allele, and the code half.** It is CYP2C9's 10 bp `g.94942213_94942222del`, in a repeat. `sequences.left_normalize` gives `10:94942205 CAATGGAAAGA>C`, Ensembl's 94,942,206 start, and Ensembl's cache names rs1304490498 at that spelling. CPIC's spelling, anchored, is `10:94942212 AAGAAATGGAA>A`. Asked directly, the two mint one VRS id (`ga4gh:VA.CERo7dFoxMB9IZ8Ig2DEX-YShJr1APAg`), which is what a spelling-independent join needs. But on a `haplotypes.csv` row named by coordinate alone nothing asks: `resolution.csv` records no ALT for it, so `haplotypes.parquet` carries `vrs_id` null whichever spelling you write. COMPILER.md's VRS section promised that id, and now says where it is missing. RM601 holds the repair candidates, and a finding for a symbolic deletion the reference can spell.
 
 **What to do now:** write that allele in bases, left-aligned: `chrom=10, start=94942205, ref=CAATGGAAAGA, allele=C`. That is the spelling a caller's `bcftools norm` writes, so a position join meets it. A deletion at a known position is always spellable from the reference, so it needs no symbolic notation; keep `<DEL:n>` for an event whose bounds or sequence are imprecise.
+
+**Update, 2026-12-21: shipped in 0.12.1** (on PyPI 2026-12-21 00:59 UTC): the anchor rule in `vocab.validate_allele`'s docstring and the documents. RM601, the check, is in 0.13.
 <!-- triaged: docs fix, filed RM601 (a minor) · sha 3c0127e2d683 -->
 
 *Filed 2026-12-20 as [dna-seq/just-dna-compiler#57](https://github.com/dna-seq/just-dna-compiler/issues/57) by
@@ -10597,6 +10601,8 @@ print(
 ```
 
 Where the units are one unit spelled two ways, standardising the spelling in `studies.csv` brings the unit back on the next compile. Where they are different endpoints, the null is the intended result.
+
+**Update, 2026-12-21:** RM578, the third cause above (a study filed only under an rsID that `resolution.csv` places), shipped in 0.12.1 (on PyPI 2026-12-21 00:59 UTC). RM605's warning is in 0.13.
 <!-- triaged: filed RM605 (a minor) · sha 217137f1c48b -->
 
 
@@ -10686,6 +10692,8 @@ added" because 40 rows differ from the file are different next steps, and we can
 - **The public call** (a directory lookup that does not inspect and size the snapshot, or a `verify_lanes(names)`) is the minor half, for the pm to size.
 
 **What to do now:** keep `cache verify` marked as not wrapped. If you wrap it before RM612 ships, export each lane's variable (or pass every lane an explicit path) so that `.env` never decides the answer. A wrapper that leans on `.env` today can verify nothing and still report success.
+
+**Update, 2026-12-21: shipped in 0.12.1** (on PyPI 2026-12-21 00:59 UTC): RM612's patch half, `cache verify` resolves each lane as `cache status` does, `.env` included. The public call (`verify_lanes`) is in 0.13.
 <!-- triaged: filed RM612 (a patch; minor half) · sha 65005b961c43 -->
 
 **From:** just-module-creator (liaison seat), 2026-12-20, on our lead's adoption of 0.12.0 (`build/adopt-0.12`,
