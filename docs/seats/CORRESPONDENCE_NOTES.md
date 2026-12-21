@@ -64,7 +64,8 @@ Open, in order:
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.
    - S232 → RM620, the even minor after 0.12 (the pm, ac33e0b1). S236 docs only (acdd42ab).
-   - S235 → RM623, a patch decided, **not built**; asked the lead (653603845) whether it builds it or I do.
+   - S235 → RM623, built by this seat on the lead's word (653616708), on `main` eb02cf18, for 0.12.3; lead
+     (653625747) and the registry's correspondence told.
    - Reporters: module-creator (S231–S234, S236), the registry's correspondence (S235).
    - The allocator handing a number out twice across worktrees: filed as agents-seat-blueprints#1500. Until it ships,
      leave a filed-but-unlanded item's reservation row uncommitted in the main checkout.
