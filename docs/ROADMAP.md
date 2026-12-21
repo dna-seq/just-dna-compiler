@@ -4012,7 +4012,7 @@ today, and that a noted term is listed twice.
 
 ## RM616 — since 0.12.1 `enrich_gwas(client=...)` reads the private `_page_requests` off the client it is handed, so a stand-in client that ran on 0.12.0 raises `AttributeError` before its first subject
 
-**Severity** high · **Status** open — **a patch, decided** (S229, just-module-creator, 2026-12-21, found trying 0.12.1 on its adoption branch; a regression 0.12.1 introduced, fixed with no new name and no retype); **its minor half for the pm to size** (a public page counter and a typed protocol for `client`) · **Owner** enricher (`gwas.enrich_gwas`) · *related* RM606, RM428, `@client-exception-contract`
+**Severity** high · **Status** open — **a patch, decided** (S229, just-module-creator, 2026-12-21, found trying 0.12.1 on its adoption branch; a regression 0.12.1 introduced, fixed with no new name and no retype); **its minor half 0.13, decided** (a public page counter and a typed protocol for `client`; sized by the pm 2026-12-21: a consumer's integration of 0.12 found it, so D24 puts it in 0.13, built beside RM544, whose strict type check wants the protocol anyway. The guard over every pass taking an injected client is in scope; if it flags `lookup.py`'s `resolver._loci_from_rows` on an injectable resolver, that read is fixed in the same build rather than filed apart) · **Owner** enricher (`gwas.enrich_gwas`) · *related* RM606, RM428, `@client-exception-contract`
 
 **The defect.** RM606 (0.12.1) counts association-page attempts on `GwasCatalogClient._page_requests`, and
 `enrich_gwas` reads it off whatever `client` it was handed (`requests_before = catalog._page_requests`, and
