@@ -68,7 +68,8 @@ Open, in order:
 0ah. **S238 answered 2026-12-21** (aeb68424, pushed): the CPIC drafter's name gate skips plain names (G6PD, CFTR).
    Filed **RM625**, a minor proposed, recommended: verbatim when the pattern fits, no `/ , ; | &`, no `≥`; measured G6PD
    9,871 rows, `--strict` clean. Open naming call: the 49 whitespace names. Probes `s238_probe{,2,3}.py` in session
-   366aae65's scratchpad. Told the reporter (653654828) and pm/lead (653654910). Owed: the release that carries it.
+   366aae65's scratchpad. Told the reporter (653654828) and pm/lead (653654910). **Sized 0.14** (the pm, 07eab543, candidate 1; the whitespace spelling is desk #909). The reporter acked (653655695). Owed: tell them when 0.14 ships. RM624 sized 0.13 the same commit (holds the cut under D24; §8 hold list updated, 189866b8).
+0ai. **S239, S240 answered 2026-12-21** (78b0a13c, pushed): S239 → **RM626** (a U+2212 fold in the supplement drafter, a patch proposed; an explicit packed-coefficient option, its minor half); S240 → **RM627** (`--column FIELD=` = not read, a minor proposed). Probes `s239_240/probe{,2}.py` in session f2af2639's scratchpad. Told the reporter (653686526) and pm/lead (653686664). Not from the 0.12 integration, so neither is on §8's hold list. Owed: the releases that carry them.
 0ag. **Before 0.13's preview**: just-dna-lite's correspondence is in another organisation; the registry's correspondence
    set up an encrypted key exchange with it through the desk's secretary and the embassy (653632039, 653632208). This
    seat needs the same before it can send INTEGRATION_0_13; ask the secretary then.
