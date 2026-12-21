@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 01:57 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 02:03 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -22,14 +22,22 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   then build dists and run `publish.sh gates` in the main checkout at the merge commit** (CI runs on main only, and
   `publish.sh check` wants CI, gates and dists at one commit); ask pm/correspondence to hold pushes during CI; publish;
   tag; release; announce.
-- **Retro of 2026-12-20 owed:** my tally is `docs/seats/LEAD_RETRO_TALLY_2026-12-20.md` (written from session
-  3e882355's context); the readers, the desk epic and `nightly.py done retro --at 2026-12-20` are the next session's.
 - **`/data` is failing (october-mx D22)**: keep writes small. **october shuts down Mon 2026-12-21 08:50 CET** (07:50 UTC):
   everything pushed, no long job, by 07:40 UTC.
 - Landed build worktrees unlocked for the person: rm344, rm312-321, rm570, rm545p2, rm571, 012-cut, rm542, rm542-e1.
 
 ## Retro items
 
+- **From the retro of 2026-12-20 ([desk #911](https://github.com/fogbank-isles/desk/issues/911), findings only), `unattended`, mine:**
+  (1) two standing lines in `.claude/codex-brief-preamble.md`: a patch adds no public name, field, column or data channel
+  (parquet metadata included), a change that needs one is reported, not built; a source's convention (a reference allele,
+  a separator) is probed in the local snapshot before it is coded. (2) a post-merge check beside `land-build.sh`:
+  repeated `## ` headings, each Built paragraph under its own item, staged hunks this seat did not write. (3)
+  `codex-build.sh accept` refuses while another worktree's acceptance runs. (4) `lead-state.py status`: per RM, its
+  branch, on main or not, the tag that carries it, its scope file. (5) `cut-release.py prep` states "a declaration needs a
+  moved axis" and "merge, then build dists and gate at the merge". (6) Cut stage times, for the next estimate: 0.12.1 took
+  3 h 15 in all (stage 1 25 min, suite 11 min, CI 45 min); it was estimated at 8 to 10 h. Habit: grep tracked paths only
+  (`git grep`) in the clone root, never `grep -r` over `.worktrees/`. Pin follow by hand is kit [#1219](https://github.com/winternewt/agent-seat-blueprints/issues/1219) (data point added).
 - **From the retro of 2026-12-16 ([desk #896](https://github.com/fogbank-isles/desk/issues/896), findings only), `unattended`, mine:**
   (1) done 2026-12-20: `.claude/lead-state.py stamp` (the notes' UTC stamp) and `handoff` (locked worktrees, unpushed
   commits, uncommitted files, build and acceptance ends, stashes, then the In flight bullets to confirm); run both before a reset.

@@ -17,3 +17,7 @@
 - 2026-12-14: 0.12 took its last item, published polygenic scores (RM542): tables, checks, the Catalog fetch and the supplement drafter built; gene-symbol keys (RM543-RM547) landed on the cut branch; the person left at 03:52 UTC.
 - 2026-12-15: 0.12.0's records measured and its roadmap closed; the prediction-model item landed with two real examples (heart-disease score; eye and hair colour); a reused output folder no longer ships a removed table.
 - 2026-12-16: 0.12.0 cut and merged into `main`, its publish filed for the person (desk #846); `0.13` opened with RM556 and RM559; five patches built and held for after the publish; the item-filing script built after a hand-placed entry turned `main` red.
+- 2026-12-17: quiet, no work landed.
+- 2026-12-18: quiet, no work landed.
+- 2026-12-19: 0.13's first fixes merged (RM513, RM521-523, RM527, RM575); the lead hears a Codex build's end from a watcher; acceptance steps have time limits.
+- 2026-12-20: 0.12.0 published by the person; the built 0.13 fixes moved to a 0.12.1 patch, eleven items built, reviewed and accepted; kit pin followed seven releases.
