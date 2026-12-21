@@ -43,6 +43,13 @@ Rules for this build:
 - **A new value travels as a named argument**: never inside another value's type (a `str` subclass carrying a URL
   through a `(path, sha256)` tuple was rejected on 2026-12-19), never in a context variable or module state to spare a
   read. If the plain version needs a signature change, make it and name every caller.
+- **Patch-class work adds no public surface**: no new public name, field, property, column, vocabulary member or
+  data channel (parquet footer metadata included), and no retype. Where the fix seems to need one, build without it
+  if you can, and say in your report what it would need; never add it (three builds of 0.12.1 did, and each was rebuilt).
+  Minor-class work may add surface, under the rules below.
+- **A source's convention is probed in its local data before it is coded**: a reference allele, a separator, an id
+  shape. Read the snapshot or fixture the code already reads and derive the rule from what it holds, never from a
+  name (a build of 0.12.1 took `*1` for CPIC's reference row; CYP2C19's is `*38`). Say in your report what you probed.
 - **The repository-wide guard tests run on every build**, whatever the brief lists: `schema/tests/test_one_normalizer_per_kind.py`,
   `enricher/tests/test_sequence_readers.py`, `enricher/tests/test_every_new_text_is_pinned.py`,
   `schema/tests/test_new_public_names.py`, and every test that walks the reference examples (find them by grep). Each
