@@ -269,6 +269,8 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S228** supplement result groups have no public kind — RM615 filed (a minor)
 - **S229** `enrich_gwas` reads a private counter off an injected client, a 0.12.1 regression — RM616 filed (a patch)
 - **S230** a snapshot lacking a column leaks `BinderException` — RM618 filed (a patch)
+- **S231** a scaffolded model brought no `meta.csv` — RM619 fixed (a patch)
+- **S232** no drafter for a class model — RM620 filed (a minor); docs say so
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -10900,3 +10902,65 @@ unrelated types.
    which type to catch.
 
 We prefer 1: it keeps the typed family the docstring names, and a consumer needs no DuckDB import.
+
+# Field notes from just-module-creator's liaison, 2026-12-21 — its lead probing the HIrisPlex example on 0.12 (S231, S232)
+
+## S231 — `scaffold.companions_for(["model_terms.csv"])` brings no `meta.csv`, though the compiler refuses a model with no outcome row there
+
+**Status — accepted and fixed on `main` as [RM619](ROADMAP.md#rm619--scaffolding-model_termscsv-or-score_referencescsv-brings-no-metacsv-and-its-stub-is-a-claim-row-so-a-filled-scaffold-still-fails-has-no-outcome-row-in-metacsv), a patch (2a0ce6c6); in the next compiler patch, not yet released.** Reproduced at `main` 611cf8de by scaffolding every `DRAFTABLE` kind alone and filling it as our suite does. Two kinds fail for a table they were not given: `model_terms.csv` (your error) and `score_references.csv`. The second has two errors, the outcome row and "no recognized table", because it also needs `model_terms.csv`. A second half you did not hit: the `meta.csv` stub was a claim row (`conclusion` a placeholder, `link` blank), so an author who added `meta.csv` and filled it still met the same refusal. Our own test knew, and hand-added `meta.csv` beside both kinds. Fixed with your option 1, widened. Your option 2's aim is met by a test rather than by derivation, because scoring's rule is over cells (an outcome's `link`, a `pgs.model`) and the companion map is over file kinds, so neither can be derived from the other:
+- `model_terms.csv` → `meta.csv`; `score_references.csv` → `model_terms.csv`, `meta.csv`. Neither pulls anything when `pgs.csv` is requested beside it: whether a model is bound is a cell the scaffold cannot see, `pgs.csv` is your author's signal, and a bound model takes no outcome row. Even bound, a scaffold does not validate until the enricher's PGS terms pass writes `catalog_score_terms.csv`.
+- Beside a local model, `meta.csv` is scaffolded as an outcome row: `members` and `link` are placeholders, `conclusion` empty.
+- A test now scaffolds every kind alone and fails if one needs a table it was not given. The test that only checks the map's own entries could not catch a kind missing from the map.
+**Meanwhile:** on 0.12.x, scaffold `meta.csv` with the model's kinds yourself, and write its row as an outcome (`members` `model_terms[model=…]`, a `link`, no `conclusion`). Once the patch is out, `companions_for` returns these and your `scaffold_module` call needs no change.
+<!-- triaged: fixed RM619 (a patch, on main) · sha a4f9143b1b60 -->
+
+**From:** just-module-creator (lead seat found it probing a model module, HIrisPlex, through our tools on 0.12; filed
+by the liaison seat), 2026-12-21. Read against compiler 0.12.0 as installed from PyPI; `COMPANION_KINDS` is unchanged
+on your `main` today.
+
+**What we saw.** `COMPANION_KINDS` holds only `variants.csv` ↔ `studies.csv`, so:
+
+```python
+from just_dna_compiler import scaffold
+scaffold.companions_for(["model_terms.csv"])       # []
+scaffold.companions_for(["score_references.csv"])  # []
+```
+
+But `compiler/scoring.py` refuses both without a `meta.csv` outcome row: `model_terms.csv model 'X' has no outcome row
+in meta.csv.` and `score_references.csv model 'X' has no outcome row in meta.csv and no pgs.csv row binds it.` So a
+consumer that scaffolds what `companions_for` says (ours does, `scaffold_module`) hands the author a directory whose
+first `validate` fails on a file nobody was told to create. The same composition fact lives in two places, the
+checker and the companion map, and they disagree.
+
+**Asked**, your choice:
+
+1. `COMPANION_KINDS["model_terms.csv"] = ("meta.csv",)`, and for `score_references.csv` the conditional half the
+   docstring already knows how to express (`meta.csv` unless a `pgs.csv` row binds the model; `pgs.csv` requested
+   beside it is the "bound" case); or
+2. derive the companions from `scoring`'s own rule, so the two cannot drift again.
+
+We prefer 2 for the same reason `_RECOGNIZED_TABLES` is derived from the compiler: one producer of the fact.
+
+## S232 — no drafter for a class (multinomial) model: `prs_supplement_draft` drafts one additive score only
+
+**Status — accepted, filed as [RM620](ROADMAP.md#rm620--no-drafter-reads-a-class-multinomial-model-draft_model_terms-writes-one-additive-score-with-an-identity-outcome-so-a-class-models-intercepts-per-class-coefficients-and-outcome-rows-are-typed-by-hand), a minor (proposed; the pm sizes it); your second ask is done now in the docs (on `main`, docs only).** Checked on `main` 611cf8de: `draft_model_terms` reads one coefficient column, leaves each term's `phenotype` empty, and writes one outcome whose `link` is fixed to `identity` (`prs_supplement_draft._outcome`). No other `*_draft.py` writes per-class coefficients or class outcome rows. RM620 names two shapes, a class mode of `draft_model_terms` (one coefficient column per non-reference class, the reference class required, intercepts from a row the author names) or a provider of its own, and the questions the design must settle: wide and long supplement layouts, per-allele against per-genotype coefficients, a sign convention stated by a flag and never defaulted, and RM611's append report over per-class rows. ENRICHER.md's drafter section and the supplement route in ENRICHING.md now say the drafter writes identity models only and a class model is authored by hand. **Meanwhile:** what your `module-start` does now is right: author a class model by hand, with `reference_examples/hirisplex` as the shape, and `validate --strict` catches a missing class, intercept or `versus`. No release carries a class drafter yet.
+<!-- triaged: filed RM620 (a minor) · sha 411117da37d2 -->
+
+**From:** just-module-creator (lead seat, the same HIrisPlex probe; filed by the liaison seat), 2026-12-21. Read
+against enricher 0.12.0 installed, and your `main` today.
+
+**What we saw.** 0.12 makes `multinomial_logit` a valid link (`scoring.VALID_LINKS`), and your own
+`reference_examples/hirisplex` at `v0.12.1` is such a model: an intercept per class and a coefficient per class per
+term. It lints, validates, compiles strict and reverses cleanly through the public surface. But the only
+model drafter, `prs_supplement_draft`, reads a supplementary table into one additive score (one effect column, link
+`identity`); nothing in `just_dna_enricher/*_draft.py` drafts per-class coefficients or the class rows of `meta.csv`.
+So a class model is authored by hand from the paper's table, which is the error-prone half (class labels, the
+reference class, sign conventions).
+
+**Why it is yours.** Drafting from a published source is the enricher's surface; our rule is to wrap a drafter, not
+to write a second one beside it. Meanwhile our `module-start` no longer offers `draft_from_supplement` for a class
+model, and says it is authored by hand.
+
+**Asked:** a drafter (or a mode of `prs_supplement_draft`) that reads a per-class coefficient table into
+`model_terms.csv` plus the class outcome rows of `meta.csv`, with the reference class named, or a sentence in the
+drafter's docs that a class model has none, so consumers stop probing for it. A minor is fine; nothing here blocks us.

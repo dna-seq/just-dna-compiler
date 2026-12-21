@@ -4182,6 +4182,36 @@ file kinds: no derivation from the one gives the other. What can be derived is t
 (with and without `pgs.csv`), both kinds scaffolded alone and filled, the outcome stub's cells, the claim stub kept
 beside a bound model, and the walk over every kind.
 
+## RM620 — no drafter reads a class (multinomial) model: `draft_model_terms` writes one additive score with an `identity` outcome, so a class model's intercepts, per-class coefficients and outcome rows are typed by hand
+
+**Severity** low · **Status** open — **a minor, proposed** (S232, just-module-creator, 2026-12-21, found probing the HIrisPlex example on 0.12; a new drafting mode or provider is a new public surface; the pm sizes it) · **Owner** enricher (`prs_supplement_draft`) · *related* RM542, RM611, RM615, `@drafting-scaffold`, `@placeholder-protects-decision`
+
+**The gap.** 0.12 made `multinomial_logit` a link (`scoring.VALID_LINKS`), and `reference_examples/hirisplex` carries
+three such models: one `meta.csv` outcome row per class (the reference class with `versus` empty, every other class
+naming it in `versus`), and per non-reference class a `covariate=constant` intercept row and one coefficient row per
+counted allele in `model_terms.csv`. The only model drafter, `prs_supplement_draft.draft_model_terms`, reads one
+coefficient column into terms with an empty `phenotype` and writes one outcome row with `link` fixed to `identity`
+(`_outcome`). Nothing in `just_dna_enricher/*_draft.py` drafts per-class coefficients or class outcome rows, so a
+class model is typed by hand from the paper's table, the error-prone half: the class labels, which class is the
+reference, and a coefficient's sign against it. Checked on `main` 611cf8de; the docs said nothing either way until
+S232's documentation half (the drafter's section in ENRICHER.md and the supplement route in ENRICHING.md now say a
+class model has no drafter).
+
+**Candidates.**
+
+1. **A class mode of `draft_model_terms`**: one coefficient column per non-reference class
+   (`--class-column CLASS=HEADER`, repeated), the reference class named (`--reference-class`, required), intercepts
+   from a row the author names; writes one outcome row per class with `link=multinomial_logit` and `versus`, and the
+   per-class terms. It reuses the drafter's strand and locus machinery, which is the hard part.
+2. **A provider of its own** beside `prs_supplement`. Same output, a second entry in `DRAFT_PROVIDERS`; it duplicates
+   the locus machinery or factors it out first (DRAFTING_MATURITY's first missing thing, a common result protocol).
+
+**Open questions for the design.** The supplement's shape varies: HIrisPlex's is a sheet with one column per class
+and the intercepts as a row, others publish long tables (class, variant, beta). Whether a coefficient is "per allele
+counted" or "per genotype" in a given paper is the author's to state, never inferred. Under RM611 the append report
+must cover per-class rows. A sign convention (coefficient of the class against the reference, or the reverse) is a
+property of the paper and needs a stated flag, never a default that is silently right for one source.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
