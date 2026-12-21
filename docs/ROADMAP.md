@@ -4087,7 +4087,7 @@ change, so `enricher/tests/emitted_texts.py` and every pinned fragment hold; a t
 
 ## RM618 — a local Ensembl or ClinVar snapshot whose table lacks a column the reader needs raises duckdb's raw `BinderException` from the public readers, where a missing table raises the lane's typed error
 
-**Severity** low · **Status** open — **a patch, proposed** (S230, just-module-creator, 2026-12-21, found building its RM148 on `build/adopt-0.12`; a better diagnosis on a path that already fails, with `enrich`'s verdict unchanged under the recommended candidate) · **Owner** enricher (`resolver._open_reference`, `clinvar._connect`) · *related* RM505, RM489, RM616, `@client-exception-contract`
+**Severity** low · **Status** open — **a patch, decided** (S230, just-module-creator, 2026-12-21, found building its RM148 on `build/adopt-0.12`; a better diagnosis on a path that already fails, with `enrich`'s verdict unchanged under the recommended candidate; sized by the pm 2026-12-21: candidate 1 for both lanes, the Ensembl `.duckdb` core and parquet directory and the ClinVar parquet directory, a patch on `main` after 0.12.2, not urgent: it adds no name, and the fatal arm of `enrich` takes the typed error as it took the raw one) · **Owner** enricher (`resolver._open_reference`, `clinvar._connect`) · *related* RM505, RM489, RM616, `@client-exception-contract`
 
 **The defect.** `resolver._open_reference` checks that a `.duckdb` core has an `ensembl_variations` table
 (`_has_ensembl_table`) and raises `EnsemblReferenceError` when it has none, but never checks its columns; a parquet
