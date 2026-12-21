@@ -1073,8 +1073,9 @@ def test_rm606_timeouts_keep_answers_before_and_after_and_name_only_unanswered(
     assert (spec / "gwas_effects.csv").read_bytes() == before
 
 
+@pytest.mark.parametrize("inject_at", ["cli", "class_name"])
 def test_rm606_no_partial_subject_or_spurious_output_path(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, inject_at: str
 ) -> None:
     root = Path(__file__).resolve().parents[2] / "reference_examples"
     variants = (root / "hfe_hemochromatosis" / "variants.csv").read_text()
@@ -1086,10 +1087,14 @@ def test_rm606_no_partial_subject_or_spurious_output_path(
     }
     assert len(slow) > DETAIL_LIMIT
     client, _ = _slow_catalog(monkeypatch, slow=slow)
-    # Inject at the CLI call so the client class stays available for isinstance (RM616).
-    monkeypatch.setattr(
-        "just_dna_enricher.cli.pass_commands.enrich_gwas", partial(enrich_gwas, client=client)
-    )
+    if inject_at == "cli":
+        monkeypatch.setattr(
+            "just_dna_enricher.cli.pass_commands.enrich_gwas", partial(enrich_gwas, client=client)
+        )
+    else:
+        # The 0.12.0 and 0.12.1 way: replace the class name with a factory. The pass asks isinstance against the
+        # class as defined, so this still counts as our client rather than raising TypeError (RM616).
+        monkeypatch.setattr("just_dna_enricher.gwas.GwasCatalogClient", lambda: client)
     run = CliRunner().invoke(app, ["gwas", str(spec), "--no-study-facts"])
     assert run.exit_code == 0, run.output
     assert f"{len(slow)} unanswered ({examples(sorted(slow))})" in run.output

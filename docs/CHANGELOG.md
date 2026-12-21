@@ -46,7 +46,8 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 In 0.12.1 a stand-in client could raise `AttributeError` before the first variant because the pass
 read a private request counter. It now counts returned pages and reported size refusals for those
 clients, as in 0.12.0. `GwasCatalogClient` still counts every page attempt. Both counts include
-uncached study follows.
+uncached study follows. A caller that replaces `gwas.GwasCatalogClient` with a factory, as some tests
+do, keeps working too: the pass recognises its own client by the class as defined.
 
 `gwas --strict` used to write the table and its licence row before refusing an unusable association,
 an underflowing p-value or an unreadable effect. It now leaves both files untouched on any strict
