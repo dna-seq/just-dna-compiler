@@ -4348,6 +4348,51 @@ writes). P8 keeps `state` required, so a drafted row cannot carry "no direction 
 is, with the reason documented (candidate 1); the compile of a drafted module carries the folded `direction` in
 `weights.parquet` (candidate 2); P7: `upgraded()` of a born-upgraded row is the row itself.
 
+## RM625 — the CPIC drafter writes only star, `Reference` and HGVS names, so a gene named otherwise (G6PD, CFTR) drafts nothing, and the skip says "legacy or alias names" of names that are neither
+
+**Severity** low · **Status** open — **a minor proposed** (S238, just-module-creator, 2026-12-21, its `F301`; new drafter behaviour and a naming policy, no model, column or pattern touched, so legal in any release; the pm sizes, and the spelling of whitespace names is a naming call like RM253's) · **Owner** enricher (`cpic_notation.draft_name`, `pgx_draft._haplotype_rows`, `pgx_draft.draft_gene`) · *related* RM253, RM269, RM5, RM334, RM595
+
+**What happens.** `draft_name` returns a name only for a star allele, CPIC's `Reference`, or an all-HGVS name (RM253);
+everything else is skipped with "is not a star-allele string or an HGVS-named allele this drafter can write", once per
+allele and once more per defining row, unaggregated (567 lines for G6PD), and the diplotype bucket calls them "legacy or
+alias names". Nothing in the format refuses most of them: `HAPLOTYPE_NAME_PATTERN` is `^\S+$`. RM253 decided the HGVS
+spelling and kept G6PD's comma *alias lists* out ("an `&` there would claim a compound"); plain names were never
+decided, only not reached. No DECISIONS entry covers them.
+
+**Reproduced** at `main` 89c313e0, offline, snapshot `cpic_snapshot_b0ffd4c6f010` (built 2026-09-02): `draft --gene G6PD`
+adds 0 rows. Over the whole snapshot, names `draft_name` refuses that fit the pattern, by gene: G6PD 138 (49 with
+whitespace), CFTR 103 (1), HLA-B 3, HLA-A 1, CYP2D6 3 (`*1x≥3`, `*2x≥3`, `*4x≥3`); ABCG2, IFNL3, VKORC1 only whitespace
+names (`rs2231142 reference (G)`). Of the pattern-fitting ones, CFTR's `F508C,S1251N` carries a comma; no space-dropped
+spelling collides with another name of its gene. Probes `s238_probe.py`, `s238_probe2.py`, `s238_probe3.py` in
+correspondence session 366aae65's scratchpad.
+
+**Why "whatever the pattern accepts" is not the rule.** The pattern admits CYP2D6's copy-number names (RM5's
+structural alleles, no defining event), HLA's `*57:01` (refused by the model, RM334, with its own message), and a
+name carrying `,` `;` `|` `/` or `&`, each of which already means something in a drafted cell.
+
+**Candidates.**
+
+1. **Recommended: write a CPIC name verbatim when it fits the pattern and carries no separator (`/ , ; | &`) and no
+   copy-number notation (`≥`).** HLA names then reach `hla_allele_refusal` and are skipped with the model's reason.
+   Measured with `draft_name` rebound this way: G6PD drafts 138 `allele_function.csv`, 142 `haplotypes.csv` and **9,591
+   `diplotypes.csv`** rows (pairs of two plain names, not only the 187 singles RM269 keeps out), and compiles `--strict`;
+   its warnings are 9 alleles whose `DEL` notation needs the reference (offline) and one phase-ambiguous group. CFTR
+   gains up to 102 names (not drafted in the probe). `draft_name` stays a fixed point, so `pgx`'s function check keys
+   the same. Drawback: a drafted G6PD module has no reference allele, because `B (reference)` has a space; and CFTR's
+   legacy names enter modules with no decision on whether they are the names a CFTR author wants.
+2. **A gene allowlist (G6PD only).** Drawback: a hand-kept list, and CFTR stays skipped for no stated reason.
+3. **Words only.** Aggregate the per-allele skip by reason and say the true one (a name that is not star, `Reference`
+   or HGVS; a separator; copy number; whitespace). Drawback: G6PD still drafts nothing. Its aggregation half belongs in
+   1 and 2 too.
+
+**Open, for the naming call.** How a whitespace name is spelled: dropping the space (as RM253 does for HGVS) gives
+`A-202A_376G`, `B(reference)`, `BangkokNoi`, `rs2231142reference(G)`; the comma alias lists stay out under RM253's
+reason. The reporter's ask 3.
+
+**Tests.** Over the snapshot, the set of names written equals the set the rule admits, per gene, with each refusal
+bucketed; `draft_name` stays a fixed point over every name it writes; a G6PD draft compiles `--strict`; CYP2D6's
+copy-number names and HLA's colon names stay skipped with their own reasons.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

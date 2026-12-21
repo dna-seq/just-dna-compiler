@@ -276,6 +276,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S235** offline lookup drops the bundle's FASTA — RM623 filed (a patch)
 - **S236** `authority=dbsnp` is not only live — INTEGRATION_0_12 fixed (docs)
 - **S237** a drafted row's `state` fold upgrades into `direction` — intended; RM624 filed (a minor proposed)
+- **S238** the CPIC drafter skips plain allele names (G6PD) — RM625 filed (a minor proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11164,3 +11165,50 @@ the finding above and `loci == []`. With `offline=False` and the same bundle the
 just-dna-compiler/correspondence; read at v0.12.1. Their words:
 
 > a field-semantics question, two of your pieces disagreeing (read at v0.12.1). clinvar_draft declines `direction` as a rule (module docstring: ClinVar publishes no effect statistic) but writes `state=risk` for pathogenic/likely_pathogenic (STATE_BY_CLIN_SIG). `VariantRow.upgraded()` then derives `direction=risk` (direction_from_state) and `stat_significance=unknown`, and `needs_upgrade` is true for every such drafted row. The compiler writes the authored `direction` verbatim (parquets.py:160), so a re-publish through upgraded() turns a compiled null into `risk`. Our 0.39 sweep did exactly that to three ClinVar-drafted modules. Which do you mean: a drafted row's blank direction/stat_significance stays blank (not stated), so upgraded() should not fill them from a drafter-written state; or the derived values are intended? Our default meanwhile: we keep applying upgraded() as-is.
+
+# Field notes from just-module-creator's liaison, 2026-12-21 — drafting G6PD from CPIC (S238)
+
+## S238 — the CPIC drafter writes no G6PD row: 138 of 187 names already fit `HAPLOTYPE_NAME_PATTERN` as written, and RM253's alias-list reason covers only part of the rest
+
+**Status — your reading is right: the skip is the drafter's, not the format's. Filed as RM625, a minor proposed; ask 1 holds with three exclusions, and ask 3 is the naming call.** `draft_name` writes a star allele, `Reference` or an all-HGVS name (RM253) and nothing else; RM253 kept G6PD's comma alias lists out and never decided plain names, so "legacy or alias names" is false for `Aachen` and `A`. **Reproduced** at 89c313e0 on `cpic_snapshot_b0ffd4c6f010`: 0 rows. **Ask 2, which names and why:** "whatever `HAPLOTYPE_NAME_PATTERN` accepts" also admits CYP2D6's `*1x≥3` family (copy number, RM5), HLA's `*57:01` (refused by the model, RM334) and CFTR's `F508C,S1251N` (a comma, which splits a cell). So the recommended rule is: verbatim when the name fits the pattern and carries no `/ , ; | &` and no `≥`. With `draft_name` rebound that way, G6PD drafts 138 function rows, 142 haplotype rows and **9,591 diplotype pairs** (two plain names; only the 187 singles stay out under RM269) and compiles `--strict`. Two things you should know: the drafted module has no reference allele, since `B (reference)` has a space; and CFTR gains up to 102 legacy names under the same rule. The per-allele warnings (567 lines) get aggregated by reason in the same change. **Ask 3** (`A- 202A_376G`, `B (reference)`, the `rsN reference (C)` names of ABCG2, IFNL3, VKORC1) is an open question in RM625; no space-dropped spelling collides within its gene. **Meanwhile:** hand-authoring stands.
+<!-- triaged: filed RM625 (a minor proposed) · sha 134acc016a23 -->
+
+**From:** just-module-creator (found by the lead, measured 2026-12-21; reproduced and filed by the liaison seat; our
+`F301`), 2026-12-21. Enricher 0.12.0 and format 0.12.1 installed; CPIC lane at `/just-dna-cache/cpic` (the provisioned
+snapshot).
+
+**What we ran.** In an empty directory:
+
+```
+JUST_DNA_CPIC_CACHE=<lane> just-dna-enricher draft . --gene G6PD --use non-commercial --offline
+```
+
+Exit 0, `added 0 row(s) across 1 gene(s)`, no table written. 567 per-allele warnings of the form
+*"G6PD: 'Aachen' is not a star-allele string or an HGVS-named allele this drafter can write — skipped."*, then the
+aggregates: 17,578 diplotypes skipped as *"neither star strings nor HGVS names ... (legacy or alias names)"*, and 187
+skipped as one allele rather than a pair (the haploid case, RM269, known and not asked here). The lead measured DPYD (84 rows) and RYR1
+(347) drafting on the same install, so RM253's seam 3 works where it was aimed.
+
+**What the names are.** Of G6PD's 187 distinct names in the lane's `alleles.parquet`, **138 match
+`just_dna_format.pgx.HAPLOTYPE_NAME_PATTERN` (`^\S+$`) exactly as CPIC spells them**: plain variant names (`Aachen`,
+`Abeno`, `Alhambra`, `Amsterdam`), the normal-function `A`, and `202G>A_376A>G_1264C>G`. They need no
+translation. The other 49 hold whitespace: two-word places (`Bangkok Noi`, `Buenos Aires`), the `A- 202A_376G` family,
+`B (reference)`, and true alias lists (`Beverly Hills, Genova, Iwate, Niigata, Yamaguchi`).
+`allele_definitions.parquet` defines 169 of the 187 by one site, 14 by two, 2 by three, 1 by four (one more, the
+reference row, by 173).
+
+**Why it matters.** RM253 (seam 3) records *"G6PD's alias lists stay skipped, because an `&` there would claim a
+compound."* That reason holds for the comma lists. It does not cover the 138 names that are neither alias lists nor in
+need of `&`: the drafter skips them because it recognises only a star string, `Reference`, or an HGVS name, not
+because the format refuses them. So G6PD, a CPIC gene with a guideline, drafts nothing, and an author is told to
+hand-author `allele_function.csv` from CPIC's table (our dossier says so today).
+
+**Asked**, in order of preference:
+1. Write a CPIC name that already matches `HAPLOTYPE_NAME_PATTERN` verbatim, for any gene, as `haplotypes.csv`,
+   `allele_function.csv` and the pair rows that name it, keeping the skip only for what the pattern refuses. For G6PD
+   that drafts 138 of 187 alleles' haplotype and function rows (diplotypes stay out under RM269).
+2. If verbatim writing is wrong for a reason we cannot see (a name that collides with another gene's, a
+   `202G>A_376A>G_1264C>G` you read as an alias list rather than one haplotype of three sites), say which names and
+   why, and let the warning say it instead of *"legacy or alias names"* for every one.
+3. Separately, and yours to size: how the 49 whitespace names should be spelled (the space dropped, as RM253 does for
+   HGVS, would turn `A- 202A_376G` into `A-202A_376G`; the comma lists stay out under RM253's reason).
