@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 15:20 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 18:40 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -21,10 +21,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   5952e197; the published files are the tested ones by SHA-256" to the Gates line (as f289a96a) -> announce -> tell
   correspondence (S229). Go/no-go 06:30 UTC passed unpublished, as planned. Main was opened to pm/correspondence at 03:47 UTC (the dists are bound to 5952e197, later
   pushes do not touch them). Still unpublished at 15:10 UTC (october restarted ~13:40 UTC; desk #912 open, held).
-- **0.12.3's patches building (unattended, decided)**: RM617 in `.worktrees/rm617` and RM618 (S230, candidate 1 over
-  the Ensembl and ClinVar lanes, sized by the pm 611cf8de) in `.worktrees/rm618`, Codex runs started ~15:15 UTC; their
-  OUT dirs landed by mistake at the clone root (`codex-out/` rm617, `codex-out-2/` rm618, untracked): move them to the
-  scratchpad once the runs end. Then accept, review, merge into main; they ship as 0.12.3 after 0.12.2's upload.
+- **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
+  Codex, accepted green, worktrees unlocked; and correspondence's own RM619 (compiler, 2a0ce6c6) and RM622 (enricher,
+  c2846d3e). So 0.12.3 moves the compiler AND the enricher. Cut it only after 0.12.2 is on PyPI and its after-publish
+  steps are done; nothing urgent in it.
 - **D25 (the consumers' preview beside the review rounds) is in RELEASE_CYCLE** (f2aba084, the pm's ask): 0.13 runs it,
   so `INTEGRATION_0_13.md` is due when the last item of 0.13's row merges.
 - **How 0.12.1 was cut, for 0.12.2:** worktree `cut/0.12.X` off main; `cut-release.py prep`; sweep script
