@@ -41,6 +41,15 @@ including batch when needed. RMS are done in wroktrees, minors have own branches
   once, hands each build to it, then reads every diff against its item and the charter, runs the tests at `nice -n
   18` (the person, 2026-11-27), and merges; a build that fails the check goes back to its builder with the finding, or this seat fixes it.
   Agreed: nothing checks it.
+- **The release's integration note is this seat's, as producer** (the kit's duty `integration-note`; DECISIONS D25;
+  the person through the seat-builder, 2026-12-21: "release produces integration artifact, repo corr notifies
+  downstream ... on preview", -compiler being the producer). `docs/INTEGRATION_0_<n>.md` is drafted when the minor's
+  branch opens and complete when the last planned item merges into it, before the first review round, never at the
+  cut (`docs/RELEASE_CYCLE.md` § Minors, step 6). Where the preview ran, the cut brings it up to what the release
+  carries and adds a section "What changed since the preview", item by item or saying nothing did: the
+  correspondence seat sends that to the subscribers. Whether an odd minor runs the preview is the pm's call; the
+  subscribers and the sending are correspondence's. A patch adds its section to the live note, as the cut steps
+  already do. Agreed: nothing checks it.
 
 ## Handing to the other seats
 
