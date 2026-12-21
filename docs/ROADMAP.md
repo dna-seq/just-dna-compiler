@@ -3959,6 +3959,14 @@ association it cannot use, a p-value that underflows, an effect it cannot read) 
 reproduces, every `strict` gate of the pass decides before the commit, as RM606's does, and the test asserts the bytes:
 no table and no licence row written by a refused run.
 
+**Built (2026-12-21, on the `main` branch).** Reproduced all three refusals with a recorded association
+beside one the pass could keep. The strict decision now precedes the writer and its licence callback.
+Tests compare the CSV bytes on fresh and previously enriched modules and check that best effort still
+writes the usable rows. Neither the findings nor the timeout policy changed.
+
+**Residuals** RM617: the three GWAS warnings still describe rows as recorded even when strict mode
+refuses the write.
+
 ## RM615 — `SupplementDraftResult.groups` holds four kinds of group under one mapping, and only the stub reasons are public, so a caller cannot tell a written term from a refused one
 
 **Severity** medium · **Status** open — **a minor, 0.13, decided: candidate 3, built with RM611** (S228, just-module-creator, 2026-12-21, found while it integrates 0.12.0 on `build/adopt-0.12`; sized by the pm 2026-12-21: a consumer already miscounted a written term as refused, so D24 puts it in 0.13. A new public vocabulary and a mapping on the result are minor, not patch. Candidates 1 and 2 each leave a hole this entry names (an open refused set classified by complement; counts with no kind per group), so 3 is the complete repair and no fork for the person. Built with RM611 because both change `SupplementDraftResult`; neither waits on the other) · **Owner** enricher (`prs_supplement_draft.SupplementDraftResult`) · *related* RM611, RM542, `@warning-text-is-api`, `@lookup-with-a-default-hides-a-new-member`, DRAFTING_MATURITY ("no common `DraftResult`")
@@ -4042,6 +4050,17 @@ typed protocol for the `client` parameter, so which names are the contract is wr
 code. A guard over every pass that takes an injected client (no private read off it) belongs with the protocol. One
 pre-existing read of the same kind, `lookup.py` calling `resolver._loci_from_rows`, is older than 0.12 and not part of
 this regression.
+
+**Built (2026-12-21, on the `main` branch).** The patch keeps `requests_made` an integer.
+`GwasCatalogClient` counts page attempts. For a stand-in the pass counts returned pages and the
+run's size refusals. Both add uncached follows. Recorded replies give the same total on both paths
+without retries, and a stand-in cannot report a timed-out attempt. The public client contract stays
+with the minor half.
+
+**Residuals** a public page counter on `GwasCatalogClient`, a typed protocol for `client` and a guard
+against private reads across passes that accept injected clients are this item's own minor half, sized
+into 0.13 by the pm. The stale `associations_for` name and the 1,000-per-page note in ENRICHER.md were
+corrected in this build by the lead.
 
 ## RM617 — under `strict` the `gwas` pass warns that rows were recorded, then refuses to record them
 

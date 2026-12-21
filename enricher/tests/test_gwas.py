@@ -22,7 +22,9 @@ import os
 import time
 from collections.abc import Callable
 from dataclasses import fields
+from functools import partial
 from pathlib import Path
+from typing import cast
 
 import httpx
 import pytest
@@ -309,6 +311,22 @@ class _Recorded:
 
 def _client(*args, **kwargs) -> GwasCatalogClient:
     return _Recorded(*args, **kwargs).client
+
+
+class _StandIn:
+    """Delegate only the client surface enrich_gwas used in 0.12.0 (RM616)."""
+
+    def __init__(self, client: GwasCatalogClient) -> None:
+        self._client = client
+        self.release = client.release
+        self.association_pages = client.association_pages
+        self.follow = client.follow
+        self.study_ancestries_url = client.study_ancestries_url
+        self.close = client.close
+
+    @property
+    def size_refusals(self) -> int:
+        return self._client.size_refusals
 
 
 def _spec(tmp_path: Path, *, variants: str = _VARIANTS) -> Path:
@@ -874,6 +892,31 @@ def _refusing(
     return client, calls
 
 
+@pytest.mark.parametrize("refuse_size", [False, True])
+def test_rm616_stand_in_counts_the_same_requests_without_retries(tmp_path: Path, refuse_size: bool) -> None:
+    if refuse_size:
+        client, calls = _refusing(ceiling=None)
+    else:
+        recorded = _Recorded(page_size=1)
+        client, calls = recorded.client, recorded.calls
+    spec = _spec(tmp_path)
+    real = enrich_gwas(spec, client=client, dataset="d", study_facts=not refuse_size, write=False)
+    expected = calls.copy()
+    calls.clear()
+    # Reuse the client so any refusals on the first run must be subtracted on the second.
+    other = enrich_gwas(
+        spec,
+        client=cast(GwasCatalogClient, _StandIn(client)),
+        dataset="d",
+        study_facts=not refuse_size,
+        write=False,
+    )
+    assert calls == expected
+    assert other.requests_made == real.requests_made == len(calls)
+    assert other.requests_saved == real.requests_saved
+    assert set(_by_id(other)) == set(_by_id(real))
+
+
 def test_rm428_the_page_size_asked_for_is_within_the_ceiling_measured_live(tmp_path: Path) -> None:
     """A Catalog that refuses anything above 500 still answers the first request whole."""
     client, calls = _refusing(ceiling=500)
@@ -956,6 +999,17 @@ def _slow_catalog(
     return client, calls
 
 
+def test_rm616_stand_in_counts_only_returned_pages_after_a_timeout(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, calls = _slow_catalog(monkeypatch, slow={"rs4149056"})
+    spec = _spec(tmp_path, variants=_VARIANTS + "rs111033563,,,,,C/C,risk,HFE,HFE\n")
+    result = enrich_gwas(spec, client=cast(GwasCatalogClient, _StandIn(client)), study_facts=False)
+    assert result._unanswered == ["rs4149056"]
+    assert result.missing == ["rs111033563"]
+    assert result.requests_made == sum(call.url.params["rs_id"] in result.missing for call in calls)
+
+
 def test_rm606_a_slow_next_page_is_retried_in_place(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     client, calls = _slow_catalog(monkeypatch, slow={"rs4149056"}, once=True)
     spec = _spec(tmp_path)
@@ -1032,7 +1086,10 @@ def test_rm606_no_partial_subject_or_spurious_output_path(
     }
     assert len(slow) > DETAIL_LIMIT
     client, _ = _slow_catalog(monkeypatch, slow=slow)
-    monkeypatch.setattr("just_dna_enricher.gwas.GwasCatalogClient", lambda: client)
+    # Inject at the CLI call so the client class stays available for isinstance (RM616).
+    monkeypatch.setattr(
+        "just_dna_enricher.cli.pass_commands.enrich_gwas", partial(enrich_gwas, client=client)
+    )
     run = CliRunner().invoke(app, ["gwas", str(spec), "--no-study-facts"])
     assert run.exit_code == 0, run.output
     assert f"{len(slow)} unanswered ({examples(sorted(slow))})" in run.output
@@ -1041,6 +1098,35 @@ def test_rm606_no_partial_subject_or_spurious_output_path(
     assert f"{len(slow)} rsID(s) ({examples(sorted(slow))})" in caplog.text
     assert not (spec / "gwas_effects.csv").exists()
     assert not sources_path(spec, error=GwasError).exists()
+
+
+@pytest.mark.parametrize(
+    "change, finding",
+    [
+        ({"association_id": None, "_links": {}}, "unusable"),
+        ({"pvalue_mantissa": 3, "pvalue_exponent": -493, "p_value": 0.0}, "p_value_underflows"),
+        ({"beta": "0.05 umol/l up"}, "unparsed_effects"),
+    ],
+)
+@pytest.mark.parametrize("existing", [False, True])
+def test_rm614_strict_refusal_preserves_both_files_and_best_effort_commits(
+    tmp_path: Path, change: dict[str, object], finding: str, existing: bool
+) -> None:
+    spec = _spec(tmp_path)
+    if existing:
+        enrich_gwas(spec, client=_client(associations=[]), dataset="d")
+    before = {path: path.read_bytes() for path in spec.rglob("*.csv")}
+    # A usable neighbour makes even the missing-id case a real write in best effort.
+    associations = [{**_ASSOCIATIONS[0], **change}, _ASSOCIATIONS[1]]
+    with pytest.raises(GwasError, match="strict GWAS enrichment"):
+        enrich_gwas(spec, client=_client(associations), dataset="d", mode="strict")
+    assert {path: path.read_bytes() for path in spec.rglob("*.csv")} == before
+
+    result = enrich_gwas(spec, client=_client(associations), dataset="d")
+    assert getattr(result, finding) == 1
+    expected = {str(a["association_id"]) for a in associations if a["association_id"] is not None}
+    assert {row["association_id"] for row in _rows(spec) if row["status"] == "resolved"} == expected
+    assert "gwas_effect" in sources_path(spec, error=GwasError).read_text()
 
 
 def test_rm606_strict_timeout_refuses_before_either_file_changes(
