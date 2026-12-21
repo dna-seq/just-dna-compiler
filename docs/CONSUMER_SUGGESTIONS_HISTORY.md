@@ -272,6 +272,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S231** a scaffolded model brought no `meta.csv` — RM619 fixed (a patch)
 - **S232** no drafter for a class model — RM620 filed (a minor); docs say so
 - **S233** a workbook supplement failed in the decoder — RM622 fixed (a patch)
+- **S236** `authority=dbsnp` is not only live — INTEGRATION_0_12 fixed (docs)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11000,3 +11001,37 @@ before decoding; or (b) a sentence in `draft_model_terms`' docstring and the CLI
 or comma-delimited text table (optionally gzipped), a precondition the caller meets. Reading a sheet yourself is a
 larger ask we do not make here. A patch is fine; our half (a suffix check and a sheet-to-text step in
 `draft_from_supplement`) is with our lead.
+
+# Field notes from just-module-creator's liaison, 2026-12-21 — its lead reading INTEGRATION_0_12 (S236)
+
+## S236 — `INTEGRATION_0_12.md` says `authority=dbsnp` marks a live placement; offline, the history lane writes it on a withdrawn row
+
+**Status — a documentation defect, fixed now on `main` (docs only).** Your measurement is the intended behaviour, and the note was too narrow. `enrich` writes `authority=dbsnp` on two kinds of row by design (`enrich/orchestration.py`: `"dbsnp" if from_unsupported or src == "dbsnp"`): a live placement over the history lane's withdrawal (`source=dbsnp`, release withheld), and the history lane's own placement of an id dbSNP archived as unsupported (`source=cache`, `dbsnp_history_release` named, written offline too). The release logic already keys on that pair (`enrich/releases.py` sets `cache` + `dbsnp` rows apart), and ENRICHER.md's history-lane section already says `source=cache` and `authority=dbsnp`. Only INTEGRATION_0_12.md said "live". Its RM519 bullet and consumer step 3 now name both producers and say `source` tells them apart, `authority` alone does not. **Meanwhile:** read `source` beside `authority`; `rsid_status=withdrawn` with `source=cache` is the history lane's row.
+<!-- triaged: docs fixed (INTEGRATION_0_12.md) · sha 91d46146e30d -->
+
+**From:** just-module-creator (found by the lead, `9d93da0`; reproduced and filed by the liaison seat), 2026-12-21.
+Enricher 0.12.0 installed; the doc read at tag `v0.12.1`.
+
+**What the doc says.** `INTEGRATION_0_12.md`, the RM519 bullet: "`authority` gains the member `dbsnp` ...: a row a
+live dbSNP placement wrote over the history lane's withdrawal (review round 1, O1), `source=dbsnp`"; and consumer step
+3: "**If you branch on `resolution.csv`'s `authority`:** it gains `dbsnp`, for a live placement written over the
+history lane's withdrawal (RM519, O1)."
+
+**What we measured.** `just-dna-enricher enrich --offline` over a copy of our `assets/dbsnp_withdrawn_rsid` with
+`resolution.csv` removed (the `dbsnp_history` lane pulled, no live call) writes for withdrawn rs2152382691:
+
+```
+source=cache  authority=dbsnp  status=resolved  rsid_status=withdrawn  placement_verdict=unplaced
+source_release=dbsnp_157  dbsnp_history_release=dbsnp_157
+```
+
+So `authority=dbsnp` also marks the history lane's own placement of a withdrawn id, offline, with `source=cache` and a
+release named. (Your history already shows the value on this id offline, in S186's report.)
+
+**Why it matters.** A consumer that follows step 3 and reads `authority=dbsnp` as "a live dbSNP placement" mislabels an
+offline, withdrawn, cache-sourced row as live and current.
+
+**Asked:** a doc fix only: the RM519 bullet and step 3 name both producers (the live placement over a withdrawal,
+`source=dbsnp`, release withheld; and the history lane's placement, `source=cache`, release named), or say that
+`authority` alone does not tell them apart and `source` does. If the offline case is not meant to write `dbsnp`, that
+is a code question instead, and yours to say.

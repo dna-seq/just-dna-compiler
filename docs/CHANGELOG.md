@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-21 — S236: INTEGRATION_0_12 names both rows that carry `authority=dbsnp` (docs only)
+
+The RM519 bullet and consumer step 3 said `authority=dbsnp` marks a live dbSNP placement. The history lane's own
+placement of a withdrawn id carries it too (`source=cache`, release named, offline as well); `source` tells the two
+apart. The code is unchanged.
+
 ## 2026-12-21 — RM622: `draft-model-terms` refuses a workbook by name instead of failing in the decoder (a patch, on `main`)
 
 From S233 (just-module-creator). An `.xlsx` supplement failed with "'utf-8' codec can't decode byte 0xa6". The drafter

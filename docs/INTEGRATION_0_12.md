@@ -148,9 +148,11 @@ No behaviour moves; the registry now says what the code did.
 - `DerivedProducer.release_lanes` for `resolution.csv` names `(dbsnp, dbsnp_history)`, and RM515's stopgap entry in
   `LANES_READ_WITHOUT_A_LICENCE_ROW` is gone. A row the lane placed, or a placed merge, writes the `dbsnp` row in
   `sources.csv` with the lane's release; a status cell alone writes none.
-- `authority` gains the member `dbsnp` (an open vocabulary, so no old-reader break): a row a live dbSNP placement
-  wrote over the history lane's withdrawal (review round 1, O1), `source=dbsnp`, its release withheld because the
-  `esummary` record names no dbSNP build. A consumer that branches on `authority` sees one new value.
+- `authority` gains the member `dbsnp` (an open vocabulary, so no old-reader break). Two kinds of row carry it, and
+  `source` tells them apart, never `authority` alone (S236): a row a live dbSNP placement wrote over the history
+  lane's withdrawal (review round 1, O1), `source=dbsnp`, its release withheld because the `esummary` record names no
+  dbSNP build; and the history lane's own placement of an id dbSNP archived as unsupported, `source=cache`,
+  `dbsnp_history_release` named, written offline too. A consumer that branches on `authority` sees one new value.
 
 ### RM516: the GRCh38 RefSeq accession map is in the format package
 
@@ -507,8 +509,10 @@ from 0.11 does.
 2. **If you read `lookup_variant`'s `rsid_status`:** an unsupported record can establish a withdrawal when eutils
    serves the id without a placement. The status carries `rsid_retracted_but_placed` when Ensembl places it (RM546). The offline info line
    now reads "offline: live dbSNP currency and frequencies were not checked".
-3. **If you branch on `resolution.csv`'s `authority`:** it gains `dbsnp`, for a live placement written over the history
-   lane's withdrawal (RM519, O1).
+3. **If you branch on `resolution.csv`'s `authority`:** it gains `dbsnp` (RM519), on two kinds of row: a live placement
+   written over the history lane's withdrawal (`source=dbsnp`, O1), and the history lane's placement of a withdrawn id
+   (`source=cache`, release named, offline too). Read `source` to tell them apart; `authority=dbsnp` alone does not
+   mean live (S236).
 4. **If you read `clin_sig_comparison` or `verification.json`'s `clinical_significance`:** `not_asked` is now apart
    from `no_record`, and a run that could ask nothing writes a skip instead of an empty `ran` (C1).
 5. **If you draft panels:** a ClinVar link whose every PMID occurrence is a submitter's assertion method drafts no
