@@ -4280,6 +4280,29 @@ say what is read. Reading a sheet ourselves is not built: the reporter did not a
 naming its container and the format, without the decoder's words, writing nothing: 15 red on c0777e9d. A text table
 whose header starts `PK` still drafts (a guard, green on both).
 
+## RM623 — offline `lookup_variant` discards the bundle's local FASTA, so a dbSNP-history indel it could anchor reads "needs a reference anchor"
+
+**Severity** low · **Status** open — **a patch, decided** (S235, just-dna-registry's correspondence seat, 2026-12-21, found reading the code for its 0.39 integration ledger; candidate 2 adds no name and follows the pattern two passes already use) · **Owner** enricher (`lookup._check_rsid_currency`) · *related* RM504, RM523, RM525, RM528, RM529
+
+**The defect.** `lookup.py` (`_check_rsid_currency`, lines 651-653 at `main` f6b4373c, from RM528/RM529's 3232b268):
+`sequences = None if offline else getattr(clients.ensembl, "sequences", None)`, then `SequenceProxy(offline=offline)`
+when `None`. Under `offline` the bundle's source is never read, and the fresh offline proxy with the default seqrepo
+URI answers nothing (`sequences.py`, `proxy()` returns `None` when `offline and not local_fasta`). So a dbSNP-history
+replacement whose alleles are an indel gets `loci=None` and the hint says "`{rsid}`: dbSNP indel needs a reference
+anchor", even when the bundle's resolver carries a `fasta+file` proxy that could anchor it offline. Confirmed by
+reading; the reporter's reproduction is not yet run here.
+
+**Candidates.**
+
+1. **A `sequences=` parameter on `lookup_variant`**, meaning what it means on `enrich()` (RM523's shape). A new public
+   parameter: minor.
+2. **Recommended: keep the bundle's source through `sequences.held_by_one_run(…, offline=offline)`**, as
+   `assertions.py:193` and `pgx_draft.py:126` already do: an online FASTA proxy becomes `SequenceProxy(uri=<its fasta
+   uri>, offline=True)`, anything else the offline default. Offline stays network-free; online is unchanged. A patch.
+
+**Tests.** Offline, a bundle carrying a `fasta+file` proxy anchors a history indel (red today); with no bundle, or
+a seqrepo proxy, the "needs a reference anchor" finding stands; online unchanged.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

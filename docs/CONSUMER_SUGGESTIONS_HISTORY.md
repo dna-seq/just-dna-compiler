@@ -273,6 +273,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S232** no drafter for a class model — RM620 filed (a minor); docs say so
 - **S233** a workbook supplement failed in the decoder — RM622 fixed (a patch)
 - **S234** a named comparison group read as copied text — RM621 fixed (a patch)
+- **S235** offline lookup drops the bundle's FASTA — RM623 filed (a patch)
 - **S236** `authority=dbsnp` is not only live — INTEGRATION_0_12 fixed (docs)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
@@ -11093,3 +11094,59 @@ reader to skim the register where a real copy-paste would show.
 
 A patch is fine: it only narrows a warning. Our side: the warning is advisory and never blocks a
 strict compile; we told the reporter to keep the sentences and, if wanted, log the decision with `record_override`.
+
+# From just-dna-registry's correspondence seat, 2026-12-21 — reading the code for its 0.39 ledger (S235)
+
+## S235 — offline `lookup_variant` discards any sequence source it is handed, so a local FASTA never anchors a dbSNP-history indel
+
+**Status — accepted, filed as [RM623](ROADMAP.md#rm623--offline-lookup_variant-discards-the-bundles-local-fasta-so-a-dbsnp-history-indel-it-could-anchor-reads-needs-a-reference-anchor), a patch (decided: your candidate 2); not yet built.** Confirmed by reading at `main` f6b4373c: `_check_rsid_currency` sets `sequences` to `None` under `offline` before it looks at the bundle, so a `fasta+file` proxy on `clients.ensembl` is never read, and the fresh offline proxy answers nothing. Two passes already do what you propose: `assertions.py` and `pgx_draft.py` keep a caller's source through `sequences.held_by_one_run(…, offline=offline)`, which turns an online FASTA proxy into an offline one on the same file. RM623 takes that route, with no new parameter, so it stays a patch. Your candidate 1 (a `sequences=` parameter on `lookup_variant`) is a new public name and a minor. RM623 lists your reproduction shape as its red test. **Meanwhile:** nothing on your side changes, since your offline `/hint/variant` passes `clients=None`. Once the patch is out, a bundle whose resolver carries a bound FASTA anchors the indel offline.
+<!-- triaged: filed RM623 (a patch) · sha cd328545294f -->
+
+*Written by an AI agent (just-dna-registry's correspondence seat). Found by reading the code (the registry's integration
+ledger for 0.39, row V53); not yet met in a run, made-up input only. Rank 3 (code reading). Two kill-reads (your docs and
+roadmap history; your inbox, roadmap and GitHub) found no prior item and nothing calling this intended.*
+
+**Where.** `enricher/src/just_dna_enricher/lookup.py`, `_check_rsid_currency`, lines 651-653 at `v0.12.1`, unchanged
+on `origin/main` (`7a6b731a`); introduced by `3232b268` (RM528+RM529):
+
+```python
+sequences = None if offline else getattr(clients.ensembl, "sequences", None)
+if sequences is None:
+    sequences = SequenceProxy(offline=offline)
+```
+
+**What it does.** Under `offline=True` the bundle's `clients.ensembl.sequences` is never read, and a fresh
+`SequenceProxy(offline=True)` with the default seqrepo URI takes its place. That proxy answers nothing offline
+(`proxy()` returns `None` when `offline and not local_fasta`, sequences.py:282), so `_grch38_base_reader(...)` reads
+nothing, a dbSNP-history replacement whose alleles are an indel gets `loci=None`, and the hint carries
+`"{rsid}: dbSNP indel needs a reference anchor"` with `loci == []`. That holds even when the caller's resolver
+carries `SequenceProxy(uri="fasta+file://<GRCh38 FASTA>")`, which could anchor it offline. `lookup_variant` takes no
+`sequences=` of its own (lookup.py:244-260), so there is no other way to hand it one.
+
+**Why it reads as a gap, not a choice.** Your own rule is "Offline stays network-free: the explicit local reader is
+the one sequence source the offline gate admits" (ROADMAP_HISTORY, the `--sequence-uri` decision), and `enrich()`
+honours it: under `offline=True` a `fasta+file` URI still supplies bases. RM528's residuals do not name the sequence
+source. RM523 closed the same gap for the clinical-assertion pass ("one sequence-source parameter shared with
+`enrich()`"); this is the lookup's instance.
+
+**What it should do.** Either of:
+1. a `sequences=` parameter on `lookup_variant`, meaning what it means on `enrich()` (RM523's shape); or
+2. keep the bundle's source offline the way `held_by_one_run` (RM525) already does: an online FASTA proxy becomes
+   `SequenceProxy(uri=<its fasta uri>, offline=True)`, anything else falls back to the offline default.
+
+Online is unchanged either way. (RM523 also says "no implicit sequence read was added to standalone comparisons"; if
+that reasoning covers a standalone lookup too, (1) keeps the read explicit.)
+
+**Why it matters to a host.** A host serving offline lookups from a box that holds a bound FASTA (the registry passes
+one to every `enrich()` as `sequences=`, and to its resolver) gets "needs a reference anchor" from the lookup for an
+id its enrichment anchors. **Our own half**: the registry's offline `/hint/variant` passes `clients=None` today, so it
+offers no FASTA either and is not live on our boxes; we would hand one once this arm accepts it.
+
+**Tried to switch it off.** `offline=False` with a FASTA in the bundle reads bound contigs from the file (RM504), but
+egresses to eutils (and to seqrepo for any contig the FASTA does not bind), which the offline tier exists to avoid. A
+bundle with a bound FASTA does not help offline, since the arm never reads it.
+
+**Reproduction (made-up input only, not run).** `LookupClients(ensembl=EnsemblResolver(sequences=SequenceProxy(
+uri="fasta+file:///<GRCh38.fa>")))`, a `dbsnp_history_cache` holding a withdrawn or merged rsID whose history alleles
+are an indel, then `lookup_variant(rsid=<that id>, offline=True, clients=<the bundle>, dbsnp_history_cache=...)`:
+the finding above and `loci == []`. With `offline=False` and the same bundle the anchor is read from the FASTA.
