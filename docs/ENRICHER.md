@@ -7462,7 +7462,7 @@ three or four times first. Since RM354:
 | --- | --- | --- |
 | `identifiers.OntologyClient` | an answer: no such term / symbol | `absent` |
 | `gwas.GwasCatalogClient.follow` | an answer: no such study record | that row's ancestry withheld |
-| `gwas.GwasCatalogClient.associations_for` | a failure since v2 — the search answers an unknown rsID with an empty 200 | `GwasNotFound`, a `GwasError` |
+| `gwas.GwasCatalogClient.association_pages` | a failure since v2 — the search answers an unknown rsID with an empty 200 | `GwasNotFound`, a `GwasError` |
 | `literature.EuropePmcClient.fulltext` | no retrievable fulltext | `None`, the withhold |
 | `literature.EuropePmcClient.lookup` | a failure | `LiteratureUnavailable` |
 | `pgs.PgsCatalogClient` | a failure — the Catalog says "no such score" with an empty 200 | `PgsCatalogUnavailable` |
@@ -8082,11 +8082,6 @@ place where the code and a stated rule disagree, and these are places where noth
   writes no `dataset` key and `cache status` prints `release.get("dataset") or ""`, so a correctly built
   ClinVar snapshot shows a blank label. Whether that is intended — ClinVar has its own richer
   `clinvar_dataset_label` — or an oversight is not decidable from the code.
-- **`enrich_gwas(mode=…)`.** Accepted, defaulted, never read; the CLI's `--strict` help promises a
-  "severity ladder" and the pass docstring describes none. Whether the intent was a `strict` refusal on
-  `missing` (as the sibling passes have) or no ladder at all is undetermined, and no test covers either.
-  The dead parameter itself is filed as part of [RM100](history/ROADMAP_HISTORY_0_6.md#rm100--five-enricher-surface-defects-with-no-common-cause);
-  what it *should* do is this question.
 - **`identifiers.IdentifierCheckError`** is declared with a docstring and never raised anywhere, in
   `src` or in the tests.
 - **`CpicClient.knows_drug`'s return type.** Annotated `bool | None`; the live client can only return
@@ -8213,8 +8208,13 @@ the could-not-ask `GwasError` as before. No unit test pins the number; the opt-i
 **A slow page belongs to one rsID (RM606).** On 2026-12-20 a 500-row page for rs10455872 took
 33 seconds three times running. `GwasCatalogClient` now allows 60 seconds for an association page
 read at the default timeout. Other reads keep 30 seconds. A nondefault `timeout` still applies to
-every request. A retry asks for the same page, preserving its offset. `requests_made` counts each
-page attempt, including retries and pages of an incomplete answer.
+every request. A retry asks for the same page, preserving its offset.
+
+**What `GwasResult.requests_made` counts (RM616).** With `GwasCatalogClient` it counts every
+association-page attempt, including retries, size refusals and pages of an incomplete answer.
+With a stand-in client it counts the pages `association_pages` returned plus the increase in
+`size_refusals` during the run, as in 0.12.0. A timed-out attempt is invisible on that basis.
+Both counts include one request per study ancestry link the cache missed.
 
 If the read still times out after retries, `enrich_gwas` warns with the number of affected rsIDs
 and up to five examples. In best-effort mode the CLI shows the same count and examples, separate
@@ -8222,6 +8222,12 @@ from `missing`, the rsIDs for which the Catalog returned an empty answer. The pa
 rows for timed-out rsIDs, adds nothing from incomplete answers and commits the answered subjects
 together with their licence. If every subject times out, neither file changes. `--strict` raises
 `GwasError` on the first exhausted page timeout before writing either file.
+
+`enrich_gwas(mode="strict")` also refuses an unusable association, a p-value below float64's
+range or an unreadable effect. Every strict refusal leaves `gwas_effects.csv` and its licence row
+untouched (RM614). Best effort still skips unusable associations and keeps the other rows,
+withholding the underflowed number or unreadable effect columns. An empty answer counts as
+`not_found` in either mode.
 
 **How v2 maps onto `GwasEffectRow`** — the same columns the legacy payload filled, and the association
 ids carried over: legacy 13069 and 55421052 are v2 13069 and 55421052, so a re-run merges into a table
@@ -8265,11 +8271,12 @@ the legacy pass wrote rather than doubling it (a test pins that).
   way keep them null.)
 * **The empty answer is a 200, and a 404 is no longer one.** The legacy API held only variants with a
   published association and 404'd on a rare clinical one, which the pass read as the empty answer. v2
-  is a search and answers that variant with a 200 and zero elements, so `associations_for` lets a 404
+  is a search and answers that variant with a 200 and zero elements, so `association_pages` lets a 404
   propagate as `GwasNotFound` — could-not-ask — and reading it as "no associations" is the confident
   negative this pass refuses. `follow` keeps its 404 arm: one study's ancestry withheld, the effect kept.
-  **Paging is followed, not trusted**: the pass asks for 1,000 per page and walks `_links.next`, and a
-  200 with no associations that does not say `totalElements: 0` is a shape change, which raises.
+  **Paging is followed, not trusted**: the pass asks for `_PAGE_SIZE` per page (500 since RM428, when
+  the Catalog began refusing 1,000) and walks `_links.next`, and a 200 with no associations that does
+  not say `totalElements: 0` is a shape change, which raises.
 * **`p_value: 0.0` is an underflow the Catalog really publishes.** `p_value_num` is `gt=0` because such
   a value is not a probability; the pass withholds the number and **keeps the row** — an early version
   let the `ValidationError` discard a real published effect over one derived column (six on

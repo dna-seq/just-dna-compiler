@@ -41,6 +41,17 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-21 — RM616: `enrich_gwas` accepts stand-in clients again and refuses before writing (RM614) (a patch, for 0.12.2)
+
+In 0.12.1 a stand-in client could raise `AttributeError` before the first variant because the pass
+read a private request counter. It now counts returned pages and reported size refusals for those
+clients, as in 0.12.0. `GwasCatalogClient` still counts every page attempt. Both counts include
+uncached study follows.
+
+`gwas --strict` used to write the table and its licence row before refusing an unusable association,
+an underflowing p-value or an unreadable effect. It now leaves both files untouched on any strict
+refusal. Best effort still writes what the pass can record.
+
 ## 2026-12-21 — S228: which `SupplementDraftResult.groups` name is which kind is documented (docs only)
 
 ENRICHER.md's section on drafting supplementary model terms now sorts the names in

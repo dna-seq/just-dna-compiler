@@ -196,6 +196,9 @@ class GwasResult:
     rows: list[GwasEffectRow] = field(default_factory=list)
     covered: list[str] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
+    #: Uncached study follows plus every association-page attempt for GwasCatalogClient. For a
+    #: stand-in, add returned pages and reported size refusals instead. A timeout returns no pages,
+    #: so the pass cannot count the attempts behind it (RM616).
     requests_made: int = 0
     requests_saved: int = 0
     p_value_underflows: int = 0
@@ -699,6 +702,13 @@ def _module_subjects(spec_dir: Path) -> list[tuple[str, str]]:
     return sorted(seen.items())
 
 
+def _page_request_count(catalog: object, *, returned: int = 0, size_refusals: int = 0) -> int:
+    """Only our client measures attempts. A stand-in exposes the answers since the run began."""
+    if isinstance(catalog, GwasCatalogClient):
+        return catalog._page_requests
+    return returned + size_refusals
+
+
 def enrich_gwas(
     spec_dir: Path,
     *,
@@ -726,10 +736,10 @@ def enrich_gwas(
     a consumer weighing an authored weight against the literature wants to see.
 
     `mode` is the severity ladder the CLI's `--strict` sets, and it is deliberately **not** about
-    `missing`: see the block above the raise at the end of this function for why the Catalog's empty
+    `missing`: see the block above the strict gate for why the Catalog's empty
     answer is a fact rather than a shortfall, and what `strict` reads instead. An exhausted page
     read timeout triggers a warning and contributes no rows for that rsID, even from earlier
-    pages. In `strict` it raises before the table or its licence is written.
+    pages. Every `strict` refusal leaves the table and its licence row untouched.
     """
     spec_dir = Path(spec_dir)
     output_path = sidecar_path(spec_dir, "gwas_effects.csv", error=GwasError)
@@ -777,7 +787,8 @@ def enrich_gwas(
         missing: list[str] = []
         unusable = 0
         unanswered: list[str] = []
-        requests_before = catalog._page_requests
+        requests_before = _page_request_count(catalog)
+        pages_returned = 0
         refusals_before = catalog.size_refusals
         underflows: list[str] = []
 
@@ -796,6 +807,7 @@ def enrich_gwas(
                     _warn_unanswered(unanswered)
                     raise
                 continue
+            pages_returned += len(pages)
             associations = [association for page in pages for association in page]
             if not associations:
                 missing.append(rsid)
@@ -836,6 +848,10 @@ def enrich_gwas(
                 out.append(built)
 
         size_refusals = catalog.size_refusals - refusals_before
+        page_requests = (
+            _page_request_count(catalog, returned=pages_returned, size_refusals=size_refusals)
+            - requests_before
+        )
         if unanswered:
             _warn_unanswered(unanswered)
         if size_refusals:
@@ -880,13 +896,37 @@ def enrich_gwas(
             rows=out,
             covered=covered,
             missing=missing,
-            requests_made=catalog._page_requests - requests_before + cache.misses,
+            requests_made=page_requests + cache.misses,
             requests_saved=cache.hits,
             p_value_underflows=len(underflows),
             unusable=unusable,
             unparsed_effects=len(unparsed),
         )
         result._unanswered = unanswered
+
+        # **What `mode` means here, and why it is not `missing`** (RM100). The parameter was
+        # accepted and never read while the CLI advertised `--strict` as a severity ladder, so the
+        # flag was inert. Every sibling pass escalates on `result.missing`, and that would be wrong
+        # here for the reason this pass's own docstring gives: the Catalog holding nothing for a
+        # variant is a FACT about the variant, recorded as a `not_found` row, and true of most
+        # variants. Escalating it would refuse nearly every module and say nothing.
+        #
+        # What `strict` does escalate is the pass failing to hold what the source DID say: an
+        # association served without an id to key on, and a p-value below float64 whose queryable
+        # number is therefore withheld. Both are already warned about in `best_effort`, aggregated
+        # by reason; `strict` means a reproducible artifact, and both of these are places where the
+        # artifact is missing something the Catalog published. RM354 adds the third of the kind: an
+        # effect string this pass could not read, whose columns were withheld. Decide all three
+        # before the writer can commit either the table or its licence row (RM614).
+        if mode == "strict" and (result.unusable or result.p_value_underflows or result.unparsed_effects):
+            raise GwasError(
+                f"strict GWAS enrichment: {result.unusable} association(s) were served without an "
+                f"id this pass can key on, {result.p_value_underflows} carried a p-value below "
+                f"float64's range and this pass could not read the effect of "
+                f"{result.unparsed_effects}, so the artifact does not hold everything the Catalog published. "
+                f"All three are the Catalog's shape rather than an authoring mistake -- use "
+                f"mode='best_effort' to record what is holdable and read the warnings."
+            )
 
         if write and (covered or missing):
             # The licence row lands inside the table's commit (S98, RM231).
@@ -908,28 +948,6 @@ def enrich_gwas(
         if owned:
             catalog.close()
 
-    # **What `mode` means here, and why it is not `missing`** (RM100). The parameter was
-    # accepted and never read while the CLI advertised `--strict` as a severity ladder, so the
-    # flag was inert. Every sibling pass escalates on `result.missing`, and that would be wrong
-    # here for the reason this pass's own docstring gives: the Catalog holding nothing for a
-    # variant is a FACT about the variant, recorded as a `not_found` row, and true of most
-    # variants. Escalating it would refuse nearly every module and say nothing.
-    #
-    # What `strict` does escalate is the pass failing to hold what the source DID say: an
-    # association served without an id to key on, and a p-value below float64 whose queryable
-    # number is therefore withheld. Both are already warned about in `best_effort`, aggregated
-    # by reason; `strict` means a reproducible artifact, and both of these are places where the
-    # artifact is missing something the Catalog published. RM354 adds the third of the kind: an
-    # effect string this pass could not read, whose columns were withheld.
-    if mode == "strict" and (result.unusable or result.p_value_underflows or result.unparsed_effects):
-        raise GwasError(
-            f"strict GWAS enrichment: {result.unusable} association(s) were served without an "
-            f"id this pass can key on, {result.p_value_underflows} carried a p-value below "
-            f"float64's range and this pass could not read the effect of "
-            f"{result.unparsed_effects}, so the artifact does not hold everything the Catalog published. "
-            f"All three are the Catalog's shape rather than an authoring mistake -- use "
-            f"mode='best_effort' to record what is holdable and read the warnings."
-        )
     return result
 
 
