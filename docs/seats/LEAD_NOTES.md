@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 01:10 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 01:57 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -16,8 +16,19 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   zero over 24 modules; RM577/578/596 declared in CHANGELOG and INTEGRATION_0_12 (a record declaration needs a moved
   axis, test_release_records). Worktrees unlocked for the person: rm577-579, rm585-595, rm590, rm591-597, rm596, rm606,
   rm612, 0121-cut. `build/rm606-field-013` (pushed) carries RM606's public field for the 0.13 line.
-- **Next on main: RM614** (patch, decided: the gwas pass's other strict refusals come after its commit). Then 0.13 opens
-  when the pm sets its scope; its cut waits on D24 (registry, creator and lite integrating 0.12.0).
+- **Building for 0.12.2: RM616 (high, the 0.12.1 regression S229: `enrich_gwas` reads `_page_requests` off an injected
+  client) and RM614, one Codex build in `.worktrees/rm614-616`** (started 01:56 UTC; log in the seat scratchpad
+  `out-rm614-616/`, brief `briefs/itemL.md`). Next: read the diff (no private read off `client`, no new public name),
+  accept, land, then cut 0.12.2 as 0.12.1 was (see below). D24: registry already locks 0.12.1 (correspondence, 124473f8).
+- **How 0.12.1 was cut, for 0.12.2:** worktree `cut/0.12.X` off main; `cut-release.py prep`; sweep script
+  `.worktrees/0121-cut/data/interim/sweep-0.12.1/sweep-run.sh` (change versions); record = measured zero unless a module
+  moved, and off-corpus corrections go in the CHANGELOG, never `declared` on a still axis; DERIVATION_RECORDS entry and
+  `_RELEASES`; relabel entries "for 0.12.X"; INTEGRATION_0_12 section; coverage; acceptance; **merge into main first,
+  then build dists and run `publish.sh gates` in the main checkout at the merge commit** (CI runs on main only, and
+  `publish.sh check` wants CI, gates and dists at one commit); ask pm/correspondence to hold pushes during CI; publish;
+  tag; release; announce.
+- **Retro of 2026-12-20 owed:** my tally is `docs/seats/LEAD_RETRO_TALLY_2026-12-20.md` (written from session
+  3e882355's context); the readers, the desk epic and `nightly.py done retro --at 2026-12-20` are the next session's.
 - **RM570's civic rebuild: done** — just-dna-seq/civic published 2026-12-20 on the pm's yes (653341018): 14 of 507 rows
   moved, each a hand-placed identity re-spelled leftmost.
 - **`/data` is failing (october-mx D22)**: keep writes small. **october shuts down Mon 2026-12-21 08:50 CET** (07:50 UTC):
