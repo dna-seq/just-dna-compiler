@@ -3085,7 +3085,7 @@ fired", a no-call rule, and k-of-n (10 rows today). The licence: the article pri
 "non-commercial use" beside a CC BY 2.5 link. Commercial use is unknown, not granted (`@no-named-licence`), and is a
 point for a lawyer. Shape: A (widen `meta.csv` with a handle, a rank and a fall-through outcome), B (a rules table,
 about 7 authored columns) or C (a bounded count in the member grammar). **For the even minor's interview, the pm's
-default A.** Specs and outputs on the overlay `pm/surveys` `rm587/` (9a57149).
+default A.** Asked as desk #910 (2026-12-21, under the 0.14 interview #909); the build takes A if it is still open. Specs and outputs on the overlay `pm/surveys` `rm587/` (9a57149).
 
 ## RM590 — the `resolution_not_injected` warning says "No resolution.csv" for a header-only table too
 
@@ -3687,7 +3687,9 @@ files, and the probe (`docs/probes/GWAS_CATALOG_BULK.md`) compared them with the
 (b) the current TSV, with `association_id` joined from the parquet on a content tuple: a row newer than the parquet
 gets no id and is withheld, never keyed another way. In either case, (c) ask EBI for an id in the TSV or a scheduled
 parquet. **The pm's default: (a) with (c).** It is the only one whose rows merge with online rows as they are, and (b)
-lags the same way for every new row. The TSV's `P-VALUE (TEXT)` context, filled on ~73k associations that the API
+lags the same way for every new row. **Decided by the pm, 2026-12-21: (a) with (c).** Not a fork for the person: (b) withholds every row newer than the
+parquet just as (a) does, so it buys no currency and costs a content join (the desk's question gate said so, filing it
+under interview #909). The TSV's `P-VALUE (TEXT)` context, filled on ~73k associations that the API
 leaves empty, is a second question: a new optional column, defaulting to no.
 
 **Build.** The `CACHE_SURFACE.md` checklist whole: builder, `release.json`, `ensure`, `cache status`. A test runs the
@@ -4018,7 +4020,7 @@ today, and that a noted term is listed twice.
 
 ## RM616 — since 0.12.1 `enrich_gwas(client=...)` reads the private `_page_requests` off the client it is handed, so a stand-in client that ran on 0.12.0 raises `AttributeError` before its first subject
 
-**Severity** high · **Status** open — **a patch, decided** (S229, just-module-creator, 2026-12-21, found trying 0.12.1 on its adoption branch; a regression 0.12.1 introduced, fixed with no new name and no retype); **its minor half for the pm to size** (a public page counter and a typed protocol for `client`) · **Owner** enricher (`gwas.enrich_gwas`) · *related* RM606, RM428, `@client-exception-contract`
+**Severity** high · **Status** open — **a patch, decided** (S229, just-module-creator, 2026-12-21, found trying 0.12.1 on its adoption branch; a regression 0.12.1 introduced, fixed with no new name and no retype); **its minor half 0.13, decided** (a public page counter and a typed protocol for `client`; sized by the pm 2026-12-21: a consumer's integration of 0.12 found it, so D24 puts it in 0.13, built beside RM544, whose strict type check wants the protocol anyway. The guard over every pass taking an injected client is in scope; if it flags `lookup.py`'s `resolver._loci_from_rows` on an injectable resolver, that read is fixed in the same build rather than filed apart) · **Owner** enricher (`gwas.enrich_gwas`) · *related* RM606, RM428, `@client-exception-contract`
 
 **The defect.** RM606 (0.12.1) counts association-page attempts on `GwasCatalogClient._page_requests`, and
 `enrich_gwas` reads it off whatever `client` it was handed (`requests_before = catalog._page_requests`, and
@@ -4059,6 +4061,29 @@ with the minor half.
 against private reads across passes that accept injected clients are this item's own minor half, sized
 into 0.13 by the pm. The stale `associations_for` name and the 1,000-per-page note in ENRICHER.md were
 corrected in this build by the lead.
+
+## RM617 — under `strict` the `gwas` pass warns that rows were recorded, then refuses to record them
+
+**Severity** low · **Status** open — **a patch, decided** (the lead, 2026-12-21, RM614's residual; decided by `@one-finding-one-channel`) · **Owner** enricher (`gwas.enrich_gwas`) · *related* RM614, RM606, RM354, `@one-finding-one-channel`, `@warning-text-is-api`
+
+**What was seen.** RM614's build moved every `strict` refusal of `enrich_gwas` ahead of the table's commit, so a
+refused run now writes neither `gwas_effects.csv` nor its licence row. Its builder reported that the three aggregated
+warnings for the escalated findings still fire first, and each says the rows were kept: "the associations are
+recorded in full" (a p-value underflow), "every usable association was still recorded" (an association with no id),
+"the rows are recorded with every other column" (an unreadable effect). Under `strict` the same run then raises
+`GwasError` and records nothing, so the log says two contradictory things about one finding.
+
+**The rule it breaks.** `@one-finding-one-channel`: under `strict` an escalated finding is an error only, never also a
+warning. The `strict` error already states all three counts. The warnings predate RM614 (the raise was already at the
+end of the function in 0.12.0); RM614 made the contradiction sharper, since nothing is written now.
+
+**The fix.** Decide `mode == "strict"` before the three warnings: under `strict`, with any of the three counts
+non-zero, raise the existing error and emit none of the three warnings; under `best_effort`, warn exactly as today.
+The size-refusal and unanswered warnings are not escalated findings and stay in both modes. The warning texts do not
+change, so `enricher/tests/emitted_texts.py` and every pinned fragment hold; a test asserts, per finding kind, that a
+`strict` run logs no warning carrying that kind's pinned fragment and raises, and that `best_effort` still logs it.
+
+**Residuals** none yet.
 
 # Not format scope
 

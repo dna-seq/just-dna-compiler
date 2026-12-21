@@ -1,6 +1,6 @@
-**Where it stands** (2026-12-20, late). **0.12.0 is on PyPI.** 0.13, the next fix release, holds fourteen items and now
-cuts only after just-dna-registry, just-module-creator and just-dna-lite have integrated 0.12.0 and their minor-sized
-bugs are built in (D24). The GWAS Catalog's downloads are probed and planned for 0.14 (D23). One desk question waits on you (Next 4).
+**Where it stands** (2026-12-21, early). **0.12.1 is on PyPI.** 0.13, the next fix release, holds sixteen items and
+cuts only after just-module-creator and just-dna-lite have integrated 0.12 (the registry has) and their minor-sized bugs
+are built in (D24). 0.14's interview is on the desk; one question waits on you (Next 3).
 
 **Results**
 - ✅ The GWAS Catalog's bulk files match the live API on every field, but only through their experimental parquet. It is
@@ -9,8 +9,7 @@ bugs are built in (D24). The GWAS Catalog's downloads are probed and planned for
 - ⚠️ The live GWAS pass could not fetch the longevity module at all: one slow page outlasts its timeout. Filed as RM606, a patch.
 
 **Next**
-1. Lead: 0.12.1: RM577–RM579, RM585, RM590, RM591, RM592, RM595–RM597, RM606.
-2. Lead: 0.13's fourteen items; its cut waits on the three consumers' 0.12.0 integration (correspondence tracks them).
-3. Pm: size what the consumers report from integrating 0.12.0. Four sized into 0.13 so far: RM610, RM611, RM612's public half (module-creator), RM613 (registry).
-4. You: desk #907, whether to send EBI a short email asking for an association id in the TSV (default: nothing sent).
-5. Pm: 0.14's interview, with RM607–RM609 (the GWAS lane, gene/trait drafting, summary statistics).
+1. Lead: 0.12.2: RM616 (the injected-client regression 0.12.1 shipped), then RM614.
+2. Lead: 0.13's sixteen items; its cut waits on just-module-creator and just-dna-lite integrating 0.12 (the registry has).
+3. You: desk [#910](https://github.com/fogbank-isles/desk/issues/910), the table shape for Hart 2013's colour tree (default: columns on meta.csv), under the 0.14 interview [#909](https://github.com/fogbank-isles/desk/issues/909).
+4. Pm: size what the consumers report from integrating 0.12. Sized into 0.13 tonight: RM615, RM616's minor half.

@@ -19,7 +19,8 @@ The stages match the cut's commits (docs/RELEASE_CYCLE.md § Minors, steps 8-10)
   cut heading. Which packages move is read from what changed under each package's `src/` and `pyproject.toml` since
   the last `v*` tag, a dependent moving with its dependency; `--packages` overrides it. It never writes
   `RELEASE_RECORDS` or `DERIVATION_RECORDS`: those are measured (`sweep --release`), and a stub there would be a
-  fabricated value in code. It names them instead.
+  fabricated value in code. It names them instead, with the record's declared-axis rule and the publish order
+  (merge, then dists and gates at the merge commit).
 - `archive-note`: the superseded upgrade note moves to `docs/history/` with `git mv`, its own relative links kept
   pointing where they pointed, every link into it re-pointed, the site's Upgrading group and its `not_in_nav`
   exception updated. Prose that names it as the live note is listed, never rewritten.
@@ -376,6 +377,18 @@ def cmd_prep(args: argparse.Namespace) -> None:
         measured.append("DERIVATION_RECORDS in enricher/src/just_dna_enricher/derivation_records.py")
     if measured:
         print("measured, never written here: " + "; ".join(measured))
+    # Two rules 0.12.1's cut learnt only at its acceptance and its publish (the retro of 2026-12-20, desk #911).
+    if "just-dna-compiler" in moving:
+        print(
+            "a record declares a change only on an axis its measurement reports moved "
+            "(test_a_declared_change_names_an_axis_the_record_says_moved); a correction off the corpus, on a still "
+            "axis, goes in the CHANGELOG, never `declared` (0.8.5's precedent)"
+        )
+    print(
+        "publish order: merge the cut into main first, then build the dists and run `publish.sh gates` in the main "
+        "checkout at the merge commit; CI runs on main only, and `publish.sh check` wants CI, gates and dists at one "
+        "commit, so dists built on the cut branch are never the ones published"
+    )
 
 
 # ---------------------------------------------------------------------------------------------------- archive-note

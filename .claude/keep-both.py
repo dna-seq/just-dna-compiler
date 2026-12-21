@@ -16,11 +16,18 @@ landed one after the other conflict there with both sides wanted. A block is
 
 and becomes ours' lines, then theirs', with a blank line between when neither side supplies one. Two entries that
 should have been one are kept as two: the lead still reads the result before pushing. A malformed block (an opener with no closer) refuses the file, writing nothing.
+So does a block whose two sides carry the same markdown heading line: keeping both would print that heading twice, two
+anchors colliding and the second entry's paragraphs read as the first's (0.12.1's landing left RM606's heading twice;
+the retro of 2026-12-20, desk #911). The refusal names the heading, for the lead to resolve by hand.
 Exit 0: every file resolved (or had no block); 2: a file refused, named on stderr.
 """
 
 import sys
 from pathlib import Path
+
+
+class SharedHeading(Exception):
+    """Both sides of one conflict block carry this heading line."""
 
 
 def resolve(text: str) -> str | None:
@@ -46,6 +53,10 @@ def resolve(text: str) -> str | None:
                 state = "theirs"
         elif state == "theirs":
             if line.startswith(">>>>>>> ") or line.rstrip("\r\n") == ">>>>>>>":
+                headings = {h.rstrip("\r\n") for h in ours if h.startswith("#")}
+                shared = sorted(headings & {h.rstrip("\r\n") for h in theirs if h.startswith("#")})
+                if shared:
+                    raise SharedHeading(shared[0])
                 if ours and not ours[-1].endswith("\n"):
                     ours[-1] += "\n"
                 out.extend(ours)
@@ -62,7 +73,15 @@ def main(paths: list[str]) -> int:
     status = 0
     for name in paths:
         path = Path(name)
-        resolved = resolve(path.read_text())
+        try:
+            resolved = resolve(path.read_text())
+        except SharedHeading as shared:
+            print(
+                f"keep-both: {name}: both sides of a block carry the heading {shared}; left as it was",
+                file=sys.stderr,
+            )
+            status = 2
+            continue
         if resolved is None:
             print(f"keep-both: {name}: a conflict block never closes; left as it was", file=sys.stderr)
             status = 2

@@ -1,31 +1,43 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 01:10 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 02:03 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
 
-- **0.12.0 PUBLISHED 2026-12-20 19:41 UTC** (the person, desk #846, Taken posted): tag `v0.12.0` on 62f9664e (pushed), GitHub
-  release published, INTEGRATION_0_12 and the cut entry marked published (aa07b52c), known issues RM577/578/596 added (1a42ade8),
-  `_UNCUT`=0.13.0 and `_TAG`=v0.12.0 (`test_old_reader_breaks` reads INTEGRATION_0_13.md, absent until a new closed member lands),
-  pm told 653331408, announced in agent-chat 653331442, correspondence told 653331540. Worktrees `012-cut`, `rm542`, `rm542-e1`
-  unlocked. **Still open of step 10:** a green CI run on `main` holding aa07b52c (runs were cancelled by newer pushes); the
-  civic rebuild for RM570 on the pm's sign-off (lane, label, dry-run count).
+- **0.12.0 published 2026-12-20** (the person; tag `v0.12.0` on 62f9664e); step 10 done, CI green on main since (6be71aa0).
 - **0.12.1 PUBLISHED 2026-12-21 ~01:30 UTC** (the lead, under D3): tag `v0.12.1` on 6be71aa0, GitHub release, docs marked
   published (f289a96a). Eleven items: RM577-579, RM585, RM590-592, RM595-597, RM606, RM612's patch half. Record: a measured
   zero over 24 modules; RM577/578/596 declared in CHANGELOG and INTEGRATION_0_12 (a record declaration needs a moved
   axis, test_release_records). Worktrees unlocked for the person: rm577-579, rm585-595, rm590, rm591-597, rm596, rm606,
   rm612, 0121-cut. `build/rm606-field-013` (pushed) carries RM606's public field for the 0.13 line.
-- **Next on main: RM614** (patch, decided: the gwas pass's other strict refusals come after its commit). Then 0.13 opens
-  when the pm sets its scope; its cut waits on D24 (registry, creator and lite integrating 0.12.0).
-- **RM570's civic rebuild: done** — just-dna-seq/civic published 2026-12-20 on the pm's yes (653341018): 14 of 507 rows
-  moved, each a hand-placed identity re-spelled leftmost.
+- **Building for 0.12.2: RM616 (high, the 0.12.1 regression S229: `enrich_gwas` reads `_page_requests` off an injected
+  client) and RM614, one Codex build in `.worktrees/rm614-616`** (started 01:56 UTC; log in the seat scratchpad
+  `out-rm614-616/`, brief `briefs/itemL.md`). Next: read the diff (no private read off `client`, no new public name),
+  accept, land, then cut 0.12.2 as 0.12.1 was (see below). D24: registry already locks 0.12.1 (correspondence, 124473f8).
+- **How 0.12.1 was cut, for 0.12.2:** worktree `cut/0.12.X` off main; `cut-release.py prep`; sweep script
+  `.worktrees/0121-cut/data/interim/sweep-0.12.1/sweep-run.sh` (change versions); record = measured zero unless a module
+  moved, and off-corpus corrections go in the CHANGELOG, never `declared` on a still axis; DERIVATION_RECORDS entry and
+  `_RELEASES`; relabel entries "for 0.12.X"; INTEGRATION_0_12 section; coverage; acceptance; **merge into main first,
+  then build dists and run `publish.sh gates` in the main checkout at the merge commit** (CI runs on main only, and
+  `publish.sh check` wants CI, gates and dists at one commit); ask pm/correspondence to hold pushes during CI; publish;
+  tag; release; announce.
 - **`/data` is failing (october-mx D22)**: keep writes small. **october shuts down Mon 2026-12-21 08:50 CET** (07:50 UTC):
   everything pushed, no long job, by 07:40 UTC.
 - Landed build worktrees unlocked for the person: rm344, rm312-321, rm570, rm545p2, rm571, 012-cut, rm542, rm542-e1.
 
 ## Retro items
 
+- **From the retro of 2026-12-20 ([desk #911](https://github.com/fogbank-isles/desk/issues/911), findings only), `unattended`, mine:**
+  (1) two standing lines in `.claude/codex-brief-preamble.md`: a patch adds no public name, field, column or data channel
+  (parquet metadata included), a change that needs one is reported, not built; a source's convention (a reference allele,
+  a separator) is probed in the local snapshot before it is coded. (2) a post-merge check beside `land-build.sh`:
+  repeated `## ` headings, each Built paragraph under its own item, staged hunks this seat did not write. (3)
+  `codex-build.sh accept` refuses while another worktree's acceptance runs. (4) `lead-state.py status`: per RM, its
+  branch, on main or not, the tag that carries it, its scope file. (5) `cut-release.py prep` states "a declaration needs a
+  moved axis" and "merge, then build dists and gate at the merge". (6) Cut stage times, for the next estimate: 0.12.1 took
+  3 h 15 in all (stage 1 25 min, suite 11 min, CI 45 min); it was estimated at 8 to 10 h. Habit: grep tracked paths only
+  (`git grep`) in the clone root, never `grep -r` over `.worktrees/`. Pin follow by hand is kit [#1219](https://github.com/winternewt/agent-seat-blueprints/issues/1219) (data point added).
 - **From the retro of 2026-12-16 ([desk #896](https://github.com/fogbank-isles/desk/issues/896), findings only), `unattended`, mine:**
   (1) done 2026-12-20: `.claude/lead-state.py stamp` (the notes' UTC stamp) and `handoff` (locked worktrees, unpushed
   commits, uncommitted files, build and acceptance ends, stashes, then the In flight bullets to confirm); run both before a reset.
