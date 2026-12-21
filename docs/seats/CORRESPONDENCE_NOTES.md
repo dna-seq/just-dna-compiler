@@ -65,6 +65,10 @@ Open, in order:
    proposed: drafts are born `needs_upgrade` (three candidates, 2 recommended: drafters write the axes their fold implies).
    Probes `s237/probe.py`, `s237/probe_compile.py` in session 366aae65's scratchpad. Told the reporter (653638060) and
    pm/lead (653638194, topic `RM624`). Owed: tell the registry the release that carries RM624 once the pm sizes it.
+0ah. **S238 answered 2026-12-21** (aeb68424, pushed): the CPIC drafter's name gate skips plain names (G6PD, CFTR).
+   Filed **RM625**, a minor proposed, recommended: verbatim when the pattern fits, no `/ , ; | &`, no `≥`; measured G6PD
+   9,871 rows, `--strict` clean. Open naming call: the 49 whitespace names. Probes `s238_probe{,2,3}.py` in session
+   366aae65's scratchpad. Told the reporter (653654828) and pm/lead (653654910). Owed: the release that carries it.
 0ag. **Before 0.13's preview**: just-dna-lite's correspondence is in another organisation; the registry's correspondence
    set up an encrypted key exchange with it through the desk's secretary and the embassy (653632039, 653632208). This
    seat needs the same before it can send INTEGRATION_0_13; ask the secretary then.
