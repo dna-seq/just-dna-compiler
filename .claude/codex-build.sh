@@ -19,7 +19,8 @@
 #                                           start the acceptance below detached, as `run` does, from a copy of this
 #                                           script (sh reads a script as it goes, so an edit here mid-run once broke
 #                                           one); log WT/data/interim/accept.out, last line `accept exit N`. One at
-#                                           a time per worktree. WT is a path, or a name under .worktrees/
+#                                           a time on the machine: refused while any worktree's acceptance runs.
+#                                           WT is a path, or a name under .worktrees/
 #   codex-build.sh accept-wait WT [SECONDS]
 #                                           wait up to SECONDS (default 540) for that line and print the log; exit
 #                                           N, or 3 when still running
@@ -173,6 +174,15 @@ accept)
     if [ -f "$logs/accept.pid" ] && kill -0 "$(cat "$logs/accept.pid")" 2> /dev/null; then
         die "an acceptance of $wt is running (pid $(cat "$logs/accept.pid")): accept-wait it"
     fi
+    # One acceptance on the machine at a time, any worktree's (retro of 2026-12-20, desk #911): two suites side by
+    # side ran 8 workers against the 4-worker limit, and nothing but the lead's memory stood between them.
+    for other in "$CLONE"/.worktrees/*/data/interim/accept.pid; do
+        [ -f "$other" ] || continue
+        if kill -0 "$(cat "$other")" 2> /dev/null; then
+            owt=${other%/data/interim/accept.pid}
+            die "another acceptance is running, in $owt (pid $(cat "$other")): accept-wait it first"
+        fi
+    done
     cp "$HERE/codex-build.sh" "$logs/accept-run.sh"
     : > "$logs/accept.out"
     CODEX_BUILD_CLONE="$CLONE" LOGS="$logs" WT="$wt" setsid nohup sh -c '
