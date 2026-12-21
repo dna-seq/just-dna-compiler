@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-21 — RM622: `draft-model-terms` refuses a workbook by name instead of failing in the decoder (a patch, on `main`)
+
+From S233 (just-module-creator). An `.xlsx` supplement failed with "'utf-8' codec can't decode byte 0xa6". The drafter
+now reads the file's first bytes (decompressed for `.gz`) before decoding, and refuses a ZIP container (`.xlsx`,
+`.ods`) or an OLE2 container (`.xls`) by name, with the format it reads: a UTF-8 tab- or comma-delimited text table,
+optionally gzipped. The bytes decide, never the suffix. The docstring, the CLI help and ENRICHER.md say the same.
+
 ## 2026-12-21 — RM619: a scaffolded model brings its `meta.csv`, as an outcome row (a patch, on `main`)
 
 From S231 (just-module-creator). `scaffold.companions_for(["model_terms.csv"])` and `(["score_references.csv"])`

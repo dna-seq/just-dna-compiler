@@ -589,3 +589,33 @@ def test_reported_position_selects_one_of_several_rsid_placements(
         "rs2": TEMPLATE_PLACEHOLDER,
         "rs3": TEMPLATE_PLACEHOLDER,
     }
+
+
+# The leading bytes of each container, as a publisher's file starts (S233).
+_WORKBOOKS = {
+    "xlsx": (b"PK\x03\x04\x14\x00\x06\x00", "ZIP container"),
+    "ods": (b"PK\x03\x04\x0a\x00\x00\x00", "ZIP container"),
+    "xls": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "OLE2 container"),
+}
+
+
+@pytest.mark.parametrize("suffix", ["xlsx", "ods", "xls", "tsv", "csv.gz"])
+@pytest.mark.parametrize("kind", sorted(_WORKBOOKS))
+def test_a_workbook_is_refused_by_its_bytes_before_decoding(spec: Path, kind: str, suffix: str) -> None:
+    """S233: a workbook failed in the UTF-8 decoder ("can't decode byte 0xa6"). It is named by its leading
+    bytes, whatever its suffix says, gzipped or not, with what the drafter reads, and nothing is written."""
+    magic, container = _WORKBOOKS[kind]
+    path = spec.parent / f"supplement.{suffix}"
+    payload = magic + bytes(range(256))
+    path.write_bytes(gzip.compress(payload) if suffix.endswith(".gz") else payload)
+    before = sorted(p.name for p in spec.iterdir())
+    output = invoke(spec, path, "--offline", success=False)
+    assert container in output and "tab- or comma-delimited" in output and "can't decode" not in output
+    assert sorted(p.name for p in spec.iterdir()) == before
+
+
+def test_a_text_table_is_not_taken_for_a_workbook(spec: Path) -> None:
+    """The signature check reads bytes, so a delimited table whose first cell starts with `PK` still drafts."""
+    path = spec.parent / "terms.tsv"
+    path.write_text("PK_rsid\teffect_allele\tweight\nrs1\tA\t1\n")
+    assert "ZIP container" not in invoke(spec, path, "--offline", "--column", "rsid=PK_rsid")

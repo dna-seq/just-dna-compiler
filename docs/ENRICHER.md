@@ -5959,7 +5959,10 @@ strand-ambiguous without inferring a flip.
 
 ### Drafting a paper’s supplementary model terms (0.12)
 
-`draft-model-terms` accepts a local CSV or TSV, including a gzip file named with the `.gz` suffix.
+`draft-model-terms` accepts a local UTF-8 CSV or TSV, including a gzip file named with the `.gz` suffix.
+Publishers usually serve a supplement as a workbook; export the sheet holding the terms first. A workbook is
+refused before any decoding, by its leading bytes rather than its suffix, naming the container (ZIP for `.xlsx`
+and `.ods`, OLE2 for `.xls`) and the format the drafter reads (S233).
 It reads one header line, strips a leading `#` from its first cell and matches names case-insensitively.
 Use a repeatable `--column FIELD=HEADER` to select one of two matching headers or name a paper-specific column.
 

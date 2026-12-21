@@ -4225,6 +4225,27 @@ counted" or "per genotype" in a given paper is the author's to state, never infe
 must cover per-class rows. A sign convention (coefficient of the class against the reference, or the reverse) is a
 property of the paper and needs a stated flag, never a default that is silently right for one source.
 
+## RM622 — `draft-model-terms` decodes a workbook supplement as UTF-8 text, so an `.xlsx` fails in the decoder ("can't decode byte 0xa6") instead of saying what the drafter reads
+
+**Severity** low · **Status** open — **a patch, decided** (S233, just-module-creator's tester, 2026-12-21; a specific refusal on a path that already fails, `@specific-rejection`; no name added; built by the correspondence seat on `main`) · **Owner** enricher (`prs_supplement_draft.draft_model_terms`) · *related* RM542, RM611, RM620, `@specific-rejection`
+
+**The defect.** `_read` opens any path not ending `.gz` as `utf-8-sig` text and sniffs the first line, so a workbook
+fails in the decoder (`DraftError: could not read supplement …: 'utf-8' codec can't decode byte 0xa6 …`) before the
+drafter's own "tab- or comma-delimited" message can speak. Neither `draft_model_terms`' docstring nor the CLI help
+named a format beyond "TSV or CSV". The reporter's tester fetched 12 supplement files across three papers today
+(Springer, Nature, BMC, Elsevier): all 12 workbooks.
+
+**Built: the reporter's (a) and (b) both.** Before decoding, the file's first eight bytes (decompressed for `.gz`)
+are compared with the ZIP signature (`.xlsx`, `.ods`) and the OLE2 signature (`.xls`); a match raises a `DraftError`
+naming the container and `_SUPPLEMENT_FORMAT` ("a UTF-8 tab- or comma-delimited text table, optionally gzipped"), and
+asks for the sheet to be exported. The bytes decide, never the suffix: a workbook saved as `.tsv` is still refused, and
+a text table whose first cell starts `PK` still drafts. The docstring, the CLI help and ENRICHER.md's drafter section
+say what is read. Reading a sheet ourselves is not built: the reporter did not ask, and it adds a dependency.
+
+**Tests.** A workbook of each container, under five suffixes (`.xlsx`, `.ods`, `.xls`, `.tsv`, `.csv.gz`), is refused
+naming its container and the format, without the decoder's words, writing nothing: 15 red on c0777e9d. A text table
+whose header starts `PK` still drafts (a guard, green on both).
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

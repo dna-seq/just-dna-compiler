@@ -464,7 +464,10 @@ def vrs_mint_(
 def draft_model_terms_(
     spec_dir: Path = typer.Argument(..., exists=True, file_okay=False, help="Module spec directory"),
     file: Path = typer.Option(
-        ..., exists=True, dir_okay=False, help="Local supplement (TSV or CSV, optionally gzipped)."
+        ...,
+        exists=True,
+        dir_okay=False,
+        help="Local supplement: a UTF-8 TSV or CSV, optionally gzipped. Export a workbook (.xlsx, .ods, .xls) first.",
     ),
     model: str = typer.Option(..., help="Local model handle."),
     phenotype: str | None = typer.Option(None, help="Outcome label, if stated."),

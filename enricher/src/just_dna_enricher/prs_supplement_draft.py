@@ -28,6 +28,15 @@ from just_dna_enricher.resolver import lookup_loci_with_candidates
 from just_dna_enricher.verification import examples
 
 _PROVIDER = DRAFT_PROVIDERS["prs_supplement"]
+#: The leading bytes of the spreadsheet containers a publisher serves a supplement in, keyed to what to name
+#: in the refusal (S233). Read off the bytes, never the suffix: a workbook saved as `.tsv` is still one.
+#: `.xlsx` and `.ods` are both ZIP containers, so the ZIP signature names both; legacy `.xls` is OLE2.
+_WORKBOOK_SIGNATURES: tuple[tuple[bytes, str], ...] = (
+    (b"PK\x03\x04", "a ZIP container (an .xlsx or .ods workbook)"),
+    (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "an OLE2 container (an .xls workbook)"),
+)
+#: What `_read` accepts, said in every refusal of a workbook and in the docs.
+_SUPPLEMENT_FORMAT = "a UTF-8 tab- or comma-delimited text table, optionally gzipped"
 _EFFECT_HEADERS = ("allelefrequency_effect", "eaf")
 _ALIASES = {
     "rsid": ("rsid", "snp", "variant_id"),
@@ -192,6 +201,14 @@ def _parse(
         result._refuse(reason, f"{label} {rejected!r}")
         return None
     return _Term(row, effect, other, bool(frequency) and not copy_frequency)
+
+
+def _workbook(path: Path) -> str | None:
+    """What container `path` is, when its first bytes (decompressed, for `.gz`) are a spreadsheet's; else None."""
+    opener = gzip.open if path.suffix.lower() == ".gz" else Path.open
+    with opener(path, "rb") as handle:
+        head = handle.read(8)
+    return next((name for magic, name in _WORKBOOK_SIGNATURES if head.startswith(magic)), None)
 
 
 def _read(
@@ -443,7 +460,12 @@ def draft_model_terms(
     dry_run: bool = False,
     clients: LookupClients | None = None,
 ) -> SupplementDraftResult:
-    """Append reviewed-strand candidates and one identity outcome for a local supplement."""
+    """Append reviewed-strand candidates and one identity outcome for a local supplement.
+
+    `file` is a UTF-8 tab- or comma-delimited text table, optionally gzipped. A spreadsheet workbook
+    (`.xlsx`, `.ods`, `.xls`), the form publishers usually serve, is refused by its leading bytes before any
+    decoding, naming the container: export the sheet first (S233).
+    """
     result = SupplementDraftResult()
     model = model.strip()
     if not source.strip() or TEMPLATE_PLACEHOLDER in source:
@@ -471,6 +493,12 @@ def draft_model_terms(
         error=DraftError,
     )
     try:
+        container = _workbook(file)
+        if container is not None:
+            raise DraftError(
+                f"supplement {file} is {container}; the drafter reads {_SUPPLEMENT_FORMAT}. "
+                "Export the sheet that holds the terms as TSV or CSV first."
+            )
         terms = _read(file, model, column, frequency_of, result)
     except (OSError, EOFError, UnicodeError, csv.Error) as exc:
         raise DraftError(f"could not read supplement {file}: {exc}") from exc
