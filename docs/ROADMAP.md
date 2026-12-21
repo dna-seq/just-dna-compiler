@@ -4139,6 +4139,19 @@ columns, red on 57e1ad97; a test that every column a reader's SQL selects is in 
 cannot fall behind a new query; `enrich` with a wrong-schema core still stops when it needs coordinates and still
 warns for a pair check alone. `variants_in_region`'s docstring names both types.
 
+**Built (2026-12-21, on the `main` branch).** The local readers use one `DESCRIBE` per open to
+check the Ensembl table or parquet view and the ClinVar parquet view. A missing column raises
+the lane’s base reference error with the path, a count, examples and the pull command. ClinVar
+checks the columns each of its three queries needs, so a placement-only snapshot still works.
+Tests bind the SQL against the declared columns and cover both the fatal and advisory paths in
+`enrich`. The patch leaves read-failure translation, other DuckDB errors and remote answers alone. The handlers
+catching `OSError` or `FileNotFoundError` now take a wrong-schema snapshot as they took a missing table, the cost
+candidate 1 named: the deprecated `ensembl_cache` resolution warns and keeps its input, the PRS drafter withholds or
+falls back, and `draft-panel` reports the refusal; `enrich`, both lookup hints, dbSNP history, the clinical checks,
+assertions and placement keep their verdicts.
+
+**Residuals** none.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

@@ -73,6 +73,7 @@ from just_dna_enricher.locations import (
 )
 from just_dna_enricher.parquet_reads import is_parquet_read_failure, reading_snapshot
 from just_dna_enricher.sequences import per_alt_loci, trim_allele
+from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
 
@@ -102,7 +103,45 @@ def _view_over_parquet(directory: Path) -> duckdb.DuckDBPyConnection:
     return con
 
 
+def _require_columns(
+    con: duckdb.DuckDBPyConnection,
+    *,
+    table: str,
+    required: frozenset[str],
+    reference: Path,
+    lane: str,
+    error: type[FileNotFoundError],
+) -> None:
+    """Check the selected relation before handing the connection to its caller, closing it on failure."""
+    try:
+        # DuckDB binds identifiers case-insensitively. DESCRIBE needs no scan of the data rows.
+        present = {row[0].lower() for row in con.execute(f"DESCRIBE {table}").fetchall()}
+        missing = sorted(required - present)
+        if missing:
+            # lookup._brief forwards the first line to a hint. Keep the local path on its own line.
+            raise error(
+                f"{table} is missing {len(missing)} column(s): {examples(missing)}. "
+                f"Run `just-dna-enricher cache pull --only {lane}`.\nReference: {reference}"
+            )
+    except BaseException:
+        con.close()
+        raise
+
+
 def _open_reference(reference: Path) -> tuple[duckdb.DuckDBPyConnection, Path]:
+    con, source = _select_reference(reference)
+    _require_columns(
+        con,
+        table="ensembl_variations",
+        required=frozenset(name for name, _ in _ENSEMBL_READ_COLUMNS),
+        reference=source,
+        lane="ensembl",
+        error=EnsemblReferenceError,
+    )
+    return con, source
+
+
+def _select_reference(reference: Path) -> tuple[duckdb.DuckDBPyConnection, Path]:
     """Open the `ensembl_variations` relation and identify the database or parquet directory it reads.
 
     `reference` (from `resolve_ensembl_reference`) is a `.duckdb` file or a cache directory. A
@@ -128,7 +167,11 @@ def _open_reference(reference: Path) -> tuple[duckdb.DuckDBPyConnection, Path]:
                 return con, db
             con.close()  # empty/stale prebuilt db — fall back to parquet for a cache directory
             if direct:
-                raise EnsemblReferenceError(f"{reference} has no ensembl_variations table")
+                raise EnsemblReferenceError(
+                    "The database has no ensembl_variations table. "
+                    "Run `just-dna-enricher cache pull --only ensembl`.\n"
+                    f"Reference: {reference}"
+                )
 
     directory = parquet_directory(reference, EnsemblReferenceError)
     if directory is None:
@@ -474,7 +517,8 @@ def variants_in_region(
     The longest REF on the contig bounds how far upstream a stored record can trim into the window.
     Its length is cached per local file identity and contig. A persisted DuckDB view may depend on
     external files and is measured on each call. Return at most `limit` rows in trimmed-start,
-    id, ALT order, with ref breaking ties. A corrupt core raises `EnsemblReferenceUnavailable`.
+    id, ALT order, with ref breaking ties. An unreadable core raises `EnsemblReferenceUnavailable`.
+    A missing table or a missing column raises `EnsemblReferenceError`.
     """
     if start < 0:
         raise ValueError(f"start must be nonnegative (got {start})")

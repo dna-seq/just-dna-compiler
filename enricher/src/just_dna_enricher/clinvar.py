@@ -35,6 +35,7 @@ from just_dna_enricher.parquet_reads import reading_snapshot
 from just_dna_enricher.resolver import (
     _allele_spellings,
     _lookup_rsid_candidates,
+    _require_columns,
     _rows_connection,
     probe_table,
 )
@@ -87,7 +88,33 @@ def clinvar_dataset_label(reference: Path | None) -> str | None:
     return clinvar_release_label(release.clinvar_file_date, digest)
 
 
-def _connect(reference: Path) -> duckdb.DuckDBPyConnection:
+#: The ClinVar snapshot's columns the loci and clinical readers read, typed for a remote answer's rows.
+_LOCUS_READ_COLUMNS: tuple[tuple[str, str], ...] = (
+    ("chrom", "VARCHAR"),
+    ("start", "BIGINT"),
+    ("ref", "VARCHAR"),
+    ("alt", "VARCHAR"),
+    ("rsid", "VARCHAR"),
+)
+_CLINVAR_READ_COLUMNS: tuple[tuple[str, str], ...] = (
+    *_LOCUS_READ_COLUMNS,
+    ("clin_sig", "VARCHAR"),
+    ("clin_sig_raw", "VARCHAR"),
+    ("review_status", "VARCHAR"),
+    ("review_stars", "BIGINT"),
+    ("condition", "VARCHAR"),
+    ("variation_id", "VARCHAR"),
+)
+
+
+# A placement-only snapshot can answer loci without any clinical columns. The clinical
+# query joins by allele alone, and only the local panel query reads the gene.
+_LOCI_COLUMNS = frozenset(name for name, _ in _LOCUS_READ_COLUMNS)
+_CLIN_SIG_COLUMNS = frozenset(name for name, _ in _CLINVAR_READ_COLUMNS) - {"rsid"}
+_GENE_COLUMNS = (_CLIN_SIG_COLUMNS - {"clin_sig_raw"}) | _LOCI_COLUMNS | {"gene"}
+
+
+def _connect(reference: Path, *, required: frozenset[str] = _LOCI_COLUMNS) -> duckdb.DuckDBPyConnection:
     """Open an in-memory connection exposing a `clinvar` view over the reference's parquet files."""
     reference = Path(reference)
     parquet_glob = parquet_directory(reference, ClinVarReferenceError)
@@ -98,6 +125,14 @@ def _connect(reference: Path) -> duckdb.DuckDBPyConnection:
     pattern = f"{parquet_glob}/*.parquet".replace("'", "''")
     con = duckdb.connect(":memory:")
     con.execute(f"CREATE VIEW clinvar AS SELECT * FROM read_parquet('{pattern}')")
+    _require_columns(
+        con,
+        table="clinvar",
+        required=required,
+        reference=reference,
+        lane="clinvar",
+        error=ClinVarReferenceError,
+    )
     return con
 
 
@@ -150,22 +185,6 @@ def _loci_over(
     return rsid_to_loci, pos_candidates, warnings
 
 
-#: The ClinVar snapshot's columns the loci and clinical readers read, typed for a remote answer's rows.
-_CLINVAR_READ_COLUMNS: tuple[tuple[str, str], ...] = (
-    ("chrom", "VARCHAR"),
-    ("start", "BIGINT"),
-    ("ref", "VARCHAR"),
-    ("alt", "VARCHAR"),
-    ("rsid", "VARCHAR"),
-    ("clin_sig", "VARCHAR"),
-    ("clin_sig_raw", "VARCHAR"),
-    ("review_status", "VARCHAR"),
-    ("review_stars", "BIGINT"),
-    ("condition", "VARCHAR"),
-    ("variation_id", "VARCHAR"),
-)
-
-
 def _loci_from_rows(
     rows: Sequence[Mapping[str, object]],
     rsids: list[str],
@@ -210,7 +229,7 @@ def lookup_clin_sig(
     """
     if not alleles:
         return {}
-    con = _connect(reference)
+    con = _connect(reference, required=_CLIN_SIG_COLUMNS)
     try:
         return _clin_sig_over(con, alleles)
     finally:
@@ -320,7 +339,7 @@ def select_by_gene(
     wanted = _GENE.parameter(genes)
     if not wanted:
         return []
-    con = _connect(reference)
+    con = _connect(reference, required=_GENE_COLUMNS)
     try:
         params: list[object] = [wanted]
         clause = _GENE.predicate("gene")

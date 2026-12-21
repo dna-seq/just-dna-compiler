@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-21 — RM618: local Ensembl and ClinVar readers report missing columns in their own errors (a patch, for 0.12.3)
+
+A readable snapshot could open and then fail on the first query with DuckDB’s `BinderException`.
+The readers now raise `EnsemblReferenceError` or `ClinVarReferenceError` at open, naming the
+reference, the missing columns and the command to pull that lane. A ClinVar placement lookup can
+still use a snapshot with no clinical columns. With a wrong Ensembl schema, `enrich` still stops
+when it needs to resolve a variant and warns when it only needs to check an authored pair.
+
 ## 2026-12-21 — `v0.12.2`: enricher 0.12.2 (a patch, on `main`)
 
 **Cut on 2026-12-21** on `cut/0.12.2` off `main`: the enricher alone, for the 0.12.1 regression a consumer
