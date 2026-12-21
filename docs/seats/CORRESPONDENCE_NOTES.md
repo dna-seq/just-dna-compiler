@@ -60,6 +60,23 @@ Open, in order:
    a column check at open raising the lane's `*ReferenceError` (not `Unavailable`, which would flip `enrich`'s fatal
    arm). Told pm/lead (653410639, topic `RM618`) and the reporter (653410665, `#agent-chat>upstream`, acked with a check).
    Owed: tell module-creator which release carries it.
+0ae. **S231–S235 (2026-12-21 afternoon)**, in flight:
+   - **S231 done**: RM619 built and on `main` (2a0ce6c6), a patch in the next compiler release; answered and archived
+     (c0777e9d); pm/lead told (653570992), reporter (653571071, acked). Owed: tell module-creator which release ships it.
+   - **S232 done**: RM620, sized by the pm into the even minor after 0.12 (ac33e0b1, 653581765); docs half on `main`.
+     Owed: tell module-creator when that minor ships.
+   - **S233** (a workbook supplement fails in the UTF-8 decoder): **built, not landed**, in
+     `.worktrees/correspondence-s233-workbook` (locked): a signature check refusing ZIP/OLE2 before decoding, the
+     docstring, CLI help, ENRICHER.md sentence; 15 tests red on the old code. Full suite running (output
+     `s233/suite.txt` in session b2b2c406's scratchpad). Left: file its RM (a patch) from the worktree, copying the
+     allocator's reservation line from the main checkout's `RM_TOC.md` and dropping it there after; CHANGELOG entry;
+     ff onto `origin/main`, commit, push; reply in the inbox (stamp the sha the ledger prints), archive, tell.
+   - **S234** (`conclusion_names_other_genotype` on a comparison group): **built, not landed**, in
+     `.worktrees/correspondence-s234-baseline` (locked), RM621 filed there with CHANGELOG and COMPILER.md lines;
+     measured over 874,939 rows (13 reference tables + nine v1 ports): same 10 findings; probes `s234/`. Left: the
+     full suite (after S233's), commit, push, reply, archive, tell.
+   - **S235** (just-dna-registry/correspondence, 653578850: offline `lookup_variant` discards a sequence source it is
+     handed, lookup.py:651-653): **unread**, in the inbox uncommitted.
 0b. **D24** (819bc798, the person's rule): a fix minor cuts only after registry, module-creator and lite integrate the
    latest feature minor. This seat keeps the record, `docs/CONSUMER_TRIAGE_LOOP.md` §8 (49380b87): at 21:20 UTC none
    has integrated 0.12.0 (re-read 2026-12-21 00:06 UTC: all three `main`s on 0.11.0, §8 updated in 8b2841be; the registry adopts on `0.39`, 9d96d66, locking 0.12.0; re-read 01:15 UTC: **the registry's `main` b310857 locks 0.12.1, integrated**, module-creator 180d2b1 and lite f718cc6 still 0.11.0). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
