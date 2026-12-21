@@ -66,9 +66,8 @@ Open, in order:
    - S232 → RM620, the even minor after 0.12 (the pm, ac33e0b1). S236 docs only (acdd42ab).
    - S235 → RM623, a patch decided, **not built**; asked the lead (653603845) whether it builds it or I do.
    - Reporters: module-creator (S231–S234, S236), the registry's correspondence (S235).
-   - **To file with the kit, unattended:** `.claude/file-item.py` run in a worktree claims its number by scanning the
-     main checkout, so an RM filed but uncommitted in another worktree is handed out again (RM621 was offered twice;
-     worked around by leaving its reservation row uncommitted in the main checkout until it landed).
+   - The allocator handing a number out twice across worktrees: filed as agents-seat-blueprints#1500. Until it ships,
+     leave a filed-but-unlanded item's reservation row uncommitted in the main checkout.
    - Integration preview (D25): the subscribers are in the priming (f5840ecc). **Asked the person in chat** whether
      longevity-loci is a fourth; default, add it through the embassy.
 0b. **D24** (819bc798, the person's rule): a fix minor cuts only after registry, module-creator and lite integrate the
