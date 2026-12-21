@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 03:00 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 03:45 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -11,14 +11,16 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   zero over 24 modules; RM577/578/596 declared in CHANGELOG and INTEGRATION_0_12 (a record declaration needs a moved
   axis, test_release_records). Worktrees unlocked for the person: rm577-579, rm585-595, rm590, rm591-597, rm596, rm606,
   rm612, 0121-cut. `build/rm606-field-013` (pushed) carries RM606's public field for the 0.13 line.
-- **0.12.2 MERGED, PUBLISH PENDING** (enricher alone: RM616, RM614, RM616's alias hardening): acceptance 11141
-  passed, three red all from the cut's own bookkeeping (Gates line, release list), fixed in 50b70a19 and rerun green;
-  ruff, key types, strict docs green. Merged into main as **5952e197** (pushed). Dists in `data/interim/dist-0.12.2`
-  (enricher wheel + sdist, SHA256SUMS). Running: `publish.sh gates` (log `data/interim/gates-0.12.2.log`) and CI
-  run 50717983207 at 5952e197. Next: `publish.sh check 0.12.2 data/interim/dist-0.12.2 5952e197...` -> `publish`
-  -> tag v0.12.2 on 5952e197 -> GitHub release -> mark published + append "gates and CI green at 5952e197" to the
-  Gates line (as f289a96a) -> announce -> "main is open" (zulip 653390423's topic) -> tell correspondence (S229).
-  pm/correspondence still hold pushes. **Go/no-go 06:30 UTC.** RM617 (low) waits for the next patch.
+- **0.12.2 READY, PUBLISH REFUSED BY THE CLASSIFIER** (enricher alone: RM616, RM614, RM616's alias hardening):
+  merged into main as **5952e197** (pushed); CI run 50717983207 green there; 30 cache-lane gates green there
+  (`data/interim/dist-0.12.2/GATES`); `publish.sh check 0.12.2 data/interim/dist-0.12.2 5952e197146730af684f216d3c9f20093d706747`
+  all five ok (03:45 UTC). `publish.sh publish` (same args) was refused by Claude Code's auto-mode classifier
+  ("Destructive or Unwanted Actions") at 03:46 UTC: a classifier misjudgement, Claude Code's (the person's correction,
+  2026-12-13), never worked around. It waits on the person allowing that one call. After it: tag v0.12.2 on 5952e197 ->
+  GitHub release (`cut-release.py notes 0.12.2`) -> mark published and append "the 30 cache-lane gates and CI green at
+  5952e197; the published files are the tested ones by SHA-256" to the Gates line (as f289a96a) -> announce -> tell
+  correspondence (S229). Main was opened to pm/correspondence at 03:47 UTC (the dists are bound to 5952e197, later
+  pushes do not touch them). RM617 (low) waits for the next patch.
 - **How 0.12.1 was cut, for 0.12.2:** worktree `cut/0.12.X` off main; `cut-release.py prep`; sweep script
   `.worktrees/0121-cut/data/interim/sweep-0.12.1/sweep-run.sh` (change versions); record = measured zero unless a module
   moved, and off-corpus corrections go in the CHANGELOG, never `declared` on a still axis; DERIVATION_RECORDS entry and
