@@ -4043,6 +4043,29 @@ code. A guard over every pass that takes an injected client (no private read off
 pre-existing read of the same kind, `lookup.py` calling `resolver._loci_from_rows`, is older than 0.12 and not part of
 this regression.
 
+## RM617 — under `strict` the `gwas` pass warns that rows were recorded, then refuses to record them
+
+**Severity** low · **Status** open — **a patch, decided** (the lead, 2026-12-21, RM614's residual; decided by `@one-finding-one-channel`) · **Owner** enricher (`gwas.enrich_gwas`) · *related* RM614, RM606, RM354, `@one-finding-one-channel`, `@warning-text-is-api`
+
+**What was seen.** RM614's build moved every `strict` refusal of `enrich_gwas` ahead of the table's commit, so a
+refused run now writes neither `gwas_effects.csv` nor its licence row. Its builder reported that the three aggregated
+warnings for the escalated findings still fire first, and each says the rows were kept: "the associations are
+recorded in full" (a p-value underflow), "every usable association was still recorded" (an association with no id),
+"the rows are recorded with every other column" (an unreadable effect). Under `strict` the same run then raises
+`GwasError` and records nothing, so the log says two contradictory things about one finding.
+
+**The rule it breaks.** `@one-finding-one-channel`: under `strict` an escalated finding is an error only, never also a
+warning. The `strict` error already states all three counts. The warnings predate RM614 (the raise was already at the
+end of the function in 0.12.0); RM614 made the contradiction sharper, since nothing is written now.
+
+**The fix.** Decide `mode == "strict"` before the three warnings: under `strict`, with any of the three counts
+non-zero, raise the existing error and emit none of the three warnings; under `best_effort`, warn exactly as today.
+The size-refusal and unanswered warnings are not escalated findings and stay in both modes. The warning texts do not
+change, so `enricher/tests/emitted_texts.py` and every pinned fragment hold; a test asserts, per finding kind, that a
+`strict` run logs no warning carrying that kind's pinned fragment and raises, and that `best_effort` still logs it.
+
+**Residuals** none yet.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
