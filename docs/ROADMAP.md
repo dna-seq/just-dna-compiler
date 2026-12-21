@@ -3085,7 +3085,7 @@ fired", a no-call rule, and k-of-n (10 rows today). The licence: the article pri
 "non-commercial use" beside a CC BY 2.5 link. Commercial use is unknown, not granted (`@no-named-licence`), and is a
 point for a lawyer. Shape: A (widen `meta.csv` with a handle, a rank and a fall-through outcome), B (a rules table,
 about 7 authored columns) or C (a bounded count in the member grammar). **For the even minor's interview, the pm's
-default A.** Specs and outputs on the overlay `pm/surveys` `rm587/` (9a57149).
+default A.** Asked as desk #910 (2026-12-21, under the 0.14 interview #909); the build takes A if it is still open. Specs and outputs on the overlay `pm/surveys` `rm587/` (9a57149).
 
 ## RM590 — the `resolution_not_injected` warning says "No resolution.csv" for a header-only table too
 
@@ -3687,7 +3687,9 @@ files, and the probe (`docs/probes/GWAS_CATALOG_BULK.md`) compared them with the
 (b) the current TSV, with `association_id` joined from the parquet on a content tuple: a row newer than the parquet
 gets no id and is withheld, never keyed another way. In either case, (c) ask EBI for an id in the TSV or a scheduled
 parquet. **The pm's default: (a) with (c).** It is the only one whose rows merge with online rows as they are, and (b)
-lags the same way for every new row. The TSV's `P-VALUE (TEXT)` context, filled on ~73k associations that the API
+lags the same way for every new row. **Decided by the pm, 2026-12-21: (a) with (c).** Not a fork for the person: (b) withholds every row newer than the
+parquet just as (a) does, so it buys no currency and costs a content join (the desk's question gate said so, filing it
+under interview #909). The TSV's `P-VALUE (TEXT)` context, filled on ~73k associations that the API
 leaves empty, is a second question: a new optional column, defaulting to no.
 
 **Build.** The `CACHE_SURFACE.md` checklist whole: builder, `release.json`, `ensure`, `cache status`. A test runs the
