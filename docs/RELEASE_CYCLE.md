@@ -163,15 +163,22 @@ reported, never asked about, and they never freeze scope.
    - **Changed charter wording is shown to the maintainer, old to new, before the cut.** Deciding that an
      amendment happens is not approving its sentences; the acceptance is recorded in
      CONSTITUTION_AMENDMENTS_HISTORY.md.
-6. **Downstream pre-integration**: the consumer repos try the unreleased version (a second level of
-   dogfooding). Their suggestions become items and the cycle returns to step 5, now also needing the
-   pre-integrations to confirm. Skipping it is the maintainer's call only, and the skip is recorded in the
-   release's CHANGELOG cut entry and its INTEGRATION file.
-   **By the minor's parity** (the maintainer, 2026-11-26: "should, skip was a one time thing. Preview step is optional
-   for odds tacs, (not much to integrate), a pre-first audit encouraged step for evens (tics)"): in an **even** minor
-   (features) the consumers' preview is encouraged and runs **before the first review round**, so what they find is
-   built before the audits read the branch; in an **odd** minor (fixes) it is optional. The skip at 0.8.0 was a one-time
-   call, not a precedent.
+6. **The consumers' preview runs beside steps 5 to 9, never as a step the cycle waits on** (DECISIONS D25, 2026-12-21;
+   the person: "place intergration + preview not as separate round, but as asynchronous"). The release's INTEGRATION
+   file is **written by the time the last planned item merges** into the minor branch, not at the cut; it stays the
+   lead's. The correspondence seat sends it to the three consumers (just-dna-registry, just-module-creator,
+   just-dna-lite) as soon as it is ready, before the first review round, and they try the unreleased version from then
+   until the cut, while the review rounds and their fixes go on. **What a consumer reports is taken in until the cut
+   and goes through the pm's triage** as a review's class does: *blocks the cut* (built into this release) or the next
+   fix minor's, where D24's gate holds that minor until it is built; a defect already in a published version is a
+   patch on `main` where it is patch-sized. **At the release the correspondence seat names what changed since the
+   preview**, item by item, or says nothing did.
+   **By the minor's parity**: an **even** minor (features) runs it. An **odd** minor (fixes) normally skips it; the pm
+   decides, by the stage before the first review round, whether this one needs it, which it does when the minor
+   carries a feature or a fix that makes a consumer move something (D25). Skipping it in an even minor is the
+   maintainer's call only, recorded in the release's CHANGELOG cut entry and its INTEGRATION file; the skip at 0.8.0 was
+   a one-time call, not a precedent (the maintainer, 2026-11-26). Rejected by D25: the preview as its own step before
+   the first review round, and an INTEGRATION file due only at the cut.
 7. **Release-gate sweep**: the release's INTEGRATION file covers every new warning code, manifest field,
    parquet and verify reason; every new code has a `features/` scenario; every closed item states its
    `**Residuals**`; the docs site builds under `--strict`.
@@ -191,7 +198,9 @@ reported, never asked about, and they never freeze scope.
    it and updates the site's Upgrading group, and lists the prose that still calls it the live note.
 9. **The cut**, at **zero active items**: versions and floors, the lock, the CHANGELOG cut heading, the
    release record (measured by sweeps; a toolchain move is declared only from a sweep that holds the
-   compiler fixed), the INTEGRATION file finished, the branch merged into `main`, the dists built and
+   compiler fixed), the INTEGRATION file finished (where the preview ran, the file sent at the last planned merge,
+   step 6, brought up to what the cut carries, so the correspondence seat can name the changes since the preview),
+   the branch merged into `main`, the dists built and
    checked, and the cache-lane gates green (§ Patches; a lane with a repository and nothing published in
    it blocks the cut). Publishing to PyPI stays the maintainer's; step 10 follows the publish.
    Write the enricher's `DERIVATION_RECORDS` entry for this release.
@@ -262,11 +271,15 @@ The maintainer, 2026-11-26: "from now on even versions are features + opinionate
 are like 0.9 - with fixes and mostly decided stuff (minimum blockers, batched fixes, pin movements and such)".
 
 - **An even minor** (0.10, 0.12, …) carries features and the items that need the maintainer's decisions. Its
-  interview (§ Minors, step 1) is where those decisions are taken, before its branch. Its consumers' preview is encouraged, before
-  the first review round (§ Minors, step 6).
+  interview (§ Minors, step 1) is where those decisions are taken, before its branch. It runs the consumers' preview:
+  its INTEGRATION file is due when its last planned feature merges, and the preview runs beside the review rounds
+  until the cut (§ Minors, step 6; D25).
 - **An odd minor** (0.9, 0.11, …) carries fixes and decided work: batched fixes, few blockers, dependency pin
   movements, the residuals the previous minor left. Nothing in it waits on a decision of the maintainer's. Its consumers'
-  preview is optional: there is little to integrate.
+  preview is normally skipped, there being little to integrate; the pm runs it when the minor makes a consumer move
+  something, decided by the stage before the first review round (§ Minors, step 6; D25). **0.13 runs it** (the pm,
+  2026-12-21: RM616's typed `client` protocol, RM613's records, RM610, RM611 and RM615's new fields), so
+  `INTEGRATION_0_13.md` is due when the last item of its row merges, not at its cut.
 - **The pm sorts each item by this when it is filed or placed**: one that needs the maintainer's decision goes to the
   next even minor, one already decided may go to the next odd one. A patch on `main` stays a patch.
 - **Two fix minors in a row skip the even number between them** (the maintainer, the same day: "If we would need two
