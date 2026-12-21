@@ -328,3 +328,40 @@ gate. The 10–20 decided-items trigger still decides when a fix minor **starts*
 carry the fixes that a feature minor's adoption turns up, and the three consumers are where that adoption happens.
 Cutting before them ships a fix minor without the fixes it is for. Rejected: cutting a fix minor when its own scope is
 built, whatever the consumers had reached (the practice until now).
+
+## D25 — the consumers' preview runs beside the release round, not as a step of it; their bugs go through the pm's triage until the cut (2026-12-21)
+
+The person, in the pm's session: "On previews: Correspondence is to communicate integration doces to upstream before
+cut when the doc is built and all planned features are merged, before audits rounds, fixes, etc. Upon release, again,
+name and communicate if there is changes since preview. Also take feedback and fix minor-sided bugs uncovered within
+release before cut. Free audit basically + time saving item. In the release round process, place intergration +
+preview not as separate round, but as asynchronous: integration doc is to be ready by the moment the last feature
+merge lands from the plan, downstream bugs are to be taken in until cut. Same as with audit-found bugs, they go thu
+your triage first and you decide if they're blocking and hold the cut, or wheter they go into -tac release. For -tac
+releases the whole process is normally skipped, unless the release holds features of bugfixes needs something moved
+downstream. You judge and decide by the pre-audit stage."
+
+So, in a feature (tic) minor:
+
+- **The release's INTEGRATION file is written by the time the last planned feature merges**, not at the cut. It is
+  the lead's, as before; only its deadline moves.
+- **The correspondence seat sends it to the three consumers** (just-dna-registry, just-module-creator, just-dna-lite)
+  the moment it is ready, before the first review round, and the preview runs from then until the cut, beside the
+  review rounds and their fixes, never as a round the cycle waits on.
+- **What a consumer reports is taken in until the cut** and goes through the pm's triage exactly as a review's class
+  does: the pm places it as *blocks the cut* (fixed in the release before it is cut) or as the next fix (tac) minor's,
+  where D24's gate then holds that minor until it is built. A defect that is already in a published version, rather
+  than in the release under preview, is placed as any other report: a patch on `main` where it is patch-sized.
+- **At the release, correspondence tells the consumers what changed since the preview**, named item by item, or says
+  that nothing did.
+
+In a fix (tac) minor the preview is normally skipped. The pm decides, by the stage before the first review round,
+whether this one needs it: it does when the minor carries a feature or a fix that makes a consumer move something.
+
+Beside D24: D24 gates a fix minor's cut on the consumers' integration of the latest *published* feature minor; D25 is
+their reading of a feature minor *before* it is published. A report from either goes through the same triage.
+
+Why, in the person's words: "Free audit basically + time saving item". The consumers' integration is an audit on real
+use, and running it beside the review rounds costs the cycle no time. Rejected: the preview as its own step that the
+cycle waits on before the first review round (RELEASE_CYCLE § Minors, step 6, by the 2026-11-26 parity rule, which no
+`Dn` records), and an INTEGRATION file whose deadline was the cut.
