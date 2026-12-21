@@ -44,6 +44,12 @@ Open, in order:
    candidates (3 recommended: a kind per group name, written at the write site); docs half in ENRICHER.md. Told pm/lead
    (653370576, topic `RM615`), reporter (653370626), who recorded it (653371110). The pm sized RM615 into 0.13,
    candidate 3, built with RM611 (39cff5fd). Owed: tell module-creator when 0.13 ships.
+0ac. **S229 (just-module-creator, trying 0.12.1) answered 2026-12-21** (b2a6694e, pushed): since RM606, `enrich_gwas`
+   reads `GwasCatalogClient._page_requests` off an injected client, so a stand-in raises. Filed **RM616**, a patch;
+   **the lead builds it next for 0.12.2, ahead of RM614** (653378464); this seat builds nothing. Probe:
+   `s229/probe.py` in session d3fb76e2's scratchpad. Told lead/pm (653378778: also INTEGRATION_0_12's known issues
+   and RM616's minor half for the pm) and the reporter (653378797). Owed: tell module-creator when 0.12.2 is on PyPI,
+   and an Update line on S229.
 0b. **D24** (819bc798, the person's rule): a fix minor cuts only after registry, module-creator and lite integrate the
    latest feature minor. This seat keeps the record, `docs/CONSUMER_TRIAGE_LOOP.md` §8 (49380b87): at 21:20 UTC none
    has integrated 0.12.0 (re-read 2026-12-21 00:06 UTC: all three `main`s on 0.11.0, §8 updated in 8b2841be; the registry adopts on `0.39`, 9d96d66, locking 0.12.0). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
