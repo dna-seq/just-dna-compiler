@@ -418,6 +418,12 @@ class GwasCatalogClient:
             return {}
 
 
+# The class as defined, bound once: `_page_request_count` asks `isinstance` against this, never against the module
+# attribute, because a caller that replaces `gwas.GwasCatalogClient` with a factory (a test, or a consumer wrapping
+# construction) would otherwise turn the check into a TypeError (RM616).
+_OWN_CLIENT = GwasCatalogClient
+
+
 def _parse_risk_allele(name: str | None) -> tuple[str | None, str | None]:
     """`('rs4149056-C')` → `('rs4149056', 'C')`; `('rs4149056-?')` → `('rs4149056', None)`.
 
@@ -704,7 +710,7 @@ def _module_subjects(spec_dir: Path) -> list[tuple[str, str]]:
 
 def _page_request_count(catalog: object, *, returned: int = 0, size_refusals: int = 0) -> int:
     """Only our client measures attempts. A stand-in exposes the answers since the run began."""
-    if isinstance(catalog, GwasCatalogClient):
+    if isinstance(catalog, _OWN_CLIENT):
         return catalog._page_requests
     return returned + size_refusals
 
