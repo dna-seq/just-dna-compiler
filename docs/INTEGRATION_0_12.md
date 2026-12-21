@@ -393,7 +393,9 @@ All three packages move to 0.12.1; no closed member is new, so no reader breaks.
   named as unanswered and the others are written.
 - **RM612:** `cache verify` reads the directory `cache status` reports, `.env` included.
 
-`needs_recompile(stamp, "0.12.1")` lists RM577, RM578 and RM596 under its corrections; the corpus measured no move.
+`RELEASE_RECORDS["0.12.1"]` is a measured zero: no reference module moved, so `needs_recompile(stamp, "0.12.1")`
+answers no move. RM577, RM578 and RM596 are corrections it cannot see, declared here: recompile a module that carries
+an `RS…`-spelled resolution key, a study placed only by its lead rsID, or a CPIC haplotype table with no authored `ref`.
 `needs_rederive("0.12.0", "0.12.1", table)` is `True` for `sources.csv` and `gwas_effects.csv`.
 
 ### What a recompile and a re-derive move

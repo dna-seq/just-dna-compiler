@@ -49,16 +49,19 @@ the night 0.12.0 was published (RM577 to RM579, RM585, RM590 to RM592, RM595 to 
 - **Versions and floors (one number per cut):** format 0.12.1, compiler 0.12.1, enricher 0.12.1; floors compiler `just-dna-format>=0.12.1`, enricher `just-dna-format>=0.12.1`, enricher `just-dna-compiler>=0.12.1`, enricher `just-dna-compiler[compat]>=0.12.1`. No third-party floor moved. PyPI's latest at the cut is 0.12.0 for all three.
 - **Old-reader breaks:** none. No closed vocabulary gained a member (`test_old_reader_breaks` against `v0.12.0`).
 - **The release record** (`RELEASE_RECORDS["0.12.1"]`): measured against the published 0.12.0 wheels, polars 2.2.0 and
-  Python 3.14.8 on both sides, over the 24 reference modules: nothing moved on any axis. Three corrections reach modules
-  outside the corpus and are declared: RM577 (an `RS…` resolution key places its row), RM578 (`effect_unit` on a
-  study joined by its lead rsID) and the warnings of RM578, RM579, RM590 and RM596.
+  Python 3.14.8 on both sides, over the 24 reference modules: nothing moved on any axis. The record is that zero. Three corrections reach
+  modules outside the corpus, and this entry is where they are declared (P3), as 0.8.5 declared RM438: RM577 (an `RS…`
+  resolution key places its row), RM578 (`effect_unit` on a study joined by its lead rsID) and the warnings of RM578,
+  RM579, RM590 and RM596. Recompile a module carrying any of those shapes.
 - **The derivation record** (`DERIVATION_RECORDS["0.12.1"]`): `needs_rederive("0.12.0", "0.12.1", table)` is `True` for
   `sources.csv` (RM597, RM606) and `gwas_effects.csv` (RM606); `False` elsewhere.
 - **Known issues:** 0.12.0's three found after the re-cut are fixed, but for RM578's reverse half (RM604, 0.13).
   Filed from this patch's builds: RM602, RM603, RM614 (patches, proposed).
 - **Residuals:** each item's are in its ROADMAP entry: RM604 and RM602 (RM578), RM603 (RM595), RM614 and RM606's
   public field (0.13), RM612's `verify_lanes` (0.13), RM592's typed counter (the even minor after 0.12).
-- **Gates at the cut:** <!-- cut-release: fill -->
+- **Gates at the cut:** the full suite on ce6ab1f0 (11127 passed, 157 skipped, 1 xfailed; four red: the unfilled gates
+  line, and a record declaring on a still axis, both fixed in the next commit and their tests rerun green); ruff, the
+  key type gate and the strict docs build green; the release sweep's gate covers the measurement.
 
 ## 2026-12-20 — RM606: a slow GWAS Catalog page no longer costs the run its other answers (a patch, for 0.12.1)
 
