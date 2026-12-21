@@ -41,6 +41,23 @@ part is the unattended triage seat `docs/RELEASE_CYCLE.md` described. A first co
 | upstream | a symptom in a library under the packages is worked by the liaison part in this same context, with the reproduction |
 | past a patch | filed as an RM item and said to the lead in one message; asked on the desk when the person is away |
 
+### The integration preview: this seat sends it (duty `integration-preview`, D25)
+
+The compiler is a **producer**: its releases are integrated by the repositories below. The person, 2026-12-21, through
+the seat-builder: "release produces integration artifact, repo corr notifies downstream (who subscribed?) on
+preview"; and D25 for the procedure. The steps (the send, reports through the pm's triage until the cut, the
+item-by-item diff at the publish) are [CONSUMER_TRIAGE_LOOP.md §8](../CONSUMER_TRIAGE_LOOP.md); this list is who gets
+them. **A consumer is added or removed by changing this list, never by a message.**
+
+| Subscriber | The seat that receives |
+|---|---|
+| just-dna-registry | `just-dna-registry/correspondence` |
+| just-module-creator | `just-module-creator/liaison` |
+| just-dna-lite | its own `correspondence` (another organisation: through the embassy) and, once seated, ours, `correspondence-winternewt`; send to both, and the first `_I<n>` claim wins any item they raise. Until either is seated, an uncommitted note in its tree |
+
+The duty `upstream-preview` is **off** here: no upstream of the compiler (ga4gh.vrs, polars, duckdb, polars-bio, the
+data sources) writes an integration note. Agreed: nothing checks it.
+
 ### Grant, the triage part
 
 The person, 2026-11-03: "triage does only patches on main as needed" (the whole grant is quoted in
