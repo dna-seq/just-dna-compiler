@@ -16,7 +16,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   (`data/interim/dist-0.12.2/GATES`); `publish.sh check 0.12.2 data/interim/dist-0.12.2 5952e197146730af684f216d3c9f20093d706747`
   all five ok (03:45 UTC). `publish.sh publish` (same args) was refused by Claude Code's auto-mode classifier
   ("Destructive or Unwanted Actions") at 03:46 UTC: a classifier misjudgement, Claude Code's (the person's correction,
-  2026-12-13), never worked around. It waits on the person allowing that one call. After it: tag v0.12.2 on 5952e197 ->
+  2026-12-13), never worked around. It waits on the person: [desk #912](https://github.com/fogbank-isles/desk/issues/912), their move `sh ~/moves/run-912.sh` (dry run passed), or allowing the call. After it: tag v0.12.2 on 5952e197 ->
   GitHub release (`cut-release.py notes 0.12.2`) -> mark published and append "the 30 cache-lane gates and CI green at
   5952e197; the published files are the tested ones by SHA-256" to the Gates line (as f289a96a) -> announce -> tell
   correspondence (S229). Main was opened to pm/correspondence at 03:47 UTC (the dists are bound to 5952e197, later
