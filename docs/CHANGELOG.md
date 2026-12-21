@@ -51,7 +51,8 @@ group name is RM615, a minor (S228, just-module-creator).
 
 ## 2026-12-21 — `v0.12.1`: format, compiler, enricher 0.12.1 (a patch, on `main`)
 
-**Cut on 2026-12-21** on `cut/0.12.1` off `main`: the first patch after 0.12.0, eleven items built and landed
+**Cut on 2026-12-21** on `cut/0.12.1` off `main`, merged at `6be71aa0`, **published** to PyPI the same day (the lead, under
+D3) and tagged `v0.12.1` there: the first patch after 0.12.0, eleven items built and landed
 the night 0.12.0 was published (RM577 to RM579, RM585, RM590 to RM592, RM595 to RM597, RM606, RM612's patch half).
 
 - **Versions and floors (one number per cut):** format 0.12.1, compiler 0.12.1, enricher 0.12.1; floors compiler `just-dna-format>=0.12.1`, enricher `just-dna-format>=0.12.1`, enricher `just-dna-compiler>=0.12.1`, enricher `just-dna-compiler[compat]>=0.12.1`. No third-party floor moved. PyPI's latest at the cut is 0.12.0 for all three.
@@ -69,7 +70,8 @@ the night 0.12.0 was published (RM577 to RM579, RM585, RM590 to RM592, RM595 to 
   public field (0.13), RM612's `verify_lanes` (0.13), RM592's typed counter (the even minor after 0.12).
 - **Gates at the cut:** the full suite on ce6ab1f0 (11127 passed, 157 skipped, 1 xfailed; four red: the unfilled gates
   line, and a record declaring on a still axis, both fixed in the next commit and their tests rerun green); ruff, the
-  key type gate and the strict docs build green; the release sweep's gate covers the measurement.
+  key type gate and the strict docs build green; the release sweep's gate covers the measurement; the 30 cache-lane
+  gates and CI (`ci.yml`) green at `6be71aa0`; the six published files are the tested ones by SHA-256.
 
 ## 2026-12-20 — RM606: a slow GWAS Catalog page no longer costs the run its other answers (a patch, for 0.12.1)
 

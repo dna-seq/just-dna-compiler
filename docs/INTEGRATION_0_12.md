@@ -370,6 +370,8 @@ warning code.
 
 ### 0.12.1, the first patch (2026-12-21)
 
+Published as 0.12.1 on 2026-12-21, tag `v0.12.1` on `6be71aa0`.
+
 All three packages move to 0.12.1; no closed member is new, so no reader breaks. What a consumer may see:
 
 - **RM577, a corrected derivation:** a `resolution.csv` key spelled `RS…` now places its row; a recompile gives such a
