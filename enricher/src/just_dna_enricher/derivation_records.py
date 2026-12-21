@@ -205,13 +205,17 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
         _correction(SOURCES_CSV, "RM597", "RM606"),
         _correction("gwas_effects.csv", "RM606"),
     ),
+    # RM616 changes `GwasResult.requests_made` for a client that is not ours, a count no table holds. RM614 makes a
+    # refused `strict` gwas run leave `gwas_effects.csv` and its licence row as they were, where 0.12.1 wrote both
+    # before refusing; the rows such a run wrote are the rows a best-effort run writes now, so none is corrected.
+    "0.12.2": (),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag
 # test checks this inventory against each tag's enricher/pyproject.toml; wheels need no checkout.
 _RELEASES = tuple(
     Version(0, minor, patch)
-    for minor, last_patch in ((5, 4), (6, 6), (7, 3), (8, 10), (9, 0), (10, 0), (11, 0), (12, 1))
+    for minor, last_patch in ((5, 4), (6, 6), (7, 3), (8, 10), (9, 0), (10, 0), (11, 0), (12, 2))
     for patch in range(last_patch + 1)
 )
 
