@@ -105,3 +105,47 @@ def test_every_shipped_reference_example_is_quiet() -> None:
     assert tables, "no reference example carries a variants.csv"
     loud = {str(t.relative_to(_EXAMPLES)): _conclusion_findings(t.read_text()) for t in tables}
     assert {k: v for k, v in loud.items() if v} == {}
+
+
+# S234: the sentence a module repository wrote on 24 rows, quoted from the report; their figures are measured
+# against the genotype it names.
+_BASELINE = (
+    "Here you are compared with people who carry C/C; that row is compared with its most common combination, "
+    "so the two lines can point different ways for the same person."
+)
+
+
+def test_a_named_comparison_group_is_not_another_genotype() -> None:
+    rows = [
+        ("rs4988235", "C/T", "risk", _BASELINE, "MCM6"),
+        ("rs4988235", "C/C", "neutral", "The most common combination here.", "MCM6"),
+    ]
+    assert _conclusion_findings(_csv(rows)) == []
+
+
+def test_the_rows_own_genotype_after_comparison_language_still_counts_as_its_own() -> None:
+    """longevitymap rs1800795, quoted: dropping every token after "than" made this C/C row look as if it
+    named only G/C, so the first build of S234's exclusion flagged a row nothing flagged before."""
+    text = (
+        "A modest, but significant, increase in the frequency of -174GG homozygotes with age was observed. "
+        "However, this increase is mainly followed by a concomitant decrease in GC heterozygotes rather than "
+        "in CC homozygotes, as may be expected if the C allele is associated with decreased survival chance."
+    )
+    rows = [
+        ("rs1800795", "C/C", "risk", text, "IL6"),
+        ("rs1800795", "C/G", "neutral", "no genotype named here", "IL6"),
+    ]
+    assert _conclusion_findings(_csv(rows)) == []
+
+
+def test_a_copied_sentence_is_still_named_beside_a_comparison_group() -> None:
+    """The narrowing is per token: the copied genotype fires, and the baseline is not listed beside it."""
+    rows = [
+        ("rs1", "A/G", "risk", "GG carriers have 3x risk compared with AA.", "X"),
+        ("rs1", "G/G", "risk", "GG carriers have 3x risk compared with AA.", "X"),
+        ("rs1", "A/A", "neutral", "The reference.", "X"),
+    ]
+    findings = _conclusion_findings(_csv(rows))
+    assert [f.row for f in findings] == [0]
+    assert "names genotype G/G (on line 3)" in findings[0].message
+    assert "A/A" not in findings[0].message

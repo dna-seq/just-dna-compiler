@@ -2618,6 +2618,9 @@ row's own, and the rows name each other, so two conclusions look swapped: e.g. {
 {n} variants.csv row(s) carry a conclusion that names another genotype at the locus and never the
 row's own, as if copied from that row: e.g. …. Check that the text belongs to this genotype; nothing
 here is changed. Register: {field}.
+A genotype that comparison language introduces earlier in its clause ("compared with people who carry C/C",
+"relative to", "versus", "than") is a comparison group, never another genotype, though it still counts as the row
+naming its own (S234, RM621).
 
 fact_rows_contradict (RM275, 0.8): {table} carries {n} key(s) under which two rows state different
 values: {key} ({fields}); … (+{m} more). The enricher writes this table one row per key, so a consumer

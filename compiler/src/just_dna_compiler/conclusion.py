@@ -17,6 +17,13 @@ reporter measured, `reference_examples/`, and the registry's cardio, cancer and 
 * **Not straight after an rsID.** *"rs1042718 (C/A)"* spells the site's alleles, not a genotype.
 * **Not after the word `haplotype`.** *"the haplotype CC of rs3758391 and rs4746720"* spans two sites.
 * **Not the row's own `gene`.** ClinVar-templated rows read *"variant in TG"*.
+* **Not a comparison group, as another genotype (S234).** *"Here you are compared with people who carry
+  G/G"* names the baseline the row's figure is measured against. A token that comparison language
+  (`compared with`/`to`, `relative to`, `versus`, `vs`, `than`) introduces earlier in its clause, within
+  `_BASELINE_LOOKBACK`, is never an *other* genotype, but it still counts as the row naming *itself*:
+  *"rather than in CC homozygotes"* on a `C/C` row is that row's own genotype, and dropping it outright
+  flagged the row (longevitymap `rs1800795`). Measured over 874,939 rows (the reference examples and
+  the nine v1 ports): the same 10 findings before and after, and the reporter's 24 quiet.
 
 What was left fired 10 times, and all 10 were real (the swapped pair, text copied from the next row,
 and a strand-mixed pair). Case-sensitive on purpose: prose writes genotypes in capitals, and `ag` or
@@ -48,6 +55,14 @@ _GENOTYPE_TOKEN: re.Pattern[str] = re.compile(
 _LOOKBACK = 24
 _AFTER_RSID: re.Pattern[str] = re.compile(r"rs\d+\s*[(/]?\s*$", re.IGNORECASE)
 
+#: Comparison language that introduces a baseline genotype, read back to the start of the token's clause
+#: (S234). `against` is left out: "protects against" introduces no comparison group.
+_COMPARISON: re.Pattern[str] = re.compile(
+    r"\b(?:compared (?:with|to)|relative to|versus|vs\.?|than)\b[^.;:!?]*$", re.IGNORECASE
+)
+#: Far enough for "Here you are compared with people who carry ", which `_LOOKBACK` does not reach.
+_BASELINE_LOOKBACK = 64
+
 
 @dataclass(frozen=True)
 class ConclusionMismatch:
@@ -77,8 +92,11 @@ def _pair(genotype: str) -> str | None:
     return "".join(sorted(a.upper() for a in alleles))
 
 
-def _named_genotypes(text: str, alleles: frozenset[str], genes: set[str]) -> set[str]:
+def _named_genotypes(text: str, alleles: frozenset[str], genes: set[str]) -> tuple[set[str], set[str]]:
+    """Every genotype the text names, and those it names only as a comparison group (S234)."""
     named: set[str] = set()
+    baselines: set[str] = set()
+    others: set[str] = set()
     for match in _GENOTYPE_TOKEN.finditer(text):
         first, second = match.group(1), match.group(2)
         if first not in alleles or second not in alleles:
@@ -88,8 +106,11 @@ def _named_genotypes(text: str, alleles: frozenset[str], genes: set[str]) -> set
             continue
         if match.group(0) in genes:
             continue
-        named.add("".join(sorted((first, second))))
-    return named
+        pair = "".join(sorted((first, second)))
+        named.add(pair)
+        clause = text[max(0, match.start() - _BASELINE_LOOKBACK) : match.start()]
+        (baselines if _COMPARISON.search(clause) else others).add(pair)
+    return named, baselines - others
 
 
 def conclusion_genotype_mismatches(rows: Sequence[VariantRow | None]) -> list[ConclusionMismatch]:
@@ -127,8 +148,11 @@ def conclusion_genotype_mismatches(rows: Sequence[VariantRow | None]) -> list[Co
             text = getattr(row, register)
             if not text:
                 continue
-            named = _named_genotypes(text, locus_bases, genes)
-            if not named or own in named:
+            named, baselines = _named_genotypes(text, locus_bases, genes)
+            if own in named:
+                continue
+            named -= baselines
+            if not named:
                 continue
             others = sorted(i for pair in named for i in pairs[locus].get(pair, []) if i != index)
             found.append(

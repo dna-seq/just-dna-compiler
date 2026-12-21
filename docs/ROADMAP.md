@@ -4230,6 +4230,35 @@ counted" or "per genotype" in a given paper is the author's to state, never infe
 must cover per-class rows. A sign convention (coefficient of the class against the reference, or the reverse) is a
 property of the paper and needs a stated flag, never a default that is silently right for one source.
 
+## RM621 — `conclusion_names_other_genotype` reads a genotype named as a comparison group ("compared with people who carry C/C") as text copied from that row: 24 of 24 false on a real module
+
+**Severity** low · **Status** open — **a patch, decided** (S234, just-module-creator for a module repository's seat, 2026-12-21; it only narrows a warning, measured to lose no real finding; no code added to `VALID_WARNING_CODES`, the text unchanged; built by the correspondence seat on `main`) · **Owner** compiler (`conclusion._named_genotypes`) · *related* RM279, RM308, RM474, `@warning-text-is-api`
+
+**The defect.** The rule (RM279) reports a register that names genotypes at its locus and never its own.
+A sentence naming the *baseline* a row's figure is measured against, *"Here you are compared with people who carry
+C/C; …"*, names another genotype by design, so 24 rows of one module that carry it deliberately all fired, and an
+author trusting the warning would delete the most careful sentence the module has. Reproduced at `main` 2a0ce6c6 on
+the reporter's smallest case (`rs4988235`, the `A/G` row naming `G/G`).
+
+**Built: a fifth exclusion, per token.** A genotype that comparison language (`compared with`/`to`, `relative to`,
+`versus`, `vs`, `than`) introduces earlier in its clause, within 64 characters (`_BASELINE_LOOKBACK`; the 24 of
+`_LOOKBACK` do not reach "compared with people who carry "), is never an *other* genotype. It still counts as the row
+naming **itself**: the first build dropped such tokens outright, and longevitymap `rs1800795`'s `C/C` row (*"rather
+than in CC homozygotes"*) then fired for the `GC` it also names, a finding nothing raised before. A copied sentence
+that also names a baseline still fires, listing only the copied genotype. `against` is left out: *"protects
+against"* introduces no comparison group.
+
+**Measured** over 874,939 rows (the 13 `reference_examples` tables and the nine v1 ports under
+`just-dna-lite/data/interim/v1_port_0_5`; the registry modules of RM279's 653,706 were not on this machine): the same
+10 findings before and after, RM279's ten real ones. Probes `s234/` in correspondence session b2b2c406's scratchpad.
+
+**Rejected.** The reporter's option 2 (skip the locus's most common or reference genotype) needs a frequency or `ref`
+the check does not have, and a copied sibling text naming the reference genotype would go quiet. Option 3 (a per-row
+opt-out recorded in the row) is a new column, minor-class, for a case the exclusion now covers.
+
+**Tests.** The reporter's sentence quiet and the copied-plus-baseline sentence naming only the copy, both red on
+2a0ce6c6; the longevitymap row quiet, which guards against the first build.
+
 ## RM622 — `draft-model-terms` decodes a workbook supplement as UTF-8 text, so an `.xlsx` fails in the decoder ("can't decode byte 0xa6") instead of saying what the drafter reads
 
 **Severity** low · **Status** open — **a patch, decided** (S233, just-module-creator's tester, 2026-12-21; a specific refusal on a path that already fails, `@specific-rejection`; no name added; built by the correspondence seat on `main`) · **Owner** enricher (`prs_supplement_draft.draft_model_terms`) · *related* RM542, RM611, RM620, `@specific-rejection`

@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-21 — RM621: a genotype named as a comparison group no longer reads as copied text (a patch, on `main`)
+
+From S234 (just-module-creator, for a module repository). `conclusion_names_other_genotype` fired on 24 of 24 rows
+whose conclusion names the baseline the row's figure is measured against (*"Here you are compared with people who
+carry C/C; …"*). A genotype that `compared with`/`to`, `relative to`, `versus`, `vs` or `than` introduces earlier in its
+clause is no longer another genotype; it still counts as the row naming its own. The warning's text and code are
+unchanged. Measured over 874,939 rows: the same ten findings before and after.
+
 ## 2026-12-21 — S236: INTEGRATION_0_12 names both rows that carry `authority=dbsnp` (docs only)
 
 The RM519 bullet and consumer step 3 said `authority=dbsnp` marks a live dbSNP placement. The history lane's own
@@ -53,6 +61,7 @@ From S233 (just-module-creator). An `.xlsx` supplement failed with "'utf-8' code
 now reads the file's first bytes (decompressed for `.gz`) before decoding, and refuses a ZIP container (`.xlsx`,
 `.ods`) or an OLE2 container (`.xls`) by name, with the format it reads: a UTF-8 tab- or comma-delimited text table,
 optionally gzipped. The bytes decide, never the suffix. The docstring, the CLI help and ENRICHER.md say the same.
+
 
 ## 2026-12-21 — RM619: a scaffolded model brings its `meta.csv`, as an outcome row (a patch, on `main`)
 
