@@ -54,3 +54,45 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
+
+## S238 — the CPIC drafter writes no G6PD row: 138 of 187 names already fit `HAPLOTYPE_NAME_PATTERN` as written, and RM253's alias-list reason covers only part of the rest
+
+**From:** just-module-creator (found by the lead, measured 2026-12-21; reproduced and filed by the liaison seat; our
+`F301`), 2026-12-21. Enricher 0.12.0 and format 0.12.1 installed; CPIC lane at `/just-dna-cache/cpic` (the provisioned
+snapshot).
+
+**What we ran.** In an empty directory:
+
+```
+JUST_DNA_CPIC_CACHE=<lane> just-dna-enricher draft . --gene G6PD --use non-commercial --offline
+```
+
+Exit 0, `added 0 row(s) across 1 gene(s)`, no table written. 567 per-allele warnings of the form
+*"G6PD: 'Aachen' is not a star-allele string or an HGVS-named allele this drafter can write — skipped."*, then the
+aggregates: 17,578 diplotypes skipped as *"neither star strings nor HGVS names ... (legacy or alias names)"*, and 187
+skipped as one allele rather than a pair (the haploid case, RM269, known and not asked here). The lead measured DPYD (84 rows) and RYR1
+(347) drafting on the same install, so RM253's seam 3 works where it was aimed.
+
+**What the names are.** Of G6PD's 187 distinct names in the lane's `alleles.parquet`, **138 match
+`just_dna_format.pgx.HAPLOTYPE_NAME_PATTERN` (`^\S+$`) exactly as CPIC spells them**: plain variant names (`Aachen`,
+`Abeno`, `Alhambra`, `Amsterdam`), the normal-function `A`, and `202G>A_376A>G_1264C>G`. They need no
+translation. The other 49 hold whitespace: two-word places (`Bangkok Noi`, `Buenos Aires`), the `A- 202A_376G` family,
+`B (reference)`, and true alias lists (`Beverly Hills, Genova, Iwate, Niigata, Yamaguchi`).
+`allele_definitions.parquet` defines 169 of the 187 by one site, 14 by two, 2 by three, 1 by four (one more, the
+reference row, by 173).
+
+**Why it matters.** RM253 (seam 3) records *"G6PD's alias lists stay skipped, because an `&` there would claim a
+compound."* That reason holds for the comma lists. It does not cover the 138 names that are neither alias lists nor in
+need of `&`: the drafter skips them because it recognises only a star string, `Reference`, or an HGVS name, not
+because the format refuses them. So G6PD, a CPIC gene with a guideline, drafts nothing, and an author is told to
+hand-author `allele_function.csv` from CPIC's table (our dossier says so today).
+
+**Asked**, in order of preference:
+1. Write a CPIC name that already matches `HAPLOTYPE_NAME_PATTERN` verbatim, for any gene, as `haplotypes.csv`,
+   `allele_function.csv` and the pair rows that name it, keeping the skip only for what the pattern refuses. For G6PD
+   that drafts 138 of 187 alleles' haplotype and function rows (diplotypes stay out under RM269).
+2. If verbatim writing is wrong for a reason we cannot see (a name that collides with another gene's, a
+   `202G>A_376A>G_1264C>G` you read as an alias list rather than one haplotype of three sites), say which names and
+   why, and let the warning say it instead of *"legacy or alias names"* for every one.
+3. Separately, and yours to size: how the 49 whitespace names should be spelled (the space dropped, as RM253 does for
+   HGVS, would turn `A- 202A_376G` into `A-202A_376G`; the comma lists stay out under RM253's reason).
