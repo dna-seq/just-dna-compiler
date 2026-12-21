@@ -870,32 +870,6 @@ def enrich_gwas(
                 _PAGE_SIZE,
                 size_refusals,
             )
-        if underflows:
-            # Aggregated by reason, once. On a well-studied variant this fires dozens of times, and the
-            # rows are all still there — only the queryable number is withheld.
-            logger.warning(
-                "GWAS pass withheld p_value_num on %d association(s) whose p-value the Catalog reports "
-                "below float64's range (it publishes 0.0); the verbatim p_value string is kept and the "
-                "associations are recorded in full.",
-                len(underflows),
-            )
-        if unusable:
-            # Aggregated by reason, once — a per-row warning over a well-studied variant's dozens of
-            # associations is a wall nobody reads.
-            logger.warning(
-                "GWAS pass skipped %d association(s) the Catalog published without an id this pass "
-                "could key on; every usable association was still recorded.",
-                unusable,
-            )
-
-        if unparsed:
-            # Aggregated by reason, once, like the two above.
-            logger.warning(
-                "GWAS pass withheld the effect columns of %d association(s) whose `beta` string is "
-                "outside the grammar it reads (`<number> [<unit>] <increase|decrease>`); the rows are "
-                "recorded with every other column.",
-                len(unparsed),
-            )
 
         out.sort(key=_sort_key)
         result = GwasResult(
@@ -932,6 +906,33 @@ def enrich_gwas(
                 f"{result.unparsed_effects}, so the artifact does not hold everything the Catalog published. "
                 f"All three are the Catalog's shape rather than an authoring mistake -- use "
                 f"mode='best_effort' to record what is holdable and read the warnings."
+            )
+
+        if underflows:
+            # Aggregated by reason, once. On a well-studied variant this fires dozens of times, and the
+            # rows are all still there — only the queryable number is withheld.
+            logger.warning(
+                "GWAS pass withheld p_value_num on %d association(s) whose p-value the Catalog reports "
+                "below float64's range (it publishes 0.0); the verbatim p_value string is kept and the "
+                "associations are recorded in full.",
+                len(underflows),
+            )
+        if unusable:
+            # Aggregated by reason, once — a per-row warning over a well-studied variant's dozens of
+            # associations is a wall nobody reads.
+            logger.warning(
+                "GWAS pass skipped %d association(s) the Catalog published without an id this pass "
+                "could key on; every usable association was still recorded.",
+                unusable,
+            )
+
+        if unparsed:
+            # Aggregated by reason, once, like the two above.
+            logger.warning(
+                "GWAS pass withheld the effect columns of %d association(s) whose `beta` string is "
+                "outside the grammar it reads (`<number> [<unit>] <increase|decrease>`); the rows are "
+                "recorded with every other column.",
+                len(unparsed),
             )
 
         if write and (covered or missing):
