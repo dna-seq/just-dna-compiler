@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 02:03 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 02:22 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -11,10 +11,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   zero over 24 modules; RM577/578/596 declared in CHANGELOG and INTEGRATION_0_12 (a record declaration needs a moved
   axis, test_release_records). Worktrees unlocked for the person: rm577-579, rm585-595, rm590, rm591-597, rm596, rm606,
   rm612, 0121-cut. `build/rm606-field-013` (pushed) carries RM606's public field for the 0.13 line.
-- **Building for 0.12.2: RM616 (high, the 0.12.1 regression S229: `enrich_gwas` reads `_page_requests` off an injected
-  client) and RM614, one Codex build in `.worktrees/rm614-616`** (started 01:56 UTC; log in the seat scratchpad
-  `out-rm614-616/`, brief `briefs/itemL.md`). Next: read the diff (no private read off `client`, no new public name),
-  accept, land, then cut 0.12.2 as 0.12.1 was (see below). D24: registry already locks 0.12.1 (correspondence, 124473f8).
+- **0.12.2: RM616 + RM614 landed on main (9842dddc, acceptance green); cutting now**, enricher alone moves (v0.12.2,
+  enricher 0.12.2; format and compiler keep 0.12.1). RM617 (low, the strict warnings' wording, RM614's residual) waits
+  for the next patch. Worktree rm614-616 unlocked for the person.
 - **How 0.12.1 was cut, for 0.12.2:** worktree `cut/0.12.X` off main; `cut-release.py prep`; sweep script
   `.worktrees/0121-cut/data/interim/sweep-0.12.1/sweep-run.sh` (change versions); record = measured zero unless a module
   moved, and off-corpus corrections go in the CHANGELOG, never `declared` on a still axis; DERIVATION_RECORDS entry and
@@ -29,6 +28,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 ## Retro items
 
 - **From the retro of 2026-12-20 ([desk #911](https://github.com/fogbank-isles/desk/issues/911), findings only), `unattended`, mine:**
+  Done 2026-12-21: (1) de760df9, (2) heading half cb8b41cb (foreign-hunk half open), (3) 2a31c9ee, (5) b9b3fce6.
   (1) two standing lines in `.claude/codex-brief-preamble.md`: a patch adds no public name, field, column or data channel
   (parquet metadata included), a change that needs one is reported, not built; a source's convention (a reference allele,
   a separator) is probed in the local snapshot before it is coded. (2) a post-merge check beside `land-build.sh`:
