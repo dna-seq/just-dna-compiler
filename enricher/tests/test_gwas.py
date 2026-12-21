@@ -1106,28 +1106,46 @@ def test_rm606_no_partial_subject_or_spurious_output_path(
 
 
 @pytest.mark.parametrize(
-    "change, finding",
+    "change, finding, warning",
     [
-        ({"association_id": None, "_links": {}}, "unusable"),
-        ({"pvalue_mantissa": 3, "pvalue_exponent": -493, "p_value": 0.0}, "p_value_underflows"),
-        ({"beta": "0.05 umol/l up"}, "unparsed_effects"),
+        (
+            {"association_id": None, "_links": {}},
+            "unusable",
+            "association(s) the Catalog published without an id",
+        ),
+        (
+            {"pvalue_mantissa": 3, "pvalue_exponent": -493, "p_value": 0.0},
+            "p_value_underflows",
+            "GWAS pass withheld p_value_num on",
+        ),
+        ({"beta": "0.05 umol/l up"}, "unparsed_effects", "GWAS pass withheld the effect columns of"),
     ],
 )
 @pytest.mark.parametrize("existing", [False, True])
 def test_rm614_strict_refusal_preserves_both_files_and_best_effort_commits(
-    tmp_path: Path, change: dict[str, object], finding: str, existing: bool
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    change: dict[str, object],
+    finding: str,
+    warning: str,
+    existing: bool,
 ) -> None:
+    """RM617: only best effort may warn that the rows were recorded."""
     spec = _spec(tmp_path)
     if existing:
         enrich_gwas(spec, client=_client(associations=[]), dataset="d")
     before = {path: path.read_bytes() for path in spec.rglob("*.csv")}
     # A usable neighbour makes even the missing-id case a real write in best effort.
     associations = [{**_ASSOCIATIONS[0], **change}, _ASSOCIATIONS[1]]
+    caplog.clear()
     with pytest.raises(GwasError, match="strict GWAS enrichment"):
         enrich_gwas(spec, client=_client(associations), dataset="d", mode="strict")
+    assert warning not in caplog.text
     assert {path: path.read_bytes() for path in spec.rglob("*.csv")} == before
 
+    caplog.clear()
     result = enrich_gwas(spec, client=_client(associations), dataset="d")
+    assert [r.levelname for r in caplog.records if warning in r.getMessage()] == ["WARNING"]
     assert getattr(result, finding) == 1
     expected = {str(a["association_id"]) for a in associations if a["association_id"] is not None}
     assert {row["association_id"] for row in _rows(spec) if row["status"] == "resolved"} == expected

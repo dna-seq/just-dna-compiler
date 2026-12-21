@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-21 — RM617: a refused `strict` GWAS run no longer says it recorded rows (a patch, for 0.12.3)
+
+For an association without a usable id, a p-value below float64's range or an unreadable effect,
+`enrich_gwas` now reports the counts once under `strict`, in `GwasError`. The warnings that describe
+which rows the pass kept still appear under `best_effort`. Page-size refusals and unanswered
+requests still warn in both modes.
+
 ## 2026-12-21 — `v0.12.2`: enricher 0.12.2 (a patch, on `main`)
 
 **Cut on 2026-12-21** on `cut/0.12.2` off `main`: the enricher alone, for the 0.12.1 regression a consumer

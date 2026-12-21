@@ -8224,8 +8224,10 @@ together with their licence. If every subject times out, neither file changes. `
 `GwasError` on the first exhausted page timeout before writing either file.
 
 `enrich_gwas(mode="strict")` also refuses an unusable association, a p-value below float64's
-range or an unreadable effect. Every strict refusal leaves `gwas_effects.csv` and its licence row
-untouched (RM614). Best effort still skips unusable associations and keeps the other rows,
+range or an unreadable effect. `GwasError` reports all three counts. Only best effort logs the
+corresponding warnings (RM617). Page-size refusals and unanswered requests still warn in both modes.
+Every strict refusal leaves `gwas_effects.csv` and its licence row untouched (RM614).
+Best effort skips unusable associations and keeps the other rows,
 withholding the underflowed number or unreadable effect columns. An empty answer counts as
 `not_found` in either mode.
 

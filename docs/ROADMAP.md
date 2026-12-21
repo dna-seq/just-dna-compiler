@@ -4083,7 +4083,12 @@ The size-refusal and unanswered warnings are not escalated findings and stay in 
 change, so `enricher/tests/emitted_texts.py` and every pinned fragment hold; a test asserts, per finding kind, that a
 `strict` run logs no warning carrying that kind's pinned fragment and raises, and that `best_effort` still logs it.
 
-**Residuals** none yet.
+**Built (2026-12-21, on the `main` branch).** Moved the three aggregate warnings below the existing
+`strict` refusal in `enrich_gwas`. For each finding, the test checks that `strict` raises without the
+warning and `best_effort` logs it once, both with and without an existing table. The warning texts,
+page-size and timeout warnings, and file writes are unchanged.
+
+**Residuals** none.
 
 ## RM618 — a local Ensembl or ClinVar snapshot whose table lacks a column the reader needs raises duckdb's raw `BinderException` from the public readers, where a missing table raises the lane's typed error
 
