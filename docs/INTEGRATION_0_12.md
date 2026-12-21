@@ -368,6 +368,34 @@ warning code.
 - **RM566:** `enrich_expression` stops at the page that passes `max_rows`, and the refusal reads "at least N rows
   would be written". A caller matching the old exact count changes its match.
 
+### 0.12.1, the first patch (2026-12-21)
+
+All three packages move to 0.12.1; no closed member is new, so no reader breaks. What a consumer may see:
+
+- **RM577, a corrected derivation:** a `resolution.csv` key spelled `RS…` now places its row; a recompile gives such a
+  row its position, and reverse writes the key back canonical.
+- **RM578, a corrected derivation:** a study naming a coordinate-authored variant by its lead rsID is joined to it, so
+  the weights row's `effect_unit` is filled and the false orphan warnings go. Reverse still drops a placement filed
+  only under the lead rsID: RM604, 0.13.
+- **RM579 and RM590, text:** `resolution_not_injected` is withheld beside a refusal for two copies of
+  `resolution.csv`, and says "present but places nothing" for a header-only table; the missing-file sentence is
+  unchanged.
+- **RM596, a corrected derivation of `compilation.warnings`:** `diplotype_phase_ambiguous` runs after the positional
+  fill, so it fires on a CPIC draft whose sites get `ref` from `resolution.csv`.
+- **RM585, RM591, RM592, text:** the ClinVar draft's "kept unjudged" sentence says where it counted; an unreadable
+  CIViC lane no longer also logs "no snapshot provisioned"; the `reference_allele` record's `detail` names resolved
+  rows with no reference base, and a run where none states one reads `nothing_to_check`.
+- **RM595:** a new CPIC draft writes `haplotypes.csv` `ref` from CPIC's reference row (the allele stating every site
+  of the gene), so a new draft's coordinate-only keys carry the base; a module drafted earlier keeps its nulls.
+- **RM597, a corrected derivation of `sources.csv`:** a full `--rederive` keeps the licence row of a source only a kept
+  `source=manual` resolution row names.
+- **RM606, a corrected derivation of `gwas_effects.csv`:** one slow page no longer fails the `gwas` pass; its rsID is
+  named as unanswered and the others are written.
+- **RM612:** `cache verify` reads the directory `cache status` reports, `.env` included.
+
+`needs_recompile(stamp, "0.12.1")` lists RM577, RM578 and RM596 under its corrections; the corpus measured no move.
+`needs_rederive("0.12.0", "0.12.1", table)` is `True` for `sources.csv` and `gwas_effects.csv`.
+
 ### What a recompile and a re-derive move
 
 **RM543 (D5): `content_signature` hashes a drug lower-case.** A module whose `drug` cells are spelled otherwise gets
@@ -572,7 +600,7 @@ From RM542 to RM548, the late additions:
 - **A bound Catalog score is fetched live on every run that materializes it**; no cache lane holds it (RM551), and it
   cannot be bound from a file already on disk (RM552).
 
-Found after the re-cut, open at the publish, each a patch for the first patch after 0.12.0:
+Found after the re-cut, open at the publish, each fixed in 0.12.1 (RM578's reverse half stays open as RM604):
 
 - **A `resolution.csv` key spelled `RS…` places nothing**, and reverse drops the row (RM577).
 - **A placement filed only under a study's lead rsID** reaches RM539's join but not the orphan check, the weights'

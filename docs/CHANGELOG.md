@@ -43,17 +43,24 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2026-12-21 — `v0.12.1`: format, compiler, enricher 0.12.1 (a patch, on `main`)
 
-**Cut on 2026-12-21.** <!-- cut-release: fill -->
+**Cut on 2026-12-21** on `cut/0.12.1` off `main`: the first patch after 0.12.0, eleven items built and landed
+the night 0.12.0 was published (RM577 to RM579, RM585, RM590 to RM592, RM595 to RM597, RM606, RM612's patch half).
 
-- **Versions and floors (one number per cut):** format 0.12.1, compiler 0.12.1, enricher 0.12.1; floors compiler `just-dna-format>=0.12.1`, enricher `just-dna-format>=0.12.1`, enricher `just-dna-compiler>=0.12.1`, enricher `just-dna-compiler[compat]>=0.12.1`. Third-party floors and PyPI's latest at the cut: <!-- cut-release: fill -->
-- **Old-reader breaks:** <!-- cut-release: fill -->
-- **The release record** (`RELEASE_RECORDS["0.12.1"]`): <!-- cut-release: fill -->
-- **The derivation record** (`DERIVATION_RECORDS["0.12.1"]`): <!-- cut-release: fill -->
-- **Known issues:** <!-- cut-release: fill -->
-- **Residuals:** <!-- cut-release: fill -->
+- **Versions and floors (one number per cut):** format 0.12.1, compiler 0.12.1, enricher 0.12.1; floors compiler `just-dna-format>=0.12.1`, enricher `just-dna-format>=0.12.1`, enricher `just-dna-compiler>=0.12.1`, enricher `just-dna-compiler[compat]>=0.12.1`. No third-party floor moved. PyPI's latest at the cut is 0.12.0 for all three.
+- **Old-reader breaks:** none. No closed vocabulary gained a member (`test_old_reader_breaks` against `v0.12.0`).
+- **The release record** (`RELEASE_RECORDS["0.12.1"]`): measured against the published 0.12.0 wheels, polars 2.2.0 and
+  Python 3.14.8 on both sides, over the 24 reference modules: nothing moved on any axis. Three corrections reach modules
+  outside the corpus and are declared: RM577 (an `RS…` resolution key places its row), RM578 (`effect_unit` on a
+  study joined by its lead rsID) and the warnings of RM578, RM579, RM590 and RM596.
+- **The derivation record** (`DERIVATION_RECORDS["0.12.1"]`): `needs_rederive("0.12.0", "0.12.1", table)` is `True` for
+  `sources.csv` (RM597, RM606) and `gwas_effects.csv` (RM606); `False` elsewhere.
+- **Known issues:** 0.12.0's three found after the re-cut are fixed, but for RM578's reverse half (RM604, 0.13).
+  Filed from this patch's builds: RM602, RM603, RM614 (patches, proposed).
+- **Residuals:** each item's are in its ROADMAP entry: RM604 and RM602 (RM578), RM603 (RM595), RM614 and RM606's
+  public field (0.13), RM612's `verify_lanes` (0.13), RM592's typed counter (the even minor after 0.12).
 - **Gates at the cut:** <!-- cut-release: fill -->
 
-## 2026-12-20 — RM606: a slow GWAS Catalog page no longer costs the run its other answers (a patch, for the first patch after 0.12.0)
+## 2026-12-20 — RM606: a slow GWAS Catalog page no longer costs the run its other answers (a patch, for 0.12.1)
 
 `gwas` now allows 60 seconds to read an association page. One page for rs10455872 took 33 seconds
 on every attempt, just over the old limit of 30. If a page still times out after retries, the
@@ -61,13 +68,13 @@ best-effort pass warns with the number of affected rsIDs and examples, then writ
 answers. The CLI counts timeouts separately from empty answers. The pass adds no partial
 associations or `not_found` row for a timed-out rsID. `--strict` refuses the timeout before writing.
 
-## 2026-12-20 — RM612: `cache verify` finds the same directory as `cache status` (a patch, for the first patch after 0.12.0)
+## 2026-12-20 — RM612: `cache verify` finds the same directory as `cache status` (a patch, for 0.12.1)
 
 When only the nearest `.env` named a lane's directory, `cache verify` could check an empty
 default directory, report `absent` and exit 0. It now checks the directory `cache status`
 reports, even when verify runs first.
 
-## 2026-12-20 — RM590: validation and compilation distinguish a header-only `resolution.csv` from a missing file (a patch, for the first patch after 0.12.0)
+## 2026-12-20 — RM590: validation and compilation distinguish a header-only `resolution.csv` from a missing file (a patch, for 0.12.1)
 
 When `resolution.csv` contains only a header, `validate` and `compile` now say that the last run of
 `enrich` placed no variants and point to `just-dna-enricher enrich --strict` for the reason.
@@ -82,7 +89,7 @@ binding that protects an earlier answer (RM72) is one anyone holding the files c
 a way to tell carried records from the run's own today. The library-side choice is RM613, a minor
 (S227, just-dna-registry).
 
-## 2026-12-20 — RM591: CIViC distinguishes missing and unreadable snapshots, and RM597: hand placements retain their licences (a patch, for the first patch after 0.12.0)
+## 2026-12-20 — RM591: CIViC distinguishes missing and unreadable snapshots, and RM597: hand placements retain their licences (a patch, for 0.12.1)
 
 When `enrich` cannot inspect the CIViC snapshot, the warning gives the path and the operating
 system's reason. The refutation check now logs “no snapshot provisioned this run” only when
@@ -93,7 +100,7 @@ hand placement kept in `resolution.csv` still cited that source. It now keeps th
 The placement stays outside the run's checks, counts and minted ids. Keeping that licence row
 is a declared correction (RM597), to be measured at the cut.
 
-## 2026-12-20 — RM596: the phase check sees reference bases filled from resolution.csv (a patch, for the first patch after 0.12.0)
+## 2026-12-20 — RM596: the phase check sees reference bases filled from resolution.csv (a patch, for 0.12.1)
 
 Validation and compilation now compare diplotypes after filling `ref` in `haplotypes.csv`. On a
 sparse CYP2C9 draft, that lets both warn when `*1/*71` and `*10/*12` give the same unphased
@@ -101,7 +108,7 @@ genotype and different conclusions. The warning stays advisory under `strict`. A
 known reference base can still hide the collision. This is a corrected derivation of
 `manifest.compilation.warnings`, to be declared at the patch cut.
 
-## 2026-12-20 — RM585, RM592 and RM595: ClinVar counts links at the role filter, reference checks name missing bases and CPIC drafts supply them (a patch, for the first patch after 0.12.0)
+## 2026-12-20 — RM585, RM592 and RM595: ClinVar counts links at the role filter, reference checks name missing bases and CPIC drafts supply them (a patch, for 0.12.1)
 
 ClinVar's “kept unjudged” warning now says where it counted the links. They passed the role
 filter, but ranking and the PMID check can still leave them out of `studies.csv`.
@@ -117,7 +124,7 @@ unambiguous single A, C, G or T from that allele into `haplotypes.csv` on new si
 rows at the same site, even offline. New coordinate-only keys include that base. Appending
 leaves older rows alone, so authors need to re-draft those rows to pick up the base.
 
-## 2026-12-20 — RM577: the compiler matches resolution keys across spellings and uses study placements (a patch, for the first patch after 0.12.0)
+## 2026-12-20 — RM577: the compiler matches resolution keys across spellings and uses study placements (a patch, for 0.12.1)
 
 Two corrected derivations affect modules compiled from the same inputs. Recompile affected modules
 to pick up the corrections. Neither requires an edit to the authored tables.

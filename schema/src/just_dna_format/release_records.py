@@ -2148,4 +2148,67 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "placement and RM512's widened `rsid_ambiguous` reach no reference module."
         ),
     ),
+    # Measured at the 0.12.1 cut (2026-12-21). `previous` is 0.12.0, the newest published compiler, and BEFORE
+    # was compiled by it from this tree's `reference_examples/`, pinned to the lock's third-party versions: every
+    # module on both sides records polars 2.2.0 and Python 3.14.8, so no toolchain sweep.
+    "0.12.1": ReleaseRecord(
+        version="0.12.1",
+        previous="0.12.0",
+        # A measured zero over the corpus, with its denominator in `evidence`; the corrections below reach
+        # modules the corpus does not hold, so the gate notes them as declared and unseen.
+        axes=dict.fromkeys(VALID_RELEASE_OUTPUT_AXES, False),
+        manifest_fields=[],
+        declared=[
+            DeclaredChange(
+                axis="parquet_bytes",
+                target="weights.parquet,annotations.parquet,haplotypes.parquet,heteroplasmy.parquet,pharm_variants.parquet",
+                kind="correction",
+                detail=(
+                    "RM577: a `resolution.csv` row whose `variant_key` is spelled `RS…` (or any case other than "
+                    "the canonical `rs…`) was matched as spelled, so it placed nothing and its row compiled with no "
+                    "position. The table's keys are now canonical where it is loaded. A CORRECTION: an artifact "
+                    "compiled earlier from such a table carries the row unpositioned; a recompile gives it the "
+                    "position, and reverse writes the key back canonical."
+                ),
+                item="RM577",
+                # A necessary condition: only a module that applied a resolution table with rows can hold it.
+                requires=("compilation.expanded_keys",),
+            ),
+            DeclaredChange(
+                axis="parquet_bytes",
+                target="weights.parquet",
+                kind="correction",
+                detail=(
+                    "RM578: a variant authored by coordinate and a study naming it by the rsID `resolution.csv` "
+                    "places there are one variant, and the weights row's study join now reads that one join. A "
+                    "CORRECTION: an artifact compiled earlier carries `effect_unit` null on such a row, where the "
+                    "same module authored by rsID carries the study's unit."
+                ),
+                item="RM578",
+                requires=("compilation.expanded_keys",),
+            ),
+            DeclaredChange(
+                axis="warnings",
+                target="compilation.warnings",
+                kind="correction",
+                detail=(
+                    "RM578, RM579, RM590 and RM596. Gone where they were false: the orphan warnings for a study "
+                    "placed by its lead rsID (RM578), and `resolution_not_injected` beside a refusal for "
+                    "`resolution.csv` in two places (RM579). Reworded where the table is present and places "
+                    "nothing (RM590, same code). Newly fired where it was blind: `diplotype_phase_ambiguous` "
+                    "on a module whose haplotype sites get their `ref` from `resolution.csv`, as every CPIC "
+                    "draft's do (RM596, same code and text)."
+                ),
+                item="RM596",
+            ),
+        ],
+        evidence=(
+            "24 reference module(s) compiled under 0.12.0 and 0.12.1 from one spec root, so the compiler is the "
+            "only variable; modules moved per axis: content_signature 0/24, manifest_fields 0/24, parquet_bytes "
+            "0/24, parquet_schema 0/24, warnings 0/24. No reference module carries an `RS…`-spelled resolution "
+            "key, a study placed only by its lead rsID, a header-only or doubled `resolution.csv`, or a CPIC "
+            "haplotype table whose sites lack an authored `ref`, so none of the declared corrections reaches the "
+            "corpus. RM585, RM591, RM592, RM595, RM597, RM606 and RM612 are enricher-only."
+        ),
+    ),
 }

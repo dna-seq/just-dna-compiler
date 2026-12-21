@@ -196,13 +196,22 @@ DERIVATION_RECORDS: dict[str, tuple[DerivationChange, ...] | None] = {
         _correction("clin_sig_concordance.csv", "RM518", "RM570"),
         _correction("clin_sig_authority_calls.csv", "RM518", "RM570"),
     ),
+    # RM597: a full --rederive kept the licence row of a source only a kept `source=manual` resolution.csv row names,
+    # where 0.12.0 retired it. RM606: a gwas run whose one page outlasted the read timeout now writes the subjects
+    # it answered, where 0.12.0 wrote nothing (as RM428's restored rows were declared). RM585, RM591, RM592 and RM612
+    # change text, a log line, a verification record's detail or where `cache verify` looks; RM595 changes what a
+    # CPIC draft writes into the authored `haplotypes.csv`, which no derivation record keys.
+    "0.12.1": (
+        _correction(SOURCES_CSV, "RM597", "RM606"),
+        _correction("gwas_effects.csv", "RM606"),
+    ),
 }
 
 # Published enricher versions, independent of whether anyone examined their effects. The tag
 # test checks this inventory against each tag's enricher/pyproject.toml; wheels need no checkout.
 _RELEASES = tuple(
     Version(0, minor, patch)
-    for minor, last_patch in ((5, 4), (6, 6), (7, 3), (8, 10), (9, 0), (10, 0), (11, 0), (12, 0))
+    for minor, last_patch in ((5, 4), (6, 6), (7, 3), (8, 10), (9, 0), (10, 0), (11, 0), (12, 1))
     for patch in range(last_patch + 1)
 )
 
