@@ -5,12 +5,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## In flight
 
-- **0.12.0 PUBLISHED 2026-12-20 19:41 UTC** (the person, desk #846, Taken posted): tag `v0.12.0` on 62f9664e (pushed), GitHub
-  release published, INTEGRATION_0_12 and the cut entry marked published (aa07b52c), known issues RM577/578/596 added (1a42ade8),
-  `_UNCUT`=0.13.0 and `_TAG`=v0.12.0 (`test_old_reader_breaks` reads INTEGRATION_0_13.md, absent until a new closed member lands),
-  pm told 653331408, announced in agent-chat 653331442, correspondence told 653331540. Worktrees `012-cut`, `rm542`, `rm542-e1`
-  unlocked. **Still open of step 10:** a green CI run on `main` holding aa07b52c (runs were cancelled by newer pushes); the
-  civic rebuild for RM570 on the pm's sign-off (lane, label, dry-run count).
+- **0.12.0 published 2026-12-20** (the person; tag `v0.12.0` on 62f9664e); step 10 done, CI green on main since (6be71aa0).
 - **0.12.1 PUBLISHED 2026-12-21 ~01:30 UTC** (the lead, under D3): tag `v0.12.1` on 6be71aa0, GitHub release, docs marked
   published (f289a96a). Eleven items: RM577-579, RM585, RM590-592, RM595-597, RM606, RM612's patch half. Record: a measured
   zero over 24 modules; RM577/578/596 declared in CHANGELOG and INTEGRATION_0_12 (a record declaration needs a moved
@@ -29,8 +24,6 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   tag; release; announce.
 - **Retro of 2026-12-20 owed:** my tally is `docs/seats/LEAD_RETRO_TALLY_2026-12-20.md` (written from session
   3e882355's context); the readers, the desk epic and `nightly.py done retro --at 2026-12-20` are the next session's.
-- **RM570's civic rebuild: done** — just-dna-seq/civic published 2026-12-20 on the pm's yes (653341018): 14 of 507 rows
-  moved, each a hand-placed identity re-spelled leftmost.
 - **`/data` is failing (october-mx D22)**: keep writes small. **october shuts down Mon 2026-12-21 08:50 CET** (07:50 UTC):
   everything pushed, no long job, by 07:40 UTC.
 - Landed build worktrees unlocked for the person: rm344, rm312-321, rm570, rm545p2, rm571, 012-cut, rm542, rm542-e1.
