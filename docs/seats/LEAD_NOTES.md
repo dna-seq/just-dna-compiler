@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 18:46 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 19:40 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -23,10 +23,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   pushes do not touch them). Still unpublished at 15:10 UTC (october restarted ~13:40 UTC; desk #912 open, held).
 - **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
   Codex, accepted green, worktrees unlocked; and correspondence's own RM619 (compiler, 2a0ce6c6) and RM622 (enricher,
-  c2846d3e), RM621 (compiler, b708f754); RM623 (enricher, decided, correspondence builds it on main, told 2026-12-21 18:45 UTC). So 0.12.3 moves the compiler AND the enricher. Cut it only after 0.12.2 is on PyPI and its after-publish
+  c2846d3e), RM621 (compiler, b708f754); RM623 (enricher, eb02cf18, built by correspondence). So 0.12.3 moves the compiler AND the enricher. Cut it only after 0.12.2 is on PyPI and its after-publish
   steps are done; nothing urgent in it.
-- **D25 (the consumers' preview beside the review rounds) is in RELEASE_CYCLE** (f2aba084, the pm's ask): 0.13 runs it,
-  so `INTEGRATION_0_13.md` is due when the last item of 0.13's row merges. Since ed2cfdd2 (the seat-builder's integration pattern, kit D366) the lead's priming names the integration-note duty: the note is drafted when the minor's branch opens, and where the preview ran the cut adds "What changed since the preview".
+- **D25 (the consumers' preview beside the review rounds) is in RELEASE_CYCLE** (f2aba084, the pm's ask): 0.13 runs it (the pm decided 2026-12-21),
+  so `INTEGRATION_0_13.md` is due when the last item of 0.13's row merges. Since ed2cfdd2 (the seat-builder's integration pattern, kit D366) the lead's priming names the integration-note duty: the note is drafted when the minor's branch opens, and where the preview ran the cut adds "What changed since the preview". **0.13 fast-forwarded to main and its draft reopened 2026-12-21 (7440c502, pushed)**: fill each item's section as it merges; the planned-surfaces list is replaced item by item.
 - **How 0.12.1 was cut, for 0.12.2:** worktree `cut/0.12.X` off main; `cut-release.py prep`; sweep script
   `.worktrees/0121-cut/data/interim/sweep-0.12.1/sweep-run.sh` (change versions); record = measured zero unless a module
   moved, and off-corpus corrections go in the CHANGELOG, never `declared` on a still axis; DERIVATION_RECORDS entry and
@@ -41,7 +41,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 ## Retro items
 
 - **From the retro of 2026-12-20 ([desk #911](https://github.com/fogbank-isles/desk/issues/911), findings only), `unattended`, mine:**
-  Done 2026-12-21: (1) de760df9, (2) heading half cb8b41cb (foreign-hunk half open), (3) 2a31c9ee, (5) b9b3fce6.
+  Done 2026-12-21: (1) de760df9, (2) heading part cb8b41cb (open: Built paragraphs under their own item, and foreign hunks before a by-path commit in the shared checkout, where 0.12.1's sweep happened, not in land-build), (3) 2a31c9ee, (5) b9b3fce6.
   (1) two standing lines in `.claude/codex-brief-preamble.md`: a patch adds no public name, field, column or data channel
   (parquet metadata included), a change that needs one is reported, not built; a source's convention (a reference allele,
   a separator) is probed in the local snapshot before it is coded. (2) a post-merge check beside `land-build.sh`:
