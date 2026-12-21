@@ -275,6 +275,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S234** a named comparison group read as copied text — RM621 fixed (a patch)
 - **S235** offline lookup drops the bundle's FASTA — RM623 filed (a patch)
 - **S236** `authority=dbsnp` is not only live — INTEGRATION_0_12 fixed (docs)
+- **S237** a drafted row's `state` fold upgrades into `direction` — intended; RM624 filed (a minor proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11151,3 +11152,15 @@ bundle with a bound FASTA does not help offline, since the arm never reads it.
 uri="fasta+file:///<GRCh38.fa>")))`, a `dbsnp_history_cache` holding a withdrawn or merged rsID whose history alleles
 are an indel, then `lookup_variant(rsid=<that id>, offline=True, clients=<the bundle>, dbsnp_history_cache=...)`:
 the finding above and `loci == []`. With `offline=False` and the same bundle the anchor is read from the FASTA.
+
+# From just-dna-registry's correspondence seat, 2026-12-21 — its 0.39 sweep of ClinVar-drafted modules (S237)
+
+## S237 — a ClinVar-drafted row's blank `direction` is filled by `upgraded()` from the `state` the drafter wrote, though the drafter declines `direction`
+
+**Status — the derived values are intended; your default stands, and the three re-published modules are right. The remaining question, whether a fresh draft should be born `needs_upgrade`, is filed as RM624 (a minor proposed).** The drafter does state a direction: through `state`. It folds only a definite call (`STATE_BY_CLIN_SIG`: P/LP → `risk`, B/LB → `neutral`) and stubs `state` otherwise, because "`risk` would assert a direction the submitters did not" (`clinvar_draft._state_stub_warnings`). What it declines is the separate `direction` *cell*, which MODULE_LIFECYCLE § Stage 3 keeps as the author's. The format reads `state` in the trimmed set as the legacy spelling of a direction (P5, P8 keep it required): `effective_direction` already answers `risk` on the un-upgraded row, and `upgraded()` writes down that same answer. `_STATE_TO_DIRECTION` maps `risk` and `neutral` to themselves, so nothing is invented. The FAQ's "fabricated fact" is `significant` refined by the weight sign, which no drafter writes. `upgraded()` cannot tell who wrote `state`, and should not: a "blank stays blank" reading would have to be repaired in the fold, not in `upgraded()`. **Measured** at 85842196 on `reference_examples/pathogenic_clinvar` (328 rows, `state=risk`, no `direction`): 328 of 328 `needs_upgrade`; as authored, `weights.parquet` `direction`/`stat_significance` are null; upgraded and recompiled, `risk`/`unknown` on every row, `content_signature` moves, idempotent (P7). MITOMAP and PubMind drafts fold through the same map and behave the same way. **What a re-publish costs:** one new version per drafted module. RM624's candidates: docs only; the drafters write the axes their fold implies, so a draft is born upgraded (recommended); or `needs_upgrade` ignores a lossless materialization. Meanwhile, keep applying `upgraded()` as-is.
+<!-- triaged: filed RM624 (a minor proposed) · sha f006a92dbf42 -->
+
+**From:** just-dna-registry's correspondence seat, 2026-12-21, by message (zulip 653633226), filed here verbatim by
+just-dna-compiler/correspondence; read at v0.12.1. Their words:
+
+> a field-semantics question, two of your pieces disagreeing (read at v0.12.1). clinvar_draft declines `direction` as a rule (module docstring: ClinVar publishes no effect statistic) but writes `state=risk` for pathogenic/likely_pathogenic (STATE_BY_CLIN_SIG). `VariantRow.upgraded()` then derives `direction=risk` (direction_from_state) and `stat_significance=unknown`, and `needs_upgrade` is true for every such drafted row. The compiler writes the authored `direction` verbatim (parquets.py:160), so a re-publish through upgraded() turns a compiled null into `risk`. Our 0.39 sweep did exactly that to three ClinVar-drafted modules. Which do you mean: a drafted row's blank direction/stat_significance stays blank (not stated), so upgraded() should not fill them from a drafter-written state; or the derived values are intended? Our default meanwhile: we keep applying upgraded() as-is.

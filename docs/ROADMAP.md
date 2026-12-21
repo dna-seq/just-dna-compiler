@@ -4303,6 +4303,51 @@ reading; the reporter's reproduction is not yet run here.
 **Tests.** Offline, a bundle carrying a `fasta+file` proxy anchors a history indel (red today); with no bundle, or
 a seqrepo proxy, the "needs a reference anchor" finding stands; online unchanged.
 
+## RM624 — every row a source-folding drafter writes is `needs_upgrade` the moment it is drafted: the fold states a direction through `state`, and the 0.3 axes it implies are left blank
+
+**Severity** low · **Status** open — **a minor proposed** (S237, just-dna-registry's correspondence, 2026-12-21, from its 0.39 sweep; the seat's reading of the semantics is answered in S237: the derived values are intended, `upgraded()` is right as it is; what remains is whether a fresh draft should be born drifted, which changes a drafter's output or the drift flag's meaning, so the pm sizes it) · **Owner** enricher (`clinvar_draft._row_cells`, `mitomap_draft`, `pubmind_draft`, `clin_sig.STATE_BY_CLIN_SIG`), format (`VariantRow.needs_upgrade`) · *related* `@axes-passthrough`, FAQ "Should the compiler fill a blank `direction` from `state`?", MODULE_LIFECYCLE § Stage 3
+
+**What happens.** Three drafters fold a definite clinical call into the required `state` through the shared
+`STATE_BY_CLIN_SIG` (`pathogenic`/`likely_pathogenic` → `risk`, `benign`/`likely_benign` → `neutral`) and leave
+`direction` and `stat_significance` blank, as MODULE_LIFECYCLE § Stage 3 says no tool fills `direction`. The format reads
+`state` in the trimmed set as the legacy spelling of a direction: `effective_direction` already answers `risk` on the
+drafted row, and `upgraded()` materializes it, with `stat_significance=unknown` beside it. So `needs_upgrade` is true
+on every such row the moment it is written, and the marketplace's drift flow cannot tell a fresh draft from a 0.2-era
+module. A registry that drafts, publishes, then sweeps publishes the same claim twice under two `content_signature`s.
+
+**Reproduced** at `main` 85842196, no network (probes `s237/probe.py`, `s237/probe_compile.py` in correspondence session
+366aae65's scratchpad): a drafter-shaped row with `clin_sig=pathogenic, state=risk` upgrades `direction` None → `risk`,
+`stat_significance` None → `unknown`; with `likely_benign, state=neutral`, to `neutral`/`unknown`; both idempotent.
+Through the real path on `reference_examples/pathogenic_clinvar` (328 rows, `state=risk`, no `direction` column): 328
+of 328 `needs_upgrade`; compiled as authored, `weights.parquet` `direction` and `stat_significance` all null; upgraded
+and recompiled, all `risk`/`unknown`, and `content_signature` moves (`239c81da…` → `ea963467…`).
+
+**Why the semantics are not the question.** The drafter's own words make `state=risk` a direction claim: it writes
+`state` only for a definite call, and stubs it otherwise because "`risk` would assert a direction the submitters did
+not" (`_state_stub_warnings`). The derivation adds nothing for these rows (`_STATE_TO_DIRECTION` maps `risk` and
+`neutral` to themselves; the FAQ's "fabricated fact" is `significant` refined by the weight sign, which no drafter
+writes). P8 keeps `state` required, so a drafted row cannot carry "no direction stated" except as a stub.
+
+**Candidates.**
+
+1. **Docs only.** Say in the three drafters' "will not fill" lists, Stage 3 and COMPILER § Upgrade derivation that the
+   fold states the direction through `state`, that `direction` stays blank because Stage 3 keeps it the author's cell,
+   and that a fresh draft is therefore `needs_upgrade`. Drawback: the noise stays; every drafted module costs a second
+   version at its first sweep.
+2. **Recommended: the drafters write the 0.3 axes their fold implies** (`direction` from the same map, through
+   `derive.direction_from_state`, and `stat_significance=unknown`), so a draft is born upgraded. Drawback: Stage 3's
+   "no tool fills `direction`" line is reworded to "except the direction a definite call's `state` fold already
+   states", one more cell a check could later compare; drafts written after the change differ in `content_signature`
+   from today's for the same records (existing modules are untouched: drafting appends).
+3. **`needs_upgrade` ignores a lossless materialization** (blank `direction`/`stat_significance` where `state` is in the
+   trimmed set). Drawback: it changes the marketplace contract's flag, and a module never upgraded keeps a null
+   `direction` in its parquet, which a parquet-side reader cannot derive without Python (COMPILER § "The parquet
+   column is the authored value").
+
+**Tests.** For each of the three drafters and each folded call, a drafted row is not `needs_upgrade` (candidate 2) or
+is, with the reason documented (candidate 1); the compile of a drafted module carries the folded `direction` in
+`weights.parquet` (candidate 2); P7: `upgraded()` of a born-upgraded row is the row itself.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

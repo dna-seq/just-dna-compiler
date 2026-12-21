@@ -54,10 +54,3 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
-
-## S237 — a ClinVar-drafted row's blank `direction` is filled by `upgraded()` from the `state` the drafter wrote, though the drafter declines `direction`
-
-**From:** just-dna-registry's correspondence seat, 2026-12-21, by message (zulip 653633226), filed here verbatim by
-just-dna-compiler/correspondence; read at v0.12.1. Their words:
-
-> a field-semantics question, two of your pieces disagreeing (read at v0.12.1). clinvar_draft declines `direction` as a rule (module docstring: ClinVar publishes no effect statistic) but writes `state=risk` for pathogenic/likely_pathogenic (STATE_BY_CLIN_SIG). `VariantRow.upgraded()` then derives `direction=risk` (direction_from_state) and `stat_significance=unknown`, and `needs_upgrade` is true for every such drafted row. The compiler writes the authored `direction` verbatim (parquets.py:160), so a re-publish through upgraded() turns a compiled null into `risk`. Our 0.39 sweep did exactly that to three ClinVar-drafted modules. Which do you mean: a drafted row's blank direction/stat_significance stays blank (not stated), so upgraded() should not fill them from a drafter-written state; or the derived values are intended? Our default meanwhile: we keep applying upgraded() as-is.
