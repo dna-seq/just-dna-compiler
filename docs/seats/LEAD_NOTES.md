@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 00:00 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 01:10 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -11,14 +11,13 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   pm told 653331408, announced in agent-chat 653331442, correspondence told 653331540. Worktrees `012-cut`, `rm542`, `rm542-e1`
   unlocked. **Still open of step 10:** a green CI run on `main` holding aa07b52c (runs were cancelled by newer pushes); the
   civic rebuild for RM570 on the pm's sign-off (lane, label, dry-run count).
-- **0.12.1 CUT IN PROGRESS.** All eleven items on `main`. `cut/0.12.1` (pushed, ce6ab1f0) in `.worktrees/0121-cut`
-  (locked): prep, both records (sweep gate covers the measurement: 24/24 zero, RM577/578/warnings declared), the patch
-  entries relabelled "for 0.12.1", INTEGRATION_0_12's 0.12.1 section (coverage 75/75), the cut heading filled but for
-  its gates line. Acceptance (full suite, lint, keytypes, strict docs) running. **Next:** gates line; dists into
-  `data/interim/dist-0.12.1` (`uv build --all-packages`, twine check, SHA256SUMS, clean-venv smoke); `publish.sh gates`
-  (network lane gates); merge `cut/0.12.1` into main and push; CI green at that commit; `publish.sh check/publish 0.12.1
-  DIST COMMIT`; tag `v0.12.1` on the merge commit; release notes; announce; unlock `0121-cut`. october shuts down
-  07:50 UTC: push everything, no long job after 07:00.
+- **0.12.1 PUBLISHED 2026-12-21 ~01:30 UTC** (the lead, under D3): tag `v0.12.1` on 6be71aa0, GitHub release, docs marked
+  published (f289a96a). Eleven items: RM577-579, RM585, RM590-592, RM595-597, RM606, RM612's patch half. Record: a measured
+  zero over 24 modules; RM577/578/596 declared in CHANGELOG and INTEGRATION_0_12 (a record declaration needs a moved
+  axis, test_release_records). Worktrees unlocked for the person: rm577-579, rm585-595, rm590, rm591-597, rm596, rm606,
+  rm612, 0121-cut. `build/rm606-field-013` (pushed) carries RM606's public field for the 0.13 line.
+- **Next on main: RM614** (patch, decided: the gwas pass's other strict refusals come after its commit). Then 0.13 opens
+  when the pm sets its scope; its cut waits on D24 (registry, creator and lite integrating 0.12.0).
 - **RM570's civic rebuild: done** — just-dna-seq/civic published 2026-12-20 on the pm's yes (653341018): 14 of 507 rows
   moved, each a hand-placed identity re-spelled leftmost.
 - **`/data` is failing (october-mx D22)**: keep writes small. **october shuts down Mon 2026-12-21 08:50 CET** (07:50 UTC):
