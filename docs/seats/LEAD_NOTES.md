@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 02:33 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 03:00 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -11,16 +11,14 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   zero over 24 modules; RM577/578/596 declared in CHANGELOG and INTEGRATION_0_12 (a record declaration needs a moved
   axis, test_release_records). Worktrees unlocked for the person: rm577-579, rm585-595, rm590, rm591-597, rm596, rm606,
   rm612, 0121-cut. `build/rm606-field-013` (pushed) carries RM606's public field for the 0.13 line.
-- **0.12.2 CUT IN FLIGHT** (enricher alone: RM616, RM614, plus RM616's private-alias hardening 8a53a2fe): cut
-  commit db428528 on `cut/0.12.2` in `.worktrees/0122-cut` (locked); acceptance started 02:33 UTC with
-  `test_no_tracked_file_carries_an_unfilled_skeleton` known red (the CHANGELOG's Gates line, filled after the gates).
-  DERIVATION_RECORDS["0.12.2"] = () with reason; no RELEASE_RECORDS (compiler did not move); INTEGRATION_0_12 has the
-  0.12.2 section and "fixed in 0.12.2" known issues; coverage 76/76. pm and correspondence asked to hold pushes to
-  main (zulip 653390423) until a "main is open" post. Next: accept green -> merge cut/0.12.2 into main -> dists +
-  `publish.sh gates` at the merge commit + CI -> fill the Gates line (a commit on main; CI again) -> publish under D3
-  -> tag v0.12.2 -> GitHub release -> announce -> "main is open" -> tell correspondence (S229's consumer gets 0.12.2).
-  **Go/no-go 06:30 UTC**: not green by then, publish nothing, leave all pushed (october stops 07:50 UTC). RM617 (low)
-  waits for the next patch. Worktrees rm614-616 and rm616-alias unlocked for the person.
+- **0.12.2 MERGED, PUBLISH PENDING** (enricher alone: RM616, RM614, RM616's alias hardening): acceptance 11141
+  passed, three red all from the cut's own bookkeeping (Gates line, release list), fixed in 50b70a19 and rerun green;
+  ruff, key types, strict docs green. Merged into main as **5952e197** (pushed). Dists in `data/interim/dist-0.12.2`
+  (enricher wheel + sdist, SHA256SUMS). Running: `publish.sh gates` (log `data/interim/gates-0.12.2.log`) and CI
+  run 50717983207 at 5952e197. Next: `publish.sh check 0.12.2 data/interim/dist-0.12.2 5952e197...` -> `publish`
+  -> tag v0.12.2 on 5952e197 -> GitHub release -> mark published + append "gates and CI green at 5952e197" to the
+  Gates line (as f289a96a) -> announce -> "main is open" (zulip 653390423's topic) -> tell correspondence (S229).
+  pm/correspondence still hold pushes. **Go/no-go 06:30 UTC.** RM617 (low) waits for the next patch.
 - **How 0.12.1 was cut, for 0.12.2:** worktree `cut/0.12.X` off main; `cut-release.py prep`; sweep script
   `.worktrees/0121-cut/data/interim/sweep-0.12.1/sweep-run.sh` (change versions); record = measured zero unless a module
   moved, and off-corpus corrections go in the CHANGELOG, never `declared` on a still axis; DERIVATION_RECORDS entry and
