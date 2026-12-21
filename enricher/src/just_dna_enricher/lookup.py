@@ -80,7 +80,7 @@ from just_dna_enricher.remote import (
     SnapshotRouteUnavailable,
 )
 from just_dna_enricher.resolver import lookup_loci
-from just_dna_enricher.sequences import SequenceProxy
+from just_dna_enricher.sequences import SequenceProxy, held_by_one_run
 
 logger = logging.getLogger(__name__)
 
@@ -648,9 +648,15 @@ def _check_rsid_currency(
     if batch.history is not None:
         hint.checked.add("dbsnp_history")
         hint.snapshots["dbsnp_history"] = str(batch.history.path)
-    sequences = None if offline else getattr(clients.ensembl, "sequences", None)
+    # RM623 (S235): the bundle's source is read offline too, as `enrich()` reads it: a local FASTA is the one
+    # source the offline gate admits, so it is kept through `held_by_one_run`, which turns an online FASTA proxy
+    # into an offline one on the same file. Any other proxy is set aside offline, as the assertions pass does.
+    sequences = getattr(clients.ensembl, "sequences", None)
+    if offline and sequences is not None and not getattr(sequences, "local_fasta", False):
+        sequences = None
     if sequences is None:
         sequences = SequenceProxy(offline=offline)
+    sequences = held_by_one_run(sequences, offline=offline)
     replacements = batch._placements(
         [rsid], _grch38_base_reader(sequences.subsequence), placed=placed, live_ids=[rsid]
     )

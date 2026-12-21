@@ -4282,7 +4282,7 @@ whose header starts `PK` still drafts (a guard, green on both).
 
 ## RM623 — offline `lookup_variant` discards the bundle's local FASTA, so a dbSNP-history indel it could anchor reads "needs a reference anchor"
 
-**Severity** low · **Status** open — **a patch, decided** (S235, just-dna-registry's correspondence seat, 2026-12-21, found reading the code for its 0.39 integration ledger; candidate 2 adds no name and follows the pattern two passes already use) · **Owner** enricher (`lookup._check_rsid_currency`) · *related* RM504, RM523, RM525, RM528, RM529
+**Severity** low · **Status** open — **a patch, decided** (S235, just-dna-registry's correspondence seat, 2026-12-21, found reading the code for its 0.39 integration ledger; candidate 2 adds no name and follows the pattern two passes already use; built by the correspondence seat on `main` at the lead's word, for 0.12.3) · **Owner** enricher (`lookup._check_rsid_currency`) · *related* RM504, RM523, RM525, RM528, RM529
 
 **The defect.** `lookup.py` (`_check_rsid_currency`, lines 651-653 at `main` f6b4373c, from RM528/RM529's 3232b268):
 `sequences = None if offline else getattr(clients.ensembl, "sequences", None)`, then `SequenceProxy(offline=offline)`

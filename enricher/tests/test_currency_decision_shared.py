@@ -1,10 +1,13 @@
 """RM528: the hint and the fresh resolution row weigh the same dbSNP evidence."""
 
 from pathlib import Path
+from typing import cast
 
 import pytest
 from just_dna_enricher.clients import LookupClients
+from just_dna_enricher.ensembl import EnsemblResolver
 from just_dna_enricher.lookup import lookup_variant
+from just_dna_enricher.sequences import SequenceProxy
 
 from enricher.tests.test_a_position_rsid_is_narrowed_by_the_genotype import _snapshot
 from enricher.tests.test_dbsnp_history import (
@@ -129,3 +132,38 @@ def test_live_ensembl_is_checked_but_dbsnp_supplies_the_offer(history: Path, res
     assert {"ensembl-rest", "dbsnp_history", "dbsnp"} <= hint.checked
     assert {a.source for a in hint.alterations if a.column == "start"} == {resupported_source}
     assert hint.source == resupported_source
+
+
+# RM623 (S235): rs16636's history record is an insertion of CTATC at NC_000006.12 interbase 26270456, so the anchor
+# is the one GRCh38 base before it, read by chr6's refget id. A recorded local-FASTA proxy answers that base only.
+_ANCHOR = ("SQ.0iKlIQk2oZLoeOG9P1riRU6hvL5Ux8TV", 26270455, 26270456)
+
+
+class _RecordedFasta(SequenceProxy):
+    """A local FASTA as the bundle carries one, recorded: it answers the anchor base only."""
+
+    @property
+    def local_fasta(self) -> bool:
+        return True
+
+    def subsequence(self, accession: str, start: int, end: int) -> str | None:
+        return "A" if (accession, start, end) == _ANCHOR else None
+
+
+class _Resolver:
+    """What `lookup_variant` reads off a bundle's resolver: its sequence source."""
+
+    def __init__(self, sequences: SequenceProxy) -> None:
+        self.sequences = sequences
+
+
+@pytest.mark.parametrize("fasta", [True, False], ids=["local-fasta", "seqrepo"])
+def test_offline_lookup_reads_the_bundles_local_fasta(history: Path, fasta: bool) -> None:
+    """Offline, a bundle's local FASTA anchors a history indel, as `enrich()` reads it; any other source is set
+    aside, so the finding stands. Red before RM623: the bundle was never read offline."""
+    proxy = _RecordedFasta(offline=True) if fasta else SequenceProxy()
+    clients = LookupClients(ensembl=cast(EnsemblResolver, _Resolver(proxy)))
+    hint = lookup_variant(rsid="rs16636", dbsnp_history_cache=history, offline=True, clients=clients)
+    anchored = not any("dbSNP indel needs a reference anchor" in f.message for f in hint.findings)
+    assert anchored is fasta
+    assert bool(hint.loci) is fasta

@@ -5797,7 +5797,9 @@ assembly leaves the Ensembl placement in place and the live verdict stands.
 Offline or during an outage, a usable Ensembl placement stays with the withdrawal, with
 `source=cache` for its snapshot. Otherwise the history lane supplies the archived alleles
 when it can (`source=cache`, with the history release on `rsid_status.source_release`).
-An unreadable indel anchor leaves the placement unset and the hint says why. The hint has
+An unreadable indel anchor leaves the placement unset and the hint says why. Offline, the hint reads the
+anchor from the bundle's local FASTA (`clients.ensembl.sequences`, a `fasta+file` URI), as `enrich()` does;
+any other source is set aside offline (RM623, S235). The hint has
 no module genotype, prior resolution rows or placement witnesses. It reports the source loci
 before the pass filters and spells them for individual subjects. The offers remain advisory.
 

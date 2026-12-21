@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-21 — RM623: offline `lookup_variant` reads the bundle's local FASTA (a patch, on `main`)
+
+From S235 (just-dna-registry). Under `offline=True` the lookup never read `clients.ensembl.sequences`, so a dbSNP-history
+indel a local FASTA could anchor read "needs a reference anchor". The bundle's source now passes through
+`sequences.held_by_one_run`, as the assertions and PGx passes do: a local FASTA serves offline, any other source is set
+aside offline. Online is unchanged.
+
 ## 2026-12-21 — RM621: a genotype named as a comparison group no longer reads as copied text (a patch, on `main`)
 
 From S234 (just-module-creator, for a module repository). `conclusion_names_other_genotype` fired on 24 of 24 rows
