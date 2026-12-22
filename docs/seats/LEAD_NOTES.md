@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 10:22 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 10:24 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -27,9 +27,11 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     RM601 (bdfbd3f1; residual RM637), RM604 (97e4b8c3), RM611+615 (2ec4fea5; residual RM638 named at 2cd722a8; pm told
     of RM611's wrong premise, 653826205), RM605 (98a0ea1a; residual RM639 named on 0.13; its second "residual" is RM604's
     own, already landed: nothing to file), and main through 4ba0196a.
-  - **Acceptance queue:** RM545p1 (acceptance started 10:07 UTC, 0.13 merged in at 3aa9c4ba; moves 7 of 24 reference
-    signatures by design: run the sweep when it lands) -> RM624 (1958e228) -> RM630p2 (f1a9b1b3, residuals none) ->
-    RM561r3 (ef7101c8, residuals none) -> RM560r1 (1231ae2f, reviewed, below) -> RM562r23 (4cd86db1). Before each:
+  - **RM545p1 landed** on 0.13 (5663726f, pushed; touched tests 37 passed). Its landing sweep (0.12.3 published vs
+    0.13, `.worktrees/013/data/interim/sweep-0.13-rm545/`, `run.out` and `gate.txt`) runs in the background: expect
+    7 of 24 reference signatures moved by design; read the gate's moved list against RM545's entry.
+  - **Acceptance queue:** RM624 (0.13 merged in at 59e70589; acceptance started 10:23 UTC) -> RM630p2 (f1a9b1b3,
+    residuals none) -> RM561r3 (ef7101c8, residuals none) -> RM560r1 (1231ae2f, reviewed, below) -> RM562r23 (4cd86db1). Before each:
     `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
     each conflicted doc, `git add` them (keep-both leaves them unmerged in the index), a blank line before each `- **`
     item of INTEGRATION_0_13's Built list; `sh .claude/codex-build.sh accept NAME` (the script is not executable here:
@@ -58,7 +60,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   cut until ~14:30): everything pushed, no long job, by 07:40 UTC.
 - Landed build worktrees unlocked for the person: rm344, rm312-321, rm570, rm545p2, rm571, 012-cut, rm542, rm542-e1,
   rm577-579, rm585-595, rm590, rm591-597, rm596, rm606, rm612, 0121-cut, rm617, rm618, rm629, rm629-d2, rm631,
-  rm613, rm616-013, rm612-013, rm610, 0123-cut, rm593, rm611-615, rm605 (RM601 and RM605 have landed, so `build/rm593` can now be `-d`'d once its worktree goes).
+  rm613, rm616-013, rm612-013, rm610, 0123-cut, rm593, rm611-615, rm605, rm545p1 (RM601 and RM605 have landed, so `build/rm593` can now be `-d`'d once its worktree goes).
 
 ## Retro items
 
