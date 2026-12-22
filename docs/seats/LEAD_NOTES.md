@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 19:40 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 00:58 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -25,6 +25,14 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   Codex, accepted green, worktrees unlocked; and correspondence's own RM619 (compiler, 2a0ce6c6) and RM622 (enricher,
   c2846d3e), RM621 (compiler, b708f754); RM623 (enricher, eb02cf18, built by correspondence). So 0.12.3 moves the compiler AND the enricher. Cut it only after 0.12.2 is on PyPI and its after-publish
   steps are done; nothing urgent in it.
+- **RM629 (high, patch, duckdb 2): I build halves 2-4** (acked to correspondence 2026-12-22 00:50 UTC, result promised
+  by 08:00 UTC; correspondence builds half 1, the arrow lambdas and the `duckdb>=1.3.0` floor). Branch `rm629-read` in
+  `.worktrees/rm629` (off main 9c56bd16), measured in `.worktrees/rm629-d2` (detached at the trial branch
+  `correspondence/duckdb-2` 5d42fa7b, the diff applied uncommitted), both locked. Built: `is_parquet_read_failure`
+  takes 2.0's untyped "Footer length error in file", new `is_database_open_failure` takes 2.0's untyped "Corrupt
+  database file:" (the resolver's RM344 open), remote.py's two hub reads route through the predicate too (same
+  class, not in the entry), the two version-dependent tests fixed, `test_duckdb_read_failures.py` holds both majors'
+  spellings. Next: green on both majors, merge after half 1, then the 0.12.3 cut carries no `duckdb<2` cap.
 - **D25 (the consumers' preview beside the review rounds) is in RELEASE_CYCLE** (f2aba084, the pm's ask): 0.13 runs it (the pm decided 2026-12-21),
   so `INTEGRATION_0_13.md` is due when the last item of 0.13's row merges. Since ed2cfdd2 (the seat-builder's integration pattern, kit D366) the lead's priming names the integration-note duty: the note is drafted when the minor's branch opens, and where the preview ran the cut adds "What changed since the preview". **0.13 fast-forwarded to main and its draft reopened 2026-12-21 (7440c502, pushed)**: fill each item's section as it merges; the planned-surfaces list is replaced item by item.
 - **How 0.12.1 was cut, for 0.12.2:** worktree `cut/0.12.X` off main; `cut-release.py prep`; sweep script
