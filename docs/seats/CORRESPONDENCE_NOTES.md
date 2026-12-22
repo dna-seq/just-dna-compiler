@@ -87,6 +87,12 @@ Open, in order:
    2.x is safe; they were told to hold 1.x (653725988). A stash `rm629-guard-check` is this seat's (never drop it).
    **Lesson: never pipe `watchdog.sh send`/`reply` through `grep`/`tail`**: twice a filtered-out confirmation looked
    like a failure and the retry posted a duplicate. Read the output whole.
+0am. **S242 answered 2026-12-22** (61a6267a, pushed): `check_variant_impact` never reads `resolution.csv`, so
+   rsID-only rows are filed `absent_from_snapshot` under `None:None >` and `subjects` undercounts (3 for hfe's 12
+   variants). Filed **RM630**: parts 1+3 a patch proposed, part 2 (`unplaced`) a minor proposed. Probe
+   `s242/probe.py` in session 8c874974's scratchpad (a stand-in snapshot: no tabix here). Told the reporter
+   (653746688) and pm/lead (653746748, topic `RM630`). Not from the 0.12 integration, so not on §8's hold list. Owed:
+   the releases that carry each half once the pm sizes.
 0al. **The pm sized (d7d2678c)**: RM626's fold a patch, its packed half 0.14 (`--packed FIELD`); RM627 a patch; RM628 0.14.
    module-creator told (653729005). Owed: the releases that carry them.
 0ag. **Before 0.13's preview**: just-dna-lite's correspondence is in another organisation; the registry's correspondence
