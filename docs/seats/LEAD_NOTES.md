@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 10:55 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 10:58 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -35,8 +35,8 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     bump, no release record); the cut re-measures and records it all.
   - **RM624 landed** on 0.13 (f478bc91, pushed; touched tests 116 passed); its residuals filed on main as RM640
     and RM641 (3bc88b23, proposed minors, the pm told 653839611) and named in its Residuals line on 0.13 (faeeef24).
-  - **Acceptance queue:** RM630p2 (0.13 merged in at fdc5094b, keep-both split the enricher-sets table with a blank
-    line, rejoined; acceptance started 10:37 UTC) -> RM561r3 (ef7101c8, residuals none) -> RM560r1 (1231ae2f, reviewed, below) -> RM562r23 (4cd86db1). Before each:
+  - **RM630p2 landed** on 0.13 (19049b87, pushed; touched tests 420 passed), residuals none.
+  - **Acceptance queue:** RM561r3 (0.13 merged in at 3c3bb49b, acceptance started 11:12 UTC) -> RM560r1 (1231ae2f, reviewed, below) -> RM562r23 (4cd86db1). Before each:
     `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
     each conflicted doc, `git add` them (keep-both leaves them unmerged in the index), a blank line before each `- **`
     item of INTEGRATION_0_13's Built list; `sh .claude/codex-build.sh accept NAME` (the script is not executable here:
