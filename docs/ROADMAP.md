@@ -4514,6 +4514,45 @@ down. Every `cannot_say` arm of `verify_lane` yields a distinct `cause`, the set
 counted); the "another release" rows carry the published label; the existing distinct-reasons test asserts causes
 instead of fragments.
 
+## RM629 — the published enricher breaks on duckdb 2: every folded-key lookup is refused, and two damaged-file fallbacks crash
+
+**Severity** high · **Status** open — **a patch, proposed** (the correspondence seat's duckdb 2 lock trial, 2026-12-22; the lambda half is mechanical and built by that seat, the rest is the lead's) · **Owner** enricher (`key_compare`, `parquet_reads.is_parquet_read_failure`, `resolver` RM344's open handler) · *related* RM344, RM343, RM430, RM454, `@hash-the-probe`, `@client-exception-contract`
+
+**What happens.** `just-dna-enricher` 0.12.1 declares `duckdb>=1.1.0` with no ceiling, so an install that is not
+locked, or a consumer's next `uv lock --upgrade` without a cap, takes duckdb 2.0.1 (on PyPI since 2026-11-20). On it:
+
+1. **Every folded or multi-member key compare is refused.** `key_compare.py:99` and `:149` build
+   `list_transform(..., member -> ...)` and `list_transform(..., ch -> ...)`; duckdb 2.0.1 raises
+   `BinderException: Deprecated lambda arrow (->) detected`. 191 of the suite's failures, across the remote keyed
+   lanes, drug labels, constraint, ClinVar drafting, PubMind, CPIC notation, the panel and the fact passes. The new
+   spelling `lambda x: ...` reads on 1.3.0 and later; 1.1.3 and 1.2.2 refuse it (`ParserException`, measured on
+   Python 3.12 wheels), so the fix raises the floor to `duckdb>=1.3.0`. Every consumer locks 1.5.6 today.
+2. **A damaged parquet is no longer recognised as one.** 2.0.1 raises an untyped `duckdb.Error` "Footer length
+   error in file '…'", which `parquet_reads.is_parquet_read_failure` (`parquet_reads.py:12`) does not list, so
+   `resolver._rsid_rows` (`resolver.py:1082`) and every `reading_snapshot` lane re-raise it instead of falling back
+   (`test_ensembl_rsid_index.py::test_an_index_that_cannot_be_read_is_no_answer_and_the_core_is_scanned[True]`).
+3. **RM344's fallback misses a damaged `.duckdb`.** `resolver.py:159` catches `duckdb.IOException`; 2.0.1 reports a
+   bad header checksum as an untyped `duckdb.Error` "Corrupt database file: computed checksum …", so the open crashes
+   where 1.x fell back to the parquet. The fixture `test_resolver_unreadable_db.py:29` asserts `IOException` and
+   errors at setup (5 tests). RM344's own case, a file a newer duckdb wrote, still raises `IOException` on 1.5.6.
+4. **Two tests only.** `test_corrupt_loci_snapshot.py:256` passes `COPY (… read_parquet(?)) TO ?` its parameters
+   destination first, which 1.x bound and 2.0 binds in textual order (no production `COPY … TO ?`, grepped over
+   `enricher/src`, `compiler/src`, `scripts`); `test_snapshot_columns.py:238` reuses a connection with a result still
+   open, which 2.0's streaming results refuse (`ResourceInUseException`).
+
+**Measured** on branch `correspondence/duckdb-2` (the lock moved to 2.0.1 alone, `uv lock --upgrade-package duckdb`,
+from `origin/main` 27a78ae6): the full suite 210 failed, 11001 passed, 157 skipped, 5 errors; with the two lambdas
+respelled, 9 remain, the four causes above. ruff, `ruff format --check`, the key type gate, CI's `httpfs` install and
+the strict docs build pass on 2.0.1. The duckdb ledger's 2026-11-20 verdict ("2.0.1 passes `enricher/tests` whole")
+predates both lambda sites, which came with 0.9 (0271891f, 2026-11-18, and 9a0f91a7, 2026-11-26, both on the 0.9
+branch then).
+
+**Repair.** Half 1 is mechanical: respell, raise the floor, a guard test refusing the arrow spelling in our SQL.
+Halves 2 and 3 widen what counts as a read failure: 2.0's untyped messages, keyed so that a foreign schema still
+passes through (`reading_snapshot`'s contract). Half 4 is the tests. Until 2 and 3 ship, an enricher that floors
+1.3.0 without a `<2` ceiling still crashes on a damaged file under 2.0; whether the next enricher patch carries a
+`duckdb<2` cap depends on whether it carries 2 and 3.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
