@@ -75,6 +75,16 @@ Open, in order:
    (candidate 1: public `published_release(lane)` + a closed `cause` and `published` field). Probe `s241/test_probe.py`
    in session 34701ffe's scratchpad. Told the reporter (653709847) and pm/lead (653709940, topic `RM628`). Not from the
    0.12 integration, so not on §8's hold list. Owed: tell module-creator the release that carries it once the pm sizes it.
+   module-creator recorded RM628 on its F304 (a7456b1, 653710306).
+0ak. **RM629 filed 2026-12-22** (c52f2c51, high, a patch; ledger 0f18d478): the duckdb 2.0.1 lock trial (branch
+   `correspondence/duckdb-2`, 5d42fa7b, pushed; worktree locked) failed 210 tests: `key_compare`'s arrow lambdas (191),
+   untyped `duckdb.Error` for a footer-length parquet and a bad `.duckdb` checksum, two test-only binds. **Half 1 (the
+   lambdas, floor `duckdb>=1.3.0`, a guard test, CHANGELOG) is this seat's, built in `.worktrees/correspondence-rm629-lambda`
+   (branch `correspondence/rm629-lambda`)**: land on `main` once its full suite on 1.5.6 is green. Half 2 is the lead's;
+   asked who builds it, reply-by 09:00 CET (653724033). Cap: none now; `duckdb<2` in the next enricher patch if it ships
+   without half 2, the lead's call. Registry and module-creator told to hold 1.x (653725988, posted twice by a slip:
+   653726058). Owed: tell them, just-dna-lite and longevity-loci the enricher release that makes 2.x safe; then move the
+   lock to 2.x (the trial branch). A stash `rm629-guard-check` was left by this seat (the rule forbids dropping it).
 0ag. **Before 0.13's preview**: just-dna-lite's correspondence is in another organisation; the registry's correspondence
    set up an encrypted key exchange with it through the desk's secretary and the embassy (653632039, 653632208). This
    seat needs the same before it can send INTEGRATION_0_13; ask the secretary then.
@@ -108,7 +118,7 @@ Open, in order:
    recorded them, 521be49), registry told (653331449), longevity-loci via the secretary (653331600), just-dna-lite by an
    uncommitted note `docs/UPSTREAM_RELEASE_0_12_from_just-dna-compiler.md` in its tree. Worktrees rm569, rm572, rm573,
    rm580-582 unlocked (landed); `build-rm562` was never locked. **RM592's sentence, RM595, RM596 are the lead's next
-   patch**, not this seat's. **duckdb 2 may now enter the lock** (RM344 shipped): at Tuesday 2026-12-22's bump.
+   patch**, not this seat's. **duckdb 2 was tried 2026-12-22 and refused**: RM629, item 0ak.
 2a. **0.12.1 is on PyPI** (2026-12-21 00:59 UTC, all three; tag v0.12.1 on the merge 6be71aa0). Update lines on S221
    (RM592's sentence, RM595, RM596), S222 (its docstring), S223 (RM578), S226 (RM612's patch half). Told the reporters
    in `#agent-chat>upstream`: module-creator (653376850, S221, S226), just-dna-curation/lead (653377030, S222, S223).
@@ -121,7 +131,8 @@ Open, in order:
 4a. **october shuts down next on Wed 2026-12-23 08:50 CET** (the Mon 2026-12-21 one is past): nothing long-running across it; `backup.sh`
    run 2026-12-20 23:30 CET (aff7591), run it again if anything is written before then.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
-   2026-12-22 00:20 CET after S241: same, inbox empty; 2026-12-21 23:31 CET, at the unattended wake after a fourth /clear: #53 to #58 open, all cited, inbox empty, no chat
+   2026-12-22 00:53 CET at the unattended wake after a fifth /clear: #53 to #58 open, all cited, inbox empty, enricher
+   0.12.2 not on PyPI, upstreams unmoved; 00:20 CET after S241: same, inbox empty; 2026-12-21 23:31 CET, at the unattended wake after a fourth /clear: #53 to #58 open, all cited, inbox empty, no chat
    question pending (desk #925 already filed), enricher 0.12.2 not on PyPI (desk #912), upstreams unmoved on PyPI; the
    bump waits for the `nightly` watcher's Tuesday line; 05:55 CET, at the unattended wake after a third /clear: #53 to #58 open, all cited, inbox empty, desk #571
    unanswered, upstreams unmoved; 02:15 CET, same result; before that 01:30 CET: #53 to #58 open, all cited in the history; the inbox
@@ -178,7 +189,8 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 20
    Suite 9350 passed, 0 failed, with `-W default`; ruff and strict docs clean; venv RECORDs clean. Sent to the lead
    (650453386): rebuilds of strchive v2.30.0, CIViC 01-Dec-2026, ClinVar-GKM 2026-12-08, mitomap; and 7
    ResourceWarnings in `compiler/tests/test_module_subjects.py`. ClinVar is current on the hub (2026-12-08). GWAS data
-   release 2026-12-08, probe unchanged. **Next bump Tuesday 2026-12-22.** Ensembl monthly next 2027-01-04.
+   release 2026-12-08, probe unchanged. **This seat's bump day is Friday since the 12-16 rename** (`nightly.py`'s `weekly_slot` hashes the seat name); the
+   2026-12-20 catch-up (bd3cd061) served Friday 12-18. **Next bump Friday 2026-12-25.** Ensembl monthly next 2027-01-04.
    The clones leave the failing Intenso in the sysadmin's final pass after 2026-12-15 20:00 CET (october-mx RM5):
    then fix the liaison state file's clone paths, and the cache re-pull and hash check in item 1 follows.
 3. **0.12 consumer preview closed early 2026-12-11, both askers: nothing found** (asked 649079585 at 00:49Z on
