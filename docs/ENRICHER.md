@@ -205,23 +205,25 @@ stale, one function does not. What to hold onto when wiring a new pass into it:
   wins — which is exactly what `literature` relies on when a module's citations change, and a stale
   finding no authored edit could clear is a defect this project has removed elsewhere. The
   counter-argument — that a reader may want to know today's run could not reach the source — is
-  answered rather than dismissed: that is a fact about the **run**, and this is a per-check document,
-  so it would need a run-level place, which is a different question and is not opened.
+  answered rather than dismissed: that is a fact about the **run**, and this is a per-check document.
+  Since 0.13 the caller can read that fact on the result (RM613 below).
 - **An empty run gives way to `nothing_to_check` (RM586, 0.12).** For every check,
   `merge_records` accepts that skip over a prior `ran` with zero subjects and zero findings.
   The skip establishes that nothing was in scope. A run that could not ask, for example
   because it was offline, leaves even that empty record in place.
-- **A host enriching over a `verification.json` it did not write keeps that document's record of
-  every check its own run skips (S227, RM613).** The two rules above protect an earlier answer while
-  the binding holds, and the binding is computable by anyone holding the authored files, so a
-  publisher's document passes as the host's own earlier run. The rewritten file then carries the
-  host's block-level `producer` over the publisher's record; the record's own `producer` is whatever
-  the publisher wrote, so it cannot tell the two apart. That is RM72 doing its job (an author's real
-  answer survives a host that skipped the check), so the host's need is to know which records were
-  carried: set the uploaded document aside, run `enrich()`, read the records it wrote (the run's
-  own), put the upload back and pass those records to `record_verification`. The result is the merge a
-  plain run writes, and every record not equal to one of the run's own came from the upload. What the
-  library should offer instead is RM613, a minor.
+- **A host can tell which records came from an upload (S227, RM613, 0.13).** When a host runs
+  `enrich()` over an uploaded `verification.json`, RM72 can keep the publisher's answer to a check
+  the host skipped. Anyone holding the authored files can compute the binding. The rewritten block
+  names the host as `producer`, and the publisher can put the same label on its own records.
+  Compare each **whole record** in the written document with
+  `EnrichmentResult.own_verification_records` (`list[VerificationRecord]`). A match is the run's own.
+  Every other record came from the upload, even if the host put a skip for that same check.
+  The list holds exactly what the run would have written with no earlier document, one record per
+  check it put, skips included, with witnesses settled and in document order. It is empty when
+  the run puts no records (`write=False`). A caller of `record_verification` can pass an empty list
+  as `own_records=` to receive the same records after a successful write.
+  On 0.12 a host sets the upload aside, runs `enrich()`, reads its records, restores the upload
+  and passes those records to `record_verification` to get the same merge.
 - **The merge carries the author's CLOSURE across, and only while the authored bytes stand still
   (RM73, 0.6).** `just-dna-compiler close` writes a `closure` block into the same document, so this
   pass — which rebuilds it rather than editing it — would have dropped a field it did not know about,

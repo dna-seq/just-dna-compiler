@@ -3948,7 +3948,13 @@ minor's interview.
 **Patch half, shipped with the answer to S227:** ENRICHER.md states that a host enriching over a document it did not
 write keeps that document's records of every check its run skips, and gives the first workaround above.
 
-**Residuals** none yet.
+**Built (2026-12-22, on the `0.13` branch).** Candidate 4. `EnrichmentResult.own_verification_records` holds
+the checks this run put, including skips, in document order. The writer settles their witnesses in the same
+pass as the records it publishes. Comparing whole records identifies what the merge kept from the upload.
+Both skip cases above are tested with the upload absent, binding and stale. The RM72 merge is unchanged.
+Candidate 3 stays parked under the condition above. A reader with the manifest alone still cannot tell.
+
+**Residuals** none.
 
 ## RM614 — the `gwas` pass refuses its other `strict` findings after it has committed the table and its licence row
 

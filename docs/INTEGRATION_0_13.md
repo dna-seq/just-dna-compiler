@@ -46,6 +46,13 @@ Each item of the row, as it merged into the `0.13` branch.
   already warned with these rsIDs and counted them in the CLI; 0.13 puts them on the result, as
   `FrequencyResult.unanswered` does for frequencies. It also appears in `dataclasses.asdict(result)`, so a consumer that
   serialises the result whole gains one key.
+- **RM613 (S227)** adds `EnrichmentResult.own_verification_records: list[VerificationRecord]`.
+  It also appears in `dataclasses.asdict(result)`. A host such as just-dna-registry compares each whole
+  record in the written `verification.json` with this list. An equal record is the host's own. Every
+  other record came from the upload, including an earlier answer where the list shows the host's skip.
+  The field defaults to an empty list. Direct callers of `record_verification` can supply an empty list
+  as `own_records=` and still receive the merged document as the return value. The merge and the
+  published format are unchanged.
 
 ### Planned surfaces a consumer calls
 
@@ -55,8 +62,6 @@ section when its item merges.
 - **RM616's minor half** (S229): every injected `client` gets a typed protocol, and a guard checks that no pass reads
   a private name off one. A stand-in client, such as just-module-creator's, must meet the protocol. The GWAS client
   also gets a public page counter.
-- **RM613** (S227): `EnrichmentResult` returns the verification records the run itself wrote, so that a host such as
-  just-dna-registry can tell them from an upload's records.
 - **RM610** (S224): a `plan_only` path for `enrich_expression`.
 - **RM611** (S225) and **RM615** (S228): the supplement drafter reports what it matched, refused and found differing.
   Each supplement group's kind (`drafted`, `stub`, `refused`, `dropped`, `note`) is recorded where the group is

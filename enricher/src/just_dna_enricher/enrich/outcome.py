@@ -6,6 +6,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from just_dna_format.keys import RowKey, cell_key, key_of, merge_key
+from just_dna_format.manifest import VerificationRecord
 from just_dna_format.resolution import RESOLUTION_FACT_FIELDS, ResolutionRow
 from just_dna_format.vrs import PRIMARY_CONTIG_LENGTHS, contig_length, split_vrs_ids
 
@@ -382,6 +383,10 @@ class EnrichmentResult:
     # failed inspection and a failed query can give `clin_sig_not_checked` the value
     # `unusable_snapshot`, but only the latter establishes that a snapshot is present.
     clinvar_inspection_error: str | None = None
+
+    # What this run alone would have written, including skips that kept an earlier answer
+    # in verification.json. Empty when the run put no records (write=False).
+    own_verification_records: list[VerificationRecord] = field(default_factory=list)
 
     @property
     def fully_resolved(self) -> bool:
