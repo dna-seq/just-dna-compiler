@@ -81,6 +81,8 @@ The first count covers pre-flight findings and the second covers only new sites 
 
 Each item of the row, as it merged into the `0.13` branch.
 
+<!-- no-integration: RM638: a test-only change (the strand test's stub narrowing); nothing a consumer calls moved -->
+
 - **RM544, slice 3.** Strict mypy covers all three packages. The following enricher hints describe
   the arguments the workspace passes and the records it reads.
   The compiler now exposes `placed_withdrawals`, `retracted_but_placed`, `restamp_for_build` and
