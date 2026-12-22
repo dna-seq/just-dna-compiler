@@ -24,6 +24,7 @@ every new closed member of `just-dna-format` and nothing else.
 
 | Closed vocabulary and field binding | New member |
 | --- | --- |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM593) | `haplotype_site_without_ref` |
 
 ### New members of sets that only the enricher holds
 
@@ -46,6 +47,11 @@ Each item of the row, as it merged into the `0.13` branch.
   already warned with these rsIDs and counted them in the CLI; 0.13 puts them on the result, as
   `FrequencyResult.unanswered` does for frequencies. It also appears in `dataclasses.asdict(result)`, so a consumer that
   serialises the result whole gains one key.
+- **RM593** adds `haplotype_site_without_ref` to `warnings_summary`. Upgrade `just-dna-format` before
+  reading a manifest that carries it. After positional fill, `validate` and `compile` warn once per
+  gene and reason when an omitted site has no reference base in the artifact. The line gives the
+  site total and the count of haplotypes omitting each example. Strict mode still compiles.
+  `PositionalFill.ref_gaps` records the reason by input row. The joinability phrase stays unchanged.
 
 ### Planned surfaces a consumer calls
 

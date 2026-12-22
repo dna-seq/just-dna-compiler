@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM593: the compiler names haplotype sites missing an implied reference base (a minor, for 0.13)
+
+A haplotype carries the reference at each site of its gene it omits. When the positional fill leaves
+`ref` empty there, `validate` and `compile` now warn once per gene and reason, even under `strict`.
+Each example gives the site and how many haplotypes need the missing base. That includes a site
+with both coordinates when several loci can host its allele. The new `haplotype_site_without_ref`
+code needs a 0.13 format reader. The fill and the parquet rows stay the same.
+
 ## 2026-12-22 — RM606's minor half: `GwasResult.unanswered` names the rsIDs whose pages timed out (a minor, for 0.13)
 
 0.12.1 kept the GWAS pass alive through a slow Catalog page and named the rsIDs it could not answer in a warning and

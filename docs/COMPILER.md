@@ -2334,7 +2334,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 - **binning tables** — `bin_tiling_inferred`, `bin_tiling_contradicted`, `bin_coverage_gap`,
   `bins_ungrounded`, `measure_field_fractional`, `measurement_spans_bins`, `deprecated_bin_modifier`
 - **PGx tables** — `star_allele_undefined`, `diplotype_definitions_identical`,
-  `diplotype_phase_ambiguous`
+  `diplotype_phase_ambiguous`, `haplotype_site_without_ref`
 - **studies and literature** — `variant_without_study`, `study_variant_orphan`, `duplicate_study_citation`,
   `p_value_encodings_disagree`, `study_effect_allele_not_at_locus`, `phenotype_class_unrecognized`,
   `population_without_ancestry`,
@@ -2432,6 +2432,20 @@ LOG_NOT_SHIPPED_PHRASE         = "does not ship with the module"
 PLACEMENTS_DISAGREE_PHRASE     = "two placement sets for this one rsID"   # resolution.py, RM374
 UNDECIDED_PHRASE               = "could not decide whether either is the same event"   # resolution.py, RM449
 ```
+
+**A missing haplotype reference (RM593, 0.13).** After positional fill, `validate` and `compile`
+warn once per gene and reason with `haplotype_site_without_ref`, even under `strict`. The text says
+“haplotypes that omit each site lack a reference base in the artifact”. A caller reading REF from
+a VCF has its own base. The line gives the total number of affected sites and up to three examples.
+For each, `(33 of 36)` means 33 distinct names out of 36 defined for that gene in `haplotypes.csv`
+omit the site. A site every haplotype lists needs no implied base and stays silent.
+
+`resolve_positional_rows` returns `PositionalFill.ref_gaps`, mapping zero-based input row indices
+to the reason the fill left `ref` empty. “No base on the resolution row”, “several hosting loci”
+and “spelling recorded as undecided” are separate groups. A confirmed respelling also leaves
+the base empty because it belongs to the other anchor. A missing usable row, no hosting locus
+and an identity conflict each have their own wording. A site is the compiled chromosome and
+position, with the rsID shown when available. An incomplete coordinate falls back to the rsID.
 
 **Missing or empty resolution table (RM590).** When resolution runs without an injected cache
 and a variant needs a position, `validate` and `compile` report `resolution_not_injected` once
