@@ -2500,7 +2500,13 @@ the format package. The compiler checks every row when recovering a table's mode
 `python -O`. All three packages ship `py.typed`. The format package's generated JSON schemas
 are byte-identical. Slice 3 (enricher) and the warnings-as-errors gate remain part of RM544.
 
-**Residuals** none yet.
+**Residuals** to file: expose the compiler's placed-withdrawal evidence and warning builder to the
+enricher, expose build restamping for already loaded rows, expose the ordered table kinds with their
+models for HLA checks, expose the format's resolved bin groups, expose the decoded release reader with
+its read-error handling, check the two empty group dictionaries separately in
+`test_group_requires_a_known_kind` (the chained comparison fails strict mypy), recheck the
+`draft_rows` import against the format floor at the cut, and investigate the async HTTPX
+network fence test's executor shutdown warning before enabling warnings as errors.
 
 ## RM545 — the key spellings RM543's sweep left: a DOI's case and a CURIE's form in `content_signature`, and a draft's pmid key
 
@@ -4972,6 +4978,11 @@ has no entry for rs1". It guards with `if site != ():` and then assigns `sites["
 against `()` does not narrow the union, so mypy still sees `tuple[()]` in the assigned value and the stub's value type
 is unverified. The repair narrows by shape before the assignment (`if site is not None and len(site) == 2`, or an
 explicit absence sentinel), with no change to what the test asserts. Found by RM615's build, which touched the test.
+
+**Built (2026-12-22, on the `0.13` branch).** `test_strand` now assigns only `None` or a pair of alleles
+to the stub. The empty tuple still leaves the key absent. The assertions are unchanged. RM638 leaves the plan.
+
+**Residuals** none.
 
 ## RM639 — `study_effect_units_disagree` is decided in the pre-flight, so a units disagreement that only the deprecated `ensembl_cache` fill exposes at compile is never warned
 

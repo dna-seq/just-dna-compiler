@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM638: the strand test distinguishes an absent site from an unreachable request (a minor, for 0.13)
+
+The supplement draft test checks the tuple length before giving the Ensembl stub a pair of
+alleles. The type checker can now verify the assignment. As before, `None` records an unreachable
+request and `()` leaves the site out of the stub.
+
 ## 2026-12-22 — RM544: the format package passes strict mypy (a minor, for 0.13)
 
 Slice 2 adds the format package to the same strict check as the compiler. The generated JSON
