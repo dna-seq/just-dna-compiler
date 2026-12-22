@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM613: a host can tell its own checks from an upload's answers (a minor, for 0.13)
+
+From S227 (just-dna-registry). When a host skips a check, `verification.json` can still carry the publisher's
+answer under the host's block-level `producer`. `EnrichmentResult.own_verification_records` holds what the run
+would have written on its own, including that skip. The host can now compare whole records after one run.
+Every record in the written document absent from the list came from the upload. The merge still preserves
+an author's earlier answers under RM72, and the document and compiled manifest keep their existing shape.
+
 ## 2026-12-22 — RM606's minor half: `GwasResult.unanswered` names the rsIDs whose pages timed out (a minor, for 0.13)
 
 0.12.1 kept the GWAS pass alive through a slow Catalog page and named the rsIDs it could not answer in a warning and
