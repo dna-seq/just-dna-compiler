@@ -28,7 +28,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   CLASS=minor RELEASE=0.13 BRANCH=0.13 PARALLEL=2 ROADMAP=docs/ROADMAP.md DATE=$(date -u +%F)`, `run WT WT/data/interim/brief.md OUT`.
   - **On `origin/0.13`**: main (939e7d04) plus RM606's minor half, `GwasResult.unanswered` (5a02c6b2, accepted, pushed).
   - **RM613 COMMITTED** (f02a9164 on `build/rm613`; reviewed: `own_verification_records` filled through an out-param of
-    `record_verification`, `resolve_witnesses` is 1:1 so the slice holds, RM72 unchanged). Accept after RM630, 0.13 merged in, then land into `.worktrees/` 0.13 target.
+    `record_verification`, `resolve_witnesses` is 1:1 so the slice holds, RM72 unchanged). Accept after RM630, 0.13 merged in, then land with TARGET_WT `.worktrees/013` (holds `0.13`).
   - **RM616 minor half**: run 1 built it (uncommitted in `.worktrees/rm616-013`; guard red on `ld_pairs.py:426`,
     `expression.py:375`). Continuation with those files in scope **Codex building since ~06:08 UTC**: item
     `/tmp/claude-1000/s/751919239152/scratchpad/rm616-cont-item.md`, out `.../751919239152/scratchpad/rm616-cont-out`. Run 1 reviewed: fine.
