@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 07:14 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 07:15 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -18,8 +18,8 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   move to 0.12.3 (format too: its release record gained the entry, as at every compiler release since 0.8). Sweep
   vs compiler 0.12.1: measured zero, gate green (`data/interim/sweep-0.12.3/`). DERIVATION_RECORDS["0.12.3"] =
   resolution.csv (RM631). Coverage 89/89. Targeted release tests: 149 passed, 2 red = the gates-line marker only.
-  Left: acceptance NEXT, the moment RM613's finishes (`codex-build.sh accept .worktrees/0123-cut`; it holds no brief,
-  so the touched-files check does not run), then fill the gates line (CHANGELOG `v0.12.3` entry, the one
+  Acceptance RUNNING since 07:16 UTC (`.worktrees/0123-cut/data/interim/accept.out`; no brief, so no touched-files
+  check; expect exactly the two marker reds). Then fill the gates line (CHANGELOG `v0.12.3` entry, the one
   `cut-release: fill` left: suite counts, ruff, key type gate, docs build, sweep gate; CI and lane gates at the merge), then merge into main, dists + `publish.sh gates` at the merge, CI, publish (D3), tag,
   release, docs marked published, announce, then merge `correspondence/duckdb-2-lock`.
 - **0.13 building** (the pm: 0.13 may start, RM544 typing last; 17 items in ROADMAP_0_13's row). Two Codex builds at a
@@ -27,7 +27,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   CLASS=minor RELEASE=0.13 BRANCH=0.13 PARALLEL=2 ROADMAP=docs/ROADMAP.md DATE=$(date -u +%F)`, `run WT WT/data/interim/brief.md OUT`.
   - **On `origin/0.13`**: RM606's minor half (5a02c6b2) and main up to 9ef95f4e (merged 9a2f418a, pushed 07:13 UTC: every 0.12.3 patch, so RM611+RM615 are unblocked). The 0.12.3 cut itself merges in after it lands on main.
   - **RM613 COMMITTED** (f02a9164 on `build/rm613`; reviewed: `own_verification_records` filled through an out-param of
-    `record_verification`, `resolve_witnesses` is 1:1 so the slice holds, RM72 unchanged). **ACCEPTANCE RUNNING since 07:00 UTC** (`.worktrees/rm613/data/interim/accept.out`; 0.13 contained). Green -> land with TARGET_WT `.worktrees/013` (holds `0.13`).
+    `record_verification`, `resolve_witnesses` is 1:1 so the slice holds, RM72 unchanged). **ACCEPTANCE GREEN 07:15 UTC** (suite, lint, format, keytypes, docs; every touched file named). LAND IT NEXT: `.claude/land-build.sh`, TARGET_WT `.worktrees/013` (holds `0.13`, now 9a2f418a); fill its INTEGRATION_0_13 section.
   - **RM616 minor half COMMITTED** (3b0ab455 on `build/rm616-013`, pushed; reviewed: GwasClient protocol +
     `page_requests`, LD reads public `endpoint`/`release()`, `AtlasClient.iter_interval` public, guard exemption-free).
     Accept after RM613, 0.13 merged in, land with TARGET_WT `.worktrees/013`.
@@ -42,10 +42,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM593 COMMITTED** (8a62a6ba on `build/rm593`, pushed; reviewed: `PositionalFill.ref_gaps` per row with reason,
     `haplotype_site_without_ref` per gene and reason, once; touched tests 62 passed). **Its two residuals are written in
     the entry as `to file`: file them as RMs (`.claude/file-item.py`) when it lands.** Accept in turn.
-  - **RM601 Codex building since 06:54 UTC (still running 07:14), based on `build/rm593`** (same files): `.worktrees/rm601`, out
-    `/tmp/claude-1000/s/481508628402/scratchpad/rm601-out`. When it exits: commit on `build/rm601` and push at once
-    (the disk), then review. Land it after RM593.
-  - **Acceptance queue, in order:** RM613 (running) -> the 0.12.3 cut -> RM616 -> RM612 -> RM610 -> RM593 -> RM604 -> RM601.
+  - **RM601 BUILT, COMMITTED UNREVIEWED** (4db3ea21 on `build/rm601`, pushed; on `build/rm593`): coordinate-only
+    haplotype ALTs, symbolic deletions keep null VRS ids, a new warning code in `vocab.py`. Review the diff next; report
+    `/tmp/claude-1000/s/481508628402/scratchpad/rm601-out/codex-build.txt`. Its residual is `to file` in the entry. Land after RM593.
+  - **Acceptance queue, in order:** the 0.12.3 cut (running) -> RM616 -> RM612 -> RM610 -> RM593 -> RM604 -> RM601.
   - **Order after them**: then RM611+RM615 (after RM626/627 are in 0.13: same file), RM605 (after RM593: both add a warning code), RM601, RM604, RM545 p1, RM624, RM560-562 minor halves, RM544 last. Item files are
     to write (only RM610/613/616 had them). Each lands with its INTEGRATION_0_13 built section (D25 preview when the row is done).
 - **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
