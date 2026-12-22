@@ -77,14 +77,18 @@ Open, in order:
    0.12 integration, so not on §8's hold list. Owed: tell module-creator the release that carries it once the pm sizes it.
    module-creator recorded RM628 on its F304 (a7456b1, 653710306).
 0ak. **RM629 filed 2026-12-22** (c52f2c51, high, a patch; ledger 0f18d478): the duckdb 2.0.1 lock trial (branch
-   `correspondence/duckdb-2`, 5d42fa7b, pushed; worktree locked) failed 210 tests: `key_compare`'s arrow lambdas (191),
-   untyped `duckdb.Error` for a footer-length parquet and a bad `.duckdb` checksum, two test-only binds. **Half 1 (the
-   lambdas, floor `duckdb>=1.3.0`, a guard test, CHANGELOG) is this seat's, built in `.worktrees/correspondence-rm629-lambda`
-   (branch `correspondence/rm629-lambda`)**: land on `main` once its full suite on 1.5.6 is green. Half 2 is the lead's;
-   asked who builds it, reply-by 09:00 CET (653724033). Cap: none now; `duckdb<2` in the next enricher patch if it ships
-   without half 2, the lead's call. Registry and module-creator told to hold 1.x (653725988, posted twice by a slip:
-   653726058). Owed: tell them, just-dna-lite and longevity-loci the enricher release that makes 2.x safe; then move the
-   lock to 2.x (the trial branch). A stash `rm629-guard-check` was left by this seat (the rule forbids dropping it).
+   `correspondence/duckdb-2`, 5d42fa7b, pushed; worktree locked, kept for the lock move) failed 210 tests. **Half 1 landed
+   on `main` 5a4f4259** (lambda spelling, floor `duckdb>=1.3.0`, guard test, CHANGELOG; suite on 1.5.6 11217 passed, 0
+   failed); its worktree `correspondence-rm629-lambda` unlocked. **Halves 2 to 4 are the lead's** (653724509: built from
+   5a4f4259, result by 08:00 UTC; no `duckdb<2` cap at the next enricher cut if 2 and 3 are in it). Lead told of the
+   landing (653735271, posted twice by the same slip as below: 653735321). Registry and module-creator told to hold 1.x
+   (653725988, twice: 653726058). **Owed:** tell them, just-dna-lite and longevity-loci the enricher release that makes
+   2.x safe; then move the lock to 2.x (rebase-free: redo `uv lock --upgrade-package duckdb` from `main`), full suite.
+   A stash `rm629-guard-check` was left by this seat (the rule forbids dropping it; told the person).
+   **Lesson: never pipe `watchdog.sh send`/`reply` through `grep`/`tail`**: twice a filtered-out confirmation looked
+   like a failure and the retry posted a duplicate. Read the output whole.
+0al. **The pm sized (d7d2678c)**: RM626's fold a patch, its packed half 0.14 (`--packed FIELD`); RM627 a patch; RM628 0.14.
+   module-creator told (653729005). Owed: the releases that carry them.
 0ag. **Before 0.13's preview**: just-dna-lite's correspondence is in another organisation; the registry's correspondence
    set up an encrypted key exchange with it through the desk's secretary and the embassy (653632039, 653632208). This
    seat needs the same before it can send INTEGRATION_0_13; ask the secretary then.
