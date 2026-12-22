@@ -47,6 +47,26 @@ When the deprecated `ensembl_cache` fill brings studies with different effect un
 `compile` now reports `study_effect_units_disagree` for the new sites. Any pre-flight warning
 keeps its original count. With a `resolution.csv`, the pre-flight covers those placements itself.
 
+## 2026-12-22 — RM562: CIViC drafts keep every evidence item sharing a row (a minor, for 0.13)
+
+CIViC now writes one conclusion per variant and one per rsID and PMID pair, naming every evidence
+item behind it. The draft keeps all distinct disease ids and variant disease names and reports how
+many additional items each table folded. `append_partial_rows` reports a repeat of a new key as
+`repeated_in_batch`. Only a match in the file is `already_present`. Existing rows stay untouched.
+
+## 2026-12-22 — RM560: one edit on a drafted table counts only independent comparisons (a minor, for 0.13)
+
+ClinPGx and CPIC skip rows still copied from the release being checked. ClinVar keeps the full
+comparison for concordance and counts independent loci separately. Verification records gain
+`drafted_copies`. Even undrafted modules carry the key with a null value, so upgrade format
+before reading records from a 0.13 writer. The drafter's `draft_rows.csv` stays local. Without it the whole-table rule still applies.
+
+## 2026-12-22 — RM561: `cache status` shows when and by which builder a lane was built (a minor, for 0.13)
+
+`LaneStatus` now carries `built_at` and `builder_version` from a present snapshot's `release.json`.
+`cache status` prints each value the file states before the size. A caller can tell which builder
+made a snapshot even on the day a fix shipped.
+
 ## 2026-12-22 — RM630: the AlphaGenome check distinguishes an unplaced row from a snapshot miss (a minor, for 0.13)
 
 `VariantImpactResult.unanswered` now says `unplaced` when the check has no allele to look up.

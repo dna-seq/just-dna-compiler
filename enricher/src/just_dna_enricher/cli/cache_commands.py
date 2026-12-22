@@ -213,7 +213,7 @@ def _pairs(values: list[str], flag: str, *, must_exist: bool = False) -> dict[st
 
 @cache_app.command("status")
 def cache_status_() -> None:
-    """Say which snapshots are present, where, and which release each holds.
+    """Say which snapshots are present, where, which release each holds and when and by what version it was built.
 
     Reads only: nothing is downloaded, so this is safe on a machine with no network and it is the first
     thing to run when a pass reports that a source was skipped.
@@ -271,8 +271,11 @@ def cache_status_() -> None:
                 fg=typer.colors.YELLOW,
             )
             continue
+        built = f"  built {status.built_at}" if status.built_at else ""
+        builder = f"  builder {status.builder_version}" if status.builder_version else ""
         typer.secho(
-            f"  {lane.name:13} present  {status.path}  {label}  {size}{publish_note}", fg=typer.colors.GREEN
+            f"  {lane.name:13} present  {status.path}  {label}{built}{builder}  {size}{publish_note}",
+            fg=typer.colors.GREEN,
         )
 
 

@@ -20,11 +20,14 @@ gains a section, "What changed since the preview".
 ### Old-reader breaks
 
 The table is checked against the closed vocabularies of 0.12.0 by `schema/tests/test_old_reader_breaks.py`, so it lists
-every new closed member of `just-dna-format` and nothing else.
+every new closed member of `just-dna-format`. The field row also identifies a strict reader break.
 
-| Closed vocabulary and field binding | New member |
+| Closed vocabulary or model | New member or field |
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM593) | `haplotype_site_without_ref` |
+| Compiler `RowOutcome.status` (RM562) | `repeated_in_batch` for a valid partial repeating a key first accepted in this batch. Consumers branching on `already_present` should count file matches and batch repeats separately. |
+| `VerificationRecord` (RM560, `extra="forbid"`) | Optional `drafted_copies` appears even when null. A 0.12 reader refuses every verification record a 0.13 enricher writes, on drafted and undrafted modules alike. Upgrade format first. |
+
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM601) | `symbolic_deletion_spellable` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM605) | `study_effect_units_disagree` |
 
@@ -40,6 +43,13 @@ A program that branches on one of these meets a value it did not know. No manife
 ### Corrected derivations
 
 A re-derive or a re-run writes another value where 0.12 wrote one we no longer stand behind (Principle 3).
+
+**RM562.** A fresh CIViC draft from the same records can differ from a pre-0.13 draft. Each
+variant and each rsID–PMID pair now carries all its evidence in `conclusion` and all distinct
+DOID CURIEs in `trait_efo_id`. The variant's `phenotype` keeps all distinct diseases. Even a
+single-item study now names its rating, variant id and release. Existing modules stay untouched.
+To recover missing evidence, draft into empty tables and review the differences against the
+authored rows. Re-drafting in place leaves matched rows as they are.
 
 - **RM545 part 1.** Recomputing `content_signature` changes the result for a module with an authored
   DOI or ontology CURIE cell that differs from its key form. The hash uses the bare lower-case DOI
@@ -70,6 +80,22 @@ The first count covers pre-flight findings and the second covers only new sites 
 ### Built surfaces a consumer calls
 
 Each item of the row, as it merged into the `0.13` branch.
+
+- **RM562** adds `DraftReport.repeated_in_batch` and `RowOutcome.covered`. ClinVar and PubMind
+  results total `repeated_in_batch` separately. `CivicDraftResult` adds two defaulted counts,
+  `folded_variants` and `folded_studies`, for additional evidence items sharing each table's keys.
+
+- **RM560** adds the local `draft_rows.csv` (`DraftRow`) to drafting. It stays outside the artifact
+  and does not travel on publish or reverse. When row provenance applies, `drafted_copies` counts
+  claim rows excluded from the independent comparison, CPIC only for the combined PGx check.
+  ClinVar still supplies calls for all compared loci to concordance. A null count leaves the
+  verification signature unchanged and serializes as `"drafted_copies": null`.
+
+- **RM561, repair 3** adds `built_at` and `builder_version` to `just_dna_enricher.caches.LaneStatus`.
+  Both are trailing `str | None` fields with a default of `None`. Existing constructors still work.
+  Consumers that serialise the whole dataclass gain two keys. For a present lane, `lane_status()`
+  returns each value as written in `release.json`, or `None` for an unstated value. Both are `None`
+  if the file is missing, `release_unreadable` is true or the lane is in any other state.
 
 - **RM606's minor half: `GwasResult.unanswered: list[str]`** (a new field with a default on a dataclass, so code
   that builds or reads a `GwasResult` keeps working). It lists the rsIDs whose GWAS Catalog pages still timed out after

@@ -83,6 +83,7 @@ VERIFICATION_FACT_FIELDS: tuple[str, ...] = (
     "checked_source",
     "witness_source",
     "undecided",
+    "drafted_copies",
 )
 
 #: Leading zero bits the proof-of-work must meet.

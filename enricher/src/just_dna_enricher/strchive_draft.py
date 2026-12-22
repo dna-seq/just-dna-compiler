@@ -275,9 +275,7 @@ def draft_repeat_loci(
     # earlier run and recognised as `already_present`. A `--gene` filter that matched nothing, or a
     # catalogue whose every locus was withheld, leaves the module untouched, and a licence row saying
     # "this module uses STRchive" would then be a claim about a module that does not.
-    covered = result.report is not None and any(
-        outcome.status in {"added", "already_present"} for outcome in result.report.outcomes
-    )
+    covered = result.report is not None and any(outcome.covered for outcome in result.report.outcomes)
     if not dry_run:
         # The covered-predicate stays here because it is this provider's own reading of "contributed
         # something"; what the scaffold owns is what follows from it, which is where the halves used

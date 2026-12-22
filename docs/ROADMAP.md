@@ -2743,6 +2743,16 @@ paying for the lookup the skip exists to avoid, with `subjects == findings` by c
 skipped as copies, and an untouched module still skips as a tautology. A test drafts, moves one cell, and reads both
 counts off the record, offline.
 
+**Built (2026-12-22, on the `0.13` branch).** Repair 1 records projected rows by source and
+release in a local `draft_rows.csv`. ClinPGx and CPIC skip copies. ClinVar keeps its complete
+comparison for concordance and counts independent loci separately. Both concordance legs use
+row provenance for their skip. The optional `drafted_copies` counts rows and leaves a whole-leg
+skip unchanged. No authored column or compiler input was added. A moved legacy table keeps the
+whole-table fallback on that draft, and a seed cannot recover edits hidden by an earlier restamp.
+
+**Residuals** none. A kill after the table's rename and before the record's leaves new rows unrecorded, so
+they are compared: the safe direction for this record, chosen by design and stated in `_record_rows`.
+
 ## RM561 — the MITOMAP-miss drafter tells an author to rebuild a lane "if yours predates 2026-09-27", and no surface states when theirs was built
 
 **Severity** low · **Status** open — **a minor, 0.13, decided** for its minor half (proposed by triage 2026-12-15, from S206; sized by the pm 2026-12-15, below)
@@ -2782,6 +2792,16 @@ open for 0.13.
 **Done when** the note, drafted from `mitomap_miss.pre-0.7.3`, says that lane was built before the fix by 0.7.2, and
 from the current lane says nothing to rebuild. A test reads both from recorded `release.json` payloads.
 
+**Built (2026-12-22, on the `0.13` branch).** Repair 3 adds `built_at` and `builder_version`
+to `LaneStatus`. For a present lane both are read from `release.json` by the public
+`read_release`, and both are `None` when the record cannot be read whole. The build first read the
+label and the build fields in one pass by importing two private helpers of `just_dna_format.snapshot`
+and restating three lanes' label rules beside them; the lead replaced that with the plain reader
+(a second read of a small file, against a label rule stated twice). `cache status` prints the stated values before the size. The two recorded MITOMAP
+increments show their respective builders, 0.7.2 and 0.10.0. Release labels and builders are unchanged.
+
+**Residuals** none.
+
 ## RM562 — `append_partial_rows` reports a batch's own repeated key as `already_present` and drops its cells unread
 
 **Severity** medium · **Status** open — **a minor, 0.13, decided** for its minor half (proposed by triage 2026-12-15, from S207; sized by the pm 2026-12-15, below)
@@ -2817,6 +2837,15 @@ BRCA1 2,852, HFE 13 candidates, none repeated), because S41 repaired its identit
 
 **Done when** a CIViC VHL draft into an empty spec reports no `already_present`, and none of the 218 evidence items is
 dropped unseen. A test drafts it offline and reads the counts.
+
+**Built (2026-12-22, on the `0.13` branch).** Repairs 2 and 3 separate a partial batch's own repeats from
+keys already in the file and fold CIViC evidence before appending. Each variant and each rsID–PMID pair
+keeps every eligible item in its conclusion and every distinct DOID. Variants retain all disease names.
+The two fold counts measure additional items. The offline November VHL draft preserved all 218 variant
+and 11 study repeats, with neither kind of match on the first lap. Partial matches still compare no
+other cells, existing rows stay untouched and the separate full-row appender is unchanged.
+
+**Residuals**: none.
 
 ## RM566 — `enrich_expression` fetches and holds a whole interval before it tests the row cap, so a run it will refuse costs the full query
 

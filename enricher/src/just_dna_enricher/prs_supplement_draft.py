@@ -589,7 +589,7 @@ def draft_model_terms(
         return result
     report = append_partial_rows(spec_dir, _PROVIDER.table, partials, dry_run=dry_run, before_commit=commit)
     # Moving a matched row to differs changes the report only. It still counts toward coverage.
-    covered = bool(report.added or report.already_present)
+    covered = any(outcome.covered for outcome in report.outcomes)
     _report_differences(report, partials)
     result.report = report
     result.added = len(report.added)

@@ -82,7 +82,12 @@ from just_dna_enricher.clinvar_draft import (
     _state_stub_warnings,
     sole_expressible_genotype,
 )
-from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
+from just_dna_enricher.drafting import (
+    DRAFT_PROVIDERS,
+    _before_draft,
+    licence_commit,
+    record_draft_provenance,
+)
 from just_dna_enricher.enrich import source_build_mismatch
 from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
@@ -169,6 +174,11 @@ class PubMindDraftResult:
     @property
     def already_present(self) -> int:
         return sum(len(r.already_present) for r in self.reports)
+
+    @property
+    def repeated_in_batch(self) -> int:
+        """Partials repeating a key first accepted in this batch, across all reports."""
+        return sum(len(r.repeated_in_batch) for r in self.reports)
 
     @property
     def invalid(self) -> int:
@@ -612,6 +622,7 @@ def draft_gene_panel_from_pubmind(
     # row lands inside the table's commit, so the row's contents precede the write. The warning for a
     # snapshot that cannot state its release stays below.
     dataset = pubmind_dataset_label(reference)
+    before = _before_draft(spec_dir, _PROVIDER, error=PubMindDraftError)
     commit_licence = licence_commit(
         sources=[PUBMIND_SOURCE],
         spec_dir=spec_dir,
@@ -692,6 +703,7 @@ def draft_gene_panel_from_pubmind(
         result.warnings.extend(
             record_draft_provenance(
                 provider=_PROVIDER,
+                before=before,
                 sources=[PUBMIND_SOURCE],
                 spec_dir=spec_dir,
                 dataset=dataset,

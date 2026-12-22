@@ -203,7 +203,7 @@ def test_a_partial_row_is_not_re_added_once_the_human_fills_the_stub(tmp_path: P
 
 def test_a_duplicate_inside_one_batch_is_caught(tmp_path: Path) -> None:
     report = append_partial_rows(tmp_path, "variants.csv", [_partial("rs1801133"), _partial("rs1801133")])
-    assert len(report.added) == 1 and len(report.already_present) == 1
+    assert len(report.added) == 1 and len(report.repeated_in_batch) == 1 and not report.already_present
 
 
 def test_bad_published_cells_are_reported_not_written(tmp_path: Path) -> None:

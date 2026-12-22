@@ -49,7 +49,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import duckdb
-from just_dna_format.snapshot import RELEASE_FILENAME, release_is_unreadable
+from just_dna_format.snapshot import RELEASE_FILENAME, read_release, release_is_unreadable
 from just_dna_format.snapshot import release_label as snapshot_release_label
 
 from just_dna_enricher import (
@@ -1762,6 +1762,9 @@ class LaneStatus:
     #: The file-specific payload failure at an occupied location, if the resolver reports one.
     occupied_reason: str | None = None
     unreadable_reason: str | None = None
+    #: As written in release.json, only for a present lane with readable provenance (RM561).
+    built_at: str | None = None
+    builder_version: str | None = None
 
 
 def snapshot_bytes(path: Path) -> int:
@@ -1893,7 +1896,9 @@ def _staleness(
         reason = status.lane.stale_reason(status.path, parents)
     except OSError as exc:
         return _unreadable_status(status.lane, status.looked_in, exc)
-    return status if reason is None else dataclasses.replace(status, state="stale", stale=reason)
+    if reason is None:
+        return status
+    return dataclasses.replace(status, state="stale", stale=reason, built_at=None, builder_version=None)
 
 
 def _parent_path(
@@ -2009,7 +2014,20 @@ def _lane_verdict(lane: CacheLane, path: Path | None, looked_in: Path) -> LaneSt
         readable_file(path / RELEASE_FILENAME)
         release = lane.release_label(path)
         unreadable = release is None and release_is_unreadable(path)
-        return LaneStatus(lane, "present", looked_in, path, release, unreadable, snapshot_bytes(path))
+        # A record that cannot be read whole states nothing (RM561 repair 3). Otherwise the build
+        # fields come from the public reader, which keeps every key it can read.
+        build = None if unreadable else read_release(path)
+        return LaneStatus(
+            lane,
+            "present",
+            looked_in,
+            path=path,
+            release=release,
+            release_unreadable=unreadable,
+            size_bytes=snapshot_bytes(path),
+            built_at=(build.built_at or None) if build is not None else None,
+            builder_version=(build.builder_version or None) if build is not None else None,
+        )
     if occupied(looked_in):
         reason = lane.occupied_reason(looked_in) if lane.occupied_reason is not None else None
         return LaneStatus(lane, "occupied", looked_in, occupied_reason=reason)
