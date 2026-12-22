@@ -5307,6 +5307,10 @@ row's `dataset` (`ensembl_116`) and the `(ensembl, ld_pair)` licence row's. That
 the table's write, and only on a run where Ensembl answered: a run that wrote withholds alone consulted no
 source.
 
+With the answer store enabled, `enrich_ld_pairs` and `LdClient.pairwise` share one observation
+per endpoint per run (RM616). The pass uses the public `LdClient.endpoint` and `LdClient.release()`.
+If the release is unknown, the pair is queried live, stays unlabelled and bypasses the store.
+
 **The client contract.** 5xx (EBI serves its 500 as an HTML page), 429 and transport errors are retried,
 then raised as `LdUnavailable`: could-not-ask, cleared by a re-run. Everything a re-run would repeat is
 the parent `LdError`: a 404 or other 4xx (a moved path, a wrong species), a 400 that is not JSON or names
@@ -8235,11 +8239,25 @@ the could-not-ask `GwasError` as before. No unit test pins the number; the opt-i
 read at the default timeout. Other reads keep 30 seconds. A nondefault `timeout` still applies to
 every request. A retry asks for the same page, preserving its offset.
 
-**What `GwasResult.requests_made` counts (RM616).** With `GwasCatalogClient` it counts every
-association-page attempt, including retries, size refusals and pages of an incomplete answer.
-With a stand-in client it counts the pages `association_pages` returned plus the increase in
-`size_refusals` during the run, as in 0.12.0. A timed-out attempt is invisible on that basis.
-Both counts include one request per study ancestry link the cache missed.
+**Injecting a client (RM616, 0.13).** `enrich_gwas(client=...)` accepts the `GwasClient` protocol
+in `just_dna_enricher.gwas`. A stand-in needs six public members and can supply a seventh, the
+read-only `page_requests` counter. It need not inherit from `GwasCatalogClient`.
+
+- `GwasClient.release()` returns the release label or `None` when unknown.
+- `GwasClient.association_pages(rsid)` returns a list of pages of association records. An empty
+  answer is `[[]]`. A failed request raises `GwasError`.
+- `GwasClient.study_ancestries_url(accession)` builds the study link. `GwasClient.follow(url)`
+  reads it, returning an empty mapping for an absent record.
+- `GwasClient.size_refusals` counts first requests refused for their size and tried again without it.
+- `GwasClient.close()` releases the transport. The caller closes an injected client.
+
+**What `GwasResult.requests_made` counts (RM616).** `GwasCatalogClient.page_requests` is a read-only
+integer counting association-page attempts over the client's lifetime, including retries, size
+refusals and pages of an incomplete answer. Release reads and study follows are separate. For any
+client with this counter the pass takes its increase during the run. Without it the pass counts
+the pages `association_pages` returned plus the increase in `size_refusals`, as in 0.12.2.
+A timed-out attempt is invisible on that basis. Both counts add one request per study ancestry
+link the cache missed.
 
 If the read still times out after retries, `enrich_gwas` warns with the number of affected rsIDs
 and up to five examples, and lists those rsIDs in `GwasResult.unanswered` (since 0.13; the shape of
@@ -8795,9 +8813,16 @@ the same as a lane being built. A fourth is upstream's: the server returns a `ne
 the one interval width that divides evenly — `score_interval` follows the token but also stops once the
 requested interval is covered.
 
-**`score_interval` holds the whole answer; `enrich_expression` does not** (RM566). The pass reads the interval a page at
-a time, keeps only the rows that pass `--min-score` and are not already recorded, and refuses at the page that takes
-the table over `--max-rows`, so a run over the cap no longer pays for the rest of the gene. A caller stops a query
+**Reading an interval one page at a time (RM566, RM616).** Since 0.13, `AtlasClient.iter_interval`
+takes the same `chrom`, `start`, `end` and keyword arguments (`scorers`, `gene_names`, `field_mask`)
+as `AtlasClient.score_interval`. It yields one tuple of `IntervalScore` values per page in service
+order. Each advance requests the next page, so breaking out of the loop saves the remaining requests.
+`score_interval` collects the same scores in one tuple and holds the whole answer in memory.
+
+`enrich_expression` uses `iter_interval` when available and treats an injected client's
+`score_interval` result as one page otherwise. The pass keeps only the rows that pass `--min-score`
+and are not already recorded, and refuses at the page that takes the table over `--max-rows`.
+With a paged client a run over the cap no longer pays for the rest of the gene. A caller stops a query
 between pages through the gate: `connect(api_key, gate=...)` waits on it before every attempt, and an exception raised
 from its `wait()` is neither retried nor translated.
 
