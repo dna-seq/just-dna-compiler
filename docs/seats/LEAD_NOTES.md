@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:53 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:47 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -30,7 +30,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM616 minor half COMMITTED** (3b0ab455 on `build/rm616-013`, pushed; reviewed: GwasClient protocol +
     `page_requests`, LD reads public `endpoint`/`release()`, `AtlasClient.iter_interval` public, guard exemption-free).
     Accept after RM613, 0.13 merged in, land with TARGET_WT `.worktrees/013`.
-  - **RM612 minor half Codex building since 06:34 UTC**: `.worktrees/rm612-013`, out `/tmp/claude-1000/s/410268380995/scratchpad/rm612-out`.
+  - **RM612 minor half COMMITTED** (8dab55df on `build/rm612-013`, pushed; reviewed: `caches.verify_lanes` + frozen
+    `LaneVerification`, the CLI calls it alone; I replaced a CLI `assert`; touched tests 99 passed). Accept in turn.
+  - **RM604 Codex building since 06:44 UTC**: `.worktrees/rm604`, item `/tmp/claude-1000/s/481508628402/scratchpad/rm604-item.md`,
+    out `.../481508628402/scratchpad/rm604-out`. RM601's item is written beside it (`rm601-item.md`); it starts after RM593 lands.
   - **RM610 COMMITTED** (51f4815f on `build/rm610`, pushed; reviewed: `plan_only` stops before the first page, gates run in order, offline honoured; I replaced a CLI `assert`). Accept in turn.
   - **RM593 Codex building (run 2, allowlist widened to `compiler/positional.py`, the nested `table_checks.py`,
     `docs/SCHEMAS.md`) since 06:52 UTC**: `.worktrees/rm593`, item `/tmp/claude-1000/s/410268380995/scratchpad/rm593-item.md`,
