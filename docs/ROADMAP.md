@@ -4466,9 +4466,9 @@ The compiler, upgrade rules, existing modules and reference drafts are unchanged
 draft preserves both signatures through reverse and recompile. A re-draft over an older header
 reports `already_present` and leaves the file intact.
 
-**Residuals** to file: reconcile PubMind's four folded calls with `upgraded()` deriving a ClinVar
-flag from `clin_sig` alone. Review MITOMAP's existing use of those same flags for alleles absent
-from the ClinVar snapshot.
+**Residuals** RM640 (PubMind's four folded calls stay `needs_upgrade`, because `upgraded()` derives
+a ClinVar flag from `clin_sig` alone) and RM641 (MITOMAP folds those same flags for alleles absent
+from the ClinVar snapshot).
 
 ## RM625 — the CPIC drafter writes only star, `Reference` and HGVS names, so a gene named otherwise (G6PD, CFTR) drafts nothing, and the skip says "legacy or alias names" of names that are neither
 
