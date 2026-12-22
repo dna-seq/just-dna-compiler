@@ -60,7 +60,9 @@ and S244. Format moves only because the release record it carries gained this re
 - **Known issues:** none new; INTEGRATION_0_12 § 4 stands, with RM617 marked fixed.
 - **Residuals:** RM632 (from RM627); RM626's minor half (`--packed FIELD`) stays open for 0.14; the correspondence
   seat's duckdb 2.0.1 lock merges after this publish, so CI keeps exercising 1.5.6 until then.
-- **Gates at the cut:** <!-- cut-release: fill -->
+- **Gates at the cut:** the full suite on 82e0083f (11261 passed, 156 skipped, 1 xfailed; two red: the unfilled gates
+  line, read by two tests, fixed in the next commit and their tests rerun green); ruff, the key type gate and the
+  strict docs build green; the release sweep's gate covers the measurement.
 
 ## 2026-12-22 — RM630: the AlphaGenome check looks up rsID-only variants (a patch, for 0.12.3)
 
