@@ -10,7 +10,7 @@ correspondence seat rather than writing in this file. What pip installs is built
 
 - **Read mark: `2.0.1`** (2026-11-20): duckdb-python's notes for `v1.5.6` (a pointer to the engine's),
   `v2.0.0` and `v2.0.1`, and the engine's changelogs for `v1.5.6`, `v2.0.0` and `v2.0.1`, read entry by entry.
-- **Installed:** `1.5.6` (`uv.lock`, the 2026-11-17 bump, 830962e9; held on 1.x until RM344 lands, though `--upgrade` picks 2.0.1; held again at the 2026-12-08 bump with `uv lock --upgrade-package 'duckdb==1.5.6'` after `--upgrade`, RM344 still open). Pin: `duckdb>=1.1.0` in `enricher/pyproject.toml` (core). **No upper
+- **Installed:** `1.5.6` (`uv.lock`, the 2026-11-17 bump, 830962e9; held on 1.x until RM344 lands, though `--upgrade` picks 2.0.1; held again at the 2026-12-08 bump with `uv lock --upgrade-package 'duckdb==1.5.6'` after `--upgrade`, RM344 still open; RM344 shipped, but held on 1.5.6 from 2026-12-22 until RM629's second half, the trial below). Pin: `duckdb>=1.1.0` in `enricher/pyproject.toml` (core), `>=1.3.0` once RM629's first half lands. **No upper
   bound.**
 
 ## What we use of it
@@ -58,6 +58,28 @@ and it belongs to the lead. Sent to the lead 2026-11-03.
 
 **Lock schedule (the liaison's, 2026-11-04):** move `uv.lock` to duckdb 2.x once RM344 has landed. Before that,
 a 2.0 lock would build caches that a 1.x enricher crashes on.
+
+### 2.0.1, the lock trial — the 11-20 verdict is refuted: our 0.9 code breaks on it (2026-12-22)
+
+RM344 shipped in 0.12.0, so the lock was moved to 2.0.1 alone (`uv lock --upgrade-package duckdb`, branch
+`correspondence/duckdb-2`, from `origin/main` 27a78ae6). The **full** suite: 210 failed, 11001 passed, 5 errors. The
+2026-11-20 run below was clean because it predates the code: the two `list_transform` lambdas in `key_compare.py`
+came with 0.9 (RM430 follow-up 0271891f, 2026-11-18, and RM454 9a0f91a7, 2026-11-26, both on the 0.9 branch then).
+Filed as **RM629** (high, a patch), the four causes with their `path:line`:
+
+- **The arrow lambda is refused** (`BinderException: Deprecated lambda arrow (->) detected`): 191 failures, every
+  folded-key compare. `lambda x: ...` reads from **1.3.0** on (1.1.3 and 1.2.2: `ParserException`, Python 3.12 wheels),
+  so the fix raises our floor to `duckdb>=1.3.0`. Built by this seat as a patch on `main`.
+- **Untyped `duckdb.Error`** where 1.x typed one: a parquet "Footer length error in file", and a `.duckdb` "Corrupt
+  database file: computed checksum". `is_parquet_read_failure` and RM344's `IOException` handler miss both. The lead's.
+- **Parameters bind in textual order** in `COPY (… ?) TO ?` (one test passed them destination first), and a
+  connection with an open result refuses a second statement (one test). Tests only; no production `COPY … TO ?`.
+
+Static checks on 2.0.1 pass: ruff, `ruff format --check`, the key type gate, CI's `httpfs` install, the strict docs
+build. **Lock schedule:** 2.x once RM629's second half lands. **No cap yet** (the 2026-11-04 "no cap" rested on the
+11-20 verdict this run refuted): whether the next enricher patch carries `duckdb<2` depends on whether it carries
+RM629's second half, the lead's call at that cut. Consumers read 2026-12-22 01:20 CET: the registry, module-creator and
+just-dna-lite all lock 1.5.6; module-creator also constrains `duckdb<2`.
 
 ### 2.0.1 — nothing for us; the suite passes whole (2026-11-20)
 
