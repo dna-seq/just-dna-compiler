@@ -3244,9 +3244,9 @@ modes. Each line counts the affected sites and shows up to three with their coun
 haplotypes that omit them. A respelled event keeps its own explanation. No base is inferred,
 the joinability warning stays as written and RM594's diplotype counts remain separate.
 
-**Residuals** to file: Withhold the count when validation rejected a haplotype row. Distinguish
-an unread resolution table from a skipped fill so missing references can also be reported when
-resolution is absent, disabled or skipped for another build.
+**Residuals** RM635 (withhold the count when validation rejected a haplotype row) and RM636 (an
+unread resolution table told apart from a skipped fill, so a missing reference is also reported when
+resolution is absent, disabled or skipped for another build), both filed 2026-12-22 at the landing.
 
 ## RM594 — the manifest does not say how many of a gene's diplotypes the artifact alone can place
 
