@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM626: the supplement drafter reads a typeset minus sign (a patch, for 0.12.3)
+
+`draft-model-terms` now drafts `−0.12` as `-0.12`. It reads U+2212 as a minus sign
+in frequencies and positions too, with the same bounds as before. A leading en dash and a coefficient
+printed with its interval in the same cell still give `invalid coefficient`. The rules for authored
+`model_terms.csv` are unchanged.
+
 ## 2026-12-22 — RM631: a multi-allelic rsID no longer sinks gnomAD's rsID batch (a patch, on `main`)
 
 From S243 (just-module-creator). gnomAD's API now sends "Multiple variants found" for a multi-allelic rsID (`rs334`)
