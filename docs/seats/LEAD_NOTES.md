@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 07:43 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 07:55 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -46,8 +46,8 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     round trips skipped everywhere (a `JUST_DNA_TEST_FASTA` nothing sets), now on a recorded CYP2C9 window in `assets/`,
     red on RM593's code, 11 passed. Its residual is `to file` in the entry. Land after RM593. Ensembl's FASTA on this
     machine fails NC_000010.11's digest (IUPAC as N): a FASTA-gated test wants the NCBI one under `grch38_reference/`.
-  - **Acceptance queue, in order:** RM616 (running since 07:42 UTC, 0.13 merged in at 2d323ad2) -> RM612 -> RM610 -> RM593 -> RM604 -> RM601.
-  - **Building (Codex, second runs):** RM611+RM615 (`.worktrees/rm611-615`, off 0.13; out `rm611-615-out-2`) and RM605
+  - **Acceptance queue, in order:** RM616 (running since 07:42 UTC, 0.13 merged in at 2d323ad2) -> RM612 -> RM610 -> RM593 -> RM604 -> RM601 -> RM611+615 (ff4b5d9b, reviewed, pushed; RM615's residual `to file`: the `test_strand` mypy marker) -> RM605.
+  - **Building (Codex, second run):** RM605
     (`.worktrees/rm605`, off `build/rm601`; out `rm605-out-2`), scratchpad `/tmp/claude-1000/s/995698001159/scratchpad/`.
     Both first runs stopped at their allowlists. RM611's premise was wrong: `append_partial_rows` never reports `differs`
     (RM562 refused a cell compare there), so `differs` is computed in the supplement drafter over the cells it fills;
