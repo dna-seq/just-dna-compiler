@@ -26,7 +26,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **Landed on `origin/0.13`** (3e7ceed3): RM606's minor half, RM613, RM616's and RM612's minor halves, RM610, RM593,
     RM601 (bdfbd3f1, 2026-12-22; its residual filed as RM637), RM604 (97e4b8c3; its acceptance's two reds were the 0.10 test pinning studies.parquet's columns to 0.9.0's,
     fixed in a43113e3 to name `variant_loci` as added since; lint/format/key types/docs run by hand), and main through 0.12.3.
-  - **Acceptance queue:** RM611+615 (running since ~10:05 UTC, 0.13 merged in at e7e68970) -> RM605 (f3d13fa4, reviewed, on `build/rm601`) -> RM545p1 (4b48bc9d) -> RM624 (1958e228) -> RM630p2 (f1a9b1b3, reviewed, its stale-comment residual fixed, residuals none) -> RM561r3 (ef7101c8, reviewed;
+  - **Acceptance queue:** RM611+615 (running since 09:25 UTC, 0.13 merged in at e7e68970) -> RM605 (f3d13fa4, reviewed, on `build/rm601`) -> RM545p1 (4b48bc9d) -> RM624 (1958e228) -> RM630p2 (f1a9b1b3, reviewed, its stale-comment residual fixed, residuals none) -> RM561r3 (ef7101c8, reviewed;
     the lead replaced its private-helper one-pass read with `read_release`, residuals none). Before each:
     `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
     each conflicted doc, a blank line before each `- **` item of INTEGRATION_0_13's Built list; `codex-build.sh accept
