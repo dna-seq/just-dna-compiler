@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM630: the AlphaGenome check distinguishes an unplaced row from a snapshot miss (a minor, for 0.13)
+
+`VariantImpactResult.unanswered` now says `unplaced` when the check has no allele to look up.
+One warning groups those rows by cause and gives a count and examples for each. A lookup that
+finds no score still says `absent_from_snapshot`. Both count towards the distinct variant total.
+
 ## 2026-12-22 — RM593: the compiler names haplotype sites missing an implied reference base (a minor, for 0.13)
 
 A haplotype carries the reference at each site of its gene it omits. When the positional fill leaves
