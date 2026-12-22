@@ -426,6 +426,9 @@ class PositionalFill:
     undecided: list[str] = field(default_factory=list)
     #: Successful fills that needed the second witness, in authored row order for the table's warning.
     mirrored: list[str] = field(default_factory=list)
+    #: Why a reference was left empty, by zero-based input row. One rsID can have different
+    #: hosting answers for different alleles, so a set of rsIDs would lose the distinction.
+    ref_gaps: dict[int, str] = field(default_factory=dict)
 
 
 def names_locus(row: object) -> bool:
@@ -479,7 +482,9 @@ def resolve_positional_rows(
     module rather than joining rows this tier cannot re-derive an identity for.
     """
     report = PositionalFill()
-    for row in filter(names_locus, rows):
+    for index, row in enumerate(rows):
+        if not names_locus(row):
+            continue
         loci = usable_loci(resolution.get(key_variant(getattr(row, "variant_key", None) or "")), genome_build)
         fillable = [
             name
@@ -495,6 +500,8 @@ def resolve_positional_rows(
         # lookup there would have let a mistyped `start` sit beside a disagreeing `resolution.csv` row
         # in silence, which is the shape `resolve_from_table._verify` exists to catch on the SNP core.
         if not loci:
+            if "ref" in fillable:
+                report.ref_gaps[index] = "no usable resolution row"
             if row.chrom is None or row.start is None:
                 report.unplaced_absent += 1
             continue
@@ -505,6 +512,8 @@ def resolve_positional_rows(
             # Positional rows never expand or re-key, so there can be no coordinate claims.
             candidates, mirrors = _settle_mirrored_spellings(statement, candidates, set(), genome_build)
         if len(candidates) != 1:
+            if "ref" in fillable:
+                report.ref_gaps[index] = "several hosting loci" if candidates else "no hosting locus"
             if row.chrom is None or row.start is None:
                 report.unplaced_ambiguous += 1
             continue
@@ -512,13 +521,23 @@ def resolve_positional_rows(
         conflict = _authored_conflict(row, locus)
         if conflict is not None:
             sentence, undecided = conflict
+            if "ref" in fillable:
+                report.ref_gaps[index] = (
+                    "spelling recorded as undecided"
+                    if undecided
+                    else "authored identity conflicts with resolution"
+                )
             (report.undecided if undecided else report.contradicted).append(sentence)
             continue
         if _respelled(row, locus):
             # Another spelling of the same event (RM375): its anchor, `ref` and `alts` belong to the
             # locus's spelling, so worn at the author's `start` they would spell an allele no source
             # stated. Only what no spelling changes is filled.
+            if "ref" in fillable:
+                report.ref_gaps[index] = "another spelling of the same event"
             fillable = [name for name in fillable if name in _SPELLING_FREE]
+        elif "ref" in fillable and locus.ref is None:
+            report.ref_gaps[index] = "no base on the resolution row"
         if not fillable:
             continue
         for name in fillable:

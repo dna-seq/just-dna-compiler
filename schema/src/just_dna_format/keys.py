@@ -95,6 +95,11 @@ def key_text(raw: str) -> KeyText:
     return KeyText(" ".join(raw.split()).casefold())
 
 
+def key_effect_unit(raw: str) -> KeyText:
+    """Collapse Unicode whitespace for comparison, keeping case because mU/l and MU/l differ."""
+    return KeyText(" ".join(raw.split()))
+
+
 #: An ontology CURIE: a prefix, `:` or `_`, an accession (`EFO_0004340`, `EFO:0004340`, `MONDO:0005010`).
 #: Grammar of a single ontology token before normalization.
 CURIE_PATTERN: re.Pattern[str] = re.compile(r"^([A-Za-z][A-Za-z0-9]*)[:_](\S+)$")

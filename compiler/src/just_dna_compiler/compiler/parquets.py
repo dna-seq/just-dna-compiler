@@ -6,7 +6,7 @@ from typing import Any
 import polars as pl
 from just_dna_format.base import ConclusionRegisters
 from just_dna_format.frequency import FrequencyRow
-from just_dna_format.keys import key_variant
+from just_dna_format.keys import KeyText, key_effect_unit, key_variant
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spec import ModuleSpecConfig, StudyRow, VariantRow
 from just_dna_format.vocab import OUTCOME_STRIP_CELLS
@@ -23,6 +23,17 @@ from just_dna_compiler.compiler.vrs_columns import VrsIds, resolution_key
 # ── Parquet builders ───────────────────────────────────────────────────────────
 
 
+def _study_units(studies: list[StudyRow]) -> tuple[str, ...]:
+    """One spelling per distinct unit, the first stated in the study index's authored order."""
+    first: dict[KeyText, str] = {}
+    for study in studies:
+        if study.effect_unit is not None:
+            key = key_effect_unit(study.effect_unit)
+            if key:
+                first.setdefault(key, study.effect_unit)
+    return tuple(first.values())
+
+
 def _locus_study_facts(studies: list[StudyRow]) -> dict[str, Any]:
     """The locus-level columns `weights.parquet` derives from a variant's study rows (0.8).
 
@@ -32,7 +43,8 @@ def _locus_study_facts(studies: list[StudyRow]) -> dict[str, Any]:
     * `effect_unit` (RM332): the unit of the variant's effect, when every supporting study row that
       states a unit states the same one. `VariantRow` names no study, so "the matching study row" is
       undefined; unanimity is the rule that never guesses (PT2 §3 item 17). Null when none states one,
-      and null when two disagree — never the first, never the most common.
+      and null when two disagree — never the first, never the most common. Only spelling follows the
+      first stating row, once the units agree with whitespace collapsed and case kept (RM605).
     * `eur_only_evidence` (RM328): Kleene over the supporting rows' `ancestry`. False when any row states
       a code other than `EUR` (a decisive counter-example, whatever else is unstated); otherwise null
       when any row states none, or when the locus has no supporting row at all (no evidence is not
@@ -41,7 +53,7 @@ def _locus_study_facts(studies: list[StudyRow]) -> dict[str, Any]:
       maps to that cell in `vocab.OUTCOME_STRIP_CELLS`, and null otherwise. Never false: a locus with no
       study of an outcome is untested, not "no effect".
     """
-    units = {s.effect_unit for s in studies if s.effect_unit is not None}
+    units = _study_units(studies)
     eur_only: bool | None
     if any(s.ancestry and set(s.ancestry) != {"EUR"} for s in studies):
         eur_only = False
@@ -51,7 +63,7 @@ def _locus_study_facts(studies: list[StudyRow]) -> dict[str, Any]:
         eur_only = True
     studied = {OUTCOME_STRIP_CELLS.get(s.phenotype_class or "") for s in studies}
     return {
-        "effect_unit": units.pop() if len(units) == 1 else None,
+        "effect_unit": units[0] if len(units) == 1 else None,
         "eur_only_evidence": eur_only,
         **{f"outcome_{cell}": (True if cell in studied else None) for cell in _OUTCOME_CELLS},
     }
@@ -385,8 +397,9 @@ RESOLUTION_LOCUS_FIELDS: tuple[str, ...] = tuple(
 
 #: One resolved locus, as a parquet carries it beside the row whose key it was filed under: every
 #: `resolution.csv` column but the ones `RESOLUTION_LOCUS_EXCLUDED` names, derived from the model so a
-#: column the enricher begins to write reaches the struct with it (RM380). Two carriers:
-#: `studies.parquet.proxy_loci` (a study's LD proxy, RM331) and `resolution_loci` on `weights.parquet`
+#: column the enricher begins to write reaches the struct with it (RM380). Three carriers:
+#: `proxy_loci` (a study's LD proxy, RM331) and `variant_loci` (its own variant, RM604) on
+#: `studies.parquet`, and `resolution_loci` on `weights.parquet`
 #: and every positional parquet (RM364).
 RESOLUTION_LOCUS_DTYPE = pl.Struct(
     {
@@ -436,7 +449,8 @@ def resolution_loci(
     **Why a parquet carries them.** `reverse_module` rebuilds `resolution.csv` from parquets, so a fact
     no parquet holds does not come back, `resolution_signature` moves, and whatever the compile said
     about it goes silent on the second lap. Two kinds of row are keyed into the table without holding
-    its answer in their own columns: a study's LD proxy, which is usually not a module variant (RM331),
+    its answer in their own columns: a study naming an LD proxy, usually not a module variant (RM331),
+    or a lead whose key no variant table carries (RM604),
     and a variant row the fill left alone (RM364) — one whose authored coordinate the table contradicts,
     one whose key names several loci none of which was taken, a locus dropped as unable to host the
     genotype, and every row of a module on a build the fill skips. Rebuilding those from the row's own
@@ -568,14 +582,17 @@ def _build_studies(
     module_name: str,
     resolution: dict[str, list[ResolutionRow]] | None = None,
     genome_build: str = "GRCh38",
+    *,
+    variant_keys: set[str],
 ) -> pl.DataFrame:
     """Build the studies.parquet DataFrame from validated study rows.
 
-    `resolution` (the overlaid injected table, keyed by `variant_key`) fills `proxy_loci`; without it the
-    column is null, which is what a compile with no `resolution.csv` honestly has.
+    `resolution` (the overlaid injected table, keyed by `variant_key`) fills `proxy_loci` and,
+    for keys absent from the variant parquets, `variant_loci`. Without a `resolution.csv` both are null.
     """
     records: list[dict[str, Any]] = []
     for s in studies:
+        lead = s.variant_key
         records.append(
             {
                 "rsid": s.rsid,
@@ -645,6 +662,11 @@ def _build_studies(
                 # RM331: the proxy's resolved loci, so reverse can re-emit its `resolution.csv` row.
                 # Compiler-filled and never authored.
                 "proxy_loci": resolution_loci(s.proxy_rsid, resolution or {}, genome_build),
+                "variant_loci": (
+                    resolution_loci(lead, resolution or {}, genome_build)
+                    if lead is not None and key_variant(lead) not in variant_keys
+                    else None
+                ),
                 "effect_direction": s.effect_direction,
             }
         )
@@ -688,6 +710,7 @@ def _build_studies(
         "proxy_rsid": pl.Utf8,
         "effect_unit": pl.Utf8,
         "proxy_loci": pl.List(RESOLUTION_LOCUS_DTYPE),
+        "variant_loci": pl.List(RESOLUTION_LOCUS_DTYPE),
         "effect_direction": pl.Utf8,
     }
     return _omit_unstated_columns(pl.DataFrame(records, schema=schema), ("effect_direction",))

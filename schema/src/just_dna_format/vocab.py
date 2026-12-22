@@ -1740,6 +1740,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "resolution_not_injected",  # nothing was injected, so unpositioned rows stay unresolved
         "resolution_skipped_cross_build",  # resolution is GRCh38-bound and this module is not (RM15)
         "positional_identity_contradicted",  # a positional row's authored identity the table disagrees with
+        "haplotype_site_without_ref",  # a definition omits a site whose reference base is missing
         "positional_rows_unjoinable",  # positional rows with no chrom+start, so they join by rsID only
         "rsid_currency_disagrees",  # live dbSNP places an id the history snapshot lists as unsupported
         "rsid_retracted_but_placed",  # the coordinate remains usable after a dbSNP withdrawal
@@ -1773,6 +1774,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "composite_gene_cell",  # a single-valued `gene` cell that looks like a list
         "symbolic_allele_unusable",  # a symbolic allele this format cannot apply; the
         #   sentence says whether the row is dropped, fatal, or kept until 1.0 refuses it
+        "symbolic_deletion_spellable",  # the reference spells the deletion at the stated anchor
         # ── binning tables ──
         "bin_tiling_inferred",  # the tiling was read off the data rather than declared
         "bin_tiling_contradicted",  # a declared `quantised` grid the data does not sit on
@@ -1793,6 +1795,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "duplicate_study_citation",  # two study rows on one (variant, pmid)
         "p_value_encodings_disagree",  # `p_value` and `p_value_num` are two readings of one number
         "study_effect_direction_disagrees_with_size",  # direction and estimate point opposite ways
+        "study_effect_units_disagree",  # supporting studies state different units after whitespace folding
         "study_effect_allele_not_at_locus",  # a study's `effect_allele` is not among the resolved alleles
         "phenotype_class_unrecognized",  # a study's `phenotype_class` outside the recommended set (RM326)
         "population_without_ancestry",  # a study states population text without an ancestry code (RM557)

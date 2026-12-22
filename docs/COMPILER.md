@@ -245,6 +245,10 @@ serve an older dbSNP build than the snapshot (REST at Ensembl 116 serves dbSNP 1
 asks REST again. The comparison is also made
 against the **union** of every locus a key resolves to, never per-expanded-row, for the same reason.
 
+Since 0.13 the union skips a coordinate-only site's `source=authored` alleles (RM601).
+They can come straight from the haplotype definitions. A reversed site with that key and no
+authority also withholds. Other loci still contribute, and an empty comparison stays unknown.
+
 **A mirrored insertion and deletion are settled by the witness, not by the strings (RM449, 0.8.9).** At one
 position, `C>CT` and `CT>C` both hold the strings `C` and `CT`, so an rsID row's `C/CT` is hosted by both,
 yet it means an inserted T on one and a deleted T on the other. The fill reads `ResolutionRow.placement_verdict`
@@ -580,9 +584,12 @@ row of an arm's file did not load, the orphan half withholds: what the module ca
 load errors are the report (RM564; before it, only a file that loaded no row withheld). The message keeps its pinned prefix, `Studies reference variants not in
 variants.csv`, and names the wider search after the keys.
 
-- **`effect_unit`** (RM332) — the unit of the variant's effect, when every supporting study row that
-  states a unit states the same one. Null when none states one, and null when two disagree: never the
-  first, never the most common (PT2 §3 item 17's default, accepted by the pm).
+- **`effect_unit`** (RM332, RM605) — the unit of the variant's effect, when every supporting study row
+  that states a unit agrees. Comparison strips outer whitespace and collapses runs of Unicode whitespace
+  to one ASCII space. Case matters. On agreement the first stating row in authored order supplies its
+  spelling as loaded. With no unit the column is null. On disagreement it stays null and
+  `study_effect_units_disagree` fires. The compiler never chooses a winner by order or frequency.
+  See [the warning catalogue](#warning-texts-a-consumer-keys-on) for the full query.
 - **`eur_only_evidence`** (RM328) — Kleene over the supporting rows' `ancestry`: false when any row
   states a code other than `EUR` (`EAS|EUR` included), whatever else is unstated; otherwise null when any
   row states none, or when the locus has no supporting row; otherwise true. A `Boolean` column, null
@@ -1434,9 +1441,9 @@ positional subject or study proxy. A missing answer supplies neither diagnosis.
 **A study can be the only row that supplies a placement key (RM578).** A study's lead rsID
 can place it at a variant's authored coordinate, and a variant's rsID can place it at a study's
 coordinate. Both orphan checks and the evidence columns on `weights.parquet`, including
-`effect_unit`, use this join. Reverse still drops a placement filed only under a study lead's
-rsID when no variant, positional row or study proxy carries it. Recompiling the reversed module
-can then lose the study's contribution to `effect_unit` and change its warnings.
+`effect_unit`, use this join. Since 0.13 (RM604), `studies.parquet.variant_loci` preserves a
+placement filed only under the study's key. Reverse restores it to `resolution.csv`, so the
+next compile sees the same evidence for `effect_unit` and the same study warnings.
 
 **`resolution.csv` still gets no parquet**, and that is the repair this item deliberately did not
 make: it is a build-time derived artifact whose consumers are the compiler and the enricher, and
@@ -1454,7 +1461,7 @@ enricher recorded reaches the artifact:
 | --- | --- | --- |
 | `weights.parquet` | `List(Utf8)`, parallel to `alts`, null where no id is recorded | `Utf8` |
 | `pharm_variants`, `haplotypes`, `heteroplasmy` (`positional._VRS_BEARING_TABLES`) | `Utf8`, comma-joined like the table's `alts` and `resolution.csv`'s cell, holes kept | `Utf8` |
-| `studies.parquet` `proxy_loci` | a struct field, the proxy row's cell | a struct field |
+| `studies.parquet` `proxy_loci` and `variant_loci` | a struct field, the proxy's or lead's resolution cell | a struct field |
 | the positional parquets' `resolution_loci` (RM364) | a struct field, the table row's cell | a struct field |
 
 Not on `annotations.parquet`, which carries `variant_key` but no allele to be parallel to (it joins to
@@ -2019,13 +2026,20 @@ A bare parquet directory, an older manifest or an explicit change of build suppl
   reference and no network** — hardening Principle 7's round-trip from reference-dependent to
   self-contained. **It rebuilds from every table the enricher asks a coordinate for**
   (`reverse.RESOLUTION_SOURCE_TABLES`, asserted equal to `enrich.subjects.SUBJECT_TABLES`): `weights.parquet`,
-  the three positional parquets, and since 0.8 `studies.parquet.proxy_loci`, the compiler-filled list of
+  the positional parquets, and since 0.8 `studies.parquet.proxy_loci`, the compiler-filled list of
   a study's LD proxy's resolved loci (RM331). A proxy is usually not a module variant, so before that
   column the reversed spec lost the proxy's row, `resolution_signature` moved, and the proxy allele check
   went silent on the second lap. Proxy rows come last and never replace a row another table emitted
   under the same key. `proxy_loci` is read from the post-overlay `resolution.csv`, and not at all under
   `--no-resolve`, so `studies.parquet` (like `weights.parquet`'s filled coordinates) moves with the injected
   table while `content_signature` does not.
+- **Study leads come before proxies (RM604, 0.13).** After weights and positional rows, reverse
+  reads `studies.parquet.variant_loci` in study order. It derives the lead's key from the study's
+  own rsID or, without one, its `chrom:start:ref`. Each key is emitted once, even if several
+  studies name it or it is also a proxy. The compiler fills this list from the same post-overlay
+  table as `proxy_loci`, only for keys absent from the variant tables. An expanded variant still
+  carries its authored key. Both lists stay null under `--no-resolve`. Reverse skips a missing
+  column on older artifacts.
 - **A variant row is rebuilt from what the table said, not from its own cells (RM364, 0.8).**
   `weights.parquet` and every positional parquet carry `resolution_loci`, the same struct list as
   `proxy_loci`: the loci the post-overlay table files under the row's **authored** key, on the module's
@@ -2315,6 +2329,8 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
   named). `rsid_currency_disagrees` (carried) means live dbSNP places an id the lane lists unsupported;
   the live answer is written. With only the history lane, an offline run records the withdrawal.
   Enrichment, lookup, validate and compile share the placed-withdrawal finding `rsid_retracted_but_placed`.
+- **Deletion spelling** (enricher) — `symbolic_deletion_spellable` says “the reference spells”
+  and gives the anchored bases for a precise `<DEL:n>` (RM601). It leaves the symbolic allele in place.
 - **HLA release witness** (enricher) — `hla_allele_deleted` quotes the deletion description.
   `hla_allele_not_assigned` names the release in which the authored name has no assignment.
 - **spec directory / `module_spec.yaml`** — `table_file_misplaced`, `table_file_near_miss`,
@@ -2337,8 +2353,9 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 - **binning tables** — `bin_tiling_inferred`, `bin_tiling_contradicted`, `bin_coverage_gap`,
   `bins_ungrounded`, `measure_field_fractional`, `measurement_spans_bins`, `deprecated_bin_modifier`
 - **PGx tables** — `star_allele_undefined`, `diplotype_definitions_identical`,
-  `diplotype_phase_ambiguous`
+  `diplotype_phase_ambiguous`, `haplotype_site_without_ref`
 - **studies and literature** — `variant_without_study`, `study_variant_orphan`, `duplicate_study_citation`,
+  `study_effect_units_disagree`,
   `p_value_encodings_disagree`, `study_effect_allele_not_at_locus`, `phenotype_class_unrecognized`,
   `population_without_ancestry`,
   `study_effect_direction_disagrees_with_size`, `paired_field_half_stated`, `citation_not_in_pubmed`,
@@ -2436,6 +2453,20 @@ PLACEMENTS_DISAGREE_PHRASE     = "two placement sets for this one rsID"   # reso
 UNDECIDED_PHRASE               = "could not decide whether either is the same event"   # resolution.py, RM449
 ```
 
+**A missing haplotype reference (RM593, 0.13).** After positional fill, `validate` and `compile`
+warn once per gene and reason with `haplotype_site_without_ref`, even under `strict`. The text says
+“haplotypes that omit each site lack a reference base in the artifact”. A caller reading REF from
+a VCF has its own base. The line gives the total number of affected sites and up to three examples.
+For each, `(33 of 36)` means 33 distinct names out of 36 defined for that gene in `haplotypes.csv`
+omit the site. A site every haplotype lists needs no implied base and stays silent.
+
+`resolve_positional_rows` returns `PositionalFill.ref_gaps`, mapping zero-based input row indices
+to the reason the fill left `ref` empty. “No base on the resolution row”, “several hosting loci”
+and “spelling recorded as undecided” are separate groups. A confirmed respelling also leaves
+the base empty because it belongs to the other anchor. A missing usable row, no hosting locus
+and an identity conflict each have their own wording. A site is the compiled chromosome and
+position, with the rsID shown when available. An incomplete coordinate falls back to the rsID.
+
 **Missing or empty resolution table (RM590).** When resolution runs without an injected cache
 and a variant needs a position, `validate` and `compile` report `resolution_not_injected` once
 if the active table is empty. With no file the warning still begins “No resolution.csv and no
@@ -2469,6 +2500,50 @@ A proxy names a different subject. Both modes report the same finding, once in t
 finding fires, it also counts module-level citations and any variants whose identifiers could not be
 compared. Missing or empty studies and incomplete reads of the variants, studies or resolution table
 leave the diagnosis to the existing errors.
+
+**Disagreeing study units (RM605, 0.13).** `study_effect_units_disagree` says “site(s) have conflicting
+study effect units”. In either mode `validate` and `compile` each warn once, counting distinct
+`variant_key` values with a disagreement on a weights row. Up to three sites appear in encounter
+order with up to three distinct units quoted per site, each in its first spelling. Check the
+spellings in `studies.csv` or accept the null
+`effect_unit` when the studies really use different units, such as `mU/l` and `MU/l`. An unstated
+unit has no vote. A study the join never reached cannot cause a disagreement. The deprecated
+`ensembl_cache` fallback runs after pre-flight, so it can bring in a conflicting study too late
+for this warning. Use an injected `resolution.csv` to include those placements in the check.
+
+To list every affected site, read the study units and the weights rows they could support. Grouping
+studies by rsID alone misses coordinate matches and includes studies without a weights row. This
+Polars query uses the 0.13 compiler's internal join helpers on the compiled columns. Pass the original
+spec directory and artifact directory as paths and use `resolve=False` for `--no-resolve`. The original
+spec supplies placements that may exist only under a study's rsID (RM578).
+
+```python
+import polars as pl
+from just_dna_compiler.compiler import load_overlay, load_spec
+from just_dna_compiler.compiler.parquets import _study_units
+from just_dna_compiler.compiler.resolution_step import read_resolution
+from just_dna_compiler.compiler.subjects import _StudyIndex
+from just_dna_format.keys import key_variant
+from just_dna_format.spec import StudyRow, VariantRow
+
+def disagreeing_sites(spec, artifact, *, resolve=True):
+    build = load_spec(spec / "module_spec.yaml").genome_build
+    overlay, errors, _ = load_overlay(spec)
+    injected = read_resolution(spec, overlay, resolve=resolve, genome_build=build, strict=False)
+    if errors or injected.errors:
+        raise ValueError(errors + injected.errors)
+    handles = ["rsid", "chrom", "start", "ref"]
+    studies = pl.read_parquet(artifact / "studies.parquet", columns=[*handles, "effect_unit"])
+    rows = [StudyRow.model_construct(**row) for row in studies.iter_rows(named=True)]
+    index = _StudyIndex(rows, resolution=injected.table, genome_build=build)
+    weights = pl.read_parquet(artifact / "weights.parquet", columns=["variant_key", *handles])
+    conflicts = {}
+    for row in weights.unique(maintain_order=True).iter_rows(named=True):
+        units = _study_units(index.supporting(VariantRow.model_construct(**row)))
+        if len(units) > 1:
+            conflicts.setdefault(key_variant(row["variant_key"]), units)
+    return pl.DataFrame({"variant_key": list(conflicts), "units": list(conflicts.values())})
+```
 
 **Population without ancestry (RM557, 0.12).** `population_without_ancestry` says
 “studies.csv rows state population without ancestry”. In both modes, validation and compilation report

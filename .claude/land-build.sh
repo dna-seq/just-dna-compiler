@@ -77,7 +77,7 @@ keep_both_in() {
 # 2. bring the target into the build branch first, in WT
 if ! git -C "$wt" merge-base --is-ancestor "$tbranch" "$branch"; then
     echo "== merging $tbranch into $branch in $wt first (another build landed)"
-    if ! git -C "$wt" merge -q --no-ff --no-edit "$tbranch"; then
+    if ! git -C "$wt" -c merge.conflictStyle=diff3 merge -q --no-ff --no-edit "$tbranch"; then
         if listed=$(keep_both_in "$wt"); then
             git -C "$wt" commit -q --no-edit
             echo "== resolved in $wt by keeping both sides (read the top of each):"
@@ -95,7 +95,7 @@ fi
 echo "== merging $branch into $tbranch in $target"
 # The landing merge's message: MSGFILE when step 1 committed nothing, else git's own (the build commit carries MSGFILE).
 if [ "$msg_on_merge" = 1 ]; then set -- -F "$msg"; else set -- --no-edit; fi
-if git -C "$target" merge -q --no-ff "$@" "$branch"; then
+if git -C "$target" -c merge.conflictStyle=diff3 merge -q --no-ff "$@" "$branch"; then
     :
 else
     conflicted=$(git -C "$target" diff --name-only --diff-filter=U)
