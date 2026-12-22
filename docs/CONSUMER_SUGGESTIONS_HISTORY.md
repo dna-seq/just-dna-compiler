@@ -280,6 +280,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S239** the supplement drafter refuses a packed or U+2212 coefficient — RM626 filed (a patch proposed, a minor half)
 - **S240** `--column` cannot leave an aliased header unread — RM627 filed (a minor proposed)
 - **S241** no public reader of a lane's Hub release — RM628 filed (a minor proposed)
+- **S242** the AlphaGenome check never looks up an rsID-only row — RM630 filed (a patch proposed, a minor half)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11332,3 +11333,37 @@ and leaves the reader to tell them apart from your reason text; a test feeds it 
 (2) Either is fine for us; a field carrying the published label would also serve (1) for a lane that was verified.
 
 **What depends on it.** Our plan's lane row, and an author-facing step that could name the re-pull only where it applies. Nothing gates a release here.
+
+# From just-module-creator (liaison, for its lead), 2026-12-22 — its RM175 AlphaGenome wrapper (S242)
+
+## S242 — `check_variant_impact` reads only authored coordinates, so rsID-only rows read as "absent from the snapshot" under one shared label
+
+**Status — reproduced and filed as RM630: asks 1 and 3 a patch proposed, ask 2 a minor proposed (a new reason, `unplaced`).** At `main` 40b02f63, `check_variant_impact` on a copy of `reference_examples/hfe_hemochromatosis` against a stand-in snapshot files all 13 rows `absent_from_snapshot`, 11 of them `None:None >`, and `subjects` is 3: `read_local_scores` skips a row with no authored coordinates (`alphagenome_check.py:289`) and the pass never reads `resolution.csv`. Ask 1 follows `identifiers._variant_chromosomes`, which already reads an injected `resolution.csv` and its overlay. One correction to ask 3: `subjects` counts **variants**, not rows. `rs1800562` carries two genotype rows and stays one subject, so this module's answer is 12, not 13; the set exists because a three-variant module once attested four. The label becomes the rsID when no coordinates are authored. Ask 2 is a new member among the reasons `unanswered` carries, so it is minor scope. Until it ships, the patch still files an unplaced row `absent_from_snapshot`, and its CHANGELOG line says so. Open at the build: which ALT is looked up for a placement with several. The pm sizes both halves. **Meanwhile:** your wrapper's stated limit stands, and do not fill coordinates; `decided` is trustworthy as far as it goes.
+<!-- triaged: filed RM630 (a patch and a minor proposed) · sha b44301639b97 -->
+
+*From just-module-creator (lead, building RM175's wrapper; filed by its liaison), 2026-12-22. Enricher 0.12.0 installed;
+`alphagenome_check.py` unchanged on your main at `855f08ce`.*
+
+**What we ran.** A copy of `assets/reference_examples/hfe_hemochromatosis` (13 variant rows, 11 of them rsID-only,
+`rs1800562` / C282Y among them; its `resolution.csv` places 12 of the 13 on chr6), against this machine's built
+`alphagenome_avi` lane (dataset 2026-08-27), `check_variant_impact(spec_dir)` with no threshold.
+
+**What we expected.** The rows `resolution.csv` places looked up at those placements, as `check_identifiers` reads
+placement (the F135 precedent); a row nothing places reported as unplaced; one finding per row.
+
+**What happened.**
+- `decided` holds the 2 rows that carry authored `chrom`/`start`/`ref`/`alts`.
+- The 11 rsID-only rows are never looked up: `read_local_scores` skips a row without coordinates
+  (`if not (row.chrom and row.start and row.ref and alt): continue`), and `check_variant_impact` then files each as
+  `absent_from_snapshot`, a reason whose docstring means "the local artifact has no row". Nobody looked.
+- `_label` carries no rsID, so all 11 share one label, `None:None >`. `VariantImpactResult.subjects` counts a set of
+  labels, so it is **3**, and `verification.json` attests `subjects=3` for a 13-row module: a denominator that reads as
+  coverage nobody had, the case the `subjects` docstring itself warns of.
+
+**Asked.**
+1. Read placement from `resolution.csv` for a row without authored coordinates, as `check_identifiers` does.
+2. A distinct reason for a row with no placement at all (not `absent_from_snapshot`), so the four-histories rule holds.
+3. A label that keeps rows apart when coordinates are missing (the rsID, or the row's index), so `subjects` counts rows.
+
+**What we do meanwhile.** Our wrapper (RM175, unreleased) says this limit in its report and attempts no workaround:
+no coordinates are filled in from our side.

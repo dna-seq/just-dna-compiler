@@ -4564,6 +4564,47 @@ through. The two tests no longer depend on the major (no `COPY … TO ?`, a `DES
 The whole enricher suite passes on 2.0.1 (6259 passed, 144 skipped, half 1 applied) and on 1.5.6. With both halves
 in, the next enricher patch needs no `duckdb<2` cap.
 
+## RM630 — the AlphaGenome variant-impact check never looks up an rsID-only row: it files it `absent_from_snapshot`, under one shared label, and attests a `subjects` short of the module
+
+**Severity** medium · **Status** open — **a patch proposed for its first and third parts, a minor proposed for its second** (a new `unanswered` reason) (S242, just-module-creator, 2026-12-22, building its RM175 wrapper; reproduced the same day) · **Owner** enricher (`alphagenome_check._label`, `alphagenome_check.read_local_scores`, `alphagenome_check.check_variant_impact`) · *related* RM193, RM612, `@unreachable-not-absent`, `@vrs-coverage`, `@roster-is-as-wide-as-the-tables-it-reads`, `@snapshot-pipe-alt`
+
+**What happens.** `check_variant_impact` reads only the coordinates a row authors.
+
+1. `read_local_scores` skips a row without `chrom`/`start`/`ref`/`alts`
+   (`enricher/src/just_dna_enricher/alphagenome_check.py:289`), and `check_variant_impact` then files every row it got
+   no score for as `absent_from_snapshot` (`:473`). That reason's docstring (`:156`) says "the local artifact has no
+   row", but nobody asked the artifact: the row's placement sits in `resolution.csv`, which the pass never reads.
+2. A row that nothing places, authored or resolved, has no reason of its own. It is filed `absent_from_snapshot` too,
+   which breaks the "four histories, four remedies" rule that docstring states.
+3. `_label` (`:179`) carries no rsID, so every rsID-only row is labelled `None:None >`. `subjects` (`:167`) counts
+   a set of labels, so those rows collapse into one subject, and `by_label` (`:489`) keeps only the last of them.
+
+Reproduced at 40b02f63 on `reference_examples/hfe_hemochromatosis` (13 rows: 11 rsID-only over 10 rsIDs, since
+`rs1800562` carries two genotypes, and 2 positional rows at `6:26091590` with ALTs `A` and `T`; `resolution.csv` places
+the rsIDs on chr6). `check_variant_impact(spec, reference=..., write=False)` against a stand-in snapshot: 13 entries
+in `unanswered`, all `absent_from_snapshot`, 11 of them labelled `None:None >`; `subjects` 3. The correct count is 12
+(10 rsIDs plus 2 positional ALTs): `subjects` counts **variants**, not rows, which is why it counts a set (its
+docstring). The reporter's ask for "rows" would bring back the over-count that docstring records.
+
+**Candidates.**
+
+1. **Read placement from `resolution.csv`** for a row with no authored coordinates, through `resolve_sidecar` and
+   the overlay (`overlaid_input_rows`), as `identifiers._variant_chromosomes` (`identifiers.py:1705`) does for its
+   chromosome. An injected table only; nothing is fetched. A patch: no new public name, and a row that was never
+   asked is asked.
+2. **A fifth reason, `unplaced`**, for a row with neither authored coordinates nor a usable placement. A new member
+   of the reasons `unanswered` carries, so a minor (a consumer matching on reasons meets a string it has not seen).
+   Until it ships, part 1 still files an unplaced row `absent_from_snapshot`, so the patch's CHANGELOG line says so.
+3. **A label that keeps variants apart**: `rsid` when there are no authored coordinates, else today's spelling. Two
+   genotype rows of one rsID stay one subject. A patch.
+
+**Open at the build.** A placement that carries several ALTs (`@snapshot-pipe-alt`): today an authored row is looked
+up at its first ALT only (`:288`); whether a resolved row is looked up at every ALT it places, or at the ALT its
+genotype names, is decided with the tests.
+
+**Docs.** ENRICHER.md's AlphaGenome section: what the pass reads (authored coordinates, then `resolution.csv`) and the
+reasons. CHANGELOG under the release that carries each part.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
