@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM624: panel drafts carry the direction of a definite clinical call (a minor, for 0.13)
+
+ClinVar, MITOMAP and PubMind now write `direction` and `stat_significance=unknown` when they fold a
+call into `state`. A stub leaves both blank. Fresh drafts with folded calls change `content_signature`.
+Existing rows stay untouched. PubMind rows still report `needs_upgrade` because the upgrade also
+fills a ClinVar flag.
+
 ## 2026-12-22 — RM545: equivalent DOI and ontology CURIE spellings share a content signature (a minor, for 0.13)
 
 `content_signature` now hashes the bare lower-case DOI and sorted ontology identifiers in

@@ -7,9 +7,9 @@ between ClinVar and PubMind, which is a finding about our own code wearing the c
 about the field. So there is one map, one severity order and one function, and every snapshot builder
 calls it.
 
-**It is deliberately dependency-free.** Only `VALID_CLIN_SIG` is imported, so a runtime pass can read
-it without the `[dev]` polars extra the builders need — which is the whole argument for a shared home
-rather than one builder importing another.
+**It is deliberately dependency-free.** Only the format's vocabulary and axis derivations are
+imported, so a runtime pass can read it without the `[dev]` polars extra the builders need — which is the
+whole argument for a shared home rather than one builder importing another.
 
 **Two defects were fixed on the way out of `clinvar_build`, and both were invisible from ClinVar's
 side alone.** The map's keys are underscored because that is how ClinVar spells `CLNSIG`; PubMind
@@ -26,6 +26,7 @@ because that is what one normalizer means: the same concept gets the same answer
 
 import re
 
+from just_dna_format import derive
 from just_dna_format.vocab import VALID_CLIN_SIG
 
 # ── raw significance token → VALID_CLIN_SIG ─────────────────────────────────────────────────────
@@ -168,3 +169,19 @@ STATE_BY_CLIN_SIG: dict[str, str] = {
     "benign": "neutral",
     "likely_benign": "neutral",
 }
+
+
+def _state_cells(clin_sig: str | None) -> dict[str, str]:
+    """Write the direction the source's fold already states, with the same axes as VariantRow.upgraded().
+
+    A clinical call supplies no statistical test. An undecided call leaves even state to the author,
+    so the drafter stubs it and withholds both optional axes.
+    """
+    state = STATE_BY_CLIN_SIG.get(clin_sig or "")
+    if state is None:
+        return {}
+    return {
+        "state": state,
+        "direction": derive.direction_from_state(state),
+        "stat_significance": derive.stat_significance_from_state(state),
+    }
