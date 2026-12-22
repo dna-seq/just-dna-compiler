@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — ENRICHER.md's cache table: six published lanes no longer read "repo not created yet" (docs only)
+
+Found while answering S244. The CIViC, ClinPGx drug labels, STRchive, MITOMAP, ClinVar-GKM and Open Targets
+repositories on Hugging Face are all public and ungated, and each carries a `release.json` (read 2026-12-22). The
+table's publish column still said each repository was "not created yet". The cells now name the repository and its
+licence only; `docs/UPSTREAM_DATA_SOURCES.md` keeps which release each one publishes.
+
 ## 2026-12-22 — S244: the missing-AVI-snapshot warning names the pull (a patch, on `main`)
 
 `check_variant_impact`'s `no_reference` warning said the AVI snapshot "is never fetched" and named only
