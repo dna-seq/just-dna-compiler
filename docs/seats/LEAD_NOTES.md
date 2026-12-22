@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 10:26 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 10:39 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -33,17 +33,17 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     model_organisms); parquet schema/bytes 14/24 and warnings 2/24 (cpic_gene_pairs' null-ref sites, RM601;
     longevity_studies' units, RM605) are earlier 0.13 items. The gate's errors were the expected mid-minor ones (no
     bump, no release record); the cut re-measures and records it all.
-  - **Acceptance queue:** RM624 (0.13 merged in at 59e70589; acceptance started 10:23 UTC) -> RM630p2 (f1a9b1b3,
-    residuals none) -> RM561r3 (ef7101c8, residuals none) -> RM560r1 (1231ae2f, reviewed, below) -> RM562r23 (4cd86db1). Before each:
+  - **RM624 landed** on 0.13 (f478bc91, pushed; touched tests 116 passed); its residuals filed on main as RM640
+    and RM641 (3bc88b23, proposed minors, the pm told 653839611) and named in its Residuals line on 0.13 (faeeef24).
+  - **Acceptance queue:** RM630p2 (0.13 merged in at fdc5094b, keep-both split the enricher-sets table with a blank
+    line, rejoined; acceptance started 10:37 UTC) -> RM561r3 (ef7101c8, residuals none) -> RM560r1 (1231ae2f, reviewed, below) -> RM562r23 (4cd86db1). Before each:
     `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
     each conflicted doc, `git add` them (keep-both leaves them unmerged in the index), a blank line before each `- **`
     item of INTEGRATION_0_13's Built list; `sh .claude/codex-build.sh accept NAME` (the script is not executable here:
     always `sh`); after landing, rerun the touched tests on `.worktrees/013` (redirect to a file, test `$?`), then push.
     A red suite stops the step chain: run lint, format, key types and the docs build by hand after a fix.
-  - **Residuals to file when each lands** (`.claude/file-item.py`, on main; it can take over 2 min; then merge main
-    into 0.13 and name the RM in the entry's Residuals line there): RM624's two, PubMind's upgrade semantics
-    (`upgraded()` derives a ClinVar flag, so PubMind drafts stay `needs_upgrade`; the pm told, 653815000) and MITOMAP's
-    use of ClinVar flags for alleles absent from the ClinVar snapshot.
+  - **Residuals to file when each lands**: `.claude/file-item.py BODY --summary TEXT` on main (about 1 min each),
+    commit by path, push; merge main into 0.13 and name the RMs in the entry's Residuals line there.
   - **RM560 repair 1 built and reviewed** (1231ae2f on `build/rm560r1`, pushed): `draft_rows.csv`, `draft_check`/
     `DraftCheck` (the lead made them public and documented them in ENRICHER.md; Codex had imported `_draft_check` across
     four modules), `VerificationRecord.drafted_copies`. Residuals none (the kill-between-renames gap is the designed safe
@@ -109,7 +109,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 ## Seats and tools
 
 - Seated 2026-11-03. The trust register (`docs/TRUST.md`) is the pm's to ask again after 1.0.
-- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.400 now (taken 2026-12-22, the pin in `.claude/settings.local.json`; vendored triage tools unchanged); after each move compare `.claude/`'s vendored triage tools with the
+- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.400 now, **v0.1.402 announced (653838725): move once the acceptance queue is quiet** (taken 2026-12-22, the pin in `.claude/settings.local.json`; vendored triage tools unchanged); after each move compare `.claude/`'s vendored triage tools with the
   pinned kit's `classes/triage/` (`test_triage_tools.py` goes red on drift). Kit paths through `$BLUEPRINTS_KIT`, never a version.
 - A new script's mode: `git commit --only` drops a staged `--chmod=+x` (kit #1082), so commit it plainly after reading the staged list.
 - `.leak_words` is local only (git-excluded): refill it when the clone is re-made. claim.sh and land.sh refuse on it.
