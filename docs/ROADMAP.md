@@ -3500,6 +3500,17 @@ settled by rules already standing, and the build keeps them:
   site, and `haplotypes.parquet`'s `vrs_id` moves from null. The release's derivation record names both. Nothing
   authored moves, so `content_signature` stays.
 
+**Built (2026-12-22, on the `0.13` branch).** The authored resolution row now takes the sorted
+non-reference alleles at a coordinate-only haplotype site with `ref`. The existing spelling,
+minting and parquet paths carry the result. The membership union withholds on the module's own
+alleles. Reverse keeps them in `resolution.csv` alone. A precise `<DEL:n>` gets one aggregated
+`symbolic_deletion_spellable` warning when the sequence spells it. It gets no ID or automatic
+repair. The rsID pair path stays as in RM251. All four S222 modules round-trip with the same
+authored content and a stable artifact digest on recompile.
+
+**Residuals** to file: Distinguish a manual coordinate-only placement without an authority from
+copied haplotype ALTs after reverse, so the membership check can still use the manual evidence.
+
 ## RM602 — `enrich` may drop a `resolution.csv` placement that only a study's lead rsID uses when it rewrites the table
 
 **Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-20, RM578's residual) · **Owner** enricher (the subject collection `enrich` rewrites `resolution.csv` from) · *related* RM578, RM539, `@roster-is-as-wide-as-the-tables-it-reads`

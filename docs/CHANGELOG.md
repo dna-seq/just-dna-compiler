@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM601: coordinate-only haplotypes gain allele IDs where the sequence permits (a minor, for 0.13)
+
+On the authored branch, `enrich` now records the site's non-reference haplotype alleles in
+`resolution.csv`. Re-derive and recompile to pick up the IDs in `haplotypes.parquet`. Both
+spellings of the CYP2C9 deletion in S222 now join by one ID. For a precise `<DEL:n>`,
+`symbolic_deletion_spellable` gives the bases at the stated anchor when the reference can
+supply them. The symbolic allele keeps its spelling and has no ID.
+
 ## 2026-12-22 — RM604: reverse keeps a placement filed only under a study's lead rsID (a minor, for 0.13)
 
 When a study named a variant by rsID and the variant was authored by coordinate, reverse could

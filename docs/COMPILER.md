@@ -242,6 +242,10 @@ serve an older dbSNP build than the snapshot (REST at Ensembl 116 serves dbSNP 1
 asks REST again. The comparison is also made
 against the **union** of every locus a key resolves to, never per-expanded-row, for the same reason.
 
+Since 0.13 the union skips a coordinate-only site's `source=authored` alleles (RM601).
+They can come straight from the haplotype definitions. A reversed site with that key and no
+authority also withholds. Other loci still contribute, and an empty comparison stays unknown.
+
 **A mirrored insertion and deletion are settled by the witness, not by the strings (RM449, 0.8.9).** At one
 position, `C>CT` and `CT>C` both hold the strings `C` and `CT`, so an rsID row's `C/CT` is hosted by both,
 yet it means an inserted T on one and a deleted T on the other. The fill reads `ResolutionRow.placement_verdict`
@@ -2319,6 +2323,8 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
   named). `rsid_currency_disagrees` (carried) means live dbSNP places an id the lane lists unsupported;
   the live answer is written. With only the history lane, an offline run records the withdrawal.
   Enrichment, lookup, validate and compile share the placed-withdrawal finding `rsid_retracted_but_placed`.
+- **Deletion spelling** (enricher) — `symbolic_deletion_spellable` says “the reference spells”
+  and gives the anchored bases for a precise `<DEL:n>` (RM601). It leaves the symbolic allele in place.
 - **HLA release witness** (enricher) — `hla_allele_deleted` quotes the deletion description.
   `hla_allele_not_assigned` names the release in which the authored name has no assignment.
 - **spec directory / `module_spec.yaml`** — `table_file_misplaced`, `table_file_near_miss`,

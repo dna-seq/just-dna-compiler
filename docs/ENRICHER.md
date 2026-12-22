@@ -1294,6 +1294,20 @@ is the only one carrying `alts`, a resolution fact, and letting a PGx row win wo
 already-compiled module's `artifact.digest`. The PGx tables key **without** `alts` deliberately: a
 pharm annotation or haplotype junction matches a variant at `chrom:start:ref` regardless of allele.
 
+**Coordinate-only haplotypes (0.13, RM601).** Before deduplication the run collects each site's
+distinct non-reference `allele` values, uppercases them and sorts them. For `chrom` + `start` +
+`ref` without an rsID, the `source=authored` branch writes that list as `resolution.csv` ALTs.
+The key stays position-level. An rsID supplied by the author still follows RM251. Re-derive
+to replace a recorded row with empty ALTs. The usual spelling verdict and per-ALT mint apply,
+so supplying sequence lets two anchors of one indel join by ID after compilation.
+
+**A precise symbolic deletion.** For an authored `<DEL:n>` with a position, `enrich` reads GRCh38
+from POS through POS + n inclusive. It reports `symbolic_deletion_spellable` once per run,
+counting distinct deletions and showing the first few as anchor plus deleted bases followed
+by `>` and the anchor. This describes the stated POS. Only the author can tell whether it was
+the intended anchor. An incomplete or ambiguous read gives no spelling. The warning runs even
+with minting off, leaves the token alone and never supplies an ID for it.
+
 **`heteroplasmy.csv` joined the list in 0.5.3, and it is the one row here that is build-dependent.**
 Its coordinates are optional exactly as the PGx ones are, so an rsid-authored heteroplasmy module
 resolved to nothing at all — the same gap PGx had before 0.5, found from the other end when the

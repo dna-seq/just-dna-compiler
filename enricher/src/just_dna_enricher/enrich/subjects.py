@@ -15,6 +15,7 @@ from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS
 from just_dna_compiler.resolution import names_locus
 from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import HeteroplasmyRow
+from just_dna_format.keys import KeyAllele, KeyVariant, key_allele, key_variant
 from just_dna_format.meta import MetaRow, parse_members
 from just_dna_format.pgx import HaplotypeRow, PharmVariantRow
 from just_dna_format.resolution import ResolutionRow
@@ -123,6 +124,15 @@ def collect_subjects(
     proxies. Its valid rows' proxies are asked for and the rest are named in one warning — the compile
     refuses those rows anyway, and `validate` names each.
     """
+    return _deduplicated(
+        _subject_rows(spec_dir, variants, genome_build, include_study_proxies=include_study_proxies)
+    )
+
+
+def _subject_rows(
+    spec_dir: Path, variants: list[VariantRow], genome_build: str, *, include_study_proxies: bool = True
+) -> list[Subject]:
+    """Keep every allele statement until the authored site has been read (RM601)."""
     subjects: list[Subject] = [_subject_of_variant(v, genome_build) for v in variants]
 
     # A scoring term (RM542, 0.12) asks like a haplotype: its key carries no allele, so the subject
@@ -218,10 +228,26 @@ def collect_subjects(
             if r.proxy_rsid is not None
         )
 
+    return subjects
+
+
+def _deduplicated(subjects: Sequence[Subject]) -> list[Subject]:
     deduped: dict[str, Subject] = {}
     for s in subjects:
         deduped.setdefault(s.variant_key, s)
     return list(deduped.values())
+
+
+def _haplotype_alts(subjects: Sequence[Subject]) -> dict[KeyVariant, str]:
+    """Collect coordinate-only claims without changing the site key or the rsID lookup (RM601)."""
+    sites: dict[KeyVariant, set[KeyAllele]] = {}
+    for row in subjects:
+        if row.origin != "haplotypes.csv" or row.rsid is not None or not row.ref or not row.constraint:
+            continue
+        allele = key_allele("allele", row.constraint)
+        if allele != key_allele("ref", row.ref):
+            sites.setdefault(key_variant(row.variant_key), set()).add(allele)
+    return {key: ",".join(sorted(alleles)) for key, alleles in sites.items()}
 
 
 def study_proxy_rsids(spec_dir: Path) -> frozenset[str]:
