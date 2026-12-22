@@ -9,6 +9,7 @@ import polars as pl
 import pytest
 from just_dna_enricher.enrich import enrich
 from just_dna_enricher.locations import DUCKDB_NAME
+from just_dna_enricher.parquet_reads import is_database_open_failure
 from just_dna_enricher.resolver import EnsemblReferenceError, EnsemblReferenceUnavailable, lookup_loci
 from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME
 
@@ -26,8 +27,10 @@ def unreadable_db(tmp_path: Path) -> tuple[Path, str]:
         first = handle.read(1)[0]
         handle.seek(0)
         handle.write(bytes([first ^ 1]))
-    with pytest.raises(duckdb.IOException) as caught, duckdb.connect(str(db), read_only=True):
+    # duckdb 1.x raises IOException, 2.0 an untyped duckdb.Error (RM629); the resolver's predicate takes both.
+    with pytest.raises(duckdb.Error) as caught, duckdb.connect(str(db), read_only=True):
         pass
+    assert is_database_open_failure(caught.value)
     return db, str(caught.value)
 
 
@@ -59,7 +62,8 @@ def test_unreadable_db_without_parquet_keeps_duckdb_reason(unreadable_db: tuple[
     message = str(caught.value)
     assert "no parquet snapshot" in message
     assert str(db) in message and reason in message
-    assert isinstance(caught.value.__cause__, duckdb.IOException)
+    assert isinstance(caught.value.__cause__, duckdb.Error)
+    assert is_database_open_failure(caught.value.__cause__)
 
 
 def test_direct_unreadable_db_names_the_remedy(unreadable_db: tuple[Path, str], parquet: Path) -> None:
@@ -70,7 +74,8 @@ def test_direct_unreadable_db_names_the_remedy(unreadable_db: tuple[Path, str], 
     message = str(caught.value)
     assert "point at a cache directory holding the parquet snapshot" in message
     assert str(db) in message and reason in message
-    assert isinstance(caught.value.__cause__, duckdb.IOException)
+    assert isinstance(caught.value.__cause__, duckdb.Error)
+    assert is_database_open_failure(caught.value.__cause__)
 
 
 @pytest.mark.parametrize("direct", [False, True], ids=["directory", "file"])

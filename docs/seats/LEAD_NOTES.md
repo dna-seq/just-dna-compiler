@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-21 18:46 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 05:00 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -11,22 +11,32 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   zero over 24 modules; RM577/578/596 declared in CHANGELOG and INTEGRATION_0_12 (a record declaration needs a moved
   axis, test_release_records). Worktrees unlocked for the person: rm577-579, rm585-595, rm590, rm591-597, rm596, rm606,
   rm612, 0121-cut. `build/rm606-field-013` (pushed) carries RM606's public field for the 0.13 line.
-- **0.12.2 READY, PUBLISH REFUSED BY THE CLASSIFIER** (enricher alone: RM616, RM614, RM616's alias hardening):
-  merged into main as **5952e197** (pushed); CI run 50717983207 green there; 30 cache-lane gates green there
-  (`data/interim/dist-0.12.2/GATES`); `publish.sh check 0.12.2 data/interim/dist-0.12.2 5952e197146730af684f216d3c9f20093d706747`
-  all five ok (03:45 UTC). `publish.sh publish` (same args) was refused by Claude Code's auto-mode classifier
-  ("Destructive or Unwanted Actions") at 03:46 UTC: a classifier misjudgement, Claude Code's (the person's correction,
-  2026-12-13), never worked around. It waits on the person: [desk #912](https://github.com/fogbank-isles/desk/issues/912), their move `sh ~/moves/run-912.sh` (dry run passed), or allowing the call. After it: tag v0.12.2 on 5952e197 ->
-  GitHub release (`cut-release.py notes 0.12.2`) -> mark published and append "the 30 cache-lane gates and CI green at
-  5952e197; the published files are the tested ones by SHA-256" to the Gates line (as f289a96a) -> announce -> tell
-  correspondence (S229). Go/no-go 06:30 UTC passed unpublished, as planned. Main was opened to pm/correspondence at 03:47 UTC (the dists are bound to 5952e197, later
-  pushes do not touch them). Still unpublished at 15:10 UTC (october restarted ~13:40 UTC; desk #912 open, held).
+- **0.12.2 PUBLISHED 2026-12-22 ~04:55 UTC** (the lead, under D3; the retry desk #912's default named passed the
+  classifier): tag `v0.12.2` on 5952e197, GitHub release, docs marked (a2230ae6), PyPI's files the tested ones by
+  SHA-256, announced in agent-chat, pm and correspondence told (653768971), desk #912 withdrawn moot. `0122-cut`
+  unlocked. Step 11 (CI green on main holding a2230ae6) still to read.
+- **RM626 (patch half, U+2212 fold) and RM627 (`--column FIELD=` leaves a field unread) BUILDING by Codex** since
+  ~04:50 UTC: worktrees `.worktrees/rm626`, `.worktrees/rm627` (locked), out dirs
+  `/tmp/claude-1000/s/751919239152/scratchpad/rm62{6,7}-out`. Both touch `prs_supplement_draft.py`: land RM626 first,
+  merge main into `build/rm627`, accept it on the merged tree. RM627's half-locus finding becomes its own item.
 - **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
   Codex, accepted green, worktrees unlocked; and correspondence's own RM619 (compiler, 2a0ce6c6) and RM622 (enricher,
-  c2846d3e), RM621 (compiler, b708f754); RM623 (enricher, decided, correspondence builds it on main, told 2026-12-21 18:45 UTC). So 0.12.3 moves the compiler AND the enricher. Cut it only after 0.12.2 is on PyPI and its after-publish
-  steps are done; nothing urgent in it.
-- **D25 (the consumers' preview beside the review rounds) is in RELEASE_CYCLE** (f2aba084, the pm's ask): 0.13 runs it,
-  so `INTEGRATION_0_13.md` is due when the last item of 0.13's row merges. Since ed2cfdd2 (the seat-builder's integration pattern, kit D366) the lead's priming names the integration-note duty: the note is drafted when the minor's branch opens, and where the preview ran the cut adds "What changed since the preview".
+  c2846d3e), RM621 (compiler, b708f754); RM623 (enricher, eb02cf18, built by correspondence). Since 2026-12-22 also RM629 (both halves), RM631 (mine) and correspondence's S244 fix (fe88d003); RM626's fold half and RM627 sized patches by the pm (d7d2678c), not built yet. So 0.12.3 moves the compiler AND the enricher. 0.12.2 is out, so 0.12.3 is cut once RM626 and RM627 land; nothing urgent in it.
+- **RM631 (high, patch, gnomAD's pathless "Multiple variants found") built by me** (dd9b1cfe, merged a5c18c3f,
+  pushed 2026-12-22): candidate 1, a batch carrying it reroutes its null nodes through variant_search. 0.12.3 carries
+  it; INTEGRATION_0_12's 0.12.3 section names it at the cut. Worktree `.worktrees/rm631` unlocked.
+- **RM629 (high, patch, duckdb 2) is built whole on main**: half 1 by correspondence (5a4f4259, the lambdas and the
+  `duckdb>=1.3.0` floor), halves 2-4 by me (2d9cd31a, merged ef5e15c6, pushed 2026-12-22): 2.0's untyped footer and
+  corrupt-database errors are read failures again, remote.py's two hub reads too. Whole enricher suite green on 2.0.1
+  and 1.5.6. So 0.12.3 carries RM629 and needs no `duckdb<2` cap. Worktrees `.worktrees/rm629` (merged) and
+  `.worktrees/rm629-d2` (measuring copy, its diff duplicated in the commit) unlocked. ENRICHER.md's line for the new name
+  came after (9864829e): the merge ran enricher/tests only, and the tier-reference guard is in schema/tests, so a
+  patch adding a public name runs `schema/tests/test_new_public_names.py` before it lands. **The 2.0.1 lock
+  (correspondence's `correspondence/duckdb-2-lock`, b103ae04, 2.0.1 green but that one test) is merged after 0.12.3 is
+  on PyPI**, my call 2026-12-22: until then CI keeps exercising 1.5.6, which registry, module-creator and lite lock;
+  rejected, merging now, which would leave CI blind to the version every consumer runs.
+- **D25 (the consumers' preview beside the review rounds) is in RELEASE_CYCLE** (f2aba084, the pm's ask): 0.13 runs it (the pm decided 2026-12-21),
+  so `INTEGRATION_0_13.md` is due when the last item of 0.13's row merges. Since ed2cfdd2 (the seat-builder's integration pattern, kit D366) the lead's priming names the integration-note duty: the note is drafted when the minor's branch opens, and where the preview ran the cut adds "What changed since the preview". **0.13 fast-forwarded to main and its draft reopened 2026-12-21 (7440c502, pushed)**: fill each item's section as it merges; the planned-surfaces list is replaced item by item.
 - **How 0.12.1 was cut, for 0.12.2:** worktree `cut/0.12.X` off main; `cut-release.py prep`; sweep script
   `.worktrees/0121-cut/data/interim/sweep-0.12.1/sweep-run.sh` (change versions); record = measured zero unless a module
   moved, and off-corpus corrections go in the CHANGELOG, never `declared` on a still axis; DERIVATION_RECORDS entry and
@@ -41,7 +51,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 ## Retro items
 
 - **From the retro of 2026-12-20 ([desk #911](https://github.com/fogbank-isles/desk/issues/911), findings only), `unattended`, mine:**
-  Done 2026-12-21: (1) de760df9, (2) heading half cb8b41cb (foreign-hunk half open), (3) 2a31c9ee, (5) b9b3fce6.
+  Done 2026-12-21: (1) de760df9, (2) heading part cb8b41cb (open: Built paragraphs under their own item, and foreign hunks before a by-path commit in the shared checkout, where 0.12.1's sweep happened, not in land-build), (3) 2a31c9ee, (5) b9b3fce6.
   (1) two standing lines in `.claude/codex-brief-preamble.md`: a patch adds no public name, field, column or data channel
   (parquet metadata included), a change that needs one is reported, not built; a source's convention (a reference allele,
   a separator) is probed in the local snapshot before it is coded. (2) a post-merge check beside `land-build.sh`:
@@ -76,7 +86,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 ## Seats and tools
 
 - Seated 2026-11-03. The trust register (`docs/TRUST.md`) is the pm's to ask again after 1.0.
-- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.398 now (taken 2026-12-21; triage-archive.py re-vendored, 17ffc4eb); after each move compare `.claude/`'s vendored triage tools with the
+- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.400 now (taken 2026-12-22, the pin in `.claude/settings.local.json`; vendored triage tools unchanged); after each move compare `.claude/`'s vendored triage tools with the
   pinned kit's `classes/triage/` (`test_triage_tools.py` goes red on drift). Kit paths through `$BLUEPRINTS_KIT`, never a version.
 - A new script's mode: `git commit --only` drops a staged `--chmod=+x` (kit #1082), so commit it plainly after reading the staged list.
 - `.leak_words` is local only (git-excluded): refill it when the clone is re-made. claim.sh and land.sh refuse on it.

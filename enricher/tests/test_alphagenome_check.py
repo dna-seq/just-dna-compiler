@@ -20,6 +20,8 @@ from just_dna_enricher.atlas_client import (
     AtlasRefused,
     AtlasUnavailable,
 )
+from just_dna_enricher.caches import CACHE_LANES
+from just_dna_enricher.locations import resolve_alphagenome_avi_reference
 from just_dna_format.layout import VERIFICATION_JSON
 from just_dna_format.verification import read_verification
 
@@ -462,7 +464,6 @@ def test_the_check_names_its_own_member_rather_than_reusing_reference_allele(
     assert written == {ac.CHECK}, "this pass must attest its own check and nobody else's"
 
 
-@needs_tabix
 def test_an_absent_snapshot_is_a_skip_with_a_reason_not_an_empty_result(
     tmp_path: Path, no_ambient_caches: Path
 ) -> None:
@@ -477,10 +478,30 @@ def test_an_absent_snapshot_is_a_skip_with_a_reason_not_an_empty_result(
     spec = _module(tmp_path, [{"chrom": "chr22", "pos": 20000000, "ref": "G", "alt": "A"}])
     result = ac.check_variant_impact(spec, reference=None)
 
-    assert result.warnings and "never fetched" in result.warnings[0]
+    assert result.warnings
     record = {r.check: r for r in read_verification(spec / VERIFICATION_JSON).records}[ac.CHECK]
     assert record.skipped == "no_reference"
     assert json.loads((spec / VERIFICATION_JSON).read_text())["records"]
+
+
+def test_the_absent_snapshot_warning_names_the_pull_the_lane_serves(
+    tmp_path: Path, no_ambient_caches: Path
+) -> None:
+    """The warning routes a reader to the lane's own pull, and the lane must really serve one (S244).
+
+    It said the snapshot "is never fetched" and named only `alphagenome build --input`, a route open
+    only to an eligible holder of the 88.5 GB source, while RM198 publishes the re-encoded snapshot
+    and `cache pull` provisions it. The lane is found by its resolver rather than by name, so a
+    renamed lane, or one that stops being pullable, fails here instead of in an author's terminal.
+    """
+    (lane,) = [entry for entry in CACHE_LANES if entry.resolve is resolve_alphagenome_avi_reference]
+    assert lane.ensure is not None and lane.publish_repo, "the warning names a pull this lane must serve"
+    spec = _module(tmp_path, [{"chrom": "chr22", "pos": 20000000, "ref": "G", "alt": "A"}])
+
+    (warning,) = ac.check_variant_impact(spec, reference=None).warnings
+
+    assert f"`just-dna-enricher cache pull --only {lane.name}`" in warning
+    assert "alphagenome build --input" in warning, "the build stays the route for a holder of the source"
 
 
 @needs_tabix

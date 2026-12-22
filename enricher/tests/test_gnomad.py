@@ -179,6 +179,46 @@ def test_multiple_variants_error_reroutes_through_variant_search(payload: dict) 
     assert result["rs334"] == [{"chrom": "11", "start": 5227002, "ref": "T", "alts": "A,G"}]
 
 
+def test_a_pathless_multiple_variants_reroutes_every_unanswered_null_node(payload: dict) -> None:
+    """Since 2026-12 gnomAD sends "Multiple variants found" with no `path`, and out of alias order (RM631).
+
+    The shape is the live one (S243, probed 2026-12-22): `null` at every unanswered alias, and the pathless
+    errors in an order that is not the aliases' (here the absence first). The ambiguous rsID cannot be told
+    from the absent one by its node, so both are rerouted; the absent one comes back empty from
+    `variant_search` and stays "not found", never unanswered. Before the fix the batch raised whole.
+    """
+    absent = "rs999999999999"
+    first = {
+        "data": {"v0": payload["data"]["single"], "v1": None, "v2": None},
+        "errors": [{"message": "Variant not found"}, {"message": payload["errors"][0]["message"]}],
+    }
+    second = {"data": {"v0": payload["data"]["search"], "v1": []}}
+    recorder = _Recorder([first, second])
+    client = _client(recorder)
+    result = client.resolve_rsids(["rs1801133", "rs334", absent])
+
+    assert len(recorder.queries) == 2
+    assert "variant_search" in recorder.queries[1]
+    assert '"rs334"' in recorder.queries[1] and f'"{absent}"' in recorder.queries[1]
+    assert '"rs1801133"' not in recorder.queries[1]
+    assert result == {
+        "rs1801133": [{"chrom": "1", "start": 11796321, "ref": "G", "alts": "A"}],
+        "rs334": [{"chrom": "11", "start": 5227002, "ref": "T", "alts": "A,G"}],
+    }
+    assert client.unanswered == {}
+
+
+def test_a_pathless_multiple_variants_still_raises_outside_rsid_resolution(payload: dict) -> None:
+    """Only `resolve_rsids` reads the pathless message as an answer; to the frequency pass it is a failure."""
+    reply = {
+        "data": {"v0": payload["data"]["sickle"], "v1": None},
+        "errors": [{"message": payload["errors"][0]["message"]}],
+    }
+    client = _client(_Recorder([reply]))
+    with pytest.raises(GnomadError, match="Multiple variants found"):
+        client.fetch_frequencies(["11-5227002-T-A", "1-176842737-C-G"])
+
+
 # ── the population list ─────────────────────────────────────────────────────────────────────────
 
 

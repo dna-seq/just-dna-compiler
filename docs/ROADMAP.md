@@ -4303,6 +4303,363 @@ reading; the reporter's reproduction is not yet run here.
 **Tests.** Offline, a bundle carrying a `fasta+file` proxy anchors a history indel (red today); with no bundle, or
 a seqrepo proxy, the "needs a reference anchor" finding stands; online unchanged.
 
+## RM624 — every row a source-folding drafter writes is `needs_upgrade` the moment it is drafted: the fold states a direction through `state`, and the 0.3 axes it implies are left blank
+
+**Severity** low · **Status** open — **a minor, decided: 0.13, candidate 2** (sized by the pm 2026-12-21: a defect just-dna-registry met integrating 0.12, so it joins 0.13 under D24 and holds its cut; candidate 2 because Stage 3's "no tool fills `direction`" already has its exception in the CIViC drafter, which writes the evidence direction CIViC states, and the FAQ's refusal is about `significant` refined by a weight sign, which no folding drafter writes; Stage 3 and the three drafters' "will not fill" lists are reworded in the same build; it moves `content_signature` for new drafts only, named in INTEGRATION_0_13) · proposed by S237 (just-dna-registry's correspondence, 2026-12-21, from its 0.39 sweep; the seat's reading of the semantics is answered in S237: the derived values are intended, `upgraded()` is right as it is; what remains is whether a fresh draft should be born drifted, which changes a drafter's output or the drift flag's meaning, so the pm sizes it) · **Owner** enricher (`clinvar_draft._row_cells`, `mitomap_draft`, `pubmind_draft`, `clin_sig.STATE_BY_CLIN_SIG`), format (`VariantRow.needs_upgrade`) · *related* `@axes-passthrough`, FAQ "Should the compiler fill a blank `direction` from `state`?", MODULE_LIFECYCLE § Stage 3
+
+**What happens.** Three drafters fold a definite clinical call into the required `state` through the shared
+`STATE_BY_CLIN_SIG` (`pathogenic`/`likely_pathogenic` → `risk`, `benign`/`likely_benign` → `neutral`) and leave
+`direction` and `stat_significance` blank, as MODULE_LIFECYCLE § Stage 3 says no tool fills `direction`. The format reads
+`state` in the trimmed set as the legacy spelling of a direction: `effective_direction` already answers `risk` on the
+drafted row, and `upgraded()` materializes it, with `stat_significance=unknown` beside it. So `needs_upgrade` is true
+on every such row the moment it is written, and the marketplace's drift flow cannot tell a fresh draft from a 0.2-era
+module. A registry that drafts, publishes, then sweeps publishes the same claim twice under two `content_signature`s.
+
+**Reproduced** at `main` 85842196, no network (probes `s237/probe.py`, `s237/probe_compile.py` in correspondence session
+366aae65's scratchpad): a drafter-shaped row with `clin_sig=pathogenic, state=risk` upgrades `direction` None → `risk`,
+`stat_significance` None → `unknown`; with `likely_benign, state=neutral`, to `neutral`/`unknown`; both idempotent.
+Through the real path on `reference_examples/pathogenic_clinvar` (328 rows, `state=risk`, no `direction` column): 328
+of 328 `needs_upgrade`; compiled as authored, `weights.parquet` `direction` and `stat_significance` all null; upgraded
+and recompiled, all `risk`/`unknown`, and `content_signature` moves (`239c81da…` → `ea963467…`).
+
+**Why the semantics are not the question.** The drafter's own words make `state=risk` a direction claim: it writes
+`state` only for a definite call, and stubs it otherwise because "`risk` would assert a direction the submitters did
+not" (`_state_stub_warnings`). The derivation adds nothing for these rows (`_STATE_TO_DIRECTION` maps `risk` and
+`neutral` to themselves; the FAQ's "fabricated fact" is `significant` refined by the weight sign, which no drafter
+writes). P8 keeps `state` required, so a drafted row cannot carry "no direction stated" except as a stub.
+
+**Candidates.**
+
+1. **Docs only.** Say in the three drafters' "will not fill" lists, Stage 3 and COMPILER § Upgrade derivation that the
+   fold states the direction through `state`, that `direction` stays blank because Stage 3 keeps it the author's cell,
+   and that a fresh draft is therefore `needs_upgrade`. Drawback: the noise stays; every drafted module costs a second
+   version at its first sweep.
+2. **Recommended: the drafters write the 0.3 axes their fold implies** (`direction` from the same map, through
+   `derive.direction_from_state`, and `stat_significance=unknown`), so a draft is born upgraded. Drawback: Stage 3's
+   "no tool fills `direction`" line is reworded to "except the direction a definite call's `state` fold already
+   states", one more cell a check could later compare; drafts written after the change differ in `content_signature`
+   from today's for the same records (existing modules are untouched: drafting appends).
+3. **`needs_upgrade` ignores a lossless materialization** (blank `direction`/`stat_significance` where `state` is in the
+   trimmed set). Drawback: it changes the marketplace contract's flag, and a module never upgraded keeps a null
+   `direction` in its parquet, which a parquet-side reader cannot derive without Python (COMPILER § "The parquet
+   column is the authored value").
+
+**Tests.** For each of the three drafters and each folded call, a drafted row is not `needs_upgrade` (candidate 2) or
+is, with the reason documented (candidate 1); the compile of a drafted module carries the folded `direction` in
+`weights.parquet` (candidate 2); P7: `upgraded()` of a born-upgraded row is the row itself.
+
+## RM625 — the CPIC drafter writes only star, `Reference` and HGVS names, so a gene named otherwise (G6PD, CFTR) drafts nothing, and the skip says "legacy or alias names" of names that are neither
+
+**Severity** low · **Status** open — **a minor, decided: the even minor after 0.12 (0.14), candidate 1** (sized by the pm 2026-12-21: new drafter behaviour, not a defect of 0.12, so a feature minor's; candidate 3's aggregation and true skip reason ship with it; the whitespace spelling goes to 0.14's interview, desk #909, the pm's default dropping the space as RM253 does for HGVS, with `B (reference)` → `B(reference)`) · proposed by S238 (just-module-creator, 2026-12-21, its `F301`; new drafter behaviour and a naming policy, no model, column or pattern touched, so legal in any release; the pm sizes, and the spelling of whitespace names is a naming call like RM253's) · **Owner** enricher (`cpic_notation.draft_name`, `pgx_draft._haplotype_rows`, `pgx_draft.draft_gene`) · *related* RM253, RM269, RM5, RM334, RM595
+
+**What happens.** `draft_name` returns a name only for a star allele, CPIC's `Reference`, or an all-HGVS name (RM253);
+everything else is skipped with "is not a star-allele string or an HGVS-named allele this drafter can write", once per
+allele and once more per defining row, unaggregated (567 lines for G6PD), and the diplotype bucket calls them "legacy or
+alias names". Nothing in the format refuses most of them: `HAPLOTYPE_NAME_PATTERN` is `^\S+$`. RM253 decided the HGVS
+spelling and kept G6PD's comma *alias lists* out ("an `&` there would claim a compound"); plain names were never
+decided, only not reached. No DECISIONS entry covers them.
+
+**Reproduced** at `main` 89c313e0, offline, snapshot `cpic_snapshot_b0ffd4c6f010` (built 2026-09-02): `draft --gene G6PD`
+adds 0 rows. Over the whole snapshot, names `draft_name` refuses that fit the pattern, by gene: G6PD 138 (49 with
+whitespace), CFTR 103 (1), HLA-B 3, HLA-A 1, CYP2D6 3 (`*1x≥3`, `*2x≥3`, `*4x≥3`); ABCG2, IFNL3, VKORC1 only whitespace
+names (`rs2231142 reference (G)`). Of the pattern-fitting ones, CFTR's `F508C,S1251N` carries a comma; no space-dropped
+spelling collides with another name of its gene. Probes `s238_probe.py`, `s238_probe2.py`, `s238_probe3.py` in
+correspondence session 366aae65's scratchpad.
+
+**Why "whatever the pattern accepts" is not the rule.** The pattern admits CYP2D6's copy-number names (RM5's
+structural alleles, no defining event), HLA's `*57:01` (refused by the model, RM334, with its own message), and a
+name carrying `,` `;` `|` `/` or `&`, each of which already means something in a drafted cell.
+
+**Candidates.**
+
+1. **Recommended: write a CPIC name verbatim when it fits the pattern and carries no separator (`/ , ; | &`) and no
+   copy-number notation (`≥`).** HLA names then reach `hla_allele_refusal` and are skipped with the model's reason.
+   Measured with `draft_name` rebound this way: G6PD drafts 138 `allele_function.csv`, 142 `haplotypes.csv` and **9,591
+   `diplotypes.csv`** rows (pairs of two plain names, not only the 187 singles RM269 keeps out), and compiles `--strict`;
+   its warnings are 9 alleles whose `DEL` notation needs the reference (offline) and one phase-ambiguous group. CFTR
+   gains up to 102 names (not drafted in the probe). `draft_name` stays a fixed point, so `pgx`'s function check keys
+   the same. Drawback: a drafted G6PD module has no reference allele, because `B (reference)` has a space; and CFTR's
+   legacy names enter modules with no decision on whether they are the names a CFTR author wants.
+2. **A gene allowlist (G6PD only).** Drawback: a hand-kept list, and CFTR stays skipped for no stated reason.
+3. **Words only.** Aggregate the per-allele skip by reason and say the true one (a name that is not star, `Reference`
+   or HGVS; a separator; copy number; whitespace). Drawback: G6PD still drafts nothing. Its aggregation half belongs in
+   1 and 2 too.
+
+**Open, for the naming call.** How a whitespace name is spelled: dropping the space (as RM253 does for HGVS) gives
+`A-202A_376G`, `B(reference)`, `BangkokNoi`, `rs2231142reference(G)`; the comma alias lists stay out under RM253's
+reason. The reporter's ask 3.
+
+**Tests.** Over the snapshot, the set of names written equals the set the rule admits, per gene, with each refusal
+bucketed; `draft_name` stays a fixed point over every name it writes; a G6PD draft compiles `--strict`; CYP2D6's
+copy-number names and HLA's colon names stay skipped with their own reasons.
+
+## RM626 — the supplement drafter refuses a coefficient printed with its interval in one cell (`-0.12 (-0.14, -0.097)`) or with a typeset minus sign (U+2212), so a supplement printed for a reader drafts nothing
+
+**Severity** medium · **Status** open — **a patch and a minor, decided** (sized by the pm 2026-12-22): the U+2212 fold a patch on `main`, version by omission; the minor half, candidate 1, the even minor after 0.12 (0.14), spelled `--packed FIELD` (repeatable; the Python API takes the same field names), a new surface a feature minor carries · proposed by S239 (just-module-creator, 2026-12-21, its RM167; reproduced the same day) · **Owner** enricher (`prs_supplement_draft._parse`, `draft_model_terms`, the `draft --supplement` command) · *related* RM615, RM618, `@non-nucleotide-spelling`, `@specific-rejection`, `@a-withhold-cannot-be-delegated-to-a-default-that-is-a-definite-answer`
+
+**What happens.** `_parse` hands each numeric cell to `ModelTermRow` as the supplement spells it. A cell printed with
+its interval, `-0.12 (-0.14, -0.097)`, and a cell whose minus is U+2212, `−0.12`, both fail `float_parsing` and are
+refused `invalid coefficient`. Bell 2021 (PMID 33536631, Supplementary Data 2) prints every effect the first way: 86
+rows read, 84 refused, no term.
+
+**Reproduced** at `main` 189866b8 on `_read` with a three-row TSV: `-0.12` drafts; `−0.12` and
+`-0.12 (-0.14, -0.097)` are refused `invalid coefficient`. Probe `s239_240/probe.py` in correspondence session
+f2af2639's scratchpad.
+
+**The patch half: fold U+2212 to `-` in every cell the drafter reads as a number** (`coefficient`, `frequency`,
+`start`) before the model sees it. It is the same character typeset, so nothing is guessed. Only U+2212: an en dash
+is also a range separator, and a leading one is left refused. No new name, no field, no CLI change. The authored
+`model_terms.csv` stays as strict as it is: the drafter writes the float it read, so the fold never reaches a module.
+
+**The minor half: read a packed cell under a stated grammar, only when asked.**
+
+1. **Recommended: an explicit option naming the column as packed** (the reporter's shape 1; spelling for the pm, e.g.
+   `--packed coefficient`). The cell must be an estimate followed by one bracketed interval, the bounds separated by
+   `,` `;` `to` or a dash, optionally labelled `95% CI`, and `lower ≤ estimate ≤ upper` must hold. Anything else is
+   refused by name ("not an estimate with its interval"), so `0.12 ± 0.01` and `0.12 (0.003)` (an estimate and its
+   SE) are never read as an estimate. A plain number in a packed column is read as itself. The interval is checked and
+   then dropped, because `ModelTermRow` has no column for it; the result line counts the cells read this way.
+2. **Parse every coefficient leniently.** Refused: a bracket holding an SE reads the same as one holding an
+   interval, and the drafter cannot know which it was given (the reporter's own argument). That is the
+   withhold-on-unknown rule.
+3. **Nothing upstream: the consumer keeps splitting the column** (module-creator's `save_estimate_column` does this
+   today). Drawback: every author outside that tool edits the sheet by hand, and the grammar lives in one consumer.
+
+**Not filed: keeping the interval.** A `coefficient_lower` / `coefficient_upper` pair on `ModelTermRow` would be an
+authored-schema change at full cost. Nobody has asked for it; option 1 neither needs it nor blocks it.
+
+**Tests.** `−0.12` drafts as `-0.12` in each numeric field, and a leading en dash stays refused. Under option 1, a
+packed column reads every spelling in the grammar to the same float; `0.12 ± 0.01`, `0.12 (0.003)` and an estimate
+outside its interval are each refused by name; without the option, a packed cell is refused as today.
+
+## RM627 — `draft --supplement --column` can rebind a field but cannot leave one unread, so a header matching an alias (`Position` on another build) is always read
+
+**Severity** low · **Status** open — **a patch, decided: candidate 1** (sized by the pm 2026-12-22: an empty `--column FIELD=` turns a refusal into a meaning, and no name, option or signature moves, so it is patch-sized and goes into the next patch on `main` by omission; the build measures the half locus noted below) · proposed as a minor (a new meaning of the `--column` option, a CLI surface) (S240, just-module-creator, 2026-12-21, its F303; reproduced the same day) · **Owner** enricher (`prs_supplement_draft._columns`) · *related* RM239, `@specific-rejection`, `@published-identity-not-liftover`, `@old-assembly-vs-shift`
+
+**What happens.** A field the author does not name with `--column` is matched by `_ALIASES`, so a header `Position`
+binds `start` by itself. The override parser refuses an empty value (`not value.strip()`), and naming a header that is
+not there is refused as `missing start header`. So there is no way to say "read no start". A sheet whose coordinates
+are on another build (Cho 2024, PMID 38658550, Supplementary Data 3: 270 GRCh37 lead loci in a GRCh38 module) then
+stubs 267 rows `prs_supplement_locus_mismatch`, when drafting by rsID and letting resolution place each term is the
+repair `@published-identity-not-liftover` names. The author has to delete the columns from the file first.
+
+**Reproduced** at `main` 189866b8 on `_columns` with Cho's headers: by default `start` binds `Position`;
+`--column start=` is refused `expected one --column FIELD=HEADER per field`, and `--column start=nonexistent` is
+refused `missing start header`. Probes `s239_240/probe.py`, `probe2.py` in correspondence session f2af2639's
+scratchpad.
+
+**Seen beside it, not probed further.** `ModelTermRow` accepts an rsID with `start` and no `chrom`, and `Chromosome`
+matches no `chrom` alias, so on Cho's headers with no `--column` the drafter reads the GRCh37 `start` alone and
+`_draft_rows` writes it into the term. What the compile then does with that half locus is not measured here; the
+build that settles this item should check it, since unbinding `start` is exactly the author's way out of it.
+
+**Candidates.**
+
+1. **Recommended: `--column FIELD=` (an empty header) means the field is not read, by alias either** (the reporter's
+   smallest shape). Still refused: an unknown field, a field given twice, and the two required fields
+   (`effect_allele`, `coefficient`), with a message saying they are required. The result says which fields were left
+   unread, beside `columns dropped`. The Python API keeps its `column` sequence, so no signature moves.
+2. **`--ignore HEADER`.** Drawback: it names a header, not a field, so it needs a rule for a header an explicit
+   `--column` also names, and a second option for one concern.
+
+**Tests.** With `start=` given, a `Position` header binds nothing and appears among the dropped columns; `chrom=`
+and `start=` together draft Cho-shaped rows by rsID alone; `effect_allele=` and `coefficient=` are refused as
+required; `start=` given twice is refused; the default binding without the option is unchanged.
+
+## RM628 — a consumer cannot read which release the Hub publishes for a pulled lane, and `verify_lane`'s "another release" is told from other `cannot_say` answers only by its wording
+
+**Severity** low · **Status** open — **a minor, decided: the even minor after 0.12 (0.14), candidate 1** (sized by the pm 2026-12-22: a new public name and a new closed field are a feature minor's; not a 0.12 integration defect, so 0.13 is not held for it; built on RM612's public `verify_lanes` from 0.13; the same-label rewrite is decided at the build, the pm's default its own `cause` member) · proposed (a new public function and a new field on `CacheFileVerification`) (S241, just-module-creator, 2026-12-22, its F304; reproduced the same day) · **Owner** enricher (`download._published_release_label`, `download._release_listing`, `download.CacheFileVerification`) · *related* RM612, RM420, RM541, RM378, `@warning-code-names-the-finding`, `@client-exception-contract`, `@unreachable-not-absent`
+
+**What happens.** Two gaps around one question, "is the lane I hold the release the Hub publishes?".
+
+1. Every reader of the published release label is private: `_published_release_label(fs, repo_root, release_label)`
+   and `_compare_with_hub`, which fill a `_FollowHub` that only `cache pull` and `cache prepare` construct
+   (`_FollowHub`'s docstring: "Private on `main`, because a new public name is minor scope"). A consumer planning
+   before it spends a pull has no call that answers it, so just-module-creator's `provision_caches` dry run says
+   "held" where it should say "held, the Hub publishes `clinvar_2026-12-08`".
+2. `verify_lane` answers `cannot_say` with the reason `"The hub publishes another release than the one on disk."`
+   for every file of such a lane (26 of 26 on the reporter's `clinvar_2026-11-29`). `CacheFileVerification` has
+   `path`, `answer`, `reason`, `reference`; `reference` is `None` there, so nothing on the row names the published
+   release, and the only handle separating "re-pull" from "no pull record" (pull), "the hub could not be asked"
+   (retry) or "no digest" / "malformed digest" (nothing to compare) is the sentence. Our own
+   `test_unknown_reasons_are_distinct_and_repair_leaves_the_file_alone` tells its five reasons apart the same way,
+   by `fragment in row.reason`.
+
+**Reproduced** at `main` 331412e1 with `test_cache_verify`'s stand-in hub: a clinvar lane pulled at `v1`, the hub's
+`release.json` then moved to `v2`; `verify_lane` returns `CacheFileVerification(path='data/clinvar-chr1.parquet',
+answer='cannot_say', reason='The hub publishes another release than the one on disk.', reference=None)`, and
+`download` exports no public name for the published label. Probe `s241/test_probe.py` in correspondence session
+34701ffe's scratchpad.
+
+**Seen beside it, an open question for the build.** `_release_listing` says "another release" when the listed
+`release.json` digest differs from the one the pull record pins, not when the label differs: the test above triggers
+it by appending a newline to an unchanged `v1`. So a field carrying the published label may equal the local one. The
+build decides whether a same-label rewrite is the same cause, or its own (the description moved, the release did not).
+
+**Candidates.**
+
+1. **Recommended: both halves, typed.** (a) A public `published_release(lane) -> str | None` beside `verify_lane`,
+   `_published_release_label` behind it unchanged: `None` when the Hub states no release, could-not-ask raised as a
+   type of the lane's (`@client-exception-contract`), never `None` (`@unreachable-not-absent`). (b) A closed `cause`
+   on `CacheFileVerification`, one member per remediation (`@warning-code-names-the-finding`), and a `published`
+   field holding the Hub's label on the "another release" rows. The reason text stays for people.
+2. **Module constants for the reason strings.** Drawback: several reasons embed an exception's text ("The hub could
+   not be asked (…)", "The file could not be read (…)"), so a constant matches only the fixed ones, and a consumer
+   still compares prose by equality.
+3. **(a) alone, the reporter's first ask.** Drawback: `verify` keeps answering in prose, and a consumer that verified
+   still asks the Hub a second time for the label.
+
+**Tests.** `published_release` on a stand-in hub: the label, `None` for a repo stating none, a raise when the hub is
+down. Every `cannot_say` arm of `verify_lane` yields a distinct `cause`, the set equal to the vocabulary (walked, not
+counted); the "another release" rows carry the published label; the existing distinct-reasons test asserts causes
+instead of fragments.
+
+## RM629 — the published enricher breaks on duckdb 2: every folded-key lookup is refused, and two damaged-file fallbacks crash
+
+**Severity** high · **Status** open — **a patch, decided, built** (the correspondence seat's duckdb 2 lock trial, 2026-12-22; the lambda half built by that seat, 5a4f4259, halves 2–4 by the lead, both on `main` for 0.12.3) · **Owner** enricher (`key_compare`, `parquet_reads.is_parquet_read_failure`, `resolver` RM344's open handler) · *related* RM344, RM343, RM430, RM454, `@hash-the-probe`, `@client-exception-contract`
+
+**What happens.** `just-dna-enricher` 0.12.1 declares `duckdb>=1.1.0` with no ceiling, so an install that is not
+locked, or a consumer's next `uv lock --upgrade` without a cap, takes duckdb 2.0.1 (on PyPI since 2026-11-20). On it:
+
+1. **Every folded or multi-member key compare is refused.** `key_compare.py:99` and `:149` build
+   `list_transform(..., member -> ...)` and `list_transform(..., ch -> ...)`; duckdb 2.0.1 raises
+   `BinderException: Deprecated lambda arrow (->) detected`. 191 of the suite's failures, across the remote keyed
+   lanes, drug labels, constraint, ClinVar drafting, PubMind, CPIC notation, the panel and the fact passes. The new
+   spelling `lambda x: ...` reads on 1.3.0 and later; 1.1.3 and 1.2.2 refuse it (`ParserException`, measured on
+   Python 3.12 wheels), so the fix raises the floor to `duckdb>=1.3.0`. Every consumer locks 1.5.6 today.
+2. **A damaged parquet is no longer recognised as one.** 2.0.1 raises an untyped `duckdb.Error` "Footer length
+   error in file '…'", which `parquet_reads.is_parquet_read_failure` (`parquet_reads.py:12`) does not list, so
+   `resolver._rsid_rows` (`resolver.py:1082`) and every `reading_snapshot` lane re-raise it instead of falling back
+   (`test_ensembl_rsid_index.py::test_an_index_that_cannot_be_read_is_no_answer_and_the_core_is_scanned[True]`).
+3. **RM344's fallback misses a damaged `.duckdb`.** `resolver.py:159` catches `duckdb.IOException`; 2.0.1 reports a
+   bad header checksum as an untyped `duckdb.Error` "Corrupt database file: computed checksum …", so the open crashes
+   where 1.x fell back to the parquet. The fixture `test_resolver_unreadable_db.py:29` asserts `IOException` and
+   errors at setup (5 tests). RM344's own case, a file a newer duckdb wrote, still raises `IOException` on 1.5.6.
+4. **Two tests only.** `test_corrupt_loci_snapshot.py:256` passes `COPY (… read_parquet(?)) TO ?` its parameters
+   destination first, which 1.x bound and 2.0 binds in textual order (no production `COPY … TO ?`, grepped over
+   `enricher/src`, `compiler/src`, `scripts`); `test_snapshot_columns.py:238` reuses a connection with a result still
+   open, which 2.0's streaming results refuse (`ResourceInUseException`).
+
+**Measured** on branch `correspondence/duckdb-2` (the lock moved to 2.0.1 alone, `uv lock --upgrade-package duckdb`,
+from `origin/main` 27a78ae6): the full suite 210 failed, 11001 passed, 157 skipped, 5 errors; with the two lambdas
+respelled, 9 remain, the four causes above. ruff, `ruff format --check`, the key type gate, CI's `httpfs` install and
+the strict docs build pass on 2.0.1. The duckdb ledger's 2026-11-20 verdict ("2.0.1 passes `enricher/tests` whole")
+predates both lambda sites, which came with 0.9 (0271891f, 2026-11-18, and 9a0f91a7, 2026-11-26, both on the 0.9
+branch then).
+
+**Repair.** Half 1 is mechanical: respell, raise the floor, a guard test refusing the arrow spelling in our SQL.
+Halves 2 and 3 widen what counts as a read failure: 2.0's untyped messages, keyed so that a foreign schema still
+passes through (`reading_snapshot`'s contract). Half 4 is the tests. Until 2 and 3 ship, an enricher that floors
+1.3.0 without a `<2` ceiling still crashes on a damaged file under 2.0; whether the next enricher patch carries a
+`duckdb<2` cap depends on whether it carries 2 and 3.
+
+**Built: halves 2–4 (2026-12-22, on `main`).** `is_parquet_read_failure` takes 2.0's untyped "Footer length error in
+file", and a new `is_database_open_failure` beside it takes either major's spelling of a bad block checksum
+(`IOException` on 1.x, the bare "Corrupt database file:" on 2.0.1, both measured); RM344's open in
+`resolver._select_reference` asks it and re-raises anything else. The two Hugging Face reads in `remote.py` caught
+`IOException`/`InvalidInputException` only, the same class of miss the entry did not list, and now go through
+`is_parquet_read_failure` too. A foreign schema is still a `BinderException` on both majors, so it still passes
+through. The two tests no longer depend on the major (no `COPY … TO ?`, a `DESCRIBE` fetched before reuse), and
+`test_duckdb_read_failures.py` holds both majors' spellings of each damage, since the suite runs one duckdb at a time.
+The whole enricher suite passes on 2.0.1 (6259 passed, 144 skipped, half 1 applied) and on 1.5.6. With both halves
+in, the next enricher patch needs no `duckdb<2` cap.
+
+## RM630 — the AlphaGenome variant-impact check never looks up an rsID-only row: it files it `absent_from_snapshot`, under one shared label, and attests a `subjects` short of the module
+
+**Severity** medium · **Status** open — **a patch proposed for its first and third parts, a minor proposed for its second** (a new `unanswered` reason) (S242, just-module-creator, 2026-12-22, building its RM175 wrapper; reproduced the same day) · **Owner** enricher (`alphagenome_check._label`, `alphagenome_check.read_local_scores`, `alphagenome_check.check_variant_impact`) · *related* RM193, RM612, `@unreachable-not-absent`, `@vrs-coverage`, `@roster-is-as-wide-as-the-tables-it-reads`, `@snapshot-pipe-alt`
+
+**What happens.** `check_variant_impact` reads only the coordinates a row authors.
+
+1. `read_local_scores` skips a row without `chrom`/`start`/`ref`/`alts`
+   (`enricher/src/just_dna_enricher/alphagenome_check.py:289`), and `check_variant_impact` then files every row it got
+   no score for as `absent_from_snapshot` (`:473`). That reason's docstring (`:156`) says "the local artifact has no
+   row", but nobody asked the artifact: the row's placement sits in `resolution.csv`, which the pass never reads.
+2. A row that nothing places, authored or resolved, has no reason of its own. It is filed `absent_from_snapshot` too,
+   which breaks the "four histories, four remedies" rule that docstring states.
+3. `_label` (`:179`) carries no rsID, so every rsID-only row is labelled `None:None >`. `subjects` (`:167`) counts
+   a set of labels, so those rows collapse into one subject, and `by_label` (`:489`) keeps only the last of them.
+
+Reproduced at 40b02f63 on `reference_examples/hfe_hemochromatosis` (13 rows: 11 rsID-only over 10 rsIDs, since
+`rs1800562` carries two genotypes, and 2 positional rows at `6:26091590` with ALTs `A` and `T`; `resolution.csv` places
+the rsIDs on chr6). `check_variant_impact(spec, reference=..., write=False)` against a stand-in snapshot: 13 entries
+in `unanswered`, all `absent_from_snapshot`, 11 of them labelled `None:None >`; `subjects` 3. The correct count is 12
+(10 rsIDs plus 2 positional ALTs): `subjects` counts **variants**, not rows, which is why it counts a set (its
+docstring). The reporter's ask for "rows" would bring back the over-count that docstring records.
+
+**Candidates.**
+
+1. **Read placement from `resolution.csv`** for a row with no authored coordinates, through `resolve_sidecar` and
+   the overlay (`overlaid_input_rows`), as `identifiers._variant_chromosomes` (`identifiers.py:1705`) does for its
+   chromosome. An injected table only; nothing is fetched. A patch: no new public name, and a row that was never
+   asked is asked.
+2. **A fifth reason, `unplaced`**, for a row with neither authored coordinates nor a usable placement. A new member
+   of the reasons `unanswered` carries, so a minor (a consumer matching on reasons meets a string it has not seen).
+   Until it ships, part 1 still files an unplaced row `absent_from_snapshot`, so the patch's CHANGELOG line says so.
+3. **A label that keeps variants apart**: `rsid` when there are no authored coordinates, else today's spelling. Two
+   genotype rows of one rsID stay one subject. A patch.
+
+**Open at the build.** A placement that carries several ALTs (`@snapshot-pipe-alt`): today an authored row is looked
+up at its first ALT only (`:288`); whether a resolved row is looked up at every ALT it places, or at the ALT its
+genotype names, is decided with the tests.
+
+**Docs.** ENRICHER.md's AlphaGenome section: what the pass reads (authored coordinates, then `resolution.csv`) and the
+reasons. CHANGELOG under the release that carries each part.
+
+## RM631 — gnomAD now answers a multi-allelic rsID with a pathless "Multiple variants found", so `resolve_rsids` raises and the whole batch is lost instead of rerouted
+
+**Severity** high · **Status** open — **a patch, decided, built** (S243, just-module-creator, 2026-12-22, building its RM176; reproduced live the same day; candidate 1, a defect against `resolve_rsids`' own docstring, built by the lead on `main` for 0.12.3) · **Owner** enricher (`gnomad._errors_by_alias`, `GnomadClient._post_batch`, `GnomadClient.resolve_rsids`) · *related* `@gnomad-rate-limits`, `@unreachable-not-absent`, `@answered-is-not-absent`
+
+**What happens.** gnomAD's GraphQL API now reports "Multiple variants found, query using variant ID to select one."
+with **no `path`**, beside a `null` node at the rsID's alias. `_errors_by_alias` (`enricher/src/just_dna_enricher/gnomad.py:219`)
+files a pathless error as fatal unless its text is an absence (`_ABSENCE_MESSAGES`, `:211`), so `_post_batch` (`:422`)
+raises `GnomadError` before `resolve_rsids` (`:443`) ever reads `_MULTIPLE_VARIANTS_RE`. The `variant_search` reroute
+its docstring promises never runs, and every other rsID of the batch (up to `batch_size`, 20) is lost with it. Callers
+see an outage: `model_frequencies` raises `FrequencyUnavailable("gnomAD could not place model terms: ...")`
+(`frequencies.py:258`), and the resolver chain's gnomAD link fails whole. No workaround: a one-rsID call for `rs334`
+raises too. The recorded fixture in `enricher/tests/test_gnomad.py` carries a `path`, which is what kept this green.
+
+**Reproduced** at 35193d67, live (gnomAD r4, 2026-12-22 ~03:00 UTC), probes `s243/probe{,2,3}.py` in session
+f161e7f0's scratchpad: `resolve_rsids(["rs334", "rs4988235"])` raises; `["rs4988235"]` alone resolves to
+`2-135851076-G-A`. A seven-rsID batch (`rs121913529`, `rs334`, an rsID gnomAD lacks, `rs1799945`, `rs28934578`,
+`rs121913530`, `rs63750447`) came back with four pathless errors in the order multiple, not found, multiple, multiple,
+and `null` at v0, v1, v2, v4. `rs334` is v1, yet the second error is the absence, so **the errors are not in alias
+order**. A `null` from an ambiguous rsID and a `null` from an absent one look the same. `variant_search` is unchanged:
+`rs334` gives `11-5227002-T-A` and `11-5227002-T-G`, and an absent rsID gives `[]`.
+
+**Candidates.**
+
+1. **Reroute every unanswered `null` node of a batch that carries a pathless "Multiple variants found"** (recommended).
+   `_post_batch` takes the messages a caller treats as per-subject when pathless (for `resolve_rsids` only,
+   `_MULTIPLE_VARIANTS_RE`; the frequency and constraint passes keep raising on it), and hands back whether one came.
+   `resolve_rsids` then sends every alias with a `null` node and no path error to `variant_search`. An absent rsID
+   costs one place in a batched search and comes back empty, so it still falls through to "not found". A patch: no
+   new public name, and the docstring's own promise is kept.
+2. **Match the message as an absence**, as `_ABSENCE_MESSAGES` does (the reporter's second suggestion). Refused: the
+   error never reaches `by_alias`, so `rs334` reads as absent and is never rerouted. That turns today's loud failure
+   into a silent `not_found`, which is worse.
+3. **Map the pathless errors to aliases by order** (the reporter's first suggestion). Refused: the probe above shows
+   the errors out of alias order.
+4. **Reroute every `null` node of every batch**, ambiguous or not. Simpler, but it costs one more paced request
+   whenever a batch holds an absence, which is most batches, against a 10-requests-per-minute limit. Kept as the
+   fallback if gnomAD stops sending the message at all.
+
+**Tests.** A recorded pathless reply (the seven-rsID payload above) through `resolve_rsids`, asserting the multi-allelic
+rsIDs are rerouted, the absent one is not in the result and not in `unanswered`, and the good ones are kept. Also a
+frequency batch with the same pathless message still raises.
+
+**Docs.** `@gnomad-rate-limits` in AGENT_NOTES.md (its "pathless ⇒ our bug, except absences" now has a second
+exception); ENRICHER.md's gnomAD section if it states the rule; CHANGELOG under the release that carries it;
+INTEGRATION_0_12.md's known issues until then.
+
+**Built: candidate 1 (2026-12-22, on `main`).** `_errors_by_alias` and `_post_batch` take `per_subject`, the
+pathless messages a caller reads as an answer, and hand them back instead of raising; only `resolve_rsids` names
+`_MULTIPLE_VARIANTS_RE`, and in a batch carrying it every `null` node with no error of its own joins the
+`variant_search` batch. Tested on the recorded payload reshaped as the live reply (pathless, the absence first):
+the multi-allelic rsID is rerouted and placed, the absent one is searched and stays out of the result and of
+`unanswered`, the answered one is kept; and a frequency batch with the same pathless message still raises. The
+first test fails on the old code with the reporter's `GnomadError`. AGENT_NOTES `@gnomad-rate-limits`, ENRICHER.md's
+gnomAD section and CLAUDE.md's line say the second exception.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

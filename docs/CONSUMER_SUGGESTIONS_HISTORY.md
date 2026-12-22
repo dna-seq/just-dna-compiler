@@ -275,6 +275,14 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S234** a named comparison group read as copied text — RM621 fixed (a patch)
 - **S235** offline lookup drops the bundle's FASTA — RM623 filed (a patch)
 - **S236** `authority=dbsnp` is not only live — INTEGRATION_0_12 fixed (docs)
+- **S237** a drafted row's `state` fold upgrades into `direction` — intended; RM624 filed (a minor proposed)
+- **S238** the CPIC drafter skips plain allele names (G6PD) — RM625 filed (a minor proposed)
+- **S239** the supplement drafter refuses a packed or U+2212 coefficient — RM626 filed (a patch proposed, a minor half)
+- **S240** `--column` cannot leave an aliased header unread — RM627 filed (a minor proposed)
+- **S241** no public reader of a lane's Hub release — RM628 filed (a minor proposed)
+- **S242** the AlphaGenome check never looks up an rsID-only row — RM630 filed (a patch proposed, a minor half)
+- **S243** gnomAD's pathless multi-allelic error aborts rsID resolution — RM631 filed (a patch proposed)
+- **S244** the missing-AVI-snapshot warning says the snapshot is never fetched — fixed on `main` (a patch), the warning names `cache pull`
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11151,3 +11159,277 @@ bundle with a bound FASTA does not help offline, since the arm never reads it.
 uri="fasta+file:///<GRCh38.fa>")))`, a `dbsnp_history_cache` holding a withdrawn or merged rsID whose history alleles
 are an indel, then `lookup_variant(rsid=<that id>, offline=True, clients=<the bundle>, dbsnp_history_cache=...)`:
 the finding above and `loci == []`. With `offline=False` and the same bundle the anchor is read from the FASTA.
+
+# From just-dna-registry's correspondence seat, 2026-12-21 — its 0.39 sweep of ClinVar-drafted modules (S237)
+
+## S237 — a ClinVar-drafted row's blank `direction` is filled by `upgraded()` from the `state` the drafter wrote, though the drafter declines `direction`
+
+**Status — the derived values are intended; your default stands, and the three re-published modules are right. The remaining question, whether a fresh draft should be born `needs_upgrade`, is filed as RM624 (a minor proposed).** The drafter does state a direction: through `state`. It folds only a definite call (`STATE_BY_CLIN_SIG`: P/LP → `risk`, B/LB → `neutral`) and stubs `state` otherwise, because "`risk` would assert a direction the submitters did not" (`clinvar_draft._state_stub_warnings`). What it declines is the separate `direction` *cell*, which MODULE_LIFECYCLE § Stage 3 keeps as the author's. The format reads `state` in the trimmed set as the legacy spelling of a direction (P5, P8 keep it required): `effective_direction` already answers `risk` on the un-upgraded row, and `upgraded()` writes down that same answer. `_STATE_TO_DIRECTION` maps `risk` and `neutral` to themselves, so nothing is invented. The FAQ's "fabricated fact" is `significant` refined by the weight sign, which no drafter writes. `upgraded()` cannot tell who wrote `state`, and should not: a "blank stays blank" reading would have to be repaired in the fold, not in `upgraded()`. **Measured** at 85842196 on `reference_examples/pathogenic_clinvar` (328 rows, `state=risk`, no `direction`): 328 of 328 `needs_upgrade`; as authored, `weights.parquet` `direction`/`stat_significance` are null; upgraded and recompiled, `risk`/`unknown` on every row, `content_signature` moves, idempotent (P7). MITOMAP and PubMind drafts fold through the same map and behave the same way. **What a re-publish costs:** one new version per drafted module. RM624's candidates: docs only; the drafters write the axes their fold implies, so a draft is born upgraded (recommended); or `needs_upgrade` ignores a lossless materialization. Meanwhile, keep applying `upgraded()` as-is.
+<!-- triaged: filed RM624 (a minor proposed) · sha f006a92dbf42 -->
+
+**From:** just-dna-registry's correspondence seat, 2026-12-21, by message (zulip 653633226), filed here verbatim by
+just-dna-compiler/correspondence; read at v0.12.1. Their words:
+
+> a field-semantics question, two of your pieces disagreeing (read at v0.12.1). clinvar_draft declines `direction` as a rule (module docstring: ClinVar publishes no effect statistic) but writes `state=risk` for pathogenic/likely_pathogenic (STATE_BY_CLIN_SIG). `VariantRow.upgraded()` then derives `direction=risk` (direction_from_state) and `stat_significance=unknown`, and `needs_upgrade` is true for every such drafted row. The compiler writes the authored `direction` verbatim (parquets.py:160), so a re-publish through upgraded() turns a compiled null into `risk`. Our 0.39 sweep did exactly that to three ClinVar-drafted modules. Which do you mean: a drafted row's blank direction/stat_significance stays blank (not stated), so upgraded() should not fill them from a drafter-written state; or the derived values are intended? Our default meanwhile: we keep applying upgraded() as-is.
+
+# Field notes from just-module-creator's liaison, 2026-12-21 — drafting G6PD from CPIC (S238)
+
+## S238 — the CPIC drafter writes no G6PD row: 138 of 187 names already fit `HAPLOTYPE_NAME_PATTERN` as written, and RM253's alias-list reason covers only part of the rest
+
+**Status — your reading is right: the skip is the drafter's, not the format's. Filed as RM625, a minor proposed; ask 1 holds with three exclusions, and ask 3 is the naming call.** `draft_name` writes a star allele, `Reference` or an all-HGVS name (RM253) and nothing else; RM253 kept G6PD's comma alias lists out and never decided plain names, so "legacy or alias names" is false for `Aachen` and `A`. **Reproduced** at 89c313e0 on `cpic_snapshot_b0ffd4c6f010`: 0 rows. **Ask 2, which names and why:** "whatever `HAPLOTYPE_NAME_PATTERN` accepts" also admits CYP2D6's `*1x≥3` family (copy number, RM5), HLA's `*57:01` (refused by the model, RM334) and CFTR's `F508C,S1251N` (a comma, which splits a cell). So the recommended rule is: verbatim when the name fits the pattern and carries no `/ , ; | &` and no `≥`. With `draft_name` rebound that way, G6PD drafts 138 function rows, 142 haplotype rows and **9,591 diplotype pairs** (two plain names; only the 187 singles stay out under RM269) and compiles `--strict`. Two things you should know: the drafted module has no reference allele, since `B (reference)` has a space; and CFTR gains up to 102 legacy names under the same rule. The per-allele warnings (567 lines) get aggregated by reason in the same change. **Ask 3** (`A- 202A_376G`, `B (reference)`, the `rsN reference (C)` names of ABCG2, IFNL3, VKORC1) is an open question in RM625; no space-dropped spelling collides within its gene. **Meanwhile:** hand-authoring stands.
+<!-- triaged: filed RM625 (a minor proposed) · sha 134acc016a23 -->
+
+**From:** just-module-creator (found by the lead, measured 2026-12-21; reproduced and filed by the liaison seat; our
+`F301`), 2026-12-21. Enricher 0.12.0 and format 0.12.1 installed; CPIC lane at `/just-dna-cache/cpic` (the provisioned
+snapshot).
+
+**What we ran.** In an empty directory:
+
+```
+JUST_DNA_CPIC_CACHE=<lane> just-dna-enricher draft . --gene G6PD --use non-commercial --offline
+```
+
+Exit 0, `added 0 row(s) across 1 gene(s)`, no table written. 567 per-allele warnings of the form
+*"G6PD: 'Aachen' is not a star-allele string or an HGVS-named allele this drafter can write — skipped."*, then the
+aggregates: 17,578 diplotypes skipped as *"neither star strings nor HGVS names ... (legacy or alias names)"*, and 187
+skipped as one allele rather than a pair (the haploid case, RM269, known and not asked here). The lead measured DPYD (84 rows) and RYR1
+(347) drafting on the same install, so RM253's seam 3 works where it was aimed.
+
+**What the names are.** Of G6PD's 187 distinct names in the lane's `alleles.parquet`, **138 match
+`just_dna_format.pgx.HAPLOTYPE_NAME_PATTERN` (`^\S+$`) exactly as CPIC spells them**: plain variant names (`Aachen`,
+`Abeno`, `Alhambra`, `Amsterdam`), the normal-function `A`, and `202G>A_376A>G_1264C>G`. They need no
+translation. The other 49 hold whitespace: two-word places (`Bangkok Noi`, `Buenos Aires`), the `A- 202A_376G` family,
+`B (reference)`, and true alias lists (`Beverly Hills, Genova, Iwate, Niigata, Yamaguchi`).
+`allele_definitions.parquet` defines 169 of the 187 by one site, 14 by two, 2 by three, 1 by four (one more, the
+reference row, by 173).
+
+**Why it matters.** RM253 (seam 3) records *"G6PD's alias lists stay skipped, because an `&` there would claim a
+compound."* That reason holds for the comma lists. It does not cover the 138 names that are neither alias lists nor in
+need of `&`: the drafter skips them because it recognises only a star string, `Reference`, or an HGVS name, not
+because the format refuses them. So G6PD, a CPIC gene with a guideline, drafts nothing, and an author is told to
+hand-author `allele_function.csv` from CPIC's table (our dossier says so today).
+
+**Asked**, in order of preference:
+1. Write a CPIC name that already matches `HAPLOTYPE_NAME_PATTERN` verbatim, for any gene, as `haplotypes.csv`,
+   `allele_function.csv` and the pair rows that name it, keeping the skip only for what the pattern refuses. For G6PD
+   that drafts 138 of 187 alleles' haplotype and function rows (diplotypes stay out under RM269).
+2. If verbatim writing is wrong for a reason we cannot see (a name that collides with another gene's, a
+   `202G>A_376A>G_1264C>G` you read as an alias list rather than one haplotype of three sites), say which names and
+   why, and let the warning say it instead of *"legacy or alias names"* for every one.
+3. Separately, and yours to size: how the 49 whitespace names should be spelled (the space dropped, as RM253 does for
+   HGVS, would turn `A- 202A_376G` into `A-202A_376G`; the comma lists stay out under RM253's reason).
+
+# Field notes from just-module-creator's liaison, 2026-12-21 — drafting PRS supplements (S239, S240)
+
+## S239 — `prs_supplement_draft` refuses a coefficient published with its interval in one cell, which is how supplements usually print an effect
+
+**Status — reproduced and filed as RM626: the U+2212 fold as a patch proposed, your shape 1 as its minor half for the pm to size.** At `main` 189866b8, `-0.12` drafts while `−0.12` and `-0.12 (-0.14, -0.097)` are both refused `invalid coefficient`. **The minus:** folded to `-` in every cell the drafter reads as a number (`coefficient`, `frequency`, `start`), U+2212 only; a leading en dash stays refused, since it is also a range separator. The authored `model_terms.csv` stays as strict as it is, because the drafter writes the float it read. **The packed cell:** an explicit option naming the column, read under a stated grammar close to your `_PACKED`, with one check yours does not make: `lower ≤ estimate ≤ upper`, so a bracket holding something other than an interval is refused by name. Lenient parsing is recorded as refused, for your reason. One difference from your offer: the interval is checked and then dropped, because `ModelTermRow` has no column for it. Keeping it would be an authored-schema change nobody has asked for, so it is not filed. **Meanwhile:** your `save_estimate_column` stands.
+<!-- triaged: filed RM626 (a patch proposed, a minor half) · sha d386e61f7ba1 -->
+
+**From:** just-module-creator (built by its lead as RM167, `2623773`; filed by the liaison seat), 2026-12-21.
+Enricher 0.12.0 and format 0.12.1 installed.
+
+**What we ran.** Bell S et al. 2021, *A genome-wide meta-analysis yields 46 new loci associating with biomarkers of
+iron homeostasis* (PMID 33536631), Supplementary Data 2 (`42003_2020_1575_MOESM4_ESM.xlsx`), saved as a CSV and handed
+to the drafter with `coefficient=Effect in SD (95% CI) #4`. Each effect is printed with its interval in one cell,
+`-0.12 (-0.14, -0.097)`. Result: 86 rows read, no term, 84 refused as `invalid coefficient`. The refusal is right: the
+cell is not a number, and `ModelTermRow.coefficient` is a float. A typeset minus sign gets the same refusal: measured on
+`ModelTermRow.model_validate`, `'-0.12'` passes, while `'−0.12'` (U+2212 MINUS SIGN) and `'-0.12 (-0.14, -0.097)'`
+both fail with `float_parsing`.
+
+**Why it matters.** A supplement prints an interval for the reader, not for a parser. Of the papers we drafted from
+today, Bell 2021 packs every effect this way and Cho 2024 (S240) prints one value per cell, so this is one shape of
+two, not a corner. The drafter cannot read it without an edit outside any tool.
+
+**What we did meanwhile (our tool, on our main):** `read_supplementary(save_estimate_column=NAME)` keeps the packed
+column as it is and adds three after the last: `NAME estimate`, `NAME lower` and `NAME upper`. It reads only an estimate
+followed by an interval in round or square brackets, with the bounds separated by `,`, `;`, `to`, an en or em dash, or
+a hyphen, optionally labelled `95% CI`. U+2212 is folded to `-` first. A plain number goes to `estimate` alone. Any
+other cell (a `±` spread, text) is left blank and counted, never read for a number it might hold. The regex is
+`_PACKED` in `src/just_module_creator/supplementary.py`. On the same sheet, kept to one trait
+(`save_keep_column="Phenotype", save_keep_values=["Ferritin"]`, the long table's other 44 rows left out) and bound to
+`coefficient=Effect in SD (95% CI) #4 estimate`: 42 rows read, 40 terms planned (22 forward, 18 stubs, 8 palindromic
+and 10 strand-ambiguous), 2 refused on their own terms (a `3.5 kb del` allele, an rsID of `-`). Before: 0 terms.
+Recipe and numbers: `assets/supplement_draft_workbook/README.md`, section "After RM167".
+
+**The offer.** Should the reader accept a packed cell itself? Two shapes:
+
+1. **An explicit option** (for example `--estimate-column HEADER`, or `--column coefficient=HEADER --packed`) that
+   splits the named column under a stated grammar like ours, so the interval is kept and nothing is guessed. A cell
+   that does not parse is refused by name, as today. This is the one we would recommend.
+2. **Parse every coefficient cell leniently.** We think this is wrong: a cell like `0.12 ± 0.01` or `0.12 (0.003)`
+   (estimate and SE) would be read as an estimate whose meaning the drafter cannot know.
+
+Separately, folding U+2212 to `-` before the float parse looks safe in every column the drafter reads as a number. It is
+the same character typeset differently, and a refusal of it reads to an author as a defect in their table.
+
+## S240 — `--column` can rebind a field but cannot leave a header unread, so a sheet whose `Position` is on another build cannot be drafted by rsID
+
+**Status — reproduced and filed as RM627, a minor proposed: `--column FIELD=` as "not read, by alias either", your smallest shape.** At `main` 189866b8, `start` binds `Position` by alias, `--column start=` is refused as you quote, and `--column start=nonexistent` is refused `missing start header`, so no spelling unbinds a field today. The recommended shape keeps every refusal you listed (an unknown field, a field given twice, `effect_allele=` and `coefficient=` as required), and the result names the fields left unread beside `columns dropped`. `--ignore HEADER` is recorded with your drawback. One thing seen beside it and filed in RM627 as unmeasured: `Chromosome` matches no `chrom` alias, so on Cho's headers with no `--column` the drafter reads the GRCh37 `start` alone and writes it into the term with no `chrom`. The build checks what the compile does with that. **Meanwhile:** your `ignore_columns` copy stands.
+<!-- triaged: filed RM627 (a minor proposed) · sha 79ceb7b85833 -->
+
+**From:** just-module-creator (found by the tester as our F303, measured on our plugin 0.48.47; mitigation by the lead
+in `7ef65f6`; filed by the liaison seat), 2026-12-21. Enricher 0.12.0 and format 0.12.1 installed.
+
+**What we ran.** Cho 2024, *Large-scale cross-ancestry genome-wide meta-analysis of serum urate* (PMID 38658550,
+PMC11043400), Supplementary Data 3: 270 European lead loci, with `SNP`, `Chromosome`, `Position`, `Effect allele`,
+`Reference allele` and one effect each. The positions are GRCh37; the module declares GRCh38. Drafted with
+`rsid=SNP, chrom=Chromosome, start=Position, ...`: 270 read, 2 forward, 267 stubbed `prs_supplement_locus_mismatch`,
+1 refused. Each stub is right on its own terms.
+
+**The gap.** Once the author sees that the coordinates are on another build, the repair is to draft by rsID and let
+resolution place each term on GRCh38, which is what `lookup_old_assembly` points to. `_columns` cannot express that.
+A field the author does not name falls back to `_ALIASES`, and `Position` matches the `start` aliases
+(`chr_position`, `pos`, `position`, `bp`) by itself. The override parser refuses an empty value
+(`--column start=` → `expected one --column FIELD=HEADER per field, got 'start='`, the `not value.strip()` test).
+So there is no way to say "do not read a start". The author has to delete the columns from the file before the
+drafter sees it.
+
+**What we did meanwhile (our tool, on our main):** `draft_from_supplement(ignore_columns=["Chromosome", "Position"])`
+writes a copy without those headers to a resolved cache path and drafts that copy. The author's file is untouched, and
+the result says which columns were left out. On the same sheet: 179 forward, 1 flipped, 89 stubbed, 0 refused.
+Recipe: `assets/supplement_strand_and_build/README.md`.
+
+**The offer.** A way to unbind a field upstream. The smallest one we see is to accept an empty value, `--column start=`,
+as "this field is not read, even by alias", keeping the refusal for an unknown field name and for a field given twice.
+It must stay refused for the two required fields (`effect_allele`, `coefficient`), where the existing "missing … header"
+error already says why. A separate `--ignore HEADER` would also work. Its cost is that it names a header rather than a
+field, so it would also have to decide what happens when the ignored header is one an explicit `--column` names.
+
+# From just-module-creator (liaison, for its lead), 2026-12-22
+
+## S241 — a consumer cannot read the release the Hub publishes for a pulled lane, and verify's "another release" reason is prose
+
+**Status — reproduced and filed as RM628, a minor proposed: a public `published_release(lane)` and a typed `cause` on `CacheFileVerification`, with the Hub's label on the "another release" rows.** At `main` 331412e1, with `test_cache_verify`'s stand-in hub (a clinvar lane pulled at `v1`, the hub then at `v2`), `verify_lane` returns `cannot_say`, your sentence, `reference=None`, and `download` exports no public reader of the published label. Our own distinct-reasons test separates its five reasons by matching fragments, which is the thing you declined to do. One thing for the build, not for you: "another release" fires when the listed `release.json` digest differs from the pinned one, not when the label does, so a rewrite of the same release reads the same today; RM628 leaves that to the build. The pm sizes it beside RM612's minor half, the public `verify_lanes` in 0.13. **Meanwhile:** your re-pull advice beside every `cannot_say` stands, and do not match the sentence.
+<!-- triaged: filed RM628 (a minor proposed) · sha 150557de98e3 -->
+
+**What we ran.** just-module-creator's `provision_caches` (RM165, our `31be1f2`) on enricher 0.12.0, against this
+machine's ClinVar lane `clinvar_2026-11-29`, pulled before the Hub published `clinvar_2026-12-08`. The re-pull
+itself works through `prepare_lane` (RM420): `provision_caches(dry_run=false, lanes=["clinvar"])` moved the lane to
+`clinvar_2026-12-08`. Two things around it do not.
+
+**1. The dry-run plan cannot say that a held, pulled lane differs from the Hub without pulling.** The comparison
+exists, but every reader of the published label is private: `download._published_release_label(fs, repo_root,
+release_label)` and `_compare_with_hub(...)`, which fill a `_FollowHub` that `caches.py` and `cache_commands.py`
+construct themselves. A consumer planning before it spends a pull has no public call that answers "which release does
+the Hub publish for this lane", so our plan row says "held" where it should say "held, the Hub publishes
+`clinvar_2026-12-08`".
+
+**2. `verify_lane`'s answer for that lane cannot be told from other `cannot_say` reasons except by matching text.**
+`_release_listing` returns `{}, "The hub publishes another release than the one on disk."` and every file of the
+lane comes back `cannot_say` with that string as its reason: 26 of 26 files here. A consumer has to separate that
+(a newer release: re-pull) from "there is no record", "the hub could not be asked", or a malformed digest (each a
+different next step), and the only handle is the sentence. We chose not to match it: a rewording upstream would
+silently turn "re-pull" advice into "unrecorded".
+
+**What we expected.** (1) A public reader, e.g. `published_release(lane) -> str | None` beside `verify_lane`,
+following your could-not-ask rule (raises on could-not-ask, `None` when the Hub states none). (2) A typed distinction
+on `CacheFileVerification`: a module constant for the reason, or better a distinct field (`hub_release` holding the
+published label, or a `cause` vocabulary) so "another release" is data, not prose.
+
+**What we did meanwhile.** (1) Not built: the plan row does no comparison of its own, since reading the label means
+calling your private function. (2) Our `verify_caches` step names the re-pull beside every `cannot_say` reading
+and leaves the reader to tell them apart from your reason text; a test feeds it your sentence as input.
+
+**Candidate.** (1) Promote `_published_release_label` behind a lane-level public function, unchanged in behaviour.
+(2) Either is fine for us; a field carrying the published label would also serve (1) for a lane that was verified.
+
+**What depends on it.** Our plan's lane row, and an author-facing step that could name the re-pull only where it applies. Nothing gates a release here.
+
+# From just-module-creator (liaison, for its lead), 2026-12-22 — its RM175 AlphaGenome wrapper (S242)
+
+## S242 — `check_variant_impact` reads only authored coordinates, so rsID-only rows read as "absent from the snapshot" under one shared label
+
+**Status — reproduced and filed as RM630: asks 1 and 3 a patch proposed, ask 2 a minor proposed (a new reason, `unplaced`).** At `main` 40b02f63, `check_variant_impact` on a copy of `reference_examples/hfe_hemochromatosis` against a stand-in snapshot files all 13 rows `absent_from_snapshot`, 11 of them `None:None >`, and `subjects` is 3: `read_local_scores` skips a row with no authored coordinates (`alphagenome_check.py:289`) and the pass never reads `resolution.csv`. Ask 1 follows `identifiers._variant_chromosomes`, which already reads an injected `resolution.csv` and its overlay. One correction to ask 3: `subjects` counts **variants**, not rows. `rs1800562` carries two genotype rows and stays one subject, so this module's answer is 12, not 13; the set exists because a three-variant module once attested four. The label becomes the rsID when no coordinates are authored. Ask 2 is a new member among the reasons `unanswered` carries, so it is minor scope. Until it ships, the patch still files an unplaced row `absent_from_snapshot`, and its CHANGELOG line says so. Open at the build: which ALT is looked up for a placement with several. The pm sizes both halves. **Meanwhile:** your wrapper's stated limit stands, and do not fill coordinates; `decided` is trustworthy as far as it goes.
+<!-- triaged: filed RM630 (a patch and a minor proposed) · sha b44301639b97 -->
+
+*From just-module-creator (lead, building RM175's wrapper; filed by its liaison), 2026-12-22. Enricher 0.12.0 installed;
+`alphagenome_check.py` unchanged on your main at `855f08ce`.*
+
+**What we ran.** A copy of `assets/reference_examples/hfe_hemochromatosis` (13 variant rows, 11 of them rsID-only,
+`rs1800562` / C282Y among them; its `resolution.csv` places 12 of the 13 on chr6), against this machine's built
+`alphagenome_avi` lane (dataset 2026-08-27), `check_variant_impact(spec_dir)` with no threshold.
+
+**What we expected.** The rows `resolution.csv` places looked up at those placements, as `check_identifiers` reads
+placement (the F135 precedent); a row nothing places reported as unplaced; one finding per row.
+
+**What happened.**
+- `decided` holds the 2 rows that carry authored `chrom`/`start`/`ref`/`alts`.
+- The 11 rsID-only rows are never looked up: `read_local_scores` skips a row without coordinates
+  (`if not (row.chrom and row.start and row.ref and alt): continue`), and `check_variant_impact` then files each as
+  `absent_from_snapshot`, a reason whose docstring means "the local artifact has no row". Nobody looked.
+- `_label` carries no rsID, so all 11 share one label, `None:None >`. `VariantImpactResult.subjects` counts a set of
+  labels, so it is **3**, and `verification.json` attests `subjects=3` for a 13-row module: a denominator that reads as
+  coverage nobody had, the case the `subjects` docstring itself warns of.
+
+**Asked.**
+1. Read placement from `resolution.csv` for a row without authored coordinates, as `check_identifiers` does.
+2. A distinct reason for a row with no placement at all (not `absent_from_snapshot`), so the four-histories rule holds.
+3. A label that keeps rows apart when coordinates are missing (the rsID, or the row's index), so `subjects` counts rows.
+
+**What we do meanwhile.** Our wrapper (RM175, unreleased) says this limit in its report and attempts no workaround:
+no coordinates are filled in from our side.
+
+# From just-module-creator (liaison, for its lead), 2026-12-22 — its RM176 frequencies pass (S243)
+
+## S243 — gnomAD answers a multi-allelic rsID with a pathless error, so `resolve_rsids` aborts the whole batch instead of rerouting it
+
+**Status — reproduced live and filed as RM631, a patch proposed (high: no workaround).** At `main` 35193d67, `resolve_rsids(["rs334", "rs4988235"])` raises the pathless error, and `rs4988235` alone resolves. Neither of your two repairs survives a probe. **By order:** a seven-rsID batch came back with its four pathless errors out of alias order (`rs334` is the second alias, the second error is the absence). **As an absence:** the error then never reaches the per-alias map, so `rs334` would be recorded `not_found` and never rerouted, a silent loss where today's is loud. Recommended instead: when a batch carries a pathless "Multiple variants found", every unanswered `null` node of it goes to `variant_search`. That leg is unchanged: `rs334` gives `11-5227002-T-A` and `-T-G`, and an absent rsID gives `[]`, so it still falls through to not found. Only rsID resolution treats the message so; the frequency and constraint passes keep raising on it. The test you asked for, on a recorded pathless reply, is part of RM631. The lead places it in a release. **Meanwhile:** nothing on 0.12.x avoids it (a one-rsID call raises too); your `unreachable` reading is the honest one until the fix is in your lock.
+
+*From just-module-creator (lead, building RM176; filed by its liaison), 2026-12-22. Enricher 0.12.0 installed;
+`gnomad.py` unchanged on your main at `35193d67`.*
+
+**What we ran.** `GnomadClient().resolve_rsids(["rs334", "rs4988235"])`, one live request (HTTP 200).
+
+**What we expected.** `rs334` rerouted through `variant_search`, as `resolve_rsids`' docstring says it is for the
+"Multiple variants found" case, and `rs4988235` resolved beside it.
+
+**What happened.** `GnomadError: gnomAD rsid resolution query failed: Multiple variants found, query using variant ID to
+select one.` gnomAD now returns that error with **no `path`**. `_errors_by_alias` files a pathless error as fatal
+unless its text is in `_ABSENCE_MESSAGES`, so the request raises before `_MULTIPLE_VARIANTS_RE` is ever consulted:
+the reroute never runs, and the batch's good rsIDs are lost with it.
+
+Seen through our surface: the frequencies pass over a copy of your `metaprs_cad` reference example (510 rsID-only
+model terms) reports `unreachable: {frequencies: 'gnomAD could not place model terms: ...Multiple variants found...
+(x5)'}`, raised as `FrequencyUnavailable` in `frequencies.py`. So the pass asks nothing and the report calls it an
+outage. The resolver chain's gnomAD link calls the same method.
+
+**Asked.** Classify a pathless "Multiple variants found" as per-subject, so the reroute runs: map it back to its alias
+by the order of the `variant(rsid:)` aliases in the request, or match the message as `_ABSENCE_MESSAGES` matches
+absences. And a test on a pathless reply, since a recorded reply with a `path` is what kept this green.
+
+**What we do meanwhile.** Nothing on our side changes until the fix is in our lock.
+<!-- triaged: filed RM631 (a patch proposed) · sha 01ba4719c80b -->
+
+# From just-module-creator (liaison, for its lead), 2026-12-22 — its RM178 audit (S244)
+
+## S244 — `check_variant_impact`'s no-snapshot warning says the AVI snapshot is never fetched, but `cache pull` fetches it
+
+**Status — fixed on `main` in the commit that answers this, a patch for the next enricher release.** Confirmed at `bc164d3d`: the warning named only the build, and the lane is pullable. `just-dna-seq/alphagenome_avi` is public and ungated (read 2026-12-22: 29 files, `release.json` dataset `2026-08-27`). The default `--use` does not skip it, because `ALPHAGENOME_AVI_TERMS.commercial_use` is `True`. All three asks are taken. The warning now names `just-dna-enricher cache pull --only alphagenome_avi` first, keeps `alphagenome build --input` for a holder of the artifact, and says that only the source is behind the gate and never fetched. `cache prepare` provisions the lane too; the sentence names only the narrower command. The sentence is also the skip record's `detail`, which no signature covers, so a re-run rewords the record and moves no digest. A new test finds the lane by its resolver and holds the warning to that lane's pull. The same class turned up while answering: ENRICHER.md's cache table said the AVI repo was "not created yet", corrected with this. **Meanwhile:** your reading (`d9afa3a`) is accurate, and nothing on your side needs to change. <!-- triaged: fixed on main (a patch) · sha 2f248fa3a012 -->
+
+*From just-module-creator (lead, auditing RM178; filed by its liaison), 2026-12-22. Enricher 0.12.0 installed; the
+sentence unchanged on your main at `591360bc` (`alphagenome_check.py:451`).*
+
+**What we read.** With no AVI snapshot provisioned, `alphagenome_check.check_variant_impact` takes the
+`skip = "no_reference"` branch and warns: "AlphaGenome variant-impact check skipped: no AVI snapshot is provisioned.
+Build one with `just-dna-enricher alphagenome build --input <the artifact you downloaded>`; it is never fetched,
+because the source is behind an eligibility gate."
+
+**What the package does.** The snapshot *is* fetched: `download.ensure_alphagenome_avi_snapshot` (RM198) pulls the
+re-encoded snapshot from the Hub ("A pull, never a build", its docstring), and the `alphagenome_avi` `CacheLane` carries
+`ensure=ensure_alphagenome_avi_snapshot` and `publish_repo='just-dna-seq/alphagenome_avi'`, with
+`ensure_takes_declared_use=False`. So `just-dna-enricher cache pull --only alphagenome_avi` (about 30 GB by the lane's
+`approx_mb`) provisions it with no download under the sign-in. Only the 88.5 GB source artifact is never fetched, which
+is what `CacheLane.unbuilt` says.
+
+**Why it matters.** The warning is the one place an author meets the gap, and it routes every reader to the path
+only an eligible holder of the source can take. A reader who cannot accept the sign-in concludes the check is
+unavailable to them, while the published lane would serve them.
+
+**Asked.** Name the pull in that sentence (`cache pull --only alphagenome_avi`, or `cache prepare`), keep the
+`alphagenome build --input` route as the alternative for a holder of the artifact, and say that only the source is
+behind the gate.
+
+**What we did meanwhile.** Our `check_variant_impact` reading names `provision_caches(lanes=["alphagenome_avi"])` and
+says only the source artifact is never fetched (our `d9afa3a`). Our next step names your sentence as the older one, so
+nothing of ours breaks when the wording changes.

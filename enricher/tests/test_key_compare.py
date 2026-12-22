@@ -1,6 +1,8 @@
 """Each declared snapshot key answers under the spelling its reader accepts (RM454)."""
 
+import ast
 import csv
+import re
 from pathlib import Path
 
 import duckdb
@@ -119,3 +121,30 @@ def test_each_declared_compare_pins_its_wire_description() -> None:
         (True, None, False, False, "by gene_key"),
         (True, ";", False, False, "by gene_key, member by member of a ';'-joined cell"),
     }
+
+
+_SQL_LAMBDA_FUNCTIONS = re.compile(r"\blist_(?:transform|filter|apply|reduce|sort)\(")
+_ARROW_LAMBDA = re.compile(r"\b[A-Za-z_]\w*\s*->")
+
+
+def _literal_text(node: ast.Constant | ast.JoinedStr) -> str:
+    """A string literal's text, an f-string's placeholders as `{}`."""
+    if isinstance(node, ast.Constant):
+        return str(node.value)
+    return "".join(str(part.value) if isinstance(part, ast.Constant) else "{}" for part in node.values)
+
+
+def test_no_sql_lambda_uses_the_arrow_that_duckdb_2_refuses() -> None:
+    """duckdb 2.0 refuses `x -> ...` in a list lambda (RM629); `lambda x: ...` reads from 1.3.0 on, the floor."""
+    package = Path(key_compare.__file__).resolve().parent
+    arrows: list[str] = []
+    for path in sorted(package.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.JoinedStr) or (
+                isinstance(node, ast.Constant) and isinstance(node.value, str)
+            ):
+                text = _literal_text(node)
+                if _SQL_LAMBDA_FUNCTIONS.search(text) and _ARROW_LAMBDA.search(text):
+                    arrows.append(f"{path.name}:{node.lineno}")
+    assert arrows == []

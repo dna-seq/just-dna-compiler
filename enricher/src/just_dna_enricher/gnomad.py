@@ -216,8 +216,10 @@ _ABSENCE_MESSAGES: frozenset[str] = frozenset({"variant not found"})
 _NOT_FOUND = re.compile(r"\bnot found\b", re.IGNORECASE)
 
 
-def _errors_by_alias(payload: dict) -> tuple[dict[str, str], list[str], list[str]]:
-    """Split GraphQL `errors[]` into per-alias failures, absences, and whole-request failures.
+def _errors_by_alias(
+    payload: dict, per_subject: tuple[re.Pattern[str], ...] = ()
+) -> tuple[dict[str, str], list[str], list[str], list[str]]:
+    """Split GraphQL `errors[]` into per-alias failures, absences, per-subject answers and whole-request failures.
 
     An error carrying a `path` names the alias that failed. One with no path is *usually* a
     whole-request problem — a syntax error, an unknown field — and those must raise: swallowing a
@@ -225,11 +227,17 @@ def _errors_by_alias(payload: dict) -> tuple[dict[str, str], list[str], list[str
     empty table. The exception is a pathless error that says a record is simply absent
     (`_ABSENCE_MESSAGES`), which gnomAD reports alongside a `null` node for exactly that alias.
 
-    Telling the three apart is what lets a batch keep its 17 good rows while reporting its 3 bad ones,
+    A caller may name pathless messages that are an answer about some subject of the batch rather than
+    a broken request (`per_subject`): since 2026-12 gnomAD sends "Multiple variants found" for a
+    multi-allelic rsID with no `path`, and out of alias order (RM631), so it can be attributed to no
+    alias. Those come back on their own, for the caller to act on its `null` nodes.
+
+    Telling these apart is what lets a batch keep its 17 good rows while reporting its 3 bad ones,
     and keeps a variant gnomAD has never heard of from being an error at all.
     """
     by_alias: dict[str, str] = {}
     absences: list[str] = []
+    answers: list[str] = []
     fatal: list[str] = []
     for err in payload.get("errors") or []:
         path = err.get("path") or []
@@ -238,9 +246,11 @@ def _errors_by_alias(payload: dict) -> tuple[dict[str, str], list[str], list[str
             by_alias[str(path[0])] = message
         elif message.strip().lower() in _ABSENCE_MESSAGES:
             absences.append(message)
+        elif any(pattern.search(message) for pattern in per_subject):
+            answers.append(message)
         else:
             fatal.append(message)
-    return by_alias, absences, fatal
+    return by_alias, absences, answers, fatal
 
 
 def _loci_from_variant_ids(variant_ids: Iterable[str]) -> list[dict]:
@@ -408,18 +418,22 @@ class GnomadClient:
             raise_if_retired(exc, GnomadRetired, "gnomAD")
             raise GnomadError(f"gnomAD request failed: {exc}") from exc
 
-    def _post_batch(self, fields: list[str], *, what: str) -> tuple[dict[str, Any], dict[str, str]]:
-        """Run one aliased batch, returning `(data, per-alias errors)`.
+    def _post_batch(
+        self, fields: list[str], *, what: str, per_subject: tuple[re.Pattern[str], ...] = ()
+    ) -> tuple[dict[str, Any], dict[str, str], list[str]]:
+        """Run one aliased batch, returning `(data, per-alias errors, pathless per-subject answers)`.
 
         The per-alias errors are handed back rather than swallowed because they are *data* to the
         caller: `resolve_rsids` reads them to spot the "Multiple variants found" case and reroute those
         rsIDs through `variant_search`. A whole-request error IS raised — that is a bug in our query,
         not a missing record, and returning "nothing found" would hide it behind an innocent-looking
         empty table. A pathless *absence* is neither (see `_ABSENCE_MESSAGES`): the null node at that
-        alias already says it, so it is logged and the batch carries on.
+        alias already says it, so it is logged and the batch carries on. A pathless message the caller
+        names in `per_subject` is handed back too, since only the caller knows what it answers (RM631);
+        for every other caller it still raises.
         """
         payload = self._post("{\n" + "\n".join(fields) + "\n}")
-        by_alias, absences, fatal = _errors_by_alias(payload)
+        by_alias, absences, answers, fatal = _errors_by_alias(payload, per_subject)
         if fatal:
             raise GnomadError(f"gnomAD {what} query failed: {'; '.join(fatal)}")
         if absences:
@@ -437,7 +451,7 @@ class GnomadClient:
                 len(by_alias),
                 len(fields),
             )
-        return payload.get("data") or {}, by_alias
+        return payload.get("data") or {}, by_alias, answers
 
     # ── role 1: the resolver-chain link ────────────────────────────────────────────────────────
     def resolve_rsids(self, rsids: list[str]) -> dict[str, list[dict]]:
@@ -449,6 +463,11 @@ class GnomadClient:
         rsIDs are collected and retried through `variant_search`, which does return every matching
         variant id, and the alleles are aggregated into one locus. An rsID that returns nothing at all
         is simply absent from the result (the caller falls through to "not found").
+
+        gnomAD now sends that message with no `path` and out of alias order (RM631), and an ambiguous
+        rsID's `null` node looks like an absent one's. So in a batch carrying a pathless "Multiple
+        variants found", every `null` node with no error of its own is rerouted: an absent rsID costs
+        one place in the batched search and comes back empty, still "not found".
         """
         self.settings._check()  # a field may have been set since the settings were built (RM455)
         wanted = dedupe(r for r in rsids if r)
@@ -462,23 +481,27 @@ class GnomadClient:
                 f"{{ variant_id }}"
                 for i, rsid in enumerate(batch)
             ]
-            data, errors = self._post_batch(fields, what="rsid resolution")
+            data, errors, pathless = self._post_batch(
+                fields, what="rsid resolution", per_subject=(_MULTIPLE_VARIANTS_RE,)
+            )
             self._note_unanswered(errors, batch, also_answers=(_MULTIPLE_VARIANTS_RE,))
             for i, rsid in enumerate(batch):
                 alias = _alias(i)
-                if _MULTIPLE_VARIANTS_RE.search(errors.get(alias, "")):
-                    ambiguous.append(rsid)
-                    continue
+                message = errors.get(alias)
                 node = data.get(alias)
                 if node and node.get("variant_id"):
                     out[rsid] = _loci_from_variant_ids([node["variant_id"]])
+                elif (message is not None and _MULTIPLE_VARIANTS_RE.search(message)) or (
+                    message is None and pathless
+                ):
+                    ambiguous.append(rsid)
         for batch in batched(ambiguous, self.settings.batch_size):
             fields = [
                 f"{_alias(i)}: variant_search(query: {_gql_string(rsid)}, "
                 f"dataset: {self.settings.dataset}) {{ variant_id }}"
                 for i, rsid in enumerate(batch)
             ]
-            data, errors = self._post_batch(fields, what="rsid search")
+            data, errors, _ = self._post_batch(fields, what="rsid search")
             self._note_unanswered(errors, batch)
             for i, rsid in enumerate(batch):
                 hits = data.get(_alias(i)) or []
@@ -510,7 +533,7 @@ class GnomadClient:
                 f"populations {{ id ac an homozygote_count hemizygote_count }} }} }}"
                 for i, vid in enumerate(batch)
             ]
-            data, errors = self._post_batch(fields, what="frequency")
+            data, errors, _ = self._post_batch(fields, what="frequency")
             self._note_unanswered(errors, batch)
             for i, vid in enumerate(batch):
                 node = data.get(_alias(i))
@@ -550,7 +573,7 @@ class GnomadClient:
                 f"lof_z mis_z syn_z obs_lof exp_lof flags }} }}"
                 for i, symbol in enumerate(batch)
             ]
-            data, errors = self._post_batch(fields, what="gene constraint")
+            data, errors, _ = self._post_batch(fields, what="gene constraint")
             self._note_unanswered(errors, batch)
             for i, symbol in enumerate(batch):
                 node = data.get(_alias(i))

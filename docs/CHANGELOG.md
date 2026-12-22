@@ -41,6 +41,55 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM631: a multi-allelic rsID no longer sinks gnomAD's rsID batch (a patch, on `main`)
+
+From S243 (just-module-creator). gnomAD's API now sends "Multiple variants found" for a multi-allelic rsID (`rs334`)
+with no `path`, and out of alias order, so `resolve_rsids` raised before its `variant_search` reroute and the whole
+batch was lost: `model_frequencies` raised `FrequencyUnavailable`, and the resolver chain's gnomAD link failed whole,
+with no workaround. In a batch carrying the pathless message, every `null` node with no error of its own is now
+rerouted through `variant_search`; an absent rsID comes back empty there and stays "not found", never unanswered.
+The frequency and constraint passes still raise on it.
+
+## 2026-12-22 — ENRICHER.md's cache table: six published lanes no longer read "repo not created yet" (docs only)
+
+Found while answering S244. The CIViC, ClinPGx drug labels, STRchive, MITOMAP, ClinVar-GKM and Open Targets
+repositories on Hugging Face are all public and ungated, and each carries a `release.json` (read 2026-12-22). The
+table's publish column still said each repository was "not created yet". The cells now name the repository and its
+licence only; `docs/UPSTREAM_DATA_SOURCES.md` keeps which release each one publishes.
+
+## 2026-12-22 — S244: the missing-AVI-snapshot warning names the pull (a patch, on `main`)
+
+`check_variant_impact`'s `no_reference` warning said the AVI snapshot "is never fetched" and named only
+`alphagenome build --input`, a route open only to an eligible holder of the 88.5 GB source. The lane has been
+published since RM198, and `just-dna-enricher cache pull --only alphagenome_avi` provisions it under the default
+`--use`, since its terms permit commercial use. The warning now names the pull first, keeps the build for a holder of
+the source, and says that only the source is behind the gate. The sentence also lands in a skip record's `detail`,
+which no signature covers, so a re-run rewords the record and moves no digest. A test finds the lane by its resolver
+and holds the warning to that lane's pull. The absent-snapshot test lost a `tabix` mark it never needed, so it now
+runs where `tabix` is missing. ENRICHER.md's cache table said the lane's repo was "not created yet".
+
+## 2026-12-22 — RM629, halves 2–4: a damaged file still falls back under duckdb 2 (a patch, on `main`)
+
+Found by the correspondence seat's duckdb 2.0.1 lock trial. duckdb 2.0 raises the bare `duckdb.Error` for two damages
+that 1.x typed: a parquet footer length past the file ("Footer length error in file", was `InvalidInputException`)
+and a `.duckdb` whose block checksum no longer matches ("Corrupt database file:", was `IOException`). So the snapshot
+readers re-raised a damaged parquet instead of naming the file and the repair, and RM344's fallback from a damaged
+`ensembl_variations.duckdb` to the parquet snapshot crashed. `is_parquet_read_failure` now takes the footer message,
+the new `is_database_open_failure` takes either spelling of the checksum failure, and the two Hugging Face reads in
+`remote.py` go through the same predicate. A foreign schema is still a `BinderException` and still passes through.
+Two tests no longer depend on the major: no `COPY … TO ?` (1.x binds the destination first, 2.0 in textual order),
+and a `DESCRIBE` result is fetched before the connection is reused. `test_duckdb_read_failures.py` holds both majors'
+spellings, since the suite runs one duckdb at a time.
+
+## 2026-12-22 — RM629, its first half: the enricher's key compares read on duckdb 2 (a patch, on `main`)
+
+`just-dna-enricher` 0.12.1 declares `duckdb>=1.1.0` with no ceiling, so an install that is not locked takes duckdb
+2.0.1, which refuses the arrow lambda (`x -> ...`) that `key_compare` builds for a folded or multi-member key: every
+gene-keyed lookup failed with `BinderException: Deprecated lambda arrow`. Both sites now spell `lambda x: ...`, which
+duckdb reads from 1.3.0 on, so the enricher's floor rises to `duckdb>=1.3.0` (every known consumer locks 1.5.6). A guard
+test refuses the arrow spelling in the enricher's SQL. Two damaged-file fallbacks still crash on duckdb 2 (RM629's
+second half, open): until it ships, a duckdb 2 install is not supported.
+
 ## 2026-12-21 — RM623: offline `lookup_variant` reads the bundle's local FASTA (a patch, on `main`)
 
 From S235 (just-dna-registry). Under `offline=True` the lookup never read `clients.ensembl.sequences`, so a dbSNP-history
@@ -102,7 +151,8 @@ requests still warn in both modes.
 
 ## 2026-12-21 — `v0.12.2`: enricher 0.12.2 (a patch, on `main`)
 
-**Cut on 2026-12-21** on `cut/0.12.2` off `main`: the enricher alone, for the 0.12.1 regression a consumer
+**Cut on 2026-12-21** on `cut/0.12.2` off `main`, merged at `5952e197`, **published** to PyPI on 2026-12-22 (the lead,
+under D3) and tagged `v0.12.2` there: the enricher alone, for the 0.12.1 regression a consumer
 found on its adoption branch (S229, RM616) and RM614 beside it.
 
 - **Versions and floors (one number per cut):** format 0.12.1, compiler 0.12.1, enricher 0.12.2; floors compiler `just-dna-format>=0.12.1`, enricher `just-dna-format>=0.12.1`, enricher `just-dna-compiler>=0.12.1`, enricher `just-dna-compiler[compat]>=0.12.1`. No third-party floor moved. PyPI's latest at the cut is 0.12.1 for all three.
@@ -119,7 +169,8 @@ found on its adoption branch (S229, RM616) and RM614 beside it.
 - **Gates at the cut:** the full suite on db428528 (11141 passed, 157 skipped, 1 xfailed; three red: the unfilled gates
   line, read by two tests, and 0.12.2 missing from `test_first_seen`'s release list, both fixed in the next commit and
   their tests rerun green); ruff, the key type gate and the strict docs build green; the release sweep's gate covers
-  the measurement.
+  the measurement; the 30 cache-lane gates and CI (`ci.yml`) green at `5952e197`; the two published files are the
+  tested ones by SHA-256.
 
 ## 2026-12-21 — RM616: `enrich_gwas` accepts stand-in clients again and refuses before writing (RM614) (a patch, for 0.12.2)
 

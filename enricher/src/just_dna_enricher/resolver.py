@@ -71,7 +71,11 @@ from just_dna_enricher.locations import (
     resolve_ensembl_reference,
     resolve_ensembl_rsid_index_reference,
 )
-from just_dna_enricher.parquet_reads import is_parquet_read_failure, reading_snapshot
+from just_dna_enricher.parquet_reads import (
+    is_database_open_failure,
+    is_parquet_read_failure,
+    reading_snapshot,
+)
 from just_dna_enricher.sequences import per_alt_loci, trim_allele
 from just_dna_enricher.verification import examples
 
@@ -152,11 +156,13 @@ def _select_reference(reference: Path) -> tuple[duckdb.DuckDBPyConnection, Path]
 
     direct = reference.suffix == ".duckdb" and readable_file(reference, EnsemblReferenceError)
     db = reference if direct else reference / DUCKDB_NAME
-    open_error: duckdb.IOException | None = None
+    open_error: duckdb.Error | None = None
     if direct or readable_file(db, EnsemblReferenceError):
         try:
             con = duckdb.connect(str(db), read_only=True)
-        except duckdb.IOException as exc:
+        except duckdb.Error as exc:
+            if not is_database_open_failure(exc):
+                raise
             if direct:
                 raise EnsemblReferenceUnavailable(
                     f"Cannot open {db}. Please point at a cache directory holding the parquet snapshot. {exc}"

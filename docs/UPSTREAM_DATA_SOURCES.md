@@ -199,6 +199,16 @@ redistributable.
 - **What it breaks here**: `enrich-pgx` reads the absence as a value (RM581) and counts PharmVar as a second panel
   (RM580). Re-read at the next PharmVar rebuild: a word outside the seven above is the first sign the map needs a member.
 
+## Source note: gnomAD's GraphQL API drops `path` from "Multiple variants found" (2026-12-22, from S243)
+
+Read live on 2026-12-22 ~03:00 UTC against gnomAD r4 (probes `s243/probe{,2,3}.py` in session f161e7f0's scratchpad). A
+`variant(rsid:)` alias for a multi-allelic rsID (`rs334`) now comes back as a `null` node plus
+`{"message": "Multiple variants found, query using variant ID to select one."}` with **no `path`**; our recorded fixture
+has one. In a seven-alias batch the four pathless errors arrived **out of alias order**, so an error cannot be mapped back
+to its alias by position, and an ambiguous `null` looks like an absent one. `variant_search(query:)` is unchanged (`rs334`
+gives two ids; an absent rsID gives `[]`). The live API is not a cache lane, so it has no row in the table above; this note
+is where its shape changes are kept. Our side: RM631 (`resolve_rsids` raised on it and lost the batch).
+
 ## Verdicts
 
 - **`constraint`**: filed by the lead as **RM410** (2026-11-07) from the adoption note above, shipped in 0.8.2;

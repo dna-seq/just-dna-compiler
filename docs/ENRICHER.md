@@ -1405,7 +1405,7 @@ warns and `strict` refuses and commits nothing (`@unreachable-not-absent`). A re
 recorded rows byte for byte, and with every subject placed by a carried row `strict` has nothing to refuse. Both readers translate through
 `parquet_reads.reading_snapshot(lane, unavailable)`, which re-raises a read failure that
 `parquet_reads.is_parquet_read_failure` recognises (DuckDB's I/O and invalid-input errors, and the untyped Thrift
-page-header and footer-length ones) as the lane's `*ReferenceUnavailable`, and lets any other `duckdb.Error` through. For a coordinate-only subject, the authored coordinate still stands and
+page-header and footer-length ones, the latter untyped from duckdb 2.0) as the lane's `*ReferenceUnavailable`, and lets any other `duckdb.Error` through. The Hugging Face reads in `remote.py` ask the same predicate. A prebuilt `.duckdb` that cannot be opened is recognised by `parquet_reads.is_database_open_failure` (an `IOException` on 1.x, the untyped "Corrupt database file:" on 2.0; RM629), and only then does the resolver fall back to the parquet snapshot (RM344). For a coordinate-only subject, the authored coordinate still stands and
 a re-derivation keeps a previously back-filled rsID when its map could not be read.
 
 **A readable snapshot can have the wrong columns (RM618, 0.12.3).** When a column is missing,
@@ -2102,17 +2102,17 @@ service* below). Pre-provisioning is therefore a deployment step, not an optimiz
 | **CPIC** 🔒 | `cpic/` | `$JUST_DNA_CPIC_CACHE` | `ensure_cpic_snapshot` | `just-dna-seq/cpic` | alleles / diplotypes / recommendations (`pgx`, `draft`) |
 | **PharmVar** 🔒 | `pharmvar/` | `$JUST_DNA_PHARMVAR_CACHE` | **none, by design** | **never published** | star alleles (`pgx`) |
 | **PubMind** 🔒 | `pubmind/` | `$JUST_DNA_PUBMIND_CACHE` | **none, by design** | **never published** | literature-derived verdicts (RM134) |
-| **CIViC** ✅ | `civic/` | `$JUST_DNA_CIVIC_CACHE` | `ensure_civic_snapshot` | `just-dna-seq/civic` — CC0, repo not created yet | curated cancer interpretations, **`direction` axis only** (RM152); `--submitted` widens the basis from the release's own VCF (RM169) |
+| **CIViC** ✅ | `civic/` | `$JUST_DNA_CIVIC_CACHE` | `ensure_civic_snapshot` | `just-dna-seq/civic` — CC0 | curated cancer interpretations, **`direction` axis only** (RM152); `--submitted` widens the basis from the release's own VCF (RM169) |
 | **MANE** ❓ | `mane/` | `$JUST_DNA_MANE_CACHE` | **none, by design** | **never published** | the transcript numbering frame — summary, changed Select accessions, excluded genes (RM168) |
-| **ClinPGx drug labels** 🔒 | `drug_labels/` | `$JUST_DNA_DRUG_LABELS_CACHE` | `ensure_drug_labels_snapshot` | `just-dna-seq/clinpgx_drug_labels` — repo not created yet | what five regulators say about a gene/drug pair (`clinpgx check-labels`) |
+| **ClinPGx drug labels** 🔒 | `drug_labels/` | `$JUST_DNA_DRUG_LABELS_CACHE` | `ensure_drug_labels_snapshot` | `just-dna-seq/clinpgx_drug_labels` | what five regulators say about a gene/drug pair (`clinpgx check-labels`) |
 | **IPD-IMGT/HLA** ✅ | `ipd_imgt_hla/` | `$JUST_DNA_IPD_IMGT_HLA_CACHE` | `ensure_ipd_imgt_hla_snapshot` (curators' repository) | never mirrored, at the curators' request | HLA allele assignment (`enrich`) |
-| **STRchive** ✅ | `strchive/` | `$JUST_DNA_STRCHIVE_CACHE` | `ensure_strchive_snapshot` | `just-dna-seq/strchive` — MIT, repo not created yet | repeat-locus bands and association grades (`check-repeat-bands`, `draft-repeats`, `strchive-validity`) |
+| **STRchive** ✅ | `strchive/` | `$JUST_DNA_STRCHIVE_CACHE` | `ensure_strchive_snapshot` | `just-dna-seq/strchive` — MIT | repeat-locus bands and association grades (`check-repeat-bands`, `draft-repeats`, `strchive-validity`) |
 | **ACMG SF** ❓ | `acmg_sf/` | `$JUST_DNA_ACMG_CACHE` | **none, by design** | **never published** | the secondary-findings list (`check-acmg`) |
-| **MITOMAP** ✅ | `mitomap/` | `$JUST_DNA_MITOMAP_CACHE` | `ensure_mitomap_snapshot` | `just-dna-seq/mitomap` — CC BY 3.0, repo not created yet | curated mtDNA variants, both `mmutation` and `rtmutation` (RM171) |
+| **MITOMAP** ✅ | `mitomap/` | `$JUST_DNA_MITOMAP_CACHE` | `ensure_mitomap_snapshot` | `just-dna-seq/mitomap` — CC BY 3.0 | curated mtDNA variants, both `mmutation` and `rtmutation` (RM171) |
 | **MITOMAP miss** ⛓ | `mitomap_miss/` | `$JUST_DNA_MITOMAP_MISS_CACHE` | **none — derived** | **not published, deliberately** | what MITOMAP publishes and the ClinVar cache does not (`draft-panel --source mitomap-miss`) |
-| **AlphaGenome AVI** 🔑 | `alphagenome_avi/` | `$JUST_DNA_ALPHAGENOME_AVI_CACHE` | `ensure_alphagenome_avi_snapshot` | `just-dna-seq/alphagenome_avi` — Permissive Use (RM195), repo not created yet | variant-impact scores for 8.8 B SNVs, `Int32`×10⁵ plus a 466 KB knot table (`alphagenome build --input`, RM191/RM198) |
-| **ClinVar-GKM** ✅ | `clinvar_gkm/` | `$JUST_DNA_CLINVAR_GKM_CACHE` | `ensure_clinvar_gkm_snapshot` | `just-dna-seq/clinvar_gkm` — CC0 (ClinGen's transformation), repo not created yet | the GRCh38 indels of ClinVar-GKM with VRS id, VCF spelling, ClinVar variation and rsID: a **placement witness** a check names (RM305; `clinvar-gkm build`, `currency`, `lookup`, and since 0.9 `publish` for a snapshot already built, RM412) |
-| **Open Targets** ✅ | `opentargets/` | `$JUST_DNA_OPENTARGETS_CACHE` | `ensure_opentargets_snapshot` (public since 0.9, RM412; `_ensure_opentargets_snapshot` in the 0.8 line) | `just-dna-seq/opentargets` — CC0-marked, published by `cache rebuild --only opentargets --publish` or, for a snapshot already built, `opentargets publish` (0.9, RM412), repo not created yet | Platform 26.09 trimmed: GWAS credible sets and members, L2G, GWAS × molecular-QTL coloc, per-transcript consequences (`opentargets enrich`, RM333) |
+| **AlphaGenome AVI** 🔑 | `alphagenome_avi/` | `$JUST_DNA_ALPHAGENOME_AVI_CACHE` | `ensure_alphagenome_avi_snapshot` | `just-dna-seq/alphagenome_avi` — Permissive Use (RM195); `cache pull --only alphagenome_avi` provisions it, and only the 88.5 GB source is behind the sign-in | variant-impact scores for 8.8 B SNVs, `Int32`×10⁵ plus a 466 KB knot table (`alphagenome build --input`, RM191/RM198) |
+| **ClinVar-GKM** ✅ | `clinvar_gkm/` | `$JUST_DNA_CLINVAR_GKM_CACHE` | `ensure_clinvar_gkm_snapshot` | `just-dna-seq/clinvar_gkm` — CC0 (ClinGen's transformation) | the GRCh38 indels of ClinVar-GKM with VRS id, VCF spelling, ClinVar variation and rsID: a **placement witness** a check names (RM305; `clinvar-gkm build`, `currency`, `lookup`, and since 0.9 `publish` for a snapshot already built, RM412) |
+| **Open Targets** ✅ | `opentargets/` | `$JUST_DNA_OPENTARGETS_CACHE` | `ensure_opentargets_snapshot` (public since 0.9, RM412; `_ensure_opentargets_snapshot` in the 0.8 line) | `just-dna-seq/opentargets` — CC0-marked, published by `cache rebuild --only opentargets --publish` or, for a snapshot already built, `opentargets publish` (0.9, RM412) | Platform 26.09 trimmed: GWAS credible sets and members, L2G, GWAS × molecular-QTL coloc, per-transcript consequences (`opentargets enrich`, RM333) |
 
 🔒 = licence-gated (`commercial_use=False`). ❓ = terms **unestablished** (`commercial_use=None`), which
 is a different state and not a weaker one: unknown is not permissive. ⛓ = **derived**: this lane has
@@ -3729,8 +3729,11 @@ both halves. An error with no alias path is different — that is *our* broken q
 **A multi-allelic rsID cannot be looked up by rsID.** `variant(rsid: "rs334")` answers only
 "Multiple variants found, query using variant ID to select one." — and `rs334` is sickle-cell, exactly
 the kind of variant a module carries. Those rsIDs are collected and retried through `variant_search`,
-which returns every matching variant id. The frequency pass never meets the problem: it keys on the
-already-resolved `chrom-pos-ref-alt`.
+which returns every matching variant id. Since 2026-12 gnomAD sends that message with **no `path`** and out of
+alias order (RM631, 0.12.3), and an ambiguous rsID's `null` node looks like an absent one's, so in a batch carrying
+it every `null` node with no error of its own is rerouted: an absent rsID comes back empty from the search and stays
+"not found". The message is an answer only to `resolve_rsids`; to the other passes a pathless one still raises.
+The frequency pass never meets the problem: it keys on the already-resolved `chrom-pos-ref-alt`.
 
 ### Pass 2 — allele frequency (`frequencies.py`, online only)
 

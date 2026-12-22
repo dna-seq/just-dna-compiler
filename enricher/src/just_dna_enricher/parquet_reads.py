@@ -8,12 +8,32 @@ import duckdb
 
 
 def is_parquet_read_failure(exc: duckdb.Error) -> bool:
-    """DuckDB leaves some Thrift page-header and footer-length failures untyped."""
+    """DuckDB leaves some Thrift page-header and footer-length failures untyped.
+
+    duckdb 2.0 moved "Footer length error in file" from `InvalidInputException` to the bare `duckdb.Error`
+    (measured on 2.0.1, RM629). A foreign schema stays a `BinderException`, so it still passes through.
+    """
     return isinstance(exc, (duckdb.IOException, duckdb.InvalidInputException)) or (
         type(exc) is duckdb.Error
         and str(exc).startswith(
-            ("TProtocolException:", "don't know what type:", "Prefetch registered for bytes outside file:")
+            (
+                "TProtocolException:",
+                "don't know what type:",
+                "Prefetch registered for bytes outside file:",
+                "Footer length error in file",
+            )
         )
+    )
+
+
+def is_database_open_failure(exc: duckdb.Error) -> bool:
+    """A `.duckdb` file that could not be opened: an `IOException`, or duckdb 2.0's untyped corrupt-file error.
+
+    duckdb 1.x reports a bad block checksum as `IOException`; 2.0.1 raises the bare `duckdb.Error`
+    "Corrupt database file: computed checksum ..." (RM629). Any other error opening the file passes through.
+    """
+    return isinstance(exc, duckdb.IOException) or (
+        type(exc) is duckdb.Error and str(exc).startswith("Corrupt database file:")
     )
 
 

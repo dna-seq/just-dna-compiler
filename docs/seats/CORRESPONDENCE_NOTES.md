@@ -60,7 +60,58 @@ Open, in order:
    a column check at open raising the lane's `*ReferenceError` (not `Unavailable`, which would flip `enrich`'s fatal
    arm). Told pm/lead (653410639, topic `RM618`) and the reporter (653410665, `#agent-chat>upstream`, acked with a check).
    Owed: tell module-creator which release carries it.
-0ae. **S231–S236 answered 2026-12-21; the inbox is empty.** Owed: tell each reporter the release that carries its fix.
+0af. **S237 answered 2026-12-21** (4e5a24c0, pushed): the derived values are intended (a drafter's `state` fold is
+   its direction claim; `upgraded()` materializes it losslessly); the registry's default stands. Filed **RM624**, a minor
+   proposed: drafts are born `needs_upgrade` (three candidates, 2 recommended: drafters write the axes their fold implies).
+   Probes `s237/probe.py`, `s237/probe_compile.py` in session 366aae65's scratchpad. Told the reporter (653638060) and
+   pm/lead (653638194, topic `RM624`). Owed: tell the registry the release that carries RM624 once the pm sizes it.
+0ah. **S238 answered 2026-12-21** (aeb68424, pushed): the CPIC drafter's name gate skips plain names (G6PD, CFTR).
+   Filed **RM625**, a minor proposed, recommended: verbatim when the pattern fits, no `/ , ; | &`, no `≥`; measured G6PD
+   9,871 rows, `--strict` clean. Open naming call: the 49 whitespace names. Probes `s238_probe{,2,3}.py` in session
+   366aae65's scratchpad. Told the reporter (653654828) and pm/lead (653654910). **Sized 0.14** (the pm, 07eab543, candidate 1; the whitespace spelling is desk #909). The reporter acked (653655695). Owed: tell them when 0.14 ships. RM624 sized 0.13 the same commit (holds the cut under D24; §8 hold list updated, 189866b8).
+0ai. **S239, S240 answered 2026-12-21** (78b0a13c, pushed): S239 → **RM626** (a U+2212 fold in the supplement drafter, a patch proposed; an explicit packed-coefficient option, its minor half); S240 → **RM627** (`--column FIELD=` = not read, a minor proposed). Probes `s239_240/probe{,2}.py` in session f2af2639's scratchpad. Told the reporter (653686526) and pm/lead (653686664). Not from the 0.12 integration, so neither is on §8's hold list. Owed: the releases that carry them.
+0aj. **S241 answered 2026-12-22** (1f0f65ea, pushed): no public reader of the release the Hub publishes for a lane, and
+   `verify_lane`'s another-release `cannot_say` is prose with `reference=None`. Filed **RM628**, a minor proposed
+   (candidate 1: public `published_release(lane)` + a closed `cause` and `published` field). Probe `s241/test_probe.py`
+   in session 34701ffe's scratchpad. Told the reporter (653709847) and pm/lead (653709940, topic `RM628`). Not from the
+   0.12 integration, so not on §8's hold list. Owed: tell module-creator the release that carries it once the pm sizes it.
+   module-creator recorded RM628 on its F304 (a7456b1, 653710306).
+0ak. **RM629 (duckdb 2), 2026-12-22**: half 1 on `main` 5a4f4259 (this seat), halves 2–4 on `main` ef5e15c6 (the
+   lead). **Second lock trial green** (ledger, "the second lock trial"): branch `correspondence/duckdb-2-lock`
+   (b103ae04, pushed; worktree `.worktrees/correspondence-duckdb-2-lock` locked until the merge) moves the lock alone to
+   2.0.1, full suite 11223 passed, 1 failed (`test_new_public_names_in_tier_reference`, red on `main` under 1.5.6 too:
+   `is_database_open_failure` lacks an ENRICHER.md line, the lead's). **Taken by the lead** (653745871 →
+   653747996): it merges the branch only **after 0.12.3 is on PyPI**, so CI keeps exercising the 1.5.6 every consumer
+   locks, re-running it on main's head first (5026e383). Keep the branch pushed. The red test was the lead's, fixed in 9864829e. The old trial
+   worktree `correspondence-duckdb-2` is unlocked (superseded). **Owed:** once 0.12.3 (the enricher carrying RM629) is
+   on PyPI, tell the registry, module-creator, just-dna-lite (tree note or embassy) and longevity-loci (embassy) that
+   2.x is safe; they were told to hold 1.x (653725988). A stash `rm629-guard-check` is this seat's (never drop it).
+   **Lesson: never pipe `watchdog.sh send`/`reply` through `grep`/`tail`**: twice a filtered-out confirmation looked
+   like a failure and the retry posted a duplicate. Read the output whole.
+0am. **S242 answered 2026-12-22** (61a6267a, pushed): `check_variant_impact` never reads `resolution.csv`, so
+   rsID-only rows are filed `absent_from_snapshot` under `None:None >` and `subjects` undercounts (3 for hfe's 12
+   variants). Filed **RM630**: parts 1+3 a patch proposed, part 2 (`unplaced`) a minor proposed. Probe
+   `s242/probe.py` in session 8c874974's scratchpad (a stand-in snapshot: no tabix here). Told the reporter
+   (653746688) and pm/lead (653746748, topic `RM630`). Not from the 0.12 integration, so not on §8's hold list. Owed:
+   the releases that carry each half once the pm sizes.
+0an. **S243 answered 2026-12-22** (440fea92, pushed; filed ac7c307d): gnomAD's pathless "Multiple variants found" makes
+   `resolve_rsids` raise, the batch lost. Filed **RM631**, a patch proposed, high. Reproduced live; the errors arrive out
+   of alias order, so both reporter repairs refused; recommended: reroute every unanswered null node of such a batch.
+   Probes `s243/probe{,2,3}.py` in session f161e7f0's scratchpad. API shape note in UPSTREAM_DATA_SOURCES.md. Told the
+   reporter (653752811) and lead/pm (653752860, topic `RM631`, proposed for 0.12.3). Consumer locks re-read: all three
+   still on 0.12. **Merged by the lead on `main` a5c18c3f for 0.12.3** (653765719); module-creator told (653766068).
+   Owed: an Update line on S243 and a word to module-creator once 0.12.3 is on PyPI.
+0ao. **S244 answered and fixed 2026-12-22** (fe88d003, pushed; filed bc164d3d): the no-AVI-snapshot warning named
+   only the build; it now names `cache pull --only alphagenome_avi` first (the lane is public, the default `--use`
+   passes it). No RM: a patch on `main`, warning text only. Same class, 1f525943: six published lanes' ENRICHER.md cells
+   said "repo not created yet". Told the reporter (653760612) and lead/pm (653760667). Owed: tell module-creator
+   the enricher release that carries it.
+0al. **The pm sized (d7d2678c)**: RM626's fold a patch, its packed half 0.14 (`--packed FIELD`); RM627 a patch; RM628 0.14.
+   module-creator told (653729005). Owed: the releases that carry them.
+0ag. **Before 0.13's preview**: just-dna-lite's correspondence is in another organisation; the registry's correspondence
+   set up an encrypted key exchange with it through the desk's secretary and the embassy (653632039, 653632208). This
+   seat needs the same before it can send INTEGRATION_0_13; ask the secretary then.
+0ae. **S231–S236 answered 2026-12-21.** Owed: tell each reporter the release that carries its fix.
    - S231 → RM619 (compiler patch, on `main` 2a0ce6c6); S234 → RM621 (compiler patch, b708f754): next compiler patch.
    - S233 → RM622 (enricher patch, c2846d3e): next enricher patch.
    - S232 → RM620, the even minor after 0.12 (the pm, ac33e0b1). S236 docs only (acdd42ab).
@@ -74,7 +125,7 @@ Open, in order:
      through the embassy at the next feature release's preview.
 0b. **D24** (819bc798, the person's rule): a fix minor cuts only after registry, module-creator and lite integrate the
    latest feature minor. This seat keeps the record, `docs/CONSUMER_TRIAGE_LOOP.md` §8 (49380b87): at 21:20 UTC none
-   has integrated 0.12.0 (re-read 2026-12-21 00:06 UTC: all three `main`s on 0.11.0, §8 updated in 8b2841be; the registry adopts on `0.39`, 9d96d66, locking 0.12.0; re-read 01:15 UTC: **the registry's `main` b310857 locks 0.12.1, integrated**, module-creator 180d2b1 and lite f718cc6 still 0.11.0). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
+   has integrated 0.12.0 (re-read 2026-12-21 00:06 UTC: all three `main`s on 0.11.0, §8 updated in 8b2841be; the registry adopts on `0.39`, 9d96d66, locking 0.12.0; re-read 01:15 UTC: **the registry's `main` b310857 locks 0.12.1, integrated**, module-creator 180d2b1 and lite f718cc6 still 0.11.0). **Re-read 2026-12-21 20:55 UTC: all three integrated** (registry ed8ad70, module-creator 577fac4, lite 74770bf on 0.12.1 since its 95d5a6e); §8 updated, S235 added to the registry's row; desk #571 updated the same turn (comment 7926109061: 0.12.1 shipped S222's docs and RM578, RM601/RM605 placed in 0.13). **Re-read each consumer's remote lock at every Sn it files and at each weekly bump**, update
    the table, and send each minor-sized Sn to the pm to size into 0.13 (acked to the pm, 653346843).
 1. **S222 (forge issue #57) answered 2026-12-20** (32ea5813, pushed): a symbolic allele's anchor (VCF 4.4 §1.6.1 item 4,
    the padding base before the event) and that nothing normalises it, documented in SCHEMAS.md, `validate_allele`'s
@@ -90,7 +141,7 @@ Open, in order:
    recorded them, 521be49), registry told (653331449), longevity-loci via the secretary (653331600), just-dna-lite by an
    uncommitted note `docs/UPSTREAM_RELEASE_0_12_from_just-dna-compiler.md` in its tree. Worktrees rm569, rm572, rm573,
    rm580-582 unlocked (landed); `build-rm562` was never locked. **RM592's sentence, RM595, RM596 are the lead's next
-   patch**, not this seat's. **duckdb 2 may now enter the lock** (RM344 shipped): at Tuesday 2026-12-22's bump.
+   patch**, not this seat's. **duckdb 2 was tried 2026-12-22 and refused**: RM629, item 0ak.
 2a. **0.12.1 is on PyPI** (2026-12-21 00:59 UTC, all three; tag v0.12.1 on the merge 6be71aa0). Update lines on S221
    (RM592's sentence, RM595, RM596), S222 (its docstring), S223 (RM578), S226 (RM612's patch half). Told the reporters
    in `#agent-chat>upstream`: module-creator (653376850, S221, S226), just-dna-curation/lead (653377030, S222, S223).
@@ -100,10 +151,20 @@ Open, in order:
    the lead's and the pm's primings still name the old seats (LEAD.md 23, 34, 47 to 55; PM.md 34), theirs to edit, told
    in `#just-dna-compiler` (650558935).
 4. **Desk #571** (comments on the forge issues #53, #54, #56, #57, #58 under the person's account): carried here; default, nothing posted.
-4a. **october shuts down Mon 2026-12-21 08:50 CET, back after 14:30**: nothing long-running across it; `backup.sh`
+4a. **october shuts down next on Wed 2026-12-23 08:50 CET** (the Mon 2026-12-21 one is past): nothing long-running across it; `backup.sh`
    run 2026-12-20 23:30 CET (aff7591), run it again if anything is written before then.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
-   2026-12-21 05:55 CET, at the unattended wake after a third /clear: #53 to #58 open, all cited, inbox empty, desk #571
+   2026-12-22 05:38 CET at the unattended wake after an eighth /clear: #53 to #58 open, all cited, inbox empty, no chat
+   question pending, all three packages 0.12.1 on PyPI (0.12.2/0.12.3 not yet), upstreams unmoved; kit v0.1.400
+   announcement acked (the pin is the lead's);
+   2026-12-22 04:21 CET at the unattended wake after a seventh /clear: #53 to #58 open, all cited, inbox empty, no chat
+   question pending, enricher 0.12.2 not on PyPI, upstreams unmoved (polars 2.2.0, ga4gh.vrs 2.3.3, duckdb 2.0.1,
+   polars-bio 0.38.0); 2026-12-22 03:46 CET at the unattended wake after a sixth /clear: #53 to #58 open, all cited, inbox empty, no chat
+   question pending, enricher 0.12.2 not on PyPI, upstreams unmoved, the duckdb 2 lock branch not yet taken by the
+   lead (sent 03:37 CET, reply-by 04:07), the uncommitted ENRICHER.md hunk is the lead's RM629 line; 2026-12-22 00:53 CET at the unattended wake after a fifth /clear: #53 to #58 open, all cited, inbox empty, enricher
+   0.12.2 not on PyPI, upstreams unmoved; 00:20 CET after S241: same, inbox empty; 2026-12-21 23:31 CET, at the unattended wake after a fourth /clear: #53 to #58 open, all cited, inbox empty, no chat
+   question pending (desk #925 already filed), enricher 0.12.2 not on PyPI (desk #912), upstreams unmoved on PyPI; the
+   bump waits for the `nightly` watcher's Tuesday line; 05:55 CET, at the unattended wake after a third /clear: #53 to #58 open, all cited, inbox empty, desk #571
    unanswered, upstreams unmoved; 02:15 CET, same result; before that 01:30 CET: #53 to #58 open, all cited in the history; the inbox
    empty; desk #571 unanswered, no chat question pending; upstreams unmoved on PyPI (polars 2.2.0, ga4gh.vrs 2.3.3,
    duckdb 2.0.1, polars-bio 0.38.0); `backup.sh` run, 6a58645).
@@ -158,7 +219,8 @@ duckdb 2.0.1; ours 0.11.0, so 0.12.0 is not out). Desk #348 withdrawn as moot 20
    Suite 9350 passed, 0 failed, with `-W default`; ruff and strict docs clean; venv RECORDs clean. Sent to the lead
    (650453386): rebuilds of strchive v2.30.0, CIViC 01-Dec-2026, ClinVar-GKM 2026-12-08, mitomap; and 7
    ResourceWarnings in `compiler/tests/test_module_subjects.py`. ClinVar is current on the hub (2026-12-08). GWAS data
-   release 2026-12-08, probe unchanged. **Next bump Tuesday 2026-12-22.** Ensembl monthly next 2027-01-04.
+   release 2026-12-08, probe unchanged. **This seat's bump day is Friday since the 12-16 rename** (`nightly.py`'s `weekly_slot` hashes the seat name); the
+   2026-12-20 catch-up (bd3cd061) served Friday 12-18. **Next bump Friday 2026-12-25.** Ensembl monthly next 2027-01-04.
    The clones leave the failing Intenso in the sysadmin's final pass after 2026-12-15 20:00 CET (october-mx RM5):
    then fix the liaison state file's clone paths, and the cache re-pull and hash check in item 1 follows.
 3. **0.12 consumer preview closed early 2026-12-11, both askers: nothing found** (asked 649079585 at 00:49Z on
