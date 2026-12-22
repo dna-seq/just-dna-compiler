@@ -36,6 +36,14 @@ A program that branches on one of these meets a value it did not know. No manife
 
 A re-derive or a re-run writes another value where 0.12 wrote one we no longer stand behind (Principle 3).
 
+- **RM545 part 1.** Recomputing `content_signature` changes the result for a module with an authored
+  DOI or ontology CURIE cell that differs from its key form. The hash uses the bare lower-case DOI
+  and sorts CURIE tokens as `PREFIX:accession`, with upper-case prefixes, joining them with commas.
+  Authored cells and gene case stay intact. The comparison against the previous spelling rules moved
+  seven of 24 reference modules on 2026-12-22 — `grch37_build`, `hirisplex`, `hla_alleles`,
+  `htt_repeat_expansion`, `longevity_studies`, `metaprs_cad` and `model_organisms`.
+  The release cut will measure the set again.
+
 ### Built surfaces a consumer calls
 
 Each item of the row, as it merged into the `0.13` branch.
@@ -89,6 +97,4 @@ section when its item merges.
 - **RM611** (S225) and **RM615** (S228): the supplement drafter reports what it matched, refused and found differing.
   Each supplement group's kind (`drafted`, `stub`, `refused`, `dropped`, `note`) is recorded where the group is
   written, and the counts are derived from it.
-- **RM545 part 1**: CURIE and DOI cells are hashed in their key form. This is a declared correction, and some
-  reference signatures move.
 - **RM604**: a carrier column on `studies.parquet`, which moves `artifact.digest` on every module that carries studies.

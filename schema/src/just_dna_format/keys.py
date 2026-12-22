@@ -33,7 +33,7 @@ from typing import Any, NewType, Union, get_args, get_origin
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
 from just_dna_format.base import case_insensitive_allele_fields, field_vocabularies
-from just_dna_format.spelling import COMPARISON_KEYS, comparison_key, fold_chrom
+from just_dna_format.spelling import COMPARISON_KEYS, comparison_key, doi_key, fold_chrom
 from just_dna_format.vocab import match_vocab
 
 #: Free text: stripped, otherwise as written.
@@ -297,9 +297,12 @@ def merge_key(row: BaseModel) -> RowKey:
 #: case-blind; the signature writes it lower-case, as CPIC and PharmGKB write an INN and every reference module
 #: does, so a module that did keeps its signature byte for byte and only one spelled otherwise moves (the RM215
 #: argument). A gene is not here: HGNC symbols are mixed case (`C9orf72`), so no case fold keeps a correctly spelled
-#: module's signature, and it is RM545's. Nor `doi` (two reference DOIs carry capitals) or `chrom` (folded on input).
+#: module's signature. `chrom` is folded on input. RM545 accepts a change in published signatures for DOIs
+#: (two reference DOIs carry capitals) and CURIEs (both separators occur) to use the keys' own spellings.
 IDENTITY_SPELLINGS: dict[str, Callable[[str], str]] = {
     "drug": lambda value: value.strip().lower(),
+    "doi": doi_key,
+    **dict.fromkeys(sorted(CURIE_COLUMNS), key_curie),
 }
 
 

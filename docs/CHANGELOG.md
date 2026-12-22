@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM545: equivalent DOI and ontology CURIE spellings share a content signature (a minor, for 0.13)
+
+`content_signature` now hashes the bare lower-case DOI and sorted ontology identifiers in
+`PREFIX:accession` form. A DOI URL and the same DOI written bare hash alike, as do `EFO_0004340`
+and `efo:0004340`. Authored cells and gene case are unchanged. The [upgrade note](INTEGRATION_0_13.md#corrected-derivations)
+names the reference modules whose signatures move under this corrected derivation.
+
 ## 2026-12-22 — RM610: plan an expression query without contacting the Atlas (a minor, for 0.13)
 
 `enrich_expression(..., plan_only=True)` checks the inputs for a writing run and resolves the interval
