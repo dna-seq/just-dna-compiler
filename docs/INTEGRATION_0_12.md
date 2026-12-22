@@ -421,6 +421,44 @@ may see:
 `DERIVATION_RECORDS["0.12.2"]` is examined and empty, so `needs_rederive("0.12.1", "0.12.2", table)` is `False` for
 every table, and no module needs a recompile.
 
+### 0.12.3, the third patch (2026-12-22)
+
+All three packages move to 0.12.3. Format moves only because its release record gained this release's entry; no
+closed member is new, so no reader breaks. The enricher's floor on duckdb rises to `duckdb>=1.3.0`, and duckdb 2 is supported from this release (RM629).
+What a consumer may see:
+
+- **RM629, duckdb 2:** the enricher's gene-keyed lookups read on duckdb 2.0 (they failed with `BinderException:
+  Deprecated lambda arrow`), and a damaged parquet or `.duckdb` file still falls back or names its repair there, as on
+  1.x. `parquet_reads.is_database_open_failure` is new beside `is_parquet_read_failure`.
+- **RM631, a corrected derivation of `resolution.csv`:** a multi-allelic rsID (`rs334`) in a gnomAD rsID batch no
+  longer fails the whole gnomAD link; the batch is answered and an absent rsID stays "not found". The frequency and
+  constraint passes still raise on it.
+- **RM630:** `alphagenome check` scores an rsID-only row through the module's `resolution.csv` (with `overrides.csv`
+  applied) instead of skipping it; rerun the check to refresh its verification record.
+- **S244, text:** the missing-AVI-snapshot warning names `cache pull --only alphagenome_avi` first. It lands in a skip
+  record's `detail`, which no signature covers.
+- **RM617, text:** a refused `gwas --strict` run reports its counts once, in `GwasError`, and no longer warns that it
+  recorded rows.
+- **RM618:** a local Ensembl or ClinVar snapshot missing columns raises `EnsemblReferenceError` or
+  `ClinVarReferenceError` at open, naming the columns and the pull, where it raised DuckDB's `BinderException` on the
+  first query.
+- **RM623:** offline `lookup` reads the bundle's local FASTA, so a dbSNP-history indel it can anchor no longer reads
+  "needs a reference anchor".
+- **RM621, compiler:** `conclusion_names_other_genotype` no longer fires on a genotype the conclusion names as its
+  comparison group ("compared with people who carry C/C"). Its code and text are unchanged; over 874,939 rows the same
+  ten findings fire before and after.
+- **RM619, compiler:** `scaffold.COMPANION_KINDS` maps `model_terms.csv` to `meta.csv` and `score_references.csv` to
+  `model_terms.csv` and `meta.csv`, unless `pgs.csv` is requested beside them, and the scaffolded `meta.csv` of a local
+  model is an outcome row.
+- **RM622, RM626, RM627, `draft-model-terms`:** a workbook (`.xlsx`, `.ods`, `.xls`) is refused by name, read from its
+  bytes; a typeset minus sign (U+2212) reads as `-`; `--column chrom= --column start=` leaves the paper's coordinates
+  unread.
+
+`RELEASE_RECORDS["0.12.3"]` is a measured zero against 0.12.1 (no compiler 0.12.2 exists): no reference module
+moved, so `needs_recompile(stamp, "0.12.3")` answers no move, and nothing in this patch needs a recompile.
+`DERIVATION_RECORDS["0.12.3"]` declares one corrected derivation, `resolution.csv` (RM631), so
+`needs_rederive("0.12.2", "0.12.3", "resolution.csv")` is `True` and every other table answers `False`.
+
 ### What a recompile and a re-derive move
 
 **RM543 (D5): `content_signature` hashes a drug lower-case.** A module whose `drug` cells are spelled otherwise gets
@@ -640,7 +678,7 @@ Found in 0.12.1, fixed in 0.12.2:
 - **`enrich_gwas(client=...)` reads a private counter off the client it is handed**, so a stand-in client that ran
   on 0.12.0 raises `AttributeError` (S229, RM616).
 - **A refused `gwas --strict` run writes the table and its licence row first** (RM614). Its warnings still say the
-  rows were recorded (RM617, the next patch).
+  rows were recorded (RM617, fixed in 0.12.3).
 
 Carried from 0.11, each re-read against 0.12's code at the cut (2026-12-12) and still present:
 

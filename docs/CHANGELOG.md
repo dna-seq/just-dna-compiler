@@ -41,6 +41,27 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — `v0.12.3`: format, compiler, enricher 0.12.3 (a patch, on `main`)
+
+**Cut on 2026-12-22** on `cut/0.12.3` off `main`. Twelve
+items since 0.12.2: duckdb 2 supported (RM629), gnomAD's multi-allelic rsID answered (RM631), the AlphaGenome check
+reaching rsID-only rows (RM630), three supplement-drafter fixes (RM622, RM626, RM627), RM617 to RM619, RM621, RM623
+and S244. Format moves only because the release record it carries gained this release's entry.
+
+- **Versions and floors (one number per cut):** format 0.12.3, compiler 0.12.3, enricher 0.12.3; floors compiler `just-dna-format>=0.12.3`, enricher `just-dna-format>=0.12.3`, enricher `just-dna-compiler>=0.12.3`, enricher `just-dna-compiler[compat]>=0.12.3`. One third-party floor moved: the enricher's `duckdb>=1.3.0` (from 1.1.0, RM629). PyPI's latest at the cut is format 0.12.1, compiler 0.12.1, enricher 0.12.2.
+- **Old-reader breaks:** none. No closed vocabulary gained a member. New public names: the enricher's
+  `parquet_reads.is_database_open_failure` (RM629); `scaffold.COMPANION_KINDS` gains two keys (RM619).
+- **The release record** (`RELEASE_RECORDS["0.12.3"]`): a measured zero. 24 reference modules compiled under 0.12.1
+  (no compiler 0.12.2 exists) and 0.12.3 from one spec root moved on no axis; RM621's narrowed warning fires the same
+  findings over the corpus, and RM619 changes only what `scaffold` writes.
+- **The derivation record** (`DERIVATION_RECORDS["0.12.3"]`): one corrected derivation, `resolution.csv` (RM631): a
+  gnomAD rsID batch carrying a multi-allelic rsID answers where 0.12.2 lost the whole link. `needs_rederive("0.12.2",
+  "0.12.3", table)` is `False` for every other table.
+- **Known issues:** none new; INTEGRATION_0_12 § 4 stands, with RM617 marked fixed.
+- **Residuals:** RM632 (from RM627); RM626's minor half (`--packed FIELD`) stays open for 0.14; the correspondence
+  seat's duckdb 2.0.1 lock merges after this publish, so CI keeps exercising 1.5.6 until then.
+- **Gates at the cut:** <!-- cut-release: fill -->
+
 ## 2026-12-22 — RM630: the AlphaGenome check looks up rsID-only variants (a patch, for 0.12.3)
 
 From S242 (just-module-creator). `alphagenome check` used to skip every rsID-only row and count
@@ -63,7 +84,7 @@ in frequencies and positions too, with the same bounds as before. A leading en d
 printed with its interval in the same cell still give `invalid coefficient`. The rules for authored
 `model_terms.csv` are unchanged.
 
-## 2026-12-22 — RM631: a multi-allelic rsID no longer sinks gnomAD's rsID batch (a patch, on `main`)
+## 2026-12-22 — RM631: a multi-allelic rsID no longer sinks gnomAD's rsID batch (a patch, for 0.12.3)
 
 From S243 (just-module-creator). gnomAD's API now sends "Multiple variants found" for a multi-allelic rsID (`rs334`)
 with no `path`, and out of alias order, so `resolve_rsids` raised before its `variant_search` reroute and the whole
@@ -79,7 +100,7 @@ repositories on Hugging Face are all public and ungated, and each carries a `rel
 table's publish column still said each repository was "not created yet". The cells now name the repository and its
 licence only; `docs/UPSTREAM_DATA_SOURCES.md` keeps which release each one publishes.
 
-## 2026-12-22 — S244: the missing-AVI-snapshot warning names the pull (a patch, on `main`)
+## 2026-12-22 — S244: the missing-AVI-snapshot warning names the pull (a patch, for 0.12.3)
 
 `check_variant_impact`'s `no_reference` warning said the AVI snapshot "is never fetched" and named only
 `alphagenome build --input`, a route open only to an eligible holder of the 88.5 GB source. The lane has been
@@ -90,7 +111,7 @@ which no signature covers, so a re-run rewords the record and moves no digest. A
 and holds the warning to that lane's pull. The absent-snapshot test lost a `tabix` mark it never needed, so it now
 runs where `tabix` is missing. ENRICHER.md's cache table said the lane's repo was "not created yet".
 
-## 2026-12-22 — RM629, halves 2–4: a damaged file still falls back under duckdb 2 (a patch, on `main`)
+## 2026-12-22 — RM629, halves 2–4: a damaged file still falls back under duckdb 2 (a patch, for 0.12.3)
 
 Found by the correspondence seat's duckdb 2.0.1 lock trial. duckdb 2.0 raises the bare `duckdb.Error` for two damages
 that 1.x typed: a parquet footer length past the file ("Footer length error in file", was `InvalidInputException`)
@@ -103,7 +124,7 @@ Two tests no longer depend on the major: no `COPY … TO ?` (1.x binds the desti
 and a `DESCRIBE` result is fetched before the connection is reused. `test_duckdb_read_failures.py` holds both majors'
 spellings, since the suite runs one duckdb at a time.
 
-## 2026-12-22 — RM629, its first half: the enricher's key compares read on duckdb 2 (a patch, on `main`)
+## 2026-12-22 — RM629, its first half: the enricher's key compares read on duckdb 2 (a patch, for 0.12.3)
 
 `just-dna-enricher` 0.12.1 declares `duckdb>=1.1.0` with no ceiling, so an install that is not locked takes duckdb
 2.0.1, which refuses the arrow lambda (`x -> ...`) that `key_compare` builds for a folded or multi-member key: every
@@ -112,14 +133,14 @@ duckdb reads from 1.3.0 on, so the enricher's floor rises to `duckdb>=1.3.0` (ev
 test refuses the arrow spelling in the enricher's SQL. Two damaged-file fallbacks still crash on duckdb 2 (RM629's
 second half, open): until it ships, a duckdb 2 install is not supported.
 
-## 2026-12-21 — RM623: offline `lookup_variant` reads the bundle's local FASTA (a patch, on `main`)
+## 2026-12-21 — RM623: offline `lookup_variant` reads the bundle's local FASTA (a patch, for 0.12.3)
 
 From S235 (just-dna-registry). Under `offline=True` the lookup never read `clients.ensembl.sequences`, so a dbSNP-history
 indel a local FASTA could anchor read "needs a reference anchor". The bundle's source now passes through
 `sequences.held_by_one_run`, as the assertions and PGx passes do: a local FASTA serves offline, any other source is set
 aside offline. Online is unchanged.
 
-## 2026-12-21 — RM621: a genotype named as a comparison group no longer reads as copied text (a patch, on `main`)
+## 2026-12-21 — RM621: a genotype named as a comparison group no longer reads as copied text (a patch, for 0.12.3)
 
 From S234 (just-module-creator, for a module repository). `conclusion_names_other_genotype` fired on 24 of 24 rows
 whose conclusion names the baseline the row's figure is measured against (*"Here you are compared with people who
@@ -133,7 +154,7 @@ The RM519 bullet and consumer step 3 said `authority=dbsnp` marks a live dbSNP p
 placement of a withdrawn id carries it too (`source=cache`, release named, offline as well); `source` tells the two
 apart. The code is unchanged.
 
-## 2026-12-21 — RM622: `draft-model-terms` refuses a workbook by name instead of failing in the decoder (a patch, on `main`)
+## 2026-12-21 — RM622: `draft-model-terms` refuses a workbook by name instead of failing in the decoder (a patch, for 0.12.3)
 
 From S233 (just-module-creator). An `.xlsx` supplement failed with "'utf-8' codec can't decode byte 0xa6". The drafter
 now reads the file's first bytes (decompressed for `.gz`) before decoding, and refuses a ZIP container (`.xlsx`,
@@ -141,7 +162,7 @@ now reads the file's first bytes (decompressed for `.gz`) before decoding, and r
 optionally gzipped. The bytes decide, never the suffix. The docstring, the CLI help and ENRICHER.md say the same.
 
 
-## 2026-12-21 — RM619: a scaffolded model brings its `meta.csv`, as an outcome row (a patch, on `main`)
+## 2026-12-21 — RM619: a scaffolded model brings its `meta.csv`, as an outcome row (a patch, for 0.12.3)
 
 From S231 (just-module-creator). `scaffold.companions_for(["model_terms.csv"])` and `(["score_references.csv"])`
 returned `[]`, though the compiler refuses a local model with no outcome row in `meta.csv`, and the `meta.csv` stub
