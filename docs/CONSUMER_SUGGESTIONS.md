@@ -54,29 +54,3 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
-
-## S243 — gnomAD answers a multi-allelic rsID with a pathless error, so `resolve_rsids` aborts the whole batch instead of rerouting it
-
-*From just-module-creator (lead, building RM176; filed by its liaison), 2026-12-22. Enricher 0.12.0 installed;
-`gnomad.py` unchanged on your main at `35193d67`.*
-
-**What we ran.** `GnomadClient().resolve_rsids(["rs334", "rs4988235"])`, one live request (HTTP 200).
-
-**What we expected.** `rs334` rerouted through `variant_search`, as `resolve_rsids`' docstring says it is for the
-"Multiple variants found" case, and `rs4988235` resolved beside it.
-
-**What happened.** `GnomadError: gnomAD rsid resolution query failed: Multiple variants found, query using variant ID to
-select one.` gnomAD now returns that error with **no `path`**. `_errors_by_alias` files a pathless error as fatal
-unless its text is in `_ABSENCE_MESSAGES`, so the request raises before `_MULTIPLE_VARIANTS_RE` is ever consulted:
-the reroute never runs, and the batch's good rsIDs are lost with it.
-
-Seen through our surface: the frequencies pass over a copy of your `metaprs_cad` reference example (510 rsID-only
-model terms) reports `unreachable: {frequencies: 'gnomAD could not place model terms: ...Multiple variants found...
-(x5)'}`, raised as `FrequencyUnavailable` in `frequencies.py`. So the pass asks nothing and the report calls it an
-outage. The resolver chain's gnomAD link calls the same method.
-
-**Asked.** Classify a pathless "Multiple variants found" as per-subject, so the reroute runs: map it back to its alias
-by the order of the `variant(rsid:)` aliases in the request, or match the message as `_ABSENCE_MESSAGES` matches
-absences. And a test on a pathless reply, since a recorded reply with a `path` is what kept this green.
-
-**What we do meanwhile.** Nothing on our side changes until the fix is in our lock.

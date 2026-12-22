@@ -4605,6 +4605,52 @@ genotype names, is decided with the tests.
 **Docs.** ENRICHER.md's AlphaGenome section: what the pass reads (authored coordinates, then `resolution.csv`) and the
 reasons. CHANGELOG under the release that carries each part.
 
+## RM631 — gnomAD now answers a multi-allelic rsID with a pathless "Multiple variants found", so `resolve_rsids` raises and the whole batch is lost instead of rerouted
+
+**Severity** high · **Status** open — **a patch, proposed** (S243, just-module-creator, 2026-12-22, building its RM176; reproduced live the same day) · **Owner** enricher (`gnomad._errors_by_alias`, `GnomadClient._post_batch`, `GnomadClient.resolve_rsids`) · *related* `@gnomad-rate-limits`, `@unreachable-not-absent`, `@answered-is-not-absent`
+
+**What happens.** gnomAD's GraphQL API now reports "Multiple variants found, query using variant ID to select one."
+with **no `path`**, beside a `null` node at the rsID's alias. `_errors_by_alias` (`enricher/src/just_dna_enricher/gnomad.py:219`)
+files a pathless error as fatal unless its text is an absence (`_ABSENCE_MESSAGES`, `:211`), so `_post_batch` (`:422`)
+raises `GnomadError` before `resolve_rsids` (`:443`) ever reads `_MULTIPLE_VARIANTS_RE`. The `variant_search` reroute
+its docstring promises never runs, and every other rsID of the batch (up to `batch_size`, 20) is lost with it. Callers
+see an outage: `model_frequencies` raises `FrequencyUnavailable("gnomAD could not place model terms: ...")`
+(`frequencies.py:258`), and the resolver chain's gnomAD link fails whole. No workaround: a one-rsID call for `rs334`
+raises too. The recorded fixture in `enricher/tests/test_gnomad.py` carries a `path`, which is what kept this green.
+
+**Reproduced** at 35193d67, live (gnomAD r4, 2026-12-22 ~03:00 UTC), probes `s243/probe{,2,3}.py` in session
+f161e7f0's scratchpad: `resolve_rsids(["rs334", "rs4988235"])` raises; `["rs4988235"]` alone resolves to
+`2-135851076-G-A`. A seven-rsID batch (`rs121913529`, `rs334`, an rsID gnomAD lacks, `rs1799945`, `rs28934578`,
+`rs121913530`, `rs63750447`) came back with four pathless errors in the order multiple, not found, multiple, multiple,
+and `null` at v0, v1, v2, v4. `rs334` is v1, yet the second error is the absence, so **the errors are not in alias
+order**. A `null` from an ambiguous rsID and a `null` from an absent one look the same. `variant_search` is unchanged:
+`rs334` gives `11-5227002-T-A` and `11-5227002-T-G`, and an absent rsID gives `[]`.
+
+**Candidates.**
+
+1. **Reroute every unanswered `null` node of a batch that carries a pathless "Multiple variants found"** (recommended).
+   `_post_batch` takes the messages a caller treats as per-subject when pathless (for `resolve_rsids` only,
+   `_MULTIPLE_VARIANTS_RE`; the frequency and constraint passes keep raising on it), and hands back whether one came.
+   `resolve_rsids` then sends every alias with a `null` node and no path error to `variant_search`. An absent rsID
+   costs one place in a batched search and comes back empty, so it still falls through to "not found". A patch: no
+   new public name, and the docstring's own promise is kept.
+2. **Match the message as an absence**, as `_ABSENCE_MESSAGES` does (the reporter's second suggestion). Refused: the
+   error never reaches `by_alias`, so `rs334` reads as absent and is never rerouted. That turns today's loud failure
+   into a silent `not_found`, which is worse.
+3. **Map the pathless errors to aliases by order** (the reporter's first suggestion). Refused: the probe above shows
+   the errors out of alias order.
+4. **Reroute every `null` node of every batch**, ambiguous or not. Simpler, but it costs one more paced request
+   whenever a batch holds an absence, which is most batches, against a 10-requests-per-minute limit. Kept as the
+   fallback if gnomAD stops sending the message at all.
+
+**Tests.** A recorded pathless reply (the seven-rsID payload above) through `resolve_rsids`, asserting the multi-allelic
+rsIDs are rerouted, the absent one is not in the result and not in `unanswered`, and the good ones are kept. Also a
+frequency batch with the same pathless message still raises.
+
+**Docs.** `@gnomad-rate-limits` in AGENT_NOTES.md (its "pathless ⇒ our bug, except absences" now has a second
+exception); ENRICHER.md's gnomAD section if it states the rule; CHANGELOG under the release that carries it;
+INTEGRATION_0_12.md's known issues until then.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

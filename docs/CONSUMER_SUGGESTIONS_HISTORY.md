@@ -281,6 +281,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S240** `--column` cannot leave an aliased header unread — RM627 filed (a minor proposed)
 - **S241** no public reader of a lane's Hub release — RM628 filed (a minor proposed)
 - **S242** the AlphaGenome check never looks up an rsID-only row — RM630 filed (a patch proposed, a minor half)
+- **S243** gnomAD's pathless multi-allelic error aborts rsID resolution — RM631 filed (a patch proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11367,3 +11368,34 @@ placement (the F135 precedent); a row nothing places reported as unplaced; one f
 
 **What we do meanwhile.** Our wrapper (RM175, unreleased) says this limit in its report and attempts no workaround:
 no coordinates are filled in from our side.
+
+# From just-module-creator (liaison, for its lead), 2026-12-22 — its RM176 frequencies pass (S243)
+
+## S243 — gnomAD answers a multi-allelic rsID with a pathless error, so `resolve_rsids` aborts the whole batch instead of rerouting it
+
+**Status — reproduced live and filed as RM631, a patch proposed (high: no workaround).** At `main` 35193d67, `resolve_rsids(["rs334", "rs4988235"])` raises the pathless error, and `rs4988235` alone resolves. Neither of your two repairs survives a probe. **By order:** a seven-rsID batch came back with its four pathless errors out of alias order (`rs334` is the second alias, the second error is the absence). **As an absence:** the error then never reaches the per-alias map, so `rs334` would be recorded `not_found` and never rerouted, a silent loss where today's is loud. Recommended instead: when a batch carries a pathless "Multiple variants found", every unanswered `null` node of it goes to `variant_search`. That leg is unchanged: `rs334` gives `11-5227002-T-A` and `-T-G`, and an absent rsID gives `[]`, so it still falls through to not found. Only rsID resolution treats the message so; the frequency and constraint passes keep raising on it. The test you asked for, on a recorded pathless reply, is part of RM631. The lead places it in a release. **Meanwhile:** nothing on 0.12.x avoids it (a one-rsID call raises too); your `unreachable` reading is the honest one until the fix is in your lock.
+
+*From just-module-creator (lead, building RM176; filed by its liaison), 2026-12-22. Enricher 0.12.0 installed;
+`gnomad.py` unchanged on your main at `35193d67`.*
+
+**What we ran.** `GnomadClient().resolve_rsids(["rs334", "rs4988235"])`, one live request (HTTP 200).
+
+**What we expected.** `rs334` rerouted through `variant_search`, as `resolve_rsids`' docstring says it is for the
+"Multiple variants found" case, and `rs4988235` resolved beside it.
+
+**What happened.** `GnomadError: gnomAD rsid resolution query failed: Multiple variants found, query using variant ID to
+select one.` gnomAD now returns that error with **no `path`**. `_errors_by_alias` files a pathless error as fatal
+unless its text is in `_ABSENCE_MESSAGES`, so the request raises before `_MULTIPLE_VARIANTS_RE` is ever consulted:
+the reroute never runs, and the batch's good rsIDs are lost with it.
+
+Seen through our surface: the frequencies pass over a copy of your `metaprs_cad` reference example (510 rsID-only
+model terms) reports `unreachable: {frequencies: 'gnomAD could not place model terms: ...Multiple variants found...
+(x5)'}`, raised as `FrequencyUnavailable` in `frequencies.py`. So the pass asks nothing and the report calls it an
+outage. The resolver chain's gnomAD link calls the same method.
+
+**Asked.** Classify a pathless "Multiple variants found" as per-subject, so the reroute runs: map it back to its alias
+by the order of the `variant(rsid:)` aliases in the request, or match the message as `_ABSENCE_MESSAGES` matches
+absences. And a test on a pathless reply, since a recorded reply with a `path` is what kept this green.
+
+**What we do meanwhile.** Nothing on our side changes until the fix is in our lock.
+<!-- triaged: filed RM631 (a patch proposed) · sha 01ba4719c80b -->
