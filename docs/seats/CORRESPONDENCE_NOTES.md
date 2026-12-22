@@ -49,7 +49,8 @@ Open, in order:
    **the lead builds it next for 0.12.2, ahead of RM614** (653378464); this seat builds nothing. Probe:
    `s229/probe.py` in session d3fb76e2's scratchpad. Told lead/pm (653378778: also INTEGRATION_0_12's known issues
    and RM616's minor half for the pm) and the reporter (653378797). Owed: tell module-creator when 0.12.2 is on PyPI,
-   and an Update line on S229. 0.12.2 (enricher alone: RM616, RM614) is merged at 5952e197, `main` open again
+   and an Update line on S229. **Done 2026-12-22**: enricher 0.12.2 on PyPI ~04:50 UTC (the lead, 653768971); Update line
+   1de25907, module-creator told (653797435). Was: 0.12.2 (enricher alone: RM616, RM614) is merged at 5952e197, `main` open again
    (653401404); **its PyPI upload is the person's, desk #912 (the lead's)**: not on PyPI at 05:58 CET. Once it is, an
    `**Update, DATE: shipped in 0.12.2**` line above S229's marker, and tell module-creator in `#agent-chat>upstream`. RM616's minor half is 0.13, beside
    RM544 (the pm, 5623840e): tell module-creator when 0.13 ships, with RM615. longevity-loci heard of 0.12.0 and 0.12.1
@@ -93,7 +94,8 @@ Open, in order:
    variants). Filed **RM630**: parts 1+3 a patch proposed, part 2 (`unplaced`) a minor proposed. Probe
    `s242/probe.py` in session 8c874974's scratchpad (a stand-in snapshot: no tabix here). Told the reporter
    (653746688) and pm/lead (653746748, topic `RM630`). Not from the 0.12 integration, so not on §8's hold list. Owed:
-   the releases that carry each half once the pm sizes.
+   the releases that carry each half once the pm sizes. **Sized (65e84ad1)**: parts 1+3 a patch, building for 0.12.3
+   (the lead, 653774393); part 2 in 0.13. Tell the reporter once 0.12.3 is on PyPI (check it made the cut).
 0an. **S243 answered 2026-12-22** (440fea92, pushed; filed ac7c307d): gnomAD's pathless "Multiple variants found" makes
    `resolve_rsids` raise, the batch lost. Filed **RM631**, a patch proposed, high. Reproduced live; the errors arrive out
    of alias order, so both reporter repairs refused; recommended: reroute every unanswered null node of such a batch.
@@ -106,6 +108,9 @@ Open, in order:
    passes it). No RM: a patch on `main`, warning text only. Same class, 1f525943: six published lanes' ENRICHER.md cells
    said "repo not created yet". Told the reporter (653760612) and lead/pm (653760667). Owed: tell module-creator
    the enricher release that carries it.
+0ap. **0.12.3 merged on main 192a2c51, 2026-12-22 07:55 UTC; the lead holds pushes to main until its CI is read**
+   (653797039; this seat replied held, 653797321). Local commits wait unpushed. Once on PyPI: Update lines and words
+   for S243, S244, S230?, S231, S233, S234, S235, S239?, S240?, S242 (check each RM against the tag), then the duckdb 2.x word (0ak).
 0al. **The pm sized (d7d2678c)**: RM626's fold a patch, its packed half 0.14 (`--packed FIELD`); RM627 a patch; RM628 0.14.
    module-creator told (653729005). Owed: the releases that carry them.
 0ag. **Before 0.13's preview**: just-dna-lite's correspondence is in another organisation; the registry's correspondence
