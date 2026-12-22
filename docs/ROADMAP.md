@@ -4800,6 +4800,16 @@ carries the distinction must survive compile, reverse, compile (P7) and stay out
 provenance rather than a claim. Reproduce first with a module carrying one hand-placed coordinate-only row and one
 copied row; if no real module carries the first, say so and park the item on that gate.
 
+## RM638 — `test_strand` assigns its `site` parameter to the Ensembl stub without narrowing out the empty-tuple marker, so the strict type check cannot verify the fixture's value type
+
+**Severity** low · **Status** open — **a minor, 0.13, decided** (RM615's residual, filed at its landing on 0.13, 2026-12-22; a test-only change with no public name, built with RM544's strict type check, which wants it green) · **Owner** enricher tests (`test_prs_supplement_draft.test_strand`) · *related* RM615, RM544
+
+`test_strand` takes `site: tuple[str, str] | tuple[()] | None`, where `()` is the parametrize marker for "the stub
+has no entry for rs1". It guards with `if site != ():` and then assigns `sites["rs1"] = site`. A `!=` comparison
+against `()` does not narrow the union, so mypy still sees `tuple[()]` in the assigned value and the stub's value type
+is unverified. The repair narrows by shape before the assignment (`if site is not None and len(site) == 2`, or an
+explicit absence sentinel), with no change to what the test asserts. Found by RM615's build, which touched the test.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
