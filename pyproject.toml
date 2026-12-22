@@ -8,6 +8,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "pytest-xdist>=3.8.0",
     "ruff>=0.8.0",
+    "types-pyyaml>=6.0.12.20261220",
 ]
 # Not in `default-groups`, so `uv sync` stays the lean install every contributor and the test matrix
 # runs; the site is built with `uv run --group docs properdocs build -f mkdocs.yml`. CI syncs it in its
@@ -188,6 +189,24 @@ exclude_also = [
     "raise NotImplementedError",
     "@(typing\\.)?overload",
 ]
+
+[tool.mypy]
+# **The strict type check (RM544, D7: "no yelows/warnings was my shipment rule").** `uv run mypy` is the
+# gate CI runs before the tests. `files` is the scope, and it grows one package at a time (compiler,
+# then format, then enricher), each slice landing green on its own; there is no baseline file (D7). A
+# package outside `files` is imported through its installed `py.typed` marker, so mypy reads its hints
+# and reports none of its errors: that is how one package is judged before the next is typed.
+#
+# No `Any` written anywhere (`disallow_any_explicit`). `disallow_any_expr` is off on purpose: measured on
+# the compiler on 2026-12-22 it raised 2,381 errors against 303 for everything else, nearly all of them
+# polars expressions and `yaml`/`json` returns typed `Any` upstream, which no hint of ours can narrow.
+#
+# The key type gate (`.github/scripts/key_type_gate.py`, D6) reads this section too and keeps its own
+# rule: only an error naming a normalized key type fails it.
+files = ["compiler/src/just_dna_compiler"]
+plugins = ["pydantic.mypy"]
+strict = true
+disallow_any_explicit = true
 
 [tool.pytest.ini_options]
 testpaths = ["schema/tests", "compiler/tests", "enricher/tests"]
