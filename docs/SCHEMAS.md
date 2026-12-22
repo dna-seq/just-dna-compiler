@@ -325,6 +325,10 @@ reason its `source` column is inside its fact set while everywhere else `source`
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
   gives: a central registry would need `vocab` to import `pgx`.
 
+  The compiler owns a separate six-member vocabulary for `RowOutcome.status`. In 0.13
+  `repeated_in_batch` joins `added`, `already_present`, `differs`, `appended_unkeyed` and `invalid`
+  (RM562). These outcomes travel in [draft reports](COMPILER.md), outside the authored and compiled schemas.
+
   **The guard that keeps this honest discovers enforcement by behaviour, and it was still defeated by a
   hand-kept list (S21, 0.5.4).** `test_every_enforced_vocabulary_field_declares_its_options` feeds each
   field an invented value and requires a marker wherever the model refuses one — no list of which fields

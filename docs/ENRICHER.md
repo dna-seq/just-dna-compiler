@@ -3369,6 +3369,24 @@ would read `single` or `concordant` by construction. What it does carry is 1,458
 count is **0**, against 812 on `clin_sig`. Every number is in
 [CIVIC_SURVEY.md](probes/CIVIC_SURVEY.md).
 
+**A draft keeps every supporting item for a shared key (0.13, RM562).** `draft_panel_from_civic`
+withholds opposing directions across a CIViC variant before placement and checks again when different
+CIViC ids resolve to one variant key. Each remaining key gets one row in `variants.csv`. Items with
+both an rsID and a PMID also go into `studies.csv`, one row per pair. A different PMID gets its own row.
+
+In both tables `conclusion` gives each item's significance, evidence direction, level, rating, evidence
+and variant ids and stated disease in the snapshot's row order (the builder's, ending on `evidence_id`), with one release clause per row.
+`trait_efo_id` lists distinct DOID CURIEs separated by semicolons. The variant's `phenotype` lists
+distinct disease names separated by a semicolon and a space. Both lists keep first appearance.
+
+`CivicDraftResult.folded_variants` and `CivicDraftResult.folded_studies` count the additional items
+after the first for each key, including on dry runs and re-drafts. Only nonzero counts appear in the
+warnings. `accounts_for_every_candidate()` counts variant outcomes, additional variant items and
+withheld items within the gene filter. Counting studies again would count the same evidence twice.
+The grouping key is `partial_signature`, the appender's own. Existing rows stay untouched. For providers passing repeated partials to the appender,
+`ClinVarDraftResult.repeated_in_batch` and `PubMindDraftResult.repeated_in_batch` total the repeats
+across reports separately from matches in the file.
+
 **The build reads the dated bulk TSVs, not the GraphQL API**, and the two are different sources. Only
 the download side has dated releases, and a snapshot that cannot name its input cannot be reproduced.
 The cost is that the TSV is `accepted`-only at 4,903 rows while the API defaults to `NON_REJECTED` at

@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM562: CIViC drafts keep every evidence item sharing a row (a minor, for 0.13)
+
+CIViC now writes one conclusion per variant and one per rsID and PMID pair, naming every evidence
+item behind it. The draft keeps all distinct disease ids and variant disease names and reports how
+many additional items each table folded. `append_partial_rows` reports a repeat of a new key as
+`repeated_in_batch`. Only a match in the file is `already_present`. Existing rows stay untouched.
+
 ## 2026-12-22 — RM560: one edit on a drafted table counts only independent comparisons (a minor, for 0.13)
 
 ClinPGx and CPIC skip rows still copied from the release being checked. ClinVar keeps the full

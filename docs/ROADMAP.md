@@ -2838,6 +2838,15 @@ BRCA1 2,852, HFE 13 candidates, none repeated), because S41 repaired its identit
 **Done when** a CIViC VHL draft into an empty spec reports no `already_present`, and none of the 218 evidence items is
 dropped unseen. A test drafts it offline and reads the counts.
 
+**Built (2026-12-22, on the `0.13` branch).** Repairs 2 and 3 separate a partial batch's own repeats from
+keys already in the file and fold CIViC evidence before appending. Each variant and each rsID–PMID pair
+keeps every eligible item in its conclusion and every distinct DOID. Variants retain all disease names.
+The two fold counts measure additional items. The offline November VHL draft preserved all 218 variant
+and 11 study repeats, with neither kind of match on the first lap. Partial matches still compare no
+other cells, existing rows stay untouched and the separate full-row appender is unchanged.
+
+**Residuals**: none.
+
 ## RM566 — `enrich_expression` fetches and holds a whole interval before it tests the row cap, so a run it will refuse costs the full query
 
 **Severity** medium · **Status** open — **a minor, the even minor after 0.12: repair 2** (the pm, 2026-12-15: a new public reader is a

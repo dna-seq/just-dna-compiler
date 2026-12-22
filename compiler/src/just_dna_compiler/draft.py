@@ -15,9 +15,9 @@ first gene and makes a multi-gene module unbuildable, so the granularity is the 
 * a row whose natural key is not present is **appended**;
 * a row whose key IS present is **never rewritten** — it is reported as `already_present`, or as
   `differs` when the incoming cells disagree with the authored ones, and the run continues. That holds
-  for `append_rows`. `append_partial_rows` compares no cells: a partial whose `match_on` signature is
-  already covered, by a row in the file or by an earlier partial of the same batch, is `already_present`
-  with its cells unread, and it never reports `differs` (RM562).
+  for `append_rows`. `append_partial_rows` compares only the `match_on` signature. A valid partial
+  matching the file is `already_present`. A signature first accepted in this batch is
+  `repeated_in_batch` on subsequent valid partials. Neither match reports `differs` (RM562).
 
 That is the line between this and the enricher-co-authoring idea the roadmap parks: appending rows a
 source publishes leaves `content_signature` a function of the authored bytes exactly as before, while
@@ -125,13 +125,26 @@ class DraftError(RuntimeError):
     """A draft could not be attempted — an unknown table kind, or an unreadable existing file."""
 
 
+_COVERED: frozenset[str] = frozenset({"added", "already_present", "repeated_in_batch"})
+_ROW_STATUSES: frozenset[str] = _COVERED | {"differs", "appended_unkeyed", "invalid"}
+
+
 @dataclass
 class RowOutcome:
     """What happened to one incoming row."""
 
     key: tuple | None
-    status: str  #: added | already_present | differs | appended_unkeyed | invalid
+    status: str
     differences: dict[str, tuple[Any, Any]] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.status not in _ROW_STATUSES:
+            raise ValueError(f"unknown draft outcome {self.status!r}")
+
+    @property
+    def covered(self) -> bool:
+        """Whether a partial's key was accepted in this batch or matched the file."""
+        return self.status in _COVERED
 
     def __str__(self) -> str:
         if self.status == "differs":
@@ -163,6 +176,11 @@ class DraftReport:
         return [o for o in self.outcomes if o.status == "already_present"]
 
     @property
+    def repeated_in_batch(self) -> list[RowOutcome]:
+        """Valid partials matching a key first accepted by this batch."""
+        return [o for o in self.outcomes if o.status == "repeated_in_batch"]
+
+    @property
     def differs(self) -> list[RowOutcome]:
         return [o for o in self.outcomes if o.status == "differs"]
 
@@ -171,9 +189,11 @@ class DraftReport:
         return [o for o in self.outcomes if o.status == "invalid"]
 
     def __str__(self) -> str:
+        repeats = len(self.repeated_in_batch)
+        repeated = f", {repeats} repeated in batch" if repeats else ""
         placed = f", {len(self.shifted)} existing row(s) shifted" if self.shifted else ""
         return (
-            f"{self.csv_name}: {len(self.added)} added, {len(self.already_present)} already present, "
+            f"{self.csv_name}: {len(self.added)} added, {len(self.already_present)} already present{repeated}, "
             f"{len(self.differs)} differing (left unchanged){placed}"
         )
 
@@ -649,6 +669,28 @@ class PartialRow:
         return []
 
 
+_PartialSignature = tuple[KeyPart | tuple[str, ...], ...]
+
+
+def partial_signature(
+    model: type[BaseModel], cells: Mapping[str, object], match_on: tuple[str, ...]
+) -> _PartialSignature:
+    """The canonical `match_on` signature `append_partial_rows` decides sameness on.
+
+    One function for a row already in the file, a partial of the incoming batch, and a provider that
+    groups its own candidates before appending (`civic_draft`), so the three never key a row apart.
+    """
+    parts: list[KeyPart | tuple[str, ...]] = []
+    for column in match_on:
+        value = str(cells.get(column) or "").strip() or None
+        if model is StudyRow and column == "pmid":
+            doi = str(cells.get("doi") or "").strip() or None
+            parts.append(citation_key(value, doi))
+        else:
+            parts.append(cell_key(model, column, value))
+    return tuple(parts)
+
+
 def append_partial_rows(
     spec_dir: Path,
     csv_name: str,
@@ -664,11 +706,10 @@ def append_partial_rows(
     covered is reported rather than duplicated. Sameness is decided differently — see
     `PartialRow.match_on` — because a row whose key column is a placeholder has no usable key yet.
 
-    **And no cells are compared.** A partial whose signature is already covered, by a row in the file or
-    by an earlier partial of this same batch, is `already_present`, and its cells are not read: two
-    partials of one batch with the same signature and different cells keep the first and drop the second
-    without a word about how they differ. This never reports `differs` (RM562; a separate count for a
-    batch's own repeats, and providers that never send one, are its 0.13 half).
+    **No cells are compared for differences.** After validation, a match in the file is always
+    `already_present`. For a new signature the first valid partial wins and later ones are
+    `repeated_in_batch`, even if their other cells disagree. Neither reports `differs`: a human can
+    fill a stub and a release label can change without changing the identity (RM562).
 
     `before_commit` behaves exactly as it does in `append_rows`, and for the same reason (RM232).
     """
@@ -714,36 +755,28 @@ def append_partial_rows(
     accepted: list[PartialRow] = []
     # Both sides through the keying layer (RM543): an existing row's raw CSV text (`chr12`, `RS7412`) and a
     # drafted row's cells are one row when their cells are one value, so a re-draft never appends it twice.
-    model = partials[0].model if partials else None
-
-    def _signature(
-        cells: Mapping[str, Any], match_on: tuple[str, ...]
-    ) -> tuple[KeyPart | tuple[str, ...], ...]:
-        assert model is not None
-        parts: list[KeyPart | tuple[str, ...]] = []
-        for column in match_on:
-            value = str(cells.get(column) or "").strip() or None
-            if model is StudyRow and column == "pmid":
-                doi = str(cells.get("doi") or "").strip() or None
-                parts.append(citation_key(value, doi))
-            else:
-                parts.append(cell_key(model, column, value))
-        return tuple(parts)
-
-    covered = [_signature(row, partials[0].match_on) for row in previous] if partials else []
+    existing = (
+        {partial_signature(partials[0].model, row, partials[0].match_on) for row in previous}
+        if partials
+        else set()
+    )
+    batch: set[_PartialSignature] = set()
 
     for partial in partials:
         errors = partial.validation_errors()
         # The report names the row as the source spelled it; sameness is decided on the key form.
         signature = tuple(str(partial.cells.get(column) or "").strip() for column in partial.match_on)
-        canonical = _signature(partial.cells, partial.match_on)
         if errors:
             outcomes.append(RowOutcome(signature, "invalid", {"errors": (None, "; ".join(errors))}))
             continue
-        if canonical in covered:
+        canonical = partial_signature(partial.model, partial.cells, partial.match_on)
+        if canonical in existing:
             outcomes.append(RowOutcome(signature, "already_present"))
             continue
-        covered.append(canonical)
+        if canonical in batch:
+            outcomes.append(RowOutcome(signature, "repeated_in_batch"))
+            continue
+        batch.add(canonical)
         outcomes.append(RowOutcome(signature, "added"))
         accepted.append(partial)
 

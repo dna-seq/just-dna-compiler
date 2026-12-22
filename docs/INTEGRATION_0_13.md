@@ -25,6 +25,7 @@ every new closed member of `just-dna-format`. The field row also identifies a st
 | Closed vocabulary or model | New member or field |
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM593) | `haplotype_site_without_ref` |
+| Compiler `RowOutcome.status` (RM562) | `repeated_in_batch` for a valid partial repeating a key first accepted in this batch. Consumers branching on `already_present` should count file matches and batch repeats separately. |
 | `VerificationRecord` (RM560, `extra="forbid"`) | Optional `drafted_copies` appears even when null. A 0.12 reader refuses every verification record a 0.13 enricher writes, on drafted and undrafted modules alike. Upgrade format first. |
 
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM601) | `symbolic_deletion_spellable` |
@@ -42,6 +43,13 @@ A program that branches on one of these meets a value it did not know. No manife
 ### Corrected derivations
 
 A re-derive or a re-run writes another value where 0.12 wrote one we no longer stand behind (Principle 3).
+
+**RM562.** A fresh CIViC draft from the same records can differ from a pre-0.13 draft. Each
+variant and each rsID–PMID pair now carries all its evidence in `conclusion` and all distinct
+DOID CURIEs in `trait_efo_id`. The variant's `phenotype` keeps all distinct diseases. Even a
+single-item study now names its rating, variant id and release. Existing modules stay untouched.
+To recover missing evidence, draft into empty tables and review the differences against the
+authored rows. Re-drafting in place leaves matched rows as they are.
 
 - **RM545 part 1.** Recomputing `content_signature` changes the result for a module with an authored
   DOI or ontology CURIE cell that differs from its key form. The hash uses the bare lower-case DOI
@@ -70,6 +78,10 @@ still leave the unit null. Upgrade format before reading a manifest with `study_
 ### Built surfaces a consumer calls
 
 Each item of the row, as it merged into the `0.13` branch.
+
+- **RM562** adds `DraftReport.repeated_in_batch` and `RowOutcome.covered`. ClinVar and PubMind
+  results total `repeated_in_batch` separately. `CivicDraftResult` adds two defaulted counts,
+  `folded_variants` and `folded_studies`, for additional evidence items sharing each table's keys.
 
 - **RM560** adds the local `draft_rows.csv` (`DraftRow`) to drafting. It stays outside the artifact
   and does not travel on publish or reverse. When row provenance applies, `drafted_copies` counts
