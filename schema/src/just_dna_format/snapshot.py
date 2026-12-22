@@ -18,11 +18,13 @@ reads `rows` and `licence` into the canonical fields, and ClinVar's `clinvar_fil
 
 import json
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Any
+from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
+from pydantic.config import JsonDict
 
 from just_dna_format.layout import atomic_write_text
 
@@ -118,7 +120,7 @@ _OLD_ROWS_KEY = "rows"
 _CLINVAR_DATE_KEY = "clinvar_file_date"
 
 
-def _canonical(data: dict) -> dict:
+def _canonical(data: Mapping[str, object]) -> dict[str, object]:
     """A raw `release.json` object with its old spellings mapped onto the canonical keys."""
     data = dict(data)
     if _OLD_LICENSE_KEY in data:
@@ -133,7 +135,7 @@ def _canonical(data: dict) -> dict:
     if "dataset" not in data and _CLINVAR_DATE_KEY in data:
         digest = data.get("source_sha256")
         label = clinvar_release_label(
-            data.get(_CLINVAR_DATE_KEY), digest if isinstance(digest, str) else None
+            str(data.get(_CLINVAR_DATE_KEY) or ""), digest if isinstance(digest, str) else None
         )
         if label is not None:
             data["dataset"] = label
@@ -178,7 +180,7 @@ class SnapshotRelease(BaseModel):
     #: The assembly the snapshot's coordinates are on.
     genome_build: str | None = None
     #: A derived snapshot's pins on the snapshots it was built from, keyed by lane.
-    parents: dict[str, dict[str, Any]] | None = None
+    parents: dict[str, dict[str, object]] | None = None
     #: ClinVar's `##fileDate`, the date its label is built from.
     clinvar_file_date: str | None = None
     #: CIViC's status basis: which rows the release the snapshot was built from serves.
@@ -196,7 +198,7 @@ class SnapshotRelease(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _read_old_spellings(cls, data: Any) -> Any:
+    def _read_old_spellings(cls, data: object) -> object:
         """Map the old spellings onto the canonical fields. The canonical key wins when both are stated."""
         return _canonical(data) if isinstance(data, dict) else data
 
@@ -210,8 +212,9 @@ _PART_COUNT_FIELDS = tuple(
 )
 
 
-def _validate_part_counts(record: dict[str, Any]) -> None:
+def _validate_part_counts(record: Mapping[str, object]) -> dict[str, dict[str, int]]:
     """Report each malformed count before comparing datasets or coercing any value."""
+    validated: dict[str, dict[str, int]] = {}
     unreadable = []
     for key in _PART_COUNT_FIELDS:
         counts = record.get(key)
@@ -222,6 +225,7 @@ def _validate_part_counts(record: dict[str, Any]) -> None:
                 f"{key} is {json.dumps(counts, ensure_ascii=False)}, not a map of datasets to part counts"
             )
             continue
+        validated[key] = counts
         for name, count in sorted(counts.items()):
             quoted = (
                 f"{key}[{json.dumps(name, ensure_ascii=False)}] is {json.dumps(count, ensure_ascii=False)}"
@@ -234,10 +238,11 @@ def _validate_part_counts(record: dict[str, Any]) -> None:
                 unreadable.append(f"{quoted}, and a dataset has at least one part")
     if unreadable:
         raise ValueError("; ".join(unreadable))
+    return validated
 
 
 def is_whole_build(
-    record: SnapshotRelease | dict[str, Any] | None,
+    record: SnapshotRelease | Mapping[str, object] | None,
     *,
     short_reads: dict[str, tuple[int, int]] | None = None,
 ) -> bool | None:
@@ -252,10 +257,10 @@ def is_whole_build(
         return None
     if isinstance(record, SnapshotRelease):
         record = record.model_dump(include=set(_PART_COUNT_FIELDS))
-    _validate_part_counts(record)
+    counts = _validate_part_counts(record)
 
-    read = record.get("parts_read") or {}
-    total = record.get("parts_total") or {}
+    read = counts.get("parts_read") or {}
+    total = counts.get("parts_total") or {}
     short = {}
     for name in sorted(read.keys() & total.keys()):
         if read[name] > total[name]:
@@ -270,7 +275,7 @@ def is_whole_build(
     return True if read and read.keys() == total.keys() else None
 
 
-def _decode(data: bytes | str) -> dict[str, Any]:
+def _decode(data: bytes | str) -> JsonDict:
     """`release.json`'s content as the JSON object it must be, or `ValidationError` saying why not.
 
     Decoded by the standard library, as the record always was: bytes as UTF-8, then `json.loads`.
@@ -280,7 +285,7 @@ def _decode(data: bytes | str) -> dict[str, Any]:
     """
     try:
         text = data.decode("utf-8") if isinstance(data, bytes) else data
-        payload = json.loads(text)
+        payload: object = json.loads(text)
     except ValueError as exc:  # UnicodeDecodeError and JSONDecodeError are both ValueErrors
         raise ValidationError.from_exception_data(
             "release.json", [{"type": "json_invalid", "loc": (), "input": data, "ctx": {"error": str(exc)}}]
@@ -326,7 +331,7 @@ def parse_release(
 
 
 def _release_from_object(
-    payload: dict[str, Any] | None, *, source: str, problem: str | None = None
+    payload: JsonDict | None, *, source: str, problem: str | None = None
 ) -> SnapshotRelease | None:
     """Read a decoded record leniently, preserving the parser's warning for a failed read."""
     if problem is not None:
@@ -398,7 +403,7 @@ def release_is_unreadable(reference: Path) -> bool:
     return False
 
 
-def release_block(release: SnapshotRelease | None, name: str) -> Any:
+def release_block(release: SnapshotRelease | None, name: str) -> object:
     """The block `name` a second half wrote into a release record (`begin_block_write`), as stated.
 
     A block is one sub-object a builder other than the snapshot's own owns, such as ClinVar's
@@ -488,7 +493,7 @@ class BlockWrite:
     #: `False` when the record was present and unreadable, and is being left alone.
     readable: bool
 
-    def commit(self, block: dict[str, Any]) -> bool:
+    def commit(self, block: Mapping[str, object]) -> bool:
         """Merge `block` under `name` into the record; `False` when the record could not be read."""
         if not self.readable or release_is_unreadable(self.directory):
             logger.warning(

@@ -255,7 +255,7 @@ def now_utc_iso() -> str:
     return datetime.now(UTC).strftime(UTC_TIMESTAMP_FORMAT)
 
 
-def normalize_utc_timestamp(raw: str | None) -> str | None:
+def normalize_utc_timestamp(raw: object) -> str | None:
     """Canonicalize any ISO-8601 timestamp to `now_utc_iso()`'s spelling, or raise if it is not one.
 
     Applied as a `mode="before"` validator on every model carrying `fetched_at`, so the column is
@@ -271,6 +271,8 @@ def normalize_utc_timestamp(raw: str | None) -> str | None:
     """
     if raw is None:
         return None
+    if not isinstance(raw, str):
+        raise TypeError(f"a timestamp must be text, got {type(raw).__name__}: {raw!r}")
     text = raw.strip()
     if not text:
         return None

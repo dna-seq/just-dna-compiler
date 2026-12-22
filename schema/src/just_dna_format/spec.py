@@ -12,7 +12,7 @@ manifest enforce exactly the same constraints.
 
 import math
 import re
-from typing import ClassVar
+from typing import ClassVar, Literal, overload
 
 from pydantic import (
     BaseModel,
@@ -147,6 +147,14 @@ def extract_pmids(raw: str) -> list[str]:
             continue
         seen.setdefault(match.group(1), None)
     return list(seen)
+
+
+@overload
+def validate_pmid_cell(value: str | None, field: str, *, required: Literal[True]) -> str: ...
+
+
+@overload
+def validate_pmid_cell(value: str | None, field: str, *, required: bool) -> str | None: ...
 
 
 def validate_pmid_cell(value: str | None, field: str, *, required: bool) -> str | None:
@@ -563,7 +571,12 @@ class ModuleSpecConfig(BaseModel):
                 "entry ranks nothing. Drop it rather than leaving a hole in the list."
             )
         seen: set[str] = set()
-        repeated = sorted({entry for entry in cleaned if entry in seen or seen.add(entry)})
+        duplicates: set[str] = set()
+        for entry in cleaned:
+            if entry in seen:
+                duplicates.add(entry)
+            seen.add(entry)
+        repeated = sorted(duplicates)
         if repeated:
             raise ValueError(
                 f"authority_precedence names {repeated} more than once, which states two ranks for "
@@ -1666,9 +1679,7 @@ class StudyRow(CitationPair, AuthoredModel):
     def _validate_pmid(cls, v: str) -> str:
         # Shared with `MeasureBinRow.pmid` — see `validate_pmid_cell`. Required here: grounding
         # evidence is mandatory for a variant annotation.
-        checked = validate_pmid_cell(v, "pmid", required=True)
-        assert checked is not None
-        return checked
+        return validate_pmid_cell(v, "pmid", required=True)
 
     @field_validator("provenance_regex")
     @classmethod
@@ -1723,7 +1734,7 @@ class StudyRow(CitationPair, AuthoredModel):
 
     @field_validator("age_min", "age_max")
     @classmethod
-    def _validate_age(cls, v: float | None, info: ValidationInfo) -> float | None:
+    def _validate_age(cls, v: float | None, info: ValidationInfo[object]) -> float | None:
         validate_finite(v, info.field_name or "age")
         return v
 

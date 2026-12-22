@@ -28,7 +28,7 @@ Format tier: imports only `vrs`, so every model module can import it.
 
 import re
 from collections.abc import Callable, Iterable
-from typing import Annotated, Any
+from typing import Annotated
 
 from pydantic import AfterValidator
 
@@ -107,7 +107,7 @@ def doi_key(doi: str) -> str:
 #: The comparison of each compared kind, by column name. A column absent here compares verbatim.
 #: `chrom` is folded on input, so its key is the fold (a fixed point on a stored cell) and a selector's
 #: `chrom=chr12` meets a stored `12`.
-COMPARISON_KEYS: dict[str, Callable[[str], Any]] = {
+COMPARISON_KEYS: dict[str, Callable[[str], str | None]] = {
     "gene": gene_key,
     "modifier_gene": gene_key,
     "drug": drug_key,
@@ -116,7 +116,7 @@ COMPARISON_KEYS: dict[str, Callable[[str], Any]] = {
 }
 
 
-def comparison_key(column: str, value: Any) -> Any:
+def comparison_key[T](column: str, value: T) -> T | str | None:
     """`value` of `column` as any two cells of it are compared: through `COMPARISON_KEYS`, else as is.
     `None` stays `None` — an unstated cell is never equal to a stated one by normalization."""
     if value is None:
@@ -130,7 +130,7 @@ def distinct_spellings(values: Iterable[str | None], column: str) -> list[str]:
 
     For a published list (`manifest.stats.genes`): `APOE` and `Apoe` are one gene, named as it was first
     written, and the list is sorted so its order cannot drift."""
-    first: dict[Any, str] = {}
+    first: dict[str | None, str] = {}
     for value in values:
         if value:
             first.setdefault(comparison_key(column, value), value)

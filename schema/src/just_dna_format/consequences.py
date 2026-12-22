@@ -22,7 +22,7 @@ own, and the name `consequence` stays free for it.
 
 from typing import ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from just_dna_format.base import since, vocabulary
 from just_dna_format.normalize import normalize_utc_timestamp
@@ -136,7 +136,7 @@ class ConsequenceRow(BaseModel):
 
     @field_validator("variant_key", "transcript", "dataset")
     @classmethod
-    def _check_required(cls, v: str, info) -> str:
+    def _check_required(cls, v: str, info: ValidationInfo[object]) -> str:
         v = v.strip()
         if not v:
             raise ValueError(f"{info.field_name} must not be empty")

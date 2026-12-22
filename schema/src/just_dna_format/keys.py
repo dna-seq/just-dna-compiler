@@ -28,7 +28,7 @@ import re
 import types
 from collections.abc import Callable, Iterable
 from functools import cache
-from typing import Any, NewType, Union, get_args, get_origin
+from typing import ClassVar, NewType, Protocol, Union, get_args, get_origin, runtime_checkable
 
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
@@ -167,36 +167,34 @@ def key_bool(value: bool) -> KeyBool:
     return KeyBool(bool(value))
 
 
-def _scalar_type(annotation: Any) -> type | None:
+def _scalar_type(annotation: object) -> type | None:
     """The one scalar type of an optional field (`float | None` gives `float`), or `None`."""
     if get_origin(annotation) in (Union, types.UnionType):
         members = [arg for arg in get_args(annotation) if arg is not type(None)]
         annotation = members[0] if len(members) == 1 else None
-    return annotation if annotation in _SCALARS else None
+    return annotation if isinstance(annotation, type) and annotation in _SCALARS else None
 
 
 @cache
 def _closed_vocabulary(model: type[BaseModel], column: str) -> frozenset[str] | None:
     marker = field_vocabularies(model).get(column)
-    if not marker or not marker.get("closed"):
+    if marker is None or not marker["closed"]:
         return None
     return frozenset(marker["options"])
 
 
-def _scalar_key(scalar: type, value: Any) -> KeyPart:
-    if isinstance(value, str):
-        try:
-            value = TypeAdapter(scalar).validate_python(value.strip())
-        except ValidationError:
-            return key_text(value)
-    if scalar is bool:
-        return key_bool(value)
-    if scalar is int:
-        return key_int(value)
-    return key_number(value)
+def _scalar_key(scalar: type, value: str) -> KeyPart:
+    try:
+        if scalar is bool:
+            return key_bool(TypeAdapter(bool).validate_python(value.strip()))
+        if scalar is int:
+            return key_int(TypeAdapter(int).validate_python(value.strip()))
+        return key_number(TypeAdapter(float).validate_python(value.strip()))
+    except ValidationError:
+        return key_text(value)
 
 
-def cell_key(model: type[BaseModel], column: str, value: Any) -> KeyPart:
+def cell_key(model: type[BaseModel], column: str, value: object) -> KeyPart:
     """`model.column`'s `value` in its one canonical shape, by the column's own rule.
 
     `value` is a stored cell or an authored spelling of one; both land on the same key. A list cell is
@@ -256,6 +254,26 @@ def render(part: KeyPart) -> str:
     return "" if part is None else str(part)
 
 
+@runtime_checkable
+class _KeyFields(Protocol):
+    _KEY_FIELDS: ClassVar[tuple[str, ...]]
+
+
+def key_fields_of(model: type[BaseModel]) -> tuple[str, ...]:
+    """`model`'s declared `_KEY_FIELDS`, the columns `merge_key` keys a row on.
+
+    A model that declares none raises `AttributeError` naming it: an unkeyed kind has no merge
+    identity, and a silent `()` would merge every row of it into one (RM213)."""
+    if not isinstance(model, _KeyFields):
+        raise AttributeError(f"{model.__name__} declares no `_KEY_FIELDS`, so it has no merge identity")
+    return model._KEY_FIELDS
+
+
+@runtime_checkable
+class _FallbackFields(Protocol):
+    _KEY_FALLBACK_FIELDS: ClassVar[tuple[str, ...]]
+
+
 def merge_key(row: BaseModel) -> RowKey:
     """The key that decides two rows of a machine-produced table are the same row.
 
@@ -284,7 +302,7 @@ def merge_key(row: BaseModel) -> RowKey:
     changed. Here the question is what two rows' identity IS, and there is no such thing as an empty
     answer to it.
     """
-    declared: tuple[str, ...] = row._KEY_FIELDS  # type: ignore[attr-defined]
+    declared = key_fields_of(type(row))
     if not declared:
         raise AttributeError(
             f"{type(row).__name__} declares an empty `_KEY_FIELDS`, so it has no merge identity. "
@@ -292,7 +310,7 @@ def merge_key(row: BaseModel) -> RowKey:
         )
     model = type(row)
     primary = tuple(cell_key(model, name, getattr(row, name)) for name in _key_fields(row, declared))
-    fallback: tuple[str, ...] = getattr(row, "_KEY_FALLBACK_FIELDS", ())
+    fallback = row._KEY_FALLBACK_FIELDS if isinstance(row, _FallbackFields) else ()
     if not fallback or any(v is not None and v != "" for v in primary):
         return key_of(KeyText("id"), *primary) if fallback else key_of(*primary)
     return key_of(KeyText("grain"), *(cell_key(model, name, getattr(row, name)) for name in fallback))

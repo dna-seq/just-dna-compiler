@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM544: the format package passes strict mypy (a minor, for 0.13)
+
+Slice 2 adds the format package to the same strict check as the compiler. The generated JSON
+schemas are unchanged. `field_vocabularies` stays the one route to a field's vocabulary and now
+returns the typed `Vocabulary`, refusing a marker in another shape; the authoring reference's
+return is typed (`AuthoringReference`, `FieldDescription`); `key_fields_of` is the one reader of a
+model's `_KEY_FIELDS`. A validator called with no field name, and a timestamp that is not text,
+are refused with `TypeError`. The enricher follows in slice 3.
+
 ## 2026-12-22 — RM544: the compiler passes strict mypy (a minor, for 0.13)
 
 CI runs `uv run mypy` before the tests. It checks the compiler in strict mode with the Pydantic

@@ -13,6 +13,7 @@ constrained vocabularies are `frozenset[str]` + a validator, never `Enum`/`Liter
 import math
 import re
 from collections.abc import Iterable
+from typing import overload
 
 # The symbolic/structural allele grammar (RM5). `alleles` is a stdlib-only leaf that imports nothing
 # from this package, so the dependency runs one way and no cycle is possible.
@@ -1515,6 +1516,14 @@ def match_vocab(value: str, vocab: frozenset[str]) -> str | None:
         if candidate in vocab:
             return candidate
     return None
+
+
+@overload
+def check_vocab(value: str, vocab: frozenset[str], field_name: str) -> str: ...
+
+
+@overload
+def check_vocab(value: None, vocab: frozenset[str], field_name: str) -> None: ...
 
 
 def check_vocab(value: str | None, vocab: frozenset[str], field_name: str) -> str | None:

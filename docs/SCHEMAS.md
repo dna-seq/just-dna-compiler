@@ -63,7 +63,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `scoring` | `ModelTermRow` and `ScoreReferenceRow` for published model coefficients and distributions | `base`, `spec`, `spelling`, `vocab` |
 | `pgs` | `PgsRow` (Catalog declaration), `CatalogScoreTermRow` and the `jdf1` fingerprint | `base`, `keys`, `scoring`, `spelling`, `vocab` |
 | `overrides` | `OverrideRow` + `OVERRIDABLE_TABLES` + `apply_overrides` — the 0.7 authored overlay over the covered derived tables (RM124); `overlay_key` puts an overlay's raw subject or member in its target column's key form (RM543) | `base`, `normalize`, `vocab`, and the covered derived row models |
-| `keys` | The keying layer (RM543, D5, D6): the normalized key types (`KeyText`, `KeyCompared`, `KeyVocab`, `KeyRsid`, `KeyVariant`, `KeyAllele`, `KeyNumber`, `KeyInt`, `KeyBool`, `RowKey`), their normalizers (`key_text`, `key_compared`, `key_rsid`, `key_variant`, `key_allele`, `key_number`, `key_int`, `key_bool`), `cell_key` (a column's rule, read off the model; free text case- and whitespace-folded, an ontology CURIE through `key_curie`), `key_of`, `row_key`, `merge_key` (a derived table's merge identity, every cell canonical, moved here from `base`), `render`, and `identity_spelling` with `IDENTITY_SPELLINGS` (how `content_signature` hashes a drug in lower case, a DOI through `spelling.doi_key` and every column in `CURIE_COLUMNS` through `key_curie`). A raw value reaching `key_of` is a static type error that CI's key type gate refuses | `base`, `spelling`, `vocab` |
+| `keys` | The keying layer (RM543, D5, D6): the normalized key types (`KeyText`, `KeyCompared`, `KeyVocab`, `KeyRsid`, `KeyVariant`, `KeyAllele`, `KeyNumber`, `KeyInt`, `KeyBool`, `RowKey`), their normalizers (`key_text`, `key_compared`, `key_rsid`, `key_variant`, `key_allele`, `key_number`, `key_int`, `key_bool`), `cell_key` (a column's rule, read off the model; free text case- and whitespace-folded, an ontology CURIE through `key_curie`), `key_of`, `row_key`, `merge_key` (a derived table's merge identity, every cell canonical, moved here from `base`), `key_fields_of` (a model's declared `_KEY_FIELDS`, the one reader of them; a model declaring none raises `AttributeError`), `render`, and `identity_spelling` with `IDENTITY_SPELLINGS` (how `content_signature` hashes a drug in lower case, a DOI through `spelling.doi_key` and every column in `CURIE_COLUMNS` through `key_curie`). A raw value reaching `key_of` is a static type error that CI's key type gate refuses | `base`, `spelling`, `vocab` |
 | `meta` | `MetaRow` + the member grammar (`parse_members`, `normalize_members`, `canonical_value`, `member_rank`) — the 0.8 meta-table (RM28/RM323/RM324) | `base`, `keys`, `pgs`, `pgx`, `scoring`, `spec`, `vocab` |
 | `model_organisms` | `ModelOrganismRow` + `VALID_MODEL_ORGANISM_CONCORDANCE` — the 0.8 model-organism evidence table (RM335) | `base`, `spec`, `vocab` |
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
@@ -256,7 +256,9 @@ reason its `source` column is inside its fact set while everywhere else `source`
   because the vocabularies live in the leaves that own them (`vocab`, `spec`, `binning`, `pgx`,
   `pgs`, `manifest`) and a central registry would either need `vocab` to import `pgx` — the cycle
   `base`'s dependency note exists to avoid — or be a second hand-kept list, which is the thing being
-  fixed. `authoring_reference()["vocabularies"]` is generated from these markers, so its size is whatever
+  fixed. Since 0.13 `field_vocabularies` returns each marker as the typed dict `Vocabulary`
+  (`name`, `options`, `closed`, optional `notes`) and raises `TypeError` on a marker in any other shape.
+  `authoring_reference()["vocabularies"]` is generated from these markers, so its size is whatever
   the models declare and no number here states it. It replaced a hand-kept dict that had already
   drifted twice.
   `closed=False` marks a *recommended* set, and that flag is load-bearing: `actionability` was
@@ -3120,6 +3122,8 @@ reader because 0.9 validates the keys in `compilation.warnings_summary`.
   columns are excluded via the fields' own `COMPILER_MANAGED` marker (`base.authored_field_names`),
   never a name list — the list this replaced named `variant_key` and never learned about
   `authored_ident`.
+  Since 0.13 its return is typed: `AuthoringReference` for the whole, `FieldDescription` for one
+  entry of `models` (the vocabulary keys present only on a bound field). The keys are unchanged.
 
   **Reachable from the CLI since 0.5: `just-dna-compiler reference [--summary|--schemas]`.** This
   package ships no CLI of its own (Typer would breach the pydantic-plus-cryptography floor), so the

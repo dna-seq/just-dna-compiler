@@ -764,7 +764,7 @@ class HeteroplasmyRow(MeasureBinRow):
         return self
 
 
-def _bin_groups(rows: Sequence[MeasureBinRow]) -> dict[tuple, list[MeasureBinRow]]:
+def _bin_groups(rows: Sequence[MeasureBinRow]) -> dict[tuple[str | float | None, ...], list[MeasureBinRow]]:
     """Resolved rows grouped the way a consumer's lookup groups them: explicit key columns + trait.
 
     One definition, two callers (`validate_bins` and `measurement_shape_warnings`), for the reason a
@@ -772,7 +772,7 @@ def _bin_groups(rows: Sequence[MeasureBinRow]) -> dict[tuple, list[MeasureBinRow
     it would be answering that question against a different partition than the one the overlap rule
     enforces. `unresolved` sentinels carry no range and are not bins.
     """
-    groups: dict[tuple, list[MeasureBinRow]] = defaultdict(list)
+    groups: dict[tuple[str | float | None, ...], list[MeasureBinRow]] = defaultdict(list)
     for r in rows:
         if r.unresolved:
             continue
@@ -781,7 +781,7 @@ def _bin_groups(rows: Sequence[MeasureBinRow]) -> dict[tuple, list[MeasureBinRow
     return groups
 
 
-def format_group_key(group_key: tuple) -> str:
+def format_group_key(group_key: tuple[object, ...]) -> str:
     """A bin group's key as it appears in a message, with an integral float rendered as an integer.
 
     **A warning's text is an API** — `compile_module` copies its warnings into
@@ -911,6 +911,7 @@ def resolve_tiling(grp: Sequence[MeasureBinRow]) -> TilingResolution:
             break
 
     default = DEFAULT_MEASURE_TILING.get(grp[0].measure_kind)
+    value: str | None
     if declared is not None:
         value = declared
     elif fractional is not None and default == "quantised":
@@ -1133,7 +1134,7 @@ def validate_bins(rows: Sequence[MeasureBinRow]) -> list[str]:
                 f"kind's default, not a third answer)"
             )
         dense = tiling.value == "continuous"
-        if tiling.inferred:
+        if tiling.inferred and tiling.fractional is not None:
             column, value = tiling.fractional
             warnings.append(
                 CodedWarning(
@@ -1144,7 +1145,7 @@ def validate_bins(rows: Sequence[MeasureBinRow]) -> list[str]:
                     f"`measure_tiling` on these rows to state it rather than have it read off the data.",
                 )
             )
-        elif tiling.contradicted:
+        elif tiling.contradicted and tiling.fractional is not None:
             column, value = tiling.fractional
             warnings.append(
                 CodedWarning(

@@ -18,7 +18,7 @@ rather than to one column, and the reverse writer's round-trip is covered by a t
 import json
 from typing import ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from just_dna_format.base import since, vocabulary
 from just_dna_format.normalize import normalize_utc_timestamp
@@ -283,7 +283,7 @@ class GeneMetricsRow(BaseModel):
 
     @field_validator("haploinsufficiency", "triplosensitivity")
     @classmethod
-    def _check_dosage(cls, v: str | None, info) -> str | None:
+    def _check_dosage(cls, v: str | None, info: ValidationInfo[object]) -> str | None:
         return check_vocab(v, VALID_DOSAGE_SENSITIVITY, info.field_name or "dosage sensitivity")
 
     @field_validator("status")
@@ -307,11 +307,11 @@ class GeneMetricsRow(BaseModel):
 
     @field_validator("pli", "loeuf", "oe_lof", "oe_lof_lower", "lof_z", "mis_z", "syn_z", "oe_mis", "exp_lof")
     @classmethod
-    def _check_finite(cls, v: float | None, info) -> float | None:
+    def _check_finite(cls, v: float | None, info: ValidationInfo[object]) -> float | None:
         # A NaN breaks round-trip equality (NaN != NaN makes idempotency checks oscillate) and
         # serialises to the non-reloadable cell "nan" — the same rule the authored models apply to
         # `effect_size`. A genuinely absent metric is null, never NaN.
-        return validate_finite(v, info.field_name)
+        return validate_finite(v, info.field_name or "gene metric")
 
     @field_validator("fetched_at", mode="before")
     @classmethod
