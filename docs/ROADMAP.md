@@ -2782,6 +2782,16 @@ open for 0.13.
 **Done when** the note, drafted from `mitomap_miss.pre-0.7.3`, says that lane was built before the fix by 0.7.2, and
 from the current lane says nothing to rebuild. A test reads both from recorded `release.json` payloads.
 
+**Built (2026-12-22, on the `0.13` branch).** Repair 3 adds `built_at` and `builder_version`
+to `LaneStatus`. For a present lane both are read from `release.json` by the public
+`read_release`, and both are `None` when the record cannot be read whole. The build first read the
+label and the build fields in one pass by importing two private helpers of `just_dna_format.snapshot`
+and restating three lanes' label rules beside them; the lead replaced that with the plain reader
+(a second read of a small file, against a label rule stated twice). `cache status` prints the stated values before the size. The two recorded MITOMAP
+increments show their respective builders, 0.7.2 and 0.10.0. Release labels and builders are unchanged.
+
+**Residuals** none.
+
 ## RM562 — `append_partial_rows` reports a batch's own repeated key as `already_present` and drops its cells unread
 
 **Severity** medium · **Status** open — **a minor, 0.13, decided** for its minor half (proposed by triage 2026-12-15, from S207; sized by the pm 2026-12-15, below)

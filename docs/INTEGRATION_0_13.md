@@ -69,6 +69,11 @@ still leave the unit null. Upgrade format before reading a manifest with `study_
 
 Each item of the row, as it merged into the `0.13` branch.
 
+- **RM561, repair 3** adds `built_at` and `builder_version` to `just_dna_enricher.caches.LaneStatus`.
+  Both are trailing `str | None` fields with a default of `None`. Existing constructors still work.
+  Consumers that serialise the whole dataclass gain two keys. For a present lane, `lane_status()`
+  returns each value as written in `release.json`, or `None` for an unstated value. Both are `None`
+  if the file is missing, `release_unreadable` is true or the lane is in any other state.
 - **RM606's minor half: `GwasResult.unanswered: list[str]`** (a new field with a default on a dataclass, so code
   that builds or reads a `GwasResult` keeps working). It lists the rsIDs whose GWAS Catalog pages still timed out after
   retries: no row from their partial pages, and never in `missing`, which stays the Catalog's empty answer. 0.12.1
