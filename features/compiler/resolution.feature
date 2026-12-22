@@ -291,6 +291,17 @@ Feature: Resolution from the injected table
     # coordinate neither side stated. Fill only what the author left empty; a cell the author wrote is
     # never overwritten, which is `enrich`'s inject-only doctrine and what makes the fill idempotent.
 
+  # source: compiler/src/just_dna_compiler/compiler/table_checks.py
+  # anchor: _haplotype_reference_gaps
+  @code:haplotype_site_without_ref @actionable @both_modes @parity
+  Scenario: an omitted site needs a reference base even when it has both coordinates
+    Given CYP2C19 haplotypes that list rs12769205 at 10:94775367 and others that omit it
+    And two loci in resolution.csv can host the stated alleles
+    When the module is validated and compiled
+    Then each reports once that "haplotypes that omit each site lack a reference base in the artifact"
+    And the warning names the site and counts the distinct haplotypes that omit it
+    And the same finding warns under strict
+
   # source: compiler/src/just_dna_compiler/compiler/positional.py
   # anchor: _check_positional_joinability
   @code:positional_rows_unjoinable @actionable @both_modes

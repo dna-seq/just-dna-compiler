@@ -10,7 +10,7 @@ from just_dna_format.resolution import ResolutionRow
 from pydantic import BaseModel
 
 from just_dna_compiler.compiler.subjects import MODULE_GENE_TABLES, MODULE_LOCUS_TABLES
-from just_dna_compiler.compiler.table_checks import _examples
+from just_dna_compiler.compiler.table_checks import _examples, _haplotype_reference_gaps
 from just_dna_compiler.compiler.tables import _TABLE_KINDS
 from just_dna_compiler.resolution import names_locus, resolve_positional_rows
 from just_dna_compiler.resolution_findings import skipped_cross_build
@@ -125,6 +125,8 @@ def _apply_positional_resolution(
         if not rows:
             continue
         report = resolve_positional_rows(rows, resolution_table, genome_build)
+        if csv_name == "haplotypes.csv" and report.ref_gaps:
+            warnings.extend(_haplotype_reference_gaps(rows, ref_gaps=report.ref_gaps))
         if report.mirrored:
             warnings.append(
                 CodedWarning(

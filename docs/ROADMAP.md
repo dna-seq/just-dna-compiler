@@ -3237,6 +3237,17 @@ reason; the reference example unmodified stays silent. Red on the old code.
 odd minor's class, and its new code needs a minor. If it is unbuilt when 0.13's build round ends, it moves whole to the next
 fix minor. RM595 makes it fire less on new CPIC drafts, not never: cases 2 and 3 and every module drafted before RM595 remain.
 
+**Built (2026-12-22, on the `0.13` branch).** The positional fill records why it left a reference
+empty, including a choice between several hosts when the author supplied both coordinates.
+`validate` and `compile` warn once per gene and reason under `haplotype_site_without_ref` in both
+modes. Each line counts the affected sites and shows up to three with their counts of distinct
+haplotypes that omit them. A respelled event keeps its own explanation. No base is inferred,
+the joinability warning stays as written and RM594's diplotype counts remain separate.
+
+**Residuals** to file: Withhold the count when validation rejected a haplotype row. Distinguish
+an unread resolution table from a skipped fill so missing references can also be reported when
+resolution is absent, disabled or skipped for another build.
+
 ## RM594 — the manifest does not say how many of a gene's diplotypes the artifact alone can place
 
 **Severity** low · **Status** open — **a minor, the even minor after 0.12, decided** (S221, just-module-creator's liaison, 2026-12-20; a new manifest field; sized by the pm 2026-12-20) · **Owner** compiler (manifest stats) · *related* RM593 (the warning this counts beside), RM592, RM595, `@vrs-coverage`, `@dont-discard-computed`
