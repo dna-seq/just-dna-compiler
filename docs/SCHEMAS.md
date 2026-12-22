@@ -69,6 +69,7 @@ maintained one, and where the two disagree this one is what a consumer may rely 
 | `integrity` | SHA-256 hashing, the signatures, Ed25519 verify | `manifest`, `resolution`, `frequency`, `gene_metrics`, `literature`, `sources`, `cryptography` |
 | `signing` | Ed25519 private-key signing (over `artifact.digest`) | `integrity`, `manifest`, `cryptography` |
 | `verification` | `verification.json` — the attestation's binding, its proof-of-work and the table's fact hash (0.6, RM45) | `integrity`, `layout`, `manifest`, `signing` |
+| `draft_rows` | `DraftRow` — `draft_rows.csv`, the local record of which projected rows a drafter wrote; never compiled, never published (0.13, RM560) | `base` |
 | `reference` | Drift-proof authoring reference generated from live models | spec/binning/pgx/pgs/manifest/normalize/vocab |
 | `aggregate` | Cross-version log/provenance union | `manifest` |
 
