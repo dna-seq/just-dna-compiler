@@ -94,6 +94,12 @@ Open, in order:
    `s242/probe.py` in session 8c874974's scratchpad (a stand-in snapshot: no tabix here). Told the reporter
    (653746688) and pm/lead (653746748, topic `RM630`). Not from the 0.12 integration, so not on §8's hold list. Owed:
    the releases that carry each half once the pm sizes.
+0an. **S243 answered 2026-12-22** (440fea92, pushed; filed ac7c307d): gnomAD's pathless "Multiple variants found" makes
+   `resolve_rsids` raise, the batch lost. Filed **RM631**, a patch proposed, high. Reproduced live; the errors arrive out
+   of alias order, so both reporter repairs refused; recommended: reroute every unanswered null node of such a batch.
+   Probes `s243/probe{,2,3}.py` in session f161e7f0's scratchpad. API shape note in UPSTREAM_DATA_SOURCES.md. Told the
+   reporter (653752811) and lead/pm (653752860, topic `RM631`, proposed for 0.12.3). Consumer locks re-read: all three
+   still on 0.12. Owed: the release that carries it.
 0al. **The pm sized (d7d2678c)**: RM626's fold a patch, its packed half 0.14 (`--packed FIELD`); RM627 a patch; RM628 0.14.
    module-creator told (653729005). Owed: the releases that carry them.
 0ag. **Before 0.13's preview**: just-dna-lite's correspondence is in another organisation; the registry's correspondence
