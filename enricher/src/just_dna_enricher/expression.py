@@ -36,6 +36,7 @@ import math
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Protocol, runtime_checkable
 
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_format.base import derive_variant_key
@@ -73,7 +74,7 @@ from just_dna_enricher.net import release_dataset, stated_release
 # anything. It is what lets the offline half of this pass, and every test injecting a stub client,
 # run on a checkout with no protobuf bindings.
 try:
-    from just_dna_enricher.atlas_client import AtlasError, AtlasUnavailable, connect
+    from just_dna_enricher.atlas_client import AtlasError, AtlasUnavailable, IntervalScore, connect
 
     ATLAS_CLIENT_AVAILABLE = True
 # `RuntimeError` beside `ImportError` for the reason `alphagenome_check`'s twin carries it (RM247):
@@ -303,7 +304,27 @@ def _cost_note(interval: tuple[str, int, int]) -> str:
     )
 
 
-def _connect():
+type _ScorePage = tuple[IntervalScore, ...]
+
+
+class _IntervalClient(Protocol):
+    """The collected form is enough for a stand-in written before 0.13."""
+
+    def score_interval(
+        self, chrom: str, start: int, end: int, *, scorers: tuple[str, ...], gene_names: tuple[str, ...]
+    ) -> _ScorePage: ...
+
+
+@runtime_checkable
+class _IntervalPager(Protocol):
+    """Optional support for stopping between pages when the row cap is exceeded."""
+
+    def iter_interval(
+        self, chrom: str, start: int, end: int, *, scorers: tuple[str, ...], gene_names: tuple[str, ...]
+    ) -> Iterator[_ScorePage]: ...
+
+
+def _connect() -> _IntervalClient:
     """A client of our own, for a caller that injected none.
 
     The credential is read **here, where it is used** rather than as a side effect of some earlier
@@ -362,7 +383,9 @@ def _sort_key(row: ExpressionEffectRow) -> tuple:
     return (row.gene, row.chrom or "", row.start or 0, row.ref or "", row.alt or "", row.variant_key)
 
 
-def _scored_pages(client, gene: str, interval: tuple[str, int, int]) -> Iterator[tuple]:
+def _scored_pages(
+    client: _IntervalClient | None, gene: str, interval: tuple[str, int, int]
+) -> Iterator[_ScorePage]:
     """The Atlas's answer for one gene's interval a page at a time, its errors translated to this pass's own.
 
     An injected client may offer only `score_interval`, the collected form: that is one page (RM566).
@@ -372,11 +395,10 @@ def _scored_pages(client, gene: str, interval: tuple[str, int, int]) -> Iterator
     try:
         client = client or _connect()
         query = {"scorers": (SCORER,), "gene_names": (gene,)}
-        walk = getattr(client, "_interval_pages", None)
-        if walk is None:
-            yield client.score_interval(chrom, start, end, **query)
+        if isinstance(client, _IntervalPager):
+            yield from client.iter_interval(chrom, start, end, **query)
         else:
-            yield from walk(chrom, start, end, **query)
+            yield client.score_interval(chrom, start, end, **query)
     except AtlasUnavailable as exc:
         raise ExpressionUnavailable(f"the Atlas did not answer for {where}: {exc}") from exc
     except AtlasError as exc:
@@ -390,7 +412,7 @@ def enrich_expression(
     chrom: str | None = None,
     start: int | None = None,
     end: int | None = None,
-    client=None,
+    client: _IntervalClient | None = None,
     mane_cache: Path | None = None,
     min_score: float | None = None,
     max_rows: int = DEFAULT_MAX_ROWS,

@@ -191,7 +191,7 @@ class LdClient:
     def pairwise(self, proxy: str, lead: str, population: str) -> LdAnswer:
         """r² and D′ between `proxy` and `lead` in `population`, as the reference serves them."""
         path = f"ld/{self.species}/pairwise/{proxy}/{lead}"
-        answers = self._source_answers()
+        answers = _source_answers(self)
         release = answers.release
         key = f"{path}?population_name={population}"
         found = answers.read([key])
@@ -228,18 +228,6 @@ class LdClient:
             answers.write({key: ({"rows": payload, "unknown": None}, row.status == "not_reported")})
         return answer
 
-    def _source_answers(self) -> SourceAnswers:
-        run = AnswerRun.current()
-        source = self.endpoint.rstrip("/")
-        release = run.release(source, self._optional_release) if run.store is not None else None
-        return SourceAnswers(run, source, release)
-
-    def _optional_release(self) -> str | None:
-        try:
-            return f"{LD_DATASET_PREFIX}{self.release()}"
-        except LdError:
-            return None
-
     def release(self) -> int:
         """The Ensembl release answering, from `/info/data` (`{"releases": [116]}`)."""
         payload = _json(self._request("info/data"), "info/data")
@@ -247,6 +235,21 @@ class LdClient:
         if release is None:
             raise LdError(f"Ensembl's /info/data states no single release: {payload!r}")
         return release
+
+
+def _source_answers(client: LdClient) -> SourceAnswers:
+    """The pass and pairwise lookup share one release observation per endpoint in a store run."""
+
+    def optional_release() -> str | None:
+        try:
+            return f"{LD_DATASET_PREFIX}{client.release()}"
+        except LdError:
+            return None
+
+    run = AnswerRun.current()
+    source = client.endpoint.rstrip("/")
+    release = run.release(source, optional_release) if run.store is not None else None
+    return SourceAnswers(run, source, release)
 
 
 def _json(response: httpx.Response, what: str) -> object:
@@ -423,7 +426,7 @@ def _ask(
     paid for are committed.
     """
     if isinstance(ensembl, LdClient) and AnswerRun.current().store is not None:
-        result.dataset = ensembl._source_answers().release
+        result.dataset = _source_answers(ensembl).release
     else:
         try:
             result.dataset = f"{LD_DATASET_PREFIX}{ensembl.release()}"

@@ -4068,10 +4068,17 @@ run's size refusals. Both add uncached follows. Recorded replies give the same t
 without retries, and a stand-in cannot report a timed-out attempt. The public client contract stays
 with the minor half.
 
-**Residuals** a public page counter on `GwasCatalogClient`, a typed protocol for `client` and a guard
-against private reads across passes that accept injected clients are this item's own minor half, sized
-into 0.13 by the pm. The stale `associations_for` name and the 1,000-per-page note in ENRICHER.md were
-corrected in this build by the lead.
+**Built (2026-12-22, on the `0.13` branch).** `enrich_gwas` accepts the six-member `GwasClient`
+protocol. The read-only `GwasCatalogClient.page_requests` counts every page attempt. The pass uses
+the counter's increase on any client that supplies it and keeps the 0.12.2 calculation otherwise.
+The LD pass and `LdClient.pairwise` share the answer store's release observation through the public
+`endpoint` and `release()`. `AtlasClient.iter_interval` exposes RM566's page iterator. The expression
+pass uses it when available and still stops on the page that exceeds the row cap. `score_interval`
+still collects the full answer, which the pass treats as one page for clients offering only that
+method. An AST guard checks for private reads on injected clients and resolvers across the enricher
+without exemptions. The `resolver` in `lookup.py` is an imported module, so that call stays as it was.
+
+**Residuals** none.
 
 ## RM617 — under `strict` the `gwas` pass warns that rows were recorded, then refuses to record them
 

@@ -41,6 +41,22 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM616: injected clients can report GWAS attempts and stream Atlas pages (a minor, for 0.13)
+
+`enrich_gwas` now spells out the six members a stand-in needs in the `GwasClient` protocol.
+`GwasCatalogClient.page_requests` counts association-page attempts, including retries. A stand-in
+that supplies the same read-only counter gets the same accounting, even when a page times out.
+Without it, `requests_made` still counts returned pages and size refusals as in 0.12.2. Both paths
+add the study links the pass had to follow.
+
+With the answer store enabled, `enrich_ld_pairs` and `LdClient.pairwise` share the release read
+through the client's public `endpoint` and `release()`. The pass no longer calls a private client
+method to label a pair.
+
+`AtlasClient.iter_interval` yields one page of scores at a time. `score_interval` collects those
+pages in order as before. `enrich_expression` uses the public iterator when available, so it can
+stop at the page that takes it over the row cap. A stand-in with only `score_interval` still works.
+
 ## 2026-12-22 — RM613: a host can tell its own checks from an upload's answers (a minor, for 0.13)
 
 From S227 (just-dna-registry). When a host skips a check, `verification.json` can still carry the publisher's

@@ -46,6 +46,19 @@ Each item of the row, as it merged into the `0.13` branch.
   already warned with these rsIDs and counted them in the CLI; 0.13 puts them on the result, as
   `FrequencyResult.unanswered` does for frequencies. It also appears in `dataclasses.asdict(result)`, so a consumer that
   serialises the result whole gains one key.
+- **RM616's minor half (S229).** `enrich_gwas(client=...)` now accepts `just_dna_enricher.gwas.GwasClient`.
+  A stand-in such as just-module-creator's must provide `release`, `association_pages`, `follow`,
+  `study_ancestries_url`, `size_refusals` and `close`. To count retries and incomplete answers too,
+  expose a cumulative count of association-page attempts like `GwasCatalogClient.page_requests`.
+  Without that optional counter the pass still counts returned pages and size refusals. Both paths
+  add uncached study follows to `GwasResult.requests_made`.
+  With the answer store enabled, `enrich_ld_pairs` uses the public `LdClient.endpoint` and
+  `LdClient.release()` to share the release observed by `pairwise`. The labels on stored and
+  live answers are unchanged.
+  `AtlasClient.iter_interval` takes the same arguments as `score_interval` and yields one tuple
+  of scores per page. `score_interval` still returns all scores in order. An injected expression
+  client can offer `iter_interval` so `enrich_expression` stops fetching as soon as a page takes
+  the table over the row cap. Clients with only `score_interval` need no change.
 - **RM613 (S227)** adds `EnrichmentResult.own_verification_records: list[VerificationRecord]`.
   It also appears in `dataclasses.asdict(result)`. A host such as just-dna-registry compares each whole
   record in the written `verification.json` with this list. An equal record is the host's own. Every
@@ -59,9 +72,6 @@ Each item of the row, as it merged into the `0.13` branch.
 These come from the row's own sizing and are plans, not built behaviour. Each entry is replaced by its built
 section when its item merges.
 
-- **RM616's minor half** (S229): every injected `client` gets a typed protocol, and a guard checks that no pass reads
-  a private name off one. A stand-in client, such as just-module-creator's, must meet the protocol. The GWAS client
-  also gets a public page counter.
 - **RM610** (S224): a `plan_only` path for `enrich_expression`.
 - **RM611** (S225) and **RM615** (S228): the supplement drafter reports what it matched, refused and found differing.
   Each supplement group's kind (`drafted`, `stub`, `refused`, `dropped`, `note`) is recorded where the group is
