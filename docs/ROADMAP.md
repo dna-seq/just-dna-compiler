@@ -4566,7 +4566,7 @@ in, the next enricher patch needs no `duckdb<2` cap.
 
 ## RM630 — the AlphaGenome variant-impact check never looks up an rsID-only row: it files it `absent_from_snapshot`, under one shared label, and attests a `subjects` short of the module
 
-**Severity** medium · **Status** open — **a patch proposed for its first and third parts, a minor proposed for its second** (a new `unanswered` reason) (S242, just-module-creator, 2026-12-22, building its RM175 wrapper; reproduced the same day) · **Owner** enricher (`alphagenome_check._label`, `alphagenome_check.read_local_scores`, `alphagenome_check.check_variant_impact`) · *related* RM193, RM612, `@unreachable-not-absent`, `@vrs-coverage`, `@roster-is-as-wide-as-the-tables-it-reads`, `@snapshot-pipe-alt`
+**Severity** medium · **Status** open — **a patch and a minor, decided** (sized by the pm 2026-12-22): parts 1 and 3 a patch on `main`, version by omission; part 2, the `unplaced` reason, a new closed member, so 0.13's (a fix: a row nothing places is not absent, `@unreachable-not-absent`), with a line in INTEGRATION_0_13's old-reader table; not from a 0.12 integration, so it does not hold the cut beyond its own build · proposed (S242, just-module-creator, 2026-12-22, building its RM175 wrapper; reproduced the same day) · **Owner** enricher (`alphagenome_check._label`, `alphagenome_check.read_local_scores`, `alphagenome_check.check_variant_impact`) · *related* RM193, RM612, `@unreachable-not-absent`, `@vrs-coverage`, `@roster-is-as-wide-as-the-tables-it-reads`, `@snapshot-pipe-alt`
 
 **What happens.** `check_variant_impact` reads only the coordinates a row authors.
 
