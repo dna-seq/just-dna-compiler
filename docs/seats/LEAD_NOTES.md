@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 12:05 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 12:15 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -44,14 +44,14 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     on `build/rm560r1`).
   - **RM560r1 landed** on 0.13 (8755ccd4, pushed; touched tests 101 passed), residuals none.
   - **RM562r23 landed** on 0.13 (2b3ed958, pushed; touched tests 58 passed), residuals none.
-  - **Acceptance queue:** RM639 (0.13 merged in at 616ab8e2; acceptance started 12:00 UTC with the floor known-red)
-    -> RM544p1 last (0.13 merged in at 98c2403a, `draft.py` typed by hand at d1f2c20f: mypy 0, compiler suite 3239
-    passed; merge 0.13 again after RM639 lands). Before each:
-    `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
-    each conflicted doc, `git add` them (keep-both leaves them unmerged in the index), a blank line before each `- **`
-    item of INTEGRATION_0_13's Built list; `sh .claude/codex-build.sh accept NAME` (the script is not executable here:
-    always `sh`); after landing, rerun the touched tests on `.worktrees/013` (redirect to a file, test `$?`), then push.
-    A red suite stops the step chain: run lint, format, key types and the docs build by hand after a fix.
+  - **RM639 landed** on 0.13 (296424fc, pushed; touched tests 17 passed), residuals none.
+  - **Acceptance queue:** RM544p1 (0.13 merged in at 9f99ce0a, mypy 0; `draft.py` typed at d1f2c20f, which also
+    made `authoring_requirements` return the TypedDict `AuthoringRequirements` and `HintReport.requirements`
+    required, recorded in CHANGELOG and INTEGRATION_0_13; acceptance started 12:14 UTC, floor known-red). Before
+    each acceptance: `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
+    each conflicted doc, `git add` them, a blank line before each `- **` item of INTEGRATION_0_13's Built list;
+    `sh .claude/codex-build.sh accept NAME --known-red <floor test>`; after landing, rerun the touched tests on
+    `.worktrees/013` (redirect to a file, test `$?`), then push.
   - **Residuals to file when each lands**: `.claude/file-item.py BODY --summary TEXT` on main (about 1 min each),
     commit by path, push; merge main into 0.13 and name the RMs in the entry's Residuals line there.
   - **RM544 split in three slices, one package each** (the entry allows it): p1 compiler, p2 format, p3 enricher (RM638
@@ -62,9 +62,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     `py.typed` in all three (in each wheel), types-PyYAML, CI step `uv run mypy`; key gate still 0.
     `disallow_any_expr` off: 2,381 errors on the compiler vs 303 (polars/yaml `Any` upstream), recorded in the config.
     **Built and reviewed** (87418675 raw, 6ade3b4e the review round, pushed): mypy 18 errors, all in `draft.py`;
-    ruff clean; `.claude/compare-builds.py` 013 vs rm544p1: 24 of 24 modules, nothing moved. Left for p1: merge 0.13 in
-    after RM562r23 lands, type `draft.py` by hand (`uv run mypy` to 0), then acceptance (with the floor known-red).
-    p2/p3 start after the queue lands.
+    ruff clean; `.claude/compare-builds.py` 013 vs rm544p1: 24 of 24 modules, nothing moved. `draft.py` typed by
+    hand (d1f2c20f), acceptance running. **Next: p2 (format)**, then p3 (enricher, with RM638): each a Codex build
+    off origin/0.13 that widens `[tool.mypy] files` to its package, then the lead's review to the 6ade3b4e standard
+    (checked narrowing, no cast, no assert-as-cast), compare-builds, acceptance. Then the kit pin to v0.1.402.
 - **D25:** 0.13 runs the consumers' preview, so `INTEGRATION_0_13.md` is due when the last item of its row merges; fill
   each item's section as it lands (the planned list shrinks item by item).
 - **A FASTA-gated test wants the NCBI FASTA** (`/data/just-dna-cache/grch38_reference/GCF_000001405.40_GRCh38.p14_genomic.fna`):
