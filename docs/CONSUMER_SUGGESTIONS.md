@@ -54,3 +54,32 @@ Prose is left byte-for-byte when it is answered and when it is moved, so it stay
 observed rather than of what was decided.
 
 ---
+
+## S244 — `check_variant_impact`'s no-snapshot warning says the AVI snapshot is never fetched, but `cache pull` fetches it
+
+*From just-module-creator (lead, auditing RM178; filed by its liaison), 2026-12-22. Enricher 0.12.0 installed; the
+sentence unchanged on your main at `591360bc` (`alphagenome_check.py:451`).*
+
+**What we read.** With no AVI snapshot provisioned, `alphagenome_check.check_variant_impact` takes the
+`skip = "no_reference"` branch and warns: "AlphaGenome variant-impact check skipped: no AVI snapshot is provisioned.
+Build one with `just-dna-enricher alphagenome build --input <the artifact you downloaded>`; it is never fetched,
+because the source is behind an eligibility gate."
+
+**What the package does.** The snapshot *is* fetched: `download.ensure_alphagenome_avi_snapshot` (RM198) pulls the
+re-encoded snapshot from the Hub ("A pull, never a build", its docstring), and the `alphagenome_avi` `CacheLane` carries
+`ensure=ensure_alphagenome_avi_snapshot` and `publish_repo='just-dna-seq/alphagenome_avi'`, with
+`ensure_takes_declared_use=False`. So `just-dna-enricher cache pull --only alphagenome_avi` (about 30 GB by the lane's
+`approx_mb`) provisions it with no download under the sign-in. Only the 88.5 GB source artifact is never fetched, which
+is what `CacheLane.unbuilt` says.
+
+**Why it matters.** The warning is the one place an author meets the gap, and it routes every reader to the path
+only an eligible holder of the source can take. A reader who cannot accept the sign-in concludes the check is
+unavailable to them, while the published lane would serve them.
+
+**Asked.** Name the pull in that sentence (`cache pull --only alphagenome_avi`, or `cache prepare`), keep the
+`alphagenome build --input` route as the alternative for a holder of the artifact, and say that only the source is
+behind the gate.
+
+**What we did meanwhile.** Our `check_variant_impact` reading names `provision_caches(lanes=["alphagenome_avi"])` and
+says only the source artifact is never fetched (our `d9afa3a`). Our next step names your sentence as the older one, so
+nothing of ours breaks when the wording changes.
