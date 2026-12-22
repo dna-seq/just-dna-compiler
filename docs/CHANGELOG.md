@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM639: the deprecated cache reports study unit conflicts exposed by placement (a minor, for 0.13)
+
+When the deprecated `ensembl_cache` fill brings studies with different effect units together,
+`compile` now reports `study_effect_units_disagree` for the new sites. Any pre-flight warning
+keeps its original count. With a `resolution.csv`, the pre-flight covers those placements itself.
+
 ## 2026-12-22 — RM562: CIViC drafts keep every evidence item sharing a row (a minor, for 0.13)
 
 CIViC now writes one conclusion per variant and one per rsID and PMID pair, naming every evidence

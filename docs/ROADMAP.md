@@ -4979,6 +4979,13 @@ compared, and the module compiles without the warning. The repair runs the units
 over the sites the fill created only, deduplicated against the pre-flight's findings (`@no-rerun-with-counts`: the
 warning embeds a count, so a second run over all sites would publish two numbers). Found by RM605's build.
 
+**Built (2026-12-22, on the `0.13` branch).** After the deprecated cache fills positions, the compiler
+compares the same weights joins before and after placement. One additional `study_effect_units_disagree`
+warning counts only conflicting sites with a new key or a changed set of supporting studies. The
+pre-flight keeps its own count. No other resolution path, strictness rule or parquet value changed.
+
+**Residuals** none.
+
 ## RM640 — a definite PubMind draft is still `needs_upgrade`: `upgraded()` derives the ClinVar `pathogenic`/`benign` flag from any source's `clin_sig`, and the PubMind drafter deliberately leaves it blank
 
 **Severity** low · **Status** open — **a minor, proposed** (a residual of RM624, filed by the lead 2026-12-22; the pm sizes it) · **Owner** format (`VariantRow.upgraded`, `derive.pathogenic_from_clin_sig`/`benign_from_clin_sig`) + enricher (`pubmind_draft`) · *related* RM624, RM134
