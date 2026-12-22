@@ -19,7 +19,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   types, strict docs green, run by hand (the acceptance stops at its first red: next cut, pass `--known-red` for the
   two marker tests). Dists in `data/interim/dist-0.12.3` (three pairs, SHA256SUMS), the 30 cache-lane gates passed at
   192a2c51 (GATES written). **CI run 51002430899** in progress; pm holds pushes to main (said "held"), correspondence
-  asked (07:58 UTC, no answer yet). Next when CI is green: `.claude/publish.sh publish 0.12.3
+  asked (07:39 UTC, no answer yet). Next when CI is green: `.claude/publish.sh publish 0.12.3
   data/interim/dist-0.12.3 192a2c517fb8be82283f201941e095a4fc9b6a54`, tag `v0.12.3`, GitHub release, docs marked
   published (CHANGELOG gates line gains CI and the lane gates, INTEGRATION_0_12's 0.12.3 section), announce, tell pm and
   correspondence CI is read, then merge `correspondence/duckdb-2-lock`, then merge main into 0.13.
@@ -46,7 +46,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     round trips skipped everywhere (a `JUST_DNA_TEST_FASTA` nothing sets), now on a recorded CYP2C9 window in `assets/`,
     red on RM593's code, 11 passed. Its residual is `to file` in the entry. Land after RM593. Ensembl's FASTA on this
     machine fails NC_000010.11's digest (IUPAC as N): a FASTA-gated test wants the NCBI one under `grch38_reference/`.
-  - **Acceptance queue, in order:** RM616 (running since 08:02 UTC, 0.13 merged in at 2d323ad2) -> RM612 -> RM610 -> RM593 -> RM604 -> RM601.
+  - **Acceptance queue, in order:** RM616 (running since 07:42 UTC, 0.13 merged in at 2d323ad2) -> RM612 -> RM610 -> RM593 -> RM604 -> RM601.
   - **Building (Codex, second runs):** RM611+RM615 (`.worktrees/rm611-615`, off 0.13; out `rm611-615-out-2`) and RM605
     (`.worktrees/rm605`, off `build/rm601`; out `rm605-out-2`), scratchpad `/tmp/claude-1000/s/995698001159/scratchpad/`.
     Both first runs stopped at their allowlists. RM611's premise was wrong: `append_partial_rows` never reports `differs`
