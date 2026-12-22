@@ -4785,6 +4785,21 @@ recorded and a haplotype site with an empty `ref` says nothing. An unread resolu
 left `ref` empty are different states (nobody-asked is a third state beside asked-and-absent): record the first as
 its own reason so the site is still named, and test the three ways the fill can be skipped.
 
+## RM637 — after reverse, a manual coordinate-only placement in `resolution.csv` cannot be told from RM601's copied haplotype ALTs, so the membership union withholds on both
+
+**Severity** low · **Status** open — **a minor, proposed** (RM601's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM601, RM251, `@membership-union`, `@resolution-reversible`
+
+RM601 lets the authored resolution row of a coordinate-only haplotype site take the site's sorted non-reference
+alleles, and the membership union withholds on the module's own alleles there, since a row built from the module
+cannot witness the module. Reverse keeps those rows in `resolution.csv` alone. A row an author placed by hand at a
+coordinate-only site, with no `authority`, reads the same after reverse as one RM601 copied from `haplotypes.csv`, so
+the union withholds on it too and the manual evidence is lost to the membership check.
+
+What is open: a way to tell the two apart through reverse (the build named the gap, not the mechanism). Whatever
+carries the distinction must survive compile, reverse, compile (P7) and stay out of `content_signature` where it is
+provenance rather than a claim. Reproduce first with a module carrying one hand-placed coordinate-only row and one
+copied row; if no real module carries the first, say so and park the item on that gate.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
