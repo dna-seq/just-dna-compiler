@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 10:09 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 10:22 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -29,7 +29,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     own, already landed: nothing to file), and main through 4ba0196a.
   - **Acceptance queue:** RM545p1 (acceptance started 10:07 UTC, 0.13 merged in at 3aa9c4ba; moves 7 of 24 reference
     signatures by design: run the sweep when it lands) -> RM624 (1958e228) -> RM630p2 (f1a9b1b3, residuals none) ->
-    RM561r3 (ef7101c8, residuals none) -> RM560r1 (1231ae2f, reviewed, below). Before each:
+    RM561r3 (ef7101c8, residuals none) -> RM560r1 (1231ae2f, reviewed, below) -> RM562r23 (4cd86db1). Before each:
     `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
     each conflicted doc, `git add` them (keep-both leaves them unmerged in the index), a blank line before each `- **`
     item of INTEGRATION_0_13's Built list; `sh .claude/codex-build.sh accept NAME` (the script is not executable here:
@@ -43,10 +43,12 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     `DraftCheck` (the lead made them public and documented them in ENRICHER.md; Codex had imported `_draft_check` across
     four modules), `VerificationRecord.drafted_copies`. Residuals none (the kill-between-renames gap is the designed safe
     direction, said in `_record_rows`). Its targeted tests and guards green (401 passed); acceptance runs the rest.
-  - **Codex building:** RM562 repairs 2+3 (`.worktrees/rm562r23`, branch `build/rm562r23` **off `build/rm560r1`**, so
-    it lands after RM560; started ~10:30 UTC; out `/tmp/claude-1000/s/750881554533/scratchpad/rm562r23-out`; item
-    `/tmp/claude-1000/s/756898339528/scratchpad/rm562-item.md`). On its end: read `codex-build.txt`, review against
-    the item, commit, push, queue after RM560r1. Then RM544 (typing, last; RM638 rides with it).
+  - **RM562 repairs 2+3 built and reviewed** (4cd86db1 on `build/rm562r23`, pushed, **based on `build/rm560r1`**:
+    queue it right after RM560r1). The lead kept the snapshot's emitted (karyotype) order, which Codex had replaced
+    with `ORDER BY ALL` over a string `chrom`, and made `partial_signature` public (Codex imported the private name
+    across tiers again). Residuals none. Targeted tests 476 passed.
+  - **Next build:** RM544 (typing, last; RM638 rides with it), started once the acceptance queue has landed, so
+    its typing pass sees every other item.
 - **D25:** 0.13 runs the consumers' preview, so `INTEGRATION_0_13.md` is due when the last item of its row merges; fill
   each item's section as it lands (the planned list shrinks item by item).
 - **A FASTA-gated test wants the NCBI FASTA** (`/data/just-dna-cache/grch38_reference/GCF_000001405.40_GRCh38.p14_genomic.fna`):
