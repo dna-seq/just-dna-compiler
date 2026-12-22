@@ -2541,8 +2541,13 @@ Partial study drafts use the record's own citation when matching on `pmid`. Repo
 incoming spelling, and re-drafting equivalent citations preserves the authored bytes. Part 1 stays
 open for 0.13.
 
-**Residuals** Part 1's DOI and CURIE folds in `content_signature` are due in 0.13. The gene fold
-stays parked under the conditions above. For two rows of one variant citing the same work, a run
+**Built (2026-12-22, on the `0.13` branch).** Part 1 makes `content_signature` hash a DOI through
+`spelling.doi_key` and every column in `keys.CURIE_COLUMNS` through `keys.key_curie`, including
+`phenotype_id` under D5. Only the dump changes. The compiler comparison found the same seven
+reference modules as the sizing run. The 0.13 upgrade note names them under corrected derivations.
+Gene symbols keep their case. Part 2 is unchanged.
+
+**Residuals** The gene fold stays parked under the conditions above. For two rows of one variant citing the same work, a run
 tested pairs where both rows gave different values for `statistical_test`, age band, stratum or
 `phenotype_class`. In each case validation accepted the authored pair without `duplicate_study_citation`.
 The full draft reported `differs` and kept only the first row, and the hints lint flagged the second
@@ -2719,6 +2724,20 @@ stub out and keeps that reason intact.
 records append it to `detail`. Tests: the ClinVar drafted-panel test, `test_an_edit_after_a_draft_says_the_count_includes_copies`
 (ClinPGx, red on the old code) and its other-release control, the CPIC record, and the helper's arms. Repair 1 stays open
 for 0.13.
+
+**Design of repair 1 (the lead, 2026-12-22, after a critic's read).** The per-row record is a new machine-written
+sidecar, `draft_rows.csv` (`source`, `dataset`, `row_digest`), local only: outside every signature and outside
+`_DERIVED_FILES`, so a downloaded or reversed module has none and checks as today. A drafter writes it after the append
+returns, beside `stamp_draft_digest`, from the multiset of projections the append added; it starts a record only where
+the table's projection is established (no table, or `drafted_unchanged` true) and then seeds every existing row. Each row
+answers copy, edited or unknown under the release the check read; where a record exists the per-row answer wins over
+the table digest. Every caller of `drafted_unchanged` and `is_tautological_leg` moves to one function; the ClinVar leg
+partitions rather than filters, because its comparison feeds the concordance sidecar. The verification record gains
+`drafted_copies`, an old-reader break on every module a 0.13 enricher writes. **Rejected:** writing the record in the
+table's `before_commit` hook (it fires before the rename and cannot know the rows written); a record that answers
+`edited` for a row it never saw (it would compare every untouched row of a module drafted before 0.13 and widened
+after); and no record at all, a row counting as a copy when its cell equals the snapshot (RM73's deleted bucketing,
+paying for the lookup the skip exists to avoid, with `subjects == findings` by construction).
 
 **Done when** the S205 reproduction's record, after one moved cell, states one independent comparison and 260 rows
 skipped as copies, and an untouched module still skips as a tautology. A test drafts, moves one cell, and reads both
@@ -3237,6 +3256,17 @@ reason; the reference example unmodified stays silent. Red on the old code.
 odd minor's class, and its new code needs a minor. If it is unbuilt when 0.13's build round ends, it moves whole to the next
 fix minor. RM595 makes it fire less on new CPIC drafts, not never: cases 2 and 3 and every module drafted before RM595 remain.
 
+**Built (2026-12-22, on the `0.13` branch).** The positional fill records why it left a reference
+empty, including a choice between several hosts when the author supplied both coordinates.
+`validate` and `compile` warn once per gene and reason under `haplotype_site_without_ref` in both
+modes. Each line counts the affected sites and shows up to three with their counts of distinct
+haplotypes that omit them. A respelled event keeps its own explanation. No base is inferred,
+the joinability warning stays as written and RM594's diplotype counts remain separate.
+
+**Residuals** RM635 (withhold the count when validation rejected a haplotype row) and RM636 (an
+unread resolution table told apart from a skipped fill, so a missing reference is also reported when
+resolution is absent, disabled or skipped for another build), both filed 2026-12-22 at the landing.
+
 ## RM594 — the manifest does not say how many of a gene's diplotypes the artifact alone can place
 
 **Severity** low · **Status** open — **a minor, the even minor after 0.12, decided** (S221, just-module-creator's liaison, 2026-12-20; a new manifest field; sized by the pm 2026-12-20) · **Owner** compiler (manifest stats) · *related* RM593 (the warning this counts beside), RM592, RM595, `@vrs-coverage`, `@dont-discard-computed`
@@ -3475,6 +3505,16 @@ settled by rules already standing, and the build keeps them:
   site, and `haplotypes.parquet`'s `vrs_id` moves from null. The release's derivation record names both. Nothing
   authored moves, so `content_signature` stays.
 
+**Built (2026-12-22, on the `0.13` branch).** The authored resolution row now takes the sorted
+non-reference alleles at a coordinate-only haplotype site with `ref`. The existing spelling,
+minting and parquet paths carry the result. The membership union withholds on the module's own
+alleles. Reverse keeps them in `resolution.csv` alone. A precise `<DEL:n>` gets one aggregated
+`symbolic_deletion_spellable` warning when the sequence spells it. It gets no ID or automatic
+repair. The rsID pair path stays as in RM251. All four S222 modules round-trip with the same
+authored content and a stable artifact digest on recompile.
+
+**Residuals** RM637 (a manual coordinate-only placement read as copied ALTs after reverse).
+
 ## RM602 — `enrich` may drop a `resolution.csv` placement that only a study's lead rsID uses when it rewrites the table
 
 **Severity** low · **Status** open — **a patch, proposed** (the lead, 2026-12-20, RM578's residual) · **Owner** enricher (the subject collection `enrich` rewrites `resolution.csv` from) · *related* RM578, RM539, `@roster-is-as-wide-as-the-tables-it-reads`
@@ -3528,6 +3568,14 @@ and read by reverse's carrier list. A new optional parquet column: a minor. If t
 
 **Tests.** The `study_only` case passes with its `xfail` removed; a third lap is byte-identical to the second; a module
 whose studies all name variants a variant table carries is measured before and after for what the column does to its bytes.
+
+**Built (2026-12-22, on the `0.13` branch).** The compiler writes `studies.parquet.variant_loci`
+beside `proxy_loci` for a study's own key when no variant table carries it. Reverse restores those
+placements before the proxies. The former expected failure passes and the third lap reproduces the
+second. Even an all-null column changes the parquet bytes, measured in INTEGRATION_0_13. No footer
+metadata or manifest field was added. The enricher's subject collection is unchanged.
+
+**Residuals** none
 
 ## RM605 — a site whose study rows state two `effect_unit`s gets a null unit in `weights.parquet`, and nothing in the build says so
 
@@ -3612,6 +3660,15 @@ a value with no word. It is a minor because it adds a warning code, the same gro
   already answers. The query over `studies.parquet` goes in COMPILER.md's warning catalogue beside the code.
 - The warning claims only the second cause. A site with no stating row, or one the study join never reached (RM578's
   shared join, landing in the patch), raises nothing from this check. A test covers each of the three causes.
+
+**Built (2026-12-22, on the `0.13` branch).** The study join compares units with Unicode whitespace
+collapsed and case preserved. On agreement `weights.parquet` carries the first stating row's spelling
+in authored order. On disagreement the column stays null and the shared pre-flight emits one
+`study_effect_units_disagree` warning with the site count and quoted examples. Missing units and
+unmatched studies raise no such warning. COMPILER.md gives the full query. No primary-study selector,
+authored field or manifest count was added. The release cut owns the derivation record.
+
+**Residuals** RM639 (report disagreements first exposed by the deprecated `ensembl_cache` fill after pre-flight). RM604 already tracks the placement lost on reverse when only a study lead carries it, which can also lose this warning.
 
 ## RM606 — the `gwas` pass fails a whole run when one 500-row page outlasts its 30 s timeout, and writes nothing for the subjects it already fetched
 
@@ -3829,6 +3886,17 @@ wording alone moves no surface, but it needs the field.
 the outlier; a common `DraftResult` (DRAFTING_MATURITY's largest gap) is not folded in here. `test_laps_and_compile`'s
 pinned "0 terms added" on a differing lap is the test that changes: it then pins the `differs` line naming rs2.
 
+**Built (2026-12-22, on the `0.13` branch).** `SupplementDraftResult.report` keeps the term append's
+`DraftReport`. The provider reads matches back by the append's `match_on` and moves a row from
+`already_present` to `differs` when the supplied cells disagree by canonical key. Only the provider
+knows which cells it filled from the supplement. Comparing every partial in the shared appender
+would flag author decisions and source release labels on repeat runs (RM562). `lines()` shows
+nonzero match, difference and invalid counts, with bounded examples of the differing rows and both
+values. The three-lap test names rs2 and leaves its stored weight at 0.2. The shared appender and
+the other providers are unchanged.
+
+**Residuals** none.
+
 ## RM612 — `cache verify` skips the `.env` that `cache status` reads, so a lane named only there verifies as `absent` and the command exits 0
 
 **Severity** high · **Status** open — **a patch, proposed** (found answering S226, just-module-creator, 2026-12-20; a fix to an existing command); **its minor half in 0.13** (sized by the pm 2026-12-20: a public `verify_lanes`, D24) · **Owner** enricher (`cli/cache_commands.cache_verify_`, `caches._ladder_dir`, `download.verify_lane`) · *related* RM541 (the rot `cache verify` exists to find), RM443 (`locations`, `named`), `@credential-where-read`, `@flag-means-same`
@@ -4042,6 +4110,16 @@ with no kind fails.
 
 **Docs half, shipped with the answer to S228:** ENRICHER.md's supplement section says which group is which kind
 today, and that a noted term is listed twice.
+
+**Built (2026-12-22, on the `0.13` branch).** Candidate 3. Each write to `groups` records its kind in
+`SupplementDraftResult.group_kinds` and checks it against `PRS_SUPPLEMENT_GROUP_KINDS`. The five-row
+test counts drafted terms including stubs, refusals and drops once each. A review note now follows
+validation, so a late `invalid term` refusal carries no note. The test forces that refusal by invalidating
+a parsed indel before the second check. The existing group names stay intact. No separate per-kind
+counters or closed list of refusal names were added.
+
+**Residuals** RM638 (narrow the empty-tuple absence marker in `test_strand` before assigning the
+placement to the Ensembl stub, so mypy can verify the fixture's value type).
 
 ## RM616 — since 0.12.1 `enrich_gwas(client=...)` reads the private `_page_requests` off the client it is handed, so a stand-in client that ran on 0.12.0 raises `AttributeError` before its first subject
 
@@ -4752,6 +4830,119 @@ above. Reverse restores the authored values in all three. Not yet reproduced by 
 single hosting locus whose position disagrees with the authored one, the last naming the authored `start` and the
 placement. The warning code and its pinned fragment stay; only the detail sentence moves. To check at the build:
 whether the third reason is already decided elsewhere (the half-coordinate note) and only the wording lags.
+
+## RM633 — `RsidStatus.live_asked` reads `True` for an rsID the answer store replayed, so a caller cannot tell a stored answer from a request that went out
+
+**Severity** low · **Status** open — **a minor, proposed** (S245, just-module-creator, 2026-12-22, its tester's F297; read at `v0.12.3` 192a2c51; the docstring half is a patch on `main`, landed with the answer) · **Owner** enricher (`identifiers.RsidStatus`, `identifiers._check_rsids_with_history`, `eutils.EutilsClient.esummary`) · *related* RM529, `@unreachable-not-absent`, `@the-tier-that-answered-is-part-of-the-answer`
+
+**What happens.** `identifiers.py:882` sets `status.live_asked = batch.failure is None if ask_live else None`. The answer
+store sits inside `EutilsClient.esummary` (`eutils.py:337`, `SourceAnswers.read`), below the batch, so a uid answered
+from the store and one fetched from `esummary.fcgi` both reach the batch as a completed answer, and both read `True`.
+Only the run's `AnswerRun` usage line (`stored=1 live=0`) tells them apart, per source and release, never per rsID.
+The field's comment (`identifiers.py:180`) and `check_rsids`' docstring named two cases and not this third.
+
+**Not a wrong value under the field's contract.** With a store on, `esummary` first asks NCBI's `einfo` for dbSNP's
+current build, once per source per run (`AnswerRun.release`), and replays only an answer stored under that same build.
+So a `True` from a replay still means dbSNP answered this run and the answer is current for its build. What it does
+not say is whether an `esummary` request went out for this rsID, which is what an attribution report needs.
+
+**Constraint.** `True` is load-bearing: `_hint_status` (`identifiers.py:811`) sets a live verdict beside the history
+lane's only when `live_asked is True`, and INTEGRATION_0_12 tells consumers `live_asked is False` means an outage (RM529). So
+narrowing `True` to "a request went out" would read a replay as an outage, and is refused.
+
+**Candidates.**
+
+1. **A sibling field, `replayed: bool | None`** (recommended): `True` when the store answered this rsID, `False` when
+   `esummary.fcgi` did, `None` without a live batch. `esummary` must hand back which uids it read from the store
+   (`SourceAnswers.read`'s keys), so the batch can stamp it per rsID. New public field on a public dataclass: a minor.
+2. **Docstring only** (the reporter's option 2): done as the patch half. Leaves attribution to the run-level usage line.
+
+**Patch half, landed with the answer:** the field's comment, `check_rsids`' docstring and ENRICHER.md say that `True`
+includes an answer the store replayed under the build `einfo` reported this run, and point at `AnswerRun`'s usage for
+whether an `esummary` request went out.
+
+## RM634 — `lookup_citation`'s not-open-access finding predicts what the caller can check against, and carries no code
+
+**Severity** low · **Status** open — **a minor, proposed** (S246, just-module-creator, 2026-12-22, its tester's F290; read at `v0.12.3` 192a2c51) · **Owner** enricher (`lookup._check_availability`), compiler (`hints.Finding`) · *related* RM257, `@warning-text-is-api`, `@warning-code-names-the-finding`, `@finding-loses-its-code-at-a-boundary`
+
+**What happens.** `_check_availability` (`enricher/src/just_dna_enricher/lookup.py:1503`) appends the info finding "not
+open access: a quote can only be checked against the abstract, where a miss is not a verdict" whenever Europe PMC
+says `is_open_access` is false and serves an abstract (`:1521`). The first half is what Europe PMC reported. The second
+is a prediction about the caller, and it is false for our own literature pass: `PmcBiocClient` (RM257, S110) fetches
+the body text of an article Europe PMC will not serve. The reporter's check of PMID 26287746 read PMC's BioC copy of
+the whole article and still carried the finding. The function's docstring makes the same prediction.
+
+The finding is plain text on `hints.Finding`, which has no code field, so a consumer replacing it must match its
+words. module-creator matches the whole sentence (`quotes.NOT_OPEN_ACCESS`, held by a test running our
+`lookup_citation`), so any reword turns its test red: a reword alone is a forced edit downstream, and a reword now
+plus a code later is two.
+
+**Candidates.**
+
+1. **Reword and code together, in one minor** (recommended): the sentence states what was observed ("Europe PMC does
+   not list this paper as open access; it serves the abstract"), and the finding carries the code
+   `citation_not_open_access` (a `CodedWarning` as `Finding.message` keeps equality with the plain string, or a
+   `code` field on `Finding`; the build picks, and the new member goes in INTEGRATION_0_13's old-reader table). The
+   docstring loses the prediction too. The reporter moves once, from the text to the code.
+2. **Reword now as a patch, code later.** Refused as the default: it ships no new information for any reader but
+   forces the reporter's constant to change twice.
+
+## RM635 — `haplotype_site_without_ref` counts the haplotypes that omit a site over rows validation already rejected
+
+**Severity** low · **Status** open — **a minor, proposed** (RM593's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM593
+
+RM593's warning names, per gene and reason, up to three sites whose `ref` the positional fill left empty, each with
+how many distinct haplotypes of the gene omit it. That count is taken over every authored `haplotypes.csv` row,
+including a row validation refused. A refused row has no standing in the artifact, so a count that includes it
+says the gene is less complete than what ships. Withhold such rows from the count (or name them apart), and test it
+with a module where one haplotype row fails validation.
+
+## RM636 — a haplotype site with no `ref` is silent when resolution was absent, disabled or skipped for another build
+
+**Severity** low · **Status** open — **a minor, proposed** (RM593's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM593, `@unreachable-not-absent`
+
+RM593 warns `haplotype_site_without_ref` from the reasons the positional fill records. When no fill ran (no
+`resolution.csv` injected, `--no-resolve`, or a module on a build the resolution table does not cover), no reason is
+recorded and a haplotype site with an empty `ref` says nothing. An unread resolution table and a fill that ran and
+left `ref` empty are different states (nobody-asked is a third state beside asked-and-absent): record the first as
+its own reason so the site is still named, and test the three ways the fill can be skipped.
+
+## RM637 — after reverse, a manual coordinate-only placement in `resolution.csv` cannot be told from RM601's copied haplotype ALTs, so the membership union withholds on both
+
+**Severity** low · **Status** open — **a minor, proposed** (RM601's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM601, RM251, `@membership-union`, `@resolution-reversible`
+
+RM601 lets the authored resolution row of a coordinate-only haplotype site take the site's sorted non-reference
+alleles, and the membership union withholds on the module's own alleles there, since a row built from the module
+cannot witness the module. Reverse keeps those rows in `resolution.csv` alone. A row an author placed by hand at a
+coordinate-only site, with no `authority`, reads the same after reverse as one RM601 copied from `haplotypes.csv`, so
+the union withholds on it too and the manual evidence is lost to the membership check.
+
+What is open: a way to tell the two apart through reverse (the build named the gap, not the mechanism). Whatever
+carries the distinction must survive compile, reverse, compile (P7) and stay out of `content_signature` where it is
+provenance rather than a claim. Reproduce first with a module carrying one hand-placed coordinate-only row and one
+copied row; if no real module carries the first, say so and park the item on that gate.
+
+## RM638 — `test_strand` assigns its `site` parameter to the Ensembl stub without narrowing out the empty-tuple marker, so the strict type check cannot verify the fixture's value type
+
+**Severity** low · **Status** open — **a minor, 0.13, decided** (RM615's residual, filed at its landing on 0.13, 2026-12-22; a test-only change with no public name, built with RM544's strict type check, which wants it green) · **Owner** enricher tests (`test_prs_supplement_draft.test_strand`) · *related* RM615, RM544
+
+`test_strand` takes `site: tuple[str, str] | tuple[()] | None`, where `()` is the parametrize marker for "the stub
+has no entry for rs1". It guards with `if site != ():` and then assigns `sites["rs1"] = site`. A `!=` comparison
+against `()` does not narrow the union, so mypy still sees `tuple[()]` in the assigned value and the stub's value type
+is unverified. The repair narrows by shape before the assignment (`if site is not None and len(site) == 2`, or an
+explicit absence sentinel), with no change to what the test asserts. Found by RM615's build, which touched the test.
+
+## RM639 — `study_effect_units_disagree` is decided in the pre-flight, so a units disagreement that only the deprecated `ensembl_cache` fill exposes at compile is never warned
+
+**Severity** low · **Status** open — **a minor, 0.13, decided** (RM605's residual, filed at its landing on 0.13, 2026-12-22; the warning exists only on 0.13, and the path that misses it is the deprecated `ensembl_cache` reference, the one thing still compile-only, `@validate-refuses-all`) · **Owner** compiler (the RM605 units check, `compile_module`'s `ensembl_cache` fill) · *related* RM605, RM604, `@validate-refuses-all`, `@no-rerun-with-counts`
+
+RM605 compares the effect units a site's supporting studies state (whitespace collapsed) and warns once,
+`study_effect_units_disagree`, for a site whose studies still disagree. The comparison runs over the sites known
+when the pre-flight runs. The deprecated `ensembl_cache` reference fills positions only inside `compile_module`,
+after the pre-flight, so a site that becomes one shared locus only through that fill has its studies' units never
+compared, and the module compiles without the warning. The repair runs the units comparison again after the fill,
+over the sites the fill created only, deduplicated against the pre-flight's findings (`@no-rerun-with-counts`: the
+warning embeds a count, so a second run over all sites would publish two numbers). Found by RM605's build.
 
 # Not format scope
 
