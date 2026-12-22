@@ -53,6 +53,7 @@ from just_dna_compiler.compiler.tables import _model_rows
 from just_dna_compiler.conclusion import conclusion_genotype_mismatches
 from just_dna_compiler.draft import (
     DRAFTABLE,
+    AuthoringRequirements,
     DraftError,
     _comparison_bucket,
     _matching_row,
@@ -298,9 +299,6 @@ class FieldOptions:
     notes: dict[str, str] | None = None
 
 
-_Requirements = dict[str, str | list[str] | list[list[str]] | dict[str, str]]
-
-
 @dataclass
 class HintReport:
     """CSV text in, the same CSV out plus everything known about it.
@@ -312,10 +310,10 @@ class HintReport:
     header: list[str]
     rows_in: int
     csv_out: list[str]
+    requirements: AuthoringRequirements
     alterations: list[Alteration] = field(default_factory=list)
     findings: list[Finding] = field(default_factory=list)
     options: list[FieldOptions] = field(default_factory=list)
-    requirements: _Requirements = field(default_factory=dict)
 
     @property
     def applied(self) -> list[Alteration]:
@@ -504,7 +502,7 @@ class _Description(TypedDict):
     csv: str
     model: str
     columns: list[_Column]
-    requirements: _Requirements
+    requirements: AuthoringRequirements
     key: _TableKey | None
 
 
@@ -526,7 +524,7 @@ def describe_table(csv_name: str) -> _Description:
     is not removed, and it is insufficient rather than wrong."""
     model = model_for(csv_name)
     vocabularies = field_vocabularies(model)
-    requirements: _Requirements = authoring_requirements(csv_name)
+    requirements = authoring_requirements(csv_name)
 
     def _vocabulary_fields(name: str) -> _VocabularyFields:
         if name not in vocabularies:
