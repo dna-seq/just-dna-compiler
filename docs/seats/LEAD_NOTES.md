@@ -34,7 +34,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     Codex building since 06:27 UTC**: item `/tmp/claude-1000/s/410268380995/scratchpad/rm616-cont2-item.md`, out
     `/tmp/claude-1000/s/410268380995/scratchpad/rm616-cont2-out`. Runs 1-2 reviewed: fine.
   - **RM610 Codex building since ~06:21 UTC**: `.worktrees/rm610`, item `/tmp/claude-1000/s/671709639641/scratchpad/rm610-item.md`, out `.../rm610-out`.
-  - **Order after them**: RM612 minor, then RM611+RM615 (after RM626/627 are in 0.13: same file), RM593 and RM605 one at
+  - **Order after them**: RM612 minor (item written: `/tmp/claude-1000/s/410268380995/scratchpad/rm612-item.md`, launch on the next free slot), then RM611+RM615 (after RM626/627 are in 0.13: same file), RM593 and RM605 one at
     a time (each adds a warning code), RM601, RM604, RM545 p1, RM624, RM560-562 minor halves, RM544 last. Item files are
     to write (only RM610/613/616 had them). Each lands with its INTEGRATION_0_13 built section (D25 preview when the row is done).
 - **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
