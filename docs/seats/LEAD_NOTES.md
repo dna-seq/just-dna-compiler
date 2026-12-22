@@ -43,7 +43,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     round trips skipped everywhere (a `JUST_DNA_TEST_FASTA` nothing sets), now on a recorded CYP2C9 window in `assets/`,
     red on RM593's code, 11 passed. Its residual is `to file` in the entry. Land after RM593. Ensembl's FASTA on this
     machine fails NC_000010.11's digest (IUPAC as N): a FASTA-gated test wants the NCBI one under `grch38_reference/`.
-  - **Acceptance queue, in order:** RM610 (running since 08:14 UTC, 0.13 merged in at ba7d9c7c) -> RM593 -> RM604 -> RM601 -> RM611+615 (ff4b5d9b, reviewed, pushed; RM615's residual `to file`: the `test_strand` mypy marker) -> RM605 (f3d13fa4).
+  - **Acceptance queue, in order:** RM610 (running since 08:12 UTC, 0.13 merged in at ba7d9c7c) -> RM593 -> RM604 -> RM601 -> RM611+615 (ff4b5d9b, reviewed, pushed; RM615's residual `to file`: the `test_strand` mypy marker) -> RM605 (f3d13fa4).
   - **No Codex build running.** RM605 built (second run) and reviewed: f3d13fa4 on `build/rm605` (off `build/rm601`), pushed;
     217 touched and parity tests passed. Its two residuals are `to file` in its entry (the deprecated `ensembl_cache`
     fill after pre-flight; the RM604 overlap). RM611's premise was wrong (`append_partial_rows` never reports `differs`,
