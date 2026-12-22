@@ -404,6 +404,8 @@ an `RS…`-spelled resolution key, a study placed only by its lead rsID, or a CP
 
 ### 0.12.2, the second patch (2026-12-21)
 
+Published as 0.12.2 on 2026-12-22, tag `v0.12.2` on `5952e197`.
+
 Only the enricher moves, to 0.12.2; format and compiler stay at 0.12.1, and no closed member is new. What a consumer
 may see:
 

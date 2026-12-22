@@ -4573,7 +4573,7 @@ in, the next enricher patch needs no `duckdb<2` cap.
 
 ## RM630 — the AlphaGenome variant-impact check never looks up an rsID-only row: it files it `absent_from_snapshot`, under one shared label, and attests a `subjects` short of the module
 
-**Severity** medium · **Status** open — **a patch proposed for its first and third parts, a minor proposed for its second** (a new `unanswered` reason) (S242, just-module-creator, 2026-12-22, building its RM175 wrapper; reproduced the same day) · **Owner** enricher (`alphagenome_check._label`, `alphagenome_check.read_local_scores`, `alphagenome_check.check_variant_impact`) · *related* RM193, RM612, `@unreachable-not-absent`, `@vrs-coverage`, `@roster-is-as-wide-as-the-tables-it-reads`, `@snapshot-pipe-alt`
+**Severity** medium · **Status** open — **a patch and a minor, decided** (sized by the pm 2026-12-22): parts 1 and 3 a patch on `main`, version by omission; part 2, the `unplaced` reason, a new closed member, so 0.13's (a fix: a row nothing places is not absent, `@unreachable-not-absent`), with a line in INTEGRATION_0_13's old-reader table; not from a 0.12 integration, so it does not hold the cut beyond its own build · proposed (S242, just-module-creator, 2026-12-22, building its RM175 wrapper; reproduced the same day) · **Owner** enricher (`alphagenome_check._label`, `alphagenome_check.read_local_scores`, `alphagenome_check.check_variant_impact`) · *related* RM193, RM612, `@unreachable-not-absent`, `@vrs-coverage`, `@roster-is-as-wide-as-the-tables-it-reads`, `@snapshot-pipe-alt`
 
 **What happens.** `check_variant_impact` reads only the coordinates a row authors.
 
@@ -4666,6 +4666,27 @@ the multi-allelic rsID is rerouted and placed, the absent one is searched and st
 `unanswered`, the answered one is kept; and a frequency batch with the same pathless message still raises. The
 first test fails on the old code with the reporter's `GnomadError`. AGENT_NOTES `@gnomad-rate-limits`, ENRICHER.md's
 gnomAD section and CLAUDE.md's line say the second exception.
+
+## RM632 — `positional_rows_unjoinable` blames "more than one locus or an allele the row contradicts" when the one placement hosts the allele and only the authored `start` disagrees
+
+**Severity** low · **Status** open — **a patch, proposed** (found by RM627's build, 2026-12-22, measuring the half locus a Cho-shaped supplement drafts) · **Owner** compiler (`compiler/positional.py`, the `positional_rows_unjoinable` detail) · *related* RM627, RM239, `@warning-text-is-api`, `@the-signal-may-already-be-firing-with-the-wrong-words`, `@old-assembly-vs-shift`
+
+**What happens.** A `model_terms.csv` row carrying an rsID and a `start` with no `chrom` (what `draft-model-terms`
+writes from a GRCh37 sheet with `Position` and an unaliased `Chromosome`) compiles. When `resolution.csv` places the
+rsID at one locus that hosts the row's allele but at another `start`, the row stays unplaced and joins by rsID only,
+and `positional_rows_unjoinable` gives as its reason "at more than one locus or at one the row's own allele
+contradicts". Neither is true: there is one locus and it hosts the allele; what disagrees is the authored coordinate,
+which `positional_identity_contradicted` also reports. The author is sent to look for a second placement or an allele
+error, when the repair is to drop or correct the coordinate (RM627's `--column start=`).
+
+**Measured** by RM627's Codex build on the metaPRS fixture, GRCh38, three cases: a matching placement fills `chrom`;
+no resolution leaves the half coordinate with the warning; a conflicting `start` raises both warnings with the reason
+above. Reverse restores the authored values in all three. Not yet reproduced by the lead outside that build.
+
+**Candidate.** Split the detail by the reason the compiler withheld: several loci; an allele the locus contradicts; a
+single hosting locus whose position disagrees with the authored one, the last naming the authored `start` and the
+placement. The warning code and its pinned fragment stay; only the detail sentence moves. To check at the build:
+whether the third reason is already decided elsewhere (the half-coordinate note) and only the wording lags.
 
 # Not format scope
 
