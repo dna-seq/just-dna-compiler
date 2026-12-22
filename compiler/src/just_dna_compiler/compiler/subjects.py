@@ -26,7 +26,6 @@ and only where the fill would read it: GRCh38, resolution on. `module_subjects` 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import cached_property
-from typing import Any
 
 from just_dna_format.base import DEFAULT_GENOME_BUILD
 from just_dna_format.keys import key_rsid, key_variant
@@ -34,6 +33,7 @@ from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spec import StudyRow, VariantRow
 from just_dna_format.spelling import gene_key
 from just_dna_format.vocab import MULTI_SEP
+from pydantic import BaseModel
 
 from just_dna_compiler.compiler.tables import _TABLE_KINDS, study_coordinate_key
 from just_dna_compiler.resolution import _rsid_supplier, names_locus, usable_loci
@@ -142,11 +142,13 @@ def position_key(chrom: str | None, start: int | None, ref: str | None) -> str |
     return study_coordinate_key(chrom, start, ref)
 
 
-def _own_position(row: Any) -> str | None:
+def _own_position(row: BaseModel) -> str | None:
     return position_key(getattr(row, "chrom", None), getattr(row, "start", None), getattr(row, "ref", None))
 
 
-def _placement_rows(row: Any, resolution: ResolutionTable | None, genome_build: str) -> list[ResolutionRow]:
+def _placement_rows(
+    row: BaseModel, resolution: ResolutionTable | None, genome_build: str
+) -> list[ResolutionRow]:
     """The usable table rows filed under this row's `variant_key` or `rsid` (see `identity_placements`)."""
     if not resolution or genome_build != DEFAULT_GENOME_BUILD:
         return []
@@ -161,7 +163,9 @@ def _placement_rows(row: Any, resolution: ResolutionTable | None, genome_build: 
     return out
 
 
-def identity_placements(row: Any, resolution: ResolutionTable | None, genome_build: str) -> frozenset[str]:
+def identity_placements(
+    row: BaseModel, resolution: ResolutionTable | None, genome_build: str
+) -> frozenset[str]:
     """Every `chrom:start:ref` the module's own `resolution.csv` places this row's identity at.
 
     The identity is the row's `variant_key` and its `rsid`, both looked up: the table is keyed by the
@@ -179,7 +183,7 @@ def _positions(placed: list[ResolutionRow]) -> frozenset[str]:
     )
 
 
-def row_positions(row: Any, resolution: ResolutionTable | None, genome_build: str) -> frozenset[str]:
+def row_positions(row: BaseModel, resolution: ResolutionTable | None, genome_build: str) -> frozenset[str]:
     """Where this one row sits, for a check that attributes a finding to a row (BA1, the study join
     behind `weights.parquet`): its own position, plus the table's placement when that is one other place.
 
@@ -195,7 +199,7 @@ def row_positions(row: Any, resolution: ResolutionTable | None, genome_build: st
     return _attributed_positions(row, _placement_rows(row, resolution, genome_build))
 
 
-def _attributed_positions(row: object, placed: list[ResolutionRow]) -> frozenset[str]:
+def _attributed_positions(row: BaseModel, placed: list[ResolutionRow]) -> frozenset[str]:
     own = _own_position(row)
     chrom, start, ref = getattr(row, "chrom", None), getattr(row, "start", None), getattr(row, "ref", None)
     if any(
@@ -208,7 +212,7 @@ def _attributed_positions(row: object, placed: list[ResolutionRow]) -> frozenset
     return frozenset(mine | others) if len(others) == 1 else frozenset(mine)
 
 
-def _study_handles(row: object, placed: list[ResolutionRow]) -> tuple[str | None, frozenset[str]]:
+def _study_handles(row: BaseModel, placed: list[ResolutionRow]) -> tuple[str | None, frozenset[str]]:
     """Identifiers this row states or the active placement supplies, on either side of the join."""
     rsid = getattr(row, "rsid", None)
     if rsid is None:
@@ -290,7 +294,7 @@ class _StudyIndex:
 
 
 def module_subjects(
-    rows_by_table: Mapping[str, Sequence[Any]],
+    rows_by_table: Mapping[str, Sequence[BaseModel]],
     *,
     unreadable: Iterable[str] = (),
     resolution: ResolutionTable | None = None,

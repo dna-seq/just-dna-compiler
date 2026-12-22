@@ -34,9 +34,9 @@ members, so ε2 protective on one trait and ε4 risk on another is not a trade-o
 """
 
 import itertools
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
-from typing import Any, NamedTuple
+from typing import NamedTuple, Protocol, runtime_checkable
 
 import polars as pl
 from just_dna_format.findings import CodedWarning
@@ -56,9 +56,23 @@ from just_dna_format.meta import (
     parse_members,
     split_members,
 )
+from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow
+from just_dna_format.scoring import ModelTermRow
+from just_dna_format.spec import VariantRow
 from just_dna_format.spelling import comparison_key, drug_key, gene_key
+from pydantic import BaseModel
 
-from just_dna_compiler.compiler.tables import META_CSV, _polars_type
+from just_dna_compiler.compiler.tables import (
+    META_CSV,
+    _key_fields,
+    _model_rows,
+    _polars_type,
+    _Schema,
+    _Tables,
+    _variant_key,
+)
+
+_Resolved = dict[str, str | float | bool | None | list[str] | list[str | None] | list[int]]
 
 #: The order tables are expanded and `meta_resolved.parquet` is sorted in: `META_MEMBER_TABLES`' own.
 _TABLE_ORDER: tuple[str, ...] = tuple(META_MEMBER_TABLES)
@@ -78,10 +92,10 @@ def _scope(row: MetaRow) -> Scope:
     return tuple(comparison_key(name, getattr(row, name)) for name in _SCOPE_FIELDS)
 
 
-def _spellings(rows: list[MetaRow]) -> dict[tuple[int, Any], str]:
+def _spellings(rows: list[MetaRow]) -> dict[tuple[int, str | None], str]:
     """`(axis, scope value) -> the first authored spelling`, in `meta.csv` row order: how
     `meta_resolved.parquet` names a scope two rows wrote two ways. Deterministic, and authored."""
-    spelled: dict[tuple[int, Any], str] = {}
+    spelled: dict[tuple[int, str | None], str] = {}
     for row in rows:
         for axis, name in enumerate(_SCOPE_FIELDS):
             value = getattr(row, name)
@@ -117,13 +131,13 @@ def _line(index: int) -> int:
     return index + 2
 
 
-class MetaMatch(NamedTuple):
+#: The functional form permits the field "index" to shadow tuple.index.
+MetaMatch = NamedTuple(
+    "MetaMatch", (("member", int), ("table", str), ("index", int), ("key", tuple[str | None, ...]))
+)
+MetaMatch.__doc__ = (
     """One row a member matched: which member, which table, the row's position there and its key."""
-
-    member: int
-    table: str
-    index: int
-    key: tuple[str | None, ...]
+)
 
 
 @dataclass
@@ -135,7 +149,7 @@ class MetaBuild:
     texts: list[list[str]]
     matches: list[list[MetaMatch]]
     withheld: list[list[str]]
-    resolved: list[dict[str, Any]]
+    resolved: list[_Resolved]
     errors: list[str]
     warnings: list[str]
 
@@ -150,7 +164,7 @@ class MetaBuild:
         ]
 
 
-def member_tables(variants: list[Any], kind_rows: Mapping[str, list[Any]]) -> dict[str, list[Any]]:
+def member_tables(variants: list[VariantRow], kind_rows: _Tables) -> dict[str, Sequence[BaseModel]]:
     """The rows each member table holds, keyed by the name a member uses (`variants`, not the file)."""
     return {
         name: (variants if name == "variants" else list(kind_rows.get(f"{name}.csv") or []))
@@ -158,7 +172,7 @@ def member_tables(variants: list[Any], kind_rows: Mapping[str, list[Any]]) -> di
     }
 
 
-def _condition_holds(row: Any, table: str, column: str, value: str) -> bool:
+def _condition_holds(row: BaseModel, table: str, column: str, value: str) -> bool:
     """`column=value` against what the model **stores**: on a list column `=` means contains.
 
     `value` is already in its column's canonical shape (`MetaMember.as_stored`, RM543), and the stored
@@ -173,20 +187,32 @@ def _condition_holds(row: Any, table: str, column: str, value: str) -> bool:
     return any(canonical_value(table, column, str(cell)) == value for cell in cells)
 
 
-def _variant_key_index(table: str, rows: list[Any]) -> dict[str | None, list[int]]:
+@runtime_checkable
+class _EffectAllele(Protocol):
+    effect_allele: str | None
+
+
+def _effect_allele(row: BaseModel) -> str | None:
+    if not isinstance(row, _EffectAllele):
+        raise TypeError(f"{type(row).__name__} has no effect_allele attribute")
+    return row.effect_allele
+
+
+def _variant_key_index(table: str, rows: Sequence[BaseModel]) -> dict[str | None, list[int]]:
     """Row positions by canonical `variant_key`, in authored order — a locus member's matches without a scan."""
     index: dict[str | None, list[int]] = {}
     for position, row in enumerate(rows):
-        key = None if row.variant_key is None else canonical_value(table, "variant_key", row.variant_key)
+        variant_key = _variant_key(row)
+        key = None if variant_key is None else canonical_value(table, "variant_key", variant_key)
         index.setdefault(key, []).append(position)
     return index
 
 
-def _key_cells(row: Any) -> dict[str, Any]:
-    return {name: getattr(row, name) for name in row._KEY_FIELDS}
+def _key_cells(row: BaseModel) -> dict[str, str | int | float | None]:
+    return {name: getattr(row, name) for name in _key_fields(row)}
 
 
-def _key(row: Any) -> tuple[str | None, ...]:
+def _key(row: BaseModel) -> tuple[str | None, ...]:
     return tuple(None if value is None else str(value) for value in _key_cells(row).values())
 
 
@@ -208,7 +234,7 @@ def _drug_disagrees(index: int, text: str, tables: str, drug: str, stated: list[
     )
 
 
-def _member_drug_disagrees(row: MetaRow, reached: list[Any]) -> list[str]:
+def _member_drug_disagrees(row: MetaRow, reached: Sequence[BaseModel]) -> list[str]:
     """The drugs the rows a member reaches state that the meta row's `drug` is not (RM363), in row order.
 
     `reached` is what the row's facts land on: the member's matches, and for a one-member `allele_function`
@@ -222,7 +248,7 @@ def _member_drug_disagrees(row: MetaRow, reached: list[Any]) -> list[str]:
     return list(dict.fromkeys(other))
 
 
-def _diplotypes_by_gene(diplotypes: list[Any]) -> dict[str, list[int]]:
+def _diplotypes_by_gene(diplotypes: Sequence[DiplotypeRow]) -> dict[str, list[int]]:
     """Diplotype positions by `gene_key`, in authored order — `_contained`'s index, built once."""
     index: dict[str, list[int]] = {}
     for position, diplotype in enumerate(diplotypes):
@@ -230,7 +256,9 @@ def _diplotypes_by_gene(diplotypes: list[Any]) -> dict[str, list[int]]:
     return index
 
 
-def _contained(allele_row: Any, diplotypes: list[Any], by_gene: dict[str, list[int]]) -> list[int]:
+def _contained(
+    allele_row: AlleleFunctionRow, diplotypes: Sequence[DiplotypeRow], by_gene: dict[str, list[int]]
+) -> list[int]:
     """The diplotypes a named allele reaches: its gene's (by `gene_key`, RM363) that carry it on either
     homolog, in authored order. The one rule `_resolve` and the drug check both read."""
     return [
@@ -281,7 +309,7 @@ def _outranks(a: _Candidate, b: _Candidate, rows: list[MetaRow]) -> bool:
     return a.via == b.via and a.rank > b.rank
 
 
-def _comparable(value: Any) -> Any:
+def _comparable(value: str | float | list[str] | None) -> str | float | tuple[str, ...] | None:
     return tuple(sorted(set(value))) if isinstance(value, list) else value
 
 
@@ -330,9 +358,13 @@ def _resolve(
     rows: list[MetaRow],
     members: list[list[MetaMember]],
     matches: list[list[MetaMatch]],
-    tables: dict[str, list[Any]],
+    tables: _Tables,
     withheld_by_row: list[list[str]],
-) -> list[dict[str, Any]]:
+    *,
+    alleles: Sequence[AlleleFunctionRow],
+    diplotypes: Sequence[DiplotypeRow],
+    by_gene: dict[str, list[int]],
+) -> list[_Resolved]:
     """`meta_resolved.parquet`'s rows: each target a one-member row reaches, per scope, after precedence.
 
     The scopes of one target are every combination of the values its candidates state on each axis,
@@ -349,8 +381,6 @@ def _resolve(
         if candidate.meta not in held or candidate.rank > held[candidate.meta].rank:
             held[candidate.meta] = candidate
 
-    diplotypes = tables.get("diplotypes") or []
-    by_gene = _diplotypes_by_gene(diplotypes)
     for index, row_members in enumerate(members):
         if rows[index].link is not None or len(row_members) != 1:
             continue
@@ -364,11 +394,11 @@ def _resolve(
                 continue
             # A named allele reaches every diplotype of its gene that contains it, so the ε2 and ε4
             # rows meet at ε2/ε4. Ranked below any diplotypes member there (`_outranks`).
-            for position in _contained(target, diplotypes, by_gene):
+            for position in _contained(alleles[match.index], diplotypes, by_gene):
                 _keep((_TABLE_ORDER.index("diplotypes"), position), _Candidate(index, "contained", rank))
 
     spelled = _spellings(rows)
-    resolved: list[dict[str, Any]] = []
+    resolved: list[_Resolved] = []
     for table, position in sorted(reach):
         candidates = [reach[(table, position)][meta] for meta in sorted(reach[(table, position)])]
         name = _TABLE_ORDER[table]
@@ -382,7 +412,7 @@ def _resolve(
             applicable = [c for c in candidates if _within(_scope(rows[c.meta]), scope)]
             if not applicable:
                 continue
-            record: dict[str, Any] = {
+            record: _Resolved = {
                 "table": name,
                 "key": key,
                 **{
@@ -433,7 +463,7 @@ def meta_scale_errors(rows: list[MetaRow], tier_scale: str | None) -> list[str]:
 
 def build_meta(
     rows: list[MetaRow],
-    tables: dict[str, list[Any]],
+    tables: _Tables,
     tier_scale: str | None,
     *,
     not_fully_read: Collection[str] = (),
@@ -451,7 +481,10 @@ def build_meta(
     warnings: list[str] = []
 
     by_key: dict[str, dict[str | None, list[int]]] = {}
-    by_gene_of: dict[str, dict[str, list[int]]] = {}
+    alleles_by_row = _model_rows(tables.get("allele_function", ()), AlleleFunctionRow)
+    diplotypes = _model_rows(tables.get("diplotypes", ()), DiplotypeRow)
+    by_gene = _diplotypes_by_gene(diplotypes)
+    terms = _model_rows(tables.get(MODEL_TERMS_MEMBER_TABLE, ()), ModelTermRow)
     all_members: list[list[MetaMember]] = []
     all_texts: list[list[str]] = []
     all_matches: list[list[MetaMatch]] = []
@@ -469,7 +502,7 @@ def build_meta(
                 phenotype = cell_key(MetaRow, "phenotype", row.phenotype)
                 row_matches.extend(
                     MetaMatch(position, member.table, k, _key(term))
-                    for k, term in enumerate(table_rows)
+                    for k, term in enumerate(terms)
                     if cell_key(type(term), "model", term.model) == handle
                     and (
                         row.link == "identity"
@@ -512,10 +545,10 @@ def build_meta(
             reached = [table_rows[hit.index] for hit in hits]
             reached_tables = [member.table]
             if member.table == "allele_function" and len(row_members) == 1:
-                diplotypes = tables.get("diplotypes") or []
-                by_gene = by_gene_of.setdefault("diplotypes", _diplotypes_by_gene(diplotypes))
                 contained = [
-                    diplotypes[k] for target in reached for k in _contained(target, diplotypes, by_gene)
+                    diplotypes[k]
+                    for hit in hits
+                    for k in _contained(alleles_by_row[hit.index], diplotypes, by_gene)
                 ]
                 reached += contained
                 reached_tables += ["diplotypes"] if contained else []
@@ -528,7 +561,7 @@ def build_meta(
                     )
                 )
             if row.direction is not None and allele_bearing(member) is None:
-                stated = [table_rows[hit.index].effect_allele for hit in hits]
+                stated = [_effect_allele(table_rows[hit.index]) for hit in hits]
                 alleles = {allele.upper() for allele in stated if allele is not None}
                 if not hits:
                     withheld.append("direction")
@@ -551,7 +584,16 @@ def build_meta(
         texts=all_texts,
         matches=all_matches,
         withheld=all_withheld,
-        resolved=_resolve(rows, all_members, all_matches, tables, all_withheld),
+        resolved=_resolve(
+            rows,
+            all_members,
+            all_matches,
+            tables,
+            all_withheld,
+            alleles=alleles_by_row,
+            diplotypes=diplotypes,
+            by_gene=by_gene,
+        ),
         errors=errors,
         warnings=warnings,
     )
@@ -561,7 +603,7 @@ def meta_frame(build: MetaBuild, module_name: str) -> pl.DataFrame:
     """`meta.parquet`: one row per authored row, in authored order — every authored cell verbatim (what
     `reverse` writes back), the stamped key, and what the compile derived: the match count, the matches
     as `(member, table, key)` structs, whether the row replaces the findings it names, and `withheld`."""
-    schema: dict[str, Any] = {"module": pl.Utf8}
+    schema: _Schema = {"module": pl.Utf8}
     for name, field in MetaRow.model_fields.items():
         schema[name] = _polars_type(field.annotation)
     schema.update(
@@ -599,7 +641,7 @@ def meta_resolved_frame(build: MetaBuild, module_name: str) -> pl.DataFrame:
     verdict (`True` or null, never `False`). `meta_rows` are the 0-based `meta.parquet` rows that apply
     in the scope.
     """
-    schema: dict[str, Any] = {
+    schema: _Schema = {
         "module": pl.Utf8,
         "table": pl.Utf8,
         "key": pl.List(pl.Utf8),

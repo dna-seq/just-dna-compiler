@@ -81,6 +81,12 @@ The first count covers pre-flight findings and the second covers only new sites 
 
 Each item of the row, as it merged into the `0.13` branch.
 
+- **RM544, slice 1.** All three packages now ship `py.typed`. A consumer's type checker reads
+  their hints instead of treating the packages as untyped. A strict check that passed against
+  0.12 may now flag calls that pass values outside the declared parameter types.
+  `authoring_requirements` returns the typed dict `AuthoringRequirements`, with unchanged keys.
+  `HintReport.requirements` is required and follows `csv_out`; construct a `HintReport` by keyword.
+
 - **RM562** adds `DraftReport.repeated_in_batch` and `RowOutcome.covered`. ClinVar and PubMind
   results total `repeated_in_batch` separately. `CivicDraftResult` adds two defaulted counts,
   `folded_variants` and `folded_studies`, for additional evidence items sharing each table's keys.

@@ -2871,7 +2871,7 @@ are there. Term rows on another build are a different refusal and do not carry t
 | `reference` | **`format.reference.authoring_reference`** / `json_schemas` | `--summary`, `--schemas` |
 | `template <kind>` | `draft.blank_template` + `authoring_requirements` | the SNP core, every optional table kind, **and `sources.csv`** |
 | `stub <kind>` | `draft.stub_template` | `--rows` |
-| `requirements <kind>` | `draft.authoring_requirements` | `--json` |
+| `requirements <kind>` | `draft.authoring_requirements`, answering the typed dict `draft.AuthoringRequirements` (`csv`, `always`, `any_of`, `defaulted`, `optional`) | `--json` |
 | `scaffold <spec>` | `scaffold.scaffold_module` | `--kind`, `--rows`, `--dry-run` |
 | `describe <kind>` | `hints.describe_table` | one table's columns + pick-lists, each column's `category` and its vocabulary's per-member `notes` |
 | `hint <kind>` | `hints.inspect_rows` | `--file`/`--row`, `--json` |

@@ -3,11 +3,11 @@ restamp, contig ploidy, and the coordinate-on-build check every positional table
 """
 
 from collections.abc import Iterable
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
 from just_dna_format.base import ConclusionRegisters, derive_variant_key
 from just_dna_format.findings import CodedWarning
-from just_dna_format.keys import row_key
+from just_dna_format.keys import RowKey, row_key
 from just_dna_format.spec import VariantRow
 from just_dna_format.vrs import (
     builds_containing_position,
@@ -15,9 +15,11 @@ from just_dna_format.vrs import (
     in_pseudoautosomal_region,
     sole_build_naming_contig,
 )
+from pydantic import BaseModel
 
 from just_dna_compiler.compiler.table_checks import _examples
 from just_dna_compiler.conclusion import ConclusionMismatch, conclusion_genotype_mismatches
+from just_dna_compiler.resolution import _chrom, _start
 
 # ── Conclusion text against its own genotype (RM308) ────────────────────────────
 
@@ -92,14 +94,14 @@ def _cross_validate_variants(variants: list[VariantRow]) -> tuple[list[str], lis
     # without one (e.g. an rsid authored with coords on the het row but not the hom row, or a row
     # awaiting resolution) is NOT a conflict — comparing `(None, None)` against a real position was a
     # false positive. Two *positioned* rows for one key that disagree are still an error.
-    key_positions: dict[str, tuple[str, int]] = {}
+    key_positions: dict[str | None, tuple[str, int]] = {}
     # `ref` is checked separately from the position because a VA-derived key (0.5) addresses the
     # *place and the alt* — the reference base at a position is a fact of the genome, so VRS does not
     # encode it. That is correct VRS semantics but it drops a guarantee the old `chrom:start:ref:alts`
     # key gave for free: two rows at one position claiming different reference bases used to be two
     # keys, and now they are one. Exactly one of them can be right, so catching it here keeps the
     # authored-typo diagnosis the switch would otherwise have lost.
-    key_refs: dict[str, str] = {}
+    key_refs: dict[str | None, str] = {}
     for row in variants:
         if row.chrom is None or row.start is None:
             continue
@@ -121,35 +123,35 @@ def _cross_validate_variants(variants: list[VariantRow]) -> tuple[list[str], lis
             else:
                 key_refs[key] = row.ref
 
-    seen_keys: set[tuple[str, str]] = set()
+    seen_keys: set[tuple[str | None, str]] = set()
     # D9 (RM543): `variants.csv` predates 0.8, so its refusal keys the stored cells (P3) and a genotype written
     # `a/g` beside `A/G` compiles; the canonical key sees one row twice and warns, refused under strict at 1.0.
-    canonical_first: dict[Any, tuple[str, str]] = {}
+    canonical_first: dict[RowKey, tuple[str | None, str]] = {}
     # As with key_refs above, only a stated value can disagree. A repeated (variant, genotype)
     # already refuses the compile; name the conflicting register only when the claim also matches.
-    stated_wordings: dict[tuple[str, str, str, str | None, str], str] = {}
+    stated_wordings: dict[tuple[str | None, str, str, str | None, str], str] = {}
     for row in variants:
-        key = (row.variant_key, row.genotype)
-        if key in seen_keys:
+        pair_key = (row.variant_key, row.genotype)
+        if pair_key in seen_keys:
             errors.append(f"Duplicate (variant, genotype): ({row.variant_key}, {row.genotype})")
         else:
-            first = canonical_first.setdefault(row_key(row, ("variant_key", "genotype")), key)
-            if first != key:
+            first = canonical_first.setdefault(row_key(row, ("variant_key", "genotype")), pair_key)
+            if first != pair_key:
                 warnings.append(
                     CodedWarning(
                         "duplicate_row_by_spelling",
-                        f"variants.csv: the rows keyed {first} and {key} are one key spelled two ways (a key "
+                        f"variants.csv: the rows keyed {first} and {pair_key} are one key spelled two ways (a key "
                         f"compares each value in its canonical form: case, unphased allele order, number form, "
                         f"a vocabulary's separator). Both compile today; from 1.0 this is a compile refusal "
                         f"under strict. Keep one row, or make the rows differ in a key column.",
                     )
                 )
-        seen_keys.add(key)
+        seen_keys.add(pair_key)
         for name in ConclusionRegisters.model_fields:
             wording = getattr(row, name)
             if wording is None:
                 continue
-            claim_field = (*key, row.conclusion, row.negatives, name)
+            claim_field = (*pair_key, row.conclusion, row.negatives, name)
             if stated_wordings.setdefault(claim_field, wording) != wording:
                 errors.append(
                     f"{row.variant_key} {row.genotype}: different wordings for the same claim in {name}"
@@ -301,7 +303,7 @@ def _check_contig_ploidy(variants: list[VariantRow], genome_build: str = "GRCh38
     return warnings
 
 
-def _coordinate_label(row: Any) -> str:
+def _coordinate_label(row: BaseModel) -> str:
     """How one offending row is named in a grouped message: its coordinate, and its rsid if it has one.
 
     Not `variant_key`: for exactly the rows this reports, the key *is* the coordinate (an impossible
@@ -309,7 +311,7 @@ def _coordinate_label(row: Any) -> str:
     thing worth adding, because it is what the author will search their CSV for.
     """
     rsid = getattr(row, "rsid", None)
-    return f"{row.chrom}:{row.start}" + (f" ({rsid})" if rsid else "")
+    return f"{_chrom(row)}:{_start(row)}" + (f" ({rsid})" if rsid else "")
 
 
 class _CoordinateTable(NamedTuple):
@@ -325,7 +327,7 @@ class _CoordinateTable(NamedTuple):
     label: str
     build: str
     authored: bool
-    rows: Iterable[Any]
+    rows: Iterable[BaseModel]
 
 
 def _check_build_coordinates(tables: Iterable[_CoordinateTable]) -> list[str]:

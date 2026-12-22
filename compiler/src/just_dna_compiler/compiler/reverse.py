@@ -3,10 +3,10 @@
 import csv
 import logging
 import shutil
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import Any, cast
+from typing import Literal, NotRequired, Protocol, TypedDict
 
 import polars as pl
 import yaml
@@ -69,7 +69,7 @@ def _module_name_from_parquets(parquet_dir: Path) -> str | None:
         if path.is_file():
             df = pl.read_parquet(path)
             if "module" in df.columns:
-                values = df["module"].drop_nulls().unique().to_list()
+                values: list[str] = df["module"].drop_nulls().unique().to_list()
                 if values:
                     # polars `unique()` order is unstable; `min` is the deterministic pick (a
                     # well-formed module has one value here, so this only matters defensively).
@@ -231,17 +231,18 @@ REVERSE_MANIFEST_EXCLUDED: dict[str, str] = {
 }
 
 
-def reconstructed_projection(manifest: ModuleManifest) -> dict[str, Any]:
+def reconstructed_projection(manifest: ModuleManifest) -> dict[str, object]:
     """Every `REVERSE_MANIFEST_RECONSTRUCTED` value of `manifest`, as JSON, keyed by its dotted path.
 
     What a round trip must hold equal, lap against lap. Public because both round-trip gates compare it
     and a second copy of the list is how RM241's hand-kept projection came to miss logs and provenance.
     """
     dumped = manifest.model_dump(mode="json")
-    projection: dict[str, Any] = {}
+    projection: dict[str, object] = {}
     for path in sorted(REVERSE_MANIFEST_RECONSTRUCTED):
-        value: Any = dumped
+        value: object = dumped
         for part in path.split("."):
+            assert isinstance(value, dict)  # each path prefix names an object in the manifest dump
             value = value[part]
         projection[path] = value
     return projection
@@ -618,11 +619,11 @@ def reverse_module(
     elif weights_df is not None:
         default_method = _most_common(weights_df, "method") or "unknown"
 
-    defaults_dict: dict[str, Any] = {"curator": default_curator, "method": default_method}
+    defaults_dict: dict[str, str] = {"curator": default_curator, "method": default_method}
 
     display = manifest.display if manifest is not None else None
     fallback_title = module_name.replace("_", " ").title()
-    module_block: dict[str, Any] = {
+    module_block: dict[str, str | None] = {
         "name": module_name,
         "title": title or (display.title if display else fallback_title),
         "description": description
@@ -635,7 +636,7 @@ def reverse_module(
         module_block["icon_set"] = display.icon_set
     if version is not None:
         module_block["version"] = version
-    spec: dict[str, Any] = {
+    spec: dict[str, object] = {
         # The one value the spec model accepts, so writing the constant is reconstructing it.
         "schema_version": SCHEMA_VERSION,
         "module": module_block,
@@ -670,7 +671,7 @@ def reverse_module(
 
     # variants.csv + studies.csv only when the module has them.
     if weights_df is not None:
-        ann_lookup: dict[tuple, dict[str, str]] = {}
+        ann_lookup: dict[tuple[str | None, ...], dict[str, str | None]] = {}
         ann_key_columns: tuple[str, ...] = ()
         ann_path = parquet_dir / "annotations.parquet"
         if ann_path.exists():
@@ -685,7 +686,8 @@ def reverse_module(
             ann_key_columns = tuple(
                 name for name in ("genotype", "conclusion", "negatives") if name in ann_df.columns
             )
-            for row in ann_df.iter_rows(named=True):
+            for annotation in ann_df.iter_rows(named=True):
+                row: dict[str, str | None] = annotation
                 # variant_key so position-only variants (rsid null) match; fall back to rsid for an
                 # older artifact compiled before the variant_key column existed.
                 base = row.get("variant_key") or row.get("rsid")
@@ -810,7 +812,25 @@ REVERSED_RESOLUTION_FIELDS: tuple[str, ...] = tuple(
 )
 
 
-def _filed_nothing(row: dict[str, Any]) -> bool:
+class _CarriedLocus(TypedDict):
+    chrom: str
+    start: int
+    locus_index: int
+    alts: NotRequired[str | None]
+    status: str | None
+    rsid_status: NotRequired[str | None]
+    fetched_at: NotRequired[str | None]
+
+
+class _LocusCarrier(Protocol):
+    def get(self, key: Literal["resolution_loci"], /) -> list[_CarriedLocus] | None: ...
+
+
+class _IndexedRow(Protocol):
+    def get(self, key: Literal["locus_index"], /) -> int | None: ...
+
+
+def _filed_nothing(row: _LocusCarrier) -> bool:
     """The table the module read filed nothing under this row's key, so reverse writes nothing for it (RM451).
 
     `resolution_loci` is `[]` exactly then (`parquets.resolution_loci`). `None`, or a parquet without
@@ -822,7 +842,7 @@ def _filed_nothing(row: dict[str, Any]) -> bool:
 
 def _carried_loci(
     positional: list[tuple[str, pl.DataFrame]], studies: pl.DataFrame | None
-) -> Iterator[tuple[str, list[dict[str, object]]]]:
+) -> Iterator[tuple[str, list[_CarriedLocus]]]:
     """Positionals, then study leads, then proxies. Older parquets can lack any carrier."""
     for _, frame in positional:
         if "resolution_loci" in frame.columns and "variant_key" in frame.columns:
@@ -841,9 +861,9 @@ def _carried_loci(
 
 def _recorded_currency_loci(
     positional: list[tuple[str, pl.DataFrame]], studies: pl.DataFrame | None
-) -> dict[str, list[dict[str, object]]]:
+) -> dict[str, list[_CarriedLocus]]:
     """Index observations a later parquet can supply for a key the writer reaches earlier (RM547)."""
-    recorded: dict[str, list[dict[str, object]]] = {}
+    recorded: dict[str, list[_CarriedLocus]] = {}
     for key, loci in _carried_loci(positional, studies):
         if key not in recorded and any(
             locus.get("rsid_status") is not None or locus.get("fetched_at") is not None for locus in loci
@@ -928,25 +948,28 @@ def _write_resolution_csv(
     # Keying these on the per-locus `variant_key` instead (as this writer used to) left the re-emitted
     # table unjoinable to the collapsed authored row, and `resolution_signature` moved across the
     # round-trip.
-    seen_rows: set[tuple] = set()
+    seen_rows: set[tuple[str, str | None, str | None, int | None, str | None, str | None]] = set()
     locus_counter: dict[str, int] = {}
     #: The ordinals already written under each key — see `_reverse_locus_index`.
     emitted_indices: dict[str, set[int]] = {}
-    emitted: list[dict[str, object]] = []
+    emitted: list[dict[str, str | int | None]] = []
     # Weights still own a shared key. Their cells can reproduce the placement while a positional row
     # or study proxy carries the same key's dated observation. Use that locus in the key's usual slot.
     recorded = _recorded_currency_loci(positional, studies_df)
 
+    chrom: str | None
+    start: int | None
     for row in weights_df.iter_rows(named=True) if weights_df is not None else ():
         chrom, start = row.get("chrom"), row.get("start")
-        alts_list = row.get("alts")
+        alts_list: list[str] | None = row.get("alts")
         alts_cell = ",".join(alts_list) if alts_list else None
         if _filed_nothing(row):
             continue
         if not row.get("resolution_loci") and (chrom is None or start is None):
             continue
         resolution_key = _resolution_key(row, chrom, start, alts_cell, genome_build)
-        if loci := row.get("resolution_loci") or recorded.get(resolution_key):
+        carried: list[_CarriedLocus] | None = row.get("resolution_loci")
+        if loci := carried or recorded.get(resolution_key):
             # RM364: the loci the table filed under the row's AUTHORED key, as the table stated them,
             # carried exactly where this row's own cells would not reproduce them. Every genotype row and
             # every expanded locus of one authored row carries the same list, so the first emits it and
@@ -981,7 +1004,7 @@ def _write_resolution_csv(
             )
         )
 
-    unstated_status: set[tuple[object, object]] = set()
+    unstated_status: set[tuple[str | None, int]] = set()
     for csv_name, table_df in positional:
         # RM364: where a row carries `resolution_loci`, that answer is what comes back, never the row's own
         # cells. A row the fill left alone (its authored coordinate contradicted, its key naming several
@@ -993,16 +1016,15 @@ def _write_resolution_csv(
             chrom, start = row.get("chrom"), row.get("start")
             if _filed_nothing(row):
                 continue
-            key = row.get("variant_key")
-            if loci := row.get("resolution_loci") or recorded.get(key):
-                if csv_name == "model_terms.csv" and row.get("resolution_loci"):
+            key: str | None = row.get("variant_key")
+            carried = row.get("resolution_loci")
+            if loci := carried or (recorded.get(key) if key is not None else None):
+                if csv_name == "model_terms.csv" and carried:
                     # Another table can already have emitted this key from cells, defaulting an
                     # unstated status to resolved. Preserve the absence carried by the term in
                     # either case so the next compile reproduces its resolution_loci.
                     unstated_status.update(
-                        (key, locus["locus_index"])
-                        for locus in row["resolution_loci"]
-                        if locus["status"] is None
+                        (key, locus["locus_index"]) for locus in carried if locus["status"] is None
                     )
                 if key and key not in locus_counter:
                     _emit_loci(key, loci, locus_counter, emitted, genome_build)
@@ -1039,9 +1061,15 @@ def _write_resolution_csv(
     miss_indices: dict[str, set[int]] = {}
     if resolution_misses:
         for record in emitted:
-            key = cast(str, record["variant_key"])
-            if key in resolution_misses:
-                miss_indices.setdefault(key, set()).add(cast(int, record["locus_index"]))
+            recorded_key = record["variant_key"]
+            assert isinstance(recorded_key, str)  # _resolution_record sets every key via key_variant
+            if recorded_key in resolution_misses:
+                ordinal = record["locus_index"]
+                if not isinstance(ordinal, int):
+                    raise ValueError(
+                        f"carried locus for {recorded_key} has a non-integer locus_index: {ordinal!r}"
+                    )
+                miss_indices.setdefault(recorded_key, set()).add(ordinal)
     for key, release in sorted((resolution_misses or {}).items()):
         emitted.append(
             {
@@ -1074,9 +1102,9 @@ def _write_resolution_csv(
 
 def _emit_loci(
     key: str,
-    loci: list[dict[str, Any]],
+    loci: list[_CarriedLocus],
     locus_counter: dict[str, int],
-    emitted: list[dict[str, object]],
+    emitted: list[dict[str, str | int | None]],
     genome_build: str,
 ) -> None:
     """Re-emit the loci a parquet carries for `key` (`variant_loci`, `proxy_loci`, `resolution_loci`), each as stored."""
@@ -1138,13 +1166,13 @@ def _carries_a_filled_cell(frame: pl.DataFrame) -> bool:
         return True
     columns = [name for name in _FILLABLE_IDENTITY if name in frame.columns]
     for row in frame.select("authored_ident", *columns).iter_rows(named=True):
-        authored = set(row["authored_ident"] or ())
+        authored: set[str] = set(row["authored_ident"] or ())
         if any(row[name] not in (None, "", []) and name not in authored for name in columns):
             return True
     return False
 
 
-def _reverse_locus_index(row: dict[str, Any], resolution_key: str, emitted: dict[str, set[int]]) -> int:
+def _reverse_locus_index(row: _IndexedRow, resolution_key: str, emitted: dict[str, set[int]]) -> int:
     """The `locus_index` a re-emitted `resolution.csv` row gets: the stored one, else encounter order.
 
     **Prefer the stored column (RM87), keep the recompute for a pre-0.6 artifact.** `weights.parquet`
@@ -1186,19 +1214,21 @@ def _smallest_free(used: set[int]) -> int:
 
 
 def _resolution_record(
-    row: dict[str, Any],
+    row: Mapping[str, object],
     resolution_key: str,
-    chrom: str,
-    start: int,
+    chrom: str | None,
+    start: int | None,
     alts_cell: str | None,
     locus_index: int,
     genome_build: str,
-) -> dict[str, object]:
+) -> dict[str, str | int | None]:
     """One re-emitted `resolution.csv` row. Shared by the weights and positional passes so the two
     sources cannot render the same fact two ways."""
     # Every carried column as the locus (or, in the cell rebuild, the row) holds it (RM380). A row's own
     # cells hold no provenance, so the cell rebuild writes those empty, as before.
-    record: dict[str, object] = {name: _scalar_cell(row.get(name)) for name in RESOLUTION_LOCUS_FIELDS}
+    record: dict[str, str | int | None] = {
+        name: _scalar_cell(row.get(name)) for name in RESOLUTION_LOCUS_FIELDS
+    }
     record.update(
         {
             "variant_key": key_variant(resolution_key),
@@ -1244,7 +1274,8 @@ def _most_common(df: pl.DataFrame, col: str) -> str | None:
     non_null = df[col].drop_nulls()
     if non_null.len() == 0:
         return None
-    return min(non_null.mode().to_list())
+    modes: list[str] = non_null.mode().to_list()
+    return min(modes)
 
 
 #: The reversed `variants.csv` header: `VariantRow`'s authored columns, in this order. A hand-kept list,
@@ -1293,7 +1324,7 @@ VARIANTS_CSV_FIELDS: tuple[str, ...] = (
 
 def _write_variants_csv(
     weights_df: pl.DataFrame,
-    ann_lookup: dict[tuple, dict[str, str]],
+    ann_lookup: dict[tuple[str | None, ...], dict[str, str | None]],
     ann_key_columns: tuple[str, ...],
     default_curator: str,
     default_method: str,
@@ -1312,16 +1343,16 @@ def _write_variants_csv(
     with open(output_path, "w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
-        emitted_authored_keys: set[str] = set()
+        emitted_authored_keys: set[tuple[str, str | None, str | None, tuple[str, ...]]] = set()
         for row in weights_df.iter_rows(named=True):
-            raw_rsid = row.get("rsid")
-            variant_key = row.get("variant_key")
+            raw_rsid: str | None = row.get("rsid")
+            variant_key: str | None = row.get("variant_key")
             # `authored_ident` records which identity columns the author actually wrote, so reverse
             # re-emits that exact shape rather than whatever resolution filled in. This is what keeps
             # `content_signature` stable across a round-trip, and it is only safe because the key is
             # canonical: a VRS allele id identifies the row without the coordinate having to be
             # written into `variants.csv`, so dropping the resolved coordinate loses nothing.
-            authored = row.get("authored_ident")
+            authored: list[str] | None = row.get("authored_ident")
             if variant_key is None:
                 # Pre-0.4 artifact with no frozen-key column: recompute it so the annotation lookup
                 # below still joins. Independent of `authored_ident` — an artifact can carry one
@@ -1366,10 +1397,10 @@ def _write_variants_csv(
                     else {"chrom", "start", "ref", "alts"}
                 )
             emit_rsid = raw_rsid or "" if "rsid" in authored_set else ""
-            genotype_list = row.get("genotype", [])
-            curator = row.get("curator", "")
-            method = row.get("method", "")
-            priority = row.get("priority")
+            genotype_list: list[str] | None = row.get("genotype", [])
+            curator: str | None = row.get("curator", "")
+            method: str | None = row.get("method", "")
+            priority: str | None = row.get("priority")
             # Reconstruct the genotype string. The `phased` bit (materialized alongside the allele
             # list) tells us which separator to re-emit: a phased pair keeps its order and joins with
             # '|'; an unphased pair is re-emitted alphabetically sorted with '/'; a single allele
@@ -1387,13 +1418,13 @@ def _write_variants_csv(
                 genotype_str = "/".join(genotype_list) if genotype_list else ""
             # Probe the annotation on the same key the table was built with, whichever generation of
             # the table this artifact carries (see `ann_key_columns` at the call site).
-            ann_probe = {
+            ann_probe: dict[str, str | None] = {
                 "genotype": genotype_str,
                 "conclusion": row.get("conclusion"),
                 "negatives": row.get("negatives"),
             }
             ann = ann_lookup.get((variant_key, *(ann_probe[n] for n in ann_key_columns)), {})
-            alts_list = row.get("alts")
+            alts_list: list[str] | None = row.get("alts")
             writer.writerow(
                 {
                     # Each identity column is emitted only if the author wrote it. A resolved
@@ -1504,7 +1535,7 @@ def _write_studies_csv(studies_df: pl.DataFrame, output_path: Path) -> None:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         for row in studies_df.iter_rows(named=True):
-            pmid = row.get("pmid")
+            pmid: str | None = row.get("pmid")
             if pmid is None or str(pmid).strip() == "":
                 continue
             writer.writerow(

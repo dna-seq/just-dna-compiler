@@ -6,7 +6,6 @@ import math
 import re
 from collections import defaultdict
 from dataclasses import dataclass
-from typing import Any
 
 from just_dna_format.alleles import (
     RECOMMENDED_SYMBOLIC_SUBTYPES,
@@ -27,7 +26,7 @@ from just_dna_format.spec import StudyRow, VariantRow, cited_as
 from just_dna_format.vocab import ALLELE_PATTERN
 
 from just_dna_compiler.compiler.table_checks import _examples
-from just_dna_compiler.compiler.tables import _split_genotype
+from just_dna_compiler.compiler.tables import _split_genotype, _Tables
 from just_dna_compiler.ladder import LadderFinding, route
 from just_dna_compiler.resolution import hosting_verdict, names_locus, row_release, site_verdicts, usable_loci
 
@@ -146,9 +145,9 @@ def _spelling_because(allowed: set[str]) -> str | None:
     `genotype=C/G` at `ref=A alts="T,*"` is a real genotype error, and the module was told the genotype
     was not the problem and to "replace it with the alleles the locus actually has".
     """
-    offenders = {a: non_nucleotide_reason(a) for a in sorted(allowed)}
+    reasons = {a: non_nucleotide_reason(a) for a in sorted(allowed)}
     offenders = {
-        a: reason for a, reason in offenders.items() if reason is not None and not is_unobservable_allele(a)
+        a: reason for a, reason in reasons.items() if reason is not None and not is_unobservable_allele(a)
     }
     if not offenders:
         return None
@@ -274,7 +273,7 @@ def _term_alleles(
             alleles = set.union(*[_alleles(r.ref, r.alts) for r in placed if r.ref and r.alts])
         if len(alleles) == 2 and effect in alleles and reverse_complement(effect) in alleles:
             ambiguous.append(label)
-    warnings = []
+    warnings: list[str] = []
     if ambiguous:
         warnings.append(
             CodedWarning(
@@ -352,7 +351,7 @@ def _check_allele_membership(
                 "alleles, while Ensembl carries every allele dbSNP knows) — check which before editing"
                 f"{_stale_reading(resolution_table.get(variant.variant_key or '', []))}"
             )
-        findings: list[str] = []
+        findings: list[CodedWarning] = []
         # The message must name exactly what `_allele_verdict` judged, and that predicate abstains on
         # a `*` (RM59): it records what the call could not observe, so it is never one of the alleles
         # "missing" from a locus. Listing it anyway pointed the author at a correct transcription — a
@@ -582,7 +581,7 @@ def _check_genotype_coverage(
         # reason — a genotype is written about a place.
         sites[derive_variant_key(variant.rsid, variant.chrom, variant.start, variant.ref)].append(variant)
 
-    by_reason: dict[str, list[str]] = defaultdict(list)
+    by_reason: dict[str, list[tuple[str, str]]] = defaultdict(list)
     for site_key, rows in sites.items():
         pairs = [tuple(a.upper() for a in _split_genotype(row.genotype)) for row in rows]
         if any(len(p) != 2 or not all(ALLELE_PATTERN.match(a) for a in p) for p in pairs):
@@ -740,7 +739,7 @@ _SYMBOLIC_REASONS: dict[str, str] = {
 }
 
 
-def _symbolic_findings(rows_by_table: dict[str, list[Any]]) -> list[_SymbolicFinding]:
+def _symbolic_findings(rows_by_table: _Tables) -> list[_SymbolicFinding]:
     """Every unusable symbolic allele in the authored rows, in a deterministic order.
 
     Which columns hold an allele comes from the **model** (`AuthoredModel.ALLELE_COLUMNS`), never from
@@ -785,7 +784,7 @@ def _ordinal(index: int) -> str:
     return f"{n}{suffix}"
 
 
-def _symbolic_allele_messages(findings: list[_SymbolicFinding]) -> list[str]:
+def _symbolic_allele_messages(findings: list[_SymbolicFinding]) -> list[CodedWarning]:
     """One aggregated line per (table, reason) — never one per row.
 
     A structural panel drafted from a caller's VCF hits this per locus, and a line each buries every
@@ -797,7 +796,7 @@ def _symbolic_allele_messages(findings: list[_SymbolicFinding]) -> list[str]:
     `validate_spec` first, in its own mode since RM359, so under `best_effort` a check living in both
     places emits its sentence twice and the compile side de-duplicates **on the message**.
     """
-    messages: list[str] = []
+    messages: list[CodedWarning] = []
     grouped: dict[tuple[str, str], list[_SymbolicFinding]] = {}
     for finding in findings:  # already sorted, so insertion order is deterministic
         grouped.setdefault((finding.table, finding.reason), []).append(finding)
@@ -841,7 +840,7 @@ def _symbolic_allele_messages(findings: list[_SymbolicFinding]) -> list[str]:
 
 
 def _check_symbolic_alleles(
-    rows_by_table: dict[str, list[Any]], *, strict: bool
+    rows_by_table: _Tables, *, strict: bool
 ) -> tuple[list[str], list[str], dict[str, set[int]]]:
     """`(errors, warnings, rows to drop per table)` for unusable symbolic alleles (RM5).
 
@@ -866,9 +865,9 @@ def _check_symbolic_alleles(
     kept = [f for f in findings if f.table in _SYMBOLIC_KEPT_UNTIL_1_0]
     droppable = [f for f in findings if f.table in _SYMBOLIC_DROPPABLE_TABLES]
     fatal = [f for f in findings if f.table not in _SYMBOLIC_DROPPABLE_TABLES | _SYMBOLIC_KEPT_UNTIL_1_0]
-    errors = _symbolic_allele_messages(fatal)
+    errors: list[str] = list(_symbolic_allele_messages(fatal))
     # Not a ladder: `strict` may not refuse what 0.12.0's `strict` accepted, so the mode never reaches it.
-    kept_warnings = _symbolic_allele_messages(kept)
+    kept_warnings: list[str] = list(_symbolic_allele_messages(kept))
     # The droppable half is a ladder member with the same sentence in both channels (RM246) — which is
     # what `refusal=None` states, where the third spelling this used to carry (`if strict:` moving the
     # same list into `errors`) only implied it. The mode ALSO decides whether the rows are dropped, and
@@ -886,7 +885,7 @@ def _check_symbolic_alleles(
     return errors, kept_warnings + ladder_warnings, drops
 
 
-def _emptied_table_errors(rows_by_table: dict[str, list[Any]], drops: dict[str, set[int]]) -> list[str]:
+def _emptied_table_errors(rows_by_table: _Tables, drops: dict[str, set[int]]) -> list[str]:
     """A table the drop would empty outright is an error in **both** modes.
 
     The drop exists so a module can lose one unusable rule and still say the rest; a table that loses
@@ -912,7 +911,7 @@ def _emptied_table_errors(rows_by_table: dict[str, list[Any]], drops: dict[str, 
     ]
 
 
-def _apply_symbolic_drops(rows: list[Any], drop_rows: set[int]) -> list[Any]:
+def _apply_symbolic_drops[T](rows: list[T], drop_rows: set[int]) -> list[T]:
     """The surviving rows. Refusal is `_emptied_table_errors`' job — see there for why it is not here."""
     return [row for index, row in enumerate(rows) if index not in drop_rows]
 

@@ -2,11 +2,19 @@
 `just_dna_format.manifest.ModuleManifest` — these wrap validation/compilation outcomes."""
 
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
 
 from just_dna_format.findings import classify
 from just_dna_format.manifest import ModuleManifest
 from pydantic import BaseModel, Field, model_validator
+
+# The compiler produces counts, labels, label lists and counts by label. The public
+# result constructors have always passed through arbitrary caller-supplied stats.
+# A runtime union here would make Pydantic coerce or reject those values.
+if TYPE_CHECKING:
+    _Stat = int | str | list[str] | dict[str, int]
+else:
+    _Stat = object
 
 
 class _Findings(BaseModel):
@@ -51,7 +59,7 @@ class _Findings(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def _derive_from_warnings(cls, data: Any) -> Any:
+    def _derive_from_warnings(cls, data: object) -> object:
         if not isinstance(data, dict) or not data.get("warnings"):
             return data
         supplied = {"carried", "warnings_summary"} & set(data)
@@ -109,7 +117,7 @@ class ValidationResult(_Findings):
             "open, so an unknown tag is INFO, not a warning). See ROADMAP 0.3 item 4."
         ),
     )
-    stats: dict[str, Any] = Field(
+    stats: dict[str, _Stat] = Field(
         default_factory=dict,
         description=(
             "Summary stats for the module. Contract keys: `variant_count` (distinct variant keys), "
@@ -162,7 +170,7 @@ class CompilationResult(_Findings):
     success: bool = Field(description="Whether compilation succeeded")
     output_dir: Path | None = Field(default=None, description="Directory with output parquets")
     errors: list[str] = Field(default_factory=list)
-    stats: dict[str, Any] = Field(default_factory=dict)
+    stats: dict[str, _Stat] = Field(default_factory=dict)
     manifest: ModuleManifest | None = Field(
         default=None, description="The manifest written next to the parquets (None on failure)"
     )

@@ -23,7 +23,6 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 import yaml
 from just_dna_format.base import authored_field_names
@@ -157,7 +156,7 @@ def _exists(path: Path) -> bool:
     return path.exists() and path.stat().st_size > 0
 
 
-def _stub_value(model: type[BaseModel], name: str) -> Any:
+def _stub_value(model: type[BaseModel], name: str) -> object:
     """The scaffold cell for one field of a YAML block, by the same three-way split the CSVs use."""
     category = field_category(model, name)
     if category == "required":
@@ -173,7 +172,7 @@ def module_spec_template(*, name: str | None = None) -> str:
     blocks (`panel`, `license`) are left out entirely rather than emitted empty — `panel: null` would
     fail typing, and an empty `authorship: []` would quietly claim the module has no authors.
     """
-    spec: dict[str, Any] = {}
+    spec: dict[str, object] = {}
     for field_name in ModuleSpecConfig.model_fields:
         category = field_category(ModuleSpecConfig, field_name)
         if category == "optional":
@@ -193,8 +192,8 @@ def module_spec_template(*, name: str | None = None) -> str:
             if isinstance(value, (list, dict, tuple)) and not value:
                 continue
             spec[field_name] = value
-    if name is not None and isinstance(spec.get("module"), dict):
-        spec["module"]["name"] = name
+    if name is not None and isinstance(module := spec.get("module"), dict):
+        module["name"] = name
     return yaml.safe_dump(spec, sort_keys=False, allow_unicode=True, default_flow_style=False)
 
 

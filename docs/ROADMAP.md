@@ -2494,6 +2494,13 @@ lines name `Any`. D7, the person: "no yelows/warnings was my shipment rule for c
 **Estimate.** About 25 to 35 hours of build: compiler 3 to 4, format 8 to 10, enricher 14 to 20, re-measured after the
 plugin is on. A pass may split it into three items at the 0.13 start.
 
+**Built (2026-12-22, on the `0.13` branch).** Slice 1 of 3 covers the compiler. Strict mypy with
+the Pydantic plugin and `disallow_any_explicit` reports errors only in `draft.py`. The compiler
+checks every row when recovering a table's model, even under `python -O`. All three packages ship
+`py.typed`. The lead will finish slice 1 by typing `draft.py` after RM562r23 lands. Slice 2 extends
+the check to format and slice 3 to enricher. RM544 also covers running the suite with warnings
+as errors once it is green.
+
 **Residuals** none yet.
 
 ## RM545 — the key spellings RM543's sweep left: a DOI's case and a CURIE's form in `content_signature`, and a draft's pmid key

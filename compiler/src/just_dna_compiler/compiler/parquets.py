@@ -1,7 +1,7 @@
 """Building the SNP-core and frequency parquets: weights, annotations, studies, frequencies."""
 
-from collections.abc import Mapping
-from typing import Any
+from collections.abc import Mapping, Sequence
+from typing import TypeGuard
 
 import polars as pl
 from just_dna_format.base import ConclusionRegisters
@@ -16,11 +16,18 @@ from just_dna_compiler.compiler.subjects import ResolutionTable, _StudyIndex
 from just_dna_compiler.compiler.tables import (
     _omit_unstated_columns,
     _polars_type,
+    _Schema,
     _split_genotype,
 )
 from just_dna_compiler.compiler.vrs_columns import VrsIds, resolution_key
 
 # ── Parquet builders ───────────────────────────────────────────────────────────
+
+
+_Scalar = str | int | float | bool | None
+_Locus = dict[str, str | int | bool | None]
+_Cell = _Scalar | list[str] | list[str | None] | list[_Locus]
+_Fact = tuple[_Scalar, ...]
 
 
 def _study_units(studies: list[StudyRow]) -> tuple[str, ...]:
@@ -34,7 +41,7 @@ def _study_units(studies: list[StudyRow]) -> tuple[str, ...]:
     return tuple(first.values())
 
 
-def _locus_study_facts(studies: list[StudyRow]) -> dict[str, Any]:
+def _locus_study_facts(studies: list[StudyRow]) -> dict[str, str | bool | None]:
     """The locus-level columns `weights.parquet` derives from a variant's study rows (0.8).
 
     Repeated on every genotype row of the locus: a parquet column is approximately free (P9), and a
@@ -90,12 +97,13 @@ def _build_weights(
     files under each row's authored key (RM364)."""
     defaults = config.defaults
     module_name = config.module.name
-    records: list[dict[str, Any]] = []
+    records: list[dict[str, _Cell]] = []
     index = _StudyIndex(studies or [], resolution, config.genome_build)
     vrs = vrs or VrsIds()
     #: Per record, the key the table files it under and what reverse's cell rebuild would write (RM364).
     authored_keys: list[str] = []
-    cell_facts: list[tuple[Any, ...] | None] = []
+    carried: list[list[_Locus] | None] = []
+    cell_facts: list[_Fact | None] = []
     for v in variants:
         priority = v.priority if v.priority is not None else defaults.priority
         derived = _locus_study_facts(index.supporting(v))
@@ -109,8 +117,8 @@ def _build_weights(
                 "ref": v.ref,
                 "variant_key": v.variant_key,
             },
-            v.chrom,  # type: ignore[arg-type]
-            v.start,  # type: ignore[arg-type]
+            v.chrom,
+            v.start,
             v.alts,
             config.genome_build,
         )
@@ -203,16 +211,19 @@ def _build_weights(
                 # ── 0.8 (RM364): the loci the table files under the authored key, so `reverse`
                 # rebuilds `resolution.csv` from the table's answer rather than from this row's cells,
                 # which hold the author's coordinate wherever the fill left the row alone. Last. ──
-                "resolution_loci": resolution_loci(
-                    authored_key, resolution or {}, config.genome_build, table_read=table_read
+                "resolution_loci": (
+                    loci := resolution_loci(
+                        authored_key, resolution or {}, config.genome_build, table_read=table_read
+                    )
                 ),
             }
         )
         # What reverse's cell rebuild writes for this record, read off the record itself so every rebuilt
         # column, `vrs_id`/`vrs_spec` included, is the one the parquet holds (RM389).
+        carried.append(loci)
         record = records[-1]
         cell_facts.append(None if v.chrom is None or v.start is None else cell_fact(record))
-    schema = {
+    schema: _Schema = {
         "rsid": pl.Utf8,
         "authored_ident": pl.List(pl.Utf8),
         "variant_key": pl.Utf8,
@@ -264,9 +275,7 @@ def _build_weights(
         "resolution_loci": pl.List(RESOLUTION_LOCUS_DTYPE),
     }
     # Kept only where the cells would not rebuild them (RM364), decided per key over every record.
-    withheld = withhold_reproduced_loci(
-        [record["resolution_loci"] for record in records], list(authored_keys), cell_facts
-    )
+    withheld = withhold_reproduced_loci(carried, list(authored_keys), cell_facts)
     for record, cell in zip(records, withheld, strict=True):
         record["resolution_loci"] = cell
     return pl.DataFrame(records, schema=schema)
@@ -282,7 +291,7 @@ def _build_frequencies(rows: list[FrequencyRow], module_name: str) -> pl.DataFra
     machine artifact the column it wants — the same "parquet absorbs the precision, the DSL keeps the
     human shape" split the format applies everywhere else.
     """
-    schema: dict[str, Any] = {"module": pl.Utf8}
+    schema: _Schema = {"module": pl.Utf8}
     for name, f in FrequencyRow.model_fields.items():
         schema[name] = _polars_type(f.annotation)
     schema["allele_frequency"] = pl.Float64
@@ -322,7 +331,7 @@ def _build_annotations(variants: list[VariantRow], module_name: str) -> pl.DataF
     `weights.parquet` on reverse (each weights row rebuilds the same tuple), and an explicit
     `variant_key` (rsid, else `chrom:start:ref`) so a **position-only** variant's annotation survives
     (rsid is null for such a row)."""
-    seen_keys: set[tuple[str, str | None, str | None, str | None]] = set()
+    seen_keys: set[tuple[str | None, str, str, str | None]] = set()
     records: list[dict[str, str | None]] = []
     for v in variants:
         key = (v.variant_key, v.genotype, v.conclusion, v.negatives)
@@ -345,7 +354,7 @@ def _build_annotations(variants: list[VariantRow], module_name: str) -> pl.DataF
                 }
             )
             seen_keys.add(key)
-    schema = {
+    schema: _Schema = {
         "rsid": pl.Utf8,
         "variant_key": pl.Utf8,
         "genotype": pl.Utf8,
@@ -388,7 +397,7 @@ RESOLUTION_LOCUS_EXCLUDED: dict[str, str] = {
 RESOLUTION_LOCUS_NOT_WRITTEN: frozenset[str] = frozenset({"rsid_alternates", "rsid_current"})
 
 #: A carried column whose parquet type is not the one its annotation maps to.
-_LOCUS_DTYPE_OVERRIDES: dict[str, pl.DataType] = {"start": pl.UInt32}
+_LOCUS_DTYPE_OVERRIDES: _Schema = {"start": pl.UInt32}
 
 #: The carried columns, in `ResolutionRow`'s order: every field `RESOLUTION_LOCUS_EXCLUDED` does not name.
 RESOLUTION_LOCUS_FIELDS: tuple[str, ...] = tuple(
@@ -426,7 +435,7 @@ CELL_FACT_FIELDS: tuple[str, ...] = tuple(name for name in RESOLUTION_LOCUS_FIEL
 _WITHHOLDABLE_VALUES: dict[str, str] = {"status": "resolved", "rsid_status": "live"}
 
 
-def _locus_holds_more_than_cells(locus: dict[str, Any]) -> bool:
+def _locus_holds_more_than_cells(locus: _Locus) -> bool:
     """Whether a value beyond the row's own cells requires keeping the locus (RM380, RM547)."""
     # A non-live dbSNP observation needs offline replay. Enrich can date every row, so a timestamp
     # or a live observation alone would keep routine placements too. Both ride any locus we keep.
@@ -439,11 +448,11 @@ def _locus_holds_more_than_cells(locus: dict[str, Any]) -> bool:
 
 def resolution_loci(
     key: str | None,
-    resolution: dict[str, list[ResolutionRow]],
+    resolution: ResolutionTable,
     genome_build: str,
     *,
     table_read: bool = False,
-) -> list[dict[str, Any]] | None:
+) -> list[_Locus] | None:
     """The loci `resolution.csv` files under `key` on this build, in `locus_index` order, or `None`.
 
     **Why a parquet carries them.** `reverse_module` rebuilds `resolution.csv` from parquets, so a fact
@@ -485,16 +494,21 @@ def resolution_loci(
     return [{name: getattr(r, name) for name in RESOLUTION_LOCUS_FIELDS} for r in loci]
 
 
-def _as_cell(value: Any) -> Any:
+def _is_allele_list(values: list[str] | list[str | None] | list[_Locus]) -> TypeGuard[Sequence[str | None]]:
+    return all(item is None or isinstance(item, str) for item in values)
+
+
+def _as_cell(value: _Cell) -> _Scalar:
     """A carried value as `resolution.csv` spells it, so a row's cells and a locus compare on the fact: a
     list (a `weights.parquet` row's `alts`/`vrs_id`) joined with its holes kept, an empty string absent.
     A zero stays a zero (`start` may be 0)."""
     if isinstance(value, list):
+        assert _is_allele_list(value)  # cell_fact selects only alts and vrs_id among list columns
         return join_vrs_ids(value)
     return None if value == "" else value
 
 
-def cell_fact(cells: Mapping[str, Any]) -> tuple[Any, ...]:
+def cell_fact(cells: Mapping[str, _Cell]) -> _Fact:
     """What `reverse`'s cell rebuild writes for one row, over every `CELL_FACT_FIELDS` column, in order.
 
     `cells` holds the row's value for each of those columns, a `resolution_loci` locus holds them as
@@ -505,15 +519,15 @@ def cell_fact(cells: Mapping[str, Any]) -> tuple[Any, ...]:
     `locus_index` absent is 0, the ordinal reverse gives a row that names none.
     """
     return tuple(
-        (cells[name] or 0) if name == "locus_index" else _as_cell(cells[name]) for name in CELL_FACT_FIELDS
+        _as_cell(cells[name] or 0 if name == "locus_index" else cells[name]) for name in CELL_FACT_FIELDS
     )
 
 
 def withhold_reproduced_loci(
-    cells: list[list[dict[str, Any]] | None],
+    cells: list[list[_Locus] | None],
     keys: list[str | None],
-    facts: list[tuple[Any, ...] | None],
-) -> list[list[dict[str, Any]] | None]:
+    facts: list[_Fact | None],
+) -> list[list[_Locus] | None]:
     """`cells` with a key's loci nulled wherever its rows' own cells already rebuild them exactly (RM364).
 
     `facts[i]` is what `reverse`'s cell rebuild writes for row `i` (`None` where it writes nothing, a row
@@ -529,7 +543,7 @@ def withhold_reproduced_loci(
     cost (P9) for loci it keeps. A non-live rsID status keeps its locus for replay (RM547). A live
     status and a fetch date ride only when some other value keeps the locus.
     """
-    by_key: dict[str, set[tuple[Any, ...]]] = {}
+    by_key: dict[str, set[_Fact]] = {}
     for key, fact in zip(keys, facts, strict=True):
         if key is not None:
             facts_of_key = by_key.setdefault(key, set())
@@ -551,7 +565,7 @@ def withhold_reproduced_loci(
 
 def with_resolution_loci(
     table: pl.DataFrame,
-    resolution: dict[str, list[ResolutionRow]],
+    resolution: ResolutionTable,
     genome_build: str,
     *,
     table_read: bool = False,
@@ -563,7 +577,7 @@ def with_resolution_loci(
     (`withhold_reproduced_loci`): a row the fill left alone still carries what the table said about it.
     An empty `resolution` (no table, or `--no-resolve`) leaves the column null.
     """
-    keys = table["variant_key"].to_list()
+    keys: list[str | None] = table["variant_key"].to_list()
     cells = [resolution_loci(key, resolution, genome_build, table_read=table_read) for key in keys]
     # `row.get` where reverse's cell rebuild reads `row.get` too (`_resolution_record`): a kind with no
     # `rsid`, `ref` or `vrs_id` column writes those empty, and a positional row's ordinal is always 0.
@@ -590,7 +604,7 @@ def _build_studies(
     `resolution` (the overlaid injected table, keyed by `variant_key`) fills `proxy_loci` and,
     for keys absent from the variant parquets, `variant_loci`. Without a `resolution.csv` both are null.
     """
-    records: list[dict[str, Any]] = []
+    records: list[dict[str, _Cell]] = []
     for s in studies:
         lead = s.variant_key
         records.append(
@@ -670,7 +684,7 @@ def _build_studies(
                 "effect_direction": s.effect_direction,
             }
         )
-    schema = {
+    schema: _Schema = {
         "rsid": pl.Utf8,
         "chrom": pl.Utf8,
         "start": pl.UInt32,

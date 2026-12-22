@@ -21,9 +21,9 @@ of them is wrong. `vrs_spec` (RM304) is copied as the cell states it, when every
 from rows stating the same one.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Literal, Protocol, TypedDict, overload
 
 import polars as pl
 from just_dna_format.base import derive_variant_key
@@ -33,8 +33,28 @@ from just_dna_format.vrs import join_vrs_ids, split_vrs_ids
 from just_dna_compiler.resolution import names_locus
 
 
+class _Identity(TypedDict, total=False):
+    authored_ident: list[str] | None
+    rsid: str | None
+    ref: str | None
+    variant_key: str | None
+
+
+class _IdentityColumns(Protocol):
+    """Only the columns read from a wider named Polars row, including old artifacts."""
+
+    @overload
+    def get(self, key: Literal["authored_ident"], /) -> list[str] | None: ...
+    @overload
+    def get(self, key: Literal["rsid", "ref", "variant_key"], /) -> str | None: ...
+
+
 def resolution_key(
-    row: Mapping[str, Any], chrom: str, start: int, alts_cell: str | None, genome_build: str
+    row: _Identity | _IdentityColumns,
+    chrom: str | None,
+    start: int | None,
+    alts_cell: str | None,
+    genome_build: str,
 ) -> str:
     """The `resolution.csv` key a parquet row belongs to: the identity the AUTHOR wrote.
 
@@ -143,9 +163,14 @@ def with_vrs_columns(table: pl.DataFrame, ids: VrsIds, genome_build: str) -> pl.
             cells.append(None)
             specs.append(None)
             continue
-        alts = row["alts"].split(",") if row["alts"] else None
-        key = row["variant_key"] or resolution_key(row, row["chrom"], row["start"], row["alts"], genome_build)
-        found, spec = ids.lookup(key, row["chrom"], row["start"], row["ref"], alts)
+        alts_cell: str | None = row["alts"]
+        alts = alts_cell.split(",") if alts_cell else None
+        stored: str | None = row["variant_key"]
+        chrom: str | None = row["chrom"]
+        start: int | None = row["start"]
+        ref: str | None = row["ref"]
+        key = stored or resolution_key(row, chrom, start, alts_cell, genome_build)
+        found, spec = ids.lookup(key, chrom, start, ref, alts)
         cells.append(join_vrs_ids(found) if found is not None else None)
         specs.append(spec)
     return table.with_columns(
