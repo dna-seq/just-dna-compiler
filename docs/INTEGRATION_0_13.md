@@ -34,6 +34,7 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Set | New member | What it was before |
 | --- | --- | --- |
+| Reasons in `VariantImpactResult.unanswered` (RM630) | `unplaced` | 0.12.3 used `absent_from_snapshot` even when the check had no allele to look up. Handle `unplaced` separately and read the warning for the cause. The verification record carries no per-variant reasons. |
 | `PRS_SUPPLEMENT_GROUP_KINDS` | `drafted`, `stub`, `refused`, `dropped`, `note` | Only the group names were available on the result. |
 
 ### Corrected derivations

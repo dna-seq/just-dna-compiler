@@ -61,7 +61,7 @@ from just_dna_enricher.locations import (
     resolve_alphagenome_avi_reference,
 )
 from just_dna_enricher.net import could_not_ask_reason
-from just_dna_enricher.verification import ran, record_verification, skipped
+from just_dna_enricher.verification import examples, ran, record_verification, skipped
 
 # The guarded optional import (CLAUDE.md), and here it guards **most of this module**: everything
 # except `_refine` is offline, so a deployment without the [atlas] extra must still be able to read
@@ -158,9 +158,9 @@ class VariantImpactResult:
     refined: list[str] = field(default_factory=list)
     #: `(variant, reason)` for every variant with **no answer at all**, and the reasons stay apart:
     #: `not_scored` (the Atlas says there is none), `offline` (nobody asked), `unreachable` (asked,
-    #: no answer), `absent_from_snapshot` (the local artifact has no row). Four histories, four
-    #: remedies, and none of them is a zero. Until a separate reason ships, a row we could not
-    #: place also goes under `absent_from_snapshot` (RM630).
+    #: no answer), `absent_from_snapshot` (the local lookup found no score), `unplaced` (no allele
+    #: to look up, see the warning for why). Five histories, five remedies, and none is a zero.
+    #: Refinement can also name a specific failure: `no_client`, `ref_mismatch`, `refused` or `retired`.
     unanswered: list[tuple[str, str]] = field(default_factory=list)
     #: Variants whose knot spans the threshold — computed offline, before any request.
     straddling: list[str] = field(default_factory=list)
@@ -206,8 +206,8 @@ def load_module_variants(spec_dir: Path) -> list[VariantRow]:
     return rows
 
 
-def _placements(spec_dir: Path) -> dict[str, list[ResolutionRow]]:
-    """Index the module's injected placements, including corrections, on AVI's assembly."""
+def _placements(spec_dir: Path) -> tuple[bool, dict[str, list[ResolutionRow]]]:
+    """Keep table presence separate from the usable index, which can be empty after corrections."""
     try:
         table = resolve_sidecar(spec_dir, "resolution.csv")
     except SidecarCollision as exc:
@@ -220,31 +220,57 @@ def _placements(spec_dir: Path) -> dict[str, list[ResolutionRow]]:
     rows = overlaid_input_rows(spec_dir, "resolution.csv", rows, error=VariantImpactError)
     by_key: dict[str, list[ResolutionRow]] = {}
     for locus in usable_loci(rows, genome_build="GRCh38"):
+        if not locus.chrom or locus.start is None or not locus.ref or not locus.alts:
+            continue
         by_key.setdefault(key_variant(locus.variant_key), []).append(locus)
-    return by_key
+    return table is not None, by_key
 
 
-def _score_targets(spec_dir: Path, variants: list[VariantRow]) -> list[tuple[str, VariantRow]]:
+def _lookup_site(row: VariantRow) -> tuple[str, int, str, str] | None:
+    """The snapshot needs the full first-ALT site. VCF position zero is a position too."""
+    alt = (row.alts or "").split(",", 1)[0]
+    if not row.chrom or row.start is None or not row.ref or not alt:
+        return None
+    return row.chrom, row.start, row.ref, alt
+
+
+@dataclass(frozen=True)
+class _Unplaced:
+    cause: str
+
+
+def _score_targets(spec_dir: Path, variants: list[VariantRow]) -> list[tuple[str, VariantRow | _Unplaced]]:
     """Pair the authored label with each allele to score, keeping an unplaced row for the report.
 
     Two genotypes can ask about different ALTs under one rsID. Only the copies used for the
     snapshot and refinement get coordinates, so their positional labels key distinct scores
     while the attestation still counts the authored variant once.
     """
-    placements: dict[str, list[ResolutionRow]] | None = None
-    targets: list[tuple[str, VariantRow]] = []
+    placements: tuple[bool, dict[str, list[ResolutionRow]]] | None = None
+    targets: list[tuple[str, VariantRow | _Unplaced]] = []
     for row in variants:
         label = _label(row)
-        if (row.chrom is not None and row.start is not None) or not row.variant_key:
+        if _lookup_site(row) is not None:
             targets.append((label, row))
             continue
+        # VariantRow requires an rsID or chrom+start and freezes a key for either identity.
+        assert row.variant_key is not None
         if placements is None:
             placements = _placements(spec_dir)
+        injected, by_key = placements
+        loci = by_key.get(key_variant(row.variant_key), [])
+        if not loci:
+            cause = (
+                "No usable GRCh38 locus in resolution.csv"
+                if injected
+                else "No resolution.csv injected — run the resolver"
+            )
+            targets.append((label, _Unplaced(cause=cause)))
+            continue
         called = {key_allele("alts", allele) for allele in split_genotype(row.genotype)}
         placed: dict[str, VariantRow] = {}
-        for locus in placements.get(key_variant(row.variant_key), []):
-            if locus.start is None or not locus.ref or not locus.alts:
-                continue
+        for locus in loci:
+            assert locus.ref and locus.alts
             for raw in locus.alts.split(","):
                 alt = key_allele("alts", raw)
                 if alt in called:
@@ -260,7 +286,7 @@ def _score_targets(spec_dir: Path, variants: list[VariantRow]) -> list[tuple[str
         if placed:
             targets.extend((label, target) for target in placed.values())
         else:
-            targets.append((label, row))
+            targets.append((label, _Unplaced(cause="Genotype names no placed ALT")))
     return targets
 
 
@@ -351,10 +377,11 @@ def read_local_scores(reference: Path, variants: list[VariantRow]) -> dict[str, 
 
     wanted = []
     for row in variants:
-        alt = (row.alts or "").split(",")[0] if row.alts else None
-        if not (row.chrom and row.start and row.ref and alt):
+        site = _lookup_site(row)
+        if site is None:
             continue
-        wanted.append((artifact_contig(row.chrom), int(row.start), row.ref, alt, _label(row)))
+        chrom, start, ref, alt = site
+        wanted.append((artifact_contig(chrom), start, ref, alt, _label(row)))
     if not wanted:
         return {}
 
@@ -531,13 +558,18 @@ def check_variant_impact(
         )
 
     targets = _score_targets(spec_dir, variants)
-    local = read_local_scores(reference, [target for _, target in targets])
+    local = read_local_scores(reference, [t for _, t in targets if isinstance(t, VariantRow)])
     result.dataset = _dataset_of(reference)
 
     # Bound the actual requests. Two genotypes asking about the same allele need one refinement,
     # but two straddling alleles of the same rsID need both, each at its own placement.
     refinements: dict[tuple[str, str], VariantRow] = {}
+    unplaced: dict[str, list[str]] = {}
     for label, target in targets:
+        if isinstance(target, _Unplaced):
+            result.unanswered.append((label, "unplaced"))
+            unplaced.setdefault(target.cause, []).append(label)
+            continue
         position = _label(target)
         score = local.get(position)
         if score is not None:
@@ -548,6 +580,13 @@ def check_variant_impact(
             # Absent from the snapshot is its own reason and not "not scored": the artifact may
             # simply not cover this position, and only the Atlas can tell the two apart.
             result.unanswered.append((label, "absent_from_snapshot"))
+
+    if unplaced:
+        total = sum(map(len, unplaced.values()))
+        groups = ". ".join(
+            f"{cause} ({len(labels)}): {examples(labels)}" for cause, labels in unplaced.items()
+        )
+        result.warnings.append(f"Unplaced rows ({total}). {groups}")
 
     if threshold is None:
         return _attest(

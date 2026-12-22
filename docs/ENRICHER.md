@@ -8822,18 +8822,33 @@ get two names, or one source's outage writes a skip against the other's
 `--threshold` there is no question the local snapshot cannot answer, so the live leg is the exception
 rather than the path. Raises `VariantImpactError` only, never an `*Unavailable` — see *Exception contract*.
 
-The check uses the chromosome, position, REF and first ALT authored in `variants.csv`. For an
-rsID-only row it looks up the variant key in the module's `resolution.csv`, with corrections from
+The check uses the chromosome, position, REF and first ALT authored in `variants.csv`. If any
+is missing, including on an rsID-only row, it looks up the variant key in `resolution.csv`, with corrections from
 `overrides.csv` applied (RM630). It fetches no placements. Across the key's GRCh38 loci it checks
 each ALT named by the genotype. For example, HFE's `rs1256311452` has ALTs `G,T` and genotype
 `T/T`, so the check asks about `T`. Threshold refinement uses the same position and allele.
 
-The verification record counts distinct labels. Two genotypes of one rsID count once, even when
-they need different scores. Two positional rows with different first ALTs count separately.
-`absent_from_snapshot` covers both a lookup that found no score and a row the check could not
-place. A threshold that needs refinement can leave a scored variant in `unanswered` too. For
-example, `offline` means the run made no request, `unreachable` means the service did not answer
-and `not_scored` means the Atlas supplied no usable score.
+`VariantImpactResult.unanswered` pairs each label with a reason. Five common cases call for
+different responses.
+
+| Reason | What happened | What to check |
+| --- | --- | --- |
+| `unplaced` (0.13) | The check had no complete authored site and could place no ALT named by the genotype. It could not ask the snapshot. | Read the placement warning below. |
+| `absent_from_snapshot` | The check looked up an allele and found no local score. | Check the snapshot's coverage of that allele. |
+| `offline` | The threshold needed refinement and the run made no request. | Run online if the interval is insufficient. |
+| `unreachable` | The Atlas did not answer. | Retry later. |
+| `not_scored` | The Atlas supplied no usable score. | Leave the score unknown. A zero is a measured score. |
+
+One warning per run groups unplaced rows by cause, with a row count and a few labels for each.
+If no `resolution.csv` was injected, run the resolver. If the table has no usable GRCh38 locus
+for the key, check its placements and overrides. If the genotype names no placed ALT, compare
+its alleles with the placement. A reference homozygote can give this result.
+
+Threshold refinement can leave a locally scored variant in `unanswered` too. Specific Atlas
+failures also retain their own reasons (`no_client`, `ref_mismatch`, `refused` and `retired`).
+`subjects` counts distinct labels across decided and unanswered rows, including unplaced rows.
+Two genotypes of one rsID count once. Two positional rows with different first ALTs count
+separately. The verification record for a completed check carries that count.
 
 ### `alphagenome expression` — the axis the AVI artifact threw away (RM194 + RM200)
 

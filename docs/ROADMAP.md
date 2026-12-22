@@ -4753,7 +4753,13 @@ key's loci. HFE's `rs1256311452` names `T/T` at a `G,T` placement, so taking the
 score the wrong allele. Authored coordinates keep their first ALT. HFE counts as 12 variants.
 Part 2 (`unplaced`) stays open for 0.13. Until then a row nothing places stays `absent_from_snapshot`.
 
-**Residuals** none
+**Built (2026-12-22, on the `0.13` branch).** Part 2 adds `unplaced` to the check's unanswered
+reasons. An incomplete authored site can use a placement. If no lookup is possible, one warning
+groups the rows by missing table, missing usable GRCh38 locus or genotype naming no placed ALT.
+A row with neither an rsID nor a position fails validation before this check. A snapshot miss
+still needs a lookup. Subject counting and the verification format stay unchanged.
+
+**Residuals** none (the build's one, a stale "four histories" comment in `cli/alphagenome_commands.py`, was fixed by the lead in the same merge).
 
 ## RM631 — gnomAD now answers a multi-allelic rsID with a pathless "Multiple variants found", so `resolve_rsids` raises and the whole batch is lost instead of rerouted
 
