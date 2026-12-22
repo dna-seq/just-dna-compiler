@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 12:15 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 11:41 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -43,7 +43,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     the cut's floors `>=0.13.0` clear it. Its first acceptance also found `draft_rows` missing from SCHEMAS.md's module map (fixed, 39642d08
     on `build/rm560r1`).
   - **Acceptance queue:** RM560r1 (0.13 merged in at a71ea400, orchestration.py conflict kept both sides; first acceptance red on
-    the two tests above, second started 12:05 UTC with the known red) -> RM562r23 (4cd86db1) -> RM639 -> RM544p1 last. Before each:
+    the two tests above, second started 11:33 UTC with the known red) -> RM562r23 (4cd86db1) -> RM639 -> RM544p1 last. Before each:
     `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
     each conflicted doc, `git add` them (keep-both leaves them unmerged in the index), a blank line before each `- **`
     item of INTEGRATION_0_13's Built list; `sh .claude/codex-build.sh accept NAME` (the script is not executable here:
