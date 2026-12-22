@@ -4765,6 +4765,26 @@ plus a code later is two.
 2. **Reword now as a patch, code later.** Refused as the default: it ships no new information for any reader but
    forces the reporter's constant to change twice.
 
+## RM635 — `haplotype_site_without_ref` counts the haplotypes that omit a site over rows validation already rejected
+
+**Severity** low · **Status** open — **a minor, proposed** (RM593's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM593
+
+RM593's warning names, per gene and reason, up to three sites whose `ref` the positional fill left empty, each with
+how many distinct haplotypes of the gene omit it. That count is taken over every authored `haplotypes.csv` row,
+including a row validation refused. A refused row has no standing in the artifact, so a count that includes it
+says the gene is less complete than what ships. Withhold such rows from the count (or name them apart), and test it
+with a module where one haplotype row fails validation.
+
+## RM636 — a haplotype site with no `ref` is silent when resolution was absent, disabled or skipped for another build
+
+**Severity** low · **Status** open — **a minor, proposed** (RM593's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM593, `@unreachable-not-absent`
+
+RM593 warns `haplotype_site_without_ref` from the reasons the positional fill records. When no fill ran (no
+`resolution.csv` injected, `--no-resolve`, or a module on a build the resolution table does not cover), no reason is
+recorded and a haplotype site with an empty `ref` says nothing. An unread resolution table and a fill that ran and
+left `ref` empty are different states (nobody-asked is a third state beside asked-and-absent): record the first as
+its own reason so the site is still named, and test the three ways the fill can be skipped.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
