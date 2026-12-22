@@ -7499,8 +7499,9 @@ whose body catches an ancestor of a type its decorator retries. It walks the pac
 client roster on purpose: both offenders sat in `test_client_exception_contract.py`'s `exempt` set, and
 a guard that iterates a roster inherits the roster's exemptions.
 
-**`alphagenome check` raises `VariantImpactError` / `VariantImpactUnavailable`** (RM193), the pass
-half of the pair above — a consumer calls the pass, so this is the type to write in an `except`.
+**`alphagenome check` raises `VariantImpactError` only** (RM193), the pass half of the pair above — a
+consumer calls the pass, so this is the type to write in an `except`. There is deliberately no
+`VariantImpactUnavailable`: the pass has no run it cannot complete.
 Note that a *transport* failure inside it is neither: the pass records the variant as
 `unreachable` and produces no finding, because a service that did not answer has said nothing about
 the caller's data.
@@ -8733,7 +8734,7 @@ Attests as **`variant_impact_agreement`**, its own member rather than a second w
 get two names, or one source's outage writes a skip against the other's
 (`@one-registrys-outage-may-not-speak-for-another`). Reports, never repairs. Mostly offline: without
 `--threshold` there is no question the local snapshot cannot answer, so the live leg is the exception
-rather than the path. Raises `VariantImpactError` / `VariantImpactUnavailable` — see *Exception contract*.
+rather than the path. Raises `VariantImpactError` only, never an `*Unavailable` — see *Exception contract*.
 
 ### `alphagenome expression` — the axis the AVI artifact threw away (RM194 + RM200)
 
