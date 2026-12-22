@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 10:39 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 10:55 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -52,8 +52,15 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     queue it right after RM560r1). The lead kept the snapshot's emitted (karyotype) order, which Codex had replaced
     with `ORDER BY ALL` over a string `chrom`, and made `partial_signature` public (Codex imported the private name
     across tiers again). Residuals none. Targeted tests 476 passed.
-  - **Next build:** RM544 (typing, last; RM638 rides with it), started once the acceptance queue has landed, so
-    its typing pass sees every other item.
+  - **RM544 split in three slices, one package each** (the entry allows it): p1 compiler, p2 format, p3 enricher (RM638
+    rides with p3). **p1 started early, 10:55 UTC**, beside the queue, since no queued build touches `compiler/src` but
+    RM562r23's `draft.py`: Codex builds p1 with `draft.py` excluded, and the lead types `draft.py`'s 18 errors after
+    RM562r23 lands; **p1's acceptance goes last**, after merging 0.13 in. Setup committed on `build/rm544p1` (2930ebf9):
+    `[tool.mypy]` strict + pydantic plugin + `disallow_any_explicit`, `files` = the packages in scope (grows per slice),
+    `py.typed` in all three (in each wheel), types-PyYAML, CI step `uv run mypy`; key gate still 0.
+    `disallow_any_expr` off: 2,381 errors on the compiler vs 303 (polars/yaml `Any` upstream), recorded in the config.
+    Codex log: `rm544p1-out/` in the clone root (a relative OUT; ignored by `*.log`; remove it after the build ends).
+    p2/p3 start after the queue lands.
 - **D25:** 0.13 runs the consumers' preview, so `INTEGRATION_0_13.md` is due when the last item of its row merges; fill
   each item's section as it lands (the planned list shrinks item by item).
 - **A FASTA-gated test wants the NCBI FASTA** (`/data/just-dna-cache/grch38_reference/GCF_000001405.40_GRCh38.p14_genomic.fna`):
