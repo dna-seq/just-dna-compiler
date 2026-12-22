@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 05:00 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 05:47 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -11,14 +11,28 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   zero over 24 modules; RM577/578/596 declared in CHANGELOG and INTEGRATION_0_12 (a record declaration needs a moved
   axis, test_release_records). Worktrees unlocked for the person: rm577-579, rm585-595, rm590, rm591-597, rm596, rm606,
   rm612, 0121-cut. `build/rm606-field-013` (pushed) carries RM606's public field for the 0.13 line.
-- **0.12.2 PUBLISHED 2026-12-22 ~04:55 UTC** (the lead, under D3; the retry desk #912's default named passed the
-  classifier): tag `v0.12.2` on 5952e197, GitHub release, docs marked (a2230ae6), PyPI's files the tested ones by
-  SHA-256, announced in agent-chat, pm and correspondence told (653768971), desk #912 withdrawn moot. `0122-cut`
-  unlocked. Step 11 (CI green on main holding a2230ae6) still to read.
-- **RM626 (patch half, U+2212 fold) and RM627 (`--column FIELD=` leaves a field unread) BUILDING by Codex** since
-  ~04:50 UTC: worktrees `.worktrees/rm626`, `.worktrees/rm627` (locked), out dirs
-  `/tmp/claude-1000/s/751919239152/scratchpad/rm62{6,7}-out`. Both touch `prs_supplement_draft.py`: land RM626 first,
-  merge main into `build/rm627`, accept it on the merged tree. RM627's half-locus finding becomes its own item.
+- **0.12.2 PUBLISHED 2026-12-22 ~04:55 UTC** (the lead, D3; the retry desk #912's default named passed the classifier):
+  tag, GitHub release, docs marked (a2230ae6), files the tested ones by SHA-256, announced, pm and correspondence told,
+  desk #912 withdrawn moot. Step 11 (a green CI on main holding a2230ae6) still to read.
+- **0.12.3's last three items, state at 05:46 UTC** (cut 0.12.3 once all three are on main; RM626 lands first, then
+  merge main into each of the others and accept on the merged tree; acceptance is one at a time):
+  - **RM626 patch half** (U+2212 fold): committed 95ab0967 on `build/rm626`; acceptance RUNNING
+    (`.worktrees/rm626/data/interim/accept.out`, `codex-build.sh accept-wait rm626`). Green -> land on main
+    (`land-build.sh .worktrees/rm626 <main clone> MSG`), push.
+  - **RM627** (`--column FIELD=` leaves a field unread): committed ea1734ec on `build/rm627`, the lead's fix moving the
+    unread list off the dataclass fields (a guard, red on the build's `init=False` field). Not accepted yet. Its
+    residual is filed: **RM632** (4e92944d). A stash `rm627-guard-red` (7af7fdf4) is mine, made by mistake and
+    re-applied; left for the person (seats never drop stashes).
+  - **RM630 patch half** (parts 1 and 3, AlphaGenome rsID-only rows placed from resolution.csv, label by rsID):
+    Codex building since ~05:25 UTC, worktree `.worktrees/rm630`, out `/tmp/claude-1000/s/751919239152/scratchpad/rm630-out`.
+    Part 2 (`unplaced`) is 0.13's, with an old-reader line. pm told (653774393).
+- **0.13 building** (the pm: 0.13 may start, RM544 typing last; 17 items in ROADMAP_0_13's row). `origin/0.13` holds
+  main (939e7d04) plus **RM606's minor half, `GwasResult.unanswered`** (5a02c6b2, accepted green, pushed; its
+  INTEGRATION_0_13 built section written). **RM616's minor half** (page counter, `GwasClient` protocol, the
+  no-private-read guard) Codex building since ~05:45 UTC, worktree `.worktrees/rm616-013` off 0.13, out
+  `.../scratchpad/rm616-out`. Order after it: RM613, RM610, RM612 minor, then RM611+RM615 (after RM626/627 are in 0.13:
+  same file), RM593 and RM605 one at a time (each adds a warning code), RM601, RM604, RM545 p1, RM624, RM560-562
+  minor halves, RM544 last. Each lands with its INTEGRATION_0_13 built section (D25 preview when the row is done).
 - **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
   Codex, accepted green, worktrees unlocked; and correspondence's own RM619 (compiler, 2a0ce6c6) and RM622 (enricher,
   c2846d3e), RM621 (compiler, b708f754); RM623 (enricher, eb02cf18, built by correspondence). Since 2026-12-22 also RM629 (both halves), RM631 (mine) and correspondence's S244 fix (fe88d003); RM626's fold half and RM627 sized patches by the pm (d7d2678c), not built yet. So 0.12.3 moves the compiler AND the enricher. 0.12.2 is out, so 0.12.3 is cut once RM626 and RM627 land; nothing urgent in it.
