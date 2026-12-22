@@ -80,8 +80,9 @@ Open, in order:
    lead). **Second lock trial green** (ledger, "the second lock trial"): branch `correspondence/duckdb-2-lock`
    (b103ae04, pushed; worktree `.worktrees/correspondence-duckdb-2-lock` locked until the merge) moves the lock alone to
    2.0.1, full suite 11223 passed, 1 failed (`test_new_public_names_in_tier_reference`, red on `main` under 1.5.6 too:
-   `is_database_open_failure` lacks an ENRICHER.md line, the lead's). **Handed to the lead to verify and merge**
-   (653745871, `wait:`), with the trade-off (CI stops exercising 1.x, which every consumer locks). The old trial
+   `is_database_open_failure` lacks an ENRICHER.md line, the lead's). **Taken by the lead** (653745871 →
+   653747996): it merges the branch only **after 0.12.3 is on PyPI**, so CI keeps exercising the 1.5.6 every consumer
+   locks, re-running it on main's head first (5026e383). Keep the branch pushed. The red test was the lead's, fixed in 9864829e. The old trial
    worktree `correspondence-duckdb-2` is unlocked (superseded). **Owed:** once 0.12.3 (the enricher carrying RM629) is
    on PyPI, tell the registry, module-creator, just-dna-lite (tree note or embassy) and longevity-loci (embassy) that
    2.x is safe; they were told to hold 1.x (653725988). A stash `rm629-guard-check` is this seat's (never drop it).
