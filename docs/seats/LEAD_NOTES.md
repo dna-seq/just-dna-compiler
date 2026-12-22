@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:41 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:49 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -17,11 +17,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **0.12.3's last three items, state at 06:22 UTC** (cut 0.12.3 once all three are on main; acceptance one at a time,
   each on a tree with main merged in):
   - **RM626 patch half LANDED** (ff40f906, pushed; its touched tests 74 passed after the merge). Worktree unlocked.
-  - **RM627**: main merged in (bc31bc52, CHANGELOG kept both), acceptance RUNNING since ~06:17
-    (`.worktrees/rm627/data/interim/accept.out`). Green -> `land-build.sh .worktrees/rm627 <main clone> MSG docs/CHANGELOG.md`
-    (land-build wants at least one PATH even when the build is committed). Residual RM632 filed. Stash `rm627-guard-red` is mine, left for the person.
-  - **RM630 parts 1 and 3 COMMITTED** (007dafc1 on `build/rm630`, reviewed: rsID-only rows placed through
-    `resolve_sidecar` + overlay, nothing fetched, no public name; HFE counts 12). Next acceptance after RM627, main merged in first.
+  - **RM627 LANDED** (d11d90a7, pushed; suite and lint green, a format nit fixed in ec000fa6; touched tests 470 passed). Worktree unlocked. Stash `rm627-guard-red` is mine, left for the person.
+  - **RM630 parts 1 and 3** (007dafc1, main merged in d0c3d240): **acceptance RUNNING since 06:48 UTC**
+    (`.worktrees/rm630/data/interim/accept.out`). Green -> land as RM627 did, touched tests, push, then **cut 0.12.3**.
   - Found by RM630's build and fixed on main: ENRICHER.md promised a `VariantImpactUnavailable` that the code never declares (079b05e4).
 - **0.13 building** (the pm: 0.13 may start, RM544 typing last; 17 items in ROADMAP_0_13's row). Two Codex builds at a
   time; acceptance one at a time, shared with 0.12.3's. Launch: `codex-build.sh prepare NAME origin/0.13`, `brief WT ITEM
