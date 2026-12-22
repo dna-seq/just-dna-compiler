@@ -3663,7 +3663,7 @@ in authored order. On disagreement the column stays null and the shared pre-flig
 unmatched studies raise no such warning. COMPILER.md gives the full query. No primary-study selector,
 authored field or manifest count was added. The release cut owns the derivation record.
 
-**Residuals** to file: report disagreements first exposed by the deprecated `ensembl_cache` fill after pre-flight. RM604 already tracks the placement lost on reverse when only a study lead carries it, which can also lose this warning.
+**Residuals** RM639 (report disagreements first exposed by the deprecated `ensembl_cache` fill after pre-flight). RM604 already tracks the placement lost on reverse when only a study lead carries it, which can also lose this warning.
 
 ## RM606 — the `gwas` pass fails a whole run when one 500-row page outlasts its 30 s timeout, and writes nothing for the subjects it already fetched
 
