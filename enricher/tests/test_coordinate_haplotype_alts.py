@@ -1,21 +1,22 @@
 """RM601, S222. The two spellings are CYP2C9 g.94942213_94942222del on GRCh38."""
 
 import csv
-import os
+import json
 from pathlib import Path
 
 import polars as pl
 import pytest
+from ga4gh.vrs.dataproxy import _DataProxy
 from just_dna_compiler.compiler import compile_module, reverse_module
 from just_dna_compiler.compiler.allele_checks import _resolved_allele_verdict
 from just_dna_enricher.enrich import enrich
-from just_dna_enricher.sequences import SequenceProxy, _grch38_window
+from just_dna_enricher.sequences import SequenceProxy, _grch38_window, contig_length
 from just_dna_enricher.verification import DETAIL_LIMIT
 from just_dna_enricher.vrs import VrsMinter
 from just_dna_format import verification
 from just_dna_format.findings import CodedWarning
 from just_dna_format.resolution import ResolutionRow
-from just_dna_format.vrs import split_vrs_ids
+from just_dna_format.vrs import refget_accession, split_vrs_ids
 
 _CPIC = (94942212, "AAGAAATGGAA", "A")
 _LEFT = (94942205, "CAATGGAAAGA", "C")
@@ -27,12 +28,54 @@ def _cheap_proof(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(verification, "VERIFICATION_DIFFICULTY_BITS", 8)
 
 
+_ROOT = Path(__file__).resolve().parents[2]
+_WINDOW = json.loads((_ROOT / "assets" / "grch38_rm601_cyp2c9_window.json").read_text(encoding="utf-8"))
+_FIRST, _BASES = _WINDOW["windows"][0]["start"], _WINDOW["windows"][0]["bases"]
+_ACCESSION = refget_accession("10")
+
+
+class _RecordedBases(_DataProxy):
+    """A `ga4gh.vrs` data proxy holding only the recorded chr10 window; any read outside it raises."""
+
+    def get_sequence(self, identifier: str, start: int | None = None, end: int | None = None) -> str:
+        lo, hi = int(start or 0) - (_FIRST - 1), int(end or 0) - (_FIRST - 1)
+        if identifier != f"ga4gh:{_ACCESSION}" or lo < 0 or hi > len(_BASES) or hi < lo:
+            raise ValueError(f"{identifier}:[{start},{end}) is outside the recorded window")
+        return _BASES[lo:hi]
+
+    def get_metadata(self, identifier: str) -> dict[str, object]:
+        if identifier != f"ga4gh:{_ACCESSION}":
+            raise KeyError(identifier)
+        return {"length": contig_length("10"), "aliases": [identifier], "alphabet": "ACGT"}
+
+
+class _RecordedSequences(SequenceProxy):
+    """The run's own proxy class, reading the recorded GRCh38 window as a local FASTA would, so an offline run reads it."""
+
+    @property
+    def local_fasta(self) -> bool:
+        return True
+
+    def proxy(self) -> _DataProxy:
+        return _RecordedBases()
+
+    def subsequence(self, accession: str, start: int, end: int) -> str | None:
+        lo, hi = start - (_FIRST - 1), end - (_FIRST - 1)
+        if accession != _ACCESSION or lo < 0 or hi > len(_BASES) or hi < lo:
+            return None
+        return _BASES[lo:hi]
+
+
 @pytest.fixture
 def grch38() -> SequenceProxy:
-    path = Path(os.environ.get("JUST_DNA_TEST_FASTA", ""))
-    if not path.is_file():
-        pytest.skip("set JUST_DNA_TEST_FASTA to the indexed GRCh38 FASTA")
-    return SequenceProxy(uri="fasta+" + path.resolve().as_uri(), offline=True)
+    """GRCh38 around S222's deletion, recorded from a refget-verified FASTA, so the round trip runs everywhere."""
+    return _RecordedSequences(offline=True)
+
+
+def test_the_recorded_window_holds_both_spellings(grch38: SequenceProxy) -> None:
+    read = _grch38_window(grch38.subsequence)
+    for start, ref, _ in (_CPIC, _LEFT):
+        assert read("10", start, start + len(ref) - 1) == ref
 
 
 def _spec(root: Path, rows: str) -> Path:
@@ -76,6 +119,8 @@ def test_cyp2c9_round_trip(
         [warning] = _findings(caplog)
         bases = _grch38_window(grch38.subsequence)("10", start, start + 10)
         assert bases and f"10:{start} {alt} {bases}>{bases[0]}" in warning
+        if start == _CPIC[0]:
+            assert bases == _CPIC[1], "at CPIC's anchor the reference spells CPIC's own deletion"
         assert "the reference spells" in warning
         assert row.vrs_id is None and row.left_aligned is None
     else:
