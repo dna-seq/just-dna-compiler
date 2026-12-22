@@ -63,6 +63,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Protocol, runtime_checkable
 
 import httpx
 from just_dna_compiler.compiler import load_csv_rows, load_spec_variants
@@ -196,9 +197,9 @@ class GwasResult:
     rows: list[GwasEffectRow] = field(default_factory=list)
     covered: list[str] = field(default_factory=list)
     missing: list[str] = field(default_factory=list)
-    #: Uncached study follows plus every association-page attempt for GwasCatalogClient. For a
-    #: stand-in, add returned pages and reported size refusals instead. A timeout returns no pages,
-    #: so the pass cannot count the attempts behind it (RM616).
+    #: Uncached study follows plus every association-page attempt reported by `page_requests`.
+    #: For a stand-in without that counter, add returned pages and reported size refusals instead.
+    #: A timeout returns no pages, so the pass cannot count the attempts behind it (RM616).
     requests_made: int = 0
     requests_saved: int = 0
     p_value_underflows: int = 0
@@ -241,6 +242,43 @@ class _LinkCache:
         return payload
 
 
+class GwasClient(Protocol):
+    """What `enrich_gwas` needs from a client. A cumulative `page_requests` counter is optional."""
+
+    def release(self) -> str | None:
+        """Return the Catalog release, or None when unknown."""
+        ...
+
+    def association_pages(self, rsid: str) -> list[list[dict[str, object]]]:
+        """Return one list per page, including an empty page for a known empty answer."""
+        ...
+
+    def follow(self, url: str) -> dict[str, object]:
+        """Read a linked resource, returning an empty mapping for an absent record."""
+        ...
+
+    def study_ancestries_url(self, accession: str) -> str:
+        """Build the ancestry link for a study."""
+        ...
+
+    @property
+    def size_refusals(self) -> int:
+        """Count first requests retried without a page size."""
+        ...
+
+    def close(self) -> None:
+        """Release the transport. The pass closes only clients it creates."""
+        ...
+
+
+@runtime_checkable
+class _PageCounter(Protocol):
+    """Optional so clients written before 0.13 still satisfy GwasClient."""
+
+    @property
+    def page_requests(self) -> int: ...
+
+
 @dataclass
 class GwasCatalogClient:
     """Thin REST client for the Catalog, paced and retried.
@@ -259,6 +297,11 @@ class GwasCatalogClient:
     size_refusals: int = 0
     _client: httpx.Client | None = None
     _page_requests: int = field(default=0, init=False)
+
+    @property
+    def page_requests(self) -> int:
+        """Cumulative association-page attempts, including retries and incomplete answers."""
+        return self._page_requests
 
     def _http(self) -> httpx.Client:
         if self._client is None:
@@ -415,12 +458,6 @@ class GwasCatalogClient:
         except GwasNotFound:
             logger.warning("GWAS Catalog has no record at %s; that association keeps a null ancestry", url)
             return {}
-
-
-# The class as defined, bound once: `_page_request_count` asks `isinstance` against this, never against the module
-# attribute, because a caller that replaces `gwas.GwasCatalogClient` with a factory (a test, or a consumer wrapping
-# construction) would otherwise turn the check into a TypeError (RM616).
-_OWN_CLIENT = GwasCatalogClient
 
 
 def _parse_risk_allele(name: str | None) -> tuple[str | None, str | None]:
@@ -707,10 +744,12 @@ def _module_subjects(spec_dir: Path) -> list[tuple[str, str]]:
     return sorted(seen.items())
 
 
-def _page_request_count(catalog: object, *, returned: int = 0, size_refusals: int = 0) -> int:
-    """Only our client measures attempts. A stand-in exposes the answers since the run began."""
-    if isinstance(catalog, _OWN_CLIENT):
-        return catalog._page_requests
+def _page_request_count(catalog: GwasClient, *, returned: int = 0, size_refusals: int = 0) -> int:
+    """Use attempts when available, otherwise the answers and refusals since the run began."""
+    # Check the capability, even on a stand-in. Checking against GwasCatalogClient itself would
+    # raise TypeError when a test or consumer replaces the constructor with a factory (RM616).
+    if isinstance(catalog, _PageCounter):
+        return catalog.page_requests
     return returned + size_refusals
 
 
@@ -720,7 +759,7 @@ def enrich_gwas(
     mode: str = "best_effort",
     offline: bool = False,
     write: bool = True,
-    client: GwasCatalogClient | None = None,
+    client: GwasClient | None = None,
     dataset: str | None = None,
     declared_use: str = "unstated",
     study_facts: bool = True,

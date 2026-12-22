@@ -36,6 +36,7 @@ import math
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Protocol, runtime_checkable
 
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_format.base import derive_variant_key
@@ -73,7 +74,7 @@ from just_dna_enricher.net import release_dataset, stated_release
 # anything. It is what lets the offline half of this pass, and every test injecting a stub client,
 # run on a checkout with no protobuf bindings.
 try:
-    from just_dna_enricher.atlas_client import AtlasError, AtlasUnavailable, connect
+    from just_dna_enricher.atlas_client import AtlasError, AtlasUnavailable, IntervalScore, connect
 
     ATLAS_CLIENT_AVAILABLE = True
 # `RuntimeError` beside `ImportError` for the reason `alphagenome_check`'s twin carries it (RM247):
@@ -175,6 +176,9 @@ class ExpressionResult:
     warnings: list[str] = field(default_factory=list)
     dataset: str | None = None
     skipped: bool = False
+    planned: bool = False
+    estimated_snvs: int | None = None
+    estimated_seconds: float | None = None
 
     def accounts_for_every_candidate(self) -> bool:
         """Every admitted candidate was either written or counted under a named reason."""
@@ -287,23 +291,42 @@ def _resolve_interval(
     return result.span.widened(ATTRIBUTION_HORIZON_BP)
 
 
-def _cost_note(interval: tuple[str, int, int]) -> str:
+def _cost_note(interval: tuple[str, int, int], *, estimated_snvs: int, estimated_seconds: float) -> str:
     """What this query will cost, said before it is spent rather than discovered.
 
     RM194 left the provider unbuilt partly because a gene plus flanks is ~50 minutes, and the entry
     is explicit that the provider must say so rather than let an operator find out.
     """
     _, start, end = interval
-    snvs = max(0, end - start) * SNVS_PER_BASE
-    minutes = snvs / MEASURED_SNVS_PER_SECOND / 60
+    minutes = estimated_seconds / 60
     return (
-        f"querying {end - start:,} bp ≈ {snvs:,} SNVs; at the measured {MEASURED_SNVS_PER_SECOND:,} "
+        f"querying {end - start:,} bp ≈ {estimated_snvs:,} SNVs; at the measured {MEASURED_SNVS_PER_SECOND:,} "
         f"SNVs/s that is about {minutes:.0f} minute(s). A whole gene plus its ±512 kb flanks is "
         f"around 50 minutes, which is why this pass is not a genome-wide one."
     )
 
 
-def _connect():
+type _ScorePage = tuple[IntervalScore, ...]
+
+
+class _IntervalClient(Protocol):
+    """The collected form is enough for a stand-in written before 0.13."""
+
+    def score_interval(
+        self, chrom: str, start: int, end: int, *, scorers: tuple[str, ...], gene_names: tuple[str, ...]
+    ) -> _ScorePage: ...
+
+
+@runtime_checkable
+class _IntervalPager(Protocol):
+    """Optional support for stopping between pages when the row cap is exceeded."""
+
+    def iter_interval(
+        self, chrom: str, start: int, end: int, *, scorers: tuple[str, ...], gene_names: tuple[str, ...]
+    ) -> Iterator[_ScorePage]: ...
+
+
+def _connect() -> _IntervalClient:
     """A client of our own, for a caller that injected none.
 
     The credential is read **here, where it is used** rather than as a side effect of some earlier
@@ -362,7 +385,9 @@ def _sort_key(row: ExpressionEffectRow) -> tuple:
     return (row.gene, row.chrom or "", row.start or 0, row.ref or "", row.alt or "", row.variant_key)
 
 
-def _scored_pages(client, gene: str, interval: tuple[str, int, int]) -> Iterator[tuple]:
+def _scored_pages(
+    client: _IntervalClient | None, gene: str, interval: tuple[str, int, int]
+) -> Iterator[_ScorePage]:
     """The Atlas's answer for one gene's interval a page at a time, its errors translated to this pass's own.
 
     An injected client may offer only `score_interval`, the collected form: that is one page (RM566).
@@ -372,11 +397,10 @@ def _scored_pages(client, gene: str, interval: tuple[str, int, int]) -> Iterator
     try:
         client = client or _connect()
         query = {"scorers": (SCORER,), "gene_names": (gene,)}
-        walk = getattr(client, "_interval_pages", None)
-        if walk is None:
-            yield client.score_interval(chrom, start, end, **query)
+        if isinstance(client, _IntervalPager):
+            yield from client.iter_interval(chrom, start, end, **query)
         else:
-            yield from walk(chrom, start, end, **query)
+            yield client.score_interval(chrom, start, end, **query)
     except AtlasUnavailable as exc:
         raise ExpressionUnavailable(f"the Atlas did not answer for {where}: {exc}") from exc
     except AtlasError as exc:
@@ -390,7 +414,7 @@ def enrich_expression(
     chrom: str | None = None,
     start: int | None = None,
     end: int | None = None,
-    client=None,
+    client: _IntervalClient | None = None,
     mane_cache: Path | None = None,
     min_score: float | None = None,
     max_rows: int = DEFAULT_MAX_ROWS,
@@ -398,8 +422,13 @@ def enrich_expression(
     dataset: str | None = None,
     offline: bool = False,
     write: bool = True,
+    plan_only: bool = False,
 ) -> ExpressionResult:
     """Query one gene's interval and merge the answers into `expression_effects.csv`.
+
+    With `plan_only=True`, check a writing run's inputs even offline and stop before connecting.
+    Only a plan that reaches that point sets `planned`. Both plans and queries estimate the cost
+    of the full interval as soon as it resolves. With `write=False` alone the query still runs.
 
     Merge-not-clobber on `(variant_key, gene)`: an existing row is authoritative and a re-run
     gap-fills. Delete the file to re-derive it, which costs nothing because no authored judgement
@@ -408,7 +437,7 @@ def enrich_expression(
     spec_dir = Path(spec_dir)
     result = ExpressionResult(gene=gene)
     output_path = sidecar_path(spec_dir, SIDECAR_NAME, error=ExpressionError)
-    if write:
+    if write or plan_only:
         # Fail on a placeholder or half-edited licence table now, before the fetch (S98, RM231).
         require_sources_file(spec_dir, error=ExpressionError)
 
@@ -420,7 +449,7 @@ def enrich_expression(
     # the PGx sources, and `test_pgx_licensing.py` already asserts the strict reading by name. This
     # gated `offline and client is None`, so an injected client fetched from a gated source under
     # `--offline`. `@flag-means-same`.
-    if offline:
+    if offline and not plan_only:
         note = (
             "expression pass skipped: --offline. This pass reads the Atlas API and has no snapshot "
             "to fall back on, so it is a no-op offline rather than a failure. An injected client "
@@ -458,7 +487,15 @@ def enrich_expression(
     if interval is None:
         return result
     result.interval = interval
-    logger.warning("expression pass: %s", _cost_note(interval))
+    _, start, end = interval
+    result.estimated_snvs = max(0, end - start) * SNVS_PER_BASE
+    result.estimated_seconds = result.estimated_snvs / MEASURED_SNVS_PER_SECOND
+    logger.warning(
+        "expression pass: %s",
+        _cost_note(
+            interval, estimated_snvs=result.estimated_snvs, estimated_seconds=result.estimated_seconds
+        ),
+    )
 
     # Every coordinate writer owes this (`@restamp-for-build` one layer up): AlphaGenome publishes
     # GRCh38 only, and a GRCh37 module would silently receive GRCh38 positions. Reported, never
@@ -479,6 +516,10 @@ def enrich_expression(
         # `atlas generate` and into "grpcio-tools is not installed" — a third error about a fourth
         # thing, when their fix was one `pip install`.
         raise ExpressionError(f"no Atlas client, so nothing was queried: {client_absence()}")
+    if plan_only:
+        result.planned = True
+        return result
+
     seen = {merge_key(row) for row in existing}
     out = list(existing)
 

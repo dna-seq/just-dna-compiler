@@ -12,9 +12,10 @@ from unittest.mock import patch
 
 import huggingface_hub
 import pytest
+from just_dna_enricher import caches as lane_registry
 from just_dna_enricher import download as dl
 from just_dna_enricher.caches import CACHE_LANES, LANES_BY_NAME
-from just_dna_enricher.cli import app, cache_commands
+from just_dna_enricher.cli import app
 from just_dna_enricher.locations import (
     CACHE_BASE_VAR,
     PULL_RECORD_FILENAME,
@@ -125,7 +126,7 @@ def dotenv_cache(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 def _verify_ensembl() -> tuple[Path, str]:
     # The CLI prints relative paths, so observe the directory passed to the real verifier.
-    with patch.object(cache_commands, "verify_lane", wraps=dl.verify_lane) as verify:
+    with patch.object(lane_registry, "verify_lane", wraps=dl.verify_lane) as verify:
         output = _cli("verify", "--only", "ensembl")
     return verify.call_args.args[1], output
 
@@ -152,6 +153,92 @@ def test_verify_alone_matches_verify_after_status(
     after_status = _verify_ensembl()
     assert after_status[0] == dotenv_cache
     assert alone == after_status
+
+
+def test_verify_lanes_reads_dotenv_before_status(dotenv_cache: Path) -> None:
+    (result,) = lane_registry.verify_lanes(names=["ensembl"])
+    assert result.lane is LANES_BY_NAME["ensembl"]
+    assert result.looked_in == dotenv_cache
+    payload = {p.relative_to(dotenv_cache) for p in (dotenv_cache / "data").glob("*.parquet")}
+    assert payload and {row.path: row.answer for row in result.files} == dict.fromkeys(payload, "equal")
+    assert result.files == dl.verify_lane(result.lane, dotenv_cache)
+    assert lane_registry.verify_lanes("ensembl") == [result]
+
+
+def test_verify_lanes_matches_cli_for_selected_lanes(dotenv_cache: Path, no_ambient_caches: Path) -> None:
+    damaged = min((dotenv_cache / "data").glob("*.parquet"))
+    _flip(damaged)
+    names = ["drug-labels", " ENSEMBL ", "drug_labels", " "]
+    results = lane_registry.verify_lanes(names)
+    expected = [lane for lane in CACHE_LANES if lane.name in {"ensembl", "drug_labels"}]
+    assert [result.lane for result in results] == expected
+    by_name = {result.lane.name: result for result in results}
+    assert by_name["drug_labels"].looked_in == no_ambient_caches
+    assert by_name["drug_labels"].files == ()
+    assert {row.path for row in by_name["ensembl"].files if row.answer == "differs"} == {
+        damaged.relative_to(dotenv_cache)
+    }
+
+    def summary(counts: Counter[str]) -> str:
+        return " ".join(f"{answer}={counts[answer]}" for answer in sorted(dl.VERIFY_ANSWERS))
+
+    lines = []
+    total: Counter[str] = Counter()
+    for result in results:
+        counts = Counter(row.answer for row in result.files)
+        total.update(counts)
+        absence = "" if result.files else "absent "
+        lines.append(f"{result.lane.name}: {absence}{summary(counts)}")
+        lines.extend(f"  differs {row.path}: {row.reason}" for row in result.files if row.answer == "differs")
+    lines.append(f"total: {summary(total)}")
+    args = [arg for name in names for arg in ("--only", name)]
+    assert _cli("verify", *args, exit_code=1).splitlines() == lines
+
+
+def test_verify_lanes_refuses_unknown_before_repair(dotenv_cache: Path) -> None:
+    damaged = min((dotenv_cache / "data").glob("*.parquet"))
+    before = _flip(damaged)
+    with pytest.raises(ValueError) as exc:
+        lane_registry.verify_lanes(["ensembl", "no-such-lane"], repair=True)
+    assert "unknown cache(s) ['no-such-lane']" in str(exc.value)
+    output = _cli("verify", "--repair", "--only", "ensembl", "--only", "no-such-lane", exit_code=2)
+    assert "no-such-lane" in output and "unknown cache(s)" in output
+    assert damaged.read_bytes() == before
+
+
+def test_verify_lanes_empty_selection_repairs_across_the_registry(dotenv_cache: Path) -> None:
+    damaged = min((dotenv_cache / "data").glob("*.parquet"))
+    _flip(damaged)
+    results = lane_registry.verify_lanes([], repair=True)
+    assert [result.lane for result in results] == CACHE_LANES
+    differing = {
+        (result.lane.name, row.path) for result in results for row in result.files if row.answer == "differs"
+    }
+    assert differing == {("ensembl", damaged.relative_to(dotenv_cache))}
+    assert not damaged.exists()
+
+
+def test_verify_lanes_withholds_only_an_unresolved_path(caches: Path) -> None:
+    first, second, third = CACHE_LANES[:3]
+    with (
+        patch.object(
+            lane_registry,
+            "_inspect_unnamed_lane",
+            side_effect=[
+                ValueError("lookup failed"),
+                (None, caches / second.subdir),
+                (None, caches / third.subdir),
+            ],
+        ),
+        patch.object(lane_registry, "verify_lane", side_effect=[RuntimeError("verification failed"), ()]),
+    ):
+        results = lane_registry.verify_lanes([first.name, second.name, third.name])
+    assert [r.looked_in for r in results] == [None, caches / second.subdir, caches / third.subdir]
+    assert [(row.answer, row.reason) for result in results for row in result.files] == [
+        ("cannot_say", "lookup failed"),
+        ("cannot_say", "verification failed"),
+    ]
+    assert results[-1].files == ()
 
 
 def test_manifest_verifies_only_core_and_pulled_groups_and_repairs_offline(

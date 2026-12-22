@@ -2170,4 +2170,23 @@ RELEASE_RECORDS: dict[str, ReleaseRecord] = {
             "reaches the corpus. RM585, RM591, RM592, RM595, RM597, RM606 and RM612 are enricher-only."
         ),
     ),
+    # Measured at the 0.12.3 cut (2026-12-22). No compiler 0.12.2 exists (0.12.2 moved the enricher alone), so
+    # `previous` is 0.12.1, the newest published compiler, and BEFORE was compiled by it from this tree's
+    # `reference_examples/`, pinned to the lock's third-party versions.
+    "0.12.3": ReleaseRecord(
+        version="0.12.3",
+        previous="0.12.1",
+        # A measured zero. RM621 narrows `conclusion_names_other_genotype` on rows the corpus does not hold, and
+        # RM619 changes what `scaffold` writes, which no compile reads.
+        axes=dict.fromkeys(VALID_RELEASE_OUTPUT_AXES, False),
+        manifest_fields=[],
+        declared=[],
+        evidence=(
+            "24 reference module(s) compiled under 0.12.1 and 0.12.3 from one spec root, so the compiler is the "
+            "only variable; modules moved per axis: content_signature 0/24, manifest_fields 0/24, parquet_bytes "
+            "0/24, parquet_schema 0/24, warnings 0/24. RM621's narrowed `conclusion_names_other_genotype` fires "
+            "the same findings over the corpus, and RM619 changes only what `scaffold` writes. RM617, RM618, "
+            "RM622, RM623, RM626, RM627, RM629, RM630, RM631 and S244 are enricher-only."
+        ),
+    ),
 }
