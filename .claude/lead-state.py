@@ -3,6 +3,7 @@
 
     python3 .claude/lead-state.py stamp [NOTES]
     python3 .claude/lead-state.py handoff [NOTES]
+    python3 .claude/lead-state.py status RMn [RMn ...]
 
 `stamp` rewrites the notes' `Last rewritten YYYY-MM-DD HH:MM UTC` to the clock's UTC time, the one line a rewrite
 used to stamp by hand (and once stamped from a local clock). `handoff` prints a markdown skeleton for `hand.sh`: what
@@ -11,6 +12,12 @@ flight` as a line to confirm or strike. Live state is every locked worktree unde
 ones with uncommitted files are named on one line): its branch, the commits not on `origin`, the uncommitted paths, the last line of a Codex build's
 log and of an acceptance; then the stash entries. NOTES defaults to `docs/seats/LEAD_NOTES.md`. It writes nothing but
 the stamp. Exit 0; 2 when the notes or their stamp line are missing.
+
+`status` answers, per item, where it stands in git (desk #911, retro item 4): its index row's state and the page its
+link points at (`ROADMAP.md` open, `ROADMAP_HISTORY.md` shipped), the scope files in `docs/` that name it, each
+`build/rm<N>...` branch local or on `origin` with the trunks (`main`, the open minor branches) it is merged into and the
+first `v` tag that carries its tip, and the newest commit on each trunk whose subject names it, a seat's notes commit
+excepted, with its tag. It reads `origin/*` as last fetched, so fetch first. Exit 0; 2 on an argument that is no `RMn`.
 """
 
 from __future__ import annotations
@@ -111,7 +118,95 @@ def handoff(notes: Path, root: Path, now: datetime) -> str:
     return "\n".join(out) + "\n"
 
 
+ITEM = re.compile(r"RM(\d+)")
+#: A seat's own notes commit names items it only reports on: never the commit that carries one.
+NOTES_SUBJECT = re.compile(r"^\w+ notes\b")
+
+
+def trunks(root: Path) -> list[str]:
+    """`origin/main` and every open minor branch on `origin` (`origin/0.13`), as last fetched.
+
+    A minor branch is open while `main` does not hold its tip: a cut merges it into `main`, and the branch stays on
+    `origin` after that as a closed record.
+    """
+    remote = git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin/", cwd=root).splitlines()
+    if "origin/main" not in remote:
+        return []
+    minors = [r for r in remote if re.fullmatch(r"origin/\d+\.\d+", r)]
+    minors.sort(key=lambda r: tuple(int(n) for n in r.removeprefix("origin/").split(".")))
+    return ["origin/main", *(r for r in minors if not is_ancestor(r, "origin/main", root))]
+
+
+def is_ancestor(commit: str, of: str, root: Path) -> bool:
+    """Whether `commit` is in the history of `of`."""
+    done = subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", commit, of], check=False)
+    return done.returncode == 0
+
+
+def first_tag(commit: str, root: Path) -> str:
+    """The oldest `v` tag whose history holds `commit`, or `untagged`."""
+    tags = git("tag", "--contains", commit, "--sort=creatordate", "--list", "v*", cwd=root).splitlines()
+    return tags[0] if tags else "untagged"
+
+
+def index_row(number: int, root: Path) -> str:
+    """The item's state in its `RM_TOC_*` page and the roadmap page it links to, or `no index row`."""
+    row = re.compile(rf"^- \S+ \*\*\[RM{number}\]\((\w+)\.md#[^)]*\)\*\* — \*\*([^*]+)\*\*")
+    for page in sorted((root / "docs").glob("RM_TOC_*.md")):
+        for line in page.read_text().splitlines():
+            if (found := row.match(line)) is not None:
+                return f"{found.group(2).strip()} ({found.group(1)}.md)"
+    return "no index row"
+
+
+def status(number: int, root: Path) -> str:
+    """The item's lines: its index row, its scope files, its build branches, its newest commits on each trunk."""
+    name = f"RM{number}"
+    word = re.compile(rf"\b{name}\b")
+    out = [f"## {name}: {index_row(number, root)}"]
+    scopes = sorted(
+        p.name
+        for p in (root / "docs").glob("ROADMAP_*.md")
+        if p.name != "ROADMAP_HISTORY.md" and word.search(p.read_text())
+    )
+    out.append(f"- scope: {', '.join(scopes) if scopes else 'no scope file names it'}")
+    on_trunks = trunks(root)
+    branch = re.compile(rf"^(origin/)?build/rm{number}(\D.*)?$")
+    refs = git(
+        "for-each-ref",
+        "--format=%(refname:short)",
+        "refs/heads/build/",
+        "refs/remotes/origin/build/",
+        cwd=root,
+    )
+    branches = [r for r in refs.splitlines() if branch.match(r)]
+    for ref in branches:
+        merged = [t.removeprefix("origin/") for t in on_trunks if is_ancestor(ref, t, root)]
+        where = f"merged into {', '.join(merged)}" if merged else "merged nowhere"
+        out.append(f"- branch `{ref}`: {where}, {first_tag(ref, root)}")
+    if not branches:
+        out.append("- branch: none")
+    for trunk in on_trunks:
+        log = git("log", trunk, "--format=%h %s", f"--grep={name}", cwd=root).splitlines()
+        hits = [line for line in log if word.search(line) and not NOTES_SUBJECT.match(line.partition(" ")[2])]
+        if hits:
+            sha, _, subject = hits[0].partition(" ")
+            out.append(
+                f"- {trunk.removeprefix('origin/')}: {len(hits)} commit(s), newest {sha} {first_tag(sha, root)}: {subject}"
+            )
+        else:
+            out.append(f"- {trunk.removeprefix('origin/')}: no commit names it")
+    return "\n".join(out) + "\n"
+
+
 def main(argv: list[str]) -> int:
+    if argv and argv[0] == "status":
+        numbers = [ITEM.fullmatch(a) for a in argv[1:]]
+        if not numbers or None in numbers:
+            sys.stderr.write(__doc__ or "")
+            return 2
+        sys.stdout.write("\n".join(status(int(m.group(1)), ROOT) for m in numbers if m is not None))
+        return 0
     if not argv or argv[0] not in {"stamp", "handoff"} or len(argv) > 2:
         sys.stderr.write(__doc__ or "")
         return 2

@@ -5061,6 +5061,86 @@ together.
 3. **Keep them, and reword the field descriptions** (RM640's candidate 1). Drawback: the 0.2 meaning of the flags
    is lost for every non-ClinVar drafter.
 
+## RM642 — a live CPIC recommendation carries the whole per-gene activity-score map where the snapshot route carries that gene's score as text
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`cpic.CpicClient` recommendations, `cpic_build`) · *related* RM544
+
+**What happens.** CPIC's `recommendation` rows hold `activityscore` as a map from gene to score. The snapshot builder
+(`cpic_build`) picks the asked gene's entry and stores it as text (`_score_text(scores.get(gene))`). The live client's
+recommendation lookup passes the whole map through as `activity_score=(row.get("activityscore") or None)`. Before
+RM544 the field was annotated `str | None`, so the annotation was false on the live route. RM544's strict typing made it
+honest by widening `CpicRecommendation.activity_score` to `str | dict[str, str] | None`, and it changed no value.
+
+**Why it is filed, not fixed in RM544.** Picking the gene's entry in the live client changes what that route returns, a
+behaviour change that a typing pass may not make (slice 3's brief, item 3). The fix: select `scores.get(gene)` through
+the builder's `_score_text` on both routes, narrow the field back to `str | None`, and add a test that the live and
+snapshot routes give equal recommendations for one gene-drug pair from a recorded CPIC response.
+
+## RM643 — `placement.locus_key` stringifies a missing cell, so an absent `ref` or `alts` and the literal text `None` are one key
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`placement.locus_key` and its callers in `placement`, `prs_supplement_draft`, `enrich.orchestration`) · *related* RM544
+
+**What happens.** `locus_key` builds the key that finds a row's placement verdict again after the hosting filter as
+`(str(chrom), int(start or 0), str(ref), str(alts))`. A locus with no `ref` keys as `"None"`, and one with no `start`
+as position 0. Both are the same key as a real cell holding that text or value. The key is neither normalized nor
+three-valued: an absent cell should stay absent (`None`) in the key. It should not become text, as CLAUDE.md's
+"anything keyed is normalized" (D5) and "`None` is never `False`" require.
+
+**Why it is filed, not fixed in RM544.** RM544's typing pass kept the existing key (changing it is outside a typing
+pass). The fix: key on `tuple[str | None, int | None, str | None, str | None]` built through `just_dna_format.keys`,
+with a test where a locus with an absent `ref` and one whose `ref` cell is `None` as text get different verdicts.
+
+## RM644 — the AlphaGenome Atlas client types protoc's generated messages by hand-written protocols, where `protoc --pyi_out` would generate them
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`atlas_client`, the build that generates `just_dna_enricher.generated.*`) · *related* RM544
+
+**What happens.** The generated gRPC modules (`atlas_service_pb2`, `dna_model_pb2`, `*_pb2_grpc`) have no type
+information. RM544 slice 3 left them out of strict mypy (`ignore_errors` on `just_dna_enricher.generated.*`). To type
+the client against them, it wrote twenty `Protocol` classes in `atlas_client.py` (`_Message`, `_DnaMessages`,
+`_Requests`, `_Variant`, `_Page`, `_Rpc`, ...). It also added a runtime `isinstance` check that raises
+`TypeError` when `dna_model_pb2` lacks the bindings. These protocols are a second copy of the `.proto` schema, written
+by hand, and nothing checks them against the generated code: a field renamed upstream type-checks and fails at run time.
+
+**The fix.** Generate the stubs with the messages (`--pyi_out` beside `--python_out`, and `mypy-protobuf`'s
+`--mypy_grpc_out` for the service stubs if `grpc-stubs` does not cover them). Delete the hand-written protocols and
+the runtime check. Lift the `generated.*` override for the `.pyi` files. Test: mypy over `atlas_client` with the
+protocols removed.
+
+## RM645 — `test_group_requires_a_known_kind` compares `groups` and `group_kinds` in one chained `==`, two dicts of different value types
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher tests (`test_prs_supplement_draft.py`) · *related* RM544, RM638
+
+**What happens.** `assert result.groups == result.group_kinds == {}` in `enricher/tests/test_prs_supplement_draft.py`
+compares `dict[str, list[str]]` with `dict[str, str]`, and mypy reports `comparison-overlap` when it reads the file.
+The assertion holds only because both are empty. It reads as "the two maps are equal", which is never what it means.
+Tests are outside `[tool.mypy] files`, so the gate is green. The finding shows only when a test file is checked by name.
+
+**The fix.** Two assertions, `result.groups == {}` and `result.group_kinds == {}`. The same sweep looks for other
+chained equalities across differently typed values in the enricher tests, which become reachable if the tests ever
+join mypy's scope.
+
+## RM646 — a 200 whose JSON has the wrong shape reaches a client's caller as `TypeError`, outside the client's exception contract
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (the network clients: `gnomad`, `ensembl`, `litvar`, `eutils`, `strchive`; the readers `net._json_object`/`_json_array`, `parquet_reads._required_text`) · *related* RM544, `@client-exception-contract`
+
+**What happens.** A successful reply whose JSON parses but holds the wrong type at a node (a list where a variant
+object belongs) raises `TypeError` from the shape reader the client calls. Reproduced on `build/rm544p3` (e0bd139a):
+`GnomadClient.resolve_rsids(["rs429358"])` over an `httpx.MockTransport` answering
+`200 {"data": {"v0": ["not", "an", "object"]}}` raises `TypeError: Expected a variant, received list`. It is not a
+`GnomadError` and not an unanswered subject. The same readers sit on response bodies in `ensembl` (`_parse_rest_mappings`,
+the variation record), `litvar` (the PMID and ClinGen id lists), `eutils` (the esummary records) and `strchive`
+(the locus record).
+
+**Not new in RM544.** Before slice 3 the same reply raised `AttributeError` at `node.get(...)` on the list. Slice 3
+only made the type and the message explicit. A typing pass may not change what a client raises, so it is filed here.
+
+**The rule it breaks.** `@client-exception-contract`: a 200 that is not JSON is a fourth leg, and a client withholding
+on it withholds here too. A JSON reply of the wrong shape is the same leg one step later. The repair is to translate the
+reader's `TypeError` at each client's parse site into that client's own unavailable or withheld outcome, never to catch
+`TypeError` broadly. Before retyping, grep for handlers catching `TypeError` or `AttributeError` around these calls,
+since some may be load-bearing. The test runs the contract over every client from a recorded wrong-shaped reply, not one
+method on one client.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

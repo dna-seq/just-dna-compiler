@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 10:26 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 17:46 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -33,37 +33,50 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     model_organisms); parquet schema/bytes 14/24 and warnings 2/24 (cpic_gene_pairs' null-ref sites, RM601;
     longevity_studies' units, RM605) are earlier 0.13 items. The gate's errors were the expected mid-minor ones (no
     bump, no release record); the cut re-measures and records it all.
-  - **Acceptance queue:** RM624 (0.13 merged in at 59e70589; acceptance started 10:23 UTC) -> RM630p2 (f1a9b1b3,
-    residuals none) -> RM561r3 (ef7101c8, residuals none) -> RM560r1 (1231ae2f, reviewed, below) -> RM562r23 (4cd86db1). Before each:
-    `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
-    each conflicted doc, `git add` them (keep-both leaves them unmerged in the index), a blank line before each `- **`
-    item of INTEGRATION_0_13's Built list; `sh .claude/codex-build.sh accept NAME` (the script is not executable here:
-    always `sh`); after landing, rerun the touched tests on `.worktrees/013` (redirect to a file, test `$?`), then push.
-    A red suite stops the step chain: run lint, format, key types and the docs build by hand after a fix.
-  - **Residuals to file when each lands** (`.claude/file-item.py`, on main; it can take over 2 min; then merge main
-    into 0.13 and name the RM in the entry's Residuals line there): RM624's two, PubMind's upgrade semantics
-    (`upgraded()` derives a ClinVar flag, so PubMind drafts stay `needs_upgrade`; the pm told, 653815000) and MITOMAP's
-    use of ClinVar flags for alleles absent from the ClinVar snapshot.
-  - **RM560 repair 1 built and reviewed** (1231ae2f on `build/rm560r1`, pushed): `draft_rows.csv`, `draft_check`/
-    `DraftCheck` (the lead made them public and documented them in ENRICHER.md; Codex had imported `_draft_check` across
-    four modules), `VerificationRecord.drafted_copies`. Residuals none (the kill-between-renames gap is the designed safe
-    direction, said in `_record_rows`). Its targeted tests and guards green (401 passed); acceptance runs the rest.
-  - **RM562 repairs 2+3 built and reviewed** (4cd86db1 on `build/rm562r23`, pushed, **based on `build/rm560r1`**:
-    queue it right after RM560r1). The lead kept the snapshot's emitted (karyotype) order, which Codex had replaced
-    with `ORDER BY ALL` over a string `chrom`, and made `partial_signature` public (Codex imported the private name
-    across tiers again). Residuals none. Targeted tests 476 passed.
-  - **Next build:** RM544 (typing, last; RM638 rides with it), started once the acceptance queue has landed, so
-    its typing pass sees every other item.
+  - **RM624 landed** on 0.13 (f478bc91, pushed; touched tests 116 passed); its residuals filed on main as RM640
+    and RM641 (3bc88b23, proposed minors, the pm told 653839611) and named in its Residuals line on 0.13 (faeeef24).
+  - **RM630p2 landed** on 0.13 (19049b87, pushed; touched tests 420 passed), residuals none.
+  - **RM561r3 landed** on 0.13 (d0848b47, pushed; touched tests 167 passed), residuals none.
+  - **The floor test is red on 0.13 from RM560r1 on, until the cut**: `just_dna_format.draft_rows` is a new module the
+    enricher imports, absent from the 0.12.3 its floor names; floors move only at a cut (0.12 lived with the same red from
+    RM542/RM543). Every later acceptance passes `--known-red schema/tests/test_workspace_versions.py::test_a_cross_tier_import_exists_in_the_version_its_floor_names`;
+    the cut's floors `>=0.13.0` clear it. Its first acceptance also found `draft_rows` missing from SCHEMAS.md's module map (fixed, 39642d08
+    on `build/rm560r1`).
+  - **RM560r1 landed** on 0.13 (8755ccd4, pushed; touched tests 101 passed), residuals none.
+  - **RM562r23 landed** on 0.13 (2b3ed958, pushed; touched tests 58 passed), residuals none.
+  - **RM639 landed** on 0.13 (296424fc, pushed; touched tests 17 passed), residuals none.
+  - **RM544p1 landed** on 0.13 (ccfcbcbe, pushed; touched tests 250 passed, mypy 0). Its acceptance was red on one test,
+    the public-name walk wanting `AuthoringRequirements` in COMPILER.md (611226a4); the rest by hand green.
+  - **Acceptance queue: empty.** How to accept: `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch,
+    `python3 ../../.claude/keep-both.py FILE` on each conflicted doc, `git add` them, a blank line before each `- **`
+    item of INTEGRATION_0_13's Built list; `sh .claude/codex-build.sh accept NAME --known-red <floor test>`; after
+    landing, rerun the touched tests on `.worktrees/013` (redirect to a file, test `$?`), then push. A new public name
+    needs its tier reference (`schema/tests/test_new_public_names.py`): run it before acceptance.
+  - **Residuals to file when each lands**: `.claude/file-item.py BODY --summary TEXT` on main (about 1 min each),
+    commit by path, push; merge main into 0.13 and name the RMs in the entry's Residuals line there.
+  - **RM544 split in three slices, one package each** (the entry allows it): p1 compiler, p2 format, p3 enricher (RM638
+    rides with p3). **p1 started early, 10:55 UTC**, beside the queue, since no queued build touches `compiler/src` but
+    RM562r23's `draft.py`: Codex builds p1 with `draft.py` excluded, and the lead types `draft.py`'s 18 errors after
+    RM562r23 lands; **p1's acceptance goes last**, after merging 0.13 in. Setup committed on `build/rm544p1` (2930ebf9):
+    `[tool.mypy]` strict + pydantic plugin + `disallow_any_explicit`, `files` = the packages in scope (grows per slice),
+    `py.typed` in all three (in each wheel), types-PyYAML, CI step `uv run mypy`; key gate still 0.
+    `disallow_any_expr` off: 2,381 errors on the compiler vs 303 (polars/yaml `Any` upstream), recorded in the config.
+    **Built and reviewed** (87418675 raw, 6ade3b4e the review round, pushed): mypy 18 errors, all in `draft.py`;
+    ruff clean; `.claude/compare-builds.py` 013 vs rm544p1: 24 of 24 modules, nothing moved. `draft.py` typed by
+    hand (d1f2c20f), landed. **p2 landed** on 0.13 (a6e0db63, pushed; review round 69d75010; acceptance green; touched tests 805 passed). **p3 (enricher + RM638) building in Codex** since 2026-12-22 14:22 UTC: `build/rm544p3`, target fe707db7 (files += enricher; one `ignore_errors` override for the build-generated `just_dna_enricher.generated.*`, decided by the lead: hand hints there die at the next build), 947 errors at start; brief carries slice 2's review classes (no private name across packages, no second route, no re-enacted errors, no `str(None)`, no single-use TypeVar). Run 1 built RM638 only and stopped, rightly: six private format/compiler names the enricher imports had no allowed fix. Lead's call: each becomes public in its own module (underscore dropped, documented); Run 2 stopped on `features/` anchors and offline stubs. The lead committed RM638 (run 1) and the stubs (e1f53622: types-protobuf, grpc-stubs, types-openpyxl; 945 errors), and the brief now says where a rename reaches (never a closed record), deletes the dead `pyarrow` fallbacks and allows `ignore[import-untyped]` for ga4gh only. **Run 3 built it**: raw build committed and pushed as bb2d369d on `build/rm544p3` (157 files, +3096/-1589; mypy 0 over 219 files, checked by the lead; all paths inside the allowlist, no closed record or generated file touched). Report `.worktrees/rm544p3/data/interim/RM544-slice3.md` (33 asserts removed, 4 kept; five 'residuals'). **Reviewed 2026-12-22 16:30 UTC** (brief `.worktrees/rm544p3/data/interim/brief-r1.md`, seven classes): (1) refusals that cannot fire (pacing gate ~20 copies, `vrs.sequences` x5, caches' provisioner re-checks): one `_pace()`/`_sequences()` per client; (2) `caches._provisionable` TypeGuard checks less than it narrows: check flags + `inspect.signature`, a `CACHE_LANES` walk test; (3) ipd_imgt_hla hand-built AttributeError: type `TABLE_KINDS`' model slot; (4) duplicate narrowing helpers (net vs parquet_reads vs gnomad): one each; (5) `_required_text(normalize_chrom(...))` in pubmind_draft turns a blank cell into a raise: keep the absent arm; (6) closure re-narrowing (`net.stream_to_file`); (7) **marketplace imports `_TABLE_KINDS`** from `just_dna_compiler.compiler`: keep that alias (amends the no-alias call), INTEGRATION_0_13 names the six new public names and `RsidResolver`/`RestWitness`/`RsidAnswer` now `list[ResolvedLocus]`. Checked clean: new raises inside old `except` arms are equivalent (ld_pairs, strchive, sequences), `normalize_locus`'s None arm kept, str() additions guarded, the 14 noqa re-exports pre-existed. Residuals filed on main 2026-12-22 (c07eb025): RM642 (CPIC live activity-score map), RM643 (`locus_key` str(None)), RM644 (Atlas protocols vs `--pyi_out`), RM645 (the test's chained `==`); and RM646 (a wrong-shaped 200 raises TypeError past the client contract; reproduced on gnomAD; 20500acb, pm told 653965980); at landing name RM642-RM646 in the entry's Residuals line on 0.13. Codex's other two residuals are not items: the floor test clears at the cut, and the async-httpx shutdown warning did not reproduce. (The previous holder judged the test's chained `==` not an item either; this one filed it as RM645 because the assertion states an equality it never means. Low, cheap, the pm may cancel it.) Lead's own enricher suite on bb2d369d: **6492 passed, 143 skipped, 0 failed** (`data/interim/lead-enricher-suite.log`). **Round 1 reviewed and committed** (e0bd139a, pushed): all seven classes met, mypy 0 over 219 files, ruff clean, touched tests 162 passed, compare-builds 24 of 24 nothing moved, public-names test green, already current with origin/0.13. **Acceptance 1 red on 3 guards** (3 of 11542): round 1 had re-minted a missing frozen key without a build in `alphagenome_check._score_targets` and moved `per_alt_loci`'s join into a tuple-yielding `_trimmed_loci` the guard cannot see; both undone to the raw build's shape (98c693d2, pushed; 95 related tests, mypy 0). **Acceptance 2 running since ~18:35 UTC** (`.worktrees/rm544p3/data/interim/accept.out`; known red: the floor test). Then land-build, touched tests + mypy on `.worktrees/013`, push, Residuals line (RM642-RM646), tell correspondence INTEGRATION_0_13 is complete (D25).
+    off origin/0.13 that widens `[tool.mypy] files` to its package, then the lead's review to the 6ade3b4e standard
+    (checked narrowing, no cast, no assert-as-cast), compare-builds, acceptance.
 - **D25:** 0.13 runs the consumers' preview, so `INTEGRATION_0_13.md` is due when the last item of its row merges; fill
   each item's section as it lands (the planned list shrinks item by item).
 - **A FASTA-gated test wants the NCBI FASTA** (`/data/just-dna-cache/grch38_reference/GCF_000001405.40_GRCh38.p14_genomic.fna`):
   Ensembl's primary assembly fails NC_000010.11's refget digest (recomputed: SQ.P6q4..., IUPAC written as N). The file is
   intact by its sha256. Prefer a recorded window in `assets/` for a test, as RM375 and now RM601 do.
+- **Clones move to `/sources/X` soon, at the person's word (october-mx D33)**: seats stop about an hour. The dry run's 8 missing objects here were a race with commit 37182724; `git fsck --full` was clean at 17:10 UTC, and the sysadmin was told (653956937).
 - **`/data` is failing (october-mx D22)**: keep writes small. **october shuts down Wed 2026-12-23 07:50 UTC** (a power
   cut until ~14:30): everything pushed, no long job, by 07:40 UTC.
 - Landed build worktrees unlocked for the person: rm344, rm312-321, rm570, rm545p2, rm571, 012-cut, rm542, rm542-e1,
   rm577-579, rm585-595, rm590, rm591-597, rm596, rm606, rm612, 0121-cut, rm617, rm618, rm629, rm629-d2, rm631,
-  rm613, rm616-013, rm612-013, rm610, 0123-cut, rm593, rm611-615, rm605, rm545p1 (RM601 and RM605 have landed, so `build/rm593` can now be `-d`'d once its worktree goes).
+  rm613, rm616-013, rm612-013, rm610, 0123-cut, rm593, rm611-615, rm605, rm545p1, rm562r23, rm639, rm544p1, rm544p2 (RM601 and RM605 have landed, so `build/rm593` can now be `-d`'d once its worktree goes).
 
 ## Retro items
 
@@ -72,7 +85,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   merge.conflictStyle=diff3 merge origin/0.13`, then keep-both; still grep the planned list once after it.
 
 - **From the retro of 2026-12-20 ([desk #911](https://github.com/fogbank-isles/desk/issues/911), findings only), `unattended`, mine:**
-  Done 2026-12-21: (1) de760df9, (2) heading part cb8b41cb (open: Built paragraphs under their own item, and foreign hunks before a by-path commit in the shared checkout, where 0.12.1's sweep happened, not in land-build), (3) 2a31c9ee, (5) b9b3fce6.
+  Done 2026-12-21: (1) de760df9, (2) heading part cb8b41cb, Built-paragraph part 8e005ce8 (2026-12-22: `built-under.py`, land-build exits 3 when one is astray; open: foreign hunks before a by-path commit in the shared checkout, where 0.12.1's sweep happened, not in land-build), (3) 2a31c9ee, (5) b9b3fce6; (4) 2026-12-22, 700ada1c (`lead-state.py status RMn`).
   (1) two standing lines in `.claude/codex-brief-preamble.md`: a patch adds no public name, field, column or data channel
   (parquet metadata included), a change that needs one is reported, not built; a source's convention (a reference allele,
   a separator) is probed in the local snapshot before it is coded. (2) a post-merge check beside `land-build.sh`:
@@ -109,7 +122,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 ## Seats and tools
 
 - Seated 2026-11-03. The trust register (`docs/TRUST.md`) is the pm's to ask again after 1.0.
-- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.400 now (taken 2026-12-22, the pin in `.claude/settings.local.json`; vendored triage tools unchanged); after each move compare `.claude/`'s vendored triage tools with the
+- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.402 since 2026-12-22 12:33 UTC (the pin in `.claude/settings.local.json`; vendored triage tools equal the kit's); after each move compare `.claude/`'s vendored triage tools with the
   pinned kit's `classes/triage/` (`test_triage_tools.py` goes red on drift). Kit paths through `$BLUEPRINTS_KIT`, never a version.
 - A new script's mode: `git commit --only` drops a staged `--chmod=+x` (kit #1082), so commit it plainly after reading the staged list.
 - `.leak_words` is local only (git-excluded): refill it when the clone is re-made. claim.sh and land.sh refuse on it.
