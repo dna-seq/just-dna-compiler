@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 08:29 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 08:52 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -23,14 +23,15 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **0.13 building** (the pm: 0.13 may start, RM544 typing last; 17 items in ROADMAP_0_13's row). Two Codex builds at a
   time; acceptance one at a time. Launch: `codex-build.sh prepare NAME origin/0.13`, `brief WT ITEM CLASS=minor
   RELEASE=0.13 BRANCH=0.13 PARALLEL=2 ROADMAP=docs/ROADMAP.md DATE=$(date -u +%F)`, `run WT WT/data/interim/brief.md OUT`.
-  - **Landed on `origin/0.13`** (8c097f94): RM606's minor half, RM613, RM616's and RM612's minor halves, RM610, and
-    main through 0.12.3. Their worktrees unlocked.
-  - **Acceptance queue:** RM593 (running since 08:29 UTC, 0.13 merged in at cfd17841) -> RM604 (7b0849a1, reviewed) ->
-    RM601 (c1796d02, reviewed, on `build/rm593`) -> RM611+615 (ff4b5d9b, reviewed) -> RM605 (f3d13fa4, reviewed, on
-    `build/rm601`). Before each: merge origin/0.13 into the branch (`git -c merge.conflictStyle=diff3 merge`), keep-both the docs, delete any planned line in
-    INTEGRATION_0_13 whose item is built, and a blank line before the next `- **` item; after landing, rerun the
-    touched tests on the merged 0.13 (redirect to a file, test `$?`), then push.
-  - **Residuals to file as RMs when each lands** (`.claude/file-item.py`): RM593's two, RM601's one, RM605's two
+  - **Landed on `origin/0.13`** (0ed3c420): RM606's minor half, RM613, RM616's and RM612's minor halves, RM610, RM593
+    (8bab7768; its residuals filed as RM635, RM636 on main), and main through 0.12.3. Their worktrees unlocked.
+  - **Acceptance queue:** RM604 (running since 08:51 UTC, 0.13 merged in at 2d020b2e, Built items spaced) -> RM601
+    (c1796d02, reviewed, on `build/rm593`) -> RM611+615 (ff4b5d9b, reviewed) -> RM605 (f3d13fa4, reviewed, on
+    `build/rm601`). Before each: `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, keep-both the
+    docs, a blank line before each `- **` item of INTEGRATION_0_13's Built list; after landing, rerun the touched
+    tests on the merged 0.13 (redirect to a file, test `$?`; check each path exists first), then push.
+  - **Residuals to file as RMs when each lands** (`.claude/file-item.py`, on main; then the entry's Residuals line on
+    0.13 names them): RM601's one, RM605's two
     (the deprecated `ensembl_cache` fill after pre-flight; the RM604 overlap), RM615's one (the `test_strand` mypy marker).
     Each is written `to file` in its entry.
   - **RM611's premise was wrong:** `append_partial_rows` never reports `differs` (RM562 refused it), so the supplement
@@ -51,7 +52,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   cut until ~14:30): everything pushed, no long job, by 07:40 UTC.
 - Landed build worktrees unlocked for the person: rm344, rm312-321, rm570, rm545p2, rm571, 012-cut, rm542, rm542-e1,
   rm577-579, rm585-595, rm590, rm591-597, rm596, rm606, rm612, 0121-cut, rm617, rm618, rm629, rm629-d2, rm631,
-  rm613, rm616-013, rm612-013, rm610, 0123-cut.
+  rm613, rm616-013, rm612-013, rm610, 0123-cut, rm593 (`build/rm593` holds RM601 and RM605: no `-d` until they land).
 
 ## Retro items
 
