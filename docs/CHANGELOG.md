@@ -47,6 +47,60 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 `cache status` prints each value the file states before the size. A caller can tell which builder
 made a snapshot even on the day a fix shipped.
 
+## 2026-12-22 — RM630: the AlphaGenome check distinguishes an unplaced row from a snapshot miss (a minor, for 0.13)
+
+`VariantImpactResult.unanswered` now says `unplaced` when the check has no allele to look up.
+One warning groups those rows by cause and gives a count and examples for each. A lookup that
+finds no score still says `absent_from_snapshot`. Both count towards the distinct variant total.
+
+## 2026-12-22 — RM624: panel drafts carry the direction of a definite clinical call (a minor, for 0.13)
+
+ClinVar, MITOMAP and PubMind now write `direction` and `stat_significance=unknown` when they fold a
+call into `state`. A stub leaves both blank. Fresh drafts with folded calls change `content_signature`.
+Existing rows stay untouched. PubMind rows still report `needs_upgrade` because the upgrade also
+fills a ClinVar flag.
+
+## 2026-12-22 — RM545: equivalent DOI and ontology CURIE spellings share a content signature (a minor, for 0.13)
+
+`content_signature` now hashes the bare lower-case DOI and sorted ontology identifiers in
+`PREFIX:accession` form. A DOI URL and the same DOI written bare hash alike, as do `EFO_0004340`
+and `efo:0004340`. Authored cells and gene case are unchanged. The [upgrade note](INTEGRATION_0_13.md#corrected-derivations)
+names the reference modules whose signatures move under this corrected derivation.
+
+## 2026-12-22 — RM605: study units survive differences in spacing (a minor, for 0.13)
+
+When supporting studies differ only in whitespace, `weights.parquet` now carries the first
+stated `effect_unit` in file order. Case still matters. If units disagree, the column stays
+null and `validate` and `compile` each give one `study_effect_units_disagree` warning with the
+site count and examples. Recompile to pick up the correction. The study rows and
+`content_signature` stay the same.
+
+## 2026-12-22 — RM611: a supplement re-run names differing terms (a minor, for 0.13)
+
+From S225 (just-module-creator). `SupplementDraftResult.report` keeps the `model_terms.csv` append report.
+The CLI now distinguishes a repeat from a changed weight, shows both values and leaves the stored row alone.
+
+## 2026-12-22 — RM615: each supplement group carries its kind (a minor, for 0.13)
+
+From S228 (just-module-creator). `SupplementDraftResult.group_kinds` labels each group with a member of
+`PRS_SUPPLEMENT_GROUP_KINDS`. A caller can count a drafted indel once even when it also needs review.
+
+## 2026-12-22 — RM601: coordinate-only haplotypes gain allele IDs where the sequence permits (a minor, for 0.13)
+
+On the authored branch, `enrich` now records the site's non-reference haplotype alleles in
+`resolution.csv`. Re-derive and recompile to pick up the IDs in `haplotypes.parquet`. Both
+spellings of the CYP2C9 deletion in S222 now join by one ID. For a precise `<DEL:n>`,
+`symbolic_deletion_spellable` gives the bases at the stated anchor when the reference can
+supply them. The symbolic allele keeps its spelling and has no ID.
+
+## 2026-12-22 — RM604: reverse keeps a placement filed only under a study's lead rsID (a minor, for 0.13)
+
+When a study named a variant by rsID and the variant was authored by coordinate, reverse could
+lose the `resolution.csv` row that joined them. The study now carries that placement in
+`studies.parquet.variant_loci` when no variant table carries the key. Recompiling restores the
+same study evidence on weights. The new column changes `artifact.digest` on every module with
+studies, even when all its values are null.
+
 ## 2026-12-22 — RM593: the compiler names haplotype sites missing an implied reference base (a minor, for 0.13)
 
 A haplotype carries the reference at each site of its gene it omits. When the positional fill leaves
@@ -103,6 +157,14 @@ scope. They are now a public field, `GwasResult.unanswered: list[str]`, the same
 Catalog's empty answer. The CLI reads the field; its line is unchanged. The field has a default, so code that builds a
 `GwasResult` keeps working; `dataclasses.asdict` gains the key. The test that once asserted the field's absence now
 asserts its presence, and failed on the patch's code before the change.
+
+## 2026-12-22 — S245: `RsidStatus.live_asked` says that `True` includes a stored answer (docs only, for the next enricher patch)
+
+From S245 (just-module-creator). `RsidStatus.live_asked` is `True` for an rsID the answer store replayed, as for one
+`esummary` fetched: with a store on, the batch asks `einfo` for dbSNP's build once per run and replays only an answer
+stored under it. The field's comment, `check_rsids`' docstring and ENRICHER.md named two cases and not this one; they
+now say so and point at the run's answer-store usage for whether a request went out. The value does not change. A
+per-id field saying which is RM633, a minor proposed.
 
 ## 2026-12-22 — `v0.12.3`: format, compiler, enricher 0.12.3 (a patch, on `main`)
 

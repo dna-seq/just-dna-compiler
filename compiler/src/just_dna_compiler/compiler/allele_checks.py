@@ -19,6 +19,7 @@ from just_dna_format.alleles import (
 )
 from just_dna_format.base import DEFAULT_GENOME_BUILD, derive_variant_key
 from just_dna_format.findings import CodedWarning
+from just_dna_format.keys import key_variant
 from just_dna_format.normalize import parse_p_value
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.scoring import ModelTermRow
@@ -29,6 +30,20 @@ from just_dna_compiler.compiler.table_checks import _examples
 from just_dna_compiler.compiler.tables import _split_genotype
 from just_dna_compiler.ladder import LadderFinding, route
 from just_dna_compiler.resolution import hosting_verdict, names_locus, row_release, site_verdicts, usable_loci
+
+
+def _membership_evidence(row: ResolutionRow) -> bool:
+    """A coordinate-only haplotype's own ALTs cannot corroborate it (RM601).
+
+    Reverse replaces the link name but retains the authority. Without one, this site-only
+    key could still be carrying the module's own alleles. An ALT-keyed variant or an rsID
+    has a different key and keeps its existing membership check.
+    """
+    if row.source != "authored" and not (row.source == "reversed" and row.authority is None):
+        return True
+    return row.rsid is not None or key_variant(row.variant_key) != key_variant(
+        derive_variant_key(None, row.chrom, row.start, row.ref)
+    )
 
 
 def _allowed_alleles(
@@ -60,7 +75,7 @@ def _allowed_alleles(
         return alleles, "authored"
     resolved: set[str] = set()
     for row in resolution_table.get(variant.variant_key or "", []):
-        if not row.ref or not row.alts:
+        if not row.ref or not row.alts or not _membership_evidence(row):
             continue
         resolved.add(row.ref.upper())
         resolved.update(a.strip().upper() for a in row.alts.split(",") if a.strip())
@@ -107,7 +122,9 @@ def _resolved_allele_verdict(
 
 
 def _union_verdict(call: str, rows: list[ResolutionRow]) -> bool | None:
-    verdicts = site_verdicts(call, [(row.chrom, row.start, row.ref, row.alts) for row in rows])
+    verdicts = site_verdicts(
+        call, [(row.chrom, row.start, row.ref, row.alts) for row in rows if _membership_evidence(row)]
+    )
     if not verdicts:
         return None
     if any(verdict is True for verdict in verdicts):
@@ -223,7 +240,7 @@ def _term_alleles(
             loci = [
                 r
                 for r in usable_loci(resolution.get(term.variant_key or ""), genome_build)
-                if r.start is not None
+                if r.start is not None and _membership_evidence(r)
             ]
         effect = (term.effect_allele or "").upper()
         label = f"model {term.model!r} phenotype {term.phenotype!r} {term.variant_key}"
@@ -460,7 +477,7 @@ def _check_study_effect_alleles(
             continue
         resolved: set[str] = set()
         for row in resolution_table.get(key or "", []):
-            if not row.ref or not row.alts:
+            if not row.ref or not row.alts or not _membership_evidence(row):
                 continue
             resolved.add(row.ref.upper())
             resolved.update(a.strip().upper() for a in row.alts.split(",") if a.strip())

@@ -25,6 +25,8 @@ every new closed member of `just-dna-format` and nothing else.
 | Closed vocabulary and field binding | New member |
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM593) | `haplotype_site_without_ref` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM601) | `symbolic_deletion_spellable` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM605) | `study_effect_units_disagree` |
 
 ### New members of sets that only the enricher holds
 
@@ -32,10 +34,36 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Set | New member | What it was before |
 | --- | --- | --- |
+| Reasons in `VariantImpactResult.unanswered` (RM630) | `unplaced` | 0.12.3 used `absent_from_snapshot` even when the check had no allele to look up. Handle `unplaced` separately and read the warning for the cause. The verification record carries no per-variant reasons. |
+| `PRS_SUPPLEMENT_GROUP_KINDS` | `drafted`, `stub`, `refused`, `dropped`, `note` | Only the group names were available on the result. |
 
 ### Corrected derivations
 
 A re-derive or a re-run writes another value where 0.12 wrote one we no longer stand behind (Principle 3).
+
+- **RM545 part 1.** Recomputing `content_signature` changes the result for a module with an authored
+  DOI or ontology CURIE cell that differs from its key form. The hash uses the bare lower-case DOI
+  and sorts CURIE tokens as `PREFIX:accession`, with upper-case prefixes, joining them with commas.
+  Authored cells and gene case stay intact. The comparison against the previous spelling rules moved
+  seven of 24 reference modules on 2026-12-22 — `grch37_build`, `hirisplex`, `hla_alleles`,
+  `htt_repeat_expansion`, `longevity_studies`, `metaprs_cad` and `model_organisms`.
+  The release cut will measure the set again.
+
+**RM601, coordinate-only haplotypes.** Run `enrich --rederive` on modules with coordinate-only
+haplotype sites, supplying the reference sequence for indels, then recompile. Where the site
+has a `ref` and the authored branch answers, `resolution.csv` gains the sorted non-reference
+alleles, their available IDs and a `left_aligned` verdict when decidable. In `haplotypes.parquet`
+`vrs_id` can move from null to the IDs parallel to `alts`. The resolution signature and artifact
+digest can change. The authored rows and `content_signature` stay the same.
+The membership check skips these copied alleles. Reverse replaces the source with `reversed`,
+so a site-only row without an rsID or authority also withholds after reverse, even if a person
+originally supplied its ALTs.
+
+**RM605, study effect units.** Recompile modules whose supporting studies state units that differ
+only in whitespace. In `weights.parquet`, `effect_unit` moves from null to the first stated spelling
+in study order. This changes `artifact.digest` and leaves `content_signature` unchanged. The cut
+will declare this correction in the derivation record for `needs_upgrade`. Differences in case
+still leave the unit null. Upgrade format before reading a manifest with `study_effect_units_disagree`.
 
 ### Built surfaces a consumer calls
 
@@ -52,11 +80,29 @@ Each item of the row, as it merged into the `0.13` branch.
   already warned with these rsIDs and counted them in the CLI; 0.13 puts them on the result, as
   `FrequencyResult.unanswered` does for frequencies. It also appears in `dataclasses.asdict(result)`, so a consumer that
   serialises the result whole gains one key.
+
+- **RM604 adds `studies.parquet.variant_loci`.** This optional list has the same struct as
+  `proxy_loci`. It lets reverse restore a study lead's placements from the artifact when no variant
+  table carries the key. Readers projecting the old columns can keep doing so. Reverse accepts
+  older parquets, but recovering a placement the old compiler dropped requires recompiling from
+  the spec with its original `resolution.csv`.
+
+  The compiler writes the column on every `studies.parquet`, so **`artifact.digest` moves on every
+  module carrying studies**, even when the column is all null. In `reference_examples/apoe_klvs_meta`
+  every study key already appears in weights or haplotypes. Compiling that module before and after
+  RM604 with Polars 2.2.0 grew `studies.parquet` from 17,184 to 23,447 bytes. The existing cells
+  compared equal, all other parquets were byte-identical, and `content_signature` stayed the same.
+
 - **RM593** adds `haplotype_site_without_ref` to `warnings_summary`. Upgrade `just-dna-format` before
   reading a manifest that carries it. After positional fill, `validate` and `compile` warn once per
   gene and reason when an omitted site has no reference base in the artifact. The line gives the
   site total and the count of haplotypes omitting each example. Strict mode still compiles.
   `PositionalFill.ref_gaps` records the reason by input row. The joinability phrase stays unchanged.
+
+- **RM601** adds the actionable enricher warning `symbolic_deletion_spellable`. Its examples
+  spell precise deletions at their authored anchors. A consumer checking codes against the
+  closed set needs the 0.13 format vocabulary. A symbolic allele still has no VRS ID.
+
 - **RM610 (S224)** adds `plan_only=False` to `enrich_expression`. A consumer that matched the no-candidates
   warning in a dry run can drop its empty client and call `enrich_expression(..., plan_only=True)` with an
   available Atlas client. Check `result.planned` to see whether the plan reached the query, even offline.
@@ -65,6 +111,7 @@ Each item of the row, as it merged into the `0.13` branch.
   `dataclasses.asdict(result)` — `planned` (default false), `estimated_snvs` and `estimated_seconds` (both
   `None` until a plan or query resolves the interval). The CLI equivalent is `alphagenome expression --plan`.
   `--dry-run` alone still queries.
+
 - **RM616's minor half (S229).** `enrich_gwas(client=...)` now accepts `just_dna_enricher.gwas.GwasClient`.
   A stand-in such as just-module-creator's must provide `release`, `association_pages`, `follow`,
   `study_ancestries_url`, `size_refusals` and `close`. To count retries and incomplete answers too,
@@ -78,6 +125,7 @@ Each item of the row, as it merged into the `0.13` branch.
   of scores per page. `score_interval` still returns all scores in order. An injected expression
   client can offer `iter_interval` so `enrich_expression` stops fetching as soon as a page takes
   the table over the row cap. Clients with only `score_interval` need no change.
+
 - **RM613 (S227)** adds `EnrichmentResult.own_verification_records: list[VerificationRecord]`.
   It also appears in `dataclasses.asdict(result)`. A host such as just-dna-registry compares each whole
   record in the written `verification.json` with this list. An equal record is the host's own. Every
@@ -86,20 +134,32 @@ Each item of the row, as it merged into the `0.13` branch.
   as `own_records=` and still receive the merged document as the return value. The merge and the
   published format are unchanged.
 
+- **RM611 (S225)** adds `SupplementDraftResult.report: DraftReport | None` for `model_terms.csv`.
+  It defaults to `None` and stays so when no term reaches the append. Alongside the terms added,
+  `lines()` and the CLI print `already_present: N`, `differs: N` and `invalid: N` for nonzero counts.
+  The `differs` line includes bounded examples of matched rows with the cells and both values.
+  The supplement drafter compares filled cells by canonical key and leaves existing rows unchanged.
+
+- **RM615 (S228)** adds `SupplementDraftResult.group_kinds: dict[str, str]`, empty by default.
+  Look up each name from `groups` here for its kind in `PRS_SUPPLEMENT_GROUP_KINDS`.
+  Count `drafted` and `stub` together for terms offered to the append. A `note` repeats a drafted
+  term. Both new result fields also appear in `dataclasses.asdict`.
+
 - **RM612's minor half (S226)**. Hosts can call `just_dna_enricher.caches.verify_lanes(names, repair=False)`
   directly. This is the call behind `cache verify`, including its nearest `.env` lookup. Each
   `LaneVerification` gives the registered `lane`, the directory `looked_in` and the tuple of file verdicts
   in `files`. An absent lane keeps its path and has an empty tuple. A failed lookup that yielded no path
   gives `None` and a `cannot_say` row. Unknown names raise `ValueError` before any repair.
 
+- **RM624 (S237).** ClinVar, MITOMAP and PubMind now write `direction` (`risk` or `neutral`) and
+  `stat_significance=unknown` alongside a definite call's `state`. A stubbed `state` carries neither.
+  A fresh draft with folded calls has a different `content_signature` from a pre-0.13 draft of the
+  same records. Re-drafting leaves existing rows untouched. Once placeholders are filled, those
+  ClinVar and MITOMAP rows report `needs_upgrade=False`. PubMind rows still report `True` because
+  `upgraded()` also sets a ClinVar flag (`pathogenic` or `benign`) that PubMind cannot attest.
+
 ### Planned surfaces a consumer calls
 
 These come from the row's own sizing and are plans, not built behaviour. Each entry is replaced by its built
 section when its item merges.
 
-- **RM611** (S225) and **RM615** (S228): the supplement drafter reports what it matched, refused and found differing.
-  Each supplement group's kind (`drafted`, `stub`, `refused`, `dropped`, `note`) is recorded where the group is
-  written, and the counts are derived from it.
-- **RM545 part 1**: CURIE and DOI cells are hashed in their key form. This is a declared correction, and some
-  reference signatures move.
-- **RM604**: a carrier column on `studies.parquet`, which moves `artifact.digest` on every module that carries studies.
