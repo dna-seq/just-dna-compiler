@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:41 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:55 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -14,14 +14,12 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **0.12.2 PUBLISHED 2026-12-22 ~04:55 UTC** (the lead, D3; the retry desk #912's default named passed the classifier):
   tag, GitHub release, docs marked (a2230ae6), files the tested ones by SHA-256, announced, pm and correspondence told,
   desk #912 withdrawn moot. Step 11 done: CI run 50980099252 on 4e92944d (holds a2230ae6) green, read 05:56 UTC.
-- **0.12.3's last three items, state at 06:22 UTC** (cut 0.12.3 once all three are on main; acceptance one at a time,
+- **0.12.3's last three items, state at 06:53 UTC** (cut 0.12.3 once all three are on main; acceptance one at a time,
   each on a tree with main merged in):
   - **RM626 patch half LANDED** (ff40f906, pushed; its touched tests 74 passed after the merge). Worktree unlocked.
-  - **RM627**: main merged in (bc31bc52, CHANGELOG kept both), acceptance RUNNING since ~06:17
-    (`.worktrees/rm627/data/interim/accept.out`). Green -> `land-build.sh .worktrees/rm627 <main clone> MSG docs/CHANGELOG.md`
-    (land-build wants at least one PATH even when the build is committed). Residual RM632 filed. Stash `rm627-guard-red` is mine, left for the person.
-  - **RM630 parts 1 and 3 COMMITTED** (007dafc1 on `build/rm630`, reviewed: rsID-only rows placed through
-    `resolve_sidecar` + overlay, nothing fetched, no public name; HFE counts 12). Next acceptance after RM627, main merged in first.
+  - **RM627 LANDED** (d11d90a7, pushed; suite and lint green, a format nit fixed in ec000fa6; touched tests 470 passed). Worktree unlocked. Stash `rm627-guard-red` is mine, left for the person.
+  - **RM630 parts 1 and 3** (007dafc1, main merged in d0c3d240): **acceptance RUNNING since 06:48 UTC**
+    (`.worktrees/rm630/data/interim/accept.out`). Green -> land as RM627 did, touched tests, push, then **cut 0.12.3**.
   - Found by RM630's build and fixed on main: ENRICHER.md promised a `VariantImpactUnavailable` that the code never declares (079b05e4).
 - **0.13 building** (the pm: 0.13 may start, RM544 typing last; 17 items in ROADMAP_0_13's row). Two Codex builds at a
   time; acceptance one at a time, shared with 0.12.3's. Launch: `codex-build.sh prepare NAME origin/0.13`, `brief WT ITEM
@@ -32,9 +30,16 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM616 minor half COMMITTED** (3b0ab455 on `build/rm616-013`, pushed; reviewed: GwasClient protocol +
     `page_requests`, LD reads public `endpoint`/`release()`, `AtlasClient.iter_interval` public, guard exemption-free).
     Accept after RM613, 0.13 merged in, land with TARGET_WT `.worktrees/013`.
-  - **RM612 minor half Codex building since 06:34 UTC**: `.worktrees/rm612-013`, out `/tmp/claude-1000/s/410268380995/scratchpad/rm612-out`.
+  - **RM612 minor half COMMITTED** (8dab55df on `build/rm612-013`, pushed; reviewed: `caches.verify_lanes` + frozen
+    `LaneVerification`, the CLI calls it alone; I replaced a CLI `assert`; touched tests 99 passed). Accept in turn.
+  - **RM604 Codex building since 06:44 UTC**: `.worktrees/rm604`, item `/tmp/claude-1000/s/481508628402/scratchpad/rm604-item.md`,
+    out `.../481508628402/scratchpad/rm604-out`. 
   - **RM610 COMMITTED** (51f4815f on `build/rm610`, pushed; reviewed: `plan_only` stops before the first page, gates run in order, offline honoured; I replaced a CLI `assert`). Accept in turn.
-  - **RM593 Codex building since 06:40 UTC**: `.worktrees/rm593`, item `/tmp/claude-1000/s/410268380995/scratchpad/rm593-item.md`, out `.../410268380995/scratchpad/rm593-out`.
+  - **RM593 COMMITTED** (8a62a6ba on `build/rm593`, pushed; reviewed: `PositionalFill.ref_gaps` per row with reason,
+    `haplotype_site_without_ref` per gene and reason, once; touched tests 62 passed). **Its two residuals are written in
+    the entry as `to file`: file them as RMs (`.claude/file-item.py`) when it lands.** Accept in turn.
+  - **RM601 Codex building since 06:54 UTC, based on `build/rm593`** (same files): `.worktrees/rm601`, out
+    `/tmp/claude-1000/s/481508628402/scratchpad/rm601-out`. Land it after RM593.
   - **Order after them**: then RM611+RM615 (after RM626/627 are in 0.13: same file), RM605 (after RM593: both add a warning code), RM601, RM604, RM545 p1, RM624, RM560-562 minor halves, RM544 last. Item files are
     to write (only RM610/613/616 had them). Each lands with its INTEGRATION_0_13 built section (D25 preview when the row is done).
 - **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
