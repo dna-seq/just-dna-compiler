@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 12:06 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 12:15 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -68,12 +68,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     `[tool.mypy]` strict + pydantic plugin + `disallow_any_explicit`, `files` = the packages in scope (grows per slice),
     `py.typed` in all three (in each wheel), types-PyYAML, CI step `uv run mypy`; key gate still 0.
     `disallow_any_expr` off: 2,381 errors on the compiler vs 303 (polars/yaml `Any` upstream), recorded in the config.
-    **Built, committed unreviewed** (87418675, pushed): mypy 18 errors, all in `draft.py`. Review found six
-    `attrgetter` helpers typed as `Callable` (Any underneath: a misspelled attribute passed mypy), `_model_rows`
-    narrowing by `assert` on `rows[0]`, asserts undoing widened parameters, a runtime `polars._typing` import, and a
-    Residuals line listing the item's own slices. **Fix round 1 running** (Codex, 11:45 UTC, brief
-    `data/interim/item-rm544p1-fix1.md`, log `/tmp/claude-1000/s/565187830717/scratchpad/rm544p1-fix1-out/`).
-    Then run `.claude/compare-builds.py` myself (Codex's byte claim is the sandbox's).
+    **Built and reviewed** (87418675 raw, 6ade3b4e the review round, pushed): mypy 18 errors, all in `draft.py`;
+    ruff clean; `.claude/compare-builds.py` 013 vs rm544p1: 24 of 24 modules, nothing moved. Left for p1: merge 0.13 in
+    after RM562r23 lands, type `draft.py` by hand (`uv run mypy` to 0), then acceptance (with the floor known-red).
     p2/p3 start after the queue lands.
 - **D25:** 0.13 runs the consumers' preview, so `INTEGRATION_0_13.md` is due when the last item of its row merges; fill
   each item's section as it lands (the planned list shrinks item by item).
