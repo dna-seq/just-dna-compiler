@@ -3292,7 +3292,13 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   that alias, so the absence is already fully expressed by the node and the error is commentary. Treating
   it as fatal made `frequencies` die with a traceback on any module carrying a variant gnomAD lacks —
   which is ordinary, and is what `VALID_FREQUENCY_STATUS.not_found` exists for. `_ABSENCE_MESSAGES` is the
-  narrow exemption, matched on the message because with no path there is nothing else to match on. The
+  narrow exemption, matched on the message because with no path there is nothing else to match on. **A second
+  exception came in 2026-12 (RM631):** gnomAD now sends "Multiple variants found" pathless too, and out of alias
+  order, so it names no alias and the batch raised whole. It is an answer only to `resolve_rsids`, which names it
+  (`_post_batch(per_subject=...)`) and reroutes every `null` node of that batch with no error of its own through
+  `variant_search`; an absent rsID costs one place there and comes back empty. Mapping the errors to aliases by
+  order was refused (the probe saw them out of order), and so was matching it as an absence (rs334 would read
+  `not_found`, silently). The recorded fixture carried a `path`, which is what kept the tests green. The
   general lesson: "pathless ⇒ our bug" was a premise about the API, not a law — check what the API
   actually does before deriving severity from a field's absence.
 

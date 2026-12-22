@@ -41,6 +41,15 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM631: a multi-allelic rsID no longer sinks gnomAD's rsID batch (a patch, on `main`)
+
+From S243 (just-module-creator). gnomAD's API now sends "Multiple variants found" for a multi-allelic rsID (`rs334`)
+with no `path`, and out of alias order, so `resolve_rsids` raised before its `variant_search` reroute and the whole
+batch was lost: `model_frequencies` raised `FrequencyUnavailable`, and the resolver chain's gnomAD link failed whole,
+with no workaround. In a batch carrying the pathless message, every `null` node with no error of its own is now
+rerouted through `variant_search`; an absent rsID comes back empty there and stays "not found", never unanswered.
+The frequency and constraint passes still raise on it.
+
 ## 2026-12-22 — ENRICHER.md's cache table: six published lanes no longer read "repo not created yet" (docs only)
 
 Found while answering S244. The CIViC, ClinPGx drug labels, STRchive, MITOMAP, ClinVar-GKM and Open Targets
