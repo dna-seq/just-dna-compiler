@@ -4104,8 +4104,8 @@ validation, so a late `invalid term` refusal carries no note. The test forces th
 a parsed indel before the second check. The existing group names stay intact. No separate per-kind
 counters or closed list of refusal names were added.
 
-**Residuals** to file: narrow the empty-tuple absence marker in `test_strand` before assigning the
-placement to the Ensembl stub so mypy can verify the fixture's value type.
+**Residuals** RM638 (narrow the empty-tuple absence marker in `test_strand` before assigning the
+placement to the Ensembl stub, so mypy can verify the fixture's value type).
 
 ## RM616 — since 0.12.1 `enrich_gwas(client=...)` reads the private `_page_requests` off the client it is handed, so a stand-in client that ran on 0.12.0 raises `AttributeError` before its first subject
 
