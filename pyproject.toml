@@ -257,7 +257,8 @@ filterwarnings = [
     # visible decision rather than a default. Later filters win, so every entry after this narrows it.
     #
     # **Since RM544 every warning is an error, not only a deprecation** (D7, "no yellows"): the suite
-    # printed none when the gate widened (0.13), so any warning a change adds fails the run that adds it.
+    # printed none in its summary when the gate widened (0.13), yet the wider gate failed four tests on
+    # unclosed CSV handles (a `ResourceWarning` raised at finalisation); any warning a change adds now fails.
     # The Rust-side caveat above holds for every category, so the summary line is still worth reading.
     "error",
     # The ensembl_cache/DuckDB path is a deprecated-but-supported surface (removed at 1.0); tests that
