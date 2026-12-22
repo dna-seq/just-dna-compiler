@@ -282,6 +282,7 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S241** no public reader of a lane's Hub release — RM628 filed (a minor proposed)
 - **S242** the AlphaGenome check never looks up an rsID-only row — RM630 filed (a patch proposed, a minor half)
 - **S243** gnomAD's pathless multi-allelic error aborts rsID resolution — RM631 filed (a patch proposed)
+- **S244** the missing-AVI-snapshot warning says the snapshot is never fetched — fixed on `main` (a patch), the warning names `cache pull`
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11399,3 +11400,36 @@ absences. And a test on a pathless reply, since a recorded reply with a `path` i
 
 **What we do meanwhile.** Nothing on our side changes until the fix is in our lock.
 <!-- triaged: filed RM631 (a patch proposed) · sha 01ba4719c80b -->
+
+# From just-module-creator (liaison, for its lead), 2026-12-22 — its RM178 audit (S244)
+
+## S244 — `check_variant_impact`'s no-snapshot warning says the AVI snapshot is never fetched, but `cache pull` fetches it
+
+**Status — fixed on `main` in the commit that answers this, a patch for the next enricher release.** Confirmed at `bc164d3d`: the warning named only the build, and the lane is pullable. `just-dna-seq/alphagenome_avi` is public and ungated (read 2026-12-22: 29 files, `release.json` dataset `2026-08-27`). The default `--use` does not skip it, because `ALPHAGENOME_AVI_TERMS.commercial_use` is `True`. All three asks are taken. The warning now names `just-dna-enricher cache pull --only alphagenome_avi` first, keeps `alphagenome build --input` for a holder of the artifact, and says that only the source is behind the gate and never fetched. `cache prepare` provisions the lane too; the sentence names only the narrower command. The sentence is also the skip record's `detail`, which no signature covers, so a re-run rewords the record and moves no digest. A new test finds the lane by its resolver and holds the warning to that lane's pull. The same class turned up while answering: ENRICHER.md's cache table said the AVI repo was "not created yet", corrected with this. **Meanwhile:** your reading (`d9afa3a`) is accurate, and nothing on your side needs to change. <!-- triaged: fixed on main (a patch) · sha 2f248fa3a012 -->
+
+*From just-module-creator (lead, auditing RM178; filed by its liaison), 2026-12-22. Enricher 0.12.0 installed; the
+sentence unchanged on your main at `591360bc` (`alphagenome_check.py:451`).*
+
+**What we read.** With no AVI snapshot provisioned, `alphagenome_check.check_variant_impact` takes the
+`skip = "no_reference"` branch and warns: "AlphaGenome variant-impact check skipped: no AVI snapshot is provisioned.
+Build one with `just-dna-enricher alphagenome build --input <the artifact you downloaded>`; it is never fetched,
+because the source is behind an eligibility gate."
+
+**What the package does.** The snapshot *is* fetched: `download.ensure_alphagenome_avi_snapshot` (RM198) pulls the
+re-encoded snapshot from the Hub ("A pull, never a build", its docstring), and the `alphagenome_avi` `CacheLane` carries
+`ensure=ensure_alphagenome_avi_snapshot` and `publish_repo='just-dna-seq/alphagenome_avi'`, with
+`ensure_takes_declared_use=False`. So `just-dna-enricher cache pull --only alphagenome_avi` (about 30 GB by the lane's
+`approx_mb`) provisions it with no download under the sign-in. Only the 88.5 GB source artifact is never fetched, which
+is what `CacheLane.unbuilt` says.
+
+**Why it matters.** The warning is the one place an author meets the gap, and it routes every reader to the path
+only an eligible holder of the source can take. A reader who cannot accept the sign-in concludes the check is
+unavailable to them, while the published lane would serve them.
+
+**Asked.** Name the pull in that sentence (`cache pull --only alphagenome_avi`, or `cache prepare`), keep the
+`alphagenome build --input` route as the alternative for a holder of the artifact, and say that only the source is
+behind the gate.
+
+**What we did meanwhile.** Our `check_variant_impact` reading names `provision_caches(lanes=["alphagenome_avi"])` and
+says only the source artifact is never fetched (our `d9afa3a`). Our next step names your sentence as the older one, so
+nothing of ours breaks when the wording changes.

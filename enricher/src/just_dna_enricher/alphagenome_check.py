@@ -445,10 +445,14 @@ def check_variant_impact(
             note = f"AVI snapshot could not be read: {exc}"
         else:
             skip = "no_reference"
+            # The pull comes first because it is the route every reader has (S244): the lane is
+            # published, and only its 88.5 GB source sits behind the eligibility gate.
             note = (
-                "AlphaGenome variant-impact check skipped: no AVI snapshot is provisioned. Build one "
-                "with `just-dna-enricher alphagenome build --input <the artifact you downloaded>`; it "
-                "is never fetched, because the source is behind an eligibility gate."
+                "AlphaGenome variant-impact check skipped: no AVI snapshot is provisioned. Pull the "
+                "published one with `just-dna-enricher cache pull --only alphagenome_avi`, or, holding "
+                "the source artifact, build one with `just-dna-enricher alphagenome build --input <the "
+                "artifact you downloaded>`. Only that source is behind an eligibility gate, and it is "
+                "never fetched."
             )
     if reference is None:
         result.warnings.append(note)

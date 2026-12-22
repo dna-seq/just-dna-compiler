@@ -41,6 +41,17 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — S244: the missing-AVI-snapshot warning names the pull (a patch, on `main`)
+
+`check_variant_impact`'s `no_reference` warning said the AVI snapshot "is never fetched" and named only
+`alphagenome build --input`, a route open only to an eligible holder of the 88.5 GB source. The lane has been
+published since RM198, and `just-dna-enricher cache pull --only alphagenome_avi` provisions it under the default
+`--use`, since its terms permit commercial use. The warning now names the pull first, keeps the build for a holder of
+the source, and says that only the source is behind the gate. The sentence also lands in a skip record's `detail`,
+which no signature covers, so a re-run rewords the record and moves no digest. A test finds the lane by its resolver
+and holds the warning to that lane's pull. The absent-snapshot test lost a `tabix` mark it never needed, so it now
+runs where `tabix` is missing. ENRICHER.md's cache table said the lane's repo was "not created yet".
+
 ## 2026-12-22 — RM629, halves 2–4: a damaged file still falls back under duckdb 2 (a patch, on `main`)
 
 Found by the correspondence seat's duckdb 2.0.1 lock trial. duckdb 2.0 raises the bare `duckdb.Error` for two damages
