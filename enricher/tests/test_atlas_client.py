@@ -988,9 +988,11 @@ def test_the_cap_counts_only_rows_that_would_be_kept(tmp_path: Path) -> None:
 def test_no_page_is_held_once_its_rows_are_read() -> None:
     """The memory half: when the walk asks for a page, the one before it has been handed over."""
     rpc = _PagedRpc(4, 6)
-    pages = ac.AtlasClient(rpc, api_key="x")._interval_pages("6", 1, 10_000, scorers=("RNA_SEQ",))
+    pages = ac.AtlasClient(rpc, api_key="x").iter_interval("6", 1, 10_000, scorers=("RNA_SEQ",))
+    assert rpc.served == 0
     for number, page in enumerate(pages, start=1):
-        assert (rpc.served, len(page)) == (number, 6)
+        assert (rpc.served, len(page)) == (number, rpc.per_page)
+    assert rpc.served == rpc.pages
 
 
 def test_the_collected_form_is_the_pages_in_order() -> None:

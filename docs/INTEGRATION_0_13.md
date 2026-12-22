@@ -54,21 +54,41 @@ Each item of the row, as it merged into the `0.13` branch.
   `dataclasses.asdict(result)` — `planned` (default false), `estimated_snvs` and `estimated_seconds` (both
   `None` until a plan or query resolves the interval). The CLI equivalent is `alphagenome expression --plan`.
   `--dry-run` alone still queries.
+- **RM616's minor half (S229).** `enrich_gwas(client=...)` now accepts `just_dna_enricher.gwas.GwasClient`.
+  A stand-in such as just-module-creator's must provide `release`, `association_pages`, `follow`,
+  `study_ancestries_url`, `size_refusals` and `close`. To count retries and incomplete answers too,
+  expose a cumulative count of association-page attempts like `GwasCatalogClient.page_requests`.
+  Without that optional counter the pass still counts returned pages and size refusals. Both paths
+  add uncached study follows to `GwasResult.requests_made`.
+  With the answer store enabled, `enrich_ld_pairs` uses the public `LdClient.endpoint` and
+  `LdClient.release()` to share the release observed by `pairwise`. The labels on stored and
+  live answers are unchanged.
+  `AtlasClient.iter_interval` takes the same arguments as `score_interval` and yields one tuple
+  of scores per page. `score_interval` still returns all scores in order. An injected expression
+  client can offer `iter_interval` so `enrich_expression` stops fetching as soon as a page takes
+  the table over the row cap. Clients with only `score_interval` need no change.
+- **RM613 (S227)** adds `EnrichmentResult.own_verification_records: list[VerificationRecord]`.
+  It also appears in `dataclasses.asdict(result)`. A host such as just-dna-registry compares each whole
+  record in the written `verification.json` with this list. An equal record is the host's own. Every
+  other record came from the upload, including an earlier answer where the list shows the host's skip.
+  The field defaults to an empty list. Direct callers of `record_verification` can supply an empty list
+  as `own_records=` and still receive the merged document as the return value. The merge and the
+  published format are unchanged.
+
+- **RM612's minor half (S226)**. Hosts can call `just_dna_enricher.caches.verify_lanes(names, repair=False)`
+  directly. This is the call behind `cache verify`, including its nearest `.env` lookup. Each
+  `LaneVerification` gives the registered `lane`, the directory `looked_in` and the tuple of file verdicts
+  in `files`. An absent lane keeps its path and has an empty tuple. A failed lookup that yielded no path
+  gives `None` and a `cannot_say` row. Unknown names raise `ValueError` before any repair.
 
 ### Planned surfaces a consumer calls
 
 These come from the row's own sizing and are plans, not built behaviour. Each entry is replaced by its built
 section when its item merges.
 
-- **RM616's minor half** (S229): every injected `client` gets a typed protocol, and a guard checks that no pass reads
-  a private name off one. A stand-in client, such as just-module-creator's, must meet the protocol. The GWAS client
-  also gets a public page counter.
-- **RM613** (S227): `EnrichmentResult` returns the verification records the run itself wrote, so that a host such as
-  just-dna-registry can tell them from an upload's records.
 - **RM611** (S225) and **RM615** (S228): the supplement drafter reports what it matched, refused and found differing.
   Each supplement group's kind (`drafted`, `stub`, `refused`, `dropped`, `note`) is recorded where the group is
   written, and the counts are derived from it.
-- **RM612's minor half** (S226): a public `verify_lanes`, which the command itself calls.
 - **RM545 part 1**: CURIE and DOI cells are hashed in their key form. This is a declared correction, and some
   reference signatures move.
 - **RM604**: a carrier column on `studies.parquet`, which moves `artifact.digest` on every module that carries studies.

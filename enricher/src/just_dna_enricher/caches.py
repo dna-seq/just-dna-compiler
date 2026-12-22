@@ -44,7 +44,7 @@ import pathlib
 import re
 import shutil
 import stat
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -77,6 +77,7 @@ from just_dna_enricher import (
 from just_dna_enricher.clinvar_gkm import ClinVarGkmClient, ClinVarGkmError
 from just_dna_enricher.download import (
     SNAPSHOT_REPO_PREFIXES,
+    CacheFileVerification,
     SnapshotNotPublished,
     _FollowHub,
     ensure_alphagenome_avi_snapshot,
@@ -94,6 +95,7 @@ from just_dna_enricher.download import (
     ensure_snapshot,
     ensure_strchive_snapshot,
     pulled_from_elsewhere,
+    verify_lane,
 )
 from just_dna_enricher.ipd_imgt_hla_snapshot import payload_problem
 from just_dna_enricher.lane_io import (
@@ -1529,6 +1531,28 @@ def lane_name(spelling: str) -> str | None:
     return folded if folded in LANES_BY_NAME else None
 
 
+def _select_lanes(names: Iterable[str]) -> tuple[set[str], list[CacheLane]]:
+    """Resolve `--only` against the registry, refusing a name nothing answers to.
+
+    A hyphen is accepted where the declared member has an underscore and the **declared** member is
+    what comes back — `drug-labels` and `mitomap-miss` are both spellings an operator writes, and the
+    second is the one this repository's own design note uses.
+    """
+    wanted: set[str] = set()
+    unknown: list[str] = []
+    for raw in (names,) if isinstance(names, str) else names:
+        if not raw.strip():
+            continue
+        resolved = lane_name(raw)
+        if resolved is None:
+            unknown.append(raw.strip())
+            continue
+        wanted.add(resolved)
+    if unknown:
+        raise ValueError(f"unknown cache(s) {sorted(unknown)}. Known: {list(LANES_BY_NAME)}")
+    return wanted, [lane for lane in CACHE_LANES if not wanted or lane.name in wanted]
+
+
 def parent_snapshots(lane: CacheLane, request: RebuildRequest) -> tuple[dict[str, Path], list[str]]:
     """Where each parent's snapshot is, and the parents that are not anywhere.
 
@@ -1915,6 +1939,41 @@ def _rebuild_detail(lane: CacheLane, looked_in: Path | None = None) -> str:
             lane, looked_in if looked_in is not None else _ladder_dir(lane, named=False)
         )
     return f"rebuild it with `just-dna-enricher {lane.build_command}`"
+
+
+@dataclass(frozen=True)
+class LaneVerification:
+    """One selected lane, the directory checked and its cache-relative file verdicts.
+
+    An absent lane retains its directory and has no files. Only a failed lookup leaves
+    `looked_in` unknown, with a `cannot_say` row explaining the failure.
+    """
+
+    lane: CacheLane
+    looked_in: Path | None
+    files: tuple[CacheFileVerification, ...]
+
+
+def verify_lanes(names: Iterable[str], *, repair: bool = False) -> list[LaneVerification]:
+    """Check the lanes selected as for `cache verify`, once each in registry order.
+
+    A single name selects one lane. No nonblank names selects every lane. An unknown name
+    raises ValueError before any lookup or repair. Each lookup reads .env as lane_status does.
+    With repair, move differing files aside and keep their original verdicts.
+    """
+    _, lanes = _select_lanes(names)
+    results: list[LaneVerification] = []
+    for lane in lanes:
+        cache: Path | None = None
+        try:
+            # The same lookup location as status, including an incomplete lane its reader withholds.
+            # A full status would also read release.json into memory before verify streams it.
+            _, cache = _inspect_unnamed_lane(lane)
+            rows = verify_lane(lane, cache, repair=repair)
+        except Exception as exc:  # a failed lane inspection must leave the other lanes their own answers
+            rows = (CacheFileVerification(Path("."), "cannot_say", str(exc), None),)
+        results.append(LaneVerification(lane=lane, looked_in=cache, files=rows))
+    return results
 
 
 def _inspect_unnamed_lane(lane: CacheLane) -> tuple[Path | None | OSError, Path]:

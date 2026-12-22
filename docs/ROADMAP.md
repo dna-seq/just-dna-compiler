@@ -3873,8 +3873,13 @@ the override. Taking the full status would read `release.json` into memory befor
 in `.env` and compare verify in a fresh process with verify after status. Status keeps its
 `.env` lookup. This patch adds no public call.
 
-**Residuals** RM612's minor half stays open in this entry, in 0.13: a public `verify_lanes(names)`
-that returns the directory read for each lane and have `cache verify` call it.
+**Built (2026-12-22, on the `0.13` branch).** The minor half adds `caches.verify_lanes(names)`.
+`cache verify` calls it for selection, the unnamed lookup and verification, including repair.
+Each `LaneVerification` returns the lane, the directory in `looked_in` and the file verdicts.
+An absent lane keeps its path. A lookup that fails before returning a path leaves it unknown
+and reports why. No separate `lane_dir` was added. CLI output and exit codes are unchanged.
+
+**Residuals** none
 
 ## RM613 — a host's skip keeps a `ran` record from an uploaded `verification.json`, so a host's attested document carries a check it never ran
 
@@ -3957,7 +3962,13 @@ minor's interview.
 **Patch half, shipped with the answer to S227:** ENRICHER.md states that a host enriching over a document it did not
 write keeps that document's records of every check its run skips, and gives the first workaround above.
 
-**Residuals** none yet.
+**Built (2026-12-22, on the `0.13` branch).** Candidate 4. `EnrichmentResult.own_verification_records` holds
+the checks this run put, including skips, in document order. The writer settles their witnesses in the same
+pass as the records it publishes. Comparing whole records identifies what the merge kept from the upload.
+Both skip cases above are tested with the upload absent, binding and stale. The RM72 merge is unchanged.
+Candidate 3 stays parked under the condition above. A reader with the manifest alone still cannot tell.
+
+**Residuals** none.
 
 ## RM614 — the `gwas` pass refuses its other `strict` findings after it has committed the table and its licence row
 
@@ -4071,10 +4082,17 @@ run's size refusals. Both add uncached follows. Recorded replies give the same t
 without retries, and a stand-in cannot report a timed-out attempt. The public client contract stays
 with the minor half.
 
-**Residuals** a public page counter on `GwasCatalogClient`, a typed protocol for `client` and a guard
-against private reads across passes that accept injected clients are this item's own minor half, sized
-into 0.13 by the pm. The stale `associations_for` name and the 1,000-per-page note in ENRICHER.md were
-corrected in this build by the lead.
+**Built (2026-12-22, on the `0.13` branch).** `enrich_gwas` accepts the six-member `GwasClient`
+protocol. The read-only `GwasCatalogClient.page_requests` counts every page attempt. The pass uses
+the counter's increase on any client that supplies it and keeps the 0.12.2 calculation otherwise.
+The LD pass and `LdClient.pairwise` share the answer store's release observation through the public
+`endpoint` and `release()`. `AtlasClient.iter_interval` exposes RM566's page iterator. The expression
+pass uses it when available and still stops on the page that exceeds the row cap. `score_interval`
+still collects the full answer, which the pass treats as one page for clients offering only that
+method. An AST guard checks for private reads on injected clients and resolvers across the enricher
+without exemptions. The `resolver` in `lookup.py` is an imported module, so that call stays as it was.
+
+**Residuals** none.
 
 ## RM617 — under `strict` the `gwas` pass warns that rows were recorded, then refuses to record them
 
@@ -4446,6 +4464,13 @@ authored-schema change at full cost. Nobody has asked for it; option 1 neither n
 packed column reads every spelling in the grammar to the same float; `0.12 ± 0.01`, `0.12 (0.003)` and an estimate
 outside its interval are each refused by name; without the option, a packed cell is refused as today.
 
+**Built (2026-12-22, on the `main` branch).** The patch half folds U+2212 to `-` in `coefficient`,
+`frequency` and `start` before `ModelTermRow` validates them. A negative coefficient drafts, while
+a negative effect-allele frequency or position still fails its bound. The minor half stays open for
+0.14. A leading en dash and a packed interval still give `invalid coefficient`.
+
+**Residuals** none to file: the minor half, `--packed FIELD` in the CLI and the Python API, stays open in this entry for 0.14.
+
 ## RM627 — `draft --supplement --column` can rebind a field but cannot leave one unread, so a header matching an alias (`Position` on another build) is always read
 
 **Severity** low · **Status** open — **a patch, decided: candidate 1** (sized by the pm 2026-12-22: an empty `--column FIELD=` turns a refusal into a meaning, and no name, option or signature moves, so it is patch-sized and goes into the next patch on `main` by omission; the build measures the half locus noted below) · proposed as a minor (a new meaning of the `--column` option, a CLI surface) (S240, just-module-creator, 2026-12-21, its F303; reproduced the same day) · **Owner** enricher (`prs_supplement_draft._columns`) · *related* RM239, `@specific-rejection`, `@published-identity-not-liftover`, `@old-assembly-vs-shift`
@@ -4479,6 +4504,18 @@ build that settles this item should check it, since unbinding `start` is exactly
 **Tests.** With `start=` given, a `Position` header binds nothing and appears among the dropped columns; `chrom=`
 and `start=` together draft Cho-shaped rows by rsID alone; `effect_allele=` and `coefficient=` are refused as
 required; `start=` given twice is refused; the default binding without the option is unchanged.
+
+**Built (2026-12-22, on the `main` branch).** `draft-model-terms --column FIELD=` skips an optional
+field even when aliases match. Whitespace alone also skips it. The report names these fields beside
+the dropped headers. No option, signature or public result field changed. With Cho’s headers and no
+override, the drafter still writes the rsID and `Position` as `start` with an empty `chrom`. Strict
+validation and compilation accept the row. A matching placement fills `chrom` in the artifact. Without
+resolution or with a conflicting start the row joins only by rsID, with a warning. A conflict also
+raises `positional_identity_contradicted`. Reverse restores the half coordinate in all three cases.
+The compiler was unchanged.
+
+**Residuals** RM632 (`positional_rows_unjoinable` blames multiple placements or an allele conflict even when the sole
+placement hosts the allele and only the authored `start` disagrees).
 
 ## RM628 — a consumer cannot read which release the Hub publishes for a pulled lane, and `verify_lane`'s "another release" is told from other `cannot_say` answers only by its wording
 
@@ -4580,7 +4617,7 @@ in, the next enricher patch needs no `duckdb<2` cap.
 
 ## RM630 — the AlphaGenome variant-impact check never looks up an rsID-only row: it files it `absent_from_snapshot`, under one shared label, and attests a `subjects` short of the module
 
-**Severity** medium · **Status** open — **a patch proposed for its first and third parts, a minor proposed for its second** (a new `unanswered` reason) (S242, just-module-creator, 2026-12-22, building its RM175 wrapper; reproduced the same day) · **Owner** enricher (`alphagenome_check._label`, `alphagenome_check.read_local_scores`, `alphagenome_check.check_variant_impact`) · *related* RM193, RM612, `@unreachable-not-absent`, `@vrs-coverage`, `@roster-is-as-wide-as-the-tables-it-reads`, `@snapshot-pipe-alt`
+**Severity** medium · **Status** open — **a patch and a minor, decided** (sized by the pm 2026-12-22): parts 1 and 3 a patch on `main`, version by omission; part 2, the `unplaced` reason, a new closed member, so 0.13's (a fix: a row nothing places is not absent, `@unreachable-not-absent`), with a line in INTEGRATION_0_13's old-reader table; not from a 0.12 integration, so it does not hold the cut beyond its own build · proposed (S242, just-module-creator, 2026-12-22, building its RM175 wrapper; reproduced the same day) · **Owner** enricher (`alphagenome_check._label`, `alphagenome_check.read_local_scores`, `alphagenome_check.check_variant_impact`) · *related* RM193, RM612, `@unreachable-not-absent`, `@vrs-coverage`, `@roster-is-as-wide-as-the-tables-it-reads`, `@snapshot-pipe-alt`
 
 **What happens.** `check_variant_impact` reads only the coordinates a row authors.
 
@@ -4618,6 +4655,15 @@ genotype names, is decided with the tests.
 
 **Docs.** ENRICHER.md's AlphaGenome section: what the pass reads (authored coordinates, then `resolution.csv`) and the
 reasons. CHANGELOG under the release that carries each part.
+
+**Built (2026-12-22, on the `main` branch).** Parts 1 and 3 for 0.12.3. The check labels an rsID-only
+row by its rsID and reads its placements from the injected `resolution.csv` after applying the
+overlay. The snapshot lookup and threshold refinement use the ALTs the genotype names across the
+key's loci. HFE's `rs1256311452` names `T/T` at a `G,T` placement, so taking the first ALT would
+score the wrong allele. Authored coordinates keep their first ALT. HFE counts as 12 variants.
+Part 2 (`unplaced`) stays open for 0.13. Until then a row nothing places stays `absent_from_snapshot`.
+
+**Residuals** none
 
 ## RM631 — gnomAD now answers a multi-allelic rsID with a pathless "Multiple variants found", so `resolve_rsids` raises and the whole batch is lost instead of rerouted
 
@@ -4673,6 +4719,27 @@ the multi-allelic rsID is rerouted and placed, the absent one is searched and st
 `unanswered`, the answered one is kept; and a frequency batch with the same pathless message still raises. The
 first test fails on the old code with the reporter's `GnomadError`. AGENT_NOTES `@gnomad-rate-limits`, ENRICHER.md's
 gnomAD section and CLAUDE.md's line say the second exception.
+
+## RM632 — `positional_rows_unjoinable` blames "more than one locus or an allele the row contradicts" when the one placement hosts the allele and only the authored `start` disagrees
+
+**Severity** low · **Status** open — **a patch, proposed** (found by RM627's build, 2026-12-22, measuring the half locus a Cho-shaped supplement drafts) · **Owner** compiler (`compiler/positional.py`, the `positional_rows_unjoinable` detail) · *related* RM627, RM239, `@warning-text-is-api`, `@the-signal-may-already-be-firing-with-the-wrong-words`, `@old-assembly-vs-shift`
+
+**What happens.** A `model_terms.csv` row carrying an rsID and a `start` with no `chrom` (what `draft-model-terms`
+writes from a GRCh37 sheet with `Position` and an unaliased `Chromosome`) compiles. When `resolution.csv` places the
+rsID at one locus that hosts the row's allele but at another `start`, the row stays unplaced and joins by rsID only,
+and `positional_rows_unjoinable` gives as its reason "at more than one locus or at one the row's own allele
+contradicts". Neither is true: there is one locus and it hosts the allele; what disagrees is the authored coordinate,
+which `positional_identity_contradicted` also reports. The author is sent to look for a second placement or an allele
+error, when the repair is to drop or correct the coordinate (RM627's `--column start=`).
+
+**Measured** by RM627's Codex build on the metaPRS fixture, GRCh38, three cases: a matching placement fills `chrom`;
+no resolution leaves the half coordinate with the warning; a conflicting `start` raises both warnings with the reason
+above. Reverse restores the authored values in all three. Not yet reproduced by the lead outside that build.
+
+**Candidate.** Split the detail by the reason the compiler withheld: several loci; an allele the locus contradicts; a
+single hosting locus whose position disagrees with the authored one, the last naming the authored `start` and the
+placement. The warning code and its pinned fragment stay; only the detail sentence moves. To check at the build:
+whether the third reason is already decided elsewhere (the half-coordinate note) and only the wording lags.
 
 # Not format scope
 

@@ -12,6 +12,7 @@ established and what `_gene_block`'s shape assertion is defending.
 
 import dataclasses
 import os
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from unittest.mock import Mock
@@ -148,6 +149,29 @@ def test_the_query_is_always_gene_filtered_because_an_unfiltered_one_cannot_be_s
     (_chrom, _start, _end, scorers, genes) = stub.asked[0]
     assert genes == ("HFE",)
     assert scorers == ("RNA_SEQ",)
+
+
+def test_expression_prefers_an_injected_clients_public_pages(tmp_path: Path) -> None:
+    scores = (_score(26090000), _score(26090001))
+
+    class _PagedStub(_Stub):
+        def iter_interval(
+            self,
+            chrom: str,
+            start: int,
+            end: int,
+            *,
+            scorers: tuple[str, ...],
+            gene_names: tuple[str, ...],
+        ) -> Iterator[tuple[_Score, ...]]:
+            self.asked.append((chrom, start, end, scorers, gene_names))
+            for score in scores:
+                yield (score,)
+
+    stub = _PagedStub()
+    result = _run(_spec(tmp_path), stub)
+    assert stub.asked == [("6", 26089000, 26091000, ("RNA_SEQ",), ("HFE",))]
+    assert {row.start for row in result.rows} == {score.position for score in scores}
 
 
 # ── the two aggregates, which answer different questions ─────────────────────────────────────────

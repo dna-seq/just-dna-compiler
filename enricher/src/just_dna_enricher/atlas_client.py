@@ -562,17 +562,17 @@ class AtlasClient:
         **The token cannot be trusted on its own**, and that is upstream's bug rather than a
         precaution: the server returns one on an *exactly-full final page*, and the next request
         comes back `INVALID_ARGUMENT`. So the walk also stops once the requested interval is
-        covered. `_interval_pages` has the measurement; a caller reading only this docstring would
+        covered. `iter_interval` has the measurement. A caller reading only this docstring would
         otherwise re-derive the crash.
 
         Everything is held until the last page: a whole gene is gigabytes (S210).
         """
-        pages = self._interval_pages(
+        pages = self.iter_interval(
             chrom, start, end, scorers=scorers, gene_names=gene_names, field_mask=field_mask
         )
         return tuple(score for page in pages for score in page)
 
-    def _interval_pages(
+    def iter_interval(
         self,
         chrom: str,
         start: int,
@@ -584,7 +584,9 @@ class AtlasClient:
     ) -> Iterator[tuple[IntervalScore, ...]]:
         """`score_interval` one page at a time, the next asked for only when the caller wants it (RM566).
 
-        Private on a patch line; a public name is the item's minor half."""
+        The coordinates and filters are the same as for `score_interval`. Each page is a tuple
+        of scores in service order. Stop iterating to leave the remaining pages unfetched.
+        """
         if not scorers and not gene_names:
             raise AtlasRefused(
                 f"{chrom}:{start}-{end}: an interval query needs a filter. Unfiltered, the Atlas "
