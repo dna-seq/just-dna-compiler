@@ -4915,6 +4915,18 @@ against `()` does not narrow the union, so mypy still sees `tuple[()]` in the as
 is unverified. The repair narrows by shape before the assignment (`if site is not None and len(site) == 2`, or an
 explicit absence sentinel), with no change to what the test asserts. Found by RM615's build, which touched the test.
 
+## RM639 — `study_effect_units_disagree` is decided in the pre-flight, so a units disagreement that only the deprecated `ensembl_cache` fill exposes at compile is never warned
+
+**Severity** low · **Status** open — **a minor, 0.13, decided** (RM605's residual, filed at its landing on 0.13, 2026-12-22; the warning exists only on 0.13, and the path that misses it is the deprecated `ensembl_cache` reference, the one thing still compile-only, `@validate-refuses-all`) · **Owner** compiler (the RM605 units check, `compile_module`'s `ensembl_cache` fill) · *related* RM605, RM604, `@validate-refuses-all`, `@no-rerun-with-counts`
+
+RM605 compares the effect units a site's supporting studies state (whitespace collapsed) and warns once,
+`study_effect_units_disagree`, for a site whose studies still disagree. The comparison runs over the sites known
+when the pre-flight runs. The deprecated `ensembl_cache` reference fills positions only inside `compile_module`,
+after the pre-flight, so a site that becomes one shared locus only through that fill has its studies' units never
+compared, and the module compiles without the warning. The repair runs the units comparison again after the fill,
+over the sites the fill created only, deduplicated against the pre-flight's findings (`@no-rerun-with-counts`: the
+warning embeds a count, so a second run over all sites would publish two numbers). Found by RM605's build.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
