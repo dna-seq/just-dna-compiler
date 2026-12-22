@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:22 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:28 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -29,9 +29,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **On `origin/0.13`**: main (939e7d04) plus RM606's minor half, `GwasResult.unanswered` (5a02c6b2, accepted, pushed).
   - **RM613 COMMITTED** (f02a9164 on `build/rm613`; reviewed: `own_verification_records` filled through an out-param of
     `record_verification`, `resolve_witnesses` is 1:1 so the slice holds, RM72 unchanged). Accept after RM630, 0.13 merged in, then land with TARGET_WT `.worktrees/013` (holds `0.13`).
-  - **RM616 minor half**: run 1 built it (uncommitted in `.worktrees/rm616-013`; guard red on `ld_pairs.py:426`,
-    `expression.py:375`). Continuation with those files in scope **Codex building since ~06:08 UTC**: item
-    `/tmp/claude-1000/s/751919239152/scratchpad/rm616-cont-item.md`, out `.../751919239152/scratchpad/rm616-cont-out`. Run 1 reviewed: fine.
+  - **RM616 minor half**: runs 1-2 built GWAS + LD (uncommitted in `.worktrees/rm616-013`; guard red only on
+    `expression.py`'s `_interval_pages`, which needs `atlas_client.py`). **Continuation 2, Atlas iterator made public,
+    Codex building since 06:27 UTC**: item `/tmp/claude-1000/s/410268380995/scratchpad/rm616-cont2-item.md`, out
+    `/tmp/claude-1000/s/410268380995/scratchpad/rm616-cont2-out`. Runs 1-2 reviewed: fine.
   - **RM610 Codex building since ~06:21 UTC**: `.worktrees/rm610`, item `/tmp/claude-1000/s/671709639641/scratchpad/rm610-item.md`, out `.../rm610-out`.
   - **Order after them**: RM612 minor, then RM611+RM615 (after RM626/627 are in 0.13: same file), RM593 and RM605 one at
     a time (each adds a warning code), RM601, RM604, RM545 p1, RM624, RM560-562 minor halves, RM544 last. Item files are
