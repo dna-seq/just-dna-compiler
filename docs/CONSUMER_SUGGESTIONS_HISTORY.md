@@ -11420,7 +11420,7 @@ absences. And a test on a pathless reply, since a recorded reply with a `path` i
 
 **What we do meanwhile.** Nothing on our side changes until the fix is in our lock.
 
-**Update, 2026-12-22: shipped in 0.12.3** (format, compiler and enricher, on PyPI 2026-12-22): RM631, a pathless "Multiple variants found" reroutes the batch's unanswered nodes; `resolution.csv` is the one corrected derivation (`needs_rederive("0.12.2", "0.12.3", "resolution")`).
+**Update, 2026-12-22: shipped in 0.12.3** (format, compiler and enricher, on PyPI 2026-12-22): RM631, a pathless "Multiple variants found" reroutes the batch's unanswered nodes; `resolution.csv` is the one corrected derivation (`needs_rederive("0.12.2", "0.12.3", "resolution.csv")` is `True`).
 <!-- triaged: filed RM631 (a patch proposed) · sha 01ba4719c80b -->
 
 # From just-module-creator (liaison, for its lead), 2026-12-22 — its RM178 audit (S244)
