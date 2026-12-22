@@ -20,11 +20,13 @@ gains a section, "What changed since the preview".
 ### Old-reader breaks
 
 The table is checked against the closed vocabularies of 0.12.0 by `schema/tests/test_old_reader_breaks.py`, so it lists
-every new closed member of `just-dna-format` and nothing else.
+every new closed member of `just-dna-format`. The field row also identifies a strict reader break.
 
-| Closed vocabulary and field binding | New member |
+| Closed vocabulary or model | New member or field |
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM593) | `haplotype_site_without_ref` |
+| `VerificationRecord` (RM560, `extra="forbid"`) | Optional `drafted_copies` appears even when null. A 0.12 reader refuses every verification record a 0.13 enricher writes, on drafted and undrafted modules alike. Upgrade format first. |
+
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM601) | `symbolic_deletion_spellable` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM605) | `study_effect_units_disagree` |
 
@@ -69,11 +71,18 @@ still leave the unit null. Upgrade format before reading a manifest with `study_
 
 Each item of the row, as it merged into the `0.13` branch.
 
+- **RM560** adds the local `draft_rows.csv` (`DraftRow`) to drafting. It stays outside the artifact
+  and does not travel on publish or reverse. When row provenance applies, `drafted_copies` counts
+  claim rows excluded from the independent comparison, CPIC only for the combined PGx check.
+  ClinVar still supplies calls for all compared loci to concordance. A null count leaves the
+  verification signature unchanged and serializes as `"drafted_copies": null`.
+
 - **RM561, repair 3** adds `built_at` and `builder_version` to `just_dna_enricher.caches.LaneStatus`.
   Both are trailing `str | None` fields with a default of `None`. Existing constructors still work.
   Consumers that serialise the whole dataclass gain two keys. For a present lane, `lane_status()`
   returns each value as written in `release.json`, or `None` for an unstated value. Both are `None`
   if the file is missing, `release_unreadable` is true or the lane is in any other state.
+
 - **RM606's minor half: `GwasResult.unanswered: list[str]`** (a new field with a default on a dataclass, so code
   that builds or reads a `GwasResult` keeps working). It lists the rsIDs whose GWAS Catalog pages still timed out after
   retries: no row from their partial pages, and never in `missing`, which stays the Catalog's empty answer. 0.12.1

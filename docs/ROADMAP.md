@@ -2743,6 +2743,16 @@ paying for the lookup the skip exists to avoid, with `subjects == findings` by c
 skipped as copies, and an untouched module still skips as a tautology. A test drafts, moves one cell, and reads both
 counts off the record, offline.
 
+**Built (2026-12-22, on the `0.13` branch).** Repair 1 records projected rows by source and
+release in a local `draft_rows.csv`. ClinPGx and CPIC skip copies. ClinVar keeps its complete
+comparison for concordance and counts independent loci separately. Both concordance legs use
+row provenance for their skip. The optional `drafted_copies` counts rows and leaves a whole-leg
+skip unchanged. No authored column or compiler input was added. A moved legacy table keeps the
+whole-table fallback on that draft, and a seed cannot recover edits hidden by an earlier restamp.
+
+**Residuals** none. A kill after the table's rename and before the record's leaves new rows unrecorded, so
+they are compared: the safe direction for this record, chosen by design and stated in `_record_rows`.
+
 ## RM561 — the MITOMAP-miss drafter tells an author to rebuild a lane "if yours predates 2026-09-27", and no surface states when theirs was built
 
 **Severity** low · **Status** open — **a minor, 0.13, decided** for its minor half (proposed by triage 2026-12-15, from S206; sized by the pm 2026-12-15, below)

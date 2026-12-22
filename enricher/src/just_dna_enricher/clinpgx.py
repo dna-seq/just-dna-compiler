@@ -40,7 +40,7 @@ from just_dna_format.spelling import drug_key
 from just_dna_format.vocab import MULTI_SEP, validate_phenotype_categories
 
 from just_dna_enricher.download import ensure_clinpgx_snapshot
-from just_dna_enricher.drafting import drafted_copies_note, drafted_unchanged
+from just_dna_enricher.drafting import draft_check
 from just_dna_enricher.key_compare import lane_compare
 from just_dna_enricher.lane_io import LaneInspectionError, readable_file
 from just_dna_enricher.licensing import (
@@ -472,12 +472,10 @@ def enrich_clinpgx(
         for row in read_sources_file(spec_dir)
         if row.source == CLINPGX_TERMS.source and row.layer == "annotation"
     ]
-    if (
-        result.dataset
-        and recorded
-        and all((row.dataset or "").strip() == result.dataset for row in recorded)
-        and drafted_unchanged(spec_dir, CLINPGX_TERMS.source, recorded)
-    ):
+    draft = draft_check(
+        spec_dir, CLINPGX_TERMS.source, recorded, result.dataset, error=ClinPgxEnrichmentError
+    )
+    if draft.tautology:
         note = (
             f"ClinPGx evidence-level check not run: this module's licence row records that these "
             f"annotations were drafted from {result.dataset}, the snapshot this check reads, and "
@@ -518,8 +516,12 @@ def enrich_clinpgx(
             by_category.setdefault((rsid, drug, genotype, category), level)
             by_triple.setdefault((rsid, drug, genotype), set()).add(level)
 
-    for row in authored:
+    drafted_copies = 0 if draft.known else None
+    for row, copied in zip(authored, draft.copies, strict=True):
         if not row.rsid or not row.evidence_level:
+            continue
+        if copied is True and drafted_copies is not None:
+            drafted_copies += 1
             continue
         # Counted here rather than as `len(authored)`: a row with no level makes no claim to check, and
         # the denominator must be claims compared. The ambiguous-annotation branch below `continue`s
@@ -617,7 +619,9 @@ def enrich_clinpgx(
 
     if write:
         merge_sources_file(result.rows, spec_dir, error=ClinPgxEnrichmentError)
-    return _attest(result, spec_dir, write=write)
+    return _attest(
+        result, spec_dir, write=write, drafted_copies=drafted_copies, legacy_note=draft.legacy_note
+    )
 
 
 def _held(
@@ -649,7 +653,14 @@ def _withheld_detail(withheld: list[WithheldLevel]) -> str | None:
     return "; ".join(parts) + " (counted as findings, never refused under strict)"
 
 
-def _attest(result: ClinPgxResult, spec_dir: Path, *, write: bool) -> ClinPgxResult:
+def _attest(
+    result: ClinPgxResult,
+    spec_dir: Path,
+    *,
+    write: bool,
+    drafted_copies: int | None = None,
+    legacy_note: str | None = None,
+) -> ClinPgxResult:
     """Record what this pass checked into `verification.json`, then hand the result back.
 
     Called on **every** return path including the skips, which is the whole point: a pass that records
@@ -671,21 +682,13 @@ def _attest(result: ClinPgxResult, spec_dir: Path, *, write: bool) -> ClinPgxRes
         else ran(
             "pgx_evidence_level",
             subjects=result.compared,
+            drafted_copies=drafted_copies,
             # RM297 moved rows out of `conflicts` without making them any less a disagreement, so the
             # published count stays what it was for an unchanged module.
             findings=len(result.conflicts) + len(result.withheld),
             source="clinpgx",
             release=result.dataset,
-            detail="; ".join(
-                part
-                for part in (
-                    _withheld_detail(result.withheld),
-                    drafted_copies_note(
-                        spec_dir, CLINPGX_TERMS.source, read_sources_file(spec_dir), result.dataset
-                    ),
-                )
-                if part
-            )
+            detail="; ".join(part for part in (_withheld_detail(result.withheld), legacy_note) if part)
             or None,
         )
     )

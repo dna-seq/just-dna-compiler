@@ -26,7 +26,7 @@ from just_dna_enricher.clinvar_draft import draft_gene_panel
 from just_dna_enricher.enrich import enrich
 from just_dna_enricher.licensing import CLINVAR_TERMS, merge_sources_file
 from just_dna_enricher.locations import RELEASE_FILENAME
-from just_dna_format.layout import SOURCES_CSV, VERIFICATION_JSON, preferred_spelling
+from just_dna_format.layout import DRAFT_ROWS_CSV, SOURCES_CSV, VERIFICATION_JSON, preferred_spelling
 from just_dna_format.manifest import VerificationRecord
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.snapshot import clinvar_release_label, release_label
@@ -489,6 +489,7 @@ def test_a_drafted_column_reads_self_consistent_and_an_edit_withholds_it(
     edit moves the digest, and with a ClinVar annotation row still recorded nothing can say which
     cells are copies — the side is withheld, never claimed `authored`."""
     spec = _drafted_panel(tmp_path / "panel-witness", snapshot)
+    (spec / DRAFT_ROWS_CSV).unlink()  # Exercise the pre-0.13 whole-table evidence here.
     enrich(spec, offline=True, clinvar_cache=snapshot, use_gnomad=False)
     record = _attested(spec, "clinical_significance")
     assert record.skipped == "tautology"

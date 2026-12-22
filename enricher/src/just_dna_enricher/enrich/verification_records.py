@@ -102,6 +102,7 @@ def _verification_records(
     clin_sig_detail: str | None,
     clinvar_ref: Path | None,
     clin_sig_copies: str | None = None,
+    drafted_copies: int | None = None,
     refutation_findings: list[RefutationFinding],
     refutation_subjects: int | None,
     refutation_skip: str | None,
@@ -326,6 +327,7 @@ def _verification_records(
             ran(
                 "clinical_significance",
                 subjects=clin_sig_compared,
+                drafted_copies=drafted_copies,
                 findings=len(clin_sig_conflicts),
                 source="clinvar",
                 release=_clinvar_release(clinvar_ref),

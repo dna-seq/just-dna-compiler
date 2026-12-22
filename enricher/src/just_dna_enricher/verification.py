@@ -554,6 +554,7 @@ def ran(
     detail: str | None = None,
     witness_source: str | None = None,
     undecided: int | None = None,
+    drafted_copies: int | None = None,
     reported_by: Collection[str] | None = None,
     now: str | None = None,
 ) -> VerificationRecord:
@@ -572,6 +573,7 @@ def ran(
         check=check,
         subjects=subjects,
         findings=findings,
+        drafted_copies=drafted_copies,
         source=source,
         release=release,
         detail=detail,
@@ -684,10 +686,16 @@ def resolve_witnesses(records: Iterable[VerificationRecord], spec_dir: Path) -> 
 
     resolved: list[VerificationRecord] = []
     for record, settle in zip(records, settles, strict=True):
-        if not settle:
+        if not settle or record.witness_source is None:
             resolved.append(record)
             continue
-        checked = _checked_source(CHECK_WITNESSES[record.check], record.witness_source, licence, unchanged)
+        # A partition belongs to the run that made it. Never infer one for a carried
+        # record from today's local sidecar. Unpartitioned records keep RM292's licence rule.
+        checked = (
+            AUTHORED_SOURCE
+            if record.drafted_copies is not None
+            else _checked_source(CHECK_WITNESSES[record.check], record.witness_source, licence, unchanged)
+        )
         if checked == record.checked_source:
             resolved.append(record)
             continue

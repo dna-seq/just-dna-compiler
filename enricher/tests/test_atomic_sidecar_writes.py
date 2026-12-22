@@ -34,6 +34,7 @@ from just_dna_format.layout import atomic_write_text, atomic_writer
 SIDECAR_WRITERS = [
     ("just_dna_enricher.enrich", "_write_resolution_csv"),
     ("just_dna_enricher.licensing", "write_sources_csv"),
+    ("just_dna_enricher.drafting", "_record_rows"),
     ("just_dna_enricher.assertions", "_write_assertions_csv"),
     ("just_dna_enricher.gene_metrics", "_write_gene_metrics_csv"),
     ("just_dna_enricher.gene_validity", "_write_gene_validity_csv"),

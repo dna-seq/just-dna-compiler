@@ -69,7 +69,12 @@ from just_dna_enricher.cpic_notation import (
     parse_notation,
     spell,
 )
-from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
+from just_dna_enricher.drafting import (
+    DRAFT_PROVIDERS,
+    _before_draft,
+    licence_commit,
+    record_draft_provenance,
+)
 from just_dna_enricher.enrich import EnrichmentError, source_build_mismatch
 from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import CPIC_TERMS, LicenseRefusal, check_declared_use, effective_declared_use
@@ -831,6 +836,7 @@ def draft_gene(
     # The licence row lands inside each table's own commit (RM232). Built before the first append,
     # because the closure has to exist to be handed to it; `record_draft_provenance` below calls the
     # same body for the run that covered something and appended nothing.
+    before = _before_draft(spec_dir, _PROVIDER, error=CpicError)
     commit_licence = licence_commit(
         sources=[CPIC_TERMS.source],
         spec_dir=spec_dir,
@@ -868,6 +874,7 @@ def draft_gene(
         warnings.extend(
             record_draft_provenance(
                 provider=_PROVIDER,
+                before=before,
                 sources=[CPIC_TERMS.source],
                 spec_dir=spec_dir,
                 dataset=cpic_dataset,

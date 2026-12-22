@@ -52,13 +52,14 @@ from just_dna_enricher.clinical import (
     ClinSigComparison,
     ClinSigConflict,
     ConcordanceRecord,
+    _ClinSigPartition,
+    _clinvar_tautology_note,
     _compare_clin_sig,
     _leftmost_spelling,
     answered_call_shift,
     clin_sig_concordance,
     concordance_notes,
     concordance_sentences,
-    tautology_reason,
 )
 from just_dna_enricher.clinvar_gkm import CLINVAR_GKM_SOURCE
 from just_dna_enricher.concordance import (
@@ -82,7 +83,7 @@ from just_dna_enricher.currency import (
 )
 from just_dna_enricher.dbsnp_history import lookup_history
 from just_dna_enricher.download import ensure_clinvar_snapshot, ensure_snapshot
-from just_dna_enricher.drafting import drafted_copies_note
+from just_dna_enricher.drafting import draft_check
 from just_dna_enricher.enrich.build_declaration import spec_genome_build
 from just_dna_enricher.enrich.outcome import (
     EnrichmentError,
@@ -2459,9 +2460,8 @@ def _run_enrichment(
     writable_rows = [row for row in out if id(row) not in preserved_rows] if preserved_rows else out
     check_rows = fresh_rows if verify_written_only else out
     checked_keys = {r.variant_key for r in check_rows} if verify_written_only else None
-    check_variants = (
-        [v for v in variants if v.variant_key in checked_keys] if checked_keys is not None else variants
-    )
+    row_scope = [checked_keys is None or v.variant_key in checked_keys for v in variants]
+    check_variants = [v for v, included in zip(variants, row_scope, strict=True) if included]
     _warn_spellable_deletions(
         (row for row in authored_rows if checked_keys is None or row.variant_key in checked_keys),
         read_window=read_window,
@@ -2556,6 +2556,7 @@ def _run_enrichment(
     clin_sig_skip: str | None = None
     #: RM560: the check ran over rows drafted from this ClinVar release and edited since.
     clin_sig_copies: str | None = None
+    partition: _ClinSigPartition | None = None
     no_variant_checks = verify_written_only and not check_variants
     if not verify_clinsig:
         clin_sig_not_checked = "not_requested"
@@ -2571,29 +2572,51 @@ def _run_enrichment(
         # avoid, so `strict` paid for it. `tautology_reason` now recomputes the drafter's digest over
         # the `clin_sig` column and answers that offline, so the skip is sound in both modes and the
         # ladder — along with the per-row audit under it — is gone.
-        drafted_from_it = tautology_reason(recorded_sources, clinvar_ref, spec_dir)
-        if drafted_from_it is not None:
+        label = clinvar.clinvar_dataset_label(clinvar_ref)
+        draft = draft_check(
+            spec_dir,
+            CLINVAR_AUTHORITY,
+            recorded_sources,
+            label,
+            error=EnrichmentError,
+            row_scope=row_scope,
+        )
+        if draft.tautology:
+            drafted_from_it = _clinvar_tautology_note(label)
             clin_sig_not_checked = drafted_from_it
             clin_sig_skip = "tautology"
             logger.info("ClinVar clin_sig cross-check not run: %s.", drafted_from_it)
         else:
             # A right-shifted indel is asked at its leftmost spelling, read with this run's
             # sequence source, since ClinVar files it there (RM518); its cells stay as authored.
+            if draft.known:
+                # Bind file positions to loaded objects before narrowing to this run's rows.
+                # Several loci can expand one such row, each a comparison but still one copy.
+                partition = _ClinSigPartition(
+                    copy_ids={
+                        id(v)
+                        for v, copied, included in zip(variants, draft.copies, row_scope, strict=True)
+                        if included and copied is True and v.clin_sig
+                    }
+                )
             comparison, clin_sig_misses = _compare_clin_sig(
                 check_variants,
                 check_rows,
                 reference=clinvar_ref,
                 spelling=_leftmost_spelling(read_window),
+                partition=partition,
             )
             if comparison is None:
                 clin_sig_not_checked = "unusable_snapshot"
                 clin_sig_skip = "no_reference"
             else:
                 clin_sig_conflicts = comparison.conflicts
-                clin_sig_compared = comparison.compared
-                clin_sig_copies = drafted_copies_note(
-                    spec_dir, CLINVAR_AUTHORITY, recorded_sources, clinvar.clinvar_dataset_label(clinvar_ref)
-                )
+                if partition is None:
+                    clin_sig_compared = comparison.compared
+                    clin_sig_copies = draft.legacy_note
+                else:
+                    clin_sig_compared = partition.compared
+                    clin_sig_misses = partition.misses
                 clin_sig_comparison = comparison
     for conflict in clin_sig_conflicts:
         logger.warning("ClinVar clin_sig %s — %s", "conflict" if conflict.opposed else "difference", conflict)
@@ -2679,6 +2702,7 @@ def _run_enrichment(
             sources=recorded_sources,
             spec_dir=spec_dir,
             checked_at=now_utc_iso(),
+            row_scope=row_scope,
             clinvar_comparison=clin_sig_comparison,
             clinvar_unusable=clin_sig_not_checked == "unusable_snapshot",
         )
@@ -3411,7 +3435,7 @@ def _run_enrichment(
                 verify_clinsig=verify_clinsig,
                 has_clin_sig=any(v.effective_clin_sig is not None for v in check_variants),
                 clin_sig_compared=clin_sig_compared,
-                clin_sig_conflicts=clin_sig_conflicts,
+                clin_sig_conflicts=partition.conflicts if partition is not None else clin_sig_conflicts,
                 clin_sig_misses=clin_sig_misses,
                 clin_sig_skip=clin_sig_skip,
                 clin_sig_detail=(
@@ -3420,6 +3444,7 @@ def _run_enrichment(
                     else clin_sig_not_checked
                 ),
                 clin_sig_copies=clin_sig_copies,
+                drafted_copies=len(partition.copy_ids) if partition is not None else None,
                 clinvar_ref=clinvar_ref,
                 refutation_findings=refutation_findings,
                 refutation_subjects=refutation_subjects,

@@ -50,7 +50,12 @@ from just_dna_format.pgx import PharmVariantRow
 from just_dna_format.spelling import drug_key, gene_key
 
 from just_dna_enricher.clinpgx import ClinPgxEnrichmentError, _normalize_category, load_snapshot
-from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
+from just_dna_enricher.drafting import (
+    DRAFT_PROVIDERS,
+    _before_draft,
+    licence_commit,
+    record_draft_provenance,
+)
 from just_dna_enricher.licensing import CLINPGX_TERMS, check_declared_use, effective_declared_use
 from just_dna_enricher.locations import SNAPSHOT_LICENSE_FILENAME
 
@@ -427,6 +432,7 @@ def draft_pharm_variants(
     license_text = license_path.read_text(encoding="utf-8") if license_path.is_file() else None
     if not (license_text or "").strip():
         license_text = None
+    before = _before_draft(spec_dir, _PROVIDER, error=ClinPgxEnrichmentError)
     commit_licence = licence_commit(
         sources=[CLINPGX_TERMS.source],
         spec_dir=spec_dir,
@@ -476,6 +482,7 @@ def draft_pharm_variants(
         warnings.extend(
             record_draft_provenance(
                 provider=_PROVIDER,
+                before=before,
                 sources=[CLINPGX_TERMS.source],
                 spec_dir=spec_dir,
                 dataset=release.dataset,

@@ -4695,8 +4695,8 @@ to recover what the marker was blind to.
 
 `clinvar_draft` now also stamps `SourceRow.draft_digest`: a hash of `variants.csv` projected onto
 `(rsid, chrom, start, ref, alts) → clin_sig`, the identity cells and the column this check reads.
-`clinical.tautology_reason` recomputes it. **Skipping requires both** — this release **and** an
-unmoved digest — and either half missing runs the check in full.
+When the source has no local row record, `clinical.tautology_reason` recomputes it.
+This fallback requires both the same release and an unmoved digest to skip the check.
 
 | what the module records | what happens |
 |---|---|
@@ -4717,7 +4717,7 @@ edited rows: `genotype` is a placeholder the human is required to fill, so a who
 invalidated on every drafted module and the skip would never fire once. Scoped to `clin_sig`, filling
 the stub leaves it alone and editing the call moves it — exactly as sensitive as the question.
 
-**The limit that remains, stated rather than left to be found.** The digest covers the whole table, so
+**The limit of the fallback.** The digest covers the whole table, so
 it means *no checked value has changed since the drafter last wrote*. A row hand-authored **before** a
 later re-draft is covered by the new stamp along with the drafted rows, and escapes the check. That is
 strictly narrower than what it replaces — the module-level marker let every hand-edit escape — and any
@@ -4731,12 +4731,40 @@ the skip is **per leg**: the CPIC leg records `tautology` while PharmVar still r
 aggregates both. PharmVar displays CPIC's grade (RM580), possibly of a later CPIC release than the
 draft's, so its leg can still fail: a currency check, never an independent panel, and the record says so.
 
-**One edited cell runs a skipped check over every row, copies included (RM560 repair 2).** When the licence row names
-the release a check reads but the drafter's digest has moved, the skip's second half fails and the ClinVar, ClinPGx
-and CPIC checks compare every row, the untouched ones still copies of what they are compared with.
-`drafting.drafted_copies_note` writes the sentence their records then append to `detail`: the count includes rows
-still as drafted, and how many is not recorded, since one table digest cannot say which rows moved. Counting the
-copies per row is the repair's minor half.
+**One edit on a drafted table (RM560, 0.13).** The drafter records one digest per projected
+row in [`draft_rows.csv`](SCHEMAS.md#local-draft-provenance). Each projection provider passes
+its pre-append snapshot as `before` to `record_draft_provenance`. That function takes
+the multiset difference before and after appending, so grouping by gene or filling genotype
+placeholders cannot turn an earlier edit into a new draft. It starts a record on a new table
+or when the previous whole-table digest still matches. In the latter case it seeds all earlier
+rows under the licence's existing release. A moved legacy table keeps the fallback on that run.
+A later draft adds only the projections it wrote. A dry run leaves the file alone.
+
+When the annotation licence names the release being checked, each recorded occurrence from that
+release covers one matching row in file order. The row record takes precedence even after a deletion
+or a whole-table restamp. If every claim in scope is a copy, the leg keeps its tautology skip and
+`drafted_copies` stays null. Otherwise `ran(..., drafted_copies=...)` records the copy count, including
+zero, and the checked side is `authored`. A carried record never acquires a partition from today's
+file. Records with a null count keep the whole-table witness rule.
+
+- ClinPGx skips copies of evidence-level claims. CPIC skips copies of function claims. PharmVar
+  can still answer for the same alleles, so `subjects` counts the union of keys the two legs
+  compared and `drafted_copies` counts only CPIC rows.
+- ClinVar runs the full comparison for `EnrichmentResult`, concordance and the next run's
+  `answered_call_shift`. Verification counts answered loci and conflicts on non-copy rows,
+  and copies by claim row. The ClinVar and PubMind concordance legs decide their skips separately.
+  For a scoped run, `row_scope` marks positions in the original table before filtering.
+
+Every leg asks one function, `drafting.draft_check(spec_dir, source, sources, dataset, row_scope=...)`. It
+returns a `DraftCheck`: `copies`, one answer per data row of the source's projection table in file order
+(`True` a recorded copy, `False` edited, `None` no record for this release), `tautology` (every claim row in
+scope is a copy, or, with no record, the whole-table digest matches) and `legacy_note` (the no-record sentence
+below). `DraftCheck.known` says whether any row has an answer, so that a count, zero included, can be
+stated. Each leg maps `copies` onto the rows it loaded before its own filters.
+
+Without a record for that source, a moved digest beside a matching release still compares every
+row. The sentence returned by `drafting.drafted_copies_note` then appears in `detail`. It says
+the count includes copies and their number is unknown. A different or unstated release gives no permission to skip.
 
 The skip carries its reason on `EnrichmentResult.clin_sig_not_checked`, because an empty
 `clin_sig_conflicts` says two opposite things on its own ("compared everything, nothing disagreed" and
@@ -4848,9 +4876,9 @@ wearing a new file. But skipping the *whole* check would be the opposite error o
 authorities: a module drafted from ClinVar still gets a real comparison out of PubMind, which copied
 nothing, and throwing that away to suppress the hollow half is what `enrich_pgx` already learned.
 
-So `clinical.is_tautological_leg(sources, authority, dataset, spec_dir)` states the conjunction once —
-the licence row names **this** release of **this** source, **and** the drafter's digest over the
-checked column still matches — and every leg calls it with its own label. The checked column comes
+So `clinical.is_tautological_leg(sources, authority, dataset, spec_dir)` uses the same rule for both legs —
+the licence row names **this** release of **this** source, **and** the claims are copies under
+the row record or its whole-table fallback. Each leg uses its own label. The checked column comes
 from `DRAFT_PROJECTIONS`, derived rather than restated, so a drafting provider added later says which
 cell it copied without this module learning about it. `tautology_reason` is the ClinVar instantiation
 and keeps its shipped wording, because a warning's text is an API. Omitting `sources`/`spec_dir`
