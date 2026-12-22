@@ -35,7 +35,7 @@ one tier that has the sequence to do it with.
 import logging
 import threading
 from collections import OrderedDict
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from inspect import getattr_static
 from typing import NotRequired, Protocol, TypedDict, runtime_checkable
@@ -615,20 +615,14 @@ def per_alt_loci(alleles: Iterable[tuple[str, int, str, str]]) -> list[ResolvedL
     `16:23635706 GTT>G / GTT>GT / GTT>GTTT` is three loci, `G>GT`, `GT>G` and `GTT>G`, and never the
     padded `GTT>G,GT,GTTT`, in which a genotype would be read in a frame no caller writes.
     """
-    return [
-        {"chrom": chrom, "start": pos, "ref": ref, "alts": alts}
-        for chrom, pos, ref, alts in _trimmed_loci(alleles)
-    ]
-
-
-def _trimmed_loci(alleles: Iterable[tuple[str, int, str, str]]) -> Iterator[tuple[str, int, str, str]]:
-    """Freshly trimmed loci have all four cells, unlike a resumed resolution."""
     grouped: dict[tuple[str, int, str], set[str]] = {}
     for chrom, start, ref, alt in alleles:
         pos, tref, talt = trim_allele(start, ref, alt)
         grouped.setdefault((chrom, pos, tref), set()).add(talt)
-    for (chrom, pos, ref), alts in sorted(grouped.items()):
-        yield chrom, pos, ref, ",".join(sorted(alts))
+    return [
+        {"chrom": chrom, "start": pos, "ref": ref, "alts": ",".join(sorted(alts))}
+        for (chrom, pos, ref), alts in sorted(grouped.items())
+    ]
 
 
 @dataclass(frozen=True)

@@ -76,7 +76,7 @@ from just_dna_enricher.parquet_reads import (
     is_parquet_read_failure,
     reading_snapshot,
 )
-from just_dna_enricher.sequences import ResolvedLocus, _trimmed_loci, per_alt_loci, trim_allele
+from just_dna_enricher.sequences import ResolvedLocus, per_alt_loci, trim_allele
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -564,10 +564,11 @@ def variants_in_region(
                     placed = _placeable_alleles(ref, _snapshot_alleles(alt))
                     if placed is None:
                         continue
-                    # Freshly trimmed loci have all three cells, unlike a resumed resolution.
-                    for _, trimmed, reference_base, alternates in _trimmed_loci(
-                        (contig, pos, placed[0], a) for a in placed[1]
-                    ):
+                    for locus in per_alt_loci((contig, pos, placed[0], a) for a in placed[1]):
+                        trimmed, reference_base, alternates = locus["start"], locus["ref"], locus["alts"]
+                        # Freshly trimmed loci have all three cells, unlike a resumed resolution.
+                        if trimmed is None or reference_base is None or alternates is None:
+                            raise TypeError("A trimmed region locus requires a start and both alleles")
                         if not start <= trimmed <= end:
                             continue
                         for allele in alternates.split(","):

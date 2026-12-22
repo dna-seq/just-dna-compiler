@@ -44,7 +44,6 @@ from typing import TYPE_CHECKING, Protocol
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_compiler.resolution import usable_loci
 from just_dna_format.alleles import split_genotype
-from just_dna_format.base import derive_variant_key
 from just_dna_format.keys import key_allele, key_variant
 from just_dna_format.layout import SidecarCollision, resolve_sidecar
 from just_dna_format.manifest import VerificationRecord
@@ -265,7 +264,9 @@ def _score_targets(spec_dir: Path, variants: list[VariantRow]) -> list[tuple[str
             targets.append((label, row))
             continue
         # VariantRow requires an rsID or chrom+start and freezes a key for either identity.
-        frozen = row.variant_key or derive_variant_key(row.rsid, row.chrom, row.start, row.ref, row.alts)
+        if row.variant_key is None:
+            raise ValueError("Missing frozen variant key")
+        frozen = row.variant_key
         if placements is None:
             placements = _placements(spec_dir)
         injected, by_key = placements
