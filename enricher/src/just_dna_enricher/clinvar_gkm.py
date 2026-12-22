@@ -48,6 +48,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import duckdb
 import httpx
@@ -69,12 +70,14 @@ from just_dna_enricher.net import (
     raise_if_retired,
     retry_if_transient,
 )
+from just_dna_enricher.parquet_reads import SnapshotRow, _integer_cell
 from just_dna_enricher.resolver import _typed_rows_connection
 
 try:  # the one guarded optional import (CLAUDE.md): polars reads the slice
     import polars as pl
 except ImportError:  # pragma: no cover - exercised only without polars
-    pl = None  # type: ignore[assignment]
+    if not TYPE_CHECKING:
+        pl = None
 
 logger = logging.getLogger(__name__)
 
@@ -205,12 +208,16 @@ def parse_manifest(text: str) -> GkmManifest:
         if not isinstance(entry, dict):
             raise ClinVarGkmError(f"manifest.json has a file entry that is not an object: {entry!r}")
         name, size, sha = entry.get("name"), entry.get("size"), entry.get("sha256")
-        sized = isinstance(size, int) and not isinstance(size, bool)
-        if not isinstance(name, str) or not sized or not isinstance(sha, str):
+        if (
+            not isinstance(name, str)
+            or not isinstance(size, int)
+            or isinstance(size, bool)
+            or not isinstance(sha, str)
+        ):
             raise ClinVarGkmError(f"manifest.json has a file entry without name/size/sha256: {entry!r}")
         files[name] = ManifestFile(name, size, sha.strip().lower())
-    licence = raw.get("license") if isinstance(raw.get("license"), dict) else {}
-    source = raw.get("source") if isinstance(raw.get("source"), dict) else {}
+    licence = value if isinstance(value := raw.get("license"), dict) else {}
+    source = value if isinstance(value := raw.get("source"), dict) else {}
     return GkmManifest(
         source_release=release,
         files=files,
@@ -282,7 +289,8 @@ class ClinVarGkmClient:
         return self._get_text_once(url)
 
     def _get_text_once(self, url: str) -> str:
-        assert self.gate is not None
+        if self.gate is None:
+            raise ValueError("A request requires a pacing gate")
         self.gate.wait()
         response = self._http().get(url)
         response.raise_for_status()
@@ -588,7 +596,7 @@ class ClinVarGkmWitness:
             return None
         return ours == theirs
 
-    def _rows(self, mask) -> list[WitnessPlacement]:
+    def _rows(self, mask: pl.Expr) -> list[WitnessPlacement]:
         return [WitnessPlacement(**row) for row in self.frame.filter(mask).iter_rows(named=True)]
 
     def by_vrs_id(self, vrs_id: str) -> list[WitnessPlacement]:
@@ -685,7 +693,9 @@ def _witness_connection(reference: Path) -> duckdb.DuckDBPyConnection:
     return con
 
 
-def _select_witness(con: duckdb.DuckDBPyConnection, where: str, params: list) -> list[dict]:
+def _select_witness(
+    con: duckdb.DuckDBPyConnection, where: str, params: Sequence[object]
+) -> list[SnapshotRow]:
     """The placements matching `where`, every column, in one total order both routes reproduce."""
     names = ", ".join(f'"{name}"' for name, _ in _WITNESS_COLUMNS)
     cursor = con.execute(f"SELECT {names} FROM witness WHERE {where} ORDER BY ALL", params)
@@ -704,7 +714,7 @@ def _asked_positions(positions: Sequence[tuple[str, int]]) -> dict[tuple[str, in
     return asked
 
 
-def _variant_keys(positions: Sequence[tuple[str, int]]) -> dict[str, list]:
+def _variant_keys(positions: Sequence[tuple[str, int]]) -> dict[str, list[str | int]]:
     """The keys a remote route is asked for `positions`: `chrom` and `start` paired, as the witness spells them."""
     wanted = list(_asked_positions(positions))
     return {"chrom": [chrom for chrom, _ in wanted], "start": [pos for _, pos in wanted]}
@@ -712,7 +722,7 @@ def _variant_keys(positions: Sequence[tuple[str, int]]) -> dict[str, list]:
 
 def _variants_over(
     con: duckdb.DuckDBPyConnection, positions: Sequence[tuple[str, int]]
-) -> dict[tuple[str, int], list[dict]]:
+) -> dict[tuple[str, int], list[SnapshotRow]]:
     """`lookup_variants`' query over a connection exposing `witness`: the one copy."""
     asked = _asked_positions(positions)
     if not asked:
@@ -723,16 +733,16 @@ def _variants_over(
     rows = _select_witness(
         con, f"pos IN ({starts}) AND chrom IN ({', '.join('?' for _ in chroms)})", list(chroms)
     )
-    answer: dict[tuple[str, int], list[dict]] = {}
+    answer: dict[tuple[str, int], list[SnapshotRow]] = {}
     for row in rows:
-        for key in asked.get((str(row["chrom"]), int(row["pos"])), ()):
+        for key in asked.get((str(row["chrom"]), _integer_cell(row["pos"])), ()):
             answer.setdefault(key, []).append(dict(row))
     return {key: answer[key] for keys in asked.values() for key in keys if key in answer}
 
 
 def lookup_variants(
     reference: Path, positions: Sequence[tuple[str, int]]
-) -> dict[tuple[str, int], list[dict]]:
+) -> dict[tuple[str, int], list[SnapshotRow]]:
     """`(chrom, pos)` → every placement the witness holds there, as plain dicts (RM431).
 
     Compared as the witness spells a contig (`normalize_chrom`: no `chr`, `M` read as `MT`) and keyed as
@@ -751,7 +761,7 @@ def lookup_variants(
 
 def _variants_from_rows(
     rows: Sequence[Mapping[str, object]], positions: Sequence[tuple[str, int]]
-) -> dict[tuple[str, int], list[dict]]:
+) -> dict[tuple[str, int], list[SnapshotRow]]:
     """`lookup_variants`' answer over a remote answer's rows of `REMOTE_WITNESS_TABLE`."""
     con = _typed_rows_connection(("witness", _WITNESS_COLUMNS, rows))
     try:
@@ -760,7 +770,7 @@ def _variants_from_rows(
         con.close()
 
 
-def _rsids_over(con: duckdb.DuckDBPyConnection, rsids: Sequence[str]) -> dict[str, list[dict]]:
+def _rsids_over(con: duckdb.DuckDBPyConnection, rsids: Sequence[str]) -> dict[str, list[SnapshotRow]]:
     """`lookup_rsids`' query over a connection exposing `witness`: the one copy."""
     asked = _RSID.spellings(rsids)
     if not asked:
@@ -768,14 +778,14 @@ def _rsids_over(con: duckdb.DuckDBPyConnection, rsids: Sequence[str]) -> dict[st
     # Each key read as `_RSID` reads it, then the cell compared whole with `IN`, which prunes row groups.
     tokens = _RSID.parameter(list(asked))
     rows = _select_witness(con, f"rsid IN ({', '.join('?' for _ in tokens)})", tokens)
-    answer: dict[str, list[dict]] = {}
+    answer: dict[str, list[SnapshotRow]] = {}
     for row in rows:
         for spelling in asked[str(row["rsid"])]:
             answer.setdefault(spelling, []).append(dict(row))
     return {rsid: answer[rsid] for spellings in asked.values() for rsid in spellings if rsid in answer}
 
 
-def lookup_rsids(reference: Path, rsids: Sequence[str]) -> dict[str, list[dict]]:
+def lookup_rsids(reference: Path, rsids: Sequence[str]) -> dict[str, list[SnapshotRow]]:
     """An rsID → every placement the witness holds under it, as plain dicts (RM431).
 
     Compared as `ClinVarGkmWitness.by_rsid` compares (lower case, `rs` prefixed) and keyed as asked. An
@@ -792,7 +802,9 @@ def lookup_rsids(reference: Path, rsids: Sequence[str]) -> dict[str, list[dict]]
         con.close()
 
 
-def _rsids_from_rows(rows: Sequence[Mapping[str, object]], rsids: Sequence[str]) -> dict[str, list[dict]]:
+def _rsids_from_rows(
+    rows: Sequence[Mapping[str, object]], rsids: Sequence[str]
+) -> dict[str, list[SnapshotRow]]:
     """`lookup_rsids`' answer over a remote answer's rows of `REMOTE_WITNESS_TABLE`."""
     con = _typed_rows_connection(("witness", _WITNESS_COLUMNS, rows))
     try:

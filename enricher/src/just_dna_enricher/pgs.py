@@ -44,6 +44,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
+from pydantic.config import JsonDict
 from tenacity import retry, retry_if_exception_type
 
 from just_dna_enricher.net import (
@@ -51,8 +52,11 @@ from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
     _jittered_backoff,
+    _json_array,
+    _json_object,
     _log_give_up,
     _log_retry,
+    _optional_text,
     attempt_floor,
     retired_message,
 )
@@ -119,16 +123,16 @@ class CatalogRelease:
     terms_of_use: str | None = None
 
 
-def parse_release(payload: dict) -> CatalogRelease:
+def parse_release(payload: JsonDict) -> CatalogRelease:
     """`/rest/info` → the release it names. Pure, so it is testable against a recorded payload."""
-    latest = payload.get("latest_release") or {}
-    rest = payload.get("rest_api") or {}
+    latest = _json_object(payload.get("latest_release") or {})
+    rest = _json_object(payload.get("rest_api") or {})
     scores = latest.get("scores")
     return CatalogRelease(
-        date=(latest.get("date") or None),
+        date=_optional_text(latest.get("date") or None),
         scores=int(scores) if isinstance(scores, int | str) and str(scores).isdigit() else None,
-        rest_api_version=(rest.get("version") or None),
-        terms_of_use=(payload.get("terms_of_use") or None),
+        rest_api_version=_optional_text(rest.get("version") or None),
+        terms_of_use=_optional_text(payload.get("terms_of_use") or None),
     )
 
 
@@ -197,7 +201,7 @@ _UNENUMERABLE_CATEGORIES: frozenset[str] = frozenset({"MAE", "MAO"})
 COMPARED_ANCESTRY_STAGES: tuple[str, ...] = ("dev", "eval")
 
 
-def score_ancestries(payload: dict) -> tuple[frozenset[str], frozenset[str]]:
+def score_ancestries(payload: JsonDict) -> tuple[frozenset[str], frozenset[str]]:
     """`(the format codes this score's dev/eval ancestries name, the categories that block a negative)`.
 
     Both halves are returned because the second is what makes the comparison honest. A category blocks
@@ -213,11 +217,11 @@ def score_ancestries(payload: dict) -> tuple[frozenset[str], frozenset[str]]:
     Every stratum with a positive share counts, however small. A threshold would be a second judgement
     about what "the score was developed and evaluated in" means, on top of the stage choice above.
     """
-    distribution = payload.get("ancestry_distribution") or {}
+    distribution = _json_object(payload.get("ancestry_distribution") or {})
     mapped: set[str] = set()
     unresolved: set[str] = set()
     for stage in COMPARED_ANCESTRY_STAGES:
-        stratum = (distribution.get(stage) or {}).get("dist") or {}
+        stratum = _json_object(_json_object(distribution.get(stage) or {}).get("dist") or {})
         for code, share in stratum.items():
             if not isinstance(share, int | float) or share <= 0:
                 continue
@@ -294,7 +298,7 @@ _GENERIC_COHORT_WORDS: frozenset[str] = frozenset(
 _TOKEN = re.compile(r"[^0-9a-z]+")
 
 
-def score_cohort_names(payload: dict) -> list[str]:
+def score_cohort_names(payload: JsonDict) -> list[str]:
     """Everything `samples_training` says about who the score was trained on, first-occurrence order.
 
     Cohort short names, full names and alternate names, plus the per-sample ancestry prose the
@@ -307,22 +311,22 @@ def score_cohort_names(payload: dict) -> list[str]:
     rather than as a disagreement.
     """
     parts: list[str] = []
-    for sample in payload.get("samples_training") or []:
+    for sample in _json_array(payload.get("samples_training") or []):
         if not isinstance(sample, dict):
             continue
         for key in ("ancestry_broad", "ancestry_free", "ancestry_country", "ancestry_additional"):
             value = sample.get(key)
             if value:
                 parts.append(str(value))
-        for cohort in sample.get("cohorts") or []:
+        for cohort in _json_array(sample.get("cohorts") or []):
             if not isinstance(cohort, dict):
                 continue
             for key in ("name_short", "name_full", "name_others"):
                 value = cohort.get(key)
                 if value:
                     parts.append(str(value))
-    seen: set[str] = set()
-    return [p for p in parts if not (p in seen or seen.add(p))]
+
+    return list(dict.fromkeys(parts))
 
 
 def cohort_agrees(authored: str, published: list[str]) -> bool | None:
@@ -378,7 +382,7 @@ class PgsCatalogClient:
         self._client = client
         self._owned = client is None
         self._gate = gate if gate is not None else PacingGate(_REQUEST_INTERVAL)
-        self._scores: dict[str, dict] = {}
+        self._scores: dict[str, JsonDict] = {}
 
     def _http(self) -> httpx.Client:
         if self._client is None:
@@ -400,7 +404,7 @@ class PgsCatalogClient:
     def __exit__(self, *exc: object) -> None:
         self.close()
 
-    def score(self, pgs_id: str) -> dict:
+    def score(self, pgs_id: str) -> JsonDict:
         """One score record, or `{}` when the Catalog holds none under that accession.
 
         The empty dict is the Catalog's own answer and is cached like any other: a module naming the
@@ -470,7 +474,7 @@ class PgsCatalogClient:
         if response.status_code != 200:
             raise PgsCatalogError(f"{response.url} answered {response.status_code}")
 
-    def info(self) -> dict:
+    def info(self) -> JsonDict:
         """`/rest/info` verbatim — the release record plus the REST API's own version."""
         return self._get(f"{self.base}/info")
 
@@ -492,7 +496,7 @@ class PgsCatalogClient:
         self._gate.wait()
         return self._http().get(url)
 
-    def _get(self, url: str) -> dict:
+    def _get(self, url: str) -> JsonDict:
         """One GET returning a JSON object, with `httpx` translated away on both legs.
 
         The transport leg is re-raised bare inside `_request` so the decorator can match it, which

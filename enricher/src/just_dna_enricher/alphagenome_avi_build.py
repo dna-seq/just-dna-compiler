@@ -54,6 +54,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from just_dna_format.layout import atomic_write_text
 from just_dna_format.snapshot import SnapshotRelease, SnapshotWrite, begin_snapshot_write
@@ -67,7 +68,8 @@ from just_dna_enricher.locations import (
 try:  # the one guarded optional import (CLAUDE.md): polars is builder-only ([dev] extra)
     import polars as pl
 except ImportError:  # pragma: no cover - exercised only where the [dev] extra is absent
-    pl = None
+    if not TYPE_CHECKING:
+        pl = None
 
 logger = logging.getLogger(__name__)
 
@@ -338,7 +340,9 @@ def _stream_lines(
     as a failure of the file.
     """
     proc = subprocess.Popen(["tabix", str(source), contig], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    assert proc.stdout is not None
+    # This subprocess was started with stdout=PIPE.
+    if proc.stdout is None:
+        raise TypeError("Expected a pipe for subprocess output")
     remainder = b""
     stopped = False
     try:
@@ -370,7 +374,7 @@ def _stream_lines(
             )
 
 
-def _scaled_scores(frame, column: str, out: str):
+def _scaled_scores(frame: pl.DataFrame, column: str, out: str) -> pl.DataFrame:
     """Scale a printed decimal column onto the `Int32` grid, refusing anything that does not land.
 
     This is the losslessness claim, checked rather than asserted. A value printed with more than
@@ -394,7 +398,7 @@ def _scaled_scores(frame, column: str, out: str):
     return frame.with_columns((pl.col(column) * RAW_SCORE_SCALE).round().cast(pl.Int32).alias(out))
 
 
-def _read_block(block: bytes):
+def _read_block(block: bytes) -> pl.DataFrame:
     """Parse one block of AVI TSV. `PHRED` is read and used, then dropped — it is not stored."""
     return pl.read_csv(
         block,
@@ -419,7 +423,7 @@ def _build_contig(
     *,
     chunk_bytes: int = CHUNK_BYTES,
     _stop: threading.Event | None = None,
-) -> tuple[ContigResult, object]:
+) -> tuple[ContigResult, pl.DataFrame]:
     """One contig → one parquet, plus its knot aggregate.
 
     Chunk parquets are written into a scratch directory and then streamed into the contig's single
@@ -529,7 +533,7 @@ def _build_contig(
 _ASSEMBLY = threading.Semaphore(1)
 
 
-def to_long(wide):
+def to_long(wide: pl.DataFrame) -> pl.DataFrame:
     """One row per `(chrom, pos, ref, alt)` from the artifact's wide rows (RM197).
 
     **The inverse of the layout, and it needs nothing but `ref`.** The snapshot stores one row per
@@ -561,7 +565,7 @@ def to_long(wide):
     return pl.concat(present).sort(["pos", "alt"]) if present else wide.head(0)
 
 
-def _widen(frame, contig: str):
+def _widen(frame: pl.DataFrame, contig: str) -> pl.DataFrame:
     """Long rows → one row per position with three ALT-score columns (RM197).
 
     **The caller must hand this whole loci.** `_stream_lines` yields whole *lines*, which is not the

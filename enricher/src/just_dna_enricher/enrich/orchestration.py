@@ -10,15 +10,15 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
-from typing import Any, Optional
+from typing import Optional, Protocol, runtime_checkable
 
-from just_dna_compiler.compiler import _restamp_for_build, load_csv_rows
+from just_dna_compiler.compiler import load_csv_rows, restamp_for_build
 from just_dna_compiler.compiler.manifest import sources_in_use
 from just_dna_compiler.resolution import (
     LocusSpelling,
-    _placed_withdrawals,
     contradiction_reason,
     hosting_verdict,
+    placed_withdrawals,
     site_verdicts,
     undecided_reason,
 )
@@ -39,6 +39,7 @@ from just_dna_format.snapshot import release_label as snapshot_release_label
 from just_dna_format.spec import VariantRow
 from just_dna_format.vocab import ALLELE_PATTERN
 from just_dna_format.vrs import normalize_chrom, par_partner
+from pydantic.config import JsonValue
 
 from just_dna_enricher import clinvar, ipd_imgt_hla
 from just_dna_enricher.answer_store import StoreSetting, answer_usage_lines, enrichment_answer_run
@@ -138,6 +139,7 @@ from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     DRAFTED_LAYERS,
     PGS_TERMS,
+    _on_commit,
     overlay_answers,
     read_sources_file,
     record_table_sources,
@@ -180,6 +182,7 @@ from just_dna_enricher.resolver import (
 )
 from just_dna_enricher.sequences import (
     RefCheck,
+    ResolvedLocus,
     SequenceProxy,
     SpellingCheck,
     SpellingVerdict,
@@ -231,14 +234,19 @@ class _RecordedEutils(EutilsClient):
     """
 
     inner: EutilsClient | None = None
-    _recorded: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict, repr=False)
+    _recorded: dict[tuple[str, str], dict[str, JsonValue]] = field(default_factory=dict, repr=False)
 
-    def esummary(self, db: str, ids: list[str]) -> dict[str, dict[str, Any]]:
+    def esummary(self, db: str, ids: list[str]) -> dict[str, dict[str, JsonValue]]:
         wanted = [uid for uid in dict.fromkeys(ids) if (db, uid) not in self._recorded]
         if wanted:
             fetched = (self.inner.esummary if self.inner is not None else super().esummary)(db, wanted)
             self._recorded.update({(db, uid): fetched.get(uid, {}) for uid in wanted})
         return {uid: self._recorded[(db, uid)] for uid in ids}
+
+
+@runtime_checkable
+class _Retirement(Protocol):
+    retired: str | None
 
 
 def _dbsnp_client(inner: EutilsClient | None = None) -> _RecordedEutils:
@@ -520,7 +528,7 @@ def enrich(
 
 
 def _settle_by_reference(
-    constraint: str, locus: Mapping[str, object], read_window: Callable[[str, int, int], str | None]
+    constraint: str, locus: ResolvedLocus, read_window: Callable[[str, int, int], str | None]
 ) -> bool | None:
     """Settle `hosting_verdict`'s arm 9 (same event size, different content) with the reference (RM274).
 
@@ -564,7 +572,7 @@ _LIVE_ENSEMBL_LINKS: frozenset[str] = frozenset({"ensembl-rest", "ensembl-graphq
 
 
 def _hostings(
-    constraint: str | None, loci: list[dict], read_window: ReadWindow | None
+    constraint: str | None, loci: list[ResolvedLocus], read_window: ReadWindow | None
 ) -> list[tuple[bool | None, bool | None]]:
     """`(verdict, settled)` per locus: can it host the authored genotype, and did the reference decide it.
 
@@ -593,7 +601,7 @@ def _hostings(
 
 
 def _rejected_by_every_subject(
-    constraints: list[str | None], loci: list[dict], read_window: ReadWindow | None
+    constraints: list[str | None], loci: list[ResolvedLocus], read_window: ReadWindow | None
 ) -> bool:
     """Whether every subject of one rsID rejects every locus a link gave for it (RM382).
 
@@ -607,7 +615,10 @@ def _rejected_by_every_subject(
 
 
 def _allele_mismatch(
-    rsid: str, constraint: str | None, answers: list[tuple[str, list[dict]]], placed_by: str | None = None
+    rsid: str,
+    constraint: str | None,
+    answers: list[tuple[str, list[ResolvedLocus]]],
+    placed_by: str | None = None,
 ) -> AlleleMismatch:
     """The finding for one subject whose links' answers were rejected, naming every link and locus."""
     loci = [lo for _, given in answers for lo in given]
@@ -623,19 +634,19 @@ def _allele_mismatch(
     )
 
 
-def _spelling_of(locus: Mapping[str, object], read_window: ReadWindow | None) -> SpellingVerdict:
+def _spelling_of(locus: ResolvedLocus, read_window: ReadWindow | None) -> SpellingVerdict:
     """`spelling_verdict` over a locus dict as a link gives it."""
     return spelling_verdict(
         str(locus.get("chrom")),
-        locus.get("start"),  # type: ignore[arg-type]
-        locus.get("ref"),  # type: ignore[arg-type]
-        locus.get("alts"),  # type: ignore[arg-type]
+        locus.get("start"),
+        locus.get("ref"),
+        locus.get("alts"),
         read_window,
     )
 
 
 def _wider_answer(
-    offered: Iterable[Mapping[str, object]], placed: Iterable[Mapping[str, object]], genome_build: str
+    offered: Iterable[ResolvedLocus], placed: Iterable[ResolvedLocus], genome_build: str
 ) -> str | None:
     """`source_loci` for the rows written under an rsID's key: every place offered, where that is wider.
 
@@ -654,9 +665,9 @@ def _wider_answer(
     return source_loci_cell(offered_places)
 
 
-def _place_of(locus: Mapping[str, object]) -> tuple[str, int] | None:
+def _place_of(locus: ResolvedLocus) -> tuple[str, int] | None:
     chrom, start = normalize_chrom(_text(locus.get("chrom"))), locus.get("start")
-    return None if chrom is None or start is None else (chrom, int(start))  # type: ignore[call-overload]
+    return None if chrom is None or start is None else (chrom, int(start))
 
 
 def _text(value: object) -> str | None:
@@ -673,8 +684,8 @@ def _par_folded(place: tuple[str, int], genome_build: str) -> tuple[str, int]:
 
 
 def _filled_pieces(
-    constraint: str | None, locus: Mapping[str, object], read_window: ReadWindow | None
-) -> list[tuple[dict[str, object], bool | None]]:
+    constraint: str | None, locus: ResolvedLocus, read_window: ReadWindow | None
+) -> list[tuple[ResolvedLocus, bool | None]]:
     """The loci a filled locus is written as, each with its `left_aligned` verdict (RM270).
 
     One locus whose ALTs share a leftmost `(start, ref)` is written once in that spelling. One whose
@@ -690,7 +701,7 @@ def _filled_pieces(
       fitted the source locus), and when none can, the source locus is written whole.
     """
     normalized = normalize_locus(locus, read_window)
-    whole = [(dict(locus), _spelling_of(locus, read_window).verdict)]
+    whole: list[tuple[ResolvedLocus, bool | None]] = [({**locus}, _spelling_of(locus, read_window).verdict)]
     if normalized.aligned is None or len(normalized.loci) == 1 or constraint is None:
         return [(piece, normalized.aligned) for piece in normalized.loci]
     ref = str(locus.get("ref") or "").upper()
@@ -699,10 +710,10 @@ def _filled_pieces(
     named = {normalized.piece_of[alts.index(a)] for a in called if a != ref and a in alts}
     if called and called <= {ref, *alts} and named:
         return [(normalized.loci[named.pop()], True)] if len(named) == 1 else whole
-    hosting = [
+    hosting: list[tuple[ResolvedLocus, bool | None]] = [
         (piece, True)
         for piece in normalized.loci
-        if hosting_verdict(constraint, piece.get("ref"), piece.get("alts")) is not False  # type: ignore[arg-type]
+        if hosting_verdict(constraint, piece.get("ref"), piece.get("alts")) is not False
     ]
     return hosting or whole
 
@@ -913,12 +924,12 @@ def _run_enrichment(
         # rows `6:26093141:G:A` — a resolution table that could not join to the module it was produced
         # for, silently. Warnings are dropped here on purpose: the compiler emits the same ones from its
         # own copy, and repeating them would double every message an author sees for one cause.
-        _restamp_for_build(variants, genome_build)
+        restamp_for_build(variants, genome_build)
 
     # Existing/human rows are authoritative — merge, never clobber. Keyed by `keys.merge_key`,
     # which returns a **tuple** — the annotation said `str` and nothing reads it, but a wrong one
     # beside a new lookup is how the next reader learns the key shape wrong.
-    existing: dict[tuple, list[ResolutionRow]] = {}
+    existing: dict[RowKey, list[ResolutionRow]] = {}
     # Through the shared resolver, so the pass writes back to wherever the module keeps this table —
     # root or `derived/`, whatever it is called. Reading one copy and writing another would leave the
     # module carrying two, which is the collision (RM49/RM51).
@@ -941,7 +952,7 @@ def _run_enrichment(
     # merge-not-clobber, unchanged. Under `rederive` it is nothing at all, so every subject re-enters
     # the worklist and the recorded rows supply the drift baseline, the prior back-filled rsID,
     # and the carry-forward for a subject this run cannot ask about.
-    covered: Mapping[tuple, list[ResolutionRow]] = {} if rederive else existing
+    covered: Mapping[RowKey, list[ResolutionRow]] = {} if rederive else existing
     # The staged answers, in the target's own directory. `write=False` stages nothing: a caller that
     # touches no file has nothing to commit toward, and staging would leave droppings behind instead.
     journal = ResolutionJournal(resolution_path, genome_build=genome_build, enabled=write, rederive=rederive)
@@ -1026,7 +1037,7 @@ def _run_enrichment(
         if v.rsid is not None and v.chrom is not None and v.start is not None
     ]
 
-    rsid_to_loci: dict[str, list[dict]] = {}
+    rsid_to_loci: dict[str, list[ResolvedLocus]] = {}
     source_of_rsid: dict[str, str] = {}
     # A snapshot that is present and will not answer. Distinct from having none: the pair check below
     # reports `no_reference` either way, but a run that had no snapshot and one whose snapshot is
@@ -1053,7 +1064,9 @@ def _run_enrichment(
     # cache) and the loops below still have to have something to iterate.
     # Per link, in link order: (chrom,start,ref,alt) -> {candidate rsID: its loci at the position}. The
     # loci are what narrows a subject's candidates by its alleles (RM438, `_back_fill_candidates`).
-    rev_loci: dict[str, dict[tuple, dict[str, list[LocusSpelling]]]] = {}
+    rev_loci: dict[
+        str, dict[tuple[str | None, int | None, str | None, str | None], dict[str, list[LocusSpelling]]]
+    ] = {}
     # **Which position→rsID maps were read this run (RM393)**, by the link name a back-filled row records
     # in `source` (`cache` for the Ensembl snapshot, `clinvar`). Only those two snapshot links fill
     # `rev_loci` — no live link answers a position — so an empty candidate list is an answer only
@@ -1068,9 +1081,9 @@ def _run_enrichment(
     # refutes nothing, and stay ambiguous on the order the author typed. A subject from another table
     # (a pharm genotype, a haplotype's allele) narrows on its own constraint.
     key_genotypes: dict[str, list[str | None]] = {}
-    for row in variants:
-        if row.variant_key is not None:
-            key_genotypes.setdefault(row.variant_key, []).append(row.genotype)
+    for variant in variants:
+        if variant.variant_key is not None:
+            key_genotypes.setdefault(variant.variant_key, []).append(variant.genotype)
 
     def _back_fill_candidates(v: Subject) -> tuple[list[str], str | None]:
         """The subject's candidate rsIDs from the first link that has one hosting it, and that link.
@@ -1126,7 +1139,7 @@ def _run_enrichment(
         if v.rsid and (_subject_key(v) not in covered or _subject_key(v) in live_dbsnp_keys):
             judges.setdefault(v.rsid, []).append(v.constraint)
     # rsID → every rejected `(link, loci)`, in chain order.
-    rejected_answers: dict[str, list[tuple[str, list[dict]]]] = {}
+    rejected_answers: dict[str, list[tuple[str, list[ResolvedLocus]]]] = {}
     # The rsIDs no link placed, whose first answer is put back for the assembly loop below.
     restored_rsids: set[str] = set()
     # rsIDs seeded from an interrupted run's journal (RM373); defined here because a withdrawal drops
@@ -1299,8 +1312,8 @@ def _run_enrichment(
             cv_positions = list(
                 dict.fromkeys((v.chrom, v.start, v.ref, _authored_alt(v)) for v in cv_need_rsid)
             )
-            cv_rsid_to_loci: dict[str, list[dict]] = {}
-            cv_pos_candidates: dict[tuple, list[str]] = {}
+            cv_rsid_to_loci: dict[str, list[ResolvedLocus]] = {}
+            cv_pos_candidates: dict[tuple[str | None, int | None, str | None, str | None], list[str]] = {}
             if cv_rsids or cv_positions:
                 # A *located* cache can still be unusable: a stale snapshot, a hand-built parquet, or
                 # one produced by a different tool has different columns, and the query then raises
@@ -1309,7 +1322,9 @@ def _run_enrichment(
                 # the Ensembl cache and the live chain can still complete. (Failing hard here was a
                 # real crash for anyone whose cache dir held a foreign ClinVar parquet.)
                 try:
-                    cv_candidate_loci: dict[tuple, dict[str, list[LocusSpelling]]] = {}
+                    cv_candidate_loci: dict[
+                        tuple[str | None, int | None, str | None, str | None], dict[str, list[LocusSpelling]]
+                    ] = {}
                     cv_rsid_to_loci, cv_pos_candidates, _ = clinvar._lookup_loci(
                         clinvar_ref, cv_rsids, cv_positions, cv_candidate_loci
                     )
@@ -1397,15 +1412,15 @@ def _run_enrichment(
             )
         )
         if missing:
-            owned = resolver is None
+            owned_resolver: EnsemblResolver | None = None
             # With a caller's proxy, the resolver the run builds reads an indel's anchor base through it
             # (RM404); with none, it builds its own as before 0.9. A caller's resolver is never altered.
             if resolver is not None:
                 client = resolver
             elif caller_sequences:
-                client = EnsemblResolver(sequences=sequences)
+                client = owned_resolver = EnsemblResolver(sequences=sequences)
             else:
-                client = EnsemblResolver()
+                client = owned_resolver = EnsemblResolver()
             ensembl_link = client
             ensembl_mark = retired_mark(client)
             rest_answered = False
@@ -1413,37 +1428,37 @@ def _run_enrichment(
                 # RM401: many rsIDs per request where the resolver can (`BatchResolver`, public since
                 # RM404), each answer taken and journalled below before the next batch is asked; one at a
                 # time where it cannot (a host's resolver written before it).
-                answers = (
+                live_answers = (
                     client.resolve_rsids_batched(missing)
                     if isinstance(client, BatchResolver)
                     else ((rsid, client.resolve_rsid(rsid)) for rsid in missing)
                 )
-                for rsid, (loci, src) in answers:
-                    rest_answered = rest_answered or (loci is not None and src == "ensembl-rest")
+                for rsid, (live_loci, src) in live_answers:
+                    rest_answered = rest_answered or (live_loci is not None and src == "ensembl-rest")
                     # RM272: the resolver names an rsID whose every mapping carried no nucleotide
                     # allele. Read by attribute because a host may inject its own resolver, and one
                     # that does not collect them simply contributes none.
-                    if loci == [] and rsid in getattr(client, "non_nucleotide_rsids", ()):
+                    if live_loci == [] and rsid in getattr(client, "non_nucleotide_rsids", ()):
                         non_nucleotide_rsids.add(rsid)
-                    if loci is None and src is not None:
+                    if live_loci is None and src is not None:
                         # Ensembl answered, with one-sided indels whose anchor base could not be read
                         # (RM268). Unchecked like a failed request, and no row for the same reason,
                         # but not named as one: the request did not fail.
                         unanchored_rsids.add(rsid)
-                    elif loci is None:
+                    elif live_loci is None:
                         # Could not ask (S20). Distinct from an empty answer, and the distinction has
                         # to survive to the row-writing loop below, which would otherwise record
                         # `status="not_found", source="ensembl"` — a negative nobody established.
                         unreachable_rsids.add(rsid)
-                    elif loci:
-                        rsid_to_loci[rsid] = loci
+                    elif live_loci:
+                        rsid_to_loci[rsid] = live_loci
                         source_of_rsid[rsid] = src or "ensembl"
                         # Staged before the next request is made, which is what makes minute 29
                         # recoverable: everything answered so far is already on disk when the kill
                         # arrives (a batch's answers each, before the next batch is asked, RM401). Only a positive answer is staged — a request that failed is
                         # unchecked rather than absent, and freezing that into the journal would turn
                         # a transient outage into a permanent negative on every future run.
-                        journal.record(rsid, src or "ensembl", loci)
+                        journal.record(rsid, src or "ensembl", live_loci)
                         tracker.settle(subjects_of_rsid.get(rsid, ()))
                         withdraw_rejected((rsid,))
                 # Only our own client: its `data_release` withholds rather than raises, and a host's
@@ -1451,8 +1466,8 @@ def _run_enrichment(
                 if rest_answered and isinstance(client, EnsemblResolver):
                     rest_release = client.data_release()
             finally:
-                if owned:
-                    client.close()
+                if owned_resolver is not None:
+                    owned_resolver.close()
 
     # ── live gnomAD link (LAST), for what nothing else could resolve ───────────────────────────
     # Last place is deliberate and load-bearing, for the same reason ClinVar sits after the Ensembl
@@ -1469,9 +1484,9 @@ def _run_enrichment(
         ]
         if missing:
             owned = gnomad_client is None
-            client = gnomad_client or GnomadClient()
+            gnomad_link_client = gnomad_client or GnomadClient()
             try:
-                for rsid, loci in client.resolve_rsids(missing).items():
+                for rsid, loci in gnomad_link_client.resolve_rsids(missing).items():
                     if loci and rsid not in rsid_to_loci:
                         rsid_to_loci[rsid] = loci
                         source_of_rsid[rsid] = "gnomad"
@@ -1481,7 +1496,7 @@ def _run_enrichment(
                 # An rsID gnomAD answered with an error is named, and its row stays whatever an earlier
                 # link answered: the last-resort link's outage may not overwrite another registry's
                 # answer (`@one-registrys-outage-may-not-speak-for-another`, RM361).
-                errored = sorted(set(getattr(client, "unanswered", {})) & set(missing))
+                errored = sorted(set(getattr(gnomad_link_client, "unanswered", {})) & set(missing))
                 if errored:
                     logger.warning(
                         "gnomAD answered %d rsID(s) with an error rather than a record: %s; their rows "
@@ -1493,7 +1508,7 @@ def _run_enrichment(
                 logger.warning("gnomAD link failed (%s); continuing without it.", exc)
             finally:
                 if owned:
-                    client.close()
+                    gnomad_link_client.close()
 
     # ── an answer no subject can host was never an answer (RM382) ──────────────────────────────
     # Every rsID whose links were all rejected gets its first answer back, so the assembly loop below
@@ -1564,7 +1579,7 @@ def _run_enrichment(
         and "cache" in reverse_maps_read
     }
 
-    def rejected_target(rs: str, loci: list[dict]) -> bool:
+    def rejected_target(rs: str, loci: list[ResolvedLocus]) -> bool:
         return _rejected_by_every_subject(judges[rs], loci, read_window)
 
     if dbsnp is None and currency_ids:
@@ -1860,7 +1875,7 @@ def _run_enrichment(
     # Why each subject the loop wrote no fresh row for has none, declared by the branch that wrote nothing
     # (RM394): the carry-forward's report names the reason per group, so a subject a link answered is
     # never described as one nobody could ask. A `rederive_words.CARRY_REASONS` member.
-    no_row_reason: dict[tuple, str] = {}
+    no_row_reason: dict[RowKey, str] = {}
     resupport_subjects = {
         key
         for key, rows in existing.items()
@@ -1973,7 +1988,7 @@ def _run_enrichment(
                     and settled is None
                     and v.constraint is not None
                     and hosting_verdict(v.constraint, lo.get("ref"), lo.get("alts")) is not False
-                ):  # type: ignore[arg-type]
+                ):
                     logger.info(
                         "%s: %s:%s %s>%s is left out: read in its site's frame, the authored %s %s names "
                         "another ALT of the site (RM381).",
@@ -2006,7 +2021,7 @@ def _run_enrichment(
                     reference_rejected.append(f"{v.rsid} {lo.get('chrom')}:{lo.get('start')}")
                 if verdict is not False:
                     loci.append(lo)
-                if verdict is None:
+                if verdict is None and v.constraint is not None:
                     # **Kept, and named for what it is.** The predicate reconciles the two common
                     # spellings of one indel by stripping the flank they share — a SHOX deletion drafted
                     # from ClinVar as `X:634689 CAG>C` now matches the `X:634690 AGAG>AG` Ensembl
@@ -2032,7 +2047,7 @@ def _run_enrichment(
                         v.constraint,
                         undecided_reason(v.constraint, lo.get("ref"), lo.get("alts")),
                     )
-                elif verdict is False and settled is None:
+                elif verdict is False and settled is None and v.constraint is not None:
                     # **The verdict is right and the old sentence was not.** `hosting_verdict` returns
                     # a confident `False` from two different arms — step 6 (the locus is a substitution
                     # or MNV, so there is no flank and no spelling freedom) and step 8 (an event length
@@ -2094,7 +2109,7 @@ def _run_enrichment(
                 # agreement into a disagreement; it is judged instead. After the hosting filter and the
                 # PAR choice, which read the link's spelling as before; RM267's verdict is keyed on it
                 # too, so each piece keeps its source locus beside it.
-                written: list[tuple[dict[str, object], Mapping[str, object], bool | None]] = []
+                written: list[tuple[ResolvedLocus, ResolvedLocus, bool | None]] = []
                 for locus in loci:
                     if v.chrom is None:
                         pieces = _filled_pieces(v.constraint, locus, read_window)
@@ -2104,7 +2119,7 @@ def _run_enrichment(
                                 + " + ".join(_spelled(*locus_key(p)) for p, _ in pieces)
                             )
                     else:
-                        pieces = [(dict(locus), _spelling_of(locus, read_window).verdict)]
+                        pieces = [({**locus}, _spelling_of(locus, read_window).verdict)]
                     written.extend(
                         (piece, locus, aligned)
                         for piece, aligned in pieces
@@ -2113,10 +2128,10 @@ def _run_enrichment(
                 wider = _wider_answer(
                     offered, [lo for piece, source, _ in written for lo in (piece, source)], genome_build
                 )
-                withdrawn = v.rsid in history.withdrawn
+                is_withdrawn = v.rsid in history.withdrawn
                 from_unsupported = v.rsid in archived_withdrawals
                 for i, (locus, source_locus, aligned) in enumerate(written):
-                    witness, verdict = placement.row_columns(v.rsid, source_locus)
+                    witness, placement_result = placement.row_columns(v.rsid, source_locus)
                     # RM375: whether the coordinate the module authored (whole, or CPIC's half) spells
                     # this locus's event, judged against the reference, and the coordinate judged, so
                     # the compile reads a respelling as agreement instead of a contradiction.
@@ -2132,20 +2147,22 @@ def _run_enrichment(
                             source=src,
                             authority="dbsnp" if from_unsupported or src == "dbsnp" else None,
                             dbsnp_history_release=history.release
-                            if withdrawn or v.rsid in history.current
+                            if is_withdrawn or v.rsid in history.current
                             else None,
-                            fetched_at=withdrawal_checked_at if withdrawn and not from_unsupported else None,
+                            fetched_at=withdrawal_checked_at
+                            if is_withdrawn and not from_unsupported
+                            else None,
                             source_release=history.release if from_unsupported else releases.of(src, v.rsid),
                             status="ambiguous" if v.rsid in history.alternates else "resolved",
                             rsid_current=history.current.get(v.rsid),
                             rsid_status="withdrawn"
-                            if withdrawn
+                            if is_withdrawn
                             else "merged"
                             if v.rsid in history.current
                             else None,
                             rsid_alternates=history.alternates.get(v.rsid),
                             placement_witness=witness,
-                            placement_verdict=verdict,
+                            placement_verdict=placement_result,
                             left_aligned=aligned,
                             authored_event=judged[0] if judged else None,
                             judged_coordinate=judged[1] if judged else None,
@@ -2271,7 +2288,7 @@ def _run_enrichment(
                 no_row_reason[_subject_key(v)] = "no_reverse_map" if genome_build == "GRCh38" else "off_build"
                 continue
             if not cands:
-                rsid, status, alternates, src = None, "resolved", None, "authored"
+                chosen_rsid, status, alternates, src = None, "resolved", None, "authored"
                 # **The table shortens here, rightly, and the reader is told (RM440).** RM438's no-host arm:
                 # the position has rsIDs, but none hosts an allele the row states, so a re-derivation drops
                 # the back-filled rsID a recorded row carried. `@rederive-never-shortens` guards the silent
@@ -2283,19 +2300,21 @@ def _run_enrichment(
                     and any(r.rsid is not None for r in existing.get(_subject_key(v), ()))
                 ):
                     dropped_rsids.append(key)
+            elif cand_link is None:
+                raise ValueError("A back-fill candidate must name its resolver")
             elif len(cands) == 1:
-                rsid, status, alternates, src = cands[0], "resolved", None, str(cand_link)
+                chosen_rsid, status, alternates, src = cands[0], "resolved", None, cand_link
             else:
                 # A coordinate back-fill writes one row (member 0). Read its label from the
                 # pre-commit table, after narrowing the fresh candidates to those that host the row.
-                prior = next((r.rsid for r in existing.get(subject, ()) if r.locus_index == 0), None)
-                rsid = prior if prior in cands else _lowest_rsid(cands)
-                status, alternates, src = "ambiguous", ",".join(cands), str(cand_link)
+                existing_rsid = next((r.rsid for r in existing.get(subject, ()) if r.locus_index == 0), None)
+                chosen_rsid = existing_rsid if existing_rsid in cands else _lowest_rsid(cands)
+                status, alternates, src = "ambiguous", ",".join(cands), cand_link
             alts = authored_alts(v) if src == "authored" else v.alts
             out.append(
                 ResolutionRow(
                     variant_key=key,
-                    rsid=rsid,
+                    rsid=chosen_rsid,
                     chrom=v.chrom,
                     start=v.start,
                     ref=v.ref,
@@ -2764,7 +2783,7 @@ def _run_enrichment(
     # because doing so would migrate `variant_key` by network lookup. See `identifiers.check_rsids`.
     stale_rsids: list[RsidStatus] = []
     rsid_warnings: list[RsidStatus] = []
-    asked: list[str] = []
+    asked = []
     # Why dbSNP never answered, when it did not (RM361): the record is then a skip, never `ran` over
     # subjects nobody asked about with zero findings.
     rsid_unanswered: tuple[str, str] | None = None
@@ -2817,19 +2836,19 @@ def _run_enrichment(
         statuses = [s for s in statuses if s.state != "withdrawn" or s.rsid in withdrawal_subjects]
         by_rsid = {s.rsid: s for s in statuses}
         for row in fresh_rows if verify_written_only else writable_rows:
-            status = by_rsid.get(row.rsid or "")
-            if status is not None:
+            currency_status = by_rsid.get(row.rsid or "")
+            if currency_status is not None:
                 if (
-                    status.state == "withdrawn"
+                    currency_status.state == "withdrawn"
                     and row.rsid_status != "withdrawn"
                     and row.chrom is not None
                     and row.start is not None
                 ):
                     row.fetched_at = withdrawal_checked_at or now_utc_iso()
-                row.rsid_status = status.state
-                row.rsid_current = status.current
-                if status.source_release is not None:
-                    row.dbsnp_history_release = status.source_release
+                row.rsid_status = currency_status.state
+                row.rsid_current = currency_status.current
+                if currency_status.source_release is not None:
+                    row.dbsnp_history_release = currency_status.source_release
         stale_rsids = [s for s in statuses if not s.is_current]
         rsid_warnings = [s for s in statuses if s.warning is not None]
     elif verify_rsids:
@@ -2928,23 +2947,23 @@ def _run_enrichment(
             (row.variant_key, row.locus_index): row for row in recorded_rows if row.rsid_status == "withdrawn"
         }
         for row in fresh_rows:
-            prior = prior_withdrawals.get((row.variant_key, row.locus_index))
-            if prior is not None and row.model_copy(update={"fetched_at": prior.fetched_at}) == prior:
-                row.fetched_at = prior.fetched_at
+            earlier = prior_withdrawals.get((row.variant_key, row.locus_index))
+            if earlier is not None and row.model_copy(update={"fetched_at": earlier.fetched_at}) == earlier:
+                row.fetched_at = earlier.fetched_at
 
     out.sort(key=lambda r: (r.variant_key, r.locus_index))
 
     # The final rows include both fresh answers and recorded rows this run could not ask about.
     # Read the reminder here once, with the same date and release the compile will read.
-    placed_withdrawals = _placed_withdrawals(out)
-    stale_rsids = [s for s in stale_rsids if s.rsid not in placed_withdrawals]
-    for status in stale_rsids:
-        logger.warning("Stale rsID — %s", status)
+    placed_rows = placed_withdrawals(out)
+    stale_rsids = [s for s in stale_rsids if s.rsid not in placed_rows]
+    for stale_status in stale_rsids:
+        logger.warning("Stale rsID — %s", stale_status)
     rsid_warnings += [
         RsidStatus(rsid, "withdrawn", source_release=row.dbsnp_history_release, warning=warning)
-        for rsid, (row, warning) in placed_withdrawals.items()
+        for rsid, (row, warning) in placed_rows.items()
     ]
-    for _, warning in placed_withdrawals.values():
+    for _, warning in placed_rows.values():
         logger.warning("rsid_retracted_but_placed: %s", warning)
 
     # The drift canary, and it fires only where a baseline exists. `rm` plus a re-run destroys the old
@@ -2972,12 +2991,12 @@ def _run_enrichment(
                 compared,
                 examples(sorted(off_primary)),
             )
-        moved = [d for d in rederived if d.respelled is False]
+        moved_subjects = [d for d in rederived if d.respelled is False]
         respelled = [d for d in rederived if d.respelled is True]
         # RM375: no id and no reference read to tell a respelling from a move. Said apart, in neither
         # register: calling it a move blames a source that may not have moved.
         unsettled = [d for d in rederived if d.respelled is None]
-        if moved:
+        if moved_subjects:
             # The denominator travels with the finding: "3 subjects moved" is unreadable without the
             # number re-asked. Nothing is printed when nothing moved — a comparison whose empty result
             # is the normal case must not announce a zero as though it were evidence.
@@ -2988,13 +3007,15 @@ def _run_enrichment(
                 "recorded table (%s) — %s. The fresh answer is committed and the old one is not kept; a "
                 "value you decided rather than derived belongs in overrides.csv, where re-deriving "
                 "cannot reach it.",
-                len(moved),
+                len(moved_subjects),
                 compared,
                 ", ".join(
                     f"{len(keys)} {case}"
-                    for case, keys in by_case({d.variant_key: d.case for d in moved}).items()
+                    for case, keys in by_case(
+                        {d.variant_key: d._checked_case() for d in moved_subjects}
+                    ).items()
                 ),
-                "; ".join(str(d) for d in moved),
+                "; ".join(str(d) for d in moved_subjects),
             )
         if respelled:
             # Apart from the drift above: the source did not move, this release's spelling did (RM270),
@@ -3121,6 +3142,8 @@ def _run_enrichment(
     )
 
     if unreachable_rsids and withheld_reason(ensembl_link, since=ensembl_mark) == RETIRED:
+        if not isinstance(ensembl_link, _Retirement):
+            raise TypeError(f"{type(ensembl_link).__name__} lacks retired")
         # A 410 is not an outage (RM361): a re-run asks a route the source no longer serves. Only a 410 this
         # run met says so; a reused resolver's earlier one does not make this run's timeout a retirement (RM446).
         logger.warning(
@@ -3300,7 +3323,7 @@ def _run_enrichment(
         )
 
     drafted_superseded = _split_by_layer(dataset_currency.behind)[0] if dataset_currency is not None else []
-    if mode == "strict" and drafted_superseded:
+    if mode == "strict" and dataset_currency is not None and drafted_superseded:
         # Last of the gates, because it is the mildest diagnosis of the five: nothing here contradicts
         # the genome or leaves a variant unplaced, it says the module is describing an older release
         # than the one its source serves today.
@@ -3381,26 +3404,28 @@ def _run_enrichment(
                 preserved_rows | {id(row) for row in leftovers.kept} if preserved_rows else preserved_rows
             ),
             unavailable_lane=unavailable_source,
-            before_commit=lambda: record_table_sources(
-                # The link's authority, and every placement witness a written row names (RM267):
-                # a pass that consults a source writes its row (`@write-the-sourcerow`), and one that
-                # contributes nothing — a witness no written row names — writes none. Each labelled by
-                # the release every committed row it answered states, or withheld (RM373).
-                table_releases(
-                    out,
-                    carried=carried_rows,
-                    witness_release=witness_release,
-                    recorded={r.source: r.dataset for r in recorded_sources if r.layer == "resolution"},
-                ),
-                "resolution",
-                spec_dir,
-                error=EnrichmentError,
-                # `--rederive` re-answers every row, so the committed table is this pass's whole answer
-                # and a licence row no row names is retired with it (RM383). A merging run keeps them.
-                answered_every_row=rederive and rederive_subjects is None,
-                # The compiler credits these sources too. Keep their terms without attributing a
-                # release or a new licence row to a placement the run never made (RM597).
-                retained_sources=sources_in_use(list(leftovers.kept), {}),
+            before_commit=_on_commit(
+                lambda: record_table_sources(
+                    # The link's authority, and every placement witness a written row names (RM267):
+                    # a pass that consults a source writes its row (`@write-the-sourcerow`), and one that
+                    # contributes nothing — a witness no written row names — writes none. Each labelled by
+                    # the release every committed row it answered states, or withheld (RM373).
+                    table_releases(
+                        out,
+                        carried=carried_rows,
+                        witness_release=witness_release,
+                        recorded={r.source: r.dataset for r in recorded_sources if r.layer == "resolution"},
+                    ),
+                    "resolution",
+                    spec_dir,
+                    error=EnrichmentError,
+                    # `--rederive` re-answers every row, so the committed table is this pass's whole answer
+                    # and a licence row no row names is retired with it (RM383). A merging run keeps them.
+                    answered_every_row=rederive and rederive_subjects is None,
+                    # The compiler credits these sources too. Keep their terms without attributing a
+                    # release or a new licence row to a placement the run never made (RM597).
+                    retained_sources=sources_in_use(list(leftovers.kept), {}),
+                )
             ),
         )
         if clin_sig_record is not None:

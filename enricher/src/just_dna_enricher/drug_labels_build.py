@@ -35,21 +35,22 @@ import zipfile
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from just_dna_format.layout import atomic_write_text
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.snapshot import SnapshotRelease, SnapshotWrite, begin_snapshot_write
 
 from just_dna_enricher.clinpgx_build import read_created_date, read_license
+from just_dna_enricher.drug_labels import DEFAULT_DRUG_LABELS_URL as DEFAULT_DRUG_LABELS_URL
 from just_dna_enricher.drug_labels import (
-    DEFAULT_DRUG_LABELS_URL,
     LABEL_COLUMNS,
     LABELS_PARQUET,
     SOURCE_NAME,
-    DrugLabelError,
     DrugLabelRetired,
     DrugLabelUnavailable,
 )
+from just_dna_enricher.drug_labels import DrugLabelError as DrugLabelError
 from just_dna_enricher.locations import (
     SNAPSHOT_DATA_DIRNAME,
     SNAPSHOT_LICENSE_FILENAME,
@@ -59,7 +60,8 @@ from just_dna_enricher.net import stream_to_file
 try:  # polars is a `[dev]` dependency — the runtime check reads parquet, only the builder writes it
     import polars as pl
 except ImportError:  # pragma: no cover - exercised only where the [dev] extra is absent
-    pl = None  # type: ignore[assignment]
+    if not TYPE_CHECKING:
+        pl = None
 
 logger = logging.getLogger(__name__)
 
@@ -120,7 +122,7 @@ def _builder_version() -> str:
         return "0+unknown"
 
 
-def _schema() -> dict:
+def _schema() -> dict[str, type[pl.DataType]]:
     """Fixed column order, every column Utf8 — see the docstring on why nothing is coerced."""
     return dict.fromkeys(LABEL_COLUMNS, pl.Utf8)
 

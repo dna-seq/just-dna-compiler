@@ -69,10 +69,10 @@ _split_genotype = split_genotype
 BA1_ALLELE_FREQUENCY_THRESHOLD: float = 0.05
 
 
-# The 0.4 table kinds (RM1): (authored CSV, compiled parquet, row model). Each is optional — a module
-# includes only the kinds it uses (RM2 composition). `file_entries`/`build_artifact` skip absent files,
-# so listing every kind in the file tuples below hashes exactly those a module actually has.
-_TABLE_KINDS: tuple[tuple[str, str, type[BaseModel]], ...] = (
+#: The 0.4 table kinds (RM1): (authored CSV, compiled parquet, row model). Each is optional — a module
+#: includes only the kinds it uses (RM2 composition). `file_entries`/`build_artifact` skip absent files,
+#: so listing every kind in the file tuples below hashes exactly those a module actually has.
+TABLE_KINDS: tuple[tuple[str, str, type[BaseModel]], ...] = (
     ("activity_phenotype.csv", "activity_phenotype.parquet", ActivityPhenotypeRow),
     ("copynumbers.csv", "copynumbers.parquet", CopyNumberRow),
     ("repeat_alleles.csv", "repeat_alleles.parquet", RepeatAlleleRow),
@@ -86,12 +86,12 @@ _TABLE_KINDS: tuple[tuple[str, str, type[BaseModel]], ...] = (
 )
 
 
-_TABLE_KIND_CSVS: tuple[str, ...] = tuple(csv for csv, _, _ in _TABLE_KINDS)
+_TABLE_KIND_CSVS: tuple[str, ...] = tuple(csv for csv, _, _ in TABLE_KINDS)
 
 
 #: The authored overlay (RM124). A **third category**, registered nowhere else on purpose.
 #:
-#: Not a `_TABLE_KINDS` entry: those are the module's own annotation tables, so one of them satisfies
+#: Not a `TABLE_KINDS` entry: those are the module's own annotation tables, so one of them satisfies
 #: the "a module must carry at least one recognized table" check and each is a `LEAD_PARQUETS` member
 #: the reference consumer's discovery probes on. A directory carrying only corrections is not a
 #: module, and an overlay states nothing about a genotype.
@@ -119,7 +119,7 @@ OVERRIDES_PARQUET: str = "overrides.parquet"
 #: The meta-table (0.8, RM28/RM323/RM324). Authored, so it is input (raw-byte hashed into
 #: `manifest.inputs`, inside `content_signature`), and keyed, so it is in `_TABLE_DUPE_KEYS`.
 #:
-#: **Not a `_TABLE_KINDS` entry, on the overlay's argument.** Those are the module's own annotation
+#: **Not a `TABLE_KINDS` entry, on the overlay's argument.** Those are the module's own annotation
 #: tables: one of them satisfies "a module must carry at least one recognized table", and each is a
 #: `LEAD_PARQUETS` member the reference consumer's discovery probes on. A meta row names rows of those
 #: tables and states nothing a genome is matched against by itself, so a directory carrying only
@@ -141,7 +141,7 @@ META_RESOLVED_PARQUET: str = "meta_resolved.parquet"
 #: `manifest.inputs`, inside `content_signature`), keyed (`_TABLE_DUPE_KEYS`), and a citation site
 #: (`_CITING_TABLE_KINDS`).
 #:
-#: **Not a `_TABLE_KINDS` entry, on the meta-table's argument** (PT2 §5 A6 says "a `_TABLE_KINDS`
+#: **Not a `TABLE_KINDS` entry, on the meta-table's argument** (PT2 §5 A6 says "a `TABLE_KINDS`
 #: entry"; the registration follows the meta-table's 0.8 precedent instead, and this is why). A table
 #: kind satisfies "a module must carry at least one recognized table", is a `LEAD_PARQUETS` member the
 #: reference consumer's discovery and the publish gate key on, and feeds `_GENE_BEARING_TABLE_KINDS`,
@@ -197,7 +197,7 @@ def _reference_group_errors(rows: Sequence[ScoreReferenceRow]) -> list[str]:
 
 @dataclass(frozen=True)
 class NonKindTable[T: AuthoredModel]:
-    """One authored table that is deliberately **not** a `_TABLE_KINDS` entry (RM357).
+    """One authored table that is deliberately **not** a `TABLE_KINDS` entry (RM357).
 
     What the three have in common is the category the constants above argue one by one: a human writes
     every row, so the CSV is input (raw-byte hashed into `manifest.inputs`, inside `content_signature`);
@@ -408,8 +408,8 @@ def same_row[T: BaseModel](row: BaseModel, earlier: list[T]) -> T | None:
     return next((candidate for candidate in earlier if not _distinct_when_stated(row, candidate)), None)
 
 
-# `SourceRow` joined the map with RM107, and it is the one member that is not a `_TABLE_KINDS` entry:
-# `sources.csv`/`licensing.csv` is a fact table, so the `_TABLE_KINDS` loop never reached it and a
+# `SourceRow` joined the map with RM107, and it is the one member that is not a `TABLE_KINDS` entry:
+# `sources.csv`/`licensing.csv` is a fact table, so the `TABLE_KINDS` loop never reached it and a
 # duplicate `(source, layer)` row compiled green under `--strict` — no warning, a moved
 # `source_signature`, and a pair free to carry *opposite* `commercial_use` in the one file the compile
 # gate keys on. Drafting has refused to append over that key since S48 and `licensing.merge_sources_csv`
@@ -465,7 +465,7 @@ _INPUT_FILES: tuple[str, ...] = (
 # which is `@fieldnames-from-model` one tier out. The sixteen is history and not the current size —
 # spelled out because a bare number beside a registry reads as the registry's (RM218).
 #: The SNP core's `csv -> parquet(s)` binding, the one part of the artifact map that was spelled
-#: per-call. `_TABLE_KINDS`, `_FACT_TABLES` and `AUTHORED_NON_KIND_TABLES` each carry their own
+#: per-call. `TABLE_KINDS`, `_FACT_TABLES` and `AUTHORED_NON_KIND_TABLES` each carry their own
 #: binding, but the three core parquets were three literals at the write site and three more
 #: in `ARTIFACT_PARQUETS` — so nothing could answer *"which parquet does `variants.csv` become"* without
 #: a human reading `_write_*`. That question has two callers now: `ARTIFACT_PARQUETS` below, and the
@@ -483,7 +483,7 @@ SNP_CORE_PARQUETS: dict[str, tuple[str, ...]] = {
 
 
 # The 0.5 derived-fact sidecars: (authored CSV, compiled parquet, row model). Deliberately NOT
-# registered in `_TABLE_KINDS`: those are authored DSL tables with `AuthoredModel` semantics, the
+# registered in `TABLE_KINDS`: those are authored DSL tables with `AuthoredModel` semantics, the
 # reserved-namespace guard, duplicate-key checks and raw-byte input hashing. A machine-produced
 # reference-fact table is a third category — injected, fact-hashed, human-overridable — and folding it
 # into the table kinds would blur exactly the line the 0.5 rework drew.
@@ -514,7 +514,7 @@ _FACT_TABLES: tuple[tuple[str, str, type[BaseModel]], ...] = (
 
 ARTIFACT_PARQUETS: tuple[str, ...] = (
     *(pq for parquets in SNP_CORE_PARQUETS.values() for pq in parquets),
-    *(parquet for _, parquet, _ in _TABLE_KINDS),
+    *(parquet for _, parquet, _ in TABLE_KINDS),
     *(parquet for _, parquet, _ in _FACT_TABLES),
     ANALYTIC_REFERENCES_PARQUET,
     # Authored non-kind tables come last in the manifest listing (RM357).
@@ -531,7 +531,7 @@ ARTIFACT_PARQUETS: tuple[str, ...] = (
 # uses and `weights.parquet` has been optional for four releases.
 LEAD_PARQUETS: tuple[str, ...] = (
     "weights.parquet",
-    *(parquet for _, parquet, _ in _TABLE_KINDS),
+    *(parquet for _, parquet, _ in TABLE_KINDS),
 )
 
 
@@ -574,12 +574,12 @@ def table_bindings() -> dict[str, tuple[str, ...]]:
     quietly missing a reference page.
 
     Four registries, each owning its own slice: `SNP_CORE_PARQUETS` (the core, where `variants.csv`
-    fans out to two), `_TABLE_KINDS` (the optional authored kinds), `_FACT_TABLES` (the derived facts)
+    fans out to two), `TABLE_KINDS` (the optional authored kinds), `_FACT_TABLES` (the derived facts)
     and `AUTHORED_NON_KIND_TABLES` (the authored tables that are not kinds, where `meta.csv` fans out to
     two like `variants.csv`).
     """
     bound: dict[str, tuple[str, ...]] = dict(SNP_CORE_PARQUETS)
-    for csv_name, parquet, _model in _TABLE_KINDS:
+    for csv_name, parquet, _model in TABLE_KINDS:
         bound[csv_name] = (parquet,)
     for csv_name, parquet, _model in _FACT_TABLES:
         bound[csv_name] = (parquet,)

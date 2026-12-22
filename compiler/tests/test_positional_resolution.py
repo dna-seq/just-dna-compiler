@@ -32,7 +32,7 @@ import polars as pl
 import pytest
 from just_dna_compiler.compiler import (
     _POSITIONAL_TABLE_KINDS,
-    _TABLE_KINDS,
+    TABLE_KINDS,
     compile_module,
     content_signature,
     reverse_module,
@@ -773,7 +773,7 @@ def test_the_positional_set_includes_scoring_loci() -> None:
     a real caller VCF, not something this fill should acquire by accident."""
     positional = {csv_name for csv_name, _model in _POSITIONAL_TABLE_KINDS}
     assert positional == {
-        csv_name for csv_name, _, model in _TABLE_KINDS if {"chrom", "start"} <= model.model_fields.keys()
+        csv_name for csv_name, _, model in TABLE_KINDS if {"chrom", "start"} <= model.model_fields.keys()
     }
     assert "model_terms.csv" in positional
     assert positional.isdisjoint({"repeat_alleles.csv", "copynumbers.csv"})

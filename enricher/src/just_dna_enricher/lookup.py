@@ -26,11 +26,11 @@ Offline is a first-class answer, not a failure: a check that could not run repor
 
 import functools
 import logging
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import closing, contextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 import duckdb
 from just_dna_compiler.hints import Alteration, Finding
@@ -43,11 +43,11 @@ from just_dna_enricher.answer_store import answer_run
 # Re-exported so `lookup.LookupClients` and `lookup.CLIENT_FIELDS` stay importable (P3); the home is `clients`.
 from just_dna_enricher.clients import CLIENT_FIELDS as CLIENT_FIELDS
 from just_dna_enricher.clients import LookupClients as LookupClients
-from just_dna_enricher.clinvar import lookup_clin_sig
+from just_dna_enricher.clinvar import ClinicalCall, lookup_clin_sig
 from just_dna_enricher.clinvar import lookup_loci as clinvar_lookup_loci
 from just_dna_enricher.ensembl import EnsemblResolver, _capture_replay_reasons, _grch38_base_reader
 from just_dna_enricher.eutils import EutilsClient, is_missing
-from just_dna_enricher.gnomad import GnomadClient
+from just_dna_enricher.gnomad import GnomadClient, PopulationCounts
 from just_dna_enricher.grch37 import GRCH37_BUILD, Grch37Client, RsidRecovery, recover_rsid
 from just_dna_enricher.identifiers import (
     GeneStatus,
@@ -71,6 +71,7 @@ from just_dna_enricher.locations import (
     resolve_pubmind_reference,
 )
 from just_dna_enricher.net import dedupe
+from just_dna_enricher.parquet_reads import SnapshotRow, _integer_cell, _required_text
 from just_dna_enricher.pubmind_draft import PubMindDraftError, select_by_positions
 from just_dna_enricher.remote import (
     REMOTE_LANES,
@@ -80,7 +81,7 @@ from just_dna_enricher.remote import (
     SnapshotRouteUnavailable,
 )
 from just_dna_enricher.resolver import lookup_loci
-from just_dna_enricher.sequences import SequenceProxy, held_by_one_run
+from just_dna_enricher.sequences import ResolvedLocus, SequenceProxy, held_by_one_run
 
 logger = logging.getLogger(__name__)
 
@@ -111,6 +112,15 @@ _REFUSAL_BY_COLUMN: dict[str, str] = {
 }
 
 
+class PopulationHint(PopulationCounts):
+    """One population answer with the queried allele and the derived frequency."""
+
+    allele: str
+    variant_id: str
+    vrs_id: str | None
+    allele_frequency: float | None
+
+
 @dataclass
 class VariantHint:
     """What is known about one variant, and what of it is the author's to write.
@@ -120,14 +130,14 @@ class VariantHint:
 
     rsid: str | None = None
     rsid_status: RsidStatus | None = None
-    loci: list[dict] = field(default_factory=list)
+    loci: list[ResolvedLocus] = field(default_factory=list)
     rsid_candidates: list[str] = field(default_factory=list)
-    populations: list[dict] = field(default_factory=list)
-    clin_sig: list[dict] = field(default_factory=list)
+    populations: list[PopulationHint] = field(default_factory=list)
+    clin_sig: list[ClinicalCall] = field(default_factory=list)
     #: PubMind's records at each resolved allele — every PVID, never one winner. Empty means
     #: either that the corpus holds nothing there or that no snapshot was consulted, and the two
     #: are told apart by the findings rather than by this list.
-    pubmind: list[dict] = field(default_factory=list)
+    pubmind: list[SnapshotRow] = field(default_factory=list)
     vrs_id: str | None = None
     findings: list[Finding] = field(default_factory=list)
     alterations: list[Alteration] = field(default_factory=list)
@@ -217,7 +227,7 @@ class _ClinVarSites:
     """Complete position answers held only for this hint, including positions answered empty."""
 
     covered: set[tuple[str, int]] = field(default_factory=set)
-    rows: list[dict] = field(default_factory=list)
+    rows: list[dict[str, object]] = field(default_factory=list)
     route: RemoteRoute | None = None
 
     def read(self, hint: VariantHint, remote: RemoteSnapshots, sites: list[tuple[str, int]]) -> None:
@@ -225,7 +235,10 @@ class _ClinVarSites:
         canonical = dict.fromkeys((normalize_chrom(c) or c, s) for c, s in sites)
         missing = [site for site in canonical if site not in self.covered]
         if missing:
-            keys = {"chrom": [c for c, _ in missing], "start": [s for _, s in missing]}
+            keys: dict[str, Sequence[object]] = {
+                "chrom": [c for c, _ in missing],
+                "start": [s for _, s in missing],
+            }
             answer = _ask_remote(remote, "clinvar", keys)
             _record_route(hint, "clinvar", answer)
             self.rows.extend(answer.rows)
@@ -393,7 +406,9 @@ def _lookup_from_cache(
 
     A lane with no local snapshot is asked through `remote` when a holder is given (RM430): the same
     reader SQL over the rows the remote route answered, so the link reads alike on every route."""
-    positions = [(chrom, start, ref, alts)] if chrom is not None and start is not None else []
+    positions: list[tuple[str | None, int | None, str | None, str | None]] = (
+        [(chrom, start, ref, alts)] if chrom is not None and start is not None else []
+    )
     links = (
         (functools.partial(lookup_loci, rsid_index=rsid_index), "ensembl"),
         (clinvar_lookup_loci, "clinvar"),
@@ -426,6 +441,8 @@ def _lookup_from_cache(
                 hint.snapshots[label] = str(reference)
                 by_rsid, by_position, warnings = lookup(reference, [rsid] if rsid else [], positions)
             else:
+                if remote is None:
+                    raise ValueError("A remote locus read needs a snapshot client")
                 answered = _remote_loci(
                     hint, label, rsid, positions, remote, clinvar_sites, local_unreadable=label in unreadable
                 )
@@ -478,14 +495,23 @@ def _remote_loci(
     clinvar_sites: _ClinVarSites | None = None,
     *,
     local_unreadable: bool = False,
-) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]] | None:
+) -> (
+    tuple[
+        dict[str, list[ResolvedLocus]],
+        dict[tuple[str | None, int | None, str | None, str | None], list[str]],
+        list[str],
+    ]
+    | None
+):
     """One link's answer from `remote`, through the link's own reader SQL; `None` when it asks nothing.
 
     Raises `SnapshotRouteUnavailable` when no route could answer. Ensembl is asked by position only
     (an rsID alone is never sent remotely), so an rsID-only question skips it, saying why.
     """
     chrom, start = (positions[0][0], positions[0][1]) if positions else (None, None)
-    position_key = {"chrom": [chrom], "start": [start]} if positions else None
+    position_key: dict[str, Sequence[object]] | None = (
+        {"chrom": [chrom], "start": [start]} if positions else None
+    )
     if REMOTE_LANES[label].needs_position and position_key is None:
         if rsid and not local_unreadable:
             hint.findings.append(
@@ -499,6 +525,8 @@ def _remote_loci(
             )
         return None
     if label == "ensembl":
+        if position_key is None:
+            raise ValueError("Ensembl requires a position key")
         answer = _ask_remote(remote, label, position_key)
         _record_route(hint, label, answer)
         return resolver._loci_from_rows(answer.rows, [], positions)
@@ -506,7 +534,7 @@ def _remote_loci(
         return None
     if clinvar_sites is None:
         clinvar_sites = _ClinVarSites()
-    rows: list[dict] = []
+    rows: list[dict[str, object]] = []
     route: RemoteRoute | None = None
     sites = [(chrom, start)] if chrom is not None and start is not None else []
     if rsid:
@@ -517,7 +545,9 @@ def _remote_loci(
         rows.extend(answer.rows)
         route = answer.route
         placed, _, _ = clinvar._loci_from_rows(answer.rows, [rsid], [], "")
-        sites.extend((locus["chrom"], locus["start"]) for locus in placed.get(rsid, []))
+        sites.extend(
+            (_required_text(locus["chrom"]), _integer_cell(locus["start"])) for locus in placed.get(rsid, [])
+        )
     if positions:
         # One read of the question's position and the rsID's placements together, so the clinical calls
         # at the resolved alleles read the same reply (`_lookup_clin_sig`). Only when the question has a
@@ -534,7 +564,7 @@ def _remote_loci(
     return clinvar._loci_from_rows(rows, [rsid] if rsid else [], positions, searched)
 
 
-def _ask_remote(remote: RemoteSnapshots, label: str, keys: dict[str, list]) -> RemoteAnswer:
+def _ask_remote(remote: RemoteSnapshots, label: str, keys: Mapping[str, Sequence[object]]) -> RemoteAnswer:
     """`remote.lookup` for a link's table.
 
     A request a route refuses as wrong (a 422, an unknown lane, table or column, a closed holder) raises
@@ -727,7 +757,7 @@ def _lookup_frequencies(hint: VariantHint, clients: LookupClients, alts: str | N
     """
     wanted = {a.strip() for a in str(alts).split(",") if a.strip()} if alts else None
     #: `variant_id -> (locus, alt)`, in resolution order, so a row can name the allele it describes.
-    asked: dict[str, tuple[dict, str]] = {}
+    asked: dict[str, tuple[ResolvedLocus, str]] = {}
     offered: list[str] = []
     for locus in hint.loci:
         if not (locus.get("ref") and locus.get("alts")):
@@ -829,10 +859,10 @@ def _note_pseudoautosomal_twins(hint: VariantHint) -> None:
         )
 
 
-def _alleles_of(loci: list[dict]) -> list[tuple[str, int, str, str]]:
+def _alleles_of(loci: list[ResolvedLocus]) -> list[tuple[str, int, str, str]]:
     """One `(chrom, start, ref, alt)` per ALT of each locus that states both alleles."""
     return [
-        (str(locus["chrom"]), int(locus["start"]), str(locus["ref"]), alt)
+        (_required_text(locus["chrom"]), _integer_cell(locus["start"]), _required_text(locus["ref"]), alt)
         for locus in loci
         if locus.get("ref") and locus.get("alts")
         for alt in str(locus["alts"]).split(",")
@@ -903,6 +933,8 @@ def _lookup_clin_sig(
         if reference is not None:
             found = lookup_clin_sig(reference, alleles)
         else:
+            if remote is None:
+                raise ValueError("A remote ClinVar read needs a snapshot client")
             clinvar_sites.read(hint, remote, [(a[0], a[1]) for a in alleles])
             found = clinvar._clin_sig_from_rows(clinvar_sites.rows, alleles)
     except SnapshotRouteUnavailable as exc:
@@ -979,16 +1011,10 @@ def _lookup_pubmind(
     loci = [*hint.loci]
     chrom, start, ref, alts = authored
     if chrom and start is not None and ref and alts:
-        authored_locus = {"chrom": chrom, "start": start, "ref": ref, "alts": alts}
+        authored_locus: ResolvedLocus = {"chrom": chrom, "start": start, "ref": ref, "alts": alts}
         if authored_locus not in loci:
             loci.append(authored_locus)
-    alleles = [
-        (str(locus["chrom"]), int(locus["start"]), str(locus["ref"]), alt)
-        for locus in loci
-        if locus.get("ref") and locus.get("alts")
-        for alt in str(locus["alts"]).split(",")
-        if alt
-    ]
+    alleles = _alleles_of(loci)
     if not alleles:
         return
     try:
@@ -1041,7 +1067,7 @@ def _lookup_pubmind(
         for record in found
         if (
             normalize_chrom(str(record["chrom"])),
-            int(record["start"]),
+            _integer_cell(record["start"]),
             str(record["ref"]).upper(),
             str(record["alt"]).upper(),
         )
@@ -1542,11 +1568,26 @@ def lookup_gene(symbol: str, *, clients: LookupClients | None = None) -> GeneSta
         return clients.ensure("ontology", OntologyClient).gene(symbol)
 
 
-def as_report_rows(hint: Any) -> list[dict[str, Any]]:
+class AdvisoryRow(TypedDict):
+    """An advisory alteration as exported by a lookup."""
+
+    column: str
+    value: str
+    source: str
+    applied: bool
+    refusal: str | None
+    note: str
+
+
+def as_report_rows(hint: VariantHint | CitationHint | OldAssemblyHint) -> list[AdvisoryRow]:
     """A hint's advisory alterations as plain dicts, for a JSON surface or a table.
 
     Deliberately not a `HintReport`: that type carries `csv_out`, and a lookup has no CSV to emit —
     it answers a question about a value, not about a row a caller handed over."""
+    try:
+        alterations = hint.alterations
+    except AttributeError:
+        return []
     return [
         {
             "column": alteration.column,
@@ -1556,5 +1597,5 @@ def as_report_rows(hint: Any) -> list[dict[str, Any]]:
             "refusal": alteration.refusal,
             "note": alteration.note,
         }
-        for alteration in getattr(hint, "alterations", [])
+        for alteration in alterations
     ]

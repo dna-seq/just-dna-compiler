@@ -152,7 +152,7 @@ def test_a_header_only_variants_csv_is_legal_which_is_why_the_refusal_needs_its_
     """The measurement the repair above rests on, pinned so it cannot rot into a false justification.
 
     A `variants.csv` with a header and no rows both validates and compiles — the "present but has no
-    rows" refusal lives in the `_TABLE_KINDS` loop and never covered the SNP core. So a drop that
+    rows" refusal lives in the `TABLE_KINDS` loop and never covered the SNP core. So a drop that
     empties `variants.csv` is not refused because the compiler already refuses that state; it is
     refused because the artifact would annotate nothing while saying so only in a warning.
     """

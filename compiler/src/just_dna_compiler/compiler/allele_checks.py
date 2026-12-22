@@ -898,7 +898,7 @@ def _emptied_table_errors(rows_by_table: _Tables, drops: dict[str, set[int]]) ->
     predicted by the pre-flight; the first cut refused inside the drop, which only `compile_module`
     performs, and produced exactly the green-`validate`-then-failing-`compile` sequence the standing
     parity rule exists to prevent. (An earlier version of this docstring justified the refusal as
-    "`validate_spec` already refuses a present-but-empty table". That is true of the `_TABLE_KINDS`
+    "`validate_spec` already refuses a present-but-empty table". That is true of the `TABLE_KINDS`
     loop and **false of `variants.csv`**, which validates and compiles header-only — measured. The
     refusal stands on its own reason, above.)
     """

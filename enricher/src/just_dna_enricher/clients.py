@@ -80,7 +80,7 @@ class LookupClients:
         if name not in CLIENT_FIELDS:
             raise AttributeError(f"LookupClients has no client field {name!r}; fields: {CLIENT_FIELDS}")
         with self._lock:
-            client = getattr(self, name)
+            client: T | None = getattr(self, name)
             if client is None:
                 client = factory()
                 setattr(self, name, client)

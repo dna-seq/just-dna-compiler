@@ -233,7 +233,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
 
   Two mechanics to keep straight. The key is derived from the **authored subset**, so the fill can run
   any number of times without re-keying a row; and `with_genome_build` re-derives it when the loader
-  injects the build, which is this tier's answer to the problem `_restamp_for_build` solves for
+  injects the build, which is this tier's answer to the problem `restamp_for_build` solves for
   `VariantRow` one tier up (`VariantRow` keeps its own restamp, and stays out of the hook). These six
   fields are declared `exclude=True`, so they are absent from `model_dump()` and therefore from
   `content_signature` — a stamped value is a pure function of the authored cells, so it says nothing a
@@ -758,7 +758,7 @@ a PMID where PubMed has one (RM263).
 construction, where no module is in scope, so a `genome_build: GRCh37` module minted GRCh38 VRS ids
 for GRCh37 coordinates — HFE C282Y at 6:26093141 (GRCh37) got the identical `ga4gh:VA.…` as a GRCh38
 module claiming that coordinate, a locus 228 bp away. `just_dna_compiler` now re-stamps after load
-(`_restamp_for_build`), falling back to the coordinate key and **warning that the key is
+(`restamp_for_build`), falling back to the coordinate key and **warning that the key is
 build-relative**. A no-op on GRCh38.
 
 **`effect_allele` names which allele the effect is about, and nothing reconciles orientation.** `ref`
@@ -1386,7 +1386,7 @@ reaches a reader, and an author should be told so rather than left to discover i
 1. **Scope to the group.** Bins partition by the table's own key columns plus `trait_efo_id` —
    `(gene, repeat_unit)` for repeats, `(gene, modifier_gene, effective_modifier_copy_number)` for copy
    numbers, `(gene, reference_sequence, tissue, variant_key)` for heteroplasmy, `(gene,)` for activity
-   phenotype. `just_dna_format.binning._bin_groups` is that partition, and `validate_bins` enforces
+   phenotype. `just_dna_format.binning.bin_groups` is that partition, and `validate_bins` enforces
    non-overlap **within** a group only, so scoping wrongly is how a consumer meets an overlap the
    compiler passed.
 2. **Select the row whose `[measure_min, measure_max]` contains `x`.** Both bounds are **inclusive on
@@ -3315,6 +3315,7 @@ publisher makes. A `SnapshotRelease` answers for its already-parsed counts. Call
 name the short datasets can pass an empty dictionary as `short_reads=` to collect their
 `(read, total)` pairs.
 
+`snapshot.release_from_object` reads a decoded record and treats a reported read problem as an unstated release.
 `read_release` and `parse_release` also accept `short_reads={}`. Passing this dictionary checks the
 decoded counts with `is_whole_build` before model coercion, collects each short dataset, and raises
 the predicate's `ValueError` for a malformed count or an overcount. Omitting it keeps the lenient read.

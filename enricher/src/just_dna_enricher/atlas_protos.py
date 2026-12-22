@@ -251,12 +251,15 @@ _GENERATED_ENTRY: str = "atlas_service_pb2.py"
 # every command in this tier (S107). Bound here, in the one stdlib-only module that stays importable
 # when everything it describes is missing, so the guards cannot drift apart again.
 try:
-    from google.protobuf.runtime_version import VersionError as _ProtobufVersionError
+    from google.protobuf.runtime_version import VersionError as _VersionError
+
+    _ProtobufVersionError: type[Exception] = _VersionError
 except ImportError:  # pragma: no cover - no protobuf at all: the gencode check cannot run either
 
-    class _ProtobufVersionError(Exception):
+    class _MissingVersionError(Exception):
         """Stands in for protobuf's gencode/runtime error where no protobuf exists to raise it."""
 
+    _ProtobufVersionError = _MissingVersionError
 
 ATLAS_IMPORT_FAILURES: tuple[type[Exception], ...] = (ImportError, RuntimeError, _ProtobufVersionError)
 
@@ -273,7 +276,7 @@ def gencode_protobuf_version(entry: Path | None = None) -> tuple[int, int, int] 
     if not path.is_file():
         return None
     match = _GENCODE_STAMP.search(path.read_text(encoding="utf-8"))
-    return tuple(int(x) for x in match.groups()) if match else None
+    return (int(match[1]), int(match[2]), int(match[3])) if match else None
 
 
 def protobuf_runtime_version() -> tuple[int, int, int] | None:

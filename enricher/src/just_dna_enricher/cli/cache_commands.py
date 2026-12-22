@@ -24,6 +24,7 @@ from just_dna_enricher.caches import (
     _ensure_declaration,
     _gate,
     _named_only_detail,
+    _provisionable,
     _rebuild_blocked,
     _rebuild_detail,
     _select_lanes,
@@ -418,13 +419,20 @@ def cache_pull_(
         follow = _FollowHub(lane.release_label)
         # The Ensembl lane's groups (RM437): the named ones, and the declaration a recorded one is
         # re-pulled under when this run states one.
-        extra = {
-            **_ensure_declaration(lane, declared),
-            # Only the Ensembl lane runs when groups are named (`GROUPS_NEED_ENSEMBL_ONLY`, refused above).
-            **({"groups": named_groups} if named_groups else {}),
-        }
+        # Only the Ensembl lane runs when groups are named (`GROUPS_NEED_ENSEMBL_ONLY`, refused above).
+        declaration = _ensure_declaration(lane, declared)
         try:
-            path = lane.ensure(**extra) if lane.per_host else lane.ensure(_follow_hub=follow, **extra)
+            if not _provisionable(lane):
+                raise TypeError(f"{lane.name} lacks a provisioner")
+            path = (
+                lane.ensure(**declaration)
+                if lane.per_host
+                else lane.ensure(_follow_hub=follow, groups=named_groups, **declaration)
+                if lane.ensure_takes_declared_use and named_groups
+                else lane.ensure(_follow_hub=follow, **declaration)
+                if lane.ensure_takes_declared_use
+                else lane.ensure(_follow_hub=follow)
+            )
         except LicenseRefusal as exc:
             typer.secho(f"  {lane.name}: REFUSED — {exc}", fg=typer.colors.RED, err=True)
             _echo_groups(lane.name, follow)

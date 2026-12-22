@@ -68,11 +68,12 @@ from typing import Protocol, runtime_checkable
 import httpx
 from just_dna_compiler.compiler import load_csv_rows, load_spec_variants
 from just_dna_format.gwas import GwasEffectRow
-from just_dna_format.keys import merge_key
+from just_dna_format.keys import RowKey, merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.sources import SourceRow
-from pydantic import ValidationError
+from pydantic import JsonValue, ValidationError
+from pydantic.config import JsonDict
 from tenacity import retry
 
 from just_dna_enricher.enrich import (
@@ -82,6 +83,7 @@ from just_dna_enricher.enrich import (
 )
 from just_dna_enricher.licensing import (
     GWAS_CATALOG_TERMS,
+    _on_commit,
     record_table_sources,
     require_sources_file,
     sidecar_path,
@@ -91,6 +93,8 @@ from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
     _jittered_backoff,
+    _json_array,
+    _json_object,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -227,12 +231,12 @@ class _LinkCache:
     operator has to recompute — so the pass reports both halves and the CLI prints them.
     """
 
-    fetch: object
-    store: dict[str, dict] = field(default_factory=dict)
+    fetch: Callable[[str], JsonDict]
+    store: dict[str, JsonDict] = field(default_factory=dict)
     hits: int = 0
     misses: int = 0
 
-    def get(self, url: str) -> dict:
+    def get(self, url: str) -> JsonDict:
         if url in self.store:
             self.hits += 1
             return self.store[url]
@@ -249,11 +253,11 @@ class GwasClient(Protocol):
         """Return the Catalog release, or None when unknown."""
         ...
 
-    def association_pages(self, rsid: str) -> list[list[dict[str, object]]]:
+    def association_pages(self, rsid: str) -> list[list[JsonDict]]:
         """Return one list per page, including an empty page for a known empty answer."""
         ...
 
-    def follow(self, url: str) -> dict[str, object]:
+    def follow(self, url: str) -> JsonDict:
         """Read a linked resource, returning an empty mapping for an absent record."""
         ...
 
@@ -323,7 +327,7 @@ class GwasCatalogClient:
         retry=retry_if_transient(),
         reraise=True,
     )
-    def _request(self, url: str, *, association_page: bool) -> dict:
+    def _request(self, url: str, *, association_page: bool) -> JsonDict:
         """The retrying half, kept separate so the translation sits **outside** the retry (RM208).
 
         Every leg is translated in `_get`, not here. Before RM354 the status and body legs were
@@ -343,9 +347,10 @@ class GwasCatalogClient:
                 timeout.read = _PAGE_READ_TIMEOUT
         response = client.get(url, headers={"Accept": "application/json"}, timeout=timeout)
         response.raise_for_status()
-        return response.json()
+        payload: JsonDict = response.json()
+        return payload
 
-    def _get(self, url: str, *, association_page: bool = False) -> dict:
+    def _get(self, url: str, *, association_page: bool = False) -> JsonDict:
         """Every way this client can fail, spelled as `GwasError` and its subclasses.
 
         After the retry has spent its attempts: a 404 is `GwasNotFound`, a 410 `GwasRetired`, any
@@ -380,7 +385,7 @@ class GwasCatalogClient:
         date = payload.get("date") if isinstance(payload, dict) else None
         return date.strip() if isinstance(date, str) and date.strip() else None
 
-    def association_pages(self, rsid: str) -> list[list[dict]]:
+    def association_pages(self, rsid: str) -> list[list[JsonDict]]:
         """Every page of the Catalog's associations for one rsID, one list per page answered.
 
         Pages rather than a flat list so the caller can count the answers (`@dont-discard-computed`).
@@ -392,15 +397,15 @@ class GwasCatalogClient:
         negative — which is why a 404 here raises (see `GwasNotFound`).
         """
         url, payload = self._first_page(rsid)
-        pages: list[list[dict]] = []
+        pages: list[list[JsonDict]] = []
         asked: set[str] = {url}
         while True:
-            associations = (payload.get("_embedded") or {}).get("associations")
+            associations = _json_object(payload.get("_embedded") or {}).get("associations")
             if associations is None:
                 # v2's empty answer is a 200 with no `_embedded` key and a page block saying zero.
                 # Anything else without associations is a shape this pass does not model, and
                 # returning `[]` for it would record a definite "no associations".
-                if (payload.get("page") or {}).get("totalElements") == 0:
+                if _json_object(payload.get("page") or {}).get("totalElements") == 0:
                     pages.append([])
                     break
                 raise GwasError(
@@ -408,8 +413,8 @@ class GwasCatalogClient:
                     f"not say it is empty — the API shape has changed and this pass would otherwise "
                     f"record a false negative"
                 )
-            pages.append(list(associations))
-            nxt = (((payload.get("_links") or {}).get("next")) or {}).get("href")
+            pages.append([_json_object(a) for a in _json_array(associations)])
+            nxt = _json_object(_json_object(payload.get("_links") or {}).get("next") or {}).get("href")
             if not nxt:
                 break
             url = str(nxt).split("{")[0]  # a HAL link may be a URI template
@@ -420,7 +425,7 @@ class GwasCatalogClient:
             payload = self._get(url, association_page=True)
         return pages
 
-    def _first_page(self, rsid: str) -> tuple[str, dict]:
+    def _first_page(self, rsid: str) -> tuple[str, JsonDict]:
         """The first request of one rsID's paging, and the URL that answered it (RM428).
 
         Asked with `_PAGE_SIZE`. A 400 to it is asked **once** more with no `size`, so the Catalog's own
@@ -445,7 +450,7 @@ class GwasCatalogClient:
         `_links.study`, only `self`, `loci` and `snp`."""
         return f"{self.endpoint}/studies/{accession}/ancestries"
 
-    def follow(self, url: str) -> dict:
+    def follow(self, url: str) -> JsonDict:
         """A linked sub-resource, or `{}` when the Catalog has none.
 
         A 404 here withholds the ancestry for one association rather than sinking the pass: the
@@ -478,7 +483,7 @@ def _parse_risk_allele(name: str | None) -> tuple[str | None, str | None]:
     return rsid.strip() or None, allele.upper()
 
 
-def _allele_for(names: list, rsid: str) -> tuple[str | None, str | None]:
+def _allele_for(names: list[JsonValue], rsid: str) -> tuple[str | None, str | None]:
     """`(rsid, effect allele)` from the `snp_effect_allele` entry naming the variant asked about.
 
     A multi-SNP association lists one entry per SNP (`['rs1-A', 'rs2-G']`), and the first is not
@@ -541,7 +546,7 @@ _Effect = tuple[float | None, str | None, str | None, str | None]
 _NO_EFFECT: _Effect = (None, None, None, None)
 
 
-def _effect_from(association: dict) -> _Effect | None:
+def _effect_from(association: JsonDict) -> _Effect | None:
     """The effect columns, or `None` when v2's `beta` string is outside the grammar (RM354).
 
     An odds ratio sits in `or_per_copy_num` as a number and carries no unit — `unit` stays null on
@@ -572,7 +577,7 @@ def _effect_from(association: dict) -> _Effect | None:
     return size, "beta", (match["unit"] or None), match["direction"]
 
 
-def _p_value_text(association: dict) -> str | None:
+def _p_value_text(association: JsonDict) -> str | None:
     """The p-value as the Catalog curated it: `<mantissa>e<exponent>` when v2 serves the pair.
 
     v2's float `p_value` is `0.0` past float64's range and `2.9999999999999997e-29` for `3e-29`; the
@@ -605,36 +610,36 @@ def _verbatim_or_none(value: object) -> str | None:
     return None if not text or text == _V2_NO_VALUE else text
 
 
-def _first_link(association: dict, name: str) -> str | None:
-    link = ((association.get("_links") or {}).get(name) or {}).get("href")
+def _first_link(association: JsonDict, name: str) -> str | None:
+    link = _json_object(_json_object(association.get("_links") or {}).get(name) or {}).get("href")
     return str(link).split("{")[0] if link else None
 
 
-def _ancestry(payload: dict) -> str | None:
+def _ancestry(payload: JsonDict) -> str | None:
     """The study's ancestral groups from v2's `/studies/<accession>/ancestries`, every stage, sorted.
 
     `NR` is the study not reporting one, an absence, so a study whose every group is `NR` has a null
     ancestry rather than the string "NR".
     """
-    entries = (payload.get("_embedded") or {}).get("ancestries") or []
+    entries = _json_object(payload.get("_embedded") or {}).get("ancestries") or []
     groups = {
         str(g.get("ancestral_group") or "").strip()
-        for entry in entries
+        for entry in _json_array(entries)
         if isinstance(entry, dict)
-        for g in (entry.get("ancestral_groups") or [])
+        for g in _json_array(entry.get("ancestral_groups") or [])
         if isinstance(g, dict)
     }
     named = sorted(g for g in groups if g and g.upper() != _NOT_REPORTED)
     return ", ".join(named) or None
 
 
-def _trait_facts(association: dict) -> dict[str, str | None]:
+def _trait_facts(association: JsonDict) -> dict[str, str | None]:
     """The EFO trait label(s) and id(s) v2 carries on the association, joined in the same order.
 
     `trait` is the EFO label (`efo_trait`), the same thing the legacy efoTraits link served, kept
     parallel to `trait_efo_id`. v2's `reported_trait` is the study's own wording and is not read.
     """
-    traits = [t for t in (association.get("efo_traits") or []) if isinstance(t, dict)]
+    traits = [t for t in _json_array(association.get("efo_traits") or []) if isinstance(t, dict)]
     labels = [str(t.get("efo_trait") or "").strip() for t in traits]
     ids = [str(t.get("efo_id") or "").strip() for t in traits]
     return {
@@ -643,7 +648,7 @@ def _trait_facts(association: dict) -> dict[str, str | None]:
     }
 
 
-def _merge_key(row: GwasEffectRow) -> tuple:
+def _merge_key(row: GwasEffectRow) -> RowKey:
     """What makes two rows the same row: the Catalog's own association id.
 
     **Per record, not per variant.** Skipping every rsID an existing row mentions is the shape that
@@ -657,7 +662,7 @@ def _merge_key(row: GwasEffectRow) -> tuple:
     return merge_key(row)
 
 
-def _sort_key(row: GwasEffectRow) -> tuple:
+def _sort_key(row: GwasEffectRow) -> tuple[str, ...]:
     """Deterministic emission order (Principle 7). Every component is a string so a null sorts
     beside a value rather than raising — a row whose study published no accession is legal."""
     return (
@@ -979,14 +984,16 @@ def enrich_gwas(
                 out,
                 output_path,
                 # Labelled by the release every committed row states, not by this run's alone (RM373).
-                before_commit=lambda: record_table_sources(
-                    table_datasets(out, release=lambda row: stated_release(row.dataset, GWAS_LANE)),
-                    "gwas_effect",
-                    spec_dir,
-                    error=GwasError,
-                    # A routine merge declares nothing, so it retires no licence row (RM383).
-                    answered_every_row=False,
-                    declared_use=declared_use,
+                before_commit=_on_commit(
+                    lambda: record_table_sources(
+                        table_datasets(out, release=lambda row: stated_release(row.dataset, GWAS_LANE)),
+                        "gwas_effect",
+                        spec_dir,
+                        error=GwasError,
+                        # A routine merge declares nothing, so it retires no licence row (RM383).
+                        answered_every_row=False,
+                        declared_use=declared_use,
+                    )
                 ),
             )
     finally:
@@ -1006,7 +1013,7 @@ def _warn_unanswered(unanswered: list[str]) -> None:
 
 
 def _build_row(
-    association: dict,
+    association: JsonDict,
     *,
     rsid: str,
     variant_key: str,
@@ -1030,7 +1037,7 @@ def _build_row(
     if association_id is None or not str(association_id).strip():
         return None
 
-    reported_rsid, effect_allele = _allele_for(association.get("snp_effect_allele") or [], rsid)
+    reported_rsid, effect_allele = _allele_for(_json_array(association.get("snp_effect_allele") or []), rsid)
     effect = _effect_from(association)
     if effect is None:
         unparsed.append(str(association_id))

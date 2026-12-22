@@ -19,7 +19,7 @@ from collections.abc import Mapping, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import cast
+from typing import SupportsIndex, SupportsInt
 
 import duckdb
 from just_dna_compiler.resolution import LocusSpelling, pseudoautosomal_twin, site_verdicts
@@ -76,7 +76,7 @@ from just_dna_enricher.parquet_reads import (
     is_parquet_read_failure,
     reading_snapshot,
 )
-from just_dna_enricher.sequences import per_alt_loci, trim_allele
+from just_dna_enricher.sequences import ResolvedLocus, per_alt_loci, trim_allele
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -272,18 +272,18 @@ def resolve_variants(
         return variants, [msg]
 
     warnings: list[str] = []
-    rsid_to_pos: dict[str, list[dict]] = {}
+    rsid_to_pos: dict[str, list[ResolvedLocus]] = {}
     with con:
         if need_pos:
             # sorted, not set-order: the "not found in Ensembl" warnings are appended in this order, so
             # an unsorted set iteration would leave manifest.compilation.warnings non-reproducible.
             unique_rsids = sorted({v.rsid for v in need_pos if v.rsid is not None})
             rsid_to_pos = _lookup_positions_by_rsid(con, unique_rsids, warnings)
-        pos_to_rsid: dict[tuple, str | None] = {}
+        pos_to_rsid: dict[tuple[str | None, int | None, str | None, str | None], str | None] = {}
         if need_rsid:
             # One subject per `(chrom, start, ref, alts)`, carrying every genotype its rows author, so the rows
             # of one variant are narrowed together and get one answer (RM438). Sorted for the warning order.
-            genotypes: dict[tuple, list[str | None]] = {}
+            genotypes: dict[tuple[str | None, int, str | None, str | None], list[str | None]] = {}
             for v in need_rsid:
                 if v.start is not None:
                     genotypes.setdefault((v.chrom, v.start, v.ref, v.alts), []).append(v.genotype)
@@ -428,7 +428,11 @@ def lookup_loci(
     non_nucleotide: set[str] | None = None,
     *,
     rsid_index: Path | None = None,
-) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]]:
+) -> tuple[
+    dict[str, list[ResolvedLocus]],
+    dict[tuple[str | None, int | None, str | None, str | None], list[str]],
+    list[str],
+]:
     """Public cache lookup the enricher uses to *build* a resolution table (0.5).
 
     Returns `(rsid -> [loci], (chrom,start,ref,alt) -> [candidate rsids], warnings)` from an injected
@@ -480,9 +484,13 @@ def _region_lookback(con: duckdb.DuckDBPyConnection, source: Path, contig: str) 
     """The longest REF bounds the number of leading bases any ALT can lose."""
 
     def measure() -> int:
-        return con.execute(
+        row = con.execute(
             "SELECT coalesce(max(length(ref)), 0) FROM ensembl_variations WHERE chrom = ?", [contig]
-        ).fetchone()[0]
+        ).fetchone()
+        if row is None:
+            raise ValueError("Missing maximum reference length")
+        length: int = row[0]
+        return length
 
     with inspecting(source, EnsemblReferenceUnavailable):
         if source.is_dir():
@@ -555,11 +563,14 @@ def variants_in_region(
                     if placed is None:
                         continue
                     for locus in per_alt_loci((contig, pos, placed[0], a) for a in placed[1]):
-                        trimmed = cast(int, locus["start"])
+                        trimmed, reference_base, alternates = locus["start"], locus["ref"], locus["alts"]
+                        # Freshly trimmed loci have all three cells, unlike a resumed resolution.
+                        if trimmed is None or reference_base is None or alternates is None:
+                            raise TypeError("A trimmed region locus requires a start and both alleles")
                         if not start <= trimmed <= end:
                             continue
-                        for allele in str(locus["alts"]).split(","):
-                            candidates.add(RegionVariant(rsid, contig, trimmed, str(locus["ref"]), allele))
+                        for allele in alternates.split(","):
+                            candidates.add(RegionVariant(rsid, contig, trimmed, reference_base, allele))
                 ordered = sorted(candidates, key=lambda r: (r.start, r.id is None, r.id, r.alt, r.ref))[
                     :page_size
                 ]
@@ -582,11 +593,18 @@ def lookup_loci_with_candidates(
     rsids: list[str],
     positions: list[tuple[str | None, int | None, str | None, str | None]],
     non_nucleotide: set[str] | None = None,
-    candidate_loci: dict[tuple, dict[str, list[LocusSpelling]]] | None = None,
+    candidate_loci: dict[
+        tuple[str | None, int | None, str | None, str | None], dict[str, list[LocusSpelling]]
+    ]
+    | None = None,
     *,
     rsid_index: Path | None = None,
     absent: set[str] | None = None,
-) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]]:
+) -> tuple[
+    dict[str, list[ResolvedLocus]],
+    dict[tuple[str | None, int | None, str | None, str | None], list[str]],
+    list[str],
+]:
     """`lookup_loci`, plus each reverse candidate's alleles at its position into `candidate_loci` (RM438).
 
     What `enrich` calls, so its back-fill narrows the candidates by the row's alleles (`_hosting_rsids`)
@@ -702,10 +720,17 @@ def _loci_over(
     rsids: list[str],
     positions: list[tuple[str | None, int | None, str | None, str | None]],
     non_nucleotide: set[str] | None = None,
-    candidate_loci: dict[tuple, dict[str, list[LocusSpelling]]] | None = None,
+    candidate_loci: dict[
+        tuple[str | None, int | None, str | None, str | None], dict[str, list[LocusSpelling]]
+    ]
+    | None = None,
     rsid_index: Path | None = None,
     absent: set[str] | None = None,
-) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]]:
+) -> tuple[
+    dict[str, list[ResolvedLocus]],
+    dict[tuple[str | None, int | None, str | None, str | None], list[str]],
+    list[str],
+]:
     """The Ensembl reader's queries over a connection exposing `ensembl_variations`: the one copy (RM430).
 
     The local reader runs them over the snapshot's glob; a remote answer's rows run them through
@@ -783,7 +808,11 @@ def _loci_from_rows(
     rows: Sequence[Mapping[str, object]],
     rsids: list[str],
     positions: list[tuple[str | None, int | None, str | None, str | None]],
-) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]]:
+) -> tuple[
+    dict[str, list[ResolvedLocus]],
+    dict[tuple[str | None, int | None, str | None, str | None], list[str]],
+    list[str],
+]:
     """`lookup_loci`'s answer over a remote answer's rows rather than a snapshot directory (RM430)."""
     con = _rows_connection("ensembl_variations", _ENSEMBL_READ_COLUMNS, rows)
     try:
@@ -796,7 +825,7 @@ def probe_table(
     con: duckdb.DuckDBPyConnection,
     name: str,
     columns: Sequence[tuple[str, str]],
-    rows: Sequence[tuple],
+    rows: Sequence[tuple[object, ...]],
 ) -> None:
     """Materialize `rows` into a TEMP table so a batch lookup can **hash-join** instead of OR-chaining.
 
@@ -851,7 +880,9 @@ def _sql_literal(cell: object, numeric: bool) -> str:
     if cell is None:
         return "NULL"
     if numeric:
-        return str(int(cell))  # type: ignore[arg-type]
+        if not isinstance(cell, (str, bytes, bytearray, SupportsInt, SupportsIndex)):
+            raise TypeError(f"Expected a numeric SQL cell, found {type(cell).__name__}")
+        return str(int(cell))
     return "'" + str(cell).replace("'", "''") + "'"
 
 
@@ -871,10 +902,13 @@ def _lookup_rsid_candidates(
     table: str,
     id_col: str,
     positions: list[tuple[str | None, int | None, str | None, str | None]],
-    candidate_loci: dict[tuple, dict[str, list[LocusSpelling]]] | None = None,
+    candidate_loci: dict[
+        tuple[str | None, int | None, str | None, str | None], dict[str, list[LocusSpelling]]
+    ]
+    | None = None,
     *,
     chrom_compare: KeyCompare = _CHROM,
-) -> dict[tuple, list[str]]:
+) -> dict[tuple[str | None, int | None, str | None, str | None], list[str]]:
     """Allele-aware reverse lookup: `(chrom,start,ref,alt) -> sorted [candidate rsids]`.
 
     Matches the exact allele when `alt` is given (the fix for allele-blind back-fill: an insertion no
@@ -903,16 +937,18 @@ def _lookup_rsid_candidates(
         f"WHERE t.{id_col} LIKE 'rs%' "
         f"ORDER BY t.chrom, t.start, t.ref, t.alt, t.{id_col}"
     ).fetchall()
-    by_pos: dict[tuple, list[tuple]] = defaultdict(list)
+    by_pos: dict[tuple[str, int], list[tuple[str, str, str]]] = defaultdict(list)
     for chrom, start, ref, alt, rid in rows:
         by_pos[(chrom_compare.key(chrom), int(start))].append((str(ref), str(alt), str(rid)))
-    result: dict[tuple, list[str]] = {}
+    result: dict[tuple[str | None, int | None, str | None, str | None], list[str]] = {}
     for chrom, start, ref, alt in uniq:
         cands: list[str] = []
         matched: dict[str, list[tuple[str, int, str, str]]] = {}
         # RM452: a probe with no start is no position, as one with no chrom is (`concrete` above).
-        here = (chrom_compare.key(chrom), int(start)) if chrom is not None and start is not None else ()
-        for rref, ralt, rid in by_pos.get(here, []):
+        here = (chrom_compare.key(chrom), int(start)) if chrom is not None and start is not None else None
+        for rref, ralt, rid in by_pos.get(here, []) if here is not None else []:
+            if start is None or chrom is None:
+                raise ValueError("Matched a probe without a position")
             placed = _placeable_alleles(rref, _snapshot_alleles(ralt))
             if placed is None:
                 continue  # RM271: a row with no nucleotide allele names no variant to back-fill from
@@ -935,7 +971,7 @@ def _lookup_rsid_candidates(
         result[(chrom, start, ref, alt)] = cands
         if candidate_loci is not None:
             candidate_loci[(chrom, start, ref, alt)] = {
-                rid: [(lo["chrom"], lo["start"], lo["ref"], lo["alts"]) for lo in per_alt_loci(found)]  # type: ignore[misc]
+                rid: [(lo["chrom"], lo["start"], lo["ref"], lo["alts"]) for lo in per_alt_loci(found)]
                 for rid, found in matched.items()
             }
     return result
@@ -988,7 +1024,7 @@ def _hosting_rsids(
         stated: list[str | None] = ["/".join([*([ref] if ref else []), *alts.split(",")])]
     else:
         stated = list(genotypes)
-    readable = [cell for cell in stated if _readable_alleles(cell)]
+    readable = [cell for cell in stated if cell is not None and _readable_alleles(cell)]
     if not readable:
         return list(candidates)
     return [
@@ -998,7 +1034,9 @@ def _hosting_rsids(
     ]
 
 
-def _probe_order(item: tuple[tuple, object]) -> tuple:
+def _probe_order(
+    item: tuple[tuple[str | None, int, str | None, str | None], object],
+) -> tuple[str, int, str, str]:
     """A total order over `(chrom, start, ref, alts)` probes that may hold `None` (warning order, P7)."""
     chrom, start, ref, alts = item[0]
     return (str(chrom), int(start), ref or "", alts or "")
@@ -1133,7 +1171,7 @@ def _lookup_positions_by_rsid(
     non_nucleotide: set[str] | None = None,
     rsid_index: Path | None = None,
     absent: set[str] | None = None,
-) -> dict[str, list[dict]]:
+) -> dict[str, list[ResolvedLocus]]:
     """Batch lookup: rsid -> [{chrom, start, ref, alts}, ...] (ALL loci, deterministically ordered).
 
     An rsid can map to several loci (paralogs, patch/haplotype scaffolds, PAR). Every locus is
@@ -1168,7 +1206,7 @@ def _lookup_positions_by_rsid(
     # RM381: never grouped by the snapshot's `ref` in SQL. The split repo pads every ALT of a site to one
     # shared ref, so that group is a frame no caller writes (`GTT>G,GT,GTTT`); each ALT is trimmed to its
     # own spelling and regrouped by it, in both repos' shapes (`@snapshot-pipe-alt`).
-    result: dict[str, list[dict]] = {rsid: per_alt_loci(found) for rsid, found in alleles.items()}
+    result: dict[str, list[ResolvedLocus]] = {rsid: per_alt_loci(found) for rsid, found in alleles.items()}
     if unpositioned - set(result):
         logger.warning(
             "%d rsID(s) are in the injected Ensembl snapshot only on rows with no chrom or start, so the "
@@ -1285,7 +1323,7 @@ def coordinate_verdict(
     chrom: str | None,
     start: int | None,
     ref: str | None,
-    loci: Sequence[dict],
+    loci: Sequence[ResolvedLocus],
     *,
     mint: Mint = no_mint,
     read_window: ReadWindow | None = None,
@@ -1341,7 +1379,7 @@ def coordinate_disagreement(
     chrom: str | None,
     start: int | None,
     ref: str | None,
-    loci: Sequence[dict],
+    loci: Sequence[ResolvedLocus],
 ) -> str | None:
     """The sentence for a `False` verdict above, or `None` for every other answer.
 
@@ -1354,7 +1392,7 @@ def coordinate_disagreement(
 
 
 def disagreement_message(
-    rsid: str, chrom: str | None, start: int | None, loci: Sequence[dict], *, ref: str | None = None
+    rsid: str, chrom: str | None, start: int | None, loci: Sequence[ResolvedLocus], *, ref: str | None = None
 ) -> str:
     """The sentence a `False` verdict is reported as, in one place so the two callers cannot drift.
 
@@ -1376,7 +1414,7 @@ def disagreement_message(
 
 def check_rsid_coordinates(
     pairs: Sequence[tuple[str, str | None, int | None, str | None]],
-    rsid_loci: Mapping[str, Sequence[dict]],
+    rsid_loci: Mapping[str, Sequence[ResolvedLocus]],
     answered: AbstractSet[tuple[str, str]] = frozenset(),
     *,
     mint: Mint = no_mint,
@@ -1466,11 +1504,18 @@ def _check_rsid_coord_consistency(
     The first direction is `coordinate_disagreement` above, shared with the pass `enrich()` runs, so
     the two do not drift. The second stays here: it is the half `enrich()` declines to ask, for the
     reason `check_rsid_coordinates` records."""
-    rsid_loci = _lookup_positions_by_rsid(con, list({r.rsid for r in rows}), [])
+    paired_ids: set[str] = set()
+    for row in rows:
+        if row.rsid is None:
+            raise ValueError("Coordinate consistency requires a paired rsID")
+        paired_ids.add(row.rsid)
+    rsid_loci = _lookup_positions_by_rsid(con, list(paired_ids), [])
     positions = list({(r.chrom, r.start, r.ref) for r in rows})
     coord_ids = _lookup_rsid_sets_by_position(con, positions)
 
     for r in rows:
+        if r.rsid is None:
+            raise ValueError("Coordinate consistency requires a paired rsID")
         disagreement = coordinate_disagreement(
             r.rsid, r.chrom, r.start, r.ref, rsid_loci.get(r.rsid or "", [])
         )
@@ -1524,7 +1569,7 @@ def _lookup_rsids_by_position(
     con: duckdb.DuckDBPyConnection,
     subjects: Sequence[tuple[str | None, int | None, str | None, str | None, tuple[str | None, ...]]],
     warnings: list[str],
-) -> dict[tuple, str | None]:
+) -> dict[tuple[str | None, int | None, str | None, str | None], str | None]:
     """Batch back-fill for `resolve_variants`: `(chrom, start, ref, alts)` → the one rsID that hosts it.
 
     Each subject is `(chrom, start, ref, alts, genotypes)`, the genotypes every row of that variant
@@ -1544,9 +1589,9 @@ def _lookup_rsids_by_position(
         (chrom, start, ref, alts if alts and "," not in alts else None)
         for chrom, start, ref, alts, _ in subjects
     ]
-    found: dict[tuple, dict[str, list[LocusSpelling]]] = {}
+    found: dict[tuple[str | None, int | None, str | None, str | None], dict[str, list[LocusSpelling]]] = {}
     _lookup_rsid_candidates(con, "ensembl_variations", "id", probes, candidate_loci=found)
-    result: dict[tuple, str | None] = {}
+    result: dict[tuple[str | None, int | None, str | None, str | None], str | None] = {}
     for (chrom, start, ref, alts, genotypes), probe in zip(subjects, probes, strict=True):
         candidates = found.get(probe, {})
         if not candidates:

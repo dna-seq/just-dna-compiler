@@ -17,8 +17,8 @@ from pydantic import BaseModel, ValidationError
 
 from just_dna_compiler.compiler.binning_checks import _BINNING_TABLE_KINDS, _CITING_TABLE_KINDS
 from just_dna_compiler.compiler.table_checks import _validate_table_kind
-from just_dna_compiler.compiler.tables import _TABLE_KINDS, AUTHORED_NON_KIND_TABLES, _Tables
-from just_dna_compiler.compiler.variant_checks import _restamp_for_build
+from just_dna_compiler.compiler.tables import AUTHORED_NON_KIND_TABLES, TABLE_KINDS, _Tables
+from just_dna_compiler.compiler.variant_checks import restamp_for_build
 
 # ── File loading helpers ───────────────────────────────────────────────────────
 
@@ -265,7 +265,7 @@ def load_spec_variants(spec_dir: Path) -> tuple[list[VariantRow], list[str], lis
     variants, errors, warnings = load_csv_rows(
         spec_dir / "variants.csv", VariantRow, "variants.csv", genome_build=build
     )
-    warnings.extend(_restamp_for_build(variants, build))
+    warnings.extend(restamp_for_build(variants, build))
     return variants, errors, warnings
 
 
@@ -413,7 +413,7 @@ def spec_tables(spec_dir: Path) -> tuple[dict[str, list[BaseModel]], str]:
     PUBLIC, and the reason is that everything finer than a whole-module hash needs these rows and had
     no way to get them (S53). `content_signature` returned only the digest, so a tool answering *what
     moved between two versions of this module* — per table, per row — had to rebuild the mapping
-    outside, and rebuilding it meant restating two private things: the table roster (`_TABLE_KINDS`)
+    outside, and rebuilding it meant restating the then-private table roster (now `TABLE_KINDS`)
     and the `defaults:` fold (`_resolve_spec_defaults`, `_DEFAULTED_VARIANT_FIELDS`).
 
     **The fold is the part that silently produces a wrong answer**, which is why this returns the
@@ -422,7 +422,7 @@ def spec_tables(spec_dir: Path) -> tuple[dict[str, list[BaseModel]], str]:
     `reference_examples/hfe_hemochromatosis`, writing one `curator` value on every variant row in one
     copy and the identical value under `defaults:` in another, `content_signature` agrees across the
     pair (correct — RM37) while the raw-rows build disagrees, so a per-table comparison built the
-    obvious way reports twelve changed rows where there are none. Exporting `_TABLE_KINDS` and
+    obvious way reports twelve changed rows where there are none. Exporting `TABLE_KINDS` and
     `_resolve_spec_defaults` separately would hand out three pieces that must be assembled in one
     order — load with the declared build injected, fold, then hash — and the order is the easy half to
     get wrong. One function that returns the finished mapping cannot be assembled wrongly.
@@ -446,7 +446,7 @@ def spec_tables(spec_dir: Path) -> tuple[dict[str, list[BaseModel]], str]:
     kinds: list[tuple[str, type[BaseModel]]] = [
         ("variants.csv", VariantRow),
         ("studies.csv", StudyRow),
-        *((csv_name, model) for csv_name, _parquet, model in _TABLE_KINDS),
+        *((csv_name, model) for csv_name, _parquet, model in TABLE_KINDS),
         # The authored tables that are not table kinds (RM357) are authored input, so they are content.
         # A cell a model marks `exclude=True` stays outside the hash: the overlay's three provenance
         # cells (`reason`/`decided_by`/`decided_at`, S87: rewording a reason is a patch, not a new

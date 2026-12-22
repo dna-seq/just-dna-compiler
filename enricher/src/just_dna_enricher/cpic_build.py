@@ -35,18 +35,19 @@ import logging
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
 
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.snapshot import SnapshotRelease, begin_snapshot_write
 
-from just_dna_enricher.cpic import DEFAULT_CPIC_ENDPOINT, CpicClient, CpicError, normalize_chrom
+from just_dna_enricher.cpic import DEFAULT_CPIC_ENDPOINT, CpicClient, CpicError, CpicRecord, normalize_chrom
 from just_dna_enricher.locations import SNAPSHOT_DATA_DIRNAME
 
 try:  # the one guarded optional import (CLAUDE.md): polars is builder-only ([dev] extra)
     import polars as pl
 except ImportError:  # pragma: no cover - exercised only where the [dev] extra is absent
-    pl = None  # type: ignore[assignment]
+    if not TYPE_CHECKING:
+        pl = None
 
 logger = logging.getLogger(__name__)
 
@@ -86,7 +87,7 @@ class CpicBuildResult:
         return sum(self.row_counts.values())
 
 
-def _schemas() -> dict[str, dict]:
+def _schemas() -> dict[str, dict[str, type[pl.DataType]]]:
     """Fixed column order + dtypes per table, so a rebuild is byte-identical (Principle 7)."""
     return {
         GENES_PARQUET: {
@@ -134,12 +135,12 @@ def _schemas() -> dict[str, dict]:
     }
 
 
-def _sorted(records: list[dict], keys: list[str]) -> list[dict]:
+def _sorted(records: list[dict[str, object]], keys: list[str]) -> list[dict[str, object]]:
     """Deterministic order, nulls last, so a rebuild is byte-identical (Principle 7)."""
     return sorted(records, key=lambda r: tuple((r.get(k) is None, r.get(k)) for k in keys))
 
 
-def _fetch_all(client: CpicClient, table: str, select: str) -> list[dict[str, Any]]:
+def _fetch_all(client: CpicClient, table: str, select: str) -> list[CpicRecord]:
     """One whole CPIC table, with the row count checked against what the service says it holds.
 
     PostgREST imposes no default limit here — the 112,754-row `diplotype` table comes back in one
@@ -249,8 +250,8 @@ def build_snapshot(
     # The `allele_definition → allele_location_value → sequence_location` join, flattened. The gene's
     # chromosome comes from the `gene` table, which is where CPIC keeps it (see `cpic.py`) — the
     # location row names only the symbol.
-    allele_by_id = {row["id"]: row for row in definitions}
-    defining_records: list[dict] = []
+    allele_by_id: dict[int | None, CpicRecord] = {row["id"]: row for row in definitions}
+    defining_records: list[dict[str, object]] = []
     for row in locations:
         definition = allele_by_id.get(row.get("alleledefinitionid"))
         if definition is None:
@@ -270,7 +271,7 @@ def build_snapshot(
     defining_records = _sorted(defining_records, ["gene", "allele", "start", "variant_allele"])
 
     drug_by_id = {row.get("drugid"): (row.get("name") or "").strip().lower() for row in drugs}
-    recommendation_records: list[dict] = []
+    recommendation_records: list[dict[str, object]] = []
     for row in recommendations:
         phenotypes = row.get("phenotypes") or {}
         implications = row.get("implications") or {}
@@ -338,7 +339,7 @@ def build_snapshot(
     return CpicBuildResult(out_dir=out_dir, row_counts=counts, gene_count=len(gene_records), dataset=dataset)
 
 
-def _score_text(value: Any) -> str | None:
+def _score_text(value: object) -> str | None:
     """CPIC's per-gene activity score, as a string. It writes inequalities, so never a float."""
     if value is None:
         return None
@@ -346,14 +347,14 @@ def _score_text(value: Any) -> str | None:
     return text or None
 
 
-def _float_or_none(value: Any) -> float | None:
+def _float_or_none(value: str | float | None) -> float | None:
     try:
-        return float(value)
+        return float(value) if value is not None else None
     except (TypeError, ValueError):
         return None
 
 
-def _content_digest(by_file: dict[str, list[dict]]) -> str:
+def _content_digest(by_file: dict[str, list[dict[str, object]]]) -> str:
     """A digest over the snapshot's records — the release id CPIC does not publish.
 
     Over the *records* rather than the parquet bytes, so it is independent of the compression a future

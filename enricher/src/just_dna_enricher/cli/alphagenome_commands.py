@@ -10,6 +10,7 @@ from just_dna_enricher.alphagenome_avi_build import KNOT_FILENAME, AlphaGenomeBu
 from just_dna_enricher.alphagenome_avi_build import build_snapshot as build_alphagenome_snapshot
 from just_dna_enricher.alphagenome_check import (
     DEFAULT_REFINEMENT_CAP,
+    ImpactClient,
     VariantImpactError,
     check_variant_impact,
 )
@@ -252,7 +253,7 @@ def alphagenome_check_(
     )
 
 
-def _atlas_client_or_none():
+def _atlas_client_or_none() -> ImpactClient | None:
     """An Atlas client, or `None` with a sentence — never a traceback from a missing extra.
 
     Four absences and they are not the same: the extra is not installed, the bindings have not been

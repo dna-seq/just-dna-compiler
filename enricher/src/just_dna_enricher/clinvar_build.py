@@ -29,6 +29,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from typing import TYPE_CHECKING
 from xml.etree import ElementTree as ET
 
 from just_dna_format.normalize import now_utc_iso
@@ -48,7 +49,8 @@ from just_dna_enricher.net import EndpointRetired, stream_to_file
 try:  # the one guarded optional import (CLAUDE.md): polars is builder-only ([dev] extra)
     import polars as pl
 except ImportError:  # pragma: no cover - exercised only where the [dev] extra is absent
-    pl = None
+    if not TYPE_CHECKING:
+        pl = None
 
 logger = logging.getLogger(__name__)
 
@@ -85,7 +87,7 @@ def chrom_parquet_name(chrom: str) -> str:
     return f"clinvar-chr{chrom}.parquet"
 
 
-def _empty_schema() -> dict:
+def _empty_schema() -> dict[str, type[pl.DataType]]:
     """The parquet schema (column order + dtypes) — fixed so a rebuild is byte-identical (Principle
     7). The resolver link reads only chrom/start/ref/alt; the rest is annotation the parquet carries
     for RM4 (never enters resolution.csv — orthogonal axes, P5). Built lazily so importing this
@@ -630,7 +632,7 @@ def build_snapshot(
     out_dir = Path(out_dir)
     data_dir = out_dir / "data"
 
-    by_chrom: dict[str, list[dict]] = {}
+    by_chrom: dict[str, list[dict[str, object]]] = {}
     skipped_non_acgt = skipped_too_long = skipped_bad_chrom = 0
 
     for chrom_raw, pos_s, vid, ref, alt_field, info in _iter_records(vcf):
@@ -643,10 +645,11 @@ def build_snapshot(
         rsid = f"rs{rs.split('|')[0]}" if rs else None
         gene_syms = _genes(info_d.get("GENEINFO"))
         clnsig_raw = info_d.get("CLNSIG")
+        ref_u = ref.strip().upper()
         shared = {
             "chrom": chrom,
             "start": int(pos_s),
-            "ref": ref.strip().upper(),
+            "ref": ref_u,
             "rsid": rsid,
             "variation_id": vid or None,
             "allele_id": info_d.get("ALLELEID"),
@@ -661,7 +664,6 @@ def build_snapshot(
             "variant_type": info_d.get("CLNVC"),
             "origin": info_d.get("ORIGIN"),
         }
-        ref_u = shared["ref"]
         for alt in alt_field.split(","):
             alt_u = alt.strip().upper()
             if not (_ACGT_RE.match(ref_u) and _ACGT_RE.match(alt_u)) or ref_u == alt_u:

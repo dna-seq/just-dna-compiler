@@ -44,6 +44,7 @@ from just_dna_compiler.compiler import load_csv_rows
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
 from just_dna_format.keys import key_text, merge_key, row_key
 from just_dna_format.layout import atomic_writer, nothing_to_write, resolve_sidecar, sidecar_write_path
+from pydantic import BaseModel
 
 from just_dna_enricher.licensing import overlay_answered_subjects, record_table_sources, require_sources_file
 from just_dna_enricher.net import stated_release
@@ -319,7 +320,7 @@ def _cell(value: object) -> str:
 
 
 def _write_table(
-    rows: Sequence[object],
+    rows: Sequence[BaseModel],
     fieldnames: list[str],
     path: Path,
     *,
@@ -337,11 +338,18 @@ def _write_table(
     """
     if not answered and nothing_to_write(path, rows):
         return False  # RM370: a pass that answered nothing leaves no table
-    with atomic_writer(path, newline="", before_commit=before_commit) as handle:
+
+    def commit() -> None:
+        if before_commit is not None:
+            before_commit()
+
+    with atomic_writer(
+        path, newline="", before_commit=commit if before_commit is not None else None
+    ) as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
         for row in rows:
-            dumped = row.model_dump()  # type: ignore[attr-defined]
+            dumped = row.model_dump()
             writer.writerow({name: _cell(dumped.get(name)) for name in fieldnames})
     return True
 

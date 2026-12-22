@@ -2494,19 +2494,17 @@ lines name `Any`. D7, the person: "no yelows/warnings was my shipment rule for c
 **Estimate.** About 25 to 35 hours of build: compiler 3 to 4, format 8 to 10, enricher 14 to 20, re-measured after the
 plugin is on. A pass may split it into three items at the 0.13 start.
 
-**Built (2026-12-22, on the `0.13` branch).** Slices 1 and 2 of 3 are built. Strict mypy with
-the Pydantic plugin and `disallow_any_explicit` passes on the compiler, including `draft.py`, and
-the format package. The compiler checks every row when recovering a table's model, even under
-`python -O`. All three packages ship `py.typed`. The format package's generated JSON schemas
-are byte-identical. Slice 3 (enricher) and the warnings-as-errors gate remain part of RM544.
+**Built (2026-12-22, on the `0.13` branch).** Slices 1 to 3 are built. Strict mypy with the
+Pydantic plugin and `disallow_any_explicit` passes on the compiler, format and enricher packages.
+All three ship `py.typed`. The compiler checks every row when recovering a table's model, even
+under `python -O`. The generated format schemas are unchanged. The enricher now uses public
+names for placed withdrawals, their warnings, build restamping, the table roster, bin groups and
+decoded snapshot releases. The warnings-as-errors gate remains part of RM544.
 
-**Residuals** to file: expose the compiler's placed-withdrawal evidence and warning builder to the
-enricher, expose build restamping for already loaded rows, expose the ordered table kinds with their
-models for HLA checks, expose the format's resolved bin groups, expose the decoded release reader with
-its read-error handling, check the two empty group dictionaries separately in
-`test_group_requires_a_known_kind` (the chained comparison fails strict mypy), recheck the
-`draft_rows` import against the format floor at the cut, and investigate the async HTTPX
-network fence test's executor shutdown warning before enabling warnings as errors.
+**Residuals** to file: check the two empty dictionaries separately in `test_group_requires_a_known_kind`,
+recheck the `draft_rows` import against the format floor at the cut, investigate executor shutdown in
+the async HTTPX network fence test, reconcile CPIC's live per-gene activity scores with the snapshot's
+single-gene score, and keep missing cells distinct from the literal text `None` in `placement.locus_key`.
 
 ## RM545 — the key spellings RM543's sweep left: a DOI's case and a CURIE's form in `content_signature`, and a draft's pmid key
 

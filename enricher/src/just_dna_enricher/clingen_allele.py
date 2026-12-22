@@ -30,7 +30,9 @@ reading a public endpoint to place a row is a read rather than an acquisition an
 
 import json
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TypedDict
 
 import httpx
 from tenacity import retry, retry_if_exception_type
@@ -104,7 +106,30 @@ class AlleleIdentity:
         return self.rsid is not None or self.coordinate is not None
 
 
-def _parse(caid: str, payload: dict) -> AlleleIdentity:
+class _Coordinate(TypedDict, total=False):
+    """Fields read from a single Coordinate record."""
+
+    referenceAllele: str
+    allele: str
+    start: int
+
+
+class _GenomicAllele(TypedDict, total=False):
+    """Fields read from a single GenomicAllele record."""
+
+    referenceGenome: str
+    chromosome: str
+    coordinates: list[_Coordinate]
+
+
+class _AlleleRecord(TypedDict, total=False):
+    """Fields read from a single AlleleRecord record."""
+
+    genomicAlleles: list[_GenomicAllele]
+    externalRecords: dict[str, list[dict[str, str | int]]]
+
+
+def _parse(caid: str, payload: _AlleleRecord) -> AlleleIdentity:
     """The registry's JSON reduced to an identity, or `no_identity` when it holds none.
 
     The coordinate is taken **only** from the `GRCh38` genomic allele, never from whichever entry
@@ -179,7 +204,9 @@ def _parse(caid: str, payload: dict) -> AlleleIdentity:
     )
 
 
-def anchor_indel(unanchored: tuple[str, int, str, str], read_base) -> tuple[str, int, str, str] | None:
+def anchor_indel(
+    unanchored: tuple[str, int, str, str], read_base: Callable[[str, int], str | None]
+) -> tuple[str, int, str, str] | None:
     """A one-sided indel plus one reference base → a VCF-style row, or `None` if the base is unknown.
 
     **This is VCF's anchored form at the registry's own position, which is not always the left-aligned
@@ -263,9 +290,10 @@ class ClingenAlleleClient(Withholding):
         stop=attempt_floor(3),
         reraise=True,
     )
-    def _fetch(self, caid: str) -> dict:
+    def _fetch(self, caid: str) -> _AlleleRecord:
         self._gate.wait()
         client = self._client or httpx
         response = client.get(f"{CLINGEN_ALLELE_ENDPOINT}/{caid}", timeout=30.0, follow_redirects=True)
         response.raise_for_status()
-        return json.loads(response.text)
+        payload: _AlleleRecord = json.loads(response.text)
+        return payload

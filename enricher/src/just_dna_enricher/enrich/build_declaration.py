@@ -104,6 +104,8 @@ def _spec_behind_placeholders(
     filled, replaced = _fill_placeholders({k: v for k, v in raw.items() if k not in reading})
     if not replaced:
         return None, None
+    if not isinstance(filled, dict):
+        raise TypeError("Expected a mapping after filling module placeholders")
     filled.update({key: raw[key] for key in reading if key in raw})
     try:
         return ModuleSpecConfig.model_validate(filled), None

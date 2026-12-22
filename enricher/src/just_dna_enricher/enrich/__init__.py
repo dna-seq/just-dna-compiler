@@ -19,6 +19,7 @@ from collections.abc import Callable as Callable
 from collections.abc import Collection as Collection
 from collections.abc import Mapping as Mapping
 from collections.abc import Sequence as Sequence
+from collections.abc import Set as AbstractSet  # noqa: F401 (re-export)
 from dataclasses import dataclass as dataclass
 from dataclasses import field as field
 from pathlib import Path as Path
@@ -26,9 +27,9 @@ from typing import Optional as Optional
 
 import yaml as yaml
 from just_dna_compiler.compiler import SpecError as SpecError
-from just_dna_compiler.compiler import _restamp_for_build as _restamp_for_build
 from just_dna_compiler.compiler import load_csv_rows as load_csv_rows
 from just_dna_compiler.compiler import load_spec as load_spec
+from just_dna_compiler.compiler import restamp_for_build as restamp_for_build
 from just_dna_compiler.resolution import contradiction_reason as contradiction_reason
 from just_dna_compiler.resolution import hosting_verdict as hosting_verdict
 from just_dna_compiler.resolution import undecided_reason as undecided_reason
@@ -90,7 +91,6 @@ from just_dna_enricher.enrich.build_declaration import (
 from just_dna_enricher.enrich.build_declaration import _fill_placeholders as _fill_placeholders
 from just_dna_enricher.enrich.build_declaration import source_build_mismatch as source_build_mismatch
 from just_dna_enricher.enrich.build_declaration import spec_genome_build as spec_genome_build
-from just_dna_enricher.enrich.orchestration import _grch38_window as _grch38_window
 from just_dna_enricher.enrich.orchestration import _run_enrichment as _run_enrichment
 from just_dna_enricher.enrich.orchestration import _settle_by_reference as _settle_by_reference
 from just_dna_enricher.enrich.orchestration import enrich as enrich
@@ -104,7 +104,6 @@ from just_dna_enricher.enrich.outcome import _subject_key as _subject_key
 from just_dna_enricher.enrich.resolution_csv import _FIELDNAMES as _FIELDNAMES
 from just_dna_enricher.enrich.resolution_csv import _resolution_cell as _resolution_cell
 from just_dna_enricher.enrich.resolution_csv import _write_resolution_csv as _write_resolution_csv
-from just_dna_enricher.enrich.subjects import AbstractSet as AbstractSet
 from just_dna_enricher.enrich.subjects import Subject as Subject
 from just_dna_enricher.enrich.subjects import _authored_alt as _authored_alt
 from just_dna_enricher.enrich.subjects import _check_authored_pairs as _check_authored_pairs
@@ -147,6 +146,7 @@ from just_dna_enricher.resolver import lookup_loci as lookup_loci
 from just_dna_enricher.sequences import RefCheck as RefCheck
 from just_dna_enricher.sequences import RefMismatch as RefMismatch
 from just_dna_enricher.sequences import SequenceProxy as SequenceProxy
+from just_dna_enricher.sequences import _grch38_window as _grch38_window
 from just_dna_enricher.sequences import _indel_payloads as _indel_payloads
 from just_dna_enricher.sequences import summarize_ref_mismatches as summarize_ref_mismatches
 from just_dna_enricher.sequences import verify_reference_alleles as verify_reference_alleles

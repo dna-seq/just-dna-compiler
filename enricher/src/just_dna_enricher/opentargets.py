@@ -70,9 +70,11 @@ import logging
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TypedDict
 
 import duckdb
 from just_dna_compiler.compiler import load_csv_rows
+from just_dna_compiler.compiler.fact_checks import OpenTargetsRow
 from just_dna_format.consequences import ConsequenceRow
 from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.keys import merge_key
@@ -104,6 +106,7 @@ from just_dna_enricher.opentargets_build import (
     OPENTARGETS_DATASETS,
     VARIANTS_FILE,
 )
+from just_dna_enricher.parquet_reads import SnapshotRow
 from just_dna_enricher.resolver import _typed_rows_connection, probe_table
 
 logger = logging.getLogger(__name__)
@@ -112,7 +115,7 @@ SOURCE_NAME: str = OPENTARGETS_TERMS.source
 OPENTARGETS_GENOME_BUILD: str = "GRCh38"
 
 #: `(csv, model, licence layer)` for the three tables this pass owns, in write order.
-OWNED_TABLES: tuple[tuple[str, type[BaseModel], str], ...] = (
+OWNED_TABLES: tuple[tuple[str, type[OpenTargetsRow], str], ...] = (
     ("locus_to_gene.csv", LocusToGeneRow, "locus_to_gene"),
     ("colocalisations.csv", ColocalisationRow, "colocalisation"),
     ("consequences.csv", ConsequenceRow, "consequence"),
@@ -264,7 +267,7 @@ def _alleles(rows: list[ResolutionRow]) -> tuple[list[Allele], list[Unstated], l
     """`(variant_key, rsid, chrom, start, ref, alt)` per resolved ALT; one `Unstated` per on-build row that
     states no ALT and carries a settled rsID; the keys of no-ALT rows whose rsID is itself a pick among
     several (`status="ambiguous"`, `rsid_alternates`); and the keys left out as off-build."""
-    seen: set[tuple] = set()
+    seen: set[Allele | Unstated] = set()
     out: list[Allele] = []
     unstated: list[Unstated] = []
     unsettled: set[str] = set()
@@ -280,10 +283,10 @@ def _alleles(rows: list[ResolutionRow]) -> tuple[list[Allele], list[Unstated], l
             if row.status == "ambiguous":
                 unsettled.add(row.variant_key)
                 continue
-            entry = (row.variant_key, row.rsid, row.rsid_current, row.chrom, row.start, row.ref)
-            if entry not in seen:
-                seen.add(entry)
-                unstated.append(entry)
+            unplaced = (row.variant_key, row.rsid, row.rsid_current, row.chrom, row.start, row.ref)
+            if unplaced not in seen:
+                seen.add(unplaced)
+                unstated.append(unplaced)
             continue
         for alt in alts:
             entry = (row.variant_key, row.rsid, row.chrom, row.start, row.ref, alt)
@@ -360,7 +363,7 @@ def _cell(value: object) -> str:
 
 
 def _write(
-    rows: list[BaseModel], model: type[BaseModel], path: Path, before_commit: Callable[[], None] | None
+    rows: Sequence[BaseModel], model: type[BaseModel], path: Path, before_commit: Callable[[], None] | None
 ) -> None:
     fieldnames = list(model.model_fields)
     if nothing_to_write(path, rows):
@@ -373,7 +376,7 @@ def _write(
             writer.writerow({name: _cell(dumped.get(name)) for name in fieldnames})
 
 
-def _existing(path: Path, model: type[BaseModel]) -> list:
+def _existing[T: BaseModel](path: Path, model: type[T]) -> list[T]:
     if not path.exists():
         return []
     rows, errors, _ = load_csv_rows(path, model, path.name)
@@ -382,7 +385,20 @@ def _existing(path: Path, model: type[BaseModel]) -> list:
     return rows
 
 
-def _replace_answered(existing: list, fresh: list, answered: set[str], sort_key: Callable) -> list:
+def _order(row: OpenTargetsRow) -> tuple[str, ...]:
+    if isinstance(row, ConsequenceRow):
+        return row.variant_key, row.transcript
+    if isinstance(row, LocusToGeneRow):
+        return row.variant_key, row.study_locus_id, row.gene_id
+    return row.variant_key, row.study_locus_id, row.right_study_locus_id
+
+
+def _replace_answered(
+    existing: Sequence[OpenTargetsRow],
+    fresh: Sequence[OpenTargetsRow],
+    answered: set[str],
+    sort_key: Callable[[OpenTargetsRow], tuple[str, ...]],
+) -> list[OpenTargetsRow]:
     """Keep existing rows for variants this run could not ask about; the answered ones are `fresh`."""
     kept = [row for row in existing if row.variant_key not in answered]
     seen = {merge_key(row) for row in kept}
@@ -433,19 +449,19 @@ def enrich_opentargets(
             f"the Open Targets snapshot at {resolved} has no release label in release.json"
         )
     partial = {name: short_reads[name] for name in OPENTARGETS_DATASETS if name in short_reads}
-    unstated = [name for name in OPENTARGETS_DATASETS if dataset_complete(release, name) is None]
-    if unstated:
+    undeclared = [name for name in OPENTARGETS_DATASETS if dataset_complete(release, name) is None]
+    if undeclared:
         if mode == "strict":
             raise OpenTargetsError(
                 f"strict Open Targets enrichment: the snapshot at {resolved} does not record how many "
-                f"parts {', '.join(unstated)} has, so whether it holds the whole release is unknown. "
+                f"parts {', '.join(undeclared)} has, so whether it holds the whole release is unknown. "
                 f"Build it with `opentargets build` (which records the totals), or use mode='best_effort'."
             )
         logger.warning(
             "Open Targets snapshot %s does not record how many parts %s has, so whether it is partial is "
             "unknown: an absent row below may mean a part was not read, and no existing row is replaced.",
             dataset,
-            ", ".join(unstated),
+            ", ".join(undeclared),
         )
     if partial:
         described = ", ".join(f"{name} {got} of {total} parts" for name, (got, total) in partial.items())
@@ -716,32 +732,32 @@ def enrich_opentargets(
     counts = result.posterior
     asked_keys = set(result.asked)
     updated: list[GwasEffectRow] = []
-    for row in gwas_rows:
-        if not row.study_accession:
+    for study in gwas_rows:
+        if not study.study_accession:
             counts.no_study += 1
-            updated.append(row)
+            updated.append(study)
             continue
-        if row.variant_key in held:
+        if study.variant_key in held:
             counts.allele_withheld += 1
-            updated.append(row)
+            updated.append(study)
             continue
-        if row.variant_key not in asked_keys:
+        if study.variant_key not in asked_keys:
             counts.not_looked_up += 1
-            updated.append(row)
+            updated.append(study)
             continue
         if not complete["gwas_effects.csv"]:
             # Neither an absent value nor a single one is an answer from a snapshot not read whole: a
             # set in an unread part may hold the row's value, or contest the one read (RM361).
             counts.not_read += 1
-            updated.append(row)
+            updated.append(study)
             continue
         values: set[tuple[float, str | None]] = set()
-        if row.variant_key in result.not_in_release:
+        if study.variant_key in result.not_in_release:
             counts.variant_not_in_release += 1
-        elif row.study_accession not in studies_with_sets:
+        elif study.study_accession not in studies_with_sets:
             counts.study_without_credible_set += 1
         else:
-            values = memberships.get((row.variant_key, row.study_accession), set())
+            values = memberships.get((study.variant_key, study.study_accession), set())
             if not values:
                 counts.not_in_credible_set += 1
             elif len(values) > 1:
@@ -755,13 +771,13 @@ def enrich_opentargets(
             # Validated, not `model_copy`'d: the bounds and the finite check run on what is written.
             updated.append(
                 GwasEffectRow.model_validate(
-                    {**row.model_dump(), "posterior_probability": posterior, "fine_mapping_method": method}
+                    {**study.model_dump(), "posterior_probability": posterior, "fine_mapping_method": method}
                 )
             )
         else:
             updated.append(
                 GwasEffectRow.model_validate(
-                    {**row.model_dump(), "posterior_probability": None, "fine_mapping_method": None}
+                    {**study.model_dump(), "posterior_probability": None, "fine_mapping_method": None}
                 )
             )
     result.gwas_effects = updated
@@ -835,23 +851,23 @@ def enrich_opentargets(
         # Answered-and-withheld keeps what it had (`@rederive-never-shortens`): a key whose rows this run
         # withheld is not answered for that table, so its existing rows are not replaced with nothing.
         # Nor is any key answered from datasets the snapshot did not read whole (RM361, `READS`).
-        asked = set(result.asked)
+        answered_keys = set(result.asked)
         answered = {
-            "locus_to_gene.csv": asked - set(result.shared_allele_keys),
-            "colocalisations.csv": asked - set(result.shared_allele_keys),
-            "consequences.csv": asked - set(result.allele_ambiguous),
+            "locus_to_gene.csv": answered_keys - set(result.shared_allele_keys),
+            "colocalisations.csv": answered_keys - set(result.shared_allele_keys),
+            "consequences.csv": answered_keys - set(result.allele_ambiguous),
         }
         answered = {name: keys if complete[name] else set() for name, keys in answered.items()}
-        fresh = {
+        fresh: dict[str, tuple[Sequence[OpenTargetsRow], Callable[[OpenTargetsRow], tuple[str, ...]]]] = {
             "locus_to_gene.csv": (
                 result.locus_to_gene,
-                lambda r: (r.variant_key, r.study_locus_id, r.gene_id),
+                _order,
             ),
             "colocalisations.csv": (
                 result.colocalisations,
-                lambda r: (r.variant_key, r.study_locus_id, r.right_study_locus_id),
+                _order,
             ),
-            "consequences.csv": (result.consequences, lambda r: (r.variant_key, r.transcript)),
+            "consequences.csv": (result.consequences, _order),
         }
         for csv_name, model, layer in OWNED_TABLES:
             rows, sort_key = fresh[csv_name]
@@ -978,7 +994,7 @@ def _wanted_positions(positions: Sequence[tuple[str, int]]) -> dict[tuple[str, i
     return wanted
 
 
-def _variant_keys(positions: Sequence[tuple[str, int]]) -> dict[str, list]:
+def _variant_keys(positions: Sequence[tuple[str, int]]) -> dict[str, list[str | int]]:
     """The keys a remote route is asked for `positions`: `chrom` and `start` paired, as the release spells them."""
     wanted = list(_wanted_positions(positions))
     return {"chrom": [chrom for chrom, _ in wanted], "start": [position for _, position in wanted]}
@@ -986,7 +1002,7 @@ def _variant_keys(positions: Sequence[tuple[str, int]]) -> dict[str, list]:
 
 def _variants_over(
     con: duckdb.DuckDBPyConnection, positions: Sequence[tuple[str, int]]
-) -> dict[tuple[str, int], list[dict]]:
+) -> dict[tuple[str, int], list[dict[str, str | int | list[str] | None]]]:
     """`lookup_variants`' query over a connection exposing `variants`: the one copy."""
     wanted = _wanted_positions(positions)
     if not wanted:
@@ -1005,7 +1021,7 @@ def _variants_over(
         "ORDER BY v.chrom, v.position, v.ref, v.alt, v.variant_id"
     )
     columns = [d[0] for d in cursor.description]
-    answer: dict[tuple[str, int], list[dict]] = {}
+    answer: dict[tuple[str, int], list[dict[str, str | int | list[str] | None]]] = {}
     for values in cursor.fetchall():
         row = dict(zip(columns, values, strict=True))
         for asked in wanted[(str(row["chrom"]), int(row["position"]))]:
@@ -1015,7 +1031,7 @@ def _variants_over(
 
 def lookup_variants(
     reference: Path, positions: Sequence[tuple[str, int]]
-) -> dict[tuple[str, int], list[dict]]:
+) -> dict[tuple[str, int], list[dict[str, str | int | list[str] | None]]]:
     """`(chrom, position)` → every allele the release's allele table states there, as plain dicts (RM431).
 
     Joins on chrom + position, never on `variant_id`, whose string prunes no row group of the allele
@@ -1037,7 +1053,7 @@ def lookup_variants(
 
 def _variants_from_rows(
     rows: Sequence[Mapping[str, object]], positions: Sequence[tuple[str, int]]
-) -> dict[tuple[str, int], list[dict]]:
+) -> dict[tuple[str, int], list[dict[str, str | int | list[str] | None]]]:
     """`lookup_variants`' answer over a remote answer's rows of `REMOTE_VARIANTS_TABLE`."""
     con = _typed_rows_connection(("variants", _VARIANT_COLUMNS, rows))
     try:
@@ -1046,14 +1062,16 @@ def _variants_from_rows(
         con.close()
 
 
-def _consequences_over(con: duckdb.DuckDBPyConnection, variant_ids: Sequence[str]) -> dict[str, list[dict]]:
+def _consequences_over(
+    con: duckdb.DuckDBPyConnection, variant_ids: Sequence[str]
+) -> dict[str, list[SnapshotRow]]:
     """`lookup_consequences`' queries over a connection exposing `consequences` and `members`: the one copy."""
     # Keep the caller's order in the result, even when the two tables answer different IDs.
     compare = lane_compare("opentargets", REMOTE_CONSEQUENCES_TABLE, "variant_id")
     ids = list(compare.spellings(variant_ids))
     if not ids:
         return {}
-    answer: dict[str, list[dict]] = {}
+    answer: dict[str, list[SnapshotRow]] = {}
     for view, table, columns, order in (
         ("consequences", REMOTE_CONSEQUENCES_TABLE, _CONSEQUENCE_COLUMNS, "variant_id, transcript"),
         (
@@ -1076,7 +1094,7 @@ def _consequences_over(con: duckdb.DuckDBPyConnection, variant_ids: Sequence[str
     return {variant_id: answer[variant_id] for variant_id in ids if variant_id in answer}
 
 
-def lookup_consequences(reference: Path, variant_ids: Sequence[str]) -> dict[str, list[dict]]:
+def lookup_consequences(reference: Path, variant_ids: Sequence[str]) -> dict[str, list[SnapshotRow]]:
     """`variant_id` → its per-transcript consequences, then its GWAS credible-set memberships (RM431).
 
     The ids are the release's own (`lookup_variants` answers them). Each row is a plain dict carrying
@@ -1099,7 +1117,7 @@ def _consequences_from_rows(
     consequences: Sequence[Mapping[str, object]],
     members: Sequence[Mapping[str, object]],
     variant_ids: Sequence[str],
-) -> dict[str, list[dict]]:
+) -> dict[str, list[SnapshotRow]]:
     """`lookup_consequences`' answer over a remote answer's rows of the two tables."""
     con = _typed_rows_connection(
         ("consequences", _CONSEQUENCE_COLUMNS, consequences), ("members", _MEMBER_COLUMNS, members)
@@ -1110,7 +1128,29 @@ def _consequences_from_rows(
         con.close()
 
 
-def summarise(result: OpenTargetsResult) -> dict:
+class OpenTargetsSummary(TypedDict):
+    """Fields read from a single OpenTargetsSummary record."""
+
+    dataset: str | None
+    skipped: str | None
+    asked: int
+    not_in_release: int
+    not_read: int
+    off_build: int
+    allele_ambiguous: int
+    shared_allele_keys: int
+    allele_supplied: int
+    allele_unstated_withheld: int
+    allele_unstated_no_rsid: int
+    allele_unstated_unasked: int
+    locus_to_gene: int
+    colocalisations: int
+    consequences: int
+    posterior: dict[str, int]
+    partial: dict[str, list[int]]
+
+
+def summarise(result: OpenTargetsResult) -> OpenTargetsSummary:
     """The counts a CLI prints, JSON-ready."""
     return {
         "dataset": result.dataset,

@@ -638,6 +638,8 @@ def _resolve_variants(variants: list[VariantRow] | None, spec_dir: Path | None) 
         )
     if variants is not None:
         return variants
+    if spec_dir is None:
+        raise ValueError("Missing module directory")
     loaded, errors, _ = load_spec_variants(Path(spec_dir))
     if errors:
         raise AcmgSfError(f"variants.csv is invalid: {errors[0]}")

@@ -23,7 +23,7 @@ import pytest
 from just_dna_compiler.compiler import (
     _BINNING_TABLE_KINDS,
     _CITING_TABLE_KINDS,
-    _TABLE_KINDS,
+    TABLE_KINDS,
     _check_quoted_article_licenses,
     _cross_check_literature,
     _source_checks,
@@ -543,7 +543,7 @@ def test_the_citing_kinds_are_exactly_the_table_kinds_declaring_a_pmid() -> None
     # And the rule that decides membership, per model: a kind cites exactly when it declares the
     # column. Written as a per-kind equality so the failure names the kind, and so a table kind added
     # with a `pmid` and left out of the set fails here rather than going quietly uncross-checked.
-    for csv_name, _parquet, model in _TABLE_KINDS:
+    for csv_name, _parquet, model in TABLE_KINDS:
         assert (csv_name in citing) == ("pmid" in model.model_fields), csv_name
 
 

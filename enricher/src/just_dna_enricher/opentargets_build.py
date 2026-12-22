@@ -45,6 +45,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from just_dna_format.layout import atomic_write_text
 from just_dna_format.normalize import now_utc_iso
@@ -55,7 +56,8 @@ from just_dna_enricher.net import EndpointRetired, stream_to_file
 try:  # the one guarded optional import (CLAUDE.md): polars is builder-only ([dev] extra)
     import polars as pl
 except ImportError:  # pragma: no cover - exercised only where the [dev] extra is absent
-    pl = None
+    if not TYPE_CHECKING:
+        pl = None
 
 logger = logging.getLogger(__name__)
 
@@ -277,7 +279,7 @@ def _croissant_markers(source: Path) -> dict[str, str | None]:
     path = source / "croissant.json"
     if not path.exists():
         return {"version": None, "date_published": None, "license": None}
-    data = json.loads(path.read_text(encoding="utf-8"))
+    data: dict[str, str | None] = json.loads(path.read_text(encoding="utf-8"))
     return {
         "version": data.get("version"),
         "date_published": data.get("datePublished"),
@@ -337,8 +339,8 @@ def _build_consequences(source: Path, data_dir: Path) -> int:
 
 def _build_credible_sets(source: Path, data_dir: Path) -> tuple[int, int, "pl.DataFrame"]:
     """GWAS heads, GWAS members (one file per part), and the all-types `studyLocusId → studyId` map coloc needs."""
-    heads: list = []
-    locus_study: list = []
+    heads: list[pl.DataFrame] = []
+    locus_study: list[pl.DataFrame] = []
     members_total = 0
     for index, part in enumerate(_parts(source, "credible_set")):
         # One read per part: the all-types map needs two columns of every row, and the GWAS half needs
@@ -473,7 +475,9 @@ def build_snapshot(
     counts["colocalisations"] = _build_coloc(source, data_dir, gwas_loci, locus_study)
 
     totals_path = source / "parts_total.json"
-    totals = json.loads(totals_path.read_text(encoding="utf-8")) if totals_path.exists() else {}
+    totals: dict[str, int] = (
+        json.loads(totals_path.read_text(encoding="utf-8")) if totals_path.exists() else {}
+    )
     read = {dataset: len(_parts(source, dataset)) for dataset in OPENTARGETS_DATASETS}
     short_reads: dict[str, tuple[int, int]] = {}
     try:

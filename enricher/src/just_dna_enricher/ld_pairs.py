@@ -52,12 +52,14 @@ from just_dna_format.normalize import now_utc_iso
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spec import StudyRow
 from just_dna_format.vocab import RSID_PATTERN
+from pydantic import JsonValue
 from tenacity import retry
 
 from just_dna_enricher.answer_store import AnswerRun, AnswerUsage, SourceAnswers, enrichment_answer_run
 from just_dna_enricher.ensembl import DEFAULT_REST_ENDPOINT, ENSEMBL_RELEASE_PREFIX, ensembl_data_release
 from just_dna_enricher.licensing import (
     ENSEMBL_TERMS,
+    _on_commit,
     overlaid_input_rows,
     record_table_sources,
     require_sources_file,
@@ -74,6 +76,7 @@ from just_dna_enricher.net import (
     raise_if_retired,
     retry_if_transient,
 )
+from just_dna_enricher.parquet_reads import SnapshotRow
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +124,7 @@ class LdAnswer:
     answered 400 for a variation it cannot fetch.
     """
 
-    rows: tuple[dict, ...] = ()
+    rows: tuple[SnapshotRow, ...] = ()
     unknown: str | None = None
     _from_store: bool = field(default=False, compare=False, repr=False, kw_only=True)
 
@@ -166,7 +169,8 @@ class LdClient:
         reraise=True,
     )
     def _get(self, path: str, params: dict[str, str] | None = None) -> httpx.Response:
-        assert self.gate is not None
+        if self.gate is None:
+            raise ValueError("A request requires a pacing gate")
         self.gate.wait()
         response = self._http().get(
             f"{self.endpoint}/{path}", params=params, headers={"Content-Type": "application/json"}
@@ -197,6 +201,8 @@ class LdClient:
         found = answers.read([key])
         if key in found:
             record = found[key]
+            if not isinstance(record, dict):
+                raise TypeError(f"Expected an LD record, received {type(record).__name__}")
             return LdAnswer(rows=tuple(record["rows"]), unknown=record["unknown"], _from_store=True)
         answers.asked()
         response = self._request(path, {"population_name": population})
@@ -252,13 +258,14 @@ def _source_answers(client: LdClient) -> SourceAnswers:
     return SourceAnswers(run, source, release)
 
 
-def _json(response: httpx.Response, what: str) -> object:
+def _json(response: httpx.Response, what: str) -> JsonValue:
     """The body as JSON, or `LdError`. A 200 whose body is not JSON (a proxy interstitial) is an answer
     that cannot be read, the house's shape failure (the parent type, as `ClinVarGkmError` and
     `LitvarError` raise it), never a parse error leaking out. EBI's own error page arrives as a 500, which
     the status leg retries and reports as `LdUnavailable`."""
     try:
-        return response.json()
+        decoded: JsonValue = response.json()
+        return decoded
     except ValueError as exc:
         raise LdError(f"Ensembl answered {what} with a body that is not JSON: {exc}") from exc
 
@@ -372,7 +379,10 @@ def _answered_row(want: _Wanted, answer: LdAnswer, dataset: str | None, fetched_
     # the order asked decides, which both of the probe's orderings kept.
     answered = names[1] if names[0] == want.lead_rsid else names[0]
     try:
-        r2, d_prime = float(pair["r2"]), float(pair["d_prime"])
+        r2_raw, d_raw = pair["r2"], pair["d_prime"]
+        if r2_raw is None or d_raw is None:
+            raise TypeError("Missing LD measurement")
+        r2, d_prime = float(r2_raw), float(d_raw)
     except (KeyError, TypeError, ValueError) as exc:
         raise LdError(
             f"Ensembl's pair for {proxy}/{want.lead_rsid} carries no readable r2/d_prime: {pair!r}"
@@ -382,7 +392,8 @@ def _answered_row(want: _Wanted, answer: LdAnswer, dataset: str | None, fetched_
 
 def _withheld_row(want: _Wanted, fetched_at: str) -> LdPairRow:
     proxy, lead_key, population = want.key
-    assert want.status is not None
+    if want.status is None:
+        raise ValueError("Missing status for a withheld LD pair")
     return LdPairRow(
         proxy_rsid=proxy,
         variant_key=lead_key,
@@ -435,7 +446,8 @@ def _ask(
             return exc
     for index, want in enumerate(to_ask):
         proxy, _lead_key, population = want.key
-        assert want.lead_rsid is not None and population is not None
+        if want.lead_rsid is None or population is None:
+            raise ValueError("LD lookup needs a lead rsID and population")
         try:
             answer = ensembl.pairwise(proxy, want.lead_rsid, population)
         except LdUnavailable as exc:
@@ -573,13 +585,15 @@ def enrich_ld_pairs(
                 # this run: a run that wrote withholds alone consulted no source (`@write-the-sourcerow`).
                 # Labelled by the release every committed pair states, not by this run's alone (RM373).
                 (
-                    lambda: record_table_sources(
-                        table_datasets(result.rows, release=lambda row: row.dataset),
-                        LD_LAYER,
-                        spec_dir,
-                        error=LdError,
-                        # A routine merge declares nothing, so it retires no licence row (RM383).
-                        answered_every_row=False,
+                    _on_commit(
+                        lambda: record_table_sources(
+                            table_datasets(result.rows, release=lambda row: row.dataset),
+                            LD_LAYER,
+                            spec_dir,
+                            error=LdError,
+                            # A routine merge declares nothing, so it retires no licence row (RM383).
+                            answered_every_row=False,
+                        )
                     )
                 )
                 if answered

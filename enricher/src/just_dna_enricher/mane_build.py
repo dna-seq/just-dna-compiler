@@ -69,6 +69,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import httpx
 from just_dna_format.normalize import now_utc_iso
@@ -76,11 +77,13 @@ from just_dna_format.snapshot import SnapshotRelease, SnapshotWrite, begin_snaps
 
 from just_dna_enricher.locations import SNAPSHOT_DATA_DIRNAME
 from just_dna_enricher.net import EndpointRetired, raise_if_retired, stream_to_file
+from just_dna_enricher.parquet_reads import SnapshotRow
 
 try:  # the one guarded optional import (CLAUDE.md): polars is builder-only ([dev] extra)
     import polars as pl
 except ImportError:  # pragma: no cover - exercised only where the [dev] extra is absent
-    pl = None  # type: ignore[assignment]
+    if not TYPE_CHECKING:
+        pl = None
 
 logger = logging.getLogger(__name__)
 
@@ -335,7 +338,7 @@ def _open_table(path: Path, expected: tuple[str, ...]) -> Iterator[dict[str, str
     """
     opener = gzip.open if path.suffix == ".gz" else open
     try:
-        with opener(path, "rt", encoding="utf-8", newline="") as handle:  # type: ignore[operator]
+        with opener(path, "rt", encoding="utf-8", newline="") as handle:
             # `restval=None` and a `restkey`, so a ragged row is *visible*: a short row leaves `None`
             # in the columns it never reached, and a long one parks its surplus under the restkey. A
             # genuinely empty cell is `""`, so neither is a false positive.
@@ -401,7 +404,7 @@ _CHANGED_COLUMNS: tuple[str, ...] = (
 _NOT_IN_MANE_COLUMNS: tuple[str, ...] = ("GeneID", "HGNC_id", "gene_symbol", "status")
 
 
-def _summary_schema() -> dict:
+def _summary_schema() -> dict[str, type[pl.DataType]]:
     """Fixed column order + dtypes, so a rebuild from the same input is byte-identical (P7).
 
     `GRCh38_chr` stays the `NC_` RefSeq accession the source publishes rather than being mapped to a
@@ -427,7 +430,7 @@ def _summary_schema() -> dict:
     }
 
 
-def _changed_schema() -> dict:
+def _changed_schema() -> dict[str, type[pl.DataType]]:
     """`update_affects_cds` beside `update_affects_cds_raw`, the split `clin_sig`/`clin_sig_raw`
     established: a queryable tri-state boolean, and the source's own token so the mapping stays
     auditable."""
@@ -445,7 +448,7 @@ def _changed_schema() -> dict:
     }
 
 
-def _not_in_mane_schema() -> dict:
+def _not_in_mane_schema() -> dict[str, type[pl.DataType]]:
     return {
         "ncbi_gene_id": pl.Int64,
         "hgnc_id": pl.Utf8,
@@ -465,8 +468,8 @@ def _int(raw: str | None) -> int | None:
     return int(text) if text.removeprefix("-").isdigit() else None
 
 
-def _read_summary(path: Path, result: ManeBuildResult) -> list[dict]:
-    records: list[dict] = []
+def _read_summary(path: Path, result: ManeBuildResult) -> list[SnapshotRow]:
+    records: list[SnapshotRow] = []
     for row in _open_table(path, _SUMMARY_COLUMNS):
         gene_id = parse_ncbi_gene_id(row["NCBI_GeneID"])
         if gene_id is None:
@@ -500,8 +503,8 @@ def _read_summary(path: Path, result: ManeBuildResult) -> list[dict]:
     return records
 
 
-def _read_changed(path: Path, result: ManeBuildResult) -> list[dict]:
-    records: list[dict] = []
+def _read_changed(path: Path, result: ManeBuildResult) -> list[SnapshotRow]:
+    records: list[SnapshotRow] = []
     for row in _open_table(path, _CHANGED_COLUMNS):
         gene_id = parse_ncbi_gene_id(row["NCBI_GeneID"])
         if gene_id is None:
@@ -529,8 +532,8 @@ def _read_changed(path: Path, result: ManeBuildResult) -> list[dict]:
     return records
 
 
-def _read_not_in_mane(path: Path, result: ManeBuildResult) -> list[dict]:
-    records: list[dict] = []
+def _read_not_in_mane(path: Path, result: ManeBuildResult) -> list[SnapshotRow]:
+    records: list[SnapshotRow] = []
     for row in _open_table(path, _NOT_IN_MANE_COLUMNS):
         gene_id = parse_ncbi_gene_id(row["GeneID"])
         if gene_id is None:
@@ -551,14 +554,16 @@ def _read_not_in_mane(path: Path, result: ManeBuildResult) -> list[dict]:
     return records
 
 
-def _gene_then(columns: tuple[str, ...]) -> Callable[[dict], tuple]:
+def _gene_then(
+    columns: tuple[str, ...],
+) -> Callable[[SnapshotRow], tuple[bool, str | int | float, *tuple[str | int | float, ...]]]:
     """A total sort key: gene id first, unreadable ids last, then the named tie-breakers.
 
     Parquet bytes depend on row order, so a rebuild is only byte-identical if the order is total —
     and `None` cannot be compared to an `int`, which is why the null-ness is its own leading term.
     """
 
-    def key(record: dict) -> tuple:
+    def key(record: SnapshotRow) -> tuple[bool, str | int | float, *tuple[str | int | float, ...]]:
         gene_id = record["ncbi_gene_id"]
         return (gene_id is None, gene_id or 0, *((record[c] or "") for c in columns))
 

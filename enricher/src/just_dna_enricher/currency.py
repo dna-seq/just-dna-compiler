@@ -169,7 +169,8 @@ class ClinVarReleaseClient:
     )
     def _header_bytes(self) -> bytes:
         """The first `HEADER_PROBE_BYTES` compressed bytes, or fewer if the body is shorter."""
-        assert self.gate is not None
+        if self.gate is None:
+            raise ValueError("A request requires a pacing gate")
         self.gate.wait()
         chunks: list[bytes] = []
         taken = 0

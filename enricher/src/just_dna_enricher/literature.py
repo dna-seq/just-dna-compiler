@@ -58,9 +58,9 @@ import multiprocessing
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
-from multiprocessing.connection import Connection
 from multiprocessing.connection import wait as wait_for
 from pathlib import Path
+from typing import Protocol, TypedDict, runtime_checkable
 
 import httpx
 from just_dna_compiler.compiler import load_citing_rows, load_csv_rows, table_citations
@@ -71,6 +71,8 @@ from just_dna_format.manifest import VerificationRecord
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.spec import StudyRow, extract_pmcids, extract_pmids
 from just_dna_format.spelling import doi_key, doi_token
+from pydantic import BaseModel, JsonValue
+from pydantic.config import JsonDict
 from tenacity import retry
 
 from just_dna_enricher.eutils import EutilsClient, EutilsError, is_missing
@@ -84,6 +86,8 @@ from just_dna_enricher.net import (
     PacingGate,
     Withholding,
     _jittered_backoff,
+    _json_array,
+    _json_object,
     _log_give_up,
     _log_retry,
     aggregate_reason,
@@ -202,6 +206,46 @@ class FulltextRetired(FulltextUnavailable, EndpointRetired):
     `fulltext_status="absent"` about every article it was asked for. A `FulltextUnavailable`, so the
     pass's handler still catches it; the pass records `retired` and asks again on the next run.
     """
+
+
+class _SearchHit(TypedDict, total=False):
+    id: str
+    pmid: str
+    source: str
+    pmcid: str
+    doi: str
+    license: str
+    abstractText: str
+    title: str
+    inEPMC: str
+    isOpenAccess: str
+    hasSuppl: str
+    fullTextIdList: dict[str, list[str]]
+
+
+class _SearchResult(TypedDict, total=False):
+    resultList: dict[str, list[_SearchHit]]
+
+
+class _PreprintListing(TypedDict, total=False):
+    files: list[dict[str, str]]
+    metadata: JsonDict
+
+
+class EuropePmcRecord(TypedDict, total=False):
+    """The Europe PMC fields returned by a PMID or DOI lookup."""
+
+    id: str | None
+    source: str | None
+    pmcid: str | None
+    doi: str | None
+    license: str | None
+    abstract: str | None
+    title: str | None
+    preprint_id: str | None
+    in_epmc: bool | None
+    is_open_access: bool | None
+    supplementary_files: bool | None
 
 
 def _yes_no(flag: object) -> bool | None:
@@ -503,18 +547,19 @@ class EuropePmcClient:
         retry=retry_if_transient(),
         reraise=True,
     )
-    def _fetch(self, url: str, params: dict | None = None) -> httpx.Response:
+    def _fetch(self, url: str, params: dict[str, str] | None = None) -> httpx.Response:
         """One paced request to any Europe PMC host, retried on a transport failure, a 5xx or a 429."""
-        assert self.gate is not None
+        if self.gate is None:
+            raise ValueError("A request requires a pacing gate")
         self.gate.wait()
         response = self._http().get(url, params=params)
         response.raise_for_status()
         return response
 
-    def _get(self, path: str, params: dict | None = None) -> httpx.Response:
+    def _get(self, path: str, params: dict[str, str] | None = None) -> httpx.Response:
         return self._fetch(f"{self.base_url.rstrip('/')}/{path}", params)
 
-    def lookup(self, pmids: list[str]) -> dict[str, dict]:
+    def lookup(self, pmids: list[str]) -> dict[str, EuropePmcRecord]:
         """`pmid -> {pmcid, doi, is_open_access, in_epmc, supplementary_files, license, abstract}` for the ids Europe PMC knows.
 
         Ids it does not know are simply **absent from the result**, with no error marker — which is why
@@ -534,7 +579,7 @@ class EuropePmcClient:
         verbatim; `licensing.article_terms` maps it to rights at read time.
         """
         self._check()  # a field may have been set since the client was built (RM455)
-        out: dict[str, dict] = {}
+        out: dict[str, EuropePmcRecord] = {}
         for batch in batched(dedupe(pmids), self.batch_size):
             query = " OR ".join(f"EXT_ID:{pmid}" for pmid in batch)
             # **Translate, do not leak** (`@client-exception-contract`, RM230). `_get` retries the
@@ -556,7 +601,7 @@ class EuropePmcClient:
             # and silently covered `lookup` too.
             try:
                 response = self._get("search", {"query": query, "resultType": "core", "format": "json"})
-                payload = response.json()
+                payload: _SearchResult = response.json()
             except httpx.HTTPError as exc:
                 raise_if_retired(exc, LiteratureRetired, "Europe PMC")
                 raise LiteratureUnavailable(f"Europe PMC could not be asked: {exc}") from exc
@@ -598,7 +643,7 @@ class EuropePmcClient:
             response = self._get(
                 "search", {"query": f'DOI:"{doi}" AND SRC:MED', "resultType": "lite", "format": "json"}
             )
-            payload = response.json()
+            payload: _SearchResult = response.json()
         except httpx.HTTPError as exc:
             raise LiteratureUnavailable(f"Europe PMC could not be asked about DOI {doi}: {exc}") from exc
         except ValueError as exc:
@@ -657,7 +702,7 @@ class EuropePmcClient:
             logger.warning("Fulltext fetch failed for %s (%s)", pmcid, exc)
             return None
 
-    def record_for_doi(self, doi: str) -> dict | None:
+    def record_for_doi(self, doi: str) -> EuropePmcRecord | None:
         """Europe PMC's record for one DOI, from any of its sources, or `None` when it holds none (RM349).
 
         The route to a `pmid=NONE` citation's text. Europe PMC indexes bioRxiv and medRxiv preprints
@@ -674,7 +719,7 @@ class EuropePmcClient:
         """
         try:
             response = self._get("search", {"query": f'DOI:"{doi}"', "resultType": "core", "format": "json"})
-            payload = response.json()
+            payload: _SearchResult = response.json()
         except httpx.HTTPError as exc:
             raise LiteratureUnavailable(f"Europe PMC could not be asked about DOI {doi}: {exc}") from exc
         except ValueError as exc:
@@ -682,7 +727,7 @@ class EuropePmcClient:
                 f"Europe PMC answered {response.status_code} with a body that is not JSON: {exc}"
             ) from exc
         wanted = doi_key(doi)
-        matching: list[dict] = []
+        matching: list[EuropePmcRecord] = []
         for record in (payload.get("resultList") or {}).get("result") or []:
             if not record.get("doi") or doi_key(str(record["doi"])) != wanted:
                 continue
@@ -727,7 +772,7 @@ class EuropePmcClient:
     def _preprint_article(self, preprint_id: str) -> ArticleText | None:
         try:
             listing = self._fetch(self.repo_url, {"pprId": preprint_id, "type": "METADATA"})
-            payload = listing.json()
+            payload: _PreprintListing = listing.json()
             files = payload.get("files") or []
             xml = next(
                 (f for f in files if isinstance(f, dict) and f.get("type") == "xml" and f.get("filename")),
@@ -791,7 +836,7 @@ class CrossrefWork:
     agency: str | None = None
 
 
-def crossref_bibliographic(message: dict) -> dict[str, str | None]:
+def crossref_bibliographic(message: JsonDict) -> dict[str, str | None]:
     """The four identity fields out of a Crossref `/works/{doi}` `message`, shaped like `bibliographic`.
 
     The shapes differ from PubMed's and each difference is a place to go wrong. `title` and
@@ -807,7 +852,7 @@ def crossref_bibliographic(message: dict) -> dict[str, str | None]:
         values = message.get(key)
         if isinstance(values, list) and values and isinstance(values[0], str) and values[0].strip():
             out[target] = " ".join(values[0].split())
-    parts = (message.get("issued") or {}).get("date-parts")
+    parts = _json_object(message.get("issued") or {}).get("date-parts")
     if (
         isinstance(parts, list)
         and parts
@@ -816,16 +861,16 @@ def crossref_bibliographic(message: dict) -> dict[str, str | None]:
         and isinstance(parts[0][0], int)
     ):
         out["year"] = str(parts[0][0])
-    authors = [a for a in message.get("author") or [] if isinstance(a, dict)]
+    authors = [a for a in _json_array(message.get("author") or []) if isinstance(a, dict)]
     first = next((a for a in authors if a.get("sequence") == "first"), authors[0] if authors else None)
     if first is not None:
         family = first.get("family")
         if isinstance(family, str) and family.strip():
-            given = first.get("given") if isinstance(first.get("given"), str) else ""
+            given = raw if isinstance(raw := first.get("given"), str) else ""
             initials = "".join(part[0] for part in given.replace("-", " ").split() if part[:1].isalpha())
             out["first_author"] = f"{family.strip()} {initials}".strip()
-        elif isinstance(first.get("name"), str) and first["name"].strip():
-            out["first_author"] = first["name"].strip()
+        elif isinstance(name := first.get("name"), str) and name.strip():
+            out["first_author"] = name.strip()
     return out
 
 
@@ -907,7 +952,8 @@ class CrossrefClient(Withholding):
         The gate is waited **inside** here, so each attempt is paced and `PacingGate.spent` counts
         one per upstream attempt, which is the definition RM203 published.
         """
-        assert self.gate is not None
+        if self.gate is None:
+            raise ValueError("A request requires a pacing gate")
         self.gate.wait()
         return self._http().get(f"{self.base_url.rstrip('/')}/works/{doi}")
 
@@ -1061,8 +1107,9 @@ class PmcIdConverterClient(Withholding):
         retry=retry_if_transient(),
         reraise=True,
     )
-    def _get(self, params: dict) -> httpx.Response:
-        assert self.gate is not None
+    def _get(self, params: dict[str, str]) -> httpx.Response:
+        if self.gate is None:
+            raise ValueError("A request requires a pacing gate")
         self.gate.wait()
         response = self._http().get(self.base_url, params=params)
         response.raise_for_status()
@@ -1085,7 +1132,7 @@ class PmcIdConverterClient(Withholding):
             if self.contact_email:
                 params["email"] = self.contact_email
             try:
-                payload = self._get(params).json()
+                payload: dict[str, list[dict[str, str]]] = self._get(params).json()
             except httpx.HTTPError as exc:
                 self.note_retired("The PMC id converter", exc)
                 logger.warning("PMC id converter could not be asked for %s (%s)", batch, exc)
@@ -1163,7 +1210,8 @@ class PmcBiocClient(Withholding):
         reraise=True,
     )
     def _get(self, pmcid: str) -> httpx.Response:
-        assert self.gate is not None
+        if self.gate is None:
+            raise ValueError("A request requires a pacing gate")
         self.gate.wait()
         response = self._http().get(f"{self.base_url.rstrip('/')}/{pmcid}/unicode")
         response.raise_for_status()
@@ -1188,7 +1236,7 @@ class PmcBiocClient(Withholding):
         except httpx.HTTPError as exc:
             raise FulltextUnavailable(f"PMC BioC could not be reached for {pmcid}: {exc}") from exc
         try:
-            payload = response.json()
+            payload: JsonValue = response.json()
         except ValueError as exc:
             if response.text.lstrip().startswith(BIOC_NO_RESULT_PREFIX):
                 logger.info("No BioC text for %s (the service's 'no result' answer)", pmcid)
@@ -1273,7 +1321,22 @@ def quote_matches(quote: str, fulltext: str) -> bool:
     return _normalize(quote) in _normalize(fulltext)
 
 
-def _regex_worker(pattern: str, text: str, sink: Connection) -> None:
+class _VerdictSink(Protocol):
+    def send(self, value: str | bool, /) -> None: ...
+
+
+@runtime_checkable
+class _CitingRow(Protocol):
+    pmid: str | None
+
+
+def _citing_pmid(row: BaseModel) -> str | None:
+    if not isinstance(row, _CitingRow):
+        raise TypeError(f"{type(row).__name__} lacks the citing column pmid")
+    return row.pmid
+
+
+def _regex_worker(pattern: str, text: str, sink: _VerdictSink) -> None:
     """Say ready, then run one match and send the verdict. Module-level so it survives `spawn`/`forkserver`."""
     sink.send(_REGEX_READY)
     sink.send(re.compile(pattern, re.IGNORECASE).search(text) is not None)
@@ -1335,7 +1398,8 @@ def regex_matches(pattern: str, fulltext: str, *, timeout: float = DEFAULT_REGEX
                 len(fulltext),
             )
             return None
-        return verdicts.recv()
+        verdict: bool = verdicts.recv()
+        return verdict
     except Exception as exc:
         logger.warning("provenance_regex %r could not be evaluated (%s); not checked", pattern, exc)
         return None
@@ -1433,7 +1497,7 @@ def _needs_reask(row: LiteratureRow) -> bool:
 
 def _lookup_with_backfill(
     epmc: EuropePmcClient, wanted: list[str], backfill: dict[str, LiteratureRow], fetched_at: str
-) -> dict[str, dict]:
+) -> dict[str, EuropePmcRecord]:
     """Fill spare places in the final required batch. Only a required lookup can fail the pass."""
     if not wanted:
         return {}
@@ -1534,7 +1598,7 @@ def enrich_literature(
     cited_by_doi_only = sum(
         1
         for row in [*studies, *(r for rows in citing_rows.values() for r in rows)]
-        if row.pmid and not extract_pmids(row.pmid)
+        if (pmid := _citing_pmid(row)) and not extract_pmids(pmid)
     )
     if not studies and not table_pmids and not cited_by_doi_only:
         raise LiteratureEnrichmentError(
@@ -1664,7 +1728,7 @@ def enrich_literature(
     if wanted or titled or reask or ask_dois:
         owned_eutils = eutils is None
         client = eutils or EutilsClient()
-        summaries: dict = {}
+        summaries: dict[str, JsonDict] = {}
         try:
             if wanted or titled or reask:
                 summaries = client.esummary("pubmed", wanted + titled)
@@ -1885,7 +1949,9 @@ def enrich_literature(
     return _attest(result, spec_dir, write=write, check_fulltext=check_fulltext, check_doi=check_doi)
 
 
-def _doi_only_citations(studies: list[StudyRow], citing_rows: dict[str, list]) -> dict[str, list[StudyRow]]:
+def _doi_only_citations(
+    studies: list[StudyRow], citing_rows: dict[str, list[BaseModel]]
+) -> dict[str, list[StudyRow]]:
     """`doi_key -> [study rows citing it]` for the rows citing by DOI alone (`pmid=NONE`, RM336, RM349).
 
     `_citations`' shape, keyed on the DOI because that is the only identifier such a row carries: two
@@ -1900,7 +1966,7 @@ def _doi_only_citations(studies: list[StudyRow], citing_rows: dict[str, list]) -
     for rows in citing_rows.values():
         for row in rows:
             doi = getattr(row, "doi", None)
-            if row.pmid and not extract_pmids(row.pmid) and doi:
+            if (pmid := _citing_pmid(row)) and not extract_pmids(pmid) and doi:
                 out.setdefault(doi_key(doi), [])
     return out
 
@@ -1932,7 +1998,7 @@ def _check_doi_citation(
     found: int | None = None
     quote_source: str | None = None
     status: str | None = None
-    record: dict | None = None
+    record: EuropePmcRecord | None = None
     article: ArticleText | None = None
     if check_fulltext and quotes:
         article, status, record = _ask_doi_fulltext(epmc, bioc, doi)
@@ -1969,7 +2035,7 @@ def _supplement_flag(flag: bool | None, article: ArticleText | None) -> bool | N
 
 def _ask_doi_fulltext(
     epmc: "EuropePmcClient", bioc: "PmcBiocClient", doi: str
-) -> tuple[ArticleText | None, str, dict | None]:
+) -> tuple[ArticleText | None, str, EuropePmcRecord | None]:
     """The fulltext question for a DOI-only citation: `(text, fulltext_status, Europe PMC record)`.
 
     `fulltext_status` means what it means on a `LiteratureRow` (RM258): `retrieved`, `absent` (Europe
@@ -1987,10 +2053,10 @@ def _ask_doi_fulltext(
     if record.get("pmcid"):
         text, status = _ask_fulltext(epmc, bioc, record["pmcid"], record.get("is_open_access"))
         return text, status, record
-    if not record.get("preprint_id"):
+    if not (preprint_id := record.get("preprint_id")):
         return None, "absent", record
     try:
-        text = _client_article(epmc, record["preprint_id"], preprint=True)
+        text = _client_article(epmc, preprint_id, preprint=True)
     except FulltextUnavailable as exc:
         logger.warning("Preprint text for %s was not answered (%s)", doi, exc)
         return None, could_not_ask_reason(exc), record
@@ -2705,7 +2771,7 @@ def _quote_gap_detail(result: LiteratureResult) -> str:
     return "; ".join(parts)
 
 
-def _identifiers(summary: dict) -> dict[str, str | None]:
+def _identifiers(summary: JsonDict) -> dict[str, str | None]:
     """Pull `doi`/`pmcid` out of an esummary record's `articleids` block.
 
     Both arrive free with the existence check, which is what makes the PMC ID converter unnecessary.
@@ -2713,7 +2779,8 @@ def _identifiers(summary: dict) -> dict[str, str | None]:
     `pmc`, and wrapped as `pmc-id: PMC…;` under `pmcid`. The bare one is the usable form.
     """
     out: dict[str, str | None] = {"doi": None, "pmcid": None}
-    for entry in summary.get("articleids") or []:
+    for raw in _json_array(summary.get("articleids") or []):
+        entry = _json_object(raw)
         idtype, value = entry.get("idtype"), entry.get("value")
         if not value:
             continue
@@ -2724,7 +2791,7 @@ def _identifiers(summary: dict) -> dict[str, str | None]:
     return out
 
 
-def bibliographic(summary: dict) -> dict[str, str | None]:
+def bibliographic(summary: JsonDict) -> dict[str, str | None]:
     """Pull the fields that say *which paper this is* out of an esummary record.
 
     Public, unlike `_identifiers`, because two tiers need it and the alternative is a consumer
@@ -2812,7 +2879,7 @@ def _has_quote(studies: list[StudyRow]) -> bool:
     return any(s.provenance_quote or s.provenance_regex for s in studies)
 
 
-def _quote_is_the_title(quotes: list[StudyRow], summary: dict) -> bool:
+def _quote_is_the_title(quotes: list[StudyRow], summary: JsonDict) -> bool:
     """Whether every `provenance_quote` for this citation is just the article's own title (S54).
 
     **A title always appears in its own fulltext, so this check cannot fail on one** — `quotes_found`

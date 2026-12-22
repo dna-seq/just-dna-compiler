@@ -18,7 +18,7 @@ from typing import Any
 
 from just_dna_compiler.compiler import (
     _GENE_BEARING_TABLE_KINDS,
-    _TABLE_KINDS,
+    TABLE_KINDS,
     compile_module,
     module_stats,
     variant_stats,
@@ -56,13 +56,13 @@ def _stats(out: Path) -> dict[str, Any]:
 
 
 def test_every_gene_bearing_table_kind_is_in_the_registry_and_nothing_else_is() -> None:
-    """Equality over the walked set, not a floor: a kind added to `_TABLE_KINDS` with a `gene` column
+    """Equality over the walked set, not a floor: a kind added to `TABLE_KINDS` with a `gene` column
     must enter this registry by construction, because the defect S57 reported *is* a hand-kept list of
     which tables count."""
-    walked = {csv_name for csv_name, _p, model in _TABLE_KINDS if "gene" in model.model_fields}
+    walked = {csv_name for csv_name, _p, model in TABLE_KINDS if "gene" in model.model_fields}
     assert {csv_name for csv_name, _model in _GENE_BEARING_TABLE_KINDS} == walked
     # It is not vacuous, and it is not everything — both halves matter.
-    assert walked and walked < {csv_name for csv_name, _p, _m in _TABLE_KINDS}
+    assert walked and walked < {csv_name for csv_name, _p, _m in TABLE_KINDS}
 
 
 # ── the reported case, on the module it was reported against ─────────────────────────────────────
@@ -72,7 +72,7 @@ def test_a_star_allele_module_publishes_its_gene(tmp_path: Path) -> None:
     """The measurement in S57: `cyp2c19_star_alleles` has no `variants.csv` at all, and every one of
     its rows names `CYP2C19`."""
     spec = _EXAMPLES / "cyp2c19_star_alleles"
-    expected = set().union(*(_genes_in_csv(spec / name) for name, _p, _m in _TABLE_KINDS))
+    expected = set().union(*(_genes_in_csv(spec / name) for name, _p, _m in TABLE_KINDS))
     assert expected, "the fixture stopped carrying genes; the test below would pass vacuously"
     assert not (spec / "variants.csv").exists()
 
@@ -87,7 +87,7 @@ def test_the_gene_facets_are_a_union_over_every_authored_kind(tmp_path: Path) ->
     """Across the whole corpus, and computed per module rather than asserted as a total."""
     for spec in sorted(p for p in _EXAMPLES.iterdir() if (p / "module_spec.yaml").exists()):
         expected = _genes_in_csv(spec / "variants.csv")
-        for name, _parquet, _model in _TABLE_KINDS:
+        for name, _parquet, _model in TABLE_KINDS:
             expected |= _genes_in_csv(spec / name)
         result = compile_module(spec, tmp_path / spec.name)
         if not result.success:
@@ -104,7 +104,7 @@ def test_at_least_one_example_was_publishing_an_empty_gene_list(tmp_path: Path) 
         spec
         for spec in sorted(p for p in _EXAMPLES.iterdir() if (p / "module_spec.yaml").exists())
         if not (spec / "variants.csv").exists()
-        and any(_genes_in_csv(spec / name) for name, _p, _m in _TABLE_KINDS)
+        and any(_genes_in_csv(spec / name) for name, _p, _m in TABLE_KINDS)
     ]
     assert table_only_with_genes, "no table-only module carries a gene; S57's case is gone"
     for spec in table_only_with_genes:
@@ -119,7 +119,7 @@ def test_at_least_one_example_was_publishing_an_empty_gene_list(tmp_path: Path) 
 def test_a_derived_sidecars_gene_is_not_a_gene_the_module_claims(tmp_path: Path) -> None:
     """`gene_metrics.csv` is a machine-written fact table: a gene reaches it because a pass looked it
     up, not because the author said the module is about it. `_GENE_BEARING_TABLE_KINDS` derives from
-    `_TABLE_KINDS`, which excludes the fact sidecars, so the exclusion is structural — this test pins
+    `TABLE_KINDS`, which excludes the fact sidecars, so the exclusion is structural — this test pins
     that it stays so."""
     spec = tmp_path / "spec"
     spec.mkdir()

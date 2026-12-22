@@ -9,7 +9,7 @@ from pathlib import Path
 import httpx
 import pytest
 from just_dna_compiler.compiler import compile_module, reverse_module
-from just_dna_compiler.compiler.tables import _TABLE_KINDS
+from just_dna_compiler.compiler.tables import TABLE_KINDS
 from just_dna_compiler.draft import stub_template
 from just_dna_enricher import ipd_imgt_hla
 from just_dna_enricher import ipd_imgt_hla_build as builder
@@ -277,7 +277,7 @@ def test_assignment_reads_haplotype_names_and_locates_each_finding(
     # Independently walk the fields whose model validator actually calls the PGx name rule.
     roster = {
         filename
-        for filename, _, model in _TABLE_KINDS
+        for filename, _, model in TABLE_KINDS
         if "gene" in model.model_fields
         if any(
             validate_haplotype_name.__name__ in v.func.__code__.co_names

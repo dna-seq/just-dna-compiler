@@ -5,10 +5,10 @@ from collections import defaultdict
 from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
 
 import duckdb
 from just_dna_format.snapshot import SNAPSHOT_DATA_DIRNAME
+from pydantic.config import JsonValue
 
 from just_dna_enricher.clingen_allele import anchor_indel
 from just_dna_enricher.eutils import is_missing
@@ -21,7 +21,7 @@ from just_dna_enricher.locations import (
     resolve_dbsnp_history_reference,
 )
 from just_dna_enricher.resolver import _lowest_rsid, lookup_loci_with_candidates
-from just_dna_enricher.sequences import per_alt_loci
+from just_dna_enricher.sequences import ResolvedLocus, per_alt_loci
 from just_dna_enricher.verification import examples
 
 #: Offline lookup findings, grouped by their reason for the run.
@@ -51,7 +51,7 @@ class HistoryAnswers:
     """Historical placements, their identity transitions and the lookups left unanswered."""
 
     release: str | None = None
-    loci: dict[str, list[dict]] = field(default_factory=dict)
+    loci: dict[str, list[ResolvedLocus]] = field(default_factory=dict)
     current: dict[str, str] = field(default_factory=dict)
     alternates: dict[str, str] = field(default_factory=dict)
     consulted: set[str] = field(default_factory=set)
@@ -60,7 +60,9 @@ class HistoryAnswers:
     resupport_undecided: set[str] = field(default_factory=set)
 
 
-def _lookup(data: Path, ids: list[str], filename: str) -> list[tuple]:
+def _lookup(
+    data: Path, ids: list[str], filename: str
+) -> list[tuple[str, int | None] | tuple[str, str | None, int | None, str | None, str | None]]:
     with duckdb.connect() as con:
         return con.execute(
             """SELECT asked.rsid, history.* EXCLUDE (rs)
@@ -90,7 +92,10 @@ def _read_history(ids: list[str], dbsnp_history_cache: Path | None) -> HistoryRe
         )
     data = history / SNAPSHOT_DATA_DIRNAME
     merged: dict[str, list[str]] = defaultdict(list)
-    for rs, target in _lookup(data, ids, HISTORY_MERGED):
+    for pair in _lookup(data, ids, HISTORY_MERGED):
+        if len(pair) != 2:
+            raise ValueError(f"Expected two merge columns, found {len(pair)}")
+        rs, target = pair
         candidates = merged[rs]
         if target is not None:
             candidates.append(f"rs{target}")
@@ -98,7 +103,10 @@ def _read_history(ids: list[str], dbsnp_history_cache: Path | None) -> HistoryRe
     # The builder already followed each merge to its final targets. Probe each id once,
     # even when the module cites both the old id and its target.
     probe = sorted(set(ids).union(*merged.values()))
-    for rs, chrom, start, ref, alts in _lookup(data, probe, HISTORY_UNSUPPORTED):
+    for placement in _lookup(data, probe, HISTORY_UNSUPPORTED):
+        if len(placement) != 5:
+            raise ValueError(f"Expected five placement columns, found {len(placement)}")
+        rs, chrom, start, ref, alts = placement
         unsupported[rs].append((chrom, start, ref, alts))
     if inspected_release(history) != release:
         raise ValueError(f"{history} changed during the lookup")
@@ -126,7 +134,7 @@ def currency_history(ids: list[str], dbsnp_history_cache: Path | None) -> Histor
 def _lane_verdict(
     rsid: str,
     history: HistoryRecords | None,
-    live: dict[str, Any] | Exception | None,
+    live: dict[str, JsonValue] | Exception | None,
 ) -> str | None:
     """Decide what the archive establishes given a placement and an esummary, outage or unasked id."""
     if history is None:
@@ -151,7 +159,7 @@ def _place(
     rsid_index: Path | None,
     prior: dict[str, str | None],
     read_base: Callable[[str, int], str | None],
-    rejected: Callable[[str, list[dict]], bool],
+    rejected: Callable[[str, list[ResolvedLocus]], bool],
     placed: Collection[str],
     recorded_live: Collection[str],
     *,
@@ -270,7 +278,7 @@ def place_unsupported(
 
 def _archived_loci(
     records: HistoryRecords, rs: str, read_base: Callable[[str, int], str | None]
-) -> list[dict] | None:
+) -> list[ResolvedLocus] | None:
     """An empty list means no chromosome ALT. A missing anchor withholds the whole answer."""
     alleles: list[tuple[str, int, str, str]] = []
     for chrom, start, ref, alts in records.unsupported[rs]:
@@ -292,7 +300,7 @@ def lookup_history(
     prior: dict[str, str | None],
     rsid_index: Path | None,
     read_base: Callable[[str, int], str | None],
-    rejected: Callable[[str, list[dict]], bool],
+    rejected: Callable[[str, list[ResolvedLocus]], bool],
     *,
     dbsnp_history_cache: Path | None = None,
     currency_ids: Collection[str] = (),

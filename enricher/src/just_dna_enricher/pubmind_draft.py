@@ -94,6 +94,7 @@ from just_dna_enricher.licensing import (
     PUBMIND_TERMS,
 )
 from just_dna_enricher.locations import RELEASE_FILENAME, resolve_pubmind_reference
+from just_dna_enricher.parquet_reads import SnapshotRow, _integer_cell, _required_text, _text_cell
 from just_dna_enricher.pubmind import _CHROM, PubMindReferenceError, _connect, pubmind_dataset_label
 from just_dna_enricher.pubmind_build import PUBMIND_GENOME_BUILD
 from just_dna_enricher.verification import examples
@@ -209,7 +210,7 @@ class PubMindDraftResult:
 _SELECT = "chrom, start, ref, alt, pvid, clin_sig, clin_sig_raw, pathogenicity_score, confidence, derivation"
 
 
-def select_by_positions(reference: Path, positions: Sequence[tuple[str, int]]) -> list[dict]:
+def select_by_positions(reference: Path, positions: Sequence[tuple[str, int]]) -> list[SnapshotRow]:
     """Every PubMind record at one of these exact positions — **every** PVID, never a winner.
 
     A range query per contig, narrowed to the exact positions afterwards: the alternative is an `IN`
@@ -232,7 +233,7 @@ def select_by_positions(reference: Path, positions: Sequence[tuple[str, int]]) -
         raise PubMindDraftError(
             f"{exc} Draft with `--source pubmind` needs the snapshot this reads."
         ) from exc
-    rows: list[dict] = []
+    rows: list[SnapshotRow] = []
     try:
         for chrom in sorted(by_chrom):
             starts = by_chrom[chrom]
@@ -245,7 +246,7 @@ def select_by_positions(reference: Path, positions: Sequence[tuple[str, int]]) -
             rows.extend(
                 record
                 for record in (dict(zip(columns, row, strict=True)) for row in cursor.fetchall())
-                if (_CHROM.key(record["chrom"]), int(record["start"])) in wanted
+                if (_CHROM.key(record["chrom"]), _integer_cell(record["start"])) in wanted
             )
     finally:
         con.close()
@@ -269,13 +270,13 @@ def gene_positions(reference: Path, genes: Sequence[str]) -> dict[tuple[str, int
     mapping: dict[tuple[str, int], set[str]] = {}
     for record in select_by_gene(reference, list(genes), clin_sig=None, min_review_stars=0):
         chrom, start = record.get("chrom"), record.get("start")
-        gene = (record.get("gene") or "").strip()
+        gene = (_text_cell(record.get("gene")) or "").strip()
         if chrom is None or start is None or not gene:
             continue
         # Both sides through the same normalizer: the snapshots agree today (each builder strips a
         # `chr` prefix and folds M to MT), and a map keyed on the raw cell would silently find
         # nothing the day one of them stops agreeing.
-        mapping.setdefault((normalize_chrom(str(chrom)), int(start)), set()).add(gene)
+        mapping.setdefault((_required_text(normalize_chrom(str(chrom))), int(start)), set()).add(gene)
     return mapping
 
 
@@ -287,7 +288,7 @@ class _Key:
     start: int
     ref: str
     alt: str
-    records: tuple[dict, ...]
+    records: tuple[SnapshotRow, ...]
 
     @property
     def label(self) -> str:
@@ -309,18 +310,18 @@ class _Key:
     @property
     def confidences(self) -> list[int]:
         """Every stated confidence at the key. Empty means the source stated none — not zero."""
-        return sorted(int(r["confidence"]) for r in self.records if r.get("confidence") is not None)
+        return sorted(_integer_cell(r["confidence"]) for r in self.records if r.get("confidence") is not None)
 
 
-def _group_by_key(records: Sequence[dict]) -> list[_Key]:
+def _group_by_key(records: Sequence[SnapshotRow]) -> list[_Key]:
     """Records → one `_Key` per `(chrom, start, ref, alt)`, in the order the reader emitted them."""
-    grouped: dict[tuple[str, int, str, str], list[dict]] = {}
+    grouped: dict[tuple[str, int, str, str], list[SnapshotRow]] = {}
     for record in records:
         # Normalized here as well as in the reader's filter, so the key a row is grouped under is
         # spelled exactly as `gene_positions` spelled it — the two are looked up against each other.
         key = (
-            normalize_chrom(str(record["chrom"])),
-            int(record["start"]),
+            _required_text(normalize_chrom(_required_text(record["chrom"]))),
+            _integer_cell(record["start"]),
             str(record["ref"]),
             str(record["alt"]),
         )
@@ -367,7 +368,7 @@ def _withhold_reason(key: _Key, *, clin_sig: frozenset[str], min_confidence: int
     return None
 
 
-def _row_cells(key: _Key, genes: set[str]) -> dict:
+def _row_cells(key: _Key, genes: set[str]) -> dict[str, object]:
     """One PubMind key → the authored cells this provider is willing to state.
 
     `gene` is ClinVar's attribution of the position, and it is written only where that attribution
@@ -382,7 +383,7 @@ def _row_cells(key: _Key, genes: set[str]) -> dict:
     against twice.
     """
     call = key.calls[0]
-    cells: dict = {
+    cells: dict[str, object] = {
         "chrom": key.chrom,
         "start": key.start,
         "ref": key.ref,
@@ -546,7 +547,7 @@ def draft_gene_panel_from_pubmind(
     indels: list[_Key] = []
     ambiguous_gene: list[str] = []
     partials: list[PartialRow] = []
-    record_by_signature: dict[tuple[str, ...], dict] = {}
+    record_by_signature: dict[tuple[str, ...], SnapshotRow] = {}
     stubbed_by_signature: dict[tuple[str, ...], tuple[str, ...]] = {}
     for key in keys:
         reason = _withhold_reason(key, clin_sig=clin_sig, min_confidence=min_confidence)

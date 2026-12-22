@@ -83,9 +83,11 @@ from just_dna_enricher.acmg import DEFAULT_ACMG_URL as DEFAULT_ACMG_URL
 from just_dna_enricher.acmg import AcmgListUnavailable as AcmgListUnavailable
 from just_dna_enricher.acmg import AcmgReport as AcmgReport
 from just_dna_enricher.acmg import AcmgSfError as AcmgSfError
+from just_dna_enricher.acmg import verification_record as acmg_record  # noqa: F401  (re-export)
 from just_dna_enricher.acmg import verify_acmg_sf as verify_acmg_sf
 from just_dna_enricher.alphagenome_avi_build import KNOT_FILENAME as KNOT_FILENAME
 from just_dna_enricher.alphagenome_avi_build import AlphaGenomeBuildError as AlphaGenomeBuildError
+from just_dna_enricher.alphagenome_avi_build import build_snapshot as build_alphagenome_snapshot  # noqa: F401  (re-export)
 from just_dna_enricher.alphagenome_check import DEFAULT_REFINEMENT_CAP as DEFAULT_REFINEMENT_CAP
 from just_dna_enricher.alphagenome_check import VariantImpactError as VariantImpactError
 from just_dna_enricher.alphagenome_check import check_variant_impact as check_variant_impact
@@ -110,8 +112,6 @@ from just_dna_enricher.cli._shared import _attest_on_the_way_out as _attest_on_t
 from just_dna_enricher.cli._shared import _mode as _mode
 from just_dna_enricher.cli._shared import _use as _use
 from just_dna_enricher.cli._shared import app as app
-from just_dna_enricher.cli.acmg_commands import acmg_record as acmg_record
-from just_dna_enricher.cli.alphagenome_commands import EXPRESSION_SIDECAR as EXPRESSION_SIDECAR
 from just_dna_enricher.cli.alphagenome_commands import _atlas_client_or_none as _atlas_client_or_none
 from just_dna_enricher.cli.alphagenome_commands import _resolve_avi_snapshot as _resolve_avi_snapshot
 from just_dna_enricher.cli.alphagenome_commands import alphagenome_app as alphagenome_app
@@ -121,12 +121,6 @@ from just_dna_enricher.cli.alphagenome_commands import alphagenome_expression_ a
 from just_dna_enricher.cli.alphagenome_commands import alphagenome_publish_ as alphagenome_publish_
 from just_dna_enricher.cli.alphagenome_commands import atlas_app as atlas_app
 from just_dna_enricher.cli.alphagenome_commands import atlas_generate_ as atlas_generate_
-from just_dna_enricher.cli.alphagenome_commands import (
-    build_alphagenome_snapshot as build_alphagenome_snapshot,
-)
-from just_dna_enricher.cli.authoring_commands import identifier_pgs_withheld as identifier_pgs_withheld
-from just_dna_enricher.cli.authoring_commands import identifier_records as identifier_records
-from just_dna_enricher.cli.authoring_commands import identifier_unreachable as identifier_unreachable
 from just_dna_enricher.cli.cache_commands import _lane_names as _lane_names
 from just_dna_enricher.cli.cache_commands import _pairs as _pairs
 from just_dna_enricher.cli.cache_commands import _publish_rebuilt as _publish_rebuilt
@@ -146,7 +140,6 @@ from just_dna_enricher.cli.civic_commands import civic_citations_ as civic_citat
 from just_dna_enricher.cli.civic_commands import civic_publish_ as civic_publish_
 from just_dna_enricher.cli.civic_commands import civic_reproduce_ as civic_reproduce_
 from just_dna_enricher.cli.clinvar_commands import PUBMIND_PUBLISH_REFUSAL as PUBMIND_PUBLISH_REFUSAL
-from just_dna_enricher.cli.clinvar_commands import build_pubmind_snapshot as build_pubmind_snapshot
 from just_dna_enricher.cli.clinvar_commands import clinvar_app as clinvar_app
 from just_dna_enricher.cli.clinvar_commands import clinvar_build_ as clinvar_build_
 from just_dna_enricher.cli.clinvar_commands import clinvar_citations_ as clinvar_citations_
@@ -171,7 +164,6 @@ from just_dna_enricher.cli.lookup_commands import hint_variant_ as hint_variant_
 from just_dna_enricher.cli.lookup_commands import litvar_app as litvar_app
 from just_dna_enricher.cli.lookup_commands import litvar_coverage_ as litvar_coverage_
 from just_dna_enricher.cli.lookup_commands import litvar_gene_ as litvar_gene_
-from just_dna_enricher.cli.lookup_commands import litvar_records as litvar_records
 from just_dna_enricher.cli.mitomap_commands import mitomap_app as mitomap_app
 from just_dna_enricher.cli.mitomap_commands import mitomap_build_ as mitomap_build_
 from just_dna_enricher.cli.mitomap_commands import mitomap_miss_ as mitomap_miss_
@@ -179,11 +171,6 @@ from just_dna_enricher.cli.mitomap_commands import mitomap_publish_ as mitomap_p
 from just_dna_enricher.cli.opentargets_commands import opentargets_app as opentargets_app
 from just_dna_enricher.cli.opentargets_commands import opentargets_build_ as opentargets_build_
 from just_dna_enricher.cli.opentargets_commands import opentargets_enrich_ as opentargets_enrich_
-from just_dna_enricher.cli.panel_commands import MITOMAP_MISS_SOURCE as MITOMAP_MISS_SOURCE
-from just_dna_enricher.cli.pass_commands import CLINGEN_VALIDITY_SOURCE as CLINGEN_VALIDITY_SOURCE
-from just_dna_enricher.cli.pgx_commands import build_clinpgx_snapshot as build_clinpgx_snapshot
-from just_dna_enricher.cli.pgx_commands import build_cpic_snapshot as build_cpic_snapshot
-from just_dna_enricher.cli.pgx_commands import build_pharmvar_snapshot as build_pharmvar_snapshot
 from just_dna_enricher.clingen import DEFAULT_CLINGEN_URL as DEFAULT_CLINGEN_URL
 from just_dna_enricher.clingen import ClinGenError as ClinGenError
 from just_dna_enricher.clingen import enrich_dosage_sensitivity as enrich_dosage_sensitivity
@@ -192,6 +179,7 @@ from just_dna_enricher.clinpgx import enrich_clinpgx as enrich_clinpgx
 from just_dna_enricher.clinpgx_build import CURRENT_ARCHIVE as CURRENT_ARCHIVE
 from just_dna_enricher.clinpgx_build import DEFAULT_CLINPGX_URL as DEFAULT_CLINPGX_URL
 from just_dna_enricher.clinpgx_build import ClinPgxArchiveError as ClinPgxArchiveError
+from just_dna_enricher.clinpgx_build import build_snapshot as build_clinpgx_snapshot  # noqa: F401  (re-export)
 from just_dna_enricher.clinpgx_build import download_clinpgx_zip as download_clinpgx_zip
 from just_dna_enricher.clinpgx_draft import draft_pharm_variants as draft_pharm_variants
 from just_dna_enricher.clinvar_build import DEFAULT_CITATIONS_URL as DEFAULT_CITATIONS_URL
@@ -202,6 +190,7 @@ from just_dna_enricher.clinvar_draft import draft_gene_panel as draft_gene_panel
 from just_dna_enricher.cpic import DEFAULT_CPIC_ENDPOINT as DEFAULT_CPIC_ENDPOINT
 from just_dna_enricher.cpic import CpicError as CpicError
 from just_dna_enricher.cpic_build import CpicBuildError as CpicBuildError
+from just_dna_enricher.cpic_build import build_snapshot as build_cpic_snapshot  # noqa: F401  (re-export)
 from just_dna_enricher.currency import unchecked_sentences as unchecked_sentences
 from just_dna_enricher.download import SnapshotNotPublished as SnapshotNotPublished
 from just_dna_enricher.drug_labels import DEFAULT_DRUG_LABELS_URL as DEFAULT_DRUG_LABELS_URL
@@ -211,12 +200,14 @@ from just_dna_enricher.drug_labels import check_drug_labels as check_drug_labels
 from just_dna_enricher.enrich import EnrichmentError as EnrichmentError
 from just_dna_enricher.enrich import enrich as enrich
 from just_dna_enricher.expression import DEFAULT_MAX_ROWS as DEFAULT_MAX_ROWS
+from just_dna_enricher.expression import SIDECAR_NAME as EXPRESSION_SIDECAR  # noqa: F401  (re-export)
 from just_dna_enricher.expression import ExpressionError as ExpressionError
 from just_dna_enricher.expression import enrich_expression as enrich_expression
 from just_dna_enricher.frequencies import FrequencyEnrichmentError as FrequencyEnrichmentError
 from just_dna_enricher.frequencies import enrich_frequencies as enrich_frequencies
 from just_dna_enricher.gene_metrics import GeneMetricsEnrichmentError as GeneMetricsEnrichmentError
 from just_dna_enricher.gene_metrics import enrich_gene_metrics as enrich_gene_metrics
+from just_dna_enricher.gene_validity import CLINGEN_SOURCE as CLINGEN_VALIDITY_SOURCE  # noqa: F401  (re-export)
 from just_dna_enricher.gene_validity import GeneValidityError as GeneValidityError
 from just_dna_enricher.gene_validity import enrich_gene_validity as enrich_gene_validity
 from just_dna_enricher.grch37 import GRCH37_BUILD as GRCH37_BUILD
@@ -226,6 +217,9 @@ from just_dna_enricher.gwas import enrich_gwas as enrich_gwas
 from just_dna_enricher.identifiers import IdentifierCheckError as IdentifierCheckError
 from just_dna_enricher.identifiers import IdentifierUnavailable as IdentifierUnavailable
 from just_dna_enricher.identifiers import check_identifiers as check_identifiers
+from just_dna_enricher.identifiers import pgs_withheld_sentences as identifier_pgs_withheld  # noqa: F401  (re-export)
+from just_dna_enricher.identifiers import unreachable_records as identifier_unreachable  # noqa: F401  (re-export)
+from just_dna_enricher.identifiers import verification_records as identifier_records  # noqa: F401  (re-export)
 from just_dna_enricher.licensing import CLINPGX_TERMS as CLINPGX_TERMS
 from just_dna_enricher.licensing import CPIC_TERMS as CPIC_TERMS
 from just_dna_enricher.licensing import PHARMVAR_TERMS as PHARMVAR_TERMS
@@ -239,6 +233,7 @@ from just_dna_enricher.litvar import LitvarClient as LitvarClient
 from just_dna_enricher.litvar import LitvarError as LitvarError
 from just_dna_enricher.litvar import check_literature_coverage as check_literature_coverage
 from just_dna_enricher.litvar import coverage_reason as coverage_reason
+from just_dna_enricher.litvar import verification_records as litvar_records  # noqa: F401  (re-export)
 from just_dna_enricher.locations import CACHES_DIRNAME as CACHES_DIRNAME
 from just_dna_enricher.locations import CITATIONS_DIRNAME as CITATIONS_DIRNAME
 from just_dna_enricher.locations import RELEASE_FILENAME as RELEASE_FILENAME
@@ -257,13 +252,16 @@ from just_dna_enricher.lookup import lookup_trait as lookup_trait
 from just_dna_enricher.lookup import lookup_variant as lookup_variant
 from just_dna_enricher.mitomap import MitomapError as MitomapError
 from just_dna_enricher.mitomap_build import DEFAULT_MITOMAP_URL as DEFAULT_MITOMAP_URL
+from just_dna_enricher.mitomap_draft import SOURCE_LABEL as MITOMAP_MISS_SOURCE  # noqa: F401  (re-export)
 from just_dna_enricher.mitomap_draft import MitomapDraftError as MitomapDraftError
 from just_dna_enricher.mitomap_draft import draft_panel_from_mitomap_miss as draft_panel_from_mitomap_miss
 from just_dna_enricher.pgx import PgxEnrichmentError as PgxEnrichmentError
 from just_dna_enricher.pgx import enrich_pgx as enrich_pgx
 from just_dna_enricher.pgx_draft import draft_gene as draft_gene
 from just_dna_enricher.pharmvar import PharmVarError as PharmVarError
+from just_dna_enricher.pharmvar_build import build_snapshot as build_pharmvar_snapshot  # noqa: F401  (re-export)
 from just_dna_enricher.pubmind_build import PubMindBuildError as PubMindBuildError
+from just_dna_enricher.pubmind_build import build_snapshot as build_pubmind_snapshot  # noqa: F401  (re-export)
 from just_dna_enricher.pubmind_build import download_pubmind_table as download_pubmind_table
 from just_dna_enricher.pubmind_draft import DEFAULT_MIN_CONFIDENCE as DEFAULT_MIN_CONFIDENCE
 from just_dna_enricher.pubmind_draft import PubMindDraftError as PubMindDraftError

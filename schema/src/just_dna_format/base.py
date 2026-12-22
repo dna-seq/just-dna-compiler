@@ -859,7 +859,7 @@ class AuthoredModel(PairedFields):
         would invite it being done anywhere. `just_dna_compiler.compiler._load_csv_rows` is the caller.
 
         A model that stamps an identity (`_KEY_INCLUDES_ALTS` set) re-derives its `variant_key` here,
-        which is this loader's answer to the problem `_restamp_for_build` solves for `VariantRow` one
+        which is this loader's answer to the problem `restamp_for_build` solves for `VariantRow` one
         tier up: a row is constructed from a CSV dict where `module_spec.yaml` is not in scope, so the
         key it froze at construction took `derive_variant_key`'s GRCh38 default. Doing it at the point
         the build arrives means a positional table needs no compiler-side correction pass at all.

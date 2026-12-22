@@ -24,7 +24,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 from just_dna_compiler.compiler import (
-    _TABLE_KINDS,
+    TABLE_KINDS,
     compile_module,
     content_signature,
     reverse_module,
@@ -59,7 +59,7 @@ def test_the_roster_covers_every_pgx_table_that_carries_the_column() -> None:
         for name, model in _ALL_MODELS.items()
         if "requires_callable" in model.model_fields and name != "VariantRow"
     }
-    model_by_csv = {csv_name: model for csv_name, _, model in _TABLE_KINDS}
+    model_by_csv = {csv_name: model for csv_name, _, model in TABLE_KINDS}
     covered = {model_by_csv[csv_name].__name__ for csv_name, _, _ in _TABLES}
     assert covered == carriers
 

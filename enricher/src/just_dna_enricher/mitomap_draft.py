@@ -36,6 +36,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import polars as pl
 from just_dna_compiler.draft import (
     DraftReport,
     PartialRow,
@@ -65,6 +66,7 @@ from just_dna_enricher.mitomap_miss_build import (
     read_miss_release,
     stale_parents,
 )
+from just_dna_enricher.parquet_reads import SnapshotRow, _text_cell
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -110,7 +112,7 @@ class MitomapDraftResult:
     #: Drafted rows whose `allele` NAME states a variable-length event (`C(n)ins`) that the allele
     #: columns flatten to one definite pair. The source disagreeing with itself, reported not repaired.
     indefinite_alleles: list[str] = field(default_factory=list)
-    stale: dict[str, tuple[dict, dict]] = field(default_factory=dict)
+    stale: dict[str, tuple[SnapshotRow, SnapshotRow]] = field(default_factory=dict)
     dataset: str | None = None
 
     @property
@@ -126,26 +128,19 @@ class MitomapDraftError(RuntimeError):
     """A draft could not be attempted — no miss snapshot, or an unwritable spec directory."""
 
 
-def _snapshot_rows(reference: Path, name: str) -> list[dict]:
+def _snapshot_rows(reference: Path, name: str) -> list[SnapshotRow]:
     """One parquet of the miss snapshot as plain dicts, or `[]` when the snapshot has no such file.
 
-    Neither polars nor pyarrow at module scope: a *reader* of a built snapshot must not drag the
-    builder's `[dev]` extra in behind it. The increment is a thousand rows, so nothing is streamed.
+    Polars comes with the compiler, so a reader needs no builder extras.
+    The increment is a thousand rows, so nothing is streamed.
     """
     parquet = reference / "data" / name if is_directory(reference, MitomapDraftError) else reference
     if not readable_file(parquet, MitomapDraftError):
         return []
-    try:
-        import polars as pl
-
-        return pl.read_parquet(parquet).to_dicts()
-    except ImportError:  # pragma: no cover - polars is present in this workspace's dev extra
-        import pyarrow.parquet as pq
-
-        return pq.read_table(parquet).to_pylist()
+    return pl.read_parquet(parquet).to_dicts()
 
 
-def _cells(row: dict) -> dict:
+def _cells(row: SnapshotRow) -> dict[str, object]:
     """One rated-miss row → the authored cells this provider is willing to state.
 
     Identity as MITOMAP published it, the gene where `locus` names exactly one, the disease string
@@ -154,14 +149,14 @@ def _cells(row: dict) -> dict:
     `curator` — is left alone: those are the cells only a pilot settles, and a drafter filling them
     would be writing the module rather than starting it.
     """
-    clin_sig = (row.get("clin_sig") or "").strip() or None
-    cells: dict = {
+    clin_sig = (_text_cell(row.get("clin_sig")) or "").strip() or None
+    cells: dict[str, object] = {
         "chrom": CONTIG,
         "start": row.get("start"),
-        "ref": row.get("ref"),
-        "alts": row.get("alt"),
-        "gene": (row.get("gene") or "").strip() or None,
-        "phenotype": (row.get("disease") or "").strip() or None,
+        "ref": _text_cell(row.get("ref")),
+        "alts": _text_cell(row.get("alt")),
+        "gene": (_text_cell(row.get("gene")) or "").strip() or None,
+        "phenotype": (_text_cell(row.get("disease")) or "").strip() or None,
         "clin_sig": clin_sig,
         **_state_cells(clin_sig),
     }
@@ -173,7 +168,7 @@ def _cells(row: dict) -> dict:
     return {name: value for name, value in cells.items() if value is not None}
 
 
-def _study_rows(rows: Sequence[dict], citations: Sequence[dict]) -> tuple[list[StudyRow], int]:
+def _study_rows(rows: Sequence[SnapshotRow], citations: Sequence[SnapshotRow]) -> tuple[list[StudyRow], int]:
     """MITOMAP's own citation links → `studies.csv` rows for the variants this run drafts.
 
     Real rows rather than partial ones: `StudyRow` needs a PMID and an identifier and MITOMAP supplies
@@ -190,16 +185,18 @@ def _study_rows(rows: Sequence[dict], citations: Sequence[dict]) -> tuple[list[S
         if key in wanted and link.get("pmid"):
             by_record.setdefault(key, []).append(str(link["pmid"]))
     out: list[StudyRow] = []
-    seen: set[tuple] = set()
+    seen: set[tuple[str | float | None, str | float | None, str]] = set()
     unusable = 0
     for row in rows:
         for pmid in sorted(set(by_record.get((str(row["table"]), str(row["record_id"])), []))):
-            key = (row.get("start"), row.get("ref"), pmid)
-            if key in seen:
+            citation_key = (row.get("start"), _text_cell(row.get("ref")), pmid)
+            if citation_key in seen:
                 continue
-            seen.add(key)
+            seen.add(citation_key)
             try:
-                out.append(StudyRow(chrom=CONTIG, start=row.get("start"), ref=row.get("ref"), pmid=pmid))
+                out.append(
+                    StudyRow(chrom=CONTIG, start=row.get("start"), ref=_text_cell(row.get("ref")), pmid=pmid)
+                )
             except ValidationError:
                 unusable += 1
     return out, unusable
@@ -263,9 +260,9 @@ def draft_panel_from_mitomap_miss(
     result.stale = stale_parents(reference)
 
     wanted = {gene_key(gene) for gene in genes if gene.strip()}
-    admitted: list[dict] = []
+    admitted: list[SnapshotRow] = []
     for row in rows:
-        gene = (row.get("gene") or "").strip()
+        gene = (_text_cell(row.get("gene")) or "").strip()
         if wanted and gene_key(gene) not in wanted:
             # Counted outside `candidates`, like every other provider's gene filter: a gene the
             # caller did not ask for is not something this provider withheld.
@@ -274,7 +271,7 @@ def draft_panel_from_mitomap_miss(
         admitted.append(row)
     result.candidates = len(admitted)
 
-    drafted: list[dict] = []
+    drafted: list[SnapshotRow] = []
     partials: list[PartialRow] = []
     incomplete: list[str] = []
     for row in admitted:
@@ -300,7 +297,7 @@ def draft_panel_from_mitomap_miss(
         drafted.append(row)
         if str(row.get("key_shape")) == "indel":
             result.indel_keys += 1
-        if indefinite_length(row.get("allele")):
+        if indefinite_length(_text_cell(row.get("allele"))):
             result.indefinite_alleles.append(
                 f"{CONTIG}:{row.get('start')} {row.get('ref')}>{row.get('alt')} "
                 f"(MITOMAP calls it {row.get('allele')!r})"
@@ -323,7 +320,9 @@ def draft_panel_from_mitomap_miss(
         studies, unusable = _study_rows(drafted, _snapshot_rows(reference, CITATIONS_PARQUET))
         if studies:
             result.reports.append(
-                append_rows(spec_dir, STUDIES_CSV, studies, dry_run=dry_run, before_commit=commit_licence)
+                append_rows(
+                    spec_dir, STUDIES_CSV, list(studies), dry_run=dry_run, before_commit=commit_licence
+                )
             )
         if unusable:
             result.warnings.append(
@@ -392,7 +391,10 @@ def _event_join_sentence(release: SnapshotRelease) -> str:
 
 
 def _notes(
-    result: MitomapDraftResult, drafted: Sequence[dict], incomplete: Sequence[str], release: SnapshotRelease
+    result: MitomapDraftResult,
+    drafted: Sequence[SnapshotRow],
+    incomplete: Sequence[str],
+    release: SnapshotRelease,
 ) -> list[str]:
     """Aggregated notes — one sentence per reason, never one per row, plus the per-row worklist.
 
@@ -468,7 +470,7 @@ def _notes(
     return notes
 
 
-def _genotype_worklist(drafted: Sequence[dict]) -> list[str]:
+def _genotype_worklist(drafted: Sequence[SnapshotRow]) -> list[str]:
     """One line per stubbed row: the alleles to choose between, and MITOMAP's own presence flags.
 
     Derived from the rows this run offered rather than from the file, so the alleles a placeholder

@@ -290,7 +290,7 @@ Feature: The mode ladder and validate/compile parity
     # silently skipped on exactly the rows that expanded (RM207).
 
   # source: compiler/src/just_dna_compiler/resolution.py
-  # anchor: _retracted_but_placed
+  # anchor: retracted_but_placed
   @code:rsid_retracted_but_placed @carried
   Scenario: Ensembl places an rsID dbSNP has retracted
     Given a resolution row with a withdrawal, a chromosome and a start

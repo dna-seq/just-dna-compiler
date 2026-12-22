@@ -12,7 +12,8 @@ from just_dna_format.resolution import ResolutionRow
 
 from just_dna_enricher import pgx_draft
 from just_dna_enricher.cli._shared import SequenceURI, _attest_on_the_way_out, _use, app, sequence_source
-from just_dna_enricher.enrich import EnrichmentError, _write_resolution_csv
+from just_dna_enricher.enrich import EnrichmentError
+from just_dna_enricher.enrich.resolution_csv import _write_resolution_csv
 from just_dna_enricher.identifiers import IdentifierCheckError, IdentifierUnavailable, check_identifiers
 from just_dna_enricher.identifiers import pgs_withheld_sentences as identifier_pgs_withheld
 from just_dna_enricher.identifiers import unreachable_records as identifier_unreachable

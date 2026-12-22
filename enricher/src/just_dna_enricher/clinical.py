@@ -23,7 +23,7 @@ and `review_stars` is carried into the message so a reader can weigh the disagre
 """
 
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -34,7 +34,7 @@ from just_dna_format.sources import SourceRow
 from just_dna_format.spec import VariantRow
 
 from just_dna_enricher.clin_sig import CLIN_SIG_SEVERITY
-from just_dna_enricher.clinvar import clinvar_dataset_label, lookup_clin_sig
+from just_dna_enricher.clinvar import ClinicalCall, clinvar_dataset_label, lookup_clin_sig
 from just_dna_enricher.concordance import (
     AUTHORITY_CALLS_CSV,
     CLIN_SIG_CAMP,
@@ -49,9 +49,11 @@ from just_dna_enricher.concordance import (
     shifted_authority_calls,
 )
 from just_dna_enricher.drafting import DRAFT_PROJECTIONS, draft_check
+from just_dna_enricher.events import ReadWindow
 from just_dna_enricher.licensing import overlay_answered_subjects
 from just_dna_enricher.pubmind import (
     PUBMIND_CONFIDENCE_UNIT,
+    PubMindCall,
     lookup_pubmind_calls,
     pubmind_dataset_label,
 )
@@ -59,7 +61,6 @@ from just_dna_enricher.sequences import (
     SequenceProxy,
     _event_spellings,
     _grch38_window,
-    _WindowReader,
     held_by_one_run,
     left_normalize,
 )
@@ -609,7 +610,7 @@ def _compare_clin_sig(
     # Per `(variant_key, genotype)` rather than per plan entry, because that is the concordance
     # record's key and one authored subject legitimately spans several loci when its rsID expands.
     # Insertion-ordered, so the record comes out in the module's own row order (Principle 7).
-    pooled: dict[tuple[str, str], list[dict]] = {}
+    pooled: dict[tuple[str, str], list[ClinicalCall]] = {}
     conflicted: dict[tuple[str, str], ClinSigConflict] = {}
     authored_by_subject: dict[tuple[str, str], str] = {}
     for entry in plan:
@@ -720,7 +721,7 @@ def _misses_detail(misses: Sequence[tuple[str, str]]) -> str | None:
     return "; ".join(parts) or None
 
 
-def _representative(records: list[dict], authored: str) -> dict | None:
+def _representative(records: list[ClinicalCall], authored: str) -> ClinicalCall | None:
     """The one ClinVar record that stands for this subject in the concordance record.
 
     Not "the first one", because a subject can pool several genuine records — different submissions,
@@ -745,7 +746,7 @@ def _representative(records: list[dict], authored: str) -> dict | None:
 
 
 def _concordance_subjects(
-    pooled: dict[tuple[str, str], list[dict]],
+    pooled: dict[tuple[str, str], list[ClinicalCall]],
     conflicted: dict[tuple[str, str], ClinSigConflict],
     authored_by_subject: dict[tuple[str, str], str],
     reference: Path | None,
@@ -1003,7 +1004,7 @@ def answered_call_shift(
     return shifted_authority_calls(read_recorded(spec_dir), calls, answered)
 
 
-def fold_authority_records(records: Sequence[dict]) -> tuple[str | None, str | None, bool]:
+def fold_authority_records(records: Sequence[Mapping[str, object]]) -> tuple[str | None, str | None, bool]:
     """`(clin_sig, clin_sig_raw, internally_contested)` for one authority's records about a subject.
 
     One authority can hold several records for one allele — ClinVar's several submissions, PubMind's
@@ -1059,7 +1060,7 @@ def _pubmind_calls_by_subject(
     plan: Sequence[PlannedComparison],
     wanted: list[tuple[str, int, str, str]],
     dataset: str | None,
-    read_window: _WindowReader | None,
+    read_window: ReadWindow | None,
 ) -> tuple[dict[tuple[str, str], AuthorityCall], int, int, str] | None:
     """PubMind's call per subject, plus the two multiplicity counts. `None` if it will not answer.
 
@@ -1089,7 +1090,7 @@ def _pubmind_calls_by_subject(
         )
         return None
 
-    pooled: dict[tuple[str, str], list[dict]] = {}
+    pooled: dict[tuple[str, str], list[PubMindCall]] = {}
     incomplete: dict[tuple[str, str], set[str]] = {}
     for entry in plan:
         records = pooled.setdefault(entry.subject, [])
@@ -1140,7 +1141,7 @@ def clin_sig_concordance(
     row_scope: Sequence[bool] | None = None,
     clinvar_comparison: ClinSigComparison | None = None,
     clinvar_unusable: bool = False,
-    read_window: _WindowReader | None = None,
+    read_window: ReadWindow | None = None,
     clinvar_inspection_error: str | None = None,
     pubmind_inspection_error: str | None = None,
 ) -> ConcordanceRecord | None:

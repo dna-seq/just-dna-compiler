@@ -18,11 +18,11 @@ from just_dna_compiler.compiler import (
     _INPUT_FILES,
     _KNOWN_SPEC_FILES,
     _TABLE_DUPE_KEYS,
-    _TABLE_KINDS,
     ARTIFACT_PARQUETS,
     AUTHORED_NON_KIND_TABLES,
     LEAD_PARQUETS,
     SNP_CORE_PARQUETS,
+    TABLE_KINDS,
     compile_module,
     content_signature,
     load_authored_table,
@@ -41,7 +41,7 @@ _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
 
 _REGISTRY_CSVS = {table.csv for table in AUTHORED_NON_KIND_TABLES}
 _REGISTRY_MODELS = {table.model for table in AUTHORED_NON_KIND_TABLES}
-_KIND_CSVS = {csv_name for csv_name, _parquet, _model in _TABLE_KINDS}
+_KIND_CSVS = {csv_name for csv_name, _parquet, _model in TABLE_KINDS}
 _CORE_CSVS = set(SNP_CORE_PARQUETS)
 
 
@@ -50,7 +50,7 @@ _CORE_CSVS = set(SNP_CORE_PARQUETS)
 
 def test_the_registry_is_every_authored_model_that_is_neither_core_nor_a_kind() -> None:
     """The format tier's reference walk, minus the SNP core, the kinds and the abstract binning base."""
-    kinds = {model for _csv, _parquet, model in _TABLE_KINDS}
+    kinds = {model for _csv, _parquet, model in TABLE_KINDS}
     walked = {
         model
         for model in _ALL_MODELS.values()

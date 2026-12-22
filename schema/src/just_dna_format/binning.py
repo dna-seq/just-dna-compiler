@@ -764,7 +764,7 @@ class HeteroplasmyRow(MeasureBinRow):
         return self
 
 
-def _bin_groups(rows: Sequence[MeasureBinRow]) -> dict[tuple[str | float | None, ...], list[MeasureBinRow]]:
+def bin_groups(rows: Sequence[MeasureBinRow]) -> dict[tuple[str | float | None, ...], list[MeasureBinRow]]:
     """Resolved rows grouped the way a consumer's lookup groups them: explicit key columns + trait.
 
     One definition, two callers (`validate_bins` and `measurement_shape_warnings`), for the reason a
@@ -958,7 +958,7 @@ def measurement_shape_warnings(rows: Sequence[MeasureBinRow]) -> list[str]:
     *reproducible artifact*, an unrelated axis (P5), and both tables reproduce exactly.
     """
     warnings: list[str] = []
-    groups = _bin_groups(rows)
+    groups = bin_groups(rows)
     kinds = {r.measure_kind for grp in groups.values() for r in grp} & set(_VCF_MEASURE_FIELDS)
     for kind in sorted(kinds):
         value_field, ci_field, spec_note = _VCF_MEASURE_FIELDS[kind]
@@ -1108,7 +1108,7 @@ def validate_bins(rows: Sequence[MeasureBinRow]) -> list[str]:
     warnings (log, fail, ignore).
     """
     warnings: list[str] = []
-    groups = _bin_groups(rows)
+    groups = bin_groups(rows)
 
     for group_key, grp in groups.items():
         spans = sorted(

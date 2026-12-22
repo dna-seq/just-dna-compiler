@@ -194,7 +194,7 @@ def _cross_validate_variants(variants: list[VariantRow]) -> tuple[list[str], lis
     return errors, warnings
 
 
-def _restamp_for_build(variants: list[VariantRow], genome_build: str) -> list[str]:
+def restamp_for_build(variants: list[VariantRow], genome_build: str) -> list[str]:
     """Re-derive `variant_key` against the module's declared build. Returns warnings.
 
     **The guard existed, was correct, and was never reached.** `derive_variant_key` takes a `build`

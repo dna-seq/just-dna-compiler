@@ -39,7 +39,7 @@ from pathlib import Path
 import httpx
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_format.gene_metrics import GeneMetricsRow
-from just_dna_format.keys import merge_key
+from just_dna_format.keys import RowKey, merge_key
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.sources import SourceRow
 from just_dna_format.spelling import gene_key
@@ -48,6 +48,7 @@ from just_dna_format.vocab import DOSAGE_SENSITIVITY_BY_CODE
 from just_dna_enricher.gene_metrics import _write_gene_metrics_csv, module_genes
 from just_dna_enricher.licensing import (
     CLINGEN_TERMS,
+    _on_commit,
     record_table_sources,
     require_sources_file,
     sidecar_path,
@@ -210,8 +211,13 @@ def _unchanged_since_newest(rows: list[GeneMetricsRow], candidate: GeneMetricsRo
     the answer is False and the caller writes a row, the side that loses nothing; so is a tie on the
     newest date whose rows disagree. Only the newest row is compared, never any row: ratings that went
     A, B and back to A are a curation change, and the third export gets its row."""
-    dated = [(_label_date(row.dataset), row) for row in rows]
-    if not dated or any(when is None for when, _ in dated):
+    dated = []
+    for row in rows:
+        when = _label_date(row.dataset)
+        if when is None:
+            return False
+        dated.append((when, row))
+    if not dated:
         return False
     newest = max(when for when, _ in dated)
     ratings = (candidate.haploinsufficiency, candidate.triplosensitivity)
@@ -299,7 +305,7 @@ def enrich_dosage_sensitivity(
             rows=[], covered=[], missing=[], dataset="", source_row=None, skipped_offline=True
         )
 
-    existing: dict[tuple, GeneMetricsRow] = {}
+    existing: dict[RowKey, GeneMetricsRow] = {}
     if output_path.exists():
         rows, errors, _ = load_csv_rows(output_path, GeneMetricsRow, "gene_metrics.csv")
         if errors:
@@ -401,20 +407,22 @@ def enrich_dosage_sensitivity(
                 # Labelled by the release every committed ClinGen row states (RM373); the table's gnomAD
                 # rows are another pass's and name another source.
                 (
-                    lambda: record_table_sources(
-                        {
-                            CLINGEN_SOURCE: [
-                                stated_release(row.dataset, DOSAGE_LANE)
-                                for row in out
-                                if row.source == CLINGEN_SOURCE
-                            ]
-                        },
-                        source_row.layer,
-                        spec_dir,
-                        error=ClinGenError,
-                        # A routine merge declares nothing, so it retires no licence row (RM383).
-                        answered_every_row=False,
-                        declared_use=declared_use,
+                    _on_commit(
+                        lambda: record_table_sources(
+                            {
+                                CLINGEN_SOURCE: [
+                                    stated_release(row.dataset, DOSAGE_LANE)
+                                    for row in out
+                                    if row.source == CLINGEN_SOURCE
+                                ]
+                            },
+                            source_row.layer,
+                            spec_dir,
+                            error=ClinGenError,
+                            # A routine merge declares nothing, so it retires no licence row (RM383).
+                            answered_every_row=False,
+                            declared_use=declared_use,
+                        )
                     )
                 )
                 if covered

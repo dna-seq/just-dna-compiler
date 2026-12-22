@@ -204,7 +204,7 @@ def _named_counts(counts: Counter[str]) -> str:
 
 
 def _rows_from_snapshot(
-    records: Sequence[dict],
+    records: Sequence[dict[str, str | None]],
     *,
     genes: Sequence[str],
     drugs: Sequence[str],
@@ -442,7 +442,7 @@ def draft_pharm_variants(
         license_texts={CLINPGX_TERMS.source: license_text} if license_text else None,
     )
     reports = [
-        append_rows(spec_dir, "pharm_variants.csv", rows, dry_run=dry_run, before_commit=commit_licence)
+        append_rows(spec_dir, "pharm_variants.csv", list(rows), dry_run=dry_run, before_commit=commit_licence)
     ]
     if not dry_run:
         # A pass that consults a source must WRITE its SourceRow: the compile gate and

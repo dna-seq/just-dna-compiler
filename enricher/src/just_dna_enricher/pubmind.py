@@ -23,6 +23,7 @@ this half only reads.
 import logging
 from collections import defaultdict
 from pathlib import Path
+from typing import TypedDict
 
 import duckdb
 from just_dna_format.snapshot import release_label
@@ -95,10 +96,21 @@ def _connect(reference: Path) -> duckdb.DuckDBPyConnection:
 _CHROM = lane_compare("pubmind", "pubmind", "chrom")
 
 
+class PubMindCall(TypedDict, total=False):
+    """A PubMind call with its raw significance, confidence and derivation."""
+
+    clin_sig: str
+    clin_sig_raw: str | None
+    pvid: str
+    pathogenicity_score: float | None
+    confidence: int | None
+    derivation: str
+
+
 def lookup_pubmind_calls(
     reference: Path,
     alleles: list[tuple[str, int, str, str]],
-) -> dict[tuple[str, int, str, str], list[dict]]:
+) -> dict[tuple[str, int, str, str], list[PubMindCall]]:
     """`(chrom, start, ref, alt) -> [{pvid, clin_sig, clin_sig_raw, confidence, ...}]`.
 
     Allele-exact, never by rsID, and the snapshot carries no rsID column to be tempted by: PubMind
@@ -134,7 +146,7 @@ def lookup_pubmind_calls(
         ).fetchall()
     finally:
         con.close()
-    result: dict[tuple[str, int, str, str], list[dict]] = defaultdict(list)
+    result: dict[tuple[str, int, str, str], list[PubMindCall]] = defaultdict(list)
     for chrom, start, ref, alt, pvid, clin_sig, raw, score, confidence, derivation in rows:
         result[(_CHROM.key(chrom), int(start), str(ref), str(alt))].append(
             {

@@ -49,6 +49,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from typing import TYPE_CHECKING, TypedDict
 
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.snapshot import SnapshotRelease, SnapshotWrite, begin_snapshot_write
@@ -60,7 +61,8 @@ from just_dna_enricher.net import EndpointRetired, stream_to_file
 try:  # the one guarded optional import (CLAUDE.md): polars is builder-only ([dev] extra)
     import polars as pl
 except ImportError:  # pragma: no cover - exercised only where the [dev] extra is absent
-    pl = None  # type: ignore[assignment]
+    if not TYPE_CHECKING:
+        pl = None
 
 logger = logging.getLogger(__name__)
 
@@ -241,7 +243,7 @@ def download_pubmind_table(dest: Path, url: str = DEFAULT_PUBMIND_URL) -> PubMin
     )
 
 
-def _schema() -> dict:
+def _schema() -> dict[str, type[pl.DataType]]:
     """Fixed column order + dtypes, so a rebuild is byte-identical (Principle 7).
 
     Join key first and annotation after, the split `clinvar_build._empty_schema` established —
@@ -265,7 +267,7 @@ def _schema() -> dict:
 def _open_table(table: Path) -> Iterator[dict[str, str]]:
     """Yield the table's rows as dicts, from a `.gz` or a plain text file."""
     opener = gzip.open if table.suffix == ".gz" else open
-    with opener(table, "rt", encoding="utf-8", newline="") as handle:  # type: ignore[operator]
+    with opener(table, "rt", encoding="utf-8", newline="") as handle:
         # `restval=""` so a truncated line yields empty cells rather than `None`: without it a short
         # row was silently *kept*, its blank `clin_sig` reading as "PubMind states no classification"
         # at a coordinate PubMind never spoke about, and counted by no drop reason at all.
@@ -315,6 +317,21 @@ def _confidence(raw: str | None) -> tuple[int | None, bool]:
     return int(value), False
 
 
+class _PubMindRecord(TypedDict):
+    """Fields read from a single PubMindRecord record."""
+
+    chrom: str
+    start: int
+    ref: str
+    alt: str
+    pvid: str | None
+    clin_sig: str
+    clin_sig_raw: str | None
+    pathogenicity_score: float | None
+    confidence: int | None
+    derivation: str
+
+
 def build_snapshot(
     table: Path,
     out_dir: Path,
@@ -350,7 +367,7 @@ def build_snapshot(
     dropped = dict.fromkeys(PUBMIND_DROP_REASONS, 0)
     input_rows = 0
     unparsable_score = unparsable_confidence = 0
-    records: list[dict] = []
+    records: list[_PubMindRecord] = []
 
     for row in _open_table(table):
         input_rows += 1
@@ -413,8 +430,8 @@ def build_snapshot(
     # enumerated two ref codons for one amino-acid change). Collapse only on the *whole* row: a pair
     # differing anywhere — a different verdict, a different score — is two claims and stays two rows,
     # because the dedup key decides which columns may become several rows (`@dedup-key-decides-rows`).
-    seen: set[tuple] = set()
-    unique: list[dict] = []
+    seen: set[tuple[object, ...]] = set()
+    unique: list[_PubMindRecord] = []
     for record in records:
         signature = tuple(record.values())
         if signature in seen:

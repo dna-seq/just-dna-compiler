@@ -23,14 +23,14 @@ import re
 from pathlib import Path
 
 import pytest
-from just_dna_compiler.compiler.tables import _TABLE_KINDS
+from just_dna_compiler.compiler.tables import TABLE_KINDS
 from just_dna_format.pgx import HLA_ALLELE_PATTERN, AlleleFunctionRow, validate_haplotype_name
 from pydantic import BaseModel, ValidationError
 
 _EXAMPLES = Path(__file__).resolve().parents[2] / "reference_examples"
 
 
-@pytest.mark.parametrize("model", [model for _, _, model in _TABLE_KINDS])
+@pytest.mark.parametrize("model", [model for _, _, model in TABLE_KINDS])
 def test_haplotype_name_columns_match_the_model_validators(model: type[BaseModel]) -> None:
     validated = {
         field

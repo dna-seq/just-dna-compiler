@@ -35,13 +35,16 @@ one tier that has the sequence to do it with.
 import logging
 import threading
 from collections import OrderedDict
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from inspect import getattr_static
+from typing import NotRequired, Protocol, TypedDict, runtime_checkable
 from urllib.parse import unquote, urlsplit
 
-from ga4gh.vrs.dataproxy import create_dataproxy
-from just_dna_format.alleles import IUPAC_AMBIGUITY_CODES, trim_allele
+# ga4gh.vrs ships neither inline types nor stubs.
+from ga4gh.vrs.dataproxy import create_dataproxy  # type: ignore[import-untyped]
+from just_dna_format.alleles import IUPAC_AMBIGUITY_CODES
+from just_dna_format.alleles import trim_allele as trim_allele
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.vrs import (
     VRS_ID_PATTERN,
@@ -59,6 +62,7 @@ from just_dna_enricher.fasta import (
     FastaConfigurationError,
     FastaContigIdentity,
     FastaReference,
+    SequenceMetadata,
     _interval_problem,
 )
 
@@ -109,6 +113,24 @@ def _read_exact_window(
     return _complete_bases(chrom, first - 1, last, read_window(chrom, first, last))
 
 
+class SequenceReference(Protocol):
+    """The metadata and interval reads shared by local FASTA and the VRS proxy."""
+
+    def get_metadata(self, identifier: str) -> SequenceMetadata:
+        """Read the length of the named reference."""
+        ...
+
+    def get_sequence(self, identifier: str, start: int | None = None, end: int | None = None) -> str:
+        """Read the requested zero-based, half-open sequence interval."""
+        ...
+
+
+@runtime_checkable
+class _LocalReference(Protocol):
+    def current(self) -> bool: ...
+    def contig_identity(self, chroms: Iterable[str] | None = None) -> dict[str, FastaContigIdentity]: ...
+
+
 class _OnlineFastaReference(FastaReference):
     """Online, a local FASTA with the default seqrepo behind it for the contigs it does not bind (RM504).
 
@@ -131,7 +153,7 @@ class _OnlineFastaReference(FastaReference):
             return None
         return self.contig_identity((chrom,))[chrom].identity_problem()
 
-    def get_metadata(self, identifier: str) -> dict:
+    def get_metadata(self, identifier: str) -> SequenceMetadata:
         problem = self.unbound(identifier)
         if problem is None:
             return super().get_metadata(identifier)
@@ -187,11 +209,13 @@ class SequenceProxy:
 
     uri: str = DEFAULT_SEQREPO_URI
     offline: bool = False
-    _proxy: object = None
+    _proxy: SequenceReference | None = None
     _cache: OrderedDict[tuple[str, int, int], str] = field(default_factory=OrderedDict)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
 
-    _build: Once[object] = field(default_factory=Once, init=False, repr=False, compare=False)
+    _build: Once[SequenceReference | None] = field(
+        default_factory=Once, init=False, repr=False, compare=False
+    )
     #: The default seqrepo an online local FASTA reads unbound contigs from (RM504), made at first need.
     _remote: "SequenceProxy | None" = field(default=None, init=False, repr=False, compare=False)
 
@@ -209,9 +233,12 @@ class SequenceProxy:
         """Check selected local FASTA primaries (all by default). Other sources cannot answer."""
         if not self.local_fasta:
             return None
-        return self.proxy().contig_identity(chroms)
+        local = self.proxy()
+        if not isinstance(local, _LocalReference):
+            raise TypeError(f"{type(local).__name__} lacks current or contig_identity")
+        return local.contig_identity(chroms)
 
-    def reference_for_read(self) -> object | None:
+    def reference_for_read(self) -> SequenceReference | None:
         """Open or recheck the reference, preserving an I/O failure's original type for the reader."""
         try:
             return self.proxy()
@@ -260,6 +287,8 @@ class SequenceProxy:
             reference = self.reference_for_read()
             if isinstance(reference, _OnlineFastaReference) and (problem := reference.unbound(accession)):
                 return f"{problem}, and seqrepo, read for it online, gave no bases"
+            if reference is None:
+                raise TypeError("Expected a local reference for metadata")
             length = reference.get_metadata(accession)["length"]
         except OSError as exc:
             return self.local_io_problem(exc)
@@ -271,7 +300,7 @@ class SequenceProxy:
                 return problem
         return f"local FASTA: could not read the requested interval on {chrom}"
 
-    def proxy(self) -> object | None:
+    def proxy(self) -> SequenceReference | None:
         """The underlying `ga4gh.vrs` data proxy, or `None` when offline or unreachable.
 
         `None` is a normal outcome, not an error: an offline run legitimately has no sequence access,
@@ -283,11 +312,17 @@ class SequenceProxy:
             return None
         with self._lock:
             proxy, cell = self._proxy, self._build
-        if proxy is not None and (not self.local_fasta or proxy.current()):
-            return proxy
+        if proxy is not None:
+            if not self.local_fasta:
+                return proxy
+            if not isinstance(proxy, _LocalReference):
+                raise TypeError(f"{type(proxy).__name__} lacks current or contig_identity")
+            if proxy.current():
+                return proxy
         return cell.result(self._build_reference)
 
-    def _build_reference(self) -> object | None:
+    def _build_reference(self) -> SequenceReference | None:
+        built: SequenceReference | None
         if self.local_fasta:
             built = (
                 FastaReference(self.uri)
@@ -331,7 +366,9 @@ class SequenceProxy:
             logger.warning("%s", reason)
             return None, reason
 
-    def _subsequence(self, accession: str, start: int, end: int, local: FastaReference | None) -> str | None:
+    def _subsequence(
+        self, accession: str, start: int, end: int, local: SequenceReference | None
+    ) -> str | None:
         key = (accession, start, end)
         with self._lock:
             if key in self._cache:
@@ -349,6 +386,8 @@ class SequenceProxy:
             )
             answers = SourceAnswers(AnswerRun.current(), self.uri.rstrip("/"), release)
             bases = answers.read([interval]).get(interval)
+        if bases is not None and not isinstance(bases, str):
+            raise TypeError(f"Expected stored sequence text, found {type(bases).__name__}")
         from_store = bases is not None
         if not from_store:
             proxy = local if local is not None else self.proxy()
@@ -418,7 +457,7 @@ class _RunSequences(SequenceProxy):
     def __repr__(self) -> str:
         return f"_RunSequences({self._viewed!r})"
 
-    def proxy(self):
+    def proxy(self) -> SequenceReference | None:
         if self._no_data_proxy:
             return None
         built = self._viewed.proxy()
@@ -557,7 +596,16 @@ def left_normalize(
     return _left_align(chrom, pos, ref, alt, read_window)
 
 
-def per_alt_loci(alleles: Iterable[tuple[str, int, str, str]]) -> list[dict[str, object]]:
+class ResolvedLocus(TypedDict):
+    """One mapping returned by a resolver, with nullable cells in resumed answers."""
+
+    chrom: str | None
+    start: int | None
+    ref: NotRequired[str | None]
+    alts: NotRequired[str | None]
+
+
+def per_alt_loci(alleles: Iterable[tuple[str, int, str, str]]) -> list[ResolvedLocus]:
     """Alleles `(chrom, start, ref, alt)` → loci, each ALT in its own spelling (`trim_allele`) (RM381).
 
     The one way a reader turns a source's rows into the locus dicts the chain passes on. ALTs whose
@@ -667,13 +715,13 @@ class NormalizedLocus:
     * `piece_of` — for each ALT of the source locus, in its order, the index into `loci` it landed in.
     """
 
-    loci: list[dict[str, object]]
+    loci: list[ResolvedLocus]
     aligned: bool | None
     piece_of: tuple[int, ...]
 
 
 def normalize_locus(
-    locus: Mapping[str, object],
+    locus: ResolvedLocus,
     read_window: Callable[[str, int, int], str | None] | None,
 ) -> NormalizedLocus:
     """Left-normalize a locus the enricher fills (RM270).
@@ -690,20 +738,21 @@ def normalize_locus(
     """
     chrom, start, ref = locus.get("chrom"), locus.get("start"), locus.get("ref")
     members = [a.strip() for a in str(locus.get("alts") or "").split(",")]
-    unchanged = NormalizedLocus([dict(locus)], None, tuple(0 for _ in members))
+    unchanged = NormalizedLocus([{**locus}], None, tuple(0 for _ in members))
     if chrom is None or start is None or not ref or not all(members):
         return unchanged
-    normalized = [left_normalize(str(chrom), int(start), str(ref), alt, read_window) for alt in members]  # type: ignore[arg-type]
-    if any(n is None for n in normalized):
-        return unchanged
+    normalized = [left_normalize(str(chrom), int(start), str(ref), alt, read_window) for alt in members]
     groups: dict[tuple[int, str], list[str]] = {}
     piece_of: list[int] = []
-    for _chrom, pos, nref, nalt in normalized:  # type: ignore[misc]
+    for piece in normalized:
+        if piece is None:
+            return unchanged
+        _chrom, pos, nref, nalt = piece
         if (pos, nref) not in groups:
             groups[(pos, nref)] = []
         groups[(pos, nref)].append(nalt)
         piece_of.append(list(groups).index((pos, nref)))
-    loci = [
+    loci: list[ResolvedLocus] = [
         {**locus, "start": pos, "ref": nref, "alts": ",".join(alts)} for (pos, nref), alts in groups.items()
     ]
     return NormalizedLocus(loci, True, tuple(piece_of))
@@ -991,7 +1040,7 @@ def verify_reference_alleles(
             "Reference-allele check skipped: no refget table for build(s) %s.",
             ", ".join(sorted(builds)),
         )
-        reasons = (
+        unsupported_reasons = (
             {sequences.local_read_problem(row.chrom, row.genome_build) for row in rows if row.chrom}
             if sequences.local_fasta
             else set()
@@ -1001,7 +1050,7 @@ def verify_reference_alleles(
             0,
             "unsupported",
             source=sequences.source,
-            unread_reasons=tuple(sorted(reasons)),
+            unread_reasons=tuple(sorted(unsupported_reasons)),
             missing_ref_keys=missing,
         )
     if missing and not any(row.chrom is not None and row.start is not None and row.ref for row in rows):

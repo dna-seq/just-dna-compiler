@@ -45,6 +45,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from email.utils import parsedate_to_datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import httpx
 from just_dna_format.layout import atomic_write_text
@@ -57,7 +58,8 @@ from just_dna_enricher.net import EndpointRetired, stream_to_file
 try:  # polars is a `[dev]` dependency — the runtime pass reads parquet, only the builder writes it
     import polars as pl
 except ImportError:  # pragma: no cover - exercised only where the [dev] extra is absent
-    pl = None  # type: ignore[assignment]
+    if not TYPE_CHECKING:
+        pl = None
 
 logger = logging.getLogger(__name__)
 
@@ -214,7 +216,7 @@ class ClinPgxBuildResult:
     staleness: str | None = None
 
 
-def _schema() -> dict:
+def _schema() -> dict[str, type[pl.DataType]]:
     """Fixed column order + dtypes, so a rebuild is byte-identical (Principle 7)."""
     return {
         "annotation_id": pl.Utf8,
@@ -377,7 +379,7 @@ def build_snapshot(
         alleles = _tsv_rows(archive, _member(archive, vintage.alleles))
 
     by_id = {row[vintage.id_column]: row for row in summaries}
-    records: list[dict] = []
+    records: list[dict[str, str | None]] = []
     for allele in alleles:
         summary = by_id.get(allele[vintage.id_column])
         if summary is None:
@@ -415,7 +417,7 @@ def build_snapshot(
     if license_text is not None:
         # Kept beside the data so a holder of the snapshot can read the terms without the archive.
         atomic_write_text((out_dir / SNAPSHOT_LICENSE_FILENAME), license_text)
-    genes = sorted({r["gene"] for r in records if r["gene"]})
+    genes = sorted({gene for r in records if (gene := r["gene"])})
     digest = source_sha256 or _sha256_file(zip_path)
     release = SnapshotRelease(
         source_url=source_url,

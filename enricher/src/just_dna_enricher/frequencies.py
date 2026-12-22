@@ -26,7 +26,7 @@ from pathlib import Path
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_format.base import derive_variant_key
 from just_dna_format.frequency import FrequencyRow
-from just_dna_format.keys import merge_key
+from just_dna_format.keys import RowKey, merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.resolution import ResolutionRow
@@ -37,11 +37,13 @@ from just_dna_enricher.enrich.subjects import module_resolution_rows
 from just_dna_enricher.gnomad import (
     FREQUENCY_DATASET_LABEL,
     FREQUENCY_GENOME_BUILD,
+    FrequencyAnswer,
     GnomadClient,
     GnomadError,
     covers_locus,
 )
 from just_dna_enricher.licensing import (
+    _on_commit,
     overlaid_input_rows,
     record_table_sources,
     require_sources_file,
@@ -242,7 +244,7 @@ def _enrich_frequencies(
     except EnrichmentError as exc:
         raise FrequencyEnrichmentError(str(exc)) from exc
 
-    existing: dict[tuple, FrequencyRow] = {}
+    existing: dict[RowKey, FrequencyRow] = {}
     if frequencies_path.exists():
         rows, errors, _ = load_csv_rows(frequencies_path, FrequencyRow, "frequencies.csv")
         if errors:
@@ -308,10 +310,12 @@ def _enrich_frequencies(
     # asking is how the false `not_found` got written in the first place.
     to_fetch = [a for a in wanted if covers_locus(a[1], a[2]) is not False]
     uncovered = [a for a in wanted if covers_locus(a[1], a[2]) is False]
-    fetched: dict[str, dict] = {}
+    fetched: dict[str, FrequencyAnswer] = {}
     unanswered_ids: set[str] = set()
     if to_fetch:
-        assert client is not None  # the online roster and the fetch share one pacing gate
+        # The online roster and the fetch share one pacing gate.
+        if client is None:
+            raise ValueError("The online frequency roster requires a client")
         try:
             fetched = client.fetch_frequencies(
                 [_variant_id(chrom, start, ref, alt) for _, chrom, start, ref, alt in to_fetch]
@@ -323,7 +327,7 @@ def _enrich_frequencies(
         }
 
     fetched_at = now_utc_iso()
-    out: list[FrequencyRow] = list(existing.values())
+    out = list(existing.values())
     covered: list[str] = []
     missing: list[str] = []
     unanswered: list[str] = []
@@ -456,13 +460,15 @@ def _enrich_frequencies(
             frequencies_path,
             # Each source's licence row labelled by the release every committed row it answered
             # states, or withheld when they differ (RM373, `licensing.record_table_sources`).
-            before_commit=lambda: record_table_sources(
-                table_datasets(out, release=lambda row: row.dataset),
-                "frequency",
-                spec_dir,
-                error=FrequencyEnrichmentError,
-                # A routine merge declares nothing, so it retires no licence row (RM383).
-                answered_every_row=False,
+            before_commit=_on_commit(
+                lambda: record_table_sources(
+                    table_datasets(out, release=lambda row: row.dataset),
+                    "frequency",
+                    spec_dir,
+                    error=FrequencyEnrichmentError,
+                    # A routine merge declares nothing, so it retires no licence row (RM383).
+                    answered_every_row=False,
+                )
             ),
         )
     return result
@@ -477,7 +483,7 @@ def _report_frequency_differences(differences: list[str]) -> None:
         )
 
 
-def _sort_key(row: FrequencyRow) -> tuple:
+def _sort_key(row: FrequencyRow) -> tuple[str, str, tuple[int, str]]:
     """Deterministic emission order: by allele, then by the canonical ancestry-group order."""
     return (row.variant_key, row.alt or "", population_sort_key(row.population))
 

@@ -38,12 +38,15 @@ write a skip against it would make one registry's availability speak for another
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import ModuleType
+from typing import TYPE_CHECKING, Protocol
 
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_compiler.resolution import usable_loci
 from just_dna_format.alleles import split_genotype
 from just_dna_format.keys import key_allele, key_variant
 from just_dna_format.layout import SidecarCollision, resolve_sidecar
+from just_dna_format.manifest import VerificationRecord
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.snapshot import release_label
 from just_dna_format.spec import VariantRow
@@ -79,6 +82,7 @@ try:
         AtlasRefMismatch,
         AtlasRefused,
         AtlasUnavailable,
+        VariantScore,
     )
 
     ATLAS_CLIENT_AVAILABLE = True
@@ -93,7 +97,8 @@ except ATLAS_IMPORT_FAILURES:  # pragma: no cover - exercised where the [atlas] 
     class _NeverRaised(Exception):
         """Stands in for an Atlas error type when no client can exist to raise one."""
 
-    AtlasError = AtlasNotScored = AtlasRefMismatch = AtlasRefused = AtlasUnavailable = _NeverRaised
+    if not TYPE_CHECKING:
+        AtlasError = AtlasNotScored = AtlasRefMismatch = AtlasRefused = AtlasUnavailable = _NeverRaised
     ATLAS_CLIENT_AVAILABLE = False
 
 logger = logging.getLogger(__name__)
@@ -254,7 +259,8 @@ def _score_targets(spec_dir: Path, variants: list[VariantRow]) -> list[tuple[str
             targets.append((label, row))
             continue
         # VariantRow requires an rsID or chrom+start and freezes a key for either identity.
-        assert row.variant_key is not None
+        if row.variant_key is None:
+            raise ValueError("Missing frozen variant key")
         if placements is None:
             placements = _placements(spec_dir)
         injected, by_key = placements
@@ -270,7 +276,9 @@ def _score_targets(spec_dir: Path, variants: list[VariantRow]) -> list[tuple[str
         called = {key_allele("alts", allele) for allele in split_genotype(row.genotype)}
         placed: dict[str, VariantRow] = {}
         for locus in loci:
-            assert locus.ref and locus.alts
+            # The placement reader selects loci that have both alleles.
+            if not locus.ref or not locus.alts:
+                raise ValueError("An Atlas placement needs reference and alternate alleles")
             for raw in locus.alts.split(","):
                 alt = key_allele("alts", raw)
                 if alt in called:
@@ -325,7 +333,7 @@ def artifact_contig(chrom: str) -> str:
     return value if value.lower().startswith("chr") else f"chr{value}"
 
 
-def _polars():
+def _polars() -> ModuleType:
     try:
         import polars as pl
     except ImportError as exc:  # pragma: no cover - the [dev] extra declares it
@@ -438,7 +446,17 @@ def read_local_scores(reference: Path, variants: list[VariantRow]) -> dict[str, 
     }
 
 
-def _refine(client, variant: VariantRow, label: str, result: VariantImpactResult) -> None:
+class ImpactClient(Protocol):
+    """The single-variant RPC used for refining ambiguous snapshot scores."""
+
+    def score_variant(
+        self, chrom: str, position: int, ref: str, alt: str, *, scorers: tuple[str, ...]
+    ) -> tuple["VariantScore", ...]:
+        """Return the requested scores for a placed variant."""
+        ...
+
+
+def _refine(client: ImpactClient, variant: VariantRow, label: str, result: VariantImpactResult) -> None:
     """Ask the Atlas about one variant, and translate each arm into the state it really is.
 
     Four arms, four outcomes, pairwise distinct (`@answered-is-not-absent`): a refined answer, a
@@ -446,6 +464,8 @@ def _refine(client, variant: VariantRow, label: str, result: VariantImpactResult
     could-not-ask for a service that did not answer. None of them writes a number.
     """
     alt = (variant.alts or "").split(",")[0] if variant.alts else ""
+    if variant.chrom is None or variant.start is None or variant.ref is None:
+        raise ValueError("Atlas refinement needs a placed variant with a reference allele")
     try:
         blocks = client.score_variant(
             variant.chrom, int(variant.start), variant.ref, alt, scorers=(AVI_SCORER,)
@@ -503,7 +523,7 @@ def check_variant_impact(
     spec_dir: Path,
     *,
     reference: Path | None = None,
-    client=None,
+    client: ImpactClient | None = None,
     threshold: float | None = None,
     mode: str = "best_effort",
     offline: bool = False,
@@ -702,7 +722,9 @@ def _dataset_of(reference: Path) -> str | None:
     return release_label(reference)
 
 
-def _attest(result: VariantImpactResult, spec_dir: Path, *, write: bool, record) -> VariantImpactResult:
+def _attest(
+    result: VariantImpactResult, spec_dir: Path, *, write: bool, record: VerificationRecord
+) -> VariantImpactResult:
     """Record what this pass checked, merging into whatever another command already wrote."""
     if write:
         record_verification([record], spec_dir, error=VariantImpactError)

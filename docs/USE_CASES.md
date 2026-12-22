@@ -590,7 +590,7 @@ consumer-side one is recorded so it is not mistaken for a format task.
 
 | # | Item | Kind | Unblocks | Priority |
 |---|---|---|---|---|
-| RM1 | ✅ **shipped** — compiler materializes all 0.4 tables → parquet with lossless round-trip (generic `_build_table`/`_write_table_csv` over `_TABLE_KINDS`) | format (compiler) | 3a, 3c, harness on binned loci | done |
+| RM1 | ✅ **shipped** — compiler materializes all 0.4 tables → parquet with lossless round-trip (generic `_build_table`/`_write_table_csv` over `TABLE_KINDS`) | format (compiler) | 3a, 3c, harness on binned loci | done |
 | RM2 | ✅ **shipped** — composed modules: `variants.csv` optional, a module carries only the kinds it uses (no empty `variants.csv`); `studies.csv` required iff variants present | format (compiler) | SNP+PRS, personal panels | done |
 | RM3 | ✅ **shipped in 0.4 sample** — `PharmVariantRow` (`pharm_variants.csv`) + `drug`/`response`/`evidence_level` on `DiplotypeRow` | format (schema) | 2b | done |
 | RM20 | ✅ **shipped in 0.5** — **PharmGKB annotations are per-genotype and per-category**: `genotype`, `phenotype_category` (closed vocab) and `annotation_id` on `PharmVariantRow`; duplicate key `(variant_key, drug, genotype, phenotype_category, annotation_id)`. Corrects RM3, which was validated against a sample rather than the corpus. | format (schema + compiler) | 2b, the real ClinPGx corpus | done |

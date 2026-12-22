@@ -50,6 +50,7 @@ from just_dna_enricher.enrich.subjects import module_resolution_rows
 from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     CLINVAR_TERMS,
+    _on_commit,
     overlaid_input_rows,
     record_table_sources,
     require_sources_file,
@@ -393,7 +394,7 @@ def enrich_clinical_assertions(
     # `hints.key_fields("clinical_assertions.csv")` then cannot disagree (S51). The two `seen.add`
     # calls below build the same shape for a row that does not exist yet.
     seen = {merge_key(row) for row in existing_rows}
-    out: list[ClinicalAssertionRow] = list(existing_rows)
+    out = list(existing_rows)
     covered: list[str] = []
     missing: list[str] = []
     #: Alleles whose recorded absence this run has answered — see the withdrawal below.
@@ -504,13 +505,15 @@ def enrich_clinical_assertions(
             assertions_path,
             # Each source's licence row labelled by the release every committed row it answered
             # states, or withheld when they differ (RM373, `licensing.record_table_sources`).
-            before_commit=lambda: record_table_sources(
-                table_datasets(out, release=_row_release),
-                "clinical_assertion",
-                spec_dir,
-                error=ClinicalAssertionError,
-                # A routine merge declares nothing, so it retires no licence row (RM383).
-                answered_every_row=False,
+            before_commit=_on_commit(
+                lambda: record_table_sources(
+                    table_datasets(out, release=_row_release),
+                    "clinical_assertion",
+                    spec_dir,
+                    error=ClinicalAssertionError,
+                    # A routine merge declares nothing, so it retires no licence row (RM383).
+                    answered_every_row=False,
+                )
             ),
         )
     return result
@@ -529,7 +532,7 @@ def _text(value: object) -> str | None:
     return text or None
 
 
-def _sort_key(row: ClinicalAssertionRow) -> tuple:
+def _sort_key(row: ClinicalAssertionRow) -> tuple[str, int, str, str, str, str]:
     """Deterministic emission order (Principle 7): by locus, then allele, then archive record."""
     return (
         row.chrom or "",

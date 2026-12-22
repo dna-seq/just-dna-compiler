@@ -551,6 +551,37 @@ core was ported, not depended on, dropping `fastmcp`/`eliot`). In the workspace:
 | `caches` | The cache registry (`CACHE_LANES`) and the rebuild adapters behind `cache rebuild` — one entry per lane carrying its three stages and, for each stage it lacks, the reason as a field. Walked by a test against the `*_build` modules on disk (RM176) | — |
 | `cli` | A package since RM260 — `__init__` assembles the app and re-exports every name `cli.py` carried, one `*_commands` submodule per command group. Typer app: the runtime commands (`enrich`, `frequencies`, `gene-metrics`, `gene-validity`, `assertions`, `enrich-and-compile`), the authoring ones (`hint`, `draft-*`, the `check-*` family), `upload`, `cache status`/`pull`/`verify`/`rebuild`/`prune`, `vrs mint`, and **one builder group per `CACHE_LANES` lane carrying a `build_command`** — a `publish` exists exactly where the lane names a `publish_repo`, and `pubmind publish` is the one that exists in order to refuse with its reason. The per-command flag tables are `--help` and the dated listing in [audit/](audit/README.md); a hand-kept copy here would be the second thing to update | `typer` |
 
+### Types at the reader and client boundaries (0.13)
+
+A typed dictionary below describes the keys of the ordinary dictionary the caller already receives.
+An optional key may be absent. A key present with a null value carries `None`.
+
+- **Placement and sequence.** `ResolvedLocus` carries the chromosome and start, with optional reference
+  and alternate alleles. `OverlapFeature` describes the fields read from an Ensembl GRCh37 overlap.
+  `OverlapCandidate` preserves the rsID, interval and ordered alleles of a match. A `SequenceReference` supplies `SequenceReference.get_metadata` for the length in `SequenceMetadata` and
+  `SequenceReference.get_sequence` for a zero-based, half-open interval.
+- **Lookups.** `AdvisoryRow` gives the suggested value, source and disposition of one alteration.
+  `SnapshotRow` maps projected column names to scalar cells. `ClinicalCall` carries a
+  ClinVar significance and its review evidence. `PubMindCall` carries the prediction and its derivation.
+  A gnomAD `FrequencyAnswer` includes the variant identifiers and a list of `PopulationCounts`.
+  `PopulationHint` adds the queried allele, identifiers and frequency. `OpenTargetsSummary` gives
+  the per-table and posterior counts, coverage and any skipped or partial results.
+- **Citations and pharmacogenomics.** `CitationIdentity` gives the rsID or coordinate cells inherited
+  by a CIViC citation. `EuropePmcRecord` holds article identifiers, text and access information.
+  `CpicRecord` describes a live table projection, including a `CpicLocation` for a sequence placement.
+  A `PharmVarRecord` describes an allele and its `PharmVarChange` entries.
+- **Injected clients.** An `ImpactClient` answers `ImpactClient.score_variant` for a single placed
+  variant. An `ExpressionClient` can supply a collected interval or stream pages. The pass prefers
+  pages when both methods are available.
+- **Cache lanes.** `CacheResolver` looks for an existing snapshot. `CacheDirectory` computes the
+  default path even when it is empty. A `HostProvisioner` can take a pin and local source. A
+  `HubProvisioner` can take a `HubComparison`, whose `HubComparison.release_label` reads a lane's
+  label and whose `HubComparison.note` explains the outcome when there is one to report.
+- **Draft provenance.** A `DraftBaseline` describes the projection before the append.
+  `DraftBaseline.records` holds recorded rows and `DraftBaseline.digests` counts occurrences.
+  `DraftBaseline.established` says whether the provider had a baseline and `DraftBaseline.dataset`
+  identifies the previous release when known.
+
 ## Rate limits (public APIs)
 
 Every live client that can fire more than a handful of requests goes through `net.PacingGate`
@@ -6431,7 +6462,7 @@ confused with "the two ceilings disagree", and a test asserts the number reaches
 
 ### How the comparison is put
 
-The authored rows are partitioned by `binning._bin_groups` — `_KEY_FIELDS + (trait_efo_id,)`, with
+The authored rows are partitioned by `binning.bin_groups` — `_KEY_FIELDS + (trait_efo_id,)`, with
 `unresolved` sentinels dropped — because that is the partition the overlap rule is enforced over, and
 grouping any other way would answer this question against a partition nothing else uses.
 
@@ -7305,7 +7336,7 @@ still advisory — a live answer is not a licence to fill a redundancy-bearing c
 
 ### Generation is not automatic
 
-The PGx tables are *authored* `_TABLE_KINDS`, not fact sidecars: they carry `AuthoredModel` semantics,
+The PGx tables are *authored* `TABLE_KINDS`, not fact sidecars: they carry `AuthoredModel` semantics,
 the reserved-namespace guard and raw-byte input hashing. A network pass writing them would blur the
 authored/derived line the 0.5 rework drew, and hand the human author a file they never wrote but are
 accountable for. So the automatic pass only ever **reads**, and scaffolding is an explicit,
@@ -7970,7 +8001,7 @@ it is a trap rather than a chore: **an empty cell becomes `None` with the key ke
 not-`Optional` field like `MeasureBinRow.measure_kind` fails on type rather than taking its default),
 and **`genome_build` is told to each row**, so a loader that omits it mints GRCh38 identities for a
 GRCh37 module. `compiler.load_spec_variants(spec_dir)` does the load, the injection and the
-`_restamp_for_build` in one call, and both checks accept `spec_dir=` alongside the existing `variants=`.
+`restamp_for_build` in one call, and both checks accept `spec_dir=` alongside the existing `variants=`.
 Exactly one, never both — two answers in mind, and silently preferring one is a guess.
 
 Since 0.5.4 the two forms are no longer equivalent for `check_identifiers`, and the report says which

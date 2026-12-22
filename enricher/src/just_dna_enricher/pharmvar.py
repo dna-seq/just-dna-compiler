@@ -32,7 +32,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TypedDict
 
 import duckdb
 import httpx
@@ -53,6 +53,7 @@ from just_dna_enricher.net import (
     raise_if_retired,
     retry_if_transient,
 )
+from just_dna_enricher.parquet_reads import _optional_position, _required_text, _text_cell
 
 logger = logging.getLogger(__name__)
 
@@ -144,7 +145,29 @@ class PharmVarAllele:
     variants: list[PharmVarVariant] = field(default_factory=list)
 
 
-def parse_genomic_variant(payload: dict[str, Any], *, build: str = PHARMVAR_GENOME_BUILD) -> PharmVarVariant:
+class PharmVarChange(TypedDict, total=False):
+    """One build-specific change in the PharmVar allele response."""
+
+    rsId: str | None
+    hgvs: str
+    position: str | int
+    referenceCollections: list[str]
+
+
+class PharmVarRecord(TypedDict, total=False):
+    """An allele response with the genomic changes published by PharmVar."""
+
+    geneSymbol: str | None
+    alleleName: str | None
+    function: str | None
+    evidenceLevel: str | None
+    alleleType: str | None
+    activityScore: float | str | None
+    variants: list[PharmVarChange]
+    alleles: list["PharmVarRecord"]
+
+
+def parse_genomic_variant(payload: PharmVarChange, *, build: str = PHARMVAR_GENOME_BUILD) -> PharmVarVariant:
     """One `variants[]` entry → a coordinate, when it names one **on `build`**.
 
     A variant appears several times per allele, once per reference sequence. Only the `NC_` genomic
@@ -171,7 +194,7 @@ def parse_genomic_variant(payload: dict[str, Any], *, build: str = PHARMVAR_GENO
 
 
 def _merge_variants(
-    entries: list[dict[str, Any]], *, build: str = PHARMVAR_GENOME_BUILD
+    entries: list[PharmVarChange], *, build: str = PHARMVAR_GENOME_BUILD
 ) -> list[PharmVarVariant]:
     """Collapse an allele's per-reference-sequence rows to one entry per variant.
 
@@ -197,7 +220,7 @@ def _merge_variants(
     return list(merged.values())
 
 
-def parse_allele(payload: dict[str, Any], *, build: str = PHARMVAR_GENOME_BUILD) -> PharmVarAllele:
+def parse_allele(payload: PharmVarRecord, *, build: str = PHARMVAR_GENOME_BUILD) -> PharmVarAllele:
     """One `/alleles` entry → a `PharmVarAllele`.
 
     `activityScore` is absent for most alleles and non-numeric for some ("n/a"), so it is parsed
@@ -205,7 +228,7 @@ def parse_allele(payload: dict[str, Any], *, build: str = PHARMVAR_GENOME_BUILD)
     """
     raw_score = payload.get("activityScore")
     try:
-        activity = float(raw_score) if raw_score not in (None, "", "n/a") else None
+        activity = float(raw_score) if raw_score is not None and raw_score not in ("", "n/a") else None
     except (TypeError, ValueError):
         activity = None
     return PharmVarAllele(
@@ -262,7 +285,9 @@ class PharmVarClient:
         wait=_jittered_backoff(base=1, cap=10),
         reraise=True,
     )
-    def _request(self, path: str, params: dict[str, str] | None = None) -> Any:
+    def _request(
+        self, path: str, params: dict[str, str] | None = None
+    ) -> PharmVarRecord | list[PharmVarRecord]:
         # Pace before retry, as in gnomad.py: retrying spends the same budget that caused the throttle.
         self._gate.wait()
         response = self._client.get(
@@ -279,9 +304,10 @@ class PharmVarClient:
                 f"verified key and that it is sent as the {API_KEY_HEADER!r} header."
             )
         response.raise_for_status()
-        return response.json()
+        payload: PharmVarRecord | list[PharmVarRecord] = response.json()
+        return payload
 
-    def _get(self, path: str, params: dict[str, str] | None = None) -> Any:
+    def _get(self, path: str, params: dict[str, str] | None = None) -> PharmVarRecord | list[PharmVarRecord]:
         """`PharmVarError` for every way this client can fail — the CPIC repair, symmetrically.
 
         R2-13 named only `CpicClient`, and the hole is identical here: `raise_for_status()` was
@@ -342,6 +368,12 @@ class PharmVarClient:
         return out
 
 
+def _activity(value: object) -> float | None:
+    if value is not None and not isinstance(value, (int, float)):
+        raise TypeError(f"Expected a numeric activity, found {type(value).__name__}")
+    return value
+
+
 class PharmVarSnapshotClient:
     """`alleles_for_gene` answered from an **operator-built** snapshot (RM38).
 
@@ -384,7 +416,7 @@ class PharmVarSnapshotClient:
     def close(self) -> None:
         """No-op, so a caller can `close()` this and a live client identically."""
 
-    def _query(self, sql: str, params: list[Any]) -> list[dict]:
+    def _query(self, sql: str, params: list[object]) -> list[dict[str, object]]:
         con = duckdb.connect(":memory:")
         try:
             cursor = con.execute(sql, params)
@@ -422,20 +454,24 @@ class PharmVarSnapshotClient:
         )
         by_allele: dict[str, list[PharmVarVariant]] = {}
         for v in variants:
-            by_allele.setdefault(v["allele"], []).append(
+            by_allele.setdefault(_required_text(v["allele"]), []).append(
                 PharmVarVariant(
-                    rsid=v["rsid"], chrom=v["chrom"], start=v["start"], ref=v["ref"], alt=v["alt"]
+                    rsid=_text_cell(v["rsid"]),
+                    chrom=_text_cell(v["chrom"]),
+                    start=_optional_position(v["start"]),
+                    ref=_text_cell(v["ref"]),
+                    alt=_text_cell(v["alt"]),
                 )
             )
         return [
             PharmVarAllele(
-                gene=r["gene"],
-                allele=r["allele"],
-                function=r["function"],
-                activity_value=r["activity_value"],
-                evidence_level=r["evidence_level"],
+                gene=_required_text(r["gene"]),
+                allele=_required_text(r["allele"]),
+                function=_text_cell(r["function"]),
+                activity_value=_activity(r["activity_value"]),
+                evidence_level=_text_cell(r["evidence_level"]),
                 is_core=True,
-                variants=by_allele.get(r["allele"], []),
+                variants=by_allele.get(_required_text(r["allele"]), []),
             )
             for r in rows
         ]

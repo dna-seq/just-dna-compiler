@@ -6,6 +6,34 @@ from contextlib import contextmanager
 
 import duckdb
 
+#: Scalar columns returned by the snapshot readers, keyed by the query projection.
+#: A boolean is also a valid integer in Python. A missing cell stays None.
+type SnapshotRow = dict[str, str | int | float | None]
+
+
+def _text_cell(value: object) -> str | None:
+    if value is not None and not isinstance(value, str):
+        raise TypeError(f"Expected a text cell, found {type(value).__name__}")
+    return value
+
+
+def _required_text(value: object) -> str:
+    if not isinstance(value, str):
+        raise TypeError(f"Expected text, found {type(value).__name__}")
+    return value
+
+
+def _optional_position(value: object) -> int | None:
+    if value is not None and not isinstance(value, int):
+        raise TypeError(f"Expected a snapshot position, found {type(value).__name__}")
+    return value
+
+
+def _integer_cell(value: object) -> int:
+    if not isinstance(value, (int, float, str)):
+        raise TypeError(f"Expected an integer cell, found {type(value).__name__}")
+    return int(value)
+
 
 def is_parquet_read_failure(exc: duckdb.Error) -> bool:
     """DuckDB leaves some Thrift page-header and footer-length failures untyped.

@@ -149,7 +149,6 @@ from just_dna_compiler.compiler.subjects import (
 from just_dna_compiler.compiler.table_checks import _cross_validate_phase_ambiguity
 from just_dna_compiler.compiler.tables import (
     _FACT_TABLES,
-    _TABLE_KINDS,
     ANALYTIC_REFERENCES_PARQUET,
     ARTIFACT_PARQUETS,
     AUTHORED_NON_KIND_TABLES,
@@ -165,6 +164,7 @@ from just_dna_compiler.compiler.tables import (
     SCORE_REFERENCES_CSV,
     SCORE_REFERENCES_PARQUET,
     SNP_CORE_PARQUETS,
+    TABLE_KINDS,
     _build_table,
     _fact_rows,
     _locate_sidecar,
@@ -177,7 +177,7 @@ from just_dna_compiler.compiler.validate import (
     _overlay_targets_missing,
     _validate_spec,
 )
-from just_dna_compiler.compiler.variant_checks import _restamp_for_build
+from just_dna_compiler.compiler.variant_checks import restamp_for_build
 from just_dna_compiler.compiler.vrs_checks import _vrs_coverage
 from just_dna_compiler.compiler.vrs_columns import VrsIds, with_vrs_columns
 from just_dna_compiler.models import ClosureResult, CompilationResult, _Stat
@@ -301,7 +301,7 @@ def compile_module(
         )
         # Same re-stamp as in `validate_spec`; this function re-loads its own rows, so the fix has to
         # happen on both copies or the artifact would carry the un-corrected keys.
-        _restamp_for_build(variants, config.genome_build)
+        restamp_for_build(variants, config.genome_build)
     studies: list[StudyRow] = []
     if (spec_dir / "studies.csv").exists():
         studies, _, _ = _load_csv_rows(
@@ -312,7 +312,7 @@ def compile_module(
     # that can refuse must do so **before** `output_dir.mkdir()` — the placement the licence gate
     # already has, for the same reason. (It also removes a second load of every table kind.)
     kind_rows: dict[str, list[BaseModel]] = {}
-    for csv_name, _parquet_name, model in _TABLE_KINDS:
+    for csv_name, _parquet_name, model in TABLE_KINDS:
         if (spec_dir / csv_name).exists():
             kind_rows[csv_name], _, _ = _load_csv_rows(
                 spec_dir / csv_name, model, csv_name, genome_build=config.genome_build
@@ -944,7 +944,7 @@ def compile_module(
     # loaded above, before `mkdir`, so the symbolic-allele check could refuse without leaving a
     # half-written directory behind — and so a row it dropped is absent from the parquet here.
     table_rows: dict[str, int] = {}
-    for csv_name, parquet_name, model in _TABLE_KINDS:
+    for csv_name, parquet_name, model in TABLE_KINDS:
         table_data = kind_rows.get(csv_name)
         if table_data is None:
             continue

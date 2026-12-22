@@ -1818,7 +1818,7 @@ def test_row_count_is_family_independent(tmp_path: Path) -> None:
     The scalar counters describe `variants.csv` alone, so a `pharm_variants`-led module reported
     `variant_count: 0` beside 1,482 rows with the real number only in the undocumented `table_rows`.
     `row_count` is that number, and it must count the SNP core too: `variants.csv` and `studies.csv`
-    sit **outside** `_TABLE_KINDS`, so summing the kind counts alone reports 0 for a variants-led
+    sit **outside** `TABLE_KINDS`, so summing the kind counts alone reports 0 for a variants-led
     module — the same defect one family over, which is how the first draft of this got it wrong.
     """
     from just_dna_compiler.compiler import validate_spec

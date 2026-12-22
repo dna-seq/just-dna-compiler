@@ -12,6 +12,9 @@ from just_dna_enricher.grch37 import GRCH37_BUILD
 from just_dna_enricher.litvar import LitvarClient, LitvarError, check_literature_coverage, coverage_reason
 from just_dna_enricher.litvar import verification_records as litvar_records
 from just_dna_enricher.lookup import (
+    CitationHint,
+    OldAssemblyHint,
+    VariantHint,
     as_report_rows,
     lookup_citation,
     lookup_gene,
@@ -25,12 +28,16 @@ from just_dna_enricher.verification import examples, record_verification
 hint_app = typer.Typer(help="Look up what is known about a variant or citation. Writes nothing.")
 
 
-def _echo_hint(hint: object) -> None:
+def _echo_hint(hint: VariantHint | CitationHint | OldAssemblyHint) -> None:
     """Findings to stderr, advisory answers to stdout — so a pipe carries the answers alone."""
     colours = {"error": typer.colors.RED, "warning": typer.colors.YELLOW, "info": typer.colors.BLUE}
     for row in as_report_rows(hint):
         typer.echo(f"{row['column']}\t{row['value']}\t[{row['refusal']}, from {row['source']}]")
-    for finding in getattr(hint, "findings", []):
+    try:
+        findings = hint.findings
+    except AttributeError:
+        return
+    for finding in findings:
         typer.secho(f"  {finding.level}: {finding.message}", fg=colours[finding.level], err=True)
 
 
@@ -224,14 +231,14 @@ def hint_citation_(
         typer.echo(f"pmcid\t{hint.pmcid}")
     # Printed unconditionally when known: the whole point is that a caller reading prose can compare
     # what the record says against the paper they had in mind.
-    for label, value in (
+    for label, detail in (
         ("title", hint.title),
         ("journal", hint.journal),
         ("year", hint.year),
         ("first_author", hint.first_author),
     ):
-        if value:
-            typer.echo(f"{label}\t{value}")
+        if detail:
+            typer.echo(f"{label}\t{detail}")
     _echo_hint(hint)
 
 

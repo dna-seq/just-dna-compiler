@@ -3,6 +3,7 @@ single-file `cli.py`).
 """
 
 from pathlib import Path
+from types import ModuleType
 
 import typer
 from just_dna_format.base import coordinate_key
@@ -125,9 +126,9 @@ def civic_build_(
         )
     shas: dict[str, str | None] = {}
     vcf_path = vcf
-    if all(local):
-        evidence_path, variant_path, profile_path = local
-    else:
+    if evidence and variants and profiles:
+        evidence_path, variant_path, profile_path = evidence, variants, profiles
+    elif release is not None:
         out.mkdir(parents=True, exist_ok=True)
         paths = []
         for filename in (CIVIC_EVIDENCE_FILE, CIVIC_VARIANT_FILE, CIVIC_PROFILE_FILE):
@@ -140,6 +141,8 @@ def civic_build_(
             shas[CIVIC_VCF_FILE] = got.sha256
             vcf_path = got.path
 
+    else:
+        raise ValueError("Missing CIViC release and local inputs")
     result = build_snapshot(
         evidence_path,
         variant_path,
@@ -437,6 +440,8 @@ def civic_reproduce_(
         got = download_civic_file(out / filename, civic_release_url(release, filename))
         paths.append(got.path)
         shas[filename] = got.sha256
+        if got.sha256 is None:
+            raise TypeError(f"Missing digest for {filename}")
         typer.echo(f"     {filename:38s} {got.sha256[:16]}…  {got.path.stat().st_size:>9,} bytes")
     check(all(shas.values()), "every input file hashed")
     vcf_path = paths.pop() if submitted else None
@@ -444,7 +449,9 @@ def civic_reproduce_(
     # 2 ── two builds, byte for byte
     typer.echo("\n2. Building twice")
     first = build_snapshot(
-        *paths,
+        paths[0],
+        paths[1],
+        paths[2],
         out / "build-a",
         release=release,
         evidence_sha256=shas[CIVIC_EVIDENCE_FILE],
@@ -453,7 +460,7 @@ def civic_reproduce_(
         vcf=vcf_path,
         vcf_sha256=shas.get(CIVIC_VCF_FILE),
     )
-    second = build_snapshot(*paths, out / "build-b", release=release, vcf=vcf_path)
+    second = build_snapshot(paths[0], paths[1], paths[2], out / "build-b", release=release, vcf=vcf_path)
     typer.echo(f"     {first.record_count} rows on {first.variants} variants ({first.status_basis})")
     if first.status_counts:
         typer.echo("     " + " · ".join(f"{k} {v}" for k, v in sorted(first.status_counts.items())))
@@ -491,7 +498,7 @@ def civic_reproduce_(
 
     # 3 ── check the placed alleles against the selected reference
     typer.echo("\n3. Cross-checking placed coordinates against the GRCh38 reference")
-    if offline or frame is None:
+    if offline or frame is None or pl is None:
         typer.secho(
             "     SKIPPED (--offline) — a check that did not run is not a check that passed",
             fg=typer.colors.YELLOW,
@@ -542,7 +549,7 @@ def civic_reproduce_(
     typer.secho(f"Reproduced {release}: {first.record_count} rows, all checks passed", fg=typer.colors.GREEN)
 
 
-def _polars():
+def _polars() -> ModuleType | None:
     """polars if the [dev] extra is present, else `None` — the builder needs it, a reader does not."""
     try:
         import polars

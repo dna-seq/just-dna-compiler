@@ -22,7 +22,7 @@ from just_dna_format.vocab import (
 from pydantic import BaseModel
 
 from just_dna_compiler.compiler.binning_checks import _BINNING_TABLE_KINDS
-from just_dna_compiler.compiler.tables import _TABLE_KINDS, _Tables, _variant_key
+from just_dna_compiler.compiler.tables import TABLE_KINDS, _Tables, _variant_key
 
 #: The fragment of the RM313 warning that names the finding, for the same reason the two phrases in
 #: `binning` are named: a manifest carries the prose and no field. It replaced RM57's
@@ -101,7 +101,7 @@ MISSING_ALLELE_PHRASE = "is VCF's MISSING marker, not an allele"
 #: SNP core plus whichever table kinds carry one. A name list here would lose a kind the way
 #: `SOURCES_FIELDNAMES` lost a column.
 _ALTS_BEARING_KINDS: tuple[str, ...] = tuple(
-    csv_name for csv_name, _parquet, model in _TABLE_KINDS if "alts" in model.model_fields
+    csv_name for csv_name, _parquet, model in TABLE_KINDS if "alts" in model.model_fields
 )
 
 

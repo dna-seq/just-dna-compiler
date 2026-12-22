@@ -31,6 +31,7 @@ from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_compiler.draft import authoring_requirements
@@ -368,6 +369,30 @@ def licence_commit(
     return commit
 
 
+class DraftBaseline(Protocol):
+    """The pre-append projection used to recognise newly drafted rows."""
+
+    @property
+    def records(self) -> list[DraftRow]:
+        """Return the recorded draft rows."""
+        ...
+
+    @property
+    def digests(self) -> Counter[str]:
+        """Count occurrences of each projected row digest."""
+        ...
+
+    @property
+    def established(self) -> bool:
+        """Say whether the provider already had a baseline."""
+        ...
+
+    @property
+    def dataset(self) -> str | None:
+        """Identify the prior dataset when known."""
+        ...
+
+
 @dataclass(frozen=True)
 class _BeforeDraft:
     records: list[DraftRow]
@@ -379,7 +404,7 @@ class _BeforeDraft:
 def record_draft_provenance(
     *,
     provider: DraftProvider,
-    before: _BeforeDraft | None = None,
+    before: DraftBaseline | None = None,
     sources: Sequence[str],
     spec_dir: Path,
     dataset: str | None,
@@ -562,7 +587,7 @@ def _read_rows(path: Path, *, error: type[Exception]) -> list[DraftRow]:
 
 
 def _record_rows(
-    spec_dir: Path, source: str, *, before: _BeforeDraft, dataset: str | None, error: type[Exception]
+    spec_dir: Path, source: str, *, before: DraftBaseline, dataset: str | None, error: type[Exception]
 ) -> None:
     """Record the multiset added by a completed append, even when grouped by gene.
 

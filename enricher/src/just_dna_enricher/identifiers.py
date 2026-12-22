@@ -40,12 +40,11 @@ from collections import defaultdict
 from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import Any
 
 import httpx
 from just_dna_compiler.compiler import load_csv_rows, load_spec_variants
 from just_dna_compiler.draft import DRAFTABLE
-from just_dna_compiler.resolution import _retracted_but_placed
+from just_dna_compiler.resolution import retracted_but_placed
 from just_dna_format.base import AuthoredModel
 from just_dna_format.findings import CodedWarning
 from just_dna_format.layout import SidecarCollision, resolve_sidecar
@@ -59,6 +58,7 @@ from just_dna_format.spelling import gene_key
 from just_dna_format.vocab import MULTI_SEP
 from just_dna_format.vrs import normalize_chrom, refget_accession
 from pydantic import BaseModel
+from pydantic.config import JsonDict, JsonValue
 from tenacity import (
     retry,
     retry_if_exception_type,
@@ -87,8 +87,11 @@ from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
     _jittered_backoff,
+    _json_array,
+    _json_object,
     _log_give_up,
     _log_retry,
+    _optional_text,
     attempt_floor,
     could_not_ask_reason,
     dedupe,
@@ -106,6 +109,7 @@ from just_dna_enricher.pgs import (
     score_cohort_names,
 )
 from just_dna_enricher.placement import _dbsnp_placements
+from just_dna_enricher.sequences import ResolvedLocus
 from just_dna_enricher.verdict import Verdict
 from just_dna_enricher.verification import examples, ran, skipped
 
@@ -583,7 +587,7 @@ class IdentifierReport:
 # ── dbSNP ───────────────────────────────────────────────────────────────────────────────────────
 
 
-def _served_without_placement(rsid: str, record: dict[str, Any]) -> bool:
+def _served_without_placement(rsid: str, record: dict[str, JsonValue]) -> bool:
     return (
         not is_missing(record)
         and str(record.get("snp_id")) == rsid.removeprefix("rs")
@@ -603,7 +607,7 @@ def history_status(rsid: str, history: HistoryRecords | None) -> RsidStatus | No
 
 
 def _status_from_lane(
-    rsid: str, history: HistoryRecords | None, live: dict[str, Any] | Exception | None, *, placed: bool
+    rsid: str, history: HistoryRecords | None, live: dict[str, JsonValue] | Exception | None, *, placed: bool
 ) -> RsidStatus | None:
     verdict = _lane_verdict(rsid, history, live)
     if history is None:
@@ -617,8 +621,10 @@ def _status_from_lane(
         )
         return RsidStatus(rsid, "live", warning=warning)
     if verdict == "withdrawn":
-        warning = _retracted_but_placed(rsid, now_utc_iso(), history.release, "ensembl") if placed else None
-        return RsidStatus(rsid, "withdrawn", source_release=history.release, warning=warning)
+        placement_warning = (
+            retracted_but_placed(rsid, now_utc_iso(), history.release, "ensembl") if placed else None
+        )
+        return RsidStatus(rsid, "withdrawn", source_release=history.release, warning=placement_warning)
     if verdict == "merged":
         targets = tuple(history.merged[rsid])
         current = targets[0] if len(targets) == 1 else None
@@ -627,14 +633,14 @@ def _status_from_lane(
 
 
 def classify_rsid(
-    rsid: str, record: dict[str, Any], *, dbsnp_history_cache: Path | None = None, placed: bool = False
+    rsid: str, record: dict[str, JsonValue], *, dbsnp_history_cache: Path | None = None, placed: bool = False
 ) -> RsidStatus:
     """Classify an esummary record against history. Pass `placed` when Ensembl supplies a coordinate."""
     return _classify_rsid(rsid, record, currency_history([rsid], dbsnp_history_cache), placed=placed)
 
 
 def _classify_rsid(
-    rsid: str, record: dict[str, Any], history: HistoryRecords | None, *, placed: bool = False
+    rsid: str, record: dict[str, JsonValue], history: HistoryRecords | None, *, placed: bool = False
 ) -> RsidStatus:
     """One esummary record and its history evidence → `live` / `merged` / `absent` / `withdrawn`.
 
@@ -703,7 +709,7 @@ def check_rsids(
 
 def _resupported_loci(
     record: Mapping[str, object], read_base: Callable[[str, int], str | None]
-) -> list[dict] | None:
+) -> list[ResolvedLocus] | None:
     """The current record's GRCh38 alleles, or its bare chromosome position when SPDI is empty."""
     if record.get("spdi"):
         return _dbsnp_placements(record, read_base)
@@ -718,7 +724,7 @@ class _CurrencyPlacement:
     """A replacement for the resolver's answer. None means an unreadable anchor, [] no placement."""
 
     source: str
-    loci: list[dict] | None
+    loci: list[ResolvedLocus] | None
 
 
 @dataclass
@@ -745,7 +751,7 @@ class _CurrencyBatch:
         prior: dict[str, str | None] | None = None,
         reference: Path | None = None,
         rsid_index: Path | None = None,
-        rejected: Callable[[str, list[dict]], bool] | None = None,
+        rejected: Callable[[str, list[ResolvedLocus]], bool] | None = None,
     ) -> dict[str, _CurrencyPlacement]:
         """Only the answers that displace the resolver's loci, keyed by authored rsID.
 
@@ -810,7 +816,7 @@ class _CurrencyBatch:
         if status is None:
             return None, None
         if rsid in self.archive.loci:
-            warning = _retracted_but_placed(rsid, None, self.archive.release, "dbsnp")
+            warning = retracted_but_placed(rsid, None, self.archive.release, "dbsnp")
             return replace(status, warning=warning), None
         if status.live_asked is True and rsid not in self.live_records:
             historical = history_status(rsid, self.history)
@@ -951,12 +957,13 @@ class OntologyClient:
         retry=retry_if_exception_type((httpx.TransportError, httpx.TimeoutException)),
         reraise=True,
     )
-    def _request(self, url: str, params: dict | None = None) -> httpx.Response:
-        assert self.gate is not None
+    def _request(self, url: str, params: dict[str, str] | None = None) -> httpx.Response:
+        if self.gate is None:
+            raise ValueError("A request requires a pacing gate")
         self.gate.wait()
         return self._http().get(url, params=params)
 
-    def _get(self, url: str, params: dict | None = None) -> httpx.Response:
+    def _get(self, url: str, params: dict[str, str] | None = None) -> httpx.Response:
         """One GET, with `httpx` translated away — `@client-exception-contract`, RM97's leftover.
 
         RM97 repaired `gnomad._post` and `eutils._get` and this client kept the unrepaired shape, so
@@ -1013,16 +1020,16 @@ class OntologyClient:
             terms = []
         if not terms:
             return TraitStatus(curie=curie, state="absent")
-        term = terms[0]
+        term = _json_object(terms[0])
         if term.get("is_obsolete"):
             return TraitStatus(
                 curie=curie,
                 state="obsolete",
-                label=term.get("label"),
-                replaced_by=_curie_from_iri(term.get("term_replaced_by")),
+                label=_optional_text(term.get("label")),
+                replaced_by=_curie_from_iri(_optional_text(term.get("term_replaced_by"))),
                 consider=_consider_curies(term),
             )
-        return TraitStatus(curie=curie, state="current", label=term.get("label"))
+        return TraitStatus(curie=curie, state="current", label=_optional_text(term.get("label")))
 
     def gene(self, symbol: str) -> GeneStatus:
         """Approved / retired / unknown for one gene symbol.
@@ -1036,22 +1043,22 @@ class OntologyClient:
             return GeneStatus(
                 symbol=symbol,
                 state="approved",
-                current=approved[0].get("symbol"),
-                hgnc_id=approved[0].get("hgnc_id"),
-                location=approved[0].get("location"),
+                current=_optional_text(approved[0].get("symbol")),
+                hgnc_id=_optional_text(approved[0].get("hgnc_id")),
+                location=_optional_text(approved[0].get("location")),
             )
         previous = self._hgnc(f"prev_symbol/{symbol}")
         if previous:
             return GeneStatus(
                 symbol=symbol,
                 state="retired",
-                current=previous[0].get("symbol"),
-                hgnc_id=previous[0].get("hgnc_id"),
-                location=previous[0].get("location"),
+                current=_optional_text(previous[0].get("symbol")),
+                hgnc_id=_optional_text(previous[0].get("hgnc_id")),
+                location=_optional_text(previous[0].get("location")),
             )
         return GeneStatus(symbol=symbol, state="unknown")
 
-    def _hgnc(self, path: str) -> list[dict]:
+    def _hgnc(self, path: str) -> list[JsonDict]:
         response = self._get(f"{self.hgnc_base.rstrip('/')}/fetch/{path}")
         if response.status_code == 404:
             return []
@@ -1061,10 +1068,10 @@ class OntologyClient:
             # HGNC's answer is `response.docs`, empty for a symbol it does not hold; a body without it
             # answered nothing, so it is never the empty answer (RM361).
             raise IdentifierUnavailable(f"HGNC answered fetch/{path} with no response.docs block")
-        return docs
+        return [_json_object(doc) for doc in docs]
 
 
-def _json(response: httpx.Response) -> dict:
+def _json(response: httpx.Response) -> JsonDict:
     """The body as JSON, or `IdentifierUnavailable` — the third leg of the contract.
 
     A 200 whose body is not JSON (a maintenance page, a CDN interstitial) is the registry having
@@ -1083,7 +1090,7 @@ def _json(response: httpx.Response) -> dict:
     return payload
 
 
-def _consider_curies(term: dict[str, object]) -> list[str]:
+def _consider_curies(term: JsonDict) -> list[str]:
     """An OLS4 term's `annotation.consider` IRIs as CURIEs, in the record's order; `[]` when absent.
 
     OLS4 lists them as IRIs; a value that is not a string, or reduces to nothing, is skipped rather
@@ -1133,7 +1140,7 @@ def _id_bearing_tables(column: str) -> dict[str, type[BaseModel]]:
     is a roster that named one table while many carried the column, so a hand-kept list here would be
     the same bug with a longer literal in it: a table kind added later must join this set by existing,
     not by someone remembering. `DRAFTABLE` is the filename→model map the authoring surfaces already
-    share, and it is built from `_TABLE_KINDS`, so it carries every optional kind by construction.
+    share, and it is built from `TABLE_KINDS`, so it carries every optional kind by construction.
 
     `MeasureBinRow` is deliberately absent and nothing is missed: it is the abstract base, and its four
     concrete subclasses are each their own `DRAFTABLE` entry. A test asserts this set equals the walk
@@ -1260,7 +1267,7 @@ def authored_rows(
 # ── the PGS Catalog, the fourth registry (RM163) ────────────────────────────────────────────────
 
 
-def classify_pgs_accession(pgs_id: str, payload: dict) -> PgsStatus:
+def classify_pgs_accession(pgs_id: str, payload: JsonDict) -> PgsStatus:
     """One accession plus whatever the Catalog served for it → `known` / `unrecognised` / `malformed`.
 
     Pure and split out from the request, so the state machine is testable against a recorded payload
@@ -1277,21 +1284,25 @@ def classify_pgs_accession(pgs_id: str, payload: dict) -> PgsStatus:
         # The Catalog's own negative, read off the body because the status is 200 either way.
         return PgsStatus(pgs_id=accession, state="unrecognised")
     traits = tuple(
-        str(t.get("id")) for t in payload.get("trait_efo") or [] if isinstance(t, dict) and t.get("id")
+        str(t.get("id"))
+        for t in _json_array(payload.get("trait_efo") or [])
+        if isinstance(t, dict) and t.get("id")
     )
     number = payload.get("variants_number")
     return PgsStatus(
         pgs_id=accession,
         state="known",
-        name=payload.get("name") or None,
-        date_release=payload.get("date_release") or None,
+        name=_optional_text(payload.get("name") or None),
+        date_release=_optional_text(payload.get("date_release") or None),
         trait_efo_ids=traits,
         variants_number=number if isinstance(number, int) else None,
-        license=payload.get("license") or None,
+        license=_optional_text(payload.get("license") or None),
     )
 
 
-def _compare_ancestry(pgs_id: str, authored: list[str], payload: dict) -> tuple[PgsDrift | None, str | None]:
+def _compare_ancestry(
+    pgs_id: str, authored: list[str], payload: JsonDict
+) -> tuple[PgsDrift | None, str | None]:
     """`training_ancestry` against the score's dev/eval `ancestry_distribution`. Three outcomes.
 
     `(None, None)` agrees, `(drift, None)` disagrees, `(None, reason)` withholds. The withhold arm is
@@ -1337,7 +1348,7 @@ def _compare_ancestry(pgs_id: str, authored: list[str], payload: dict) -> tuple[
     )
 
 
-def _compare_cohort(pgs_id: str, authored: str, payload: dict) -> tuple[PgsDrift | None, str | None]:
+def _compare_cohort(pgs_id: str, authored: str, payload: JsonDict) -> tuple[PgsDrift | None, str | None]:
     """`training_cohort` against the score's `samples_training`. Same three outcomes, same shape."""
     names = score_cohort_names(payload)
     if not names:
@@ -1364,7 +1375,7 @@ def _compare_cohort(pgs_id: str, authored: str, payload: dict) -> tuple[PgsDrift
     )
 
 
-def compare_pgs_metadata(rows: list[BaseModel], records: dict[str, dict]) -> PgsComparison:
+def compare_pgs_metadata(rows: list[BaseModel], records: dict[str, JsonDict]) -> PgsComparison:
     """The two-field drift check over the authored rows, against the records the Catalog served.
 
     **Two fields, and the other two authored columns beside them are deliberately not checked.**
@@ -1509,7 +1520,7 @@ def _check_pgs(
 
     owned = client is None
     catalog = client or PgsCatalogClient()
-    records: dict[str, dict] = {}
+    records: dict[str, JsonDict] = {}
     asked = False
     try:
         report.pgs_release = dataset_label(_catalog_release(catalog))
@@ -1602,6 +1613,8 @@ def check_identifiers(
             "directory, loaded with the module's declared genome_build)"
         )
     if variants is None:
+        if spec_dir is None:
+            raise ValueError("Missing spec directory for the variant rows")
         # **An absent `variants.csv` is a module shape, not an error** — the format has never made the
         # table mandatory, and the four PGx kinds a module can be built entirely out of are among the
         # nine this pass now reads. Loading unconditionally raised `variants.csv is invalid: ... not
@@ -1709,7 +1722,7 @@ def check_identifiers(
 
 def _variant_chromosomes(
     variants: list[VariantRow], spec_dir: Path | None
-) -> tuple[dict[str, str], str | None]:
+) -> tuple[dict[str | None, str], str | None]:
     """`{variant_key: chrom}` for every row whose chromosome is known, and why it may be empty.
 
     An authored `chrom` is used directly; for an rsID-only row the chromosome exists only after
@@ -1806,6 +1819,8 @@ def _gene_locus_conflicts(
             continue
         if {gene_chrom, row_chrom} == {"X", "Y"}:
             continue  # a PAR locus is one place on two contigs — see `vrs.par_partner`
+        if row.gene is None or row.variant_key is None:
+            raise ValueError("A chromosome conflict requires a gene and variant key")
         conflicts.append(
             GeneLocusConflict(
                 gene=row.gene,

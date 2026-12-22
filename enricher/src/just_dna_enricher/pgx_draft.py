@@ -33,7 +33,7 @@ instinctive `-1` introduces an off-by-one.
 """
 
 import logging
-from collections.abc import Sequence
+from collections.abc import Hashable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -54,6 +54,7 @@ from just_dna_format.vrs import UnsupportedBuildError, refget_accession
 from just_dna_enricher.cpic import (
     CpicClient,
     CpicDefiningVariant,
+    CpicDiplotype,
     CpicError,
     CpicRecommendation,
     CpicSnapshotClient,
@@ -199,9 +200,9 @@ def _reference_bases(
     return bases
 
 
-def _unfilled_haplotypes(path: Path) -> dict[tuple, list[HaplotypeRow]]:
+def _unfilled_haplotypes(path: Path) -> dict[tuple[Hashable, ...], list[HaplotypeRow]]:
     """Index older coordinate-only drafts by the compiler's own key before a base changes it."""
-    by_key: dict[tuple, list[HaplotypeRow]] = {}
+    by_key: dict[tuple[Hashable, ...], list[HaplotypeRow]] = {}
     if path.is_file() and path.stat().st_size:
         existing, errors, _ = load_csv_rows(path, HaplotypeRow, path.name)
         if errors:
@@ -327,14 +328,14 @@ def _haplotype_rows(
             f"by neither resolves to nothing. e.g. {shown}{rest}."
         )
     gene = variants[0].gene if variants else "?"
-    for reason, entries in sorted(not_spelled.items()):
-        shown = ", ".join(entries[:3])
-        rest = f" (+{len(entries) - 3} more)" if len(entries) > 3 else ""
+    for reason, unspelled in sorted(not_spelled.items()):
+        shown = ", ".join(unspelled[:3])
+        rest = f" (+{len(unspelled) - 3} more)" if len(unspelled) > 3 else ""
         detail = ""
         if reason == "reference_unreadable" and unread:
             detail = f" The local FASTA could not serve the read: {examples(sorted(unread))}."
         warnings.append(
-            f"{gene}: {len(entries)} defining allele(s) in CPIC's notation not spelled — "
+            f"{gene}: {len(unspelled)} defining allele(s) in CPIC's notation not spelled — "
             f"{NOT_SPELLED_EXPLANATION[reason]}. e.g. {shown}{rest}.{detail}"
         )
     return rows, warnings
@@ -461,7 +462,7 @@ def _pair_in(diplotype: str, selected: frozenset[str]) -> bool:
 
 
 def _recommendation_rows(
-    diplotypes: Sequence,
+    diplotypes: Sequence[CpicDiplotype],
     recommendations: Sequence[CpicRecommendation],
     *,
     population: str | None,
@@ -845,7 +846,7 @@ def draft_gene(
         error=CpicError,
     )
     reports = [
-        append_rows(spec_dir, csv_name, rows, dry_run=dry_run, before_commit=commit_licence)
+        append_rows(spec_dir, csv_name, list(rows), dry_run=dry_run, before_commit=commit_licence)
         for csv_name, rows in (
             ("haplotypes.csv", haplotypes),
             ("allele_function.csv", function_rows),

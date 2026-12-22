@@ -40,17 +40,20 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.snapshot import SnapshotRelease, SnapshotWrite, begin_snapshot_write
 
 from just_dna_enricher.gnomad import normalize_constraint_flags
 from just_dna_enricher.net import EndpointRetired, stream_to_file
+from just_dna_enricher.parquet_reads import SnapshotRow
 
 try:  # the one guarded optional import (CLAUDE.md): polars is builder-only ([dev] extra)
     import polars as pl
 except ImportError:  # pragma: no cover - exercised only where the [dev] extra is absent
-    pl = None
+    if not TYPE_CHECKING:
+        pl = None
 
 logger = logging.getLogger(__name__)
 
@@ -126,7 +129,7 @@ _FLOAT_FIELDS = frozenset(
 _NULLS = frozenset({"", "NA", "na", "NaN", "nan", "None", "null"})
 
 
-def _empty_schema() -> dict:
+def _empty_schema() -> dict[str, type[pl.DataType]]:
     """The parquet schema (column order + dtypes) — fixed so a rebuild is byte-identical (P7).
 
     Built lazily so importing this module without the `[dev]` polars extra does not fail; only
@@ -164,7 +167,7 @@ def _is_ensembl_gene(gene_id: str | None) -> bool:
     return (gene_id or "").strip().upper().startswith("ENSG")
 
 
-def _pick_row(rows: list[dict]) -> dict | None:
+def _pick_row(rows: list[dict[str, str]]) -> dict[str, str] | None:
     """Choose the one row whose metrics represent a gene, or `None` when no row qualifies.
 
     Order of preference: MANE Select on an ENSG gene id → canonical on an ENSG gene id → nothing.
@@ -173,17 +176,14 @@ def _pick_row(rows: list[dict]) -> dict | None:
     whose only rows are RefSeq has no ENSG identity to carry, and inventing one would be worse than
     saying so.
     """
-    for predicate in (
-        lambda r: _is_true(r.get("mane_select")) and _is_ensembl_gene(r.get("gene_id")),
-        lambda r: _is_true(r.get("canonical")) and _is_ensembl_gene(r.get("gene_id")),
-    ):
-        candidates = [r for r in rows if predicate(r)]
+    for flag in ("mane_select", "canonical"):
+        candidates = [r for r in rows if _is_true(r.get(flag)) and _is_ensembl_gene(r.get("gene_id"))]
         if candidates:
             return min(candidates, key=lambda r: r.get("transcript") or "")
     return None
 
 
-def _coerce(field_name: str, raw: str | None) -> object:
+def _coerce(field_name: str, raw: str | None) -> str | float | int | None:
     """Parse one TSV cell into its typed value, mapping gnomAD's `NA`/empty to `None`."""
     text = (raw or "").strip()
     if text in _NULLS:
@@ -201,7 +201,7 @@ def _coerce(field_name: str, raw: str | None) -> object:
     return text or None
 
 
-def _gene_record(gene: str, row: dict) -> dict:
+def _gene_record(gene: str, row: dict[str, str]) -> SnapshotRow:
     """Reduce a picked TSV row to the snapshot's gene-level record.
 
     `constraint_flags` is the one column the TSV does not hand over in the shape the model documents:
@@ -215,14 +215,14 @@ def _gene_record(gene: str, row: dict) -> dict:
     This cleans snapshots built from here on. The already-published v4.1 snapshot is immutable, which
     is why `gene_metrics.lookup_snapshot` normalizes on read as well.
     """
-    record: dict[str, object] = {"gene": gene, "mane_select": _is_true(row.get("mane_select"))}
+    record: SnapshotRow = {"gene": gene, "mane_select": _is_true(row.get("mane_select"))}
     for source_column, field_name in _COLUMN_MAP.items():
         record[field_name] = _coerce(field_name, row.get(source_column))
     record["constraint_flags"] = normalize_constraint_flags(record.get("constraint_flags"))
     return record
 
 
-def _iter_rows(tsv: Path) -> Iterator[dict]:
+def _iter_rows(tsv: Path) -> Iterator[dict[str, str]]:
     """Stream the TSV as dicts, plain or gzip-compressed, told apart by the bytes rather than the name.
 
     Streamed rather than read whole: 4.1.2's file is 574.5 MB compressed. bgzip is a run of gzip
@@ -327,7 +327,7 @@ def build_snapshot(
     out_dir = Path(out_dir)
     data_dir = out_dir / "data"
 
-    by_gene: dict[str, list[dict]] = {}
+    by_gene: dict[str, list[dict[str, str]]] = {}
     source_rows = 0
     for row in _iter_rows(tsv):
         gene = (row.get("gene") or "").strip()
@@ -336,7 +336,7 @@ def build_snapshot(
         source_rows += 1
         by_gene.setdefault(gene, []).append(row)
 
-    records: list[dict] = []
+    records: list[SnapshotRow] = []
     unresolved: list[str] = []
     for gene in sorted(by_gene):
         picked = _pick_row(by_gene[gene])
