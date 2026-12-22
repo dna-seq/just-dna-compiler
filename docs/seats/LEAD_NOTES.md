@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 08:52 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 08:58 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -37,12 +37,15 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM611's premise was wrong:** `append_partial_rows` never reports `differs` (RM562 refused it), so the supplement
     drafter computes `differs` itself over the cells it fills; its Built paragraph says so. Tell the pm in one line
     when it lands (it sized the item on that premise).
-  - **Codex building since 08:37 UTC:** RM545 part 1 (`.worktrees/rm545p1`) and RM624 (`.worktrees/rm624`), off origin/0.13
-    at 8c097f94; item files and logs in `/tmp/claude-1000/s/730522397495/scratchpad/` (`rm545-item.md`, `rm624-item.md`,
-    `rm545-out/`, `rm624-out/`). RM545 moves reference signatures by design: run the sweep when it lands. Next after
-    them: RM560-562's minor halves, RM630's minor half, RM544 last.
-    Write each item file from its entry (models: `/tmp/claude-1000/s/995698001159/scratchpad/rm605-item.md`,
-    `rm611-615-item.md`); put every file a parity or registry guard needs (as `check_paths.py`) in the allowlist up front.
+  - **Built and reviewed, on origin, queued for acceptance after RM604:** RM545 part 1 (4b48bc9d on `build/rm545p1`;
+    moves 7 of 24 reference signatures by design: run the sweep when it lands) and RM624 (1958e228 on `build/rm624`;
+    PubMind drafts stay `needs_upgrade` because `upgraded()` derives a ClinVar flag; the pm told, 653815000).
+    RM624's residuals to file when it lands: PubMind's upgrade semantics; MITOMAP's use of ClinVar flags for alleles
+    absent from the ClinVar snapshot. Queue: RM604 -> RM601 -> RM611+615 -> RM605 -> RM545p1 -> RM624.
+  - **Codex next:** RM630 part 2 (`unplaced`) and RM561 repair 3 (`built_at` on `LaneStatus`), then RM560 repair 1
+    (its sidecar is the lead's design: decide, critic, then build) and RM562 repairs 2+3 one after the other (both
+    near the drafters RM624 and RM611 touch: diff those branches against the allowlist before picking a base); RM544 last.
+    Item files in `/tmp/claude-1000/s/756898339528/scratchpad/`.
 - **D25:** 0.13 runs the consumers' preview, so `INTEGRATION_0_13.md` is due when the last item of its row merges; fill
   each item's section as it lands (the planned list shrinks item by item).
 - **A FASTA-gated test wants the NCBI FASTA** (`/data/just-dna-cache/grch38_reference/GCF_000001405.40_GRCh38.p14_genomic.fna`):
