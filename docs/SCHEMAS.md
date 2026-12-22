@@ -2591,10 +2591,15 @@ which is materialized into `weights.parquet` and the positional tables where it 
 down here because "publish it as a parquet" is the first repair anyone proposes on finding a table that
 does not carry a coordinate, and it is the wrong one — RM43 (0.6) is the right one, and it is what makes
 "materialized into the positional tables where it belongs" true rather than aspirational. What does ride
-a parquet is the answer **per row**, beside the row it answers: `studies.parquet.proxy_loci` (RM331) and,
-on `weights.parquet` and every positional parquet, `resolution_loci` (RM364), the loci the table files
-under the row's authored key, so `reverse` can rebuild the table from the artifact when the fill left the
-row's own cells alone.
+a parquet is the answer **per row**, beside the row it answers. On `weights.parquet` and every
+positional parquet, `resolution_loci` (RM364) holds the loci the table files under the row's authored
+key, so `reverse` can rebuild the table even when the fill left the row's own cells alone.
+
+On `studies.parquet`, `proxy_loci` (RM331) holds the LD proxy's placements. Beside it, the optional
+`variant_loci` (RM604, 0.13) holds the placements filed under the study's own `variant_key` when
+neither weights nor a positional table carries that key. It is null for a key already carried,
+a citation naming no variant, or a key with no positioned answer on the module's build. Both columns
+are compiler-filled `pl.List(RESOLUTION_LOCUS_DTYPE)` in `locus_index` order. Neither is authored.
 
 - **Join key:** `variant_key` (the frozen authored identity). **Facts** (feed `resolution_signature`):
   `rsid?`, `chrom?`, `start? (ge=0)`, `ref?`, `alts?`, `genome_build="GRCh38"` (the RM15 forward hook),
@@ -2637,7 +2642,8 @@ row's own cells alone.
   retains that release at load and leaves the Ensembl release unknown. These releases are outside
   the resolution fact signature.
 - **Reverse gives back every column a parquet's locus carries (RM380).** Each variant parquet's
-  `resolution_loci` (and `studies.parquet.proxy_loci`) carries every `ResolutionRow` column but the ones
+  `resolution_loci` (and each of `studies.parquet`'s `proxy_loci` and `variant_loci`) carries every
+  `ResolutionRow` column but the ones
   `parquets.RESOLUTION_LOCUS_EXCLUDED` names with a reason, the struct is derived from the model, and a
   test asserts the model's fields equal the carried ones plus the excluded ones. So `authority`,
   `placement_witness`/`placement_verdict`, `left_aligned`, `source_release`, `caid`, `vrs_id`/`vrs_spec`

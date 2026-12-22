@@ -47,11 +47,25 @@ Each item of the row, as it merged into the `0.13` branch.
   already warned with these rsIDs and counted them in the CLI; 0.13 puts them on the result, as
   `FrequencyResult.unanswered` does for frequencies. It also appears in `dataclasses.asdict(result)`, so a consumer that
   serialises the result whole gains one key.
+
+- **RM604 adds `studies.parquet.variant_loci`.** This optional list has the same struct as
+  `proxy_loci`. It lets reverse restore a study lead's placements from the artifact when no variant
+  table carries the key. Readers projecting the old columns can keep doing so. Reverse accepts
+  older parquets, but recovering a placement the old compiler dropped requires recompiling from
+  the spec with its original `resolution.csv`.
+
+  The compiler writes the column on every `studies.parquet`, so **`artifact.digest` moves on every
+  module carrying studies**, even when the column is all null. In `reference_examples/apoe_klvs_meta`
+  every study key already appears in weights or haplotypes. Compiling that module before and after
+  RM604 with Polars 2.2.0 grew `studies.parquet` from 17,184 to 23,447 bytes. The existing cells
+  compared equal, all other parquets were byte-identical, and `content_signature` stayed the same.
+
 - **RM593** adds `haplotype_site_without_ref` to `warnings_summary`. Upgrade `just-dna-format` before
   reading a manifest that carries it. After positional fill, `validate` and `compile` warn once per
   gene and reason when an omitted site has no reference base in the artifact. The line gives the
   site total and the count of haplotypes omitting each example. Strict mode still compiles.
   `PositionalFill.ref_gaps` records the reason by input row. The joinability phrase stays unchanged.
+
 - **RM610 (S224)** adds `plan_only=False` to `enrich_expression`. A consumer that matched the no-candidates
   warning in a dry run can drop its empty client and call `enrich_expression(..., plan_only=True)` with an
   available Atlas client. Check `result.planned` to see whether the plan reached the query, even offline.
@@ -60,6 +74,7 @@ Each item of the row, as it merged into the `0.13` branch.
   `dataclasses.asdict(result)` — `planned` (default false), `estimated_snvs` and `estimated_seconds` (both
   `None` until a plan or query resolves the interval). The CLI equivalent is `alphagenome expression --plan`.
   `--dry-run` alone still queries.
+
 - **RM616's minor half (S229).** `enrich_gwas(client=...)` now accepts `just_dna_enricher.gwas.GwasClient`.
   A stand-in such as just-module-creator's must provide `release`, `association_pages`, `follow`,
   `study_ancestries_url`, `size_refusals` and `close`. To count retries and incomplete answers too,
@@ -73,6 +88,7 @@ Each item of the row, as it merged into the `0.13` branch.
   of scores per page. `score_interval` still returns all scores in order. An injected expression
   client can offer `iter_interval` so `enrich_expression` stops fetching as soon as a page takes
   the table over the row cap. Clients with only `score_interval` need no change.
+
 - **RM613 (S227)** adds `EnrichmentResult.own_verification_records: list[VerificationRecord]`.
   It also appears in `dataclasses.asdict(result)`. A host such as just-dna-registry compares each whole
   record in the written `verification.json` with this list. An equal record is the host's own. Every
@@ -97,4 +113,3 @@ section when its item merges.
   written, and the counts are derived from it.
 - **RM545 part 1**: CURIE and DOI cells are hashed in their key form. This is a declared correction, and some
   reference signatures move.
-- **RM604**: a carrier column on `studies.parquet`, which moves `artifact.digest` on every module that carries studies.

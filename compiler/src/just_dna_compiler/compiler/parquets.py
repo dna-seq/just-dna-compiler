@@ -385,8 +385,9 @@ RESOLUTION_LOCUS_FIELDS: tuple[str, ...] = tuple(
 
 #: One resolved locus, as a parquet carries it beside the row whose key it was filed under: every
 #: `resolution.csv` column but the ones `RESOLUTION_LOCUS_EXCLUDED` names, derived from the model so a
-#: column the enricher begins to write reaches the struct with it (RM380). Two carriers:
-#: `studies.parquet.proxy_loci` (a study's LD proxy, RM331) and `resolution_loci` on `weights.parquet`
+#: column the enricher begins to write reaches the struct with it (RM380). Three carriers:
+#: `proxy_loci` (a study's LD proxy, RM331) and `variant_loci` (its own variant, RM604) on
+#: `studies.parquet`, and `resolution_loci` on `weights.parquet`
 #: and every positional parquet (RM364).
 RESOLUTION_LOCUS_DTYPE = pl.Struct(
     {
@@ -436,7 +437,8 @@ def resolution_loci(
     **Why a parquet carries them.** `reverse_module` rebuilds `resolution.csv` from parquets, so a fact
     no parquet holds does not come back, `resolution_signature` moves, and whatever the compile said
     about it goes silent on the second lap. Two kinds of row are keyed into the table without holding
-    its answer in their own columns: a study's LD proxy, which is usually not a module variant (RM331),
+    its answer in their own columns: a study naming an LD proxy, usually not a module variant (RM331),
+    or a lead whose key no variant table carries (RM604),
     and a variant row the fill left alone (RM364) — one whose authored coordinate the table contradicts,
     one whose key names several loci none of which was taken, a locus dropped as unable to host the
     genotype, and every row of a module on a build the fill skips. Rebuilding those from the row's own
@@ -568,14 +570,17 @@ def _build_studies(
     module_name: str,
     resolution: dict[str, list[ResolutionRow]] | None = None,
     genome_build: str = "GRCh38",
+    *,
+    variant_keys: set[str],
 ) -> pl.DataFrame:
     """Build the studies.parquet DataFrame from validated study rows.
 
-    `resolution` (the overlaid injected table, keyed by `variant_key`) fills `proxy_loci`; without it the
-    column is null, which is what a compile with no `resolution.csv` honestly has.
+    `resolution` (the overlaid injected table, keyed by `variant_key`) fills `proxy_loci` and,
+    for keys absent from the variant parquets, `variant_loci`. Without a `resolution.csv` both are null.
     """
     records: list[dict[str, Any]] = []
     for s in studies:
+        lead = s.variant_key
         records.append(
             {
                 "rsid": s.rsid,
@@ -645,6 +650,11 @@ def _build_studies(
                 # RM331: the proxy's resolved loci, so reverse can re-emit its `resolution.csv` row.
                 # Compiler-filled and never authored.
                 "proxy_loci": resolution_loci(s.proxy_rsid, resolution or {}, genome_build),
+                "variant_loci": (
+                    resolution_loci(lead, resolution or {}, genome_build)
+                    if lead is not None and key_variant(lead) not in variant_keys
+                    else None
+                ),
                 "effect_direction": s.effect_direction,
             }
         )
@@ -688,6 +698,7 @@ def _build_studies(
         "proxy_rsid": pl.Utf8,
         "effect_unit": pl.Utf8,
         "proxy_loci": pl.List(RESOLUTION_LOCUS_DTYPE),
+        "variant_loci": pl.List(RESOLUTION_LOCUS_DTYPE),
         "effect_direction": pl.Utf8,
     }
     return _omit_unstated_columns(pl.DataFrame(records, schema=schema), ("effect_direction",))
