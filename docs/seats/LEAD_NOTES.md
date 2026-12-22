@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 09:34 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 09:42 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -44,9 +44,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     PubMind drafts stay `needs_upgrade` because `upgraded()` derives a ClinVar flag; the pm told, 653815000).
     RM624's residuals to file when it lands: PubMind's upgrade semantics; MITOMAP's use of ClinVar flags for alleles
     absent from the ClinVar snapshot.
-  - **Codex building:** RM560 repair 1 (`.worktrees/rm560r1`, relaunched 09:34 UTC, out dir
-    `/tmp/claude-1000/s/756898339528/scratchpad/rm560r1-out-2`: the first run stopped correctly on the allowlist, which now
-    also names `schema/.../verification.py`, `manifest.py` and `enrich/verification_records.py`), off origin/0.13; item
+  - **Codex building:** RM560 repair 1 (`.worktrees/rm560r1`, third run since ~09:45 UTC, out dir
+    `/tmp/claude-1000/s/756898339528/scratchpad/rm560r1-out-3`: runs 1 and 2 stopped correctly on the allowlist, which now
+    also names `schema/.../verification.py`, `manifest.py`, `enrich/verification_records.py` and `reference.py` (`_ALL_MODELS`);
+    run 2's two untracked test files are kept for run 3), off origin/0.13; item
     file `rm560-item.md` beside it. On its end: read `codex-build.txt`, review the diff against the item, commit, push,
     queue its acceptance.
   - **Codex next, one at a time, after RM560** (both touch `drafting.py`; base origin/0.13): RM562 repairs 2+3 (`rm562-item.md`: `repeated_in_batch` status; CIViC folds
