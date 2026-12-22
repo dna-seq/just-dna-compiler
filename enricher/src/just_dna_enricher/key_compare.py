@@ -96,7 +96,7 @@ class KeyCompare:
             test = f"{member} IN (SELECT unnest(?::VARCHAR[]))"
         else:
             split = f"string_split({cell}, '{self.separator.replace(chr(39), chr(39) * 2)}')"
-            test = f"list_has_any(list_transform({split}, member -> {member}), ?::VARCHAR[])"
+            test = f"list_has_any(list_transform({split}, lambda member: {member}), ?::VARCHAR[])"
         return f"({cell} IS NOT NULL AND NOT ({test}))" if negated else test
 
     def spellings(self, values: Sequence[str]) -> dict[str, list[str]]:
@@ -146,7 +146,7 @@ def _gene_sql(cell: str) -> str:
     trimmed = f"trim({cell}, {whitespace})"
     # Gene symbols are normally ASCII. Keep the per-character lookup for the exceptional row.
     letters = f"string_split({trimmed}, '')"
-    folded = f"list_transform({letters}, ch -> coalesce(list_extract(map_extract({folds}, ch), 1), ch))"
+    folded = f"list_transform({letters}, lambda ch: coalesce(list_extract(map_extract({folds}, ch), 1), ch))"
     return f"CASE WHEN strlen({cell}) = length({cell}) THEN lower({trimmed}) ELSE array_to_string({folded}, '') END"
 
 
