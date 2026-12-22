@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 07:09 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 07:14 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -17,13 +17,15 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **0.12.3 CUT COMMITTED** (82e0083f on `cut/0.12.3`, pushed; worktree `.worktrees/0123-cut`, locked): all THREE
   move to 0.12.3 (format too: its release record gained the entry, as at every compiler release since 0.8). Sweep
   vs compiler 0.12.1: measured zero, gate green (`data/interim/sweep-0.12.3/`). DERIVATION_RECORDS["0.12.3"] =
-  resolution.csv (RM631). Coverage 89/89. Left: the gates line (only marker; 2 tests red until it is filled),
-  acceptance after RM613's, then merge into main, dists + `publish.sh gates` at the merge, CI, publish (D3), tag,
+  resolution.csv (RM631). Coverage 89/89. Targeted release tests: 149 passed, 2 red = the gates-line marker only.
+  Left: acceptance NEXT, the moment RM613's finishes (`codex-build.sh accept .worktrees/0123-cut`; it holds no brief,
+  so the touched-files check does not run), then fill the gates line (CHANGELOG `v0.12.3` entry, the one
+  `cut-release: fill` left: suite counts, ruff, key type gate, docs build, sweep gate; CI and lane gates at the merge), then merge into main, dists + `publish.sh gates` at the merge, CI, publish (D3), tag,
   release, docs marked published, announce, then merge `correspondence/duckdb-2-lock`.
 - **0.13 building** (the pm: 0.13 may start, RM544 typing last; 17 items in ROADMAP_0_13's row). Two Codex builds at a
   time; acceptance one at a time, shared with 0.12.3's. Launch: `codex-build.sh prepare NAME origin/0.13`, `brief WT ITEM
   CLASS=minor RELEASE=0.13 BRANCH=0.13 PARALLEL=2 ROADMAP=docs/ROADMAP.md DATE=$(date -u +%F)`, `run WT WT/data/interim/brief.md OUT`.
-  - **On `origin/0.13`**: main (939e7d04) plus RM606's minor half, `GwasResult.unanswered` (5a02c6b2, accepted, pushed).
+  - **On `origin/0.13`**: RM606's minor half (5a02c6b2) and main up to 9ef95f4e (merged 9a2f418a, pushed 07:13 UTC: every 0.12.3 patch, so RM611+RM615 are unblocked). The 0.12.3 cut itself merges in after it lands on main.
   - **RM613 COMMITTED** (f02a9164 on `build/rm613`; reviewed: `own_verification_records` filled through an out-param of
     `record_verification`, `resolve_witnesses` is 1:1 so the slice holds, RM72 unchanged). **ACCEPTANCE RUNNING since 07:00 UTC** (`.worktrees/rm613/data/interim/accept.out`; 0.13 contained). Green -> land with TARGET_WT `.worktrees/013` (holds `0.13`).
   - **RM616 minor half COMMITTED** (3b0ab455 on `build/rm616-013`, pushed; reviewed: GwasClient protocol +
@@ -31,15 +33,19 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     Accept after RM613, 0.13 merged in, land with TARGET_WT `.worktrees/013`.
   - **RM612 minor half COMMITTED** (8dab55df on `build/rm612-013`, pushed; reviewed: `caches.verify_lanes` + frozen
     `LaneVerification`, the CLI calls it alone; I replaced a CLI `assert`; touched tests 99 passed). Accept in turn.
-  - **RM604 BUILT, NOT YET REVIEWED** (uncommitted in `.worktrees/rm604`; report
-    `/tmp/claude-1000/s/481508628402/scratchpad/rm604-out/codex-build.txt`): `variant_loci` on `studies.parquet`, all-null
-    column grew apoe_klvs_meta's studies.parquet 17,184 -> 23,447 bytes. Review the diff, run touched tests, commit, push.
+  - **RM604 COMMITTED AND REVIEWED** (7b0849a1 on `build/rm604`, pushed; the commit message says "unreviewed", the
+    review came after: 114 touched tests passed, ruff and the key type gate green, the strict xfail it removes proves the
+    fix). Kept the column on every `studies.parquet` (all null where unused, apoe_klvs_meta 17,184 -> 23,447 bytes), as
+    the pm's sizing allowed and as `proxy_loci` is written; rejected omitting it when all null (a schema that varies per
+    module, unlike its sibling). INTEGRATION_0_13 already says the digest moves. Accept in turn.
   - **RM610 COMMITTED** (51f4815f on `build/rm610`, pushed; reviewed: `plan_only` stops before the first page, gates run in order, offline honoured; I replaced a CLI `assert`). Accept in turn.
   - **RM593 COMMITTED** (8a62a6ba on `build/rm593`, pushed; reviewed: `PositionalFill.ref_gaps` per row with reason,
     `haplotype_site_without_ref` per gene and reason, once; touched tests 62 passed). **Its two residuals are written in
     the entry as `to file`: file them as RMs (`.claude/file-item.py`) when it lands.** Accept in turn.
-  - **RM601 Codex building since 06:54 UTC, based on `build/rm593`** (same files): `.worktrees/rm601`, out
-    `/tmp/claude-1000/s/481508628402/scratchpad/rm601-out`. Land it after RM593.
+  - **RM601 Codex building since 06:54 UTC (still running 07:14), based on `build/rm593`** (same files): `.worktrees/rm601`, out
+    `/tmp/claude-1000/s/481508628402/scratchpad/rm601-out`. When it exits: commit on `build/rm601` and push at once
+    (the disk), then review. Land it after RM593.
+  - **Acceptance queue, in order:** RM613 (running) -> the 0.12.3 cut -> RM616 -> RM612 -> RM610 -> RM593 -> RM604 -> RM601.
   - **Order after them**: then RM611+RM615 (after RM626/627 are in 0.13: same file), RM605 (after RM593: both add a warning code), RM601, RM604, RM545 p1, RM624, RM560-562 minor halves, RM544 last. Item files are
     to write (only RM610/613/616 had them). Each lands with its INTEGRATION_0_13 built section (D25 preview when the row is done).
 - **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
