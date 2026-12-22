@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 04:25 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 04:34 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -25,6 +25,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   Codex, accepted green, worktrees unlocked; and correspondence's own RM619 (compiler, 2a0ce6c6) and RM622 (enricher,
   c2846d3e), RM621 (compiler, b708f754); RM623 (enricher, eb02cf18, built by correspondence). So 0.12.3 moves the compiler AND the enricher. Cut it only after 0.12.2 is on PyPI and its after-publish
   steps are done; nothing urgent in it.
+- **RM631 (high, patch, gnomAD's pathless "Multiple variants found") built by me** (dd9b1cfe, merged a5c18c3f,
+  pushed 2026-12-22): candidate 1, a batch carrying it reroutes its null nodes through variant_search. 0.12.3 carries
+  it; INTEGRATION_0_12's 0.12.3 section names it at the cut. Worktree `.worktrees/rm631` unlocked.
 - **RM629 (high, patch, duckdb 2) is built whole on main**: half 1 by correspondence (5a4f4259, the lambdas and the
   `duckdb>=1.3.0` floor), halves 2-4 by me (2d9cd31a, merged ef5e15c6, pushed 2026-12-22): 2.0's untyped footer and
   corrupt-database errors are read failures again, remote.py's two hub reads too. Whole enricher suite green on 2.0.1
