@@ -4805,6 +4805,107 @@ single hosting locus whose position disagrees with the authored one, the last na
 placement. The warning code and its pinned fragment stay; only the detail sentence moves. To check at the build:
 whether the third reason is already decided elsewhere (the half-coordinate note) and only the wording lags.
 
+## RM633 — `RsidStatus.live_asked` reads `True` for an rsID the answer store replayed, so a caller cannot tell a stored answer from a request that went out
+
+**Severity** low · **Status** open — **a minor, proposed** (S245, just-module-creator, 2026-12-22, its tester's F297; read at `v0.12.3` 192a2c51; the docstring half is a patch on `main`, landed with the answer) · **Owner** enricher (`identifiers.RsidStatus`, `identifiers._check_rsids_with_history`, `eutils.EutilsClient.esummary`) · *related* RM529, `@unreachable-not-absent`, `@the-tier-that-answered-is-part-of-the-answer`
+
+**What happens.** `identifiers.py:882` sets `status.live_asked = batch.failure is None if ask_live else None`. The answer
+store sits inside `EutilsClient.esummary` (`eutils.py:337`, `SourceAnswers.read`), below the batch, so a uid answered
+from the store and one fetched from `esummary.fcgi` both reach the batch as a completed answer, and both read `True`.
+Only the run's `AnswerRun` usage line (`stored=1 live=0`) tells them apart, per source and release, never per rsID.
+The field's comment (`identifiers.py:180`) and `check_rsids`' docstring named two cases and not this third.
+
+**Not a wrong value under the field's contract.** With a store on, `esummary` first asks NCBI's `einfo` for dbSNP's
+current build, once per source per run (`AnswerRun.release`), and replays only an answer stored under that same build.
+So a `True` from a replay still means dbSNP answered this run and the answer is current for its build. What it does
+not say is whether an `esummary` request went out for this rsID, which is what an attribution report needs.
+
+**Constraint.** `True` is load-bearing: `_hint_status` (`identifiers.py:811`) sets a live verdict beside the history
+lane's only when `live_asked is True`, and INTEGRATION_0_12 tells consumers `live_asked is False` means an outage (RM529). So
+narrowing `True` to "a request went out" would read a replay as an outage, and is refused.
+
+**Candidates.**
+
+1. **A sibling field, `replayed: bool | None`** (recommended): `True` when the store answered this rsID, `False` when
+   `esummary.fcgi` did, `None` without a live batch. `esummary` must hand back which uids it read from the store
+   (`SourceAnswers.read`'s keys), so the batch can stamp it per rsID. New public field on a public dataclass: a minor.
+2. **Docstring only** (the reporter's option 2): done as the patch half. Leaves attribution to the run-level usage line.
+
+**Patch half, landed with the answer:** the field's comment, `check_rsids`' docstring and ENRICHER.md say that `True`
+includes an answer the store replayed under the build `einfo` reported this run, and point at `AnswerRun`'s usage for
+whether an `esummary` request went out.
+
+## RM634 — `lookup_citation`'s not-open-access finding predicts what the caller can check against, and carries no code
+
+**Severity** low · **Status** open — **a minor, proposed** (S246, just-module-creator, 2026-12-22, its tester's F290; read at `v0.12.3` 192a2c51) · **Owner** enricher (`lookup._check_availability`), compiler (`hints.Finding`) · *related* RM257, `@warning-text-is-api`, `@warning-code-names-the-finding`, `@finding-loses-its-code-at-a-boundary`
+
+**What happens.** `_check_availability` (`enricher/src/just_dna_enricher/lookup.py:1503`) appends the info finding "not
+open access: a quote can only be checked against the abstract, where a miss is not a verdict" whenever Europe PMC
+says `is_open_access` is false and serves an abstract (`:1521`). The first half is what Europe PMC reported. The second
+is a prediction about the caller, and it is false for our own literature pass: `PmcBiocClient` (RM257, S110) fetches
+the body text of an article Europe PMC will not serve. The reporter's check of PMID 26287746 read PMC's BioC copy of
+the whole article and still carried the finding. The function's docstring makes the same prediction.
+
+The finding is plain text on `hints.Finding`, which has no code field, so a consumer replacing it must match its
+words. module-creator matches the whole sentence (`quotes.NOT_OPEN_ACCESS`, held by a test running our
+`lookup_citation`), so any reword turns its test red: a reword alone is a forced edit downstream, and a reword now
+plus a code later is two.
+
+**Candidates.**
+
+1. **Reword and code together, in one minor** (recommended): the sentence states what was observed ("Europe PMC does
+   not list this paper as open access; it serves the abstract"), and the finding carries the code
+   `citation_not_open_access` (a `CodedWarning` as `Finding.message` keeps equality with the plain string, or a
+   `code` field on `Finding`; the build picks, and the new member goes in INTEGRATION_0_13's old-reader table). The
+   docstring loses the prediction too. The reporter moves once, from the text to the code.
+2. **Reword now as a patch, code later.** Refused as the default: it ships no new information for any reader but
+   forces the reporter's constant to change twice.
+
+## RM635 — `haplotype_site_without_ref` counts the haplotypes that omit a site over rows validation already rejected
+
+**Severity** low · **Status** open — **a minor, proposed** (RM593's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM593
+
+RM593's warning names, per gene and reason, up to three sites whose `ref` the positional fill left empty, each with
+how many distinct haplotypes of the gene omit it. That count is taken over every authored `haplotypes.csv` row,
+including a row validation refused. A refused row has no standing in the artifact, so a count that includes it
+says the gene is less complete than what ships. Withhold such rows from the count (or name them apart), and test it
+with a module where one haplotype row fails validation.
+
+## RM636 — a haplotype site with no `ref` is silent when resolution was absent, disabled or skipped for another build
+
+**Severity** low · **Status** open — **a minor, proposed** (RM593's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM593, `@unreachable-not-absent`
+
+RM593 warns `haplotype_site_without_ref` from the reasons the positional fill records. When no fill ran (no
+`resolution.csv` injected, `--no-resolve`, or a module on a build the resolution table does not cover), no reason is
+recorded and a haplotype site with an empty `ref` says nothing. An unread resolution table and a fill that ran and
+left `ref` empty are different states (nobody-asked is a third state beside asked-and-absent): record the first as
+its own reason so the site is still named, and test the three ways the fill can be skipped.
+
+## RM637 — after reverse, a manual coordinate-only placement in `resolution.csv` cannot be told from RM601's copied haplotype ALTs, so the membership union withholds on both
+
+**Severity** low · **Status** open — **a minor, proposed** (RM601's residual, filed by the lead 2026-12-22 at its landing on `0.13`; the pm sizes) · **Owner** compiler · *related* RM601, RM251, `@membership-union`, `@resolution-reversible`
+
+RM601 lets the authored resolution row of a coordinate-only haplotype site take the site's sorted non-reference
+alleles, and the membership union withholds on the module's own alleles there, since a row built from the module
+cannot witness the module. Reverse keeps those rows in `resolution.csv` alone. A row an author placed by hand at a
+coordinate-only site, with no `authority`, reads the same after reverse as one RM601 copied from `haplotypes.csv`, so
+the union withholds on it too and the manual evidence is lost to the membership check.
+
+What is open: a way to tell the two apart through reverse (the build named the gap, not the mechanism). Whatever
+carries the distinction must survive compile, reverse, compile (P7) and stay out of `content_signature` where it is
+provenance rather than a claim. Reproduce first with a module carrying one hand-placed coordinate-only row and one
+copied row; if no real module carries the first, say so and park the item on that gate.
+
+## RM638 — `test_strand` assigns its `site` parameter to the Ensembl stub without narrowing out the empty-tuple marker, so the strict type check cannot verify the fixture's value type
+
+**Severity** low · **Status** open — **a minor, 0.13, decided** (RM615's residual, filed at its landing on 0.13, 2026-12-22; a test-only change with no public name, built with RM544's strict type check, which wants it green) · **Owner** enricher tests (`test_prs_supplement_draft.test_strand`) · *related* RM615, RM544
+
+`test_strand` takes `site: tuple[str, str] | tuple[()] | None`, where `()` is the parametrize marker for "the stub
+has no entry for rs1". It guards with `if site != ():` and then assigns `sites["rs1"] = site`. A `!=` comparison
+against `()` does not narrow the union, so mypy still sees `tuple[()]` in the assigned value and the stub's value type
+is unverified. The repair narrows by shape before the assignment (`if site is not None and len(site) == 2`, or an
+explicit absence sentinel), with no change to what the test asserts. Found by RM615's build, which touched the test.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.

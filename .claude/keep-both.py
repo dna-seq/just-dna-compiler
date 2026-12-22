@@ -19,6 +19,9 @@ should have been one are kept as two: the lead still reads the result before pus
 So does a block whose two sides carry the same markdown heading line: keeping both would print that heading twice, two
 anchors colliding and the second entry's paragraphs read as the first's (0.12.1's landing left RM606's heading twice;
 the retro of 2026-12-20, desk #911). The refusal names the heading, for the lead to resolve by hand.
+With a base section (land-build.sh merges with `merge.conflictStyle=diff3`), a non-blank base line is kept only if
+both sides kept it, and then once: a line one side deleted stays deleted. Without it, merging the minor branch into a
+build branch revived the planned lines a landed item had deleted from INTEGRATION_0_13 (the lead's notes, 2026-12-22).
 Exit 0: every file resolved (or had no block); 2: a file refused, named on stderr.
 """
 
@@ -33,12 +36,13 @@ class SharedHeading(Exception):
 def resolve(text: str) -> str | None:
     out: list[str] = []
     ours: list[str] = []
+    base: list[str] = []
     theirs: list[str] = []
     state = "plain"
     for line in text.splitlines(keepends=True):
         if state == "plain":
             if line.startswith("<<<<<<< ") or line.rstrip("\r\n") == "<<<<<<<":
-                state, ours, theirs = "ours", [], []
+                state, ours, base, theirs = "ours", [], [], []
             else:
                 out.append(line)
         elif state == "ours":
@@ -51,8 +55,11 @@ def resolve(text: str) -> str | None:
         elif state == "base":
             if line.rstrip("\r\n") == "=======":
                 state = "theirs"
+            else:
+                base.append(line)
         elif state == "theirs":
             if line.startswith(">>>>>>> ") or line.rstrip("\r\n") == ">>>>>>>":
+                ours, theirs = _drop_deleted(ours, base, theirs)
                 headings = {h.rstrip("\r\n") for h in ours if h.startswith("#")}
                 shared = sorted(headings & {h.rstrip("\r\n") for h in theirs if h.startswith("#")})
                 if shared:
@@ -67,6 +74,19 @@ def resolve(text: str) -> str | None:
             else:
                 theirs.append(line)
     return "".join(out) if state == "plain" else None
+
+
+def _drop_deleted(ours: list[str], base: list[str], theirs: list[str]) -> tuple[list[str], list[str]]:
+    """Each side without the non-blank base lines the other side deleted; a base line both kept stays in ours only."""
+    if not base:
+        return ours, theirs
+    original = {line.rstrip("\r\n") for line in base if line.strip()}
+    theirs_lines = {line.rstrip("\r\n") for line in theirs}
+    kept_ours = [
+        line for line in ours if line.rstrip("\r\n") not in original or line.rstrip("\r\n") in theirs_lines
+    ]
+    kept_theirs = [line for line in theirs if line.rstrip("\r\n") not in original]
+    return kept_ours, kept_theirs
 
 
 def main(paths: list[str]) -> int:
