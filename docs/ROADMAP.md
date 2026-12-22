@@ -4624,6 +4624,15 @@ genotype names, is decided with the tests.
 **Docs.** ENRICHER.md's AlphaGenome section: what the pass reads (authored coordinates, then `resolution.csv`) and the
 reasons. CHANGELOG under the release that carries each part.
 
+**Built (2026-12-22, on the `main` branch).** Parts 1 and 3 for 0.12.3. The check labels an rsID-only
+row by its rsID and reads its placements from the injected `resolution.csv` after applying the
+overlay. The snapshot lookup and threshold refinement use the ALTs the genotype names across the
+key's loci. HFE's `rs1256311452` names `T/T` at a `G,T` placement, so taking the first ALT would
+score the wrong allele. Authored coordinates keep their first ALT. HFE counts as 12 variants.
+Part 2 (`unplaced`) stays open for 0.13. Until then a row nothing places stays `absent_from_snapshot`.
+
+**Residuals** none
+
 ## RM631 — gnomAD now answers a multi-allelic rsID with a pathless "Multiple variants found", so `resolve_rsids` raises and the whole batch is lost instead of rerouted
 
 **Severity** high · **Status** open — **a patch, decided, built** (S243, just-module-creator, 2026-12-22, building its RM176; reproduced live the same day; candidate 1, a defect against `resolve_rsids`' own docstring, built by the lead on `main` for 0.12.3) · **Owner** enricher (`gnomad._errors_by_alias`, `GnomadClient._post_batch`, `GnomadClient.resolve_rsids`) · *related* `@gnomad-rate-limits`, `@unreachable-not-absent`, `@answered-is-not-absent`

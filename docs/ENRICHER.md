@@ -8747,6 +8747,19 @@ get two names, or one source's outage writes a skip against the other's
 `--threshold` there is no question the local snapshot cannot answer, so the live leg is the exception
 rather than the path. Raises `VariantImpactError` only, never an `*Unavailable` — see *Exception contract*.
 
+The check uses the chromosome, position, REF and first ALT authored in `variants.csv`. For an
+rsID-only row it looks up the variant key in the module's `resolution.csv`, with corrections from
+`overrides.csv` applied (RM630). It fetches no placements. Across the key's GRCh38 loci it checks
+each ALT named by the genotype. For example, HFE's `rs1256311452` has ALTs `G,T` and genotype
+`T/T`, so the check asks about `T`. Threshold refinement uses the same position and allele.
+
+The verification record counts distinct labels. Two genotypes of one rsID count once, even when
+they need different scores. Two positional rows with different first ALTs count separately.
+`absent_from_snapshot` covers both a lookup that found no score and a row the check could not
+place. A threshold that needs refinement can leave a scored variant in `unanswered` too. For
+example, `offline` means the run made no request, `unreachable` means the service did not answer
+and `not_scored` means the Atlas supplied no usable score.
+
 ### `alphagenome expression` — the axis the AVI artifact threw away (RM194 + RM200)
 
 Fills `expression_effects.csv`: one row per `(variant, gene)` saying which way a variant moves that

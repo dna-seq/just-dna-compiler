@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM630: the AlphaGenome check looks up rsID-only variants (a patch, for 0.12.3)
+
+From S242 (just-module-creator). `alphagenome check` used to skip every rsID-only row and count
+them all as one variant. It now reads their placements from the module's `resolution.csv`, applies
+`overrides.csv` and checks the ALTs named by each genotype. Two genotypes of one rsID still count
+once. Rerun the check to refresh the verification record. A row nothing places still appears under
+`absent_from_snapshot`.
+
 ## 2026-12-22 — RM627: draft a supplement by rsID without reading coordinates from another build (a patch, for 0.12.3)
 
 From S240 (just-module-creator). `just-dna-enricher draft-model-terms` now accepts `--column chrom= --column start=`
