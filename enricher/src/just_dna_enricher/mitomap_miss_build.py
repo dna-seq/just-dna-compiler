@@ -42,6 +42,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.snapshot import SnapshotRelease, SnapshotWrite, begin_snapshot_write
@@ -58,12 +59,14 @@ from just_dna_enricher.mitomap_build import (
     VARIANT_COLUMNS,
     VARIANT_PARQUET,
 )
+from just_dna_enricher.parquet_reads import SnapshotRow, _required_text
 from just_dna_enricher.sequences import _left_align
 
 try:  # the one guarded optional import (CLAUDE.md): polars is builder-only ([dev] extra)
     import polars as pl
 except ImportError:  # pragma: no cover - exercised only where the [dev] extra is absent
-    pl = None
+    if not TYPE_CHECKING:
+        pl = None
 
 logger = logging.getLogger(__name__)
 
@@ -133,7 +136,7 @@ class MissBuildResult:
     clinvar_keys: int = 0
     #: Citation links carried into the child, for the non-photocopy rows only.
     citation_links: int = 0
-    parents: dict[str, dict] = field(default_factory=dict)
+    parents: dict[str, SnapshotRow] = field(default_factory=dict)
 
     @property
     def rated_misses(self) -> int:
@@ -144,12 +147,12 @@ class MissBuildResult:
         return sum(self.buckets.values()) == total
 
 
-def _pin_of(release: SnapshotRelease) -> dict:
+def _pin_of(release: SnapshotRelease) -> SnapshotRow:
     """The `PIN_KEYS` a release states, in their canonical spelling."""
     return release.model_dump(mode="json", include=set(PIN_KEYS), exclude_unset=True)
 
 
-def parent_pin(directory: Path | None) -> dict:
+def parent_pin(directory: Path | None) -> SnapshotRow:
     """The identifying half of a parent's `release.json`, or `{}` when there is none to read.
 
     `{}` is a real answer and is stored as one: a parent built by something that wrote no
@@ -162,7 +165,9 @@ def parent_pin(directory: Path | None) -> dict:
     return _pin_of(release) if release is not None else {}
 
 
-def stale_parents(miss_dir: Path, *, parents: dict[str, Path] | None = None) -> dict[str, tuple[dict, dict]]:
+def stale_parents(
+    miss_dir: Path, *, parents: dict[str, Path] | None = None
+) -> dict[str, tuple[SnapshotRow, SnapshotRow]]:
     """Parents whose snapshot on disk no longer matches the pin this child was built against.
 
     Returns `parent -> (pinned, current)` for each one that moved, empty when the child is current.
@@ -176,7 +181,7 @@ def stale_parents(miss_dir: Path, *, parents: dict[str, Path] | None = None) -> 
     """
     pinned = read_miss_release(miss_dir).parents or {}
     located = {name: Path(path) for name, path in (parents or {}).items()}
-    moved: dict[str, tuple[dict, dict]] = {}
+    moved: dict[str, tuple[SnapshotRow, SnapshotRow]] = {}
     for name, block in pinned.items():
         if not isinstance(block, dict):
             continue
@@ -187,7 +192,7 @@ def stale_parents(miss_dir: Path, *, parents: dict[str, Path] | None = None) -> 
         except ValidationError:
             # A pin this module cannot read cannot be compared; that is not the parent moving.
             continue
-        directory = located.get(name) or (Path(block["path"]) if block.get("path") else None)
+        directory = located.get(name) or (Path(_required_text(block["path"])) if block.get("path") else None)
         if directory is None or not is_directory(directory):
             continue
         current = parent_pin(directory)
@@ -252,7 +257,7 @@ def _anchor_colon_deletion(start: int, ref: str) -> tuple[int, str, str] | None:
     return start - 1, base + ref, base
 
 
-def _clinvar_calls(clinvar_dir: Path) -> dict[tuple[int, str, str], dict]:
+def _clinvar_calls(clinvar_dir: Path) -> dict[tuple[int, str, str], SnapshotRow]:
     """Every chrMT allele the ClinVar parent publishes, keyed, with the call it carries.
 
     Keyed on `(start, ref, alt)` upper-cased, which is the join. The call travels with it so a
@@ -273,7 +278,7 @@ def _clinvar_calls(clinvar_dir: Path) -> dict[tuple[int, str, str], dict]:
     frame = pl.read_parquet(
         parquet, columns=["start", "ref", "alt", "variation_id", "clin_sig", "review_status"]
     )
-    out: dict[tuple[int, str, str], dict] = {}
+    out: dict[tuple[int, str, str], SnapshotRow] = {}
     for row in frame.iter_rows(named=True):
         if row["start"] is None or not row["ref"] or not row["alt"]:
             continue
@@ -318,7 +323,7 @@ def build_miss_snapshot(mitomap_dir: Path, clinvar_dir: Path, out_dir: Path) -> 
     classes: Counter[str] = Counter()
     withheld: Counter[str] = Counter()
     unmintable: Counter[str] = Counter()
-    rows: list[dict] = []
+    rows: list[SnapshotRow] = []
     # MITOMAP `:` deletions anchored on rCRS and joined (RM293). Logged, not a result field: a new
     # field is minor-class, and `main` is patch-only.
     anchored_deletions = 0
@@ -331,7 +336,7 @@ def build_miss_snapshot(mitomap_dir: Path, clinvar_dir: Path, out_dir: Path) -> 
                 start, ref, alt = anchored
                 defect = None
                 anchored_deletions += 1
-        match: dict | None = None
+        match: SnapshotRow | None = None
         if defect is not None or start is None or not ref or not alt:
             bucket = "unmintable"
             unmintable[str(defect or "non_nucleotide")] += 1
@@ -399,7 +404,7 @@ def build_miss_snapshot(mitomap_dir: Path, clinvar_dir: Path, out_dir: Path) -> 
     return result
 
 
-def _write_citations(mitomap_dir: Path, data_dir: Path, frame) -> int:
+def _write_citations(mitomap_dir: Path, data_dir: Path, frame: pl.DataFrame) -> int:
     """Carry the parent's citation links for the rows this lane calls new, and only those.
 
     A photocopy's literature is not written: nothing drafts a photocopy, so shipping evidence for one
@@ -428,17 +433,19 @@ def _write_citations(mitomap_dir: Path, data_dir: Path, frame) -> int:
     return citations.height
 
 
-def _citation_schema() -> dict:
+def _citation_schema() -> dict[str, type[pl.DataType]]:
     return {"table": pl.Utf8, "record_id": pl.Utf8, "reference_id": pl.Utf8, "pmid": pl.Utf8}
 
 
-def _miss_schema() -> dict:
+def _miss_schema() -> dict[str, type[pl.DataType]]:
     """The parent's columns plus this lane's six, in that order, so a rebuild is byte-identical.
 
     Derived from `VARIANT_COLUMNS` rather than restated, so a column added to the MITOMAP snapshot
     reaches the miss snapshot without a second edit — and cannot be silently dropped by one.
     """
-    schema = {name: (pl.Int64 if name == "start" else pl.Utf8) for name in VARIANT_COLUMNS}
+    schema: dict[str, type[pl.DataType]] = {
+        name: (pl.Int64 if name == "start" else pl.Utf8) for name in VARIANT_COLUMNS
+    }
     schema.update(
         {
             "chrom": pl.Utf8,

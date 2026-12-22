@@ -24,6 +24,7 @@ from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_d
 from just_dna_enricher.enrich.build_declaration import spec_genome_build
 from just_dna_enricher.licensing import SourceTerms
 from just_dna_enricher.locations import resolve_ensembl_reference
+from just_dna_enricher.parquet_reads import _required_text
 from just_dna_enricher.placement import locus_key
 from just_dna_enricher.resolver import lookup_loci_with_candidates
 from just_dna_enricher.verification import examples
@@ -486,7 +487,7 @@ def _report_differences(report: DraftReport, partials: Sequence[PartialRow]) -> 
 
 
 def _outcome(model: str, phenotype: str | None, citation: str | None) -> PartialRow:
-    cells = {
+    cells: dict[str, object] = {
         "members": f"{MODEL_TERMS_MEMBER_TABLE}[model={model}]",
         "link": "identity",
         "phenotype": phenotype,
@@ -507,7 +508,7 @@ def _existing_outcome(spec_dir: Path, outcome: PartialRow) -> bool:
     path = spec_dir / "meta.csv"
     if not path.exists():
         return False
-    wanted = parse_members(outcome.cells["members"])[0].as_stored()
+    wanted = parse_members(_required_text(outcome.cells["members"]))[0].as_stored()
     phenotype = cell_key(MetaRow, "phenotype", outcome.cells["phenotype"])
     with path.open(encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):

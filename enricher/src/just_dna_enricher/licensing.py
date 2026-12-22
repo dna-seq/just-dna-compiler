@@ -45,6 +45,7 @@ from just_dna_format.normalize import now_utc_iso
 from just_dna_format.overrides import VALID_OVERRIDE_TABLES, apply_overrides, overlay_key
 from just_dna_format.sources import SourceRow
 from just_dna_format.vocab import VALID_DECLARED_USE, check_vocab
+from pydantic import BaseModel
 
 
 class _HasSource(Protocol):
@@ -1064,7 +1065,7 @@ def snapshot_group_terms(group: str, licence: str | None) -> SourceTerms:
     stated = (
         f"the snapshot's manifest states the licence {licence.strip()!r} for the {group} group, and this "
         f"tier holds no terms for its licensor {licensor!r}."
-        if (licence or "").strip()
+        if licence and licence.strip()
         else f"the snapshot's manifest states no licence for the {group} group."
     )
     return SourceTerms(source=f"ensembl group {group}", notice=stated)
@@ -1180,6 +1181,15 @@ def table_datasets[R: _HasSource](
         if row.source:
             releases.setdefault(row.source, []).append(release(row))
     return releases
+
+
+def _on_commit(merge: Callable[[], list[SourceRow]]) -> Callable[[], None]:
+    """Adapt a licence merge to atomic_writer's hook, which consumes no rows."""
+
+    def commit() -> None:
+        merge()
+
+    return commit
 
 
 def record_table_sources(
@@ -1574,7 +1584,9 @@ def load_sources_file(spec_dir: Path) -> list[SourceRow] | None:
     return rows
 
 
-def overlaid_input_rows(spec_dir: Path, table: str, rows: list, *, error: type[Exception]) -> list:
+def overlaid_input_rows[T: BaseModel](
+    spec_dir: Path, table: str, rows: list[T], *, error: type[Exception]
+) -> list[T]:
     """A derived table as the module **asserts** it, for a pass reading it as an INPUT (RM136).
 
     The compiler applies `overrides.csv` before any check reads a row, which is the whole point: a
@@ -1606,7 +1618,17 @@ def overlaid_input_rows(spec_dir: Path, table: str, rows: list, *, error: type[E
     applied, apply_errors, _ = apply_overrides(table, rows, overrides)
     if apply_errors:
         raise error(f"overrides.csv could not be applied to {table}: {apply_errors[0]}")
-    return applied
+    model = type(rows[0]) if rows else None
+    if model is None:
+        if applied:
+            raise TypeError(f"{table} gained rows without an input model")
+        return rows
+    checked: list[T] = []
+    for row in applied:
+        if not isinstance(row, model):
+            raise TypeError(f"{table} expected {model.__name__}, found {type(row).__name__}")
+        checked.append(row)
+    return checked
 
 
 def overlay_answers(spec_dir: Path, table: str) -> set[tuple[str, str]]:

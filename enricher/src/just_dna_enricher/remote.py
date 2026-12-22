@@ -49,7 +49,7 @@ import threading
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from types import TracebackType
-from typing import Any, Self
+from typing import Self, TypedDict
 from urllib.parse import quote
 
 import duckdb
@@ -62,14 +62,14 @@ from just_dna_format.snapshot import (
     parse_release,
 )
 from just_dna_format.vrs import normalize_chrom
-from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, JsonValue, ValidationError, field_validator
 
 from just_dna_enricher.caches import LANES_BY_NAME
 from just_dna_enricher.key_compare import KEY_COMPARES, KeyCompare, lane_compare
 from just_dna_enricher.licensing import check_declared_use
 from just_dna_enricher.locations import SNAPSHOT_REPO_IDS, SnapshotManifest, env_value
 from just_dna_enricher.net import GONE, EndpointRetired
-from just_dna_enricher.parquet_reads import is_parquet_read_failure
+from just_dna_enricher.parquet_reads import _integer_cell, is_parquet_read_failure
 
 logger = logging.getLogger(__name__)
 
@@ -203,7 +203,7 @@ class RemoteAnswer:
     from (a `RemoteRoute`: the route, its release label, `served_from`, the Hub revision), never a copy
     of its fields, so the two shapes cannot drift apart within the major."""
 
-    rows: list[dict[str, Any]]
+    rows: list[dict[str, object]]
     route: RemoteRoute
 
 
@@ -285,19 +285,21 @@ def table_name(path: str) -> str:
     return _SHARD.sub("", stem)
 
 
-def _bare_chrom(value: object) -> str:
+def _bare_chrom(value: object) -> str | None:
     """A chromosome as `normalize_chrom` spells it (`chrM` → `MT`), so keys and attestations group alike."""
-    return normalize_chrom(str(value))
+    return normalize_chrom(None if value is None else str(value))
 
 
 def _chrom_forms(value: object) -> tuple[str, ...]:
     """Every spelling a stored `chrom` cell may use for `value`: bare and `chr`-prefixed, `MT` and `M`."""
     bare = _bare_chrom(value)
+    if bare is None:
+        return ()
     names = (bare, "M") if bare == "MT" else (bare,)
     return tuple(form for name in names for form in (name, f"chr{name}"))
 
 
-def _stable(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _stable(rows: list[dict[str, object]]) -> list[dict[str, object]]:
     """The rows in an order every route reproduces: the proxy's and duckdb's row orders differ."""
     return sorted(rows, key=lambda row: json.dumps(row, sort_keys=True, default=str))
 
@@ -306,14 +308,16 @@ def _stable(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 class _Keys:
     """A lookup's keys, validated: the plain columns, and the positions grouped by chromosome."""
 
-    plain: dict[str, list[Any]]
+    plain: dict[str, Sequence[object]]
     #: bare chromosome -> starts asked there, or `None` when the lookup has no position key.
     positions: dict[str, list[int]] | None
 
 
-def _read_keys(lane: RemoteLane, keys: Mapping[str, Sequence[Any]], table: str = "") -> _Keys:
+def _read_keys(lane: RemoteLane, keys: Mapping[str, Sequence[object]], table: str = "") -> _Keys:
     """`keys` checked against the contract both routes answer, or `ValueError` naming the fault."""
-    given = {column: list(dict.fromkeys(values)) for column, values in keys.items()}
+    given: dict[str, Sequence[object]] = {
+        column: list(dict.fromkeys(values)) for column, values in keys.items()
+    }
     if not given or not all(given.values()):
         raise ValueError(
             f"{lane.name}: a remote lookup needs a value for every key it names; nothing enumerates"
@@ -332,7 +336,7 @@ def _read_keys(lane: RemoteLane, keys: Mapping[str, Sequence[Any]], table: str =
         )
     if "chrom" not in given:
         return _Keys(given, None)
-    chroms, starts = keys["chrom"], [int(s) for s in keys["start"]]
+    chroms, starts = keys["chrom"], [_integer_cell(s) for s in keys["start"]]
     # Equal lengths pair `chrom[i]` with `start[i]`; unequal lengths keep the any-of-each meaning.
     pairs = (
         zip(chroms, starts, strict=True)
@@ -342,10 +346,17 @@ def _read_keys(lane: RemoteLane, keys: Mapping[str, Sequence[Any]], table: str =
     positions: dict[str, list[int]] = {}
     compare = lane.compare(table, "chrom")
     for chrom, start in pairs:
-        bare = _bare_chrom(chrom) if compare.exact else compare.key(chrom)
+        normalized = _bare_chrom(chrom)
+        if normalized is None:
+            continue
+        bare = normalized if compare.exact else compare.key(chrom)
         at = positions.setdefault(bare, [])
         if start not in at:
             at.append(start)
+    if not positions:
+        raise ValueError(
+            f"{lane.name}: a remote lookup needs a value for every key it names; chrom holds only blanks"
+        )
     plain = {column: values for column, values in given.items() if column not in ("chrom", "start")}
     return _Keys(plain, positions)
 
@@ -358,7 +369,7 @@ def _read_as_compared(lane: RemoteLane, table: str, keys: _Keys) -> _Keys:
     round 1, item 5). A column compared as given keeps its values, unconverted. A column left with no value
     (only blanks) is a wrong request, as an empty one is.
     """
-    plain: dict[str, list[Any]] = {}
+    plain: dict[str, Sequence[object]] = {}
     for column, values in keys.plain.items():
         compare = lane.compare(table, column)
         plain[column] = values if compare.exact else compare.parameter(values)
@@ -369,14 +380,16 @@ def _read_as_compared(lane: RemoteLane, table: str, keys: _Keys) -> _Keys:
     return _Keys(plain, keys.positions)
 
 
-def _requests(keys: _Keys) -> list[dict[str, list[Any]]]:
-    """The key sets one route is asked, each naming one chromosome at most (decision 3)."""
+def _requests(keys: _Keys) -> dict[str | None, dict[str, Sequence[object]]]:
+    """The key sets one route is asked, each naming one chromosome at most (decision 3), by chromosome."""
     if keys.positions is None:
-        return [dict(keys.plain)]
-    return [{**keys.plain, "chrom": [chrom], "start": starts} for chrom, starts in keys.positions.items()]
+        return {None: dict(keys.plain)}
+    return {
+        chrom: {**keys.plain, "chrom": [chrom], "start": starts} for chrom, starts in keys.positions.items()
+    }
 
 
-def _batch_column(request: Mapping[str, list[Any]]) -> str:
+def _batch_column(request: Mapping[str, Sequence[object]]) -> str:
     """Split the longest column, retaining the preference for `start` when lengths tie."""
     return max(request, key=lambda column: (len(request[column]), column == "start", column))
 
@@ -388,7 +401,7 @@ def _proxy_overflow(wanted: _Keys) -> str | None:
     limit. The limit is the proxy's, never Hugging Face's, so such a request is not wrong on every route:
     the proxy is passed over and Hugging Face asked (review round 1, item 6).
     """
-    for request in _requests(wanted):
+    for request in _requests(wanted).values():
         column = _batch_column(request)
         fixed = sum(len(values) for name, values in request.items() if name != column)
         if fixed >= PROXY_MAX_KEY_VALUES:
@@ -399,7 +412,7 @@ def _proxy_overflow(wanted: _Keys) -> str | None:
     return None
 
 
-def _proxy_chunks(request: dict[str, list[Any]]) -> list[dict[str, list[Any]]]:
+def _proxy_chunks(request: dict[str, Sequence[object]]) -> list[dict[str, Sequence[object]]]:
     """`request` cut to the proxy's limit of key values per request, along its batch column.
 
     Called only for a request `_proxy_overflow` passed, so there is room for at least one value."""
@@ -453,7 +466,7 @@ class _ProxyReply(BaseModel):
 
     lane: str
     table: str
-    rows: list[dict[str, Any]]
+    rows: list[dict[str, object]]
     truncated: bool
     compares: dict[str, object] | None = None
     served_from: str | None = None
@@ -519,6 +532,11 @@ def _hub_cause(exc: Exception) -> str:
         status = exc.response.status_code
     text = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
     return f"{text}. {HF_QUOTA_WINDOW}" if status == 429 else text
+
+
+class _HubListing(TypedDict):
+    sha: str
+    siblings: list[dict[str, str]]
 
 
 class RemoteSnapshots:
@@ -604,7 +622,7 @@ class RemoteSnapshots:
 
     # ── the one query ───────────────────────────────────────────────────────────────────────────
 
-    def lookup(self, lane: str, table: str, keys: Mapping[str, Sequence[Any]]) -> RemoteAnswer:
+    def lookup(self, lane: str, table: str, keys: Mapping[str, Sequence[object]]) -> RemoteAnswer:
         """The rows of `lane`'s `table` matching `keys`, from the proxy, else from Hugging Face.
 
         `keys` maps a key column (`KEY_COLUMNS`) to its values: ORed within a column, ANDed across, and
@@ -638,9 +656,9 @@ class RemoteSnapshots:
         if passed_over is not None:
             if self.huggingface:  # with it off, the could-not-ask below says so
                 logger.info("%s: %s; asking Hugging Face", lane, passed_over)
-        elif self._proxy is not None:
+        elif self._proxy is not None and self.proxy_url is not None:
             try:
-                answer = self._ask_proxy(lane, table, wanted)
+                answer = self._ask_proxy(lane, table, wanted, proxy=self._proxy, proxy_url=self.proxy_url)
             except SnapshotRouteUnavailable as exc:
                 if not exc._falls_through:
                     raise
@@ -697,11 +715,13 @@ class RemoteSnapshots:
 
     # ── the proxy ───────────────────────────────────────────────────────────────────────────────
 
-    def _ask_proxy(self, lane: str, table: str, wanted: _Keys) -> RemoteAnswer:
+    def _ask_proxy(
+        self, lane: str, table: str, wanted: _Keys, *, proxy: httpx.Client, proxy_url: str
+    ) -> RemoteAnswer:
         replies: list[_ProxyReply] = []
-        for request in _requests(wanted):
+        for request in _requests(wanted).values():
             for chunk in _proxy_chunks(request):
-                replies.extend(self._proxy_untruncated(lane, table, chunk))
+                replies.extend(self._proxy_untruncated(lane, table, chunk, proxy=proxy, proxy_url=proxy_url))
         rows = [row for reply in replies for row in reply.rows]
         flags = {reply.release_unreadable for reply in replies}
         return RemoteAnswer(
@@ -715,9 +735,17 @@ class RemoteSnapshots:
             ),
         )
 
-    def _proxy_untruncated(self, lane: str, table: str, request: dict[str, list[Any]]) -> list[_ProxyReply]:
+    def _proxy_untruncated(
+        self,
+        lane: str,
+        table: str,
+        request: dict[str, Sequence[object]],
+        *,
+        proxy: httpx.Client,
+        proxy_url: str,
+    ) -> list[_ProxyReply]:
         """The replies that answer `request` whole: a truncated one is halved and asked again, to one key."""
-        reply = self._proxy_post(lane, table, request)
+        reply = self._proxy_post(lane, table, request, proxy=proxy, proxy_url=proxy_url)
         if not reply.truncated:
             return [reply]
         column = _batch_column(request)
@@ -731,15 +759,26 @@ class RemoteSnapshots:
             )
         half = len(values) // 2
         return [
-            *self._proxy_untruncated(lane, table, {**request, column: values[:half]}),
-            *self._proxy_untruncated(lane, table, {**request, column: values[half:]}),
+            *self._proxy_untruncated(
+                lane, table, {**request, column: values[:half]}, proxy=proxy, proxy_url=proxy_url
+            ),
+            *self._proxy_untruncated(
+                lane, table, {**request, column: values[half:]}, proxy=proxy, proxy_url=proxy_url
+            ),
         ]
 
-    def _proxy_post(self, lane: str, table: str, request: dict[str, list[Any]]) -> _ProxyReply:
-        assert self._proxy is not None and self.proxy_url is not None
-        url = remote_url(self.proxy_url, "api/v1/lanes", quote(lane, safe=""), quote(table, safe=""))
+    def _proxy_post(
+        self,
+        lane: str,
+        table: str,
+        request: dict[str, Sequence[object]],
+        *,
+        proxy: httpx.Client,
+        proxy_url: str,
+    ) -> _ProxyReply:
+        url = remote_url(proxy_url, "api/v1/lanes", quote(lane, safe=""), quote(table, safe=""))
         try:
-            response = self._proxy.post(url, json={"keys": request})
+            response = proxy.post(url, json={"keys": request})
         except httpx.TimeoutException as exc:
             raise _falling_through(lane, f"timed out ({type(exc).__name__})") from exc
         except httpx.TransportError as exc:
@@ -761,7 +800,7 @@ class RemoteSnapshots:
                 lane, ROUTE_PROXY, f"HTTP {response.status_code}: {_said(response)}", response.status_code
             ) from error
         try:
-            body = response.json()
+            body: JsonValue = response.json()
         except ValueError as exc:
             raise SnapshotRouteUnavailable(lane, ROUTE_PROXY, "a 200 whose body is not JSON") from exc
         return _proxy_reply(lane, table, request, body)
@@ -772,9 +811,9 @@ class RemoteSnapshots:
         pin = self._pinned(lane)
         files = pin.table_files(lane, table)
         #: (request, the files it reads, whether the manifest attests them as that chromosome's alone)
-        groups: list[tuple[dict[str, list[Any]], tuple[str, ...], bool]] = []
-        for request in _requests(wanted):
-            attested = pin.chromosomes.get(request["chrom"][0], ()) if "chrom" in request else ()
+        groups: list[tuple[dict[str, Sequence[object]], tuple[str, ...], bool]] = []
+        for chrom, request in _requests(wanted).items():
+            attested = pin.chromosomes.get(chrom, ()) if chrom is not None else ()
             own = tuple(f for f in files if f in set(attested))
             # Only a manifest attests which file holds a chromosome, so only such a lane opens one file.
             # A chromosome it attests no file for is read over the whole table: never an empty answer
@@ -791,7 +830,7 @@ class RemoteSnapshots:
             raise ValueError(
                 f"{lane}/{table} has no column {', '.join(missing)} at {pin.repo}@{pin.revision}"
             )
-        rows: list[dict[str, Any]] = []
+        rows: list[dict[str, object]] = []
         for request, group, attested_alone in groups:
             if attested_alone:
                 # The manifest attests these files hold this chromosome alone, so the scan filters by
@@ -813,19 +852,19 @@ class RemoteSnapshots:
         table: str,
         pin: _Pin,
         files: Sequence[str],
-        request: Mapping[str, list[Any]],
+        request: Mapping[str, Sequence[object]],
         schema: Mapping[str, str],
         position: str | None,
-    ) -> list[dict[str, Any]]:
+    ) -> list[dict[str, object]]:
         clauses: list[str] = []
-        params: list[Any] = [[self._file_url(pin, f) for f in files]]
+        params: list[object] = [[self._file_url(pin, f) for f in files]]
         for column, values in request.items():
             if column == "start":
                 # Integer literals, never bound parameters: a bound integer against the file's own
                 # integer type (Ensembl's is UINTEGER) prunes no row group, and one Ensembl position then
                 # read the whole chromosome file (66 requests and 65 MB measured on chr19, against 3 and
                 # 5.4 MB with literals). `int()` is what makes a literal safe to render.
-                clauses.append(f'"{position}" IN ({", ".join(str(int(v)) for v in values)})')
+                clauses.append(f'"{position}" IN ({", ".join(str(_integer_cell(v)) for v in values)})')
                 continue
             compare = REMOTE_LANES[lane].compare(table, column)
             if not compare.cell_exact:
@@ -932,7 +971,7 @@ class RemoteSnapshots:
                 lane, ROUTE_HF, _hub_cause(error) + f" (the revision of {repo})", response.status_code
             ) from error
         try:
-            listing = response.json()
+            listing: _HubListing = response.json()
             revision = str(listing["sha"])
             files = tuple(str(sibling["rfilename"]) for sibling in listing["siblings"])
         except (ValueError, KeyError, TypeError) as exc:
@@ -954,11 +993,11 @@ class RemoteSnapshots:
                 by_chrom: dict[str, list[str]] = {}
                 for entry in manifest.files or ():
                     if (
-                        entry.chrom
+                        (chrom := _bare_chrom(entry.chrom))
                         and entry.path.startswith(f"{SNAPSHOT_DATA_DIRNAME}/")
                         and entry.path in files
                     ):
-                        by_chrom.setdefault(_bare_chrom(entry.chrom), []).append(entry.path)
+                        by_chrom.setdefault(chrom, []).append(entry.path)
                 chromosomes = {chrom: tuple(paths) for chrom, paths in by_chrom.items()}
         logger.info("%s: pinned %s at revision %s, release %s", lane, repo, revision, release)
         return _Pin(repo, revision, files, release, chromosomes, connection)
@@ -1053,7 +1092,7 @@ def _places(values: Sequence[str | None]) -> str | None:
     return ", ".join(sorted({str(v) for v in values}))
 
 
-def _agreed(lane: str, what: str, values: Sequence[Any]) -> str | None:
+def _agreed(lane: str, what: str, values: Sequence[object]) -> str | None:
     """The one value every reply states, else `None`: two replies disagreeing withhold it, said in the log, and
     a reply stating none withholds it too (the unknown arm). `what` names the values, plural, for the log."""
     stated = {str(v) for v in values if v}

@@ -589,7 +589,7 @@ def module_stats(
     documentation note.
 
     Only authored kinds count. The genes are `subjects.module_subjects`' (RM362), whose roster derives
-    from `_TABLE_KINDS`, which deliberately excludes the derived fact sidecars, so a gene reaching
+    from `TABLE_KINDS`, which deliberately excludes the derived fact sidecars, so a gene reaching
     `gene_metrics.csv` because a pass looked it up never becomes a gene the module claims to be about;
     the orphan checks and the enricher's gene scope ask the same function, so the three cannot differ.
     """

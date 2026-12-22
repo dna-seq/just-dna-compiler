@@ -9,7 +9,7 @@ It does two jobs, in the shape the tier already uses everywhere else:
 2. **Record the terms.** Every source consulted emits a `SourceRow`, so the compiled module carries a
    machine-readable statement of what it was built from and under what declaration.
 
-**Generation is deliberately not automatic.** The PGx tables are *authored* `_TABLE_KINDS`, not fact
+**Generation is deliberately not automatic.** The PGx tables are *authored* `TABLE_KINDS`, not fact
 sidecars — they carry `AuthoredModel` semantics, the reserved-namespace guard and raw-byte input
 hashing. Having a network pass write them would blur exactly the authored/derived line the 0.5 rework
 drew, and would hand the human author a file they never wrote but are accountable for. So `scaffold`
@@ -47,6 +47,7 @@ must be able to tell a pinned file from a live API, because the two can differ b
 
 import logging
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -56,6 +57,7 @@ from just_dna_format.manifest import VerificationRecord
 from just_dna_format.pgx import AlleleFunctionRow, HaplotypeRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spelling import gene_key
+from pydantic import BaseModel
 
 from just_dna_enricher.cpic import CpicClient, CpicError, CpicSnapshotClient, map_function_status
 from just_dna_enricher.cpic_notation import draft_name
@@ -181,7 +183,7 @@ class PgxResult:
 #: The tables this pass takes its scope from, and the ones whose presence decides whether the check
 #: applies to a module at all. One tuple rather than two lists, because the second question is only
 #: ever asked about the first answer's inputs.
-_GENE_TABLES: tuple[tuple[str, type, str], ...] = (
+_GENE_TABLES: tuple[tuple[str, type[BaseModel], str], ...] = (
     ("allele_function.csv", AlleleFunctionRow, "gene"),
     ("haplotypes.csv", HaplotypeRow, "gene"),
 )
@@ -326,6 +328,10 @@ def _compare(
     return conflicts, compared
 
 
+type _Cpic = CpicClient | CpicSnapshotClient
+type _Pharm = PharmVarClient | PharmVarSnapshotClient
+
+
 def enrich_pgx(
     spec_dir: Path,
     *,
@@ -409,7 +415,12 @@ def enrich_pgx(
 
     emitted: list[SourceRow] = []
 
-    def consult(terms: SourceTerms, enabled: bool, resolve, read) -> None:
+    def consult[T: _Cpic | _Pharm](
+        terms: SourceTerms,
+        enabled: bool,
+        resolve: Callable[[], tuple[T, bool, str] | None],
+        read: Callable[[T], tuple[dict[tuple[str, str], str | None], list[str]]],
+    ) -> None:
         """Gate one source on the declared use, pick its route, read it. Records terms either way.
 
         `resolve` returns `(client, owned, route)` or `None` when neither a snapshot nor a live route
@@ -522,7 +533,7 @@ def enrich_pgx(
             copies[terms.source] = draft.legacy_note
         emitted.append(terms.row("annotation", declared_use=use, dataset=dataset))
 
-    def _injected(client) -> tuple[object, bool, str] | None:
+    def _injected[T: _Cpic | _Pharm](client: T | None) -> tuple[T, bool, str] | None:
         """An injected client's route — and `None` when `offline` forbids using it.
 
         **`offline` wins over an injection, and the type is what decides.** An injected client is the
@@ -538,7 +549,7 @@ def enrich_pgx(
             return None
         return client, False, "snapshot" if is_snapshot else "injected"
 
-    def _resolve_pharmvar():
+    def _resolve_pharmvar() -> tuple[_Pharm, bool, str] | None:
         if pharmvar_client is not None:
             resolved = _injected(pharmvar_client)
             # "No key" is still the caller's answer to hear: a keyless client would 401 every gene, and
@@ -572,7 +583,7 @@ def enrich_pgx(
             )
         return client, True, "live"
 
-    def _resolve_cpic():
+    def _resolve_cpic() -> tuple[_Cpic, bool, str] | None:
         if cpic_client is not None:
             return _injected(cpic_client)
         try:
@@ -589,7 +600,7 @@ def enrich_pgx(
             return None
         return CpicClient(), True, "live"
 
-    def _read_pharmvar(client) -> tuple[dict[tuple[str, str], str | None], list[str]]:
+    def _read_pharmvar(client: _Pharm) -> tuple[dict[tuple[str, str], str | None], list[str]]:
         reported: dict[tuple[str, str], str | None] = {}
         unreadable: Counter[str] = Counter()
         for gene in genes:
@@ -600,7 +611,7 @@ def enrich_pgx(
                     unreadable[word] += 1
         return reported, _unreadable_note(PHARMVAR_TERMS.source, unreadable)
 
-    def _read_cpic(client) -> tuple[dict[tuple[str, str], str | None], list[str]]:
+    def _read_cpic(client: _Cpic) -> tuple[dict[tuple[str, str], str | None], list[str]]:
         reported: dict[tuple[str, str], str | None] = {}
         for gene in genes:
             for allele in client.alleles_for_gene(gene):

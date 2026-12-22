@@ -30,12 +30,14 @@ from pathlib import Path
 import duckdb
 from just_dna_compiler.compiler import MODULE_GENE_TABLES, load_csv_rows, module_subjects
 from just_dna_format.gene_metrics import GeneMetricsRow
-from just_dna_format.keys import merge_key
+from just_dna_format.keys import RowKey, merge_key
 from just_dna_format.layout import atomic_writer, nothing_to_write
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.snapshot import RELEASE_FILENAME
 from just_dna_format.snapshot import release_label as snapshot_release_label
 from just_dna_format.spelling import gene_key
+from pydantic import BaseModel
+from pydantic.config import JsonDict
 
 from just_dna_enricher.download import ensure_constraint_snapshot
 from just_dna_enricher.gnomad import (
@@ -51,6 +53,7 @@ from just_dna_enricher.key_compare import lane_compare
 from just_dna_enricher.lane_io import LaneInspectionError, parquet_directory, readable_file
 from just_dna_enricher.licensing import (
     GNOMAD_TERMS,
+    _on_commit,
     record_table_sources,
     require_sources_file,
     sidecar_path,
@@ -187,13 +190,13 @@ def module_genes(spec_dir: Path) -> list[str]:
     # a gene this scope asks about is never one the compile names an orphan. Grouped by table in the
     # roster's reading order, which keeps first occurrence where it was.
     table_of = {model: name for name, model in _id_bearing_tables("gene").items()}
-    by_table: dict[str, list] = {}
+    by_table: dict[str, list[BaseModel]] = {}
     for row in rows:
         by_table.setdefault(table_of[type(row)], []).append(row)
     return list(module_subjects(by_table).gene_symbols)
 
 
-def lookup_snapshot(reference: Path, genes: list[str]) -> dict[str, dict]:
+def lookup_snapshot(reference: Path, genes: list[str]) -> dict[str, JsonDict]:
     """`gene symbol -> metrics dict` from the offline constraint snapshot. Never fetches.
 
     Keys and records retain the snapshot's own gene spelling.
@@ -299,7 +302,7 @@ def enrich_gene_metrics(
     # Keyed by (gene, dataset), not by gene: one gene legitimately carries a row per authority — a
     # gnomAD constraint row and a ClinGen dosage row make different statements about it. Keying on the
     # gene alone made a second authority's row look like this pass's own work and suppressed the fetch.
-    existing: dict[tuple, GeneMetricsRow] = {}
+    existing: dict[RowKey, GeneMetricsRow] = {}
     if output_path.exists():
         rows, errors, _ = load_csv_rows(output_path, GeneMetricsRow, "gene_metrics.csv")
         if errors:
@@ -360,7 +363,7 @@ def enrich_gene_metrics(
 
     # ── snapshot link (offline-capable, first) ─────────────────────────────────────────────────
     snapshot_key = lane_compare("constraint", CONSTRAINT_LANE, "gene").key
-    from_snapshot: dict[str, dict] = {}
+    from_snapshot: dict[str, JsonDict] = {}
     # Bound before the branch, not inside it (RM104): `constraint_routes_consulted` below reads this
     # unconditionally, so the two runs where `wanted` comes back empty — the **idempotent re-run**,
     # which is the pass's documented merge-not-clobber path, and any module with no `variants.csv` —
@@ -414,7 +417,7 @@ def enrich_gene_metrics(
             )
 
     # ── live API link (for what the snapshot missed, unless offline) ───────────────────────────
-    from_api: dict[str, dict] = {}
+    from_api: dict[str, JsonDict] = {}
     api_unanswered: set[str] = set()
     still_missing = [g for g in wanted if snapshot_key(g) not in from_snapshot]
     if still_missing and not offline:
@@ -545,16 +548,18 @@ def enrich_gene_metrics(
             # dosage pass merged in, which this pass never consulted; labelling them here declared
             # ClinGen a second time at this layer (S194). `clingen.py` filters to its own source the
             # same way. All of gnomAD's rows, not this run's (`covered`): the label describes the table.
-            before_commit=lambda: record_table_sources(
-                table_datasets(
-                    (row for row in out if row.source == GNOMAD_TERMS.source),
-                    release=lambda row: stated_release(row.dataset, CONSTRAINT_LANE),
-                ),
-                "gene_metrics",
-                spec_dir,
-                error=GeneMetricsEnrichmentError,
-                # A routine merge declares nothing, so it retires no licence row (RM383).
-                answered_every_row=False,
+            before_commit=_on_commit(
+                lambda: record_table_sources(
+                    table_datasets(
+                        (row for row in out if row.source == GNOMAD_TERMS.source),
+                        release=lambda row: stated_release(row.dataset, CONSTRAINT_LANE),
+                    ),
+                    "gene_metrics",
+                    spec_dir,
+                    error=GeneMetricsEnrichmentError,
+                    # A routine merge declares nothing, so it retires no licence row (RM383).
+                    answered_every_row=False,
+                )
             ),
         )
     return result

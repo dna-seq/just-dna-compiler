@@ -324,13 +324,13 @@ def parse_release(
     except ValidationError as exc:
         error = exc.errors()[0]
         problem = "not a JSON object" if error["type"] == "dict_type" else error["ctx"]["error"]
-        return _release_from_object(None, source=source, problem=problem)
+        return release_from_object(None, source=source, problem=problem)
     if short_reads is not None:
         is_whole_build(payload, short_reads=short_reads)
-    return _release_from_object(payload, source=source)
+    return release_from_object(payload, source=source)
 
 
-def _release_from_object(
+def release_from_object(
     payload: JsonDict | None, *, source: str, problem: str | None = None
 ) -> SnapshotRelease | None:
     """Read a decoded record leniently, preserving the parser's warning for a failed read."""

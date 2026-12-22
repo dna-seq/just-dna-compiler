@@ -22,6 +22,7 @@ import os
 import stat
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TypeGuard
 
 from dotenv import dotenv_values, find_dotenv, load_dotenv
 from just_dna_format.integrity import sha256_file
@@ -40,6 +41,7 @@ from just_dna_format.snapshot import read_release as read_release
 from just_dna_format.snapshot import release_label as snapshot_release_label
 from platformdirs import user_cache_dir
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic.config import JsonDict
 
 from just_dna_enricher.ipd_imgt_hla_snapshot import IPD_ALLELE_FILES as IPD_ALLELE_FILES
 from just_dna_enricher.ipd_imgt_hla_snapshot import IpdHlaSnapshotError, read_payload
@@ -302,6 +304,10 @@ def parquet_footer_ok(path: Path) -> bool:
             return fh.read(4) == _PARQUET_MAGIC
 
 
+def _file_list(value: object) -> TypeGuard[list[str]]:
+    return isinstance(value, list) and all(isinstance(f, str) for f in value)
+
+
 def snapshot_record_missing(cache_dir: Path) -> list[str] | None:
     """The files `cache_dir`'s pull record names that are absent or truncated, or `None` with no record.
 
@@ -319,12 +325,12 @@ def snapshot_record_missing(cache_dir: Path) -> list[str] | None:
         return None
     try:
         with inspecting(path):
-            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload: JsonDict = json.loads(path.read_text(encoding="utf-8"))
         files = payload["files"]
     except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as exc:
         logger.warning("Could not read %s (%s); treating the cache as unrecorded.", path, exc)
         return None
-    if not isinstance(files, list) or not all(isinstance(f, str) for f in files):
+    if not _file_list(files):
         logger.warning("%s names no file list; treating the cache as unrecorded.", path)
         return None
     return [name for name in files if not parquet_footer_ok(Path(cache_dir) / name)]
@@ -710,7 +716,7 @@ class EnsemblGroupReleaseError(FileNotFoundError):
     """
 
 
-def pulled_groups(ensembl_cache: Path) -> dict[str, dict]:
+def pulled_groups(ensembl_cache: Path) -> dict[str, JsonDict]:
     """The groups `ensembl_cache`'s pull record names, by name (`PULL_RECORD_GROUPS_KEY`); `{}` with none.
 
     An absent record, and one naming no groups, answer `{}`. **A record that is there and cannot be read
@@ -932,7 +938,7 @@ def default_ensembl_cache_dir(*, load_dotenv_file: bool = True) -> Path:
 
 @LaneResolver
 def resolve_ensembl_reference(
-    ensembl_cache: Path | None = None, *, load_dotenv_file: bool = True
+    ensembl_cache: str | Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
     """Locate a usable Ensembl reference without downloading.
 
@@ -1000,7 +1006,7 @@ def _cache_dir(subdir: str, *, load_dotenv_file: bool = True) -> Path:
 
 
 def _parquet_cache_place(
-    explicit: Path | None, env_var: str, default_dir: Path, *, load_dotenv_file: bool = True
+    explicit: str | Path | None, env_var: str, default_dir: Path, *, load_dotenv_file: bool = True
 ) -> Path:
     """Where the ladder looks, whatever it holds: explicit → `$env_var` → the default dir."""
     if load_dotenv_file:
@@ -1010,7 +1016,7 @@ def _parquet_cache_place(
 
 
 def _resolve_parquet_cache(
-    explicit: Path | None,
+    explicit: str | Path | None,
     env_var: str,
     default_dir: Path,
     *,
@@ -1059,7 +1065,7 @@ def default_dbsnp_history_cache_dir(*, load_dotenv_file: bool = True) -> Path:
 
 @LaneResolver
 def resolve_dbsnp_history_reference(
-    dbsnp_history_cache: Path | None = None, *, load_dotenv_file: bool = True
+    dbsnp_history_cache: str | Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
     """Locate a dbSNP history snapshot with both tables and a completed release record.
 
@@ -1114,7 +1120,7 @@ def default_pubmind_cache_dir(*, load_dotenv_file: bool = True) -> Path:
 
 @LaneResolver
 def resolve_constraint_reference(
-    constraint_cache: Path | None = None, *, load_dotenv_file: bool = True
+    constraint_cache: str | Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
     """Locate a usable gnomAD constraint snapshot without downloading.
 
@@ -1133,7 +1139,7 @@ def resolve_constraint_reference(
 
 @LaneResolver
 def resolve_clinvar_reference(
-    clinvar_cache: Path | None = None, *, load_dotenv_file: bool = True
+    clinvar_cache: str | Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
     """Locate a usable ClinVar reference without downloading.
 
@@ -1153,7 +1159,7 @@ def resolve_clinvar_reference(
 
 @LaneResolver
 def resolve_clinpgx_reference(
-    clinpgx_cache: Path | None = None, *, load_dotenv_file: bool = True
+    clinpgx_cache: str | Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
     """Locate a built ClinPGx snapshot without downloading (`$JUST_DNA_CLINPGX_CACHE`).
 
@@ -1171,7 +1177,9 @@ def resolve_clinpgx_reference(
 
 
 @LaneResolver
-def resolve_cpic_reference(cpic_cache: Path | None = None, *, load_dotenv_file: bool = True) -> Path | None:
+def resolve_cpic_reference(
+    cpic_cache: str | Path | None = None, *, load_dotenv_file: bool = True
+) -> Path | None:
     """Locate a built CPIC snapshot without downloading (`$JUST_DNA_CPIC_CACHE`)."""
     return _resolve_parquet_cache(
         cpic_cache,
@@ -1183,7 +1191,7 @@ def resolve_cpic_reference(cpic_cache: Path | None = None, *, load_dotenv_file: 
 
 @LaneResolver
 def resolve_pharmvar_reference(
-    pharmvar_cache: Path | None = None, *, load_dotenv_file: bool = True
+    pharmvar_cache: str | Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
     """Locate an **operator-built** PharmVar snapshot (`$JUST_DNA_PHARMVAR_CACHE`).
 
@@ -1205,7 +1213,9 @@ def default_civic_cache_dir(*, load_dotenv_file: bool = True) -> Path:
 
 
 @LaneResolver
-def resolve_civic_reference(civic_cache: Path | None = None, *, load_dotenv_file: bool = True) -> Path | None:
+def resolve_civic_reference(
+    civic_cache: str | Path | None = None, *, load_dotenv_file: bool = True
+) -> Path | None:
     """Locate an operator-built CIViC snapshot (`$JUST_DNA_CIVIC_CACHE`).
 
     `None` when there is none, and the drafter reads that as nobody-asked rather than as an empty
@@ -1221,7 +1231,7 @@ def resolve_civic_reference(civic_cache: Path | None = None, *, load_dotenv_file
 
 @LaneResolver
 def resolve_pubmind_reference(
-    pubmind_cache: Path | None = None, *, load_dotenv_file: bool = True
+    pubmind_cache: str | Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
     """Locate an **operator-built** PubMind snapshot (`$JUST_DNA_PUBMIND_CACHE`).
 
@@ -1250,7 +1260,7 @@ def default_opentargets_cache_dir(*, load_dotenv_file: bool = True) -> Path:
 
 @LaneResolver
 def resolve_opentargets_reference(
-    opentargets_cache: Path | None = None, *, load_dotenv_file: bool = True
+    opentargets_cache: str | Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
     """Locate a built Open Targets snapshot (`$JUST_DNA_OPENTARGETS_CACHE`), without downloading.
 
@@ -1267,7 +1277,9 @@ def resolve_opentargets_reference(
 
 
 @LaneResolver
-def resolve_mane_reference(mane_cache: Path | None = None, *, load_dotenv_file: bool = True) -> Path | None:
+def resolve_mane_reference(
+    mane_cache: str | Path | None = None, *, load_dotenv_file: bool = True
+) -> Path | None:
     """Locate an **operator-built** MANE snapshot (`$JUST_DNA_MANE_CACHE`).
 
     There is deliberately no `download.ensure_mane_snapshot` to pair with this: nothing publishes a
@@ -1289,7 +1301,7 @@ def resolve_mane_reference(mane_cache: Path | None = None, *, load_dotenv_file: 
 
 
 def _resolve_named_cache(
-    explicit: Path | None,
+    explicit: str | Path | None,
     env_var: str,
     default_dir: Path,
     payload: str,
@@ -1329,7 +1341,7 @@ def default_ipd_imgt_hla_cache_dir(*, load_dotenv_file: bool = True) -> Path:
 
 
 def ipd_imgt_hla_reference_with_reason(
-    ipd_imgt_hla_cache: Path | None = None,
+    ipd_imgt_hla_cache: str | Path | None = None,
     *,
     load_dotenv_file: bool = True,
 ) -> tuple[Path | None, str | None]:
@@ -1341,7 +1353,7 @@ def ipd_imgt_hla_reference_with_reason(
 
 
 def inspect_ipd_imgt_hla_reference(
-    explicit: Path | None = None, load_dotenv_file: bool = True
+    explicit: str | Path | None = None, load_dotenv_file: bool = True
 ) -> tuple[Path | None, str | None]:
     """The IPD-IMGT/HLA snapshot and why it is unusable, raising `LaneInspectionError` when it cannot be listed."""
     default = default_ipd_imgt_hla_cache_dir(load_dotenv_file=load_dotenv_file)
@@ -1359,7 +1371,7 @@ def inspect_ipd_imgt_hla_reference(
 
 @LaneResolver
 def resolve_ipd_imgt_hla_reference(
-    ipd_imgt_hla_cache: Path | None = None, *, load_dotenv_file: bool = True
+    ipd_imgt_hla_cache: str | Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
     """Return the selected directory only when the release attests both lists and the licence."""
     path, _ = inspect_ipd_imgt_hla_reference(ipd_imgt_hla_cache, load_dotenv_file)
@@ -1372,7 +1384,9 @@ def default_acmg_cache_dir(*, load_dotenv_file: bool = True) -> Path:
 
 
 @LaneResolver
-def resolve_acmg_reference(acmg_cache: Path | None = None, *, load_dotenv_file: bool = True) -> Path | None:
+def resolve_acmg_reference(
+    acmg_cache: str | Path | None = None, *, load_dotenv_file: bool = True
+) -> Path | None:
     """Locate a built ACMG SF snapshot (`$JUST_DNA_ACMG_CACHE`), without downloading.
 
     `None` means nobody provisioned one, and `check-acmg` reads that as leave to fall back to
@@ -1397,7 +1411,7 @@ def default_strchive_cache_dir(*, load_dotenv_file: bool = True) -> Path:
 
 @LaneResolver
 def resolve_strchive_reference(
-    strchive_cache: Path | None = None, *, load_dotenv_file: bool = True
+    strchive_cache: str | Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
     """Locate a built STRchive catalogue (`$JUST_DNA_STRCHIVE_CACHE`), without downloading.
 
@@ -1422,7 +1436,7 @@ def default_mitomap_cache_dir(*, load_dotenv_file: bool = True) -> Path:
 
 @LaneResolver
 def resolve_mitomap_reference(
-    mitomap_cache: Path | None = None, *, load_dotenv_file: bool = True
+    mitomap_cache: str | Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
     """Locate a built MITOMAP snapshot (`$JUST_DNA_MITOMAP_CACHE`), without downloading.
 
@@ -1445,7 +1459,7 @@ def default_alphagenome_avi_cache_dir(*, load_dotenv_file: bool = True) -> Path:
 
 @LaneResolver
 def resolve_alphagenome_avi_reference(
-    alphagenome_avi_cache: Path | None = None, *, load_dotenv_file: bool = True
+    alphagenome_avi_cache: str | Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
     """Locate a built AVI snapshot (`$JUST_DNA_ALPHAGENOME_AVI_CACHE`), without downloading.
 
@@ -1469,7 +1483,7 @@ def default_mitomap_miss_cache_dir(*, load_dotenv_file: bool = True) -> Path:
 
 @LaneResolver
 def resolve_mitomap_miss_reference(
-    mitomap_miss_cache: Path | None = None, *, load_dotenv_file: bool = True
+    mitomap_miss_cache: str | Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
     """Locate a built MITOMAP-miss snapshot (`$JUST_DNA_MITOMAP_MISS_CACHE`), without downloading.
 
@@ -1494,7 +1508,7 @@ def default_clinvar_gkm_cache_dir(*, load_dotenv_file: bool = True) -> Path:
 
 @LaneResolver
 def resolve_clinvar_gkm_reference(
-    clinvar_gkm_cache: Path | None = None, *, load_dotenv_file: bool = True
+    clinvar_gkm_cache: str | Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
     """Locate a built ClinVar-GKM indel snapshot (`$JUST_DNA_CLINVAR_GKM_CACHE`), without downloading.
 
@@ -1516,7 +1530,7 @@ def default_ensembl_rsid_index_cache_dir(*, load_dotenv_file: bool = True) -> Pa
 
 @LaneResolver
 def resolve_ensembl_rsid_index_reference(
-    ensembl_rsid_index_cache: Path | None = None, *, load_dotenv_file: bool = True
+    ensembl_rsid_index_cache: str | Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
     """Locate a built Ensembl rsID index (`$JUST_DNA_ENSEMBL_RSID_INDEX_CACHE`), without building one.
 
@@ -1539,7 +1553,7 @@ def default_drug_labels_cache_dir(*, load_dotenv_file: bool = True) -> Path:
 
 @LaneResolver
 def resolve_drug_labels_reference(
-    drug_labels_cache: Path | None = None, *, load_dotenv_file: bool = True
+    drug_labels_cache: str | Path | None = None, *, load_dotenv_file: bool = True
 ) -> Path | None:
     """Locate a built regulator drug-label snapshot (`$JUST_DNA_DRUG_LABELS_CACHE`).
 

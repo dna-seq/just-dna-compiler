@@ -31,7 +31,7 @@ from just_dna_compiler.compiler.subjects import (
     module_subjects,
     row_positions,
 )
-from just_dna_compiler.compiler.tables import _TABLE_KINDS, study_coordinate_key
+from just_dna_compiler.compiler.tables import TABLE_KINDS, study_coordinate_key
 from just_dna_format.base import DEFAULT_GENOME_BUILD
 from just_dna_format.pgx import HaplotypeRow
 from just_dna_format.resolution import ResolutionRow
@@ -443,7 +443,7 @@ def _subjects_as_compiled(spec: Path) -> tuple:
     variants_path = spec / "variants.csv"
     if variants_path.exists():
         by_table["variants.csv"], _, _ = load_spec_variants(spec)
-    for name, _parquet, model in _TABLE_KINDS:
+    for name, _parquet, model in TABLE_KINDS:
         if name in MODULE_LOCUS_TABLES and (spec / name).exists():
             by_table[name], _, _ = load_csv_rows(spec / name, model, name, genome_build=build)
     _apply_positional_resolution(by_table, table, build)

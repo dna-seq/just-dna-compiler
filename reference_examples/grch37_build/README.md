@@ -41,7 +41,7 @@ compile  → variant_key = ga4gh:VA.TWxWV6Sk…    (a GRCh38 allele identity for
 
 `artifact.digest` moved, so Principle 7 failed outright — but the worse half is the new key. A VA is
 content-addressed: it asserts *this allele at this base of this sequence*, and 6:26,093,141 on GRCh38 is
-a base this module never named. The forward path had been fixed in 0.5 (`_restamp_for_build`, after "a
+a base this module never named. The forward path had been fixed in 0.5 (`restamp_for_build`, after "a
 GRCh37 module minted GRCh38 identities, silently"); reverse put the same bug back one step later.
 `resolution.csv`'s own `genome_build` column was hardcoded the same way, and `resolve_from_table`
 filters on that column, so a reversed table was mislabelled *and* unjoinable.
@@ -51,7 +51,7 @@ and nothing ever passed it — no CLI flag, no caller. Every resolver link insid
 `genome_build == "GRCh38"`, and so is the warning that says a non-GRCh38 module resolves nothing, so all
 of it was unreachable. Enriching the rsID form of this module wrote the **GRCh38** coordinate into its
 `resolution.csv` labelled `GRCh38`, with a GRCh38 VA minted for it, and said nothing. Same shape as the
-`_restamp_for_build` bug: the guard and its fall-through both existed and the value never arrived.
+`restamp_for_build` bug: the guard and its fall-through both existed and the value never arrived.
 
 It also wrote `status="not_found"` for the rsID, which claims Ensembl was asked and does not have
 `rs1800562`. No link had run. `VALID_RESOLUTION_STATUS` has no `unchecked` member, so the fix is to
@@ -87,7 +87,7 @@ contradicting each other. `resolve_from_table` joins on `variant_key`, so the ta
 on recompile. The round trip still looked like a fixed point because this module's coordinates are
 authored and nothing needed filling: it held by luck, not by correctness.
 
-**6 — `enrich()` never re-stamped `variants.csv`.** `_restamp_for_build` was wired into the compiler's
+**6 — `enrich()` never re-stamped `variants.csv`.** `restamp_for_build` was wired into the compiler's
 two load sites, and there is a **third** — the enricher loads the same file. So `enrich` produced a
 `resolution.csv` keyed by GRCh38 VAs while the compiler keyed the same rows `6:26093141:G:A`: a
 resolution table that could not join to the module it was made for.
@@ -117,7 +117,7 @@ GRCh38 module keeps its signature byte for byte and only the misidentified ones 
 `compiler/tests/test_build_call_sites.py` now walks the AST of all three packages and fails on any call
 that supplies an allele without supplying a build. One exemption, stating its reason and checked to
 still exist: `VariantRow._freeze_identity`, a validator with no module in scope — but it writes a
-*stored field*, which is exactly what `_restamp_for_build` corrects afterwards. The check found defects
+*stored field*, which is exactly what `restamp_for_build` corrects afterwards. The check found defects
 6 and 7 on its first run, and `HeteroplasmyRow.variant_key` lost its exemption when RM36 closed.
 
 ## Reproducing

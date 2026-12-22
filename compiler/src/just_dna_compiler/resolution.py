@@ -732,9 +732,10 @@ def withdrawn_refusals(
     )
 
 
-def _retracted_but_placed(
+def retracted_but_placed(
     rsid: str, fetched_at: str | None, release: str | None, authority: str | None
 ) -> CodedWarning:
+    """Build the warning for a retracted rsID with a recorded placement."""
     placement = {
         "ensembl": "Ensembl's placement",
         "dbsnp": "the archived dbSNP placement",
@@ -747,7 +748,7 @@ def _retracted_but_placed(
     )
 
 
-def _placed_withdrawals(rows: Iterable[ResolutionRow]) -> dict[str, tuple[ResolutionRow, CodedWarning]]:
+def placed_withdrawals(rows: Iterable[ResolutionRow]) -> dict[str, tuple[ResolutionRow, CodedWarning]]:
     """One evidence row and warning per id. A sibling locus can provide the placement."""
     withdrawals: dict[str, list[ResolutionRow]] = {}
     placements: dict[str, ResolutionRow] = {}
@@ -768,7 +769,7 @@ def _placed_withdrawals(rows: Iterable[ResolutionRow]) -> dict[str, tuple[Resolu
         # locus index so enrichment and pre-flight read the same provenance in either table order.
         row = min(evidence, key=lambda r: (r.chrom is None or r.start is None, r.variant_key, r.locus_index))
         place = row if row.chrom is not None and row.start is not None else placements[rsid]
-        warning = _retracted_but_placed(rsid, row.fetched_at, row.dbsnp_history_release, place.authority)
+        warning = retracted_but_placed(rsid, row.fetched_at, row.dbsnp_history_release, place.authority)
         findings[rsid] = row, warning
     return findings
 
@@ -784,7 +785,7 @@ def withdrawn_key_refusals(
     if genome_build != "GRCh38":
         return []
     out: list[str] = []
-    placed = _placed_withdrawals(row for rows in resolution.values() for row in rows)
+    placed = placed_withdrawals(row for rows in resolution.values() for row in rows)
     # Report a withdrawal once even if another locus or authored key records it too.
     # Keep ambiguity independent: the old first-match loop let a withdrawal on the first
     # locus hide an ambiguity on a later one, even though they answer different questions.

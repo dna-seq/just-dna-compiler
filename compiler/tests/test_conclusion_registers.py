@@ -7,7 +7,7 @@ from pathlib import Path
 import polars as pl
 import pytest
 from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
-from just_dna_compiler.compiler.tables import _TABLE_KINDS
+from just_dna_compiler.compiler.tables import TABLE_KINDS
 from just_dna_compiler.draft import DRAFTABLE, authoring_requirements
 from just_dna_format.base import field_category, field_first_seen
 from just_dna_format.binning import MeasureBinRow
@@ -21,7 +21,7 @@ _ROOT = Path(__file__).resolve().parents[2]
 _REGISTERS = ("conclusion_lay", "conclusion_concise")
 _CARRIERS = (VariantRow, DiplotypeRow, PharmVariantRow, MeasureBinRow)
 _TABLES = {"variants.csv": "annotations.parquet"} | {
-    csv_name: parquet for csv_name, parquet, model in _TABLE_KINDS if issubclass(model, _CARRIERS)
+    csv_name: parquet for csv_name, parquet, model in TABLE_KINDS if issubclass(model, _CARRIERS)
 }
 
 

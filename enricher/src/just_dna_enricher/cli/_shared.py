@@ -74,7 +74,7 @@ def answer_store_option(ctx: typer.Context, no_answer_store: NoAnswerStore = Fal
 #: defect was fixed, which is the shape worth naming: a shared precondition added to three providers
 #: owes the same addition to each of their handlers, and a tuple makes the fourth provider inherit it
 #: instead of rediscovering it.
-_DRAFT_PRECONDITION_ERRORS: tuple[type[Exception], ...] = (DraftError, EnrichmentError)
+_DRAFT_PRECONDITION_ERRORS = (DraftError, EnrichmentError)
 
 
 def _mode(strict: bool) -> str:

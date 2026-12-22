@@ -7,7 +7,7 @@ The documented authoring order puts the two commands one after the other:
 
 so `validate` is the author's pre-flight, and its own docstring promises to "validate a module spec
 directory without producing output". It did not validate four of the twelve authored tables. Both loops
-in `validate_spec` iterate `_TABLE_KINDS`, and `resolution.csv` plus the four 0.5 fact sidecars
+in `validate_spec` iterate `TABLE_KINDS`, and `resolution.csv` plus the four 0.5 fact sidecars
 (`frequencies.csv`, `gene_metrics.csv`, `literature.csv`, `sources.csv`) are `_FACT_TABLES` — a separate
 tuple it never touched. `compile_module` **refuses** on a bad row in any of them.
 
@@ -571,7 +571,7 @@ def test_a_duplicate_source_layer_row_is_refused_on_both_sides(tmp_path: Path) -
     `SourceRow` is in `draft._CORE_DUPE_KEYS` keyed `(source, layer)`, so *drafting* refuses to append
     over one, and `licensing.merge_sources_csv` merges on the same pair — every other writer in the
     ecosystem treats it as the key. The compiler was the outlier: `_validate_table_kind` runs over
-    `_TABLE_KINDS` only, and `sources.csv` is a `_FACT_TABLES` member, so appending an exact copy of a
+    `TABLE_KINDS` only, and `sources.csv` is a `_FACT_TABLES` member, so appending an exact copy of a
     row compiled green under `--strict` with no warning of any kind and a **moved** `source_signature`.
 
     The sharp case is the second one below: `licensing.csv`… `sources.csv` is the file the compile

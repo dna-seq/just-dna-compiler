@@ -22,6 +22,7 @@ from collections import defaultdict
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
+from typing import TypedDict
 
 import duckdb
 from just_dna_compiler.resolution import LocusSpelling
@@ -31,7 +32,7 @@ from just_dna_format.snapshot import clinvar_release_label, read_release, releas
 from just_dna_enricher.key_compare import lane_compare
 from just_dna_enricher.lane_io import parquet_directory, readable_file
 from just_dna_enricher.locations import CITATIONS_DIRNAME
-from just_dna_enricher.parquet_reads import reading_snapshot
+from just_dna_enricher.parquet_reads import SnapshotRow, reading_snapshot
 from just_dna_enricher.resolver import (
     _allele_spellings,
     _lookup_rsid_candidates,
@@ -39,7 +40,7 @@ from just_dna_enricher.resolver import (
     _rows_connection,
     probe_table,
 )
-from just_dna_enricher.sequences import per_alt_loci
+from just_dna_enricher.sequences import ResolvedLocus, per_alt_loci
 
 logger = logging.getLogger(__name__)
 
@@ -140,7 +141,11 @@ def lookup_loci(
     reference: Path,
     rsids: list[str],
     positions: list[tuple[str | None, int | None, str | None, str | None]],
-) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]]:
+) -> tuple[
+    dict[str, list[ResolvedLocus]],
+    dict[tuple[str | None, int | None, str | None, str | None], list[str]],
+    list[str],
+]:
     """`(rsid -> [loci], (chrom,start,ref,alt) -> [candidate rsids], warnings)` over ClinVar.
 
     Signature-identical to `resolver.lookup_loci`, so the enrich chain calls either link with the same
@@ -156,8 +161,15 @@ def _lookup_loci(
     reference: Path,
     rsids: list[str],
     positions: list[tuple[str | None, int | None, str | None, str | None]],
-    candidate_loci: dict[tuple, dict[str, list[LocusSpelling]]] | None = None,
-) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]]:
+    candidate_loci: dict[
+        tuple[str | None, int | None, str | None, str | None], dict[str, list[LocusSpelling]]
+    ]
+    | None = None,
+) -> tuple[
+    dict[str, list[ResolvedLocus]],
+    dict[tuple[str | None, int | None, str | None, str | None], list[str]],
+    list[str],
+]:
     """`lookup_loci`, plus each reverse candidate's alleles into `candidate_loci`: `resolver.lookup_loci_with_candidates`'s twin (RM438)."""
     with reading_snapshot("clinvar", ClinVarReferenceUnavailable), _connect(reference) as con:
         return _loci_over(con, rsids, positions, candidate_loci)
@@ -171,9 +183,16 @@ def _loci_over(
     con: duckdb.DuckDBPyConnection,
     rsids: list[str],
     positions: list[tuple[str | None, int | None, str | None, str | None]],
-    candidate_loci: dict[tuple, dict[str, list[LocusSpelling]]] | None = None,
+    candidate_loci: dict[
+        tuple[str | None, int | None, str | None, str | None], dict[str, list[LocusSpelling]]
+    ]
+    | None = None,
     searched: str = _INJECTED_SNAPSHOT,
-) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]]:
+) -> tuple[
+    dict[str, list[ResolvedLocus]],
+    dict[tuple[str | None, int | None, str | None, str | None], list[str]],
+    list[str],
+]:
     """The ClinVar loci queries over a connection exposing `clinvar`: the one copy (RM430)."""
     warnings: list[str] = []
     rsid_to_loci = _lookup_positions_by_rsid(con, sorted(set(rsids)), warnings, searched) if rsids else {}
@@ -190,7 +209,11 @@ def _loci_from_rows(
     rsids: list[str],
     positions: list[tuple[str | None, int | None, str | None, str | None]],
     searched: str,
-) -> tuple[dict[str, list[dict]], dict[tuple, list[str]], list[str]]:
+) -> tuple[
+    dict[str, list[ResolvedLocus]],
+    dict[tuple[str | None, int | None, str | None, str | None], list[str]],
+    list[str],
+]:
     """`lookup_loci`'s answer over a remote answer's rows; a miss names `searched` (RM430)."""
     con = _rows_connection("clinvar", _CLINVAR_READ_COLUMNS, rows)
     try:
@@ -199,9 +222,20 @@ def _loci_from_rows(
         con.close()
 
 
+class ClinicalCall(TypedDict, total=False):
+    """A ClinVar significance call and its review and condition fields."""
+
+    clin_sig: str
+    clin_sig_raw: str | None
+    review_status: str | None
+    review_stars: int | None
+    condition: str | None
+    variation_id: str | None
+
+
 def _clin_sig_from_rows(
     rows: Sequence[Mapping[str, object]], alleles: list[tuple[str, int, str, str]]
-) -> dict[tuple[str, int, str, str], list[dict]]:
+) -> dict[tuple[str, int, str, str], list[ClinicalCall]]:
     """`lookup_clin_sig`'s answer over a remote answer's rows (RM430)."""
     if not alleles:
         return {}
@@ -215,7 +249,7 @@ def _clin_sig_from_rows(
 def lookup_clin_sig(
     reference: Path,
     alleles: list[tuple[str, int, str, str]],
-) -> dict[tuple[str, int, str, str], list[dict]]:
+) -> dict[tuple[str, int, str, str], list[ClinicalCall]]:
     """`(chrom, start, ref, alt) -> [{clin_sig, clin_sig_raw, review_status, review_stars, ...}]`.
 
     Allele-exact by construction, and that is the whole point: an rsID is a *position/multi-allelic*
@@ -238,7 +272,7 @@ def lookup_clin_sig(
 
 def _clin_sig_over(
     con: duckdb.DuckDBPyConnection, alleles: list[tuple[str, int, str, str]]
-) -> dict[tuple[str, int, str, str], list[dict]]:
+) -> dict[tuple[str, int, str, str], list[ClinicalCall]]:
     """`lookup_clin_sig`'s query over a connection exposing `clinvar`: the one copy (RM430)."""
     asked = _allele_spellings(alleles, _CHROM)
     probe_table(
@@ -257,7 +291,7 @@ def _clin_sig_over(
         ORDER BY c.chrom, c.start, c.ref, c.alt, c.review_stars DESC, c.variation_id
         """
     ).fetchall()
-    result: dict[tuple[str, int, str, str], list[dict]] = defaultdict(list)
+    result: dict[tuple[str, int, str, str], list[ClinicalCall]] = defaultdict(list)
     for chrom, start, ref, alt, clin_sig, raw, status, stars, condition, variation_id in rows:
         result[(_CHROM.key(chrom), int(start), str(ref), str(alt))].append(
             {
@@ -274,7 +308,7 @@ def _clin_sig_over(
 
 def _lookup_positions_by_rsid(
     con: duckdb.DuckDBPyConnection, rsids: list[str], warnings: list[str], searched: str = _INJECTED_SNAPSHOT
-) -> dict[str, list[dict]]:
+) -> dict[str, list[ResolvedLocus]]:
     """Batch lookup: rsid -> [{chrom, start, ref, alts}, ...] (all loci, deterministically ordered).
 
     Mirrors `resolver._lookup_positions_by_rsid`: every locus is returned so a one-to-many rsid
@@ -323,7 +357,7 @@ def select_by_gene(
     *,
     clin_sig: frozenset[str] | None = None,
     min_review_stars: int = 0,
-) -> list[dict]:
+) -> list[SnapshotRow]:
     """Rows for a gene panel: the third reader over the same view, serving the drafting provider.
 
     Kept here with the other two because this module owns the snapshot's schema; deciding what a row

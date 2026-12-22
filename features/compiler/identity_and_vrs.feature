@@ -15,7 +15,7 @@ Feature: Identity and the VRS verify pass
   another VRS version is reported beside them, never instead (RM304).
 
   # source: compiler/src/just_dna_compiler/compiler/variant_checks.py
-  # anchor: _restamp_for_build
+  # anchor: restamp_for_build
   @code:non_grch38_variant_keys @carried @both_modes
   Scenario: a non-GRCh38 module is keyed by coordinate instead
     Given a module declaring genome_build "GRCh37"
@@ -27,7 +27,7 @@ Feature: Identity and the VRS verify pass
     # RM15. Carried because the remedy is not an edit to this module but a change to what identity is.
 
   # source: compiler/src/just_dna_compiler/compiler/variant_checks.py
-  # anchor: _restamp_for_build
+  # anchor: restamp_for_build
   Scenario: the re-stamp is a no-op on GRCh38, which is every module today
     Given a module declaring genome_build "GRCh38"
     When the module is compiled

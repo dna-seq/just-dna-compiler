@@ -68,8 +68,8 @@ from pydantic import BaseModel
 
 from just_dna_compiler.compiler import (
     _TABLE_DUPE_KEYS,
-    _TABLE_KINDS,
     AUTHORED_NON_KIND_TABLES,
+    TABLE_KINDS,
     _key_of,
     _list_cell,
     _list_fields,
@@ -100,7 +100,7 @@ from just_dna_compiler.compiler.tables import _RowKey, same_row
 DRAFTABLE: dict[str, type[BaseModel]] = {
     "variants.csv": VariantRow,
     "studies.csv": StudyRow,
-    **{csv_name: model for csv_name, _, model in _TABLE_KINDS},
+    **{csv_name: model for csv_name, _, model in TABLE_KINDS},
     **dict.fromkeys(sidecar_spellings(SOURCES_CSV), SourceRow),
     # The authored tables that are not table kinds (RM357), each by its one legal name: authored, so every
     # authoring surface answers for them. Being here is also what puts the model-organism table's

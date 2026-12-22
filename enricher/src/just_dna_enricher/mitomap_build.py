@@ -26,6 +26,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.snapshot import SnapshotRelease, SnapshotWrite, begin_snapshot_write
@@ -53,7 +54,8 @@ from just_dna_enricher.net import stream_to_file
 try:  # the one guarded optional import (CLAUDE.md): polars is builder-only ([dev] extra)
     import polars as pl
 except ImportError:  # pragma: no cover - exercised only where the [dev] extra is absent
-    pl = None
+    if not TYPE_CHECKING:
+        pl = None
 
 logger = logging.getLogger(__name__)
 
@@ -379,11 +381,11 @@ def build_snapshot(
     return result
 
 
-def _variant_schema() -> dict:
+def _variant_schema() -> dict[str, type[pl.DataType]]:
     return {name: (pl.Int64 if name == "start" else pl.Utf8) for name in VARIANT_COLUMNS}
 
 
-def _reference_schema() -> dict:
+def _reference_schema() -> dict[str, type[pl.DataType]]:
     return {
         "reference_id": pl.Utf8,
         "authors": pl.Utf8,
@@ -395,7 +397,7 @@ def _reference_schema() -> dict:
     }
 
 
-def _citation_schema() -> dict:
+def _citation_schema() -> dict[str, type[pl.DataType]]:
     return {"table": pl.Utf8, "record_id": pl.Utf8, "reference_id": pl.Utf8, "pmid": pl.Utf8}
 
 

@@ -35,7 +35,7 @@ from just_dna_format.spelling import gene_key
 from just_dna_format.vocab import MULTI_SEP
 from pydantic import BaseModel
 
-from just_dna_compiler.compiler.tables import _TABLE_KINDS, study_coordinate_key
+from just_dna_compiler.compiler.tables import TABLE_KINDS, study_coordinate_key
 from just_dna_compiler.resolution import _rsid_supplier, names_locus, usable_loci
 
 #: The injected `resolution.csv`, keyed by `variant_key` as every compile path holds it.
@@ -44,14 +44,14 @@ ResolutionTable = Mapping[str, Sequence[ResolutionRow]]
 VARIANTS_CSV: str = "variants.csv"
 
 #: The tables whose `gene` is a gene the module is about: `variants.csv` and every table kind declaring `gene`,
-#: derived from `_TABLE_KINDS` so a kind gaining the column joins by existing. The one statement of the predicate:
+#: derived from `TABLE_KINDS` so a kind gaining the column joins by existing. The one statement of the predicate:
 #: `positional._GENE_BEARING_TABLE_KINDS` is this roster's table kinds with their models. An authored table that is
 #: not a table kind (`tables.AUTHORED_NON_KIND_TABLES`) is never on it: `model_organisms.csv`'s `gene` is the gene
 #: a mouse experiment altered, not one the module's findings are about. **PUBLIC**, because the enricher's gene
 #: scope is derived from it (a private name reached across a package is the RM41 shape).
 MODULE_GENE_TABLES: tuple[str, ...] = (
     VARIANTS_CSV,
-    *(name for name, _parquet, model in _TABLE_KINDS if "gene" in model.model_fields),
+    *(name for name, _parquet, model in TABLE_KINDS if "gene" in model.model_fields),
 )
 
 #: The tables whose rows name a locus the module carries: `variants.csv` and every positional table kind (`chrom`
@@ -62,7 +62,7 @@ MODULE_GENE_TABLES: tuple[str, ...] = (
 #: the inclusion).
 MODULE_LOCUS_TABLES: tuple[str, ...] = (
     VARIANTS_CSV,
-    *(name for name, _parquet, model in _TABLE_KINDS if {"chrom", "start"} <= set(model.model_fields)),
+    *(name for name, _parquet, model in TABLE_KINDS if {"chrom", "start"} <= set(model.model_fields)),
 )
 
 

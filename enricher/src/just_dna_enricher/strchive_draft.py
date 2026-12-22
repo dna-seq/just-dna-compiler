@@ -30,7 +30,7 @@ lands on the withheld side by default.
 that survives the human filling in the bands and splitting one drafted row into four.
 """
 
-from collections.abc import Sequence
+from collections.abc import Hashable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -373,9 +373,14 @@ def _notes(result: StrchiveDraftResult, incomplete: Sequence[str]) -> list[str]:
         # author everything is fine on the one run where nothing was written.
         refused = [o for o in result.report.outcomes if o.status == "invalid"]
         if refused:
+
+            def refused_label(key: tuple[Hashable, ...] | None) -> str:
+                if key is None:
+                    raise TypeError("An invalid draft row needs a key")
+                return "/".join(str(part) for part in key)
+
             shown = "; ".join(
-                f"{'/'.join(str(part) for part in o.key)}: "
-                f"{(o.differences or {}).get('errors', (None, 'invalid'))[1]}"
+                f"{refused_label(o.key)}: {(o.differences or {}).get('errors', (None, 'invalid'))[1]}"
                 for o in refused[:_REFUSAL_LIMIT]
             )
             more = f" and {len(refused) - _REFUSAL_LIMIT} more" if len(refused) > _REFUSAL_LIMIT else ""

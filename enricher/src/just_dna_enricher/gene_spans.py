@@ -249,7 +249,7 @@ def genes_covering(
     """
     snapshot = _mane_snapshot(mane_cache)
     table = _summary_path(snapshot) if snapshot is not None else None
-    if table is None or not readable_file(table, GeneSpanError):
+    if snapshot is None or table is None or not readable_file(table, GeneSpanError):
         return NearbyGenes(reason="no_snapshot")
     try:
         con = _connect(snapshot)
@@ -275,7 +275,7 @@ def genes_covering(
 
     # The accession's version suffix varies across MANE releases, so the contig is compared after
     # `chrom_from_accession`, never as the full `NC_…` string.
-    by_symbol: dict[str, list[tuple]] = {}
+    by_symbol: dict[str, list[tuple[int, int, str | None]]] = {}
     for symbol, accession, start, end, status in rows:
         if chrom_from_accession(str(accession).split(".")[0].removeprefix("NC_")) == chrom:
             by_symbol.setdefault(str(symbol), []).append((int(start), int(end), status))

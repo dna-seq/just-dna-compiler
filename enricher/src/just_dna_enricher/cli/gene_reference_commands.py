@@ -3,11 +3,15 @@ single-file `cli.py`).
 """
 
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import typer
 
 from just_dna_enricher.locations import repro_out
 from just_dna_enricher.upload import DEFAULT_CONSTRAINT_REPO_ID
+
+if TYPE_CHECKING:
+    from just_dna_enricher.mane_build import ManeDownload
 
 # ── gnomAD constraint snapshot (build + publish, publisher/dev surface) ─────────────────────────
 
@@ -252,7 +256,7 @@ def mane_build_(
             "silently overwritten is worse than a flag that is refused."
         )
 
-    downloads: dict = {}
+    downloads: dict[str, ManeDownload] = {}
     versions_file = versions
     try:
         if download:

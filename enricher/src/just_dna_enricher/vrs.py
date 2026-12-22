@@ -46,8 +46,11 @@ bug in either implementation would surface.
 import logging
 from dataclasses import dataclass, field
 
-from ga4gh.core.identifiers import ga4gh_identify
-from ga4gh.vrs import VRS_VERSION, models, normalize
+# ga4gh.core ships neither inline types nor stubs.
+from ga4gh.core.identifiers import ga4gh_identify  # type: ignore[import-untyped]
+
+# ga4gh.vrs ships neither inline types nor stubs.
+from ga4gh.vrs import VRS_VERSION, models, normalize  # type: ignore[import-untyped]
 from just_dna_format.alleles import MISSING_ALLELE, is_symbolic_allele, is_unobservable_allele
 from just_dna_format.findings import CodedWarning
 from just_dna_format.resolution import ResolutionRow
@@ -61,11 +64,13 @@ from just_dna_format.vrs import (
     split_vrs_ids,
     vrs_spec_release,
 )
+from pydantic import BaseModel
 
-from just_dna_enricher.fasta import FastaReference
+from just_dna_enricher.fasta import FastaReference, SequenceMetadata
 from just_dna_enricher.sequences import (
     DEFAULT_SEQREPO_URI,
     SequenceProxy,
+    SequenceReference,
     _window_length_problem,
     held_by_one_run,
 )
@@ -258,14 +263,21 @@ class _WindowedReference:
     calls `get_metadata` and `get_sequence` and nothing else.
     """
 
-    def __init__(self, proxy, alias: str, lo: int, window: str | None, metadata: dict[str, dict]) -> None:
+    def __init__(
+        self,
+        proxy: SequenceReference,
+        alias: str,
+        lo: int,
+        window: str | None,
+        metadata: dict[str, SequenceMetadata],
+    ) -> None:
         self._proxy = proxy
         self._alias = alias
         self._lo = lo
         self._window = window
         self._metadata = metadata
 
-    def get_metadata(self, identifier: str) -> dict:
+    def get_metadata(self, identifier: str) -> SequenceMetadata:
         if identifier not in self._metadata:
             self._metadata[identifier] = self._proxy.get_metadata(identifier)
         return self._metadata[identifier]
@@ -303,7 +315,7 @@ class VrsMinter:
     #: never normalize one allele twice (RM407). Only an id is kept: a failed mint is asked again.
     _normalized: dict[tuple[str, int, str, str, str], str] = field(default_factory=dict, repr=False)
     #: Each sequence's metadata, read once per run rather than once per allele (RM407).
-    _metadata: dict[str, dict] = field(default_factory=dict, repr=False)
+    _metadata: dict[str, SequenceMetadata] = field(default_factory=dict, repr=False)
 
     _local_reference: FastaReference | None = field(default=None, init=False, repr=False)
 
@@ -312,15 +324,20 @@ class VrsMinter:
 
     def __post_init__(self) -> None:
         # A minter is one run: it holds the failures it sees, and the proxy it reads holds only answers.
-        self.sequences = held_by_one_run(
-            self.sequences or SequenceProxy(uri=self.seqrepo_uri, offline=self.offline), offline=self.offline
-        )
+        self._sequences()
 
-    def _data_proxy(self):
+    def _sequences(self) -> SequenceProxy:
+        if self.sequences is None:
+            self.sequences = SequenceProxy(uri=self.seqrepo_uri, offline=self.offline)
+        # A run view is reused, including one supplied by a caller sharing the same run.
+        self.sequences = held_by_one_run(self.sequences, offline=self.offline)
+        return self.sequences
+
+    def _data_proxy(self) -> SequenceReference | None:
         """The underlying data proxy, or `None` when offline or unreachable (a normal outcome —
         the caller leaves the indel's id unset, exactly as it leaves an unresolved position unset)."""
-        assert self.sequences is not None
-        proxy = self.sequences.reference_for_read()
+        sequences = self._sequences()
+        proxy = sequences.reference_for_read()
         if isinstance(proxy, FastaReference) and proxy is not self._local_reference:
             self._metadata.clear()
             self._normalized.clear()
@@ -394,25 +411,25 @@ class VrsMinter:
         sequence_free = _sequence_free_reason(ref, alt)
         if sequence_free is not None:
             return sequence_free
-        assert self.sequences is not None
+        sequences = self._sequences()
         try:
             accession = refget_accession(chrom, build)
         except UnsupportedBuildError as exc:
-            if self.sequences.local_fasta:
-                return self.sequences.local_read_problem(chrom, build)
+            if sequences.local_fasta:
+                return sequences.local_read_problem(chrom, build)
             return str(exc)
         if accession is None:
-            if self.sequences.local_fasta:
-                return self.sequences.local_read_problem(chrom, build)
+            if sequences.local_fasta:
+                return sequences.local_read_problem(chrom, build)
             return f"{chrom} is outside the primary assembly, so there is no refget accession for it"
         if is_substitution(ref, alt):
             return f"{chrom}:{start} is past the end of the contig"
         failure = self._failures.get((chrom, start, (ref or "").upper(), alt.upper(), build))
         if failure:
             return failure
-        if self.sequences.local_fasta:
-            return self.sequences.local_read_problem(chrom, build)
-        if self.offline or self.sequences.offline:
+        if sequences.local_fasta:
+            return sequences.local_read_problem(chrom, build)
+        if self.offline or sequences.offline:
             return (
                 "an indel/MNV, which must be justified against the reference sequence — re-run "
                 "without --offline to mint it, or supply a local GRCh38 FASTA with --sequence-uri"
@@ -427,10 +444,10 @@ class VrsMinter:
         try:
             proxy = self._data_proxy()
         except OSError as exc:
-            assert self.sequences is not None
-            if not self.sequences.local_fasta:
+            sequences = self._sequences()
+            if not sequences.local_fasta:
                 raise
-            self._failures[key] = self.sequences.local_io_problem(exc)
+            self._failures[key] = sequences.local_io_problem(exc)
             return None
         if proxy is None:
             return None
@@ -442,7 +459,7 @@ class VrsMinter:
             return None
         if key in self._normalized:
             return self._normalized[key]
-        allele = models.Allele(
+        allele: BaseModel = models.Allele(
             location=models.SequenceLocation(
                 sequenceReference=models.SequenceReference(refgetAccession=accession),
                 start=start - 1,
@@ -453,15 +470,15 @@ class VrsMinter:
         # A failure here is a live-service problem (unreachable, a contig it does not know), never a
         # reason to fail the enrichment — a null id degrades exactly like an unresolved position does.
         try:
-            minted = ga4gh_identify(
+            minted: str = ga4gh_identify(
                 normalize(allele, data_proxy=self._window_for(proxy, accession, start, ref))
             )
         except Exception as exc:
-            assert self.sequences is not None
+            sequences = self._sequences()
             self._failures.pop(key, None)
-            if self.sequences.local_fasta and isinstance(exc, OSError):
-                self._failures[key] = self.sequences.local_io_problem(exc)
-            elif self.sequences.local_fasta:
+            if sequences.local_fasta and isinstance(exc, OSError):
+                self._failures[key] = sequences.local_io_problem(exc)
+            elif sequences.local_fasta:
                 self._failures[key] = f"local FASTA could not normalize an allele on {chrom} ({exc})"
             elif isinstance(exc, OSError):
                 self._failures[key] = f"an indel/MNV whose seqrepo reference was unreachable ({exc})"
@@ -478,7 +495,9 @@ class VrsMinter:
         self._normalized[key] = minted
         return minted
 
-    def _window_for(self, proxy, accession: str, start: int, ref: str) -> _WindowedReference:
+    def _window_for(
+        self, proxy: SequenceReference, accession: str, start: int, ref: str
+    ) -> _WindowedReference:
         """The data proxy one mint normalizes against: `_MINT_WINDOW` bases each side of the locus, read once
         through the run's `SequenceProxy` (memoized), clipped at the contig's ends, never shifted (RM407)."""
         alias = f"ga4gh:{accession}"
@@ -489,8 +508,8 @@ class VrsMinter:
         length = self._metadata[alias].get("length")
         if isinstance(length, int):
             hi = min(hi, length)
-        assert self.sequences is not None
-        window = self.sequences.subsequence(accession, lo, hi) if lo < hi else None
+        sequences = self._sequences()
+        window = sequences.subsequence(accession, lo, hi) if lo < hi else None
         return _WindowedReference(proxy, alias, lo, window, self._metadata)
 
 

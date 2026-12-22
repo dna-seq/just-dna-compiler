@@ -27,7 +27,7 @@ from just_dna_compiler.compiler.subjects import (
     MODULE_LOCUS_TABLES,
     module_subjects,
 )
-from just_dna_compiler.compiler.tables import _TABLE_KINDS
+from just_dna_compiler.compiler.tables import TABLE_KINDS
 from just_dna_format.meta import LOCUS_TABLES
 from just_dna_format.model_organisms import ModelOrganismRow
 
@@ -244,9 +244,9 @@ def test_a_study_on_a_heteroplasmy_locus_is_not_an_orphan(tmp_path: Path) -> Non
 def test_the_rosters_are_derived_from_the_table_registry() -> None:
     """Equalities over the walked registry, never a list: a table kind gaining `gene` or `chrom`+`start`
     joins the module's subjects by existing."""
-    gene_kinds = {name for name, _parquet, model in _TABLE_KINDS if "gene" in model.model_fields}
+    gene_kinds = {name for name, _parquet, model in TABLE_KINDS if "gene" in model.model_fields}
     locus_kinds = {
-        name for name, _parquet, model in _TABLE_KINDS if {"chrom", "start"} <= set(model.model_fields)
+        name for name, _parquet, model in TABLE_KINDS if {"chrom", "start"} <= set(model.model_fields)
     }
     assert set(MODULE_GENE_TABLES) == {"variants.csv", *gene_kinds}
     assert set(MODULE_LOCUS_TABLES) == {"variants.csv", *locus_kinds}

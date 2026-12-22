@@ -139,7 +139,7 @@ def normalize_clin_sig(raw: str | None) -> str:
     The extracted original answered `other` there, which read a blank cell as an unmodelled wording;
     no ClinVar `CLNSIG` takes that shape, so nothing built to date moves.
     """
-    if not (raw or "").strip():
+    if not raw or not raw.strip():
         return "not_provided"
     tokens = {_tokenize(tok) for tok in CLIN_SIG_SPLIT.split(raw) if tok.strip()}
     if not tokens:

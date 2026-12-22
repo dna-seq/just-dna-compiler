@@ -29,6 +29,7 @@ import logging
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.snapshot import SnapshotRelease, begin_snapshot_write
@@ -43,7 +44,8 @@ from just_dna_enricher.pharmvar import (
 try:  # the one guarded optional import (CLAUDE.md): polars is builder-only ([dev] extra)
     import polars as pl
 except ImportError:  # pragma: no cover - exercised only where the [dev] extra is absent
-    pl = None  # type: ignore[assignment]
+    if not TYPE_CHECKING:
+        pl = None
 
 logger = logging.getLogger(__name__)
 
@@ -73,7 +75,7 @@ class PharmVarBuildResult:
     genes: list[str] = field(default_factory=list)
 
 
-def _schemas() -> dict[str, dict]:
+def _schemas() -> dict[str, dict[str, type[pl.DataType]]]:
     """Fixed column order + dtypes, so a rebuild is byte-identical (Principle 7)."""
     return {
         ALLELES_PARQUET: {
@@ -134,8 +136,8 @@ def build_snapshot(
         if owned:
             pharmvar.close()
 
-    allele_records: list[dict] = []
-    variant_records: list[dict] = []
+    allele_records: list[dict[str, object]] = []
+    variant_records: list[dict[str, object]] = []
     for gene in sorted(by_gene):
         for allele in sorted(by_gene[gene], key=lambda a: a.allele):
             allele_records.append(
@@ -209,7 +211,7 @@ def build_snapshot(
     )
 
 
-def _content_digest(by_file: dict[str, list[dict]]) -> str:
+def _content_digest(by_file: dict[str, list[dict[str, object]]]) -> str:
     """A digest over the snapshot's records — the release id PharmVar does not publish globally."""
     hasher = hashlib.sha256()
     for name in sorted(by_file):

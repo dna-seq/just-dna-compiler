@@ -25,12 +25,15 @@ Three pieces live here, and they are one unit:
 import csv
 import logging
 import os
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from just_dna_format.layout import atomic_writer
+
+from just_dna_enricher.sequences import ResolvedLocus
 
 # The one sanctioned inline-ish import: an optional platform dependency, guarded at module level.
 # `fcntl` is POSIX-only, and the degradation it forces is documented rather than silent — see
@@ -38,7 +41,8 @@ from just_dna_format.layout import atomic_writer
 try:
     import fcntl as _FCNTL
 except ImportError:  # pragma: no cover - exercised by monkeypatching `_FCNTL` to None
-    _FCNTL = None  # type: ignore[assignment]
+    if not TYPE_CHECKING:
+        _FCNTL = None
 
 logger = logging.getLogger(__name__)
 
@@ -135,7 +139,7 @@ class ResolutionJournal:
     rederive: bool = False
     #: rsid → (source, [locus dicts]). Insertion-ordered, so the file's row order is the order the
     #: links answered in and a resumed run's journal reads back the same way it was written.
-    answers: dict[str, tuple[str, list[dict]]] = field(default_factory=dict)
+    answers: dict[str, tuple[str, list[ResolvedLocus]]] = field(default_factory=dict)
     #: The rsids whose staged rows were written by a re-derivation, tracked so a rewrite re-emits the
     #: flag it read rather than restamping every row with this run's own.
     _rederived: set[str] = field(default_factory=set)
@@ -150,7 +154,7 @@ class ResolutionJournal:
     def path(self) -> Path:
         return self.directory / JOURNAL_NAME
 
-    def resume(self) -> dict[str, tuple[str, list[dict]]]:
+    def resume(self) -> dict[str, tuple[str, list[ResolvedLocus]]]:
         """Load a previous run's staged answers, or an empty mapping when there are none.
 
         Two kinds of staged row are skipped rather than seeded, and each says so out loud. A journal
@@ -161,7 +165,7 @@ class ResolutionJournal:
         """
         if not self.enabled or not self.path.exists():
             return self.answers
-        loaded: dict[str, tuple[str, list[dict]]] = {}
+        loaded: dict[str, tuple[str, list[ResolvedLocus]]] = {}
         rederived: set[str] = set()
         foreign = 0
         gapfilled = 0
@@ -218,11 +222,11 @@ class ResolutionJournal:
             )
         return self.answers
 
-    def record(self, rsid: str, source: str, loci: Iterable[Mapping]) -> None:
+    def record(self, rsid: str, source: str, loci: Iterable[ResolvedLocus]) -> None:
         """Stage one link's answer for `rsid`, durably, before the next request is made."""
         if not self.enabled:
             return
-        kept = [dict(locus) for locus in loci]
+        kept: list[ResolvedLocus] = [{**locus} for locus in loci]
         if not kept:
             return
         self.answers[rsid] = (source, kept)

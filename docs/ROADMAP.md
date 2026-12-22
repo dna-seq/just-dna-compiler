@@ -2494,13 +2494,19 @@ lines name `Any`. D7, the person: "no yelows/warnings was my shipment rule for c
 **Estimate.** About 25 to 35 hours of build: compiler 3 to 4, format 8 to 10, enricher 14 to 20, re-measured after the
 plugin is on. A pass may split it into three items at the 0.13 start.
 
-**Built (2026-12-22, on the `0.13` branch).** Slices 1 and 2 of 3 are built. Strict mypy with
-the Pydantic plugin and `disallow_any_explicit` passes on the compiler, including `draft.py`, and
-the format package. The compiler checks every row when recovering a table's model, even under
-`python -O`. All three packages ship `py.typed`. The format package's generated JSON schemas
-are byte-identical. Slice 3 (enricher) and the warnings-as-errors gate remain part of RM544.
+**Built (2026-12-22, on the `0.13` branch).** Slices 1 to 3 are built. Strict mypy with the
+Pydantic plugin and `disallow_any_explicit` passes on the compiler, format and enricher packages.
+All three ship `py.typed`. The compiler checks every row when recovering a table's model, even
+under `python -O`. The generated format schemas are unchanged. The enricher now uses public
+names for placed withdrawals, their warnings, build restamping, the table roster, bin groups and
+decoded snapshot releases. The compiler keeps the old `_TABLE_KINDS` import for the marketplace.
+The enricher checks each cache provisioner against its lane’s call signature and skips blank
+chromosomes when matching PubMind positions. The warnings-as-errors gate remains part of RM544.
 
-**Residuals** none yet.
+**Residuals** to file: check the two empty dictionaries separately in `test_group_requires_a_known_kind`,
+recheck the `draft_rows` import against the format floor at the cut, investigate executor shutdown in
+the async HTTPX network fence test, reconcile CPIC's live per-gene activity scores with the snapshot's
+single-gene score, and keep missing cells distinct from the literal text `None` in `placement.locus_key`.
 
 ## RM545 — the key spellings RM543's sweep left: a DOI's case and a CURIE's form in `content_signature`, and a draft's pmid key
 
@@ -4972,6 +4978,11 @@ has no entry for rs1". It guards with `if site != ():` and then assigns `sites["
 against `()` does not narrow the union, so mypy still sees `tuple[()]` in the assigned value and the stub's value type
 is unverified. The repair narrows by shape before the assignment (`if site is not None and len(site) == 2`, or an
 explicit absence sentinel), with no change to what the test asserts. Found by RM615's build, which touched the test.
+
+**Built (2026-12-22, on the `0.13` branch).** `test_strand` now assigns only `None` or a pair of alleles
+to the stub. The empty tuple still leaves the key absent. The assertions are unchanged. RM638 leaves the plan.
+
+**Residuals** none.
 
 ## RM639 — `study_effect_units_disagree` is decided in the pre-flight, so a units disagreement that only the deprecated `ensembl_cache` fill exposes at compile is never warned
 

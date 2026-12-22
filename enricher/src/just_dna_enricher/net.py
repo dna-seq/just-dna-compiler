@@ -28,9 +28,11 @@ import time
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import NoReturn
+from typing import NoReturn, TypedDict
 
 import httpx
+from pydantic import JsonValue
+from pydantic.config import JsonDict
 from tenacity import (
     RetryCallState,
     retry,
@@ -116,6 +118,18 @@ def _service_gate(service: str, interval: float) -> PacingGate:
         if gate is None:
             gate = _SERVICE_GATES[(service, interval)] = PacingGate(interval)
         return gate
+
+
+def _json_object(value: object, *, expected: str = "a JSON object") -> JsonDict:
+    if not isinstance(value, dict):
+        raise TypeError(f"Expected {expected}, received {type(value).__name__}")
+    return value
+
+
+def _json_array(value: object, *, expected: str = "a JSON array") -> list[JsonValue]:
+    if not isinstance(value, list):
+        raise TypeError(f"Expected {expected}, received {type(value).__name__}")
+    return value
 
 
 def check_batch_size(owner: str, size: int) -> None:
@@ -235,7 +249,7 @@ class attempt_floor(stop_base):
     def __repr__(self) -> str:
         return f"{type(self).__name__}(default={self.default})"
 
-    def __call__(self, retry_state) -> bool:
+    def __call__(self, retry_state: RetryCallState) -> bool:
         return retry_state.attempt_number >= retry_attempts(self.default)
 
 
@@ -342,7 +356,8 @@ def _log_give_up(retry_state: RetryCallState) -> NoReturn:
     )
     policy = retry_state.retry_object
     outcome = retry_state.outcome
-    assert outcome is not None, "tenacity calls retry_error_callback only after an attempt"
+    if outcome is None:
+        raise ValueError("tenacity calls retry_error_callback only after an attempt")
     error = policy.retry_error_cls(outcome)
     if policy.reraise:
         error.reraise()
@@ -617,6 +632,10 @@ class _StreamStopped(BaseException):
     """
 
 
+class _SleepOptions(TypedDict, total=False):
+    sleep: Callable[[float], None]
+
+
 def stream_to_file(
     dest: "Path",
     url: str,
@@ -690,7 +709,14 @@ def stream_to_file(
 
     # A stoppable download's backoff waits on the flag instead of sleeping, so a stop that lands
     # between attempts is not held for up to thirty seconds of backoff before the next one notices it.
-    nap = {"sleep": _stop.wait} if _stop is not None else {}
+    nap: _SleepOptions = {}
+    if _stop is not None:
+        stop_event = _stop
+
+        def wait_for_stop(seconds: float) -> None:
+            stop_event.wait(seconds)
+
+        nap["sleep"] = wait_for_stop
 
     @retry(
         before_sleep=_log_retry,

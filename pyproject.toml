@@ -3,11 +3,14 @@ members = ["schema", "compiler", "enricher"]
 
 [dependency-groups]
 dev = [
+    "grpc-stubs>=1.53.0.6",
     "mypy>=2.4.1",
     "pytest>=9.0.3",
     "pytest-cov>=7.1.0",
     "pytest-xdist>=3.8.0",
     "ruff>=0.8.0",
+    "types-openpyxl>=3.1.5.20261220",
+    "types-protobuf>=7.37.0.20261218",
     "types-pyyaml>=6.0.12.20261220",
 ]
 # Not in `default-groups`, so `uv sync` stays the lean install every contributor and the test matrix
@@ -203,10 +206,18 @@ exclude_also = [
 #
 # The key type gate (`.github/scripts/key_type_gate.py`, D6) reads this section too and keeps its own
 # rule: only an error naming a normalized key type fails it.
-files = ["compiler/src/just_dna_compiler", "schema/src/just_dna_format"]
+files = ["compiler/src/just_dna_compiler", "schema/src/just_dna_format", "enricher/src/just_dna_enricher"]
 plugins = ["pydantic.mypy"]
 strict = true
 disallow_any_explicit = true
+
+# The Atlas bindings (`just_dna_enricher.generated`) are upstream's `.proto` files compiled by
+# `enricher/hatch_build.py` at every build, git-ignored and never edited: a hint written into them is
+# gone at the next build. They are read for their types and their errors are not ours to report. No
+# other module is scoped out (RM544 slice 3, 2026-12-22).
+[[tool.mypy.overrides]]
+module = ["just_dna_enricher.generated.*"]
+ignore_errors = true
 
 [tool.pytest.ini_options]
 testpaths = ["schema/tests", "compiler/tests", "enricher/tests"]

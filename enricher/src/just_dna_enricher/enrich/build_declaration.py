@@ -2,6 +2,7 @@
 `source_build_mismatch` (RM260 split this out of the former single-file `enrich.py`).
 """
 
+from collections.abc import Mapping
 from pathlib import Path
 
 import yaml
@@ -101,7 +102,7 @@ def _spec_behind_placeholders(
         return None, None
     if not isinstance(raw, dict):
         return None, None
-    filled, replaced = _fill_placeholders({k: v for k, v in raw.items() if k not in reading})
+    filled, replaced = _fill_mapping({k: v for k, v in raw.items() if k not in reading})
     if not replaced:
         return None, None
     filled.update({key: raw[key] for key in reading if key in raw})
@@ -115,15 +116,19 @@ def _spec_behind_placeholders(
         return None, residual
 
 
+def _fill_mapping(value: Mapping[str, object]) -> tuple[dict[str, object], bool]:
+    out: dict[str, object] = {}
+    hit = False
+    for key, item in value.items():
+        out[key], one = _fill_placeholders(item)
+        hit = hit or one
+    return out, hit
+
+
 def _fill_placeholders(value: object) -> tuple[object, bool]:
     """A copy of `value` with every `TEMPLATE_PLACEHOLDER` string leaf replaced, and whether any was."""
     if isinstance(value, dict):
-        out: dict[str, object] = {}
-        hit = False
-        for key, item in value.items():
-            out[key], one = _fill_placeholders(item)
-            hit = hit or one
-        return out, hit
+        return _fill_mapping(value)
     if isinstance(value, list):
         items = [_fill_placeholders(item) for item in value]
         return [item for item, _ in items], any(one for _, one in items)

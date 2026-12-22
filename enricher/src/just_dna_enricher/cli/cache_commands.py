@@ -24,6 +24,7 @@ from just_dna_enricher.caches import (
     _ensure_declaration,
     _gate,
     _named_only_detail,
+    _provisionable,
     _rebuild_blocked,
     _rebuild_detail,
     _select_lanes,
@@ -400,14 +401,15 @@ def cache_pull_(
     on_disk: list[str] = []
     not_published: list[str] = []
     for lane in lanes:
-        if lane.ensure is None:
+        details = lane
+        if not _provisionable(lane):
             if lane.name in wanted:  # asked for by name, so say why it is not coming
                 typer.secho(f"  {lane.name}: {lane.unpublished}", fg=typer.colors.YELLOW, err=True)
             continue
-        if lane.terms is not None:
+        if details.terms is not None:
             # The terms are accepted when the data is TAKEN, and a download is taking it.
             try:
-                reason = check_declared_use(lane.terms, declared)
+                reason = check_declared_use(details.terms, declared)
             except LicenseRefusal as exc:
                 typer.secho(f"  {lane.name}: REFUSED — {exc}", fg=typer.colors.RED, err=True)
                 failures += 1
@@ -415,16 +417,21 @@ def cache_pull_(
             if reason is not None:
                 typer.secho(f"  {lane.name}: skipped — {reason}", fg=typer.colors.YELLOW, err=True)
                 continue
-        follow = _FollowHub(lane.release_label)
+        follow = _FollowHub(details.release_label)
         # The Ensembl lane's groups (RM437): the named ones, and the declaration a recorded one is
         # re-pulled under when this run states one.
-        extra = {
-            **_ensure_declaration(lane, declared),
-            # Only the Ensembl lane runs when groups are named (`GROUPS_NEED_ENSEMBL_ONLY`, refused above).
-            **({"groups": named_groups} if named_groups else {}),
-        }
+        # Only the Ensembl lane runs when groups are named (`GROUPS_NEED_ENSEMBL_ONLY`, refused above).
+        declaration = _ensure_declaration(details, declared)
         try:
-            path = lane.ensure(**extra) if lane.per_host else lane.ensure(_follow_hub=follow, **extra)
+            path = (
+                lane.ensure(**declaration)
+                if lane.per_host
+                else lane.ensure(_follow_hub=follow, groups=named_groups, **declaration)
+                if lane.ensure_takes_declared_use and named_groups
+                else lane.ensure(_follow_hub=follow, **declaration)
+                if lane.ensure_takes_declared_use
+                else lane.ensure(_follow_hub=follow)
+            )
         except LicenseRefusal as exc:
             typer.secho(f"  {lane.name}: REFUSED — {exc}", fg=typer.colors.RED, err=True)
             _echo_groups(lane.name, follow)
@@ -883,10 +890,10 @@ def _predicted(lane: CacheLane, request: RebuildRequest) -> tuple[RebuildOutcome
     `_rebuild_blocked` (no adapter, a derived lane's parents missing, an unpinnable pin) and then the
     declared-use gate on `CacheLane.terms`, which is the object each gated adapter passes (RM411).
     """
-    blocked, resolved = _rebuild_blocked(lane, request)
-    if blocked is None:
-        blocked = _gate(lane.terms, resolved.declared_use, lane.name)
-    return blocked, resolved
+    adapter, resolved = _rebuild_blocked(lane, request)
+    if isinstance(adapter, RebuildOutcome):
+        return adapter, resolved
+    return _gate(lane.terms, resolved.declared_use, lane.name), resolved
 
 
 def _held_release(lane: CacheLane) -> str:

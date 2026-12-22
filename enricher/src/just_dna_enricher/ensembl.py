@@ -28,6 +28,7 @@ from typing import Protocol, runtime_checkable
 import httpx
 from just_dna_format.vocab import ALLELE_PATTERN
 from just_dna_format.vrs import contig_length, refget_accession
+from pydantic.config import JsonDict
 from tenacity import retry
 
 from just_dna_enricher.answer_store import AnswerRun, SourceAnswers, answer_run
@@ -36,6 +37,8 @@ from just_dna_enricher.net import (
     PacingGate,
     Withholding,
     _jittered_backoff,
+    _json_array,
+    _json_object,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -44,7 +47,8 @@ from just_dna_enricher.net import (
     retry_if_transient_within,
     wait_retry_after,
 )
-from just_dna_enricher.sequences import SequenceProxy, per_alt_loci
+from just_dna_enricher.parquet_reads import _integer_cell
+from just_dna_enricher.sequences import ResolvedLocus, SequenceProxy, per_alt_loci
 
 logger = logging.getLogger(__name__)
 
@@ -147,7 +151,7 @@ class RsidResolver(Protocol):
     as `resolver=` or in `clients=` (RM404).
     """
 
-    def resolve_rsid(self, rsid: str) -> tuple[list[dict] | None, str | None]: ...
+    def resolve_rsid(self, rsid: str) -> tuple[list[ResolvedLocus] | None, str | None]: ...
 
 
 @runtime_checkable
@@ -158,12 +162,12 @@ class RestWitness(Protocol):
     REST not asked for the run, counted, with one warning naming why.
     """
 
-    def resolve_rsid_rest(self, rsid: str) -> tuple[list[dict] | None, str | None]: ...
+    def resolve_rsid_rest(self, rsid: str) -> tuple[list[ResolvedLocus] | None, str | None]: ...
 
 
 #: One rsID's answer, `(loci, source)`: the four outcomes `EnsemblResolver.resolve_rsid` documents (a
 #: non-empty list, `[]` with a source, `None` with a source, and `(None, None)`). Public since 0.9 (RM404).
-RsidAnswer = tuple[list[dict] | None, str | None]
+RsidAnswer = tuple[list[ResolvedLocus] | None, str | None]
 
 
 @runtime_checkable
@@ -218,7 +222,7 @@ class _RestAnchors:
     answers: SourceAnswers
     rsid: str
     replay: bool
-    pending: dict[str, tuple[dict, bool]] = field(default_factory=dict)
+    pending: dict[str, tuple[object, bool]] = field(default_factory=dict)
     reasons: set[str] = field(default_factory=set)
 
     def place(
@@ -229,6 +233,8 @@ class _RestAnchors:
         key = "anchors/" + json.dumps([self.rsid, chrom, start, alleles], separators=(",", ":"))
         accession = refget_accession(chrom, _ASSEMBLY)
         saved = self.answers.read([key], count_subjects=False).get(key) if self.replay else None
+        if saved is not None and not isinstance(saved, dict):
+            raise TypeError(f"Expected an anchor record, found {type(saved).__name__}")
         if (
             saved is not None
             and accession is not None
@@ -294,8 +300,12 @@ class EnsemblResolver(Withholding):
     _reader_lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
 
     def __post_init__(self) -> None:
+        self._pace()
+
+    def _pace(self) -> PacingGate:
         if self.gate is None:
             self.gate = PacingGate(interval=self.settings.interval)
+        return self.gate
 
     def _base_reader(self) -> Callable[[str, int], str | None]:
         reader = self._read_base
@@ -323,7 +333,7 @@ class EnsemblResolver(Withholding):
             self._client.close()
             self._client = None
 
-    def resolve_rsid(self, rsid: str) -> tuple[list[dict] | None, str | None]:
+    def resolve_rsid(self, rsid: str) -> tuple[list[ResolvedLocus] | None, str | None]:
         """Return `([{chrom, start, ref, alts}, ...], source)` for a bare rsID.
 
         Asks REST (`resolve_rsid_rest`); the retired GraphQL leg is no longer asked first (module
@@ -354,7 +364,7 @@ class EnsemblResolver(Withholding):
         """
         return self.resolve_rsid_rest(rsid)
 
-    def resolve_rsid_rest(self, rsid: str) -> tuple[list[dict] | None, str | None]:
+    def resolve_rsid_rest(self, rsid: str) -> tuple[list[ResolvedLocus] | None, str | None]:
         """`resolve_rsid`'s V1 half on its own: REST's `/variation` mapping, with the same four outcomes.
 
         The placement witness (RM267) asks this, not `resolve_rsid`: its question is where REST's own
@@ -380,17 +390,18 @@ class EnsemblResolver(Withholding):
             return SourceAnswers(run, source, release, f"/variation/{self.settings.species}/")
 
     def _record_answer(
-        self, rsid: str, record: dict | None, answers: SourceAnswers, *, replay: bool = False
+        self, rsid: str, record: object, answers: SourceAnswers, *, replay: bool = False
     ) -> RsidAnswer:
         if record is None:  # the stored explicit no-record answer
             return [], "ensembl-rest"
+        variation = _json_object(record, expected="a variation record")
         anchors = (
             _RestAnchors(answers, rsid, replay)
             if answers.run.store is not None and answers.release is not None
             else None
         )
         try:
-            parsed = _loci_from_rest(record, self._read_anchor_base, anchors=anchors)
+            parsed = _loci_from_rest(variation, self._read_anchor_base, anchors=anchors)
         except (httpx.HTTPError, EnsemblError) as exc:
             logger.warning("V1 REST for %s could not be placed: %s", rsid, exc)
             return None, None
@@ -404,13 +415,13 @@ class EnsemblResolver(Withholding):
         result = self._rest_answer(rsid, parsed)
         if (
             anchors is not None
-            and isinstance(record.get("mappings"), list)
-            and "error" not in record
+            and isinstance(variation.get("mappings"), list)
+            and "error" not in variation
             and parsed[1] == 0  # every needed anchor was available
         ):
             rows = anchors.pending
             if not replay:
-                rows[rsid] = (record, result[0] == [])
+                rows[rsid] = (variation, result[0] == [])
             answers.write(rows)
         return result
 
@@ -482,7 +493,7 @@ class EnsemblResolver(Withholding):
                 else:
                     yield rsid, self._record_answer(rsid, records[rsid], answers)
 
-    def _live_batch(self, chunk: list[str], answers: SourceAnswers) -> dict[str, dict] | None:
+    def _live_batch(self, chunk: list[str], answers: SourceAnswers) -> dict[str, JsonDict] | None:
         if self._held():
             logger.info(
                 "V1 REST not asked about %d rsID(s): Ensembl's Retry-After has not passed", len(chunk)
@@ -509,20 +520,18 @@ class EnsemblResolver(Withholding):
 
     def _held(self) -> bool:
         """Whether a throttle's `Retry-After` that outlived the retries still forbids asking."""
-        assert self.gate is not None
         with self._hold_lock:
-            return self._resume_at is not None and self.gate.clock() < self._resume_at
+            return self._resume_at is not None and self._pace().clock() < self._resume_at
 
     def _hold_for(self, exc: httpx.HTTPStatusError) -> None:
         """The retries are spent or the wait was too long to sleep: honour it for every rsID after."""
-        assert self.gate is not None
         asked = retry_after_seconds(exc)
         if asked is not None:
-            resume_at = self.gate.clock() + asked
+            resume_at = self._pace().clock() + asked
             with self._hold_lock:
                 self._resume_at = max(self._resume_at or resume_at, resume_at)
 
-    def _rest_answer(self, rsid: str, parsed: tuple[list[dict], int, int, int]) -> RsidAnswer:
+    def _rest_answer(self, rsid: str, parsed: tuple[list[ResolvedLocus], int, int, int]) -> RsidAnswer:
         """One rsID's REST mappings, parsed, as its answer: the same rules whichever request carried it."""
         loci, withheld, unplaceable, off_primary = parsed
         if withheld:
@@ -602,9 +611,8 @@ class EnsemblResolver(Withholding):
         retry=retry_if_transient_within(),
         reraise=True,
     )
-    def _rest_info_data(self) -> dict:
-        assert self.gate is not None
-        self.gate.wait()
+    def _rest_info_data(self) -> JsonDict:
+        self._pace().wait()
         resp = self._http().get(
             f"{self.settings.rest_endpoint}/info/data",
             params={"content-type": "application/json"},
@@ -625,9 +633,8 @@ class EnsemblResolver(Withholding):
         retry=retry_if_transient_within(),
         reraise=True,
     )
-    def _rest_rsid(self, rsid: str) -> dict:
-        assert self.gate is not None
-        self.gate.wait()
+    def _rest_rsid(self, rsid: str) -> JsonDict:
+        self._pace().wait()
         resp = self._http().get(
             f"{self.settings.rest_endpoint}/variation/{self.settings.species}/{rsid}",
             params={"content-type": "application/json"},
@@ -647,9 +654,8 @@ class EnsemblResolver(Withholding):
         retry=retry_if_transient_within(),
         reraise=True,
     )
-    def _rest_batch(self, rsids: tuple[str, ...]) -> dict:
-        assert self.gate is not None
-        self.gate.wait()
+    def _rest_batch(self, rsids: tuple[str, ...]) -> JsonDict:
+        self._pace().wait()
         resp = self._http().post(
             f"{self.settings.rest_endpoint}/variation/{self.settings.species}",
             json={"ids": list(rsids)},
@@ -662,7 +668,7 @@ class EnsemblResolver(Withholding):
         return _json(resp)
 
 
-def _batch_records(payload: dict, asked: Sequence[str]) -> dict[str, dict]:
+def _batch_records(payload: JsonDict, asked: Sequence[str]) -> dict[str, JsonDict]:
     """`rsid -> its record` for each asked rsID a batch answer settles, read as `_resolve_rsids_rest` says.
 
     Its own name first; otherwise the one record whose `synonyms` list it (a merged rsID); none, or two,
@@ -670,12 +676,12 @@ def _batch_records(payload: dict, asked: Sequence[str]) -> dict[str, dict]:
     record. The asked rsID stays the key: NCBI, not Ensembl, is the merge oracle (`@ncbi-merge-oracle`).
     """
     records = {name: record for name, record in payload.items() if isinstance(record, dict)}
-    by_synonym: dict[str, list[dict]] = {}
+    by_synonym: dict[str, list[JsonDict]] = {}
     for record in records.values():
         synonyms = record.get("synonyms")
         for synonym in synonyms if isinstance(synonyms, list) else ():
             by_synonym.setdefault(str(synonym), []).append(record)
-    settled: dict[str, dict] = {}
+    settled: dict[str, JsonDict] = {}
     for rsid in asked:
         if rsid in records:
             settled[rsid] = records[rsid]
@@ -698,7 +704,7 @@ def _grch38_base_reader(
     return read_base
 
 
-def _json(response: httpx.Response) -> dict:
+def _json(response: httpx.Response) -> JsonDict:
     """The body as JSON, or `EnsemblError` — so `resolve_rsid` can treat it as a leg that failed.
 
     A 200 carrying HTML (Ensembl's maintenance page, a proxy interstitial) raised a bare
@@ -731,8 +737,8 @@ def _placeable_alleles(ref: str | None, alts: Iterable[str]) -> tuple[str, list[
 
 
 def _loci_from_rest(
-    payload: dict, read_base: _BaseReader, *, anchors: _RestAnchors | None = None
-) -> tuple[list[dict], int, int, int]:
+    payload: JsonDict, read_base: _BaseReader, *, anchors: _RestAnchors | None = None
+) -> tuple[list[ResolvedLocus], int, int, int]:
     """Parse Ensembl REST /variation mappings into GRCh38 loci, deterministically ordered.
 
     Returns the loci, the number of mappings withheld because a one-sided indel could not be
@@ -754,7 +760,9 @@ def _loci_from_rest(
     unplaceable = 0
     off_primary = 0
     place = anchors.place if anchors is not None else _anchor_rest_alleles
-    for m in payload.get("mappings", []):
+    mappings = _json_array(payload.get("mappings", []), expected="a mapping list")
+    for mapping in mappings:
+        m = _json_object(mapping, expected="a mapping")
         if m.get("assembly_name") != _ASSEMBLY:
             continue
         alleles = str(m.get("allele_string", "")).split("/")
@@ -762,7 +770,7 @@ def _loci_from_rest(
         start = m.get("start")
         if chrom is None or start is None or not alleles or not alleles[0]:
             continue
-        chrom, start = str(chrom), int(start)
+        chrom, start = str(chrom), _integer_cell(start, expected="a start position")
         if contig_length(chrom, _ASSEMBLY) is None:
             off_primary += 1
             continue

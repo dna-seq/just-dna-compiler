@@ -54,8 +54,9 @@ import logging
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TypedDict
 
-from just_dna_compiler.compiler import _restamp_for_build, load_csv_rows
+from just_dna_compiler.compiler import load_csv_rows, restamp_for_build
 from just_dna_compiler.draft import DraftReport, PartialRow, append_partial_rows
 from just_dna_format.base import derive_variant_key
 from just_dna_format.resolution import ResolutionRow
@@ -73,6 +74,7 @@ from just_dna_enricher.civic_api import (
 from just_dna_enricher.civic_identities import CIVIC_NAME_IDENTITIES
 from just_dna_enricher.civic_refutation import civic_snapshot_rows
 from just_dna_enricher.clinical import _incomplete_detail, comparison_plan
+from just_dna_enricher.events import ReadWindow
 from just_dna_enricher.licensing import (
     CIVIC_TERMS,
     merge_sources_file,
@@ -80,7 +82,8 @@ from just_dna_enricher.licensing import (
     sidecar_path,
 )
 from just_dna_enricher.net import aggregate_reason, could_not_ask_reason
-from just_dna_enricher.sequences import _Allele, _event_spellings, _WindowReader
+from just_dna_enricher.parquet_reads import _text_cell
+from just_dna_enricher.sequences import _Allele, _event_spellings
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -143,6 +146,15 @@ CIVIC_CITATION_ADDED: str = "civic_citation_added"
 _MATCH_ON: tuple[str, ...] = ("rsid", "chrom", "start", "ref", "pmid")
 
 
+class CitationIdentity(TypedDict, total=False):
+    """The rsID or coordinate cells a CIViC citation inherits from its subject."""
+
+    rsid: str
+    chrom: str | None
+    start: int | None
+    ref: str | None
+
+
 @dataclass(frozen=True)
 class CivicSubject:
     """One CIViC variant this run can ask about, and the module row it was reached from.
@@ -161,7 +173,7 @@ class CivicSubject:
     civic_name: str | None = None
 
     @property
-    def identity_cells(self) -> dict[str, object]:
+    def identity_cells(self) -> CitationIdentity:
         """The identity a drafted citation carries — **rsID, or the coordinate, never both**.
 
         A study row must carry the *same* identity its variant row got, which is the rule
@@ -259,7 +271,7 @@ def read_module(spec_dir: Path, *, genome_build: str) -> tuple[list[VariantRow],
         variants, errors, _ = load_csv_rows(variants_path, VariantRow, "variants.csv")
         if errors:
             raise CivicCitationsError(f"variants.csv is invalid: {errors[0]}")
-        _restamp_for_build(variants, genome_build)
+        restamp_for_build(variants, genome_build)
     resolution: list[ResolutionRow] = []
     resolution_path = sidecar_path(spec_dir, "resolution.csv", error=CivicCitationsError)
     if resolution_path.exists():
@@ -322,7 +334,7 @@ def _snapshot_variant_ids(reference: Path | None) -> _VariantIds:
         variant_id = row.get("variant_id")
         if chrom and start is not None and ref and alt and variant_id is not None:
             ids = out.setdefault((str(chrom), int(start), str(ref), str(alt)), {})
-            ids.setdefault(int(variant_id), row.get("variant_name"))
+            ids.setdefault(int(variant_id), _text_cell(row.get("variant_name")))
     return out
 
 
@@ -345,7 +357,7 @@ def plan_subjects(
     resolution_rows: Sequence[ResolutionRow],
     *,
     reference: Path | None,
-    read_window: _WindowReader | None = None,
+    read_window: ReadWindow | None = None,
     requested: Iterable[int] = (),
 ) -> tuple[list[CivicSubject], int]:
     """`(subjects, authored rows that mapped to no CIViC variant)`.
@@ -370,7 +382,7 @@ def _plan_subjects(
     resolution_rows: Sequence[ResolutionRow],
     *,
     reference: Path | None,
-    read_window: _WindowReader | None,
+    read_window: ReadWindow | None,
     requested: Iterable[int] = (),
 ) -> tuple[list[CivicSubject], int, list[tuple[str | None, str, str]]]:
     from_snapshot = _snapshot_variant_ids(reference)
@@ -540,7 +552,7 @@ def draft_civic_citations(
     resolution_rows: Sequence[ResolutionRow],
     reference: Path | None,
     requested: Iterable[int] = (),
-    read_window: _WindowReader | None = None,
+    read_window: ReadWindow | None = None,
     client: CivicApiClient | None = None,
     offline: bool = False,
     dry_run: bool = False,
@@ -817,7 +829,7 @@ def check_evidence_status_currency(
     studies: Sequence[StudyRow] | None,
     *,
     reference: Path | None,
-    read_window: _WindowReader | None = None,
+    read_window: ReadWindow | None = None,
     client: CivicApiClient | None = None,
     offline: bool = False,
 ) -> EvidenceStatusCheck:

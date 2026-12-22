@@ -325,7 +325,7 @@ def _witnessed(
     *,
     ran_: bool,
     reported_by: Collection[str] | None = None,
-) -> dict:
+) -> dict[str, object]:
     """The RM292 fields for a record, from the roster — and the three refusals that keep them honest.
 
     A `KeyError` for a check the roster does not hold is the mechanism, not an accident: a check that

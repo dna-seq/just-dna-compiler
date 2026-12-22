@@ -17,7 +17,8 @@ from just_dna_format.snapshot import (
 )
 from tenacity import retry
 
-from just_dna_enricher.ipd_imgt_hla_snapshot import IPD_ALLELE_FILES, IpdHlaUnavailable, read_payload
+from just_dna_enricher.ipd_imgt_hla_snapshot import IPD_ALLELE_FILES, read_payload
+from just_dna_enricher.ipd_imgt_hla_snapshot import IpdHlaUnavailable as IpdHlaUnavailable
 from just_dna_enricher.licensing import IPD_IMGT_HLA_TERMS, LicenseRefusal, check_declared_use
 from just_dna_enricher.net import (
     EndpointRetired,

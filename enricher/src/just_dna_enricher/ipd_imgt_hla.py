@@ -4,9 +4,10 @@ import csv
 import logging
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import Protocol, runtime_checkable
 
 from just_dna_compiler.compiler import load_csv_rows
-from just_dna_compiler.compiler.tables import _TABLE_KINDS
+from just_dna_compiler.compiler.tables import TABLE_KINDS
 from just_dna_format.findings import CodedWarning
 from just_dna_format.pgx import HLA_ALLELE_PATTERN, HLA_GENE_PREFIX, is_hla_gene
 from just_dna_format.spelling import gene_key
@@ -31,11 +32,16 @@ logger = logging.getLogger(__name__)
 type _NameLocations = dict[str, list[str]]
 
 
+@runtime_checkable
+class _GeneRow(Protocol):
+    gene: str | None
+
+
 def _read_name_locations(
     directory: Path, *, error: type[Exception], tables_read: list[str] | None
 ) -> _NameLocations:
     locations: _NameLocations = {}
-    for filename, _, model in _TABLE_KINDS:
+    for filename, _, model in TABLE_KINDS:
         columns = model.HAPLOTYPE_NAME_COLUMNS
         if not columns or "gene" not in model.model_fields or not (directory / filename).exists():
             continue
@@ -48,6 +54,8 @@ def _read_name_locations(
         if tables_read is not None:
             tables_read.append(filename)
         for number, row in enumerate(rows, start=2):
+            if not isinstance(row, _GeneRow):
+                raise TypeError(f"{type(row).__name__} lacks gene")
             if row.gene is None or not is_hla_gene(row.gene):
                 continue
             locus = gene_key(row.gene)[len(HLA_GENE_PREFIX) :].upper()
@@ -95,7 +103,7 @@ class HlaAssignmentCheck:
     assigned_summary: str | None = None
 
 
-def _authored_rows(findings: set[str], names: set[str] | _NameLocations) -> str:
+def _authored_rows(findings: set[str], names: set[str] | dict[str, list[str]]) -> str:
     if not isinstance(names, dict):
         return ""
     # The same cap as the names: a per-row list may not become the message (`examples`).
@@ -104,7 +112,7 @@ def _authored_rows(findings: set[str], names: set[str] | _NameLocations) -> str:
     )
 
 
-def compare(names: set[str] | _NameLocations, lists: AlleleLists) -> HlaAssignmentCheck:
+def compare(names: set[str] | dict[str, list[str]], lists: AlleleLists) -> HlaAssignmentCheck:
     """Count deleted and unassigned names in this release after matching assignments at authored resolution."""
     subjects = set(names)
     assigned = subjects & _assignments(lists.assigned)
@@ -149,7 +157,7 @@ def compare(names: set[str] | _NameLocations, lists: AlleleLists) -> HlaAssignme
 
 
 def check_names(
-    directory: Path, names: set[str] | _NameLocations, *, offline: bool, download: bool
+    directory: Path, names: set[str] | dict[str, list[str]], *, offline: bool, download: bool
 ) -> HlaAssignmentCheck | None:
     """Check names against the local or requested snapshot. An empty roster returns None.
 
@@ -187,7 +195,7 @@ def check_module_names(directory: Path, *, offline: bool, download: bool) -> Hla
     except IpdHlaUnavailable as exc:
         detail = f"Could not check HLA assignments: {exc}"
         logger.warning("%s", detail)
-        check = HlaAssignmentCheck(0, None, detail, skipped="unsupported")
+        check: HlaAssignmentCheck | None = HlaAssignmentCheck(0, None, detail, skipped="unsupported")
     else:
         check = check_names(directory, names, offline=offline, download=download)
     if check is None or not tables:

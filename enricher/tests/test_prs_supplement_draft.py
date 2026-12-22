@@ -142,7 +142,7 @@ def test_strand(
 ) -> None:
     path = spec.parent / "terms.csv"
     path.write_text(HEADER + f"rs1,{effect},{other},0.1200,0.87\n")
-    if site != ():
+    if site is None or len(site) == 2:
         sites["rs1"] = site
     output = invoke(spec, path)
     assert f"{reason}: 1 (rs1)" in output

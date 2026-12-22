@@ -117,7 +117,6 @@ from just_dna_compiler.compiler.table_checks import (
 )
 from just_dna_compiler.compiler.tables import (
     _FACT_TABLES,
-    _TABLE_KINDS,
     AUTHORED_NON_KIND_TABLES,
     BA1_ALLELE_FREQUENCY_THRESHOLD,
     CATALOG_SCORE_TERMS_CSV,
@@ -125,6 +124,7 @@ from just_dna_compiler.compiler.tables import (
     MODEL_ORGANISMS_CSV,
     OVERRIDES_CSV,
     SCORE_REFERENCES_CSV,
+    TABLE_KINDS,
     _fact_rows,
     _locate_sidecar,
     _model_rows,
@@ -136,7 +136,7 @@ from just_dna_compiler.compiler.variant_checks import (
     _check_contig_ploidy,
     _CoordinateTable,
     _cross_validate_variants,
-    _restamp_for_build,
+    restamp_for_build,
 )
 from just_dna_compiler.compiler.vcf_checks import (
     _check_missing_allele_marker,
@@ -473,12 +473,13 @@ def _validate_spec(
         # Before anything reads `variant_key`: a row is stamped at construction, where the module's
         # declared build is not knowable, so a non-GRCh38 module arrives carrying GRCh38-flavoured
         # ids. Fix the identity here, where both the row and the spec are in hand.
-        all_warnings.extend(_restamp_for_build(variants, config.genome_build if config else "GRCh38"))
+        all_warnings.extend(restamp_for_build(variants, config.genome_build if config else "GRCh38"))
 
     # Validate each present 0.4 table kind against its model.
     kind_row_counts: dict[str, int] = {}
     loaded_kinds: dict[str, list[BaseModel]] = {}
-    for csv_name, _parquet, model in _TABLE_KINDS:
+    kinds: tuple[tuple[str, str, type[BaseModel]], ...] = TABLE_KINDS
+    for csv_name, _parquet, model in kinds:
         kind_path = spec_dir / csv_name
         if not kind_path.exists():
             continue
@@ -528,7 +529,7 @@ def _validate_spec(
     gene_keyed_rows: list[tuple[str, list[BaseModel]]] = []
 
     # The injected tables: `resolution.csv` and the four 0.5 fact sidecars. They are not
-    # `_TABLE_KINDS` — they are machine-produced and fact-hashed rather than authored DSL — but they
+    # `TABLE_KINDS` — they are machine-produced and fact-hashed rather than authored DSL — but they
     # live in the spec directory and `compile_module` **refuses** on a bad row in any of them, so
     # leaving them out here made `validate` report `valid` for a directory `compile` then rejected.
     # That is the one thing this command must never do: the documented authoring order puts `validate`
@@ -1338,7 +1339,7 @@ def _validate_spec(
     # narrow rather than wrong — but a caller asking *how big is this module* had only `table_rows`,
     # which nothing in the contract mentioned.
     #
-    # `variants.csv` and `studies.csv` are the SNP core and sit OUTSIDE `_TABLE_KINDS`, so they are
+    # `variants.csv` and `studies.csv` are the SNP core and sit OUTSIDE `TABLE_KINDS`, so they are
     # added by hand rather than swept up — the first draft summed `kind_row_counts` alone and
     # reported `row_count: 0` for a twelve-variant module, which is the very defect this key exists
     # to fix, one family over. Counted as authored rows (not distinct keys, which is `variant_count`'s

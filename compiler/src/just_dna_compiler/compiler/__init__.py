@@ -365,7 +365,6 @@ from just_dna_compiler.compiler.tables import _INPUT_FILES as _INPUT_FILES
 from just_dna_compiler.compiler.tables import _PROVENANCE_FILE as _PROVENANCE_FILE
 from just_dna_compiler.compiler.tables import _TABLE_DUPE_KEYS as _TABLE_DUPE_KEYS
 from just_dna_compiler.compiler.tables import _TABLE_KIND_CSVS as _TABLE_KIND_CSVS
-from just_dna_compiler.compiler.tables import _TABLE_KINDS as _TABLE_KINDS
 from just_dna_compiler.compiler.tables import ARTIFACT_PARQUETS as ARTIFACT_PARQUETS
 from just_dna_compiler.compiler.tables import AUTHORED_NON_KIND_TABLES as AUTHORED_NON_KIND_TABLES
 from just_dna_compiler.compiler.tables import BA1_ALLELE_FREQUENCY_THRESHOLD as BA1_ALLELE_FREQUENCY_THRESHOLD
@@ -378,6 +377,7 @@ from just_dna_compiler.compiler.tables import MODEL_ORGANISMS_PARQUET as MODEL_O
 from just_dna_compiler.compiler.tables import OVERRIDES_CSV as OVERRIDES_CSV
 from just_dna_compiler.compiler.tables import OVERRIDES_PARQUET as OVERRIDES_PARQUET
 from just_dna_compiler.compiler.tables import SNP_CORE_PARQUETS as SNP_CORE_PARQUETS
+from just_dna_compiler.compiler.tables import TABLE_KINDS as TABLE_KINDS
 from just_dna_compiler.compiler.tables import NonKindTable as NonKindTable
 from just_dna_compiler.compiler.tables import _build_table as _build_table
 from just_dna_compiler.compiler.tables import _key_of as _key_of
@@ -403,7 +403,7 @@ from just_dna_compiler.compiler.variant_checks import _check_contig_ploidy as _c
 from just_dna_compiler.compiler.variant_checks import _coordinate_label as _coordinate_label
 from just_dna_compiler.compiler.variant_checks import _CoordinateTable as _CoordinateTable
 from just_dna_compiler.compiler.variant_checks import _cross_validate_variants as _cross_validate_variants
-from just_dna_compiler.compiler.variant_checks import _restamp_for_build as _restamp_for_build
+from just_dna_compiler.compiler.variant_checks import restamp_for_build as restamp_for_build
 from just_dna_compiler.compiler.vcf_checks import _ALTS_BEARING_KINDS as _ALTS_BEARING_KINDS
 from just_dna_compiler.compiler.vcf_checks import _SITE_QUALITY_FIELD as _SITE_QUALITY_FIELD
 from just_dna_compiler.compiler.vcf_checks import MISSING_ALLELE_PHRASE as MISSING_ALLELE_PHRASE
@@ -458,3 +458,5 @@ _gwas_effect_signature = _integrity.gwas_effect_signature
 _literature_signature = _integrity.literature_signature
 _resolution_signature = _integrity.resolution_signature
 _source_signature = _integrity.source_signature
+# just-dna-marketplace imports this spelling. Remove it once that consumer imports TABLE_KINDS.
+_TABLE_KINDS = TABLE_KINDS

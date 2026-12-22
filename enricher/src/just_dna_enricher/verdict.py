@@ -22,6 +22,7 @@ wants the reasons reads `.codes` instead of making a second call. The codes are 
 deterministic-ordering rule applies to anything that reaches a user, not only to parquet bytes.
 """
 
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 
 #: Why a gate answered `no`. Closed vocabulary (Principle 6): a `frozenset` plus a validator, never an
@@ -72,7 +73,7 @@ class Verdict:
     def __bool__(self) -> bool:
         return not self.codes
 
-    def __iter__(self):
+    def __iter__(self) -> Iterator[str]:
         """Sorted, so a message built by walking a verdict is the same message twice."""
         return iter(sorted(self.codes))
 

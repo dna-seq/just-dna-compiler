@@ -32,14 +32,14 @@ from dataclasses import dataclass
 from fnmatch import fnmatch, fnmatchcase
 from glob import escape as glob_escape
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Protocol, runtime_checkable
 
 # `HfApi`, `get_token` and `hf_hub_download` are read off the module at call time, never bound here: the
 # test fences and the publisher tests patch them on `huggingface_hub` itself.
 import huggingface_hub
 from huggingface_hub import CommitOperationAdd, CommitOperationDelete
 from huggingface_hub.errors import HfHubHTTPError
-from huggingface_hub.hf_api import DEFAULT_IGNORE_PATTERNS
+from huggingface_hub.hf_api import DEFAULT_IGNORE_PATTERNS  # type: ignore[attr-defined]  # huggingface_hub.hf_api omits its shared ignore list from typed exports.
 from just_dna_compiler.compiler import ARTIFACT_PARQUETS, LEAD_PARQUETS
 from just_dna_format.identity import is_valid_version
 from just_dna_format.integrity import SHA256_PREFIX, sha256_bytes, sha256_file
@@ -50,8 +50,9 @@ from just_dna_format.manifest import (
     recorded_toolchain,
     toolchains_differ,
 )
-from just_dna_format.snapshot import _release_from_object, is_whole_build
+from just_dna_format.snapshot import is_whole_build, release_from_object
 from pydantic import BaseModel, Field
+from pydantic.config import JsonDict
 
 from just_dna_enricher.lane_io import file_mode, parquet_files, readable_file
 from just_dna_enricher.locations import (
@@ -171,7 +172,7 @@ DEFAULT_ALPHAGENOME_AVI_REPO_ID = SNAPSHOT_REPO_IDS["alphagenome_avi"]
 DEFAULT_CLINVAR_GKM_REPO_ID = SNAPSHOT_REPO_IDS["clinvar_gkm"]
 
 
-def _hf_api(repo_id: str, token: str | None = None):
+def _hf_api(repo_id: str, token: str | None = None) -> huggingface_hub.HfApi:
     """Resolve a write token and return an authenticated ``HfApi``.
 
     **`HF_TOKEN` is read from the `.env` too, because it is a credential like any other.** `get_token()`
@@ -192,7 +193,7 @@ def _hf_api(repo_id: str, token: str | None = None):
     return huggingface_hub.HfApi(token=resolved_token)
 
 
-def ensure_repo(repo_id: str, token: str | None = None):
+def ensure_repo(repo_id: str, token: str | None = None) -> huggingface_hub.HfApi:
     """Create-or-update: ensure the dataset repo exists, returning the authenticated ``HfApi``.
 
     ``create_repo(..., exist_ok=True)`` is a no-op when the repo already exists, so create and update
@@ -458,7 +459,7 @@ SPEC_SIDE_FILE_FIELDS: dict[str, str] = {
 class _ManifestRead:
     """One read of `manifest.json`: the parsed object, why there is none, and the hash of the bytes."""
 
-    document: dict | None
+    document: JsonDict | None
     unread_reason: str | None
     sha256: str | None
 
@@ -499,7 +500,7 @@ def _manifest_document(module_dir: Path) -> _ManifestRead:
     return _ManifestRead(document, None, sha256_bytes(raw))
 
 
-def _module_version(document: dict | None, unread_reason: str | None) -> tuple[str | None, str | None]:
+def _module_version(document: JsonDict | None, unread_reason: str | None) -> tuple[str | None, str | None]:
     """``identity.version`` out of the manifest ``_manifest_document`` read — ``(version, reason)``.
 
     Exactly one member is ever set, which is the point: a bare `None` version cannot say whether the
@@ -526,7 +527,7 @@ def _module_version(document: dict | None, unread_reason: str | None) -> tuple[s
     return version, None
 
 
-def _head(api, repo_id: str) -> str:
+def _head(api: huggingface_hub.HfApi, repo_id: str) -> str | None:
     """The commit the repo's main branch points at: the one revision a plan reads and commits on (RM386).
 
     The only remote read that names no revision, because it is the read that chooses one.
@@ -539,7 +540,9 @@ def _head(api, repo_id: str) -> str:
 _WRITE_MARK = "just-dna-enricher write"
 
 
-def _lineage(api, repo_id: str, parent: str, head: str, token: str) -> tuple[int, int] | None:
+def _lineage(
+    api: huggingface_hub.HfApi, repo_id: str, parent: str | None, head: str | None, token: str
+) -> tuple[int, int] | None:
     """`(ours, theirs)`: the commits between `parent` and `head`, told apart by the write's token (RM386).
 
     `None` when `parent` is not an ancestor of `head` at all (history rewritten under the write).
@@ -555,8 +558,12 @@ def _lineage(api, repo_id: str, parent: str, head: str, token: str) -> tuple[int
     return None
 
 
-def _moved(repo_id: str, parent: str, head: str, lineage: tuple[int, int] | None, landed: str | None) -> str:
+def _moved(
+    repo_id: str, parent: str | None, head: str | None, lineage: tuple[int, int] | None, landed: str | None
+) -> str:
     """The `RemoteMovedError` sentence: what moved the repo, and what of this publish is already on it."""
+    if parent is None or head is None:
+        raise RemoteMovedError(f"{repo_id} moved without reporting both commit identifiers")
     if lineage is None:
         what = f"{parent[:12]} is no longer in its history"
     else:
@@ -572,12 +579,12 @@ def _moved(repo_id: str, parent: str, head: str, lineage: tuple[int, int] | None
 
 
 def _commit(
-    api,
+    api: huggingface_hub.HfApi,
     repo_id: str,
-    parent: str,
+    parent: str | None,
     message: str,
     *,
-    operations: list[Any] | None = None,
+    operations: list[CommitOperationAdd | CommitOperationDelete] | None = None,
     folder: Path | None = None,
     allow_patterns: list[str] | None = None,
     delete_patterns: list[str] | None = None,
@@ -680,7 +687,7 @@ class _Declarations:
     attested: tuple[object, ...] | None
 
 
-def _declarations(document: dict) -> _Declarations:
+def _declarations(document: JsonDict) -> _Declarations:
     """Walk ``DECLARED_FILE_FIELDS``: the entries each field declares, and what is malformed.
 
     **Present and unreadable is the refusal; absent is the unknown arm**
@@ -737,7 +744,7 @@ def _declarations(document: dict) -> _Declarations:
     return _Declarations(tuple(entries), tuple(malformed), attested)
 
 
-def _unnamed_attested(document: dict) -> list[object]:
+def _unnamed_attested(document: JsonDict) -> list[object]:
     """The ``artifact.files`` entries that name no file — present, and unreadable as a file entry.
 
     The filter drops them from every list, and the plan refuses on them, quoting each: the attested
@@ -750,7 +757,7 @@ def _unnamed_attested(document: dict) -> list[object]:
     return [entry for entry in _declarations(document).attested or () if _named_entry(entry) is None]
 
 
-def _attested_parquets(document: dict) -> list[str] | None:
+def _attested_parquets(document: JsonDict) -> list[str] | None:
     """The files ``manifest.artifact.files`` names, or ``None`` when the manifest cannot say.
 
     Tri-state, like ``_module_version`` beside it and for the same reason: a missing manifest or a
@@ -764,7 +771,7 @@ def _attested_parquets(document: dict) -> list[str] | None:
     return [named[0] for entry in attested if (named := _named_entry(entry)) is not None]
 
 
-def _declared_files(document: dict) -> list[tuple[str, str | None]]:
+def _declared_files(document: JsonDict) -> list[tuple[str, str | None]]:
     """Every file the manifest declares in the module directory, as ``(name, sha256)``, in plan order.
 
     **One reader for both the plan and the guard (RM353).** The fields are ``DECLARED_FILE_FIELDS``:
@@ -984,13 +991,13 @@ def _plan_from_document(
             f"`just-dna-enricher enrich-and-compile` or `just-dna-compiler compile`)."
         )
     flat = f"data/{name}"
-    version, reason = _module_version(read.document, read.unread_reason)
+    version, version_reason = _module_version(read.document, read.unread_reason)
     return UploadPlan(
         module=name,
         repo_id=resolved_repo,
         path_in_repo=flat,
         versioned_path_in_repo=None if version is None else f"{flat}/v{version}",
-        version_unknown_reason=reason,
+        version_unknown_reason=version_reason,
         files=files,
         sha256=planned,
     )
@@ -1039,14 +1046,14 @@ def _verified_payload(module_dir: Path, plan: UploadPlan) -> list[tuple[str, byt
     return payload
 
 
-def _artifact_digest(document: dict) -> str | None:
+def _artifact_digest(document: JsonDict) -> str | None:
     """``manifest.artifact.digest``, or ``None`` when the manifest cannot say."""
     artifact = document.get("artifact")
     digest = artifact.get("digest") if isinstance(artifact, dict) else None
     return digest if isinstance(digest, str) and digest else None
 
 
-def _content_unchanged(published: Any, local: Any) -> bool | None:
+def _content_unchanged(published: object, local: object) -> bool | None:
     """Whether the two manifests carry one `content_signature`, `None` when either states none."""
     left = published.get("content_signature") if isinstance(published, dict) else None
     right = local.get("content_signature") if isinstance(local, dict) else None
@@ -1060,12 +1067,12 @@ def _toolchain_text(toolchain: dict[str, str]) -> str:
     return ", ".join(f"{library} {release}" for library, release in sorted(toolchain.items()))
 
 
-def _declared_hashes(document: dict) -> dict[str, str]:
+def _declared_hashes(document: JsonDict) -> dict[str, str]:
     """Each declared file's sha256 by name — the declarations a hash is known for."""
     return {name: sha256 for name, sha256 in _declared_files(document) if sha256 is not None}
 
 
-def _manifest_differences(local: dict, published: dict) -> list[str]:
+def _manifest_differences(local: JsonDict, published: JsonDict) -> list[str]:
     """The dotted paths at which two manifests differ, outside what the declared-file arm compares.
 
     The digest and every declared file's name, hash and size are `_versioned_conflict`'s own arms,
@@ -1099,7 +1106,8 @@ def _manifest_differences(local: dict, published: dict) -> list[str]:
         return value
 
     for key in sorted(local.keys() | published.keys()):
-        left, right = local.get(key), published.get(key)
+        left: object = local.get(key)
+        right: object = published.get(key)
         if key in DECLARED_FILE_FIELDS:
             left, right = ungoverned(left), ungoverned(right)
         elif key == "compilation":
@@ -1152,8 +1160,8 @@ _GOVERNED_KEYS = frozenset({"digest", "files", "name", "file", "sha256", "size"}
 
 
 def _versioned_conflict(
-    api, plan: "UploadPlan", local: dict | None, revision: str | None
-) -> tuple[str, dict] | None:
+    api: huggingface_hub.HfApi, plan: "UploadPlan", local: JsonDict | None, revision: str | None
+) -> tuple[str, JsonDict] | None:
     """How the release already at the versioned path **differs** from this one — else ``None``.
 
     Returned beside the published manifest it read, so the caller can compare the recorded
@@ -1258,7 +1266,7 @@ def _versioned_conflict(
 
 
 def _refuse_a_collision(
-    api, plan: UploadPlan, document: dict | None, name: str, revision: str | None
+    api: huggingface_hub.HfApi, plan: UploadPlan, document: JsonDict | None, name: str, revision: str | None
 ) -> None:
     """Raise the versioned-path collision, if there is one — the one check the real run and the
     rehearsal share (RM368), read at `revision` (RM386)."""
@@ -1298,7 +1306,7 @@ def _refuse_a_collision(
     raise PublishCollisionError(collision)
 
 
-def _read_only_api(token: str | None = None):
+def _read_only_api(token: str | None = None) -> huggingface_hub.HfApi:
     """An ``HfApi`` for reading a published repo — a token when there is one, anonymous otherwise.
 
     A rehearsal must not need write access to say what a publish would do, and reading a public repo
@@ -1307,7 +1315,9 @@ def _read_only_api(token: str | None = None):
     return huggingface_hub.HfApi(token=token or env_value("HF_TOKEN") or huggingface_hub.get_token())
 
 
-def _commit_operations(prefix: str, payload: list[tuple[str, bytes]]) -> list[Any]:
+def _commit_operations(
+    prefix: str, payload: list[tuple[str, bytes]]
+) -> list[CommitOperationAdd | CommitOperationDelete]:
     """One add per planned file under ``prefix``, carrying the verified bytes themselves."""
     return [
         CommitOperationAdd(path_in_repo=f"{prefix}/{name}", path_or_fileobj=data) for name, data in payload
@@ -1452,7 +1462,7 @@ def _checked_description(snapshot_dir: Path, warn_unlabelled: Callable[[], None]
         problem = str(exc)
 
     if warn_unlabelled is not None:
-        release = _release_from_object(record, source=str(path), problem=problem)
+        release = release_from_object(record, source=str(path), problem=problem)
         if release is None or not (release.dataset or "").strip():
             warn_unlabelled()
     if problem is not None:
@@ -1460,7 +1470,7 @@ def _checked_description(snapshot_dir: Path, warn_unlabelled: Callable[[], None]
             f"{path} cannot be read ({problem}), so nothing can say whether this snapshot was built whole. "
             f"Rebuild the snapshot before publishing."
         )
-    short_reads = {}
+    short_reads: dict[str, tuple[int, int]] = {}
     try:
         whole = is_whole_build(record, short_reads=short_reads)
     except ValueError as exc:
@@ -1470,7 +1480,7 @@ def _checked_description(snapshot_dir: Path, warn_unlabelled: Callable[[], None]
         ) from exc
     if warn_unlabelled is None and record is not None:
         # Library callers also get the model's warnings about unrelated mistyped fields.
-        _release_from_object(record, source=str(path))
+        release_from_object(record, source=str(path))
     if whole is False:
         short = [f"{name} {read} of {total} parts" for name, (read, total) in short_reads.items()]
         raise SnapshotNotPublishable(
@@ -1548,7 +1558,11 @@ def _snapshot_plan(
 
 
 def check_publish_orphans_no_sidecar(
-    plan: SnapshotPlan, api=None, token: str | None = None, *, revision: str | None = None
+    plan: SnapshotPlan,
+    api: huggingface_hub.HfApi | None = None,
+    token: str | None = None,
+    *,
+    revision: str | None = None,
 ) -> None:
     """Refuse a publish that would leave a remote sidecar undescribed. Reads the repo; writes nothing.
 
@@ -1640,7 +1654,7 @@ class PrunePlan(BaseModel):
         return sum(c.size or 0 for c in self.candidates)
 
 
-def plan_prune(repo_id: str, filename_glob: str, api=None) -> PrunePlan:
+def plan_prune(repo_id: str, filename_glob: str, api: huggingface_hub.HfApi | None = None) -> PrunePlan:
     """What the published repo carries that this lane's snapshot is not made of. Reads; deletes nothing.
 
     **Two sources of a name, and neither is a guess.** A file under `data/` that the lane's own glob
@@ -1765,7 +1779,14 @@ def _read_once(path: Path) -> _ReadOnce:
     return _ReadOnce(sha256=SHA256_PREFIX + sha256.hexdigest(), blob_id=sha1.hexdigest())
 
 
-def _check_on_the_hub(api, repo_id: str, revision: str, planned: dict[str, _ReadOnce]) -> None:
+@runtime_checkable
+class _HubBlob(Protocol):
+    blob_id: str
+
+
+def _check_on_the_hub(
+    api: huggingface_hub.HfApi, repo_id: str, revision: str, planned: dict[str, _ReadOnce]
+) -> None:
     """Refuse unless every planned file at `revision` is the bytes the plan read (RM386).
 
     The payload is sent by the hub reading the directory, after the plan did; this is where the two
@@ -1786,9 +1807,12 @@ def _check_on_the_hub(api, repo_id: str, revision: str, planned: dict[str, _Read
             differ.append(f"{name} (not on the hub)")
             continue
         lfs = getattr(entry, "lfs", None)
-        held, expected = (
-            (SHA256_PREFIX + lfs.sha256, read.sha256) if lfs is not None else (entry.blob_id, read.blob_id)
-        )
+        if lfs is not None:
+            held, expected = SHA256_PREFIX + lfs.sha256, read.sha256
+        elif isinstance(entry, _HubBlob):
+            held, expected = entry.blob_id, read.blob_id
+        else:
+            raise PlanChangedError(f"{type(entry).__name__} lacks blob_id for {name}")
         if held != expected:
             differ.append(name)
     if differ:

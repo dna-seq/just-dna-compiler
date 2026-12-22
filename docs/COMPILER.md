@@ -104,7 +104,8 @@ looks the name up, not the package.
   remains as an alias, so nothing that imported it breaks.
 - **`load_spec_variants(spec_dir) -> (variants, errors, warnings)`** — a spec directory's
   `variants.csv`, loaded with the build the module declares **and re-stamped for it**. Three steps, not
-  one: read `genome_build` out of `module_spec.yaml`, inject it into every row, then `_restamp_for_build`
+  one: read `genome_build` out of `module_spec.yaml`, inject it into every row, then `restamp_for_build`
+  (`compiler.variant_checks.restamp_for_build` re-derives the keys in place and returns the warnings)
   — because `VariantRow._freeze_identity` runs at construction, where the yaml is not in scope, so a
   loader that skips either step mints GRCh38 identities for a GRCh37 module. Missing or unreadable yaml
   falls back to `DEFAULT_GENOME_BUILD`, matching what compiling that directory would assume; this is a
@@ -447,11 +448,14 @@ the enricher's literature pass, so a bin-grounded citation is checked for existe
 exactly like a study-grounded one. `reference_examples/htt_repeat_expansion` is deliberately left
 **uncited**: the example exists to show what the warning looks like.
 
+The ordered `compiler.tables.TABLE_KINDS` roster pairs each authored CSV with its compiled parquet
+and row model. The older `just_dna_compiler.compiler._TABLE_KINDS` import returns the same tuple.
+
 **0.7 added a third site the same way (RM132), and stopped listing them.** `PharmVariantRow.pmid`
 grounds one drug/genotype/category claim, which `studies.csv` cannot: a study row keys on
 `(variant_key, pmid)` and would attach to every claim recorded for that variant at once. The lesson
 above is now enforced structurally rather than remembered — `_CITING_TABLE_KINDS` is every
-`_TABLE_KINDS` model declaring a `pmid`, and `table_citations`/`load_citing_rows` walk it, so the next
+`TABLE_KINDS` model declaring a `pmid`, and `table_citations`/`load_citing_rows` walk it, so the next
 kind to declare the column is read by both tiers with no edit to either. `_check_binning_grounding` is
 untouched by this and stays about *bins*: there is deliberately no equivalent grounding warning for an
 uncited pharm row, because a drug-response table is not the interpretive-threshold case that check
@@ -1186,7 +1190,7 @@ The warning carries the same code, `symbolic_allele_unusable`, and says "from 1.
 A drop that would empty a table **outright** is an error in both modes as well, and on its own reason:
 the drop exists so a module can lose one unusable rule and still say the rest, while a table that loses
 every row says nothing at all and says it only in a warning. (Not, as a first cut claimed, because the
-compiler already refuses a present-but-empty table — that is true of the `_TABLE_KINDS` loop and
+compiler already refuses a present-but-empty table — that is true of the `TABLE_KINDS` loop and
 **false of `variants.csv`**, which validates and compiles header-only. Measured, and pinned by a test.)
 
 **The warning must say DROPPED.** This does not break P7 — the round-trip fixed point is claimed under
@@ -1762,6 +1766,8 @@ fails in `strict` — enumerated and enforced in `compiler/tests/test_resolution
 Four things the table encodes that are worth saying out loud:
 
 **A withdrawal refuses in both modes only when no resolution row for the rsID carries `chrom` and `start`.**
+`resolution.placed_withdrawals` returns the evidence row and warning for each placed withdrawal.
+`resolution.retracted_but_placed` builds that warning from the id, date, release and placement authority.
 The shared pre-flight calls `withdrawn_key_refusals` on the original subject keys, including each positional table's `variant_key` and a
 study's `proxy_rsid`. A placed withdrawal gives one `rsid_retracted_but_placed` warning for the rsID, including
 when a curator recorded it by hand. The coordinate remains usable. The warning names its source and the withdrawal's
@@ -1944,7 +1950,7 @@ The compiler's part is small and deliberately so:
 - **A citation site.** The table is in `_CITING_TABLE_KINDS`, so a cited row's `pmid` is read by the
   literature cross-check and keeps its `literature.csv` row, and the enricher's literature pass looks it
   up. An uncited row draws nothing.
-- **Not a table kind.** It is registered beside the meta-table rather than in `_TABLE_KINDS`, so it does
+- **Not a table kind.** It is registered beside the meta-table rather than in `TABLE_KINDS`, so it does
   not satisfy "a module must carry at least one recognized table", is not in `LEAD_PARQUETS` (the publish
   gate and discovery's *is this a module* rule), and its genes do not enter `manifest.stats.genes`. The
   reason is at `tables.MODEL_ORGANISMS_CSV`: a mouse lifespan finding is nothing a genome is matched
@@ -2191,7 +2197,7 @@ including which columns the compiler stamps rather than reads, is in
   sidecar is out for exactly the same reason, each hashed by its own `*_signature` (the derived roster is
   `_DERIVED_FILES`; read it rather than a sentence here). `provenance.json` is
   likewise out of the digest.
-- **The derived-fact sidecars are deliberately NOT `_TABLE_KINDS`.** Those are authored DSL tables with
+- **The derived-fact sidecars are deliberately NOT `TABLE_KINDS`.** Those are authored DSL tables with
   `AuthoredModel` semantics, the reserved-namespace guard, duplicate-key checks and raw-byte input
   hashing. A machine-produced reference-fact table is a third category — injected, fact-hashed,
   human-overridable — and folding it in would blur the line the 0.5 rework drew.

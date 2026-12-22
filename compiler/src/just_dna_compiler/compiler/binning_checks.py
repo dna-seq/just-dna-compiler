@@ -5,14 +5,14 @@ from just_dna_format.findings import CodedWarning, restate
 from just_dna_format.spec import StudyRow
 from pydantic import BaseModel
 
-from just_dna_compiler.compiler.tables import _TABLE_KINDS, AUTHORED_NON_KIND_TABLES, _model_rows, _Tables
+from just_dna_compiler.compiler.tables import AUTHORED_NON_KIND_TABLES, TABLE_KINDS, _model_rows, _Tables
 
 #: The binning table kinds, derived from the models for the same reason `_POSITIONAL_TABLE_KINDS` is:
 #: a kind is a binning kind exactly when its model is a `MeasureBinRow`, and a hand-kept list of the
 #: four would silently lose the fifth.
 _BINNING_TABLE_KINDS: tuple[tuple[str, type[MeasureBinRow]], ...] = tuple(
     (csv_name, model)
-    for csv_name, _parquet, model in _TABLE_KINDS
+    for csv_name, _parquet, model in TABLE_KINDS
     if isinstance(model, type) and issubclass(model, MeasureBinRow)
 )
 
@@ -27,7 +27,7 @@ _BINNING_TABLE_KINDS: tuple[tuple[str, type[MeasureBinRow]], ...] = tuple(
 #: its two cross-check sites in the same release as the column rather than after it. Deriving the set
 #: means the *next* citing kind is covered by declaring the column, with nothing to remember.
 #:
-#: Scoped to `_TABLE_KINDS` on purpose. `StudyRow.pmid` is the citation site this set is *compared
+#: Scoped to `TABLE_KINDS` on purpose. `StudyRow.pmid` is the citation site this set is *compared
 #: against* rather than a member of it, `LiteratureRow.pmid` is the subject being checked, and
 #: `GwasEffectRow.pmid` is a machine-written fact table's provenance column — none of the three is an
 #: authored annotation row grounding its own claim, which is what a member here is.
@@ -42,7 +42,7 @@ _BINNING_TABLE_KINDS: tuple[tuple[str, type[MeasureBinRow]], ...] = tuple(
 _CITING_TABLE_KINDS: tuple[tuple[str, type[BaseModel]], ...] = tuple(
     (csv_name, model)
     for csv_name, model in (
-        *((csv_name, model) for csv_name, _parquet, model in _TABLE_KINDS),
+        *((csv_name, model) for csv_name, _parquet, model in TABLE_KINDS),
         *((table.csv, table.model) for table in AUTHORED_NON_KIND_TABLES),
     )
     if "pmid" in model.model_fields

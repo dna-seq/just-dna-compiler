@@ -32,7 +32,7 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
 | Section | Holds | Grep for |
 | --- | --- | --- |
 | [Identity](#identity-variant_key-vrs-ids-and-what-a-digest-is-a-function-of) | `variant_key` precedence, `vrs_id` per ALT, coverage counting, the three VRS verdicts, refget | `derive_variant_key`, `vrs_id`, `refget` |
-| [Coordinates and the genome build](#coordinates-and-the-genome-build) | 1-based `start`, restamping, `genome_build` injection, ref-mismatch and old-assembly diagnosis | `genome_build`, `_restamp_for_build`, `RM48` |
+| [Coordinates and the genome build](#coordinates-and-the-genome-build) | 1-based `start`, restamping, `genome_build` injection, ref-mismatch and old-assembly diagnosis | `genome_build`, `restamp_for_build`, `RM48` |
 | [Alleles](#alleles-grammar-spelling-hosting) | non-nucleotide spelling, symbolic alleles (RM5), three-valued hosting (RM31), rsID status | `hosting_verdict`, `parsimony_reduce`, `RM5` |
 | [Resolution and the round trip](#resolution-and-the-round-trip) | reversibility, `authored_ident`, expansion, sidecar authority, RM43, S20 | `authored_ident`, `resolution.csv`, `RM43` |
 | [Checks](#checks-where-they-run-and-what-severity-means) | validate/compile parity, when to re-run behind resolution, severity rules, warning-as-API | `validate_spec`, `UNJOINABLE_PHRASE`, `mode ladder` |
@@ -262,7 +262,7 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   in scope, so it always took `derive_variant_key`'s GRCh38 default. A `genome_build: GRCh37` module
   therefore minted GRCh38 VRS ids, silently, for years of the design — the `build` parameter and its
   fall-through-rather-than-lie guard both existed and were simply never reached.
-  `compiler._restamp_for_build` fixes it after load, at **both** load sites (`validate_spec` and
+  `compiler.restamp_for_build` fixes it after load, at **both** load sites (`validate_spec` and
   `compile_module` each read their own copy; fixing one leaves the artifact wrong). When adding
   anything else that depends on the spec, check whether the model can possibly know it.
 
@@ -291,7 +291,7 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
 
 - `@build-injected` — **The build is INJECTED into a row, never authored on one — `AuthoredModel._genome_build` (RM36).** A
   model built from a CSV dict has no `module_spec.yaml` in scope, and a *property* (unlike
-  `VariantRow.variant_key`) has no stored field for `_restamp_for_build` to correct afterwards — which is
+  `VariantRow.variant_key`) has no stored field for `restamp_for_build` to correct afterwards — which is
   why `HeteroplasmyRow.variant_key` minted a GRCh38 VA on a GRCh37 module. `load_csv_rows` tells every
   row it builds; the attribute is **private**, so it is not a column, reaches no CSV or parquet, moves no
   digest, and `extra="forbid"` still rejects an author who writes one. Two shapes that were **rejected**,
@@ -604,7 +604,7 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
 - `@overlay-not-inside` — **`overrides.csv` is applied, never merged into the table it corrects, and
   four things about it are counter-intuitive enough to be worth the entry** (RM124, 0.7).
 
-  **It is a third category and is registered in neither table registry.** Not `_TABLE_KINDS` (those are
+  **It is a third category and is registered in neither table registry.** Not `TABLE_KINDS` (those are
   the module's own annotation tables: one of them satisfies the "at least one recognized table" check
   and each is a `LEAD_PARQUETS` member the reference consumer probes on — a directory carrying only
   corrections is not a module). Not `_FACT_TABLES` and therefore not `_DERIVED_FILES` (those are
@@ -938,7 +938,7 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
 
 - `@which-loop-calls-the-checker` — **"Keyed kind ⇒ dupe-checked" was never the dividing line — which
   LOOP calls the checker was.** `_validate_table_kind` holds the duplicate-row rule and `validate_spec`
-  called it from the `_TABLE_KINDS` loop only, so `sources.csv` — a `_FACT_TABLES` member, keyed
+  called it from the `TABLE_KINDS` loop only, so `sources.csv` — a `_FACT_TABLES` member, keyed
   `(source, layer)`, dupe-refused by drafting since S48 and merged on that pair by
   `licensing.merge_sources_csv` — was the one keyed table nothing checked. Appending an exact copy of a
   row compiled green under `--strict`: no warning, a moved `source_signature`, and a pair free to carry
@@ -1025,7 +1025,7 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   at the top of [ENRICHER.md](ENRICHER.md).
 
 - `@validate-refuses-all` — **`validate` must refuse everything `compile` refuses — it exempted four of the twelve tables.** Both
-  loops in `validate_spec` iterate `_TABLE_KINDS`; `resolution.csv` and the four fact sidecars are
+  loops in `validate_spec` iterate `TABLE_KINDS`; `resolution.csv` and the four fact sidecars are
   `_FACT_TABLES`, which it never read, though `compile_module` refuses on a bad row in any of them.
   The authoring skill's step 6 puts `validate` immediately before `compile`, making it the author's
   pre-flight, so a green pre-flight then a refusal sends an author hunting a change they did not make — and the worst case shipped: the **licence gate** reads
@@ -1504,7 +1504,7 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
     `_BINNING_TABLE_KINDS` or keeping a second list of the kinds in the enricher is the RM40/RM41
     shape, and the copy goes stale on the next kind. RM47 shipped this as
     `load_binning_rows`/`binning_citations`; **RM132 generalized it in 0.7** to
-    `load_citing_rows`/`table_citations` over a **derived** `_CITING_TABLE_KINDS` — every `_TABLE_KINDS`
+    `load_citing_rows`/`table_citations` over a **derived** `_CITING_TABLE_KINDS` — every `TABLE_KINDS`
     model declaring a `pmid` — which is what turns the discipline into a structure. The old pair stays
     and stays narrow: a caller asking for the binning kinds is asking about thresholds. A test walks
     `enricher/literature.py` with `ast` and asserts no citing CSV name appears in a string constant
@@ -2839,7 +2839,7 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
   missed.** The pydantic model; the compile-side row dict + polars schema in `compiler/parquets.py`; and the
   **reverse-side `fieldnames` list + `_scalar_cell` mapping**. A column missing from the reverse list
   round-trips as silent data loss, which is why every new column gets a round-trip test. Table kinds
-  under `_TABLE_KINDS` are exempt — `_build_table`/`_write_table_csv` are generic over `model_fields`,
+  under `TABLE_KINDS` are exempt — `_build_table`/`_write_table_csv` are generic over `model_fields`,
   so `DiplotypeRow.recommendation_strength` needed no compiler change at all.
 
   **The third is really two, and the halves fail differently** — found adding `StudyRow.curator` (S55,

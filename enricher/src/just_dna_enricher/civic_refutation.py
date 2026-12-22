@@ -42,13 +42,16 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import polars as pl
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spec import VariantRow
 
 from just_dna_enricher.civic_build import CIVIC_PARQUET
 from just_dna_enricher.clinical import comparison_plan
+from just_dna_enricher.events import ReadWindow
 from just_dna_enricher.lane_io import LaneInspectionError, inspected_release, is_directory, readable_file
-from just_dna_enricher.sequences import _event_spellings, _WindowReader
+from just_dna_enricher.parquet_reads import SnapshotRow, _text_cell
+from just_dna_enricher.sequences import _event_spellings
 
 logger = logging.getLogger(__name__)
 
@@ -181,7 +184,7 @@ def _snapshot_release_basis(reference: Path) -> str | None:
     return release.status_basis if release is not None else None
 
 
-def civic_snapshot_rows(reference: Path) -> list[dict]:
+def civic_snapshot_rows(reference: Path) -> list[SnapshotRow]:
     """Every row of the CIViC snapshot parquet as plain dicts. Raises `FileNotFoundError` when there is none.
 
     It used to return `[]` there (RM432), the value of a snapshot that was read and holds no rows, so a
@@ -193,28 +196,20 @@ def civic_snapshot_rows(reference: Path) -> list[dict]:
     copy on purpose: that one **raises** on a missing snapshot because a draft with no source is a
     failed command, while a *check* with no snapshot is a skip, and one function cannot be both.
 
-    Neither reader is imported at module scope for the reason `civic_draft._snapshot_rows` gives: a
-    *reader* of a built snapshot must not drag the builder's dev extra in behind it.
+    Polars comes with the compiler, so a reader needs no builder extras.
     """
     parquet = reference / "data" / CIVIC_PARQUET if is_directory(reference) else reference
     if not readable_file(parquet):
         raise FileNotFoundError(f"no CIViC snapshot parquet at {parquet}")
-    try:
-        import polars as pl
-
-        return pl.read_parquet(parquet).to_dicts()
-    except ImportError:  # pragma: no cover - polars is present in this workspace's dev extra
-        import pyarrow.parquet as pq
-
-        return pq.read_table(parquet).to_pylist()
+    return pl.read_parquet(parquet).to_dicts()
 
 
-def _evidence(row: dict) -> EvidenceRef:
+def _evidence(row: SnapshotRow) -> EvidenceRef:
     return EvidenceRef(
         evidence_id=str(row.get("evidence_id") or ""),
-        status=row.get("evidence_status"),
-        direction_raw=row.get("evidence_direction_raw"),
-        pmid=row.get("pmid"),
+        status=_text_cell(row.get("evidence_status")),
+        direction_raw=_text_cell(row.get("evidence_direction_raw")),
+        pmid=_text_cell(row.get("pmid")),
     )
 
 
@@ -223,7 +218,7 @@ def compare_refutations(
     resolution_rows: Sequence[ResolutionRow],
     *,
     reference: Path | None,
-    read_window: _WindowReader | None = None,
+    read_window: ReadWindow | None = None,
 ) -> RefutationComparison | None:
     """Authored directions against the refutations CIViC publishes. `None` when nothing was compared.
 
@@ -261,9 +256,14 @@ def compare_refutations(
     # Every snapshot row that names a locus, grouped by the coordinate the plan asks about. A row with
     # no coordinate is unreachable from an authored one and is not counted as an absence here — the
     # snapshot's own `release.json` already accounts for those.
-    by_target: dict[tuple[str, int, str, str], list[dict]] = {}
+    by_target: dict[tuple[str, int, str, str], list[SnapshotRow]] = {}
     for row in rows:
-        chrom, start, ref, alt = row.get("chrom"), row.get("start"), row.get("ref"), row.get("alt")
+        chrom, start, ref, alt = (
+            row.get("chrom"),
+            row.get("start"),
+            _text_cell(row.get("ref")),
+            _text_cell(row.get("alt")),
+        )
         if chrom and start is not None and ref and alt:
             by_target.setdefault((str(chrom), int(start), str(ref), str(alt)), []).append(row)
 
@@ -273,10 +273,10 @@ def compare_refutations(
     comparison = RefutationComparison(status_basis=basis)
     # Keyed by the refuting evidence ids so one statement about a combination genotype stays one
     # finding. Insertion-ordered, so findings come out in the module's own row order (Principle 7).
-    grouped: dict[tuple[str, tuple[str, ...]], list[tuple[RefutedSubject, list[dict]]]] = {}
+    grouped: dict[tuple[str, tuple[str, ...]], list[tuple[RefutedSubject, list[SnapshotRow]]]] = {}
     queries = {target: _event_spellings(target, read_window) for target in wanted}
     for entry in plan:
-        matched: list[dict] = []
+        matched: list[SnapshotRow] = []
         reasons: set[str] = set()
         for target in entry.targets:
             keys, reason = queries[target]
@@ -290,7 +290,7 @@ def compare_refutations(
             comparison.unmatched += int(not reasons)
             continue
         comparison.subjects += 1
-        refuting = [row for row in matched if row.get("evidence_direction_raw") == CIVIC_REFUTES]
+        refuting = [row for row in matched if _text_cell(row.get("evidence_direction_raw")) == CIVIC_REFUTES]
         if not refuting:
             continue
         supporting = [row for row in matched if row.get("direction")]
@@ -304,18 +304,18 @@ def compare_refutations(
             genotype=entry.variant.genotype,
             authored_direction=entry.authored,
             civic_variant_id=str(first.get("variant_id")) if first.get("variant_id") else None,
-            civic_variant_name=first.get("variant_name"),
-            gene=first.get("gene"),
+            civic_variant_name=_text_cell(first.get("variant_name")),
+            gene=_text_cell(first.get("gene")),
         )
-        key = (code, tuple(sorted({str(row.get("evidence_id") or "") for row in refuting})))
-        grouped.setdefault(key, []).append((subject, matched))
+        group_key = (code, tuple(sorted({str(row.get("evidence_id") or "") for row in refuting})))
+        grouped.setdefault(group_key, []).append((subject, matched))
 
     for (code, _ids), members in grouped.items():
         refuting_rows = {
             str(row.get("evidence_id")): row
             for _subject, matched in members
             for row in matched
-            if row.get("evidence_direction_raw") == CIVIC_REFUTES
+            if _text_cell(row.get("evidence_direction_raw")) == CIVIC_REFUTES
         }
         supporting_rows = {
             str(row.get("evidence_id")): row

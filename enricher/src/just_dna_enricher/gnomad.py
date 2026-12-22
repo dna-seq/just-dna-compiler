@@ -30,14 +30,15 @@ deliberately **no `af`** — the frequency is ours to compute.
 
 import logging
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import NotRequired, TypedDict
 
 import httpx
-from just_dna_format.gene_metrics import normalize_constraint_flags
+from just_dna_format.gene_metrics import normalize_constraint_flags as normalize_constraint_flags
 from just_dna_format.vocab import normalize_population, population_sort_key
 from just_dna_format.vrs import in_pseudoautosomal_region, normalize_chrom
+from pydantic.config import JsonDict
 from tenacity import retry
 
 from just_dna_enricher.net import (
@@ -45,6 +46,8 @@ from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
     _jittered_backoff,
+    _json_array,
+    _json_object,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -54,7 +57,8 @@ from just_dna_enricher.net import (
     raise_if_retired,
     retry_if_transient,
 )
-from just_dna_enricher.sequences import per_alt_loci
+from just_dna_enricher.parquet_reads import _optional_integer, _required_text, _text_cell
+from just_dna_enricher.sequences import ResolvedLocus, per_alt_loci
 
 logger = logging.getLogger(__name__)
 
@@ -216,8 +220,22 @@ _ABSENCE_MESSAGES: frozenset[str] = frozenset({"variant not found"})
 _NOT_FOUND = re.compile(r"\bnot found\b", re.IGNORECASE)
 
 
+class _QueryError(TypedDict, total=False):
+    """Fields read from a single QueryError record."""
+
+    message: str
+    path: list[str | int]
+
+
+class _QueryResult(TypedDict, total=False):
+    """Fields read from a single QueryResult record."""
+
+    errors: list[_QueryError]
+    data: dict[str, JsonDict | list[JsonDict] | None]
+
+
 def _errors_by_alias(
-    payload: dict, per_subject: tuple[re.Pattern[str], ...] = ()
+    payload: _QueryResult, per_subject: tuple[re.Pattern[str], ...] = ()
 ) -> tuple[dict[str, str], list[str], list[str], list[str]]:
     """Split GraphQL `errors[]` into per-alias failures, absences, per-subject answers and whole-request failures.
 
@@ -253,7 +271,7 @@ def _errors_by_alias(
     return by_alias, absences, answers, fatal
 
 
-def _loci_from_variant_ids(variant_ids: Iterable[str]) -> list[dict]:
+def _loci_from_variant_ids(variant_ids: Iterable[str]) -> list[ResolvedLocus]:
     """Fold `chrom-pos-ref-alt` ids into the resolver's locus shape, one entry per (chrom,pos,ref).
 
     Through `sequences.per_alt_loci`, the one regroup every link uses (RM381): each ALT in its own
@@ -271,7 +289,27 @@ def _loci_from_variant_ids(variant_ids: Iterable[str]) -> list[dict]:
     return per_alt_loci(alleles)
 
 
-def _populations_from_joint(joint: dict) -> list[dict]:
+class PopulationCounts(TypedDict):
+    """Counts for one ancestry or the joint population, including unknown counts."""
+
+    population: str
+    allele_count: int | None
+    allele_number: int | None
+    homozygote_count: int | None
+    hemizygote_count: int | None
+    faf95: NotRequired[float | None]
+
+
+class FrequencyAnswer(TypedDict):
+    """One gnomAD variant answer with its identifiers and population counts."""
+
+    populations: list[PopulationCounts]
+    caid: str | None
+    vrs_id: str | None
+    rsid: str | None
+
+
+def _populations_from_joint(joint: Mapping[str, object]) -> list[PopulationCounts]:
     """Reduce a `joint` block to one deterministic row per ancestry group.
 
     Three things the raw payload does that this undoes, all probed on `11-5227002-T-A`:
@@ -283,8 +321,13 @@ def _populations_from_joint(joint: dict) -> list[dict]:
     Server order is not preserved: it is not promised and the emitted table must be byte-stable
     (Principle 7), so `population_sort_key` imposes the canonical order instead.
     """
-    rows: dict[str, dict] = {}
-    for entry in joint.get("populations") or []:
+    rows: dict[str, PopulationCounts] = {}
+    populations = joint.get("populations") or []
+    if not isinstance(populations, list):
+        raise TypeError(f"Expected a population list, found {type(populations).__name__}")
+    for entry in populations:
+        if not isinstance(entry, dict):
+            raise TypeError(f"Expected population counts, found {type(entry).__name__}")
         raw_id = str(entry.get("id") or "")
         if _SEX_SUFFIX_RE.search(raw_id):
             continue
@@ -303,14 +346,16 @@ def _populations_from_joint(joint: dict) -> list[dict]:
     if "global" not in rows and joint.get("an") is not None:
         rows["global"] = {
             "population": "global",
-            "allele_count": joint.get("ac"),
-            "allele_number": joint.get("an"),
-            "homozygote_count": joint.get("homozygote_count"),
-            "hemizygote_count": joint.get("hemizygote_count"),
+            "allele_count": _optional_integer(joint.get("ac"), expected="an allele count"),
+            "allele_number": _optional_integer(joint.get("an"), expected="an allele count"),
+            "homozygote_count": _optional_integer(joint.get("homozygote_count"), expected="an allele count"),
+            "hemizygote_count": _optional_integer(joint.get("hemizygote_count"), expected="an allele count"),
         }
     # faf95 is ONE value with a named owning group, so it lands on that group's row and stays null
     # everywhere else — no extra column, no field meaning different things on different rows.
     faf95 = joint.get("faf95") or {}
+    if not isinstance(faf95, dict):
+        raise TypeError(f"Expected frequency bounds, found {type(faf95).__name__}")
     owner = normalize_population(str(faf95.get("popmax_population") or "")) if faf95 else None
     if owner and owner in rows and faf95.get("popmax") is not None:
         rows[owner]["faf95"] = faf95.get("popmax")
@@ -331,11 +376,15 @@ class GnomadClient:
     unanswered: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        self._pace()
+
+    def _pace(self) -> PacingGate:
         if self.gate is None:
             self.gate = PacingGate(self.settings.min_request_interval)
+        return self.gate
 
     def _note_unanswered(
-        self, errors: dict[str, str], subjects: list[str], *, also_answers: tuple = ()
+        self, errors: dict[str, str], subjects: list[str], *, also_answers: tuple[re.Pattern[str], ...] = ()
     ) -> None:
         """Record every subject whose alias carries an error that is neither an absence nor, for the
         caller, an answer of its own (`also_answers`, e.g. "Multiple variants found")."""
@@ -376,7 +425,7 @@ class GnomadClient:
         retry=retry_if_transient(RateLimitedError),
         reraise=True,
     )
-    def _request(self, query: str) -> dict:
+    def _request(self, query: str) -> _QueryResult:
         """The retrying half, kept separate so the translation below sits *outside* the retry.
 
         Wrapping inside would defeat the decorator, exactly as `cpic._request` records: the retry
@@ -389,15 +438,15 @@ class GnomadClient:
         **inside** this method and **before** `raise_for_status()`: `RateLimitedError` is what the
         predicate above matches, and it carries the diagnosis a bare 429 status does not.
         """
-        assert self.gate is not None
-        self.gate.wait()
+        self._pace().wait()
         response = self._http().post(self.settings.endpoint, json={"query": query})
         if response.status_code == 429:
             raise RateLimitedError("gnomAD returned HTTP 429 (rate limited)")
         response.raise_for_status()
-        return response.json()
+        result: _QueryResult = response.json()
+        return result
 
-    def _post(self, query: str) -> dict:
+    def _post(self, query: str) -> _QueryResult:
         """Every way this client can fail, spelled as `GnomadError` (RM97).
 
         `@client-exception-contract`: retry, then translate, **both legs**. This method used to be
@@ -420,7 +469,7 @@ class GnomadClient:
 
     def _post_batch(
         self, fields: list[str], *, what: str, per_subject: tuple[re.Pattern[str], ...] = ()
-    ) -> tuple[dict[str, Any], dict[str, str], list[str]]:
+    ) -> tuple[dict[str, JsonDict | list[JsonDict] | None], dict[str, str], list[str]]:
         """Run one aliased batch, returning `(data, per-alias errors, pathless per-subject answers)`.
 
         The per-alias errors are handed back rather than swallowed because they are *data* to the
@@ -454,7 +503,7 @@ class GnomadClient:
         return payload.get("data") or {}, by_alias, answers
 
     # ── role 1: the resolver-chain link ────────────────────────────────────────────────────────
-    def resolve_rsids(self, rsids: list[str]) -> dict[str, list[dict]]:
+    def resolve_rsids(self, rsids: list[str]) -> dict[str, list[ResolvedLocus]]:
         """`rsid -> [{chrom, start, ref, alts}, ...]`, shaped exactly like the cache links' output.
 
         A **multi-allelic rsID cannot be looked up by rsID**: gnomAD answers `rs334` with "Multiple
@@ -473,7 +522,7 @@ class GnomadClient:
         wanted = dedupe(r for r in rsids if r)
         if not wanted:
             return {}
-        out: dict[str, list[dict]] = {}
+        out: dict[str, list[ResolvedLocus]] = {}
         ambiguous: list[str] = []
         for batch in batched(wanted, self.settings.batch_size):
             fields = [
@@ -488,9 +537,11 @@ class GnomadClient:
             for i, rsid in enumerate(batch):
                 alias = _alias(i)
                 message = errors.get(alias)
-                node = data.get(alias)
-                if node and node.get("variant_id"):
-                    out[rsid] = _loci_from_variant_ids([node["variant_id"]])
+                node = _json_object(data.get(alias) or {}, expected="a variant")
+                if node.get("variant_id"):
+                    out[rsid] = _loci_from_variant_ids(
+                        [_required_text(node["variant_id"], expected="a variant identifier")]
+                    )
                 elif (message is not None and _MULTIPLE_VARIANTS_RE.search(message)) or (
                     message is None and pathless
                 ):
@@ -505,13 +556,19 @@ class GnomadClient:
             self._note_unanswered(errors, batch)
             for i, rsid in enumerate(batch):
                 hits = data.get(_alias(i)) or []
-                ids = [h.get("variant_id") for h in hits if h.get("variant_id")]
+                if not isinstance(hits, list):
+                    raise TypeError(f"Expected search hits, found {type(hits).__name__}")
+                ids = [
+                    _required_text(h["variant_id"], expected="a variant identifier")
+                    for h in hits
+                    if h.get("variant_id")
+                ]
                 if ids:
                     out[rsid] = _loci_from_variant_ids(ids)
         return out
 
     # ── role 2: the frequency pass ─────────────────────────────────────────────────────────────
-    def fetch_frequencies(self, variant_ids: list[str]) -> dict[str, dict]:
+    def fetch_frequencies(self, variant_ids: list[str]) -> dict[str, FrequencyAnswer]:
         """`variantId -> {populations: [...], caid, vrs_id}` for already-resolved coordinates.
 
         The multi-allelic-rsID problem does not arise here: this pass keys on `chrom-pos-ref-alt`,
@@ -523,7 +580,7 @@ class GnomadClient:
         if not wanted:
             return {}
         subset = self.settings.frequency_set
-        out: dict[str, dict] = {}
+        out: dict[str, FrequencyAnswer] = {}
         for batch in batched(wanted, self.settings.batch_size):
             fields = [
                 f"{_alias(i)}: variant(variantId: {_gql_string(vid)}, dataset: {self.settings.dataset}) "
@@ -539,20 +596,24 @@ class GnomadClient:
                 node = data.get(_alias(i))
                 if not node:
                     continue
-                joint = node.get(subset) or {}
-                rsids = node.get("rsids") or []
+                node = _json_object(node, expected="frequency data")
+                joint = _json_object(node.get(subset) or {}, expected="a frequency record")
+                vrs = _json_object(node.get("vrs") or {}, expected="a VRS record")
+                rsids = _json_array(node.get("rsids") or [], expected="an rsID list")
                 out[vid] = {
                     "populations": _populations_from_joint(joint),
-                    "caid": node.get("caid"),
-                    "vrs_id": (node.get("vrs") or {}).get("_id"),
+                    "caid": _text_cell(node.get("caid"), expected="a variant identifier"),
+                    "vrs_id": _text_cell(vrs.get("_id"), expected="a variant identifier"),
                     # One rsID only when gnomAD reports exactly one: several means the id is
                     # position-level over multiple alleles, and picking one would mis-attribute it.
-                    "rsid": rsids[0] if len(rsids) == 1 else None,
+                    "rsid": _text_cell(rsids[0], expected="a variant identifier")
+                    if len(rsids) == 1
+                    else None,
                 }
         return out
 
     # ── role 3: the gene pass's live fallback ──────────────────────────────────────────────────
-    def fetch_gene_constraint(self, symbols: list[str]) -> dict[str, dict]:
+    def fetch_gene_constraint(self, symbols: list[str]) -> dict[str, JsonDict]:
         """`gene symbol -> constraint metrics dict` (empty entry omitted).
 
         A module has tens of genes at most, so this is one or two batched requests — which is why the
@@ -563,7 +624,7 @@ class GnomadClient:
         wanted = dedupe(s for s in symbols if s)
         if not wanted:
             return {}
-        out: dict[str, dict] = {}
+        out: dict[str, JsonDict] = {}
         for batch in batched(wanted, self.settings.batch_size):
             fields = [
                 f"{_alias(i)}: gene(gene_symbol: {_gql_string(symbol)}, "
@@ -579,10 +640,12 @@ class GnomadClient:
                 node = data.get(_alias(i))
                 if not node:
                     continue
+                node = _json_object(node, expected="gene data")
                 constraint = node.get("gnomad_constraint")
                 if not constraint:
                     continue
-                mane = node.get("mane_select_transcript") or {}
+                mane = _json_object(node.get("mane_select_transcript") or {}, expected="a transcript record")
+                constraint = _json_object(constraint, expected="a constraint record")
                 flags = constraint.get("flags") or []
                 out[symbol] = {
                     "gene": node.get("symbol") or symbol,

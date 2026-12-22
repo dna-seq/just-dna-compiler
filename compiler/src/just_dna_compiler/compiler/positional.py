@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from just_dna_compiler.compiler.subjects import MODULE_GENE_TABLES, MODULE_LOCUS_TABLES
 from just_dna_compiler.compiler.table_checks import _examples, _haplotype_reference_gaps
-from just_dna_compiler.compiler.tables import _TABLE_KINDS, _model_rows, _Tables
+from just_dna_compiler.compiler.tables import TABLE_KINDS, _model_rows, _Tables
 from just_dna_compiler.resolution import _chrom, _start, names_locus, resolve_positional_rows
 from just_dna_compiler.resolution_findings import skipped_cross_build
 
@@ -37,7 +37,7 @@ from just_dna_compiler.resolution_findings import skipped_cross_build
 #: The predicate lives once, on `subjects.MODULE_LOCUS_TABLES` (RM362), the module's locus roster every
 #: orphan check and the enricher's subject collection read; this is that roster's table kinds with models.
 _POSITIONAL_TABLE_KINDS: tuple[tuple[str, type[BaseModel]], ...] = tuple(
-    (csv_name, model) for csv_name, _parquet, model in _TABLE_KINDS if csv_name in MODULE_LOCUS_TABLES
+    (csv_name, model) for csv_name, _parquet, model in TABLE_KINDS if csv_name in MODULE_LOCUS_TABLES
 )
 
 
@@ -56,13 +56,13 @@ _VRS_BEARING_TABLES: frozenset[str] = frozenset(
 )
 
 
-#: The table kinds carrying a `gene` column, derived from `_TABLE_KINDS` the same way and for the same
+#: The table kinds carrying a `gene` column, derived from `TABLE_KINDS` the same way and for the same
 #: reason: a hand-kept list goes stale the moment a kind is added, and this one feeds a **published
 #: manifest number** (S57). Seven of the eight non-variant kinds make `gene` *required*, so a module
 #: built on any of them knows its genes exactly while `manifest.stats.genes` used to publish `[]`.
 #: The predicate lives once, on `subjects.MODULE_GENE_TABLES` (RM362).
 _GENE_BEARING_TABLE_KINDS: tuple[tuple[str, type[BaseModel]], ...] = tuple(
-    (csv_name, model) for csv_name, _parquet, model in _TABLE_KINDS if csv_name in MODULE_GENE_TABLES
+    (csv_name, model) for csv_name, _parquet, model in TABLE_KINDS if csv_name in MODULE_GENE_TABLES
 )
 
 

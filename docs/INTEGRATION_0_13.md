@@ -81,6 +81,39 @@ The first count covers pre-flight findings and the second covers only new sites 
 
 Each item of the row, as it merged into the `0.13` branch.
 
+- **RM544, slice 3.** Strict mypy covers all three packages. The following enricher hints describe
+  the arguments the workspace passes and the records it reads.
+  The compiler now exposes `placed_withdrawals`, `retracted_but_placed`, `restamp_for_build` and
+  `TABLE_KINDS`, the format package exposes `bin_groups` and `release_from_object`, and
+  `just_dna_compiler.compiler` keeps `_TABLE_KINDS` as an alias for the same roster.
+  Hosts implementing `RsidResolver` or `RestWitness` or constructing `RsidAnswer` will see
+  `list[ResolvedLocus]` for the loci in their type checker.
+  `ResolvedLocus` is the locus in `lookup_history`'s rejection callback, `select_par_representative`,
+  `authored_event`, `locus_key`, `PlacementCheck.keeps`, `PlacementCheck.row_columns`, `compare_placements`,
+  `live_witness_subjects`, `coordinate_verdict`, `coordinate_disagreement`, `disagreement_message`,
+  `check_rsid_coordinates`, `normalize_locus` and `ResolutionJournal.record`.
+  `lookup_loci_with_candidates` spells out the position key. `probe_table` takes SQL parameter tuples.
+  `multi_allelic_rsids`, `is_indel_record`
+  and `sole_expressible_genotype` take `SnapshotRow`. `variant_rsids` reads text cells,
+  `civic_draft.identity_refused_by_model` and `fold_authority_records` read mappings with column names,
+  `overlaid_input_rows` takes model rows, `compare_bands` takes a bin group key and `to_long` takes a
+  Polars frame. `anchor_indel` takes a base reader. `check_variant_impact` takes an `ImpactClient`,
+  `enrich_expression` an `ExpressionClient`, and `check_publish_orphans_no_sidecar` and `plan_prune`
+  a Hub API client. `classify_rsid`, `classify_pgs_accession`, `compare_pgs_metadata`,
+  `crossref_bibliographic`, `bibliographic`, `node_tier`, `LitvarNode.parse`, `parse_release`,
+  `score_ancestries`, `score_cohort_names` and `parse_locus` read JSON objects.
+  `parse_genomic_variant` and `parse_allele` read `PharmVarChange` and `PharmVarRecord`.
+  `as_report_rows` takes a variant, citation or old-assembly hint and returns a list of `AdvisoryRow`.
+  Other public record types are `CitationIdentity`, `ClinicalCall`, `CpicLocation`, `CpicRecord`,
+  `PopulationCounts`, `FrequencyAnswer`, `OverlapFeature`, `OverlapCandidate`, `EuropePmcRecord`, `PopulationHint`,
+  `OpenTargetsSummary` and `PubMindCall`. The other client and callback contracts are
+  `SequenceReference` (returning `SequenceMetadata`), `DraftBaseline`, `CacheResolver`, `CacheDirectory`, `HubProvisioner`,
+  `HubComparison` and `HostProvisioner`. The corresponding constructor hints are explicit on
+  `CacheLane`, `HistoryAnswers`, `RsidRecovery`, `LdAnswer`, `VariantHint`, `MitomapDraftResult`,
+  `MissBuildResult`, `RemoteAnswer`, `NormalizedLocus`, `BandFinding`, `RepeatBandResult`,
+  `ResolutionJournal`, `VrsMinter` and `SequenceProxy`. `CpicRecommendation.activity_score` also describes
+  the per-gene map returned by the live client.
+
 - **RM544, slice 2.** The format package passes the same strict check. `field_vocabularies` returns
   the typed dict `Vocabulary` per field and raises `TypeError` on a `vocabulary` marker in any other
   shape; `authoring_reference()` returns `AuthoringReference`, keys unchanged. `key_fields_of(model)`

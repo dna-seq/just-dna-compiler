@@ -8,7 +8,7 @@ suite never noticed.
 
 For a `genome_build: GRCh37` module it is not a lost label, it is a false claim. 0.5 fixed the forward
 path so a GRCh37 module keys on its coordinate instead of minting a GRCh38 VRS allele id
-(`_restamp_for_build`); reverse then relabelled the module GRCh38, and the recompile minted the VA
+(`restamp_for_build`); reverse then relabelled the module GRCh38, and the recompile minted the VA
 after all. So the round trip *moved the identity to another assembly* — `artifact.digest` changed, and
 the new key asserted an allele at a GRCh38 position the module never named.
 

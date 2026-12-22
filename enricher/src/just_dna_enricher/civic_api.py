@@ -47,17 +47,21 @@ import logging
 from dataclasses import dataclass
 
 import httpx
+from pydantic.config import JsonDict
 from tenacity import retry, retry_if_exception_type
 
 from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
     _jittered_backoff,
+    _json_array,
+    _json_object,
     _log_give_up,
     _log_retry,
     attempt_floor,
     raise_if_retired,
 )
+from just_dna_enricher.parquet_reads import _integer_cell, _stripped_text
 
 logger = logging.getLogger(__name__)
 
@@ -278,10 +282,10 @@ class CivicApiClient:
             total = listing.get("totalCount")
             if isinstance(total, int):
                 stated = total
-            for node in listing.get("nodes") or []:
+            for node in _json_array(listing.get("nodes") or []):
                 if isinstance(node, dict):
                     items.append(_parse_item(node, variant_id))
-            page = listing.get("pageInfo") or {}
+            page = _json_object(listing.get("pageInfo") or {})
             if not page.get("hasNextPage"):
                 break
             cursor = page.get("endCursor")
@@ -307,7 +311,7 @@ class CivicApiClient:
             )
         return items
 
-    def _post(self, variables: dict) -> dict:
+    def _post(self, variables: JsonDict) -> JsonDict:
         """The `data` block of one GraphQL response, with every failure translated at this boundary.
 
         A GraphQL `errors` block is a `CivicApiError` and **not** the unavailability subclass: the
@@ -353,7 +357,7 @@ class CivicApiClient:
         stop=attempt_floor(3),
         reraise=True,
     )
-    def _request(self, variables: dict) -> httpx.Response:
+    def _request(self, variables: JsonDict) -> httpx.Response:
         # The gate is the first statement, so a retried attempt spends a slot of the budget instead
         # of bursting past it (`@shared-pacing-gate`).
         self._gate.wait()
@@ -368,7 +372,7 @@ class CivicApiClient:
         return response
 
 
-def _parse_item(node: dict, variant_id: int) -> CivicEvidenceItem:
+def _parse_item(node: JsonDict, variant_id: int) -> CivicEvidenceItem:
     """One `evidenceItems.nodes` record → an item, or this tier's error when it is not one.
 
     Every field is coerced rather than trusted: a record with no `id` used to be the shape that
@@ -378,35 +382,27 @@ def _parse_item(node: dict, variant_id: int) -> CivicEvidenceItem:
     evidence_id = node.get("id")
     if evidence_id is None:
         raise CivicApiError("a CIViC evidence record carries no `id`, so it names no item")
-    source = node.get("source") or {}
-    profile = node.get("molecularProfile") or {}
+    source = _json_object(node.get("source") or {})
+    profile = _json_object(node.get("molecularProfile") or {})
     return CivicEvidenceItem(
-        evidence_id=int(evidence_id),
+        evidence_id=_integer_cell(evidence_id, expected="a numeric evidence id"),
         variant_id=int(variant_id),
         status=normalize_status(node.get("status"), evidence_id),
-        evidence_type=_text(node.get("evidenceType")),
-        evidence_direction=_text(node.get("evidenceDirection")),
-        evidence_level=_text(node.get("evidenceLevel")),
+        evidence_type=_stripped_text(node.get("evidenceType")),
+        evidence_direction=_stripped_text(node.get("evidenceDirection")),
+        evidence_level=_stripped_text(node.get("evidenceLevel")),
         evidence_rating=_number(node.get("evidenceRating")),
-        significance=_text(node.get("significance")),
-        variant_origin=_text(node.get("variantOrigin")),
+        significance=_stripped_text(node.get("significance")),
+        variant_origin=_stripped_text(node.get("variantOrigin")),
         source_id=_number(source.get("id")),
-        source_type=_text(source.get("sourceType")),
-        citation_id=_text(source.get("citationId")),
-        title=_text(source.get("title")),
-        citation=_text(source.get("citation")),
+        source_type=_stripped_text(source.get("sourceType")),
+        citation_id=_stripped_text(source.get("citationId")),
+        title=_stripped_text(source.get("title")),
+        citation=_stripped_text(source.get("citation")),
         publication_year=_number(source.get("publicationYear")),
         molecular_profile_id=_number(profile.get("id")),
-        molecular_profile_name=_text(profile.get("name")),
+        molecular_profile_name=_stripped_text(profile.get("name")),
     )
-
-
-def _text(value: object) -> str | None:
-    """A payload cell as a non-empty string, or `None`. Never the string `"None"`."""
-    if value is None:
-        return None
-    token = str(value).strip()
-    return token or None
 
 
 def _number(value: object) -> int | None:

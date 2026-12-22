@@ -36,7 +36,7 @@ from just_dna_enricher.strchive import (
     load_strchive_catalogue,
     parse_locus,
 )
-from just_dna_format.binning import RepeatAlleleRow, _bin_groups
+from just_dna_format.binning import RepeatAlleleRow, bin_groups
 from just_dna_format.layout import VERIFICATION_JSON
 from just_dna_format.vocab import VALID_VERIFICATION_CHECKS
 
@@ -642,7 +642,7 @@ def test_the_partition_is_the_one_the_overlap_rule_is_enforced_over(
         encoding="utf-8",
     )
     rows = _authored_bins(spec)
-    assert len(_bin_groups(rows)) == 2
+    assert len(bin_groups(rows)) == 2
     result = check_repeat_bands(spec, catalogue=catalogue, write=False)
     assert len(result.compared) == 2
 

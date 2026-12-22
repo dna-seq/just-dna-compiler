@@ -71,6 +71,7 @@ from just_dna_enricher.locations import (
     resolve_drug_labels_reference,
 )
 from just_dna_enricher.net import EndpointRetired, could_not_ask_reason
+from just_dna_enricher.parquet_reads import SnapshotRow
 from just_dna_enricher.resolver import _typed_rows_connection
 from just_dna_enricher.verification import examples, ran, record_verification, skipped
 
@@ -265,6 +266,10 @@ class LabelCall:
         return self.row.testing_level is not None
 
 
+def _stated_levels(calls: Sequence[LabelCall]) -> list[str]:
+    return [level for call in calls if (level := call.row.testing_level) is not None]
+
+
 @dataclass(frozen=True)
 class LabelSubject:
     """One claim the module makes, at one join granularity.
@@ -326,12 +331,12 @@ class LabelFinding:
         return self.subject.tier
 
     def __str__(self) -> str:
-        spoke = [call for call in self.calls if call.stated]
+        spoke = _stated_levels(self.calls)
         silent = len(self.calls) - len(spoke)
         sentence = _FINDING_SENTENCES[self.kind].format(
             count=len(spoke),
             tier=self.tier,
-            levels=sorted({call.row.testing_level for call in spoke}),
+            levels=sorted(set(spoke)),
             silent=f", and {silent} more state no level" if silent else "",
         )
         who = ", ".join(str(call.row) for call in self.calls)
@@ -472,7 +477,7 @@ def _labels_connection(reference: Path) -> duckdb.DuckDBPyConnection:
     return con
 
 
-def _genes_over(con: duckdb.DuckDBPyConnection, genes: Sequence[str]) -> dict[str, list[dict]]:
+def _genes_over(con: duckdb.DuckDBPyConnection, genes: Sequence[str]) -> dict[str, list[SnapshotRow]]:
     """`lookup_genes`' query over a connection exposing `drug_labels`: the one copy."""
     asked = _GENES.spellings(genes)
     if not asked:
@@ -483,7 +488,7 @@ def _genes_over(con: duckdb.DuckDBPyConnection, genes: Sequence[str]) -> dict[st
         [_GENES.parameter(sorted(asked))],
     )
     columns = [d[0] for d in cursor.description]
-    answer: dict[str, list[dict]] = {}
+    answer: dict[str, list[SnapshotRow]] = {}
     for values in cursor.fetchall():
         row = dict(zip(columns, values, strict=True))
         for key in _GENES.members(row["genes"]):
@@ -492,7 +497,7 @@ def _genes_over(con: duckdb.DuckDBPyConnection, genes: Sequence[str]) -> dict[st
     return {gene: answer[gene] for spellings in asked.values() for gene in spellings if gene in answer}
 
 
-def lookup_genes(reference: Path, genes: Sequence[str]) -> dict[str, list[dict]]:
+def lookup_genes(reference: Path, genes: Sequence[str]) -> dict[str, list[SnapshotRow]]:
     """A gene → every regulator's label naming it, as plain dicts (RM431).
 
     A label names a gene when any member of its `genes` cell does (`CYP2C9; VKORC1` names both, split on
@@ -511,7 +516,9 @@ def lookup_genes(reference: Path, genes: Sequence[str]) -> dict[str, list[dict]]
         con.close()
 
 
-def _genes_from_rows(rows: Sequence[Mapping[str, object]], genes: Sequence[str]) -> dict[str, list[dict]]:
+def _genes_from_rows(
+    rows: Sequence[Mapping[str, object]], genes: Sequence[str]
+) -> dict[str, list[SnapshotRow]]:
     """`lookup_genes`' answer over a remote answer's rows of `REMOTE_LABELS_TABLE`."""
     con = _typed_rows_connection(("drug_labels", _LABEL_COLUMN_TYPES, rows))
     try:
@@ -550,9 +557,9 @@ def classify_labels(action: str, calls: Sequence[LabelCall]) -> LabelVerdict:
     """
     if action not in VALID_LABEL_ACTION:
         raise DrugLabelError(f"not an authored action: {action!r}")
-    spoke = [call for call in calls if call.stated]
-    silent = [call for call in calls if not call.stated]
-    levels = {call.row.testing_level for call in spoke}
+    spoke = _stated_levels(calls)
+    silent = len(calls) - len(spoke)
+    levels = set(spoke)
 
     if not calls:
         concordance = "none"
@@ -704,15 +711,15 @@ def authored_subjects(spec_dir: Path) -> dict[LabelSubject, str]:
 
     pharm = spec_dir / PHARM_VARIANTS_CSV
     if pharm.exists():
-        rows, errors, _ = load_csv_rows(pharm, PharmVariantRow, PHARM_VARIANTS_CSV)
+        pharm_rows, errors, _ = load_csv_rows(pharm, PharmVariantRow, PHARM_VARIANTS_CSV)
         if errors:
             raise DrugLabelError(f"{PHARM_VARIANTS_CSV} is invalid: {errors[0]}")
-        for row in rows:
-            if not row.drug or not row.gene:
+        for pharm_row in pharm_rows:
+            if not pharm_row.drug or not pharm_row.gene:
                 continue
             # `PharmVariantRow` has no `recommendation_strength`, so a variant row states an
             # association and never a prescribing action: it contributes the subject and `absent`.
-            _claim(row.gene, row.rsid, row.drug, None)
+            _claim(pharm_row.gene, pharm_row.rsid, pharm_row.drug, None)
 
     return {subject: _authored_action(values) for subject, values in strengths.items()}
 

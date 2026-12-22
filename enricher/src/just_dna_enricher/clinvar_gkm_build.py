@@ -23,6 +23,7 @@ import logging
 from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from just_dna_format.integrity import sha256_file
 from just_dna_format.layout import atomic_write_text
@@ -33,8 +34,8 @@ from just_dna_format.snapshot import (
     SnapshotRelease,
     begin_snapshot_write,
 )
+from just_dna_format.vrs import REFSEQ_GRCh38 as GRCH38_ACCESSIONS
 
-from just_dna_enricher._refseq import GRCH38_ACCESSIONS
 from just_dna_enricher._refseq import GRCH38_REFSEQ_ACCESSIONS as GRCH38_REFSEQ_ACCESSIONS
 from just_dna_enricher.clinvar_gkm import (
     ALLELE_FILE,
@@ -61,7 +62,8 @@ from just_dna_enricher.net import StreamedFile, stream_to_file
 try:  # the one guarded optional import (CLAUDE.md): polars is builder-only ([dev] extra)
     import polars as pl
 except ImportError:  # pragma: no cover - exercised only without the [dev] extra
-    pl = None  # type: ignore[assignment]
+    if not TYPE_CHECKING:
+        pl = None
 
 logger = logging.getLogger(__name__)
 
@@ -112,7 +114,7 @@ def download_input(name: str, manifest: GkmManifest, dest: Path, *, url: str | N
 # ── the slice ───────────────────────────────────────────────────────────────────────────────────
 
 
-def _witness_schema() -> dict:
+def _witness_schema() -> dict[str, type[pl.DataType]]:
     """Column order and dtypes of the slice — fixed, so a rebuild of the same bytes is byte-identical."""
     return {
         "vrs_id": pl.Utf8,
@@ -316,7 +318,7 @@ def build_snapshot(
     witness = (
         slice_frame.join(links, on="vrs_id", how="left")
         .select(list(_witness_schema()))
-        .cast(_witness_schema())
+        .cast(dict(_witness_schema().items()))
         .sort(["chrom", "pos", "ref", "alt", "vrs_id", "rsid", "clinvar_variation_id"], nulls_last=True)
     )
     data_dir = out_dir / SNAPSHOT_DATA_DIRNAME
@@ -329,7 +331,9 @@ def build_snapshot(
     license_text = clinvar_gkm_license_text(manifest)
     atomic_write_text(out_dir / SNAPSHOT_LICENSE_FILENAME, license_text)
     dataset = clinvar_gkm_release_label(manifest.source_release)
-    assert dataset is not None  # parse_manifest refuses a manifest without a release
+    # parse_manifest refuses a manifest without a release.
+    if dataset is None:
+        raise ValueError("A GKM snapshot requires its source release")
     with_rsid = witness.filter(pl.col("rsid").is_not_null())
     result = GkmBuildResult(
         out_dir=out_dir,

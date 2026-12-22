@@ -36,7 +36,7 @@ import math
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Protocol, runtime_checkable
 
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_format.base import derive_variant_key
@@ -57,6 +57,7 @@ from just_dna_enricher.gene_spans import (
 )
 from just_dna_enricher.licensing import (
     ALPHAGENOME_ATLAS_TERMS,
+    _on_commit,
     check_declared_use,
     effective_declared_use,
     record_table_sources,
@@ -87,8 +88,9 @@ except ATLAS_IMPORT_FAILURES:  # pragma: no cover - exercised where the [atlas] 
     class _NeverRaised(Exception):
         """Stands in for an Atlas error type when no client can exist to raise one."""
 
-    AtlasError = AtlasUnavailable = _NeverRaised
-    connect = None
+    if not TYPE_CHECKING:
+        AtlasError = AtlasUnavailable = _NeverRaised
+        connect = None
     ATLAS_CLIENT_AVAILABLE = False
 
 logger = logging.getLogger(__name__)
@@ -190,7 +192,7 @@ class ExpressionResult:
         self.withheld[reason] = self.withheld.get(reason, 0) + 1
 
 
-def _gene_block(score) -> tuple[tuple[float, ...], str | None, str | None]:
+def _gene_block(score: "IntervalScore") -> tuple[tuple[float, ...], str | None, str | None]:
     """The `RNA_SEQ` track vector for the one filtered gene, or `(…, a refusal reason)`.
 
     **The shape assertion is load-bearing.** A gene-filtered query answers `(1, tracks)`, and an
@@ -265,30 +267,32 @@ def _resolve_interval(
     when the interval was supplied by hand: an explicit interval makes the *query* possible without
     MANE, and it does not make `distance_to_gene` computable.
     """
-    explicit = chrom is not None and start is not None and end is not None
+    explicit = (
+        (chrom, int(start), int(end)) if chrom is not None and start is not None and end is not None else None
+    )
     lookup = None
     try:
         lookup = gene_span(gene, mane_cache=mane_cache)
     except GeneSpanError as exc:
         # A present-but-unreadable snapshot is a defect, not an absence — but it must not sink a run
         # whose interval the operator already supplied.
-        if not explicit:
+        if explicit is None:
             raise ExpressionError(str(exc)) from exc
         result.warnings.append(f"{gene}: {exc}; distance_to_gene will be null")
 
     if lookup is not None and lookup.span is not None:
         result.span = lookup.span
-    elif lookup is not None:
+        if explicit is None:
+            return lookup.span.widened(ATTRIBUTION_HORIZON_BP)
+    elif lookup is not None and lookup.reason is not None:
         note = f"{gene}: {SPAN_REASONS[lookup.reason]}"
-        if not explicit:
+        if explicit is None:
             result.warnings.append(note)
             result.skipped = True
             return None
         result.warnings.append(f"{note} — distance_to_gene will be null for every row")
 
-    if explicit:
-        return chrom, int(start), int(end)
-    return result.span.widened(ATTRIBUTION_HORIZON_BP)
+    return explicit
 
 
 def _cost_note(interval: tuple[str, int, int], *, estimated_snvs: int, estimated_seconds: float) -> str:
@@ -324,6 +328,10 @@ class _IntervalPager(Protocol):
     def iter_interval(
         self, chrom: str, start: int, end: int, *, scorers: tuple[str, ...], gene_names: tuple[str, ...]
     ) -> Iterator[_ScorePage]: ...
+
+
+#: Either an interval at a time or a stream of pages. The streaming method wins when both exist.
+type ExpressionClient = _IntervalClient | _IntervalPager
 
 
 def _connect() -> _IntervalClient:
@@ -379,14 +387,14 @@ def _write_csv(
             writer.writerow({name: _cell(dumped.get(name)) for name in _FIELDNAMES})
 
 
-def _sort_key(row: ExpressionEffectRow) -> tuple:
+def _sort_key(row: ExpressionEffectRow) -> tuple[str, str, int, str, str, str]:
     """Deterministic emission order (Principle 7). Every component a string or an int with a
     default, so a row missing a coordinate sorts beside one that has it rather than raising."""
     return (row.gene, row.chrom or "", row.start or 0, row.ref or "", row.alt or "", row.variant_key)
 
 
 def _scored_pages(
-    client: _IntervalClient | None, gene: str, interval: tuple[str, int, int]
+    client: ExpressionClient | None, gene: str, interval: tuple[str, int, int]
 ) -> Iterator[_ScorePage]:
     """The Atlas's answer for one gene's interval a page at a time, its errors translated to this pass's own.
 
@@ -414,7 +422,7 @@ def enrich_expression(
     chrom: str | None = None,
     start: int | None = None,
     end: int | None = None,
-    client: _IntervalClient | None = None,
+    client: ExpressionClient | None = None,
     mane_cache: Path | None = None,
     min_score: float | None = None,
     max_rows: int = DEFAULT_MAX_ROWS,
@@ -601,14 +609,16 @@ def enrich_expression(
             out,
             output_path,
             # Labelled by the release every committed row states, not by this run's alone (RM373).
-            before_commit=lambda: record_table_sources(
-                table_datasets(out, release=lambda row: stated_release(row.dataset, ATLAS_LANE)),
-                SOURCE_LAYER,
-                spec_dir,
-                error=ExpressionError,
-                # A routine merge declares nothing, so it retires no licence row (RM383).
-                answered_every_row=False,
-                declared_use=declared_use,
+            before_commit=_on_commit(
+                lambda: record_table_sources(
+                    table_datasets(out, release=lambda row: stated_release(row.dataset, ATLAS_LANE)),
+                    SOURCE_LAYER,
+                    spec_dir,
+                    error=ExpressionError,
+                    # A routine merge declares nothing, so it retires no licence row (RM383).
+                    answered_every_row=False,
+                    declared_use=declared_use,
+                )
             ),
         )
     result.rows = out

@@ -47,7 +47,7 @@ from itertools import chain
 from pathlib import Path
 
 from just_dna_compiler.compiler import ModuleSubjects
-from just_dna_compiler.draft import DraftReport, PartialRow, append_partial_rows, append_rows
+from just_dna_compiler.draft import DraftReport, PartialRow, RowOutcome, append_partial_rows, append_rows
 from just_dna_format.base import DEFAULT_GENOME_BUILD, coordinate_key
 from just_dna_format.derive import clin_sig_from_booleans, under_panel_significance
 from just_dna_format.integrity import SHA256_PREFIX
@@ -85,6 +85,7 @@ from just_dna_enricher.licensing import (
     effective_declared_use,
 )
 from just_dna_enricher.locations import resolve_clinvar_reference
+from just_dna_enricher.parquet_reads import SnapshotRow, _required_text, _text_cell
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -150,7 +151,7 @@ class ClinVarDraftResult:
         return sum(len(r.invalid) for r in self.reports)
 
 
-def multi_allelic_rsids(records: Sequence[dict]) -> set[str]:
+def multi_allelic_rsids(records: Sequence[SnapshotRow]) -> set[str]:
     """rsIDs that name more than one distinct **allele event** in this selection.
 
     An rsID is a **position/multi-allelic-level** tag, not a per-allele one: ClinVar lists
@@ -176,22 +177,22 @@ def multi_allelic_rsids(records: Sequence[dict]) -> set[str]:
     them loses nothing, while coordinate identity would not separate them anyway. On that measurement
     the two readings coincide — every multi-record rsID is also multi-allele — but only this one is
     true by construction, and the other would flag rsIDs whose collapse the fix cannot repair."""
-    events_by_rsid: dict[str, set[tuple]] = {}
+    events_by_rsid: dict[str, set[tuple[str | float | None, str | float | None, str, str]]] = {}
     for record in records:
-        rsid = (record.get("rsid") or "").strip()
+        rsid = (_text_cell(record.get("rsid")) or "").strip()
         if not rsid:
             continue
         event = (
             record.get("chrom"),
             record.get("start"),
-            (record.get("ref") or "").strip(),
-            (record.get("alt") or "").strip(),
+            (_text_cell(record.get("ref")) or "").strip(),
+            (_text_cell(record.get("alt")) or "").strip(),
         )
         events_by_rsid.setdefault(rsid, set()).add(event)
     return {rsid for rsid, events in events_by_rsid.items() if len(events) > 1}
 
 
-def is_indel_record(record: dict) -> bool:
+def is_indel_record(record: SnapshotRow) -> bool:
     """Whether a ClinVar record is an insertion or a deletion: its `ref` and `alt` differ in length (RM449).
 
     Such a row is written with its coordinate, never its rsID alone: an rsID row's genotype names no
@@ -200,11 +201,11 @@ def is_indel_record(record: dict) -> bool:
     could not tell which one the drafted claim was about. The record's own spelling is the answer the
     drafter already holds.
     """
-    ref, alt = (record.get("ref") or "").strip(), (record.get("alt") or "").strip()
+    ref, alt = (_text_cell(record.get("ref")) or "").strip(), (_text_cell(record.get("alt")) or "").strip()
     return bool(ref and alt) and len(ref) != len(alt)
 
 
-def _identity_cells(record: dict, *, force_coordinate: bool = False) -> dict | None:
+def _identity_cells(record: SnapshotRow, *, force_coordinate: bool = False) -> dict[str, object] | None:
     """The identity half of a row: the rsID, else the whole coordinate. Never a mixture.
 
     `force_coordinate` is set for an rsID that names several alts here — the rsID is true of the row
@@ -213,11 +214,11 @@ def _identity_cells(record: dict, *, force_coordinate: bool = False) -> dict | N
 
     Returns `None` when the record carries neither, which the caller reports rather than writing a
     row that cannot be keyed."""
-    rsid = (record.get("rsid") or "").strip()
+    rsid = (_text_cell(record.get("rsid")) or "").strip()
     if rsid and not force_coordinate:
         return {"rsid": rsid}
     chrom, start = record.get("chrom"), record.get("start")
-    ref, alt = (record.get("ref") or "").strip(), (record.get("alt") or "").strip()
+    ref, alt = (_text_cell(record.get("ref")) or "").strip(), (_text_cell(record.get("alt")) or "").strip()
     if chrom and start is not None and ref and alt:
         return {"chrom": str(chrom), "start": int(start), "ref": ref, "alts": alt}
     return None
@@ -230,7 +231,7 @@ _PROVIDER = DRAFT_PROVIDERS["clinvar"]
 _MATCH_ON: tuple[str, ...] = _PROVIDER.match_on
 
 
-def sole_expressible_genotype(record: dict) -> str | None:
+def sole_expressible_genotype(record: SnapshotRow) -> str | None:
     """The one genotype a caller can emit at this locus, or `None` where zygosity is a real decision.
 
     **The placeholder exists to protect a judgement, and on a non-diploid contig there is none to
@@ -255,7 +256,7 @@ def sole_expressible_genotype(record: dict) -> str | None:
     rather than leaving the reading implicit.
     """
     chrom = normalize_chrom(str(record.get("chrom") or ""))
-    alt = (record.get("alt") or "").strip()
+    alt = (_text_cell(record.get("alt")) or "").strip()
     start = record.get("start")
     if not alt or "," in alt or chrom not in ("MT", "Y"):
         return None
@@ -264,29 +265,31 @@ def sole_expressible_genotype(record: dict) -> str | None:
     return alt
 
 
-def _signature(cells: dict) -> tuple[str, ...]:
+def _signature(cells: Mapping[str, object]) -> tuple[str, ...]:
     """The `_MATCH_ON` signature of a row, spelled exactly as `append_partial_rows` spells it."""
     return tuple(str(cells.get(column) or "").strip() for column in _MATCH_ON)
 
 
-def _label(record: dict) -> str:
+def _label(record: Mapping[str, object]) -> str:
     """How to name one ClinVar record to a human: its rsID, else its coordinate.
 
     Takes an authored CSV row just as happily as a snapshot record — both spell `rsid`, `chrom` and
     `start` the same way — which is what lets the reports below name a row they read back out of the
     file in the same words they name a record this run selected.
     """
-    return (record.get("rsid") or "").strip() or f"{record.get('chrom')}:{record.get('start')}"
+    return (_text_cell(record.get("rsid")) or "").strip() or f"{record.get('chrom')}:{record.get('start')}"
 
 
-def _publishes_alleles(record: dict) -> bool:
+def _publishes_alleles(record: SnapshotRow) -> bool:
     """Whether the source stated both alleles for this record: the worklist's own precondition.
 
     Named once because two callers need it and a second copy is the one about to be wrong — the
     worklist skips a record it cannot describe, and the count of what was skipped is reported
     separately, so both have to agree on what "cannot describe" means.
     """
-    return bool((record.get("ref") or "").strip() and (record.get("alt") or "").strip())
+    return bool(
+        (_text_cell(record.get("ref")) or "").strip() and (_text_cell(record.get("alt")) or "").strip()
+    )
 
 
 def _placeholder_rows(path: Path, column: str) -> list[dict[str, str]]:
@@ -350,8 +353,10 @@ def _open_stubs(
         covered.add(signature)
         tasks.append((signature, row))
     for outcome in report.added:
-        signature = outcome.key
-        if signature is None or signature in covered:
+        if outcome.key is None:
+            continue
+        signature = tuple(_required_text(part) for part in outcome.key)
+        if signature in covered:
             continue
         if column not in stubbed_by_signature.get(signature, ()):
             continue
@@ -360,7 +365,7 @@ def _open_stubs(
     return tasks
 
 
-def _refusal_summary(invalid: Sequence) -> list[str]:
+def _refusal_summary(invalid: Sequence[RowOutcome]) -> list[str]:
     """Rows the model refused, **grouped by reason with a count** — never one line per row.
 
     A per-row line here is the failure mode this repo has hit five times in the drafting providers: a
@@ -377,8 +382,8 @@ def _refusal_summary(invalid: Sequence) -> list[str]:
     by_reason: dict[str, list[str]] = {}
     for outcome in invalid:
         reason = outcome.differences.get("errors", (None, "unknown"))[1]
-        label = "/".join(part for part in (outcome.key or ()) if part) or "?"
-        by_reason.setdefault(reason, []).append(label)
+        label = "/".join(_required_text(part) for part in (outcome.key or ()) if part) or "?"
+        by_reason.setdefault(_required_text(reason), []).append(label)
     lines = []
     for reason, labels in by_reason.items():
         shown = ", ".join(labels[:6]) + (f", … and {len(labels) - 6} more" if len(labels) > 6 else "")
@@ -386,7 +391,7 @@ def _refusal_summary(invalid: Sequence) -> list[str]:
     return lines
 
 
-def _genotype_worklist(records: Sequence[dict], *, source: str = "ClinVar") -> list[str]:
+def _genotype_worklist(records: Sequence[SnapshotRow], *, source: str = "ClinVar") -> list[str]:
     """The alleles each stubbed row's pending genotype must be written from.
 
     **`source` names whoever published the alleles**, because the PubMind provider reports the same
@@ -436,7 +441,10 @@ def _genotype_worklist(records: Sequence[dict], *, source: str = "ClinVar") -> l
     for record in records:
         if not _publishes_alleles(record):
             continue
-        ref, alt = (record.get("ref") or "").strip(), (record.get("alt") or "").strip()
+        ref, alt = (
+            (_text_cell(record.get("ref")) or "").strip(),
+            (_text_cell(record.get("alt")) or "").strip(),
+        )
         chrom = normalize_chrom(str(record.get("chrom") or ""))
         if chrom == "Y":
             lines.append(
@@ -455,7 +463,7 @@ def _genotype_worklist(records: Sequence[dict], *, source: str = "ClinVar") -> l
 
 def _state_stub_warnings(
     tasks: Sequence[tuple[tuple[str, ...], dict[str, str] | None]],
-    record_by_signature: dict[tuple[str, ...], dict],
+    record_by_signature: dict[tuple[str, ...], SnapshotRow],
     *,
     source: str = "ClinVar",
 ) -> list[str]:
@@ -474,7 +482,9 @@ def _state_stub_warnings(
     by_call: dict[str, list[str]] = {}
     for signature, row in tasks:
         record = record_by_signature.get(signature) or row or {}
-        by_call.setdefault((record.get("clin_sig") or "").strip() or "no call", []).append(_label(record))
+        by_call.setdefault((_text_cell(record.get("clin_sig")) or "").strip() or "no call", []).append(
+            _label(record)
+        )
     lines: list[str] = []
     for call, labels in sorted(by_call.items()):
         shown = ", ".join(labels[:6]) + (f", … and {len(labels) - 6} more" if len(labels) > 6 else "")
@@ -488,17 +498,17 @@ def _state_stub_warnings(
     return lines
 
 
-def _row_cells(record: dict, *, force_coordinate: bool = False) -> dict | None:
+def _row_cells(record: SnapshotRow, *, force_coordinate: bool = False) -> dict[str, object] | None:
     """One ClinVar record → the authored cells this provider is willing to state."""
     identity = _identity_cells(record, force_coordinate=force_coordinate)
     if identity is None:
         return None
-    clin_sig = (record.get("clin_sig") or "").strip() or None
-    condition = (record.get("condition") or "").strip() or None
+    clin_sig = (_text_cell(record.get("clin_sig")) or "").strip() or None
+    condition = (_text_cell(record.get("condition")) or "").strip() or None
     stars = record.get("review_stars")
-    cells: dict = {
+    cells: dict[str, object] = {
         **identity,
-        "gene": (record.get("gene") or "").strip() or None,
+        "gene": (_text_cell(record.get("gene")) or "").strip() or None,
         "clin_sig": clin_sig,
         **_state_cells(clin_sig),
         "clinvar": True,
@@ -550,7 +560,7 @@ def _superseded_rsid_rows(path: Path, ambiguous: set[str]) -> list[str]:
     stale: list[str] = []
     with open(path, encoding="utf-8", newline="") as handle:
         for row in csv.DictReader(handle):
-            rsid = (row.get("rsid") or "").strip()
+            rsid = (_text_cell(row.get("rsid")) or "").strip()
             if not rsid or rsid not in ambiguous:
                 continue
             # An authored row that carries both is not the shape this is about: it identifies by
@@ -599,7 +609,7 @@ class _StudyDraft:
 
 
 def _study_rows(
-    records: Sequence[dict],
+    records: Sequence[SnapshotRow],
     links: dict[str, list[str]],
     limit: int,
     coordinate_only: set[str],
@@ -641,7 +651,7 @@ def _study_rows(
                 if role is None:
                     result.unjudged += 1
         eligible[vid] = kept
-    seen: set[tuple] = set()
+    seen: set[tuple[str | None, str | float | None, str | float | None, str | float | None, str]] = set()
     for record in records:
         pmids = eligible.get(str(record.get("variation_id") or ""), [])
         if not pmids:
@@ -649,7 +659,7 @@ def _study_rows(
         # A study must carry the SAME identity its variant row got, or it is an orphan. When the
         # variant was written with a coordinate because its rsID names several alleles, the study has
         # to be too — the compiler's orphan check found this the first time a real panel was drafted.
-        rsid = (record.get("rsid") or "").strip() or None
+        rsid = (_text_cell(record.get("rsid")) or "").strip() or None
         if rsid in coordinate_only or is_indel_record(record):
             # An indel is drafted with its coordinate too (RM449), so its study follows it.
             rsid = None
@@ -659,7 +669,7 @@ def _study_rows(
             else {
                 "chrom": str(record.get("chrom") or "") or None,
                 "start": record.get("start"),
-                "ref": (record.get("ref") or "").strip() or None,
+                "ref": (_text_cell(record.get("ref")) or "").strip() or None,
             }
         )
         ranked = sorted(pmids, key=lambda pmid: ((breadth or {}).get(pmid, 0), pmid))
@@ -704,7 +714,7 @@ def _broad_citations(studies: Sequence[StudyRow], breadth: Mapping[str, int]) ->
     )
 
 
-def _existing_cells(path: Path) -> Iterator[dict]:
+def _existing_cells(path: Path) -> Iterator[SnapshotRow]:
     if path.is_file():
         with path.open(encoding="utf-8", newline="") as handle:
             yield from csv.DictReader(handle)
@@ -713,25 +723,25 @@ def _existing_cells(path: Path) -> Iterator[dict]:
 _STUDY_START = TypeAdapter(StudyRow.model_fields["start"].rebuild_annotation())
 
 
-def _study_keys(cells: dict) -> set[str]:
+def _study_keys(cells: Mapping[str, object]) -> set[str]:
     """A study can name its variant by either shared identifier, even when it states both."""
-    rsid = (cells.get("rsid") or "").strip()
+    rsid = (_text_cell(cells.get("rsid")) or "").strip()
     keys = {rsid} if rsid else set()
-    chrom = fold_chrom((cells.get("chrom") or "").strip())
+    chrom = fold_chrom((_text_cell(cells.get("chrom")) or "").strip())
     if chrom:
         try:
             start = _STUDY_START.validate_python(cells.get("start"))
         except ValidationError:
             return keys
         if start is not None:
-            keys.add(coordinate_key(chrom, start, (cells.get("ref") or "").strip()))
+            keys.add(coordinate_key(chrom, start, (_text_cell(cells.get("ref")) or "").strip()))
     return keys
 
 
 def _report_missing_studies(
     path: Path,
     projected: Iterable[StudyRow],
-    held: Iterable[tuple[PartialRow, dict]],
+    held: Iterable[tuple[PartialRow, SnapshotRow]],
     links: dict[str, list[str]],
     method_only: set[tuple[str, str]],
     warnings: list[str],
@@ -750,7 +760,7 @@ def _report_missing_studies(
         # The variant row's own identity, with the alleles where it was written by coordinate: two
         # alleles at one position (or under one multi-allelic rsID) are two variants, and `_label` alone
         # names both `chrom:start`, so the examples read as one variant listed twice.
-        rsid = (partial.cells.get("rsid") or "").strip()
+        rsid = (_text_cell(partial.cells.get("rsid")) or "").strip()
         labels[signature] = rsid or f"{_label(record)} {record.get('ref')}>{record.get('alt')}"
         vid = str(record.get("variation_id") or "")
         missing.setdefault(signature, set()).update((vid, pmid) for pmid in links.get(vid, []))
@@ -866,12 +876,15 @@ def _draft_panel_provenance(
     return PanelProvenance(genes=list(merged.values()), significance=sorted(clin_sig), reference_sha256=pin)
 
 
-_LEGACY_BOOL = TypeAdapter(VariantRow.model_fields["pathogenic"].annotation)
+_pathogenic_type = VariantRow.model_fields["pathogenic"].annotation
+if _pathogenic_type is None:
+    raise TypeError("VariantRow.pathogenic has no annotation")
+_LEGACY_BOOL: TypeAdapter[bool] = TypeAdapter(_pathogenic_type)
 
 
-def _csv_clin_sig(row: dict) -> str | None:
+def _csv_clin_sig(row: Mapping[str, object]) -> str | None:
     """Read just the clinical cells. A genotype or state placeholder elsewhere is immaterial."""
-    if cell := (row.get("clin_sig") or "").strip():
+    if cell := (_text_cell(row.get("clin_sig")) or "").strip():
         return cell  # The panel predicate checks the vocabulary on both sides.
 
     def flag(name: str) -> bool | None:
@@ -887,7 +900,7 @@ def _csv_clin_sig(row: dict) -> str | None:
 
 
 def _record_unmatched(
-    panel: PanelProvenance, variants: Path, projected: Iterable[dict], warnings: list[str]
+    panel: PanelProvenance, variants: Path, projected: Iterable[Mapping[str, object]], warnings: list[str]
 ) -> None:
     """List a requested gene when no existing or projected row names it under the panel filter.
 
@@ -899,7 +912,7 @@ def _record_unmatched(
     unknown: Counter[str] = Counter()
     unnamed = 0
     for row in chain(_existing_cells(variants), projected):
-        gene = (row.get("gene") or "").strip()
+        gene = (_text_cell(row.get("gene")) or "").strip()
         if not gene:
             unnamed += 1
             continue
@@ -983,7 +996,7 @@ def draft_gene_panel(
     if build_warning:
         warnings.append(build_warning)
     partials: list[PartialRow] = []
-    keyed_records: list[dict] = []
+    keyed_records: list[SnapshotRow] = []
     unkeyable = 0
     ambiguous = multi_allelic_rsids(records)
     if ambiguous:
@@ -999,7 +1012,7 @@ def draft_gene_panel(
         {
             rsid
             for record in records
-            if (rsid := (record.get("rsid") or "").strip())
+            if (rsid := (_text_cell(record.get("rsid")) or "").strip())
             and rsid not in ambiguous
             and is_indel_record(record)
         }
@@ -1010,14 +1023,15 @@ def draft_gene_panel(
             f"rsID row's genotype names no frame and an insertion and a deletion at one position read it as "
             f"opposite events (RM449)."
         )
-    record_by_signature: dict[tuple[str, ...], dict] = {}
+    record_by_signature: dict[tuple[str, ...], SnapshotRow] = {}
     # signature -> the columns this run left for a human, so the reports below read the *decision*
     # `PartialRow` was given rather than restating which columns a stub can land in.
     stubbed_by_signature: dict[tuple[str, ...], tuple[str, ...]] = {}
     for record in records:
         cells = _row_cells(
             record,
-            force_coordinate=(record.get("rsid") or "").strip() in ambiguous or is_indel_record(record),
+            force_coordinate=(_text_cell(record.get("rsid")) or "").strip() in ambiguous
+            or is_indel_record(record),
         )
         if cells is None:
             unkeyable += 1
@@ -1156,7 +1170,7 @@ def draft_gene_panel(
             study_report = append_rows(
                 spec_dir,
                 "studies.csv",
-                draft.rows,
+                list(draft.rows),
                 group_by=("rsid",),
                 dry_run=dry_run,
                 before_commit=commit_licence,
@@ -1242,15 +1256,18 @@ def draft_gene_panel(
     # The non-diploid notice stays scoped to what this run WROTE, deliberately: it reports a reading
     # the provider committed to on rows it just filled, not work anybody has left to do. One line, not
     # one per row — at panel scale this is hundreds of loci and the reading is identical for all.
-    written_records = [
-        record_by_signature[o.key]
+    written_contigs = [
+        chrom
         for o in report.added
-        if o.key in record_by_signature and "genotype" not in stubbed_by_signature.get(o.key, ())
+        if o.key is not None
+        and (key := tuple(_required_text(part) for part in o.key)) in record_by_signature
+        and "genotype" not in stubbed_by_signature.get(key, ())
+        and (chrom := normalize_chrom(str(record_by_signature[key].get("chrom") or ""))) is not None
     ]
-    if written_records:
-        contigs = ", ".join(sorted({normalize_chrom(str(r.get("chrom") or "")) for r in written_records}))
+    if written_contigs:
+        contigs = ", ".join(sorted(set(written_contigs)))
         warnings.append(
-            f"{len(written_records)} row(s) on non-diploid contigs ({contigs}) were written with "
+            f"{len(written_contigs)} row(s) on non-diploid contigs ({contigs}) were written with "
             f"a single-allele genotype: exactly one is expressible there, so no zygosity decision "
             f"was pre-empted. They read as homoplasmic/hemizygous — a heteroplasmic level is a "
             f"different question and belongs in heteroplasmy.csv."

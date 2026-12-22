@@ -717,8 +717,8 @@ def literature_(
     # Printed for the same reason and in the same place: a cross-check that only ever speaks under
     # `--strict` is invisible in the mode almost every author runs, and the two identifiers naming
     # different articles is exactly the case the schema's PMC guard cannot see (RM50).
-    for conflict in result.pmcid_conflicts:
-        typer.secho(f"  pmcid conflict: {conflict}", fg=typer.colors.RED, err=True)
+    for pmcid_conflict in result.pmcid_conflicts:
+        typer.secho(f"  pmcid conflict: {pmcid_conflict}", fg=typer.colors.RED, err=True)
     # Off the tally, which knows which citations the module quotes *now*: the sidecar keeps a row for
     # a citation the author has since dropped, and its pinned `quotes_authored` would have gone on
     # naming publisher text this module no longer carries.

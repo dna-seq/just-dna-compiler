@@ -32,10 +32,10 @@ from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS
 from just_dna_compiler.compiler.tables import (
     _FACT_TABLES,
     _PROVENANCE_FILE,
-    _TABLE_KINDS,
     AUTHORED_NON_KIND_TABLES,
     AUTHORED_REFERENCES_PARQUET,
     SCORE_REFERENCES_CSV,
+    TABLE_KINDS,
     _list_cell,
     _scalar_cell,
     _write_table_csv,
@@ -63,7 +63,7 @@ def _module_name_from_parquets(parquet_dir: Path) -> str | None:
         "weights.parquet",
         "annotations.parquet",
         "studies.parquet",
-        *(parquet for _, parquet, _ in _TABLE_KINDS),
+        *(parquet for _, parquet, _ in TABLE_KINDS),
     ):
         path = parquet_dir / name
         if path.is_file():
@@ -717,11 +717,11 @@ def reverse_module(
 
     # 0.4 table kinds (RM1): each present parquet → its authored CSV.
     positional_frames: list[tuple[str, pl.DataFrame]] = []
-    for csv_name, parquet_name, model in _TABLE_KINDS:
+    for csv_name, parquet_name, kind_model in TABLE_KINDS:
         kind_path = parquet_dir / parquet_name
         if kind_path.is_file():
             kind_df = pl.read_parquet(kind_path)
-            _write_table_csv(kind_df, model, output_dir / csv_name)
+            _write_table_csv(kind_df, kind_model, output_dir / csv_name)
             if csv_name in _POSITIONAL_TABLE_CSVS:
                 positional_frames.append((csv_name, kind_df))
 
