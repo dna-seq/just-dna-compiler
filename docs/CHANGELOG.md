@@ -41,6 +41,19 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM629, halves 2–4: a damaged file still falls back under duckdb 2 (a patch, on `main`)
+
+Found by the correspondence seat's duckdb 2.0.1 lock trial. duckdb 2.0 raises the bare `duckdb.Error` for two damages
+that 1.x typed: a parquet footer length past the file ("Footer length error in file", was `InvalidInputException`)
+and a `.duckdb` whose block checksum no longer matches ("Corrupt database file:", was `IOException`). So the snapshot
+readers re-raised a damaged parquet instead of naming the file and the repair, and RM344's fallback from a damaged
+`ensembl_variations.duckdb` to the parquet snapshot crashed. `is_parquet_read_failure` now takes the footer message,
+the new `is_database_open_failure` takes either spelling of the checksum failure, and the two Hugging Face reads in
+`remote.py` go through the same predicate. A foreign schema is still a `BinderException` and still passes through.
+Two tests no longer depend on the major: no `COPY … TO ?` (1.x binds the destination first, 2.0 in textual order),
+and a `DESCRIBE` result is fetched before the connection is reused. `test_duckdb_read_failures.py` holds both majors'
+spellings, since the suite runs one duckdb at a time.
+
 ## 2026-12-21 — RM623: offline `lookup_variant` reads the bundle's local FASTA (a patch, on `main`)
 
 From S235 (just-dna-registry). Under `offline=True` the lookup never read `clients.ensembl.sequences`, so a dbSNP-history

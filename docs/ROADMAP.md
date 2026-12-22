@@ -4516,7 +4516,7 @@ instead of fragments.
 
 ## RM629 — the published enricher breaks on duckdb 2: every folded-key lookup is refused, and two damaged-file fallbacks crash
 
-**Severity** high · **Status** open — **a patch, proposed** (the correspondence seat's duckdb 2 lock trial, 2026-12-22; the lambda half is mechanical and built by that seat, the rest is the lead's) · **Owner** enricher (`key_compare`, `parquet_reads.is_parquet_read_failure`, `resolver` RM344's open handler) · *related* RM344, RM343, RM430, RM454, `@hash-the-probe`, `@client-exception-contract`
+**Severity** high · **Status** open — **a patch, decided, built** (the correspondence seat's duckdb 2 lock trial, 2026-12-22; the lambda half built by that seat, 5a4f4259, halves 2–4 by the lead, both on `main` for 0.12.3) · **Owner** enricher (`key_compare`, `parquet_reads.is_parquet_read_failure`, `resolver` RM344's open handler) · *related* RM344, RM343, RM430, RM454, `@hash-the-probe`, `@client-exception-contract`
 
 **What happens.** `just-dna-enricher` 0.12.1 declares `duckdb>=1.1.0` with no ceiling, so an install that is not
 locked, or a consumer's next `uv lock --upgrade` without a cap, takes duckdb 2.0.1 (on PyPI since 2026-11-20). On it:
@@ -4552,6 +4552,17 @@ Halves 2 and 3 widen what counts as a read failure: 2.0's untyped messages, keye
 passes through (`reading_snapshot`'s contract). Half 4 is the tests. Until 2 and 3 ship, an enricher that floors
 1.3.0 without a `<2` ceiling still crashes on a damaged file under 2.0; whether the next enricher patch carries a
 `duckdb<2` cap depends on whether it carries 2 and 3.
+
+**Built: halves 2–4 (2026-12-22, on `main`).** `is_parquet_read_failure` takes 2.0's untyped "Footer length error in
+file", and a new `is_database_open_failure` beside it takes either major's spelling of a bad block checksum
+(`IOException` on 1.x, the bare "Corrupt database file:" on 2.0.1, both measured); RM344's open in
+`resolver._select_reference` asks it and re-raises anything else. The two Hugging Face reads in `remote.py` caught
+`IOException`/`InvalidInputException` only, the same class of miss the entry did not list, and now go through
+`is_parquet_read_failure` too. A foreign schema is still a `BinderException` on both majors, so it still passes
+through. The two tests no longer depend on the major (no `COPY … TO ?`, a `DESCRIBE` fetched before reuse), and
+`test_duckdb_read_failures.py` holds both majors' spellings of each damage, since the suite runs one duckdb at a time.
+The whole enricher suite passes on 2.0.1 (6259 passed, 144 skipped, half 1 applied) and on 1.5.6. With both halves
+in, the next enricher patch needs no `duckdb<2` cap.
 
 # Not format scope
 
