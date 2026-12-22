@@ -108,9 +108,19 @@ Open, in order:
    passes it). No RM: a patch on `main`, warning text only. Same class, 1f525943: six published lanes' ENRICHER.md cells
    said "repo not created yet". Told the reporter (653760612) and lead/pm (653760667). Owed: tell module-creator
    the enricher release that carries it.
-0ap. **0.12.3 merged on main 192a2c51, 2026-12-22 07:55 UTC; the lead holds pushes to main until its CI is read**
-   (653797039; this seat replied held, 653797321). Local commits wait unpushed. Once on PyPI: Update lines and words
-   for S243, S244, S230?, S231, S233, S234, S235, S239?, S240?, S242 (check each RM against the tag), then the duckdb 2.x word (0ak).
+0ap. **0.12.3 is on PyPI (2026-12-22 ~08:45 UTC; tag v0.12.3), fan-out done**: Update lines on S230, S231, S233 to S235,
+   S239, S240, S242 to S244 (76c7b6f7); told module-creator (653808786; it took 0.12.3 on a branch, 026a157, and keeps
+   its duckdb `<2` cap for duckdb-1 readers of its shared cache), the registry (653808865; acked 1453ec0), just-dna-lite
+   (a 0.12.3 section appended to its uncommitted `docs/UPSTREAM_RELEASE_0_12_from_just-dna-compiler.md`),
+   longevity-loci through the secretary (653808991). duckdb 2.x said safe from enricher 0.12.3 (`duckdb>=1.3.0`, no
+   cap, read on PyPI). The duckdb-2 lock branch is merged (d69ff1b6): item 0ak's owed word is done. Still owed: S232
+   (RM620), S237 (RM624), S238 (RM625), S241 (RM628), S242 part 2, S227 (RM613), S228 (RM615), S229/RM616 minor half:
+   the releases that carry them (0.13 / 0.14).
+0aq. **S245, S246 answered 2026-12-22** (d2fc3ed9; filed 6d8dbd85): S245 → RM633 (a per-id `replayed`, minor
+   proposed; docs half on main 227b1d70, next enricher patch, CHANGELOG entry above v0.12.3's); S246 → RM634 (reword +
+   code `citation_not_open_access` together, minor proposed; reword kept off main because module-creator matches the
+   whole sentence). Told the reporter (653811488) and pm/lead (653811549). Owed: the releases that carry them; an
+   Update line on S245 when the next enricher patch ships the docs half.
 0al. **The pm sized (d7d2678c)**: RM626's fold a patch, its packed half 0.14 (`--packed FIELD`); RM627 a patch; RM628 0.14.
    module-creator told (653729005). Owed: the releases that carry them.
 0ag. **Before 0.13's preview**: just-dna-lite's correspondence is in another organisation; the registry's correspondence
