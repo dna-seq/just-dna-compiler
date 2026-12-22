@@ -3,11 +3,14 @@ members = ["schema", "compiler", "enricher"]
 
 [dependency-groups]
 dev = [
+    "grpc-stubs>=1.53.0.6",
     "mypy>=2.4.1",
     "pytest>=9.0.3",
     "pytest-cov>=7.1.0",
     "pytest-xdist>=3.8.0",
     "ruff>=0.8.0",
+    "types-openpyxl>=3.1.5.20261220",
+    "types-protobuf>=7.37.0.20261218",
     "types-pyyaml>=6.0.12.20261220",
 ]
 # Not in `default-groups`, so `uv sync` stays the lean install every contributor and the test matrix
