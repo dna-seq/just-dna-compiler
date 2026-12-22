@@ -36,7 +36,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM611's premise was wrong:** `append_partial_rows` never reports `differs` (RM562 refused it), so the supplement
     drafter computes `differs` itself over the cells it fills; its Built paragraph says so. Tell the pm in one line
     when it lands (it sized the item on that premise).
-  - **No Codex build running; two slots free.** Next: RM545 part 1 and RM624, then RM560-562's minor halves, RM544 last.
+  - **Codex building since 08:37 UTC:** RM545 part 1 (`.worktrees/rm545p1`) and RM624 (`.worktrees/rm624`), off origin/0.13
+    at 8c097f94; item files and logs in `/tmp/claude-1000/s/730522397495/scratchpad/` (`rm545-item.md`, `rm624-item.md`,
+    `rm545-out/`, `rm624-out/`). RM545 moves reference signatures by design: run the sweep when it lands. Next after
+    them: RM560-562's minor halves, RM630's minor half, RM544 last.
     Write each item file from its entry (models: `/tmp/claude-1000/s/995698001159/scratchpad/rm605-item.md`,
     `rm611-615-item.md`); put every file a parity or registry guard needs (as `check_paths.py`) in the allowlist up front.
 - **D25:** 0.13 runs the consumers' preview, so `INTEGRATION_0_13.md` is due when the last item of its row merges; fill
