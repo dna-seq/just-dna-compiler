@@ -2503,10 +2503,12 @@ decoded snapshot releases. The compiler keeps the old `_TABLE_KINDS` import for 
 The enricher checks each cache provisioner against its lane’s call signature and skips blank
 chromosomes when matching PubMind positions. The warnings-as-errors gate remains part of RM544.
 
-**Residuals** to file: check the two empty dictionaries separately in `test_group_requires_a_known_kind`,
-recheck the `draft_rows` import against the format floor at the cut, investigate executor shutdown in
-the async HTTPX network fence test, reconcile CPIC's live per-gene activity scores with the snapshot's
-single-gene score, and keep missing cells distinct from the literal text `None` in `placement.locus_key`.
+**Residuals** RM642, CPIC's live per-gene activity-score map against the snapshot's single-gene score;
+RM643, `placement.locus_key` turning a missing cell into the text `None`; RM644, the hand-written
+AlphaGenome Atlas protocols against protoc's generated stubs; RM645, the two empty dictionaries in
+`test_group_requires_a_known_kind` compared by one chained `==`; RM646, a wrong-shaped 200 reaching a client's
+caller as `TypeError`. Not items: the `draft_rows` import red against the format floor clears when the cut moves the
+floors, and the async HTTPX executor-shutdown warning did not reproduce.
 
 ## RM545 — the key spellings RM543's sweep left: a DOI's case and a CURIE's form in `content_signature`, and a draft's pmid key
 
