@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 09:07 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 09:12 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -49,11 +49,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     `rm630-item.md`, `rm561-item.md` beside them. On each end: read `codex-build.txt`, review the diff against the item,
     commit on its branch, push it, queue its acceptance.
   - **Codex next, one at a time** (base origin/0.13; no source overlap with the queued branches, checked 09:05):
-    RM560 repair 1, item file `rm560-item.md` (design decided by the lead: a new derived sidecar `draft_rows.csv` of
-    per-row projection digests written by the drafter for the rows it wrote, outside every signature, copy/edited/
-    unknown per row, `drafted_copies` on the verification record; a critic read it at 09:02, apply its findings to the
-    item file first), then RM562 repairs 2+3 (`rm562-item.md`: `repeated_in_batch` status; CIViC folds every evidence
-    item, diseases and DOIDs included). RM544 last.
+    RM560 repair 1, item file `/tmp/claude-1000/s/756898339528/scratchpad/rm560-item.md`, REVISED after the critic
+    (v1 kept beside it); its design is recorded in RM560's entry on 0.13 (196044e1), so the item file can be rebuilt
+    from the entry if /tmp is lost. Then RM562 repairs 2+3 (`rm562-item.md`: `repeated_in_batch` status; CIViC folds
+    every evidence item, diseases and DOIDs included). RM544 last.
 - **D25:** 0.13 runs the consumers' preview, so `INTEGRATION_0_13.md` is due when the last item of its row merges; fill
   each item's section as it lands (the planned list shrinks item by item).
 - **A FASTA-gated test wants the NCBI FASTA** (`/data/just-dna-cache/grch38_reference/GCF_000001405.40_GRCh38.p14_genomic.fna`):
