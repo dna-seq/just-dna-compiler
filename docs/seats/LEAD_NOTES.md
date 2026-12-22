@@ -27,7 +27,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     main through 0.12.3. Their worktrees unlocked.
   - **Acceptance queue:** RM593 (running since 08:29 UTC, 0.13 merged in at cfd17841) -> RM604 (7b0849a1, reviewed) ->
     RM601 (c1796d02, reviewed, on `build/rm593`) -> RM611+615 (ff4b5d9b, reviewed) -> RM605 (f3d13fa4, reviewed, on
-    `build/rm601`). Before each: merge origin/0.13 into the branch, keep-both the docs, delete any planned line in
+    `build/rm601`). Before each: merge origin/0.13 into the branch (`git -c merge.conflictStyle=diff3 merge`), keep-both the docs, delete any planned line in
     INTEGRATION_0_13 whose item is built, and a blank line before the next `- **` item; after landing, rerun the
     touched tests on the merged 0.13 (redirect to a file, test `$?`), then push.
   - **Residuals to file as RMs when each lands** (`.claude/file-item.py`): RM593's two, RM601's one, RM605's two
@@ -55,9 +55,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 
 ## Retro items
 
-- **`keep-both.py` revives a built item's planned line, `unattended`, mine:** merging 0.13 into a build branch
-  brings back the INTEGRATION_0_13 planned-surface lines the landed items deleted (RM613, RM616 each time, 2026-12-22).
-  Until fixed, after each such merge grep the planned list for items already built and delete them by hand.
+- **`keep-both.py` revived a built item's planned line: done 2026-12-22 (94535c1d).** land-build merges with diff3 and
+  keep-both drops a line the other side deleted. A hand merge of 0.13 into a build branch: `git -c
+  merge.conflictStyle=diff3 merge origin/0.13`, then keep-both; still grep the planned list once after it.
 
 - **From the retro of 2026-12-20 ([desk #911](https://github.com/fogbank-isles/desk/issues/911), findings only), `unattended`, mine:**
   Done 2026-12-21: (1) de760df9, (2) heading part cb8b41cb (open: Built paragraphs under their own item, and foreign hunks before a by-path commit in the shared checkout, where 0.12.1's sweep happened, not in land-build), (3) 2a31c9ee, (5) b9b3fce6.
