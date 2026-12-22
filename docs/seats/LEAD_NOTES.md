@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 05:47 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 05:56 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -13,24 +13,28 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   rm612, 0121-cut. `build/rm606-field-013` (pushed) carries RM606's public field for the 0.13 line.
 - **0.12.2 PUBLISHED 2026-12-22 ~04:55 UTC** (the lead, D3; the retry desk #912's default named passed the classifier):
   tag, GitHub release, docs marked (a2230ae6), files the tested ones by SHA-256, announced, pm and correspondence told,
-  desk #912 withdrawn moot. Step 11 (a green CI on main holding a2230ae6) still to read.
-- **0.12.3's last three items, state at 05:46 UTC** (cut 0.12.3 once all three are on main; RM626 lands first, then
+  desk #912 withdrawn moot. Step 11 done: CI run 50980099252 on 4e92944d (holds a2230ae6) green, read 05:56 UTC.
+- **0.12.3's last three items, state at 05:56 UTC** (cut 0.12.3 once all three are on main; RM626 lands first, then
   merge main into each of the others and accept on the merged tree; acceptance is one at a time):
-  - **RM626 patch half** (U+2212 fold): committed 95ab0967 on `build/rm626`; acceptance RUNNING
-    (`.worktrees/rm626/data/interim/accept.out`, `codex-build.sh accept-wait rm626`). Green -> land on main
-    (`land-build.sh .worktrees/rm626 <main clone> MSG`), push.
+  - **RM626 patch half** (U+2212 fold): committed 95ab0967 on `build/rm626`; acceptance RUNNING since ~05:42
+    (`.worktrees/rm626/data/interim/accept.out`, `codex-build.sh accept-wait .worktrees/rm626 540`). Green -> land on
+    main (`land-build.sh .worktrees/rm626 <main clone> MSG`), push.
   - **RM627** (`--column FIELD=` leaves a field unread): committed ea1734ec on `build/rm627`, the lead's fix moving the
-    unread list off the dataclass fields (a guard, red on the build's `init=False` field). Not accepted yet. Its
-    residual is filed: **RM632** (4e92944d). A stash `rm627-guard-red` (7af7fdf4) is mine, made by mistake and
-    re-applied; left for the person (seats never drop stashes).
-  - **RM630 patch half** (parts 1 and 3, AlphaGenome rsID-only rows placed from resolution.csv, label by rsID):
-    Codex building since ~05:25 UTC, worktree `.worktrees/rm630`, out `/tmp/claude-1000/s/751919239152/scratchpad/rm630-out`.
-    Part 2 (`unplaced`) is 0.13's, with an old-reader line. pm told (653774393).
+    unread list off the dataclass fields. Not accepted yet. Residual filed: **RM632** (4e92944d). Stash `rm627-guard-red`
+    (7af7fdf4) is mine, left for the person.
+  - **RM630 patch half** (parts 1 and 3): run 1 built part 3 only (`_label` names an rsID-only row by its rsID,
+    uncommitted in `.worktrees/rm630`) and stopped on part 1 because `test_passes_ask_about_module_rows.py`'s `_READERS`
+    was outside its files; its Built paragraph claimed an ALT rule it never built. **Continuation running since ~05:52**
+    with that file in scope and "Built/CHANGELOG describe only what the code does": item
+    `/tmp/claude-1000/s/671709639641/scratchpad/rm630-cont-item.md`, out `.../671709639641/scratchpad/rm630-cont-out`.
+    Review: part 1 reads resolution.csv via `resolve_sidecar` + overlay, nothing fetched, no new public name; part 2 not built.
 - **0.13 building** (the pm: 0.13 may start, RM544 typing last; 17 items in ROADMAP_0_13's row). `origin/0.13` holds
   main (939e7d04) plus **RM606's minor half, `GwasResult.unanswered`** (5a02c6b2, accepted green, pushed; its
   INTEGRATION_0_13 built section written). **RM616's minor half** (page counter, `GwasClient` protocol, the
   no-private-read guard) Codex building since ~05:45 UTC, worktree `.worktrees/rm616-013` off 0.13, out
-  `.../scratchpad/rm616-out`. Order after it: RM613, RM610, RM612 minor, then RM611+RM615 (after RM626/627 are in 0.13:
+  `/tmp/claude-1000/s/751919239152/scratchpad/rm616-out`; its item file beside it (`rm616-item.md`). **Briefed and waiting for a build slot (two Codex builds at a time):**
+  RM613 (candidate 4, `EnrichmentResult.own_verification_records`) and RM610 (`plan_only`, `planned`, `estimated_snvs`/`estimated_seconds`, `--plan`), item files
+  `/tmp/claude-1000/s/671709639641/scratchpad/rm613-item.md` and `rm610-item.md` (launch with `codex-build.sh prepare NAME origin/0.13`, `brief` with CLASS=minor RELEASE=0.13 BRANCH=0.13, `run`). Order after it: RM613, RM610, RM612 minor, then RM611+RM615 (after RM626/627 are in 0.13:
   same file), RM593 and RM605 one at a time (each adds a warning code), RM601, RM604, RM545 p1, RM624, RM560-562
   minor halves, RM544 last. Each lands with its INTEGRATION_0_13 built section (D25 preview when the row is done).
 - **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
