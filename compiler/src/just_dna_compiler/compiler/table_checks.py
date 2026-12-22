@@ -10,9 +10,10 @@ from typing import Any
 from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import MeasureBinRow, format_group_key, validate_bins
 from just_dna_format.findings import CodedWarning, restate
-from just_dna_format.keys import key_variant, row_key
+from just_dna_format.keys import key_text, key_variant, row_key
 from just_dna_format.layout import DERIVED_SUBDIR, VERIFICATION_JSON, sidecar_spellings
-from just_dna_format.pgx import is_hla_gene
+from just_dna_format.pgx import HaplotypeRow, is_hla_gene
+from just_dna_format.resolution import authored_coordinate_key
 from just_dna_format.spec import StudyRow, VariantRow, citation_key, cited_as
 from just_dna_format.spelling import gene_key
 from just_dna_format.vocab import EFFECT_MEASURE_NULLS, RECOMMENDED_PHENOTYPE_CLASSES
@@ -303,6 +304,52 @@ def _cross_validate_phase_ambiguity(haplotypes: list[Any], diplotypes: list[Any]
                 f"withhold rather than pick one; a phased consumer resolves it. {_examples(groups)}",
             )
         )
+    return warnings
+
+
+def _haplotype_reference_gaps(rows: list[HaplotypeRow], *, ref_gaps: dict[int, str]) -> list[str]:
+    """Count distinct definitions relying on an implied ref, once the fill has run (RM593).
+
+    S221 counts places, so a back-filled rsID and a coordinate-only row at the same position
+    list one site. Fall back to the rsID where the coordinate is incomplete. As in the phase
+    check, an unstated gene's definitions apply to each stated gene.
+    """
+    by_gene: dict[str | None, list[int]] = defaultdict(list)
+    for index, row in enumerate(rows):
+        by_gene[gene_key(row.gene) if row.gene is not None else None].append(index)
+
+    warnings: list[str] = []
+    for gene in sorted(g for g in by_gene if g is not None):
+        spelling = rows[by_gene[gene][0]].gene
+        names: set[str] = set()
+        listed: dict[str, set[str]] = defaultdict(set)
+        gaps: dict[str, dict[str, str]] = defaultdict(dict)
+        for index in by_gene[gene] + by_gene.get(None, []):
+            row = rows[index]
+            name = key_text(row.haplotype_name)
+            names.add(name)
+            rsid = key_variant(row.rsid) if row.rsid is not None else ""
+            placed = row.chrom is not None and row.start is not None
+            site = authored_coordinate_key(row.chrom, row.start, None) if placed else rsid
+            listed[site].add(name)
+            if index in ref_gaps:
+                label = f"{site} {rsid}" if placed and rsid else site
+                gaps[ref_gaps[index]].setdefault(site, label)
+
+        for reason, sites in sorted(gaps.items()):
+            details = [
+                f"{label} ({len(names) - len(listed[site])} of {len(names)})"
+                for site, label in sorted(sites.items())
+                if len(listed[site]) < len(names)
+            ]
+            if details:
+                warnings.append(
+                    CodedWarning(
+                        "haplotype_site_without_ref",
+                        f"haplotypes.csv: {spelling}: {len(details)} site(s) with null ref ({reason}) — "
+                        f"haplotypes that omit each site lack a reference base in the artifact: {_examples(details)}",
+                    )
+                )
     return warnings
 
 

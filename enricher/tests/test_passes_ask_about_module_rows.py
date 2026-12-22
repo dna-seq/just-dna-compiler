@@ -277,6 +277,7 @@ def test_what_is_left_out_is_what_the_validator_names_and_the_proxies(example: s
 #: Every file of the package that loads `resolution.csv`, and what it does with a row that is no locus of the
 #: module. A new reader has to say which it is.
 _READERS = {
+    "alphagenome_check.py": "looks a placement up by a module variant's key",
     "assertions.py": "asks about module_resolution_rows",
     "frequencies.py": "asks about module_resolution_rows; places model terms through every row",
     "opentargets.py": "asks about module_resolution_rows",

@@ -24,6 +24,7 @@ every new closed member of `just-dna-format` and nothing else.
 
 | Closed vocabulary and field binding | New member |
 | --- | --- |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM593) | `haplotype_site_without_ref` |
 
 ### New members of sets that only the enricher holds
 
@@ -46,6 +47,7 @@ Each item of the row, as it merged into the `0.13` branch.
   already warned with these rsIDs and counted them in the CLI; 0.13 puts them on the result, as
   `FrequencyResult.unanswered` does for frequencies. It also appears in `dataclasses.asdict(result)`, so a consumer that
   serialises the result whole gains one key.
+
 - **RM604 adds `studies.parquet.variant_loci`.** This optional list has the same struct as
   `proxy_loci`. It lets reverse restore a study lead's placements from the artifact when no variant
   table carries the key. Readers projecting the old columns can keep doing so. Reverse accepts
@@ -58,20 +60,56 @@ Each item of the row, as it merged into the `0.13` branch.
   RM604 with Polars 2.2.0 grew `studies.parquet` from 17,184 to 23,447 bytes. The existing cells
   compared equal, all other parquets were byte-identical, and `content_signature` stayed the same.
 
+- **RM593** adds `haplotype_site_without_ref` to `warnings_summary`. Upgrade `just-dna-format` before
+  reading a manifest that carries it. After positional fill, `validate` and `compile` warn once per
+  gene and reason when an omitted site has no reference base in the artifact. The line gives the
+  site total and the count of haplotypes omitting each example. Strict mode still compiles.
+  `PositionalFill.ref_gaps` records the reason by input row. The joinability phrase stays unchanged.
+
+- **RM610 (S224)** adds `plan_only=False` to `enrich_expression`. A consumer that matched the no-candidates
+  warning in a dry run can drop its empty client and call `enrich_expression(..., plan_only=True)` with an
+  available Atlas client. Check `result.planned` to see whether the plan reached the query, even offline.
+  A successful plan stops before connecting or writing, with `skipped=False` and `candidates=0`. A refusal
+  still skips or raises. `ExpressionResult` gains three defaulted fields, also keys in
+  `dataclasses.asdict(result)` — `planned` (default false), `estimated_snvs` and `estimated_seconds` (both
+  `None` until a plan or query resolves the interval). The CLI equivalent is `alphagenome expression --plan`.
+  `--dry-run` alone still queries.
+
+- **RM616's minor half (S229).** `enrich_gwas(client=...)` now accepts `just_dna_enricher.gwas.GwasClient`.
+  A stand-in such as just-module-creator's must provide `release`, `association_pages`, `follow`,
+  `study_ancestries_url`, `size_refusals` and `close`. To count retries and incomplete answers too,
+  expose a cumulative count of association-page attempts like `GwasCatalogClient.page_requests`.
+  Without that optional counter the pass still counts returned pages and size refusals. Both paths
+  add uncached study follows to `GwasResult.requests_made`.
+  With the answer store enabled, `enrich_ld_pairs` uses the public `LdClient.endpoint` and
+  `LdClient.release()` to share the release observed by `pairwise`. The labels on stored and
+  live answers are unchanged.
+  `AtlasClient.iter_interval` takes the same arguments as `score_interval` and yields one tuple
+  of scores per page. `score_interval` still returns all scores in order. An injected expression
+  client can offer `iter_interval` so `enrich_expression` stops fetching as soon as a page takes
+  the table over the row cap. Clients with only `score_interval` need no change.
+
+- **RM613 (S227)** adds `EnrichmentResult.own_verification_records: list[VerificationRecord]`.
+  It also appears in `dataclasses.asdict(result)`. A host such as just-dna-registry compares each whole
+  record in the written `verification.json` with this list. An equal record is the host's own. Every
+  other record came from the upload, including an earlier answer where the list shows the host's skip.
+  The field defaults to an empty list. Direct callers of `record_verification` can supply an empty list
+  as `own_records=` and still receive the merged document as the return value. The merge and the
+  published format are unchanged.
+
+- **RM612's minor half (S226)**. Hosts can call `just_dna_enricher.caches.verify_lanes(names, repair=False)`
+  directly. This is the call behind `cache verify`, including its nearest `.env` lookup. Each
+  `LaneVerification` gives the registered `lane`, the directory `looked_in` and the tuple of file verdicts
+  in `files`. An absent lane keeps its path and has an empty tuple. A failed lookup that yielded no path
+  gives `None` and a `cannot_say` row. Unknown names raise `ValueError` before any repair.
+
 ### Planned surfaces a consumer calls
 
 These come from the row's own sizing and are plans, not built behaviour. Each entry is replaced by its built
 section when its item merges.
 
-- **RM616's minor half** (S229): every injected `client` gets a typed protocol, and a guard checks that no pass reads
-  a private name off one. A stand-in client, such as just-module-creator's, must meet the protocol. The GWAS client
-  also gets a public page counter.
-- **RM613** (S227): `EnrichmentResult` returns the verification records the run itself wrote, so that a host such as
-  just-dna-registry can tell them from an upload's records.
-- **RM610** (S224): a `plan_only` path for `enrich_expression`.
 - **RM611** (S225) and **RM615** (S228): the supplement drafter reports what it matched, refused and found differing.
   Each supplement group's kind (`drafted`, `stub`, `refused`, `dropped`, `note`) is recorded where the group is
   written, and the counts are derived from it.
-- **RM612's minor half** (S226): a public `verify_lanes`, which the command itself calls.
 - **RM545 part 1**: CURIE and DOI cells are hashed in their key form. This is a declared correction, and some
   reference signatures move.

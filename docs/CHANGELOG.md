@@ -49,6 +49,53 @@ lose the `resolution.csv` row that joined them. The study now carries that place
 same study evidence on weights. The new column changes `artifact.digest` on every module with
 studies, even when all its values are null.
 
+## 2026-12-22 — RM593: the compiler names haplotype sites missing an implied reference base (a minor, for 0.13)
+
+A haplotype carries the reference at each site of its gene it omits. When the positional fill leaves
+`ref` empty there, `validate` and `compile` now warn once per gene and reason, even under `strict`.
+Each example gives the site and how many haplotypes need the missing base. That includes a site
+with both coordinates when several loci can host its allele. The new `haplotype_site_without_ref`
+code needs a 0.13 format reader. The fill and the parquet rows stay the same.
+
+## 2026-12-22 — RM610: plan an expression query without contacting the Atlas (a minor, for 0.13)
+
+`enrich_expression(..., plan_only=True)` checks the inputs for a writing run and resolves the interval
+even offline. It stops before connecting and writes nothing. A successful plan sets `result.planned`,
+so a caller can distinguish it from a query that found nothing without matching warning text.
+Plans and queries both return `estimated_snvs` and `estimated_seconds` once the interval is known.
+`alphagenome expression --plan` shows the interval, score threshold, row cap and cost. `--dry-run` alone
+still queries without writing.
+
+## 2026-12-22 — RM612: `verify_lanes` returns the directory `cache verify` checked (a minor, for 0.13)
+
+Hosts can call `just_dna_enricher.caches.verify_lanes(names)` to get each lane's directory and file
+verdicts in one call. The command uses that same call, including its `.env` lookup and optional repair.
+An absent lane still names the directory checked. The command's output and exit codes stay the same.
+
+## 2026-12-22 — RM616: injected clients can report GWAS attempts and stream Atlas pages (a minor, for 0.13)
+
+`enrich_gwas` now spells out the six members a stand-in needs in the `GwasClient` protocol.
+`GwasCatalogClient.page_requests` counts association-page attempts, including retries. A stand-in
+that supplies the same read-only counter gets the same accounting, even when a page times out.
+Without it, `requests_made` still counts returned pages and size refusals as in 0.12.2. Both paths
+add the study links the pass had to follow.
+
+With the answer store enabled, `enrich_ld_pairs` and `LdClient.pairwise` share the release read
+through the client's public `endpoint` and `release()`. The pass no longer calls a private client
+method to label a pair.
+
+`AtlasClient.iter_interval` yields one page of scores at a time. `score_interval` collects those
+pages in order as before. `enrich_expression` uses the public iterator when available, so it can
+stop at the page that takes it over the row cap. A stand-in with only `score_interval` still works.
+
+## 2026-12-22 — RM613: a host can tell its own checks from an upload's answers (a minor, for 0.13)
+
+From S227 (just-dna-registry). When a host skips a check, `verification.json` can still carry the publisher's
+answer under the host's block-level `producer`. `EnrichmentResult.own_verification_records` holds what the run
+would have written on its own, including that skip. The host can now compare whole records after one run.
+Every record in the written document absent from the list came from the upload. The merge still preserves
+an author's earlier answers under RM72, and the document and compiled manifest keep their existing shape.
+
 ## 2026-12-22 — RM606's minor half: `GwasResult.unanswered` names the rsIDs whose pages timed out (a minor, for 0.13)
 
 0.12.1 kept the GWAS pass alive through a slow Catalog page and named the rsIDs it could not answer in a warning and
@@ -59,7 +106,54 @@ Catalog's empty answer. The CLI reads the field; its line is unchanged. The fiel
 `GwasResult` keeps working; `dataclasses.asdict` gains the key. The test that once asserted the field's absence now
 asserts its presence, and failed on the patch's code before the change.
 
-## 2026-12-22 — RM631: a multi-allelic rsID no longer sinks gnomAD's rsID batch (a patch, on `main`)
+## 2026-12-22 — `v0.12.3`: format, compiler, enricher 0.12.3 (a patch, on `main`)
+
+**Cut on 2026-12-22** on `cut/0.12.3` off `main`, merged at `192a2c51`, **published** to PyPI on 2026-12-22 (the lead,
+under D3) and tagged `v0.12.3` there. Twelve
+items since 0.12.2: duckdb 2 supported (RM629), gnomAD's multi-allelic rsID answered (RM631), the AlphaGenome check
+reaching rsID-only rows (RM630), three supplement-drafter fixes (RM622, RM626, RM627), RM617 to RM619, RM621, RM623
+and S244. Format moves only because the release record it carries gained this release's entry.
+
+- **Versions and floors (one number per cut):** format 0.12.3, compiler 0.12.3, enricher 0.12.3; floors compiler `just-dna-format>=0.12.3`, enricher `just-dna-format>=0.12.3`, enricher `just-dna-compiler>=0.12.3`, enricher `just-dna-compiler[compat]>=0.12.3`. One third-party floor moved: the enricher's `duckdb>=1.3.0` (from 1.1.0, RM629). PyPI's latest at the cut is format 0.12.1, compiler 0.12.1, enricher 0.12.2.
+- **Old-reader breaks:** none. No closed vocabulary gained a member. New public names: the enricher's
+  `parquet_reads.is_database_open_failure` (RM629); `scaffold.COMPANION_KINDS` gains two keys (RM619).
+- **The release record** (`RELEASE_RECORDS["0.12.3"]`): a measured zero. 24 reference modules compiled under 0.12.1
+  (no compiler 0.12.2 exists) and 0.12.3 from one spec root moved on no axis; RM621's narrowed warning fires the same
+  findings over the corpus, and RM619 changes only what `scaffold` writes.
+- **The derivation record** (`DERIVATION_RECORDS["0.12.3"]`): one corrected derivation, `resolution.csv` (RM631): a
+  gnomAD rsID batch carrying a multi-allelic rsID answers where 0.12.2 lost the whole link. `needs_rederive("0.12.2",
+  "0.12.3", table)` is `False` for every other table.
+- **Known issues:** none new; INTEGRATION_0_12 § 4 stands, with RM617 marked fixed.
+- **Residuals:** RM632 (from RM627); RM626's minor half (`--packed FIELD`) stays open for 0.14; the correspondence
+  seat's duckdb 2.0.1 lock merges after this publish, so CI keeps exercising 1.5.6 until then.
+- **Gates at the cut:** the full suite on 82e0083f (11261 passed, 156 skipped, 1 xfailed; two red: the unfilled gates
+  line, read by two tests, fixed in the next commit and their tests rerun green); ruff, the key type gate and the
+  strict docs build green; the release sweep's gate covers the measurement; the 30 cache-lane gates and CI (`ci.yml`)
+  green at `192a2c51`; the six published files are the tested ones by SHA-256.
+
+## 2026-12-22 — RM630: the AlphaGenome check looks up rsID-only variants (a patch, for 0.12.3)
+
+From S242 (just-module-creator). `alphagenome check` used to skip every rsID-only row and count
+them all as one variant. It now reads their placements from the module's `resolution.csv`, applies
+`overrides.csv` and checks the ALTs named by each genotype. Two genotypes of one rsID still count
+once. Rerun the check to refresh the verification record. A row nothing places still appears under
+`absent_from_snapshot`.
+
+## 2026-12-22 — RM627: draft a supplement by rsID without reading coordinates from another build (a patch, for 0.12.3)
+
+From S240 (just-module-creator). `just-dna-enricher draft-model-terms` now accepts `--column chrom= --column start=`
+to leave the paper’s coordinates unread without editing the sheet. An empty or blank header skips even a
+matching alias such as `Position`. The report names the skipped fields alongside the dropped columns.
+`effect_allele` and `coefficient` still need headers.
+
+## 2026-12-22 — RM626: the supplement drafter reads a typeset minus sign (a patch, for 0.12.3)
+
+`draft-model-terms` now drafts `−0.12` as `-0.12`. It reads U+2212 as a minus sign
+in frequencies and positions too, with the same bounds as before. A leading en dash and a coefficient
+printed with its interval in the same cell still give `invalid coefficient`. The rules for authored
+`model_terms.csv` are unchanged.
+
+## 2026-12-22 — RM631: a multi-allelic rsID no longer sinks gnomAD's rsID batch (a patch, for 0.12.3)
 
 From S243 (just-module-creator). gnomAD's API now sends "Multiple variants found" for a multi-allelic rsID (`rs334`)
 with no `path`, and out of alias order, so `resolve_rsids` raised before its `variant_search` reroute and the whole
@@ -75,7 +169,7 @@ repositories on Hugging Face are all public and ungated, and each carries a `rel
 table's publish column still said each repository was "not created yet". The cells now name the repository and its
 licence only; `docs/UPSTREAM_DATA_SOURCES.md` keeps which release each one publishes.
 
-## 2026-12-22 — S244: the missing-AVI-snapshot warning names the pull (a patch, on `main`)
+## 2026-12-22 — S244: the missing-AVI-snapshot warning names the pull (a patch, for 0.12.3)
 
 `check_variant_impact`'s `no_reference` warning said the AVI snapshot "is never fetched" and named only
 `alphagenome build --input`, a route open only to an eligible holder of the 88.5 GB source. The lane has been
@@ -86,7 +180,7 @@ which no signature covers, so a re-run rewords the record and moves no digest. A
 and holds the warning to that lane's pull. The absent-snapshot test lost a `tabix` mark it never needed, so it now
 runs where `tabix` is missing. ENRICHER.md's cache table said the lane's repo was "not created yet".
 
-## 2026-12-22 — RM629, halves 2–4: a damaged file still falls back under duckdb 2 (a patch, on `main`)
+## 2026-12-22 — RM629, halves 2–4: a damaged file still falls back under duckdb 2 (a patch, for 0.12.3)
 
 Found by the correspondence seat's duckdb 2.0.1 lock trial. duckdb 2.0 raises the bare `duckdb.Error` for two damages
 that 1.x typed: a parquet footer length past the file ("Footer length error in file", was `InvalidInputException`)
@@ -99,7 +193,7 @@ Two tests no longer depend on the major: no `COPY … TO ?` (1.x binds the desti
 and a `DESCRIBE` result is fetched before the connection is reused. `test_duckdb_read_failures.py` holds both majors'
 spellings, since the suite runs one duckdb at a time.
 
-## 2026-12-22 — RM629, its first half: the enricher's key compares read on duckdb 2 (a patch, on `main`)
+## 2026-12-22 — RM629, its first half: the enricher's key compares read on duckdb 2 (a patch, for 0.12.3)
 
 `just-dna-enricher` 0.12.1 declares `duckdb>=1.1.0` with no ceiling, so an install that is not locked takes duckdb
 2.0.1, which refuses the arrow lambda (`x -> ...`) that `key_compare` builds for a folded or multi-member key: every
@@ -108,14 +202,14 @@ duckdb reads from 1.3.0 on, so the enricher's floor rises to `duckdb>=1.3.0` (ev
 test refuses the arrow spelling in the enricher's SQL. Two damaged-file fallbacks still crash on duckdb 2 (RM629's
 second half, open): until it ships, a duckdb 2 install is not supported.
 
-## 2026-12-21 — RM623: offline `lookup_variant` reads the bundle's local FASTA (a patch, on `main`)
+## 2026-12-21 — RM623: offline `lookup_variant` reads the bundle's local FASTA (a patch, for 0.12.3)
 
 From S235 (just-dna-registry). Under `offline=True` the lookup never read `clients.ensembl.sequences`, so a dbSNP-history
 indel a local FASTA could anchor read "needs a reference anchor". The bundle's source now passes through
 `sequences.held_by_one_run`, as the assertions and PGx passes do: a local FASTA serves offline, any other source is set
 aside offline. Online is unchanged.
 
-## 2026-12-21 — RM621: a genotype named as a comparison group no longer reads as copied text (a patch, on `main`)
+## 2026-12-21 — RM621: a genotype named as a comparison group no longer reads as copied text (a patch, for 0.12.3)
 
 From S234 (just-module-creator, for a module repository). `conclusion_names_other_genotype` fired on 24 of 24 rows
 whose conclusion names the baseline the row's figure is measured against (*"Here you are compared with people who
@@ -129,7 +223,7 @@ The RM519 bullet and consumer step 3 said `authority=dbsnp` marks a live dbSNP p
 placement of a withdrawn id carries it too (`source=cache`, release named, offline as well); `source` tells the two
 apart. The code is unchanged.
 
-## 2026-12-21 — RM622: `draft-model-terms` refuses a workbook by name instead of failing in the decoder (a patch, on `main`)
+## 2026-12-21 — RM622: `draft-model-terms` refuses a workbook by name instead of failing in the decoder (a patch, for 0.12.3)
 
 From S233 (just-module-creator). An `.xlsx` supplement failed with "'utf-8' codec can't decode byte 0xa6". The drafter
 now reads the file's first bytes (decompressed for `.gz`) before decoding, and refuses a ZIP container (`.xlsx`,
@@ -137,7 +231,7 @@ now reads the file's first bytes (decompressed for `.gz`) before decoding, and r
 optionally gzipped. The bytes decide, never the suffix. The docstring, the CLI help and ENRICHER.md say the same.
 
 
-## 2026-12-21 — RM619: a scaffolded model brings its `meta.csv`, as an outcome row (a patch, on `main`)
+## 2026-12-21 — RM619: a scaffolded model brings its `meta.csv`, as an outcome row (a patch, for 0.12.3)
 
 From S231 (just-module-creator). `scaffold.companions_for(["model_terms.csv"])` and `(["score_references.csv"])`
 returned `[]`, though the compiler refuses a local model with no outcome row in `meta.csv`, and the `meta.csv` stub

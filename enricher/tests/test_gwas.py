@@ -24,11 +24,12 @@ from collections.abc import Callable
 from dataclasses import fields
 from functools import partial
 from pathlib import Path
-from typing import cast
+from typing import get_protocol_members, get_type_hints
 
 import httpx
 import pytest
 from just_dna_compiler.compiler import load_csv_rows
+from just_dna_enricher import gwas
 from just_dna_enricher.cli import app
 from just_dna_enricher.gwas import (
     _PAGE_SIZE,
@@ -906,7 +907,7 @@ def test_rm616_stand_in_counts_the_same_requests_without_retries(tmp_path: Path,
     # Reuse the client so any refusals on the first run must be subtracted on the second.
     other = enrich_gwas(
         spec,
-        client=cast(GwasCatalogClient, _StandIn(client)),
+        client=_StandIn(client),
         dataset="d",
         study_facts=not refuse_size,
         write=False,
@@ -999,12 +1000,52 @@ def _slow_catalog(
     return client, calls
 
 
+def test_rm616_client_protocol_accepts_the_original_stand_in() -> None:
+    assert get_type_hints(enrich_gwas)["client"] == gwas.GwasClient | None
+    assert get_protocol_members(gwas.GwasClient) == {
+        "release",
+        "association_pages",
+        "follow",
+        "study_ancestries_url",
+        "size_refusals",
+        "close",
+    }
+
+
+def test_rm616_public_counter_tracks_only_page_attempts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, calls = _slow_catalog(monkeypatch, slow={"rs4149056"}, once=True)
+    result = enrich_gwas(_spec(tmp_path), client=client, study_facts=False)
+    assert len(calls) > len({request.url for request in calls})
+    assert client.page_requests == result.requests_made == len(calls)
+    with pytest.raises(AttributeError):
+        object.__setattr__(client, "page_requests", 0)
+
+
+def test_rm616_counted_stand_in_reports_retries_for_this_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, calls = _slow_catalog(monkeypatch, slow={"rs4149056"}, once=True)
+
+    class Counted(_StandIn):
+        @property
+        def page_requests(self) -> int:
+            return len(calls)
+
+    stand_in = Counted(client)
+    stand_in.association_pages("rs111033563")
+    before = len(calls)
+    result = enrich_gwas(_spec(tmp_path), client=stand_in, study_facts=False)
+    assert result.requests_made == len(calls) - before
+
+
 def test_rm616_stand_in_counts_only_returned_pages_after_a_timeout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client, calls = _slow_catalog(monkeypatch, slow={"rs4149056"})
     spec = _spec(tmp_path, variants=_VARIANTS + "rs111033563,,,,,C/C,risk,HFE,HFE\n")
-    result = enrich_gwas(spec, client=cast(GwasCatalogClient, _StandIn(client)), study_facts=False)
+    result = enrich_gwas(spec, client=_StandIn(client), study_facts=False)
     assert result.unanswered == ["rs4149056"]
     assert result.missing == ["rs111033563"]
     assert result.requests_made == sum(call.url.params["rs_id"] in result.missing for call in calls)
