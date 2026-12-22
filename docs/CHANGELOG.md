@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — S245: `RsidStatus.live_asked` says that `True` includes a stored answer (docs only, for the next enricher patch)
+
+From S245 (just-module-creator). `RsidStatus.live_asked` is `True` for an rsID the answer store replayed, as for one
+`esummary` fetched: with a store on, the batch asks `einfo` for dbSNP's build once per run and replays only an answer
+stored under it. The field's comment, `check_rsids`' docstring and ENRICHER.md named two cases and not this one; they
+now say so and point at the run's answer-store usage for whether a request went out. The value does not change. A
+per-id field saying which is RM633, a minor proposed.
+
 ## 2026-12-22 — `v0.12.3`: format, compiler, enricher 0.12.3 (a patch, on `main`)
 
 **Cut on 2026-12-22** on `cut/0.12.3` off `main`, merged at `192a2c51`, **published** to PyPI on 2026-12-22 (the lead,
