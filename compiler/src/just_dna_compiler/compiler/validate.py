@@ -2,7 +2,6 @@
 
 from collections.abc import Iterable
 from pathlib import Path
-from typing import Any
 
 from just_dna_format.assertions import ClinicalAssertionRow
 from just_dna_format.base import DEFAULT_GENOME_BUILD, Companion, half_stated
@@ -18,6 +17,7 @@ from just_dna_format.keys import KeyVariant, key_variant
 from just_dna_format.literature import LiteratureRow
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
 from just_dna_format.manifest import PanelProvenance
+from just_dna_format.meta import MetaRow
 from just_dna_format.overrides import (
     LOSSY_OVERLAY_TABLES,
     OVERRIDABLE_TABLES,
@@ -26,11 +26,14 @@ from just_dna_format.overrides import (
     apply_overrides,
     update_targets,
 )
-from just_dna_format.pgs import CatalogScoreTermRow
+from just_dna_format.pgs import CatalogScoreTermRow, PgsRow
+from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, HaplotypeRow
 from just_dna_format.resolution import ResolutionRow
+from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import RESERVED_FLAGS, StudyRow, VariantRow
 from just_dna_format.spelling import distinct_spellings, gene_key
+from pydantic import BaseModel
 
 from just_dna_compiler.compiler.allele_checks import (
     _apply_symbolic_drops,
@@ -122,7 +125,10 @@ from just_dna_compiler.compiler.tables import (
     MODEL_ORGANISMS_CSV,
     OVERRIDES_CSV,
     SCORE_REFERENCES_CSV,
+    _fact_rows,
     _locate_sidecar,
+    _model_rows,
+    _Tables,
 )
 from just_dna_compiler.compiler.variant_checks import (
     _check_build_coordinates,
@@ -137,7 +143,7 @@ from just_dna_compiler.compiler.vcf_checks import (
     _check_qual_floor_on_reference_evidence,
     _check_vcf_pointers,
 )
-from just_dna_compiler.models import ValidationResult
+from just_dna_compiler.models import ValidationResult, _Stat
 from just_dna_compiler.resolution import _other_ambiguous_warnings, names_locus, withdrawn_key_refusals
 
 
@@ -159,7 +165,8 @@ def load_overlay(spec_dir: Path) -> tuple[list[OverrideRow], list[str], list[str
     The body is `load_authored_table`'s, the one every authored table outside the table kinds shares
     (RM357); the overlay's own part is its registry entry's `row_checks`, `overlay_coherence_errors`.
     """
-    return load_authored_table(spec_dir, OVERRIDES_CSV)
+    rows, errors, warnings = load_authored_table(spec_dir, OVERRIDES_CSV)
+    return _model_rows(rows, OverrideRow), errors, warnings
 
 
 def _overlay_targets_missing(overrides: list[OverrideRow], applied: set[str]) -> list[str]:
@@ -202,7 +209,7 @@ def _panel_provenance_warnings(panel: PanelProvenance, variants: list[VariantRow
             unmatched.setdefault(gene_key(gene), gene)
     outside = [gene for key, gene in unmatched.items() if key not in requested]
     matched = [gene for gene in unmatched.values() if rows.names_gene(gene)]
-    warnings = []
+    warnings: list[str] = []
     if outside:
         warnings.append(
             CodedWarning(
@@ -447,7 +454,7 @@ def _validate_spec(
 
     # Validate each present 0.4 table kind against its model.
     kind_row_counts: dict[str, int] = {}
-    loaded_kinds: dict[str, list[Any]] = {}
+    loaded_kinds: dict[str, list[BaseModel]] = {}
     for csv_name, _parquet, model in _TABLE_KINDS:
         kind_path = spec_dir / csv_name
         if not kind_path.exists():
@@ -476,9 +483,9 @@ def _validate_spec(
     if "haplotypes.csv" not in not_fully_read:
         all_warnings.extend(
             _cross_validate_haplotype_definitions(
-                loaded_kinds.get("haplotypes.csv", []),
-                loaded_kinds.get("allele_function.csv", []),
-                loaded_kinds.get("diplotypes.csv", []),
+                _model_rows(loaded_kinds.get("haplotypes.csv", []), HaplotypeRow),
+                _model_rows(loaded_kinds.get("allele_function.csv", []), AlleleFunctionRow),
+                _model_rows(loaded_kinds.get("diplotypes.csv", []), DiplotypeRow),
             )
         )
 
@@ -493,9 +500,9 @@ def _validate_spec(
     literature_rows: list[LiteratureRow] = []
     source_rows: list[SourceRow] = []
     #: Every sidecar's post-overlay rows, by model, for `sources_in_use` after the loop.
-    fact_rows: dict[type, list[Any]] = {}
+    fact_rows: dict[type[BaseModel], list[BaseModel]] = {}
     # The two gene-keyed orphan checks' rows, held until the module's subjects are known below (RM362).
-    gene_keyed_rows: list[tuple[str, list[Any]]] = []
+    gene_keyed_rows: list[tuple[str, list[BaseModel]]] = []
 
     # The injected tables: `resolution.csv` and the four 0.5 fact sidecars. They are not
     # `_TABLE_KINDS` — they are machine-produced and fact-hashed rather than authored DSL — but they
@@ -518,7 +525,8 @@ def _validate_spec(
     # table's findings are reported where its own checks run, the overlay's here and the meta-table's and
     # model-organism table's further down, once `studies` is in hand.
     non_kind = {table.csv: load_authored_table(spec_dir, table.csv) for table in AUTHORED_NON_KIND_TABLES}
-    overrides, overlay_errors, overlay_warnings = non_kind[OVERRIDES_CSV]
+    loaded_overrides, overlay_errors, overlay_warnings = non_kind[OVERRIDES_CSV]
+    overrides = _model_rows(loaded_overrides, OverrideRow)
     all_errors.extend(overlay_errors)
     all_warnings.extend(overlay_warnings)
     overlaid: set[str] = set()
@@ -603,7 +611,9 @@ def _validate_spec(
                 # pre-flight followed by a warning the author did not see coming is the shape
                 # `validate` exists to prevent. The compile dedupes on message text, so a module
                 # running both sees it once (`@no-rerun-with-counts`).
-                all_warnings.extend(_check_gene_validity_currency(injected_rows))
+                all_warnings.extend(
+                    _check_gene_validity_currency(_model_rows(injected_rows, GeneValidityRow))
+                )
             if model is GeneMetricsRow:
                 # `@parity-by-check` again, and this is RM93's literal sibling (RM211).
                 # `_check_frequency_arithmetic` was moved into this pre-flight for exactly this
@@ -619,7 +629,9 @@ def _validate_spec(
                 # the exemption that kept them compile-only. Held rather than
                 # run here: the module's genes are every gene-bearing table's (RM362), and those are
                 # asked once, below, beside the study check that reads the same subjects.
-                all_warnings.extend(_check_gene_metrics_arithmetic(injected_rows))
+                all_warnings.extend(
+                    _check_gene_metrics_arithmetic(_model_rows(injected_rows, GeneMetricsRow))
+                )
                 gene_keyed_rows.append(("gene_metrics.csv", injected_rows))
             if model is GeneValidityRow:
                 # Same rule, same key. The currency finding above already runs here; the orphan one
@@ -632,7 +644,9 @@ def _validate_spec(
                 # cite, which is only complete once every sidecar in this loop has been read, so
                 # asking it here would answer over a partial set and warn about orphans that are not.
                 all_warnings.extend(
-                    _check_declared_license_agrees(injected_rows, config.license if config else None)
+                    _check_declared_license_agrees(
+                        _model_rows(injected_rows, SourceRow), config.license if config else None
+                    )
                 )
         if model is FrequencyRow and not injected_errors:
             # Validate-by-redundancy over the table's own numbers, here for the same parity reason as
@@ -643,7 +657,9 @@ def _validate_spec(
             # module a plain `compile` refused. It reads the injected rows and nothing else — no
             # `output_dir`, no resolution — which is the standing test for what belongs in the
             # pre-flight. `@parity-by-check`, `@validate-refuses-all`.
-            frequency_errors, frequency_warnings = _check_frequency_arithmetic(injected_rows)
+            frequency_errors, frequency_warnings = _check_frequency_arithmetic(
+                _model_rows(injected_rows, FrequencyRow)
+            )
             all_errors.extend(frequency_errors)
             all_warnings.extend(frequency_warnings)
         if model is ClinSigConcordanceRow and not injected_errors:
@@ -652,34 +668,42 @@ def _validate_spec(
             # there is nothing about it that needs an `output_dir`. It is also the finding an author
             # most wants *before* a compile — the answer to it is an `overrides.csv` row, and writing
             # one is cheap while the module is still open.
-            all_warnings.extend(_concordance_warnings(injected_rows))
+            all_warnings.extend(_concordance_warnings(_model_rows(injected_rows, ClinSigConcordanceRow)))
         # Only where `variants.csv` loaded whole: a rejected row's subject is still the module's (RM564).
         if (
             model in (ClinSigConcordanceRow, ClinSigAuthorityCallRow)
             and not injected_errors
             and "variants.csv" not in not_fully_read
         ):
-            all_warnings.extend(_cross_check_clin_sig_concordance(injected_rows, variants, table=csv_name))
+            all_warnings.extend(
+                _cross_check_clin_sig_concordance(
+                    _model_rows(injected_rows, ClinSigConcordanceRow)
+                    if model is ClinSigConcordanceRow
+                    else _model_rows(injected_rows, ClinSigAuthorityCallRow),
+                    variants,
+                    table=csv_name,
+                )
+            )
         if model is LiteratureRow and not injected_errors:
             # Stashed rather than checked here: the citation sites (`studies.csv`, and since 0.6 the
             # binning tables' `pmid`) are loaded further down, so the cross-check runs once both are
             # in hand. Parity by CHECK, not by table — this is pure computation over injected and
             # authored bytes with no `output_dir`, so it belongs to the pre-flight, and it was
             # compile-only for the same reason `_check_allele_membership` was: nobody asked.
-            literature_rows = injected_rows
+            literature_rows = _model_rows(injected_rows, LiteratureRow)
         if not injected_errors:
             fact_rows[model] = injected_rows
         if model is SourceRow and not injected_errors:
             # Stashed for the `panel:` deprecation below, which cannot fire until it knows whether
             # the replacement field is actually filled (S69) — the same reason `literature_rows` is
             # held rather than checked in place.
-            source_rows = injected_rows
+            source_rows = _model_rows(injected_rows, SourceRow)
             # The licence gate, run here for the same reason. It refuses in **both** modes and is pure
             # computation over injected bytes (the compiler holds no source→licence map, P2), so there
             # is nothing about it that needs an output directory — it was simply only wired into
             # `compile_module`. It is also the refusal most expensive to discover late: a module drafted
             # entirely from a no-sale source compiles right up to the gate.
-            all_errors.extend(_check_license_gate(injected_rows))
+            all_errors.extend(_check_license_gate(source_rows))
 
     # After the loop, because it needs to know which covered tables were actually present.
     all_warnings.extend(_overlay_targets_missing(overrides, overlaid))
@@ -799,7 +823,7 @@ def _validate_spec(
         # The SNP resolver checks the variants. Ask both independent questions for the remaining
         # subjects before the positional fill, including a study's proxy under its own rsID.
         variant_keys = {v.variant_key for v in authored_survivors}
-        other_tables = {**survivors, "studies.csv": studies}
+        other_tables: _Tables = {**survivors, "studies.csv": studies}
         citations: dict[str, list[tuple[str, object]]] = {}
         for name, field in RESOLUTION_SUBJECT_KEYS.items():
             for row in other_tables.get(name, ()):
@@ -819,8 +843,8 @@ def _validate_spec(
     if not_fully_read.isdisjoint({"haplotypes.csv", "resolution.csv"}):
         all_warnings.extend(
             _cross_validate_phase_ambiguity(
-                survivors.get("haplotypes.csv", []),
-                survivors.get("diplotypes.csv", []),
+                _model_rows(survivors.get("haplotypes.csv", []), HaplotypeRow),
+                _model_rows(survivors.get("diplotypes.csv", []), DiplotypeRow),
             )
         )
     # Which rows the table would have placed is unknown where it did not load whole.
@@ -896,11 +920,13 @@ def _validate_spec(
     # post-drop authored rows — the view `compile_module` hands it too — so a member matches the same
     # rows on both sides and each finding is one sentence (`@parity-by-check`). Every check here is
     # pure computation over authored bytes; none is a mode ladder.
-    meta_rows, meta_errors, meta_warnings = non_kind[META_CSV]
-    reference_rows, reference_errors, reference_warnings = non_kind[SCORE_REFERENCES_CSV]
+    loaded_meta_rows, meta_errors, meta_warnings = non_kind[META_CSV]
+    meta_rows = _model_rows(loaded_meta_rows, MetaRow)
+    loaded_reference_rows, reference_errors, reference_warnings = non_kind[SCORE_REFERENCES_CSV]
+    reference_rows = _model_rows(loaded_reference_rows, ScoreReferenceRow)
     all_errors.extend(reference_errors)
     all_warnings.extend(reference_warnings)
-    terms = survivors.get("model_terms.csv", [])
+    terms = _model_rows(survivors.get("model_terms.csv", []), ModelTermRow)
     # A prediction model is judged across five tables, and nearly every finding about it is that something
     # is missing: a reference class, an outcome row, its terms, its Catalog rows. While any of the five has a
     # row that did not load, that row may be what is missing, so the model checks wait for a clean read
@@ -916,15 +942,15 @@ def _validate_spec(
         scoring_errors, scoring_warnings = _check_scoring(
             meta_rows,
             terms,
-            survivors.get("pgs.csv", []),
+            _model_rows(survivors.get("pgs.csv", []), PgsRow),
             reference_rows,
         )
         scores = _check_scores(
             meta_rows,
             terms,
-            survivors.get("pgs.csv", []),
+            _model_rows(survivors.get("pgs.csv", []), PgsRow),
             reference_rows,
-            fact_rows.get(CatalogScoreTermRow, []),
+            _fact_rows(fact_rows, CatalogScoreTermRow),
             declared_build,
             strict=strict,
         )
@@ -957,8 +983,8 @@ def _validate_spec(
         table.csv for table in AUTHORED_NON_KIND_TABLES if table.cites and non_kind[table.csv][1]
     }
     citing_non_kind = {table.csv: non_kind[table.csv][0] for table in AUTHORED_NON_KIND_TABLES if table.cites}
-    citing_kinds: dict[str, list[Any]] = {**loaded_kinds, **citing_non_kind}
-    citing_survivors: dict[str, list[Any]] = {**survivors, **citing_non_kind}
+    citing_kinds: _Tables = {**loaded_kinds, **citing_non_kind}
+    citing_survivors: _Tables = {**survivors, **citing_non_kind}
 
     # RM137, and this is the point the loop above deferred to: `studies` and the citing tables are both
     # in scope now, so "could an artifact of this module carry that row" is answerable. Split here in
@@ -1092,7 +1118,7 @@ def _validate_spec(
             resolution=placements,
             genome_build=declared_build,
         )
-        frequency_rows = fact_rows.get(FrequencyRow, [])
+        frequency_rows = _fact_rows(fact_rows, FrequencyRow)
         # Position-keyed, so a table that would have placed a variant and did not load leaves these two
         # unanswered; the identity-keyed GWAS check is not touched by it.
         if not resolution_unread:
@@ -1108,16 +1134,21 @@ def _validate_spec(
         )
         if not resolution_unread:
             all_warnings.extend(
-                _cross_check_clinical_assertions(fact_rows.get(ClinicalAssertionRow, []), resolved_subjects)
+                _cross_check_clinical_assertions(
+                    _fact_rows(fact_rows, ClinicalAssertionRow),
+                    resolved_subjects,
+                )
             )
-        all_warnings.extend(_cross_check_gwas_effects(fact_rows.get(GwasEffectRow, []), resolved_subjects))
+        all_warnings.extend(
+            _cross_check_gwas_effects(_fact_rows(fact_rows, GwasEffectRow), resolved_subjects)
+        )
         for table, model in (
             ("locus_to_gene.csv", LocusToGeneRow),
             ("colocalisations.csv", ColocalisationRow),
             ("consequences.csv", ConsequenceRow),
         ):
             all_warnings.extend(
-                _cross_check_opentargets(fact_rows.get(model, []), resolved_subjects, table=table)
+                _cross_check_opentargets(_fact_rows(fact_rows, model), resolved_subjects, table=table)
             )
 
     # Same rule about where a check belongs: the VCF pointer columns are authored cells read against
@@ -1170,9 +1201,9 @@ def _validate_spec(
     # Called by name, one branch each, so RM367's path roster (`check_paths`) sees both on this path.
     for table, rows in gene_keyed_rows:
         if table == "gene_metrics.csv":
-            all_warnings.extend(_cross_check_gene_metrics(rows, kept))
+            all_warnings.extend(_cross_check_gene_metrics(_model_rows(rows, GeneMetricsRow), kept))
         else:
-            all_warnings.extend(_cross_check_gene_validity(rows, kept))
+            all_warnings.extend(_cross_check_gene_validity(_model_rows(rows, GeneValidityRow), kept))
     # The study-orphan check, outside `if variants:` (the lead, 2026-11-04): a diplotype-only or
     # PGx-only module cites variants as much as a SNP module does, and the gate skipped it outright
     # (`@roster-is-as-wide-as-the-tables-it-reads`). A study's variant is carried when a row on the
@@ -1274,7 +1305,7 @@ def _validate_spec(
 
     direction_warnings, withheld = _check_study_effect_directions(studies)
     all_warnings.extend(direction_warnings)
-    stats: dict[str, Any] = {"study_count": len(studies), "study_effect_direction_withheld": withheld}
+    stats: dict[str, _Stat] = {"study_count": len(studies), "study_effect_direction_withheld": withheld}
     if config:
         stats["module_name"] = config.module.name
     if kind_row_counts:
@@ -1323,7 +1354,7 @@ def _validate_spec(
     )
 
 
-def _check_half_stated_pairs(tables: dict[str, list[Any]]) -> list[str]:
+def _check_half_stated_pairs(tables: _Tables) -> list[str]:
     """Report each advisory companion rule whose required companion is absent.
 
     The pairs are declared on the models (`_PAIRED_FIELDS`, `base.Companion`) and the ones that refuse
@@ -1355,7 +1386,9 @@ def _check_half_stated_pairs(tables: dict[str, list[Any]]) -> list[str]:
 _GENE_LIST_SEPARATORS = (";", ",", "|", "/")
 
 
-def _check_composite_gene_cells(variants: list[VariantRow], kind_rows: dict[str, list[Any]]) -> list[str]:
+def _check_composite_gene_cells(
+    variants: list[VariantRow], kind_rows: dict[str, list[BaseModel]]
+) -> list[str]:
     """Warn when a single-valued `gene` cell looks like a list, and split nothing (S72).
 
     Since RM121 made `stats.genes` the field a registry's gene index is fed from, a composite cell

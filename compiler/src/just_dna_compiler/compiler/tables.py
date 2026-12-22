@@ -7,10 +7,11 @@ import csv
 import functools
 import types
 from collections import defaultdict
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from operator import attrgetter
 from pathlib import Path
-from typing import Any, Union, get_args, get_origin
+from typing import TypeGuard, Union, get_args, get_origin
 
 import polars as pl
 from just_dna_format.alleles import split_genotype
@@ -196,7 +197,7 @@ def _reference_group_errors(rows: Sequence[ScoreReferenceRow]) -> list[str]:
 
 
 @dataclass(frozen=True)
-class NonKindTable:
+class NonKindTable[T: AuthoredModel]:
     """One authored table that is deliberately **not** a `_TABLE_KINDS` entry (RM357).
 
     What the three have in common is the category the constants above argue one by one: a human writes
@@ -220,9 +221,16 @@ class NonKindTable:
     #: Every parquet the table compiles to, in `manifest.artifact.files` listing order. The **first** is
     #: the one that carries every authored cell verbatim, which is what `reverse_module` reads back.
     parquets: tuple[str, ...]
-    model: type[AuthoredModel]
+    model: type[T]
     #: Table-level errors beyond the parse and the duplicate key, run over the parsed rows after both.
-    row_checks: Callable[[Sequence[Any]], list[str]] | None = None
+    row_checks: Callable[[Sequence[T]], list[str]] | None = None
+
+    def _check_rows(self, rows: Sequence[AuthoredModel]) -> list[str]:
+        """Keep the registered check paired with the model that loaded this file."""
+        if self.row_checks is None:
+            return []
+        assert _has_model(rows, self.model)
+        return self.row_checks(rows)
 
     @property
     def cites(self) -> bool:
@@ -235,7 +243,7 @@ class NonKindTable:
 #: which name-sorts). Append a new member last, where a module carrying no such file keeps its digest.
 #: **PUBLIC** because the enricher derives a scope from it, and a private name reached across a package
 #: is the RM41 shape.
-AUTHORED_NON_KIND_TABLES: tuple[NonKindTable, ...] = (
+AUTHORED_NON_KIND_TABLES = (
     NonKindTable(
         OVERRIDES_CSV,
         (OVERRIDES_PARQUET,),
@@ -316,7 +324,39 @@ def key_is_canonical(model: type[BaseModel]) -> bool:
     return _key_compared(model)
 
 
-def _key_of(row: Any) -> tuple:
+_Tables = Mapping[str, Sequence[BaseModel]]
+_RowKey = tuple[Hashable, ...]
+_Schema = dict[str, type[pl.DataType] | pl.DataType]
+
+
+def _has_model[T: BaseModel](rows: Sequence[BaseModel], model: type[T]) -> TypeGuard[Sequence[T]]:
+    """A registry table is homogeneous, loaded by one model for the entire file."""
+    return not rows or isinstance(rows[0], model)
+
+
+def _model_rows[T: BaseModel](rows: list[BaseModel] | list[AuthoredModel], model: type[T]) -> list[T]:
+    """Recover the model of a homogeneous list after lookup in a mixed table registry."""
+    assert _loaded_as(rows, model)
+    return rows
+
+
+def _loaded_as[T: BaseModel](
+    rows: list[BaseModel] | list[AuthoredModel], model: type[T]
+) -> TypeGuard[list[T]]:
+    return _has_model(rows, model)
+
+
+def _fact_rows[T: BaseModel](tables: Mapping[type[BaseModel], list[BaseModel]], model: type[T]) -> list[T]:
+    """The table registered under this model, empty when absent."""
+    return _model_rows(tables.get(model, []), model)
+
+
+# Only models with a declared key enter the duplicate and metadata registries.
+_key_fields: Callable[[BaseModel], tuple[str, ...]] = attrgetter("_KEY_FIELDS")
+_variant_key: Callable[[BaseModel], str | None] = attrgetter("variant_key")
+
+
+def _key_of(row: BaseModel) -> _RowKey:
     """A keyed row's identity tuple, read off the model's declared `_KEY_FIELDS`.
 
     On a model `_key_compared` admits, every cell goes through the keying layer (`keys.row_key`, RM543,
@@ -324,11 +364,11 @@ def _key_of(row: Any) -> tuple:
     and the second row is refused as a duplicate. A model whose rows a published module can hold keeps
     its stored cells, by P3: a refusal there would stop a module that compiles today."""
     if _key_compared(type(row)):
-        return row_key(row, row._KEY_FIELDS)
-    return tuple(getattr(row, name) for name in row._KEY_FIELDS)
+        return row_key(row, _key_fields(row))
+    return tuple(getattr(row, name) for name in _key_fields(row))
 
 
-def _distinct_when_stated(row: Any, other: Any) -> bool:
+def _distinct_when_stated(row: BaseModel, other: BaseModel) -> bool:
     """Whether a `_KEY_DISTINCT_WHEN_STATED` column tells two rows apart (RM356): both state it and the
     stated values differ. An unstated cell is unknown and never "different" (`@absent-is-not-different`),
     so a model declaring no such column answers `False` for every pair.
@@ -346,7 +386,7 @@ def _distinct_when_stated(row: Any, other: Any) -> bool:
     return False
 
 
-def same_row(row: Any, earlier: list[Any]) -> Any | None:
+def same_row[T: BaseModel](row: BaseModel, earlier: list[T]) -> T | None:
     """The first of `earlier` — rows already sharing `row`'s key — that `row` is the same row as, or
     `None`.
 
@@ -367,7 +407,7 @@ def same_row(row: Any, earlier: list[Any]) -> Any | None:
 # merges on it, so the compiler was the only writer in the ecosystem not treating it as a key. The
 # fact-table loop in `validate_spec` now runs `_validate_table_kind` too, which is what gives the
 # entry below its effect; registering the model alone would have done nothing.
-_TABLE_DUPE_KEYS: dict[type[BaseModel], Callable[[Any], tuple]] = dict.fromkeys(
+_TABLE_DUPE_KEYS: dict[type[BaseModel], Callable[[BaseModel], _RowKey]] = dict.fromkeys(
     (
         HaplotypeRow,
         AlleleFunctionRow,
@@ -594,7 +634,7 @@ def _locate_sidecar(spec_dir: Path, csv_name: str) -> tuple[Path | None, list[st
 # The 0.4 tables are flat (scalars + one list[str]), so one materializer driven by the model's
 # `model_fields` covers all nine kinds — mirroring the `_build_studies`/`_write_studies_csv` shape.
 # VariantRow's genotype/phase complexity keeps its bespoke path.
-def _strip_optional(annotation: Any) -> Any:
+def _strip_optional(annotation: object) -> object:
     """`Optional[X]` / `X | None` → `X`; other annotations unchanged."""
     if get_origin(annotation) in (Union, types.UnionType):
         args = [a for a in get_args(annotation) if a is not type(None)]
@@ -603,7 +643,7 @@ def _strip_optional(annotation: Any) -> Any:
     return annotation
 
 
-def _polars_type(annotation: Any) -> pl.DataType:
+def _polars_type(annotation: object) -> type[pl.DataType] | pl.DataType:
     """Map a (possibly Optional) model-field annotation to a polars dtype. `bool` before `int`
     because `bool` is an `int` subclass."""
     base = _strip_optional(annotation)
@@ -630,7 +670,7 @@ def _omit_unstated_columns(frame: pl.DataFrame, columns: Iterable[str]) -> pl.Da
     return frame.drop(name for name in columns if frame[name].null_count() == frame.height)
 
 
-def _build_table(rows: list[Any], model: type[BaseModel], module_name: str) -> pl.DataFrame:
+def _build_table(rows: Sequence[BaseModel], model: type[BaseModel], module_name: str) -> pl.DataFrame:
     """A binning/PGx/PGS table → parquet. Carries a `module` column (like weights/studies) so
     `reverse_module` can recover the module name from any present parquet.
 
@@ -640,7 +680,7 @@ def _build_table(rows: list[Any], model: type[BaseModel], module_name: str) -> p
     The parquet is the materialized shape and wants every field, so it asks the row directly. These
     models are flat scalars plus one `list[str]`, so this is exactly what `model_dump()` returned
     before, minus the exclusions."""
-    schema: dict[str, Any] = {"module": pl.Utf8}
+    schema: _Schema = {"module": pl.Utf8}
     for name, f in model.model_fields.items():
         schema[name] = _polars_type(f.annotation)
     records = [
@@ -654,7 +694,7 @@ def _build_table(rows: list[Any], model: type[BaseModel], module_name: str) -> p
     )
 
 
-def _scalar_cell(value: Any) -> str:
+def _scalar_cell(value: object) -> str:
     """Render a scalar parquet value to a CSV cell — the shared cell logic every reverse writer uses:
 
     - ``None`` → ``""`` (absent);
@@ -675,7 +715,7 @@ def _scalar_cell(value: Any) -> str:
     return str(value)
 
 
-def _list_cell(value: list | None) -> str:
+def _list_cell(value: list[str] | None) -> str:
     """Render a list column to a pipe-joined CSV cell (empty/None → "")."""
     return "|".join(value) if value else ""
 
@@ -707,7 +747,7 @@ def _write_table_csv(df: pl.DataFrame, model: type[BaseModel], path: Path) -> No
         writer = csv.DictWriter(handle, fieldnames=fieldnames)
         writer.writeheader()
         for row in df.iter_rows(named=True):
-            authored = row.get("authored_ident") if stamps_identity else None
+            authored: list[str] | None = row.get("authored_ident") if stamps_identity else None
             blanked = identity_columns - set(authored) if authored is not None else set()
             out = {
                 name: (

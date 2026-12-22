@@ -1,10 +1,10 @@
 """`compile_module` and `close_module`: the compile pipeline end to end."""
 
 import warnings
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
-from typing import Any
 
+import polars as pl
 from just_dna_format.assertions import ClinicalAssertionRow
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
 from just_dna_format.consequences import ConsequenceRow
@@ -21,6 +21,7 @@ from just_dna_format.ld_pairs import LdPairRow
 from just_dna_format.literature import LiteratureRow
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
 from just_dna_format.manifest import VerificationDoc, write_manifest
+from just_dna_format.meta import MetaRow
 from just_dna_format.model_organisms import ModelOrganismRow
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.overrides import (
@@ -31,9 +32,10 @@ from just_dna_format.overrides import (
     apply_overrides,
     update_targets,
 )
-from just_dna_format.pgs import CatalogScoreTermRow
+from just_dna_format.pgs import CatalogScoreTermRow, PgsRow
+from just_dna_format.pgx import DiplotypeRow, HaplotypeRow
 from just_dna_format.resolution import ResolutionRow
-from just_dna_format.scoring import ScoreReferenceRow
+from just_dna_format.scoring import ModelTermRow, ScoreReferenceRow
 from just_dna_format.sources import SourceRow
 from just_dna_format.spec import StudyRow, VariantRow
 from just_dna_format.verification import (
@@ -44,6 +46,8 @@ from just_dna_format.verification import (
     write_verification,
 )
 from just_dna_format.vrs import VRS_SPEC_VERSION
+from polars._typing import ParquetCompression
+from pydantic import BaseModel
 
 from just_dna_compiler.compiler.allele_checks import (
     _apply_symbolic_drops,
@@ -157,20 +161,27 @@ from just_dna_compiler.compiler.tables import (
     SCORE_REFERENCES_PARQUET,
     SNP_CORE_PARQUETS,
     _build_table,
+    _fact_rows,
     _locate_sidecar,
+    _model_rows,
+    _Tables,
+    _variant_key,
 )
 from just_dna_compiler.compiler.validate import _overlay_targets_missing, _validate_spec
 from just_dna_compiler.compiler.variant_checks import _restamp_for_build
 from just_dna_compiler.compiler.vrs_checks import _vrs_coverage
 from just_dna_compiler.compiler.vrs_columns import VrsIds, with_vrs_columns
-from just_dna_compiler.models import ClosureResult, CompilationResult
-from just_dna_compiler.resolution import names_locus, usable_loci
+from just_dna_compiler.models import ClosureResult, CompilationResult, _Stat
+from just_dna_compiler.resolution import _chrom, _start, names_locus, usable_loci
+
+_Check = Callable[[list[BaseModel]], tuple[list[str], list[str]]]
+_Build = Callable[[list[BaseModel]], pl.DataFrame]
 
 
 def compile_module(
     spec_dir: Path,
     output_dir: Path,
-    compression: str = "zstd",
+    compression: ParquetCompression = "zstd",
     resolve_with_ensembl: bool = True,
     ensembl_cache: Path | None = None,
     compiled_by: str | None = None,
@@ -287,7 +298,7 @@ def compile_module(
     # second is the load-bearing one: the symbolic-allele check below has to reach them, and a check
     # that can refuse must do so **before** `output_dir.mkdir()` — the placement the licence gate
     # already has, for the same reason. (It also removes a second load of every table kind.)
-    kind_rows: dict[str, list[Any]] = {}
+    kind_rows: dict[str, list[BaseModel]] = {}
     for csv_name, _parquet_name, model in _TABLE_KINDS:
         if (spec_dir / csv_name).exists():
             kind_rows[csv_name], _, _ = _load_csv_rows(
@@ -333,7 +344,8 @@ def compile_module(
     # Every authored table that is not a table kind, loaded once by the one loader (RM357) and refused
     # below in the order the checks always ran: the meta-table, the model-organism table, the overlay.
     non_kind = {table.csv: load_authored_table(spec_dir, table.csv) for table in AUTHORED_NON_KIND_TABLES}
-    meta_rows, meta_errors, _ = non_kind[META_CSV]
+    loaded_meta_rows, meta_errors, _ = non_kind[META_CSV]
+    meta_rows = _model_rows(loaded_meta_rows, MetaRow)
     meta_errors = meta_errors or meta_scale_errors(meta_rows, config.tier_scale)
     if meta_errors:
         return CompilationResult(success=False, errors=meta_errors, warnings=all_warnings)
@@ -353,7 +365,8 @@ def compile_module(
     # The authored overlay (RM124), loaded before the first derived table it lies on. `validate_spec`
     # above already reported every finding it has — this pass re-loads its own copy, the way it
     # re-loads `variants.csv`, because the rows themselves are needed to build the artifact.
-    overrides, overlay_errors, overlay_warnings = non_kind[OVERRIDES_CSV]
+    loaded_overrides, overlay_errors, overlay_warnings = non_kind[OVERRIDES_CSV]
+    overrides = _model_rows(loaded_overrides, OverrideRow)
     if overlay_errors:
         return CompilationResult(success=False, errors=overlay_errors, warnings=all_warnings)
     # De-duplicated on the message like every other check that runs on both sides: the pre-flight
@@ -363,7 +376,7 @@ def compile_module(
     # The citation view: the table kinds plus every authored non-kind table that cites, read off the
     # registry (RM357), as `validate_spec` builds it. Every literature check below reads this rather than
     # `kind_rows`.
-    citing_rows: dict[str, list[Any]] = {
+    citing_rows: _Tables = {
         **kind_rows,
         **{table.csv: non_kind[table.csv][0] for table in AUTHORED_NON_KIND_TABLES if table.cites},
     }
@@ -588,7 +601,8 @@ def compile_module(
     all_warnings.extend(
         w
         for w in _cross_validate_phase_ambiguity(
-            kind_rows.get("haplotypes.csv", []), kind_rows.get("diplotypes.csv", [])
+            _model_rows(kind_rows.get("haplotypes.csv", []), HaplotypeRow),
+            _model_rows(kind_rows.get("diplotypes.csv", []), DiplotypeRow),
         )
         if w not in all_warnings
     )
@@ -606,7 +620,7 @@ def compile_module(
         {"variants.csv": variants, **kind_rows}, resolution=placements, genome_build=config.genome_build
     )
 
-    def _frequency_checks(rows: list) -> tuple[list[str], list[str]]:
+    def _frequency_checks(rows: list[FrequencyRow]) -> tuple[list[str], list[str]]:
         # De-duplicated on the message, the `_literature_checks` idiom eleven lines below and the
         # `_check_contig_ploidy` one before it: `compile_module` runs `validate_spec`, which has run
         # `_check_frequency_arithmetic` over these same injected rows since RM93 added it for parity,
@@ -628,7 +642,7 @@ def compile_module(
         )
         return errors, warns
 
-    def _gene_metrics_checks(rows: list) -> tuple[list[str], list[str]]:
+    def _gene_metrics_checks(rows: list[GeneMetricsRow]) -> tuple[list[str], list[str]]:
         # Both have run in the pre-flight since RM211, so both arrive twice. The **extend site**
         # below de-duplicates every fact-table check on the message — `@first-fact-check-on-both-
         # sides`, dedupe where the results are collected rather than in each closure — which is why
@@ -637,13 +651,13 @@ def compile_module(
         # and neither of these does.
         return [], [*_check_gene_metrics_arithmetic(rows), *_cross_check_gene_metrics(rows, subjects)]
 
-    def _literature_checks(rows: list) -> tuple[list[str], list[str]]:
+    def _literature_checks(rows: list[LiteratureRow]) -> tuple[list[str], list[str]]:
         # De-duplicated on the message: `compile_module` runs `validate_spec`, which runs this same
         # check, so a finding living in both places would otherwise print twice (the
         # `_check_contig_ploidy` idiom).
         return [], [w for w in _cross_check_literature(rows, studies, citing_rows) if w not in all_warnings]
 
-    def _gene_validity_checks(rows: list) -> tuple[list[str], list[str]]:
+    def _gene_validity_checks(rows: list[GeneValidityRow]) -> tuple[list[str], list[str]]:
         # Both warn in either mode (see `_check_gene_validity_currency`), so nothing here reads
         # `strict` — the errors list stays empty by construction rather than by a branch.
         return [], [
@@ -651,13 +665,13 @@ def compile_module(
             *_check_gene_validity_currency(rows),
         ]
 
-    def _clinical_assertion_checks(rows: list) -> tuple[list[str], list[str]]:
+    def _clinical_assertion_checks(rows: list[ClinicalAssertionRow]) -> tuple[list[str], list[str]]:
         return [], list(_cross_check_clinical_assertions(rows, subjects))
 
-    def _gwas_effect_checks(rows: list) -> tuple[list[str], list[str]]:
+    def _gwas_effect_checks(rows: list[GwasEffectRow]) -> tuple[list[str], list[str]]:
         return [], list(_cross_check_gwas_effects(rows, subjects))
 
-    def _expression_effect_checks(rows: list) -> tuple[list[str], list[str]]:
+    def _expression_effect_checks(rows: list[ExpressionEffectRow]) -> tuple[list[str], list[str]]:
         """No checks, and the absence is a decision rather than a gap (RM194/RM200).
 
         **`_cross_check_gwas_effects`'s orphan warning deliberately does not transfer**, though the
@@ -683,11 +697,11 @@ def compile_module(
         """
         return [], []
 
-    def _no_checks(rows: list) -> tuple[list[str], list[str]]:
+    def _no_checks(rows: Sequence[BaseModel]) -> tuple[list[str], list[str]]:
         """A table with no check, not a check that always passes (`@tautology-zero`)."""
         return [], []
 
-    def _concordance_checks(rows: list) -> tuple[list[str], list[str]]:
+    def _concordance_checks(rows: list[ClinSigConcordanceRow]) -> tuple[list[str], list[str]]:
         # De-duplicated on the message, the `_literature_checks` idiom: `compile_module` runs
         # `validate_spec`, which emits the identical sentences over the identical post-overlay rows,
         # and an unfiltered re-run would publish the count twice. Safe to run twice at all because
@@ -701,7 +715,7 @@ def compile_module(
         )
         return [], warns
 
-    def _authority_call_checks(rows: list) -> tuple[list[str], list[str]]:
+    def _authority_call_checks(rows: list[ClinSigAuthorityCallRow]) -> tuple[list[str], list[str]]:
         # No check that the subject also appears in the parent record, deliberately: an author who
         # answers a contested subject suppresses the parent row through the overlay, and the calls
         # behind it stay — the evidence outliving the question is correct, and warning about it would
@@ -712,7 +726,7 @@ def compile_module(
             if w not in all_warnings
         ]
 
-    def _sources_checks(rows: list) -> tuple[list[str], list[str]]:
+    def _sources_checks(rows: list[SourceRow]) -> tuple[list[str], list[str]]:
         # `sources.csv` is last in `_FACT_TABLES`, so the other sidecars are already parsed into
         # `fact_rows` and their `source` values can be cross-checked here. Warnings only — the gate
         # that can actually refuse already ran, before anything was written.
@@ -724,57 +738,55 @@ def compile_module(
         warns.extend(_check_declared_license_agrees(rows, config.license if config else None))
         return [], warns
 
-    _FACT_HANDLERS: dict[type, tuple[Callable, Callable]] = {
-        FrequencyRow: (_frequency_checks, lambda rows: _build_frequencies(rows, module_name)),
-        GeneMetricsRow: (_gene_metrics_checks, lambda rows: _build_table(rows, GeneMetricsRow, module_name)),
-        LiteratureRow: (_literature_checks, lambda rows: _build_table(rows, LiteratureRow, module_name)),
-        GeneValidityRow: (
-            _gene_validity_checks,
-            lambda rows: _build_table(rows, GeneValidityRow, module_name),
-        ),
-        ClinicalAssertionRow: (
-            _clinical_assertion_checks,
-            lambda rows: _build_table(rows, ClinicalAssertionRow, module_name),
-        ),
-        GwasEffectRow: (
-            _gwas_effect_checks,
-            lambda rows: _build_table(rows, GwasEffectRow, module_name),
-        ),
-        ExpressionEffectRow: (
-            _expression_effect_checks,
-            lambda rows: _build_table(rows, ExpressionEffectRow, module_name),
-        ),
-        # The Open Targets lane's three (RM333/RM236). Every row is the pass's answer about a variant the
-        # module named when it ran, so one it has dropped since is an orphan (RM573).
-        LocusToGeneRow: (
-            lambda rows: ([], _cross_check_opentargets(rows, subjects, table="locus_to_gene.csv")),
-            lambda rows: _build_table(rows, LocusToGeneRow, module_name),
-        ),
-        ColocalisationRow: (
-            lambda rows: ([], _cross_check_opentargets(rows, subjects, table="colocalisations.csv")),
-            lambda rows: _build_table(rows, ColocalisationRow, module_name),
-        ),
-        ConsequenceRow: (
-            lambda rows: ([], _cross_check_opentargets(rows, subjects, table="consequences.csv")),
-            lambda rows: _build_table(rows, ConsequenceRow, module_name),
-        ),
-        # RM331: no check, because the `ld-pairs` pass itself drops a pair no study row names, and says so.
-        LdPairRow: (_no_checks, lambda rows: _build_table(rows, LdPairRow, module_name)),
-        ClinSigConcordanceRow: (
-            _concordance_checks,
-            lambda rows: _build_table(rows, ClinSigConcordanceRow, module_name),
-        ),
-        ClinSigAuthorityCallRow: (
-            _authority_call_checks,
-            lambda rows: _build_table(rows, ClinSigAuthorityCallRow, module_name),
-        ),
-        CatalogScoreTermRow: (_no_checks, lambda rows: _build_table(rows, CatalogScoreTermRow, module_name)),
-        SourceRow: (_sources_checks, lambda rows: _build_table(rows, SourceRow, module_name)),
-    }
+    def _handler[T: BaseModel](
+        model: type[T],
+        check: Callable[[list[T]], tuple[list[str], list[str]]],
+        build: Callable[[list[T]], pl.DataFrame] | None = None,
+    ) -> tuple[type[BaseModel], tuple[_Check, _Build]]:
+        """Bind both operations to the same model before storing them in the mixed registry."""
 
-    fact_rows: dict[type, list] = {}
+        def build_frame(rows: list[BaseModel]) -> pl.DataFrame:
+            if build is None:
+                return _build_table(rows, model, module_name)
+            return build(_model_rows(rows, model))
+
+        return model, (lambda rows: check(_model_rows(rows, model)), build_frame)
+
+    _FACT_HANDLERS = dict(
+        (
+            _handler(FrequencyRow, _frequency_checks, lambda rows: _build_frequencies(rows, module_name)),
+            _handler(GeneMetricsRow, _gene_metrics_checks),
+            _handler(LiteratureRow, _literature_checks),
+            _handler(GeneValidityRow, _gene_validity_checks),
+            _handler(ClinicalAssertionRow, _clinical_assertion_checks),
+            _handler(GwasEffectRow, _gwas_effect_checks),
+            _handler(ExpressionEffectRow, _expression_effect_checks),
+            # The Open Targets lane's three (RM333/RM236). Every row is the pass's answer about a variant the
+            # module named when it ran, so one it has dropped since is an orphan (RM573).
+            _handler(
+                LocusToGeneRow,
+                lambda rows: ([], _cross_check_opentargets(rows, subjects, table="locus_to_gene.csv")),
+            ),
+            _handler(
+                ColocalisationRow,
+                lambda rows: ([], _cross_check_opentargets(rows, subjects, table="colocalisations.csv")),
+            ),
+            _handler(
+                ConsequenceRow,
+                lambda rows: ([], _cross_check_opentargets(rows, subjects, table="consequences.csv")),
+            ),
+            # RM331: no check, because the `ld-pairs` pass itself drops a pair no study row names, and says so.
+            _handler(LdPairRow, _no_checks),
+            _handler(ClinSigConcordanceRow, _concordance_checks),
+            _handler(ClinSigAuthorityCallRow, _authority_call_checks),
+            _handler(CatalogScoreTermRow, _no_checks),
+            _handler(SourceRow, _sources_checks),
+        )
+    )
+
+    fact_rows: dict[type[BaseModel], list[BaseModel]] = {}
     #: `(parquet, builder, post-overlay rows)` per present sidecar, written after `mkdir`.
-    fact_tables: list[tuple[str, Callable, list]] = []
+    fact_tables: list[tuple[str, _Build, list[BaseModel]]] = []
     for csv_name, parquet_name, model in _FACT_TABLES:
         # Spelling collisions and the deprecation notice were both already surfaced by the licence
         # gate above (for `sources.csv`) or are surfaced here for the first time; either way the
@@ -810,7 +822,10 @@ def compile_module(
         # merge-not-clobber on purpose, and that pin is what makes a re-run cheap.
         check_errors, check_warnings = check(rows)
         if model is LiteratureRow:
-            rows, _dropped = split_cited_literature(rows, studies, citing_rows)
+            kept_literature, _dropped = split_cited_literature(
+                _model_rows(rows, LiteratureRow), studies, citing_rows
+            )
+            rows = [*kept_literature]
         fact_rows[model] = rows
         if check_errors:
             return CompilationResult(success=False, errors=check_errors, warnings=all_warnings)
@@ -825,13 +840,13 @@ def compile_module(
         all_warnings.extend(w for w in check_warnings if w not in all_warnings)
         fact_tables.append((parquet_name, build, rows))
 
-    reference_rows = non_kind[SCORE_REFERENCES_CSV][0]
+    reference_rows = _model_rows(non_kind[SCORE_REFERENCES_CSV][0], ScoreReferenceRow)
     scores = _check_scores(
         meta_rows,
-        kind_rows.get("model_terms.csv", []),
-        kind_rows.get("pgs.csv", []),
+        _model_rows(kind_rows.get("model_terms.csv", []), ModelTermRow),
+        _model_rows(kind_rows.get("pgs.csv", []), PgsRow),
         reference_rows,
-        fact_rows.get(CatalogScoreTermRow, []),
+        _fact_rows(fact_rows, CatalogScoreTermRow),
         config.genome_build,
         strict=strict,
     )
@@ -869,12 +884,12 @@ def compile_module(
     # under their stored key. A filled rsID in subjects.identities need not carry that key's loci.
     variant_keys: set[str] = set()
     if studies and placements:
-        locus_tables = {"variants.csv": authored_variants, **kind_rows}
+        locus_tables: _Tables = {"variants.csv": authored_variants, **kind_rows}
         variant_keys = {
             key_variant(key)
             for name in MODULE_LOCUS_TABLES
             for row in locus_tables.get(name, ())
-            if names_locus(row) and (key := row.variant_key) is not None
+            if names_locus(row) and (key := _variant_key(row)) is not None
         }
     studies_df = (
         # Gated like every resolution read: under `--no-resolve` the table was not read, so neither
@@ -909,10 +924,10 @@ def compile_module(
     # half-written directory behind — and so a row it dropped is absent from the parquet here.
     table_rows: dict[str, int] = {}
     for csv_name, parquet_name, model in _TABLE_KINDS:
-        rows = kind_rows.get(csv_name)
-        if rows is None:
+        table_data = kind_rows.get(csv_name)
+        if table_data is None:
             continue
-        table_df = _build_table(rows, model, module_name)
+        table_df = _build_table(table_data, model, module_name)
         if csv_name in _VRS_BEARING_TABLES:
             table_df = with_vrs_columns(table_df, vrs_ids, config.genome_build)
         if csv_name in _POSITIONAL_TABLE_CSVS:
@@ -1028,20 +1043,20 @@ def compile_module(
         reference_df.write_parquet(output_dir / SCORE_REFERENCES_PARQUET, compression=compression)
         table_rows[SCORE_REFERENCES_PARQUET] = reference_df.height
 
-    frequency_rows: list[FrequencyRow] = fact_rows.get(FrequencyRow, [])
-    gene_metrics_rows: list[GeneMetricsRow] = fact_rows.get(GeneMetricsRow, [])
-    literature_rows: list[LiteratureRow] = fact_rows.get(LiteratureRow, [])
-    gene_validity_rows: list[GeneValidityRow] = fact_rows.get(GeneValidityRow, [])
-    clinical_assertion_rows: list[ClinicalAssertionRow] = fact_rows.get(ClinicalAssertionRow, [])
-    gwas_effect_rows: list[GwasEffectRow] = fact_rows.get(GwasEffectRow, [])
-    expression_effect_rows: list[ExpressionEffectRow] = fact_rows.get(ExpressionEffectRow, [])
-    locus_to_gene_rows: list[LocusToGeneRow] = fact_rows.get(LocusToGeneRow, [])
-    colocalisation_rows: list[ColocalisationRow] = fact_rows.get(ColocalisationRow, [])
-    consequence_rows: list[ConsequenceRow] = fact_rows.get(ConsequenceRow, [])
-    ld_pair_rows: list[LdPairRow] = fact_rows.get(LdPairRow, [])
-    concordance_rows: list[ClinSigConcordanceRow] = fact_rows.get(ClinSigConcordanceRow, [])
-    authority_call_rows: list[ClinSigAuthorityCallRow] = fact_rows.get(ClinSigAuthorityCallRow, [])
-    source_rows: list[SourceRow] = fact_rows.get(SourceRow, [])
+    frequency_rows: list[FrequencyRow] = _fact_rows(fact_rows, FrequencyRow)
+    gene_metrics_rows: list[GeneMetricsRow] = _fact_rows(fact_rows, GeneMetricsRow)
+    literature_rows: list[LiteratureRow] = _fact_rows(fact_rows, LiteratureRow)
+    gene_validity_rows: list[GeneValidityRow] = _fact_rows(fact_rows, GeneValidityRow)
+    clinical_assertion_rows: list[ClinicalAssertionRow] = _fact_rows(fact_rows, ClinicalAssertionRow)
+    gwas_effect_rows: list[GwasEffectRow] = _fact_rows(fact_rows, GwasEffectRow)
+    expression_effect_rows: list[ExpressionEffectRow] = _fact_rows(fact_rows, ExpressionEffectRow)
+    locus_to_gene_rows: list[LocusToGeneRow] = _fact_rows(fact_rows, LocusToGeneRow)
+    colocalisation_rows: list[ColocalisationRow] = _fact_rows(fact_rows, ColocalisationRow)
+    consequence_rows: list[ConsequenceRow] = _fact_rows(fact_rows, ConsequenceRow)
+    ld_pair_rows: list[LdPairRow] = _fact_rows(fact_rows, LdPairRow)
+    concordance_rows: list[ClinSigConcordanceRow] = _fact_rows(fact_rows, ClinSigConcordanceRow)
+    authority_call_rows: list[ClinSigAuthorityCallRow] = _fact_rows(fact_rows, ClinSigAuthorityCallRow)
+    source_rows: list[SourceRow] = _fact_rows(fact_rows, SourceRow)
 
     # RM337: a file under `logs/` left behind is a warning in both modes, never a refusal — it changes
     # no verdict, and the registry's server-side compile shows an uploader only this channel.
@@ -1058,7 +1073,7 @@ def compile_module(
     all_warnings.extend(w for w in verification_warnings if w not in all_warnings)
 
     # A study's coordinate belongs to the lead, so it cannot establish placement of its proxy.
-    carried_tables = {"variants.csv": variants, "studies.csv": studies, **kind_rows}
+    carried_tables: _Tables = {"variants.csv": variants, "studies.csv": studies, **kind_rows}
     unplaced_keys = (
         key
         for name, column in RESOLUTION_SUBJECT_KEYS.items()
@@ -1071,7 +1086,7 @@ def compile_module(
                 for locus in usable_loci(resolution_table.get(key), config.genome_build)
             )
             if column == "proxy_rsid"
-            else row.chrom is None or row.start is None
+            else _chrom(row) is None or _start(row) is None
         )
     )
     # Content identity over the RAW authored data (re-read from disk, so pre-resolution and
@@ -1124,7 +1139,7 @@ def compile_module(
     )
     write_manifest(manifest, output_dir / "manifest.json")
 
-    stats: dict[str, Any] = {
+    stats: dict[str, _Stat] = {
         "module_name": module_name,
         "weights_rows": weights_df.height if weights_df is not None else 0,
         "annotations_rows": annotations_df.height if annotations_df is not None else 0,
@@ -1217,7 +1232,7 @@ def close_module(
             )
 
     held = previous is not None and attestation_failure(previous, binding) is None
-    if held:
+    if held and previous is not None:
         # Everything the document says still holds, so the closure is the only new claim in it and the
         # rest is kept **verbatim** — including `producer`, which names who put the *checks*. Writing
         # this tier's own label there would say the compiler ran an enricher's cross-checks, which is

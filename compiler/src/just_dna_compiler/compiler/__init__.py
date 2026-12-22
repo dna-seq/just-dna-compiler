@@ -33,13 +33,14 @@ from dataclasses import dataclass as dataclass
 from importlib.metadata import PackageNotFoundError as PackageNotFoundError
 from importlib.metadata import version as version
 from pathlib import Path as Path
-from typing import Any as Any
 from typing import NamedTuple as NamedTuple
 from typing import Union as Union
 from typing import get_args as get_args
 from typing import get_origin as get_origin
 
+import polars as _polars
 import yaml as yaml
+from just_dna_format import integrity as _integrity
 from just_dna_format.alleles import RECOMMENDED_SYMBOLIC_SUBTYPES as RECOMMENDED_SYMBOLIC_SUBTYPES
 from just_dna_format.alleles import SYMBOLIC_ALLELE_TYPES as SYMBOLIC_ALLELE_TYPES
 from just_dna_format.alleles import is_symbolic_allele as is_symbolic_allele
@@ -174,6 +175,7 @@ from just_dna_format.vrs import split_vrs_ids as split_vrs_ids
 from pydantic import BaseModel as BaseModel
 from pydantic import ValidationError as ValidationError
 
+from just_dna_compiler.compiler import vrs_columns as _vrs_columns
 from just_dna_compiler.compiler.allele_checks import _ALLELE_CELL_SEP as _ALLELE_CELL_SEP
 from just_dna_compiler.compiler.allele_checks import _SYMBOLIC_DROPPABLE_TABLES as _SYMBOLIC_DROPPABLE_TABLES
 from just_dna_compiler.compiler.allele_checks import _SYMBOLIC_REASONS as _SYMBOLIC_REASONS
@@ -242,7 +244,6 @@ from just_dna_compiler.compiler.fact_checks import split_cited_literature as spl
 from just_dna_compiler.compiler.load import _DEFAULTED_VARIANT_FIELDS as _DEFAULTED_VARIANT_FIELDS
 from just_dna_compiler.compiler.load import SpecError as SpecError
 from just_dna_compiler.compiler.load import _citations_over as _citations_over
-from just_dna_compiler.compiler.load import _content_signature as _content_signature
 from just_dna_compiler.compiler.load import _load_csv_rows as _load_csv_rows
 from just_dna_compiler.compiler.load import _load_kind_rows as _load_kind_rows
 from just_dna_compiler.compiler.load import _load_yaml as _load_yaml
@@ -272,7 +273,6 @@ from just_dna_compiler.compiler.manifest import (
 )
 from just_dna_compiler.compiler.manifest import _check_license_gate as _check_license_gate
 from just_dna_compiler.compiler.manifest import _clin_sig_concordance_block as _clin_sig_concordance_block
-from just_dna_compiler.compiler.manifest import _clinical_assertion_signature as _clinical_assertion_signature
 from just_dna_compiler.compiler.manifest import _clinical_assertions_block as _clinical_assertions_block
 from just_dna_compiler.compiler.manifest import _closure_warning as _closure_warning
 from just_dna_compiler.compiler.manifest import _collect_logo as _collect_logo
@@ -283,20 +283,14 @@ from just_dna_compiler.compiler.manifest import _colocalisations_block as _coloc
 from just_dna_compiler.compiler.manifest import _compiler_version as _compiler_version
 from just_dna_compiler.compiler.manifest import _concordance_warnings as _concordance_warnings
 from just_dna_compiler.compiler.manifest import _consequences_block as _consequences_block
-from just_dna_compiler.compiler.manifest import _expression_effect_signature as _expression_effect_signature
 from just_dna_compiler.compiler.manifest import _expression_effects_block as _expression_effects_block
 from just_dna_compiler.compiler.manifest import _findings_warning as _findings_warning
 from just_dna_compiler.compiler.manifest import _frequency_block as _frequency_block
-from just_dna_compiler.compiler.manifest import _frequency_signature as _frequency_signature
 from just_dna_compiler.compiler.manifest import _gene_metrics_block as _gene_metrics_block
-from just_dna_compiler.compiler.manifest import _gene_metrics_signature as _gene_metrics_signature
 from just_dna_compiler.compiler.manifest import _gene_validity_block as _gene_validity_block
-from just_dna_compiler.compiler.manifest import _gene_validity_signature as _gene_validity_signature
-from just_dna_compiler.compiler.manifest import _gwas_effect_signature as _gwas_effect_signature
 from just_dna_compiler.compiler.manifest import _gwas_effects_block as _gwas_effects_block
 from just_dna_compiler.compiler.manifest import _ld_pairs_block as _ld_pairs_block
 from just_dna_compiler.compiler.manifest import _literature_block as _literature_block
-from just_dna_compiler.compiler.manifest import _literature_signature as _literature_signature
 from just_dna_compiler.compiler.manifest import _locus_to_gene_block as _locus_to_gene_block
 from just_dna_compiler.compiler.manifest import _log_left_behind_reason as _log_left_behind_reason
 from just_dna_compiler.compiler.manifest import _module_binding as _module_binding
@@ -306,7 +300,6 @@ from just_dna_compiler.compiler.manifest import (
     _snapshot_unplaced_rsids_recorded as _snapshot_unplaced_rsids_recorded,
 )
 from just_dna_compiler.compiler.manifest import _source_checks as _source_checks
-from just_dna_compiler.compiler.manifest import _source_signature as _source_signature
 from just_dna_compiler.compiler.manifest import _sources_block as _sources_block
 from just_dna_compiler.compiler.manifest import _verification_block as _verification_block
 from just_dna_compiler.compiler.manifest import build_disagreement_error as build_disagreement_error
@@ -316,7 +309,6 @@ from just_dna_compiler.compiler.parquets import _build_annotations as _build_ann
 from just_dna_compiler.compiler.parquets import _build_frequencies as _build_frequencies
 from just_dna_compiler.compiler.parquets import _build_studies as _build_studies
 from just_dna_compiler.compiler.parquets import _build_weights as _build_weights
-from just_dna_compiler.compiler.pipeline import _resolution_signature as _resolution_signature
 from just_dna_compiler.compiler.pipeline import close_module as close_module
 from just_dna_compiler.compiler.pipeline import compile_module as compile_module
 from just_dna_compiler.compiler.positional import _GENE_BEARING_TABLE_KINDS as _GENE_BEARING_TABLE_KINDS
@@ -335,7 +327,6 @@ from just_dna_compiler.compiler.reverse import (
 from just_dna_compiler.compiler.reverse import _genome_build_from_artifact as _genome_build_from_artifact
 from just_dna_compiler.compiler.reverse import _module_name_from_parquets as _module_name_from_parquets
 from just_dna_compiler.compiler.reverse import _most_common as _most_common
-from just_dna_compiler.compiler.reverse import _resolution_key as _resolution_key
 from just_dna_compiler.compiler.reverse import _resolution_record as _resolution_record
 from just_dna_compiler.compiler.reverse import _reverse_locus_index as _reverse_locus_index
 from just_dna_compiler.compiler.reverse import _smallest_free as _smallest_free
@@ -399,7 +390,6 @@ from just_dna_compiler.compiler.tables import _split_genotype as _split_genotype
 from just_dna_compiler.compiler.tables import _strip_optional as _strip_optional
 from just_dna_compiler.compiler.tables import _write_table_csv as _write_table_csv
 from just_dna_compiler.compiler.tables import authored_input_entries as authored_input_entries
-from just_dna_compiler.compiler.tables import pl as pl
 from just_dna_compiler.compiler.tables import table_bindings as table_bindings
 from just_dna_compiler.compiler.validate import _GENE_LIST_SEPARATORS as _GENE_LIST_SEPARATORS
 from just_dna_compiler.compiler.validate import _check_composite_gene_cells as _check_composite_gene_cells
@@ -454,3 +444,17 @@ from just_dna_compiler.resolution import withdrawn_refusals as withdrawn_refusal
 from just_dna_compiler.resolution_findings import resolution_not_injected as resolution_not_injected
 from just_dna_compiler.resolution_findings import skipped_cross_build as skipped_cross_build
 from just_dna_compiler.resolution_findings import unresolved_rsid as unresolved_rsid
+
+#: The former single-file compiler exposed Polars under this name until the 1.0 cleanup.
+pl = _polars
+_resolution_key = _vrs_columns.resolution_key
+_clinical_assertion_signature = _integrity.clinical_assertion_signature
+_content_signature = _integrity.content_signature
+_expression_effect_signature = _integrity.expression_effect_signature
+_frequency_signature = _integrity.frequency_signature
+_gene_metrics_signature = _integrity.gene_metrics_signature
+_gene_validity_signature = _integrity.gene_validity_signature
+_gwas_effect_signature = _integrity.gwas_effect_signature
+_literature_signature = _integrity.literature_signature
+_resolution_signature = _integrity.resolution_signature
+_source_signature = _integrity.source_signature

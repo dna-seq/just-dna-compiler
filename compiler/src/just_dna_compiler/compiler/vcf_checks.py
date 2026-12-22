@@ -2,7 +2,7 @@
 `vcf_*` pointer columns.
 """
 
-from typing import Any
+from collections.abc import Sequence
 
 from just_dna_format.alleles import non_nucleotide_reason
 from just_dna_format.base import DEFAULT_GENOME_BUILD, derive_variant_key
@@ -19,9 +19,10 @@ from just_dna_format.vocab import (
     split_field_pointer,
     vcf_field_number,
 )
+from pydantic import BaseModel
 
 from just_dna_compiler.compiler.binning_checks import _BINNING_TABLE_KINDS
-from just_dna_compiler.compiler.tables import _TABLE_KINDS
+from just_dna_compiler.compiler.tables import _TABLE_KINDS, _Tables, _variant_key
 
 #: The fragment of the RM313 warning that names the finding, for the same reason the two phrases in
 #: `binning` are named: a manifest carries the prose and no field. It replaced RM57's
@@ -106,7 +107,7 @@ _ALTS_BEARING_KINDS: tuple[str, ...] = tuple(
 
 def _check_missing_allele_marker(
     variants: list[VariantRow],
-    rows_by_csv: dict[str, list[Any]],
+    rows_by_csv: _Tables,
     genome_build: str = DEFAULT_GENOME_BUILD,
 ) -> list[str]:
     """An `alts` cell spelling VCF's MISSING marker, which splits the row's identity (RM58).
@@ -131,7 +132,7 @@ def _check_missing_allele_marker(
     would be a false statement about that row.
     """
     warnings: list[str] = []
-    tables: list[tuple[str, list[Any]]] = [("variants.csv", list(variants))]
+    tables: list[tuple[str, Sequence[BaseModel]]] = [("variants.csv", list(variants))]
     tables.extend((csv_name, rows_by_csv.get(csv_name) or []) for csv_name in _ALTS_BEARING_KINDS)
     for csv_name, rows in tables:
         offenders = [
@@ -150,7 +151,7 @@ def _check_missing_allele_marker(
         # while `derive_variant_key(None, None, None, None)` returns the *string* `'None:None:None'`, so
         # comparing the two always differs and the message read "e.g. None rather than None:None:None"
         # about a row that names no variant. Guard on the identity, never on the comparison.
-        split: list[tuple[Any, str]] = []
+        split: list[tuple[BaseModel, str]] = []
         for row in offenders:
             key = getattr(row, "variant_key", None)
             if key is None:
@@ -168,7 +169,7 @@ def _check_missing_allele_marker(
             row, without = split[0]
             detail = (
                 f"{len(split)} of them key differently from the same row with an empty cell (e.g. "
-                f"{row.variant_key} rather than {without}), so this module and one authoring the same "
+                f"{_variant_key(row)} rather than {without}), so this module and one authoring the same "
                 f"site with the cell left empty carry two identities for one site, and neither "
                 f"content_signature dedups against the other"
             )
@@ -189,7 +190,7 @@ def _check_missing_allele_marker(
     return warnings
 
 
-def _check_vcf_pointers(variants: list[VariantRow], rows_by_csv: dict[str, list[Any]]) -> list[str]:
+def _check_vcf_pointers(variants: list[VariantRow], rows_by_csv: _Tables) -> list[str]:
     """A VCF pointer that does not identify the field it points at (RM53), or that points at a list
     without saying which element (RM54).
 
@@ -233,7 +234,7 @@ def _check_vcf_pointers(variants: list[VariantRow], rows_by_csv: dict[str, list[
     Aggregated by reason rather than by row: a panel pointing every bin at one field would otherwise
     print the same sentence hundreds of times, and two reasons under one message is the other half of
     that mistake."""
-    tables: list[tuple[str, list[Any]]] = [("variants.csv", variants)]
+    tables: list[tuple[str, Sequence[BaseModel]]] = [("variants.csv", variants)]
     tables.extend((csv_name, rows_by_csv.get(csv_name) or []) for csv_name, _model in _BINNING_TABLE_KINDS)
     # (csv, pointer column, bare key) -> rows, and (csv, element column, atom, Number) -> rows.
     collisions: dict[tuple[str, str, str], int] = {}

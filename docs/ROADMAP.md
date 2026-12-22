@@ -2494,7 +2494,14 @@ lines name `Any`. D7, the person: "no yelows/warnings was my shipment rule for c
 **Estimate.** About 25 to 35 hours of build: compiler 3 to 4, format 8 to 10, enricher 14 to 20, re-measured after the
 plugin is on. A pass may split it into three items at the 0.13 start.
 
-**Residuals** none yet.
+**Built (2026-12-22, on the `0.13` branch).** Slice 1 of 3 covers the compiler. The strict mypy
+check with the Pydantic plugin and `disallow_any_explicit` reports no error outside `draft.py`.
+That file stays in the check. The lead takes it after its rewrite lands. All three packages ship
+`py.typed`. This slice leaves the format and enricher checks and the warnings gate for later.
+
+**Residuals** to file: type `compiler/src/just_dna_compiler/draft.py` after its rewrite (lead),
+extend the strict check to format (slice 2), extend it to enricher (slice 3), run the suite with
+warnings as errors once green.
 
 ## RM545 — the key spellings RM543's sweep left: a DOI's case and a CURIE's form in `content_signature`, and a draft's pmid key
 

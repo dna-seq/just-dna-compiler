@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM544, slice 1: the compiler passes strict mypy outside `draft.py` (a minor, for 0.13)
+
+CI runs `uv run mypy` before the tests. It checks the compiler in strict mode with the Pydantic
+plugin and `disallow_any_explicit`. The check includes `draft.py`, whose typing follows its rewrite.
+Format and enricher follow in separate slices. All three packages ship `py.typed`, so a consumer's
+type checker can now check calls against their hints. The compiled tables and manifest stay the same.
+
 ## 2026-12-22 — RM624: panel drafts carry the direction of a definite clinical call (a minor, for 0.13)
 
 ClinVar, MITOMAP and PubMind now write `direction` and `stat_significance=unknown` when they fold a

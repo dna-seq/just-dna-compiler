@@ -3,9 +3,9 @@ row sets, and `spec_tables`/`content_signature` over what was read.
 """
 
 import csv
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Mapping, Sequence
+from operator import attrgetter
 from pathlib import Path
-from typing import Any
 
 import yaml
 from just_dna_format.base import DEFAULT_GENOME_BUILD, AuthoredModel
@@ -17,7 +17,7 @@ from pydantic import BaseModel, ValidationError
 
 from just_dna_compiler.compiler.binning_checks import _BINNING_TABLE_KINDS, _CITING_TABLE_KINDS
 from just_dna_compiler.compiler.table_checks import _validate_table_kind
-from just_dna_compiler.compiler.tables import _TABLE_KINDS, AUTHORED_NON_KIND_TABLES
+from just_dna_compiler.compiler.tables import _TABLE_KINDS, AUTHORED_NON_KIND_TABLES, _Tables
 from just_dna_compiler.compiler.variant_checks import _restamp_for_build
 
 # ── File loading helpers ───────────────────────────────────────────────────────
@@ -78,7 +78,7 @@ def _load_yaml(
     if not path.exists():
         return None, [f"module_spec.yaml not found at {path}"], []
     try:
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+        raw: object = yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as exc:
         # A syntax error is the most likely mistake in a hand-written file, and it used to come out as
         # an unhandled `yaml.parser.ParserError` traceback from inside `validate` — for the one command
@@ -111,7 +111,9 @@ def _load_yaml(
         return None, errors, dropped
 
 
-def _cells_as_loaded(raw_row: dict[Any, Any]) -> dict[str, str | None]:
+def _cells_as_loaded(
+    raw_row: Mapping[str | None, str | list[str] | None] | Mapping[str, str],
+) -> dict[str, str | None]:
     """One CSV row's cells as a row model receives them: each cell stripped, an empty one `None`, the key kept.
 
     **The one normaliser for an authored cell, shared by the compile and the pre-flight lint (RM535).**
@@ -130,9 +132,9 @@ def _cells_as_loaded(raw_row: dict[Any, Any]) -> dict[str, str | None]:
     }
 
 
-def load_csv_rows(
-    path: Path, row_model: type, file_label: str, genome_build: str = DEFAULT_GENOME_BUILD
-) -> tuple[list[Any], list[str], list[str]]:
+def load_csv_rows[T: BaseModel](
+    path: Path, row_model: type[T], file_label: str, genome_build: str = DEFAULT_GENOME_BUILD
+) -> tuple[list[T], list[str], list[str]]:
     """Load a CSV and validate each row against a Pydantic model. Returns (rows, errors, warnings).
 
     **Public as of 0.5.1 (RM41), and it was public in practice long before.** This is the only correct
@@ -159,7 +161,7 @@ def load_csv_rows(
     sidecars, which carry their own `genome_build` column — leave it at the default and are unaffected.
     """
     errors: list[str] = []
-    rows: list[Any] = []
+    rows: list[T] = []
     if not path.exists():
         return [], [f"{file_label} not found at {path}"], []
 
@@ -197,7 +199,7 @@ def load_csv_rows(
 _load_csv_rows = load_csv_rows
 
 
-def load_authored_table(spec_dir: Path, csv_name: str) -> tuple[list[Any], list[str], list[str]]:
+def load_authored_table(spec_dir: Path, csv_name: str) -> tuple[list[AuthoredModel], list[str], list[str]]:
     """Read one authored table that is not a table kind and answer `(rows, errors, warnings)` (RM357).
 
     The one loader body for every `AUTHORED_NON_KIND_TABLES` entry, called by `validate_spec` and
@@ -226,7 +228,8 @@ def load_authored_table(spec_dir: Path, csv_name: str) -> tuple[list[Any], list[
     path = Path(spec_dir) / table.csv
     if not path.is_file():
         return [], [], []
-    rows, errors, warnings = load_csv_rows(path, table.model, table.csv)
+    model: type[AuthoredModel] = table.model
+    rows, errors, warnings = load_csv_rows(path, model, table.csv)
     if errors:
         return (rows if table.cites else []), errors, warnings
     if not rows:
@@ -234,8 +237,7 @@ def load_authored_table(spec_dir: Path, csv_name: str) -> tuple[list[Any], list[
     key_errors, key_warnings = _validate_table_kind(table.csv, table.model, rows)
     errors.extend(key_errors)
     warnings.extend(key_warnings)
-    if table.row_checks is not None:
-        errors.extend(table.row_checks(rows))
+    errors.extend(table._check_rows(rows))
     return rows, errors, warnings
 
 
@@ -267,7 +269,9 @@ def load_spec_variants(spec_dir: Path) -> tuple[list[VariantRow], list[str], lis
     return variants, errors, warnings
 
 
-def _load_kind_rows(spec_dir: Path, kinds: tuple[tuple[str, type[BaseModel]], ...]) -> dict[str, list[Any]]:
+def _load_kind_rows[T: BaseModel](
+    spec_dir: Path, kinds: tuple[tuple[str, type[T]], ...]
+) -> dict[str, list[T]]:
     """The shared body behind `load_citing_rows` and `load_binning_rows` — load the named kinds that
     are present beside a spec, keyed by CSV name.
 
@@ -279,7 +283,7 @@ def _load_kind_rows(spec_dir: Path, kinds: tuple[tuple[str, type[BaseModel]], ..
     spec_dir = Path(spec_dir)
     config, _, _ = _load_yaml(spec_dir / "module_spec.yaml")
     declared_build = config.genome_build if config else DEFAULT_GENOME_BUILD
-    out: dict[str, list[Any]] = {}
+    out: dict[str, list[T]] = {}
     for csv_name, model in kinds:
         # `spec_dir / csv_name`, never `_locate_sidecar`: that resolver is scoped to the
         # machine-written sidecars, and an authored table has exactly one legal name in exactly one
@@ -297,7 +301,7 @@ def _load_kind_rows(spec_dir: Path, kinds: tuple[tuple[str, type[BaseModel]], ..
     return out
 
 
-def load_citing_rows(spec_dir: Path) -> dict[str, list[Any]]:
+def load_citing_rows(spec_dir: Path) -> dict[str, list[BaseModel]]:
     """Every **citing** table present beside a spec, keyed by CSV name — the annotation rows that
     ground their own claim with a `pmid` (`MeasureBinRow.pmid` RM47, `PharmVariantRow.pmid` RM132).
 
@@ -322,20 +326,21 @@ def load_binning_rows(spec_dir: Path) -> dict[str, list[MeasureBinRow]]:
     return _load_kind_rows(spec_dir, _BINNING_TABLE_KINDS)
 
 
-def _citations_over(
-    rows_by_csv: dict[str, list[Any]], kinds: tuple[tuple[str, type[BaseModel]], ...]
-) -> list[str]:
+_pmid: Callable[[BaseModel], str | None] = attrgetter("pmid")
+
+
+def _citations_over(rows_by_csv: _Tables, kinds: tuple[tuple[str, type[BaseModel]], ...]) -> list[str]:
     """The shared body behind `table_citations` and `binning_citations`."""
     seen: dict[str, None] = {}
     for csv_name, _model in kinds:
         for row in rows_by_csv.get(csv_name) or []:
-            if row.pmid:
-                for pmid in extract_pmids(row.pmid):
+            if pmids := _pmid(row):
+                for pmid in extract_pmids(pmids):
                     seen.setdefault(pmid, None)
     return list(seen)
 
 
-def table_citations(rows_by_csv: dict[str, list[Any]]) -> list[str]:
+def table_citations(rows_by_csv: _Tables) -> list[str]:
     """Digit-only PMIDs the module's annotation tables cite, de-duplicated — **every** citing kind
     (`MeasureBinRow.pmid` RM47, `PharmVariantRow.pmid` RM132).
 
@@ -351,7 +356,7 @@ def table_citations(rows_by_csv: dict[str, list[Any]]) -> list[str]:
     return _citations_over(rows_by_csv, _CITING_TABLE_KINDS)
 
 
-def binning_citations(rows_by_csv: dict[str, list[Any]]) -> list[str]:
+def binning_citations(rows_by_csv: _Tables) -> list[str]:
     """Digit-only PMIDs the **binning** tables cite (`MeasureBinRow.pmid`), de-duplicated.
 
     Narrowed by `table_citations` since 0.7 the same way `load_binning_rows` is by `load_citing_rows`,
@@ -365,7 +370,7 @@ def binning_citations(rows_by_csv: dict[str, list[Any]]) -> list[str]:
 _DEFAULTED_VARIANT_FIELDS: tuple[str, ...] = ("curator", "method", "priority")
 
 
-def _resolve_spec_defaults(rows: list[Any], defaults: Defaults) -> None:
+def _resolve_spec_defaults(rows: Sequence[BaseModel], defaults: Defaults) -> None:
     """Replace each row's `curator`/`method`/`priority` with its **effective** value, in place (RM37).
 
     `defaults:` in `module_spec.yaml` and the cell on the row are two spellings of one value, and
@@ -394,7 +399,7 @@ def _resolve_spec_defaults(rows: list[Any], defaults: Defaults) -> None:
             setattr(row, name, None if effective == model_default else effective)
 
 
-def spec_tables(spec_dir: Path) -> tuple[dict[str, list[Any]], str]:
+def spec_tables(spec_dir: Path) -> tuple[dict[str, list[BaseModel]], str]:
     """The parsed, defaults-folded authored rows `content_signature` hashes, and the declared build.
 
     PUBLIC, and the reason is that everything finer than a whole-module hash needs these rows and had
@@ -442,7 +447,7 @@ def spec_tables(spec_dir: Path) -> tuple[dict[str, list[Any]], str]:
         # column contributes nothing.
         *((table.csv, table.model) for table in AUTHORED_NON_KIND_TABLES),
     ]
-    tables: dict[str, list[Any]] = {}
+    tables: dict[str, list[BaseModel]] = {}
     for csv_name, model in kinds:
         path = spec_dir / csv_name
         if not path.is_file():

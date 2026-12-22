@@ -16,8 +16,9 @@ Since 0.8 the parity holds when the table records no `vrs_id`: the ids it does r
 """
 
 import logging
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from operator import attrgetter
 
 from just_dna_format.alleles import (
     is_symbolic_allele,
@@ -36,6 +37,7 @@ from just_dna_format.scoring import ModelTermRow
 from just_dna_format.spec import VariantRow
 from just_dna_format.vocab import RSID_PATTERN
 from just_dna_format.vrs import normalize_chrom, par_partner, split_vrs_ids
+from pydantic import BaseModel
 
 from just_dna_compiler.ladder import LadderFinding, route
 from just_dna_compiler.resolution_findings import (
@@ -307,7 +309,7 @@ def resolve_from_table(
             # otherwise reach the artifact without it, so reverse could not re-emit the resolved fact
             # and `resolution_signature` moved across the round-trip.
             row = _rsid_supplier(loci)
-            update: dict[str, object] = {}
+            update = {}
             if row is not None:
                 update["rsid"] = row.rsid
             if v.alts is None:
@@ -431,6 +433,12 @@ class PositionalFill:
     ref_gaps: dict[int, str] = field(default_factory=dict)
 
 
+# Positional kinds share these fields without sharing a model. Like direct attribute
+# access, a missing field is an error, distinct from an authored null.
+_chrom: Callable[[BaseModel], str | None] = attrgetter("chrom")
+_start: Callable[[BaseModel], int | None] = attrgetter("start")
+
+
 def names_locus(row: object) -> bool:
     """Positional rows participate in placement unless they explicitly name a covariate.
 
@@ -442,7 +450,7 @@ def names_locus(row: object) -> bool:
 
 
 def resolve_positional_rows(
-    rows: list[object],
+    rows: Sequence[BaseModel],
     resolution: dict[str, list[ResolutionRow]],
     genome_build: str = "GRCh38",
 ) -> PositionalFill:
@@ -502,19 +510,19 @@ def resolve_positional_rows(
         if not loci:
             if "ref" in fillable:
                 report.ref_gaps[index] = "no usable resolution row"
-            if row.chrom is None or row.start is None:
+            if _chrom(row) is None or _start(row) is None:
                 report.unplaced_absent += 1
             continue
         statement = _stated_allele(row)
         candidates = loci if len(loci) == 1 or statement is None else _hostable_loci(loci, statement)[0]
-        mirrors = {}
+        mirrors: dict[tuple[str | None, int | None], _MirroredFill] = {}
         if statement is not None and len(candidates) > 1:
             # Positional rows never expand or re-key, so there can be no coordinate claims.
             candidates, mirrors = _settle_mirrored_spellings(statement, candidates, set(), genome_build)
         if len(candidates) != 1:
             if "ref" in fillable:
                 report.ref_gaps[index] = "several hosting loci" if candidates else "no hosting locus"
-            if row.chrom is None or row.start is None:
+            if _chrom(row) is None or _start(row) is None:
                 report.unplaced_ambiguous += 1
             continue
         locus = candidates[0]
@@ -1596,7 +1604,7 @@ def _expansion_warning(rsid: str, per_row: list[list[ResolutionRow]], genome_bui
     because that choice has to be recorded in injected data to survive
     `compile → reverse → compile` — a compiler-side prune would fail Principle 7.
     """
-    seen: dict[tuple, ResolutionRow] = {}
+    seen: dict[tuple[int, str | None, int | None, str | None, str | None], ResolutionRow] = {}
     for usable in per_row:
         for lo in usable:
             seen.setdefault((lo.locus_index, lo.chrom, lo.start, lo.ref, lo.alts), lo)
@@ -1813,7 +1821,8 @@ def row_release(row: ResolutionRow) -> str | None:
 
 def _place(row: ResolutionRow, genome_build: str) -> tuple[str, int]:
     """Where a locus is, with a pseudoautosomal Y spelling read as its X partner (one place, two contigs)."""
-    return _folded_place(str(row.chrom), int(row.start), genome_build)  # callers pass rows with a start only
+    assert row.start is not None  # callers pass rows with a start only
+    return _folded_place(str(row.chrom), int(row.start), genome_build)
 
 
 def _folded_place(chrom: str, start: int, genome_build: str) -> tuple[str, int]:

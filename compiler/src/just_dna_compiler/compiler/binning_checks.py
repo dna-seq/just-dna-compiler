@@ -1,18 +1,16 @@
 """The binning and citing table kinds, and the checks that ground binning thresholds in studies."""
 
-from typing import Any
-
 from just_dna_format.binning import MeasureBinRow, deprecation_warnings, measurement_shape_warnings
 from just_dna_format.findings import CodedWarning, restate
 from just_dna_format.spec import StudyRow
 from pydantic import BaseModel
 
-from just_dna_compiler.compiler.tables import _TABLE_KINDS, AUTHORED_NON_KIND_TABLES
+from just_dna_compiler.compiler.tables import _TABLE_KINDS, AUTHORED_NON_KIND_TABLES, _has_model, _Tables
 
 #: The binning table kinds, derived from the models for the same reason `_POSITIONAL_TABLE_KINDS` is:
 #: a kind is a binning kind exactly when its model is a `MeasureBinRow`, and a hand-kept list of the
 #: four would silently lose the fifth.
-_BINNING_TABLE_KINDS: tuple[tuple[str, type[BaseModel]], ...] = tuple(
+_BINNING_TABLE_KINDS: tuple[tuple[str, type[MeasureBinRow]], ...] = tuple(
     (csv_name, model)
     for csv_name, _parquet, model in _TABLE_KINDS
     if isinstance(model, type) and issubclass(model, MeasureBinRow)
@@ -51,7 +49,7 @@ _CITING_TABLE_KINDS: tuple[tuple[str, type[BaseModel]], ...] = tuple(
 )
 
 
-def _check_binning_grounding(rows_by_csv: dict[str, list[Any]], studies: list[StudyRow]) -> list[str]:
+def _check_binning_grounding(rows_by_csv: _Tables, studies: list[StudyRow]) -> list[str]:
     """A binning table asserting thresholds with no evidence recorded anywhere in the module (S19).
 
     **Grounding is enforced where it is most often automatic and silent where it is most
@@ -95,7 +93,9 @@ def _check_binning_grounding(rows_by_csv: dict[str, list[Any]], studies: list[St
         return []
     warnings: list[str] = []
     for csv_name, model in _BINNING_TABLE_KINDS:
-        rows = [r for r in rows_by_csv.get(csv_name) or [] if not r.unresolved]
+        loaded = rows_by_csv.get(csv_name) or []
+        assert _has_model(loaded, model)
+        rows = [r for r in loaded if not r.unresolved]
         # One way a bin is grounded in a module with no studies.csv, read off the row and never off
         # the table name: its own `pmid` (RM47, every kind). A variant identity is not a second way —
         # see the D1-3 paragraph above — it only decides which remedies this kind can be offered.
@@ -153,7 +153,7 @@ def _check_binning_grounding(rows_by_csv: dict[str, list[Any]], studies: list[St
     return warnings
 
 
-def _check_measure_shape(rows_by_csv: dict[str, list[Any]]) -> list[str]:
+def _check_measure_shape(rows_by_csv: _Tables) -> list[str]:
     """Per binning table: what a quantised tiling cannot express about its source measurement.
 
     A thin loop over `binning.measurement_shape_warnings`, which owns both findings (RM55, RM56)
@@ -166,13 +166,14 @@ def _check_measure_shape(rows_by_csv: dict[str, list[Any]]) -> list[str]:
     warnings: list[str] = []
     for csv_name, _model in _BINNING_TABLE_KINDS:
         rows = rows_by_csv.get(csv_name) or []
+        assert _has_model(rows, MeasureBinRow)
         # `restate` and not an f-string: a reformatted message is a plain `str` and would arrive at
         # `classify` with no code, so the prefix is applied through the one operation that carries it.
         warnings.extend(restate(w, f"{csv_name}: {w}") for w in measurement_shape_warnings(rows))
     return warnings
 
 
-def _check_binning_deprecations(rows_by_csv: dict[str, list[Any]]) -> list[str]:
+def _check_binning_deprecations(rows_by_csv: _Tables) -> list[str]:
     """Per binning table: a column this release still reads and an author should stop writing (RM55).
 
     Separate from `_check_measure_shape` because it answers a different question — that one is about
@@ -185,5 +186,6 @@ def _check_binning_deprecations(rows_by_csv: dict[str, list[Any]]) -> list[str]:
     warnings: list[str] = []
     for csv_name, _model in _BINNING_TABLE_KINDS:
         rows = rows_by_csv.get(csv_name) or []
+        assert _has_model(rows, MeasureBinRow)
         warnings.extend(restate(w, f"{csv_name}: {w}") for w in deprecation_warnings(rows))
     return warnings

@@ -4,15 +4,15 @@ keys, and misspelled table names.
 
 import difflib
 from collections import defaultdict
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
 
 from just_dna_format.base import derive_variant_key
 from just_dna_format.binning import MeasureBinRow, format_group_key, validate_bins
 from just_dna_format.findings import CodedWarning, restate
 from just_dna_format.keys import key_text, key_variant, row_key
 from just_dna_format.layout import DERIVED_SUBDIR, VERIFICATION_JSON, sidecar_spellings
-from just_dna_format.pgx import HaplotypeRow, is_hla_gene
+from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, HaplotypeRow, is_hla_gene
 from just_dna_format.resolution import authored_coordinate_key
 from just_dna_format.spec import StudyRow, VariantRow, citation_key, cited_as
 from just_dna_format.spelling import gene_key
@@ -32,6 +32,9 @@ from just_dna_compiler.compiler.tables import (
     _TABLE_DUPE_KEYS,
     _TABLE_KIND_CSVS,
     AUTHORED_NON_KIND_TABLES,
+    _has_model,
+    _key_fields,
+    _RowKey,
     key_is_canonical,
     same_row,
 )
@@ -46,7 +49,9 @@ _REFERENCE_HAPLOTYPE = "*1"
 
 
 def _cross_validate_haplotype_definitions(
-    haplotypes: list[Any], allele_functions: list[Any], diplotypes: list[Any]
+    haplotypes: Sequence[HaplotypeRow],
+    allele_functions: Sequence[AlleleFunctionRow],
+    diplotypes: Sequence[DiplotypeRow],
 ) -> list[str]:
     """Warn when a star allele is *used* but never *defined*. Returns warnings.
 
@@ -126,8 +131,8 @@ _IMPLIED_REFERENCE = "\0ref"
 
 
 def _defined_for(
-    by_haplotype: dict[tuple[str | None, str], dict[tuple, str]], gene: str, name: str
-) -> dict[tuple, str] | None:
+    by_haplotype: dict[tuple[str | None, str], dict[str, str]], gene: str, name: str
+) -> dict[str, str] | None:
     """`name`'s defining variants for `gene`, or `None` when nothing defines it there (RM351).
 
     The gene's own rows, laid over any row naming no gene: an unstated gene cannot be said to be some
@@ -139,8 +144,8 @@ def _defined_for(
 
 
 def _unphased_signature(
-    pair: tuple[str, str], definitions: dict[str, dict[tuple, str]], variants: list[tuple]
-) -> tuple:
+    pair: tuple[str, str], definitions: dict[str, dict[str, str]], variants: list[str]
+) -> tuple[tuple[str, ...], ...]:
     """The genotype a consumer *observes* for a diplotype, with phase discarded.
 
     Per variant, the **sorted pair** of alleles the two haplotypes contribute — sorted because that
@@ -160,7 +165,9 @@ def _unphased_signature(
     )
 
 
-def _cross_validate_phase_ambiguity(haplotypes: list[Any], diplotypes: list[Any]) -> list[str]:
+def _cross_validate_phase_ambiguity(
+    haplotypes: Sequence[HaplotypeRow], diplotypes: Sequence[DiplotypeRow]
+) -> list[str]:
     """Warn when two diplotype rows are indistinguishable without phase and disagree. Warnings only.
 
     **The narrow, real residue of RM28's cis/trans motivation.** Compound heterozygosity is the case
@@ -200,9 +207,9 @@ def _cross_validate_phase_ambiguity(haplotypes: list[Any], diplotypes: list[Any]
     # Keyed on `(gene, name)` (RM351): keyed on the name alone, a second gene's `*2` merged its
     # defining variants into the first's, and a real finding about the first went silent. A row
     # naming no gene is the unknown arm and sits under `None`, read for every gene (`_defined_for`).
-    by_haplotype: dict[tuple[str | None, str], dict[tuple, str]] = {}
-    variants: list[tuple] = []
-    seen_variants: set[tuple] = set()
+    by_haplotype: dict[tuple[str | None, str], dict[str, str]] = {}
+    variants: list[str] = []
+    seen_variants: set[str] = set()
     for row in haplotypes:
         # Position-level, and *without* `alts`: a haplotype names one allele at a locus, so the key
         # must be the place. Passing `alts` would mint a per-allele VRS id and put each haplotype's
@@ -222,22 +229,24 @@ def _cross_validate_phase_ambiguity(haplotypes: list[Any], diplotypes: list[Any]
     # That case already has its own warning; here it is simply skipped.
     # Resolved once per (gene, name), not once per diplotype row: a CPIC draft has thousands of rows
     # over a few hundred names.
-    definitions: dict[tuple[str, str], dict[tuple, str] | None] = {}
-    by_signature: dict[tuple, list[Any]] = {}
+    definitions: dict[tuple[str, str], dict[str, str] | None] = {}
+    by_signature: dict[tuple[str, tuple[tuple[str, ...], ...]], list[DiplotypeRow]] = {}
     # Grouped by the gene's key, so two spellings of one gene are one gene (RM363), and named in its
     # first spelling, row order, so the message reads as the module writes it.
     spelled: dict[str, str] = {}
-    for row in diplotypes:
-        pair = (row.haplotype_a, row.haplotype_b)
-        gene = gene_key(row.gene)
-        spelled.setdefault(gene, row.gene)
+    for diplotype in diplotypes:
+        pair = (diplotype.haplotype_a, diplotype.haplotype_b)
+        gene = gene_key(diplotype.gene)
+        spelled.setdefault(gene, diplotype.gene)
         for name in pair:
             if (gene, name) not in definitions:
                 definitions[(gene, name)] = _defined_for(by_haplotype, gene, name)
-        resolved = {name: definitions[(gene, name)] for name in pair}
-        if any(definition is None for definition in resolved.values()):
+        resolved = {
+            name: definition for name in pair if (definition := definitions[(gene, name)]) is not None
+        }
+        if any(name not in resolved for name in pair):
             continue
-        by_signature.setdefault((gene, _unphased_signature(pair, resolved, variants)), []).append(row)
+        by_signature.setdefault((gene, _unphased_signature(pair, resolved, variants)), []).append(diplotype)
 
     warnings: list[str] = []
     undistinguished: dict[str, list[str]] = {}
@@ -265,9 +274,14 @@ def _cross_validate_phase_ambiguity(haplotypes: list[Any], diplotypes: list[Any]
         # consumer resolves it" would send them to buy phasing that cannot help. Grouping the pairs by
         # their *phase-preserving* signature separates the two cases exactly: same multiset of
         # haplotype definitions → nothing distinguishes them; different → phase does.
-        by_definition: dict[tuple, list[tuple[str, str]]] = {}
+        by_definition: dict[tuple[tuple[tuple[str, str], ...], ...], list[tuple[str, str]]] = {}
         for pair in pairs:
-            key = tuple(sorted(tuple(sorted(definitions[(gene, name)].items())) for name in pair))
+            parts = []
+            for name in pair:
+                definition = definitions[(gene, name)]
+                assert definition is not None  # only fully defined pairs entered by_signature
+                parts.append(tuple(sorted(definition.items())))
+            key = tuple(sorted(parts))
             by_definition.setdefault(key, []).append(pair)
 
         for identical in by_definition.values():
@@ -605,7 +619,7 @@ def _check_population_without_ancestry(studies: list[StudyRow]) -> list[str]:
 
 
 def _validate_table_kind(
-    csv_name: str, model: type[BaseModel], rows: list[Any]
+    csv_name: str, model: type[BaseModel], rows: Sequence[BaseModel]
 ) -> tuple[list[str], list[str]]:
     """Table-level coherence for one table, after per-row validation has passed.
 
@@ -627,6 +641,7 @@ def _validate_table_kind(
     warnings: list[str] = []
 
     if issubclass(model, MeasureBinRow):
+        assert _has_model(rows, MeasureBinRow)
         # The `try` covers the CALL and nothing else. `validate_bins` raises `ValueError` for an
         # overlapping resolved bin, and so does `restate` for a finding that arrived with no code —
         # so a wider block would file a missing warning code as a bin-overlap refusal on the table,
@@ -640,10 +655,12 @@ def _validate_table_kind(
         # `restate`, not an f-string: the prefix would otherwise strip the code `validate_bins` named
         # — the three tiling/coverage findings are not one kind.
         warnings.extend(restate(w, f"{csv_name}: {w}") for w in bin_findings)
-        sentinels: dict[tuple, int] = defaultdict(int)
-        for r in rows:
-            if r.unresolved:
-                group = tuple(getattr(r, f, None) for f in r._KEY_FIELDS) + (r.trait_efo_id,)
+        sentinels: dict[_RowKey, int] = defaultdict(int)
+        for sentinel in rows:
+            if sentinel.unresolved:
+                group = tuple(getattr(sentinel, f, None) for f in sentinel._KEY_FIELDS) + (
+                    sentinel.trait_efo_id,
+                )
                 sentinels[group] += 1
         for group, count in sentinels.items():
             if count > 1:
@@ -660,20 +677,20 @@ def _validate_table_kind(
         # and differ. For every other model the bucket being non-empty is the old `key in seen`, and
         # the message is byte-identical either way. A refused row stays in the bucket: it is still in the
         # table, and since the relation is not transitive it can be the one a later row collides with.
-        seen: dict[tuple, list[Any]] = {}
+        seen: dict[_RowKey, list[BaseModel]] = {}
         # D9 (RM543): a table a published module can hold keys its refusal on the stored cells (P3), so two
         # rows differing only in spelling compile. They are still one key, so they warn in both modes,
         # and the warning says `strict` refuses them from 1.0. A table new in 0.8 or later already keys
         # canonically, so there the refusal above has caught them and this never runs.
-        canonical: dict[tuple, list[Any]] = {}
-        spelled_twice: list[tuple[tuple, tuple]] = []
+        canonical: dict[_RowKey, list[BaseModel]] = {}
+        spelled_twice: list[tuple[_RowKey, _RowKey]] = []
         for r in rows:
             key = keyfn(r)
             earlier = seen.setdefault(key, [])
             if same_row(r, earlier) is not None:
                 errors.append(f"{csv_name}: duplicate row for key {key}")
             elif not key_is_canonical(model):
-                twins = canonical.setdefault(row_key(r, r._KEY_FIELDS), [])
+                twins = canonical.setdefault(row_key(r, _key_fields(r)), [])
                 first = same_row(r, twins)
                 if first is not None:
                     spelled_twice.append((keyfn(first), key))

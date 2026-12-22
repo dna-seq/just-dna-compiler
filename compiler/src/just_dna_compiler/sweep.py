@@ -26,10 +26,11 @@ installed. COMPILER.md § The release-record sweep carries the exact command seq
 
 import json
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from pathlib import Path
-from typing import Any
+from typing import NotRequired, TypedDict
 
 import polars as pl
 from just_dna_format.manifest import TOOLCHAIN_DIFFERS, recorded_toolchain, toolchains_differ
@@ -87,12 +88,29 @@ TOOLCHAIN_SWEEP_UNUSED_NOTE_PHRASE = (
 )
 
 
+class _Compilation(TypedDict, total=False):
+    compiler_version: str
+    warnings: list[str]
+    carried: list[str]
+    toolchain: dict[str, str]
+
+
+class _Artifact(TypedDict, total=False):
+    digest: str
+
+
+class _Manifest(TypedDict, total=False):
+    artifact: _Artifact
+    compilation: _Compilation
+    content_signature: str
+
+
 @dataclass(frozen=True)
 class ModuleOutput:
     """One compiled module as the sweep reads it: the manifest, and every parquet's column types."""
 
     name: str
-    manifest: dict[str, Any]
+    manifest: _Manifest
     parquet_schemas: dict[str, dict[str, str]]
 
     @property
@@ -297,7 +315,7 @@ def _parquet_schema(path: Path) -> dict[str, str]:
 
 def read_output(module_dir: Path) -> ModuleOutput:
     """Read one compiled module directory — `manifest.json` plus every parquet beside it."""
-    manifest = json.loads((module_dir / "manifest.json").read_text(encoding="utf-8"))
+    manifest: _Manifest = json.loads((module_dir / "manifest.json").read_text(encoding="utf-8"))
     schemas = {path.name: _parquet_schema(path) for path in sorted(module_dir.glob("*.parquet"))}
     return ModuleOutput(name=module_dir.name, manifest=manifest, parquet_schemas=schemas)
 
@@ -349,14 +367,14 @@ def build_outputs(spec_root: Path, out_root: Path) -> tuple[dict[str, ModuleOutp
     return built, failures
 
 
-def _flatten(value: Any, prefix: str = "") -> dict[str, Any]:
+def _flatten(value: object, prefix: str = "") -> dict[str, object]:
     """A manifest as `{dotted path: leaf}`, with a **list treated as a leaf**.
 
     Indexing into a list would make an inserted element rename every path after it, so a list is
     compared whole — which is also what a consumer keying on `stats.genes` actually reads.
     """
     if isinstance(value, dict):
-        flat: dict[str, Any] = {}
+        flat: dict[str, object] = {}
         for key, inner in value.items():
             flat.update(_flatten(inner, f"{prefix}.{key}" if prefix else str(key)))
         return flat
@@ -375,7 +393,7 @@ def _is_excluded(path: str) -> bool:
 _ABSENT: object = object()
 
 
-def changed_manifest_fields(before: dict[str, Any], after: dict[str, Any]) -> tuple[str, ...]:
+def changed_manifest_fields(before: Mapping[str, object], after: Mapping[str, object]) -> tuple[str, ...]:
     """The published manifest paths that moved, with `EXCLUDED_MANIFEST_FIELDS` never among them."""
     flat_before = _flatten(before)
     flat_after = _flatten(after)
@@ -388,12 +406,12 @@ def changed_manifest_fields(before: dict[str, Any], after: dict[str, Any]) -> tu
     return tuple(sorted(moved))
 
 
-def _warning_lists(manifest: dict[str, Any]) -> list[str]:
+def _warning_lists(manifest: _Manifest) -> list[str]:
     compilation = manifest.get("compilation")
     return list(compilation.get("warnings", [])) if isinstance(compilation, dict) else []
 
 
-def _carried_list(manifest: dict[str, Any]) -> set[str]:
+def _carried_list(manifest: _Manifest) -> set[str]:
     """`compilation.carried`, read off the stored manifest rather than re-derived (RM131).
 
     Re-deriving would mean re-classifying prose, which is precisely the thing the codes exist to make
@@ -465,7 +483,9 @@ def _release_of(outputs: dict[str, ModuleOutput], side: str) -> str:
         )
     # `compiler_version` is stamped as `just-dna-compiler 0.6.1`; the record table is keyed on the
     # bare SemVer, and one helper in the format tier decides which is which for every caller.
-    return release_version(stamped.pop())
+    version = stamped.pop()
+    assert version is not None
+    return release_version(version)
 
 
 def _toolchain_of(outputs: dict[str, ModuleOutput]) -> dict[str, str] | None:
@@ -771,7 +791,39 @@ def gate_findings(
     return findings, notes
 
 
-def measurement_json(measurement: SweepMeasurement) -> dict[str, Any]:
+class _ModuleJSON(TypedDict):
+    name: str
+    axes: dict[str, bool]
+    manifest_fields: list[str]
+    warnings_added: list[str]
+    warnings_removed: list[str]
+    carried_added: list[str]
+    actionable_added: list[str]
+    toolchain_differs: bool | None
+    bytes_reason: str | None
+
+
+class _MeasurementJSON(TypedDict):
+    before: str
+    after: str
+    axes: dict[str, bool]
+    manifest_fields: list[str]
+    modules: list[str]
+    unmeasured: list[str]
+    only_before: list[str]
+    only_after: list[str]
+    build_failures: dict[str, str]
+    moved_under_other_toolchain: list[str]
+    before_toolchain: dict[str, str] | None
+    after_toolchain: dict[str, str] | None
+    before_digests: dict[str, str | None]
+    after_digests: dict[str, str | None]
+    evidence: str
+    per_module: list[_ModuleJSON]
+    toolchain_sweep: NotRequired["_MeasurementJSON"]
+
+
+def measurement_json(measurement: SweepMeasurement) -> _MeasurementJSON:
     """The measurement as plain JSON, so a release script can diff or archive it."""
     return {
         "before": measurement.before,

@@ -370,7 +370,7 @@ def _vrs_coverage_warnings(
     alleles, identified, gaps = _vrs_coverage(resolution_rows)
     if not alleles or identified == alleles:
         return []
-    findings = [
+    findings: list[str] = [
         CodedWarning(
             "vrs_coverage_incomplete",
             f"VRS allele identity covers {identified}/{alleles} allele(s) in resolution.csv "

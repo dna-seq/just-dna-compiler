@@ -68,6 +68,10 @@ still leave the unit null. Upgrade format before reading a manifest with `study_
 
 Each item of the row, as it merged into the `0.13` branch.
 
+- **RM544, slice 1.** All three packages now ship `py.typed`. A consumer's type checker reads
+  their hints instead of treating the packages as untyped. A strict check that passed against
+  0.12 may now flag calls that pass values outside the declared parameter types.
+
 - **RM606's minor half: `GwasResult.unanswered: list[str]`** (a new field with a default on a dataclass, so code
   that builds or reads a `GwasResult` keeps working). It lists the rsIDs whose GWAS Catalog pages still timed out after
   retries: no row from their partial pages, and never in `missing`, which stays the Catalog's empty answer. 0.12.1

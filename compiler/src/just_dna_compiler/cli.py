@@ -19,6 +19,7 @@ Exit codes are CI/registry-gateable: `0` success, `1` failure (invalid spec / fa
 
 import json
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import typer
 from just_dna_format.integrity import IntegrityError, verify_manifest
@@ -50,6 +51,7 @@ from just_dna_compiler.draft import (
     stub_template,
 )
 from just_dna_compiler.hints import describe_table, inspect_rows
+from just_dna_compiler.models import CompilationResult, ValidationResult
 from just_dna_compiler.scaffold import scaffold_module
 from just_dna_compiler.sweep import (
     build_outputs,
@@ -74,7 +76,14 @@ def _authority_keys(strip_identity: bool, authority_key: list[str]) -> set[str] 
     return keys or None
 
 
-def _echo_messages(result) -> None:
+# Typer must parse a plain string and leave codec validation to Polars, as before.
+if TYPE_CHECKING:
+    from polars._typing import ParquetCompression as _Compression
+else:
+    _Compression = str
+
+
+def _echo_messages(result: CompilationResult | ValidationResult) -> None:
     """Print a validate/compile result's errors, warnings, and info to the right streams."""
     for e in result.errors:
         typer.secho(f"  error: {e}", fg=typer.colors.RED, err=True)
@@ -150,7 +159,7 @@ def compile(
         "--resolve/--no-resolve",
         help="Resolve missing rsid/position via the injected Ensembl reference.",
     ),
-    compression: str = typer.Option("zstd", "--compression", help="Parquet compression codec."),
+    compression: _Compression = typer.Option("zstd", "--compression", help="Parquet compression codec."),
     compiled_by: str | None = typer.Option(
         None, "--compiled-by", help="Provenance tag for the manifest (e.g. marketplace-server)."
     ),
