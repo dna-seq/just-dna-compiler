@@ -25,6 +25,7 @@ every new closed member of `just-dna-format` and nothing else.
 | Closed vocabulary and field binding | New member |
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM593) | `haplotype_site_without_ref` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM601) | `symbolic_deletion_spellable` |
 
 ### New members of sets that only the enricher holds
 
@@ -36,6 +37,16 @@ A program that branches on one of these meets a value it did not know. No manife
 ### Corrected derivations
 
 A re-derive or a re-run writes another value where 0.12 wrote one we no longer stand behind (Principle 3).
+
+**RM601, coordinate-only haplotypes.** Run `enrich --rederive` on modules with coordinate-only
+haplotype sites, supplying the reference sequence for indels, then recompile. Where the site
+has a `ref` and the authored branch answers, `resolution.csv` gains the sorted non-reference
+alleles, their available IDs and a `left_aligned` verdict when decidable. In `haplotypes.parquet`
+`vrs_id` can move from null to the IDs parallel to `alts`. The resolution signature and artifact
+digest can change. The authored rows and `content_signature` stay the same.
+The membership check skips these copied alleles. Reverse replaces the source with `reversed`,
+so a site-only row without an rsID or authority also withholds after reverse, even if a person
+originally supplied its ALTs.
 
 ### Built surfaces a consumer calls
 
@@ -52,6 +63,9 @@ Each item of the row, as it merged into the `0.13` branch.
   gene and reason when an omitted site has no reference base in the artifact. The line gives the
   site total and the count of haplotypes omitting each example. Strict mode still compiles.
   `PositionalFill.ref_gaps` records the reason by input row. The joinability phrase stays unchanged.
+- **RM601** adds the actionable enricher warning `symbolic_deletion_spellable`. Its examples
+  spell precise deletions at their authored anchors. A consumer checking codes against the
+  closed set needs the 0.13 format vocabulary. A symbolic allele still has no VRS ID.
 
 ### Planned surfaces a consumer calls
 

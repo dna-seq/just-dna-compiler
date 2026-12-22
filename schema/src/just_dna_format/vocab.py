@@ -1774,6 +1774,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "composite_gene_cell",  # a single-valued `gene` cell that looks like a list
         "symbolic_allele_unusable",  # a symbolic allele this format cannot apply; the
         #   sentence says whether the row is dropped, fatal, or kept until 1.0 refuses it
+        "symbolic_deletion_spellable",  # the reference spells the deletion at the stated anchor
         # ── binning tables ──
         "bin_tiling_inferred",  # the tiling was read off the data rather than declared
         "bin_tiling_contradicted",  # a declared `quantised` grid the data does not sit on

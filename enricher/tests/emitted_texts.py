@@ -380,6 +380,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Forwarded("enrich.orchestration", "%s"),
     Text("enrich.orchestration", "Left out of resolution.csv:", "test_leftover_resolution_rows.py"),
     Text("enrich.orchestration", "Kept in resolution.csv:", "test_leftover_resolution_rows.py"),
+    Text("enrich.orchestration", "the reference spells", "test_coordinate_haplotype_alts.py"),
     Text("enrich.orchestration", "GRCh38-bound", "test_build_awareness.py"),
     Text("enrich.orchestration", "which no authored genotype for it can sit on"),
     Text("enrich.orchestration", "Snapshot provisioning failed"),
