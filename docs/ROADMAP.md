@@ -4395,7 +4395,7 @@ copy-number names and HLA's colon names stay skipped with their own reasons.
 
 ## RM626 — the supplement drafter refuses a coefficient printed with its interval in one cell (`-0.12 (-0.14, -0.097)`) or with a typeset minus sign (U+2212), so a supplement printed for a reader drafts nothing
 
-**Severity** medium · **Status** open — **a patch, proposed: the U+2212 fold; its minor half for the pm to size** (the packed-cell option, a new CLI and API surface) (S239, just-module-creator, 2026-12-21, its RM167; reproduced the same day) · **Owner** enricher (`prs_supplement_draft._parse`, `draft_model_terms`, the `draft --supplement` command) · *related* RM615, RM618, `@non-nucleotide-spelling`, `@specific-rejection`, `@a-withhold-cannot-be-delegated-to-a-default-that-is-a-definite-answer`
+**Severity** medium · **Status** open — **a patch and a minor, decided** (sized by the pm 2026-12-22): the U+2212 fold a patch on `main`, version by omission; the minor half, candidate 1, the even minor after 0.12 (0.14), spelled `--packed FIELD` (repeatable; the Python API takes the same field names), a new surface a feature minor carries · proposed by (the packed-cell option, a new CLI and API surface) (S239, just-module-creator, 2026-12-21, its RM167; reproduced the same day) · **Owner** enricher (`prs_supplement_draft._parse`, `draft_model_terms`, the `draft --supplement` command) · *related* RM615, RM618, `@non-nucleotide-spelling`, `@specific-rejection`, `@a-withhold-cannot-be-delegated-to-a-default-that-is-a-definite-answer`
 
 **What happens.** `_parse` hands each numeric cell to `ModelTermRow` as the supplement spells it. A cell printed with
 its interval, `-0.12 (-0.14, -0.097)`, and a cell whose minus is U+2212, `−0.12`, both fail `float_parsing` and are
@@ -4434,7 +4434,7 @@ outside its interval are each refused by name; without the option, a packed cell
 
 ## RM627 — `draft --supplement --column` can rebind a field but cannot leave one unread, so a header matching an alias (`Position` on another build) is always read
 
-**Severity** low · **Status** open — **a minor, proposed** (a new meaning of the `--column` option, a CLI surface; the pm sizes it, and may read an empty value that no name or signature changes as patch-sized) (S240, just-module-creator, 2026-12-21, its F303; reproduced the same day) · **Owner** enricher (`prs_supplement_draft._columns`) · *related* RM239, `@specific-rejection`, `@published-identity-not-liftover`, `@old-assembly-vs-shift`
+**Severity** low · **Status** open — **a patch, decided: candidate 1** (sized by the pm 2026-12-22: an empty `--column FIELD=` turns a refusal into a meaning, and no name, option or signature moves, so it is patch-sized and goes into the next patch on `main` by omission; the build measures the half locus noted below) · proposed as a minor (a new meaning of the `--column` option, a CLI surface) (S240, just-module-creator, 2026-12-21, its F303; reproduced the same day) · **Owner** enricher (`prs_supplement_draft._columns`) · *related* RM239, `@specific-rejection`, `@published-identity-not-liftover`, `@old-assembly-vs-shift`
 
 **What happens.** A field the author does not name with `--column` is matched by `_ALIASES`, so a header `Position`
 binds `start` by itself. The override parser refuses an empty value (`not value.strip()`), and naming a header that is
@@ -4468,7 +4468,7 @@ required; `start=` given twice is refused; the default binding without the optio
 
 ## RM628 — a consumer cannot read which release the Hub publishes for a pulled lane, and `verify_lane`'s "another release" is told from other `cannot_say` answers only by its wording
 
-**Severity** low · **Status** open — **a minor, proposed** (a new public function and a new field on `CacheFileVerification`; the pm sizes it, beside RM612's minor half, which makes `verify_lanes` public in 0.13) (S241, just-module-creator, 2026-12-22, its F304; reproduced the same day) · **Owner** enricher (`download._published_release_label`, `download._release_listing`, `download.CacheFileVerification`) · *related* RM612, RM420, RM541, RM378, `@warning-code-names-the-finding`, `@client-exception-contract`, `@unreachable-not-absent`
+**Severity** low · **Status** open — **a minor, decided: the even minor after 0.12 (0.14), candidate 1** (sized by the pm 2026-12-22: a new public name and a new closed field are a feature minor's; not a 0.12 integration defect, so 0.13 is not held for it; built on RM612's public `verify_lanes` from 0.13; the same-label rewrite is decided at the build, the pm's default its own `cause` member) · proposed (a new public function and a new field on `CacheFileVerification`) (S241, just-module-creator, 2026-12-22, its F304; reproduced the same day) · **Owner** enricher (`download._published_release_label`, `download._release_listing`, `download.CacheFileVerification`) · *related* RM612, RM420, RM541, RM378, `@warning-code-names-the-finding`, `@client-exception-contract`, `@unreachable-not-absent`
 
 **What happens.** Two gaps around one question, "is the lane I hold the release the Hub publishes?".
 
