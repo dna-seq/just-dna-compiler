@@ -1405,7 +1405,7 @@ warns and `strict` refuses and commits nothing (`@unreachable-not-absent`). A re
 recorded rows byte for byte, and with every subject placed by a carried row `strict` has nothing to refuse. Both readers translate through
 `parquet_reads.reading_snapshot(lane, unavailable)`, which re-raises a read failure that
 `parquet_reads.is_parquet_read_failure` recognises (DuckDB's I/O and invalid-input errors, and the untyped Thrift
-page-header and footer-length ones) as the lane's `*ReferenceUnavailable`, and lets any other `duckdb.Error` through. For a coordinate-only subject, the authored coordinate still stands and
+page-header and footer-length ones, the latter untyped from duckdb 2.0) as the lane's `*ReferenceUnavailable`, and lets any other `duckdb.Error` through. The Hugging Face reads in `remote.py` ask the same predicate. A prebuilt `.duckdb` that cannot be opened is recognised by `parquet_reads.is_database_open_failure` (an `IOException` on 1.x, the untyped "Corrupt database file:" on 2.0; RM629), and only then does the resolver fall back to the parquet snapshot (RM344). For a coordinate-only subject, the authored coordinate still stands and
 a re-derivation keeps a previously back-filled rsID when its map could not be read.
 
 **A readable snapshot can have the wrong columns (RM618, 0.12.3).** When a column is missing,
