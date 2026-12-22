@@ -3384,6 +3384,7 @@ def _run_enrichment(
             + catalog.records,
             spec_dir,
             error=EnrichmentError,
+            own_records=result.own_verification_records,
         )
         # Committed, so the staged answers have served their purpose. Kept only on request, and the
         # request says where they are — a debugging aid nobody can find is not one.

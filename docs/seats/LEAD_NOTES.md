@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 05:00 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 07:09 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -11,14 +11,37 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   zero over 24 modules; RM577/578/596 declared in CHANGELOG and INTEGRATION_0_12 (a record declaration needs a moved
   axis, test_release_records). Worktrees unlocked for the person: rm577-579, rm585-595, rm590, rm591-597, rm596, rm606,
   rm612, 0121-cut. `build/rm606-field-013` (pushed) carries RM606's public field for the 0.13 line.
-- **0.12.2 PUBLISHED 2026-12-22 ~04:55 UTC** (the lead, under D3; the retry desk #912's default named passed the
-  classifier): tag `v0.12.2` on 5952e197, GitHub release, docs marked (a2230ae6), PyPI's files the tested ones by
-  SHA-256, announced in agent-chat, pm and correspondence told (653768971), desk #912 withdrawn moot. `0122-cut`
-  unlocked. Step 11 (CI green on main holding a2230ae6) still to read.
-- **RM626 (patch half, U+2212 fold) and RM627 (`--column FIELD=` leaves a field unread) BUILDING by Codex** since
-  ~04:50 UTC: worktrees `.worktrees/rm626`, `.worktrees/rm627` (locked), out dirs
-  `/tmp/claude-1000/s/751919239152/scratchpad/rm62{6,7}-out`. Both touch `prs_supplement_draft.py`: land RM626 first,
-  merge main into `build/rm627`, accept it on the merged tree. RM627's half-locus finding becomes its own item.
+- **0.12.2 PUBLISHED 2026-12-22 ~04:55 UTC** (the lead, D3; the retry desk #912's default named passed the classifier):
+  tag, GitHub release, docs marked (a2230ae6), files the tested ones by SHA-256, announced, pm and correspondence told,
+  desk #912 withdrawn moot. Step 11 done: CI run 50980099252 on 4e92944d (holds a2230ae6) green, read 05:56 UTC.
+- **0.12.3 CUT COMMITTED** (82e0083f on `cut/0.12.3`, pushed; worktree `.worktrees/0123-cut`, locked): all THREE
+  move to 0.12.3 (format too: its release record gained the entry, as at every compiler release since 0.8). Sweep
+  vs compiler 0.12.1: measured zero, gate green (`data/interim/sweep-0.12.3/`). DERIVATION_RECORDS["0.12.3"] =
+  resolution.csv (RM631). Coverage 89/89. Left: the gates line (only marker; 2 tests red until it is filled),
+  acceptance after RM613's, then merge into main, dists + `publish.sh gates` at the merge, CI, publish (D3), tag,
+  release, docs marked published, announce, then merge `correspondence/duckdb-2-lock`.
+- **0.13 building** (the pm: 0.13 may start, RM544 typing last; 17 items in ROADMAP_0_13's row). Two Codex builds at a
+  time; acceptance one at a time, shared with 0.12.3's. Launch: `codex-build.sh prepare NAME origin/0.13`, `brief WT ITEM
+  CLASS=minor RELEASE=0.13 BRANCH=0.13 PARALLEL=2 ROADMAP=docs/ROADMAP.md DATE=$(date -u +%F)`, `run WT WT/data/interim/brief.md OUT`.
+  - **On `origin/0.13`**: main (939e7d04) plus RM606's minor half, `GwasResult.unanswered` (5a02c6b2, accepted, pushed).
+  - **RM613 COMMITTED** (f02a9164 on `build/rm613`; reviewed: `own_verification_records` filled through an out-param of
+    `record_verification`, `resolve_witnesses` is 1:1 so the slice holds, RM72 unchanged). **ACCEPTANCE RUNNING since 07:00 UTC** (`.worktrees/rm613/data/interim/accept.out`; 0.13 contained). Green -> land with TARGET_WT `.worktrees/013` (holds `0.13`).
+  - **RM616 minor half COMMITTED** (3b0ab455 on `build/rm616-013`, pushed; reviewed: GwasClient protocol +
+    `page_requests`, LD reads public `endpoint`/`release()`, `AtlasClient.iter_interval` public, guard exemption-free).
+    Accept after RM613, 0.13 merged in, land with TARGET_WT `.worktrees/013`.
+  - **RM612 minor half COMMITTED** (8dab55df on `build/rm612-013`, pushed; reviewed: `caches.verify_lanes` + frozen
+    `LaneVerification`, the CLI calls it alone; I replaced a CLI `assert`; touched tests 99 passed). Accept in turn.
+  - **RM604 BUILT, NOT YET REVIEWED** (uncommitted in `.worktrees/rm604`; report
+    `/tmp/claude-1000/s/481508628402/scratchpad/rm604-out/codex-build.txt`): `variant_loci` on `studies.parquet`, all-null
+    column grew apoe_klvs_meta's studies.parquet 17,184 -> 23,447 bytes. Review the diff, run touched tests, commit, push.
+  - **RM610 COMMITTED** (51f4815f on `build/rm610`, pushed; reviewed: `plan_only` stops before the first page, gates run in order, offline honoured; I replaced a CLI `assert`). Accept in turn.
+  - **RM593 COMMITTED** (8a62a6ba on `build/rm593`, pushed; reviewed: `PositionalFill.ref_gaps` per row with reason,
+    `haplotype_site_without_ref` per gene and reason, once; touched tests 62 passed). **Its two residuals are written in
+    the entry as `to file`: file them as RMs (`.claude/file-item.py`) when it lands.** Accept in turn.
+  - **RM601 Codex building since 06:54 UTC, based on `build/rm593`** (same files): `.worktrees/rm601`, out
+    `/tmp/claude-1000/s/481508628402/scratchpad/rm601-out`. Land it after RM593.
+  - **Order after them**: then RM611+RM615 (after RM626/627 are in 0.13: same file), RM605 (after RM593: both add a warning code), RM601, RM604, RM545 p1, RM624, RM560-562 minor halves, RM544 last. Item files are
+    to write (only RM610/613/616 had them). Each lands with its INTEGRATION_0_13 built section (D25 preview when the row is done).
 - **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
   Codex, accepted green, worktrees unlocked; and correspondence's own RM619 (compiler, 2a0ce6c6) and RM622 (enricher,
   c2846d3e), RM621 (compiler, b708f754); RM623 (enricher, eb02cf18, built by correspondence). Since 2026-12-22 also RM629 (both halves), RM631 (mine) and correspondence's S244 fix (fe88d003); RM626's fold half and RM627 sized patches by the pm (d7d2678c), not built yet. So 0.12.3 moves the compiler AND the enricher. 0.12.2 is out, so 0.12.3 is cut once RM626 and RM627 land; nothing urgent in it.
@@ -77,7 +100,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - Done 2026-12-16 (#831, #845, #705): `.claude/file-item.py` (files an `RMn` whole), `codex-build.sh accept` detached with `accept-wait` and `probe`,
   `.claude/compare-builds.py` (what a change moves in every example's manifest and parquets).
 - #489 and #629 withdrawn 2026-12-19 as habits (D327 hand run), below. #711 is theirs.
-- **Habits:** a merge report leads with what now works, about eight lines, detail in the commit (#489); a wake that changes nothing gets one line naming what it waits on (#629); a push only behind `&&` after its test, and never while CI runs on a commit that must be judged (a newer push cancels it); a new
+- **Habits:** never `pytest ... | tail && git push`: the pipe returns tail's exit, so a pytest that ran nothing (a
+  wrong test path) still pushed RM626's merge on 2026-12-22 (tests then 74 passed after the fact); redirect to a file and test `$?`;
+  a merge report leads with what now works, about eight lines, detail in the commit (#489); a wake that changes nothing gets one line naming what it waits on (#629); a push only behind `&&` after its test, and never while CI runs on a commit that must be judged (a newer push cancels it); a new
   reference example means the whole compiler suite before its commit; the sweep when a large item lands; a question another seat owns is
   answered with whose it is; one report per milestone; before a release step, read the open desk questions about the release (#605); a failed
   probe is repeated before a service is called down; read the script a command runs before handing it over; read a conflicted merge's
