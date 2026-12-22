@@ -4936,6 +4936,28 @@ Tests are outside `[tool.mypy] files`, so the gate is green. The finding shows o
 chained equalities across differently typed values in the enricher tests, which become reachable if the tests ever
 join mypy's scope.
 
+## RM646 — a 200 whose JSON has the wrong shape reaches a client's caller as `TypeError`, outside the client's exception contract
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM544 slice 3, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (the network clients: `gnomad`, `ensembl`, `litvar`, `eutils`, `strchive`; the readers `net._json_object`/`_json_array`, `parquet_reads._required_text`) · *related* RM544, `@client-exception-contract`
+
+**What happens.** A successful reply whose JSON parses but holds the wrong type at a node (a list where a variant
+object belongs) raises `TypeError` from the shape reader the client calls. Reproduced on `build/rm544p3` (e0bd139a):
+`GnomadClient.resolve_rsids(["rs429358"])` over an `httpx.MockTransport` answering
+`200 {"data": {"v0": ["not", "an", "object"]}}` raises `TypeError: Expected a variant, received list`. It is not a
+`GnomadError` and not an unanswered subject. The same readers sit on response bodies in `ensembl` (`_parse_rest_mappings`,
+the variation record), `litvar` (the PMID and ClinGen id lists), `eutils` (the esummary records) and `strchive`
+(the locus record).
+
+**Not new in RM544.** Before slice 3 the same reply raised `AttributeError` at `node.get(...)` on the list. Slice 3
+only made the type and the message explicit. A typing pass may not change what a client raises, so it is filed here.
+
+**The rule it breaks.** `@client-exception-contract`: a 200 that is not JSON is a fourth leg, and a client withholding
+on it withholds here too. A JSON reply of the wrong shape is the same leg one step later. The repair is to translate the
+reader's `TypeError` at each client's parse site into that client's own unavailable or withheld outcome, never to catch
+`TypeError` broadly. Before retyping, grep for handlers catching `TypeError` or `AttributeError` around these calls,
+since some may be load-bearing. The test runs the contract over every client from a recorded wrong-shaped reply, not one
+method on one client.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
