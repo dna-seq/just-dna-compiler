@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:59 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 07:09 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -14,10 +14,12 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **0.12.2 PUBLISHED 2026-12-22 ~04:55 UTC** (the lead, D3; the retry desk #912's default named passed the classifier):
   tag, GitHub release, docs marked (a2230ae6), files the tested ones by SHA-256, announced, pm and correspondence told,
   desk #912 withdrawn moot. Step 11 done: CI run 50980099252 on 4e92944d (holds a2230ae6) green, read 05:56 UTC.
-- **0.12.3: ALL ITEMS ON MAIN, CUT NEXT** (RM630 landed 147c56be, pushed 2026-12-22 06:58 UTC, touched tests 56 passed;
-  RM626 ff40f906, RM627 d11d90a7 before it). Cut it now as 0.12.1 was (below): compiler AND enricher move (0.12.3 both),
-  format unchanged since v0.12.2 (stays 0.12.1), so a release sweep over the reference examples is needed. D3: the lead publishes.
-  Stash `rm627-guard-red` is mine, left for the person. RM630's worktree unlocked.
+- **0.12.3 CUT COMMITTED** (82e0083f on `cut/0.12.3`, pushed; worktree `.worktrees/0123-cut`, locked): all THREE
+  move to 0.12.3 (format too: its release record gained the entry, as at every compiler release since 0.8). Sweep
+  vs compiler 0.12.1: measured zero, gate green (`data/interim/sweep-0.12.3/`). DERIVATION_RECORDS["0.12.3"] =
+  resolution.csv (RM631). Coverage 89/89. Left: the gates line (only marker; 2 tests red until it is filled),
+  acceptance after RM613's, then merge into main, dists + `publish.sh gates` at the merge, CI, publish (D3), tag,
+  release, docs marked published, announce, then merge `correspondence/duckdb-2-lock`.
 - **0.13 building** (the pm: 0.13 may start, RM544 typing last; 17 items in ROADMAP_0_13's row). Two Codex builds at a
   time; acceptance one at a time, shared with 0.12.3's. Launch: `codex-build.sh prepare NAME origin/0.13`, `brief WT ITEM
   CLASS=minor RELEASE=0.13 BRANCH=0.13 PARALLEL=2 ROADMAP=docs/ROADMAP.md DATE=$(date -u +%F)`, `run WT WT/data/interim/brief.md OUT`.
