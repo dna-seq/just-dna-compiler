@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:20 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:22 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -14,7 +14,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **0.12.2 PUBLISHED 2026-12-22 ~04:55 UTC** (the lead, D3; the retry desk #912's default named passed the classifier):
   tag, GitHub release, docs marked (a2230ae6), files the tested ones by SHA-256, announced, pm and correspondence told,
   desk #912 withdrawn moot. Step 11 done: CI run 50980099252 on 4e92944d (holds a2230ae6) green, read 05:56 UTC.
-- **0.12.3's last three items, state at 06:20 UTC** (cut 0.12.3 once all three are on main; acceptance one at a time,
+- **0.12.3's last three items, state at 06:22 UTC** (cut 0.12.3 once all three are on main; acceptance one at a time,
   each on a tree with main merged in):
   - **RM626 patch half LANDED** (ff40f906, pushed; its touched tests 74 passed after the merge). Worktree unlocked.
   - **RM627**: main merged in (bc31bc52, CHANGELOG kept both), acceptance RUNNING since ~06:17
@@ -23,17 +23,19 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM630 parts 1 and 3 COMMITTED** (007dafc1 on `build/rm630`, reviewed: rsID-only rows placed through
     `resolve_sidecar` + overlay, nothing fetched, no public name; HFE counts 12). Next acceptance after RM627, main merged in first.
   - Found by RM630's build and fixed on main: ENRICHER.md promised a `VariantImpactUnavailable` that the code never declares (079b05e4).
-- **0.13 building** (the pm: 0.13 may start, RM544 typing last; 17 items in ROADMAP_0_13's row). `origin/0.13` holds
-  main (939e7d04) plus **RM606's minor half, `GwasResult.unanswered`** (5a02c6b2, accepted green, pushed; its
-  INTEGRATION_0_13 built section written). **RM616's minor half** (page counter, `GwasClient` protocol, the
-  no-private-read guard) built by run 1 (uncommitted in the worktree; guard red on `ld_pairs.py:426` and `expression.py:375`);
-  a continuation with those two files in scope Codex building since ~06:08 UTC (item `/tmp/claude-1000/s/751919239152/scratchpad/rm616-cont-item.md`, out `.../rm616-cont-out`). Was: building since ~05:45 UTC, worktree `.worktrees/rm616-013` off 0.13, out
-  `/tmp/claude-1000/s/751919239152/scratchpad/rm616-out`; its item file beside it (`rm616-item.md`). **RM613 Codex building since ~06:03 UTC** (worktree `.worktrees/rm613` off origin/0.13, out
-  `/tmp/claude-1000/s/671709639641/scratchpad/rm613-out`). **Briefed and waiting for a build slot (two Codex builds at a time):**
-  (was RM613: candidate 4, `EnrichmentResult.own_verification_records`) and RM610 (`plan_only`, `planned`, `estimated_snvs`/`estimated_seconds`, `--plan`), item files
-  `/tmp/claude-1000/s/671709639641/scratchpad/rm613-item.md` and `rm610-item.md` (launch with `codex-build.sh prepare NAME origin/0.13`, `brief` with CLASS=minor RELEASE=0.13 BRANCH=0.13, `run`). Order after it: RM613, RM610, RM612 minor, then RM611+RM615 (after RM626/627 are in 0.13:
-  same file), RM593 and RM605 one at a time (each adds a warning code), RM601, RM604, RM545 p1, RM624, RM560-562
-  minor halves, RM544 last. Each lands with its INTEGRATION_0_13 built section (D25 preview when the row is done).
+- **0.13 building** (the pm: 0.13 may start, RM544 typing last; 17 items in ROADMAP_0_13's row). Two Codex builds at a
+  time; acceptance one at a time, shared with 0.12.3's. Launch: `codex-build.sh prepare NAME origin/0.13`, `brief WT ITEM
+  CLASS=minor RELEASE=0.13 BRANCH=0.13 PARALLEL=2 ROADMAP=docs/ROADMAP.md DATE=$(date -u +%F)`, `run WT WT/data/interim/brief.md OUT`.
+  - **On `origin/0.13`**: main (939e7d04) plus RM606's minor half, `GwasResult.unanswered` (5a02c6b2, accepted, pushed).
+  - **RM613 COMMITTED** (f02a9164 on `build/rm613`; reviewed: `own_verification_records` filled through an out-param of
+    `record_verification`, `resolve_witnesses` is 1:1 so the slice holds, RM72 unchanged). Accept after RM630, 0.13 merged in, then land into `.worktrees/` 0.13 target.
+  - **RM616 minor half**: run 1 built it (uncommitted in `.worktrees/rm616-013`; guard red on `ld_pairs.py:426`,
+    `expression.py:375`). Continuation with those files in scope **Codex building since ~06:08 UTC**: item
+    `/tmp/claude-1000/s/751919239152/scratchpad/rm616-cont-item.md`, out `.../751919239152/scratchpad/rm616-cont-out`. Run 1 reviewed: fine.
+  - **RM610 Codex building since ~06:21 UTC**: `.worktrees/rm610`, item `/tmp/claude-1000/s/671709639641/scratchpad/rm610-item.md`, out `.../rm610-out`.
+  - **Order after them**: RM612 minor, then RM611+RM615 (after RM626/627 are in 0.13: same file), RM593 and RM605 one at
+    a time (each adds a warning code), RM601, RM604, RM545 p1, RM624, RM560-562 minor halves, RM544 last. Item files are
+    to write (only RM610/613/616 had them). Each lands with its INTEGRATION_0_13 built section (D25 preview when the row is done).
 - **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
   Codex, accepted green, worktrees unlocked; and correspondence's own RM619 (compiler, 2a0ce6c6) and RM622 (enricher,
   c2846d3e), RM621 (compiler, b708f754); RM623 (enricher, eb02cf18, built by correspondence). Since 2026-12-22 also RM629 (both halves), RM631 (mine) and correspondence's S244 fix (fe88d003); RM626's fold half and RM627 sized patches by the pm (d7d2678c), not built yet. So 0.12.3 moves the compiler AND the enricher. 0.12.2 is out, so 0.12.3 is cut once RM626 and RM627 land; nothing urgent in it.
