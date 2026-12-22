@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:28 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:35 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -29,12 +29,12 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **On `origin/0.13`**: main (939e7d04) plus RM606's minor half, `GwasResult.unanswered` (5a02c6b2, accepted, pushed).
   - **RM613 COMMITTED** (f02a9164 on `build/rm613`; reviewed: `own_verification_records` filled through an out-param of
     `record_verification`, `resolve_witnesses` is 1:1 so the slice holds, RM72 unchanged). Accept after RM630, 0.13 merged in, then land with TARGET_WT `.worktrees/013` (holds `0.13`).
-  - **RM616 minor half**: runs 1-2 built GWAS + LD (uncommitted in `.worktrees/rm616-013`; guard red only on
-    `expression.py`'s `_interval_pages`, which needs `atlas_client.py`). **Continuation 2, Atlas iterator made public,
-    Codex building since 06:27 UTC**: item `/tmp/claude-1000/s/410268380995/scratchpad/rm616-cont2-item.md`, out
-    `/tmp/claude-1000/s/410268380995/scratchpad/rm616-cont2-out`. Runs 1-2 reviewed: fine.
+  - **RM616 minor half COMMITTED** (3b0ab455 on `build/rm616-013`, pushed; reviewed: GwasClient protocol +
+    `page_requests`, LD reads public `endpoint`/`release()`, `AtlasClient.iter_interval` public, guard exemption-free).
+    Accept after RM613, 0.13 merged in, land with TARGET_WT `.worktrees/013`.
+  - **RM612 minor half Codex building since 06:34 UTC**: `.worktrees/rm612-013`, out `/tmp/claude-1000/s/410268380995/scratchpad/rm612-out`.
   - **RM610 Codex building since ~06:21 UTC**: `.worktrees/rm610`, item `/tmp/claude-1000/s/671709639641/scratchpad/rm610-item.md`, out `.../rm610-out`.
-  - **Order after them**: RM612 minor (item written: `/tmp/claude-1000/s/410268380995/scratchpad/rm612-item.md`, launch on the next free slot), then RM611+RM615 (after RM626/627 are in 0.13: same file), RM593 and RM605 one at
+  - **Order after them**: then RM611+RM615 (after RM626/627 are in 0.13: same file), RM593 and RM605 one at
     a time (each adds a warning code), RM601, RM604, RM545 p1, RM624, RM560-562 minor halves, RM544 last. Item files are
     to write (only RM610/613/616 had them). Each lands with its INTEGRATION_0_13 built section (D25 preview when the row is done).
 - **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
