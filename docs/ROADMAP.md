@@ -4607,7 +4607,7 @@ reasons. CHANGELOG under the release that carries each part.
 
 ## RM631 — gnomAD now answers a multi-allelic rsID with a pathless "Multiple variants found", so `resolve_rsids` raises and the whole batch is lost instead of rerouted
 
-**Severity** high · **Status** open — **a patch, proposed** (S243, just-module-creator, 2026-12-22, building its RM176; reproduced live the same day) · **Owner** enricher (`gnomad._errors_by_alias`, `GnomadClient._post_batch`, `GnomadClient.resolve_rsids`) · *related* `@gnomad-rate-limits`, `@unreachable-not-absent`, `@answered-is-not-absent`
+**Severity** high · **Status** open — **a patch, decided, built** (S243, just-module-creator, 2026-12-22, building its RM176; reproduced live the same day; candidate 1, a defect against `resolve_rsids`' own docstring, built by the lead on `main` for 0.12.3) · **Owner** enricher (`gnomad._errors_by_alias`, `GnomadClient._post_batch`, `GnomadClient.resolve_rsids`) · *related* `@gnomad-rate-limits`, `@unreachable-not-absent`, `@answered-is-not-absent`
 
 **What happens.** gnomAD's GraphQL API now reports "Multiple variants found, query using variant ID to select one."
 with **no `path`**, beside a `null` node at the rsID's alias. `_errors_by_alias` (`enricher/src/just_dna_enricher/gnomad.py:219`)
@@ -4650,6 +4650,15 @@ frequency batch with the same pathless message still raises.
 **Docs.** `@gnomad-rate-limits` in AGENT_NOTES.md (its "pathless ⇒ our bug, except absences" now has a second
 exception); ENRICHER.md's gnomAD section if it states the rule; CHANGELOG under the release that carries it;
 INTEGRATION_0_12.md's known issues until then.
+
+**Built: candidate 1 (2026-12-22, on `main`).** `_errors_by_alias` and `_post_batch` take `per_subject`, the
+pathless messages a caller reads as an answer, and hand them back instead of raising; only `resolve_rsids` names
+`_MULTIPLE_VARIANTS_RE`, and in a batch carrying it every `null` node with no error of its own joins the
+`variant_search` batch. Tested on the recorded payload reshaped as the live reply (pathless, the absence first):
+the multi-allelic rsID is rerouted and placed, the absent one is searched and stays out of the result and of
+`unanswered`, the answered one is kept; and a frequency batch with the same pathless message still raises. The
+first test fails on the old code with the reporter's `GnomadError`. AGENT_NOTES `@gnomad-rate-limits`, ENRICHER.md's
+gnomAD section and CLAUDE.md's line say the second exception.
 
 # Not format scope
 

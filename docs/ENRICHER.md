@@ -3729,8 +3729,11 @@ both halves. An error with no alias path is different — that is *our* broken q
 **A multi-allelic rsID cannot be looked up by rsID.** `variant(rsid: "rs334")` answers only
 "Multiple variants found, query using variant ID to select one." — and `rs334` is sickle-cell, exactly
 the kind of variant a module carries. Those rsIDs are collected and retried through `variant_search`,
-which returns every matching variant id. The frequency pass never meets the problem: it keys on the
-already-resolved `chrom-pos-ref-alt`.
+which returns every matching variant id. Since 2026-12 gnomAD sends that message with **no `path`** and out of
+alias order (RM631, 0.12.3), and an ambiguous rsID's `null` node looks like an absent one's, so in a batch carrying
+it every `null` node with no error of its own is rerouted: an absent rsID comes back empty from the search and stays
+"not found". The message is an answer only to `resolve_rsids`; to the other passes a pathless one still raises.
+The frequency pass never meets the problem: it keys on the already-resolved `chrom-pos-ref-alt`.
 
 ### Pass 2 — allele frequency (`frequencies.py`, online only)
 
