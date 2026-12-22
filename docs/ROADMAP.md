@@ -2541,8 +2541,13 @@ Partial study drafts use the record's own citation when matching on `pmid`. Repo
 incoming spelling, and re-drafting equivalent citations preserves the authored bytes. Part 1 stays
 open for 0.13.
 
-**Residuals** Part 1's DOI and CURIE folds in `content_signature` are due in 0.13. The gene fold
-stays parked under the conditions above. For two rows of one variant citing the same work, a run
+**Built (2026-12-22, on the `0.13` branch).** Part 1 makes `content_signature` hash a DOI through
+`spelling.doi_key` and every column in `keys.CURIE_COLUMNS` through `keys.key_curie`, including
+`phenotype_id` under D5. Only the dump changes. The compiler comparison found the same seven
+reference modules as the sizing run. The 0.13 upgrade note names them under corrected derivations.
+Gene symbols keep their case. Part 2 is unchanged.
+
+**Residuals** The gene fold stays parked under the conditions above. For two rows of one variant citing the same work, a run
 tested pairs where both rows gave different values for `statistical_test`, age band, stratum or
 `phenotype_class`. In each case validation accepted the authored pair without `duplicate_study_citation`.
 The full draft reported `differs` and kept only the first row, and the hints lint flagged the second

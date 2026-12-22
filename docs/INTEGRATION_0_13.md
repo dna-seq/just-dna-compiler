@@ -40,6 +40,14 @@ A program that branches on one of these meets a value it did not know. No manife
 
 A re-derive or a re-run writes another value where 0.12 wrote one we no longer stand behind (Principle 3).
 
+- **RM545 part 1.** Recomputing `content_signature` changes the result for a module with an authored
+  DOI or ontology CURIE cell that differs from its key form. The hash uses the bare lower-case DOI
+  and sorts CURIE tokens as `PREFIX:accession`, with upper-case prefixes, joining them with commas.
+  Authored cells and gene case stay intact. The comparison against the previous spelling rules moved
+  seven of 24 reference modules on 2026-12-22 — `grch37_build`, `hirisplex`, `hla_alleles`,
+  `htt_repeat_expansion`, `longevity_studies`, `metaprs_cad` and `model_organisms`.
+  The release cut will measure the set again.
+
 **RM601, coordinate-only haplotypes.** Run `enrich --rederive` on modules with coordinate-only
 haplotype sites, supplying the reference sequence for indels, then recompile. Where the site
 has a `ref` and the authored branch answers, `resolution.csv` gains the sorted non-reference
@@ -142,5 +150,3 @@ Each item of the row, as it merged into the `0.13` branch.
 These come from the row's own sizing and are plans, not built behaviour. Each entry is replaced by its built
 section when its item merges.
 
-- **RM545 part 1**: CURIE and DOI cells are hashed in their key form. This is a declared correction, and some
-  reference signatures move.

@@ -48,7 +48,10 @@ looks the name up, not the package.
   which lives in `compile_module` and needs a resolution table.
 - **`content_signature(spec_dir) -> str`** — the stable, name-/Ensembl-independent content identity over
   the raw authored data CSVs (no compile, no resolution); raises `ValueError` if a present data CSV is
-  invalid. See [SCHEMAS.md § identity & integrity](SCHEMAS.md#identity--integrity).
+  invalid. The hash folds case on marked allele fields and drug names. Since 0.13 it also uses the
+  bare lower-case DOI and sorted, comma-joined `PREFIX:accession` tokens for ontology CURIEs (RM545).
+  For example, `efo_0004340` and `EFO:0004340` hash alike. The rows returned by `spec_tables` keep
+  those spellings. Gene case still matters. See [SCHEMAS.md § identity & integrity](SCHEMAS.md#identity--integrity).
   **Which CSVs, exactly:** `variants.csv`, `studies.csv`, and any present table kind — the *authored*
   roster. The licensing table (`sources.csv` / `licensing.csv`) is **outside it**: it is hashed by
   `integrity.source_signature` instead, so neither its presence nor an edit to a `notice` cell in it
