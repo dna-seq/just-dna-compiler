@@ -44,7 +44,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     on `build/rm560r1`).
   - **RM560r1 landed** on 0.13 (8755ccd4, pushed; touched tests 101 passed), residuals none.
   - **Acceptance queue:** RM562r23 (0.13 merged in at 0257b855: `prs_supplement_draft`'s `covered` now RM562's
-    per-outcome rule taken before `_report_differences`; acceptance started ~11:55 UTC with the floor known-red) -> RM639
+    per-outcome rule taken before `_report_differences`; acceptance started 11:48 UTC with the floor known-red) -> RM639
     (57311b97) -> RM544p1 last. Before each:
     `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
     each conflicted doc, `git add` them (keep-both leaves them unmerged in the index), a blank line before each `- **`
