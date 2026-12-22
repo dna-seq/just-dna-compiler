@@ -41,6 +41,16 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM611: a supplement re-run names differing terms (a minor, for 0.13)
+
+From S225 (just-module-creator). `SupplementDraftResult.report` keeps the `model_terms.csv` append report.
+The CLI now distinguishes a repeat from a changed weight, shows both values and leaves the stored row alone.
+
+## 2026-12-22 — RM615: each supplement group carries its kind (a minor, for 0.13)
+
+From S228 (just-module-creator). `SupplementDraftResult.group_kinds` labels each group with a member of
+`PRS_SUPPLEMENT_GROUP_KINDS`. A caller can count a drafted indel once even when it also needs review.
+
 ## 2026-12-22 — RM601: coordinate-only haplotypes gain allele IDs where the sequence permits (a minor, for 0.13)
 
 On the authored branch, `enrich` now records the site's non-reference haplotype alleles in

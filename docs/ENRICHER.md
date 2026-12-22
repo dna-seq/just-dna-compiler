@@ -6053,15 +6053,29 @@ compiling. A single-base term leaves the allele hints empty. The local report us
 | `prs_supplement_alleles_not_at_site` | Neither reading of the pair fits the reported locus. |
 | `prs_supplement_no_witness` | The counted allele is absent and the supplement supplies no other allele to establish a flip. |
 
-`SupplementDraftResult.groups` maps each group name to its terms. The names fall into four kinds, and
-only the stub reasons above are published as a set. A term is **drafted** under `forward`, `flipped`,
-`no_witness` or one of the stub reasons. A term is **refused** under any other name except the two
-below. That set is open, because one name is spelt from the rejected field (`invalid coefficient`, for
-example), and `refused` counts it. A term is **dropped** under `zero coefficients dropped`, which
-`refused` does not count. A **note**, `indel event needs review`, names a term that is also listed under
-its drafted arm, so a noted term appears twice and the group sizes do not sum to `rows_read`. The
-drafted groups record the drafter's decision before the append. A term already in `model_terms.csv`
-is still listed while `added` is 0. A public kind for each group name is RM615.
+`SupplementDraftResult.groups` maps each group name to its terms. Look up the same name in
+`SupplementDraftResult.group_kinds` for its kind, one of the five members of `PRS_SUPPLEMENT_GROUP_KINDS`.
+
+| Kind | Group names |
+| --- | --- |
+| `drafted` | `forward`, `flipped`, `no_witness` |
+| `stub` | Every reason in `PRS_SUPPLEMENT_STUB_REASONS` above |
+| `refused` | The reason that rejected the row. Names include field-specific refusals such as `invalid coefficient`. |
+| `dropped` | `zero coefficients dropped` |
+| `note` | `indel event needs review` |
+
+Count both `drafted` and `stub` for the terms offered to the append. Add `refused` and `dropped` to
+account for `rows_read`. A noted term appears twice, under its drafted arm and under the review note.
+The groups describe the input on every run, even when the file already holds every term.
+
+`SupplementDraftResult.report` is the compiler's `DraftReport` for `model_terms.csv`, or `None` when
+no term reached the append. It lists `added`, `already_present`, `differs` and `invalid` outcomes.
+`SupplementDraftResult.lines` and the CLI show the terms added and a line for each nonzero
+`already_present`, `differs` or `invalid` count. The `differs` line gives bounded examples with the row
+key, each changed cell and its stored and incoming values. The drafter compares the coefficient,
+effect-allele frequency, counted allele and event alleles where both sides supply a value.
+It compares canonical keys, so `0.2` and `0.20` agree. Stubs and cells left to the author are skipped.
+A difference leaves the stored row unchanged. The separate `outcome` describes the `meta.csv` append.
 
 **Frequency withheld** counts nonempty values left out because the frequency’s orientation was minor
 or unspecified. An effect-named header or an explicit `--frequency-of effect` carries its value through

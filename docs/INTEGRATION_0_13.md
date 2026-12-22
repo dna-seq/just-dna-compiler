@@ -33,6 +33,7 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Set | New member | What it was before |
 | --- | --- | --- |
+| `PRS_SUPPLEMENT_GROUP_KINDS` | `drafted`, `stub`, `refused`, `dropped`, `note` | Only the group names were available on the result. |
 
 ### Corrected derivations
 
@@ -112,6 +113,17 @@ Each item of the row, as it merged into the `0.13` branch.
   as `own_records=` and still receive the merged document as the return value. The merge and the
   published format are unchanged.
 
+- **RM611 (S225)** adds `SupplementDraftResult.report: DraftReport | None` for `model_terms.csv`.
+  It defaults to `None` and stays so when no term reaches the append. Alongside the terms added,
+  `lines()` and the CLI print `already_present: N`, `differs: N` and `invalid: N` for nonzero counts.
+  The `differs` line includes bounded examples of matched rows with the cells and both values.
+  The supplement drafter compares filled cells by canonical key and leaves existing rows unchanged.
+
+- **RM615 (S228)** adds `SupplementDraftResult.group_kinds: dict[str, str]`, empty by default.
+  Look up each name from `groups` here for its kind in `PRS_SUPPLEMENT_GROUP_KINDS`.
+  Count `drafted` and `stub` together for terms offered to the append. A `note` repeats a drafted
+  term. Both new result fields also appear in `dataclasses.asdict`.
+
 - **RM612's minor half (S226)**. Hosts can call `just_dna_enricher.caches.verify_lanes(names, repair=False)`
   directly. This is the call behind `cache verify`, including its nearest `.env` lookup. Each
   `LaneVerification` gives the registered `lane`, the directory `looked_in` and the tuple of file verdicts
@@ -123,8 +135,5 @@ Each item of the row, as it merged into the `0.13` branch.
 These come from the row's own sizing and are plans, not built behaviour. Each entry is replaced by its built
 section when its item merges.
 
-- **RM611** (S225) and **RM615** (S228): the supplement drafter reports what it matched, refused and found differing.
-  Each supplement group's kind (`drafted`, `stub`, `refused`, `dropped`, `note`) is recorded where the group is
-  written, and the counts are derived from it.
 - **RM545 part 1**: CURIE and DOI cells are hashed in their key form. This is a declared correction, and some
   reference signatures move.
