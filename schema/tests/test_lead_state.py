@@ -82,3 +82,66 @@ def test_handoff_names_a_locked_worktrees_files_whole(tmp_path: Path) -> None:
     assert "`old` on" not in text
     assert lead_state.in_flight(notes.read_text()) == ["**RM1 building**", "RM2 waits"]
     assert "- [ ] RM2 waits" in text and "not this" not in text
+
+
+def test_status_reads_branch_merge_tag_and_scope_off_a_real_repository(tmp_path: Path) -> None:
+    """One item landed on a closed minor and tagged, one built and merged nowhere, on a repository with an `origin`.
+
+    The closed minor is listed nowhere (main holds its tip), a seat's notes commit never stands for the commit that
+    carries an item, and `RM1` never matches `RM10`.
+    """
+    origin = tmp_path / "origin.git"
+    _git(tmp_path, "init", "-q", "--bare", str(origin))
+    repo = tmp_path / "repo"
+    _git(tmp_path, "clone", "-q", str(origin), str(repo))
+    _git(repo, "config", "user.email", "lead@example.invalid")
+    _git(repo, "config", "user.name", "lead")
+    _git(repo, "checkout", "-q", "-b", "main")
+    docs = repo / "docs"
+    docs.mkdir()
+    (docs / "RM_TOC_000_099.md").write_text(
+        "- ✅ **[RM1](ROADMAP_HISTORY.md#rm1--a)** — **SHIPPED, cut as `v0.2.0`**, owner compiler.\n"
+        "- ⏳ **[RM10](ROADMAP.md#rm10--b)** — **open, a minor, 0.3**, owner enricher.\n"
+    )
+    (docs / "ROADMAP_0_3.md").write_text("| 0.3 | RM10 |\n")
+    (docs / "ROADMAP_HISTORY.md").write_text("## RM1 — a\n")
+    _git(repo, "add", "docs")
+    _git(repo, "commit", "-q", "-m", "start")
+    _git(repo, "checkout", "-q", "-b", "0.2")
+    _git(repo, "checkout", "-q", "-b", "build/rm1")
+    (repo / "one.py").write_text("x = 1\n")
+    _git(repo, "add", "one.py")
+    _git(repo, "commit", "-q", "-m", "RM1: the first item")
+    _git(repo, "checkout", "-q", "0.2")
+    _git(repo, "merge", "-q", "--no-ff", "-m", "Land RM1", "build/rm1")
+    _git(repo, "checkout", "-q", "main")
+    _git(repo, "merge", "-q", "--no-ff", "-m", "Cut 0.2.0", "0.2")
+    _git(repo, "tag", "v0.2.0")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "Lead notes: RM1 and RM10 discussed")
+    _git(repo, "checkout", "-q", "-b", "0.3")
+    _git(repo, "checkout", "-q", "-b", "build/rm10")
+    (repo / "ten.py").write_text("x = 10\n")
+    _git(repo, "add", "ten.py")
+    _git(repo, "commit", "-q", "-m", "RM10: the tenth item")
+    _git(repo, "checkout", "-q", "0.3")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "0.3 opens")
+    _git(repo, "push", "-q", "origin", "main", "0.2", "0.3", "build/rm1", "build/rm10", "v0.2.0")
+    _git(repo, "fetch", "-q", "origin")
+
+    assert lead_state.trunks(repo) == ["origin/main", "origin/0.3"]
+
+    one = lead_state.status(1, repo)
+    assert one.startswith("## RM1: SHIPPED, cut as `v0.2.0` (ROADMAP_HISTORY.md)\n")
+    assert "- scope: no scope file names it" in one
+    assert "- branch `build/rm1`: merged into main, 0.3, v0.2.0" in one
+    assert "- branch `origin/build/rm1`: merged into main, 0.3, v0.2.0" in one
+    assert "- main: 2 commit(s), newest" in one and "v0.2.0: Land RM1" in one
+    assert "Lead notes" not in one and "rm10" not in one
+
+    ten = lead_state.status(10, repo)
+    assert ten.startswith("## RM10: open, a minor, 0.3 (ROADMAP.md)\n")
+    assert "- scope: ROADMAP_0_3.md" in ten
+    assert "- branch `build/rm10`: merged nowhere, untagged" in ten
+    assert "- main: no commit names it" in ten and "- 0.3: no commit names it" in ten
+
+    assert "no index row" in lead_state.status(2, repo)
