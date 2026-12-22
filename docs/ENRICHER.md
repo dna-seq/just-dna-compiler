@@ -8242,7 +8242,8 @@ With a stand-in client it counts the pages `association_pages` returned plus the
 Both counts include one request per study ancestry link the cache missed.
 
 If the read still times out after retries, `enrich_gwas` warns with the number of affected rsIDs
-and up to five examples. In best-effort mode the CLI shows the same count and examples, separate
+and up to five examples, and lists those rsIDs in `GwasResult.unanswered` (since 0.13; the shape of
+`FrequencyResult.unanswered`). In best-effort mode the CLI shows the same count and examples, separate
 from `missing`, the rsIDs for which the Catalog returned an empty answer. The pass keeps existing
 rows for timed-out rsIDs, adds nothing from incomplete answers and commits the answered subjects
 together with their licence. If every subject times out, neither file changes. `--strict` raises

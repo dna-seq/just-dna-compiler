@@ -546,7 +546,7 @@ def gwas_(
             "skipped: --offline (the GWAS Catalog pass has no offline snapshot)", fg=typer.colors.YELLOW
         )
         return
-    unanswered = result._unanswered
+    unanswered = result.unanswered
     detail = f" ({examples(unanswered)})" if unanswered else ""
     # Both halves of the request budget, because the pass computed them and an operator spending
     # somebody else's rate limit is the person who needs the number.

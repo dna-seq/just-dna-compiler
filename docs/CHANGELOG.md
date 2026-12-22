@@ -41,6 +41,16 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM606's minor half: `GwasResult.unanswered` names the rsIDs whose pages timed out (a minor, for 0.13)
+
+0.12.1 kept the GWAS pass alive through a slow Catalog page and named the rsIDs it could not answer in a warning and
+in the CLI's count, but the result carried them only on a private attribute, because a new public field is minor
+scope. They are now a public field, `GwasResult.unanswered: list[str]`, the same name and shape as
+`FrequencyResult.unanswered`: no row from a timed-out rsID's partial pages, and never in `missing`, which stays the
+Catalog's empty answer. The CLI reads the field; its line is unchanged. The field has a default, so code that builds a
+`GwasResult` keeps working; `dataclasses.asdict` gains the key. The test that once asserted the field's absence now
+asserts its presence, and failed on the patch's code before the change.
+
 ## 2026-12-22 — RM631: a multi-allelic rsID no longer sinks gnomAD's rsID batch (a patch, on `main`)
 
 From S243 (just-module-creator). gnomAD's API now sends "Multiple variants found" for a multi-allelic rsID (`rs334`)

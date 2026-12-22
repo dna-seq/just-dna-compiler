@@ -3658,6 +3658,11 @@ patch rule names a new field as minor scope that never lands on `main`, and the 
 (RM361, v0.8.0). So 0.12.1 ships the patch with the warning (total and examples) and the CLI's separate count, and the
 field goes to 0.13, same name and shape as the sibling.
 
+
+**Built (2026-12-22, minor half, on the `0.13` branch).** `GwasResult.unanswered: list[str]` is public, with a
+default, replacing the private attribute 0.12.1 carried; `enrich_gwas` fills it and the CLI reads it, its output
+unchanged. Built by the lead from the field as first built (1d9c26c2) onto the current pass, RM614 and RM616 included.
+Both halves are now built. **Residuals** none for the minor half.
 ## RM607 — an offline GWAS Catalog lane: the `gwas` pass answers from a stated release under `--offline` (D23)
 
 **Severity** medium · **Status** open — **a minor, the even minor after 0.12, decided** (the person, 2026-12-20, D23; its shape goes to that minor's interview with the pm's default) · **Owner** enricher (a new lane `gwas_catalog`, `gwas.enrich_gwas`) · *related* D23, RM90, RM354, `docs/probes/GWAS_CATALOG_BULK.md`, `CACHE_SURFACE.md`
