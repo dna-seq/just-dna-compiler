@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 12:15 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 12:33 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -45,13 +45,13 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM560r1 landed** on 0.13 (8755ccd4, pushed; touched tests 101 passed), residuals none.
   - **RM562r23 landed** on 0.13 (2b3ed958, pushed; touched tests 58 passed), residuals none.
   - **RM639 landed** on 0.13 (296424fc, pushed; touched tests 17 passed), residuals none.
-  - **Acceptance queue:** RM544p1 (0.13 merged in at 9f99ce0a, mypy 0; `draft.py` typed at d1f2c20f, which also
-    made `authoring_requirements` return the TypedDict `AuthoringRequirements` and `HintReport.requirements`
-    required, recorded in CHANGELOG and INTEGRATION_0_13; acceptance started 12:14 UTC, floor known-red). Before
-    each acceptance: `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
-    each conflicted doc, `git add` them, a blank line before each `- **` item of INTEGRATION_0_13's Built list;
-    `sh .claude/codex-build.sh accept NAME --known-red <floor test>`; after landing, rerun the touched tests on
-    `.worktrees/013` (redirect to a file, test `$?`), then push.
+  - **RM544p1 landed** on 0.13 (ccfcbcbe, pushed; touched tests 250 passed, mypy 0). Its acceptance was red on one test,
+    the public-name walk wanting `AuthoringRequirements` in COMPILER.md (611226a4); the rest by hand green.
+  - **Acceptance queue: empty.** How to accept: `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch,
+    `python3 ../../.claude/keep-both.py FILE` on each conflicted doc, `git add` them, a blank line before each `- **`
+    item of INTEGRATION_0_13's Built list; `sh .claude/codex-build.sh accept NAME --known-red <floor test>`; after
+    landing, rerun the touched tests on `.worktrees/013` (redirect to a file, test `$?`), then push. A new public name
+    needs its tier reference (`schema/tests/test_new_public_names.py`): run it before acceptance.
   - **Residuals to file when each lands**: `.claude/file-item.py BODY --summary TEXT` on main (about 1 min each),
     commit by path, push; merge main into 0.13 and name the RMs in the entry's Residuals line there.
   - **RM544 split in three slices, one package each** (the entry allows it): p1 compiler, p2 format, p3 enricher (RM638
@@ -63,9 +63,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     `disallow_any_expr` off: 2,381 errors on the compiler vs 303 (polars/yaml `Any` upstream), recorded in the config.
     **Built and reviewed** (87418675 raw, 6ade3b4e the review round, pushed): mypy 18 errors, all in `draft.py`;
     ruff clean; `.claude/compare-builds.py` 013 vs rm544p1: 24 of 24 modules, nothing moved. `draft.py` typed by
-    hand (d1f2c20f), acceptance running. **Next: p2 (format)**, then p3 (enricher, with RM638): each a Codex build
+    hand (d1f2c20f), landed. **Next: p2 (format)**, then p3 (enricher, with RM638): each a Codex build
     off origin/0.13 that widens `[tool.mypy] files` to its package, then the lead's review to the 6ade3b4e standard
-    (checked narrowing, no cast, no assert-as-cast), compare-builds, acceptance. Then the kit pin to v0.1.402.
+    (checked narrowing, no cast, no assert-as-cast), compare-builds, acceptance.
 - **D25:** 0.13 runs the consumers' preview, so `INTEGRATION_0_13.md` is due when the last item of its row merges; fill
   each item's section as it lands (the planned list shrinks item by item).
 - **A FASTA-gated test wants the NCBI FASTA** (`/data/just-dna-cache/grch38_reference/GCF_000001405.40_GRCh38.p14_genomic.fna`):
@@ -75,7 +75,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   cut until ~14:30): everything pushed, no long job, by 07:40 UTC.
 - Landed build worktrees unlocked for the person: rm344, rm312-321, rm570, rm545p2, rm571, 012-cut, rm542, rm542-e1,
   rm577-579, rm585-595, rm590, rm591-597, rm596, rm606, rm612, 0121-cut, rm617, rm618, rm629, rm629-d2, rm631,
-  rm613, rm616-013, rm612-013, rm610, 0123-cut, rm593, rm611-615, rm605, rm545p1 (RM601 and RM605 have landed, so `build/rm593` can now be `-d`'d once its worktree goes).
+  rm613, rm616-013, rm612-013, rm610, 0123-cut, rm593, rm611-615, rm605, rm545p1, rm562r23, rm639, rm544p1 (RM601 and RM605 have landed, so `build/rm593` can now be `-d`'d once its worktree goes).
 
 ## Retro items
 
@@ -121,7 +121,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 ## Seats and tools
 
 - Seated 2026-11-03. The trust register (`docs/TRUST.md`) is the pm's to ask again after 1.0.
-- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.400 now, **v0.1.402 announced (653838725): move once the acceptance queue is quiet** (taken 2026-12-22, the pin in `.claude/settings.local.json`; vendored triage tools unchanged); after each move compare `.claude/`'s vendored triage tools with the
+- **The kit pin is this seat's** (`bin/move-to-tag.py`), v0.1.402 since 2026-12-22 12:33 UTC (the pin in `.claude/settings.local.json`; vendored triage tools equal the kit's); after each move compare `.claude/`'s vendored triage tools with the
   pinned kit's `classes/triage/` (`test_triage_tools.py` goes red on drift). Kit paths through `$BLUEPRINTS_KIT`, never a version.
 - A new script's mode: `git commit --only` drops a staged `--chmod=+x` (kit #1082), so commit it plainly after reading the staged list.
 - `.leak_words` is local only (git-excluded): refill it when the clone is re-made. claim.sh and land.sh refuse on it.
