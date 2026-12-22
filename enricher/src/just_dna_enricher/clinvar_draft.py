@@ -138,6 +138,11 @@ class ClinVarDraftResult:
         return sum(len(r.already_present) for r in self.reports)
 
     @property
+    def repeated_in_batch(self) -> int:
+        """Partials repeating a key first accepted in this batch, across all reports."""
+        return sum(len(r.repeated_in_batch) for r in self.reports)
+
+    @property
     def invalid(self) -> int:
         return sum(len(r.invalid) for r in self.reports)
 
@@ -1177,7 +1182,7 @@ def draft_gene_panel(
         held = (
             (partial, record)
             for partial, record, outcome in zip(partials, keyed_records, report.outcomes, strict=True)
-            if outcome.status in ("added", "already_present")
+            if outcome.covered
         )
         # An absent table is nobody-asked, not "ClinVar links no PMID": the warning above already says
         # the table is missing, and naming every variant under the no-PMID reason would be a claim

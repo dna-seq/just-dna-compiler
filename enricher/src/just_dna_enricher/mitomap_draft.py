@@ -334,9 +334,7 @@ def draft_panel_from_mitomap_miss(
 
     result.warnings.extend(_notes(result, drafted, incomplete, release))
 
-    covered = bool(result.reports) and any(
-        outcome.status in {"added", "already_present"} for outcome in result.reports[0].outcomes
-    )
+    covered = bool(result.reports) and any(outcome.covered for outcome in result.reports[0].outcomes)
     if not dry_run:
         # **The licensed source is `mitomap`, not the derived lane.** The increment is a computation
         # this repository performs; the *content* in the drafted rows is MITOMAP's, and it is MITOMAP's

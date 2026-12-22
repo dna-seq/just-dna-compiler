@@ -176,6 +176,11 @@ class PubMindDraftResult:
         return sum(len(r.already_present) for r in self.reports)
 
     @property
+    def repeated_in_batch(self) -> int:
+        """Partials repeating a key first accepted in this batch, across all reports."""
+        return sum(len(r.repeated_in_batch) for r in self.reports)
+
+    @property
     def invalid(self) -> int:
         return sum(len(r.invalid) for r in self.reports)
 

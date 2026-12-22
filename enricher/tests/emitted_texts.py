@@ -127,6 +127,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "not the same as the source having nothing.",
     ),
     Text("civic_draft", "possible second spelling", "test_rm570_every_spelling.py"),
+    Text("civic_draft", "additional CIViC evidence item", "test_civic_folding.py"),
     Forwarded("civic_draft", "_withheld_warnings(result.withheld, contested_names, unread)"),
     Forwarded("civic_draft", "_refuted_warning(result.refuted_beside_claim, result.refutation_basis)"),
     Forwarded(

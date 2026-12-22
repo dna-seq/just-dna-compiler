@@ -540,7 +540,7 @@ def draft_model_terms(
             source_terms=terms_by_source,
             spec_dir=spec_dir,
             dataset=None,
-            covered=bool(report.added or report.already_present),
+            covered=any(outcome.covered for outcome in report.outcomes),
             drafted=bool(report.added or outcome_added),
             declared_use=declared_use,
             error=DraftError,
