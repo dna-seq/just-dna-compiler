@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 05:56 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:41 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -14,29 +14,29 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **0.12.2 PUBLISHED 2026-12-22 ~04:55 UTC** (the lead, D3; the retry desk #912's default named passed the classifier):
   tag, GitHub release, docs marked (a2230ae6), files the tested ones by SHA-256, announced, pm and correspondence told,
   desk #912 withdrawn moot. Step 11 done: CI run 50980099252 on 4e92944d (holds a2230ae6) green, read 05:56 UTC.
-- **0.12.3's last three items, state at 05:56 UTC** (cut 0.12.3 once all three are on main; RM626 lands first, then
-  merge main into each of the others and accept on the merged tree; acceptance is one at a time):
-  - **RM626 patch half** (U+2212 fold): committed 95ab0967 on `build/rm626`; acceptance RUNNING since ~05:42
-    (`.worktrees/rm626/data/interim/accept.out`, `codex-build.sh accept-wait .worktrees/rm626 540`). Green -> land on
-    main (`land-build.sh .worktrees/rm626 <main clone> MSG`), push.
-  - **RM627** (`--column FIELD=` leaves a field unread): committed ea1734ec on `build/rm627`, the lead's fix moving the
-    unread list off the dataclass fields. Not accepted yet. Residual filed: **RM632** (4e92944d). Stash `rm627-guard-red`
-    (7af7fdf4) is mine, left for the person.
-  - **RM630 patch half** (parts 1 and 3): run 1 built part 3 only (`_label` names an rsID-only row by its rsID,
-    uncommitted in `.worktrees/rm630`) and stopped on part 1 because `test_passes_ask_about_module_rows.py`'s `_READERS`
-    was outside its files; its Built paragraph claimed an ALT rule it never built. **Continuation running since ~05:52**
-    with that file in scope and "Built/CHANGELOG describe only what the code does": item
-    `/tmp/claude-1000/s/671709639641/scratchpad/rm630-cont-item.md`, out `.../671709639641/scratchpad/rm630-cont-out`.
-    Review: part 1 reads resolution.csv via `resolve_sidecar` + overlay, nothing fetched, no new public name; part 2 not built.
-- **0.13 building** (the pm: 0.13 may start, RM544 typing last; 17 items in ROADMAP_0_13's row). `origin/0.13` holds
-  main (939e7d04) plus **RM606's minor half, `GwasResult.unanswered`** (5a02c6b2, accepted green, pushed; its
-  INTEGRATION_0_13 built section written). **RM616's minor half** (page counter, `GwasClient` protocol, the
-  no-private-read guard) Codex building since ~05:45 UTC, worktree `.worktrees/rm616-013` off 0.13, out
-  `/tmp/claude-1000/s/751919239152/scratchpad/rm616-out`; its item file beside it (`rm616-item.md`). **Briefed and waiting for a build slot (two Codex builds at a time):**
-  RM613 (candidate 4, `EnrichmentResult.own_verification_records`) and RM610 (`plan_only`, `planned`, `estimated_snvs`/`estimated_seconds`, `--plan`), item files
-  `/tmp/claude-1000/s/671709639641/scratchpad/rm613-item.md` and `rm610-item.md` (launch with `codex-build.sh prepare NAME origin/0.13`, `brief` with CLASS=minor RELEASE=0.13 BRANCH=0.13, `run`). Order after it: RM613, RM610, RM612 minor, then RM611+RM615 (after RM626/627 are in 0.13:
-  same file), RM593 and RM605 one at a time (each adds a warning code), RM601, RM604, RM545 p1, RM624, RM560-562
-  minor halves, RM544 last. Each lands with its INTEGRATION_0_13 built section (D25 preview when the row is done).
+- **0.12.3's last three items, state at 06:22 UTC** (cut 0.12.3 once all three are on main; acceptance one at a time,
+  each on a tree with main merged in):
+  - **RM626 patch half LANDED** (ff40f906, pushed; its touched tests 74 passed after the merge). Worktree unlocked.
+  - **RM627**: main merged in (bc31bc52, CHANGELOG kept both), acceptance RUNNING since ~06:17
+    (`.worktrees/rm627/data/interim/accept.out`). Green -> `land-build.sh .worktrees/rm627 <main clone> MSG docs/CHANGELOG.md`
+    (land-build wants at least one PATH even when the build is committed). Residual RM632 filed. Stash `rm627-guard-red` is mine, left for the person.
+  - **RM630 parts 1 and 3 COMMITTED** (007dafc1 on `build/rm630`, reviewed: rsID-only rows placed through
+    `resolve_sidecar` + overlay, nothing fetched, no public name; HFE counts 12). Next acceptance after RM627, main merged in first.
+  - Found by RM630's build and fixed on main: ENRICHER.md promised a `VariantImpactUnavailable` that the code never declares (079b05e4).
+- **0.13 building** (the pm: 0.13 may start, RM544 typing last; 17 items in ROADMAP_0_13's row). Two Codex builds at a
+  time; acceptance one at a time, shared with 0.12.3's. Launch: `codex-build.sh prepare NAME origin/0.13`, `brief WT ITEM
+  CLASS=minor RELEASE=0.13 BRANCH=0.13 PARALLEL=2 ROADMAP=docs/ROADMAP.md DATE=$(date -u +%F)`, `run WT WT/data/interim/brief.md OUT`.
+  - **On `origin/0.13`**: main (939e7d04) plus RM606's minor half, `GwasResult.unanswered` (5a02c6b2, accepted, pushed).
+  - **RM613 COMMITTED** (f02a9164 on `build/rm613`; reviewed: `own_verification_records` filled through an out-param of
+    `record_verification`, `resolve_witnesses` is 1:1 so the slice holds, RM72 unchanged). Accept after RM630, 0.13 merged in, then land with TARGET_WT `.worktrees/013` (holds `0.13`).
+  - **RM616 minor half COMMITTED** (3b0ab455 on `build/rm616-013`, pushed; reviewed: GwasClient protocol +
+    `page_requests`, LD reads public `endpoint`/`release()`, `AtlasClient.iter_interval` public, guard exemption-free).
+    Accept after RM613, 0.13 merged in, land with TARGET_WT `.worktrees/013`.
+  - **RM612 minor half Codex building since 06:34 UTC**: `.worktrees/rm612-013`, out `/tmp/claude-1000/s/410268380995/scratchpad/rm612-out`.
+  - **RM610 COMMITTED** (51f4815f on `build/rm610`, pushed; reviewed: `plan_only` stops before the first page, gates run in order, offline honoured; I replaced a CLI `assert`). Accept in turn.
+  - **RM593 Codex building since 06:40 UTC**: `.worktrees/rm593`, item `/tmp/claude-1000/s/410268380995/scratchpad/rm593-item.md`, out `.../410268380995/scratchpad/rm593-out`.
+  - **Order after them**: then RM611+RM615 (after RM626/627 are in 0.13: same file), RM605 (after RM593: both add a warning code), RM601, RM604, RM545 p1, RM624, RM560-562 minor halves, RM544 last. Item files are
+    to write (only RM610/613/616 had them). Each lands with its INTEGRATION_0_13 built section (D25 preview when the row is done).
 - **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
   Codex, accepted green, worktrees unlocked; and correspondence's own RM619 (compiler, 2a0ce6c6) and RM622 (enricher,
   c2846d3e), RM621 (compiler, b708f754); RM623 (enricher, eb02cf18, built by correspondence). Since 2026-12-22 also RM629 (both halves), RM631 (mine) and correspondence's S244 fix (fe88d003); RM626's fold half and RM627 sized patches by the pm (d7d2678c), not built yet. So 0.12.3 moves the compiler AND the enricher. 0.12.2 is out, so 0.12.3 is cut once RM626 and RM627 land; nothing urgent in it.
@@ -95,7 +95,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - Done 2026-12-16 (#831, #845, #705): `.claude/file-item.py` (files an `RMn` whole), `codex-build.sh accept` detached with `accept-wait` and `probe`,
   `.claude/compare-builds.py` (what a change moves in every example's manifest and parquets).
 - #489 and #629 withdrawn 2026-12-19 as habits (D327 hand run), below. #711 is theirs.
-- **Habits:** a merge report leads with what now works, about eight lines, detail in the commit (#489); a wake that changes nothing gets one line naming what it waits on (#629); a push only behind `&&` after its test, and never while CI runs on a commit that must be judged (a newer push cancels it); a new
+- **Habits:** never `pytest ... | tail && git push`: the pipe returns tail's exit, so a pytest that ran nothing (a
+  wrong test path) still pushed RM626's merge on 2026-12-22 (tests then 74 passed after the fact); redirect to a file and test `$?`;
+  a merge report leads with what now works, about eight lines, detail in the commit (#489); a wake that changes nothing gets one line naming what it waits on (#629); a push only behind `&&` after its test, and never while CI runs on a commit that must be judged (a newer push cancels it); a new
   reference example means the whole compiler suite before its commit; the sweep when a large item lands; a question another seat owns is
   answered with whose it is; one report per milestone; before a release step, read the open desk questions about the release (#605); a failed
   probe is repeated before a service is called down; read the script a command runs before handing it over; read a conflicted merge's
