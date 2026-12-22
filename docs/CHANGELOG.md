@@ -43,7 +43,8 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 
 ## 2026-12-22 — `v0.12.3`: format, compiler, enricher 0.12.3 (a patch, on `main`)
 
-**Cut on 2026-12-22** on `cut/0.12.3` off `main`. Twelve
+**Cut on 2026-12-22** on `cut/0.12.3` off `main`, merged at `192a2c51`, **published** to PyPI on 2026-12-22 (the lead,
+under D3) and tagged `v0.12.3` there. Twelve
 items since 0.12.2: duckdb 2 supported (RM629), gnomAD's multi-allelic rsID answered (RM631), the AlphaGenome check
 reaching rsID-only rows (RM630), three supplement-drafter fixes (RM622, RM626, RM627), RM617 to RM619, RM621, RM623
 and S244. Format moves only because the release record it carries gained this release's entry.
@@ -62,7 +63,8 @@ and S244. Format moves only because the release record it carries gained this re
   seat's duckdb 2.0.1 lock merges after this publish, so CI keeps exercising 1.5.6 until then.
 - **Gates at the cut:** the full suite on 82e0083f (11261 passed, 156 skipped, 1 xfailed; two red: the unfilled gates
   line, read by two tests, fixed in the next commit and their tests rerun green); ruff, the key type gate and the
-  strict docs build green; the release sweep's gate covers the measurement.
+  strict docs build green; the release sweep's gate covers the measurement; the 30 cache-lane gates and CI (`ci.yml`)
+  green at `192a2c51`; the six published files are the tested ones by SHA-256.
 
 ## 2026-12-22 — RM630: the AlphaGenome check looks up rsID-only variants (a patch, for 0.12.3)
 

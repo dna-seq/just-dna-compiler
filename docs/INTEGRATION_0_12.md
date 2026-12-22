@@ -423,6 +423,8 @@ every table, and no module needs a recompile.
 
 ### 0.12.3, the third patch (2026-12-22)
 
+Published as 0.12.3 on 2026-12-22, tag `v0.12.3` on `192a2c51`.
+
 All three packages move to 0.12.3. Format moves only because its release record gained this release's entry; no
 closed member is new, so no reader breaks. The enricher's floor on duckdb rises to `duckdb>=1.3.0`, and duckdb 2 is supported from this release (RM629).
 What a consumer may see:
