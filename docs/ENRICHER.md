@@ -8822,8 +8822,23 @@ interval only answers the first; with no lane the column is null and the manifes
 (`@a-derived-lane-has-parents-and-an-absent-parent-is-not-an-empty-result`).
 
 `--max-rows` defaults to 50,000 and **refuses** rather than truncating; raising it is a deliberate act.
-`--offline` is a no-op with a warning — this pass reads the Atlas, not a snapshot, so there is no
+`--offline` skips a query with a warning — this pass reads the Atlas, not a snapshot, so there is no
 offline answer to give and pretending otherwise would report nobody-asked as nothing-found.
+
+**Plan a query before spending the time (RM610).** `alphagenome expression --plan` prints the interval,
+`min_score`, `max_rows` and the estimated number of SNVs and seconds. It works with `--offline` and
+`--dry-run`. On its own, `--dry-run` still queries the Atlas and reports what it would write.
+
+`enrich_expression(..., plan_only=True)` runs the checks for a writing run even with `write=False`.
+It checks the licence table, declared use and existing expression table, resolves the interval,
+reports any build mismatch, sets the dataset and checks that a client is available. It stops before
+connecting, so it neither tests the API key nor writes files. Only a plan that reaches this point
+sets `ExpressionResult.planned` to true. Then `skipped` is false and `candidates` is zero. An earlier
+skip leaves `planned` false, and an error raises as usual. Only a query can report an empty answer.
+
+On plans and queries alike, `ExpressionResult.estimated_snvs` and `ExpressionResult.estimated_seconds`
+price the full interval at three substitutions per base and the measured throughput of 1,091 SNVs/s.
+Both are `None` when the interval could not be resolved or the run stopped before resolving it.
 
 ### `atlas generate` — the bindings, and why neither the sources nor the generated code is committed (RM192, RM196)
 

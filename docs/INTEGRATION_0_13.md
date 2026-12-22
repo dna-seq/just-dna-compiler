@@ -46,6 +46,14 @@ Each item of the row, as it merged into the `0.13` branch.
   already warned with these rsIDs and counted them in the CLI; 0.13 puts them on the result, as
   `FrequencyResult.unanswered` does for frequencies. It also appears in `dataclasses.asdict(result)`, so a consumer that
   serialises the result whole gains one key.
+- **RM610 (S224)** adds `plan_only=False` to `enrich_expression`. A consumer that matched the no-candidates
+  warning in a dry run can drop its empty client and call `enrich_expression(..., plan_only=True)` with an
+  available Atlas client. Check `result.planned` to see whether the plan reached the query, even offline.
+  A successful plan stops before connecting or writing, with `skipped=False` and `candidates=0`. A refusal
+  still skips or raises. `ExpressionResult` gains three defaulted fields, also keys in
+  `dataclasses.asdict(result)` — `planned` (default false), `estimated_snvs` and `estimated_seconds` (both
+  `None` until a plan or query resolves the interval). The CLI equivalent is `alphagenome expression --plan`.
+  `--dry-run` alone still queries.
 - **RM616's minor half (S229).** `enrich_gwas(client=...)` now accepts `just_dna_enricher.gwas.GwasClient`.
   A stand-in such as just-module-creator's must provide `release`, `association_pages`, `follow`,
   `study_ancestries_url`, `size_refusals` and `close`. To count retries and incomplete answers too,
@@ -78,7 +86,6 @@ Each item of the row, as it merged into the `0.13` branch.
 These come from the row's own sizing and are plans, not built behaviour. Each entry is replaced by its built
 section when its item merges.
 
-- **RM610** (S224): a `plan_only` path for `enrich_expression`.
 - **RM611** (S225) and **RM615** (S228): the supplement drafter reports what it matched, refused and found differing.
   Each supplement group's kind (`drafted`, `stub`, `refused`, `dropped`, `note`) is recorded where the group is
   written, and the counts are derived from it.

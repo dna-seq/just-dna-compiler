@@ -176,6 +176,9 @@ class ExpressionResult:
     warnings: list[str] = field(default_factory=list)
     dataset: str | None = None
     skipped: bool = False
+    planned: bool = False
+    estimated_snvs: int | None = None
+    estimated_seconds: float | None = None
 
     def accounts_for_every_candidate(self) -> bool:
         """Every admitted candidate was either written or counted under a named reason."""
@@ -288,17 +291,16 @@ def _resolve_interval(
     return result.span.widened(ATTRIBUTION_HORIZON_BP)
 
 
-def _cost_note(interval: tuple[str, int, int]) -> str:
+def _cost_note(interval: tuple[str, int, int], *, estimated_snvs: int, estimated_seconds: float) -> str:
     """What this query will cost, said before it is spent rather than discovered.
 
     RM194 left the provider unbuilt partly because a gene plus flanks is ~50 minutes, and the entry
     is explicit that the provider must say so rather than let an operator find out.
     """
     _, start, end = interval
-    snvs = max(0, end - start) * SNVS_PER_BASE
-    minutes = snvs / MEASURED_SNVS_PER_SECOND / 60
+    minutes = estimated_seconds / 60
     return (
-        f"querying {end - start:,} bp ≈ {snvs:,} SNVs; at the measured {MEASURED_SNVS_PER_SECOND:,} "
+        f"querying {end - start:,} bp ≈ {estimated_snvs:,} SNVs; at the measured {MEASURED_SNVS_PER_SECOND:,} "
         f"SNVs/s that is about {minutes:.0f} minute(s). A whole gene plus its ±512 kb flanks is "
         f"around 50 minutes, which is why this pass is not a genome-wide one."
     )
@@ -420,8 +422,13 @@ def enrich_expression(
     dataset: str | None = None,
     offline: bool = False,
     write: bool = True,
+    plan_only: bool = False,
 ) -> ExpressionResult:
     """Query one gene's interval and merge the answers into `expression_effects.csv`.
+
+    With `plan_only=True`, check a writing run's inputs even offline and stop before connecting.
+    Only a plan that reaches that point sets `planned`. Both plans and queries estimate the cost
+    of the full interval as soon as it resolves. With `write=False` alone the query still runs.
 
     Merge-not-clobber on `(variant_key, gene)`: an existing row is authoritative and a re-run
     gap-fills. Delete the file to re-derive it, which costs nothing because no authored judgement
@@ -430,7 +437,7 @@ def enrich_expression(
     spec_dir = Path(spec_dir)
     result = ExpressionResult(gene=gene)
     output_path = sidecar_path(spec_dir, SIDECAR_NAME, error=ExpressionError)
-    if write:
+    if write or plan_only:
         # Fail on a placeholder or half-edited licence table now, before the fetch (S98, RM231).
         require_sources_file(spec_dir, error=ExpressionError)
 
@@ -442,7 +449,7 @@ def enrich_expression(
     # the PGx sources, and `test_pgx_licensing.py` already asserts the strict reading by name. This
     # gated `offline and client is None`, so an injected client fetched from a gated source under
     # `--offline`. `@flag-means-same`.
-    if offline:
+    if offline and not plan_only:
         note = (
             "expression pass skipped: --offline. This pass reads the Atlas API and has no snapshot "
             "to fall back on, so it is a no-op offline rather than a failure. An injected client "
@@ -480,7 +487,15 @@ def enrich_expression(
     if interval is None:
         return result
     result.interval = interval
-    logger.warning("expression pass: %s", _cost_note(interval))
+    _, start, end = interval
+    result.estimated_snvs = max(0, end - start) * SNVS_PER_BASE
+    result.estimated_seconds = result.estimated_snvs / MEASURED_SNVS_PER_SECOND
+    logger.warning(
+        "expression pass: %s",
+        _cost_note(
+            interval, estimated_snvs=result.estimated_snvs, estimated_seconds=result.estimated_seconds
+        ),
+    )
 
     # Every coordinate writer owes this (`@restamp-for-build` one layer up): AlphaGenome publishes
     # GRCh38 only, and a GRCh37 module would silently receive GRCh38 positions. Reported, never
@@ -501,6 +516,10 @@ def enrich_expression(
         # `atlas generate` and into "grpcio-tools is not installed" — a third error about a fourth
         # thing, when their fix was one `pip install`.
         raise ExpressionError(f"no Atlas client, so nothing was queried: {client_absence()}")
+    if plan_only:
+        result.planned = True
+        return result
+
     seen = {merge_key(row) for row in existing}
     out = list(existing)
 
