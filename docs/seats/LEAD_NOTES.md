@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 11:41 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 11:48 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -42,8 +42,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     RM542/RM543). Every later acceptance passes `--known-red schema/tests/test_workspace_versions.py::test_a_cross_tier_import_exists_in_the_version_its_floor_names`;
     the cut's floors `>=0.13.0` clear it. Its first acceptance also found `draft_rows` missing from SCHEMAS.md's module map (fixed, 39642d08
     on `build/rm560r1`).
-  - **Acceptance queue:** RM560r1 (0.13 merged in at a71ea400, orchestration.py conflict kept both sides; first acceptance red on
-    the two tests above, second started 11:33 UTC with the known red) -> RM562r23 (4cd86db1) -> RM639 -> RM544p1 last. Before each:
+  - **RM560r1 landed** on 0.13 (8755ccd4, pushed; touched tests 101 passed), residuals none.
+  - **Acceptance queue:** RM562r23 (0.13 merged in at 0257b855: `prs_supplement_draft`'s `covered` now RM562's
+    per-outcome rule taken before `_report_differences`; acceptance started ~11:55 UTC with the floor known-red) -> RM639
+    (57311b97) -> RM544p1 last. Before each:
     `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
     each conflicted doc, `git add` them (keep-both leaves them unmerged in the index), a blank line before each `- **`
     item of INTEGRATION_0_13's Built list; `sh .claude/codex-build.sh accept NAME` (the script is not executable here:
@@ -51,14 +53,6 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     A red suite stops the step chain: run lint, format, key types and the docs build by hand after a fix.
   - **Residuals to file when each lands**: `.claude/file-item.py BODY --summary TEXT` on main (about 1 min each),
     commit by path, push; merge main into 0.13 and name the RMs in the entry's Residuals line there.
-  - **RM560 repair 1 built and reviewed** (1231ae2f on `build/rm560r1`, pushed): `draft_rows.csv`, `draft_check`/
-    `DraftCheck` (the lead made them public and documented them in ENRICHER.md; Codex had imported `_draft_check` across
-    four modules), `VerificationRecord.drafted_copies`. Residuals none (the kill-between-renames gap is the designed safe
-    direction, said in `_record_rows`). Its targeted tests and guards green (401 passed); acceptance runs the rest.
-  - **RM562 repairs 2+3 built and reviewed** (4cd86db1 on `build/rm562r23`, pushed, **based on `build/rm560r1`**:
-    queue it right after RM560r1). The lead kept the snapshot's emitted (karyotype) order, which Codex had replaced
-    with `ORDER BY ALL` over a string `chrom`, and made `partial_signature` public (Codex imported the private name
-    across tiers again). Residuals none. Targeted tests 476 passed.
   - **RM639 built and reviewed** (57311b97 on `build/rm639`, pushed; the lead reworded the new warning's advice;
     touched tests 38 passed). Residuals none. Queued after RM562r23.
   - **RM544 split in three slices, one package each** (the entry allows it): p1 compiler, p2 format, p3 enricher (RM638
