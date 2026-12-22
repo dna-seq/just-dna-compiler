@@ -3820,6 +3820,17 @@ wording alone moves no surface, but it needs the field.
 the outlier; a common `DraftResult` (DRAFTING_MATURITY's largest gap) is not folded in here. `test_laps_and_compile`'s
 pinned "0 terms added" on a differing lap is the test that changes: it then pins the `differs` line naming rs2.
 
+**Built (2026-12-22, on the `0.13` branch).** `SupplementDraftResult.report` keeps the term append's
+`DraftReport`. The provider reads matches back by the append's `match_on` and moves a row from
+`already_present` to `differs` when the supplied cells disagree by canonical key. Only the provider
+knows which cells it filled from the supplement. Comparing every partial in the shared appender
+would flag author decisions and source release labels on repeat runs (RM562). `lines()` shows
+nonzero match, difference and invalid counts, with bounded examples of the differing rows and both
+values. The three-lap test names rs2 and leaves its stored weight at 0.2. The shared appender and
+the other providers are unchanged.
+
+**Residuals** none.
+
 ## RM612 — `cache verify` skips the `.env` that `cache status` reads, so a lane named only there verifies as `absent` and the command exits 0
 
 **Severity** high · **Status** open — **a patch, proposed** (found answering S226, just-module-creator, 2026-12-20; a fix to an existing command); **its minor half in 0.13** (sized by the pm 2026-12-20: a public `verify_lanes`, D24) · **Owner** enricher (`cli/cache_commands.cache_verify_`, `caches._ladder_dir`, `download.verify_lane`) · *related* RM541 (the rot `cache verify` exists to find), RM443 (`locations`, `named`), `@credential-where-read`, `@flag-means-same`
@@ -4028,6 +4039,16 @@ with no kind fails.
 
 **Docs half, shipped with the answer to S228:** ENRICHER.md's supplement section says which group is which kind
 today, and that a noted term is listed twice.
+
+**Built (2026-12-22, on the `0.13` branch).** Candidate 3. Each write to `groups` records its kind in
+`SupplementDraftResult.group_kinds` and checks it against `PRS_SUPPLEMENT_GROUP_KINDS`. The five-row
+test counts drafted terms including stubs, refusals and drops once each. A review note now follows
+validation, so a late `invalid term` refusal carries no note. The test forces that refusal by invalidating
+a parsed indel before the second check. The existing group names stay intact. No separate per-kind
+counters or closed list of refusal names were added.
+
+**Residuals** to file: narrow the empty-tuple absence marker in `test_strand` before assigning the
+placement to the Ensembl stub so mypy can verify the fixture's value type.
 
 ## RM616 — since 0.12.1 `enrich_gwas(client=...)` reads the private `_page_requests` off the client it is handed, so a stand-in client that ran on 0.12.0 raises `AttributeError` before its first subject
 

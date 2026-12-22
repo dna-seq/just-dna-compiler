@@ -31,6 +31,7 @@ A program that branches on one of these meets a value it did not know. No manife
 
 | Set | New member | What it was before |
 | --- | --- | --- |
+| `PRS_SUPPLEMENT_GROUP_KINDS` | `drafted`, `stub`, `refused`, `dropped`, `note` | Only the group names were available on the result. |
 
 ### Corrected derivations
 
@@ -53,6 +54,15 @@ Each item of the row, as it merged into the `0.13` branch.
   The field defaults to an empty list. Direct callers of `record_verification` can supply an empty list
   as `own_records=` and still receive the merged document as the return value. The merge and the
   published format are unchanged.
+- **RM611 (S225)** adds `SupplementDraftResult.report: DraftReport | None` for `model_terms.csv`.
+  It defaults to `None` and stays so when no term reaches the append. Alongside the terms added,
+  `lines()` and the CLI print `already_present: N`, `differs: N` and `invalid: N` for nonzero counts.
+  The `differs` line includes bounded examples of matched rows with the cells and both values.
+  The supplement drafter compares filled cells by canonical key and leaves existing rows unchanged.
+- **RM615 (S228)** adds `SupplementDraftResult.group_kinds: dict[str, str]`, empty by default.
+  Look up each name from `groups` here for its kind in `PRS_SUPPLEMENT_GROUP_KINDS`.
+  Count `drafted` and `stub` together for terms offered to the append. A `note` repeats a drafted
+  term. Both new result fields also appear in `dataclasses.asdict`.
 
 ### Planned surfaces a consumer calls
 
@@ -63,9 +73,6 @@ section when its item merges.
   a private name off one. A stand-in client, such as just-module-creator's, must meet the protocol. The GWAS client
   also gets a public page counter.
 - **RM610** (S224): a `plan_only` path for `enrich_expression`.
-- **RM611** (S225) and **RM615** (S228): the supplement drafter reports what it matched, refused and found differing.
-  Each supplement group's kind (`drafted`, `stub`, `refused`, `dropped`, `note`) is recorded where the group is
-  written, and the counts are derived from it.
 - **RM612's minor half** (S226): a public `verify_lanes`, which the command itself calls.
 - **RM545 part 1**: CURIE and DOI cells are hashed in their key form. This is a declared correction, and some
   reference signatures move.
