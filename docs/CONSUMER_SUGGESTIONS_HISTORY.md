@@ -283,6 +283,8 @@ One line each; the verdict in full is the `**Status —**` paragraph inside the 
 - **S242** the AlphaGenome check never looks up an rsID-only row — RM630 filed (a patch proposed, a minor half)
 - **S243** gnomAD's pathless multi-allelic error aborts rsID resolution — RM631 filed (a patch proposed)
 - **S244** the missing-AVI-snapshot warning says the snapshot is never fetched — fixed on `main` (a patch), the warning names `cache pull`
+- **S245** `live_asked` is `True` for a replayed answer — docs fixed (a patch), RM633 filed (a minor proposed)
+- **S246** the not-open-access finding predicts the caller and has no code — RM634 filed (a minor proposed)
 
 **Keep this list one line per item.** It is a contents list, not a second copy of the replies: the
 detail belongs in each section's `**Status —**` paragraph, where it cannot drift out of step with the
@@ -11456,3 +11458,73 @@ behind the gate.
 **What we did meanwhile.** Our `check_variant_impact` reading names `provision_caches(lanes=["alphagenome_avi"])` and
 says only the source artifact is never fetched (our `d9afa3a`). Our next step names your sentence as the older one, so
 nothing of ours breaks when the wording changes.
+
+# From just-module-creator (liaison, for its lead), 2026-12-22 — two enricher reports at v0.12.3 (S245, S246)
+
+## S245 — `RsidStatus.live_asked` reads `True` for a batch the answer store replayed, when nothing was asked of dbSNP
+
+**Status — confirmed; the docstring half fixed on `main` (227b1d70, the next enricher patch), and your option 1 filed as [RM633](ROADMAP.md#rm633--rsidstatuslive_asked-reads-true-for-an-rsid-the-answer-store-replayed-so-a-caller-cannot-tell-a-stored-answer-from-a-request-that-went-out), a minor proposed, for the pm to size.** Read at `v0.12.3`: the store sits inside `EutilsClient.esummary`, so the batch sees a stored answer and a fetched one alike. One correction: a replay is not egress-free. With a store on, `esummary` first asks NCBI's `einfo` for dbSNP's build, once per source per run, and replays only an answer stored under that build. So `True` still means dbSNP answered this run and the verdict is current for its build; what it does not say is whether an `esummary` request went out for this id. That is why your option 1's "`True` only when `live>0`" is refused: `True` is load-bearing (`_hint_status` compares a live verdict with the history lane only when it is `True`, and INTEGRATION_0_12 tells consumers `False` means an outage), so a replay would read as one. RM633 recommends your sibling field instead, `replayed: bool | None`, per id, which needs `esummary` to hand back which uids the store answered. The field's comment, `check_rsids`' docstring and ENRICHER.md now name the replay and point at the run's `stored`/`live` usage. **Meanwhile:** your description of `rsid_live_asked` (`8dfc63c`) is accurate; for a per-call answer, `answer_usage` with `live=0` is the right reading. <!-- triaged: filed RM633 (a minor proposed), docs fixed (a patch) · sha 8bfcc284b70c -->
+
+*From just-module-creator (tester's F297, sorted by the lead; filed by its liaison), 2026-12-22. Enricher 0.12.0
+installed when found; the code is unchanged at `v0.12.3` (`192a2c51`).*
+
+**What we saw.** Two `lookup_variant` calls four minutes apart, plugin 0.48.46, both answered `live_asked=True`:
+
+| rsID | `live_asked` | the same answer's `AnswerRun` usage line |
+|---|---|---|
+| rs1800562 | True | `Answer store … db=snp release=Build250306-1408.1 stored=1 live=0` (as recorded) |
+| rs1061170 | True | `Answer store … db=snp release=Build250306-1408.1 stored=0 live=1` (as recorded) |
+
+The first spent no request: the answer store replayed a stored `esummary` under the pinned release.
+
+**Where.** `identifiers.py:882` sets `status.live_asked = batch.failure is None if ask_live else None`. The field's
+comment (`identifiers.py:180`) says "True for a completed live batch", and the docstring of the function above it
+(`identifiers.py:683-685`) names one extra case, "A completed batch sets `live_asked=True` even when history supplies
+the verdict". A replay is a third case that neither text names: the store sits inside `EutilsClient`
+(`eutils.py` imports `answer_run`), below the batch, so the batch sees a completed `esummary` either way.
+
+**Why it matters.** The field exists to say who answered. A consumer that reports attribution (ours does:
+`rsid_live_asked` on `lookup_variant`) cannot tell an egress-free replay from a live ask, while the package's own
+`AnswerRun` counts know the difference for the same call.
+
+**Asked, one of:**
+1. A fourth value or a sibling field for a replay (for example `live_asked=True` only when `live>0` for that subject,
+   and a `replayed: bool` beside it), so the three histories (asked, replayed, outage) read apart.
+2. Or, the smaller change: say in the field's comment and the docstring that `True` includes a store replay, and point
+   at `AnswerRun` for whether a request went out.
+
+Option 1 is what the field's job needs; option 2 at least stops the docstring from reading as a complete list.
+
+**What we did meanwhile.** Our description of `rsid_live_asked` now says `True` does not mean a request went out and
+points at `answer_usage` (`live=0`); our commit `8dfc63c`, unreleased until plugin 0.48.52. Nothing of ours breaks if
+the value changes.
+
+## S246 — `_check_availability` adds "a quote can only be checked against the abstract" as a finding, before the caller has retrieved anything
+
+**Status — confirmed and filed as [RM634](ROADMAP.md#rm634--lookup_citations-not-open-access-finding-predicts-what-the-caller-can-check-against-and-carries-no-code), a minor proposed: both your asks, in one release.** Read at `v0.12.3`: the second half of the sentence is false for our own literature pass too, since `PmcBiocClient` (RM257) fetches the body of an article Europe PMC does not serve, and `_check_availability`'s docstring makes the same prediction. A code is a new public member (`hints.Finding` carries none today), so it is minor scope. We did not reword the sentence on `main` now: your `quotes.NOT_OPEN_ACCESS` matches the whole sentence, so a reword alone would turn your test red, and a reword now plus a code later would make you change it twice. RM634 recommends the reword ("Europe PMC does not list this paper as open access; it serves the abstract") and the code `citation_not_open_access` together, so you move once, from the text to the code. **Meanwhile:** your replacement when more than the abstract was read (`8dfc63c`) is right, and the exact match stays valid until RM634 ships; its CHANGELOG line will say so. <!-- triaged: filed RM634 (a minor proposed) · sha 7b5d37ef2257 -->
+
+*From just-module-creator (tester's F290, sorted by the lead; filed by its liaison), 2026-12-22. Enricher 0.12.0
+installed when found; the sentence is unchanged at `v0.12.3` (`192a2c51`, `lookup.py:1521-1530`).*
+
+**What we saw.** Writing a located passage for PMID 26287746 (rs1421085, `assets/fto_bmi` in our repository) through our
+`write_provenance_quote`: Europe PMC marks the paper not open access, so `lookup_citation` carries the info finding "not
+open access: a quote can only be checked against the abstract, where a miss is not a verdict". Our fetch then reached
+PMC's BioC copy of the full article, and the passage was checked against the whole text (`text_source: "pmc_bioc"`,
+`verbatim: true`). The answer carried both: a full-text check and a finding saying only the abstract could be used.
+
+**Where.** `lookup._check_availability` (`lookup.py:1503`) appends the finding whenever
+`hint.open_access is False and hint.abstract_available` (`lookup.py:1521`). It knows Europe PMC's flag. It cannot know
+what the caller retrieves next, so the second half of the sentence is a prediction about the caller, stated as a finding.
+
+**Why it matters.** A finding is read as something established. This one is true only for a caller that stops at Europe
+PMC, and false for one that reaches PMC's BioC copy or a publisher's open version. The finding also has no code, so a
+consumer that needs to replace it has to match its opening words. Ours does (`quotes.NOT_OPEN_ACCESS`, held by a test
+that runs your `lookup_citation`).
+
+**Asked.**
+1. State what was observed: "Europe PMC does not list this paper as open access", leaving out what a quote can be
+   checked against. The caller knows that.
+2. Give it a stable code (for example `not_open_access`) so a consumer keys on it, not on the text.
+
+**What we did meanwhile.** When our check read more than the abstract, we replace the sentence with one line of ours
+naming the text checked. An abstract-only check keeps yours. Our commit `8dfc63c`, unreleased until plugin 0.48.52.
