@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 11:21 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 11:46 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -53,10 +53,8 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     queue it right after RM560r1). The lead kept the snapshot's emitted (karyotype) order, which Codex had replaced
     with `ORDER BY ALL` over a string `chrom`, and made `partial_signature` public (Codex imported the private name
     across tiers again). Residuals none. Targeted tests 476 passed.
-  - **RM639 building** (Codex, started ~11:07 UTC, `.worktrees/rm639`, brief from `data/interim/item-rm639.md`,
-    log `/tmp/claude-1000/s/939325275765/scratchpad/rm639-out/`): the units check re-asked after the deprecated
-    `ensembl_cache` fill over the new sites only, a second warning with its own count, same code. Touches
-    `pipeline.py`/`validate.py` beside RM544p1: land it before p1's acceptance.
+  - **RM639 built and reviewed** (57311b97 on `build/rm639`, pushed; the lead reworded the new warning's advice;
+    touched tests 38 passed). Residuals none. Queued after RM562r23.
   - **RM544 split in three slices, one package each** (the entry allows it): p1 compiler, p2 format, p3 enricher (RM638
     rides with p3). **p1 started early, 10:55 UTC**, beside the queue, since no queued build touches `compiler/src` but
     RM562r23's `draft.py`: Codex builds p1 with `draft.py` excluded, and the lead types `draft.py`'s 18 errors after
@@ -64,7 +62,12 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     `[tool.mypy]` strict + pydantic plugin + `disallow_any_explicit`, `files` = the packages in scope (grows per slice),
     `py.typed` in all three (in each wheel), types-PyYAML, CI step `uv run mypy`; key gate still 0.
     `disallow_any_expr` off: 2,381 errors on the compiler vs 303 (polars/yaml `Any` upstream), recorded in the config.
-    Codex log: `rm544p1-out/` in the clone root (a relative OUT; ignored by `*.log`; remove it after the build ends).
+    **Built, committed unreviewed** (87418675, pushed): mypy 18 errors, all in `draft.py`. Review found six
+    `attrgetter` helpers typed as `Callable` (Any underneath: a misspelled attribute passed mypy), `_model_rows`
+    narrowing by `assert` on `rows[0]`, asserts undoing widened parameters, a runtime `polars._typing` import, and a
+    Residuals line listing the item's own slices. **Fix round 1 running** (Codex, 11:45 UTC, brief
+    `data/interim/item-rm544p1-fix1.md`, log `/tmp/claude-1000/s/565187830717/scratchpad/rm544p1-fix1-out/`).
+    Then run `.claude/compare-builds.py` myself (Codex's byte claim is the sandbox's).
     p2/p3 start after the queue lands.
 - **D25:** 0.13 runs the consumers' preview, so `INTEGRATION_0_13.md` is due when the last item of its row merges; fill
   each item's section as it lands (the planned list shrinks item by item).
