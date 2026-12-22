@@ -3498,7 +3498,8 @@ row/unique counts read off a data dump may not.
 
 **It exists because the obvious repair is barred.** A consumer asked for the enricher to fill an empty
 `weight` from a GWAS effect ([S36](CONSUMER_SUGGESTIONS_HISTORY.md)). `MODULE_LIFECYCLE` § Stage 3 names
-`weight`/`direction`/`effect_size` among the cells no tool fills, and every check in the tier reports
+`weight` and `effect_size` among the cells no tool fills. The drafting exceptions for `direction`
+(CIViC evidence and a definite clinical call's `state` fold) supply neither. Every check in the tier reports
 rather than repairs — a null `weight` says *the author has not modelled this*, which is the house
 algebra. So the effect sits beside the authored column instead of inside it, and a consumer chooses one
 or the other **wholesale**: `weights.parquet.weight` remains 100% authored, and no row is ever a blend.

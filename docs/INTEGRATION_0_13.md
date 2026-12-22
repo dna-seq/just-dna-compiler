@@ -81,6 +81,13 @@ Each item of the row, as it merged into the `0.13` branch.
   in `files`. An absent lane keeps its path and has an empty tuple. A failed lookup that yielded no path
   gives `None` and a `cannot_say` row. Unknown names raise `ValueError` before any repair.
 
+- **RM624 (S237).** ClinVar, MITOMAP and PubMind now write `direction` (`risk` or `neutral`) and
+  `stat_significance=unknown` alongside a definite call's `state`. A stubbed `state` carries neither.
+  A fresh draft with folded calls has a different `content_signature` from a pre-0.13 draft of the
+  same records. Re-drafting leaves existing rows untouched. Once placeholders are filled, those
+  ClinVar and MITOMAP rows report `needs_upgrade=False`. PubMind rows still report `True` because
+  `upgraded()` also sets a ClinVar flag (`pathogenic` or `benign`) that PubMind cannot attest.
+
 ### Planned surfaces a consumer calls
 
 These come from the row's own sizing and are plans, not built behaviour. Each entry is replaced by its built

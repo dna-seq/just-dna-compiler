@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM624: panel drafts carry the direction of a definite clinical call (a minor, for 0.13)
+
+ClinVar, MITOMAP and PubMind now write `direction` and `stat_significance=unknown` when they fold a
+call into `state`. A stub leaves both blank. Fresh drafts with folded calls change `content_signature`.
+Existing rows stay untouched. PubMind rows still report `needs_upgrade` because the upgrade also
+fills a ClinVar flag.
+
 ## 2026-12-22 — RM610: plan an expression query without contacting the Atlas (a minor, for 0.13)
 
 `enrich_expression(..., plan_only=True)` checks the inputs for a writing run and resolves the interval

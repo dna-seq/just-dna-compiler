@@ -18,6 +18,7 @@ import polars as pl
 import pytest
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_enricher.cli import PANEL_SOURCES, app
+from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG
 from just_dna_enricher.drafting import DRAFT_PROJECTIONS, draft_digest, drafted_unchanged
 from just_dna_enricher.licensing import PUBMIND_TERMS, sources_path
 from just_dna_enricher.lookup import lookup_variant
@@ -34,8 +35,10 @@ from just_dna_enricher.pubmind_draft import (
     pubmind_dataset_label,
     select_by_positions,
 )
+from just_dna_format import derive
 from just_dna_format.layout import SOURCES_CSV, preferred_spelling
 from just_dna_format.sources import SourceRow, taints_commercial_use
+from just_dna_format.spec import VariantRow
 from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
 from typer.testing import CliRunner
 
@@ -314,10 +317,11 @@ def test_identity_is_the_whole_coordinate_and_no_clinvar_flag_is_folded_from_pub
     assert row["rsid"] == ""
     assert row["clin_sig"] == "pathogenic"
     assert row["genotype"] == TEMPLATE_PLACEHOLDER
-    for never in ("clinvar", "pathogenic", "benign", "phenotype", "weight", "direction"):
+    for never in ("clinvar", "pathogenic", "benign", "phenotype", "weight"):
         assert row[never] == "", f"{never} was filled from a source that does not state it"
     # `state` is a fold of the source's own call, exactly as it is on the ClinVar path
-    assert row["state"] == "risk"
+    assert row["state"] == row["direction"] == "risk"
+    assert row["stat_significance"] == "unknown"
     assert "PV1" in row["conclusion"] and "confidence 2" in row["conclusion"]
 
 
@@ -517,6 +521,9 @@ def test_the_state_stub_line_names_pubmind_and_groups_by_the_call(tmp_path: Path
         clin_sig=frozenset({"uncertain_significance"}),
     )
     (line,) = [w for w in result.warnings if "`state` placeholder" in w]
+    (row,) = _rows(tmp_path / "spec" / "variants.csv")
+    assert row["state"] == TEMPLATE_PLACEHOLDER
+    assert not row.get("direction") and not row.get("stat_significance")
     assert "PubMind states no direction" in line
     assert "uncertain_significance" in line
 
@@ -828,3 +835,32 @@ def test_the_indel_warning_states_the_measured_count_not_an_open_question(tmp_pa
     (line,) = [w for w in result.warnings if "length-changing" in w]
     assert "not left-normalized (1 of these spell an event that shifts left" in line
     assert "not established" not in line
+
+
+@pytest.mark.parametrize("call", sorted(STATE_BY_CLIN_SIG))
+def test_folded_pubmind_axes_are_stable_and_only_the_clinvar_flag_would_change(
+    tmp_path: Path, call: str
+) -> None:
+    # Exercise the normalized snapshot column directly. The recorded raw slice has no standalone
+    # likely_pathogenic token, and the composite with Pathogenic normalizes to pathogenic.
+    record = _pubmind_record(clin_sig=call, clin_sig_raw=None)
+    spec = _spec(tmp_path)
+    _draft(spec, tmp_path, [record], clin_sig=frozenset({call}))
+    path = spec / "variants.csv"
+    genotype = "/".join(sorted((record["ref"], record["alt"])))
+    path.write_text(path.read_text().replace(TEMPLATE_PLACEHOLDER, genotype))
+    rows, errors, _ = load_csv_rows(path, VariantRow, path.name)
+    assert not errors
+    (row,) = rows
+    assert row.clin_sig == call and row.state == STATE_BY_CLIN_SIG[call]
+    assert row.direction == derive.direction_from_state(row.state)
+    assert row.stat_significance == "unknown"
+    # RM624: upgrading the *whole* row also infers a ClinVar flag. A gene map cannot attest it.
+    assert row.clinvar is row.pathogenic is row.benign is None
+    flags = {
+        "pathogenic": derive.pathogenic_from_clin_sig(call),
+        "benign": derive.benign_from_clin_sig(call),
+    }
+    assert row.needs_upgrade is True
+    assert row.upgraded() == row.model_copy(update=flags)
+    assert row.upgraded().upgraded() == row.upgraded()

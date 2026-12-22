@@ -6876,7 +6876,14 @@ what the instruction invited. And `min_review_stars` defaults to **2**: a panel 
 mixes a 0-star "no assertion criteria" submission with a 3-star expert-panel review without saying so
 is worse than one that names its floor.
 
-What it does not fill is as deliberate as what it does — no `weight`, `direction` or effect statistic
+**A definite call already states a direction (0.13, RM624).** ClinVar, MITOMAP and PubMind share
+`STATE_BY_CLIN_SIG`. Both pathogenic tiers give `state=risk` and both benign tiers give
+`state=neutral`. The drafters write the corresponding `direction` and `stat_significance=unknown`
+because a clinical classification supplies no statistical test. Where `state` is a placeholder,
+both axes stay blank. Like `state`, neither axis enters the draft digest. The ClinVar and PubMind
+checks compare `clin_sig`, so editing a direction alone leaves the recorded copy of the call intact.
+
+What it does not fill is as deliberate as what it does — no `weight` or effect statistic
 (ClinVar publishes none), no `trait_efo_id` (its `condition` is free text and MedGen, not EFO), no
 `acmg_sf`, and no `curator`/`method` (the spec's `defaults:` block owns those).
 
@@ -7069,8 +7076,10 @@ the call.
 What it does not fill is as deliberate as what it does. No `clinvar`, `pathogenic` or `benign` — all
 three are ClinVar flags by their own field descriptions, and a position appearing in ClinVar's gene map
 says nothing about whether *this allele* is in ClinVar. No `phenotype`, because the channel carries no
-condition. `state` is folded from the source's own call exactly as it is on the ClinVar path, and left
-as a stub for any call the fold does not cover.
+condition. The same fold as ClinVar's writes `state`, `direction` and `stat_significance=unknown`,
+or stubs `state` and leaves both axes blank. **A definite PubMind row still reports `needs_upgrade`**
+once the genotype is filled. `VariantRow.upgraded()` also derives `pathogenic` or `benign` from
+`clin_sig`. That flag is the only change on such a row.
 
 ### Drafting from MITOMAP — the increment, never the photocopies (0.7, RM171)
 
@@ -7087,8 +7096,9 @@ so `--gene` filters where it exists and is not required; the other three still r
 
 **What it writes.** Identity as MITOMAP publishes it (`chrom=MT`, `start`, `ref`, `alts`), the `gene`
 where `locus` names exactly one, the disease string verbatim as `phenotype`, and `clin_sig` from the
-bracketed ClinGen mtDNA VCEP rating through the one shared normalizer. `state` is folded from that call
-where `STATE_BY_CLIN_SIG` has an answer. Study rows come from MITOMAP's own `reference.nlmid` links and
+bracketed ClinGen mtDNA VCEP rating through the one shared normalizer. Where `STATE_BY_CLIN_SIG`
+has an answer, the drafter writes `state`, its `direction` and `stat_significance=unknown`. A VUS
+leaves `state` stubbed and both axes blank. Study rows come from MITOMAP's own `reference.nlmid` links and
 are **position-keyed**, like ClinVar's, because a study is evidence about a locus.
 
 **What it refuses, and each for its own reason** — three sentences rather than one skipped count,

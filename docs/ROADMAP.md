@@ -4380,6 +4380,18 @@ writes). P8 keeps `state` required, so a drafted row cannot carry "no direction 
 is, with the reason documented (candidate 1); the compile of a drafted module carries the folded `direction` in
 `weights.parquet` (candidate 2); P7: `upgraded()` of a born-upgraded row is the row itself.
 
+**Built (2026-12-22, on the `0.13` branch).** Candidate 2 writes both axes through `clin_sig._state_cells`
+in all three drafters. An unmapped call leaves both blank. Once the required stubs are filled, the
+four folded calls are fixed points for ClinVar and MITOMAP. PubMind still leaves the ClinVar flags
+empty, so `upgraded()` adds one. The draft digest still covers the checked call alone beside identity.
+The compiler, upgrade rules, existing modules and reference drafts are unchanged. A fresh ClinVar
+draft preserves both signatures through reverse and recompile. A re-draft over an older header
+reports `already_present` and leaves the file intact.
+
+**Residuals** to file: reconcile PubMind's four folded calls with `upgraded()` deriving a ClinVar
+flag from `clin_sig` alone. Review MITOMAP's existing use of those same flags for alleles absent
+from the ClinVar snapshot.
+
 ## RM625 — the CPIC drafter writes only star, `Reference` and HGVS names, so a gene named otherwise (G6PD, CFTR) drafts nothing, and the skip says "legacy or alias names" of names that are neither
 
 **Severity** low · **Status** open — **a minor, decided: the even minor after 0.12 (0.14), candidate 1** (sized by the pm 2026-12-21: new drafter behaviour, not a defect of 0.12, so a feature minor's; candidate 3's aggregation and true skip reason ship with it; the whitespace spelling goes to 0.14's interview, desk #909, the pm's default dropping the space as RM253 does for HGVS, with `B (reference)` → `B(reference)`) · proposed by S238 (just-module-creator, 2026-12-21, its `F301`; new drafter behaviour and a naming policy, no model, column or pattern touched, so legal in any release; the pm sizes, and the spelling of whitespace names is a naming call like RM253's) · **Owner** enricher (`cpic_notation.draft_name`, `pgx_draft._haplotype_rows`, `pgx_draft.draft_gene`) · *related* RM253, RM269, RM5, RM334, RM595
