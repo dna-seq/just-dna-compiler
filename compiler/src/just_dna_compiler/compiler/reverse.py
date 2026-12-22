@@ -3,6 +3,7 @@
 import csv
 import logging
 import shutil
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, cast
@@ -819,22 +820,35 @@ def _filed_nothing(row: dict[str, Any]) -> bool:
     return loci is not None and len(loci) == 0
 
 
+def _carried_loci(
+    positional: list[tuple[str, pl.DataFrame]], studies: pl.DataFrame | None
+) -> Iterator[tuple[str, list[dict[str, object]]]]:
+    """Positionals, then study leads, then proxies. Older parquets can lack any carrier."""
+    for _, frame in positional:
+        if "resolution_loci" in frame.columns and "variant_key" in frame.columns:
+            yield from frame.select("variant_key", "resolution_loci").drop_nulls().iter_rows()
+    if studies is None:
+        return
+    if "variant_loci" in studies.columns:
+        # StudyRow.variant_key is computed, never stored. These cells are never filled or
+        # expanded, so the same position-level derivation also works for a coordinate-only lead.
+        leads = studies.select("rsid", "chrom", "start", "ref", "variant_loci").drop_nulls("variant_loci")
+        for rsid, chrom, start, ref, loci in leads.iter_rows():
+            yield key_variant(derive_variant_key(rsid, chrom, start, ref)), loci
+    if "proxy_loci" in studies.columns and "proxy_rsid" in studies.columns:
+        yield from studies.select("proxy_rsid", "proxy_loci").drop_nulls().iter_rows()
+
+
 def _recorded_currency_loci(
     positional: list[tuple[str, pl.DataFrame]], studies: pl.DataFrame | None
 ) -> dict[str, list[dict[str, object]]]:
     """Index observations a later parquet can supply for a key the writer reaches earlier (RM547)."""
-    carriers = [(frame, "variant_key", "resolution_loci") for _, frame in positional]
-    if studies is not None:
-        carriers.append((studies, "proxy_rsid", "proxy_loci"))
     recorded: dict[str, list[dict[str, object]]] = {}
-    for frame, key_column, loci_column in carriers:
-        if loci_column not in frame.columns or key_column not in frame.columns:
-            continue
-        for key, loci in frame.select(key_column, loci_column).drop_nulls().iter_rows():
-            if key not in recorded and any(
-                locus.get("rsid_status") is not None or locus.get("fetched_at") is not None for locus in loci
-            ):
-                recorded[key] = loci
+    for key, loci in _carried_loci(positional, studies):
+        if key not in recorded and any(
+            locus.get("rsid_status") is not None or locus.get("fetched_at") is not None for locus in loci
+        ):
+            recorded[key] = loci
     return recorded
 
 
@@ -851,7 +865,8 @@ def _write_resolution_csv(
     is fully offline (no Ensembl reference, no network).
 
     **Since RM364 a parquet carries the table's own rows** (`resolution_loci` on `weights.parquet` and the
-    positional parquets, beside `proxy_loci`), and this writes those, keyed on the authored key, in the
+    positional parquets, beside studies' `proxy_loci` and now `variant_loci`), and this writes those,
+    keyed on the authored key, in the
     order below. Reverse rebuilds from cells where they reproduce the placement and as the fallback
     for a parquet compiled before the column existed. That older parquet lost every table row the
     fill did not take and wrote the author's coordinate back as a resolution fact.
@@ -1010,16 +1025,11 @@ def _write_resolution_csv(
             locus_counter[resolution_key] = 1
             emitted.append(_resolution_record(row, resolution_key, chrom, start, alts_cell, 0, genome_build))
 
-    # A study's LD proxy last (RM331), the order `collect_subjects` admits it in: one that is also a module
-    # variant or a positional row was emitted above under the same key and keeps that row. Several study
-    # rows may name one proxy, and each carries the same loci, so the first one emits them.
-    proxy_rows = (
-        studies_df.iter_rows(named=True)
-        if studies_df is not None and "proxy_loci" in studies_df.columns
-        else ()
-    )
-    for row in proxy_rows:
-        key, loci = row.get("proxy_rsid"), row.get("proxy_loci")
+    # Study leads without a variant carrier (RM604), then LD proxies last (RM331), the order
+    # `collect_subjects` admits proxies in. A proxy that is also a module variant or a positional
+    # row keeps the row emitted above. Several studies may name one lead or proxy and each carries
+    # the same loci, so the first one emits them.
+    for key, loci in _carried_loci([], studies_df):
         if not key or not loci or key in locus_counter:
             continue
         _emit_loci(key, loci, locus_counter, emitted, genome_build)
@@ -1069,7 +1079,7 @@ def _emit_loci(
     emitted: list[dict[str, object]],
     genome_build: str,
 ) -> None:
-    """Re-emit the loci a parquet carries for `key` (`proxy_loci`, `resolution_loci`), each as stored."""
+    """Re-emit the loci a parquet carries for `key` (`variant_loci`, `proxy_loci`, `resolution_loci`), each as stored."""
     locus_counter[key] = len(loci)
     for locus in loci:
         emitted.append(

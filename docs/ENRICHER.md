@@ -1294,6 +1294,20 @@ is the only one carrying `alts`, a resolution fact, and letting a PGx row win wo
 already-compiled module's `artifact.digest`. The PGx tables key **without** `alts` deliberately: a
 pharm annotation or haplotype junction matches a variant at `chrom:start:ref` regardless of allele.
 
+**Coordinate-only haplotypes (0.13, RM601).** Before deduplication the run collects each site's
+distinct non-reference `allele` values, uppercases them and sorts them. For `chrom` + `start` +
+`ref` without an rsID, the `source=authored` branch writes that list as `resolution.csv` ALTs.
+The key stays position-level. An rsID supplied by the author still follows RM251. Re-derive
+to replace a recorded row with empty ALTs. The usual spelling verdict and per-ALT mint apply,
+so supplying sequence lets two anchors of one indel join by ID after compilation.
+
+**A precise symbolic deletion.** For an authored `<DEL:n>` with a position, `enrich` reads GRCh38
+from POS through POS + n inclusive. It reports `symbolic_deletion_spellable` once per run,
+counting distinct deletions and showing the first few as anchor plus deleted bases followed
+by `>` and the anchor. This describes the stated POS. Only the author can tell whether it was
+the intended anchor. An incomplete or ambiguous read gives no spelling. The warning runs even
+with minting off, leaves the token alone and never supplies an ID for it.
+
 **`heteroplasmy.csv` joined the list in 0.5.3, and it is the one row here that is build-dependent.**
 Its coordinates are optional exactly as the PGx ones are, so an rsid-authored heteroplasmy module
 resolved to nothing at all — the same gap PGx had before 0.5, found from the other end when the
@@ -5765,7 +5779,11 @@ module perfectly well-formed and quietly out of date.
   in `EnrichmentResult.rsid_warnings`.
   Since 0.12 (RM529), `identifiers.check_rsids` returns each verdict with
   `RsidStatus.live_asked`. A completed live batch sets it to `True`, even when the history lane
-  establishes the withdrawal. If eutils could not be asked and history answers every requested
+  establishes the withdrawal, and even when the answer store replayed the id's answer: with a store on,
+  the batch asks NCBI's `einfo` for dbSNP's current build once per run and replays only an answer stored
+  under that build, so no `esummary` request goes out for that id. Whether one did is in the run's
+  answer-store usage (`stored`/`live`), per source and release, not per id (RM633 proposes a per-id
+  field). If eutils could not be asked and history answers every requested
   id, each answer carries `False`. If any id is still unanswered, the call raises
   `IdentifierUnavailable` as before. The default `None` means there was no live batch, as in
   `classify_rsid`, `history_status` or an offline lookup. Test for `False` explicitly to detect an
@@ -6039,15 +6057,29 @@ compiling. A single-base term leaves the allele hints empty. The local report us
 | `prs_supplement_alleles_not_at_site` | Neither reading of the pair fits the reported locus. |
 | `prs_supplement_no_witness` | The counted allele is absent and the supplement supplies no other allele to establish a flip. |
 
-`SupplementDraftResult.groups` maps each group name to its terms. The names fall into four kinds, and
-only the stub reasons above are published as a set. A term is **drafted** under `forward`, `flipped`,
-`no_witness` or one of the stub reasons. A term is **refused** under any other name except the two
-below. That set is open, because one name is spelt from the rejected field (`invalid coefficient`, for
-example), and `refused` counts it. A term is **dropped** under `zero coefficients dropped`, which
-`refused` does not count. A **note**, `indel event needs review`, names a term that is also listed under
-its drafted arm, so a noted term appears twice and the group sizes do not sum to `rows_read`. The
-drafted groups record the drafter's decision before the append. A term already in `model_terms.csv`
-is still listed while `added` is 0. A public kind for each group name is RM615.
+`SupplementDraftResult.groups` maps each group name to its terms. Look up the same name in
+`SupplementDraftResult.group_kinds` for its kind, one of the five members of `PRS_SUPPLEMENT_GROUP_KINDS`.
+
+| Kind | Group names |
+| --- | --- |
+| `drafted` | `forward`, `flipped`, `no_witness` |
+| `stub` | Every reason in `PRS_SUPPLEMENT_STUB_REASONS` above |
+| `refused` | The reason that rejected the row. Names include field-specific refusals such as `invalid coefficient`. |
+| `dropped` | `zero coefficients dropped` |
+| `note` | `indel event needs review` |
+
+Count both `drafted` and `stub` for the terms offered to the append. Add `refused` and `dropped` to
+account for `rows_read`. A noted term appears twice, under its drafted arm and under the review note.
+The groups describe the input on every run, even when the file already holds every term.
+
+`SupplementDraftResult.report` is the compiler's `DraftReport` for `model_terms.csv`, or `None` when
+no term reached the append. It lists `added`, `already_present`, `differs` and `invalid` outcomes.
+`SupplementDraftResult.lines` and the CLI show the terms added and a line for each nonzero
+`already_present`, `differs` or `invalid` count. The `differs` line gives bounded examples with the row
+key, each changed cell and its stored and incoming values. The drafter compares the coefficient,
+effect-allele frequency, counted allele and event alleles where both sides supply a value.
+It compares canonical keys, so `0.2` and `0.20` agree. Stubs and cells left to the author are skipped.
+A difference leaves the stored row unchanged. The separate `outcome` describes the `meta.csv` append.
 
 **Frequency withheld** counts nonempty values left out because the frequency’s orientation was minor
 or unspecified. An effect-named header or an explicit `--frequency-of effect` carries its value through
@@ -6876,7 +6908,14 @@ what the instruction invited. And `min_review_stars` defaults to **2**: a panel 
 mixes a 0-star "no assertion criteria" submission with a 3-star expert-panel review without saying so
 is worse than one that names its floor.
 
-What it does not fill is as deliberate as what it does — no `weight`, `direction` or effect statistic
+**A definite call already states a direction (0.13, RM624).** ClinVar, MITOMAP and PubMind share
+`STATE_BY_CLIN_SIG`. Both pathogenic tiers give `state=risk` and both benign tiers give
+`state=neutral`. The drafters write the corresponding `direction` and `stat_significance=unknown`
+because a clinical classification supplies no statistical test. Where `state` is a placeholder,
+both axes stay blank. Like `state`, neither axis enters the draft digest. The ClinVar and PubMind
+checks compare `clin_sig`, so editing a direction alone leaves the recorded copy of the call intact.
+
+What it does not fill is as deliberate as what it does — no `weight` or effect statistic
 (ClinVar publishes none), no `trait_efo_id` (its `condition` is free text and MedGen, not EFO), no
 `acmg_sf`, and no `curator`/`method` (the spec's `defaults:` block owns those).
 
@@ -7069,8 +7108,10 @@ the call.
 What it does not fill is as deliberate as what it does. No `clinvar`, `pathogenic` or `benign` — all
 three are ClinVar flags by their own field descriptions, and a position appearing in ClinVar's gene map
 says nothing about whether *this allele* is in ClinVar. No `phenotype`, because the channel carries no
-condition. `state` is folded from the source's own call exactly as it is on the ClinVar path, and left
-as a stub for any call the fold does not cover.
+condition. The same fold as ClinVar's writes `state`, `direction` and `stat_significance=unknown`,
+or stubs `state` and leaves both axes blank. **A definite PubMind row still reports `needs_upgrade`**
+once the genotype is filled. `VariantRow.upgraded()` also derives `pathogenic` or `benign` from
+`clin_sig`. That flag is the only change on such a row.
 
 ### Drafting from MITOMAP — the increment, never the photocopies (0.7, RM171)
 
@@ -7087,8 +7128,9 @@ so `--gene` filters where it exists and is not required; the other three still r
 
 **What it writes.** Identity as MITOMAP publishes it (`chrom=MT`, `start`, `ref`, `alts`), the `gene`
 where `locus` names exactly one, the disease string verbatim as `phenotype`, and `clin_sig` from the
-bracketed ClinGen mtDNA VCEP rating through the one shared normalizer. `state` is folded from that call
-where `STATE_BY_CLIN_SIG` has an answer. Study rows come from MITOMAP's own `reference.nlmid` links and
+bracketed ClinGen mtDNA VCEP rating through the one shared normalizer. Where `STATE_BY_CLIN_SIG`
+has an answer, the drafter writes `state`, its `direction` and `stat_significance=unknown`. A VUS
+leaves `state` stubbed and both axes blank. Study rows come from MITOMAP's own `reference.nlmid` links and
 are **position-keyed**, like ClinVar's, because a study is evidence about a locus.
 
 **What it refuses, and each for its own reason** — three sentences rather than one skipped count,

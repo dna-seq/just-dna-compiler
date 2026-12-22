@@ -1,9 +1,16 @@
-"""A drug is hashed in one identity spelling (RM543, D5); a gene keeps its case (HGNC symbols are mixed case, RM545)."""
+"""Hash-time spellings for drugs, DOIs and CURIEs (RM543, RM545, D5). Genes keep their case."""
 
+import csv
+from pathlib import Path
+
+import pytest
 from just_dna_format import integrity
-from just_dna_format.keys import IDENTITY_SPELLINGS
+from just_dna_format.keys import CURIE_COLUMNS, IDENTITY_SPELLINGS, identity_spelling, key_curie
 from just_dna_format.pgx import DiplotypeRow
-from just_dna_format.spec import VariantRow
+from just_dna_format.reference import _ALL_MODELS
+from just_dna_format.spec import StudyRow, VariantRow
+from just_dna_format.spelling import doi_key
+from pydantic import BaseModel, ValidationError
 
 
 def _variant(gene: str) -> VariantRow:
@@ -49,5 +56,84 @@ def test_the_authored_cell_is_not_rewritten() -> None:
 
 
 def test_the_identity_spellings_are_the_compared_kinds_a_signature_may_fold() -> None:
-    # `chrom` is folded on input and `doi` is left: a DOI's case is a residual (two reference DOIs carry capitals).
-    assert set(IDENTITY_SPELLINGS) == {"drug"}
+    # `chrom` folds on input. A case rule for `gene` would move correct mixed-case HGNC symbols
+    # such as C9orf72. RM545 accepts the move for the reference DOIs carrying capitals.
+    assert set(IDENTITY_SPELLINGS) == {"drug", "doi", *CURIE_COLUMNS}
+
+
+def _doi_signature(value: str) -> str:
+    row = StudyRow.model_validate({"rsid": "rs10455872", "pmid": "NONE", "doi": value})
+    signature = integrity.content_signature({"studies.csv": [row]})
+    assert row.doi == value
+    return signature
+
+
+@pytest.mark.parametrize("value", ["10.1038/NG.123", "https://doi.org/10.1038/NG.123"])
+def test_doi_case_and_resolver_url_share_the_bare_lowercase_signature(value: str) -> None:
+    assert _doi_signature(value) == _doi_signature("10.1038/ng.123")
+    assert identity_spelling("doi", value) == doi_key(value)
+
+
+def test_different_dois_keep_different_signatures() -> None:
+    assert _doi_signature("10.1038/ng.123") != _doi_signature("10.14336/AD.2025.1109")
+
+
+# Fixtures for the model walk below. The format function accepts validated rows directly,
+# including GeneValidityRow, even though the compiler keeps sidecars out of authored identity.
+_FIXTURES = {
+    "VariantRow": "grch37_build/variants.csv",
+    "StudyRow": "longevity_studies/studies.csv",
+    "MeasureBinRow": "cyp2d6_structural/activity_phenotype.csv",
+    "ActivityPhenotypeRow": "cyp2d6_structural/activity_phenotype.csv",
+    "CopyNumberRow": "cyp2d6_structural/copynumbers.csv",
+    "RepeatAlleleRow": "htt_repeat_expansion/repeat_alleles.csv",
+    "HeteroplasmyRow": "mt_heteroplasmy/heteroplasmy.csv",
+    "DiplotypeRow": "apoe_epsilon/diplotypes.csv",
+    "PharmVariantRow": "pgx_slco1b1_simvastatin/pharm_variants.csv",
+    "PgsRow": "metaprs_cad/pgs.csv",
+    "MetaRow": "hirisplex/meta.csv",
+    "GeneValidityRow": "hboc_palb2/gene_validity.csv",
+    "GwasEffectRow": "hfe_hemochromatosis/gwas_effects.csv",
+}
+
+
+@pytest.mark.parametrize(
+    ("model", "column"),
+    [
+        (model, column)
+        for model in _ALL_MODELS.values()
+        for column in sorted(CURIE_COLUMNS.intersection(model.model_fields))
+    ],
+)
+@pytest.mark.parametrize(
+    "spellings",
+    [
+        ("EFO_0004340", "efo:0004340", "EFO:0004340"),
+        ("EFO_0004340;MONDO:0005010", "MONDO_0005010, EFO:0004340"),
+    ],
+)
+def test_curie_spellings_on_every_model(
+    model: type[BaseModel], column: str, spellings: tuple[str, ...]
+) -> None:
+    path = Path(__file__).resolve().parents[2] / "reference_examples" / _FIXTURES[model.__name__]
+    with path.open(encoding="utf-8", newline="") as stream:
+        raw = next(csv.DictReader(stream))
+    # The base MeasureBinRow takes only the common columns of its concrete subclass.
+    cells = {name: value or None for name, value in raw.items() if name in model.model_fields}
+
+    def signature(value: str) -> str:
+        row = model.model_validate({**cells, column: value})
+        result = integrity.content_signature({path.name: [row]})
+        assert getattr(row, column) == value
+        return result
+
+    canonical = key_curie(spellings[0])
+    if column == "phenotype_id" and "," in canonical:
+        # A phenotype names a single class. Only the key layer can receive the list here.
+        for value in spellings:
+            with pytest.raises(ValidationError, match="phenotype_id must be one ontology CURIE"):
+                model.model_validate({**cells, column: value})
+    else:
+        assert {signature(value) for value in spellings} == {signature(canonical)}
+        assert signature("EFO:0003949") != signature(canonical)
+    assert {identity_spelling(column, value) for value in spellings} == {canonical}

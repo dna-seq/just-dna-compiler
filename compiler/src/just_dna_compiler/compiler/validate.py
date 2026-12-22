@@ -14,6 +14,7 @@ from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
 from just_dna_format.gwas import GwasEffectRow
+from just_dna_format.keys import KeyVariant, key_variant
 from just_dna_format.literature import LiteratureRow
 from just_dna_format.locus_genes import ColocalisationRow, LocusToGeneRow
 from just_dna_format.manifest import PanelProvenance
@@ -77,6 +78,7 @@ from just_dna_compiler.compiler.manifest import (
     sources_in_use,
 )
 from just_dna_compiler.compiler.meta import build_meta, member_tables
+from just_dna_compiler.compiler.parquets import _study_units
 from just_dna_compiler.compiler.positional import (
     _GENE_BEARING_TABLE_KINDS,
     _POSITIONAL_TABLE_KINDS,
@@ -218,6 +220,37 @@ def _panel_provenance_warnings(panel: PanelProvenance, variants: list[VariantRow
             )
         )
     return warnings
+
+
+def _check_study_effect_units(variants: list[VariantRow], study_index: _StudyIndex) -> list[str]:
+    """Check the actual weights joins, then count each disagreeing site once across genotypes."""
+    conflicts: dict[KeyVariant, tuple[str, ...]] = {}
+    for variant in variants:
+        if variant.variant_key is None:
+            continue
+        key = key_variant(variant.variant_key)
+        if key in conflicts:
+            continue
+        # Genotypes can supply different handles. Pooling their studies could report a
+        # disagreement even when every individual weights row carries a unanimous unit.
+        units = _study_units(study_index.supporting(variant))
+        if len(units) > 1:
+            conflicts[key] = units
+    if not conflicts:
+        return []
+    details = []
+    for key, units in conflicts.items():
+        quoted = [repr(unit) for unit in units]
+        shown = " and ".join(quoted) if len(units) == 2 else f"{len(units)} units, {_examples(quoted)}"
+        details.append(f"{key} ({shown})")
+    return [
+        CodedWarning(
+            "study_effect_units_disagree",
+            f"{len(conflicts)} site(s) have conflicting study effect units after whitespace normalization "
+            f"({_examples(details)}). Check the spellings in studies.csv or accept a null effect_unit "
+            "in weights.parquet.",
+        )
+    ]
 
 
 def validate_spec(
@@ -1156,6 +1189,8 @@ def _validate_spec(
         # that and an incomplete parse unread, so neither can establish a nonmatch.
         if not_fully_read.isdisjoint({"variants.csv", "studies.csv", "resolution.csv"}):
             all_warnings.extend(_check_variant_without_study(authored_survivors, study_index=study_index))
+            # The evidence columns use the post-resolution rows. The compile inherits this count.
+            all_warnings.extend(_check_study_effect_units(resolved_variants, study_index=study_index))
     # The injected table's own rows against the same authored subjects (RM422, S138): a row whose
     # subject left the module is read by no check above, and the compile hashes it into
     # `manifest.derived`. Here and not in `compile_module`, which runs this pass and keeps its warnings;
