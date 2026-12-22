@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 11:05 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 11:07 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -52,6 +52,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     queue it right after RM560r1). The lead kept the snapshot's emitted (karyotype) order, which Codex had replaced
     with `ORDER BY ALL` over a string `chrom`, and made `partial_signature` public (Codex imported the private name
     across tiers again). Residuals none. Targeted tests 476 passed.
+  - **RM639 building** (Codex, started 11:25 UTC, `.worktrees/rm639`, brief from `data/interim/item-rm639.md`,
+    log `/tmp/claude-1000/s/939325275765/scratchpad/rm639-out/`): the units check re-asked after the deprecated
+    `ensembl_cache` fill over the new sites only, a second warning with its own count, same code. Touches
+    `pipeline.py`/`validate.py` beside RM544p1: land it before p1's acceptance.
   - **RM544 split in three slices, one package each** (the entry allows it): p1 compiler, p2 format, p3 enricher (RM638
     rides with p3). **p1 started early, 10:55 UTC**, beside the queue, since no queued build touches `compiler/src` but
     RM562r23's `draft.py`: Codex builds p1 with `draft.py` excluded, and the lead types `draft.py`'s 18 errors after
