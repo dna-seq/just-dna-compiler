@@ -10,7 +10,7 @@ correspondence seat rather than writing in this file. What pip installs is built
 
 - **Read mark: `2.0.1`** (2026-11-20): duckdb-python's notes for `v1.5.6` (a pointer to the engine's),
   `v2.0.0` and `v2.0.1`, and the engine's changelogs for `v1.5.6`, `v2.0.0` and `v2.0.1`, read entry by entry.
-- **Installed:** `1.5.6` (`uv.lock`, the 2026-11-17 bump, 830962e9; held on 1.x until RM344 lands, though `--upgrade` picks 2.0.1; held again at the 2026-12-08 bump with `uv lock --upgrade-package 'duckdb==1.5.6'` after `--upgrade`, RM344 still open; RM344 shipped, but held on 1.5.6 from 2026-12-22 until RM629's second half, the trial below). Pin: `duckdb>=1.1.0` in `enricher/pyproject.toml` (core), `>=1.3.0` once RM629's first half lands. **No upper
+- **Installed:** `1.5.6` (`uv.lock`, the 2026-11-17 bump, 830962e9; held on 1.x until RM344 lands, though `--upgrade` picks 2.0.1; held again at the 2026-12-08 bump with `uv lock --upgrade-package 'duckdb==1.5.6'` after `--upgrade`, RM344 still open; RM344 shipped, but held on 1.5.6 from 2026-12-22 until RM629's second half; that landed the same day, and the move to 2.0.1 is with the lead on `correspondence/duckdb-2-lock`). Pin: `duckdb>=1.3.0` in `enricher/pyproject.toml` (core) since RM629's first half (5a4f4259). **No upper
   bound.**
 
 ## What we use of it
@@ -58,6 +58,17 @@ and it belongs to the lead. Sent to the lead 2026-11-03.
 
 **Lock schedule (the liaison's, 2026-11-04):** move `uv.lock` to duckdb 2.x once RM344 has landed. Before that,
 a 2.0 lock would build caches that a 1.x enricher crashes on.
+
+### 2.0.1, the second lock trial — green with RM629 whole (2026-12-22)
+
+RM629's halves 2–4 landed on `main` (ef5e15c6, the lead's) over half 1 (5a4f4259). The lock moved to 2.0.1 alone
+from 855f08ce (branch `correspondence/duckdb-2-lock`, b103ae04, pushed, handed to the lead to verify and merge: a new
+major). The **full** suite on 2.0.1: 11223 passed, 157 skipped, 1 xfailed, 1 failed; the failure,
+`test_new_public_names_in_tier_reference` (`is_database_open_failure` has no ENRICHER.md line), is red on `main` under
+1.5.6 too, not the major. No new warning: the 7 ResourceWarnings in `test_module_subjects.py` and 4 of our own
+`ensembl_cache` deprecation, both known. ruff, `ruff format --check`, the key type gate and the strict docs build pass.
+**Verdict: 2.0.1 is safe for an enricher carrying RM629 (0.12.3), with no `duckdb<2` cap.** The enricher on PyPI
+(0.12.1, read 2026-12-22 01:43 UTC) is not: consumers hold 1.x until 0.12.3 is published, then are told.
 
 ### 2.0.1, the lock trial — the 11-20 verdict is refuted: our 0.9 code breaks on it (2026-12-22)
 

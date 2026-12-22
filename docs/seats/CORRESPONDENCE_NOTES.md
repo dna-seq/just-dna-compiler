@@ -76,15 +76,15 @@ Open, in order:
    in session 34701ffe's scratchpad. Told the reporter (653709847) and pm/lead (653709940, topic `RM628`). Not from the
    0.12 integration, so not on §8's hold list. Owed: tell module-creator the release that carries it once the pm sizes it.
    module-creator recorded RM628 on its F304 (a7456b1, 653710306).
-0ak. **RM629 filed 2026-12-22** (c52f2c51, high, a patch; ledger 0f18d478): the duckdb 2.0.1 lock trial (branch
-   `correspondence/duckdb-2`, 5d42fa7b, pushed; worktree locked, kept for the lock move) failed 210 tests. **Half 1 landed
-   on `main` 5a4f4259** (lambda spelling, floor `duckdb>=1.3.0`, guard test, CHANGELOG; suite on 1.5.6 11217 passed, 0
-   failed); its worktree `correspondence-rm629-lambda` unlocked. **Halves 2 to 4 are the lead's** (653724509: built from
-   5a4f4259, result by 08:00 UTC; no `duckdb<2` cap at the next enricher cut if 2 and 3 are in it). Lead told of the
-   landing (653735271, posted twice by the same slip as below: 653735321). Registry and module-creator told to hold 1.x
-   (653725988, twice: 653726058). **Owed:** tell them, just-dna-lite and longevity-loci the enricher release that makes
-   2.x safe; then move the lock to 2.x (rebase-free: redo `uv lock --upgrade-package duckdb` from `main`), full suite.
-   A stash `rm629-guard-check` was left by this seat (the rule forbids dropping it; told the person).
+0ak. **RM629 (duckdb 2), 2026-12-22**: half 1 on `main` 5a4f4259 (this seat), halves 2–4 on `main` ef5e15c6 (the
+   lead). **Second lock trial green** (ledger, "the second lock trial"): branch `correspondence/duckdb-2-lock`
+   (b103ae04, pushed; worktree `.worktrees/correspondence-duckdb-2-lock` locked until the merge) moves the lock alone to
+   2.0.1, full suite 11223 passed, 1 failed (`test_new_public_names_in_tier_reference`, red on `main` under 1.5.6 too:
+   `is_database_open_failure` lacks an ENRICHER.md line, the lead's). **Handed to the lead to verify and merge**
+   (653745871, `wait:`), with the trade-off (CI stops exercising 1.x, which every consumer locks). The old trial
+   worktree `correspondence-duckdb-2` is unlocked (superseded). **Owed:** once 0.12.3 (the enricher carrying RM629) is
+   on PyPI, tell the registry, module-creator, just-dna-lite (tree note or embassy) and longevity-loci (embassy) that
+   2.x is safe; they were told to hold 1.x (653725988). A stash `rm629-guard-check` is this seat's (never drop it).
    **Lesson: never pipe `watchdog.sh send`/`reply` through `grep`/`tail`**: twice a filtered-out confirmation looked
    like a failure and the retry posted a duplicate. Read the output whole.
 0al. **The pm sized (d7d2678c)**: RM626's fold a patch, its packed half 0.14 (`--packed FIELD`); RM627 a patch; RM628 0.14.
