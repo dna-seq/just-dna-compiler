@@ -3864,8 +3864,13 @@ the override. Taking the full status would read `release.json` into memory befor
 in `.env` and compare verify in a fresh process with verify after status. Status keeps its
 `.env` lookup. This patch adds no public call.
 
-**Residuals** RM612's minor half stays open in this entry, in 0.13: a public `verify_lanes(names)`
-that returns the directory read for each lane and have `cache verify` call it.
+**Built (2026-12-22, on the `0.13` branch).** The minor half adds `caches.verify_lanes(names)`.
+`cache verify` calls it for selection, the unnamed lookup and verification, including repair.
+Each `LaneVerification` returns the lane, the directory in `looked_in` and the file verdicts.
+An absent lane keeps its path. A lookup that fails before returning a path leaves it unknown
+and reports why. No separate `lane_dir` was added. CLI output and exit codes are unchanged.
+
+**Residuals** none
 
 ## RM613 — a host's skip keeps a `ran` record from an uploaded `verification.json`, so a host's attested document carries a check it never ran
 
