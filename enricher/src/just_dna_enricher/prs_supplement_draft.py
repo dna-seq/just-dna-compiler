@@ -189,18 +189,19 @@ def _parse(
         if allele and reverse_complement(allele) is None:
             result._refuse("non-ACGT allele", f"{label} {name}={allele!r}")
             return None
-    frequency = cells.get("frequency")
+    # A typeset minus is unambiguous. An en dash can separate the ends of a range.
+    frequency = cells.get("frequency", "").replace("\u2212", "-")
     try:
         row = ModelTermRow.model_validate(
             {
                 "model": model,
                 "rsid": (cells.get("rsid") or "").lower() or None,
                 "chrom": cells.get("chrom") or None,
-                "start": cells.get("start") or None,
+                "start": cells.get("start", "").replace("\u2212", "-") or None,
                 # Only test the locus and numeric cells here. An indel's complete forward event
                 # is not known yet. Its published alleles were checked in full above.
                 "effect_allele": effect[0],
-                "coefficient": cells["coefficient"],
+                "coefficient": cells["coefficient"].replace("\u2212", "-"),
                 "effect_allele_frequency": (frequency or None) if copy_frequency else None,
             }
         )
