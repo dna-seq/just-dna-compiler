@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 09:47 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 10:26 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -23,32 +23,37 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **0.13 building** (the pm: 0.13 may start, RM544 typing last; 17 items in ROADMAP_0_13's row). Two Codex builds at a
   time; acceptance one at a time. Launch: `codex-build.sh prepare NAME origin/0.13`, `brief WT ITEM CLASS=minor
   RELEASE=0.13 BRANCH=0.13 PARALLEL=2 ROADMAP=docs/ROADMAP.md DATE=$(date -u +%F)`, `run WT WT/data/interim/brief.md OUT`.
-  - **Landed on `origin/0.13`** (3e7ceed3): RM606's minor half, RM613, RM616's and RM612's minor halves, RM610, RM593,
-    RM601 (bdfbd3f1, 2026-12-22; its residual filed as RM637), RM611+615 (2ec4fea5; residual RM638, named on 0.13 at 2cd722a8; pm told, 653826205), RM604 (97e4b8c3; its acceptance's two reds were the 0.10 test pinning studies.parquet's columns to 0.9.0's,
-    fixed in a43113e3 to name `variant_loci` as added since; lint/format/key types/docs run by hand), and main through 43ff18df (fd63533b).
-  - **Acceptance queue:** RM605 (running since ~10:00 UTC, 0.13 merged in at 299392bd) -> RM545p1 (4b48bc9d) -> RM624 (1958e228) -> RM630p2 (f1a9b1b3, reviewed, its stale-comment residual fixed, residuals none) -> RM561r3 (ef7101c8, reviewed;
-    the lead replaced its private-helper one-pass read with `read_release`, residuals none). Before each:
+  - **Landed on `origin/0.13`** (e4e33a9b + the RM639 line): RM606's minor half, RM613, RM616's and RM612's minor halves, RM610, RM593,
+    RM601 (bdfbd3f1; residual RM637), RM604 (97e4b8c3), RM611+615 (2ec4fea5; residual RM638 named at 2cd722a8; pm told
+    of RM611's wrong premise, 653826205), RM605 (98a0ea1a; residual RM639 named on 0.13; its second "residual" is RM604's
+    own, already landed: nothing to file), and main through 4ba0196a.
+  - **RM545p1 landed** on 0.13 (5663726f, pushed; touched tests 37 passed). Its landing sweep (0.12.3 published vs
+    0.13, `.worktrees/013/data/interim/sweep-0.13-rm545/`) ran 10:25 UTC: `content_signature` moved on exactly RM545's
+    named 7 (grch37_build, hirisplex, hla_alleles, htt_repeat_expansion, longevity_studies, metaprs_cad,
+    model_organisms); parquet schema/bytes 14/24 and warnings 2/24 (cpic_gene_pairs' null-ref sites, RM601;
+    longevity_studies' units, RM605) are earlier 0.13 items. The gate's errors were the expected mid-minor ones (no
+    bump, no release record); the cut re-measures and records it all.
+  - **Acceptance queue:** RM624 (0.13 merged in at 59e70589; acceptance started 10:23 UTC) -> RM630p2 (f1a9b1b3,
+    residuals none) -> RM561r3 (ef7101c8, residuals none) -> RM560r1 (1231ae2f, reviewed, below) -> RM562r23 (4cd86db1). Before each:
     `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
-    each conflicted doc, a blank line before each `- **` item of INTEGRATION_0_13's Built list; `codex-build.sh accept
-    NAME`; after landing, rerun the touched tests on `.worktrees/013` (redirect to a file, test `$?`), then push.
+    each conflicted doc, `git add` them (keep-both leaves them unmerged in the index), a blank line before each `- **`
+    item of INTEGRATION_0_13's Built list; `sh .claude/codex-build.sh accept NAME` (the script is not executable here:
+    always `sh`); after landing, rerun the touched tests on `.worktrees/013` (redirect to a file, test `$?`), then push.
     A red suite stops the step chain: run lint, format, key types and the docs build by hand after a fix.
-  - **Residuals to file as RMs when each lands** (`.claude/file-item.py`, on main; then the entry's Residuals line on
-    0.13 names them): RM605's two
-    (the deprecated `ensembl_cache` fill after pre-flight; the RM604 overlap).
-    Each is written `to file` in its entry.
-  - **Built and reviewed, on origin, queued for acceptance after RM604:** RM545 part 1 (4b48bc9d on `build/rm545p1`;
-    moves 7 of 24 reference signatures by design: run the sweep when it lands) and RM624 (1958e228 on `build/rm624`;
-    PubMind drafts stay `needs_upgrade` because `upgraded()` derives a ClinVar flag; the pm told, 653815000).
-    RM624's residuals to file when it lands: PubMind's upgrade semantics; MITOMAP's use of ClinVar flags for alleles
-    absent from the ClinVar snapshot.
-  - **Codex building:** RM560 repair 1 (`.worktrees/rm560r1`, third run since ~09:45 UTC, out dir
-    `/tmp/claude-1000/s/756898339528/scratchpad/rm560r1-out-3`: runs 1 and 2 stopped correctly on the allowlist, which now
-    also names `schema/.../verification.py`, `manifest.py`, `enrich/verification_records.py` and `reference.py` (`_ALL_MODELS`);
-    run 2's two untracked test files are kept for run 3), off origin/0.13; item
-    file `rm560-item.md` beside it. On its end: read `codex-build.txt`, review the diff against the item, commit, push,
-    queue its acceptance.
-  - **Codex next, one at a time, after RM560** (both touch `drafting.py`; base origin/0.13): RM562 repairs 2+3 (`rm562-item.md`: `repeated_in_batch` status; CIViC folds
-    every evidence item, diseases and DOIDs included). RM544 last.
+  - **Residuals to file when each lands** (`.claude/file-item.py`, on main; it can take over 2 min; then merge main
+    into 0.13 and name the RM in the entry's Residuals line there): RM624's two, PubMind's upgrade semantics
+    (`upgraded()` derives a ClinVar flag, so PubMind drafts stay `needs_upgrade`; the pm told, 653815000) and MITOMAP's
+    use of ClinVar flags for alleles absent from the ClinVar snapshot.
+  - **RM560 repair 1 built and reviewed** (1231ae2f on `build/rm560r1`, pushed): `draft_rows.csv`, `draft_check`/
+    `DraftCheck` (the lead made them public and documented them in ENRICHER.md; Codex had imported `_draft_check` across
+    four modules), `VerificationRecord.drafted_copies`. Residuals none (the kill-between-renames gap is the designed safe
+    direction, said in `_record_rows`). Its targeted tests and guards green (401 passed); acceptance runs the rest.
+  - **RM562 repairs 2+3 built and reviewed** (4cd86db1 on `build/rm562r23`, pushed, **based on `build/rm560r1`**:
+    queue it right after RM560r1). The lead kept the snapshot's emitted (karyotype) order, which Codex had replaced
+    with `ORDER BY ALL` over a string `chrom`, and made `partial_signature` public (Codex imported the private name
+    across tiers again). Residuals none. Targeted tests 476 passed.
+  - **Next build:** RM544 (typing, last; RM638 rides with it), started once the acceptance queue has landed, so
+    its typing pass sees every other item.
 - **D25:** 0.13 runs the consumers' preview, so `INTEGRATION_0_13.md` is due when the last item of its row merges; fill
   each item's section as it lands (the planned list shrinks item by item).
 - **A FASTA-gated test wants the NCBI FASTA** (`/data/just-dna-cache/grch38_reference/GCF_000001405.40_GRCh38.p14_genomic.fna`):
@@ -58,7 +63,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   cut until ~14:30): everything pushed, no long job, by 07:40 UTC.
 - Landed build worktrees unlocked for the person: rm344, rm312-321, rm570, rm545p2, rm571, 012-cut, rm542, rm542-e1,
   rm577-579, rm585-595, rm590, rm591-597, rm596, rm606, rm612, 0121-cut, rm617, rm618, rm629, rm629-d2, rm631,
-  rm613, rm616-013, rm612-013, rm610, 0123-cut, rm593 (`build/rm593` holds RM601 and RM605: no `-d` until they land).
+  rm613, rm616-013, rm612-013, rm610, 0123-cut, rm593, rm611-615, rm605, rm545p1 (RM601 and RM605 have landed, so `build/rm593` can now be `-d`'d once its worktree goes).
 
 ## Retro items
 

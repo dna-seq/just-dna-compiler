@@ -4944,6 +4944,62 @@ compared, and the module compiles without the warning. The repair runs the units
 over the sites the fill created only, deduplicated against the pre-flight's findings (`@no-rerun-with-counts`: the
 warning embeds a count, so a second run over all sites would publish two numbers). Found by RM605's build.
 
+## RM640 — a definite PubMind draft is still `needs_upgrade`: `upgraded()` derives the ClinVar `pathogenic`/`benign` flag from any source's `clin_sig`, and the PubMind drafter deliberately leaves it blank
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM624, filed by the lead 2026-12-22; the pm sizes it) · **Owner** format (`VariantRow.upgraded`, `derive.pathogenic_from_clin_sig`/`benign_from_clin_sig`) + enricher (`pubmind_draft`) · *related* RM624, RM134
+
+**What happens.** RM624 made the three source-folding drafters write `direction` and `stat_significance` beside the
+`state` their fold implies, so a draft is born upgraded. For ClinVar and MITOMAP the four definite calls are now fixed
+points of `upgraded()`. PubMind's are not: its drafter leaves `clinvar`, `pathogenic` and `benign` blank on purpose,
+because all three are ClinVar flags by their own field descriptions and PubMind is not ClinVar (ENRICHER.md, the
+PubMind drafting section). `upgraded()` then fills `pathogenic` (or `benign`) from `clin_sig` through
+`effective_pathogenic`, whatever source wrote `clin_sig`, so `needs_upgrade` stays true on every definite PubMind row
+once its genotype is filled. Pinned at RM624's landing by
+`test_folded_pubmind_axes_are_stable_and_only_the_clinvar_flag_would_change` (enricher/tests/test_pubmind_draft.py).
+
+**The contradiction.** Either the flags are ClinVar's (the field descriptions, the PubMind drafter) and `upgraded()`
+fabricates a ClinVar claim from a non-ClinVar call, or they are a lossy mirror of `clin_sig` from any source
+(`derive.pathogenic_from_clin_sig`'s docstring, the MITOMAP drafter) and the PubMind drafter withholds a cell it could
+fold. Both readings ship today.
+
+**Candidates.**
+
+1. **The flags are a mirror of `clin_sig`**: PubMind folds them as ClinVar and MITOMAP do; reword the three field
+   descriptions. Drawback: a consumer reading `pathogenic=True` as "ClinVar says so" (the 0.2 meaning) is misled for
+   PubMind and MITOMAP rows; drafts written after the change differ in `content_signature`.
+2. **The flags are ClinVar's**: `upgraded()` derives them only where the row's `clin_sig` is ClinVar's. Drawback: a row
+   does not say whose `clin_sig` it carries, so this needs the source on the row or a rule over `sources.csv`; it
+   changes the marketplace's `needs_upgrade` flag on existing modules.
+3. **Docs only**: say a definite PubMind draft is `needs_upgrade` by design. Drawback: the drift flow cannot tell a
+   fresh PubMind draft from a 0.2-era module, RM624's own complaint.
+
+The MITOMAP half of the same question is RM641.
+
+## RM641 — the MITOMAP drafter sets the ClinVar `pathogenic`/`benign` flags from MITOMAP's own call, including for alleles absent from the ClinVar snapshot
+
+**Severity** low · **Status** open — **a minor, proposed** (a residual of RM624, filed by the lead 2026-12-22; the pm sizes it) · **Owner** enricher (`mitomap_draft`) + format (the flags' field descriptions) · *related* RM624, RM171
+
+**What happens.** `mitomap_draft` folds MITOMAP's VCEP class into `clin_sig`, `state` (and since RM624 `direction`
+and `stat_significance`), and also sets `pathogenic=True` or `benign=True` from the same call ("The 0.3 booleans are
+folded from the same call, never decided independently"). The schema describes both as "ClinVar pathogenic flag" and
+"ClinVar benign flag", and the PubMind drafter withholds them for exactly that reason. MITOMAP's increment over ClinVar
+is the alleles ClinVar does not carry (`docs/probes/rm171_diff_strategy.md`), so for those rows the flag states a
+ClinVar classification ClinVar never made.
+
+**Why it is filed beside RM624, not fixed in it.** RM624 left the existing flag folding untouched (a patch-sized change
+of drafted cells was outside its candidate 2). Whether MITOMAP should keep folding the flags turns on the same
+question as RM640: are `pathogenic`/`benign` ClinVar's, or a mirror of any source's `clin_sig`? Decide the two
+together.
+
+**Candidates.**
+
+1. **Stop folding the flags in MITOMAP**, as PubMind does. Drawback: a definite MITOMAP draft becomes
+   `needs_upgrade` the way PubMind's is (RM640), unless `upgraded()` changes too.
+2. **Fold them only where the ClinVar snapshot carries the allele.** Drawback: the drafter then reads ClinVar to write
+   a MITOMAP row, a second source in one provider's output.
+3. **Keep them, and reword the field descriptions** (RM640's candidate 1). Drawback: the 0.2 meaning of the flags
+   is lost for every non-ClinVar drafter.
+
 # Not format scope
 
 Listed so they are not mistaken for format scope, and so nobody re-proposes them.
