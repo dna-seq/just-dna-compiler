@@ -47,6 +47,7 @@ _ALIASES = {
     "coefficient": ("effect_weight", "weight", "beta", "coefficient"),
     "frequency": (*_EFFECT_HEADERS, "maf", "freq"),
 }
+_REQUIRED_COLUMNS: frozenset[str] = frozenset({"effect_allele", "coefficient"})
 _FREQUENCY_OF: frozenset[str] = frozenset({"effect", "minor"})
 _NOT_ASKED = "prs_supplement_strand_not_asked"
 _ABSENT = "prs_supplement_locus_absent"
@@ -84,6 +85,11 @@ class SupplementDraftResult:
     frequency_header: str = ""
     withheld_frequencies: int = 0
 
+    def __post_init__(self) -> None:
+        # Fields the author left unread with an empty `--column FIELD=` (RM627). An attribute, not a dataclass
+        # field, so it stays out of the constructor and `asdict()`: a public field is minor scope, as RM606's was.
+        self._unread_fields: list[str] = []
+
     def _refuse(self, reason: str, example: str) -> None:
         """Count one refused row once, under the first rule that rejected it."""
         self.groups[reason].append(example)
@@ -109,6 +115,8 @@ class SupplementDraftResult:
         if self.dropped_columns:
             # The operator needs every ignored header, even on a wide supplement.
             lines.append(f"columns dropped: {len(self.dropped_columns)} ({', '.join(self.dropped_columns)})")
+        if self._unread_fields:
+            lines.append(f"fields left unread: {len(self._unread_fields)} ({examples(self._unread_fields)})")
         if self.withheld_frequencies:
             lines.append(
                 f"frequency withheld: {self.withheld_frequencies} ({self.frequency_header} does not establish effect-allele frequency under this declaration)"
@@ -125,11 +133,15 @@ def _columns(headers: list[str], overrides: Sequence[str]) -> dict[str, int]:
     explicit: dict[str, str] = {}
     for option in overrides:
         name, sep, value = option.partition("=")
-        if not sep or name not in _ALIASES or not value.strip() or name in explicit:
+        if not sep or name not in _ALIASES or name in explicit:
             raise DraftError(f"expected one --column FIELD=HEADER per field, got {option!r}")
         explicit[name] = value.strip().casefold()
+        if not explicit[name] and name in _REQUIRED_COLUMNS:
+            raise DraftError(f"{name} is required. Use --column {name}=HEADER")
     selected: dict[str, int] = {}
     for name, aliases in _ALIASES.items():
+        if explicit.get(name) == "":
+            continue
         allowed = (explicit[name],) if name in explicit else aliases
         hits = [i for i, header in enumerate(headers) if header.casefold() in allowed]
         if len(hits) > 1:
@@ -137,7 +149,7 @@ def _columns(headers: list[str], overrides: Sequence[str]) -> dict[str, int]:
                 f"ambiguous {name}: {len(hits)} headers ({examples([headers[i] for i in hits])}); select one with --column"
             )
         if not hits:
-            if name in explicit or name in {"effect_allele", "coefficient"}:
+            if name in explicit or name in _REQUIRED_COLUMNS:
                 raise DraftError(f"missing {name} header; use --column {name}=HEADER")
             continue
         if hits[0] in selected.values():
@@ -233,6 +245,9 @@ def _read(
         headers = [s.strip() for s in next(csv.reader([header], dialect))]
         headers[0] = headers[0].removeprefix("#").strip()
         selected = _columns(headers, column)
+        # Every explicit binding either selected a header or was deliberately left unread.
+        requested = (option.partition("=")[0] for option in column)
+        result._unread_fields = [name for name in requested if name not in selected]
         result.dropped_columns = list(
             dict.fromkeys(h for i, h in enumerate(headers) if i not in selected.values())
         )

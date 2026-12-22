@@ -4473,6 +4473,18 @@ build that settles this item should check it, since unbinding `start` is exactly
 and `start=` together draft Cho-shaped rows by rsID alone; `effect_allele=` and `coefficient=` are refused as
 required; `start=` given twice is refused; the default binding without the option is unchanged.
 
+**Built (2026-12-22, on the `main` branch).** `draft-model-terms --column FIELD=` skips an optional
+field even when aliases match. Whitespace alone also skips it. The report names these fields beside
+the dropped headers. No option, signature or public result field changed. With Cho’s headers and no
+override, the drafter still writes the rsID and `Position` as `start` with an empty `chrom`. Strict
+validation and compilation accept the row. A matching placement fills `chrom` in the artifact. Without
+resolution or with a conflicting start the row joins only by rsID, with a warning. A conflict also
+raises `positional_identity_contradicted`. Reverse restores the half coordinate in all three cases.
+The compiler was unchanged.
+
+**Residuals** RM632 (`positional_rows_unjoinable` blames multiple placements or an allele conflict even when the sole
+placement hosts the allele and only the authored `start` disagrees).
+
 ## RM628 — a consumer cannot read which release the Hub publishes for a pulled lane, and `verify_lane`'s "another release" is told from other `cannot_say` answers only by its wording
 
 **Severity** low · **Status** open — **a minor, decided: the even minor after 0.12 (0.14), candidate 1** (sized by the pm 2026-12-22: a new public name and a new closed field are a feature minor's; not a 0.12 integration defect, so 0.13 is not held for it; built on RM612's public `verify_lanes` from 0.13; the same-label rewrite is decided at the build, the pm's default its own `cause` member) · proposed (a new public function and a new field on `CacheFileVerification`) (S241, just-module-creator, 2026-12-22, its F304; reproduced the same day) · **Owner** enricher (`download._published_release_label`, `download._release_listing`, `download.CacheFileVerification`) · *related* RM612, RM420, RM541, RM378, `@warning-code-names-the-finding`, `@client-exception-contract`, `@unreachable-not-absent`
