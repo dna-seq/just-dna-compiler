@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:47 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:55 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -33,11 +33,13 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM612 minor half COMMITTED** (8dab55df on `build/rm612-013`, pushed; reviewed: `caches.verify_lanes` + frozen
     `LaneVerification`, the CLI calls it alone; I replaced a CLI `assert`; touched tests 99 passed). Accept in turn.
   - **RM604 Codex building since 06:44 UTC**: `.worktrees/rm604`, item `/tmp/claude-1000/s/481508628402/scratchpad/rm604-item.md`,
-    out `.../481508628402/scratchpad/rm604-out`. RM601's item is written beside it (`rm601-item.md`); it starts after RM593 lands.
+    out `.../481508628402/scratchpad/rm604-out`. 
   - **RM610 COMMITTED** (51f4815f on `build/rm610`, pushed; reviewed: `plan_only` stops before the first page, gates run in order, offline honoured; I replaced a CLI `assert`). Accept in turn.
-  - **RM593 Codex building (run 2, allowlist widened to `compiler/positional.py`, the nested `table_checks.py`,
-    `docs/SCHEMAS.md`) since 06:52 UTC**: `.worktrees/rm593`, item `/tmp/claude-1000/s/410268380995/scratchpad/rm593-item.md`,
-    out `.../410268380995/scratchpad/rm593-out-2`. Run 1 stopped on the allowlist and changed nothing.
+  - **RM593 COMMITTED** (8a62a6ba on `build/rm593`, pushed; reviewed: `PositionalFill.ref_gaps` per row with reason,
+    `haplotype_site_without_ref` per gene and reason, once; touched tests 62 passed). **Its two residuals are written in
+    the entry as `to file`: file them as RMs (`.claude/file-item.py`) when it lands.** Accept in turn.
+  - **RM601 Codex building since 06:54 UTC, based on `build/rm593`** (same files): `.worktrees/rm601`, out
+    `/tmp/claude-1000/s/481508628402/scratchpad/rm601-out`. Land it after RM593.
   - **Order after them**: then RM611+RM615 (after RM626/627 are in 0.13: same file), RM605 (after RM593: both add a warning code), RM601, RM604, RM545 p1, RM624, RM560-562 minor halves, RM544 last. Item files are
     to write (only RM610/613/616 had them). Each lands with its INTEGRATION_0_13 built section (D25 preview when the row is done).
 - **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
