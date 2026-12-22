@@ -12,12 +12,13 @@ Dependency-light: this is a top-level aggregator over `spec`/`binning`/`pgx`/`pg
 nothing in the package imports it, so it introduces no cycle.
 """
 
-from typing import Any
+from typing import NotRequired, TypedDict
 
 from pydantic import BaseModel
+from pydantic.config import JsonDict
 
 from just_dna_format.assertions import ClinicalAssertionRow
-from just_dna_format.base import authored_field_names, field_category, field_vocabularies
+from just_dna_format.base import AuthoredModel, _model_vocabularies, authored_field_names, field_category
 from just_dna_format.binning import (
     ActivityPhenotypeRow,
     CopyNumberRow,
@@ -217,7 +218,7 @@ _ALL_MODELS: dict[str, type[BaseModel]] = {
 }
 
 
-def _type_name(annotation: Any) -> str:
+def _type_name(annotation: object) -> str:
     """A readable type label (`Optional[str]`, `list[str]`, `int`) from a field annotation."""
     return str(annotation).replace("typing.", "").replace("<class '", "").replace("'>", "")
 
@@ -232,7 +233,7 @@ def _collect_vocabularies(*, closed: bool) -> dict[str, list[str]]:
     a real modelling error rather than a silent merge — `test_reference.py` asserts there is none."""
     collected: dict[str, list[str]] = {}
     for model in _ALL_MODELS.values():
-        for marker in field_vocabularies(model).values():
+        for marker in _model_vocabularies(model).values():
             if marker["closed"] is closed:
                 collected[marker["name"]] = marker["options"]
     return collected
@@ -253,14 +254,40 @@ def _collect_vocabulary_notes() -> dict[str, dict[str, str]]:
     written in, and deterministic for the same reason `_collect_vocabularies` is."""
     collected: dict[str, dict[str, str]] = {}
     for model in _ALL_MODELS.values():
-        for marker in field_vocabularies(model).values():
+        for marker in _model_vocabularies(model).values():
             notes = marker.get("notes")
             if notes:
                 collected[marker["name"]] = dict(notes)
     return {name: collected[name] for name in sorted(collected)}
 
 
-def _describe_model(model: type[BaseModel]) -> list[dict[str, Any]]:
+class _FieldDescription(TypedDict):
+    name: str
+    type: str
+    required: bool
+    category: str
+    description: str | None
+    vocabulary: NotRequired[str]
+    options: NotRequired[list[str]]
+    closed: NotRequired[bool]
+    notes: NotRequired[dict[str, str]]
+
+
+class _AuthoringReference(TypedDict):
+    schema_version: str
+    genome_build_default: str
+    models: dict[str, list[_FieldDescription]]
+    vocabularies: dict[str, list[str]]
+    open_recommended: dict[str, list[str]]
+    vocabulary_notes: dict[str, dict[str, str]]
+    required_any_of: dict[str, list[list[str]]]
+    reserved_names: list[str]
+    misplaced_columns: dict[str, str]
+    registry_stamped_keys: dict[str, str]
+    recommended_palette: dict[str, dict[str, str]]
+
+
+def _describe_model(model: type[BaseModel]) -> list[_FieldDescription]:
     """Field list for one model, in declaration order — `{name, type, required, description}`.
 
     Compiler-managed fields are skipped — materialized into the artifact, but not authored, so
@@ -275,11 +302,11 @@ def _describe_model(model: type[BaseModel]) -> list[dict[str, Any]]:
     genuinely authored, required column that such a set would have hidden."""
     fields = []
     authored = set(authored_field_names(model))
-    vocabularies = field_vocabularies(model)
+    vocabularies = _model_vocabularies(model)
     for name, field in model.model_fields.items():
         if name not in authored:
             continue
-        entry: dict[str, Any] = {
+        entry: _FieldDescription = {
             "name": name,
             "type": _type_name(field.annotation),
             "required": field.is_required(),
@@ -311,7 +338,7 @@ def _describe_model(model: type[BaseModel]) -> list[dict[str, Any]]:
     return fields
 
 
-def authoring_reference() -> dict[str, Any]:
+def authoring_reference() -> _AuthoringReference:
     """A drift-proof, JSON-serialisable description of the authored DSL — models (field lists),
     vocabularies, reserved names, and the recommended display palette — generated from the live
     schema. Consumers render this instead of a hand-maintained prose summary (RM8)."""
@@ -344,7 +371,7 @@ def authoring_reference() -> dict[str, Any]:
         "required_any_of": {
             name: [sorted(group) for group in model.REQUIRED_ANY_OF]
             for name, model in _ALL_MODELS.items()
-            if getattr(model, "REQUIRED_ANY_OF", ())
+            if issubclass(model, AuthoredModel) and model.REQUIRED_ANY_OF
         },
         "reserved_names": sorted(RESERVED_NAMES_0_4),
         # Names real on a generated table (or, like `tradeoff`, only on a compiled parquet) that an
@@ -364,7 +391,7 @@ def authoring_reference() -> dict[str, Any]:
     }
 
 
-def json_schemas() -> dict[str, Any]:
+def json_schemas() -> dict[str, JsonDict]:
     """Full JSON Schema per model (Pydantic `model_json_schema()`), for consumers that want the
     machine-validatable form rather than the compact `authoring_reference()` summary."""
     return {name: model.model_json_schema() for name, model in _ALL_MODELS.items()}

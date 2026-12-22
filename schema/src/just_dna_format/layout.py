@@ -27,7 +27,7 @@ import tempfile
 from collections.abc import Callable, Iterator, Sized
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TextIO
+from typing import IO
 
 #: `sources.csv` is the deprecated spelling and `licensing.csv` the one 0.6 introduces (RM51).
 #:
@@ -285,7 +285,7 @@ def atomic_writer(
     encoding: str = "utf-8",
     newline: str | None = None,
     before_commit: Callable[[], None] | None = None,
-) -> Iterator[TextIO]:
+) -> Iterator[IO[str]]:
     """A text handle whose writes land at `path` only if the block completes — with one stated residual
     when `before_commit` is given, below.
 

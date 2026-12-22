@@ -22,7 +22,7 @@ Dependency-light like the rest of the format tier: `re`, `pydantic`, and the mem
 
 import re
 from collections.abc import Mapping
-from typing import Any, ClassVar, NamedTuple
+from typing import ClassVar, NamedTuple
 
 from pydantic import Field, field_validator, model_validator
 
@@ -34,7 +34,7 @@ from just_dna_format.base import (
     stamped_identity_field,
     vocabulary,
 )
-from just_dna_format.keys import CURIE_PATTERN, cell_key, render
+from just_dna_format.keys import CURIE_PATTERN, _KeyFields, cell_key, render
 from just_dna_format.pgs import VALID_TRAINING_ANCESTRY
 from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, PharmVariantRow
 from just_dna_format.scoring import VALID_LINKS, ModelTermRow, validate_link, validate_unit_double
@@ -54,7 +54,10 @@ META_MEMBER_TABLES: dict[str, type[AuthoredModel]] = {
 
 #: A scored member binds a model handle. Only the existential tables above enter expansion.
 MODEL_TERMS_MEMBER_TABLE = "model_terms"
-_MEMBER_MODELS = {**META_MEMBER_TABLES, MODEL_TERMS_MEMBER_TABLE: ModelTermRow}
+_MEMBER_MODELS: dict[str, type[AuthoredModel]] = {
+    **META_MEMBER_TABLES,
+    MODEL_TERMS_MEMBER_TABLE: ModelTermRow,
+}
 
 #: The member tables that carry a `variant_key`, so `table[variant_key=…]` alone is a **locus-level**
 #: member. A locus member ranks below a concrete row key and above any other selector.
@@ -358,7 +361,7 @@ def allele_bearing(member: MetaMember) -> bool | None:
     return False
 
 
-def member_rank(member: MetaMember, target: Mapping[str, Any]) -> tuple[int, int]:
+def member_rank(member: MetaMember, target: Mapping[str, object]) -> tuple[int, int]:
     """How specific `member` is about `target`, a row of its own table it matches (its key cells).
 
     `(3, 0)` a **concrete row key**: the conditions name every key column the row fills (an empty
@@ -370,7 +373,9 @@ def member_rank(member: MetaMember, target: Mapping[str, Any]) -> tuple[int, int
     if member.table == MODEL_TERMS_MEMBER_TABLE:
         raise ValueError("a scored model_terms member has no precedence rank")
     model = META_MEMBER_TABLES[member.table]
-    key_fields: tuple[str, ...] = model._KEY_FIELDS  # type: ignore[attr-defined]
+    if not isinstance(model, _KeyFields):
+        raise TypeError(f"{model.__name__} has no _KEY_FIELDS attribute")
+    key_fields = model._KEY_FIELDS
     filled = {name for name in key_fields if target.get(name) is not None}
     columns = member.columns()
     if filled and filled <= columns:

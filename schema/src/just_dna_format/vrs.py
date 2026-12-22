@@ -27,7 +27,7 @@ import base64
 import hashlib
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 # Namespace prefixes of the two GA4GH-shaped cross-references carried on a resolution row.
 VRS_ALLELE_PREFIX: str = "ga4gh:VA."
@@ -446,7 +446,7 @@ def sha512t24u(blob: bytes) -> str:
     return base64.urlsafe_b64encode(hashlib.sha512(blob).digest()[:24]).decode("ascii")
 
 
-def _canonical(obj: dict) -> bytes:
+def _canonical(obj: Mapping[str, object]) -> bytes:
     """VRS canonical JSON: sorted keys, no whitespace, UTF-8 — the bytes the digest is taken over."""
     return json.dumps(obj, sort_keys=True, separators=(",", ":")).encode("utf-8")
 

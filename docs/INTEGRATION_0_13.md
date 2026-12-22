@@ -81,6 +81,8 @@ The first count covers pre-flight findings and the second covers only new sites 
 
 Each item of the row, as it merged into the `0.13` branch.
 
+- **RM544, slice 2.** Pass a positional row with identity columns to `stamp_identity` and a mapping of names to Pydantic `FieldInfo` objects to `reject_compiler_filled` (the model’s `model_fields`).
+
 - **RM544, slice 1.** All three packages now ship `py.typed`. A consumer's type checker reads
   their hints instead of treating the packages as untyped. A strict check that passed against
   0.12 may now flag calls that pass values outside the declared parameter types.

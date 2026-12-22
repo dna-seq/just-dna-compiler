@@ -31,7 +31,7 @@ collapsing them would pick a trait on the author's behalf.
 
 from typing import ClassVar
 
-from pydantic import ConfigDict, Field, field_validator
+from pydantic import ConfigDict, Field, ValidationInfo, field_validator
 
 from just_dna_format.base import Companion, PairedFields, both_or_neither, since, vocabulary
 from just_dna_format.normalize import normalize_utc_timestamp
@@ -402,7 +402,7 @@ class GwasEffectRow(CitationPair, PairedFields):
 
     @field_validator("effect_size", "standard_error", "posterior_probability")
     @classmethod
-    def _check_finite(cls, v: float | None, info) -> float | None:
+    def _check_finite(cls, v: float | None, info: ValidationInfo[object]) -> float | None:
         # `info.field_name`, not a hardcoded name: registered for two fields, this reported
         # "effect_size must be a finite number" for an infinite `standard_error` and sent the author
         # to the wrong column (RM96). `gene_metrics._check_finite` passes `info.field_name` across

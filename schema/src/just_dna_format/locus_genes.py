@@ -34,7 +34,7 @@ variant is a member and not the lead.
 
 from typing import ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from just_dna_format.base import Companion, PairedFields, since, vocabulary
 from just_dna_format.normalize import normalize_utc_timestamp
@@ -332,7 +332,7 @@ class ColocalisationRow(PairedFields):
 
     @field_validator("study_locus_id", "right_study_locus_id")
     @classmethod
-    def _check_ids(cls, v: str, info) -> str:
+    def _check_ids(cls, v: str, info: ValidationInfo[object]) -> str:
         return _required_text(v, info.field_name or "study_locus_id", "it is part of this row's identity")
 
     @field_validator("variant_key")
@@ -347,7 +347,7 @@ class ColocalisationRow(PairedFields):
 
     @field_validator("h4", "clpp")
     @classmethod
-    def _check_finite(cls, v: float | None, info) -> float | None:
+    def _check_finite(cls, v: float | None, info: ValidationInfo[object]) -> float | None:
         return validate_finite(v, info.field_name or "h4")
 
     @field_validator("fetched_at", mode="before")

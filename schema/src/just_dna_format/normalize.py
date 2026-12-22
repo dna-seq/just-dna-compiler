@@ -35,6 +35,7 @@ import re
 from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
+from typing import Protocol, runtime_checkable
 
 # ── Registry/authority-owned identity keys (inject-only) ────────────────────────────────────────
 # Identity keys the format *knows about* (they map onto `manifest.Identity` / `manifest.owner`) but
@@ -255,7 +256,12 @@ def now_utc_iso() -> str:
     return datetime.now(UTC).strftime(UTC_TIMESTAMP_FORMAT)
 
 
-def normalize_utc_timestamp(raw: str | None) -> str | None:
+@runtime_checkable
+class _Strippable(Protocol):
+    def strip(self) -> str: ...
+
+
+def normalize_utc_timestamp(raw: object) -> str | None:
     """Canonicalize any ISO-8601 timestamp to `now_utc_iso()`'s spelling, or raise if it is not one.
 
     Applied as a `mode="before"` validator on every model carrying `fetched_at`, so the column is
@@ -271,6 +277,8 @@ def normalize_utc_timestamp(raw: str | None) -> str | None:
     """
     if raw is None:
         return None
+    if not isinstance(raw, (str, _Strippable)):
+        raise AttributeError(f"'{type(raw).__name__}' object has no attribute 'strip'", name="strip", obj=raw)
     text = raw.strip()
     if not text:
         return None

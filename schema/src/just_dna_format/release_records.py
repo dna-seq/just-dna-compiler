@@ -41,7 +41,6 @@ unchanged.
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -159,7 +158,7 @@ class DeclaredChange(BaseModel):
                 raise ValueError(f"requires must name dotted manifest paths, got: {path!r}")
         return tuple(value)
 
-    def reaches(self, manifest: ModuleManifest | Mapping[str, Any]) -> bool | None:
+    def reaches(self, manifest: ModuleManifest | Mapping[str, object]) -> bool | None:
         """Whether this change can reach the module `manifest` describes — three answers.
 
         `False` is the certain one and the only one a consumer acts on: the manifest lacks a path
@@ -203,7 +202,7 @@ class DeclaredChange(BaseModel):
 _MISSING = object()
 
 
-def manifest_carries(manifest: ModuleManifest | Mapping[str, Any], path: str) -> bool:
+def manifest_carries(manifest: ModuleManifest | Mapping[str, object], path: str) -> bool:
     """Whether a manifest carries `path` non-null — the one predicate `DeclaredChange.requires` uses.
 
     Walks the dotted path block by block, over the pydantic model a consumer gets from
@@ -212,7 +211,7 @@ def manifest_carries(manifest: ModuleManifest | Mapping[str, Any], path: str) ->
     the walk at that segment; a leaf that is `None` is absent too, because the record's `manifest_fields`
     grammar names published values and an unset optional field publishes none.
     """
-    cursor: Any = manifest
+    cursor: object = manifest
     for segment in path.split("."):
         if isinstance(cursor, Mapping):
             cursor = cursor.get(segment, _MISSING)
@@ -415,7 +414,7 @@ class RecompileAnswer:
         """
         return tuple(change for change in self.declared if change.kind == "toolchain")
 
-    def declared_for(self, manifest: ModuleManifest | Mapping[str, Any]) -> tuple[DeclaredChange, ...]:
+    def declared_for(self, manifest: ModuleManifest | Mapping[str, object]) -> tuple[DeclaredChange, ...]:
         """The declarations that can reach the module `manifest` describes (S90, RM201).
 
         Drops a change only where `reaches` answers `False` — a stated requirement the manifest

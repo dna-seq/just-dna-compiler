@@ -335,7 +335,7 @@ class AlleleFunctionRow(AuthoredModel):
 
     @field_validator(*HAPLOTYPE_NAME_COLUMNS)
     @classmethod
-    def _validate_allele(cls, v: str, info: ValidationInfo) -> str:
+    def _validate_allele(cls, v: str, info: ValidationInfo[object]) -> str:
         # A name, not a star-allele grammar — see `HAPLOTYPE_NAME_PATTERN`. This column used to be the
         # only one of the three that demanded a leading `*`, which made APOE's ε alleles unstateable
         # here while being perfectly legal in the other two tables.
@@ -506,7 +506,7 @@ class DiplotypeRow(ConclusionRegisters):
 
     @field_validator(*HAPLOTYPE_NAME_COLUMNS)
     @classmethod
-    def _validate_haplotype_names(cls, v: str, info: ValidationInfo) -> str:
+    def _validate_haplotype_names(cls, v: str, info: ValidationInfo[object]) -> str:
         return validate_haplotype_name(v, info.field_name or "haplotype")
 
     @model_validator(mode="after")

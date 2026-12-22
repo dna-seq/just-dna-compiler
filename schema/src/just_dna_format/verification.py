@@ -45,7 +45,7 @@ legitimately carry either alone.
 """
 
 import hashlib
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from just_dna_format.integrity import IntegrityError, artifact_digest, fact_signature, verify_signature
@@ -395,7 +395,7 @@ def write_verification(doc: VerificationDoc, path: Path) -> Path:
     return atomic_write_text(Path(path), doc.model_dump_json(indent=2) + "\n")
 
 
-def _ordered(records) -> list[VerificationRecord]:
+def _ordered(records: Iterable[VerificationRecord]) -> list[VerificationRecord]:
     """Records sorted by check name — one stable emission order, so the bytes are reproducible.
 
     Sorted rather than insertion-ordered because the merge above draws from two runs and insertion

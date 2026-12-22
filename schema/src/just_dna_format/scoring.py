@@ -34,11 +34,13 @@ def validate_link(value: str | None) -> str | None:
         ) from exc
 
 
-def validate_unit_double(value: float | None, info: ValidationInfo) -> float | None:
+def validate_unit_double(value: float | None, info: ValidationInfo[object]) -> float | None:
     """A finite proportion including both endpoints, with one stored spelling for zero."""
     name = info.field_name
-    assert name is not None
-    value = canonical_double(value, name)
+    # Preserve the original failure for a direct call without a field, including -O semantics.
+    if __debug__ and name is None:
+        raise AssertionError
+    value = canonical_double(value, str(name))
     if value is not None and not 0 <= value <= 1:
         raise ValueError(f"{name} must be within [0, 1], got {value}")
     return value

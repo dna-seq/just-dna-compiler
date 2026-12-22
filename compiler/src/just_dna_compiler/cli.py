@@ -463,13 +463,17 @@ def reference(
     answers the same question for **one** table; this answers it for all of them at once, plus the
     vocabularies, the open-vs-closed flag, the `REQUIRED_ANY_OF` rules and the recommended palette.
     """
-    payload = json_schemas() if schemas else authoring_reference()
+    if schemas:
+        models = json_schemas()
+        if as_json:
+            typer.echo(json.dumps(models, indent=2, sort_keys=False))
+        else:
+            for name in models:
+                typer.echo(name)
+        return
+    payload = authoring_reference()
     if as_json:
         typer.echo(json.dumps(payload, indent=2, sort_keys=False))
-        return
-    if schemas:
-        for name in payload:
-            typer.echo(name)
         return
     typer.echo(f"schema_version: {payload['schema_version']}")
     for model, fields in payload["models"].items():

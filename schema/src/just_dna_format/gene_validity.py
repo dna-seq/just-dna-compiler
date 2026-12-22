@@ -321,7 +321,10 @@ CURRENT: str = "current"
 SUPERSEDED: str = "superseded"
 
 
-def currency_group(row: "GeneValidityRow") -> tuple:
+type _CurrencyGroup = tuple[str | None, ...]
+
+
+def currency_group(row: "GeneValidityRow") -> _CurrencyGroup:
     """The group a row's currency is decided within. See `CURRENCY_GROUP_FIELDS`."""
     group = tuple(getattr(row, name) for name in CURRENCY_GROUP_FIELDS)
     # STRchive IDs identify separate loci, even when they share disease, gene and MOI. Keyed on `submitter`, which
@@ -361,7 +364,7 @@ def classify_currency(rows: "Sequence[GeneValidityRow]") -> list[str | None]:
     a check that cannot fail must not report (`@tautology-zero`), and almost every real group is a
     singleton.
     """
-    groups: dict[tuple, list[int]] = {}
+    groups: dict[_CurrencyGroup, list[int]] = {}
     for index, row in enumerate(rows):
         groups.setdefault(currency_group(row), []).append(index)
 
@@ -370,8 +373,8 @@ def classify_currency(rows: "Sequence[GeneValidityRow]") -> list[str | None]:
         if len(members) == 1:
             verdicts[members[0]] = CURRENT
             continue
-        dates = [rows[i].classification_date for i in members]
-        if any(d is None for d in dates):
+        dates = [date for i in members if (date := rows[i].classification_date) is not None]
+        if len(dates) != len(members):
             continue  # undated row in the group — nothing can be placed
         newest = max(dates)
         if dates.count(newest) > 1:
@@ -381,7 +384,7 @@ def classify_currency(rows: "Sequence[GeneValidityRow]") -> list[str | None]:
     return verdicts
 
 
-def superseded_groups(rows: "Sequence[GeneValidityRow]") -> list[tuple]:
+def superseded_groups(rows: "Sequence[GeneValidityRow]") -> list[_CurrencyGroup]:
     """The groups where a later curation replaced an earlier one, in first-seen order.
 
     Deterministic order because a warning built from it is a published string: insertion order is the
@@ -389,8 +392,8 @@ def superseded_groups(rows: "Sequence[GeneValidityRow]") -> list[tuple]:
     ordering rules the compiler keeps).
     """
     verdicts = classify_currency(rows)
-    seen: list[tuple] = []
-    marked: set[tuple] = set()
+    seen: list[_CurrencyGroup] = []
+    marked: set[_CurrencyGroup] = set()
     for row, verdict in zip(rows, verdicts, strict=True):
         key = currency_group(row)
         if verdict == SUPERSEDED and key not in marked:
@@ -399,7 +402,7 @@ def superseded_groups(rows: "Sequence[GeneValidityRow]") -> list[tuple]:
     return seen
 
 
-def undecidable_groups(rows: "Sequence[GeneValidityRow]") -> list[tuple]:
+def undecidable_groups(rows: "Sequence[GeneValidityRow]") -> list[_CurrencyGroup]:
     """The multi-row groups nothing orders — a tie, or a member with no `classification_date`.
 
     Reported **separately** from the superseded ones, because they ask the reader for different
@@ -408,9 +411,9 @@ def undecidable_groups(rows: "Sequence[GeneValidityRow]") -> list[tuple]:
     is the shape `@unreachable-not-absent` exists about.
     """
     verdicts = classify_currency(rows)
-    counts: dict[tuple, int] = {}
-    order: list[tuple] = []
-    undecided: set[tuple] = set()
+    counts: dict[_CurrencyGroup, int] = {}
+    order: list[_CurrencyGroup] = []
+    undecided: set[_CurrencyGroup] = set()
     for row, verdict in zip(rows, verdicts, strict=True):
         key = currency_group(row)
         if key not in counts:

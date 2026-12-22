@@ -48,7 +48,7 @@ Dependency-light like every other module here: pydantic plus the leaf vocabulari
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import ClassVar
 
 from pydantic import BaseModel, Field, ValidationError, ValidationInfo, field_validator, model_validator
 
@@ -405,7 +405,7 @@ class OverrideRow(AuthoredModel):
 
     @field_validator("subject", "reason")
     @classmethod
-    def _require_content(cls, v: str, info: ValidationInfo) -> str:
+    def _require_content(cls, v: str, info: ValidationInfo[object]) -> str:
         text = v.strip()
         if not text:
             raise ValueError(f"{info.field_name} may not be blank")
@@ -517,7 +517,7 @@ def _rebuild(row: BaseModel, changes: dict[str, str | None]) -> BaseModel:
     the same net a hand-edit would have gone through.
     """
     model = type(row)
-    data: dict[str, Any] = {name: getattr(row, name) for name in model.model_fields}
+    data: dict[str, object] = {name: getattr(row, name) for name in model.model_fields}
     data.update(changes)
     return model.model_validate(data)
 
@@ -801,7 +801,7 @@ def apply_overrides(
             ]
             if matched:
                 continue  # already present — the idempotent no-op the round trip depends on
-            data: dict[str, Any] = {target.subject_field: subject}
+            data: dict[str, str | None] = {target.subject_field: subject}
             if target.member_field is not None:
                 data[target.member_field] = member
             for row in group:

@@ -180,10 +180,9 @@ def artifact_digest(files: list[FileEntry]) -> str:
     wording was corrected in the docs when a consumer made exactly that misreading (S7), and the code
     copy outlived the fix.
     """
-    listing = sorted(
-        ({"name": f.name, "sha256": f.sha256, "size": f.size} for f in files),
-        key=lambda entry: entry["name"],
-    )
+    listing = [
+        {"name": f.name, "sha256": f.sha256, "size": f.size} for f in sorted(files, key=lambda f: f.name)
+    ]
     canonical = json.dumps(listing, sort_keys=True, separators=(",", ":"))
     return sha256_bytes(canonical.encode("utf-8"))
 
@@ -264,7 +263,7 @@ def content_signature(
         dump = row.model_dump(
             mode="json",
             exclude_none=True,
-            exclude=content_identity_exclusions(type(row)) or None,
+            exclude=set(content_identity_exclusions(type(row))) or None,
         )
         # RM215: a cell whose grammar is case-insensitive is folded before hashing, so the three
         # legal spellings of one heterozygote produce one content identity. Walked off the marker

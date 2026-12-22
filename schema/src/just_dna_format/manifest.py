@@ -17,10 +17,8 @@ extends it) can share one definition without pulling heavy transitive dependenci
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, cast
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
-from pydantic.json_schema import JsonDict
 
 from just_dna_format.base import since, vocabulary
 from just_dna_format.identity import (
@@ -546,7 +544,7 @@ class Compilation(BaseModel):
 TOOLCHAIN_DIFFERS: str = "toolchain_differs"
 
 
-def recorded_toolchain(manifest: Mapping[str, Any] | None) -> dict[str, str] | None:
+def recorded_toolchain(manifest: Mapping[str, object] | None) -> dict[str, str] | None:
     """`compilation.toolchain` read out of a manifest's JSON, or `None` when it records none.
 
     Field by field rather than through `ModuleManifest`, for the reason the publisher's own readers
@@ -562,7 +560,7 @@ def recorded_toolchain(manifest: Mapping[str, Any] | None) -> dict[str, str] | N
     return dict(toolchain)
 
 
-def toolchains_differ(before: Mapping[str, Any] | None, after: Mapping[str, Any] | None) -> bool | None:
+def toolchains_differ(before: Mapping[str, object] | None, after: Mapping[str, object] | None) -> bool | None:
     """Whether two manifests were written by different toolchains — `None` when it cannot be said.
 
     Three-valued, combined the Kleene way: one library both sides name at different releases is
@@ -1595,7 +1593,7 @@ class VerificationRecord(BaseModel):
     )
 
     drafted_copies: int | None = Field(
-        json_schema_extra=cast(JsonDict, since("0.13.0")),
+        json_schema_extra=since("0.13.0"),
         default=None,
         ge=0,
         description=(
