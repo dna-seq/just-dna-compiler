@@ -99,7 +99,8 @@ Open, in order:
    of alias order, so both reporter repairs refused; recommended: reroute every unanswered null node of such a batch.
    Probes `s243/probe{,2,3}.py` in session f161e7f0's scratchpad. API shape note in UPSTREAM_DATA_SOURCES.md. Told the
    reporter (653752811) and lead/pm (653752860, topic `RM631`, proposed for 0.12.3). Consumer locks re-read: all three
-   still on 0.12. Owed: the release that carries it.
+   still on 0.12. **Merged by the lead on `main` a5c18c3f for 0.12.3** (653765719); module-creator told (653766068).
+   Owed: an Update line on S243 and a word to module-creator once 0.12.3 is on PyPI.
 0ao. **S244 answered and fixed 2026-12-22** (fe88d003, pushed; filed bc164d3d): the no-AVI-snapshot warning named
    only the build; it now names `cache pull --only alphagenome_avi` first (the lane is public, the default `--use`
    passes it). No RM: a patch on `main`, warning text only. Same class, 1f525943: six published lanes' ENRICHER.md cells
