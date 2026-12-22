@@ -3794,6 +3794,15 @@ fewer (the maintainer's standing rule, 2026-11-04). What it must do:
 
 Rejected: the entry point (a second body to keep in step with the first), and reusing `dry_run` (`@flag-means-same`).
 
+**Built (2026-12-22, on the `0.13` branch).** `enrich_expression(..., plan_only=True)` runs the writing
+checks through client availability even offline. It sets `planned` only on reaching the point where a
+query would start. It opens no connection, requests no page and writes nothing. Plans and queries
+return `estimated_snvs` and `estimated_seconds` for the resolved interval. `alphagenome expression --plan`
+prints the interval, threshold, cap and cost. The query behind `--dry-run` alone and the warning for a
+real empty answer are unchanged.
+
+**Residuals** none.
+
 ## RM611 — `draft_model_terms` drops its append report, so a re-run and a supplement that now disagrees with the file both read "0 terms added"
 
 **Severity** medium · **Status** open — **a minor, 0.13** (S225, just-module-creator, 2026-12-20; sized by the pm 2026-12-20: a defect reported while integrating 0.12.0, so 0.13 under D24) · **Owner** enricher (`prs_supplement_draft.draft_model_terms`, `SupplementDraftResult.lines`) · *related* `@draft-appends`, `@match-on-is-per-batch`, DRAFTING_MATURITY ("a copy drifts toward its author's mental model"; no common `DraftResult`)

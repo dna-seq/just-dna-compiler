@@ -14,19 +14,26 @@ import dataclasses
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 from just_dna_compiler.compiler import load_csv_rows
+from just_dna_enricher import expression
+from just_dna_enricher.cli import app
 from just_dna_enricher.expression import (
     DEFAULT_MAX_ROWS,
+    MEASURED_SNVS_PER_SECOND,
     SIDECAR_NAME,
+    SNVS_PER_BASE,
     WITHHELD_REASONS,
     ExpressionError,
+    ExpressionResult,
     _summarise,
     enrich_expression,
 )
 from just_dna_format.expression import ExpressionEffectRow
 from just_dna_format.sources import SourceRow
+from typer.testing import CliRunner
 
 _YAML = """\
 schema_version: "1.0"
@@ -96,7 +103,7 @@ def _spec(tmp_path: Path) -> Path:
     return spec
 
 
-def _run(spec: Path, stub: _Stub, **kw):
+def _run(spec: Path, stub: "_Stub | _NeverAsked | None", **kw: object) -> ExpressionResult:
     """The pass with the licence declared and no MANE lane, which is the ordinary offline case."""
     args = {
         "chrom": "6",
@@ -504,6 +511,133 @@ class _NeverAsked:
 
     def score_interval(self, *args, **kwargs):
         raise AssertionError("the Atlas was queried after a pre-flight that should have refused")
+
+
+def test_plan_stops_before_any_page_and_prices_the_same_interval_as_a_query(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    spec = _spec(tmp_path)
+    module = spec / "module_spec.yaml"
+    module.write_text(_YAML.replace("GRCh38", "GRCh37"))
+    before = module.read_bytes()
+    plan = _run(spec, _NeverAsked(), plan_only=True)
+    assert plan.planned and not plan.skipped
+    assert plan.candidates == plan.written == 0 and not plan.rows
+    assert {p: p.read_bytes() for p in spec.iterdir()} == {module: before}
+    plan_cost = caplog.messages
+    caplog.clear()
+
+    stub = _Stub((_score(26090000),))
+    query = _run(spec, stub)
+    assert not query.planned and not query.skipped
+    assert plan.interval == query.interval == stub.asked[0][:3]
+    assert plan.interval is not None
+    _, start, end = plan.interval
+    snvs = (end - start) * SNVS_PER_BASE
+    assert plan.estimated_snvs == query.estimated_snvs == snvs
+    assert plan.estimated_seconds == query.estimated_seconds == snvs / MEASURED_SNVS_PER_SECOND
+    assert plan_cost == caplog.messages
+    assert f"{snvs:,} SNVs" in caplog.text
+    assert f"about {plan.estimated_seconds / 60:.0f} minute(s)" in caplog.text
+    assert plan.dataset == query.dataset == query.rows[0].dataset
+    assert plan.warnings == query.warnings
+    assert any("GRCh37" in warning for warning in plan.warnings)
+
+
+def test_offline_allows_a_plan_but_still_skips_a_query(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    plan = _run(spec, _NeverAsked(), offline=True, plan_only=True)
+    assert plan.planned and not plan.skipped
+    assert plan.interval == _run(spec, _Stub(), write=False).interval is not None
+    skipped = _run(spec, _NeverAsked(), offline=True)
+    assert skipped.skipped and not skipped.planned
+    assert skipped.interval is skipped.estimated_snvs is skipped.estimated_seconds is None
+
+
+def test_only_an_empty_query_warns_that_the_atlas_found_nothing(tmp_path: Path) -> None:
+    spec = _spec(tmp_path)
+    plan = _run(spec, _NeverAsked(), plan_only=True)
+    empty = _run(spec, _Stub(), write=False)
+    assert plan.planned and not empty.planned
+    assert plan.candidates == empty.candidates == 0
+    assert empty.warnings[:-1] == plan.warnings
+    assert "the Atlas attributed no scored variant" in empty.warnings[-1]
+    assert empty.warnings[-1] not in plan.warnings
+
+
+@pytest.mark.parametrize("missing", ["declared_use", "interval"])
+def test_a_skipped_plan_has_the_query_warning_and_no_estimate(tmp_path: Path, missing: str) -> None:
+    spec = _spec(tmp_path)
+    options = {"declared_use": "unstated"} if missing == "declared_use" else {"chrom": None}
+    query = _run(spec, _NeverAsked(), **options)
+    plan = _run(spec, _NeverAsked(), plan_only=True, **options)
+    assert query.skipped and plan.skipped and not plan.planned
+    assert plan.warnings == query.warnings and plan.warnings
+    assert plan.interval is plan.estimated_snvs is plan.estimated_seconds is None
+
+
+@pytest.mark.parametrize("invalid", ["licensing.csv", SIDECAR_NAME, None])
+def test_a_plan_even_with_write_false_refuses_what_a_writing_run_refuses(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, invalid: str | None
+) -> None:
+    spec = _spec(tmp_path)
+    monkeypatch.setattr(expression, "ATLAS_CLIENT_AVAILABLE", False)
+    if invalid == "licensing.csv":
+        (spec / invalid).write_text("source,layer,declared_use\n<<REPLACE>>,<<REPLACE>>,unstated\n")
+    elif invalid is not None:
+        (spec / invalid).write_text("variant_key,gene,dataset\n,,\n")
+    with pytest.raises(ExpressionError) as query:
+        _run(spec, None)
+    with pytest.raises(ExpressionError) as plan:
+        _run(spec, None, plan_only=True, write=False, offline=True)
+    assert str(plan.value) == str(query.value)
+    assert (invalid or "no Atlas client") in str(plan.value)
+
+
+@pytest.mark.parametrize("flags", [[], ["--dry-run"], ["--offline"]])
+def test_cli_plan_prints_the_query_and_cost_without_connecting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flags: list[str]
+) -> None:
+    spec = _spec(tmp_path)
+    stub = _Stub((_score(26090000),))
+    monkeypatch.setattr(expression, "ATLAS_CLIENT_AVAILABLE", True)
+    connect = Mock(return_value=stub)
+    monkeypatch.setattr(expression, "_connect", connect)
+    args = [
+        "alphagenome",
+        "expression",
+        str(spec),
+        "--gene",
+        "HFE",
+        "--use",
+        "non-commercial",
+        "--chrom",
+        "6",
+        "--start",
+        "26089000",
+        "--end",
+        "26091000",
+        "--min-score",
+        "0.25",
+        "--max-rows",
+        "12",
+    ]
+    runner = CliRunner()
+    result = runner.invoke(app, [*args, "--plan", *flags])
+    assert result.exit_code == 0, result.output
+    connect.assert_not_called()
+    assert "interval: 6:26089000-26091000" in result.stdout
+    assert "min_score: 0.25" in result.stdout and "max_rows: 12" in result.stdout
+    snvs = (26091000 - 26089000) * SNVS_PER_BASE
+    assert f"{snvs:,} SNVs" in result.stdout
+    assert f"{snvs / MEASURED_SNVS_PER_SECOND:.2f} seconds" in result.stdout
+    assert "written:" not in result.stdout
+    assert {p.name for p in spec.iterdir()} == {"module_spec.yaml"}
+    dry = runner.invoke(app, [*args, "--dry-run"])
+    assert dry.exit_code == 0, dry.output
+    connect.assert_called_once_with()
+    assert stub.asked and "scored:" in dry.stdout
+    assert {p.name for p in spec.iterdir()} == {"module_spec.yaml"}
 
 
 def test_a_placeholder_licence_row_refuses_before_the_query_and_writes_nothing(tmp_path: Path) -> None:
