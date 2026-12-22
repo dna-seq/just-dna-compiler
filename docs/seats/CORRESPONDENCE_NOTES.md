@@ -100,6 +100,11 @@ Open, in order:
    Probes `s243/probe{,2,3}.py` in session f161e7f0's scratchpad. API shape note in UPSTREAM_DATA_SOURCES.md. Told the
    reporter (653752811) and lead/pm (653752860, topic `RM631`, proposed for 0.12.3). Consumer locks re-read: all three
    still on 0.12. Owed: the release that carries it.
+0ao. **S244 answered and fixed 2026-12-22** (fe88d003, pushed; filed bc164d3d): the no-AVI-snapshot warning named
+   only the build; it now names `cache pull --only alphagenome_avi` first (the lane is public, the default `--use`
+   passes it). No RM: a patch on `main`, warning text only. Same class, 1f525943: six published lanes' ENRICHER.md cells
+   said "repo not created yet". Told the reporter (653760612) and lead/pm (653760667). Owed: tell module-creator
+   the enricher release that carries it.
 0al. **The pm sized (d7d2678c)**: RM626's fold a patch, its packed half 0.14 (`--packed FIELD`); RM627 a patch; RM628 0.14.
    module-creator told (653729005). Owed: the releases that carry them.
 0ag. **Before 0.13's preview**: just-dna-lite's correspondence is in another organisation; the registry's correspondence
