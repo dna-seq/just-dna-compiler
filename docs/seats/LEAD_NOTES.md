@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 11:07 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 11:21 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -36,7 +36,8 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM624 landed** on 0.13 (f478bc91, pushed; touched tests 116 passed); its residuals filed on main as RM640
     and RM641 (3bc88b23, proposed minors, the pm told 653839611) and named in its Residuals line on 0.13 (faeeef24).
   - **RM630p2 landed** on 0.13 (19049b87, pushed; touched tests 420 passed), residuals none.
-  - **Acceptance queue:** RM561r3 (0.13 merged in at 3c3bb49b, acceptance started 10:57 UTC) -> RM560r1 (1231ae2f, reviewed, below) -> RM562r23 (4cd86db1). Before each:
+  - **RM561r3 landed** on 0.13 (d0848b47, pushed; touched tests 167 passed), residuals none.
+  - **Acceptance queue:** RM560r1 (0.13 merged in at a71ea400, orchestration.py conflict kept both sides; acceptance started 11:20 UTC) -> RM562r23 (4cd86db1) -> RM639 -> RM544p1 last. Before each:
     `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
     each conflicted doc, `git add` them (keep-both leaves them unmerged in the index), a blank line before each `- **`
     item of INTEGRATION_0_13's Built list; `sh .claude/codex-build.sh accept NAME` (the script is not executable here:
@@ -52,7 +53,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     queue it right after RM560r1). The lead kept the snapshot's emitted (karyotype) order, which Codex had replaced
     with `ORDER BY ALL` over a string `chrom`, and made `partial_signature` public (Codex imported the private name
     across tiers again). Residuals none. Targeted tests 476 passed.
-  - **RM639 building** (Codex, started 11:25 UTC, `.worktrees/rm639`, brief from `data/interim/item-rm639.md`,
+  - **RM639 building** (Codex, started ~11:07 UTC, `.worktrees/rm639`, brief from `data/interim/item-rm639.md`,
     log `/tmp/claude-1000/s/939325275765/scratchpad/rm639-out/`): the units check re-asked after the deprecated
     `ensembl_cache` fill over the new sites only, a second warning with its own count, same code. Touches
     `pipeline.py`/`validate.py` beside RM544p1: land it before p1's acceptance.
