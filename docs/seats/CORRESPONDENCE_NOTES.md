@@ -112,7 +112,7 @@ Open, in order:
    S239, S240, S242 to S244 (76c7b6f7); told module-creator (653808786; it took 0.12.3 on a branch, 026a157, and keeps
    its duckdb `<2` cap for duckdb-1 readers of its shared cache), the registry (653808865; acked 1453ec0), just-dna-lite
    (a 0.12.3 section appended to its uncommitted `docs/UPSTREAM_RELEASE_0_12_from_just-dna-compiler.md`),
-   longevity-loci through the secretary (653808991). duckdb 2.x said safe from enricher 0.12.3 (`duckdb>=1.3.0`, no
+   longevity-loci through the secretary (653808991; relayed through the genie embassy, 653812565). duckdb 2.x said safe from enricher 0.12.3 (`duckdb>=1.3.0`, no
    cap, read on PyPI). The duckdb-2 lock branch is merged (d69ff1b6): item 0ak's owed word is done. Still owed: S232
    (RM620), S237 (RM624), S238 (RM625), S241 (RM628), S242 part 2, S227 (RM613), S228 (RM615), S229/RM616 minor half:
    the releases that carry them (0.13 / 0.14).
