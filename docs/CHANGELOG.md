@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM561: `cache status` shows when and by which builder a lane was built (a minor, for 0.13)
+
+`LaneStatus` now carries `built_at` and `builder_version` from a present snapshot's `release.json`.
+`cache status` prints each value the file states before the size. A caller can tell which builder
+made a snapshot even on the day a fix shipped.
+
 ## 2026-12-22 — RM593: the compiler names haplotype sites missing an implied reference base (a minor, for 0.13)
 
 A haplotype carries the reference at each site of its gene it omits. When the positional fill leaves

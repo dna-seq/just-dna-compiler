@@ -2062,6 +2062,13 @@ refused index present. A named lane is judged before any unnamed lane of the cal
 the lane's `env_var` if set, else the default), `release` is what the snapshot names, and
 `release_unreadable` is the present-and-unreadable `release.json` — a provenance failure, not a data
 failure.
+For a `present` lane, `LaneStatus.built_at` and `LaneStatus.builder_version` (0.13, RM561)
+give the build time and builder version exactly as recorded in `release.json`. Each is
+`str | None` and defaults to `None`. A missing or empty value leaves that field `None`.
+Both are `None` if the lane is in any other state, the file is missing or `release_unreadable`
+is true. `cache status` prints each stated value before the size, labelled `built` and `builder`
+respectively. The builder version distinguishes snapshots made by different versions on the same day.
+
 When the account cannot inspect the directory or a payload, `state="unreadable"` (0.11)
 withholds the path, release and size. `looked_in` identifies the selected location.
 `unreadable_reason` names the failed path and the operating system's error. A failure while
