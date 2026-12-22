@@ -3508,8 +3508,7 @@ alleles. Reverse keeps them in `resolution.csv` alone. A precise `<DEL:n>` gets 
 repair. The rsID pair path stays as in RM251. All four S222 modules round-trip with the same
 authored content and a stable artifact digest on recompile.
 
-**Residuals** to file: Distinguish a manual coordinate-only placement without an authority from
-copied haplotype ALTs after reverse, so the membership check can still use the manual evidence.
+**Residuals** RM637 (a manual coordinate-only placement read as copied ALTs after reverse).
 
 ## RM602 — `enrich` may drop a `resolution.csv` placement that only a study's lead rsID uses when it rewrites the table
 
