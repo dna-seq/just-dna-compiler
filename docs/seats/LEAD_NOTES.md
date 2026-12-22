@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 07:25 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 07:43 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -14,14 +14,15 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **0.12.2 PUBLISHED 2026-12-22 ~04:55 UTC** (the lead, D3; the retry desk #912's default named passed the classifier):
   tag, GitHub release, docs marked (a2230ae6), files the tested ones by SHA-256, announced, pm and correspondence told,
   desk #912 withdrawn moot. Step 11 done: CI run 50980099252 on 4e92944d (holds a2230ae6) green, read 05:56 UTC.
-- **0.12.3 CUT COMMITTED** (82e0083f on `cut/0.12.3`, pushed; worktree `.worktrees/0123-cut`, locked): all THREE
-  move to 0.12.3 (format too: its release record gained the entry, as at every compiler release since 0.8). Sweep
-  vs compiler 0.12.1: measured zero, gate green (`data/interim/sweep-0.12.3/`). DERIVATION_RECORDS["0.12.3"] =
-  resolution.csv (RM631). Coverage 89/89. Targeted release tests: 149 passed, 2 red = the gates-line marker only.
-  Acceptance RUNNING since 07:16 UTC (`.worktrees/0123-cut/data/interim/accept.out`; no brief, so no touched-files
-  check; expect exactly the two marker reds). Then fill the gates line (CHANGELOG `v0.12.3` entry, the one
-  `cut-release: fill` left: suite counts, ruff, key type gate, docs build, sweep gate; CI and lane gates at the merge), then merge into main, dists + `publish.sh gates` at the merge, CI, publish (D3), tag,
-  release, docs marked published, announce, then merge `correspondence/duckdb-2-lock`.
+- **0.12.3 MERGED INTO MAIN, CI RUNNING** (192a2c51, pushed 07:40 UTC; the cut branch `cut/0.12.3` 4f486196 holds
+  the filled gates line). Acceptance on 82e0083f: 11261 passed, the two gates-line marker reds only; ruff, format, key
+  types, strict docs green, run by hand (the acceptance stops at its first red: next cut, pass `--known-red` for the
+  two marker tests). Dists in `data/interim/dist-0.12.3` (three pairs, SHA256SUMS), the 30 cache-lane gates passed at
+  192a2c51 (GATES written). **CI run 51002430899** in progress; pm holds pushes to main (said "held"), correspondence
+  asked (07:58 UTC, no answer yet). Next when CI is green: `.claude/publish.sh publish 0.12.3
+  data/interim/dist-0.12.3 192a2c517fb8be82283f201941e095a4fc9b6a54`, tag `v0.12.3`, GitHub release, docs marked
+  published (CHANGELOG gates line gains CI and the lane gates, INTEGRATION_0_12's 0.12.3 section), announce, tell pm and
+  correspondence CI is read, then merge `correspondence/duckdb-2-lock`, then merge main into 0.13.
 - **0.13 building** (the pm: 0.13 may start, RM544 typing last; 17 items in ROADMAP_0_13's row). Two Codex builds at a
   time; acceptance one at a time, shared with 0.12.3's. Launch: `codex-build.sh prepare NAME origin/0.13`, `brief WT ITEM
   CLASS=minor RELEASE=0.13 BRANCH=0.13 PARALLEL=2 ROADMAP=docs/ROADMAP.md DATE=$(date -u +%F)`, `run WT WT/data/interim/brief.md OUT`.
@@ -45,8 +46,13 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     round trips skipped everywhere (a `JUST_DNA_TEST_FASTA` nothing sets), now on a recorded CYP2C9 window in `assets/`,
     red on RM593's code, 11 passed. Its residual is `to file` in the entry. Land after RM593. Ensembl's FASTA on this
     machine fails NC_000010.11's digest (IUPAC as N): a FASTA-gated test wants the NCBI one under `grch38_reference/`.
-  - **Acceptance queue, in order:** the 0.12.3 cut (running) -> RM616 -> RM612 -> RM610 -> RM593 -> RM604 -> RM601.
-  - **Order after them**: then RM611+RM615 (after RM626/627 are in 0.13: same file), RM605 (after RM593: both add a warning code), RM601, RM604, RM545 p1, RM624, RM560-562 minor halves, RM544 last. Item files are
+  - **Acceptance queue, in order:** RM616 (running since 08:02 UTC, 0.13 merged in at 2d323ad2) -> RM612 -> RM610 -> RM593 -> RM604 -> RM601.
+  - **Building (Codex, second runs):** RM611+RM615 (`.worktrees/rm611-615`, off 0.13; out `rm611-615-out-2`) and RM605
+    (`.worktrees/rm605`, off `build/rm601`; out `rm605-out-2`), scratchpad `/tmp/claude-1000/s/995698001159/scratchpad/`.
+    Both first runs stopped at their allowlists. RM611's premise was wrong: `append_partial_rows` never reports `differs`
+    (RM562 refused a cell compare there), so `differs` is computed in the supplement drafter over the cells it fills;
+    tell the pm in RM611's Built paragraph. RM605 needed `check_paths.py` (`PREFLIGHT_ONLY`).
+  - **Order after them**: RM545 p1, RM624, RM560-562 minor halves, RM544 last. Item files are
     to write (only RM610/613/616 had them). Each lands with its INTEGRATION_0_13 built section (D25 preview when the row is done).
 - **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
   Codex, accepted green, worktrees unlocked; and correspondence's own RM619 (compiler, 2a0ce6c6) and RM622 (enricher,
