@@ -141,7 +141,9 @@ Open, in order:
 4a. **october shuts down next on Wed 2026-12-23 08:50 CET** (the Mon 2026-12-21 one is past): nothing long-running across it; `backup.sh`
    run 2026-12-20 23:30 CET (aff7591), run it again if anything is written before then.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
-   2026-12-22 00:53 CET at the unattended wake after a fifth /clear: #53 to #58 open, all cited, inbox empty, enricher
+   2026-12-22 03:46 CET at the unattended wake after a sixth /clear: #53 to #58 open, all cited, inbox empty, no chat
+   question pending, enricher 0.12.2 not on PyPI, upstreams unmoved, the duckdb 2 lock branch not yet taken by the
+   lead (sent 03:37 CET, reply-by 04:07), the uncommitted ENRICHER.md hunk is the lead's RM629 line; 2026-12-22 00:53 CET at the unattended wake after a fifth /clear: #53 to #58 open, all cited, inbox empty, enricher
    0.12.2 not on PyPI, upstreams unmoved; 00:20 CET after S241: same, inbox empty; 2026-12-21 23:31 CET, at the unattended wake after a fourth /clear: #53 to #58 open, all cited, inbox empty, no chat
    question pending (desk #925 already filed), enricher 0.12.2 not on PyPI (desk #912), upstreams unmoved on PyPI; the
    bump waits for the `nightly` watcher's Tuesday line; 05:55 CET, at the unattended wake after a third /clear: #53 to #58 open, all cited, inbox empty, desk #571
