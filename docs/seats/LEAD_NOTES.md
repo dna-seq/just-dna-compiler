@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 07:59 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 08:12 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -29,8 +29,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **On `origin/0.13`**: RM606's minor half (5a02c6b2) and main up to 9ef95f4e (merged 9a2f418a, pushed 07:13 UTC: every 0.12.3 patch, so RM611+RM615 are unblocked). The 0.12.3 cut itself merges in after it lands on main.
   - **RM613 LANDED** in 0.13 (10f4752e, pushed 07:25 UTC; touched tests 49 passed on the merge). Worktree `.worktrees/rm613` unlocked.
   - **RM616 minor half LANDED** in 0.13 (0153b4a3, pushed; accepted green). Worktree `.worktrees/rm616-013` unlocked.
-  - **RM612 minor half COMMITTED** (8dab55df on `build/rm612-013`, pushed; reviewed: `caches.verify_lanes` + frozen
-    `LaneVerification`, the CLI calls it alone; I replaced a CLI `assert`; touched tests 99 passed). Accept in turn.
+  - **RM612 minor half LANDED** in 0.13 (1bfd82fd, pushed; accepted green, 11280 passed). Worktree unlocked.
   - **RM604 COMMITTED AND REVIEWED** (7b0849a1 on `build/rm604`, pushed; the commit message says "unreviewed", the
     review came after: 114 touched tests passed, ruff and the key type gate green, the strict xfail it removes proves the
     fix). Kept the column on every `studies.parquet` (all null where unused, apoe_klvs_meta 17,184 -> 23,447 bytes), as
@@ -44,7 +43,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     round trips skipped everywhere (a `JUST_DNA_TEST_FASTA` nothing sets), now on a recorded CYP2C9 window in `assets/`,
     red on RM593's code, 11 passed. Its residual is `to file` in the entry. Land after RM593. Ensembl's FASTA on this
     machine fails NC_000010.11's digest (IUPAC as N): a FASTA-gated test wants the NCBI one under `grch38_reference/`.
-  - **Acceptance queue, in order:** RM612 (running since 08:00 UTC, 0.13 merged in at 6b9c32bb) -> RM610 -> RM593 -> RM604 -> RM601 -> RM611+615 (ff4b5d9b, reviewed, pushed; RM615's residual `to file`: the `test_strand` mypy marker) -> RM605 (f3d13fa4).
+  - **Acceptance queue, in order:** RM610 (running since 08:14 UTC, 0.13 merged in at ba7d9c7c) -> RM593 -> RM604 -> RM601 -> RM611+615 (ff4b5d9b, reviewed, pushed; RM615's residual `to file`: the `test_strand` mypy marker) -> RM605 (f3d13fa4).
   - **No Codex build running.** RM605 built (second run) and reviewed: f3d13fa4 on `build/rm605` (off `build/rm601`), pushed;
     217 touched and parity tests passed. Its two residuals are `to file` in its entry (the deprecated `ensembl_cache`
     fill after pre-flight; the RM604 overlap). RM611's premise was wrong (`append_partial_rows` never reports `differs`,
@@ -84,6 +83,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - Landed build worktrees unlocked for the person: rm344, rm312-321, rm570, rm545p2, rm571, 012-cut, rm542, rm542-e1.
 
 ## Retro items
+
+- **`keep-both.py` revives a built item's planned line, `unattended`, mine:** merging 0.13 into a build branch
+  brings back the INTEGRATION_0_13 planned-surface lines the landed items deleted (RM613, RM616 each time, 2026-12-22).
+  Until fixed, after each such merge grep the planned list for items already built and delete them by hand.
 
 - **From the retro of 2026-12-20 ([desk #911](https://github.com/fogbank-isles/desk/issues/911), findings only), `unattended`, mine:**
   Done 2026-12-21: (1) de760df9, (2) heading part cb8b41cb (open: Built paragraphs under their own item, and foreign hunks before a by-path commit in the shared checkout, where 0.12.1's sweep happened, not in land-build), (3) 2a31c9ee, (5) b9b3fce6.
