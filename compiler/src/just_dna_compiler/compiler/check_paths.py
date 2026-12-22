@@ -16,7 +16,8 @@ reason is owed, and it is meant to stay short.
 rows against a reference the pre-flight is never handed, so what follows from that resolution — coverage,
 the strict aggregate, the resolved-row cross-checks — is the compile's alone on that path
 (`_validate_spec(legacy_reference=True)`, which then skips those judgements rather than ask them over
-unresolved rows). It is a reference, not a check, so it has no name to walk.
+unresolved rows). It is a reference, not a check, so it has no name to walk. The compile asks
+`_check_study_effect_units` again there only for sites the fill creates (RM639).
 """
 
 #: Checks the compile asks and the pre-flight does not call by this name, with the reason.
@@ -47,7 +48,6 @@ PREFLIGHT_ONLY: frozenset[str] = frozenset(
         "_check_qual_floor_on_reference_evidence",
         "_check_scoring",
         "_check_study_effect_directions",
-        "_check_study_effect_units",
         "_check_variant_without_study",
         "_check_vcf_pointers",
         "_cross_check_resolution",

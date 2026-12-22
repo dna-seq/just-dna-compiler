@@ -52,6 +52,12 @@ first mismatch even under `python -O`. Format and enricher follow in separate sl
 All three packages ship `py.typed`, so a consumer's type checker can now check calls against their
 hints. The compiled tables and manifest stay the same.
 
+## 2026-12-22 — RM639: the deprecated cache reports study unit conflicts exposed by placement (a minor, for 0.13)
+
+When the deprecated `ensembl_cache` fill brings studies with different effect units together,
+`compile` now reports `study_effect_units_disagree` for the new sites. Any pre-flight warning
+keeps its original count. With a `resolution.csv`, the pre-flight covers those placements itself.
+
 ## 2026-12-22 — RM562: CIViC drafts keep every evidence item sharing a row (a minor, for 0.13)
 
 CIViC now writes one conclusion per variant and one per rsID and PMID pair, naming every evidence

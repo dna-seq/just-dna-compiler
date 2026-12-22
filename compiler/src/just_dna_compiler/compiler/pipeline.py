@@ -140,7 +140,12 @@ from just_dna_compiler.compiler.resolution_step import (
     resolve_variants,
     unplaced_refusal,
 )
-from just_dna_compiler.compiler.subjects import MODULE_LOCUS_TABLES, RESOLUTION_SUBJECT_KEYS, module_subjects
+from just_dna_compiler.compiler.subjects import (
+    MODULE_LOCUS_TABLES,
+    RESOLUTION_SUBJECT_KEYS,
+    _StudyIndex,
+    module_subjects,
+)
 from just_dna_compiler.compiler.table_checks import _cross_validate_phase_ambiguity
 from just_dna_compiler.compiler.tables import (
     _FACT_TABLES,
@@ -167,7 +172,11 @@ from just_dna_compiler.compiler.tables import (
     _Tables,
     _variant_key,
 )
-from just_dna_compiler.compiler.validate import _overlay_targets_missing, _validate_spec
+from just_dna_compiler.compiler.validate import (
+    _check_study_effect_units,
+    _overlay_targets_missing,
+    _validate_spec,
+)
 from just_dna_compiler.compiler.variant_checks import _restamp_for_build
 from just_dna_compiler.compiler.vrs_checks import _vrs_coverage
 from just_dna_compiler.compiler.vrs_columns import VrsIds, with_vrs_columns
@@ -510,6 +519,14 @@ def compile_module(
                 variants, ensembl_cache, genome_build=config.genome_build
             )
             all_warnings.extend(w for w in legacy_warnings if w not in all_warnings)
+            if studies:
+                all_warnings.extend(
+                    _check_study_effect_units(
+                        variants,
+                        study_index=_StudyIndex(studies, genome_build=config.genome_build),
+                        before_fill=authored_variants,
+                    )
+                )
         # Resolution can change identity, so the resolved rows owe the identity checks again (a duplicate
         # `(variant_key, genotype)`, a coordinate impossible in the build). The pre-flight asks the same
         # function over the same rows; the return is defensive except on the `ensembl_cache` path.

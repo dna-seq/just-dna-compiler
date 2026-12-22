@@ -229,20 +229,36 @@ def _panel_provenance_warnings(panel: PanelProvenance, variants: list[VariantRow
     return warnings
 
 
-def _check_study_effect_units(variants: list[VariantRow], study_index: _StudyIndex) -> list[str]:
-    """Check the actual weights joins, then count each disagreeing site once across genotypes."""
-    conflicts: dict[KeyVariant, tuple[str, ...]] = {}
+def _study_unit_conflicts(
+    variants: list[VariantRow], study_index: _StudyIndex
+) -> Iterable[tuple[KeyVariant, list[StudyRow], tuple[str, ...]]]:
+    """Yield each disagreeing weights join with its supporting rows in authored order."""
     for variant in variants:
         if variant.variant_key is None:
             continue
-        key = key_variant(variant.variant_key)
-        if key in conflicts:
-            continue
         # Genotypes can supply different handles. Pooling their studies could report a
         # disagreement even when every individual weights row carries a unanimous unit.
-        units = _study_units(study_index.supporting(variant))
+        supporting = study_index.supporting(variant)
+        units = _study_units(supporting)
         if len(units) > 1:
-            conflicts[key] = units
+            yield key_variant(variant.variant_key), supporting, units
+
+
+def _check_study_effect_units(
+    variants: list[VariantRow], study_index: _StudyIndex, *, before_fill: list[VariantRow] | None = None
+) -> list[str]:
+    """Check the actual weights joins, then count each disagreeing site once across genotypes."""
+    # The same index orders both sets of studies identically. Compare the joins before
+    # grouping by key: a new study can repeat a unit already present (RM639).
+    seen: dict[KeyVariant, list[list[StudyRow]]] = {}
+    if before_fill is not None:
+        for key, supporting, _ in _study_unit_conflicts(before_fill, study_index):
+            if supporting not in seen.setdefault(key, []):
+                seen[key].append(supporting)
+    conflicts: dict[KeyVariant, tuple[str, ...]] = {}
+    for key, supporting, units in _study_unit_conflicts(variants, study_index):
+        if supporting not in seen.get(key, ()):
+            conflicts.setdefault(key, units)
     if not conflicts:
         return []
     details = []
@@ -250,11 +266,18 @@ def _check_study_effect_units(variants: list[VariantRow], study_index: _StudyInd
         quoted = [repr(unit) for unit in units]
         shown = " and ".join(quoted) if len(units) == 2 else f"{len(units)} units, {_examples(quoted)}"
         details.append(f"{key} ({shown})")
+    scope = ""
+    if before_fill is not None:
+        scope = (
+            "This count includes only new sites where study identifiers became one shared locus through the "
+            "deprecated ensembl_cache placement. Use just-dna-enricher enrich to produce a resolution.csv "
+            "so the pre-flight checks these placements too. "
+        )
     return [
         CodedWarning(
             "study_effect_units_disagree",
             f"{len(conflicts)} site(s) have conflicting study effect units after whitespace normalization "
-            f"({_examples(details)}). Check the spellings in studies.csv or accept a null effect_unit "
+            f"({_examples(details)}). {scope}Check the spellings in studies.csv or accept a null effect_unit "
             "in weights.parquet.",
         )
     ]

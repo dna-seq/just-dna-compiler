@@ -74,6 +74,8 @@ only in whitespace. In `weights.parquet`, `effect_unit` moves from null to the f
 in study order. This changes `artifact.digest` and leaves `content_signature` unchanged. The cut
 will declare this correction in the derivation record for `needs_upgrade`. Differences in case
 still leave the unit null. Upgrade format before reading a manifest with `study_effect_units_disagree`.
+On the deprecated `ensembl_cache` path this code can appear twice in one compile (RM639).
+The first count covers pre-flight findings and the second covers only new sites after placement.
 
 ### Built surfaces a consumer calls
 
