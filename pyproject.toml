@@ -203,7 +203,7 @@ exclude_also = [
 #
 # The key type gate (`.github/scripts/key_type_gate.py`, D6) reads this section too and keeps its own
 # rule: only an error naming a normalized key type fails it.
-files = ["compiler/src/just_dna_compiler"]
+files = ["compiler/src/just_dna_compiler", "schema/src/just_dna_format"]
 plugins = ["pydantic.mypy"]
 strict = true
 disallow_any_explicit = true
