@@ -85,6 +85,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "citations and VCV XML downloaded, but the citations table did not build",
         "test_the_clinvar_rebuild_carries_both_halves.py",
     ),
+    Carried("caches", "unknown cache(s)", "test_cache_verify.py"),
     Text("caches", " snapshot into "),
     Text("caches", " cache raised"),
     Carried("catalog_terms", "weight_type unknown", "test_catalog_materialization.py"),

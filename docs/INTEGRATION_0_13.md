@@ -67,6 +67,12 @@ Each item of the row, as it merged into the `0.13` branch.
   as `own_records=` and still receive the merged document as the return value. The merge and the
   published format are unchanged.
 
+- **RM612's minor half (S226)**. Hosts can call `just_dna_enricher.caches.verify_lanes(names, repair=False)`
+  directly. This is the call behind `cache verify`, including its nearest `.env` lookup. Each
+  `LaneVerification` gives the registered `lane`, the directory `looked_in` and the tuple of file verdicts
+  in `files`. An absent lane keeps its path and has an empty tuple. A failed lookup that yielded no path
+  gives `None` and a `cannot_say` row. Unknown names raise `ValueError` before any repair.
+
 ### Planned surfaces a consumer calls
 
 These come from the row's own sizing and are plans, not built behaviour. Each entry is replaced by its built
@@ -76,7 +82,6 @@ section when its item merges.
 - **RM611** (S225) and **RM615** (S228): the supplement drafter reports what it matched, refused and found differing.
   Each supplement group's kind (`drafted`, `stub`, `refused`, `dropped`, `note`) is recorded where the group is
   written, and the counts are derived from it.
-- **RM612's minor half** (S226): a public `verify_lanes`, which the command itself calls.
 - **RM545 part 1**: CURIE and DOI cells are hashed in their key form. This is a declared correction, and some
   reference signatures move.
 - **RM604**: a carrier column on `studies.parquet`, which moves `artifact.digest` on every module that carries studies.

@@ -3260,7 +3260,19 @@ one file differs or is missing. With `--repair`, a differing file moves to a dat
 counts as differing. Follow the printed pull command to restore the payload. For an override with
 a custom directory name, the output identifies where the pull writes and which directory to restore.
 
-The callback `cache_verify_` uses `download.verify_lane(lane, cache, repair=False)`. It returns a tuple
+The callback `cache_verify_` calls `caches.verify_lanes(names, repair=False)` (0.13, RM612).
+Pass a lane name or an iterable of names. Blank names are ignored, and an empty selection checks
+every lane. Names follow the same spelling rules as `--only`. An unknown name raises `ValueError`
+before any lookup or repair. Pass `repair=True` for the same move aside as `--repair`.
+
+The call returns a list of frozen `caches.LaneVerification` results, once per selected lane in
+registry order. `LaneVerification.lane` is the registered `CacheLane`. `LaneVerification.looked_in`
+is the `Path` checked, even for an absent lane. If lookup fails before it yields a directory,
+`looked_in` is `None` and `LaneVerification.files` holds a `cannot_say` row with the reason.
+A failure in one lane leaves the other lanes their own answers.
+
+For a resolved directory, `files` holds the result of `download.verify_lane(lane, cache, repair=False)`,
+with the caller's repair setting. This single-directory call returns a tuple
 of frozen `download.CacheFileVerification` results, each with the cache-relative `path`, `answer`,
 `reason` and `reference`. An absent lane yields an empty tuple. The answers in
 `download.VERIFY_ANSWERS` are `equal`, `differs`, `missing` and `cannot_say`.

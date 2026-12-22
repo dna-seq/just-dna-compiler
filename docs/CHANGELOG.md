@@ -41,6 +41,12 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM612: `verify_lanes` returns the directory `cache verify` checked (a minor, for 0.13)
+
+Hosts can call `just_dna_enricher.caches.verify_lanes(names)` to get each lane's directory and file
+verdicts in one call. The command uses that same call, including its `.env` lookup and optional repair.
+An absent lane still names the directory checked. The command's output and exit codes stay the same.
+
 ## 2026-12-22 — RM616: injected clients can report GWAS attempts and stream Atlas pages (a minor, for 0.13)
 
 `enrich_gwas` now spells out the six members a stand-in needs in the `GwasClient` protocol.
