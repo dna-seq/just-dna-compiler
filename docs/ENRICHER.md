@@ -5970,6 +5970,13 @@ refused before any decoding, by its leading bytes rather than its suffix, naming
 and `.ods`, OLE2 for `.xls`) and the format the drafter reads (S233).
 It reads one header line, strips a leading `#` from its first cell and matches names case-insensitively.
 Use a repeatable `--column FIELD=HEADER` to select one of two matching headers or name a paper-specific column.
+An empty or whitespace-only header in `--column FIELD=` leaves that field unread, even when a default
+header matches. Each field can appear only once. The required fields `effect_allele` and `coefficient`
+must still bind to headers.
+
+When the paper gives rsIDs alongside coordinates on another build, use `--column chrom= --column start=`
+to draft by rsID alone. For example, `Position` normally supplies `start` even when `Chromosome` does
+not match any `chrom` alias. In Python, pass `column=["chrom=", "start="]` to `draft_model_terms`.
 
 | Field | Default headers |
 | --- | --- |
@@ -5983,9 +5990,13 @@ Use a repeatable `--column FIELD=HEADER` to select one of two matching headers o
 
 Use explicit bindings for PLINK’s A1 and A2 after establishing which allele the paper counted.
 The report’s **columns dropped** line names every unused column, including gene or trait labels.
+**Fields left unread** counts and names the fields you explicitly skipped, even if the sheet had no
+matching header.
 A row needs an rsID or a chromosome and position. The report counts repeated loci, missing identities,
 unusable coefficients and invalid alleles separately. **Zero coefficients dropped** names examples
 of terms the local model cannot use. Other coefficients are written as canonical doubles.
+Before validating `coefficient`, `frequency` and `start`, the drafter reads a typeset minus (`−`, U+2212)
+as `-` and leaves all other dashes unchanged.
 
 For a GRCh38 module, `resolver.lookup_loci_with_candidates` reads the Ensembl snapshot by rsID
 and supplies the alleles at a requested position. Online, the drafter provisions a missing snapshot
@@ -7499,8 +7510,9 @@ whose body catches an ancestor of a type its decorator retries. It walks the pac
 client roster on purpose: both offenders sat in `test_client_exception_contract.py`'s `exempt` set, and
 a guard that iterates a roster inherits the roster's exemptions.
 
-**`alphagenome check` raises `VariantImpactError` / `VariantImpactUnavailable`** (RM193), the pass
-half of the pair above — a consumer calls the pass, so this is the type to write in an `except`.
+**`alphagenome check` raises `VariantImpactError` only** (RM193), the pass half of the pair above — a
+consumer calls the pass, so this is the type to write in an `except`. There is deliberately no
+`VariantImpactUnavailable`: the pass has no run it cannot complete.
 Note that a *transport* failure inside it is neither: the pass records the variant as
 `unreachable` and produces no finding, because a service that did not answer has said nothing about
 the caller's data.
@@ -8733,7 +8745,7 @@ Attests as **`variant_impact_agreement`**, its own member rather than a second w
 get two names, or one source's outage writes a skip against the other's
 (`@one-registrys-outage-may-not-speak-for-another`). Reports, never repairs. Mostly offline: without
 `--threshold` there is no question the local snapshot cannot answer, so the live leg is the exception
-rather than the path. Raises `VariantImpactError` / `VariantImpactUnavailable` — see *Exception contract*.
+rather than the path. Raises `VariantImpactError` only, never an `*Unavailable` — see *Exception contract*.
 
 The check uses the chromosome, position, REF and first ALT authored in `variants.csv`. For an
 rsID-only row it looks up the variant key in the module's `resolution.csv`, with corrections from

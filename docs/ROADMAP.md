@@ -4432,6 +4432,13 @@ authored-schema change at full cost. Nobody has asked for it; option 1 neither n
 packed column reads every spelling in the grammar to the same float; `0.12 ± 0.01`, `0.12 (0.003)` and an estimate
 outside its interval are each refused by name; without the option, a packed cell is refused as today.
 
+**Built (2026-12-22, on the `main` branch).** The patch half folds U+2212 to `-` in `coefficient`,
+`frequency` and `start` before `ModelTermRow` validates them. A negative coefficient drafts, while
+a negative effect-allele frequency or position still fails its bound. The minor half stays open for
+0.14. A leading en dash and a packed interval still give `invalid coefficient`.
+
+**Residuals** none to file: the minor half, `--packed FIELD` in the CLI and the Python API, stays open in this entry for 0.14.
+
 ## RM627 — `draft --supplement --column` can rebind a field but cannot leave one unread, so a header matching an alias (`Position` on another build) is always read
 
 **Severity** low · **Status** open — **a patch, decided: candidate 1** (sized by the pm 2026-12-22: an empty `--column FIELD=` turns a refusal into a meaning, and no name, option or signature moves, so it is patch-sized and goes into the next patch on `main` by omission; the build measures the half locus noted below) · proposed as a minor (a new meaning of the `--column` option, a CLI surface) (S240, just-module-creator, 2026-12-21, its F303; reproduced the same day) · **Owner** enricher (`prs_supplement_draft._columns`) · *related* RM239, `@specific-rejection`, `@published-identity-not-liftover`, `@old-assembly-vs-shift`
@@ -4465,6 +4472,18 @@ build that settles this item should check it, since unbinding `start` is exactly
 **Tests.** With `start=` given, a `Position` header binds nothing and appears among the dropped columns; `chrom=`
 and `start=` together draft Cho-shaped rows by rsID alone; `effect_allele=` and `coefficient=` are refused as
 required; `start=` given twice is refused; the default binding without the option is unchanged.
+
+**Built (2026-12-22, on the `main` branch).** `draft-model-terms --column FIELD=` skips an optional
+field even when aliases match. Whitespace alone also skips it. The report names these fields beside
+the dropped headers. No option, signature or public result field changed. With Cho’s headers and no
+override, the drafter still writes the rsID and `Position` as `start` with an empty `chrom`. Strict
+validation and compilation accept the row. A matching placement fills `chrom` in the artifact. Without
+resolution or with a conflicting start the row joins only by rsID, with a warning. A conflict also
+raises `positional_identity_contradicted`. Reverse restores the half coordinate in all three cases.
+The compiler was unchanged.
+
+**Residuals** RM632 (`positional_rows_unjoinable` blames multiple placements or an allele conflict even when the sole
+placement hosts the allele and only the authored `start` disagrees).
 
 ## RM628 — a consumer cannot read which release the Hub publishes for a pulled lane, and `verify_lane`'s "another release" is told from other `cannot_say` answers only by its wording
 
