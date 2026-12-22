@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 12:33 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 12:41 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -63,7 +63,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     `disallow_any_expr` off: 2,381 errors on the compiler vs 303 (polars/yaml `Any` upstream), recorded in the config.
     **Built and reviewed** (87418675 raw, 6ade3b4e the review round, pushed): mypy 18 errors, all in `draft.py`;
     ruff clean; `.claude/compare-builds.py` 013 vs rm544p1: 24 of 24 modules, nothing moved. `draft.py` typed by
-    hand (d1f2c20f), landed. **Next: p2 (format)**, then p3 (enricher, with RM638): each a Codex build
+    hand (d1f2c20f), landed. **p2 (format) building**: worktree `.worktrees/rm544p2`, target commit 0bf1a7ad (`files` += format: 690 errors, ~590 of them one cause, `dict[str, object]` helpers where `Field` wants `JsonDict`); item `data/interim/item-rm544p2.md` refuses up front what p1's review found (attrgetter-as-Any, assert narrowing, cast, private runtime imports) and asks for byte-equal `model_json_schema()`; Codex started 13:41 UTC, log in the session scratchpad `rm544p2-out/` (the `builds` watcher says its end). Then p3 (enricher, with RM638): each a Codex build
     off origin/0.13 that widens `[tool.mypy] files` to its package, then the lead's review to the 6ade3b4e standard
     (checked narrowing, no cast, no assert-as-cast), compare-builds, acceptance.
 - **D25:** 0.13 runs the consumers' preview, so `INTEGRATION_0_13.md` is due when the last item of its row merges; fill
