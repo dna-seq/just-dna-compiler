@@ -26,9 +26,12 @@ blocker.
 `derive_variant_key` mint a VRS `ga4gh:VA.…` id instead of `chrom:start:ref`, so a partial coordinate
 silently changes which variant the row *is*.
 
+A definite call supplies `state` and its `direction`, with `stat_significance=unknown`. A `state`
+placeholder leaves both axes blank.
+
 **What it will not fill**, each a rule rather than an omission:
 
-* `weight`, `direction`, `effect_size`, `effect_measure`, `effect_allele` — ClinVar publishes no
+* `weight`, `effect_size`, `effect_measure`, `effect_allele` — ClinVar publishes no
   effect statistic, and a weight is the author's model of the finding.
 * `trait_efo_id` — ClinVar's `condition` is free text and MedGen, not EFO. Mapping it is inference.
 * `acmg_sf` — a different list this package deliberately does not hold (see the roadmap).
@@ -56,7 +59,7 @@ from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
 from just_dna_format.vrs import in_pseudoautosomal_region, normalize_chrom
 from pydantic import TypeAdapter, ValidationError
 
-from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG
+from just_dna_enricher.clin_sig import _state_cells
 from just_dna_enricher.clinvar import (
     ClinVarReferenceError,
     _citation_breadth,
@@ -492,6 +495,7 @@ def _row_cells(record: dict, *, force_coordinate: bool = False) -> dict | None:
         **identity,
         "gene": (record.get("gene") or "").strip() or None,
         "clin_sig": clin_sig,
+        **_state_cells(clin_sig),
         "clinvar": True,
         "phenotype": condition,
         # A transcription of the published record, not a reading of it — the shape `pgx_draft` set.
@@ -506,9 +510,6 @@ def _row_cells(record: dict, *, force_coordinate: bool = False) -> dict | None:
     genotype = sole_expressible_genotype(record)
     if genotype is not None:
         cells["genotype"] = genotype
-    state = STATE_BY_CLIN_SIG.get(clin_sig or "")
-    if state is not None:
-        cells["state"] = state
     # The 0.3 booleans stay authoritative and are folded from the same call, never independently.
     if clin_sig in ("pathogenic", "likely_pathogenic"):
         cells["pathogenic"] = True

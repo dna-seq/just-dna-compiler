@@ -33,6 +33,7 @@ from just_dna_enricher.pgx_draft import PgxDraftResult, _haplotype_rows, _refere
 from just_dna_enricher.placement import compare_placements
 from just_dna_enricher.sequences import (
     SequenceProxy,
+    _deletion_spelling,
     _left_align,
     _OnlineFastaReference,
     _read_exact_window,
@@ -774,7 +775,7 @@ _DATA_READERS = {
     _WindowedReference.get_sequence: _WindowedReference.get_sequence,
     _OnlineFastaReference.get_sequence: _OnlineFastaReference.get_sequence,
 }
-_WINDOW_CONSUMERS = (_left_align, indel_spellings, spell)
+_WINDOW_CONSUMERS = (_left_align, indel_spellings, spell, _deletion_spelling)
 
 
 def test_every_window_reader_has_a_boundary_case() -> None:
@@ -967,6 +968,12 @@ def test_an_injected_short_window_withholds(fasta: Path, consumer: Callable[...,
         assert consumer(Notation("repeat", anchor, 2), "MT", start, read_window) == "reference_unreadable"
     elif consumer is indel_spellings:
         assert consumer("MT", start, anchor, anchor + "A", read_window) is None
+    elif consumer is _deletion_spelling:
+        assert consumer("MT", start, 1, read_window) == f"{bases[-2:]}>{anchor}"
+        assert (
+            consumer("MT", start, 1, lambda chrom, first, last: read_window(chrom, first, last - 1)) is None
+        )
+        assert consumer("MT", start, 2, read_window) is None
     else:
         assert consumer("MT", len(bases) + 30, "A", "AA", read_window) is None
 

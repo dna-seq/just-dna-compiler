@@ -70,6 +70,12 @@ major). The **full** suite on 2.0.1: 11223 passed, 157 skipped, 1 xfailed, 1 fai
 **Verdict: 2.0.1 is safe for an enricher carrying RM629 (0.12.3), with no `duckdb<2` cap.** The enricher on PyPI
 (0.12.1, read 2026-12-22 01:43 UTC) is not: consumers hold 1.x until 0.12.3 is published, then are told.
 
+**The shared cache's `ensembl_variations.duckdb` is never written here** (read at 07c7b753, 2026-12-22, asked by
+just-module-creator/liaison, 653813112): the enricher opens it `read_only=True` only (`resolver.py:162`), and no tier
+creates it (just-dna-lite/pipelines build it). The one duckdb file we write, the dbsnp-history builder's
+`history.duckdb`, is in a temporary directory. So our 2.x lock writes no file the consumers' 1.x readers share;
+their `duckdb<2` cap guards against a 2.x writer of their own. A new writer of that file here must say so to them.
+
 ### 2.0.1, the lock trial — the 11-20 verdict is refuted: our 0.9 code breaks on it (2026-12-22)
 
 RM344 shipped in 0.12.0, so the lock was moved to 2.0.1 alone (`uv lock --upgrade-package duckdb`, branch

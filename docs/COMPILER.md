@@ -48,7 +48,10 @@ looks the name up, not the package.
   which lives in `compile_module` and needs a resolution table.
 - **`content_signature(spec_dir) -> str`** — the stable, name-/Ensembl-independent content identity over
   the raw authored data CSVs (no compile, no resolution); raises `ValueError` if a present data CSV is
-  invalid. See [SCHEMAS.md § identity & integrity](SCHEMAS.md#identity--integrity).
+  invalid. The hash folds case on marked allele fields and drug names. Since 0.13 it also uses the
+  bare lower-case DOI and sorted, comma-joined `PREFIX:accession` tokens for ontology CURIEs (RM545).
+  For example, `efo_0004340` and `EFO:0004340` hash alike. The rows returned by `spec_tables` keep
+  those spellings. Gene case still matters. See [SCHEMAS.md § identity & integrity](SCHEMAS.md#identity--integrity).
   **Which CSVs, exactly:** `variants.csv`, `studies.csv`, and any present table kind — the *authored*
   roster. The licensing table (`sources.csv` / `licensing.csv`) is **outside it**: it is hashed by
   `integrity.source_signature` instead, so neither its presence nor an edit to a `notice` cell in it
@@ -241,6 +244,10 @@ serve an older dbSNP build than the snapshot (REST at Ensembl 116 serves dbSNP 1
 157), and the remedy names a re-derivation where the snapshot is provisioned, since a plain `--rederive` without it
 asks REST again. The comparison is also made
 against the **union** of every locus a key resolves to, never per-expanded-row, for the same reason.
+
+Since 0.13 the union skips a coordinate-only site's `source=authored` alleles (RM601).
+They can come straight from the haplotype definitions. A reversed site with that key and no
+authority also withholds. Other loci still contribute, and an empty comparison stays unknown.
 
 **A mirrored insertion and deletion are settled by the witness, not by the strings (RM449, 0.8.9).** At one
 position, `C>CT` and `CT>C` both hold the strings `C` and `CT`, so an rsID row's `C/CT` is hosted by both,
@@ -577,9 +584,12 @@ row of an arm's file did not load, the orphan half withholds: what the module ca
 load errors are the report (RM564; before it, only a file that loaded no row withheld). The message keeps its pinned prefix, `Studies reference variants not in
 variants.csv`, and names the wider search after the keys.
 
-- **`effect_unit`** (RM332) — the unit of the variant's effect, when every supporting study row that
-  states a unit states the same one. Null when none states one, and null when two disagree: never the
-  first, never the most common (PT2 §3 item 17's default, accepted by the pm).
+- **`effect_unit`** (RM332, RM605) — the unit of the variant's effect, when every supporting study row
+  that states a unit agrees. Comparison strips outer whitespace and collapses runs of Unicode whitespace
+  to one ASCII space. Case matters. On agreement the first stating row in authored order supplies its
+  spelling as loaded. With no unit the column is null. On disagreement it stays null and
+  `study_effect_units_disagree` fires. The compiler never chooses a winner by order or frequency.
+  See [the warning catalogue](#warning-texts-a-consumer-keys-on) for the full query.
 - **`eur_only_evidence`** (RM328) — Kleene over the supporting rows' `ancestry`: false when any row
   states a code other than `EUR` (`EAS|EUR` included), whatever else is unstated; otherwise null when any
   row states none, or when the locus has no supporting row; otherwise true. A `Boolean` column, null
@@ -2319,6 +2329,8 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
   named). `rsid_currency_disagrees` (carried) means live dbSNP places an id the lane lists unsupported;
   the live answer is written. With only the history lane, an offline run records the withdrawal.
   Enrichment, lookup, validate and compile share the placed-withdrawal finding `rsid_retracted_but_placed`.
+- **Deletion spelling** (enricher) — `symbolic_deletion_spellable` says “the reference spells”
+  and gives the anchored bases for a precise `<DEL:n>` (RM601). It leaves the symbolic allele in place.
 - **HLA release witness** (enricher) — `hla_allele_deleted` quotes the deletion description.
   `hla_allele_not_assigned` names the release in which the authored name has no assignment.
 - **spec directory / `module_spec.yaml`** — `table_file_misplaced`, `table_file_near_miss`,
@@ -2343,6 +2355,7 @@ actionable, which is `vocab.ACTIONABLE_WARNING_CODES`, derived by subtraction:
 - **PGx tables** — `star_allele_undefined`, `diplotype_definitions_identical`,
   `diplotype_phase_ambiguous`, `haplotype_site_without_ref`
 - **studies and literature** — `variant_without_study`, `study_variant_orphan`, `duplicate_study_citation`,
+  `study_effect_units_disagree`,
   `p_value_encodings_disagree`, `study_effect_allele_not_at_locus`, `phenotype_class_unrecognized`,
   `population_without_ancestry`,
   `study_effect_direction_disagrees_with_size`, `paired_field_half_stated`, `citation_not_in_pubmed`,
@@ -2487,6 +2500,50 @@ A proxy names a different subject. Both modes report the same finding, once in t
 finding fires, it also counts module-level citations and any variants whose identifiers could not be
 compared. Missing or empty studies and incomplete reads of the variants, studies or resolution table
 leave the diagnosis to the existing errors.
+
+**Disagreeing study units (RM605, 0.13).** `study_effect_units_disagree` says “site(s) have conflicting
+study effect units”. In either mode `validate` and `compile` each warn once, counting distinct
+`variant_key` values with a disagreement on a weights row. Up to three sites appear in encounter
+order with up to three distinct units quoted per site, each in its first spelling. Check the
+spellings in `studies.csv` or accept the null
+`effect_unit` when the studies really use different units, such as `mU/l` and `MU/l`. An unstated
+unit has no vote. A study the join never reached cannot cause a disagreement. The deprecated
+`ensembl_cache` fallback runs after pre-flight, so it can bring in a conflicting study too late
+for this warning. Use an injected `resolution.csv` to include those placements in the check.
+
+To list every affected site, read the study units and the weights rows they could support. Grouping
+studies by rsID alone misses coordinate matches and includes studies without a weights row. This
+Polars query uses the 0.13 compiler's internal join helpers on the compiled columns. Pass the original
+spec directory and artifact directory as paths and use `resolve=False` for `--no-resolve`. The original
+spec supplies placements that may exist only under a study's rsID (RM578).
+
+```python
+import polars as pl
+from just_dna_compiler.compiler import load_overlay, load_spec
+from just_dna_compiler.compiler.parquets import _study_units
+from just_dna_compiler.compiler.resolution_step import read_resolution
+from just_dna_compiler.compiler.subjects import _StudyIndex
+from just_dna_format.keys import key_variant
+from just_dna_format.spec import StudyRow, VariantRow
+
+def disagreeing_sites(spec, artifact, *, resolve=True):
+    build = load_spec(spec / "module_spec.yaml").genome_build
+    overlay, errors, _ = load_overlay(spec)
+    injected = read_resolution(spec, overlay, resolve=resolve, genome_build=build, strict=False)
+    if errors or injected.errors:
+        raise ValueError(errors + injected.errors)
+    handles = ["rsid", "chrom", "start", "ref"]
+    studies = pl.read_parquet(artifact / "studies.parquet", columns=[*handles, "effect_unit"])
+    rows = [StudyRow.model_construct(**row) for row in studies.iter_rows(named=True)]
+    index = _StudyIndex(rows, resolution=injected.table, genome_build=build)
+    weights = pl.read_parquet(artifact / "weights.parquet", columns=["variant_key", *handles])
+    conflicts = {}
+    for row in weights.unique(maintain_order=True).iter_rows(named=True):
+        units = _study_units(index.supporting(VariantRow.model_construct(**row)))
+        if len(units) > 1:
+            conflicts.setdefault(key_variant(row["variant_key"]), units)
+    return pl.DataFrame({"variant_key": list(conflicts), "units": list(conflicts.values())})
+```
 
 **Population without ancestry (RM557, 0.12).** `population_without_ancestry` says
 “studies.csv rows state population without ancestry”. In both modes, validation and compilation report

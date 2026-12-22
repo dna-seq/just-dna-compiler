@@ -129,9 +129,13 @@ the rules below forbid is a *tool* writing a cell that a *check* will later comp
 lookup silently applying a value — which is a different thing from an author, of whatever kind,
 deciding it.
 
-The cells no tool fills: `genotype` (sources publish alleles, not genotypes), `state` where the
-record is uncertain, `weight`/`direction`/`effect_size`, `trait_efo_id`, `conclusion`, and the two
-provenance locators.
+The author decides `genotype` where zygosity is open, `state` where the record is uncertain,
+`weight`/`effect_size`, `trait_efo_id`, the interpretation in `conclusion`, and the two provenance
+locators. The author also decides `direction` unless the drafter can transcribe it. CIViC states an
+evidence direction. ClinVar, MITOMAP and PubMind state a direction through the definite calls that
+fold to `state=risk` or `neutral`. Since 0.13 those three drafters write that direction beside
+`state`, with `stat_significance=unknown`. A `state` placeholder leaves both axes blank.
+The compiler passes through the authored cells and never fills a blank `direction` from `state`.
 
 **Where a machine-held effect size goes instead (0.6, RM90).** This rule is the one a consumer asked to
 have relaxed — fill `weight` from a GWAS effect where the authored cell is null — and the answer is a

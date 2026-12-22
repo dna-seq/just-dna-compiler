@@ -9,9 +9,11 @@ author nothing.
 
 import csv
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+from just_dna_compiler.compiler import load_csv_rows
 from just_dna_enricher.caches import CACHE_LANES
 from just_dna_enricher.cli import app
 from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG, normalize_clin_sig
@@ -21,8 +23,10 @@ from just_dna_enricher.mitomap_draft import (
     _event_join_sentence,
     draft_panel_from_mitomap_miss,
 )
-from just_dna_enricher.mitomap_miss_build import CITATIONS_PARQUET
+from just_dna_enricher.mitomap_miss_build import CITATIONS_PARQUET, build_miss_snapshot
+from just_dna_format import derive
 from just_dna_format.snapshot import SnapshotRelease
+from just_dna_format.spec import VariantRow
 from just_dna_format.vocab import TEMPLATE_PLACEHOLDER
 from typer.testing import CliRunner
 
@@ -133,6 +137,7 @@ def test_state_is_folded_where_the_shared_map_has_an_answer_and_stubbed_where_it
         expected = STATE_BY_CLIN_SIG.get(row["clin_sig"])
         if expected is None:
             assert row["state"] == TEMPLATE_PLACEHOLDER
+            assert not row.get("direction") and not row.get("stat_significance")
             unfolded += 1
         else:
             assert row["state"] == expected
@@ -354,3 +359,32 @@ def test_cache_status_names_the_lane_by_both_parents(tmp_path: Path, payload: di
     (tmp_path / "release.json").write_text(json.dumps(payload), encoding="utf-8")
     lane = next(lane for lane in CACHE_LANES if lane.name == "mitomap_miss")
     assert lane.release_label(tmp_path) == label
+
+
+def test_folded_mitomap_rows_are_already_upgraded(
+    spec_dir: Path, mitomap_snapshot: Path, build_clinvar_mt: Callable[[str], Path], clinvar_mt_vcf: str
+) -> None:
+    # Both [P] records are normally photocopies. Omit those ClinVar records to exercise the whole fold.
+    vcf = "".join(
+        line for line in clinvar_mt_vcf.splitlines(keepends=True) if "CLNSIG=Pathogenic" not in line
+    )
+    miss = build_miss_snapshot(mitomap_snapshot, build_clinvar_mt(vcf), spec_dir.parent / "miss")
+    draft_panel_from_mitomap_miss(spec_dir, snapshot=miss.out_dir)
+    path = spec_dir / "variants.csv"
+    cells = [r for r in _rows(path) if r["state"] != TEMPLATE_PLACEHOLDER]
+    assert {r["clin_sig"] for r in cells} == STATE_BY_CLIN_SIG.keys()
+    for row in cells:
+        row["genotype"] = row["alts"]
+        row["conclusion"] = row["clin_sig"]
+    with path.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(cells[0]))
+        writer.writeheader()
+        writer.writerows(cells)
+    rows, errors, _ = load_csv_rows(path, VariantRow, path.name)
+    assert not errors
+    for variant in rows:
+        assert variant.state == STATE_BY_CLIN_SIG[variant.clin_sig]
+        assert variant.direction == derive.direction_from_state(variant.state)
+        assert variant.stat_significance == "unknown"
+        assert variant.needs_upgrade is False
+        assert variant.upgraded() == variant

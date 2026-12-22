@@ -6,7 +6,7 @@ from typing import Any
 import polars as pl
 from just_dna_format.base import ConclusionRegisters
 from just_dna_format.frequency import FrequencyRow
-from just_dna_format.keys import key_variant
+from just_dna_format.keys import KeyText, key_effect_unit, key_variant
 from just_dna_format.resolution import ResolutionRow
 from just_dna_format.spec import ModuleSpecConfig, StudyRow, VariantRow
 from just_dna_format.vocab import OUTCOME_STRIP_CELLS
@@ -23,6 +23,17 @@ from just_dna_compiler.compiler.vrs_columns import VrsIds, resolution_key
 # ── Parquet builders ───────────────────────────────────────────────────────────
 
 
+def _study_units(studies: list[StudyRow]) -> tuple[str, ...]:
+    """One spelling per distinct unit, the first stated in the study index's authored order."""
+    first: dict[KeyText, str] = {}
+    for study in studies:
+        if study.effect_unit is not None:
+            key = key_effect_unit(study.effect_unit)
+            if key:
+                first.setdefault(key, study.effect_unit)
+    return tuple(first.values())
+
+
 def _locus_study_facts(studies: list[StudyRow]) -> dict[str, Any]:
     """The locus-level columns `weights.parquet` derives from a variant's study rows (0.8).
 
@@ -32,7 +43,8 @@ def _locus_study_facts(studies: list[StudyRow]) -> dict[str, Any]:
     * `effect_unit` (RM332): the unit of the variant's effect, when every supporting study row that
       states a unit states the same one. `VariantRow` names no study, so "the matching study row" is
       undefined; unanimity is the rule that never guesses (PT2 §3 item 17). Null when none states one,
-      and null when two disagree — never the first, never the most common.
+      and null when two disagree — never the first, never the most common. Only spelling follows the
+      first stating row, once the units agree with whitespace collapsed and case kept (RM605).
     * `eur_only_evidence` (RM328): Kleene over the supporting rows' `ancestry`. False when any row states
       a code other than `EUR` (a decisive counter-example, whatever else is unstated); otherwise null
       when any row states none, or when the locus has no supporting row at all (no evidence is not
@@ -41,7 +53,7 @@ def _locus_study_facts(studies: list[StudyRow]) -> dict[str, Any]:
       maps to that cell in `vocab.OUTCOME_STRIP_CELLS`, and null otherwise. Never false: a locus with no
       study of an outcome is untested, not "no effect".
     """
-    units = {s.effect_unit for s in studies if s.effect_unit is not None}
+    units = _study_units(studies)
     eur_only: bool | None
     if any(s.ancestry and set(s.ancestry) != {"EUR"} for s in studies):
         eur_only = False
@@ -51,7 +63,7 @@ def _locus_study_facts(studies: list[StudyRow]) -> dict[str, Any]:
         eur_only = True
     studied = {OUTCOME_STRIP_CELLS.get(s.phenotype_class or "") for s in studies}
     return {
-        "effect_unit": units.pop() if len(units) == 1 else None,
+        "effect_unit": units[0] if len(units) == 1 else None,
         "eur_only_evidence": eur_only,
         **{f"outcome_{cell}": (True if cell in studied else None) for cell in _OUTCOME_CELLS},
     }
