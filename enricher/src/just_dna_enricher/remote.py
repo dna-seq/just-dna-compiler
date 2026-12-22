@@ -69,6 +69,7 @@ from just_dna_enricher.key_compare import KEY_COMPARES, KeyCompare, lane_compare
 from just_dna_enricher.licensing import check_declared_use
 from just_dna_enricher.locations import SNAPSHOT_REPO_IDS, SnapshotManifest, env_value
 from just_dna_enricher.net import GONE, EndpointRetired
+from just_dna_enricher.parquet_reads import is_parquet_read_failure
 
 logger = logging.getLogger(__name__)
 
@@ -851,7 +852,9 @@ class RemoteSnapshots:
             result = cursor.execute(f"SELECT * FROM read_parquet(?) WHERE {' AND '.join(clauses)}", params)
             columns = [d[0] for d in result.description]
             return [dict(zip(columns, row, strict=True)) for row in result.fetchall()]
-        except (duckdb.IOException, duckdb.InvalidInputException) as exc:
+        except duckdb.Error as exc:
+            if not is_parquet_read_failure(exc):
+                raise
             raise _unavailable(lane, ROUTE_HF, _hub_cause(exc), getattr(exc, "status_code", None)) from exc
         finally:
             cursor.close()
@@ -867,7 +870,9 @@ class RemoteSnapshots:
             described = cursor.execute(
                 "DESCRIBE SELECT * FROM read_parquet(?)", [self._file_url(pin, path)]
             ).fetchall()
-        except (duckdb.IOException, duckdb.InvalidInputException) as exc:
+        except duckdb.Error as exc:
+            if not is_parquet_read_failure(exc):
+                raise
             raise _unavailable(lane, ROUTE_HF, _hub_cause(exc), getattr(exc, "status_code", None)) from exc
         finally:
             cursor.close()

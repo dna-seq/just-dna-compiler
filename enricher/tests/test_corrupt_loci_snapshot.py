@@ -253,10 +253,11 @@ def test_offline_clinvar_places_what_the_broken_core_did_not_answer(
     cv = tmp_path / "clinvar"
     cv.mkdir()
     with duckdb.connect() as con:
-        con.execute(
-            "COPY (SELECT chrom,start,ref,alt,id AS rsid FROM read_parquet(?)) TO ? (FORMAT PARQUET)",
-            [str(cv / "sites.parquet"), str(core / "data/*.parquet")],
-        )
+        # No `COPY ... TO ?`: duckdb 1.x binds its destination first, 2.0 in textual order (RM629).
+        con.sql(
+            "SELECT chrom,start,ref,alt,id AS rsid FROM read_parquet(?)",
+            params=[str(core / "data/*.parquet")],
+        ).write_parquet(str(cv / "sites.parquet"))
     damage(core)
     result = enrich(
         spec_for(tmp_path, snvs), offline=True, ensembl_cache=core, clinvar_cache=cv, verify_clinsig=False
@@ -329,11 +330,11 @@ def test_full_rederive_cannot_expand_an_old_header_at_the_cost_of_a_carried_reco
     cv = tmp_path / "clinvar"
     cv.mkdir()
     with duckdb.connect() as con:
-        con.execute(
-            "COPY (SELECT chrom, start + delta AS start, ref, alt, id AS rsid FROM read_parquet(?) "
-            "CROSS JOIN (VALUES (0), (100)) offsets(delta) WHERE id=?) TO ? (FORMAT PARQUET)",
-            [str(cv / "sites.parquet"), str(core / "data/*.parquet"), found],
-        )
+        con.sql(
+            "SELECT chrom, start + delta AS start, ref, alt, id AS rsid FROM read_parquet(?) "
+            "CROSS JOIN (VALUES (0), (100)) offsets(delta) WHERE id=?",
+            params=[str(core / "data/*.parquet"), found],
+        ).write_parquet(str(cv / "sites.parquet"))
     spec = spec_for(tmp_path, {key: snvs[key] for key in (found, kept)})
     locus = snvs[kept]
     original = (

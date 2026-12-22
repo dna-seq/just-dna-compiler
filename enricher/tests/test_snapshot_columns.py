@@ -240,4 +240,5 @@ def test_every_snapshot_projection_binds_to_the_declared_columns(
             for query in sorted(queries):
                 if table in query or "{table}" in query:
                     sql = query.format(table=table, id_col=identifier)
-                    con.execute(f"DESCRIBE {sql}")
+                    # Fetched: duckdb 2.0's streaming results refuse a connection with one still open (RM629).
+                    con.execute(f"DESCRIBE {sql}").fetchall()
