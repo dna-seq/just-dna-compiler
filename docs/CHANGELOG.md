@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM604: reverse keeps a placement filed only under a study's lead rsID (a minor, for 0.13)
+
+When a study named a variant by rsID and the variant was authored by coordinate, reverse could
+lose the `resolution.csv` row that joined them. The study now carries that placement in
+`studies.parquet.variant_loci` when no variant table carries the key. Recompiling restores the
+same study evidence on weights. The new column changes `artifact.digest` on every module with
+studies, even when all its values are null.
+
 ## 2026-12-22 — RM606's minor half: `GwasResult.unanswered` names the rsIDs whose pages timed out (a minor, for 0.13)
 
 0.12.1 kept the GWAS pass alive through a slow Catalog page and named the rsIDs it could not answer in a warning and

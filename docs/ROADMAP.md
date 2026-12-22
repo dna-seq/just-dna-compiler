@@ -3529,6 +3529,14 @@ and read by reverse's carrier list. A new optional parquet column: a minor. If t
 **Tests.** The `study_only` case passes with its `xfail` removed; a third lap is byte-identical to the second; a module
 whose studies all name variants a variant table carries is measured before and after for what the column does to its bytes.
 
+**Built (2026-12-22, on the `0.13` branch).** The compiler writes `studies.parquet.variant_loci`
+beside `proxy_loci` for a study's own key when no variant table carries it. Reverse restores those
+placements before the proxies. The former expected failure passes and the third lap reproduces the
+second. Even an all-null column changes the parquet bytes, measured in INTEGRATION_0_13. No footer
+metadata or manifest field was added. The enricher's subject collection is unchanged.
+
+**Residuals** none
+
 ## RM605 — a site whose study rows state two `effect_unit`s gets a null unit in `weights.parquet`, and nothing in the build says so
 
 **Severity** medium · **Status** open — **a minor, 0.13, decided: one new code, units compared with whitespace collapsed and case kept** (S223, just-dna-curation, 2026-12-20; a new member of `VALID_WARNING_CODES`; sized by the pm the same day) · **Owner** compiler (`parquets._locus_study_facts`; the code in format's `vocab`) · *related* RM332 (the unanimity rule this reports on), RM578 (the other way a unit goes null), RM604, `@warning-code-names-the-finding`, `@parity-by-check`, `@lap-stable-means-a-property-of-the-module`

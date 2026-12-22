@@ -46,6 +46,17 @@ Each item of the row, as it merged into the `0.13` branch.
   already warned with these rsIDs and counted them in the CLI; 0.13 puts them on the result, as
   `FrequencyResult.unanswered` does for frequencies. It also appears in `dataclasses.asdict(result)`, so a consumer that
   serialises the result whole gains one key.
+- **RM604 adds `studies.parquet.variant_loci`.** This optional list has the same struct as
+  `proxy_loci`. It lets reverse restore a study lead's placements from the artifact when no variant
+  table carries the key. Readers projecting the old columns can keep doing so. Reverse accepts
+  older parquets, but recovering a placement the old compiler dropped requires recompiling from
+  the spec with its original `resolution.csv`.
+
+  The compiler writes the column on every `studies.parquet`, so **`artifact.digest` moves on every
+  module carrying studies**, even when the column is all null. In `reference_examples/apoe_klvs_meta`
+  every study key already appears in weights or haplotypes. Compiling that module before and after
+  RM604 with Polars 2.2.0 grew `studies.parquet` from 17,184 to 23,447 bytes. The existing cells
+  compared equal, all other parquets were byte-identical, and `content_signature` stayed the same.
 
 ### Planned surfaces a consumer calls
 
@@ -64,4 +75,3 @@ section when its item merges.
 - **RM612's minor half** (S226): a public `verify_lanes`, which the command itself calls.
 - **RM545 part 1**: CURIE and DOI cells are hashed in their key form. This is a declared correction, and some
   reference signatures move.
-- **RM604**: a carrier column on `studies.parquet`, which moves `artifact.digest` on every module that carries studies.

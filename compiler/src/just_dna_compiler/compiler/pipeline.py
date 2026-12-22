@@ -15,7 +15,7 @@ from just_dna_format.gene_metrics import GeneMetricsRow
 from just_dna_format.gene_validity import GeneValidityRow
 from just_dna_format.gwas import GwasEffectRow
 from just_dna_format.integrity import resolution_signature as _resolution_signature
-from just_dna_format.keys import key_text
+from just_dna_format.keys import key_text, key_variant
 from just_dna_format.layout import SOURCES_CSV, VERIFICATION_JSON, SidecarCollision, sidecar_write_path
 from just_dna_format.ld_pairs import LdPairRow
 from just_dna_format.literature import LiteratureRow
@@ -136,7 +136,7 @@ from just_dna_compiler.compiler.resolution_step import (
     resolve_variants,
     unplaced_refusal,
 )
-from just_dna_compiler.compiler.subjects import RESOLUTION_SUBJECT_KEYS, module_subjects
+from just_dna_compiler.compiler.subjects import MODULE_LOCUS_TABLES, RESOLUTION_SUBJECT_KEYS, module_subjects
 from just_dna_compiler.compiler.table_checks import _cross_validate_phase_ambiguity
 from just_dna_compiler.compiler.tables import (
     _FACT_TABLES,
@@ -865,12 +865,21 @@ def compile_module(
         else None
     )
     annotations_df = _build_annotations(variants, module_name) if variants else None
+    # Reverse files weights under the authored key, even after expansion, and positional rows
+    # under their stored key. A filled rsID in subjects.identities need not carry that key's loci.
+    variant_keys: set[str] = set()
+    if studies and placements:
+        locus_tables = {"variants.csv": authored_variants, **kind_rows}
+        variant_keys = {
+            key_variant(key)
+            for name in MODULE_LOCUS_TABLES
+            for row in locus_tables.get(name, ())
+            if names_locus(row) and (key := row.variant_key) is not None
+        }
     studies_df = (
-        # Gated like every resolution read: under `--no-resolve` the table was not read, so no proxy's
-        # loci may reach the artifact either (RM331).
-        _build_studies(
-            studies, module_name, resolution_table if resolve_with_ensembl else None, config.genome_build
-        )
+        # Gated like every resolution read: under `--no-resolve` the table was not read, so neither
+        # a proxy's loci (RM331) nor the study lead's (RM604) may reach the artifact.
+        _build_studies(studies, module_name, placements, config.genome_build, variant_keys=variant_keys)
         if studies
         else None
     )
