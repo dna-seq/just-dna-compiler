@@ -48,7 +48,7 @@ from just_dna_enricher.concordance import (
     read_recorded_calls,
     shifted_authority_calls,
 )
-from just_dna_enricher.drafting import DRAFT_PROJECTIONS, drafted_unchanged
+from just_dna_enricher.drafting import DRAFT_PROJECTIONS, draft_check
 from just_dna_enricher.licensing import overlay_answered_subjects
 from just_dna_enricher.pubmind import (
     PUBMIND_CONFIDENCE_UNIT,
@@ -169,6 +169,8 @@ def is_tautological_leg(
     authority: str,
     dataset: str | None,
     spec_dir: Path | None,
+    *,
+    row_scope: Sequence[bool] | None = None,
 ) -> bool:
     """Would consulting this authority compare its own values against themselves? (RM134 § B)
 
@@ -176,7 +178,9 @@ def is_tautological_leg(
     the module's licence row must name *this* release of *this* source — so the values really were
     copied out of what is about to be read — **and** the drafter's digest over the checked column
     must still match, so no cell has moved since. Either half missing runs the leg, which is the
-    conservative direction: an unknown is never a permission to skip.
+    conservative direction: an unknown is never a permission to skip. Where a local record
+    exists, each claim in `row_scope` must match its own recorded occurrence. The whole-table
+    digest only decides the fallback.
 
     Per **leg**, never per module, and that is the whole reason it is a predicate rather than the
     module-level `tautology_reason` generalized in place. A module drafted from ClinVar still gets a
@@ -188,21 +192,11 @@ def is_tautological_leg(
     recorded digest, no `spec_dir` — both mean *nothing was established*, and nothing established is
     exactly the state in which a check runs. There is no third answer for a caller to act on.
     """
-    if not dataset:
-        return False
-    recorded = [
-        (row.dataset or "").strip()
-        for row in sources
-        if row.source == authority and row.layer == "annotation" and (row.dataset or "").strip()
-    ]
-    if not recorded or any(value != dataset for value in recorded):
-        return False
     if spec_dir is None:
         return False
-    # `drafted_unchanged` is tri-state and only `True` counts. `None` — a module drafted before the
-    # digest existed — has established nothing about its cells, so it is checked in full rather than
-    # trusted.
-    return drafted_unchanged(spec_dir, authority, list(sources)) is True
+    # The whole-table digest remains the fallback. Only True counts there too:
+    # a module drafted before the digest existed has established nothing about its cells.
+    return draft_check(spec_dir, authority, sources, dataset, row_scope=row_scope).tautology
 
 
 def leg_tautology_note(
@@ -210,6 +204,8 @@ def leg_tautology_note(
     authority: str,
     dataset: str | None,
     spec_dir: Path | None,
+    *,
+    row_scope: Sequence[bool] | None = None,
 ) -> str | None:
     """Why this authority's leg cannot fail on this module, or `None` when it genuinely can.
 
@@ -219,7 +215,7 @@ def leg_tautology_note(
     learning about it — and a source that drafts nothing at all can never reach this branch, because
     it records no digest for the predicate above to match.
     """
-    if not is_tautological_leg(sources, authority, dataset, spec_dir):
+    if not is_tautological_leg(sources, authority, dataset, spec_dir, row_scope=row_scope):
         return None
     projection = DRAFT_PROJECTIONS.get(authority)
     column = projection.checked[0] if projection else "the checked column"
@@ -233,7 +229,11 @@ def leg_tautology_note(
 
 
 def tautology_reason(
-    sources: Sequence[SourceRow], reference: Path | None, spec_dir: Path | None = None
+    sources: Sequence[SourceRow],
+    reference: Path | None,
+    spec_dir: Path | None = None,
+    *,
+    row_scope: Sequence[bool] | None = None,
 ) -> str | None:
     """Why this check cannot fail on this module, or `None` when it genuinely can (S4, re-keyed by RM4).
 
@@ -282,8 +282,12 @@ def tautology_reason(
     sentence stays here, verbatim, because a warning's text is an API and this one has shipped.
     """
     label = clinvar_dataset_label(reference)
-    if not is_tautological_leg(sources, CLINVAR_AUTHORITY, label, spec_dir):
+    if not is_tautological_leg(sources, CLINVAR_AUTHORITY, label, spec_dir, row_scope=row_scope):
         return None
+    return _clinvar_tautology_note(label)
+
+
+def _clinvar_tautology_note(label: str | None) -> str:
     return (
         f"this module's licence row records that its ClinVar annotations were drafted from {label}, "
         f"the very snapshot this check reads, and every authored clin_sig still hashes to what the "
@@ -369,12 +373,23 @@ def comparison_plan(
     return plan, wanted, sum(reason == _MISS_NO_ALT for _, reason in misses)
 
 
+@dataclass
+class _ClinSigPartition:
+    """Independent counts for verification alongside the complete concordance comparison."""
+
+    copy_ids: set[int]
+    compared: int = 0
+    conflicts: list[ClinSigConflict] = field(default_factory=list)
+    misses: list[tuple[str, str]] = field(default_factory=list)
+
+
 def _plan(
     variants: list[VariantRow],
     resolution_rows: list[ResolutionRow],
     *,
     authored: Callable[[VariantRow], str | None],
     spelling: _Spelling | None,
+    partition: _ClinSigPartition | None = None,
 ) -> tuple[list[PlannedComparison], list[tuple[str, int, str, str]], list[tuple[str, str]]]:
     """`comparison_plan` with the spelling map and the misses as `(variant_key, reason)` (RM518).
 
@@ -390,30 +405,37 @@ def _plan(
     seen: set[tuple[str, int, str, str]] = set()
     plan: list[PlannedComparison] = []
     misses: list[tuple[str, str]] = []
+
+    def miss(variant: VariantRow, reason: str) -> None:
+        entry = (variant.variant_key or "", reason)
+        misses.append(entry)
+        if partition is not None and id(variant) not in partition.copy_ids:
+            partition.misses.append(entry)
+
     for variant in variants:
         cell = authored(variant)
         if not cell:
             continue
         key = variant.variant_key or ""
         if key not in resolved:
-            misses.append((key, _MISS_UNRESOLVED))
+            miss(variant, _MISS_UNRESOLVED)
             continue
         for row in resolved[key]:
             if row.chrom is None or row.start is None or not row.ref:
-                misses.append((key, _MISS_UNRESOLVED))
+                miss(variant, _MISS_UNRESOLVED)
                 continue
             alts = [a.strip() for a in (row.alts or "").split(",") if a.strip()]
             if not alts:
                 # Resolved, but nothing to ask: the row names no ALT at this locus. Counted, not
                 # dropped — an unasked question is not an answered one.
-                misses.append((key, _MISS_NO_ALT))
+                miss(variant, _MISS_NO_ALT)
                 continue
             chosen = _effect_allele(variant, row.ref, alts)
             targets = [(row.chrom, row.start, row.ref, alt) for alt in ([chosen] if chosen else alts)]
             if spelling is not None and row.left_aligned is False:
                 respelled = [spelling(*target) for target in targets]
                 if any(target is None for target in respelled):
-                    misses.append((key, _MISS_NOT_ASKED))
+                    miss(variant, _MISS_NOT_ASKED)
                     continue
                 targets = list(dict.fromkeys(t for t in respelled if t is not None))
             for target in targets:
@@ -538,6 +560,7 @@ def _compare_clin_sig(
     *,
     reference: Path | None,
     spelling: _Spelling | None,
+    partition: _ClinSigPartition | None = None,
 ) -> tuple[ClinSigComparison | None, list[tuple[str, str]]]:
     """`compare_clin_sig`, asking a right-shifted indel at `spelling`, and its misses (RM518).
 
@@ -549,7 +572,11 @@ def _compare_clin_sig(
         return None, []
 
     plan, wanted, misses = _plan(
-        variants, resolution_rows, authored=lambda variant: variant.effective_clin_sig, spelling=spelling
+        variants,
+        resolution_rows,
+        authored=lambda variant: variant.effective_clin_sig,
+        spelling=spelling,
+        partition=partition,
     )
     not_asked = [key for key, reason in misses if reason == _MISS_NOT_ASKED]
     if not_asked:
@@ -597,11 +624,16 @@ def _compare_clin_sig(
         subject = entry.subject
         authored_by_subject[subject] = authored
         pooled.setdefault(subject, []).extend(record for _t, record in candidates)
+        independent = partition if partition is not None and id(variant) not in partition.copy_ids else None
         if not candidates:
+            if independent is not None:
+                independent.misses.append((subject[0], _MISS_NONE_HELD))
             comparison.no_record += 1
             misses.append((subject[0], _MISS_NONE_HELD))
             continue
         comparison.compared += 1
+        if independent is not None:
+            independent.compared += 1
         if authored_camp in {"undecided", "orthogonal"}:
             continue
         # Agreement anywhere at the locus settles it — especially in the locus-wide fallback, where
@@ -634,6 +666,8 @@ def _compare_clin_sig(
             and CLIN_SIG_CAMP.get(record["clin_sig"], "undecided") in {"pathogenic", "benign"},
         )
         comparison.conflicts.append(conflict)
+        if independent is not None:
+            independent.conflicts.append(conflict)
         conflicted.setdefault(subject, conflict)
         if entry.locus_wide:
             logger.debug(
@@ -1103,6 +1137,7 @@ def clin_sig_concordance(
     sources: Sequence[SourceRow] | None = None,
     spec_dir: Path | None = None,
     checked_at: str | None = None,
+    row_scope: Sequence[bool] | None = None,
     clinvar_comparison: ClinSigComparison | None = None,
     clinvar_unusable: bool = False,
     read_window: _WindowReader | None = None,
@@ -1157,9 +1192,15 @@ def clin_sig_concordance(
     # ── the legs, walked from AUTHORITY_ORDER so the record cannot silently lose one ──────────────
     clinvar_dataset = clinvar_dataset_label(reference)
     pubmind_dataset = pubmind_dataset_label(pubmind_reference)
-    clinvar_taut = tautology_reason(recorded_sources, reference, spec_dir) if sources is not None else None
+    clinvar_taut = (
+        tautology_reason(recorded_sources, reference, spec_dir, row_scope=row_scope)
+        if sources is not None
+        else None
+    )
     pubmind_taut = (
-        leg_tautology_note(recorded_sources, PUBMIND_AUTHORITY, pubmind_dataset, spec_dir)
+        leg_tautology_note(
+            recorded_sources, PUBMIND_AUTHORITY, pubmind_dataset, spec_dir, row_scope=row_scope
+        )
         if sources is not None
         else None
     )

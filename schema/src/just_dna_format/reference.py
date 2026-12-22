@@ -27,6 +27,7 @@ from just_dna_format.binning import (
 )
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
 from just_dna_format.consequences import ConsequenceRow
+from just_dna_format.draft_rows import DraftRow
 from just_dna_format.expression import ExpressionEffectRow
 from just_dna_format.frequency import FrequencyRow
 from just_dna_format.gene_metrics import GeneMetricsRow
@@ -212,6 +213,7 @@ _ALL_MODELS: dict[str, type[BaseModel]] = {
     **_SCORING_MODELS,
     **_FACT_MODELS,
     **_AUTHORED_NON_KIND_MODELS,
+    "DraftRow": DraftRow,  # Local to drafting, outside the compiler’s fact tables.
 }
 
 

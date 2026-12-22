@@ -17,9 +17,10 @@ extends it) can share one definition without pulling heavy transitive dependenci
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic.json_schema import JsonDict
 
 from just_dna_format.base import since, vocabulary
 from just_dna_format.identity import (
@@ -1590,6 +1591,17 @@ class VerificationRecord(BaseModel):
             "agreement. `rsid_coordinate_agreement` counts the indel pairs whose position differs, "
             "which a re-anchoring can explain (RM31). Null for a check with no tolerance class; 0 "
             f"when it has one and it was empty. {UNTRUSTED_NOTE}"
+        ),
+    )
+
+    drafted_copies: int | None = Field(
+        json_schema_extra=cast(JsonDict, since("0.13.0")),
+        default=None,
+        ge=0,
+        description=(
+            "Claim rows excluded from independent comparisons as copies of this release. "
+            "For allele_function this counts CPIC rows only. Zero means no copies, null means "
+            f"no partition was reported, including a whole-leg skip. {UNTRUSTED_NOTE}"
         ),
     )
 

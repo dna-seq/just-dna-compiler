@@ -42,9 +42,13 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("acmg_build", "wrote ACMG SF v"),
     Text("alphagenome_avi_build", " knots"),
     Text("alphagenome_avi_build", "written: the Output Terms extraction was not found at"),
+    Carried("alphagenome_check", "No usable GRCh38 locus in resolution.csv", "test_alphagenome_unplaced.py"),
+    Carried("alphagenome_check", "No resolution.csv injected", "test_alphagenome_unplaced.py"),
+    Carried("alphagenome_check", "Genotype names no placed ALT", "test_alphagenome_unplaced.py"),
     Carried("alphagenome_check", "AVI snapshot could not be read", "test_unreadable_lane.py"),
     Forwarded("alphagenome_check", "note"),
     Forwarded("alphagenome_check", "%s"),
+    Text("alphagenome_check", "Unplaced rows", "test_alphagenome_unplaced.py"),
     Forwarded("alphagenome_check", "note"),
     Forwarded("alphagenome_check", "note"),
     Text("alphagenome_check", "atlas refinement failed for"),
@@ -127,6 +131,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
         "not the same as the source having nothing.",
     ),
     Text("civic_draft", "possible second spelling", "test_rm570_every_spelling.py"),
+    Text("civic_draft", "additional CIViC evidence item", "test_civic_folding.py"),
     Forwarded("civic_draft", "_withheld_warnings(result.withheld, contested_names, unread)"),
     Forwarded("civic_draft", "_refuted_warning(result.refuted_beside_claim, result.refutation_basis)"),
     Forwarded(
@@ -200,7 +205,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("clinpgx_draft", "the recorded ClinPGx terms are not pinned"),
     Forwarded(
         "clinpgx_draft",
-        "record_draft_provenance(provider=_PROVIDER, sources=[CLINPGX_TERMS.source], "
+        "record_draft_provenance(provider=_PROVIDER, before=before, sources=[CLINPGX_TERMS.source], "
         "spec_dir=spec_dir, dataset=release.dataset, covered=True, drafted=any((report.added for "
         "report in reports)), declared_use=declared_use, error=ClinPgxEnrichmentError, "
         "license_texts={CLINPGX_TERMS.source: license_text} if license_text else None)",
@@ -277,7 +282,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Text("clinvar_draft", "this snapshot does not say which ClinVar release it carries"),
     Forwarded(
         "clinvar_draft",
-        "record_draft_provenance(provider=_PROVIDER, sources=[CLINVAR_TERMS.source], "
+        "record_draft_provenance(provider=_PROVIDER, before=before, sources=[CLINVAR_TERMS.source], "
         "spec_dir=spec_dir, dataset=dataset, covered=True, drafted=bool(report.added), "
         "declared_use=declared_use, error=ClinVarDraftError, stale_warning=lambda superseded, ds: "
         "f\"this module already recorded rows drafted from {superseded}, and these came from {ds or 'a "
@@ -790,7 +795,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     Forwarded("pgx_draft", "drug_warnings"),
     Forwarded(
         "pgx_draft",
-        "record_draft_provenance(provider=_PROVIDER, sources=[CPIC_TERMS.source], spec_dir=spec_dir, "
+        "record_draft_provenance(provider=_PROVIDER, before=before, sources=[CPIC_TERMS.source], spec_dir=spec_dir, "
         "dataset=cpic_dataset, covered=True, drafted=any((report.added for report in reports)), "
         "declared_use=declared_use, error=CpicError)",
     ),
@@ -893,7 +898,7 @@ EMITTED_TEXTS: tuple[Text, ...] = (
     ),
     Forwarded(
         "pubmind_draft",
-        "record_draft_provenance(provider=_PROVIDER, sources=[PUBMIND_SOURCE], spec_dir=spec_dir, "
+        "record_draft_provenance(provider=_PROVIDER, before=before, sources=[PUBMIND_SOURCE], spec_dir=spec_dir, "
         "dataset=dataset, covered=True, drafted=bool(report.added), declared_use=declared_use, "
         'error=PubMindDraftError, stale_warning=lambda superseded, ds: f"this module already recorded '
         "rows drafted from {superseded}, and these came from {ds or 'a snapshot that does not state "
@@ -1113,7 +1118,7 @@ HISTORICALLY_UNPINNED: frozenset[TextKey] = frozenset(
         ("clinpgx_draft", "the recorded ClinPGx terms are not pinned", 1),
         (
             "clinpgx_draft",
-            "record_draft_provenance(provider=_PROVIDER, sources=[CLINPGX_TERMS.source], spec_dir=spec_dir, dataset=release.dataset, covered=True, drafted=any((report.added for report in reports)), declared_use=declared_use, error=ClinPgxEnrichmentError, license_texts={CLINPGX_TERMS.source: license_text} if license_text else None)",
+            "record_draft_provenance(provider=_PROVIDER, before=before, sources=[CLINPGX_TERMS.source], spec_dir=spec_dir, dataset=release.dataset, covered=True, drafted=any((report.added for report in reports)), declared_use=declared_use, error=ClinPgxEnrichmentError, license_texts={CLINPGX_TERMS.source: license_text} if license_text else None)",
             1,
         ),
         ("clinvar_build", "citation(s) filed under PubMed whose id is not a PMID", 1),
@@ -1146,7 +1151,7 @@ HISTORICALLY_UNPINNED: frozenset[TextKey] = frozenset(
         ("clinvar_draft", "this snapshot does not say which ClinVar release it carries", 1),
         (
             "clinvar_draft",
-            "record_draft_provenance(provider=_PROVIDER, sources=[CLINVAR_TERMS.source], spec_dir=spec_dir, dataset=dataset, covered=True, drafted=bool(report.added), declared_use=declared_use, error=ClinVarDraftError, stale_warning=lambda superseded, ds: f\"this module already recorded rows drafted from {superseded}, and these came from {ds or 'a snapshot that does not state its release'} — so the licence row's dataset has been cleared rather than re-labelled: it cannot name two releases, and naming one would be a claim about rows that did not come from it. The consequence is that the clin_sig cross-check now runs over the whole table again.\")",
+            "record_draft_provenance(provider=_PROVIDER, before=before, sources=[CLINVAR_TERMS.source], spec_dir=spec_dir, dataset=dataset, covered=True, drafted=bool(report.added), declared_use=declared_use, error=ClinVarDraftError, stale_warning=lambda superseded, ds: f\"this module already recorded rows drafted from {superseded}, and these came from {ds or 'a snapshot that does not state its release'} — so the licence row's dataset has been cleared rather than re-labelled: it cannot name two releases, and naming one would be a claim about rows that did not come from it. The consequence is that the clin_sig cross-check now runs over the whole table again.\")",
             1,
         ),
         ("clinvar_gkm", "ClinVar-GKM's release index could not be read", 1),
@@ -1431,7 +1436,7 @@ HISTORICALLY_UNPINNED: frozenset[TextKey] = frozenset(
         ("pgx_draft", "drug_warnings", 1),
         (
             "pgx_draft",
-            "record_draft_provenance(provider=_PROVIDER, sources=[CPIC_TERMS.source], spec_dir=spec_dir, dataset=cpic_dataset, covered=True, drafted=any((report.added for report in reports)), declared_use=declared_use, error=CpicError)",
+            "record_draft_provenance(provider=_PROVIDER, before=before, sources=[CPIC_TERMS.source], spec_dir=spec_dir, dataset=cpic_dataset, covered=True, drafted=any((report.added for report in reports)), declared_use=declared_use, error=CpicError)",
             1,
         ),
         ("pharmvar_build", "PharmVar snapshot", 1),
@@ -1486,7 +1491,7 @@ HISTORICALLY_UNPINNED: frozenset[TextKey] = frozenset(
         ),
         (
             "pubmind_draft",
-            "record_draft_provenance(provider=_PROVIDER, sources=[PUBMIND_SOURCE], spec_dir=spec_dir, dataset=dataset, covered=True, drafted=bool(report.added), declared_use=declared_use, error=PubMindDraftError, stale_warning=lambda superseded, ds: f\"this module already recorded rows drafted from {superseded}, and these came from {ds or 'a snapshot that does not state its release'} — so the licence row's dataset has been cleared rather than re-labelled: it cannot name two releases, and naming one would be a claim about rows that did not come from it.\")",
+            "record_draft_provenance(provider=_PROVIDER, before=before, sources=[PUBMIND_SOURCE], spec_dir=spec_dir, dataset=dataset, covered=True, drafted=bool(report.added), declared_use=declared_use, error=PubMindDraftError, stale_warning=lambda superseded, ds: f\"this module already recorded rows drafted from {superseded}, and these came from {ds or 'a snapshot that does not state its release'} — so the licence row's dataset has been cleared rather than re-labelled: it cannot name two releases, and naming one would be a claim about rows that did not come from it.\")",
             1,
         ),
         ("resolver", "msg", 1),

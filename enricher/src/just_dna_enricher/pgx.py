@@ -51,7 +51,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from just_dna_compiler.compiler import load_csv_rows
-from just_dna_format.keys import RowKey, cell_key, key_of, merge_key
+from just_dna_format.keys import RowKey, merge_key
 from just_dna_format.manifest import VerificationRecord
 from just_dna_format.pgx import AlleleFunctionRow, HaplotypeRow
 from just_dna_format.sources import SourceRow
@@ -59,7 +59,7 @@ from just_dna_format.spelling import gene_key
 
 from just_dna_enricher.cpic import CpicClient, CpicError, CpicSnapshotClient, map_function_status
 from just_dna_enricher.cpic_notation import draft_name
-from just_dna_enricher.drafting import DRAFT_PROJECTIONS, drafted_copies_note, drafted_unchanged
+from just_dna_enricher.drafting import DRAFT_PROJECTIONS, draft_check
 from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
     CPIC_TERMS,
@@ -101,10 +101,8 @@ _SKIP_PRECEDENCE: tuple[str, ...] = (
 )
 
 
-def _tautology_note(
-    spec_dir: Path, source: str, dataset: str | None, existing: dict[RowKey, SourceRow]
-) -> str | None:
-    """Why this leg cannot fail on this module, or `None` when it genuinely can.
+def _tautology_note(source: str, dataset: str | None) -> str:
+    """Why a leg already established as a tautology cannot fail on this module.
 
     The same conjunction `clinical.tautology_reason` applies, in the same order and for the same
     reasons: the licence row must name **this** release (so the values really were copied out of what
@@ -112,15 +110,6 @@ def _tautology_note(
     since). Either half missing runs the leg, which is the conservative direction — and a live route,
     which states no release, therefore never skips.
     """
-    recorded = existing.get(
-        key_of(cell_key(SourceRow, "source", source), cell_key(SourceRow, "layer", "annotation"))
-    )
-    if recorded is None or not dataset:
-        return None
-    if (recorded.dataset or "").strip() != dataset:
-        return None
-    if not drafted_unchanged(spec_dir, source, [recorded]):
-        return None
     projection = DRAFT_PROJECTIONS.get(source)
     column = projection.checked[0] if projection else "the checked column"
     return (
@@ -404,6 +393,8 @@ def enrich_pgx(
     #: An answered leg over rows drafted from its own release and edited since (RM560): its count
     #: includes copies, and the record says so.
     copies: dict[str, str] = {}
+    drafted_copies: int | None = None
+    copied_keys: set[tuple[str, str]] = set()
 
     # Existing rows are authoritative and are never clobbered, matching `enrich()`. The path comes from
     # the shared resolver like every other pass's (RM51): this is the one whose *primary* output is
@@ -424,6 +415,7 @@ def enrich_pgx(
         `resolve` returns `(client, owned, route)` or `None` when neither a snapshot nor a live route
         is available — which is a *skip with a reason*, not a failure.
         """
+        nonlocal drafted_copies
         if not enabled:
             legs[terms.source] = ("not_requested", f"{terms.source}: the caller switched this leg off.")
             return
@@ -478,8 +470,11 @@ def enrich_pgx(
         # (RM580), possibly of a later release than the draft's, so it is a currency check that can
         # fail, never an independent panel. The record aggregates both. A whole-record skip would have thrown away a real
         # comparison to suppress a hollow one, which is why the module-level shape did not fit.
-        tautological = _tautology_note(spec_dir, terms.source, dataset, existing)
-        if tautological is not None:
+        draft = draft_check(
+            spec_dir, terms.source, list(existing.values()), dataset, error=PgxEnrichmentError
+        )
+        if draft.tautology:
+            tautological = _tautology_note(terms.source, dataset)
             if owned:
                 client.close()
             result.routes[terms.source] = route
@@ -507,14 +502,24 @@ def enrich_pgx(
                 client.close()
         result.routes[terms.source] = route
         result.warnings.extend(notes)
-        conflicts, checked = _compare(authored, reported, terms.source)
+        leg_rows = authored
+        if draft.known:
+            # Only CPIC drafts this table. Keep PharmVar's comparison even for the same key.
+            leg_rows = []
+            drafted_copies = 0
+            for row, copied in zip(authored, draft.copies, strict=True):
+                if copied is True and row.function_status is not None:
+                    drafted_copies += 1
+                    copied_keys.add((gene_key(row.gene), row.allele))
+                else:
+                    leg_rows.append(row)
+        conflicts, checked = _compare(leg_rows, reported, terms.source)
         result.conflicts.extend(conflicts)
         compared.update(checked)
         legs[terms.source] = (_ANSWERED, route)
         releases[terms.source] = dataset
-        copied = drafted_copies_note(spec_dir, terms.source, list(existing.values()), dataset)
-        if copied is not None:
-            copies[terms.source] = copied
+        if draft.legacy_note is not None:
+            copies[terms.source] = draft.legacy_note
         emitted.append(terms.row("annotation", declared_use=use, dataset=dataset))
 
     def _injected(client) -> tuple[object, bool, str] | None:
@@ -625,7 +630,14 @@ def enrich_pgx(
         result,
         spec_dir,
         write=write,
-        record=_function_check_record(result, claims=claims, legs=legs, releases=releases, copies=copies),
+        record=_function_check_record(
+            result,
+            claims=claims - (copied_keys - compared),
+            legs=legs,
+            releases=releases,
+            copies=copies,
+            drafted_copies=drafted_copies,
+        ),
     )
 
 
@@ -636,6 +648,7 @@ def _function_check_record(
     legs: dict[str, tuple[str, str]],
     releases: dict[str, str | None],
     copies: dict[str, str] | None = None,
+    drafted_copies: int | None = None,
 ) -> VerificationRecord:
     """The `allele_function` record for this run: what was compared, or why nothing was.
 
@@ -734,6 +747,7 @@ def _function_check_record(
         "allele_function",
         # One allele, not one conflict per authority — see the docstring.
         subjects=result.compared,
+        drafted_copies=drafted_copies,
         findings=len({(gene_key(c.gene), c.allele) for c in result.conflicts}),
         source=answered[0] if len(answered) == 1 else None,
         release=releases.get(answered[0]) if len(answered) == 1 else None,

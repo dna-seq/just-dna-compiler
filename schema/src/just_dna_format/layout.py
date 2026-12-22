@@ -57,6 +57,9 @@ LICENSING_CSV: str = "licensing.csv"
 #: any name it does not know, which is the correct answer here rather than an omission.
 VERIFICATION_JSON: str = "verification.json"
 
+#: Local draft provenance only. The compiler and publisher never consume this sidecar.
+DRAFT_ROWS_CSV: str = "draft_rows.csv"
+
 #: Accepted spellings per sidecar, **deprecated first and preferred last**. A sidecar absent from this
 #: map has exactly one spelling, which is its own name.
 SIDECAR_SPELLINGS: dict[str, tuple[str, ...]] = {
