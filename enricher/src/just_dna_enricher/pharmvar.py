@@ -53,7 +53,7 @@ from just_dna_enricher.net import (
     raise_if_retired,
     retry_if_transient,
 )
-from just_dna_enricher.parquet_reads import _optional_position, _required_text, _text_cell
+from just_dna_enricher.parquet_reads import _optional_integer, _required_text, _text_cell
 
 logger = logging.getLogger(__name__)
 
@@ -458,7 +458,7 @@ class PharmVarSnapshotClient:
                 PharmVarVariant(
                     rsid=_text_cell(v["rsid"]),
                     chrom=_text_cell(v["chrom"]),
-                    start=_optional_position(v["start"]),
+                    start=_optional_integer(v["start"]),
                     ref=_text_cell(v["ref"]),
                     alt=_text_cell(v["alt"]),
                 )

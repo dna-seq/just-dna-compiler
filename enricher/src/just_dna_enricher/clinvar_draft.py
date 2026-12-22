@@ -1256,19 +1256,18 @@ def draft_gene_panel(
     # The non-diploid notice stays scoped to what this run WROTE, deliberately: it reports a reading
     # the provider committed to on rows it just filled, not work anybody has left to do. One line, not
     # one per row — at panel scale this is hundreds of loci and the reading is identical for all.
-    written_records = [
-        record_by_signature[key]
+    written_contigs = [
+        chrom
         for o in report.added
         if o.key is not None
         and (key := tuple(_required_text(part) for part in o.key)) in record_by_signature
         and "genotype" not in stubbed_by_signature.get(key, ())
+        and (chrom := normalize_chrom(str(record_by_signature[key].get("chrom") or ""))) is not None
     ]
-    if written_records:
-        contigs = ", ".join(
-            sorted({_required_text(normalize_chrom(str(r.get("chrom") or ""))) for r in written_records})
-        )
+    if written_contigs:
+        contigs = ", ".join(sorted(set(written_contigs)))
         warnings.append(
-            f"{len(written_records)} row(s) on non-diploid contigs ({contigs}) were written with "
+            f"{len(written_contigs)} row(s) on non-diploid contigs ({contigs}) were written with "
             f"a single-allele genotype: exactly one is expressible there, so no zygosity decision "
             f"was pre-empted. They read as homoplasmic/hemizygous — a heteroplasmic level is a "
             f"different question and belongs in heteroplasmy.csv."

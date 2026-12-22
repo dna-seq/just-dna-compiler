@@ -76,7 +76,7 @@ from just_dna_enricher.parquet_reads import (
     is_parquet_read_failure,
     reading_snapshot,
 )
-from just_dna_enricher.sequences import ResolvedLocus, per_alt_loci, trim_allele
+from just_dna_enricher.sequences import ResolvedLocus, _trimmed_loci, per_alt_loci, trim_allele
 from just_dna_enricher.verification import examples
 
 logger = logging.getLogger(__name__)
@@ -236,7 +236,9 @@ def resolve_variants(
 
     need_pos = [v for v in variants if v.rsid is not None and v.chrom is None]
     need_rsid = [v for v in variants if v.rsid is None and v.chrom is not None]
-    verify = [v for v in variants if v.rsid is not None and v.chrom is not None and v.start is not None]
+    verify = [
+        (v.rsid, v) for v in variants if v.rsid is not None and v.chrom is not None and v.start is not None
+    ]
     if not need_pos and not need_rsid and not verify:
         return variants, []
 
@@ -562,11 +564,10 @@ def variants_in_region(
                     placed = _placeable_alleles(ref, _snapshot_alleles(alt))
                     if placed is None:
                         continue
-                    for locus in per_alt_loci((contig, pos, placed[0], a) for a in placed[1]):
-                        trimmed, reference_base, alternates = locus["start"], locus["ref"], locus["alts"]
-                        # Freshly trimmed loci have all three cells, unlike a resumed resolution.
-                        if trimmed is None or reference_base is None or alternates is None:
-                            raise TypeError("A trimmed region locus requires a start and both alleles")
+                    # Freshly trimmed loci have all three cells, unlike a resumed resolution.
+                    for _, trimmed, reference_base, alternates in _trimmed_loci(
+                        (contig, pos, placed[0], a) for a in placed[1]
+                    ):
                         if not start <= trimmed <= end:
                             continue
                         for allele in alternates.split(","):
@@ -946,28 +947,25 @@ def _lookup_rsid_candidates(
         matched: dict[str, list[tuple[str, int, str, str]]] = {}
         # RM452: a probe with no start is no position, as one with no chrom is (`concrete` above).
         here = (chrom_compare.key(chrom), int(start)) if chrom is not None and start is not None else None
-        for rref, ralt, rid in by_pos.get(here, []) if here is not None else []:
-            if start is None or chrom is None:
-                raise ValueError("Matched a probe without a position")
-            placed = _placeable_alleles(rref, _snapshot_alleles(ralt))
-            if placed is None:
-                continue  # RM271: a row with no nucleotide allele names no variant to back-fill from
-            # Membership, not equality: a multi-allelic snapshot row names several alleles in one
-            # pipe-joined cell, and `!=` against the whole cell never matched any of them. Each allele
-            # is matched as the row spells it and as `trim_allele` spells it alone (RM381): the split
-            # repo pads every ALT of a site to one ref, so `16:23635706 GTT>GT` is a caller's `GT>G`.
-            named = [
-                ralt_one
-                for ralt_one in placed[1]
-                if _names_allele((int(start), ref, alt), (int(start), rref, ralt_one))
-            ]
-            if not named:
-                continue
-            if rid not in cands:  # rows already ordered by ... id
-                cands.append(rid)
-            matched.setdefault(rid, []).extend(
-                (chrom_compare.key(chrom), int(start), placed[0], a) for a in named
-            )
+        if here is not None:
+            for rref, ralt, rid in by_pos.get(here, []):
+                placed = _placeable_alleles(rref, _snapshot_alleles(ralt))
+                if placed is None:
+                    continue  # RM271: a row with no nucleotide allele names no variant to back-fill from
+                # Membership, not equality: a multi-allelic snapshot row names several alleles in one
+                # pipe-joined cell, and `!=` against the whole cell never matched any of them. Each allele
+                # is matched as the row spells it and as `trim_allele` spells it alone (RM381): the split
+                # repo pads every ALT of a site to one ref, so `16:23635706 GTT>GT` is a caller's `GT>G`.
+                named = [
+                    ralt_one
+                    for ralt_one in placed[1]
+                    if _names_allele((here[1], ref, alt), (here[1], rref, ralt_one))
+                ]
+                if not named:
+                    continue
+                if rid not in cands:  # rows already ordered by ... id
+                    cands.append(rid)
+                matched.setdefault(rid, []).extend((*here, placed[0], a) for a in named)
         result[(chrom, start, ref, alt)] = cands
         if candidate_loci is not None:
             candidate_loci[(chrom, start, ref, alt)] = {
@@ -1491,7 +1489,7 @@ def check_rsid_coordinates(
 
 
 def _check_rsid_coord_consistency(
-    con: duckdb.DuckDBPyConnection, rows: list[VariantRow], warnings: list[str]
+    con: duckdb.DuckDBPyConnection, rows: list[tuple[str, VariantRow]], warnings: list[str]
 ) -> None:
     """Warn (never fail) when an authored rsid↔coordinate pair disagrees with the injected reference.
 
@@ -1504,33 +1502,25 @@ def _check_rsid_coord_consistency(
     The first direction is `coordinate_disagreement` above, shared with the pass `enrich()` runs, so
     the two do not drift. The second stays here: it is the half `enrich()` declines to ask, for the
     reason `check_rsid_coordinates` records."""
-    paired_ids: set[str] = set()
-    for row in rows:
-        if row.rsid is None:
-            raise ValueError("Coordinate consistency requires a paired rsID")
-        paired_ids.add(row.rsid)
+    paired_ids = {rsid for rsid, _ in rows}
     rsid_loci = _lookup_positions_by_rsid(con, list(paired_ids), [])
-    positions = list({(r.chrom, r.start, r.ref) for r in rows})
+    positions = list({(r.chrom, r.start, r.ref) for _, r in rows})
     coord_ids = _lookup_rsid_sets_by_position(con, positions)
 
-    for r in rows:
-        if r.rsid is None:
-            raise ValueError("Coordinate consistency requires a paired rsID")
-        disagreement = coordinate_disagreement(
-            r.rsid, r.chrom, r.start, r.ref, rsid_loci.get(r.rsid or "", [])
-        )
+    for rsid, r in rows:
+        disagreement = coordinate_disagreement(rsid, r.chrom, r.start, r.ref, rsid_loci.get(rsid, []))
         if disagreement is not None:
             warnings.append(CodedWarning("rsid_coordinate_disagrees", disagreement))
             continue
         coordkey = derive_variant_key(None, r.chrom, r.start, r.ref)
         ids = coord_ids.get(coordkey)
-        if ids and r.rsid not in ids:
+        if ids and rsid not in ids:
             warnings.append(
                 CodedWarning(
                     "rsid_coordinate_disagrees",
                     coordinate_disagrees(
                         subject=coordkey,
-                        authored=r.rsid or "",
+                        authored=rsid,
                         reported=f"Ensembl reports {sorted(ids)} there",
                         reading="may be a dbSNP merge/build difference",
                     ),

@@ -187,9 +187,13 @@ class EutilsSettings:
             self.api_key = env_value("NCBI_API_KEY") or None
         if self.email is None:
             self.email = env_value("JUST_DNA_CONTACT_EMAIL") or None
+        self._interval()
+        self._check()
+
+    def _interval(self) -> float:
         if self.min_request_interval is None:
             self.min_request_interval = _KEYED_INTERVAL if self.api_key else _UNKEYED_INTERVAL
-        self._check()
+        return self.min_request_interval
 
     def _check(self) -> None:
         """Refuse a `batch_size` below 1, here and again where `esummary` reads it (RM455)."""
@@ -216,10 +220,12 @@ class EutilsClient:
     def __post_init__(self) -> None:
         # NCBI's budget is per key or per address, never per client (RM418): a client built without a
         # gate takes the process's, so the rsID check and the literature pass running at once share it.
+        self._pace()
+
+    def _pace(self) -> PacingGate:
         if self.gate is None:
-            if self.settings.min_request_interval is None:
-                raise ValueError("Missing minimum request interval")
-            self.gate = _service_gate(_EUTILS_SERVICE, self.settings.min_request_interval)
+            self.gate = _service_gate(_EUTILS_SERVICE, self.settings._interval())
+        return self.gate
 
     def _http(self) -> httpx.Client:
         if self._client is None:
@@ -258,9 +264,7 @@ class EutilsClient:
         backing off is the only correct response. That branch stays **inside** this method and
         **before** `raise_for_status()`, since `EutilsRateLimitedError` is what the predicate matches.
         """
-        if self.gate is None:
-            raise ValueError("A request requires a pacing gate")
-        self.gate.wait()
+        self._pace().wait()
         url = f"{self.settings.base_url.rstrip('/')}/{path}"
         try:
             response = self._http().get(url, params={**self.settings.identity_params(), **params})

@@ -52,7 +52,6 @@ from just_dna_format.snapshot import (
 
 from just_dna_enricher.lane_io import inspected_release, inspecting, is_directory, parquet_files
 from just_dna_enricher.locations import read_snapshot_manifest, resolve_ensembl_reference
-from just_dna_enricher.parquet_reads import _required_text
 
 logger = logging.getLogger(__name__)
 
@@ -133,8 +132,15 @@ def _pin_and_refusal(core: Path) -> tuple[dict[str, str] | None, str]:
             f"files, so an index of it could never be told from an index of another; the rsID index is "
             f"built from the split release only"
         )
-    unstated = sorted(e.path for e in entries if e.size is None or not (e.sha256 or "").strip())
+    lines = []
+    unstated = []
+    for entry in entries:
+        if entry.size is None or entry.sha256 is None or not entry.sha256.strip():
+            unstated.append(entry.path)
+        else:
+            lines.append(f"{entry.path} {entry.size} {entry.sha256.lower()}")
     if unstated:
+        unstated.sort()
         named = ", ".join(unstated[:5]) + (", …" if len(unstated) > 5 else "")
         return None, (
             f"the {SNAPSHOT_MANIFEST_FILENAME} of the Ensembl snapshot at {core} states no size or sha256 for "
@@ -142,7 +148,7 @@ def _pin_and_refusal(core: Path) -> tuple[dict[str, str] | None, str]:
             f"so the files an index would pin are not named whole and an index of it could be read beside "
             f"another core of the same release; re-pull the core (`cache pull --only ensembl`)"
         )
-    lines = sorted(f"{entry.path} {entry.size} {_required_text(entry.sha256).lower()}" for entry in entries)
+    lines.sort()
     pin = {"release_id": release, "files_sha256": hashlib.sha256("\n".join(lines).encode()).hexdigest()}
     return pin, ""
 

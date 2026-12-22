@@ -737,3 +737,12 @@ def test_an_edit_after_a_draft_from_another_release_says_nothing_of_copies(
     (spec / "pharm_variants.csv").write_text(_csv(rows))
     enrich_clinpgx(spec, snapshot=snapshot, declared_use="non_commercial")
     assert "how many is not recorded" not in (_records(spec)["pgx_evidence_level"].detail or "")
+
+
+def test_unidentified_snapshot_annotations_do_not_match_a_cited_id(snapshot: Path, tmp_path: Path) -> None:
+    path = snapshot / "data" / "annotations.parquet"
+    frame = pl.read_parquet(path)
+    frame.with_columns(pl.lit(None, dtype=pl.String).alias("annotation_id")).write_parquet(path)
+    rows = _faithful_rows()
+    result = enrich_clinpgx(_spec(tmp_path, _csv(rows)), snapshot=snapshot, declared_use="non_commercial")
+    assert {item.annotation_id for item in result.withheld} == {row["annotation_id"] for row in rows}

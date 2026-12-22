@@ -74,7 +74,8 @@ from just_dna_enricher.locations import (
     STRCHIVE_CATALOGUE_FILENAME,
     resolve_strchive_reference,
 )
-from just_dna_enricher.net import EndpointRetired, _json_array, _json_text, could_not_ask_reason
+from just_dna_enricher.net import EndpointRetired, _json_array, could_not_ask_reason
+from just_dna_enricher.parquet_reads import _required_text
 from just_dna_enricher.verification import examples, ran, record_verification, skipped
 
 logger = logging.getLogger(__name__)
@@ -279,8 +280,8 @@ def _strings(raw: object) -> tuple[str, ...]:
 
 def parse_locus(record: JsonDict) -> StrchiveLocus:
     """One catalogue record → the reduced locus, or a refusal naming what was wrong with it."""
-    gene = _json_text(record.get("gene") or "").strip()
-    locus_id = _json_text(record.get("id") or "").strip()
+    gene = _required_text(record.get("gene") or "", expected="JSON text").strip()
+    locus_id = _required_text(record.get("id") or "", expected="JSON text").strip()
     if not gene or not locus_id:
         raise StrchiveError(f"a catalogue record carries no id/gene: {record.get('id')!r}")
     bands: list[Band] = []
@@ -312,7 +313,7 @@ def parse_locus(record: JsonDict) -> StrchiveLocus:
         mondo=_strings(record.get("mondo")),
         ref_copies=ref_copies,
         locus_structure=structure,
-        disease=_json_text(record.get("disease") or "").strip() or None,
+        disease=_required_text(record.get("disease") or "", expected="JSON text").strip() or None,
         evidence=_strings(record.get("evidence")),
         inheritance=_strings(record.get("inheritance")),
     )

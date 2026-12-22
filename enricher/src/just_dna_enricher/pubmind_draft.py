@@ -94,7 +94,7 @@ from just_dna_enricher.licensing import (
     PUBMIND_TERMS,
 )
 from just_dna_enricher.locations import RELEASE_FILENAME, resolve_pubmind_reference
-from just_dna_enricher.parquet_reads import SnapshotRow, _integer_cell, _required_text, _text_cell
+from just_dna_enricher.parquet_reads import SnapshotRow, _integer_cell, _text_cell
 from just_dna_enricher.pubmind import _CHROM, PubMindReferenceError, _connect, pubmind_dataset_label
 from just_dna_enricher.pubmind_build import PUBMIND_GENOME_BUILD
 from just_dna_enricher.verification import examples
@@ -276,7 +276,10 @@ def gene_positions(reference: Path, genes: Sequence[str]) -> dict[tuple[str, int
         # Both sides through the same normalizer: the snapshots agree today (each builder strips a
         # `chr` prefix and folds M to MT), and a map keyed on the raw cell would silently find
         # nothing the day one of them stops agreeing.
-        mapping.setdefault((_required_text(normalize_chrom(str(chrom))), int(start)), set()).add(gene)
+        normalized = normalize_chrom(str(chrom))
+        if normalized is None:
+            continue
+        mapping.setdefault((normalized, int(start)), set()).add(gene)
     return mapping
 
 
@@ -319,8 +322,11 @@ def _group_by_key(records: Sequence[SnapshotRow]) -> list[_Key]:
     for record in records:
         # Normalized here as well as in the reader's filter, so the key a row is grouped under is
         # spelled exactly as `gene_positions` spelled it — the two are looked up against each other.
+        chrom = normalize_chrom(_text_cell(record["chrom"]))
+        if chrom is None:
+            continue
         key = (
-            _required_text(normalize_chrom(_required_text(record["chrom"]))),
+            chrom,
             _integer_cell(record["start"]),
             str(record["ref"]),
             str(record["alt"]),

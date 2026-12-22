@@ -1085,7 +1085,7 @@ def _run_enrichment(
         if variant.variant_key is not None:
             key_genotypes.setdefault(variant.variant_key, []).append(variant.genotype)
 
-    def _back_fill_candidates(v: Subject) -> tuple[list[str], str | None]:
+    def _back_fill_candidates(v: Subject) -> tuple[list[str], str]:
         """The subject's candidate rsIDs from the first link that has one hosting it, and that link.
 
         `_hosting_rsids` is the rule `resolve_variants` asks too. A link whose candidates the subject's
@@ -1100,7 +1100,7 @@ def _run_enrichment(
             hosting = _hosting_rsids(by_position.get(pt, {}), v.ref, v.alts, genotypes)
             if hosting:
                 return hosting, link
-        return [], None
+        return [], "authored"
 
     # One proxy, one read cache for the run: the hosting filter settles an undecided indel with it
     # (RM274), at each link's answer (RM382) and again in the assembly loop, and minting and the
@@ -2288,7 +2288,7 @@ def _run_enrichment(
                 no_row_reason[_subject_key(v)] = "no_reverse_map" if genome_build == "GRCh38" else "off_build"
                 continue
             if not cands:
-                chosen_rsid, status, alternates, src = None, "resolved", None, "authored"
+                chosen_rsid, status, alternates, src = None, "resolved", None, cand_link
                 # **The table shortens here, rightly, and the reader is told (RM440).** RM438's no-host arm:
                 # the position has rsIDs, but none hosts an allele the row states, so a re-derivation drops
                 # the back-filled rsID a recorded row carried. `@rederive-never-shortens` guards the silent
@@ -2300,8 +2300,6 @@ def _run_enrichment(
                     and any(r.rsid is not None for r in existing.get(_subject_key(v), ()))
                 ):
                     dropped_rsids.append(key)
-            elif cand_link is None:
-                raise ValueError("A back-fill candidate must name its resolver")
             elif len(cands) == 1:
                 chosen_rsid, status, alternates, src = cands[0], "resolved", None, cand_link
             else:

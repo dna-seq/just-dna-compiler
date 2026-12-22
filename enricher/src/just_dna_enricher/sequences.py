@@ -35,7 +35,7 @@ one tier that has the sequence to do it with.
 import logging
 import threading
 from collections import OrderedDict
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from inspect import getattr_static
 from typing import NotRequired, Protocol, TypedDict, runtime_checkable
@@ -65,6 +65,7 @@ from just_dna_enricher.fasta import (
     SequenceMetadata,
     _interval_problem,
 )
+from just_dna_enricher.parquet_reads import _text_cell
 
 logger = logging.getLogger(__name__)
 
@@ -129,6 +130,12 @@ class SequenceReference(Protocol):
 class _LocalReference(Protocol):
     def current(self) -> bool: ...
     def contig_identity(self, chroms: Iterable[str] | None = None) -> dict[str, FastaContigIdentity]: ...
+
+
+def _local_reference(proxy: SequenceReference | None) -> _LocalReference:
+    if not isinstance(proxy, _LocalReference):
+        raise TypeError(f"{type(proxy).__name__} lacks current or contig_identity")
+    return proxy
 
 
 class _OnlineFastaReference(FastaReference):
@@ -233,10 +240,7 @@ class SequenceProxy:
         """Check selected local FASTA primaries (all by default). Other sources cannot answer."""
         if not self.local_fasta:
             return None
-        local = self.proxy()
-        if not isinstance(local, _LocalReference):
-            raise TypeError(f"{type(local).__name__} lacks current or contig_identity")
-        return local.contig_identity(chroms)
+        return _local_reference(self.proxy()).contig_identity(chroms)
 
     def reference_for_read(self) -> SequenceReference | None:
         """Open or recheck the reference, preserving an I/O failure's original type for the reader."""
@@ -315,9 +319,7 @@ class SequenceProxy:
         if proxy is not None:
             if not self.local_fasta:
                 return proxy
-            if not isinstance(proxy, _LocalReference):
-                raise TypeError(f"{type(proxy).__name__} lacks current or contig_identity")
-            if proxy.current():
+            if _local_reference(proxy).current():
                 return proxy
         return cell.result(self._build_reference)
 
@@ -385,9 +387,7 @@ class SequenceProxy:
                 else None
             )
             answers = SourceAnswers(AnswerRun.current(), self.uri.rstrip("/"), release)
-            bases = answers.read([interval]).get(interval)
-        if bases is not None and not isinstance(bases, str):
-            raise TypeError(f"Expected stored sequence text, found {type(bases).__name__}")
+            bases = _text_cell(answers.read([interval]).get(interval), expected="stored sequence text")
         from_store = bases is not None
         if not from_store:
             proxy = local if local is not None else self.proxy()
@@ -615,14 +615,20 @@ def per_alt_loci(alleles: Iterable[tuple[str, int, str, str]]) -> list[ResolvedL
     `16:23635706 GTT>G / GTT>GT / GTT>GTTT` is three loci, `G>GT`, `GT>G` and `GTT>G`, and never the
     padded `GTT>G,GT,GTTT`, in which a genotype would be read in a frame no caller writes.
     """
+    return [
+        {"chrom": chrom, "start": pos, "ref": ref, "alts": alts}
+        for chrom, pos, ref, alts in _trimmed_loci(alleles)
+    ]
+
+
+def _trimmed_loci(alleles: Iterable[tuple[str, int, str, str]]) -> Iterator[tuple[str, int, str, str]]:
+    """Freshly trimmed loci have all four cells, unlike a resumed resolution."""
     grouped: dict[tuple[str, int, str], set[str]] = {}
     for chrom, start, ref, alt in alleles:
         pos, tref, talt = trim_allele(start, ref, alt)
         grouped.setdefault((chrom, pos, tref), set()).add(talt)
-    return [
-        {"chrom": chrom, "start": pos, "ref": ref, "alts": ",".join(sorted(alts))}
-        for (chrom, pos, ref), alts in sorted(grouped.items())
-    ]
+    for (chrom, pos, ref), alts in sorted(grouped.items()):
+        yield chrom, pos, ref, ",".join(sorted(alts))
 
 
 @dataclass(frozen=True)

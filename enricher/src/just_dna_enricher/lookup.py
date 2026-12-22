@@ -71,7 +71,7 @@ from just_dna_enricher.locations import (
     resolve_pubmind_reference,
 )
 from just_dna_enricher.net import dedupe
-from just_dna_enricher.parquet_reads import SnapshotRow, _integer_cell, _required_text
+from just_dna_enricher.parquet_reads import SnapshotRow, _integer_cell
 from just_dna_enricher.pubmind_draft import PubMindDraftError, select_by_positions
 from just_dna_enricher.remote import (
     REMOTE_LANES,
@@ -431,8 +431,6 @@ def _lookup_from_cache(
                     f"{label} was not consulted locally: snapshot could not be read: {exc}",
                 )
             )
-        if reference is None and remote is None:
-            continue
         # A snapshot that is present but not the shape this link expects is a normal condition for an
         # advisory lookup (a half-built or older cache), so it becomes a finding rather than an
         # exception at the author. Nothing here is load-bearing enough to fail a question.
@@ -442,7 +440,7 @@ def _lookup_from_cache(
                 by_rsid, by_position, warnings = lookup(reference, [rsid] if rsid else [], positions)
             else:
                 if remote is None:
-                    raise ValueError("A remote locus read needs a snapshot client")
+                    continue
                 answered = _remote_loci(
                     hint, label, rsid, positions, remote, clinvar_sites, local_unreadable=label in unreadable
                 )
@@ -524,9 +522,7 @@ def _remote_loci(
                 )
             )
         return None
-    if label == "ensembl":
-        if position_key is None:
-            raise ValueError("Ensembl requires a position key")
+    if label == "ensembl" and position_key is not None:
         answer = _ask_remote(remote, label, position_key)
         _record_route(hint, label, answer)
         return resolver._loci_from_rows(answer.rows, [], positions)
@@ -546,7 +542,9 @@ def _remote_loci(
         route = answer.route
         placed, _, _ = clinvar._loci_from_rows(answer.rows, [rsid], [], "")
         sites.extend(
-            (_required_text(locus["chrom"]), _integer_cell(locus["start"])) for locus in placed.get(rsid, [])
+            (locus["chrom"], locus["start"])
+            for locus in placed.get(rsid, [])
+            if locus["chrom"] is not None and locus["start"] is not None
         )
     if positions:
         # One read of the question's position and the rsID's placements together, so the clinical calls
@@ -862,10 +860,10 @@ def _note_pseudoautosomal_twins(hint: VariantHint) -> None:
 def _alleles_of(loci: list[ResolvedLocus]) -> list[tuple[str, int, str, str]]:
     """One `(chrom, start, ref, alt)` per ALT of each locus that states both alleles."""
     return [
-        (_required_text(locus["chrom"]), _integer_cell(locus["start"]), _required_text(locus["ref"]), alt)
+        (chrom, _integer_cell(locus["start"]), ref, alt)
         for locus in loci
-        if locus.get("ref") and locus.get("alts")
-        for alt in str(locus["alts"]).split(",")
+        if (chrom := locus["chrom"]) is not None and (ref := locus.get("ref")) and (alts := locus.get("alts"))
+        for alt in alts.split(",")
         if alt
     ]
 
@@ -895,10 +893,10 @@ def _lookup_clin_sig(
             Finding(None, "clin_sig", "warning", f"ClinVar snapshot could not be read: {exc}")
         )
         reference = None
-    if reference is None and remote is None:
-        return
     if reference is not None:
         hint.snapshots["clinvar"] = str(reference)
+    elif remote is None:
+        return
     resolved = _alleles_of(hint.loci)
     # The authored allele is asked too (RM490, S169), as `_lookup_pubmind` asks it: a position key
     # fills `rsid_candidates` and never `loci` (RM125), so a leg reading `loci` alone asked ClinVar at
@@ -932,9 +930,7 @@ def _lookup_clin_sig(
     try:
         if reference is not None:
             found = lookup_clin_sig(reference, alleles)
-        else:
-            if remote is None:
-                raise ValueError("A remote ClinVar read needs a snapshot client")
+        elif remote is not None:
             clinvar_sites.read(hint, remote, [(a[0], a[1]) for a in alleles])
             found = clinvar._clin_sig_from_rows(clinvar_sites.rows, alleles)
     except SnapshotRouteUnavailable as exc:

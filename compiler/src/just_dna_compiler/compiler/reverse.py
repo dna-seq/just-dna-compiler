@@ -717,11 +717,11 @@ def reverse_module(
 
     # 0.4 table kinds (RM1): each present parquet → its authored CSV.
     positional_frames: list[tuple[str, pl.DataFrame]] = []
-    for csv_name, parquet_name, model in TABLE_KINDS:
+    for csv_name, parquet_name, kind_model in TABLE_KINDS:
         kind_path = parquet_dir / parquet_name
         if kind_path.is_file():
             kind_df = pl.read_parquet(kind_path)
-            _write_table_csv(kind_df, model, output_dir / csv_name)
+            _write_table_csv(kind_df, kind_model, output_dir / csv_name)
             if csv_name in _POSITIONAL_TABLE_CSVS:
                 positional_frames.append((csv_name, kind_df))
 

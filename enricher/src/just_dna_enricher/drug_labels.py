@@ -71,7 +71,7 @@ from just_dna_enricher.locations import (
     resolve_drug_labels_reference,
 )
 from just_dna_enricher.net import EndpointRetired, could_not_ask_reason
-from just_dna_enricher.parquet_reads import SnapshotRow, _required_text
+from just_dna_enricher.parquet_reads import SnapshotRow
 from just_dna_enricher.resolver import _typed_rows_connection
 from just_dna_enricher.verification import examples, ran, record_verification, skipped
 
@@ -266,6 +266,10 @@ class LabelCall:
         return self.row.testing_level is not None
 
 
+def _stated_levels(calls: Sequence[LabelCall]) -> list[str]:
+    return [level for call in calls if (level := call.row.testing_level) is not None]
+
+
 @dataclass(frozen=True)
 class LabelSubject:
     """One claim the module makes, at one join granularity.
@@ -327,12 +331,12 @@ class LabelFinding:
         return self.subject.tier
 
     def __str__(self) -> str:
-        spoke = [call for call in self.calls if call.stated]
+        spoke = _stated_levels(self.calls)
         silent = len(self.calls) - len(spoke)
         sentence = _FINDING_SENTENCES[self.kind].format(
             count=len(spoke),
             tier=self.tier,
-            levels=sorted({_required_text(call.row.testing_level) for call in spoke}),
+            levels=sorted(set(spoke)),
             silent=f", and {silent} more state no level" if silent else "",
         )
         who = ", ".join(str(call.row) for call in self.calls)
@@ -553,9 +557,9 @@ def classify_labels(action: str, calls: Sequence[LabelCall]) -> LabelVerdict:
     """
     if action not in VALID_LABEL_ACTION:
         raise DrugLabelError(f"not an authored action: {action!r}")
-    spoke = [call for call in calls if call.stated]
-    silent = [call for call in calls if not call.stated]
-    levels = {_required_text(call.row.testing_level) for call in spoke}
+    spoke = _stated_levels(calls)
+    silent = len(calls) - len(spoke)
+    levels = set(spoke)
 
     if not calls:
         concordance = "none"

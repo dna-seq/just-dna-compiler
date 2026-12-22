@@ -150,8 +150,12 @@ class ClinVarReleaseClient:
     gate: PacingGate | None = None
 
     def __post_init__(self) -> None:
+        self._pace()
+
+    def _pace(self) -> PacingGate:
         if self.gate is None:
             self.gate = PacingGate(CLINVAR_MIN_INTERVAL)
+        return self.gate
 
     def _http(self) -> httpx.Client:
         if self.client is None:
@@ -169,9 +173,7 @@ class ClinVarReleaseClient:
     )
     def _header_bytes(self) -> bytes:
         """The first `HEADER_PROBE_BYTES` compressed bytes, or fewer if the body is shorter."""
-        if self.gate is None:
-            raise ValueError("A request requires a pacing gate")
-        self.gate.wait()
+        self._pace().wait()
         chunks: list[bytes] = []
         taken = 0
         with self._http().stream("GET", self.url) as response:

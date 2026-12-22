@@ -56,10 +56,10 @@ from just_dna_enricher.net import (
     _json_object,
     _log_give_up,
     _log_retry,
-    _optional_text,
     attempt_floor,
     retired_message,
 )
+from just_dna_enricher.parquet_reads import _text_cell
 
 logger = logging.getLogger(__name__)
 
@@ -129,10 +129,10 @@ def parse_release(payload: JsonDict) -> CatalogRelease:
     rest = _json_object(payload.get("rest_api") or {})
     scores = latest.get("scores")
     return CatalogRelease(
-        date=_optional_text(latest.get("date") or None),
+        date=_text_cell(latest.get("date") or None, expected="JSON text"),
         scores=int(scores) if isinstance(scores, int | str) and str(scores).isdigit() else None,
-        rest_api_version=_optional_text(rest.get("version") or None),
-        terms_of_use=_optional_text(payload.get("terms_of_use") or None),
+        rest_api_version=_text_cell(rest.get("version") or None, expected="JSON text"),
+        terms_of_use=_text_cell(payload.get("terms_of_use") or None, expected="JSON text"),
     )
 
 

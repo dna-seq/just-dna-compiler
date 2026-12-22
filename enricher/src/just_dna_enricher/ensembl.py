@@ -37,6 +37,8 @@ from just_dna_enricher.net import (
     PacingGate,
     Withholding,
     _jittered_backoff,
+    _json_array,
+    _json_object,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -45,6 +47,7 @@ from just_dna_enricher.net import (
     retry_if_transient_within,
     wait_retry_after,
 )
+from just_dna_enricher.parquet_reads import _integer_cell
 from just_dna_enricher.sequences import ResolvedLocus, SequenceProxy, per_alt_loci
 
 logger = logging.getLogger(__name__)
@@ -297,8 +300,12 @@ class EnsemblResolver(Withholding):
     _reader_lock: threading.Lock = field(default_factory=threading.Lock, repr=False, compare=False)
 
     def __post_init__(self) -> None:
+        self._pace()
+
+    def _pace(self) -> PacingGate:
         if self.gate is None:
             self.gate = PacingGate(interval=self.settings.interval)
+        return self.gate
 
     def _base_reader(self) -> Callable[[str, int], str | None]:
         reader = self._read_base
@@ -387,15 +394,14 @@ class EnsemblResolver(Withholding):
     ) -> RsidAnswer:
         if record is None:  # the stored explicit no-record answer
             return [], "ensembl-rest"
-        if not isinstance(record, dict):
-            raise TypeError(f"Expected a variation record, found {type(record).__name__}")
+        variation = _json_object(record, expected="a variation record")
         anchors = (
             _RestAnchors(answers, rsid, replay)
             if answers.run.store is not None and answers.release is not None
             else None
         )
         try:
-            parsed = _loci_from_rest(record, self._read_anchor_base, anchors=anchors)
+            parsed = _loci_from_rest(variation, self._read_anchor_base, anchors=anchors)
         except (httpx.HTTPError, EnsemblError) as exc:
             logger.warning("V1 REST for %s could not be placed: %s", rsid, exc)
             return None, None
@@ -409,13 +415,13 @@ class EnsemblResolver(Withholding):
         result = self._rest_answer(rsid, parsed)
         if (
             anchors is not None
-            and isinstance(record.get("mappings"), list)
-            and "error" not in record
+            and isinstance(variation.get("mappings"), list)
+            and "error" not in variation
             and parsed[1] == 0  # every needed anchor was available
         ):
             rows = anchors.pending
             if not replay:
-                rows[rsid] = (record, result[0] == [])
+                rows[rsid] = (variation, result[0] == [])
             answers.write(rows)
         return result
 
@@ -514,18 +520,14 @@ class EnsemblResolver(Withholding):
 
     def _held(self) -> bool:
         """Whether a throttle's `Retry-After` that outlived the retries still forbids asking."""
-        if self.gate is None:
-            raise ValueError("A request requires a pacing gate")
         with self._hold_lock:
-            return self._resume_at is not None and self.gate.clock() < self._resume_at
+            return self._resume_at is not None and self._pace().clock() < self._resume_at
 
     def _hold_for(self, exc: httpx.HTTPStatusError) -> None:
         """The retries are spent or the wait was too long to sleep: honour it for every rsID after."""
-        if self.gate is None:
-            raise ValueError("A request requires a pacing gate")
         asked = retry_after_seconds(exc)
         if asked is not None:
-            resume_at = self.gate.clock() + asked
+            resume_at = self._pace().clock() + asked
             with self._hold_lock:
                 self._resume_at = max(self._resume_at or resume_at, resume_at)
 
@@ -610,9 +612,7 @@ class EnsemblResolver(Withholding):
         reraise=True,
     )
     def _rest_info_data(self) -> JsonDict:
-        if self.gate is None:
-            raise ValueError("A request requires a pacing gate")
-        self.gate.wait()
+        self._pace().wait()
         resp = self._http().get(
             f"{self.settings.rest_endpoint}/info/data",
             params={"content-type": "application/json"},
@@ -634,9 +634,7 @@ class EnsemblResolver(Withholding):
         reraise=True,
     )
     def _rest_rsid(self, rsid: str) -> JsonDict:
-        if self.gate is None:
-            raise ValueError("A request requires a pacing gate")
-        self.gate.wait()
+        self._pace().wait()
         resp = self._http().get(
             f"{self.settings.rest_endpoint}/variation/{self.settings.species}/{rsid}",
             params={"content-type": "application/json"},
@@ -657,9 +655,7 @@ class EnsemblResolver(Withholding):
         reraise=True,
     )
     def _rest_batch(self, rsids: tuple[str, ...]) -> JsonDict:
-        if self.gate is None:
-            raise ValueError("A request requires a pacing gate")
-        self.gate.wait()
+        self._pace().wait()
         resp = self._http().post(
             f"{self.settings.rest_endpoint}/variation/{self.settings.species}",
             json={"ids": list(rsids)},
@@ -764,12 +760,9 @@ def _loci_from_rest(
     unplaceable = 0
     off_primary = 0
     place = anchors.place if anchors is not None else _anchor_rest_alleles
-    mappings = payload.get("mappings", [])
-    if not isinstance(mappings, list):
-        raise TypeError(f"Expected a mapping list, found {type(mappings).__name__}")
-    for m in mappings:
-        if not isinstance(m, dict):
-            raise TypeError(f"Expected a mapping, found {type(m).__name__}")
+    mappings = _json_array(payload.get("mappings", []), expected="a mapping list")
+    for mapping in mappings:
+        m = _json_object(mapping, expected="a mapping")
         if m.get("assembly_name") != _ASSEMBLY:
             continue
         alleles = str(m.get("allele_string", "")).split("/")
@@ -777,9 +770,7 @@ def _loci_from_rest(
         start = m.get("start")
         if chrom is None or start is None or not alleles or not alleles[0]:
             continue
-        if not isinstance(start, (str, int, float)):
-            raise TypeError(f"Expected a start position, found {type(start).__name__}")
-        chrom, start = str(chrom), int(start)
+        chrom, start = str(chrom), _integer_cell(start, expected="a start position")
         if contig_length(chrom, _ASSEMBLY) is None:
             off_primary += 1
             continue

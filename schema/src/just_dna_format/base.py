@@ -829,6 +829,9 @@ class AuthoredModel(PairedFields):
     #: injected rather than authored, and a check that drops rows must never rewrite injected facts.
     ALLELE_COLUMNS: ClassVar[tuple[str, ...]] = ()
 
+    # TABLE_KINDS models declare this themselves. A default would hide a missing declaration.
+    HAPLOTYPE_NAME_COLUMNS: ClassVar[tuple[str, ...]]
+
     #: The module's declared assembly, **injected by the loader, never authored**.
     #:
     #: A coordinate is not absolute, so any row that derives an identity from one needs to know which

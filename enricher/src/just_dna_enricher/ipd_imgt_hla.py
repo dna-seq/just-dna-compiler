@@ -33,11 +33,6 @@ type _NameLocations = dict[str, list[str]]
 
 
 @runtime_checkable
-class _NameColumns(Protocol):
-    HAPLOTYPE_NAME_COLUMNS: tuple[str, ...]
-
-
-@runtime_checkable
 class _GeneRow(Protocol):
     gene: str | None
 
@@ -47,8 +42,6 @@ def _read_name_locations(
 ) -> _NameLocations:
     locations: _NameLocations = {}
     for filename, _, model in TABLE_KINDS:
-        if not isinstance(model, _NameColumns):
-            raise AttributeError(f"{model.__name__} lacks HAPLOTYPE_NAME_COLUMNS")
         columns = model.HAPLOTYPE_NAME_COLUMNS
         if not columns or "gene" not in model.model_fields or not (directory / filename).exists():
             continue

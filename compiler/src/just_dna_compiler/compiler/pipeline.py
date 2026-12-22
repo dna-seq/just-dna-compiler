@@ -312,7 +312,8 @@ def compile_module(
     # that can refuse must do so **before** `output_dir.mkdir()` — the placement the licence gate
     # already has, for the same reason. (It also removes a second load of every table kind.)
     kind_rows: dict[str, list[BaseModel]] = {}
-    for csv_name, _parquet_name, model in TABLE_KINDS:
+    kinds: tuple[tuple[str, str, type[BaseModel]], ...] = TABLE_KINDS
+    for csv_name, _parquet_name, model in kinds:
         if (spec_dir / csv_name).exists():
             kind_rows[csv_name], _, _ = _load_csv_rows(
                 spec_dir / csv_name, model, csv_name, genome_build=config.genome_build
@@ -944,7 +945,7 @@ def compile_module(
     # loaded above, before `mkdir`, so the symbolic-allele check could refuse without leaving a
     # half-written directory behind — and so a row it dropped is absent from the parquet here.
     table_rows: dict[str, int] = {}
-    for csv_name, parquet_name, model in TABLE_KINDS:
+    for csv_name, parquet_name, model in kinds:
         table_data = kind_rows.get(csv_name)
         if table_data is None:
             continue

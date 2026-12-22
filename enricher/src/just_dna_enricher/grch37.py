@@ -52,10 +52,10 @@ from just_dna_enricher.net import (
     _jittered_backoff,
     _log_give_up,
     _log_retry,
-    _optional_text,
     attempt_floor,
     retry_if_transient,
 )
+from just_dna_enricher.parquet_reads import _text_cell
 from just_dna_enricher.sequences import RefMismatch
 
 logger = logging.getLogger(__name__)
@@ -143,8 +143,12 @@ class Grch37Client(Withholding):
         return SourceAnswers(run, source, release)
 
     def __post_init__(self) -> None:
+        self._pace()
+
+    def _pace(self) -> PacingGate:
         if self.gate is None:
             self.gate = PacingGate(interval=self.settings.interval)
+        return self.gate
 
     def _http(self) -> httpx.Client:
         if self._client is None:
@@ -165,9 +169,7 @@ class Grch37Client(Withholding):
         reraise=True,
     )
     def _get(self, path: str, accept: str, params: dict[str, str] | None = None) -> httpx.Response:
-        if self.gate is None:
-            raise ValueError("A request requires a pacing gate")
-        self.gate.wait()
+        self._pace().wait()
         response = self._http().get(
             f"{self.settings.endpoint}{path}", params=params or {}, headers={"Accept": accept}
         )
@@ -255,10 +257,10 @@ class Grch37Client(Withholding):
         if key in found:
             if found[key] == "":
                 error_key = key + "#error"
-                self._region_errors[key] = _optional_text(
-                    answers.read([error_key], count_subjects=False).get(error_key)
+                self._region_errors[key] = _text_cell(
+                    answers.read([error_key], count_subjects=False).get(error_key), expected="JSON text"
                 )
-            return _optional_text(found[key])
+            return _text_cell(found[key], expected="JSON text")
         answers.asked()
         try:
             response = self._get(key, "text/plain")

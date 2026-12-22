@@ -267,34 +267,32 @@ def _resolve_interval(
     when the interval was supplied by hand: an explicit interval makes the *query* possible without
     MANE, and it does not make `distance_to_gene` computable.
     """
-    explicit = chrom is not None and start is not None and end is not None
+    explicit = (
+        (chrom, int(start), int(end)) if chrom is not None and start is not None and end is not None else None
+    )
     lookup = None
     try:
         lookup = gene_span(gene, mane_cache=mane_cache)
     except GeneSpanError as exc:
         # A present-but-unreadable snapshot is a defect, not an absence — but it must not sink a run
         # whose interval the operator already supplied.
-        if not explicit:
+        if explicit is None:
             raise ExpressionError(str(exc)) from exc
         result.warnings.append(f"{gene}: {exc}; distance_to_gene will be null")
 
     if lookup is not None and lookup.span is not None:
         result.span = lookup.span
-    elif lookup is not None:
-        if lookup.reason is None:
-            raise ValueError("Missing MANE span without a reason")
+        if explicit is None:
+            return lookup.span.widened(ATTRIBUTION_HORIZON_BP)
+    elif lookup is not None and lookup.reason is not None:
         note = f"{gene}: {SPAN_REASONS[lookup.reason]}"
-        if not explicit:
+        if explicit is None:
             result.warnings.append(note)
             result.skipped = True
             return None
         result.warnings.append(f"{note} — distance_to_gene will be null for every row")
 
-    if chrom is not None and start is not None and end is not None:
-        return chrom, int(start), int(end)
-    if result.span is None:
-        raise ValueError("Expression needs a span or explicit interval")
-    return result.span.widened(ATTRIBUTION_HORIZON_BP)
+    return explicit
 
 
 def _cost_note(interval: tuple[str, int, int], *, estimated_snvs: int, estimated_seconds: float) -> str:

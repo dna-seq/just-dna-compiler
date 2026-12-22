@@ -116,14 +116,6 @@ def civic_build_(
             "pass --vcf to read a local VCF or --submitted to download the release's one, not both. "
             "Two sources for one input is a build whose provenance nothing can state."
         )
-    local = (evidence, variants, profiles)
-    if release is None and not all(local):
-        raise typer.BadParameter(
-            "pass --release to download a dated release, or all three of --evidence, --variants "
-            "and --profiles to build from local files. Two of the three is not a build: the "
-            "evidence file carries the claims, the variant file the identities, and the profile "
-            "file is what tells a combination genotype from a dangling reference."
-        )
     shas: dict[str, str | None] = {}
     vcf_path = vcf
     if evidence and variants and profiles:
@@ -140,9 +132,13 @@ def civic_build_(
             got = download_civic_file(out / CIVIC_VCF_FILE, civic_release_url(release, CIVIC_VCF_FILE))
             shas[CIVIC_VCF_FILE] = got.sha256
             vcf_path = got.path
-
     else:
-        raise ValueError("Missing CIViC release and local inputs")
+        raise typer.BadParameter(
+            "pass --release to download a dated release, or all three of --evidence, --variants "
+            "and --profiles to build from local files. Two of the three is not a build: the "
+            "evidence file carries the claims, the variant file the identities, and the profile "
+            "file is what tells a combination genotype from a dangling reference."
+        )
     result = build_snapshot(
         evidence_path,
         variant_path,

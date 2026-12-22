@@ -130,12 +130,6 @@ def collect_subjects(
     )
 
 
-def _pharm_key(row: PharmVariantRow) -> str:
-    if row.variant_key is None:
-        raise ValueError("A loaded pharmacogenomics row needs a variant key")
-    return row.variant_key
-
-
 def _subject_rows(
     spec_dir: Path, variants: list[VariantRow], genome_build: str, *, include_study_proxies: bool = True
 ) -> list[Subject]:
@@ -162,7 +156,16 @@ def _subject_rows(
         if errors:
             raise EnrichmentError(f"pharm_variants.csv is invalid: {errors[0]}")
         subjects.extend(
-            Subject(_pharm_key(r), r.rsid, r.chrom, r.start, r.ref, None, r.genotype, "pharm_variants.csv")
+            Subject(
+                r.variant_key or derive_variant_key(r.rsid, r.chrom, r.start, r.ref),
+                r.rsid,
+                r.chrom,
+                r.start,
+                r.ref,
+                None,
+                r.genotype,
+                "pharm_variants.csv",
+            )
             for r in pharm_rows
         )
 

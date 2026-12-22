@@ -120,26 +120,16 @@ def _service_gate(service: str, interval: float) -> PacingGate:
         return gate
 
 
-def _json_object(value: object) -> JsonDict:
+def _json_object(value: object, *, expected: str = "a JSON object") -> JsonDict:
     if not isinstance(value, dict):
-        raise TypeError(f"Expected a JSON object, received {type(value).__name__}")
+        raise TypeError(f"Expected {expected}, received {type(value).__name__}")
     return value
 
 
-def _json_array(value: object) -> list[JsonValue]:
+def _json_array(value: object, *, expected: str = "a JSON array") -> list[JsonValue]:
     if not isinstance(value, list):
-        raise TypeError(f"Expected a JSON array, received {type(value).__name__}")
+        raise TypeError(f"Expected {expected}, received {type(value).__name__}")
     return value
-
-
-def _json_text(value: object) -> str:
-    if not isinstance(value, str):
-        raise TypeError(f"Expected JSON text, received {type(value).__name__}")
-    return value
-
-
-def _optional_text(value: object) -> str | None:
-    return None if value is None else _json_text(value)
 
 
 def check_batch_size(owner: str, size: int) -> None:
@@ -721,10 +711,10 @@ def stream_to_file(
     # between attempts is not held for up to thirty seconds of backoff before the next one notices it.
     nap: _SleepOptions = {}
     if _stop is not None:
+        stop_event = _stop
 
         def wait_for_stop(seconds: float) -> None:
-            if _stop is not None:
-                _stop.wait(seconds)
+            stop_event.wait(seconds)
 
         nap["sleep"] = wait_for_stop
 

@@ -67,7 +67,7 @@ import json
 import logging
 import urllib.parse
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TypedDict
@@ -110,6 +110,7 @@ from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
     _jittered_backoff,
+    _json_array,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -377,9 +378,7 @@ class LitvarClient:
         if node_id not in self._pmids:
             status, body = self._request(f"/variant/get/{urllib.parse.quote(node_id, safe='')}/publications")
             payload = {} if status is None else _as_dict(body)
-            values = payload.get("pmids") or []
-            if not isinstance(values, list):
-                raise TypeError(f"Expected a PMID list, found {type(values).__name__}")
+            values = _json_array(payload.get("pmids") or [], expected="a PMID list")
             pmids = frozenset(_as_pmid(value, node_id) for value in values)
             stated = payload.get("pmids_count")
             if isinstance(stated, int) and stated != len(pmids):
@@ -624,18 +623,18 @@ def module_loci(spec_dir: Path) -> LocusRoster:
     tied: set[_Place] = set()
     coordinates: dict[_Place, list[AuthoredModel]] = defaultdict(list)
     for name, model in sorted(rsid_bearing_tables().items()):
-        rows, why = _read_table(spec_dir, name, model, build)
+        rows: Sequence[AuthoredModel]
+        if model is VariantRow:
+            variants, why = _read_table(spec_dir, name, VariantRow, build)
+            if why is None:
+                restamp_for_build(variants, build)
+            rows = variants
+        else:
+            rows, why = _read_table(spec_dir, name, model, build)
         if why is not None:
             roster.not_read[name] = why
             continue
         roster.read.append(name)
-        if model is VariantRow:
-            variants: list[VariantRow] = []
-            for variant in rows:
-                if not isinstance(variant, VariantRow):
-                    raise TypeError(f"Expected VariantRow, found {type(variant).__name__}")
-                variants.append(variant)
-            restamp_for_build(variants, build)
         for row in rows:
             place = _place(row)
             rsids = _split_cell(getattr(row, "rsid", None))
@@ -659,15 +658,15 @@ def module_loci(spec_dir: Path) -> LocusRoster:
         resolved_rows = overlaid_input_rows(spec_dir, RESOLUTION_CSV, resolved_rows, error=ValueError)
         placements = usable_loci(resolved_rows, build)
 
-    by_key: dict[KeyVariant, list[ResolutionRow]] = defaultdict(list)
-    by_place: dict[_Place, list[ResolutionRow]] = defaultdict(list)
+    by_key: dict[KeyVariant, list[tuple[str, ResolutionRow]]] = defaultdict(list)
+    by_place: dict[_Place, list[tuple[str, ResolutionRow]]] = defaultdict(list)
     for fact in placements:
         place = _place(fact)
         if fact.rsid is None or place is None:
             continue
-        by_place[place].append(fact)
-        by_key[key_variant(fact.variant_key)].append(fact)
         rsid = key_rsid(fact.rsid)
+        by_place[place].append((rsid, fact))
+        by_key[key_variant(fact.variant_key)].append((rsid, fact))
         # An rsID already named in an authored table also takes its resolution alleles and CAID.
         # Other resolution subjects contribute only through an authored coordinate match below.
         if rsid in roster.alleles:
@@ -677,11 +676,8 @@ def module_loci(spec_dir: Path) -> LocusRoster:
         for row in authored:
             alleles = _authored_alleles(row)
             matches = _coordinate_matches(row, place, alleles, by_key, by_place)
-            for fact in matches:
-                # Both indexes contain only identified placements.
-                if fact.rsid is None:
-                    raise ValueError("An indexed placement needs an rsID")
-                rsid = key_rsid(fact.rsid)
+            # Both indexes contain only identified placements.
+            for rsid, fact in matches:
                 _add_authored(roster, rsid, row, alleles)
                 if alleles:
                     _add_resolution(roster, rsid, fact)
@@ -696,9 +692,9 @@ def _coordinate_matches(
     row: AuthoredModel,
     place: _Place,
     alleles: list[str],
-    by_key: dict[KeyVariant, list[ResolutionRow]],
-    by_place: dict[_Place, list[ResolutionRow]],
-) -> list[ResolutionRow]:
+    by_key: dict[KeyVariant, list[tuple[str, ResolutionRow]]],
+    by_place: dict[_Place, list[tuple[str, ResolutionRow]]],
+) -> list[tuple[str, ResolutionRow]]:
     if not alleles:
         return by_place.get(place, [])
     variant_key = getattr(row, "variant_key", None)
@@ -714,8 +710,8 @@ def _coordinate_matches(
         alternates = set(alleles) - {place[2] or ""}
         if alternates:
             return [
-                fact
-                for fact in matches
+                (rsid, fact)
+                for rsid, fact in matches
                 if not fact.alts or not alternates.isdisjoint(_split_alleles(fact.alts))
             ]
     return matches
@@ -968,9 +964,7 @@ def _one_locus(
         if node is None:
             return LocusCoverage(rsid=rsid, asked_tier=asked, tier="absent", reason="no_node_for_rsid")
         detail = index.node(node.node_id) or {}
-        ids = detail.get("clingen_ids") or []
-        if not isinstance(ids, list):
-            raise TypeError(f"Expected an id list, found {type(ids).__name__}")
+        ids = _json_array(detail.get("clingen_ids") or [], expected="an id list")
         caids = tuple(str(caid).upper() for caid in ids if str(caid).strip())
         position = index.pmids(node.node_id)
         # Every allele node at the locus, matched or not: the residue is *papers no allele node

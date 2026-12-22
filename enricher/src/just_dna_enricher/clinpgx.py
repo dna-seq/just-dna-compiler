@@ -509,7 +509,7 @@ def enrich_clinpgx(
     # is the primary key, the category is the secondary one, and the bare triple is a last resort
     # that reports ambiguity instead of guessing.
     by_annotation: dict[tuple[str | None, str | None], str] = {}
-    known_annotations: set[str] = set()
+    known_annotations: set[str | None] = set()
     by_category: dict[tuple[str, str, str | None, str | None], str] = {}
     by_triple: dict[tuple[str, str, str | None], set[str]] = {}
     for annotation in snapshot_rows:
@@ -519,7 +519,7 @@ def enrich_clinpgx(
         genotype = _normalize_genotype(annotation["genotype"])
         category = _normalize_category(annotation["phenotype_category"])
         by_annotation.setdefault((annotation["annotation_id"], genotype), level)
-        known_annotations.add(_required_text(annotation["annotation_id"]))
+        known_annotations.add(annotation["annotation_id"])
         for drug in MULTI_SEP.split(annotation["drugs"] or ""):
             drug = drug_key(drug)
             if not drug:

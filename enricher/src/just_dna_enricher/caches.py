@@ -38,6 +38,7 @@ lie. It is printed, never silently skipped.
 """
 
 import dataclasses
+import inspect
 import logging
 import os
 import pathlib
@@ -475,6 +476,7 @@ class CacheLane:
 class _DirectLane(Protocol):
     name: str
     per_host: Literal[True]
+    ensure_takes_declared_use: Literal[True]
     ensure: HostProvisioner
 
 
@@ -493,7 +495,24 @@ class _GroupedLane(Protocol):
 
 
 def _provisionable(lane: CacheLane) -> TypeGuard[_DirectLane | _PlainLane | _GroupedLane]:
-    return lane.ensure is not None
+    if lane.ensure is None:
+        return False
+    # Check the full keyword set and the defaults. An extra required argument
+    # would make even a provisioner with all the right keyword names unusable.
+    try:
+        signature = inspect.signature(lane.ensure)
+        signature.bind()
+        if lane.per_host is True and lane.ensure_takes_declared_use is True:
+            signature.bind(declared_use="unstated", pin=None, source=None)
+        elif lane.per_host is False and lane.ensure_takes_declared_use is True:
+            signature.bind(_follow_hub=None, groups=(), declared_use="unstated")
+        elif lane.per_host is False and lane.ensure_takes_declared_use is False:
+            signature.bind(_follow_hub=None)
+        else:
+            return False
+    except (TypeError, ValueError):
+        return False
+    return True
 
 
 class _Declaration(TypedDict, total=False):
@@ -1716,13 +1735,11 @@ def rebuild_lane(lane: CacheLane, request: RebuildRequest) -> RebuildOutcome:
     what is absent belongs to another one. The guard is here rather than in the adapter because it is
     registry-driven — it is `lane.parents` that decides, so a second derived lane inherits it.
     """
-    blocked, request = _rebuild_blocked(lane, request)
-    if blocked is not None:
-        return blocked
+    adapter, request = _rebuild_blocked(lane, request)
+    if isinstance(adapter, RebuildOutcome):
+        return adapter
     logger.info("Rebuilding the %s snapshot into %s ...", lane.name, request.out_dir)
-    if lane.rebuild is None:
-        raise TypeError(f"{lane.name} lacks a rebuild adapter")
-    return lane.rebuild(request)
+    return adapter(request)
 
 
 #: The lanes whose rebuild adapter reads `RebuildRequest.pin` (RM416). Nine adapters ignored it, so
@@ -1746,8 +1763,8 @@ def _unpinnable(lane: str) -> str:
 
 def _rebuild_blocked(
     lane: CacheLane, request: RebuildRequest
-) -> tuple[RebuildOutcome | None, RebuildRequest]:
-    """Why `lane` cannot be rebuilt from `request`, decided on disk alone, or `None` and the request to build from.
+) -> tuple[RebuildOutcome | RebuildAdapter, RebuildRequest]:
+    """Why `lane` cannot be rebuilt from `request`, decided on disk alone, or its adapter and resolved request.
 
     The half of `rebuild_lane` that reads and never fetches, so `cache rebuild --dry-run` (RM411) says
     *not run* for exactly the lanes a real run would, in the same words: no adapter, or a derived lane
@@ -1788,7 +1805,7 @@ def _rebuild_blocked(
             source=request.source,
             parents=resolved,
         )
-    return None, request
+    return lane.rebuild, request
 
 
 #: The states a lane can be in on this machine. `occupied` is the one `absent` used to hide; `stale`
@@ -1959,7 +1976,7 @@ def _staleness(
     status: LaneStatus, so_far: Mapping[int, LaneStatus], given: Mapping[str, str | Path | None]
 ) -> LaneStatus:
     """`status` called `stale` when its lane's `stale_reason` says its parents moved under it; else as it is."""
-    if status.state != "present" or status.lane.stale_reason is None:
+    if status.state != "present" or status.path is None or status.lane.stale_reason is None:
         return status
     for done in so_far.values():
         if done.lane.name in status.lane.parents and done.unreadable_reason is not None:
@@ -1970,8 +1987,6 @@ def _staleness(
     named = status.lane.name in given
     try:
         parents = {name: _parent_path(name, resolved, given, named=named) for name in status.lane.parents}
-        if status.path is None:
-            raise TypeError(f"{status.lane.name} lacks a path for its staleness check")
         reason = status.lane.stale_reason(status.path, parents)
     except OSError as exc:
         return _unreadable_status(status.lane, status.looked_in, exc)
@@ -2166,21 +2181,20 @@ def _present_or_completed(lane: CacheLane, existing: Path, request: RebuildReque
     `--use unstated` stays present rather than turning into skipped.
     """
     present = PrepareOutcome(lane.name, True, "present", f"already provisioned at {existing}", existing)
-    if lane.per_host or lane.ensure is None or existing.resolve() != lane.default_dir().resolve():
+    details = lane
+    if not _provisionable(lane) or lane.per_host or existing.resolve() != details.default_dir().resolve():
         return present
-    if lane.terms is not None:
+    if details.terms is not None:
         try:
-            if check_declared_use(lane.terms, request.declared_use) is not None:
+            if check_declared_use(details.terms, request.declared_use) is not None:
                 return present
         except LicenseRefusal:
             return present
     elsewhere = pulled_from_elsewhere(lane.name, existing)
     before = _payload_names(existing)
-    follow = _FollowHub(lane.release_label)
+    follow = _FollowHub(details.release_label)
     try:
-        declaration = _ensure_declaration(lane, request.declared_use)
-        if not _provisionable(lane) or lane.per_host:
-            raise TypeError(f"{lane.name} has no Hub mirror")
+        declaration = _ensure_declaration(details, request.declared_use)
         path = (
             lane.ensure(_follow_hub=follow, **declaration)
             if lane.ensure_takes_declared_use
@@ -2279,21 +2293,20 @@ def _prepare_lane(lane: CacheLane, request: RebuildRequest) -> PrepareOutcome:
             lane.name, None, "none", _named_only_detail(lane, _ladder_dir(lane, named=False))
         )
 
-    if lane.ensure is not None:
-        if lane.terms is not None:
+    details = lane
+    if _provisionable(lane):
+        if details.terms is not None:
             # The terms are accepted when the data is TAKEN, and a download is taking it.
             try:
-                reason = check_declared_use(lane.terms, request.declared_use)
+                reason = check_declared_use(details.terms, request.declared_use)
             except LicenseRefusal as exc:
                 return PrepareOutcome(lane.name, False, "pulled", f"refused: {exc}")
             if reason is not None:
                 return PrepareOutcome(lane.name, None, "none", f"skipped: {reason}")
         try:
             # The provisioning command's intent (RM420); an absent cache is pulled whole either way.
-            declaration = _ensure_declaration(lane, request.declared_use)
-            label = lane.release_label
-            if not _provisionable(lane):
-                raise TypeError(f"{lane.name} lacks a provisioner")
+            declaration = _ensure_declaration(details, request.declared_use)
+            label = details.release_label
             path = (
                 lane.ensure(pin=request.pin, source=request.source, **declaration)
                 if lane.per_host

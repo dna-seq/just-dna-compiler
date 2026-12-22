@@ -201,13 +201,14 @@ def enrich_frequencies(
     consequence, too: to regenerate after a machinery change you must delete the file first.
     """
     with nullcontext(client) if client is not None or offline else GnomadClient() as gnomad:
-        return _enrich_frequencies(Path(spec_dir), mode, offline, populations, dataset, write, gnomad)
+        return _enrich_frequencies(
+            Path(spec_dir), mode, populations, dataset, write, None if offline else gnomad
+        )
 
 
 def _enrich_frequencies(
     spec_dir: Path,
     mode: str,
-    offline: bool,
     populations: list[str] | None,
     dataset: str,
     write: bool,
@@ -254,9 +255,7 @@ def _enrich_frequencies(
 
     alleles, off_build = _alleles_from_resolution(module_rows)
     try:
-        models = model_frequencies(
-            spec_dir, resolution_rows, None if offline else client, FrequencyEnrichmentError
-        )
+        models = model_frequencies(spec_dir, resolution_rows, client, FrequencyEnrichmentError)
     except GnomadError as exc:
         raise FrequencyUnavailable(f"gnomAD could not place model terms: {exc}") from exc
     original = {a[1:] for a in alleles}
@@ -278,7 +277,7 @@ def _enrich_frequencies(
         )
     wanted_populations = {p.strip().lower() for p in populations} if populations else None
 
-    if offline:
+    if client is None:
         logger.warning(
             "Frequency enrichment skipped: --offline and gnomAD has no offline snapshot (the v4.1 "
             "sites VCFs are 58 GB exomes / 742 GB genomes). Any existing frequencies.csv is kept as "
@@ -314,8 +313,6 @@ def _enrich_frequencies(
     unanswered_ids: set[str] = set()
     if to_fetch:
         # The online roster and the fetch share one pacing gate.
-        if client is None:
-            raise ValueError("The online frequency roster requires a client")
         try:
             fetched = client.fetch_frequencies(
                 [_variant_id(chrom, start, ref, alt) for _, chrom, start, ref, alt in to_fetch]

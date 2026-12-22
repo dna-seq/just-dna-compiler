@@ -44,6 +44,7 @@ from typing import TYPE_CHECKING, Protocol
 from just_dna_compiler.compiler import load_csv_rows
 from just_dna_compiler.resolution import usable_loci
 from just_dna_format.alleles import split_genotype
+from just_dna_format.base import derive_variant_key
 from just_dna_format.keys import key_allele, key_variant
 from just_dna_format.layout import SidecarCollision, resolve_sidecar
 from just_dna_format.manifest import VerificationRecord
@@ -211,7 +212,10 @@ def load_module_variants(spec_dir: Path) -> list[VariantRow]:
     return rows
 
 
-def _placements(spec_dir: Path) -> tuple[bool, dict[str, list[ResolutionRow]]]:
+type _Site = tuple[str, int, str, str]
+
+
+def _placements(spec_dir: Path) -> tuple[bool, dict[str, list[_Site]]]:
     """Keep table presence separate from the usable index, which can be empty after corrections."""
     try:
         table = resolve_sidecar(spec_dir, "resolution.csv")
@@ -223,15 +227,17 @@ def _placements(spec_dir: Path) -> tuple[bool, dict[str, list[ResolutionRow]]]:
         if errors:
             raise VariantImpactError(f"{table.name}: {errors[0]}")
     rows = overlaid_input_rows(spec_dir, "resolution.csv", rows, error=VariantImpactError)
-    by_key: dict[str, list[ResolutionRow]] = {}
+    by_key: dict[str, list[_Site]] = {}
     for locus in usable_loci(rows, genome_build="GRCh38"):
         if not locus.chrom or locus.start is None or not locus.ref or not locus.alts:
             continue
-        by_key.setdefault(key_variant(locus.variant_key), []).append(locus)
+        by_key.setdefault(key_variant(locus.variant_key), []).append(
+            (locus.chrom, locus.start, locus.ref, locus.alts)
+        )
     return table is not None, by_key
 
 
-def _lookup_site(row: VariantRow) -> tuple[str, int, str, str] | None:
+def _lookup_site(row: VariantRow) -> _Site | None:
     """The snapshot needs the full first-ALT site. VCF position zero is a position too."""
     alt = (row.alts or "").split(",", 1)[0]
     if not row.chrom or row.start is None or not row.ref or not alt:
@@ -251,7 +257,7 @@ def _score_targets(spec_dir: Path, variants: list[VariantRow]) -> list[tuple[str
     snapshot and refinement get coordinates, so their positional labels key distinct scores
     while the attestation still counts the authored variant once.
     """
-    placements: tuple[bool, dict[str, list[ResolutionRow]]] | None = None
+    placements: tuple[bool, dict[str, list[_Site]]] | None = None
     targets: list[tuple[str, VariantRow | _Unplaced]] = []
     for row in variants:
         label = _label(row)
@@ -259,12 +265,11 @@ def _score_targets(spec_dir: Path, variants: list[VariantRow]) -> list[tuple[str
             targets.append((label, row))
             continue
         # VariantRow requires an rsID or chrom+start and freezes a key for either identity.
-        if row.variant_key is None:
-            raise ValueError("Missing frozen variant key")
+        frozen = row.variant_key or derive_variant_key(row.rsid, row.chrom, row.start, row.ref, row.alts)
         if placements is None:
             placements = _placements(spec_dir)
         injected, by_key = placements
-        loci = by_key.get(key_variant(row.variant_key), [])
+        loci = by_key.get(key_variant(frozen), [])
         if not loci:
             cause = (
                 "No usable GRCh38 locus in resolution.csv"
@@ -275,18 +280,16 @@ def _score_targets(spec_dir: Path, variants: list[VariantRow]) -> list[tuple[str
             continue
         called = {key_allele("alts", allele) for allele in split_genotype(row.genotype)}
         placed: dict[str, VariantRow] = {}
-        for locus in loci:
-            # The placement reader selects loci that have both alleles.
-            if not locus.ref or not locus.alts:
-                raise ValueError("An Atlas placement needs reference and alternate alleles")
-            for raw in locus.alts.split(","):
+        # The placement reader selects loci that have both alleles.
+        for chrom, start, ref, alts in loci:
+            for raw in alts.split(","):
                 alt = key_allele("alts", raw)
                 if alt in called:
                     target = row.model_copy(
                         update={
-                            "chrom": locus.chrom,
-                            "start": locus.start,
-                            "ref": key_allele("ref", locus.ref),
+                            "chrom": chrom,
+                            "start": start,
+                            "ref": key_allele("ref", ref),
                             "alts": alt,
                         }
                     )
@@ -456,20 +459,15 @@ class ImpactClient(Protocol):
         ...
 
 
-def _refine(client: ImpactClient, variant: VariantRow, label: str, result: VariantImpactResult) -> None:
+def _refine(client: ImpactClient, site: _Site, label: str, result: VariantImpactResult) -> None:
     """Ask the Atlas about one variant, and translate each arm into the state it really is.
 
     Four arms, four outcomes, pairwise distinct (`@answered-is-not-absent`): a refined answer, a
     finding about the caller's `REF`, a third state for a score that does not exist, and a
     could-not-ask for a service that did not answer. None of them writes a number.
     """
-    alt = (variant.alts or "").split(",")[0] if variant.alts else ""
-    if variant.chrom is None or variant.start is None or variant.ref is None:
-        raise ValueError("Atlas refinement needs a placed variant with a reference allele")
     try:
-        blocks = client.score_variant(
-            variant.chrom, int(variant.start), variant.ref, alt, scorers=(AVI_SCORER,)
-        )
+        blocks = client.score_variant(*site, scorers=(AVI_SCORER,))
     except AtlasRefMismatch as exc:
         # The one finding a local lookup cannot produce, and the server's own words carry the base.
         observed = str(exc).rstrip(".").rsplit(":", 1)[-1].strip() or None
@@ -583,7 +581,7 @@ def check_variant_impact(
 
     # Bound the actual requests. Two genotypes asking about the same allele need one refinement,
     # but two straddling alleles of the same rsID need both, each at its own placement.
-    refinements: dict[tuple[str, str], VariantRow] = {}
+    refinements: dict[tuple[str, str], _Site] = {}
     unplaced: dict[str, list[str]] = {}
     for label, target in targets:
         if isinstance(target, _Unplaced):
@@ -594,8 +592,12 @@ def check_variant_impact(
         score = local.get(position)
         if score is not None:
             result.decided.append(label)
-            if threshold is not None and score.straddles(threshold):
-                refinements[label, position] = target
+            if (
+                threshold is not None
+                and score.straddles(threshold)
+                and (site := _lookup_site(target)) is not None
+            ):
+                refinements[label, position] = site
         else:
             # Absent from the snapshot is its own reason and not "not scored": the artifact may
             # simply not cover this position, and only the Atlas can tell the two apart.

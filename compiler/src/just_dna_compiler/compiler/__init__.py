@@ -458,3 +458,5 @@ _gwas_effect_signature = _integrity.gwas_effect_signature
 _literature_signature = _integrity.literature_signature
 _resolution_signature = _integrity.resolution_signature
 _source_signature = _integrity.source_signature
+# just-dna-marketplace imports this spelling. Remove it once that consumer imports TABLE_KINDS.
+_TABLE_KINDS = TABLE_KINDS

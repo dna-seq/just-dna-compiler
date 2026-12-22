@@ -87,7 +87,7 @@ from just_dna_enricher.locations import (
     read_snapshot_manifest,
     snapshot_record_missing,
 )
-from just_dna_enricher.net import _json_text
+from just_dna_enricher.parquet_reads import _required_text
 from just_dna_enricher.resolver import EnsemblReferenceError
 
 if TYPE_CHECKING:
@@ -901,7 +901,7 @@ def _provision_snapshot(
             f"nothing is published at {hf_repo_prefix} — the repo or its data/ does not exist. "
             f"Build the snapshot locally (`cache rebuild --only …`), or publish one."
         ) from exc
-    remote_parquet = [f for f in map(_json_text, listing) if f.endswith(".parquet")]
+    remote_parquet = [f for f in map(_required_text, listing) if f.endswith(".parquet")]
     remote_files = [f for f in remote_parquet if fnmatch(f.rsplit("/", 1)[-1], filename_glob)]
     ignored = sorted(f.rsplit("/", 1)[-1] for f in remote_parquet if f not in remote_files)
     if ignored:
@@ -977,7 +977,9 @@ def _provision_snapshot(
             except Exception as exc:
                 logger.debug("No %s/ in the %s repo (%s).", sidecar, label, type(exc).__name__)
                 continue
-            remote_sidecars.extend((sidecar, f) for f in map(_json_text, listed) if f.endswith(".parquet"))
+            remote_sidecars.extend(
+                (sidecar, f) for f in map(_required_text, listed) if f.endswith(".parquet")
+            )
 
         planned = [f"{SNAPSHOT_DATA_DIRNAME}/{f.rsplit('/', 1)[-1]}" for f in remote_files] + [
             f"{sidecar}/{f.rsplit('/', 1)[-1]}" for sidecar, f in remote_sidecars
@@ -1447,7 +1449,7 @@ def _verify_cache(lane: "CacheLane", cache: Path) -> Iterator[CacheFileVerificat
     record = _pull_record(cache)
     names = record.get("files") if record else None
     if isinstance(names, list) and all(isinstance(name, str) for name in names):
-        paths = [Path(_json_text(name)) for name in names]
+        paths = [Path(_required_text(name, expected="JSON text")) for name in names]
         if not paths and lane.payload_filename:
             paths = [Path(lane.payload_filename)]
         if paths:

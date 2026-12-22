@@ -864,3 +864,16 @@ def test_folded_pubmind_axes_are_stable_and_only_the_clinvar_flag_would_change(
     assert row.needs_upgrade is True
     assert row.upgraded() == row.model_copy(update=flags)
     assert row.upgraded().upgraded() == row.upgraded()
+
+
+def test_gene_map_skips_a_blank_chromosome(tmp_path: Path) -> None:
+    kept, blank, *_ = _CLINVAR
+    reference = _clinvar_snapshot(tmp_path, [kept, {**blank, "chrom": "  "}])
+    assert gene_positions(reference, [kept["gene"]]) == {(kept["chrom"], kept["start"]): {kept["gene"]}}
+
+
+def test_grouping_skips_records_without_a_chromosome() -> None:
+    kept = _pubmind_record()
+    assert _group_by_key([kept, _pubmind_record(chrom=" "), _pubmind_record(chrom=None)]) == _group_by_key(
+        [kept]
+    )

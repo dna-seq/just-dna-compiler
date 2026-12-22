@@ -62,7 +62,7 @@ from just_dna_enricher.net import (
     raise_if_retired,
     retry_if_transient,
 )
-from just_dna_enricher.parquet_reads import SnapshotRow, _optional_position, _required_text, _text_cell
+from just_dna_enricher.parquet_reads import SnapshotRow, _optional_integer, _required_text, _text_cell
 
 logger = logging.getLogger(__name__)
 
@@ -828,7 +828,7 @@ class CpicSnapshotClient:
                     allele=_text_cell(r["allele"]) or "",
                     rsid=_text_cell(r["rsid"]) or None,
                     chrom=_text_cell(r["chrom"]) or None,
-                    start=_optional_position(r["start"]),
+                    start=_optional_integer(r["start"]),
                     variant_allele=allele_value or None,
                     unusable=reason,
                 )

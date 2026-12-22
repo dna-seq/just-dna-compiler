@@ -11,27 +11,38 @@ import duckdb
 type SnapshotRow = dict[str, str | int | float | None]
 
 
-def _text_cell(value: object) -> str | None:
-    if value is not None and not isinstance(value, str):
-        raise TypeError(f"Expected a text cell, found {type(value).__name__}")
-    return value
+def _stripped_text(value: object) -> str | None:
+    """A snapshot cell → a stripped string, or `None` when it says nothing.
+
+    DuckDB hands back `None` for a null and the model wants `None` rather than `''`, so an empty
+    string is folded to `None` here: an empty cell reloads as `None` on the next compile, and a table
+    that spelled the same absence two ways would hash as two facts.
+    """
+    if value is None:
+        return None
+    text = str(value).strip()
+    return text or None
 
 
-def _required_text(value: object) -> str:
+def _text_cell(value: object, *, expected: str = "a text cell") -> str | None:
+    return None if value is None else _required_text(value, expected=expected)
+
+
+def _required_text(value: object, *, expected: str = "text") -> str:
     if not isinstance(value, str):
-        raise TypeError(f"Expected text, found {type(value).__name__}")
+        raise TypeError(f"Expected {expected}, found {type(value).__name__}")
     return value
 
 
-def _optional_position(value: object) -> int | None:
+def _optional_integer(value: object, *, expected: str = "a snapshot position") -> int | None:
     if value is not None and not isinstance(value, int):
-        raise TypeError(f"Expected a snapshot position, found {type(value).__name__}")
+        raise TypeError(f"Expected {expected}, found {type(value).__name__}")
     return value
 
 
-def _integer_cell(value: object) -> int:
+def _integer_cell(value: object, *, expected: str = "an integer cell") -> int:
     if not isinstance(value, (int, float, str)):
-        raise TypeError(f"Expected an integer cell, found {type(value).__name__}")
+        raise TypeError(f"Expected {expected}, found {type(value).__name__}")
     return int(value)
 
 

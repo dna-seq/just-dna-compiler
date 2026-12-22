@@ -449,7 +449,7 @@ exactly like a study-grounded one. `reference_examples/htt_repeat_expansion` is 
 **uncited**: the example exists to show what the warning looks like.
 
 The ordered `compiler.tables.TABLE_KINDS` roster pairs each authored CSV with its compiled parquet
-and row model.
+and row model. The older `just_dna_compiler.compiler._TABLE_KINDS` import returns the same tuple.
 
 **0.7 added a third site the same way (RM132), and stopped listing them.** `PharmVariantRow.pmid`
 grounds one drug/genotype/category claim, which `studies.csv` cannot: a study row keys on

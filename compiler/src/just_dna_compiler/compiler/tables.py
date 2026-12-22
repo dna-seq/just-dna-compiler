@@ -72,7 +72,7 @@ BA1_ALLELE_FREQUENCY_THRESHOLD: float = 0.05
 #: The 0.4 table kinds (RM1): (authored CSV, compiled parquet, row model). Each is optional — a module
 #: includes only the kinds it uses (RM2 composition). `file_entries`/`build_artifact` skip absent files,
 #: so listing every kind in the file tuples below hashes exactly those a module actually has.
-TABLE_KINDS: tuple[tuple[str, str, type[BaseModel]], ...] = (
+TABLE_KINDS: tuple[tuple[str, str, type[AuthoredModel]], ...] = (
     ("activity_phenotype.csv", "activity_phenotype.parquet", ActivityPhenotypeRow),
     ("copynumbers.csv", "copynumbers.parquet", CopyNumberRow),
     ("repeat_alleles.csv", "repeat_alleles.parquet", RepeatAlleleRow),
@@ -579,7 +579,7 @@ def table_bindings() -> dict[str, tuple[str, ...]]:
     two like `variants.csv`).
     """
     bound: dict[str, tuple[str, ...]] = dict(SNP_CORE_PARQUETS)
-    for csv_name, parquet, _model in TABLE_KINDS:
+    for csv_name, parquet, _kind_model in TABLE_KINDS:
         bound[csv_name] = (parquet,)
     for csv_name, parquet, _model in _FACT_TABLES:
         bound[csv_name] = (parquet,)

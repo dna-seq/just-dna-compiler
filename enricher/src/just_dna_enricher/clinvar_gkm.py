@@ -268,8 +268,12 @@ class ClinVarGkmClient:
     gate: PacingGate | None = None
 
     def __post_init__(self) -> None:
+        self._pace()
+
+    def _pace(self) -> PacingGate:
         if self.gate is None:
             self.gate = PacingGate(CLINVAR_GKM_MIN_INTERVAL)
+        return self.gate
 
     def _http(self) -> httpx.Client:
         if self.client is None:
@@ -289,9 +293,7 @@ class ClinVarGkmClient:
         return self._get_text_once(url)
 
     def _get_text_once(self, url: str) -> str:
-        if self.gate is None:
-            raise ValueError("A request requires a pacing gate")
-        self.gate.wait()
+        self._pace().wait()
         response = self._http().get(url)
         response.raise_for_status()
         return response.text

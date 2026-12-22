@@ -631,15 +631,13 @@ def _resolve_variants(variants: list[VariantRow] | None, spec_dir: Path | None) 
     mind and only one of them is right, and silently preferring either is the kind of guess this tier
     does not make anywhere else.
     """
-    if (variants is None) == (spec_dir is None):
+    if variants is not None and spec_dir is None:
+        return variants
+    if spec_dir is None or variants is not None:
         raise AcmgSfError(
             "pass exactly one of variants= (rows you already hold) or spec_dir= (a module spec "
             "directory, loaded with the module's declared genome_build)"
         )
-    if variants is not None:
-        return variants
-    if spec_dir is None:
-        raise ValueError("Missing module directory")
     loaded, errors, _ = load_spec_variants(Path(spec_dir))
     if errors:
         raise AcmgSfError(f"variants.csv is invalid: {errors[0]}")

@@ -47,7 +47,9 @@ Slice 3 brings the enricher under the same check as the compiler and format pack
 now check the shapes of resolver answers, snapshot rows and injected clients. The enricher uses the
 compiler's public `placed_withdrawals`, `retracted_but_placed`, `restamp_for_build` and `TABLE_KINDS`
 and the format package's `bin_groups` and `release_from_object`. These are the same operations and
-table roster the packages already shared. The file formats and runtime dependencies stay the same.
+table roster the packages already shared. A caller importing `_TABLE_KINDS` from
+`just_dna_compiler.compiler` still gets the same tuple. The file formats and runtime dependencies
+stay the same.
 
 ## 2026-12-22 — RM638: the strand test distinguishes an absent site from an unreachable request (a minor, for 0.13)
 

@@ -91,12 +91,12 @@ from just_dna_enricher.net import (
     _json_object,
     _log_give_up,
     _log_retry,
-    _optional_text,
     attempt_floor,
     could_not_ask_reason,
     dedupe,
     raise_if_retired,
 )
+from just_dna_enricher.parquet_reads import _text_cell
 from just_dna_enricher.pgs import (
     PGS_SOURCE,
     CatalogRelease,
@@ -926,8 +926,12 @@ class OntologyClient:
     _client: httpx.Client | None = None
 
     def __post_init__(self) -> None:
+        self._pace()
+
+    def _pace(self) -> PacingGate:
         if self.gate is None:
             self.gate = PacingGate(self.min_request_interval)
+        return self.gate
 
     def _http(self) -> httpx.Client:
         if self._client is None:
@@ -958,9 +962,7 @@ class OntologyClient:
         reraise=True,
     )
     def _request(self, url: str, params: dict[str, str] | None = None) -> httpx.Response:
-        if self.gate is None:
-            raise ValueError("A request requires a pacing gate")
-        self.gate.wait()
+        self._pace().wait()
         return self._http().get(url, params=params)
 
     def _get(self, url: str, params: dict[str, str] | None = None) -> httpx.Response:
@@ -1025,11 +1027,13 @@ class OntologyClient:
             return TraitStatus(
                 curie=curie,
                 state="obsolete",
-                label=_optional_text(term.get("label")),
-                replaced_by=_curie_from_iri(_optional_text(term.get("term_replaced_by"))),
+                label=_text_cell(term.get("label"), expected="JSON text"),
+                replaced_by=_curie_from_iri(_text_cell(term.get("term_replaced_by"), expected="JSON text")),
                 consider=_consider_curies(term),
             )
-        return TraitStatus(curie=curie, state="current", label=_optional_text(term.get("label")))
+        return TraitStatus(
+            curie=curie, state="current", label=_text_cell(term.get("label"), expected="JSON text")
+        )
 
     def gene(self, symbol: str) -> GeneStatus:
         """Approved / retired / unknown for one gene symbol.
@@ -1043,18 +1047,18 @@ class OntologyClient:
             return GeneStatus(
                 symbol=symbol,
                 state="approved",
-                current=_optional_text(approved[0].get("symbol")),
-                hgnc_id=_optional_text(approved[0].get("hgnc_id")),
-                location=_optional_text(approved[0].get("location")),
+                current=_text_cell(approved[0].get("symbol"), expected="JSON text"),
+                hgnc_id=_text_cell(approved[0].get("hgnc_id"), expected="JSON text"),
+                location=_text_cell(approved[0].get("location"), expected="JSON text"),
             )
         previous = self._hgnc(f"prev_symbol/{symbol}")
         if previous:
             return GeneStatus(
                 symbol=symbol,
                 state="retired",
-                current=_optional_text(previous[0].get("symbol")),
-                hgnc_id=_optional_text(previous[0].get("hgnc_id")),
-                location=_optional_text(previous[0].get("location")),
+                current=_text_cell(previous[0].get("symbol"), expected="JSON text"),
+                hgnc_id=_text_cell(previous[0].get("hgnc_id"), expected="JSON text"),
+                location=_text_cell(previous[0].get("location"), expected="JSON text"),
             )
         return GeneStatus(symbol=symbol, state="unknown")
 
@@ -1292,11 +1296,11 @@ def classify_pgs_accession(pgs_id: str, payload: JsonDict) -> PgsStatus:
     return PgsStatus(
         pgs_id=accession,
         state="known",
-        name=_optional_text(payload.get("name") or None),
-        date_release=_optional_text(payload.get("date_release") or None),
+        name=_text_cell(payload.get("name") or None, expected="JSON text"),
+        date_release=_text_cell(payload.get("date_release") or None, expected="JSON text"),
         trait_efo_ids=traits,
         variants_number=number if isinstance(number, int) else None,
-        license=_optional_text(payload.get("license") or None),
+        license=_text_cell(payload.get("license") or None, expected="JSON text"),
     )
 
 
@@ -1607,14 +1611,7 @@ def check_identifiers(
     caller that already holds the rows, and `spec_dir=` is the shape every other pass in this tier has.
     Exactly one, never both: two answers in mind, and silently preferring one is a guess.
     """
-    if (variants is None) == (spec_dir is None):
-        raise ValueError(
-            "pass exactly one of variants= (rows you already hold) or spec_dir= (a module spec "
-            "directory, loaded with the module's declared genome_build)"
-        )
-    if variants is None:
-        if spec_dir is None:
-            raise ValueError("Missing spec directory for the variant rows")
+    if spec_dir is not None and variants is None:
         # **An absent `variants.csv` is a module shape, not an error** — the format has never made the
         # table mandatory, and the four PGx kinds a module can be built entirely out of are among the
         # nine this pass now reads. Loading unconditionally raised `variants.csv is invalid: ... not
@@ -1632,6 +1629,11 @@ def check_identifiers(
                 raise ValueError(f"variants.csv is invalid: {errors[0]}")
         else:
             variants = []
+    elif variants is None or spec_dir is not None:
+        raise ValueError(
+            "pass exactly one of variants= (rows you already hold) or spec_dir= (a module spec "
+            "directory, loaded with the module's declared genome_build)"
+        )
     report = IdentifierReport()
     # **The roster is every authored table carrying the column, not `variants.csv` alone (S86).** It
     # read one table while eleven declare `trait_efo_id`/`gene`, so a module whose traits live in
@@ -1810,7 +1812,9 @@ def _gene_locus_conflicts(
     conflicts: list[GeneLocusConflict] = []
     compared = 0
     for row in variants:
-        gene_chrom = chrom_of_gene.get(gene_key(row.gene or ""))
+        if row.gene is None or row.variant_key is None:
+            continue
+        gene_chrom = chrom_of_gene.get(gene_key(row.gene))
         row_chrom = chrom_of_variant.get(row.variant_key)
         if not gene_chrom or not row_chrom:
             continue
@@ -1819,8 +1823,6 @@ def _gene_locus_conflicts(
             continue
         if {gene_chrom, row_chrom} == {"X", "Y"}:
             continue  # a PAR locus is one place on two contigs — see `vrs.par_partner`
-        if row.gene is None or row.variant_key is None:
-            raise ValueError("A chromosome conflict requires a gene and variant key")
         conflicts.append(
             GeneLocusConflict(
                 gene=row.gene,

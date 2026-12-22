@@ -146,8 +146,12 @@ class LdClient:
     gate: PacingGate | None = None
 
     def __post_init__(self) -> None:
+        self._pace()
+
+    def _pace(self) -> PacingGate:
         if self.gate is None:
             self.gate = PacingGate(LD_MIN_INTERVAL)
+        return self.gate
 
     def _http(self) -> httpx.Client:
         if self.client is None:
@@ -169,9 +173,7 @@ class LdClient:
         reraise=True,
     )
     def _get(self, path: str, params: dict[str, str] | None = None) -> httpx.Response:
-        if self.gate is None:
-            raise ValueError("A request requires a pacing gate")
-        self.gate.wait()
+        self._pace().wait()
         response = self._http().get(
             f"{self.endpoint}/{path}", params=params, headers={"Content-Type": "application/json"}
         )
@@ -227,7 +229,7 @@ class LdClient:
             if any(not row or "error" in row for row in payload):
                 return answer
             try:
-                row = _answered_row(_Wanted((proxy, lead, population), lead, None), answer, release, None)
+                row = _answered_row(_Request((proxy, lead, population), lead), answer, release, None)
             except (LdError, ValueError):
                 # A direct client returns its raw rows. The pass diagnoses an unusable value.
                 return answer
@@ -278,10 +280,18 @@ PairKey = tuple[str, str, str | None]
 
 
 @dataclass(frozen=True)
-class _Wanted:
+class _Request:
+    key: tuple[str, str, str]
+    lead_rsid: str
+
+
+@dataclass(frozen=True)
+class _Withheld:
     key: PairKey
-    lead_rsid: str | None
-    status: str | None  # a withheld status decided without asking, or None for a pair to ask
+    status: str  # a withheld status decided without asking
+
+
+type _Wanted = _Request | _Withheld
 
 
 @dataclass
@@ -343,19 +353,24 @@ def _wanted(studies: list[StudyRow], backfilled: dict[Place, str]) -> list[_Want
         if row.proxy_rsid is None or row.variant_key is None:
             continue
         codes = list(dict.fromkeys(row.ancestry or []))  # `EUR;EUR` names one superpopulation
+        population: str | None
         if len(codes) == 1:
-            population: str | None = f"{LD_POPULATION_PREFIX}{codes[0]}"
+            population = f"{LD_POPULATION_PREFIX}{codes[0]}"
             lead = _lead_rsid(row, backfilled)
-            status = None if lead is not None else "lead_has_no_rsid"
+            if lead is not None:
+                query = _Request((row.proxy_rsid, row.variant_key, population), lead)
+                out.setdefault(query.key, query)
+                continue
+            status = "lead_has_no_rsid"
         else:
-            population, lead = None, None
+            population = None
             status = "ancestry_mixed" if codes else "ancestry_unstated"
         key = (row.proxy_rsid, row.variant_key, population)
-        out.setdefault(key, _Wanted(key, lead, status))
+        out.setdefault(key, _Withheld(key, status))
     return list(out.values())
 
 
-def _answered_row(want: _Wanted, answer: LdAnswer, dataset: str | None, fetched_at: str | None) -> LdPairRow:
+def _answered_row(want: _Request, answer: LdAnswer, dataset: str | None, fetched_at: str | None) -> LdPairRow:
     proxy, lead_key, population = want.key
     base = {
         "proxy_rsid": proxy,
@@ -390,10 +405,8 @@ def _answered_row(want: _Wanted, answer: LdAnswer, dataset: str | None, fetched_
     return LdPairRow(**base, status=LD_RESOLVED, r2=r2, d_prime=d_prime, answered_rsid=answered)
 
 
-def _withheld_row(want: _Wanted, fetched_at: str) -> LdPairRow:
+def _withheld_row(want: _Withheld, fetched_at: str) -> LdPairRow:
     proxy, lead_key, population = want.key
-    if want.status is None:
-        raise ValueError("Missing status for a withheld LD pair")
     return LdPairRow(
         proxy_rsid=proxy,
         variant_key=lead_key,
@@ -425,7 +438,7 @@ def _write(rows: list[LdPairRow], path: Path, *, before_commit: Callable[[], Non
 
 
 def _ask(
-    ensembl: LdClient, to_ask: list[_Wanted], result: LdPairsResult, fresh: list[LdPairRow], fetched_at: str
+    ensembl: LdClient, to_ask: list[_Request], result: LdPairsResult, fresh: list[LdPairRow], fetched_at: str
 ) -> LdUnavailable | None:
     """Ask each pair in order, appending its row to `fresh`; the outage that stopped it, or `None`.
 
@@ -446,8 +459,6 @@ def _ask(
             return exc
     for index, want in enumerate(to_ask):
         proxy, _lead_key, population = want.key
-        if want.lead_rsid is None or population is None:
-            raise ValueError("LD lookup needs a lead rsID and population")
         try:
             answer = ensembl.pairwise(proxy, want.lead_rsid, population)
         except LdUnavailable as exc:
@@ -528,7 +539,7 @@ def enrich_ld_pairs(
     named = _wanted(_read_studies(spec_dir), _backfilled_rsids(spec_dir))
     named_keys = {_pair_key(w.key) for w in named}
     wanted = [w for w in named if _pair_key(w.key) not in existing]
-    to_ask = [w for w in wanted if w.status is None]
+    to_ask = [w for w in wanted if isinstance(w, _Request)]
     result = LdPairsResult()
 
     if offline:
@@ -545,7 +556,7 @@ def enrich_ld_pairs(
         return result
 
     fetched_at = now_utc_iso()
-    fresh: list[LdPairRow] = [_withheld_row(w, fetched_at) for w in wanted if w.status is not None]
+    fresh: list[LdPairRow] = [_withheld_row(w, fetched_at) for w in wanted if isinstance(w, _Withheld)]
     outage: LdUnavailable | None = None
     if to_ask:
         owned = client is None

@@ -65,17 +65,14 @@ class SubjectDrift:
     case: str | None = None
 
     def __post_init__(self) -> None:
-        if self.case is None:
-            object.__setattr__(
-                self, "case", {True: "respelled", False: "moved", None: "undecided"}[self.respelled]
-            )
+        object.__setattr__(self, "case", self._checked_case())
         if self.case not in DRIFT_CASES or RESPELLED_BY_CASE[self.case] is not self.respelled:
             raise ValueError(f"drift case {self.case!r} does not agree with respelled={self.respelled!r}")
 
     def _checked_case(self) -> str:
         # __post_init__ supplies and validates the case even for the older constructor.
         if self.case is None:
-            raise ValueError("A subject drift needs a case")
+            return {True: "respelled", False: "moved", None: "undecided"}[self.respelled]
         return self.case
 
     def __str__(self) -> str:

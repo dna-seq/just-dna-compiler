@@ -478,7 +478,8 @@ def _validate_spec(
     # Validate each present 0.4 table kind against its model.
     kind_row_counts: dict[str, int] = {}
     loaded_kinds: dict[str, list[BaseModel]] = {}
-    for csv_name, _parquet, model in TABLE_KINDS:
+    kinds: tuple[tuple[str, str, type[BaseModel]], ...] = TABLE_KINDS
+    for csv_name, _parquet, model in kinds:
         kind_path = spec_dir / csv_name
         if not kind_path.exists():
             continue

@@ -2499,7 +2499,9 @@ Pydantic plugin and `disallow_any_explicit` passes on the compiler, format and e
 All three ship `py.typed`. The compiler checks every row when recovering a table's model, even
 under `python -O`. The generated format schemas are unchanged. The enricher now uses public
 names for placed withdrawals, their warnings, build restamping, the table roster, bin groups and
-decoded snapshot releases. The warnings-as-errors gate remains part of RM544.
+decoded snapshot releases. The compiler keeps the old `_TABLE_KINDS` import for the marketplace.
+The enricher checks each cache provisioner against its lane’s call signature and skips blank
+chromosomes when matching PubMind positions. The warnings-as-errors gate remains part of RM544.
 
 **Residuals** to file: check the two empty dictionaries separately in `test_group_requires_a_known_kind`,
 recheck the `draft_rows` import against the format floor at the cut, investigate executor shutdown in

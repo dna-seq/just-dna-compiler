@@ -83,6 +83,11 @@ Each item of the row, as it merged into the `0.13` branch.
 
 - **RM544, slice 3.** Strict mypy covers all three packages. The following enricher hints describe
   the arguments the workspace passes and the records it reads.
+  The compiler now exposes `placed_withdrawals`, `retracted_but_placed`, `restamp_for_build` and
+  `TABLE_KINDS`, the format package exposes `bin_groups` and `release_from_object`, and
+  `just_dna_compiler.compiler` keeps `_TABLE_KINDS` as an alias for the same roster.
+  Hosts implementing `RsidResolver` or `RestWitness` or constructing `RsidAnswer` will see
+  `list[ResolvedLocus]` for the loci in their type checker.
   `ResolvedLocus` is the locus in `lookup_history`'s rejection callback, `select_par_representative`,
   `authored_event`, `locus_key`, `PlacementCheck.keeps`, `PlacementCheck.row_columns`, `compare_placements`,
   `live_witness_subjects`, `coordinate_verdict`, `coordinate_disagreement`, `disagreement_message`,

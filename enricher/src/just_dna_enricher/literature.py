@@ -515,9 +515,13 @@ class EuropePmcClient:
     _client: httpx.Client | None = None
 
     def __post_init__(self) -> None:
+        self._pace()
+        self._check()
+
+    def _pace(self) -> PacingGate:
         if self.gate is None:
             self.gate = PacingGate(self.min_request_interval)
-        self._check()
+        return self.gate
 
     def _check(self) -> None:
         """Refuse a `batch_size` below 1, here and again where `lookup` reads it (RM455)."""
@@ -549,9 +553,7 @@ class EuropePmcClient:
     )
     def _fetch(self, url: str, params: dict[str, str] | None = None) -> httpx.Response:
         """One paced request to any Europe PMC host, retried on a transport failure, a 5xx or a 429."""
-        if self.gate is None:
-            raise ValueError("A request requires a pacing gate")
-        self.gate.wait()
+        self._pace().wait()
         response = self._http().get(url, params=params)
         response.raise_for_status()
         return response
@@ -905,10 +907,14 @@ class CrossrefClient(Withholding):
         # `mailto:` in the User-Agent appeared or not depending on whether some unrelated call had
         # resolved a cache path first. Both polite-identification services ask for it by name. Read
         # without exporting the rest of the `.env` (RM301).
-        if self.gate is None:
-            self.gate = PacingGate(self.min_request_interval)
+        self._pace()
         if self.contact_email is None:
             self.contact_email = env_value("JUST_DNA_CONTACT_EMAIL") or None
+
+    def _pace(self) -> PacingGate:
+        if self.gate is None:
+            self.gate = PacingGate(self.min_request_interval)
+        return self.gate
 
     def _http(self) -> httpx.Client:
         if self._client is None:
@@ -952,9 +958,7 @@ class CrossrefClient(Withholding):
         The gate is waited **inside** here, so each attempt is paced and `PacingGate.spent` counts
         one per upstream attempt, which is the definition RM203 published.
         """
-        if self.gate is None:
-            raise ValueError("A request requires a pacing gate")
-        self.gate.wait()
+        self._pace().wait()
         return self._http().get(f"{self.base_url.rstrip('/')}/works/{doi}")
 
     def exists(self, doi: str) -> bool | None:
@@ -1073,11 +1077,15 @@ class PmcIdConverterClient(Withholding):
         # `mailto:` in the User-Agent appeared or not depending on whether some unrelated call had
         # resolved a cache path first. Both polite-identification services ask for it by name. Read
         # without exporting the rest of the `.env` (RM301).
-        if self.gate is None:
-            self.gate = PacingGate(self.min_request_interval)
+        self._pace()
         if self.contact_email is None:
             self.contact_email = env_value("JUST_DNA_CONTACT_EMAIL") or None
         self._check()
+
+    def _pace(self) -> PacingGate:
+        if self.gate is None:
+            self.gate = PacingGate(self.min_request_interval)
+        return self.gate
 
     def _check(self) -> None:
         """Refuse a `batch_size` below 1, here and again where `resolve` reads it (RM455)."""
@@ -1108,9 +1116,7 @@ class PmcIdConverterClient(Withholding):
         reraise=True,
     )
     def _get(self, params: dict[str, str]) -> httpx.Response:
-        if self.gate is None:
-            raise ValueError("A request requires a pacing gate")
-        self.gate.wait()
+        self._pace().wait()
         response = self._http().get(self.base_url, params=params)
         response.raise_for_status()
         return response
@@ -1182,8 +1188,12 @@ class PmcBiocClient(Withholding):
     _client: httpx.Client | None = None
 
     def __post_init__(self) -> None:
+        self._pace()
+
+    def _pace(self) -> PacingGate:
         if self.gate is None:
             self.gate = PacingGate(self.min_request_interval)
+        return self.gate
 
     def _http(self) -> httpx.Client:
         if self._client is None:
@@ -1210,9 +1220,7 @@ class PmcBiocClient(Withholding):
         reraise=True,
     )
     def _get(self, pmcid: str) -> httpx.Response:
-        if self.gate is None:
-            raise ValueError("A request requires a pacing gate")
-        self.gate.wait()
+        self._pace().wait()
         response = self._http().get(f"{self.base_url.rstrip('/')}/{pmcid}/unicode")
         response.raise_for_status()
         return response

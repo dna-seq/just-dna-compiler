@@ -41,6 +41,7 @@ from just_dna_format.resolution import authored_coordinate_key
 from just_dna_format.vocab import ALLELE_PATTERN
 from just_dna_format.vrs import normalize_chrom
 
+from just_dna_enricher.parquet_reads import _integer_cell
 from just_dna_enricher.sequences import _LEFT_ALIGN_WINDOW, ResolvedLocus, _left_align, indel_spellings
 
 Mint = Callable[[str, int, str, str], str | None]
@@ -132,12 +133,10 @@ def alleles_of(loci: Iterable[Mapping[str, object]]) -> list[Allele]:
         chrom, start, ref = locus.get("chrom"), locus.get("start"), str(locus.get("ref") or "").upper()
         if chrom is None or start is None or not ALLELE_PATTERN.match(ref):
             continue
-        if not isinstance(start, (int, str, float)):
-            raise TypeError(f"Expected a locus position, found {type(start).__name__}")
         for alt in str(locus.get("alts") or "").split(","):
             alt = alt.strip().upper()
             if alt and alt != ref and ALLELE_PATTERN.match(alt):
-                out.append(Allele(str(chrom), int(start), ref, alt))
+                out.append(Allele(str(chrom), _integer_cell(start, expected="a locus position"), ref, alt))
     return out
 
 

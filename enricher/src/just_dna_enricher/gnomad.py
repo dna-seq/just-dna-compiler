@@ -46,6 +46,8 @@ from just_dna_enricher.net import (
     EndpointRetired,
     PacingGate,
     _jittered_backoff,
+    _json_array,
+    _json_object,
     _log_give_up,
     _log_retry,
     attempt_floor,
@@ -55,6 +57,7 @@ from just_dna_enricher.net import (
     raise_if_retired,
     retry_if_transient,
 )
+from just_dna_enricher.parquet_reads import _optional_integer, _required_text, _text_cell
 from just_dna_enricher.sequences import ResolvedLocus, per_alt_loci
 
 logger = logging.getLogger(__name__)
@@ -306,22 +309,6 @@ class FrequencyAnswer(TypedDict):
     rsid: str | None
 
 
-def _variant_id(value: object) -> str:
-    if not isinstance(value, str):
-        raise TypeError(f"Expected a variant identifier, found {type(value).__name__}")
-    return value
-
-
-def _identifier(value: object) -> str | None:
-    return None if value is None else _variant_id(value)
-
-
-def _count(value: object) -> int | None:
-    if value is not None and not isinstance(value, int):
-        raise TypeError(f"Expected an allele count, found {type(value).__name__}")
-    return value
-
-
 def _populations_from_joint(joint: Mapping[str, object]) -> list[PopulationCounts]:
     """Reduce a `joint` block to one deterministic row per ancestry group.
 
@@ -359,10 +346,10 @@ def _populations_from_joint(joint: Mapping[str, object]) -> list[PopulationCount
     if "global" not in rows and joint.get("an") is not None:
         rows["global"] = {
             "population": "global",
-            "allele_count": _count(joint.get("ac")),
-            "allele_number": _count(joint.get("an")),
-            "homozygote_count": _count(joint.get("homozygote_count")),
-            "hemizygote_count": _count(joint.get("hemizygote_count")),
+            "allele_count": _optional_integer(joint.get("ac"), expected="an allele count"),
+            "allele_number": _optional_integer(joint.get("an"), expected="an allele count"),
+            "homozygote_count": _optional_integer(joint.get("homozygote_count"), expected="an allele count"),
+            "hemizygote_count": _optional_integer(joint.get("hemizygote_count"), expected="an allele count"),
         }
     # faf95 is ONE value with a named owning group, so it lands on that group's row and stays null
     # everywhere else — no extra column, no field meaning different things on different rows.
@@ -389,8 +376,12 @@ class GnomadClient:
     unanswered: dict[str, str] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        self._pace()
+
+    def _pace(self) -> PacingGate:
         if self.gate is None:
             self.gate = PacingGate(self.settings.min_request_interval)
+        return self.gate
 
     def _note_unanswered(
         self, errors: dict[str, str], subjects: list[str], *, also_answers: tuple[re.Pattern[str], ...] = ()
@@ -447,9 +438,7 @@ class GnomadClient:
         **inside** this method and **before** `raise_for_status()`: `RateLimitedError` is what the
         predicate above matches, and it carries the diagnosis a bare 429 status does not.
         """
-        if self.gate is None:
-            raise ValueError("A request requires a pacing gate")
-        self.gate.wait()
+        self._pace().wait()
         response = self._http().post(self.settings.endpoint, json={"query": query})
         if response.status_code == 429:
             raise RateLimitedError("gnomAD returned HTTP 429 (rate limited)")
@@ -548,11 +537,11 @@ class GnomadClient:
             for i, rsid in enumerate(batch):
                 alias = _alias(i)
                 message = errors.get(alias)
-                node = data.get(alias)
-                if node and not isinstance(node, dict):
-                    raise TypeError(f"Expected a variant, found {type(node).__name__}")
-                if isinstance(node, dict) and node.get("variant_id"):
-                    out[rsid] = _loci_from_variant_ids([_variant_id(node["variant_id"])])
+                node = _json_object(data.get(alias) or {}, expected="a variant")
+                if node.get("variant_id"):
+                    out[rsid] = _loci_from_variant_ids(
+                        [_required_text(node["variant_id"], expected="a variant identifier")]
+                    )
                 elif (message is not None and _MULTIPLE_VARIANTS_RE.search(message)) or (
                     message is None and pathless
                 ):
@@ -569,7 +558,11 @@ class GnomadClient:
                 hits = data.get(_alias(i)) or []
                 if not isinstance(hits, list):
                     raise TypeError(f"Expected search hits, found {type(hits).__name__}")
-                ids = [_variant_id(h["variant_id"]) for h in hits if h.get("variant_id")]
+                ids = [
+                    _required_text(h["variant_id"], expected="a variant identifier")
+                    for h in hits
+                    if h.get("variant_id")
+                ]
                 if ids:
                     out[rsid] = _loci_from_variant_ids(ids)
         return out
@@ -603,22 +596,19 @@ class GnomadClient:
                 node = data.get(_alias(i))
                 if not node:
                     continue
-                if not isinstance(node, dict):
-                    raise TypeError(f"Expected frequency data, found {type(node).__name__}")
-                joint = node.get(subset) or {}
-                vrs = node.get("vrs") or {}
-                if not isinstance(joint, dict) or not isinstance(vrs, dict):
-                    raise TypeError("Expected frequency and VRS records")
-                rsids = node.get("rsids") or []
-                if not isinstance(rsids, list):
-                    raise TypeError(f"Expected an rsID list, found {type(rsids).__name__}")
+                node = _json_object(node, expected="frequency data")
+                joint = _json_object(node.get(subset) or {}, expected="a frequency record")
+                vrs = _json_object(node.get("vrs") or {}, expected="a VRS record")
+                rsids = _json_array(node.get("rsids") or [], expected="an rsID list")
                 out[vid] = {
                     "populations": _populations_from_joint(joint),
-                    "caid": _identifier(node.get("caid")),
-                    "vrs_id": _identifier(vrs.get("_id")),
+                    "caid": _text_cell(node.get("caid"), expected="a variant identifier"),
+                    "vrs_id": _text_cell(vrs.get("_id"), expected="a variant identifier"),
                     # One rsID only when gnomAD reports exactly one: several means the id is
                     # position-level over multiple alleles, and picking one would mis-attribute it.
-                    "rsid": _identifier(rsids[0]) if len(rsids) == 1 else None,
+                    "rsid": _text_cell(rsids[0], expected="a variant identifier")
+                    if len(rsids) == 1
+                    else None,
                 }
         return out
 
@@ -650,14 +640,12 @@ class GnomadClient:
                 node = data.get(_alias(i))
                 if not node:
                     continue
-                if not isinstance(node, dict):
-                    raise TypeError(f"Expected gene data, found {type(node).__name__}")
+                node = _json_object(node, expected="gene data")
                 constraint = node.get("gnomad_constraint")
                 if not constraint:
                     continue
-                mane = node.get("mane_select_transcript") or {}
-                if not isinstance(mane, dict) or not isinstance(constraint, dict):
-                    raise TypeError("Expected transcript and constraint records")
+                mane = _json_object(node.get("mane_select_transcript") or {}, expected="a transcript record")
+                constraint = _json_object(constraint, expected="a constraint record")
                 flags = constraint.get("flags") or []
                 out[symbol] = {
                     "gene": node.get("symbol") or symbol,
