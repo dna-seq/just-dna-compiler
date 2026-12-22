@@ -219,6 +219,51 @@ def test_published_slice(spec: Path, sites: Sites) -> None:
     assert contents(spec) == before
 
 
+def test_typeset_minus_in_published_weights(spec: Path) -> None:
+    with FIXTURE.open() as handle:
+        weights = {
+            row["# rsid"]: float(row["metaprs_weight"])
+            for row in csv.DictReader(handle, delimiter="\t")
+            if float(row["metaprs_weight"]) != 0
+        }
+    path = spec.parent / FIXTURE.name
+    path.write_text(FIXTURE.read_text().replace("-", "−"))
+    invoke(spec, path, "--offline", "--column", "coefficient=metaprs_weight")
+    assert {r["rsid"]: float(r["coefficient"]) for r in read(spec / "model_terms.csv")} == weights
+
+
+@pytest.mark.parametrize(
+    ("beta", "eaf", "bp"),
+    [("−0.12", "0.12", "0"), ("-0.12", "1.2e−1", "0"), ("-0.12", "0.12", "−0")],
+)
+def test_typeset_minus_in_numeric_cells(spec: Path, beta: str, eaf: str, bp: str) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text(f"chr,bp,ea,beta,eaf\n1,{bp},A,{beta},{eaf}\n")
+    output = invoke(spec, path, "--offline")
+    assert "refused 0" in output
+    (row,) = read(spec / "model_terms.csv")
+    assert (row["coefficient"], row["effect_allele_frequency"], row["start"]) == ("-0.12", "0.12", "0")
+
+
+@pytest.mark.parametrize(
+    ("beta", "eaf", "bp", "field", "rejected"),
+    [
+        ("1", "−0.12", "1", "effect_allele_frequency", "-0.12"),
+        ("1", "", "−1", "start", "-1"),
+        ("–0.12", "", "1", "coefficient", "–0.12"),
+        ("-0.12 (-0.14, -0.097)", "", "1", "coefficient", "-0.12 (-0.14, -0.097)"),
+    ],
+)
+def test_numeric_refusals_after_minus_fold(
+    spec: Path, beta: str, eaf: str, bp: str, field: str, rejected: str
+) -> None:
+    path = spec.parent / "terms.tsv"
+    path.write_text(f"rsid\tchr\tbp\tea\tbeta\teaf\nrs1\t1\t{bp}\tA\t{beta}\t{eaf}\n")
+    output = invoke(spec, path, "--offline")
+    assert f"invalid {field}: 1 (rs1 {rejected!r})" in output
+    assert not (spec / "model_terms.csv").exists()
+
+
 def test_rows_before_strand(spec: Path, sites: Sites) -> None:
     path = spec.parent / "bad.csv"
     path.write_text(

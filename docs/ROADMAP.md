@@ -4432,6 +4432,13 @@ authored-schema change at full cost. Nobody has asked for it; option 1 neither n
 packed column reads every spelling in the grammar to the same float; `0.12 ± 0.01`, `0.12 (0.003)` and an estimate
 outside its interval are each refused by name; without the option, a packed cell is refused as today.
 
+**Built (2026-12-22, on the `main` branch).** The patch half folds U+2212 to `-` in `coefficient`,
+`frequency` and `start` before `ModelTermRow` validates them. A negative coefficient drafts, while
+a negative effect-allele frequency or position still fails its bound. The minor half stays open for
+0.14. A leading en dash and a packed interval still give `invalid coefficient`.
+
+**Residuals** none to file: the minor half, `--packed FIELD` in the CLI and the Python API, stays open in this entry for 0.14.
+
 ## RM627 — `draft --supplement --column` can rebind a field but cannot leave one unread, so a header matching an alias (`Position` on another build) is always read
 
 **Severity** low · **Status** open — **a patch, decided: candidate 1** (sized by the pm 2026-12-22: an empty `--column FIELD=` turns a refusal into a meaning, and no name, option or signature moves, so it is patch-sized and goes into the next patch on `main` by omission; the build measures the half locus noted below) · proposed as a minor (a new meaning of the `--column` option, a CLI surface) (S240, just-module-creator, 2026-12-21, its F303; reproduced the same day) · **Owner** enricher (`prs_supplement_draft._columns`) · *related* RM239, `@specific-rejection`, `@published-identity-not-liftover`, `@old-assembly-vs-shift`

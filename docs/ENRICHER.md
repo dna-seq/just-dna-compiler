@@ -5986,6 +5986,8 @@ The report’s **columns dropped** line names every unused column, including gen
 A row needs an rsID or a chromosome and position. The report counts repeated loci, missing identities,
 unusable coefficients and invalid alleles separately. **Zero coefficients dropped** names examples
 of terms the local model cannot use. Other coefficients are written as canonical doubles.
+Before validating `coefficient`, `frequency` and `start`, the drafter reads a typeset minus (`−`, U+2212)
+as `-` and leaves all other dashes unchanged.
 
 For a GRCh38 module, `resolver.lookup_loci_with_candidates` reads the Ensembl snapshot by rsID
 and supplies the alleles at a requested position. Online, the drafter provisions a missing snapshot
