@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 09:42 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 09:47 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -24,9 +24,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   time; acceptance one at a time. Launch: `codex-build.sh prepare NAME origin/0.13`, `brief WT ITEM CLASS=minor
   RELEASE=0.13 BRANCH=0.13 PARALLEL=2 ROADMAP=docs/ROADMAP.md DATE=$(date -u +%F)`, `run WT WT/data/interim/brief.md OUT`.
   - **Landed on `origin/0.13`** (3e7ceed3): RM606's minor half, RM613, RM616's and RM612's minor halves, RM610, RM593,
-    RM601 (bdfbd3f1, 2026-12-22; its residual filed as RM637), RM604 (97e4b8c3; its acceptance's two reds were the 0.10 test pinning studies.parquet's columns to 0.9.0's,
-    fixed in a43113e3 to name `variant_loci` as added since; lint/format/key types/docs run by hand), and main through 0.12.3.
-  - **Acceptance queue:** RM611+615 (running since 09:25 UTC, 0.13 merged in at e7e68970) -> RM605 (f3d13fa4, reviewed, on `build/rm601`) -> RM545p1 (4b48bc9d) -> RM624 (1958e228) -> RM630p2 (f1a9b1b3, reviewed, its stale-comment residual fixed, residuals none) -> RM561r3 (ef7101c8, reviewed;
+    RM601 (bdfbd3f1, 2026-12-22; its residual filed as RM637), RM611+615 (2ec4fea5; residual RM638, named on 0.13 at 2cd722a8; pm told, 653826205), RM604 (97e4b8c3; its acceptance's two reds were the 0.10 test pinning studies.parquet's columns to 0.9.0's,
+    fixed in a43113e3 to name `variant_loci` as added since; lint/format/key types/docs run by hand), and main through 43ff18df (fd63533b).
+  - **Acceptance queue:** RM605 (running since ~10:00 UTC, 0.13 merged in at 299392bd) -> RM545p1 (4b48bc9d) -> RM624 (1958e228) -> RM630p2 (f1a9b1b3, reviewed, its stale-comment residual fixed, residuals none) -> RM561r3 (ef7101c8, reviewed;
     the lead replaced its private-helper one-pass read with `read_release`, residuals none). Before each:
     `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
     each conflicted doc, a blank line before each `- **` item of INTEGRATION_0_13's Built list; `codex-build.sh accept
@@ -34,11 +34,8 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     A red suite stops the step chain: run lint, format, key types and the docs build by hand after a fix.
   - **Residuals to file as RMs when each lands** (`.claude/file-item.py`, on main; then the entry's Residuals line on
     0.13 names them): RM605's two
-    (the deprecated `ensembl_cache` fill after pre-flight; the RM604 overlap), RM615's one (the `test_strand` mypy marker).
+    (the deprecated `ensembl_cache` fill after pre-flight; the RM604 overlap).
     Each is written `to file` in its entry.
-  - **RM611's premise was wrong:** `append_partial_rows` never reports `differs` (RM562 refused it), so the supplement
-    drafter computes `differs` itself over the cells it fills; its Built paragraph says so. Tell the pm in one line
-    when it lands (it sized the item on that premise).
   - **Built and reviewed, on origin, queued for acceptance after RM604:** RM545 part 1 (4b48bc9d on `build/rm545p1`;
     moves 7 of 24 reference signatures by design: run the sweep when it lands) and RM624 (1958e228 on `build/rm624`;
     PubMind drafts stay `needs_upgrade` because `upgraded()` derives a ClinVar flag; the pm told, 653815000).
