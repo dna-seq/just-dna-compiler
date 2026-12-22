@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 07:15 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 07:45 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -26,8 +26,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   time; acceptance one at a time, shared with 0.12.3's. Launch: `codex-build.sh prepare NAME origin/0.13`, `brief WT ITEM
   CLASS=minor RELEASE=0.13 BRANCH=0.13 PARALLEL=2 ROADMAP=docs/ROADMAP.md DATE=$(date -u +%F)`, `run WT WT/data/interim/brief.md OUT`.
   - **On `origin/0.13`**: RM606's minor half (5a02c6b2) and main up to 9ef95f4e (merged 9a2f418a, pushed 07:13 UTC: every 0.12.3 patch, so RM611+RM615 are unblocked). The 0.12.3 cut itself merges in after it lands on main.
-  - **RM613 COMMITTED** (f02a9164 on `build/rm613`; reviewed: `own_verification_records` filled through an out-param of
-    `record_verification`, `resolve_witnesses` is 1:1 so the slice holds, RM72 unchanged). **ACCEPTANCE GREEN 07:15 UTC** (suite, lint, format, keytypes, docs; every touched file named). LAND IT NEXT: `.claude/land-build.sh`, TARGET_WT `.worktrees/013` (holds `0.13`, now 9a2f418a); fill its INTEGRATION_0_13 section.
+  - **RM613 LANDED** in 0.13 (10f4752e, pushed 07:25 UTC; touched tests 49 passed on the merge). Worktree `.worktrees/rm613` unlocked.
   - **RM616 minor half COMMITTED** (3b0ab455 on `build/rm616-013`, pushed; reviewed: GwasClient protocol +
     `page_requests`, LD reads public `endpoint`/`release()`, `AtlasClient.iter_interval` public, guard exemption-free).
     Accept after RM613, 0.13 merged in, land with TARGET_WT `.worktrees/013`.
@@ -42,9 +41,10 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   - **RM593 COMMITTED** (8a62a6ba on `build/rm593`, pushed; reviewed: `PositionalFill.ref_gaps` per row with reason,
     `haplotype_site_without_ref` per gene and reason, once; touched tests 62 passed). **Its two residuals are written in
     the entry as `to file`: file them as RMs (`.claude/file-item.py`) when it lands.** Accept in turn.
-  - **RM601 BUILT, COMMITTED UNREVIEWED** (4db3ea21 on `build/rm601`, pushed; on `build/rm593`): coordinate-only
-    haplotype ALTs, symbolic deletions keep null VRS ids, a new warning code in `vocab.py`. Review the diff next; report
-    `/tmp/claude-1000/s/481508628402/scratchpad/rm601-out/codex-build.txt`. Its residual is `to file` in the entry. Land after RM593.
+  - **RM601 REVIEWED** (c1796d02 on `build/rm601`, pushed; on `build/rm593`): nothing to change in the code; its S222
+    round trips skipped everywhere (a `JUST_DNA_TEST_FASTA` nothing sets), now on a recorded CYP2C9 window in `assets/`,
+    red on RM593's code, 11 passed. Its residual is `to file` in the entry. Land after RM593. Ensembl's FASTA on this
+    machine fails NC_000010.11's digest (IUPAC as N): a FASTA-gated test wants the NCBI one under `grch38_reference/`.
   - **Acceptance queue, in order:** the 0.12.3 cut (running) -> RM616 -> RM612 -> RM610 -> RM593 -> RM604 -> RM601.
   - **Order after them**: then RM611+RM615 (after RM626/627 are in 0.13: same file), RM605 (after RM593: both add a warning code), RM601, RM604, RM545 p1, RM624, RM560-562 minor halves, RM544 last. Item files are
     to write (only RM610/613/616 had them). Each lands with its INTEGRATION_0_13 built section (D25 preview when the row is done).
