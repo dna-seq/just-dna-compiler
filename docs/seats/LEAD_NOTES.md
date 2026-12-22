@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 10:24 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 10:26 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -28,8 +28,11 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     of RM611's wrong premise, 653826205), RM605 (98a0ea1a; residual RM639 named on 0.13; its second "residual" is RM604's
     own, already landed: nothing to file), and main through 4ba0196a.
   - **RM545p1 landed** on 0.13 (5663726f, pushed; touched tests 37 passed). Its landing sweep (0.12.3 published vs
-    0.13, `.worktrees/013/data/interim/sweep-0.13-rm545/`, `run.out` and `gate.txt`) runs in the background: expect
-    7 of 24 reference signatures moved by design; read the gate's moved list against RM545's entry.
+    0.13, `.worktrees/013/data/interim/sweep-0.13-rm545/`) ran 10:25 UTC: `content_signature` moved on exactly RM545's
+    named 7 (grch37_build, hirisplex, hla_alleles, htt_repeat_expansion, longevity_studies, metaprs_cad,
+    model_organisms); parquet schema/bytes 14/24 and warnings 2/24 (cpic_gene_pairs' null-ref sites, RM601;
+    longevity_studies' units, RM605) are earlier 0.13 items. The gate's errors were the expected mid-minor ones (no
+    bump, no release record); the cut re-measures and records it all.
   - **Acceptance queue:** RM624 (0.13 merged in at 59e70589; acceptance started 10:23 UTC) -> RM630p2 (f1a9b1b3,
     residuals none) -> RM561r3 (ef7101c8, residuals none) -> RM560r1 (1231ae2f, reviewed, below) -> RM562r23 (4cd86db1). Before each:
     `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
