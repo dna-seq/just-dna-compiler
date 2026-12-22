@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 04:40 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 04:42 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -23,7 +23,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   pushes do not touch them). Still unpublished at 15:10 UTC (october restarted ~13:40 UTC; desk #912 open, held).
 - **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
   Codex, accepted green, worktrees unlocked; and correspondence's own RM619 (compiler, 2a0ce6c6) and RM622 (enricher,
-  c2846d3e), RM621 (compiler, b708f754); RM623 (enricher, eb02cf18, built by correspondence). So 0.12.3 moves the compiler AND the enricher. Cut it only after 0.12.2 is on PyPI and its after-publish
+  c2846d3e), RM621 (compiler, b708f754); RM623 (enricher, eb02cf18, built by correspondence). Since 2026-12-22 also RM629 (both halves), RM631 (mine) and correspondence's S244 fix (fe88d003); RM626's fold half and RM627 sized patches by the pm (d7d2678c), not built yet. So 0.12.3 moves the compiler AND the enricher. Cut it only after 0.12.2 is on PyPI and its after-publish
   steps are done; nothing urgent in it.
 - **RM631 (high, patch, gnomAD's pathless "Multiple variants found") built by me** (dd9b1cfe, merged a5c18c3f,
   pushed 2026-12-22): candidate 1, a batch carrying it reroutes its null nodes through variant_search. 0.12.3 carries
