@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:35 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:41 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -33,9 +33,9 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     `page_requests`, LD reads public `endpoint`/`release()`, `AtlasClient.iter_interval` public, guard exemption-free).
     Accept after RM613, 0.13 merged in, land with TARGET_WT `.worktrees/013`.
   - **RM612 minor half Codex building since 06:34 UTC**: `.worktrees/rm612-013`, out `/tmp/claude-1000/s/410268380995/scratchpad/rm612-out`.
-  - **RM610 Codex building since ~06:21 UTC**: `.worktrees/rm610`, item `/tmp/claude-1000/s/671709639641/scratchpad/rm610-item.md`, out `.../rm610-out`.
-  - **Order after them**: then RM611+RM615 (after RM626/627 are in 0.13: same file), RM593 and RM605 one at
-    a time (each adds a warning code), RM601, RM604, RM545 p1, RM624, RM560-562 minor halves, RM544 last. Item files are
+  - **RM610 COMMITTED** (51f4815f on `build/rm610`, pushed; reviewed: `plan_only` stops before the first page, gates run in order, offline honoured; I replaced a CLI `assert`). Accept in turn.
+  - **RM593 Codex building since 06:40 UTC**: `.worktrees/rm593`, item `/tmp/claude-1000/s/410268380995/scratchpad/rm593-item.md`, out `.../410268380995/scratchpad/rm593-out`.
+  - **Order after them**: then RM611+RM615 (after RM626/627 are in 0.13: same file), RM605 (after RM593: both add a warning code), RM601, RM604, RM545 p1, RM624, RM560-562 minor halves, RM544 last. Item files are
     to write (only RM610/613/616 had them). Each lands with its INTEGRATION_0_13 built section (D25 preview when the row is done).
 - **0.12.3 gathers on main** (all patches since 5952e197): RM617 (merged a6b453fb), RM618 (7a6b731a), both built by
   Codex, accepted green, worktrees unlocked; and correspondence's own RM619 (compiler, 2a0ce6c6) and RM622 (enricher,
