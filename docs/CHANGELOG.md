@@ -54,6 +54,15 @@ Two tests no longer depend on the major: no `COPY … TO ?` (1.x binds the desti
 and a `DESCRIBE` result is fetched before the connection is reused. `test_duckdb_read_failures.py` holds both majors'
 spellings, since the suite runs one duckdb at a time.
 
+## 2026-12-22 — RM629, its first half: the enricher's key compares read on duckdb 2 (a patch, on `main`)
+
+`just-dna-enricher` 0.12.1 declares `duckdb>=1.1.0` with no ceiling, so an install that is not locked takes duckdb
+2.0.1, which refuses the arrow lambda (`x -> ...`) that `key_compare` builds for a folded or multi-member key: every
+gene-keyed lookup failed with `BinderException: Deprecated lambda arrow`. Both sites now spell `lambda x: ...`, which
+duckdb reads from 1.3.0 on, so the enricher's floor rises to `duckdb>=1.3.0` (every known consumer locks 1.5.6). A guard
+test refuses the arrow spelling in the enricher's SQL. Two damaged-file fallbacks still crash on duckdb 2 (RM629's
+second half, open): until it ships, a duckdb 2 install is not supported.
+
 ## 2026-12-21 — RM623: offline `lookup_variant` reads the bundle's local FASTA (a patch, on `main`)
 
 From S235 (just-dna-registry). Under `offline=True` the lookup never read `clients.ensembl.sequences`, so a dbSNP-history
