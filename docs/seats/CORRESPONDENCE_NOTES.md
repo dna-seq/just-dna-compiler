@@ -154,6 +154,9 @@ Open, in order:
 4a. **october shuts down next on Wed 2026-12-23 08:50 CET** (the Mon 2026-12-21 one is past): nothing long-running across it; `backup.sh`
    run 2026-12-20 23:30 CET (aff7591), run it again if anything is written before then.
 5. **At every seating and before every handoff**: `gh issue list --state open`, each number cited by an `Sn` (checked
+   2026-12-22 05:38 CET at the unattended wake after an eighth /clear: #53 to #58 open, all cited, inbox empty, no chat
+   question pending, all three packages 0.12.1 on PyPI (0.12.2/0.12.3 not yet), upstreams unmoved; kit v0.1.400
+   announcement acked (the pin is the lead's);
    2026-12-22 04:21 CET at the unattended wake after a seventh /clear: #53 to #58 open, all cited, inbox empty, no chat
    question pending, enricher 0.12.2 not on PyPI, upstreams unmoved (polars 2.2.0, ga4gh.vrs 2.3.3, duckdb 2.0.1,
    polars-bio 0.38.0); 2026-12-22 03:46 CET at the unattended wake after a sixth /clear: #53 to #58 open, all cited, inbox empty, no chat
