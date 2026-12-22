@@ -68,7 +68,12 @@ from just_dna_enricher.clinvar import (
 )
 from just_dna_enricher.clinvar_gkm import bare_digest
 from just_dna_enricher.download import ensure_clinvar_snapshot
-from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
+from just_dna_enricher.drafting import (
+    DRAFT_PROVIDERS,
+    _before_draft,
+    licence_commit,
+    record_draft_provenance,
+)
 from just_dna_enricher.enrich.build_declaration import build_mismatch, read_draft_spec
 from just_dna_enricher.lane_io import LaneInspectionError
 from just_dna_enricher.licensing import (
@@ -1054,6 +1059,7 @@ def draft_gene_panel(
     # inside each table's commit, so what the row states has to be known before the first write. The
     # warning for a snapshot that cannot state its release stays where it was, below.
     dataset = clinvar_dataset_label(reference)
+    before = _before_draft(spec_dir, _PROVIDER, error=ClinVarDraftError)
     commit_licence = licence_commit(
         sources=[CLINVAR_TERMS.source],
         spec_dir=spec_dir,
@@ -1271,6 +1277,7 @@ def draft_gene_panel(
         warnings.extend(
             record_draft_provenance(
                 provider=_PROVIDER,
+                before=before,
                 sources=[CLINVAR_TERMS.source],
                 spec_dir=spec_dir,
                 dataset=dataset,

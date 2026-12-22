@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM560: one edit on a drafted table counts only independent comparisons (a minor, for 0.13)
+
+ClinPGx and CPIC skip rows still copied from the release being checked. ClinVar keeps the full
+comparison for concordance and counts independent loci separately. Verification records gain
+`drafted_copies`. Even undrafted modules carry the key with a null value, so upgrade format
+before reading records from a 0.13 writer. The drafter's `draft_rows.csv` stays local. Without it the whole-table rule still applies.
+
 ## 2026-12-22 — RM604: reverse keeps a placement filed only under a study's lead rsID (a minor, for 0.13)
 
 When a study named a variant by rsID and the variant was authored by coordinate, reverse could

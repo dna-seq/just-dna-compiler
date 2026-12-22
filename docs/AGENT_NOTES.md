@@ -2674,6 +2674,11 @@ transform + the validation-ceiling table), [ENRICHER.md](ENRICHER.md) (the netwo
     deleted; the check behaves identically in both modes. It changed no verdict — the `copied` bucket
     was an early exit *before* the camp logic, and an exact match agrees with itself. Standing limit:
     a row hand-authored **before** a later re-draft is covered by the new stamp and escapes.
+  - **Per occurrence since 0.13 (RM560).** `draft_rows.csv` records the same projection per row
+    and release after the append, using multiset subtraction because gene grouping can insert rows
+    in the middle. A matching licence release gates its use. An existing record wins over a
+    restamp. The first seed trusts an unchanged table digest, so an edit already covered by a
+    0.12 restamp still escapes. An interrupted write leaves new rows to compare.
   **The phase boundary shipped too** — see the next bullet.
 
 - `@closure-phase-boundary` — **Authoring now has an END, and it cost one optional block on a document that already existed

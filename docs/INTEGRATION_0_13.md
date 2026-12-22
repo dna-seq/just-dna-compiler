@@ -20,11 +20,12 @@ gains a section, "What changed since the preview".
 ### Old-reader breaks
 
 The table is checked against the closed vocabularies of 0.12.0 by `schema/tests/test_old_reader_breaks.py`, so it lists
-every new closed member of `just-dna-format` and nothing else.
+every new closed member of `just-dna-format`. The field row also identifies a strict reader break.
 
-| Closed vocabulary and field binding | New member |
+| Closed vocabulary or model | New member or field |
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM593) | `haplotype_site_without_ref` |
+| `VerificationRecord` (RM560, `extra="forbid"`) | Optional `drafted_copies` appears even when null. A 0.12 reader refuses every verification record a 0.13 enricher writes, on drafted and undrafted modules alike. Upgrade format first. |
 
 ### New members of sets that only the enricher holds
 
@@ -40,6 +41,12 @@ A re-derive or a re-run writes another value where 0.12 wrote one we no longer s
 ### Built surfaces a consumer calls
 
 Each item of the row, as it merged into the `0.13` branch.
+
+- **RM560** adds the local `draft_rows.csv` (`DraftRow`) to drafting. It stays outside the artifact
+  and does not travel on publish or reverse. When row provenance applies, `drafted_copies` counts
+  claim rows excluded from the independent comparison, CPIC only for the combined PGx check.
+  ClinVar still supplies calls for all compared loci to concordance. A null count leaves the
+  verification signature unchanged and serializes as `"drafted_copies": null`.
 
 - **RM606's minor half: `GwasResult.unanswered: list[str]`** (a new field with a default on a dataclass, so code
   that builds or reads a `GwasResult` keeps working). It lists the rsIDs whose GWAS Catalog pages still timed out after
