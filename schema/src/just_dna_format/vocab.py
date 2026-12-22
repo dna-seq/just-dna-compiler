@@ -1795,6 +1795,7 @@ VALID_WARNING_CODES: frozenset[str] = frozenset(
         "duplicate_study_citation",  # two study rows on one (variant, pmid)
         "p_value_encodings_disagree",  # `p_value` and `p_value_num` are two readings of one number
         "study_effect_direction_disagrees_with_size",  # direction and estimate point opposite ways
+        "study_effect_units_disagree",  # supporting studies state different units after whitespace folding
         "study_effect_allele_not_at_locus",  # a study's `effect_allele` is not among the resolved alleles
         "phenotype_class_unrecognized",  # a study's `phenotype_class` outside the recommended set (RM326)
         "population_without_ancestry",  # a study states population text without an ancestry code (RM557)

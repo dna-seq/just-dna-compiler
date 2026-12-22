@@ -3635,6 +3635,15 @@ a value with no word. It is a minor because it adds a warning code, the same gro
 - The warning claims only the second cause. A site with no stating row, or one the study join never reached (RM578's
   shared join, landing in the patch), raises nothing from this check. A test covers each of the three causes.
 
+**Built (2026-12-22, on the `0.13` branch).** The study join compares units with Unicode whitespace
+collapsed and case preserved. On agreement `weights.parquet` carries the first stating row's spelling
+in authored order. On disagreement the column stays null and the shared pre-flight emits one
+`study_effect_units_disagree` warning with the site count and quoted examples. Missing units and
+unmatched studies raise no such warning. COMPILER.md gives the full query. No primary-study selector,
+authored field or manifest count was added. The release cut owns the derivation record.
+
+**Residuals** to file: report disagreements first exposed by the deprecated `ensembl_cache` fill after pre-flight. RM604 already tracks the placement lost on reverse when only a study lead carries it, which can also lose this warning.
+
 ## RM606 — the `gwas` pass fails a whole run when one 500-row page outlasts its 30 s timeout, and writes nothing for the subjects it already fetched
 
 **Severity** high · **Status** open — **a patch, decided** (found by the pm's D23 probe, 2026-12-20; sized by the pm the same day); **its minor half, `GwasResult.unanswered`, in 0.13** (the pm, 2026-12-20, on the lead's question) · **Owner** enricher (`gwas.GwasCatalogClient`, `gwas.enrich_gwas`) · *related* RM428, RM354, `@client-exception-contract`, `@enrich-is-a-transaction`
