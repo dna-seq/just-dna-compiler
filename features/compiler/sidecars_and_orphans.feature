@@ -178,6 +178,15 @@ Feature: Derived sidecars, their arithmetic, and their orphans
     When the module is compiled
     Then one warning contains "variants have no studies.csv row naming them"
 
+  # source: compiler/src/just_dna_compiler/compiler/validate.py
+  # anchor: _check_study_effect_units
+  @code:study_effect_units_disagree @actionable @both_modes
+  Scenario: the studies supporting a site state different units
+    Given two studies of one site state mU/l and MU/l in effect_unit
+    When the module is validated or compiled
+    Then one warning contains "site(s) have conflicting study effect units"
+    And the site's effect_unit in weights.parquet is null
+
   # source: compiler/src/just_dna_compiler/compiler/table_checks.py
   # anchor: _cross_validate_studies
   @code:study_variant_orphan @actionable @both_modes

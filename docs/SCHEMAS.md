@@ -318,7 +318,7 @@ reason its `source` column is inside its fact set while everywhere else `source`
   | `VALID_VERIFICATION_CHECKS` | 29 (closed) |  |
   | `VALID_VERIFICATION_SKIPS` | 9 (closed) |  |
   | `VALID_VERIFICATION_INDEPENDENCE` | 2 (closed) | `VerificationRecord.independence`, derived from the record's two sources and never typed (RM292) |
-  | `VALID_WARNING_CODES` | 106 (closed) | every code a compile may stamp on a finding (members in `RETIRED_WARNING_CODES` are no longer emitted); the catalogue with texts is in [COMPILER.md](COMPILER.md) |
+  | `VALID_WARNING_CODES` | 107 (closed) | every code a compile may stamp on a finding (members in `RETIRED_WARNING_CODES` are no longer emitted); the catalogue with texts is in [COMPILER.md](COMPILER.md) |
 
   Vocabularies owned by a leaf rather than by `vocab` (`spec`, `binning`, `pgx`, `pgs`, `manifest`,
   `sources`) are reached through the field markers above and not listed here, for the reason the bullet
@@ -657,6 +657,9 @@ A proxy on a row naming no variant, or equal to the row's own `rsid`, is refused
 the r² or its population: that pair is computed. **`effect_unit?`** (RM332) — the unit of `effect_size`,
 free text and verbatim, as on `gwas_effects.csv`; `StudyRow` only (the `VariantRow` half was cut), and
 `weights.parquet` carries it per variant when every supporting study row that states one agrees.
+For this comparison `keys.key_effect_unit` strips outer whitespace and collapses each run of Unicode
+whitespace to one space, keeping case. The first stating row supplies the spelling. Disagreement
+leaves the column null and raises `study_effect_units_disagree` (RM605).
 `weights.parquet` also derives `eur_only_evidence` (from `ancestry`) and the outcome strip
 `outcome_healthspan`/`outcome_lifespan`/`outcome_exceptional` (from `phenotype_class` through
 `vocab.OUTCOME_STRIP_CELLS`), both Kleene and neither authored; COMPILER.md § Locus-level columns has

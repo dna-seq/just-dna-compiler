@@ -26,6 +26,7 @@ every new closed member of `just-dna-format` and nothing else.
 | --- | --- |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM593) | `haplotype_site_without_ref` |
 | `VALID_WARNING_CODES` (field binding `warning_code`, RM601) | `symbolic_deletion_spellable` |
+| `VALID_WARNING_CODES` (field binding `warning_code`, RM605) | `study_effect_units_disagree` |
 
 ### New members of sets that only the enricher holds
 
@@ -48,6 +49,12 @@ digest can change. The authored rows and `content_signature` stay the same.
 The membership check skips these copied alleles. Reverse replaces the source with `reversed`,
 so a site-only row without an rsID or authority also withholds after reverse, even if a person
 originally supplied its ALTs.
+
+**RM605, study effect units.** Recompile modules whose supporting studies state units that differ
+only in whitespace. In `weights.parquet`, `effect_unit` moves from null to the first stated spelling
+in study order. This changes `artifact.digest` and leaves `content_signature` unchanged. The cut
+will declare this correction in the derivation record for `needs_upgrade`. Differences in case
+still leave the unit null. Upgrade format before reading a manifest with `study_effect_units_disagree`.
 
 ### Built surfaces a consumer calls
 

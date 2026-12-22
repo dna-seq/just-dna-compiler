@@ -41,6 +41,14 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM605: study units survive differences in spacing (a minor, for 0.13)
+
+When supporting studies differ only in whitespace, `weights.parquet` now carries the first
+stated `effect_unit` in file order. Case still matters. If units disagree, the column stays
+null and `validate` and `compile` each give one `study_effect_units_disagree` warning with the
+site count and examples. Recompile to pick up the correction. The study rows and
+`content_signature` stay the same.
+
 ## 2026-12-22 — RM611: a supplement re-run names differing terms (a minor, for 0.13)
 
 From S225 (just-module-creator). `SupplementDraftResult.report` keeps the `model_terms.csv` append report.
