@@ -378,7 +378,9 @@ def test_unread_position(spec: Path, supplement: tuple[Path, dict[str, str]], op
     assert result.dropped_columns == ["Chromosome", "Position"]
     assert "fields left unread: 1 (start)" in result.lines()
     # A patch adds no data channel: the unread list is no dataclass field, so `asdict()` is unchanged (RM627).
-    assert not any("unread" in f.name for f in fields(result)) and not any("unread" in k for k in asdict(result))
+    assert not any("unread" in f.name for f in fields(result)) and not any(
+        "unread" in k for k in asdict(result)
+    )
     (row,) = read(spec / "model_terms.csv")
     assert (row["rsid"], row["chrom"], row["start"]) == (locus["rsid"], "", "")
 
