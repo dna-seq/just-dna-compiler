@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 13:47 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 14:00 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -63,7 +63,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     `disallow_any_expr` off: 2,381 errors on the compiler vs 303 (polars/yaml `Any` upstream), recorded in the config.
     **Built and reviewed** (87418675 raw, 6ade3b4e the review round, pushed): mypy 18 errors, all in `draft.py`;
     ruff clean; `.claude/compare-builds.py` 013 vs rm544p1: 24 of 24 modules, nothing moved. `draft.py` typed by
-    hand (d1f2c20f), landed. **p2 (format) built, raw, unreviewed**: `build/rm544p2` at 962575a5, pushed (target 0bf1a7ad). Codex: mypy 0, 84 JSON schemas byte-identical, ruff clean, 34 files; report `.worktrees/rm544p2/data/interim/codex-build-report.md`. **Review to the 6ade3b4e standard next**, and strike from RM544 the three "residuals" Codex wrote (the floor is the cut's, the socket/forkserver failures are sandbox noise: none is an item); check its INTEGRATION_0_13 edits (it says it covered all 19 changelog items, beyond its ask), the `stamp_identity`/`reject_compiler_filled` narrowings against their callers, `findings.py:57`'s ignore, compiler `cli.py`/`hints.py`. Then p3 (enricher, with RM638): each a Codex build
+    hand (d1f2c20f), landed. **p2 (format) reviewed** (69d75010 on `build/rm544p2`, pushed): one vocabulary route (`field_vocabularies` typed `Vocabulary`, the private second route the compiler imported gone), `key_fields_of`, public `AuthoringReference`/`FieldDescription`, plain refusals for the re-enacted errors; mypy 0, ruff clean, authoring_reference/json_schemas byte-identical to 0.13, compare-builds 24/24 nothing moved, schema+compiler 5037 passed with only the floor red. **Acceptance started** (log `.worktrees/rm544p2/data/interim/accept.out`); land when green. Then p3 (enricher, with RM638): each a Codex build
     off origin/0.13 that widens `[tool.mypy] files` to its package, then the lead's review to the 6ade3b4e standard
     (checked narrowing, no cast, no assert-as-cast), compare-builds, acceptance.
 - **D25:** 0.13 runs the consumers' preview, so `INTEGRATION_0_13.md` is due when the last item of its row merges; fill
