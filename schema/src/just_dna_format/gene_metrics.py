@@ -311,7 +311,7 @@ class GeneMetricsRow(BaseModel):
         # A NaN breaks round-trip equality (NaN != NaN makes idempotency checks oscillate) and
         # serialises to the non-reloadable cell "nan" — the same rule the authored models apply to
         # `effect_size`. A genuinely absent metric is null, never NaN.
-        return validate_finite(v, str(info.field_name))
+        return validate_finite(v, info.field_name or "gene metric")
 
     @field_validator("fetched_at", mode="before")
     @classmethod

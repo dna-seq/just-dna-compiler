@@ -417,14 +417,16 @@ class PairedFields(BaseModel):
         return self
 
 
-class _Vocabulary(TypedDict):
+class Vocabulary(TypedDict):
+    """One field's vocabulary marker, as `vocabulary()` writes it and `field_vocabularies` returns it."""
+
     name: str
     options: list[str]
     closed: bool
     notes: NotRequired[dict[str, str]]
 
 
-def _is_vocabulary(marker: object) -> TypeGuard[_Vocabulary]:
+def _is_vocabulary(marker: object) -> TypeGuard[Vocabulary]:
     if not isinstance(marker, dict):
         return False
     options = marker.get("options")
@@ -439,32 +441,30 @@ def _is_vocabulary(marker: object) -> TypeGuard[_Vocabulary]:
     )
 
 
-def field_vocabularies(model: type[BaseModel]) -> dict[str, JsonDict]:
+def field_vocabularies(model: type[BaseModel]) -> dict[str, Vocabulary]:
     """`{field_name: {name, options, closed[, notes]}}` for every vocabulary-bound field of `model`.
 
     The single route to "what may this cell contain" — `authoring_reference()` and any authoring tool
     read it, and neither keeps a list of its own. Covers both binding sites: a field marked at its own
-    declaration, and a field whose vocabulary is enforced by `AuthoredModel`'s shared validators."""
-    found: dict[str, JsonDict] = {}
+    declaration, and a field whose vocabulary is enforced by `AuthoredModel`'s shared validators.
+
+    A `vocabulary` marker not in the shape `vocabulary()` writes raises `TypeError` naming the field,
+    rather than reaching a reader that indexes it."""
+    found: dict[str, Vocabulary] = {}
     for name, field in model.model_fields.items():
         marker = (
             field.json_schema_extra.get("vocabulary") if isinstance(field.json_schema_extra, dict) else None
         )
-        if not isinstance(marker, dict) and name in SHARED_VOCABULARIES:
+        if marker is None and name in SHARED_VOCABULARIES:
             marker = vocabulary(name, SHARED_VOCABULARIES[name], notes=SHARED_VOCABULARY_NOTES.get(name))[
                 "vocabulary"
             ]
-        if isinstance(marker, dict):
-            found[name] = marker
-    return found
-
-
-def _model_vocabularies(model: type[BaseModel]) -> dict[str, _Vocabulary]:
-    """Read the full marker shape our models write, leaving foreign metadata intact for public readers."""
-    found: dict[str, _Vocabulary] = {}
-    for name, marker in field_vocabularies(model).items():
+        if marker is None:
+            continue
         if not _is_vocabulary(marker):
-            raise TypeError(f"{model.__name__}.{name} has an invalid vocabulary marker")
+            raise TypeError(
+                f"{model.__name__}.{name} has a vocabulary marker not in the shape vocabulary() writes"
+            )
         found[name] = marker
     return found
 
@@ -641,7 +641,7 @@ class _StampedRow(Protocol):
     alts: str | None
 
 
-def stamp_identity(row: _StampedRow, *, keys_on_alts: bool, freeze_authored: bool) -> None:
+def stamp_identity(row: "AuthoredModel", *, keys_on_alts: bool, freeze_authored: bool) -> None:
     """Stamp `variant_key` (and, at construction, `authored_ident`) onto a positional row.
 
     The key is derived from the **authored subset only**, never from the row's current cells, which is
@@ -656,8 +656,10 @@ def stamp_identity(row: _StampedRow, *, keys_on_alts: bool, freeze_authored: boo
     re-derives the *key* only, because the assembly changes what a coordinate means and cannot change
     what the author wrote.
     """
-    if not isinstance(row, AuthoredModel):
-        raise TypeError(f"{type(row).__name__} must be an AuthoredModel to stamp variant_key")
+    if not isinstance(row, _StampedRow):
+        raise TypeError(
+            f"{type(row).__name__} declares no identity columns, so it has no variant_key to stamp"
+        )
     if freeze_authored:
         row.authored_ident = authored_identity(row)
     authored = set(row.authored_ident or ())
@@ -1085,13 +1087,8 @@ class AuthoredModel(PairedFields):
 
     def _stamp_if_positional(self, *, freeze_authored: bool) -> None:
         keys_on_alts = type(self)._KEY_INCLUDES_ALTS
-        if keys_on_alts is None:
-            return
-        if not isinstance(self, _StampedRow):
-            raise TypeError(
-                f"{type(self).__name__} requires authored_ident and variant_key to stamp identity"
-            )
-        stamp_identity(self, keys_on_alts=keys_on_alts, freeze_authored=freeze_authored)
+        if keys_on_alts is not None:
+            stamp_identity(self, keys_on_alts=keys_on_alts, freeze_authored=freeze_authored)
 
 
 class ConclusionRegisters(AuthoredModel):

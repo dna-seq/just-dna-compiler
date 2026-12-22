@@ -81,7 +81,11 @@ The first count covers pre-flight findings and the second covers only new sites 
 
 Each item of the row, as it merged into the `0.13` branch.
 
-- **RM544, slice 2.** Pass a positional row with identity columns to `stamp_identity` and a mapping of names to Pydantic `FieldInfo` objects to `reject_compiler_filled` (the model’s `model_fields`).
+- **RM544, slice 2.** The format package passes the same strict check. `field_vocabularies` returns
+  the typed dict `Vocabulary` per field and raises `TypeError` on a `vocabulary` marker in any other
+  shape; `authoring_reference()` returns `AuthoringReference`, keys unchanged. `key_fields_of(model)`
+  reads a model's `_KEY_FIELDS`. `reject_compiler_filled` takes the model's `model_fields`.
+  `normalize_utc_timestamp` raises `TypeError` on a non-text value, where it raised `AttributeError`.
 
 - **RM544, slice 1.** All three packages now ship `py.typed`. A consumer's type checker reads
   their hints instead of treating the packages as untyped. A strict check that passed against

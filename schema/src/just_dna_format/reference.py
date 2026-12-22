@@ -18,7 +18,7 @@ from pydantic import BaseModel
 from pydantic.config import JsonDict
 
 from just_dna_format.assertions import ClinicalAssertionRow
-from just_dna_format.base import AuthoredModel, _model_vocabularies, authored_field_names, field_category
+from just_dna_format.base import AuthoredModel, authored_field_names, field_category, field_vocabularies
 from just_dna_format.binning import (
     ActivityPhenotypeRow,
     CopyNumberRow,
@@ -233,7 +233,7 @@ def _collect_vocabularies(*, closed: bool) -> dict[str, list[str]]:
     a real modelling error rather than a silent merge — `test_reference.py` asserts there is none."""
     collected: dict[str, list[str]] = {}
     for model in _ALL_MODELS.values():
-        for marker in _model_vocabularies(model).values():
+        for marker in field_vocabularies(model).values():
             if marker["closed"] is closed:
                 collected[marker["name"]] = marker["options"]
     return collected
@@ -254,14 +254,16 @@ def _collect_vocabulary_notes() -> dict[str, dict[str, str]]:
     written in, and deterministic for the same reason `_collect_vocabularies` is."""
     collected: dict[str, dict[str, str]] = {}
     for model in _ALL_MODELS.values():
-        for marker in _model_vocabularies(model).values():
+        for marker in field_vocabularies(model).values():
             notes = marker.get("notes")
             if notes:
                 collected[marker["name"]] = dict(notes)
     return {name: collected[name] for name in sorted(collected)}
 
 
-class _FieldDescription(TypedDict):
+class FieldDescription(TypedDict):
+    """One authored field in `authoring_reference()["models"]`; the vocabulary keys only on a bound field."""
+
     name: str
     type: str
     required: bool
@@ -273,10 +275,12 @@ class _FieldDescription(TypedDict):
     notes: NotRequired[dict[str, str]]
 
 
-class _AuthoringReference(TypedDict):
+class AuthoringReference(TypedDict):
+    """What `authoring_reference()` returns: the authored DSL described from the live schema."""
+
     schema_version: str
     genome_build_default: str
-    models: dict[str, list[_FieldDescription]]
+    models: dict[str, list[FieldDescription]]
     vocabularies: dict[str, list[str]]
     open_recommended: dict[str, list[str]]
     vocabulary_notes: dict[str, dict[str, str]]
@@ -287,7 +291,7 @@ class _AuthoringReference(TypedDict):
     recommended_palette: dict[str, dict[str, str]]
 
 
-def _describe_model(model: type[BaseModel]) -> list[_FieldDescription]:
+def _describe_model(model: type[BaseModel]) -> list[FieldDescription]:
     """Field list for one model, in declaration order — `{name, type, required, description}`.
 
     Compiler-managed fields are skipped — materialized into the artifact, but not authored, so
@@ -302,11 +306,11 @@ def _describe_model(model: type[BaseModel]) -> list[_FieldDescription]:
     genuinely authored, required column that such a set would have hidden."""
     fields = []
     authored = set(authored_field_names(model))
-    vocabularies = _model_vocabularies(model)
+    vocabularies = field_vocabularies(model)
     for name, field in model.model_fields.items():
         if name not in authored:
             continue
-        entry: _FieldDescription = {
+        entry: FieldDescription = {
             "name": name,
             "type": _type_name(field.annotation),
             "required": field.is_required(),
@@ -338,7 +342,7 @@ def _describe_model(model: type[BaseModel]) -> list[_FieldDescription]:
     return fields
 
 
-def authoring_reference() -> _AuthoringReference:
+def authoring_reference() -> AuthoringReference:
     """A drift-proof, JSON-serialisable description of the authored DSL — models (field lists),
     vocabularies, reserved names, and the recommended display palette — generated from the live
     schema. Consumers render this instead of a hand-maintained prose summary (RM8)."""

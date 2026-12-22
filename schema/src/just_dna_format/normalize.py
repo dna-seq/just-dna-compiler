@@ -35,7 +35,6 @@ import re
 from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Protocol, runtime_checkable
 
 # ── Registry/authority-owned identity keys (inject-only) ────────────────────────────────────────
 # Identity keys the format *knows about* (they map onto `manifest.Identity` / `manifest.owner`) but
@@ -256,11 +255,6 @@ def now_utc_iso() -> str:
     return datetime.now(UTC).strftime(UTC_TIMESTAMP_FORMAT)
 
 
-@runtime_checkable
-class _Strippable(Protocol):
-    def strip(self) -> str: ...
-
-
 def normalize_utc_timestamp(raw: object) -> str | None:
     """Canonicalize any ISO-8601 timestamp to `now_utc_iso()`'s spelling, or raise if it is not one.
 
@@ -277,8 +271,8 @@ def normalize_utc_timestamp(raw: object) -> str | None:
     """
     if raw is None:
         return None
-    if not isinstance(raw, (str, _Strippable)):
-        raise AttributeError(f"'{type(raw).__name__}' object has no attribute 'strip'", name="strip", obj=raw)
+    if not isinstance(raw, str):
+        raise TypeError(f"a timestamp must be text, got {type(raw).__name__}: {raw!r}")
     text = raw.strip()
     if not text:
         return None

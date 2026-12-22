@@ -178,13 +178,9 @@ def _scalar_type(annotation: object) -> type | None:
 @cache
 def _closed_vocabulary(model: type[BaseModel], column: str) -> frozenset[str] | None:
     marker = field_vocabularies(model).get(column)
-    if not marker or not marker.get("closed"):
+    if marker is None or not marker["closed"]:
         return None
-    options = marker["options"]
-    if not isinstance(options, Iterable):
-        raise TypeError(f"'{type(options).__name__}' object is not iterable")
-    # match_vocab only probes with strings. Foreign models may include other JSON values.
-    return frozenset(option for option in frozenset(options) if isinstance(option, str))
+    return frozenset(marker["options"])
 
 
 def _scalar_key(scalar: type, value: str) -> KeyPart:
@@ -263,6 +259,16 @@ class _KeyFields(Protocol):
     _KEY_FIELDS: ClassVar[tuple[str, ...]]
 
 
+def key_fields_of(model: type[BaseModel]) -> tuple[str, ...]:
+    """`model`'s declared `_KEY_FIELDS`, the columns `merge_key` keys a row on.
+
+    A model that declares none raises `AttributeError` naming it: an unkeyed kind has no merge
+    identity, and a silent `()` would merge every row of it into one (RM213)."""
+    if not isinstance(model, _KeyFields):
+        raise AttributeError(f"{model.__name__} declares no `_KEY_FIELDS`, so it has no merge identity")
+    return model._KEY_FIELDS
+
+
 @runtime_checkable
 class _FallbackFields(Protocol):
     _KEY_FALLBACK_FIELDS: ClassVar[tuple[str, ...]]
@@ -296,11 +302,7 @@ def merge_key(row: BaseModel) -> RowKey:
     changed. Here the question is what two rows' identity IS, and there is no such thing as an empty
     answer to it.
     """
-    if not isinstance(row, _KeyFields):
-        raise AttributeError(
-            f"'{type(row).__name__}' object has no attribute '_KEY_FIELDS'", name="_KEY_FIELDS", obj=row
-        )
-    declared = row._KEY_FIELDS
+    declared = key_fields_of(type(row))
     if not declared:
         raise AttributeError(
             f"{type(row).__name__} declares an empty `_KEY_FIELDS`, so it has no merge identity. "

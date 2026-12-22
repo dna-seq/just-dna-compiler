@@ -44,7 +44,11 @@ ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 ## 2026-12-22 — RM544: the format package passes strict mypy (a minor, for 0.13)
 
 Slice 2 adds the format package to the same strict check as the compiler. The generated JSON
-schemas are unchanged. The enricher follows in slice 3.
+schemas are unchanged. `field_vocabularies` stays the one route to a field's vocabulary and now
+returns the typed `Vocabulary`, refusing a marker in another shape; the authoring reference's
+return is typed (`AuthoringReference`, `FieldDescription`); `key_fields_of` is the one reader of a
+model's `_KEY_FIELDS`. A validator called with no field name, and a timestamp that is not text,
+are refused with `TypeError`. The enricher follows in slice 3.
 
 ## 2026-12-22 — RM544: the compiler passes strict mypy (a minor, for 0.13)
 

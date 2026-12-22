@@ -39,7 +39,7 @@ from collections.abc import Hashable
 from dataclasses import asdict, dataclass, field, replace
 from typing import TypedDict
 
-from just_dna_format.base import _model_vocabularies, authored_field_names, field_category
+from just_dna_format.base import authored_field_names, field_category, field_vocabularies
 from just_dna_format.binning import MeasureBinRow, deprecation_warnings, validate_bins
 from just_dna_format.layout import sidecar_spellings
 from just_dna_format.resolution import ResolutionRow
@@ -523,7 +523,7 @@ def describe_table(csv_name: str) -> _Description:
     author must still write out carrying their defaults. `required` stays beside it — a published key
     is not removed, and it is insufficient rather than wrong."""
     model = model_for(csv_name)
-    vocabularies = _model_vocabularies(model)
+    vocabularies = field_vocabularies(model)
     requirements = authoring_requirements(csv_name)
 
     def _vocabulary_fields(name: str) -> _VocabularyFields:
@@ -585,7 +585,7 @@ def field_options(csv_name: str) -> list[FieldOptions]:
             closed=marker["closed"],
             notes=dict(marker["notes"]) if marker.get("notes") else None,
         )
-        for column, marker in _model_vocabularies(model_for(csv_name)).items()
+        for column, marker in field_vocabularies(model_for(csv_name)).items()
     ]
 
 

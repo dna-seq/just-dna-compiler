@@ -34,7 +34,7 @@ from just_dna_format.base import (
     stamped_identity_field,
     vocabulary,
 )
-from just_dna_format.keys import CURIE_PATTERN, _KeyFields, cell_key, render
+from just_dna_format.keys import CURIE_PATTERN, cell_key, key_fields_of, render
 from just_dna_format.pgs import VALID_TRAINING_ANCESTRY
 from just_dna_format.pgx import AlleleFunctionRow, DiplotypeRow, PharmVariantRow
 from just_dna_format.scoring import VALID_LINKS, ModelTermRow, validate_link, validate_unit_double
@@ -373,9 +373,7 @@ def member_rank(member: MetaMember, target: Mapping[str, object]) -> tuple[int, 
     if member.table == MODEL_TERMS_MEMBER_TABLE:
         raise ValueError("a scored model_terms member has no precedence rank")
     model = META_MEMBER_TABLES[member.table]
-    if not isinstance(model, _KeyFields):
-        raise TypeError(f"{model.__name__} has no _KEY_FIELDS attribute")
-    key_fields = model._KEY_FIELDS
+    key_fields = key_fields_of(model)
     filled = {name for name in key_fields if target.get(name) is not None}
     columns = member.columns()
     if filled and filled <= columns:

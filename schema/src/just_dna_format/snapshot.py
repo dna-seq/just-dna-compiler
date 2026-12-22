@@ -493,7 +493,7 @@ class BlockWrite:
     #: `False` when the record was present and unreadable, and is being left alone.
     readable: bool
 
-    def commit[T](self, block: dict[str, T]) -> bool:
+    def commit(self, block: Mapping[str, object]) -> bool:
         """Merge `block` under `name` into the record; `False` when the record could not be read."""
         if not self.readable or release_is_unreadable(self.directory):
             logger.warning(

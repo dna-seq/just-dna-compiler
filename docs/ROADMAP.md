@@ -2500,10 +2500,7 @@ the format package. The compiler checks every row when recovering a table's mode
 `python -O`. All three packages ship `py.typed`. The format package's generated JSON schemas
 are byte-identical. Slice 3 (enricher) and the warnings-as-errors gate remain part of RM544.
 
-**Residuals** to file: at the 0.13 cut, raise the enricher's format dependency floor to a release
-that ships `draft_rows` and rerun the workspace version guard. Recheck the eight ClinVar GKM
-HTTP server tests where localhost sockets are available. Recheck the two literature regex
-worker tests where Python's forkserver can bind a Unix socket.
+**Residuals** none yet.
 
 ## RM545 — the key spellings RM543's sweep left: a DOI's case and a CURIE's form in `content_signature`, and a draft's pmid key
 
