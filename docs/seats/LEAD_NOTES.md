@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 08:58 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 09:07 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -23,13 +23,15 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **0.13 building** (the pm: 0.13 may start, RM544 typing last; 17 items in ROADMAP_0_13's row). Two Codex builds at a
   time; acceptance one at a time. Launch: `codex-build.sh prepare NAME origin/0.13`, `brief WT ITEM CLASS=minor
   RELEASE=0.13 BRANCH=0.13 PARALLEL=2 ROADMAP=docs/ROADMAP.md DATE=$(date -u +%F)`, `run WT WT/data/interim/brief.md OUT`.
-  - **Landed on `origin/0.13`** (0ed3c420): RM606's minor half, RM613, RM616's and RM612's minor halves, RM610, RM593
-    (8bab7768; its residuals filed as RM635, RM636 on main), and main through 0.12.3. Their worktrees unlocked.
-  - **Acceptance queue:** RM604 (running since 08:51 UTC, 0.13 merged in at 2d020b2e, Built items spaced) -> RM601
-    (c1796d02, reviewed, on `build/rm593`) -> RM611+615 (ff4b5d9b, reviewed) -> RM605 (f3d13fa4, reviewed, on
-    `build/rm601`). Before each: `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, keep-both the
-    docs, a blank line before each `- **` item of INTEGRATION_0_13's Built list; after landing, rerun the touched
-    tests on the merged 0.13 (redirect to a file, test `$?`; check each path exists first), then push.
+  - **Landed on `origin/0.13`** (97e4b8c3): RM606's minor half, RM613, RM616's and RM612's minor halves, RM610, RM593,
+    RM604 (97e4b8c3; its acceptance's two reds were the 0.10 test pinning studies.parquet's columns to 0.9.0's,
+    fixed in a43113e3 to name `variant_loci` as added since; lint/format/key types/docs run by hand), and main through 0.12.3.
+  - **Acceptance queue:** RM601 (running since 09:07 UTC, 0.13 merged in at 7206790e) -> RM611+615 (ff4b5d9b, reviewed)
+    -> RM605 (f3d13fa4, reviewed, on `build/rm601`) -> RM545p1 (4b48bc9d) -> RM624 (1958e228). Before each:
+    `git -c merge.conflictStyle=diff3 merge origin/0.13` in the branch, `python3 ../../.claude/keep-both.py FILE` on
+    each conflicted doc, a blank line before each `- **` item of INTEGRATION_0_13's Built list; `codex-build.sh accept
+    NAME`; after landing, rerun the touched tests on `.worktrees/013` (redirect to a file, test `$?`), then push.
+    A red suite stops the step chain: run lint, format, key types and the docs build by hand after a fix.
   - **Residuals to file as RMs when each lands** (`.claude/file-item.py`, on main; then the entry's Residuals line on
     0.13 names them): RM601's one, RM605's two
     (the deprecated `ensembl_cache` fill after pre-flight; the RM604 overlap), RM615's one (the `test_strand` mypy marker).
@@ -41,11 +43,17 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
     moves 7 of 24 reference signatures by design: run the sweep when it lands) and RM624 (1958e228 on `build/rm624`;
     PubMind drafts stay `needs_upgrade` because `upgraded()` derives a ClinVar flag; the pm told, 653815000).
     RM624's residuals to file when it lands: PubMind's upgrade semantics; MITOMAP's use of ClinVar flags for alleles
-    absent from the ClinVar snapshot. Queue: RM604 -> RM601 -> RM611+615 -> RM605 -> RM545p1 -> RM624.
-  - **Codex next:** RM630 part 2 (`unplaced`) and RM561 repair 3 (`built_at` on `LaneStatus`), then RM560 repair 1
-    (its sidecar is the lead's design: decide, critic, then build) and RM562 repairs 2+3 one after the other (both
-    near the drafters RM624 and RM611 touch: diff those branches against the allowlist before picking a base); RM544 last.
-    Item files in `/tmp/claude-1000/s/756898339528/scratchpad/`.
+    absent from the ClinVar snapshot.
+  - **Codex building since 09:00 UTC:** RM630 part 2 (`.worktrees/rm630p2`) and RM561 repair 3 (`.worktrees/rm561r3`),
+    off origin/0.13; out dirs `/tmp/claude-1000/s/756898339528/scratchpad/rm630p2-out`, `rm561r3-out`; item files
+    `rm630-item.md`, `rm561-item.md` beside them. On each end: read `codex-build.txt`, review the diff against the item,
+    commit on its branch, push it, queue its acceptance.
+  - **Codex next, one at a time** (base origin/0.13; no source overlap with the queued branches, checked 09:05):
+    RM560 repair 1, item file `rm560-item.md` (design decided by the lead: a new derived sidecar `draft_rows.csv` of
+    per-row projection digests written by the drafter for the rows it wrote, outside every signature, copy/edited/
+    unknown per row, `drafted_copies` on the verification record; a critic read it at 09:02, apply its findings to the
+    item file first), then RM562 repairs 2+3 (`rm562-item.md`: `repeated_in_batch` status; CIViC folds every evidence
+    item, diseases and DOIDs included). RM544 last.
 - **D25:** 0.13 runs the consumers' preview, so `INTEGRATION_0_13.md` is due when the last item of its row merges; fill
   each item's section as it lands (the planned list shrinks item by item).
 - **A FASTA-gated test wants the NCBI FASTA** (`/data/just-dna-cache/grch38_reference/GCF_000001405.40_GRCh38.p14_genomic.fna`):
