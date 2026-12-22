@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 11:03 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 11:05 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -79,7 +79,7 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
   merge.conflictStyle=diff3 merge origin/0.13`, then keep-both; still grep the planned list once after it.
 
 - **From the retro of 2026-12-20 ([desk #911](https://github.com/fogbank-isles/desk/issues/911), findings only), `unattended`, mine:**
-  Done 2026-12-21: (1) de760df9, (2) heading part cb8b41cb (open: Built paragraphs under their own item, and foreign hunks before a by-path commit in the shared checkout, where 0.12.1's sweep happened, not in land-build), (3) 2a31c9ee, (5) b9b3fce6; (4) 2026-12-22, 700ada1c (`lead-state.py status RMn`).
+  Done 2026-12-21: (1) de760df9, (2) heading part cb8b41cb, Built-paragraph part 8e005ce8 (2026-12-22: `built-under.py`, land-build exits 3 when one is astray; open: foreign hunks before a by-path commit in the shared checkout, where 0.12.1's sweep happened, not in land-build), (3) 2a31c9ee, (5) b9b3fce6; (4) 2026-12-22, 700ada1c (`lead-state.py status RMn`).
   (1) two standing lines in `.claude/codex-brief-preamble.md`: a patch adds no public name, field, column or data channel
   (parquet metadata included), a change that needs one is reported, not built; a source's convention (a reference allele,
   a separator) is probed in the local snapshot before it is coded. (2) a post-merge check beside `land-build.sh`:
