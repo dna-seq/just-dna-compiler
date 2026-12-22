@@ -24,13 +24,15 @@ from just_dna_compiler.resolution import (
 )
 from just_dna_format.alleles import (
     is_unobservable_allele,
+    parse_symbolic_allele,
     parsimony_reduce,
     split_genotype,
     strand_flip_explains,
 )
 from just_dna_format.base import derive_variant_key
 from just_dna_format.concordance import ClinSigAuthorityCallRow, ClinSigConcordanceRow
-from just_dna_format.keys import RowKey, merge_key
+from just_dna_format.findings import CodedWarning
+from just_dna_format.keys import RowKey, key_allele, key_compared, key_int, key_of, key_variant, merge_key
 from just_dna_format.normalize import now_utc_iso
 from just_dna_format.resolution import ResolutionRow, source_loci_cell
 from just_dna_format.snapshot import release_label as snapshot_release_label
@@ -108,7 +110,9 @@ from just_dna_enricher.enrich.subjects import (
     Subject,
     _authored_alt,
     _check_authored_pairs,
-    collect_subjects,
+    _deduplicated,
+    _haplotype_alts,
+    _subject_rows,
     meta_member_rsids,
     select_par_representative,
 )
@@ -179,6 +183,7 @@ from just_dna_enricher.sequences import (
     SequenceProxy,
     SpellingCheck,
     SpellingVerdict,
+    _deletion_spelling,
     _grch38_window,
     _indel_payloads,
     _spelled,
@@ -189,7 +194,7 @@ from just_dna_enricher.sequences import (
     verify_reference_alleles,
 )
 from just_dna_enricher.transaction import ResolutionJournal, SubjectProgress, spec_lock
-from just_dna_enricher.verification import examples, record_verification
+from just_dna_enricher.verification import DETAIL_LIMIT, examples, record_verification
 from just_dna_enricher.vrs import MintResult, VrsMinter, mint_resolution_rows
 
 logger = logging.getLogger("just_dna_enricher.enrich")
@@ -802,6 +807,46 @@ def _leftovers(recorded: Iterable[ResolutionRow], subjects: Iterable[Subject]) -
     return _Leftovers(tuple(kept), tuple(dropped), tuple(rekeyed))
 
 
+def _warn_spellable_deletions(rows: Iterable[Subject], *, read_window: ReadWindow | None) -> None:
+    """Spell precise VCF deletions at the stated anchor, without guessing the intended POS."""
+    if read_window is None:
+        return
+    seen: set[RowKey] = set()
+    shown: list[str] = []
+    total = 0
+    for row in rows:
+        if row.chrom is None or row.start is None:
+            continue
+        if "<" not in (row.alts or "") and "<" not in (row.constraint or ""):
+            continue
+        tokens = (row.alts or "").split(",")
+        if row.constraint:
+            tokens.extend(split_genotype(row.constraint))
+        for token in tokens:
+            deletion = parse_symbolic_allele(token)
+            if deletion is None or deletion.kind != "DEL" or not deletion.length:
+                continue
+            key = key_of(key_compared("chrom", row.chrom), key_int(row.start), key_int(deletion.length))
+            if key in seen:
+                continue
+            seen.add(key)
+            spelled = _deletion_spelling(row.chrom, row.start, deletion.length, read_window=read_window)
+            if spelled is None:
+                continue
+            total += 1
+            if len(shown) < DETAIL_LIMIT:
+                shown.append(f"{row.chrom}:{row.start} {key_allele('allele', token)} {spelled}")
+    if total:
+        tail = f" (+{total - len(shown)} more)" if total > len(shown) else ""
+        logger.warning(
+            CodedWarning(
+                "symbolic_deletion_spellable",
+                f"{total} symbolic deletion(s) the reference spells at the stated anchor. "
+                f"Check POS and use the spelled alleles: {examples(shown)}{tail}",
+            )
+        )
+
+
 def _run_enrichment(
     spec_dir: Path,
     *,
@@ -921,7 +966,9 @@ def _run_enrichment(
         )
 
     # Every table that can ask for a coordinate, not just variants.csv (a PGx module has none).
-    subjects = collect_subjects(spec_dir, variants, genome_build)
+    authored_rows = _subject_rows(spec_dir, variants, genome_build)
+    subjects = _deduplicated(authored_rows)
+    haplotype_alts = _haplotype_alts(authored_rows)
     # Read off the recorded rows before anything below edits one, and out of every count below (RM569).
     leftovers = _leftovers(recorded_rows, subjects)
     if rederive_subjects is not None:
@@ -1727,19 +1774,26 @@ def _run_enrichment(
     spelling = SpellingCheck()
     authored_spelling: dict[str, SpellingVerdict] = {}
 
-    def authored_alignment(v: Subject) -> bool | None:
+    def authored_alts(v: Subject) -> str | None:
+        # Only the authored branch can publish a site's claims. A snapshot that supplied
+        # an rsID for the position did not supply these alleles.
+        return v.alts or haplotype_alts.get(key_variant(v.variant_key))
+
+    def authored_alignment(v: Subject, *, alts: str | None) -> bool | None:
         """Judge an authored coordinate once, when its row is in scope."""
-        if v.chrom is None or v.start is None or not v.ref or not v.alts:
+        if v.chrom is None or v.start is None or not v.ref or not alts:
             return None
         if v.variant_key not in authored_spelling:
-            verdict = spelling_verdict(v.chrom, v.start, v.ref, v.alts, read_window)
+            verdict = spelling_verdict(v.chrom, v.start, v.ref, alts, read_window)
             authored_spelling[v.variant_key] = verdict
-            spelling.judge(v.variant_key, v.chrom, v.start, v.ref, v.alts, verdict)
+            spelling.judge(v.variant_key, v.chrom, v.start, v.ref, alts, verdict)
         return authored_spelling[v.variant_key].verdict
 
     if not verify_written_only:
         for v in subjects:
-            authored_alignment(v)
+            recorded = covered.get(_subject_key(v), ())
+            alts = authored_alts(v) if any(r.source == "authored" for r in recorded) else v.alts
+            authored_alignment(v, alts=alts)
 
     # ── assemble the table (a row for every subject; expansion → N rows) ───────────────────────
     # **Was any rsID link consulted at all?** (RM98.) Every one of them is gated: the two caches on
@@ -2031,7 +2085,7 @@ def _run_enrichment(
             if loci:
                 if v.chrom is not None and verify_written_only:
                     # This pair gets its reference placement, but its authored spelling is checked too.
-                    authored_alignment(v)
+                    authored_alignment(v, alts=v.alts)
                 src = source_of_rsid.get(v.rsid, "cache")
                 # **A coordinate this run fills is written left-aligned (RM270)** — the spelling a
                 # caller's `bcftools norm -m -any` writes, so an exact join meets it. Only for an
@@ -2115,7 +2169,7 @@ def _run_enrichment(
                         genome_build=genome_build,
                         source="authored",
                         status="resolved",
-                        left_aligned=authored_alignment(v),
+                        left_aligned=authored_alignment(v, alts=v.alts),
                         source_loci=_wider_answer(
                             offered, [{"chrom": v.chrom, "start": v.start}], genome_build
                         ),
@@ -2237,6 +2291,7 @@ def _run_enrichment(
                 prior = next((r.rsid for r in existing.get(subject, ()) if r.locus_index == 0), None)
                 rsid = prior if prior in cands else _lowest_rsid(cands)
                 status, alternates, src = "ambiguous", ",".join(cands), str(cand_link)
+            alts = authored_alts(v) if src == "authored" else v.alts
             out.append(
                 ResolutionRow(
                     variant_key=key,
@@ -2244,13 +2299,13 @@ def _run_enrichment(
                     chrom=v.chrom,
                     start=v.start,
                     ref=v.ref,
-                    alts=v.alts,
+                    alts=alts,
                     genome_build=genome_build,
                     source=src,
                     source_release=releases.of(src),
                     status=status,
                     rsid_alternates=alternates,
-                    left_aligned=authored_alignment(v),
+                    left_aligned=authored_alignment(v, alts=alts),
                 )
             )
         else:
@@ -2269,7 +2324,7 @@ def _run_enrichment(
                     genome_build=genome_build,
                     source="authored",
                     status="resolved",
-                    left_aligned=authored_alignment(v),
+                    left_aligned=authored_alignment(v, alts=v.alts),
                 )
             )
 
@@ -2407,6 +2462,10 @@ def _run_enrichment(
     checked_keys = {r.variant_key for r in check_rows} if verify_written_only else None
     row_scope = [checked_keys is None or v.variant_key in checked_keys for v in variants]
     check_variants = [v for v, included in zip(variants, row_scope, strict=True) if included]
+    _warn_spellable_deletions(
+        (row for row in authored_rows if checked_keys is None or row.variant_key in checked_keys),
+        read_window=read_window,
+    )
     mint_result: MintResult | None = None
     if mint_vrs:
         mint_result = mint_resolution_rows(writable_rows, minter=minter)

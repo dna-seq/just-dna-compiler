@@ -240,8 +240,10 @@ def alphagenome_check_(
     for _, reason in result.unanswered:
         by_reason[reason] = by_reason.get(reason, 0) + 1
     if by_reason:
-        # Grouped by reason rather than listed per row (`@ref-mismatch-causes`): four histories with
-        # four remedies, and a flat list of variants hides which one a reader is looking at.
+        # Grouped by reason rather than listed per row (`@ref-mismatch-causes`): each reason is its
+        # own history with its own remedy (`VariantImpactResult.unanswered` names them; `unplaced`
+        # since RM630 part 2, whose causes the check's own warning groups), and a flat list of
+        # variants hides which one a reader is looking at.
         typer.echo("  no answer: " + ", ".join(f"{n} {reason}" for reason, n in sorted(by_reason.items())))
     typer.secho(
         f"checked {result.subjects} variant(s): {len(result.decided)} decided locally, "

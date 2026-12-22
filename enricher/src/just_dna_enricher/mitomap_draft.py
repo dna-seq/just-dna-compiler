@@ -47,7 +47,7 @@ from just_dna_format.spec import StudyRow, VariantRow
 from just_dna_format.spelling import gene_key
 from pydantic import ValidationError
 
-from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG
+from just_dna_enricher.clin_sig import _state_cells
 from just_dna_enricher.drafting import DRAFT_PROVIDERS, licence_commit, record_draft_provenance
 from just_dna_enricher.lane_io import LaneInspectionError, is_directory, readable_file
 from just_dna_enricher.licensing import (
@@ -149,9 +149,10 @@ def _cells(row: dict) -> dict:
     """One rated-miss row → the authored cells this provider is willing to state.
 
     Identity as MITOMAP published it, the gene where `locus` names exactly one, the disease string
-    verbatim as `phenotype`, and the VCEP class the bracket already carries. Everything interpretive —
-    `weight`, `direction`, `priority`, `curator` — is left alone: those are the cells only a pilot
-    settles, and a drafter filling them would be writing the module rather than starting it.
+    verbatim as `phenotype`, and the VCEP class the bracket already carries. Only a definite class
+    supplies a direction through its `state` fold. Everything interpretive — `weight`, `priority`,
+    `curator` — is left alone: those are the cells only a pilot settles, and a drafter filling them
+    would be writing the module rather than starting it.
     """
     clin_sig = (row.get("clin_sig") or "").strip() or None
     cells: dict = {
@@ -162,10 +163,8 @@ def _cells(row: dict) -> dict:
         "gene": (row.get("gene") or "").strip() or None,
         "phenotype": (row.get("disease") or "").strip() or None,
         "clin_sig": clin_sig,
+        **_state_cells(clin_sig),
     }
-    state = STATE_BY_CLIN_SIG.get(clin_sig or "")
-    if state is not None:
-        cells["state"] = state
     # The 0.3 booleans are folded from the same call, never decided independently.
     if clin_sig in ("pathogenic", "likely_pathogenic"):
         cells["pathogenic"] = True

@@ -752,6 +752,19 @@ _Allele = tuple[str, int, str, str]
 _WindowReader = Callable[[str, int, int], str | None]
 
 
+def _deletion_spelling(chrom: str, start: int, length: int, read_window: _WindowReader) -> str | None:
+    """A precise symbolic deletion includes the VCF padding base before the deleted interval."""
+    end = start + length
+    limit = contig_length(chrom)
+    if start < 1 or length < 1 or limit is None or end > limit:
+        return None
+    bases = _read_exact_window(read_window, chrom, start, end)
+    if not bases or not _ACGT.issuperset(bases.upper()):
+        return None
+    bases = bases.upper()
+    return f"{bases}>{bases[0]}"
+
+
 def _indel_payload(locus: _Allele) -> str | None:
     """Signed payload of a pure indel, including one padded to a multiallelic site."""
     _, pos, ref, alt = locus

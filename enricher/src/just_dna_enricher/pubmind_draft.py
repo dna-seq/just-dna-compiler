@@ -56,8 +56,8 @@ refuses at compile, and NoDerivatives — the clause no axis carries — is in t
 * `phenotype` — the ANNOVAR-redistributed channel carries no condition, and PubMind's per-record
   detail is withheld from it.
 * a study row — the same channel carries no PMID, so a PubMind draft grounds nothing and says so.
-* `weight`, `direction`, `trait_efo_id`, `curator`, `method` — as for ClinVar, and for the same
-  reasons.
+* `weight`, `trait_efo_id`, `curator`, `method` — as for ClinVar, and for the same reasons. Only a
+  definite call supplies a `direction` through its `state` fold, with `stat_significance=unknown`.
 """
 
 import logging
@@ -69,7 +69,7 @@ from just_dna_compiler.draft import DraftReport, PartialRow, append_partial_rows
 from just_dna_format.spec import VariantRow
 from just_dna_format.vrs import normalize_chrom
 
-from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG
+from just_dna_enricher.clin_sig import _state_cells
 from just_dna_enricher.clinvar import select_by_gene
 from just_dna_enricher.clinvar_draft import (
     DEFAULT_CLIN_SIG,
@@ -389,6 +389,7 @@ def _row_cells(key: _Key, genes: set[str]) -> dict:
         "alts": key.alt,
         "gene": next(iter(genes)) if len(genes) == 1 else None,
         "clin_sig": call,
+        **_state_cells(call),
         # A transcription of what the snapshot holds, not a reading of it — the shape `pgx_draft` set
         # and `clinvar_draft` follows. The derivation rides here because there is no authored column
         # for it and nobody has priced one.
@@ -402,9 +403,6 @@ def _row_cells(key: _Key, genes: set[str]) -> dict:
     genotype = sole_expressible_genotype({"chrom": key.chrom, "start": key.start, "alt": key.alt})
     if genotype is not None:
         cells["genotype"] = genotype
-    state = STATE_BY_CLIN_SIG.get(call)
-    if state is not None:
-        cells["state"] = state
     return cells
 
 

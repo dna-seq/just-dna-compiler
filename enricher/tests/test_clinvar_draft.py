@@ -11,8 +11,9 @@ from pathlib import Path
 
 import polars as pl
 import pytest
-from just_dna_compiler.compiler import compile_module
+from just_dna_compiler.compiler import compile_module, load_csv_rows, reverse_module
 from just_dna_compiler.draft import PartialRow, RowOutcome
+from just_dna_enricher.clin_sig import STATE_BY_CLIN_SIG
 from just_dna_enricher.clinvar_draft import (
     _BROAD_CITATION_VARIATIONS,
     _MATCH_ON,
@@ -29,6 +30,8 @@ from just_dna_enricher.clinvar_draft import (
     multi_allelic_rsids,
     sole_expressible_genotype,
 )
+from just_dna_enricher.drafting import draft_digest
+from just_dna_format import derive
 from just_dna_format.base import authored_field_names
 from just_dna_format.layout import SOURCES_CSV, preferred_spelling
 from just_dna_format.spec import StudyRow, VariantRow
@@ -80,10 +83,10 @@ def test_only_the_sources_own_call_is_folded_never_invented() -> None:
     assert cells["state"] == "risk" and cells["pathogenic"] is True
     assert cells["clinvar"] is True
     assert "benign" not in cells
+    assert cells["direction"] == cells["state"] and cells["stat_significance"] == "unknown"
     # nothing ClinVar does not publish
     for never in (
         "weight",
-        "direction",
         "effect_size",
         "effect_measure",
         "trait_efo_id",
@@ -986,6 +989,9 @@ def test_the_state_stub_is_reported_off_the_file_too_or_its_denominator_dangles(
     calls = frozenset({"uncertain_significance"})
 
     first = draft_gene_panel(spec, ["PALB2"], snapshot=snapshot, clin_sig=calls)
+    for row in _rows(spec / "variants.csv"):
+        assert row["state"] == TEMPLATE_PLACEHOLDER
+        assert not row.get("direction") and not row.get("stat_significance")
     again = draft_gene_panel(spec, ["PALB2"], snapshot=snapshot, clin_sig=calls)
     assert again.added_for("variants.csv") == 0
 
@@ -1350,3 +1356,76 @@ def test_atm_studies_append_missing_alleles_once(tmp_path: Path, old_draft: bool
     again = draft_gene_panel(spec, ["ATM"], snapshot=snapshot)
     assert again.added_for("studies.csv") == 0
     assert path.read_bytes() == complete
+
+
+@pytest.mark.parametrize("call", sorted(STATE_BY_CLIN_SIG))
+def test_folded_clinvar_row_is_already_upgraded(tmp_path: Path, call: str) -> None:
+    record = _panel_record(clin_sig=call, clin_sig_raw=call.capitalize())
+    snapshot = _snapshot_of(tmp_path, [record])
+    spec = _spec_dir(tmp_path)
+    draft_gene_panel(spec, [record["gene"]], snapshot=snapshot, clin_sig=frozenset({call}))
+    path = spec / "variants.csv"
+    genotype = "/".join(sorted((record["ref"], record["alt"])))
+    path.write_text(path.read_text().replace(TEMPLATE_PLACEHOLDER, genotype))
+    rows, errors, _ = load_csv_rows(path, VariantRow, path.name)
+    assert not errors
+    (row,) = rows
+    assert row.clin_sig == call and row.state == STATE_BY_CLIN_SIG[call]
+    assert row.direction == derive.direction_from_state(row.state)
+    assert row.stat_significance == "unknown"
+    assert row.needs_upgrade is False
+    assert row.upgraded() == row
+
+
+def test_folded_axes_round_trip_and_a_redraft_preserves_older_rows(tmp_path: Path) -> None:
+    snapshot = _snapshot_of(tmp_path, _PALB2)
+    _cite(snapshot, [(r["variation_id"], _NARROW[0]) for r in _PALB2])
+    spec = _spec_dir(tmp_path)
+    (spec / "module_spec.yaml").write_text(
+        "schema_version: '1.0'\nmodule:\n  name: palb2\n  title: PALB2\n"
+        "  description: ClinVar calls for PALB2\n  report_title: PALB2 variants\n"
+    )
+    draft_gene_panel(spec, ["PALB2"], snapshot=snapshot)
+    path = spec / "variants.csv"
+    records = {record["rsid"]: record for record in _PALB2}
+    cells = _rows(path)
+    assert {row["rsid"] for row in cells} == records.keys()
+    for row in cells:
+        record = records[row["rsid"]]
+        row["genotype"] = "/".join(sorted((record["ref"], record["alt"])))
+    with path.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(cells[0]))
+        writer.writeheader()
+        writer.writerows(cells)
+
+    first = compile_module(spec, tmp_path / "first", resolve_with_ensembl=False)
+    assert first.success, first.errors
+    weights = pl.read_parquet(tmp_path / "first" / "weights.parquet")
+    assert set(weights.select("rsid", "direction", "stat_significance").rows()) == {
+        (r["rsid"], derive.direction_from_state(STATE_BY_CLIN_SIG[r["clin_sig"]]), "unknown") for r in _PALB2
+    }
+    reverse_module(tmp_path / "first", tmp_path / "reverse")
+    second = compile_module(tmp_path / "reverse", tmp_path / "second", resolve_with_ensembl=False)
+    assert second.success, second.errors
+    assert first.manifest.content_signature == second.manifest.content_signature
+    assert first.manifest.artifact.digest == second.manifest.artifact.digest
+
+    # An older header may even omit the axes. Matching existing identities must not widen it.
+    checked = draft_digest(spec, "clinvar")
+    assert checked is not None
+    old_header = [name for name in cells[0] if name not in {"direction", "stat_significance"}]
+    with path.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=old_header, extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(cells)
+    before = path.read_bytes()
+    assert draft_digest(spec, "clinvar") == checked
+    again = draft_gene_panel(spec, ["PALB2"], snapshot=snapshot)
+    assert path.read_bytes() == before
+    (report,) = [r for r in again.reports if r.csv_name == path.name]
+    assert {o.status for o in report.outcomes} == {"already_present"}
+    old = compile_module(spec, tmp_path / "old", resolve_with_ensembl=False)
+    assert old.success, old.errors
+    assert old.manifest.content_signature != first.manifest.content_signature
+    old_weights = pl.read_parquet(tmp_path / "old" / "weights.parquet")
+    assert set(old_weights.select("direction", "stat_significance").rows()) == {(None, None)}

@@ -22,3 +22,4 @@
 - 2026-12-19: 0.13's first fixes merged (RM513, RM521-523, RM527, RM575); the lead hears a Codex build's end from a watcher; acceptance steps have time limits.
 - 2026-12-20: 0.12.0 published by the person; the built 0.13 fixes moved to a 0.12.1 patch, eleven items built, reviewed and accepted; kit pin followed seven releases.
 - 2026-12-21: 0.12.1 published by the lead under D3 (eleven fixes); the consumers' preview (D25) entered the release cycle; 0.13's integration note reopened as a draft beside its branch.
+- 2026-12-22: 0.12.2 and 0.12.3 published by the lead under D3 (duckdb 2, gnomAD's multi-allelic rsIDs, twelve fixes); 0.13 gained RM613, RM616, RM612, RM610; RM601's round trips un-skipped on a recorded window.
