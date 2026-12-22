@@ -2720,6 +2720,20 @@ records append it to `detail`. Tests: the ClinVar drafted-panel test, `test_an_e
 (ClinPGx, red on the old code) and its other-release control, the CPIC record, and the helper's arms. Repair 1 stays open
 for 0.13.
 
+**Design of repair 1 (the lead, 2026-12-22, after a critic's read).** The per-row record is a new machine-written
+sidecar, `draft_rows.csv` (`source`, `dataset`, `row_digest`), local only: outside every signature and outside
+`_DERIVED_FILES`, so a downloaded or reversed module has none and checks as today. A drafter writes it after the append
+returns, beside `stamp_draft_digest`, from the multiset of projections the append added; it starts a record only where
+the table's projection is established (no table, or `drafted_unchanged` true) and then seeds every existing row. Each row
+answers copy, edited or unknown under the release the check read; where a record exists the per-row answer wins over
+the table digest. Every caller of `drafted_unchanged` and `is_tautological_leg` moves to one function; the ClinVar leg
+partitions rather than filters, because its comparison feeds the concordance sidecar. The verification record gains
+`drafted_copies`, an old-reader break on every module a 0.13 enricher writes. **Rejected:** writing the record in the
+table's `before_commit` hook (it fires before the rename and cannot know the rows written); a record that answers
+`edited` for a row it never saw (it would compare every untouched row of a module drafted before 0.13 and widened
+after); and no record at all, a row counting as a copy when its cell equals the snapshot (RM73's deleted bucketing,
+paying for the lookup the skip exists to avoid, with `subjects == findings` by construction).
+
 **Done when** the S205 reproduction's record, after one moved cell, states one independent comparison and 260 rows
 skipped as copies, and an untouched module still skips as a tautology. A test drafts, moves one cell, and reads both
 counts off the record, offline.
