@@ -3,11 +3,12 @@
 import csv
 import gzip
 from collections.abc import Iterator, Sequence
+from dataclasses import asdict, fields
 from pathlib import Path
 
 import polars as pl
 import pytest
-from just_dna_compiler.compiler import compile_module, reverse_module
+from just_dna_compiler.compiler import compile_module, reverse_module, validate_spec
 from just_dna_compiler.draft import DraftError
 from just_dna_enricher import download, ensembl
 from just_dna_enricher.cli import app
@@ -263,6 +264,125 @@ def test_header_refusal(spec: Path, header: str, options: tuple[str, ...], messa
     if "beta,weight" in header:
         assert "ambiguous" in output
     assert contents(spec) == before
+
+
+def test_column_help() -> None:
+    help_text = CliRunner().invoke(app, ["draft-model-terms", "--help"])
+    assert "An empty header leaves the field unread" in " ".join(help_text.output.replace("│", " ").split())
+
+
+@pytest.mark.parametrize("name", ["effect_allele", "coefficient"])
+def test_required_column_cannot_be_unread(spec: Path, name: str) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text(HEADER)
+    before = contents(spec)
+    output = invoke(spec, path, "--column", f"{name}=", success=False)
+    assert f"{name} is required. Use --column {name}=HEADER" in output
+    assert contents(spec) == before
+
+
+@pytest.mark.parametrize("options", [("unknown=",), ("start=", "start="), ("start=", "start=Position")])
+def test_invalid_unread_override(spec: Path, options: tuple[str, ...]) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text("SNP,Position,EA,Beta\n")
+    output = invoke(spec, path, *(arg for opt in options for arg in ("--column", opt)), success=False)
+    assert "one --column FIELD=HEADER per field" in output and repr(options[-1]) in output
+
+
+def test_unread_field_skips_even_ambiguous_aliases(spec: Path) -> None:
+    path = spec.parent / "terms.csv"
+    path.write_text("rsID,EA,Beta,MAF,EAF\nrs1,A,1,0.2,0.8\n")
+    output = invoke(spec, path, "--offline", "--column", "frequency=")
+    assert "fields left unread: 1 (frequency)" in output
+    assert "columns dropped: 2 (MAF, EAF)" in output
+    assert read(spec / "model_terms.csv")[0]["effect_allele_frequency"] == ""
+
+
+@pytest.fixture
+def supplement(spec: Path, sites: Sites) -> tuple[Path, dict[str, str]]:
+    """Give a published term Cho's headers and a position that disagrees with its GRCh38 placement."""
+    with FIXTURE.open() as handle:
+        term = next(csv.DictReader(handle, delimiter="\t"))
+    rsid = term["# rsid"]
+    reference = Path(__file__).resolve().parents[2] / "reference_examples/metaprs_cad/resolution.csv"
+    locus = next(row for row in read(reference) if row["rsid"] == rsid)
+    sites[rsid] = (locus["ref"], locus["alts"])
+    path = spec.parent / "terms.csv"
+    write(
+        path,
+        [
+            {
+                "SNP": rsid,
+                "Chromosome": locus["chrom"],
+                "Position": str(int(locus["start"]) + 1),
+                "EA": term["effect_allele"],
+                "OA": term["other_allele"],
+                "Beta": term["metaprs_weight"],
+            }
+        ],
+    )
+    return path, locus
+
+
+@pytest.mark.parametrize("option", ["start=", "start=   "])
+def test_unread_position(spec: Path, supplement: tuple[Path, dict[str, str]], option: str) -> None:
+    path, locus = supplement
+    result = draft_model_terms(
+        spec, path, model="metaPRS", source=PAPER, declared_use="non-commercial", column=[option]
+    )
+    assert result.dropped_columns == ["Chromosome", "Position"]
+    assert "fields left unread: 1 (start)" in result.lines()
+    # A patch adds no data channel: the unread list is no dataclass field, so `asdict()` is unchanged (RM627).
+    assert not any("unread" in f.name for f in fields(result)) and not any("unread" in k for k in asdict(result))
+    (row,) = read(spec / "model_terms.csv")
+    assert (row["rsid"], row["chrom"], row["start"]) == (locus["rsid"], "", "")
+
+
+@pytest.mark.parametrize("header", ["Chromosome", "Chr"])
+def test_draft_by_rsid_alone(spec: Path, supplement: tuple[Path, dict[str, str]], header: str) -> None:
+    path, locus = supplement
+    path.write_text(path.read_text().replace("Chromosome", header))
+    output = invoke(spec, path, "--column", "chrom=", "--column", "start=")
+    assert f"columns dropped: 2 ({header}, Position)" in output
+    assert "fields left unread: 2 (chrom, start)" in output
+    (row,) = read(spec / "model_terms.csv")
+    assert (row["rsid"], row["chrom"], row["start"]) == (locus["rsid"], "", "")
+    assert row["effect_allele"] == read(path)[0]["EA"]
+
+
+@pytest.mark.parametrize("placement", ["absent", "agrees", "disagrees"])
+def test_default_half_coordinate(spec: Path, supplement: tuple[Path, dict[str, str]], placement: str) -> None:
+    path, locus = supplement
+    (published,) = read(path)
+    if placement == "agrees":
+        published["Position"] = locus["start"]
+        write(path, [published])
+    output = invoke(spec, path)
+    assert "columns dropped: 1 (Chromosome)" in output and "fields left unread" not in output
+    (term,) = read(spec / "model_terms.csv")
+    assert (term["rsid"], term["chrom"], term["start"]) == (locus["rsid"], "", published["Position"])
+    assert term["effect_allele"] == published["EA"]
+
+    (meta,) = read(spec / "meta.csv")
+    meta["conclusion"] = ""
+    write(spec / "meta.csv", [meta])
+    if placement != "absent":
+        write(spec / "resolution.csv", [locus])
+    checked = validate_spec(spec, strict=True)
+    assert checked.valid, checked.errors
+    out = spec.parent / "out"
+    compiled = compile_module(spec, out, strict=True)
+    assert compiled.success, compiled.errors
+    for report in (checked, compiled):
+        assert ("positional_identity_contradicted" in report.warnings_summary) == (placement == "disagrees")
+        assert ("positional_rows_unjoinable" in report.warnings_summary) == (placement != "agrees")
+    placed = pl.read_parquet(out / "model_terms.parquet")
+    assert placed.item(0, "chrom") == (locus["chrom"] if placement == "agrees" else None)
+    assert placed.item(0, "start") == int(published["Position"])
+    back = spec.parent / "back"
+    reverse_module(out, back)
+    (restored,) = read(back / "model_terms.csv")
+    assert (restored["chrom"], restored["start"]) == ("", published["Position"])
 
 
 @pytest.mark.parametrize(

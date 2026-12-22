@@ -41,6 +41,13 @@ stay here because this log is shared across the ecosystem, but their code is **n
 ships with 0.8. `main` is `v0.7.2` plus patch-scope work only. The rule is in
 [RELEASE_CYCLE.md](RELEASE_CYCLE.md). The `0.8` branch merged into `main` at the 0.8.0 cut (2026-11-05).
 
+## 2026-12-22 — RM627: draft a supplement by rsID without reading coordinates from another build (a patch, for 0.12.3)
+
+From S240 (just-module-creator). `just-dna-enricher draft-model-terms` now accepts `--column chrom= --column start=`
+to leave the paper’s coordinates unread without editing the sheet. An empty or blank header skips even a
+matching alias such as `Position`. The report names the skipped fields alongside the dropped columns.
+`effect_allele` and `coefficient` still need headers.
+
 ## 2026-12-22 — RM631: a multi-allelic rsID no longer sinks gnomAD's rsID batch (a patch, on `main`)
 
 From S243 (just-module-creator). gnomAD's API now sends "Multiple variants found" for a multi-allelic rsID (`rs334`)

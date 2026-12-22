@@ -5970,6 +5970,13 @@ refused before any decoding, by its leading bytes rather than its suffix, naming
 and `.ods`, OLE2 for `.xls`) and the format the drafter reads (S233).
 It reads one header line, strips a leading `#` from its first cell and matches names case-insensitively.
 Use a repeatable `--column FIELD=HEADER` to select one of two matching headers or name a paper-specific column.
+An empty or whitespace-only header in `--column FIELD=` leaves that field unread, even when a default
+header matches. Each field can appear only once. The required fields `effect_allele` and `coefficient`
+must still bind to headers.
+
+When the paper gives rsIDs alongside coordinates on another build, use `--column chrom= --column start=`
+to draft by rsID alone. For example, `Position` normally supplies `start` even when `Chromosome` does
+not match any `chrom` alias. In Python, pass `column=["chrom=", "start="]` to `draft_model_terms`.
 
 | Field | Default headers |
 | --- | --- |
@@ -5983,6 +5990,8 @@ Use a repeatable `--column FIELD=HEADER` to select one of two matching headers o
 
 Use explicit bindings for PLINK’s A1 and A2 after establishing which allele the paper counted.
 The report’s **columns dropped** line names every unused column, including gene or trait labels.
+**Fields left unread** counts and names the fields you explicitly skipped, even if the sheet had no
+matching header.
 A row needs an rsID or a chromosome and position. The report counts repeated loci, missing identities,
 unusable coefficients and invalid alleles separately. **Zero coefficients dropped** names examples
 of terms the local model cannot use. Other coefficients are written as canonical doubles.
