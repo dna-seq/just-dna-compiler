@@ -16,9 +16,9 @@ Since 0.8 the parity holds when the table records no `vrs_id`: the ids it does r
 """
 
 import logging
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from operator import attrgetter
+from typing import Protocol, runtime_checkable
 
 from just_dna_format.alleles import (
     is_symbolic_allele,
@@ -435,8 +435,26 @@ class PositionalFill:
 
 # Positional kinds share these fields without sharing a model. Like direct attribute
 # access, a missing field is an error, distinct from an authored null.
-_chrom: Callable[[BaseModel], str | None] = attrgetter("chrom")
-_start: Callable[[BaseModel], int | None] = attrgetter("start")
+@runtime_checkable
+class _Chrom(Protocol):
+    chrom: str | None
+
+
+def _chrom(row: BaseModel) -> str | None:
+    if not isinstance(row, _Chrom):
+        raise TypeError(f"{type(row).__name__} has no chrom attribute")
+    return row.chrom
+
+
+@runtime_checkable
+class _Start(Protocol):
+    start: int | None
+
+
+def _start(row: BaseModel) -> int | None:
+    if not isinstance(row, _Start):
+        raise TypeError(f"{type(row).__name__} has no start attribute")
+    return row.start
 
 
 def names_locus(row: object) -> bool:
@@ -1821,7 +1839,7 @@ def row_release(row: ResolutionRow) -> str | None:
 
 def _place(row: ResolutionRow, genome_build: str) -> tuple[str, int]:
     """Where a locus is, with a pseudoautosomal Y spelling read as its X partner (one place, two contigs)."""
-    assert row.start is not None  # callers pass rows with a start only
+    assert row.start is not None  # the placement check skips rows without a start before grouping
     return _folded_place(str(row.chrom), int(row.start), genome_build)
 
 

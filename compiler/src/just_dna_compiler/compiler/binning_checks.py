@@ -5,7 +5,7 @@ from just_dna_format.findings import CodedWarning, restate
 from just_dna_format.spec import StudyRow
 from pydantic import BaseModel
 
-from just_dna_compiler.compiler.tables import _TABLE_KINDS, AUTHORED_NON_KIND_TABLES, _has_model, _Tables
+from just_dna_compiler.compiler.tables import _TABLE_KINDS, AUTHORED_NON_KIND_TABLES, _model_rows, _Tables
 
 #: The binning table kinds, derived from the models for the same reason `_POSITIONAL_TABLE_KINDS` is:
 #: a kind is a binning kind exactly when its model is a `MeasureBinRow`, and a hand-kept list of the
@@ -93,8 +93,7 @@ def _check_binning_grounding(rows_by_csv: _Tables, studies: list[StudyRow]) -> l
         return []
     warnings: list[str] = []
     for csv_name, model in _BINNING_TABLE_KINDS:
-        loaded = rows_by_csv.get(csv_name) or []
-        assert _has_model(loaded, model)
+        loaded = _model_rows(rows_by_csv.get(csv_name, ()), model)
         rows = [r for r in loaded if not r.unresolved]
         # One way a bin is grounded in a module with no studies.csv, read off the row and never off
         # the table name: its own `pmid` (RM47, every kind). A variant identity is not a second way —
@@ -164,9 +163,8 @@ def _check_measure_shape(rows_by_csv: _Tables) -> list[str]:
     binning kind cannot silently escape the check.
     """
     warnings: list[str] = []
-    for csv_name, _model in _BINNING_TABLE_KINDS:
-        rows = rows_by_csv.get(csv_name) or []
-        assert _has_model(rows, MeasureBinRow)
+    for csv_name, model in _BINNING_TABLE_KINDS:
+        rows = _model_rows(rows_by_csv.get(csv_name, ()), model)
         # `restate` and not an f-string: a reformatted message is a plain `str` and would arrive at
         # `classify` with no code, so the prefix is applied through the one operation that carries it.
         warnings.extend(restate(w, f"{csv_name}: {w}") for w in measurement_shape_warnings(rows))
@@ -184,8 +182,7 @@ def _check_binning_deprecations(rows_by_csv: _Tables) -> list[str]:
     one dosage per modifier copy number gets one sentence rather than one per row.
     """
     warnings: list[str] = []
-    for csv_name, _model in _BINNING_TABLE_KINDS:
-        rows = rows_by_csv.get(csv_name) or []
-        assert _has_model(rows, MeasureBinRow)
+    for csv_name, model in _BINNING_TABLE_KINDS:
+        rows = _model_rows(rows_by_csv.get(csv_name, ()), model)
         warnings.extend(restate(w, f"{csv_name}: {w}") for w in deprecation_warnings(rows))
     return warnings

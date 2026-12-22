@@ -32,8 +32,8 @@ from just_dna_compiler.compiler.tables import (
     _TABLE_DUPE_KEYS,
     _TABLE_KIND_CSVS,
     AUTHORED_NON_KIND_TABLES,
-    _has_model,
     _key_fields,
+    _model_rows,
     _RowKey,
     key_is_canonical,
     same_row,
@@ -641,14 +641,14 @@ def _validate_table_kind(
     warnings: list[str] = []
 
     if issubclass(model, MeasureBinRow):
-        assert _has_model(rows, MeasureBinRow)
+        bins = _model_rows(rows, model)
         # The `try` covers the CALL and nothing else. `validate_bins` raises `ValueError` for an
         # overlapping resolved bin, and so does `restate` for a finding that arrived with no code —
         # so a wider block would file a missing warning code as a bin-overlap refusal on the table,
         # which is both a false diagnosis and a silencing of the one failure the codes exist to make
         # loud. Two `ValueError`s, one meaning each, kept apart by scope rather than by inspection.
         try:
-            bin_findings = validate_bins(rows)
+            bin_findings = validate_bins(bins)
         except ValueError as exc:
             errors.append(f"{csv_name}: {exc}")
             bin_findings = []
@@ -656,7 +656,7 @@ def _validate_table_kind(
         # — the three tiling/coverage findings are not one kind.
         warnings.extend(restate(w, f"{csv_name}: {w}") for w in bin_findings)
         sentinels: dict[_RowKey, int] = defaultdict(int)
-        for sentinel in rows:
+        for sentinel in bins:
             if sentinel.unresolved:
                 group = tuple(getattr(sentinel, f, None) for f in sentinel._KEY_FIELDS) + (
                     sentinel.trait_efo_id,

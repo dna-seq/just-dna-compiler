@@ -9,9 +9,8 @@ import types
 from collections import defaultdict
 from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from operator import attrgetter
 from pathlib import Path
-from typing import TypeGuard, Union, get_args, get_origin
+from typing import ClassVar, Protocol, Union, get_args, get_origin, runtime_checkable
 
 import polars as pl
 from just_dna_format.alleles import split_genotype
@@ -229,8 +228,7 @@ class NonKindTable[T: AuthoredModel]:
         """Keep the registered check paired with the model that loaded this file."""
         if self.row_checks is None:
             return []
-        assert _has_model(rows, self.model)
-        return self.row_checks(rows)
+        return self.row_checks(_model_rows(rows, self.model))
 
     @property
     def cites(self) -> bool:
@@ -329,21 +327,14 @@ _RowKey = tuple[Hashable, ...]
 _Schema = dict[str, type[pl.DataType] | pl.DataType]
 
 
-def _has_model[T: BaseModel](rows: Sequence[BaseModel], model: type[T]) -> TypeGuard[Sequence[T]]:
-    """A registry table is homogeneous, loaded by one model for the entire file."""
-    return not rows or isinstance(rows[0], model)
-
-
-def _model_rows[T: BaseModel](rows: list[BaseModel] | list[AuthoredModel], model: type[T]) -> list[T]:
-    """Recover the model of a homogeneous list after lookup in a mixed table registry."""
-    assert _loaded_as(rows, model)
-    return rows
-
-
-def _loaded_as[T: BaseModel](
-    rows: list[BaseModel] | list[AuthoredModel], model: type[T]
-) -> TypeGuard[list[T]]:
-    return _has_model(rows, model)
+def _model_rows[T: BaseModel](rows: Sequence[BaseModel], model: type[T]) -> list[T]:
+    """Check every row after a registry lookup, preserving the loaded objects and their order."""
+    checked: list[T] = []
+    for index, row in enumerate(rows):
+        if not isinstance(row, model):
+            raise TypeError(f"expected {model.__name__} at index {index}, got {type(row).__name__}")
+        checked.append(row)
+    return checked
 
 
 def _fact_rows[T: BaseModel](tables: Mapping[type[BaseModel], list[BaseModel]], model: type[T]) -> list[T]:
@@ -352,8 +343,26 @@ def _fact_rows[T: BaseModel](tables: Mapping[type[BaseModel], list[BaseModel]], 
 
 
 # Only models with a declared key enter the duplicate and metadata registries.
-_key_fields: Callable[[BaseModel], tuple[str, ...]] = attrgetter("_KEY_FIELDS")
-_variant_key: Callable[[BaseModel], str | None] = attrgetter("variant_key")
+@runtime_checkable
+class _KeyFields(Protocol):
+    _KEY_FIELDS: ClassVar[tuple[str, ...]]
+
+
+def _key_fields(row: BaseModel) -> tuple[str, ...]:
+    if not isinstance(row, _KeyFields):
+        raise TypeError(f"{type(row).__name__} has no _KEY_FIELDS attribute")
+    return row._KEY_FIELDS
+
+
+@runtime_checkable
+class _VariantKey(Protocol):
+    variant_key: str | None
+
+
+def _variant_key(row: BaseModel) -> str | None:
+    if not isinstance(row, _VariantKey):
+        raise TypeError(f"{type(row).__name__} has no variant_key attribute")
+    return row.variant_key
 
 
 def _key_of(row: BaseModel) -> _RowKey:

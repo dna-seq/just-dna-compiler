@@ -34,10 +34,9 @@ members, so ε2 protective on one trait and ε4 risk on another is not a trade-o
 """
 
 import itertools
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
-from operator import attrgetter
-from typing import NamedTuple
+from typing import NamedTuple, Protocol, runtime_checkable
 
 import polars as pl
 from just_dna_format.findings import CodedWarning
@@ -65,8 +64,8 @@ from pydantic import BaseModel
 
 from just_dna_compiler.compiler.tables import (
     META_CSV,
-    _has_model,
     _key_fields,
+    _model_rows,
     _polars_type,
     _Schema,
     _Tables,
@@ -188,7 +187,15 @@ def _condition_holds(row: BaseModel, table: str, column: str, value: str) -> boo
     return any(canonical_value(table, column, str(cell)) == value for cell in cells)
 
 
-_effect_allele: Callable[[BaseModel], str | None] = attrgetter("effect_allele")
+@runtime_checkable
+class _EffectAllele(Protocol):
+    effect_allele: str | None
+
+
+def _effect_allele(row: BaseModel) -> str | None:
+    if not isinstance(row, _EffectAllele):
+        raise TypeError(f"{type(row).__name__} has no effect_allele attribute")
+    return row.effect_allele
 
 
 def _variant_key_index(table: str, rows: Sequence[BaseModel]) -> dict[str | None, list[int]]:
@@ -241,22 +248,19 @@ def _member_drug_disagrees(row: MetaRow, reached: Sequence[BaseModel]) -> list[s
     return list(dict.fromkeys(other))
 
 
-def _diplotypes_by_gene(diplotypes: Sequence[BaseModel]) -> dict[str, list[int]]:
+def _diplotypes_by_gene(diplotypes: Sequence[DiplotypeRow]) -> dict[str, list[int]]:
     """Diplotype positions by `gene_key`, in authored order — `_contained`'s index, built once."""
     index: dict[str, list[int]] = {}
-    assert _has_model(diplotypes, DiplotypeRow)
     for position, diplotype in enumerate(diplotypes):
         index.setdefault(gene_key(diplotype.gene), []).append(position)
     return index
 
 
 def _contained(
-    allele_row: BaseModel, diplotypes: Sequence[BaseModel], by_gene: dict[str, list[int]]
+    allele_row: AlleleFunctionRow, diplotypes: Sequence[DiplotypeRow], by_gene: dict[str, list[int]]
 ) -> list[int]:
     """The diplotypes a named allele reaches: its gene's (by `gene_key`, RM363) that carry it on either
     homolog, in authored order. The one rule `_resolve` and the drug check both read."""
-    assert isinstance(allele_row, AlleleFunctionRow)
-    assert _has_model(diplotypes, DiplotypeRow)
     return [
         position
         for position in by_gene.get(gene_key(allele_row.gene), [])
@@ -356,6 +360,10 @@ def _resolve(
     matches: list[list[MetaMatch]],
     tables: _Tables,
     withheld_by_row: list[list[str]],
+    *,
+    alleles: Sequence[AlleleFunctionRow],
+    diplotypes: Sequence[DiplotypeRow],
+    by_gene: dict[str, list[int]],
 ) -> list[_Resolved]:
     """`meta_resolved.parquet`'s rows: each target a one-member row reaches, per scope, after precedence.
 
@@ -373,8 +381,6 @@ def _resolve(
         if candidate.meta not in held or candidate.rank > held[candidate.meta].rank:
             held[candidate.meta] = candidate
 
-    diplotypes = tables.get("diplotypes") or []
-    by_gene = _diplotypes_by_gene(diplotypes)
     for index, row_members in enumerate(members):
         if rows[index].link is not None or len(row_members) != 1:
             continue
@@ -388,7 +394,7 @@ def _resolve(
                 continue
             # A named allele reaches every diplotype of its gene that contains it, so the ε2 and ε4
             # rows meet at ε2/ε4. Ranked below any diplotypes member there (`_outranks`).
-            for position in _contained(target, diplotypes, by_gene):
+            for position in _contained(alleles[match.index], diplotypes, by_gene):
                 _keep((_TABLE_ORDER.index("diplotypes"), position), _Candidate(index, "contained", rank))
 
     spelled = _spellings(rows)
@@ -475,7 +481,10 @@ def build_meta(
     warnings: list[str] = []
 
     by_key: dict[str, dict[str | None, list[int]]] = {}
-    by_gene_of: dict[str, dict[str, list[int]]] = {}
+    alleles_by_row = _model_rows(tables.get("allele_function", ()), AlleleFunctionRow)
+    diplotypes = _model_rows(tables.get("diplotypes", ()), DiplotypeRow)
+    by_gene = _diplotypes_by_gene(diplotypes)
+    terms = _model_rows(tables.get(MODEL_TERMS_MEMBER_TABLE, ()), ModelTermRow)
     all_members: list[list[MetaMember]] = []
     all_texts: list[list[str]] = []
     all_matches: list[list[MetaMatch]] = []
@@ -489,12 +498,11 @@ def build_meta(
             member = authored.as_stored()
             table_rows = tables.get(member.table) or []
             if row.link is not None:
-                assert _has_model(table_rows, ModelTermRow)
                 handle = dict(member.conditions)["model"]
                 phenotype = cell_key(MetaRow, "phenotype", row.phenotype)
                 row_matches.extend(
                     MetaMatch(position, member.table, k, _key(term))
-                    for k, term in enumerate(table_rows)
+                    for k, term in enumerate(terms)
                     if cell_key(type(term), "model", term.model) == handle
                     and (
                         row.link == "identity"
@@ -537,10 +545,10 @@ def build_meta(
             reached = [table_rows[hit.index] for hit in hits]
             reached_tables = [member.table]
             if member.table == "allele_function" and len(row_members) == 1:
-                diplotypes = tables.get("diplotypes") or []
-                by_gene = by_gene_of.setdefault("diplotypes", _diplotypes_by_gene(diplotypes))
                 contained = [
-                    diplotypes[k] for target in reached for k in _contained(target, diplotypes, by_gene)
+                    diplotypes[k]
+                    for hit in hits
+                    for k in _contained(alleles_by_row[hit.index], diplotypes, by_gene)
                 ]
                 reached += contained
                 reached_tables += ["diplotypes"] if contained else []
@@ -576,7 +584,16 @@ def build_meta(
         texts=all_texts,
         matches=all_matches,
         withheld=all_withheld,
-        resolved=_resolve(rows, all_members, all_matches, tables, all_withheld),
+        resolved=_resolve(
+            rows,
+            all_members,
+            all_matches,
+            tables,
+            all_withheld,
+            alleles=alleles_by_row,
+            diplotypes=diplotypes,
+            by_gene=by_gene,
+        ),
         errors=errors,
         warnings=warnings,
     )

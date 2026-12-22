@@ -3,9 +3,9 @@ row sets, and `spec_tables`/`content_signature` over what was read.
 """
 
 import csv
-from collections.abc import Callable, Iterable, Mapping, Sequence
-from operator import attrgetter
+from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
+from typing import Protocol, runtime_checkable
 
 import yaml
 from just_dna_format.base import DEFAULT_GENOME_BUILD, AuthoredModel
@@ -326,7 +326,15 @@ def load_binning_rows(spec_dir: Path) -> dict[str, list[MeasureBinRow]]:
     return _load_kind_rows(spec_dir, _BINNING_TABLE_KINDS)
 
 
-_pmid: Callable[[BaseModel], str | None] = attrgetter("pmid")
+@runtime_checkable
+class _Pmid(Protocol):
+    pmid: str | None
+
+
+def _pmid(row: BaseModel) -> str | None:
+    if not isinstance(row, _Pmid):
+        raise TypeError(f"{type(row).__name__} has no pmid attribute")
+    return row.pmid
 
 
 def _citations_over(rows_by_csv: _Tables, kinds: tuple[tuple[str, type[BaseModel]], ...]) -> list[str]:

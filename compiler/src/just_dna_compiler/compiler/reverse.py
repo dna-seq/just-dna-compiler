@@ -242,7 +242,7 @@ def reconstructed_projection(manifest: ModuleManifest) -> dict[str, object]:
     for path in sorted(REVERSE_MANIFEST_RECONSTRUCTED):
         value: object = dumped
         for part in path.split("."):
-            assert isinstance(value, dict)
+            assert isinstance(value, dict)  # each path prefix names an object in the manifest dump
             value = value[part]
         projection[path] = value
     return projection
@@ -1062,10 +1062,13 @@ def _write_resolution_csv(
     if resolution_misses:
         for record in emitted:
             recorded_key = record["variant_key"]
-            assert isinstance(recorded_key, str)
+            assert isinstance(recorded_key, str)  # _resolution_record sets every key via key_variant
             if recorded_key in resolution_misses:
                 ordinal = record["locus_index"]
-                assert isinstance(ordinal, int)
+                if not isinstance(ordinal, int):
+                    raise ValueError(
+                        f"carried locus for {recorded_key} has a non-integer locus_index: {ordinal!r}"
+                    )
                 miss_indices.setdefault(recorded_key, set()).add(ordinal)
     for key, release in sorted((resolution_misses or {}).items()):
         emitted.append(

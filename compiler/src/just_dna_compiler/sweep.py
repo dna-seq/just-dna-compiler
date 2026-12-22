@@ -476,15 +476,14 @@ def _release_of(outputs: dict[str, ModuleOutput], side: str) -> str:
     put a version number on the record that nothing actually produced.
     """
     stamped = {output.compiler_version for output in outputs.values()}
-    if len(stamped) != 1 or None in stamped:
+    version = next(iter(stamped)) if len(stamped) == 1 else None
+    if not isinstance(version, str):
         raise ValueError(
             f"the {side} tree is stamped with {sorted(str(v) for v in stamped)} — a sweep side must "
             "be one release"
         )
     # `compiler_version` is stamped as `just-dna-compiler 0.6.1`; the record table is keyed on the
     # bare SemVer, and one helper in the format tier decides which is which for every caller.
-    version = stamped.pop()
-    assert version is not None
     return release_version(version)
 
 

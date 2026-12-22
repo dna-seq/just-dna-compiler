@@ -503,7 +503,7 @@ def _as_cell(value: _Cell) -> _Scalar:
     list (a `weights.parquet` row's `alts`/`vrs_id`) joined with its holes kept, an empty string absent.
     A zero stays a zero (`start` may be 0)."""
     if isinstance(value, list):
-        assert _is_allele_list(value)
+        assert _is_allele_list(value)  # cell_fact selects only alts and vrs_id among list columns
         return join_vrs_ids(value)
     return None if value == "" else value
 

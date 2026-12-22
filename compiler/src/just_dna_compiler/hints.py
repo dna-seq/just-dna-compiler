@@ -49,7 +49,7 @@ from pydantic import BaseModel
 
 from just_dna_compiler.compiler import _FACT_TABLES, _list_cell, _list_fields, _scalar_cell
 from just_dna_compiler.compiler.load import _cells_as_loaded
-from just_dna_compiler.compiler.tables import _has_model
+from just_dna_compiler.compiler.tables import _model_rows
 from just_dna_compiler.conclusion import conclusion_genotype_mismatches
 from just_dna_compiler.draft import (
     DRAFTABLE,
@@ -923,8 +923,7 @@ def _check_bins(parsed: list[BaseModel | None], model: type[BaseModel], report: 
     per table, not once per row)."""
     if not issubclass(model, MeasureBinRow):
         return
-    rows = [r for r in parsed if r is not None]
-    assert _has_model(rows, MeasureBinRow)
+    rows = _model_rows([r for r in parsed if r is not None], model)
     if not rows:
         return
     try:

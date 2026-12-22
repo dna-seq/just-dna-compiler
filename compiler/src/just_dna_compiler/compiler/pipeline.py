@@ -3,6 +3,7 @@
 import warnings
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import polars as pl
 from just_dna_format.assertions import ClinicalAssertionRow
@@ -46,7 +47,6 @@ from just_dna_format.verification import (
     write_verification,
 )
 from just_dna_format.vrs import VRS_SPEC_VERSION
-from polars._typing import ParquetCompression
 from pydantic import BaseModel
 
 from just_dna_compiler.compiler.allele_checks import (
@@ -174,6 +174,9 @@ from just_dna_compiler.compiler.vrs_columns import VrsIds, with_vrs_columns
 from just_dna_compiler.models import ClosureResult, CompilationResult, _Stat
 from just_dna_compiler.resolution import _chrom, _start, names_locus, usable_loci
 
+if TYPE_CHECKING:
+    from polars._typing import ParquetCompression
+
 _Check = Callable[[list[BaseModel]], tuple[list[str], list[str]]]
 _Build = Callable[[list[BaseModel]], pl.DataFrame]
 
@@ -181,7 +184,7 @@ _Build = Callable[[list[BaseModel]], pl.DataFrame]
 def compile_module(
     spec_dir: Path,
     output_dir: Path,
-    compression: ParquetCompression = "zstd",
+    compression: "ParquetCompression" = "zstd",
     resolve_with_ensembl: bool = True,
     ensembl_cache: Path | None = None,
     compiled_by: str | None = None,
@@ -273,8 +276,9 @@ def compile_module(
         # readable channel a successful one does, and the model's copy has lost its codes.
         return CompilationResult(success=False, errors=validation.errors, warnings=validation_findings)
 
-    config, _, _ = _load_yaml(spec_dir / "module_spec.yaml", authority_keys)
-    assert config is not None
+    config, config_errors, _ = _load_yaml(spec_dir / "module_spec.yaml", authority_keys)
+    if config is None:
+        return CompilationResult(success=False, errors=config_errors, warnings=validation_findings)
     module_name = config.module.name
 
     # A module composes from optional table kinds (RM2): load whatever is present.
