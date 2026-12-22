@@ -474,7 +474,9 @@ def draft_model_terms_(
     source: str = typer.Option(..., help="Name of the paper supplying the terms."),
     citation: str | None = typer.Option(None, help="Outcome citation as pmid:N or doi:X."),
     use: str = typer.Option(..., help="Declared use: unstated | non-commercial | commercial."),
-    column: list[str] = typer.Option([], help="Bind FIELD=HEADER (repeatable)."),
+    column: list[str] = typer.Option(
+        [], help="Bind FIELD=HEADER (repeatable). An empty header leaves the field unread."
+    ),
     frequency_of: str | None = typer.Option(None, help="Allele the frequency describes: effect or minor."),
     offline: bool = typer.Option(False, help="Read local Ensembl placements only."),
     dry_run: bool = typer.Option(False, "--dry-run", help="Report what would be added; write nothing."),

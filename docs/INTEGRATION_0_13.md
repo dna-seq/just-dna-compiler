@@ -59,14 +59,19 @@ Each item of the row, as it merged into the `0.13` branch.
   of scores per page. `score_interval` still returns all scores in order. An injected expression
   client can offer `iter_interval` so `enrich_expression` stops fetching as soon as a page takes
   the table over the row cap. Clients with only `score_interval` need no change.
+- **RM613 (S227)** adds `EnrichmentResult.own_verification_records: list[VerificationRecord]`.
+  It also appears in `dataclasses.asdict(result)`. A host such as just-dna-registry compares each whole
+  record in the written `verification.json` with this list. An equal record is the host's own. Every
+  other record came from the upload, including an earlier answer where the list shows the host's skip.
+  The field defaults to an empty list. Direct callers of `record_verification` can supply an empty list
+  as `own_records=` and still receive the merged document as the return value. The merge and the
+  published format are unchanged.
 
 ### Planned surfaces a consumer calls
 
 These come from the row's own sizing and are plans, not built behaviour. Each entry is replaced by its built
 section when its item merges.
 
-- **RM613** (S227): `EnrichmentResult` returns the verification records the run itself wrote, so that a host such as
-  just-dna-registry can tell them from an upload's records.
 - **RM610** (S224): a `plan_only` path for `enrich_expression`.
 - **RM611** (S225) and **RM615** (S228): the supplement drafter reports what it matched, refused and found differing.
   Each supplement group's kind (`drafted`, `stub`, `refused`, `dropped`, `note`) is recorded where the group is

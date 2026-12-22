@@ -57,6 +57,14 @@ method to label a pair.
 pages in order as before. `enrich_expression` uses the public iterator when available, so it can
 stop at the page that takes it over the row cap. A stand-in with only `score_interval` still works.
 
+## 2026-12-22 — RM613: a host can tell its own checks from an upload's answers (a minor, for 0.13)
+
+From S227 (just-dna-registry). When a host skips a check, `verification.json` can still carry the publisher's
+answer under the host's block-level `producer`. `EnrichmentResult.own_verification_records` holds what the run
+would have written on its own, including that skip. The host can now compare whole records after one run.
+Every record in the written document absent from the list came from the upload. The merge still preserves
+an author's earlier answers under RM72, and the document and compiled manifest keep their existing shape.
+
 ## 2026-12-22 — RM606's minor half: `GwasResult.unanswered` names the rsIDs whose pages timed out (a minor, for 0.13)
 
 0.12.1 kept the GWAS pass alive through a slow Catalog page and named the rsIDs it could not answer in a warning and
@@ -66,6 +74,28 @@ scope. They are now a public field, `GwasResult.unanswered: list[str]`, the same
 Catalog's empty answer. The CLI reads the field; its line is unchanged. The field has a default, so code that builds a
 `GwasResult` keeps working; `dataclasses.asdict` gains the key. The test that once asserted the field's absence now
 asserts its presence, and failed on the patch's code before the change.
+
+## 2026-12-22 — RM630: the AlphaGenome check looks up rsID-only variants (a patch, for 0.12.3)
+
+From S242 (just-module-creator). `alphagenome check` used to skip every rsID-only row and count
+them all as one variant. It now reads their placements from the module's `resolution.csv`, applies
+`overrides.csv` and checks the ALTs named by each genotype. Two genotypes of one rsID still count
+once. Rerun the check to refresh the verification record. A row nothing places still appears under
+`absent_from_snapshot`.
+
+## 2026-12-22 — RM627: draft a supplement by rsID without reading coordinates from another build (a patch, for 0.12.3)
+
+From S240 (just-module-creator). `just-dna-enricher draft-model-terms` now accepts `--column chrom= --column start=`
+to leave the paper’s coordinates unread without editing the sheet. An empty or blank header skips even a
+matching alias such as `Position`. The report names the skipped fields alongside the dropped columns.
+`effect_allele` and `coefficient` still need headers.
+
+## 2026-12-22 — RM626: the supplement drafter reads a typeset minus sign (a patch, for 0.12.3)
+
+`draft-model-terms` now drafts `−0.12` as `-0.12`. It reads U+2212 as a minus sign
+in frequencies and positions too, with the same bounds as before. A leading en dash and a coefficient
+printed with its interval in the same cell still give `invalid coefficient`. The rules for authored
+`model_terms.csv` are unchanged.
 
 ## 2026-12-22 — RM631: a multi-allelic rsID no longer sinks gnomAD's rsID batch (a patch, on `main`)
 
