@@ -1005,7 +1005,7 @@ def test_rm616_stand_in_counts_only_returned_pages_after_a_timeout(
     client, calls = _slow_catalog(monkeypatch, slow={"rs4149056"})
     spec = _spec(tmp_path, variants=_VARIANTS + "rs111033563,,,,,C/C,risk,HFE,HFE\n")
     result = enrich_gwas(spec, client=cast(GwasCatalogClient, _StandIn(client)), study_facts=False)
-    assert result._unanswered == ["rs4149056"]
+    assert result.unanswered == ["rs4149056"]
     assert result.missing == ["rs111033563"]
     assert result.requests_made == sum(call.url.params["rs_id"] in result.missing for call in calls)
 
@@ -1017,7 +1017,7 @@ def test_rm606_a_slow_next_page_is_retried_in_place(tmp_path: Path, monkeypatch:
     assert calls[1].url == calls[2].url
     assert all(request.extensions["timeout"]["read"] > 33 for request in calls)
     assert result.requests_made == len(calls)
-    assert result.covered == ["rs4149056"] and not result._unanswered
+    assert result.covered == ["rs4149056"] and not result.unanswered
     assert {row["association_id"] for row in _rows(spec)} == {
         str(association["association_id"]) for association in _ASSOCIATIONS
     }
@@ -1048,9 +1048,9 @@ def test_rm606_timeouts_keep_answers_before_and_after_and_name_only_unanswered(
     spec = _spec(tmp_path, variants=variants)
     client, calls = _slow_catalog(monkeypatch, slow=slow)
     result = enrich_gwas(spec, client=client, study_facts=False)
-    assert not hasattr(result, "unanswered")
-    assert all("unanswered" not in field.name for field in fields(result))
-    assert result._unanswered == sorted(slow)
+    # A public field since 0.13 (RM606's minor half), so it travels in `asdict()` with the rest.
+    assert "unanswered" in {field.name for field in fields(result)}
+    assert result.unanswered == sorted(slow)
     assert result.missing == ["rs111033563"]
     assert result.covered == ["rs4149056"]
     assert "GWAS Catalog pages timed out" in caplog.text
@@ -1069,7 +1069,7 @@ def test_rm606_timeouts_keep_answers_before_and_after_and_name_only_unanswered(
     calls.clear()
     again = enrich_gwas(spec, client=client, study_facts=False)
     assert again.requests_made == len(calls)
-    assert again._unanswered == result._unanswered
+    assert again.unanswered == result.unanswered
     assert (spec / "gwas_effects.csv").read_bytes() == before
 
 

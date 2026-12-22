@@ -7,7 +7,7 @@ review round (DECISIONS D25, RELEASE_CYCLE.md § Minors, step 6). It is written 
 **just-dna-pipelines** (inside just-dna-lite) and **just-module-creator**.
 
 **What 0.13 is.** An odd minor (fixes and decided work, RELEASE_CYCLE.md § Tic/tac), scoped in
-[ROADMAP_0_13.md](ROADMAP_0_13.md). Nothing in its row is built yet. 0.12's patches are already in it: the branch
+[ROADMAP_0_13.md](ROADMAP_0_13.md). Its row is being built; each item's section below says what merged. 0.12's patches are already in it: the branch
 holds `main`.
 
 **It runs the consumers' preview** (D25, decided by the pm on 2026-12-21). A fix minor normally skips the preview, but
@@ -36,6 +36,17 @@ A program that branches on one of these meets a value it did not know. No manife
 
 A re-derive or a re-run writes another value where 0.12 wrote one we no longer stand behind (Principle 3).
 
+### Built surfaces a consumer calls
+
+Each item of the row, as it merged into the `0.13` branch.
+
+- **RM606's minor half: `GwasResult.unanswered: list[str]`** (a new field with a default on a dataclass, so code
+  that builds or reads a `GwasResult` keeps working). It lists the rsIDs whose GWAS Catalog pages still timed out after
+  retries: no row from their partial pages, and never in `missing`, which stays the Catalog's empty answer. 0.12.1
+  already warned with these rsIDs and counted them in the CLI; 0.13 puts them on the result, as
+  `FrequencyResult.unanswered` does for frequencies. It also appears in `dataclasses.asdict(result)`, so a consumer that
+  serialises the result whole gains one key.
+
 ### Planned surfaces a consumer calls
 
 These come from the row's own sizing and are plans, not built behaviour. Each entry is replaced by its built
@@ -51,7 +62,6 @@ section when its item merges.
   Each supplement group's kind (`drafted`, `stub`, `refused`, `dropped`, `note`) is recorded where the group is
   written, and the counts are derived from it.
 - **RM612's minor half** (S226): a public `verify_lanes`, which the command itself calls.
-- **RM606's minor half**: `GwasResult.unanswered`, the field that 0.12.1 could not carry as a patch.
 - **RM545 part 1**: CURIE and DOI cells are hashed in their key form. This is a declared correction, and some
   reference signatures move.
 - **RM604**: a carrier column on `studies.parquet`, which moves `artifact.digest` on every module that carries studies.

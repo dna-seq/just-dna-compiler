@@ -209,10 +209,9 @@ class GwasResult:
     #: because `strict` reads it (RM100) and because "we dropped some" is not a thing to leave in a log.
     unusable: int = 0
     skipped_offline: bool = False
-
-    def __post_init__(self) -> None:
-        # Keep the CLI's timeout detail out of the dataclass fields and asdict() (RM606).
-        self._unanswered: list[str] = []
+    #: rsIDs with no complete answer after page read timeouts: no row from their partial pages, and never
+    #: in `missing`, which is the Catalog's empty answer (RM606). The shape of `FrequencyResult.unanswered`.
+    unanswered: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -744,7 +743,7 @@ def enrich_gwas(
     `mode` is the severity ladder the CLI's `--strict` sets, and it is deliberately **not** about
     `missing`: see the block above the strict gate for why the Catalog's empty
     answer is a fact rather than a shortfall, and what `strict` reads instead. An exhausted page
-    read timeout triggers a warning and contributes no rows for that rsID, even from earlier
+    read timeout warns, leaves the rsID in `unanswered` and contributes no rows for it, even from earlier
     pages. Every `strict` refusal leaves the table and its licence row untouched.
     """
     spec_dir = Path(spec_dir)
@@ -881,8 +880,8 @@ def enrich_gwas(
             p_value_underflows=len(underflows),
             unusable=unusable,
             unparsed_effects=len(unparsed),
+            unanswered=unanswered,
         )
-        result._unanswered = unanswered
 
         # **What `mode` means here, and why it is not `missing`** (RM100). The parameter was
         # accepted and never read while the CLI advertised `--strict` as a severity ladder, so the
