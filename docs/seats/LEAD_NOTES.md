@@ -1,6 +1,6 @@
 # Lead notes
 
-The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:55 UTC. Diary: LEAD_DIARY.md.
+The lead's working state, rewritten to the present before each reset. Last rewritten 2026-12-22 06:59 UTC. Diary: LEAD_DIARY.md.
 The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 20c2685c:docs/seats/LEAD_NOTES.md`.
 
 ## In flight
@@ -14,26 +14,24 @@ The long record of 0.8 to 0.12 (each build, each session) is in git: `git show 2
 - **0.12.2 PUBLISHED 2026-12-22 ~04:55 UTC** (the lead, D3; the retry desk #912's default named passed the classifier):
   tag, GitHub release, docs marked (a2230ae6), files the tested ones by SHA-256, announced, pm and correspondence told,
   desk #912 withdrawn moot. Step 11 done: CI run 50980099252 on 4e92944d (holds a2230ae6) green, read 05:56 UTC.
-- **0.12.3's last three items, state at 06:53 UTC** (cut 0.12.3 once all three are on main; acceptance one at a time,
-  each on a tree with main merged in):
-  - **RM626 patch half LANDED** (ff40f906, pushed; its touched tests 74 passed after the merge). Worktree unlocked.
-  - **RM627 LANDED** (d11d90a7, pushed; suite and lint green, a format nit fixed in ec000fa6; touched tests 470 passed). Worktree unlocked. Stash `rm627-guard-red` is mine, left for the person.
-  - **RM630 parts 1 and 3** (007dafc1, main merged in d0c3d240): **acceptance RUNNING since 06:48 UTC**
-    (`.worktrees/rm630/data/interim/accept.out`). Green -> land as RM627 did, touched tests, push, then **cut 0.12.3**.
-  - Found by RM630's build and fixed on main: ENRICHER.md promised a `VariantImpactUnavailable` that the code never declares (079b05e4).
+- **0.12.3: ALL ITEMS ON MAIN, CUT NEXT** (RM630 landed 147c56be, pushed 2026-12-22 06:58 UTC, touched tests 56 passed;
+  RM626 ff40f906, RM627 d11d90a7 before it). Cut it now as 0.12.1 was (below): compiler AND enricher move (0.12.3 both),
+  format unchanged since v0.12.2 (stays 0.12.1), so a release sweep over the reference examples is needed. D3: the lead publishes.
+  Stash `rm627-guard-red` is mine, left for the person. RM630's worktree unlocked.
 - **0.13 building** (the pm: 0.13 may start, RM544 typing last; 17 items in ROADMAP_0_13's row). Two Codex builds at a
   time; acceptance one at a time, shared with 0.12.3's. Launch: `codex-build.sh prepare NAME origin/0.13`, `brief WT ITEM
   CLASS=minor RELEASE=0.13 BRANCH=0.13 PARALLEL=2 ROADMAP=docs/ROADMAP.md DATE=$(date -u +%F)`, `run WT WT/data/interim/brief.md OUT`.
   - **On `origin/0.13`**: main (939e7d04) plus RM606's minor half, `GwasResult.unanswered` (5a02c6b2, accepted, pushed).
   - **RM613 COMMITTED** (f02a9164 on `build/rm613`; reviewed: `own_verification_records` filled through an out-param of
-    `record_verification`, `resolve_witnesses` is 1:1 so the slice holds, RM72 unchanged). Accept after RM630, 0.13 merged in, then land with TARGET_WT `.worktrees/013` (holds `0.13`).
+    `record_verification`, `resolve_witnesses` is 1:1 so the slice holds, RM72 unchanged). **ACCEPTANCE RUNNING since 07:00 UTC** (`.worktrees/rm613/data/interim/accept.out`; 0.13 contained). Green -> land with TARGET_WT `.worktrees/013` (holds `0.13`).
   - **RM616 minor half COMMITTED** (3b0ab455 on `build/rm616-013`, pushed; reviewed: GwasClient protocol +
     `page_requests`, LD reads public `endpoint`/`release()`, `AtlasClient.iter_interval` public, guard exemption-free).
     Accept after RM613, 0.13 merged in, land with TARGET_WT `.worktrees/013`.
   - **RM612 minor half COMMITTED** (8dab55df on `build/rm612-013`, pushed; reviewed: `caches.verify_lanes` + frozen
     `LaneVerification`, the CLI calls it alone; I replaced a CLI `assert`; touched tests 99 passed). Accept in turn.
-  - **RM604 Codex building since 06:44 UTC**: `.worktrees/rm604`, item `/tmp/claude-1000/s/481508628402/scratchpad/rm604-item.md`,
-    out `.../481508628402/scratchpad/rm604-out`. 
+  - **RM604 BUILT, NOT YET REVIEWED** (uncommitted in `.worktrees/rm604`; report
+    `/tmp/claude-1000/s/481508628402/scratchpad/rm604-out/codex-build.txt`): `variant_loci` on `studies.parquet`, all-null
+    column grew apoe_klvs_meta's studies.parquet 17,184 -> 23,447 bytes. Review the diff, run touched tests, commit, push.
   - **RM610 COMMITTED** (51f4815f on `build/rm610`, pushed; reviewed: `plan_only` stops before the first page, gates run in order, offline honoured; I replaced a CLI `assert`). Accept in turn.
   - **RM593 COMMITTED** (8a62a6ba on `build/rm593`, pushed; reviewed: `PositionalFill.ref_gaps` per row with reason,
     `haplotype_site_without_ref` per gene and reason, once; touched tests 62 passed). **Its two residuals are written in
